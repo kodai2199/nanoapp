@@ -20,6 +20,7 @@ from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.errors import ProblemError, Refused
 from nanoapp_core.plugins import environment_problem
 from nanoapp_core.problems import Problem, short, words
+from nanoapp_core.sources import SourceError
 from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
 
 from nanoapp.bridges.context import AppContext
@@ -96,6 +97,14 @@ def said(problem: Problem, **shown: Any) -> dict[str, Any]:
     }
 
 
+def source_problem(error: SourceError) -> Problem:
+    """What a plugin source that could not be added, updated or removed says in the catalog:
+    its code and, where the sentence is about the plugin, which; else the core's detail."""
+    if error.code in ("exists", "not-found"):
+        return Problem(error.code, {"what": "plugin"})
+    return Problem(error.code, {"detail": one_line(error.detail)})
+
+
 def problem_of(error: BaseException, args: tuple = (), action: str = "") -> Problem:
     """The `Problem` an exception is told as; the one place it is decided.
 
@@ -110,6 +119,8 @@ def problem_of(error: BaseException, args: tuple = (), action: str = "") -> Prob
         return error.problem
     if isinstance(error, EnvironmentProblem):
         return environment_problem(error)
+    if isinstance(error, SourceError):
+        return source_problem(error)
     if isinstance(error, Refused):
         return Problem("error", {"detail": one_line(error)})
     if isinstance(error, OSError):
@@ -155,9 +166,10 @@ def refusal(
     return "internal", one_line(error)
 
 
-def refuse(code: str, detail: str = "") -> NoReturn:
-    """Say, from inside an action, that it did not work: ``refused(action, code, detail)``."""
-    raise Refused(Problem(code, {"detail": detail}))
+def refuse(code: str, **facts: Any) -> NoReturn:
+    """Say, from inside an action, that it did not work: `refusedProblem(action, said)` (the
+    catalog says `code` with the named `facts`)."""
+    raise Refused(Problem(code, facts))
 
 
 def action(

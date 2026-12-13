@@ -23,12 +23,12 @@ Item {
                 root.win.changed()
             }
         }
-        function onRefused(action, code, detail) { root.win.fail(code, detail, "shell") }  // lint-ok: a code or a format, not shown
+        function onRefusedProblem(action, problem) { root.win.fail(problem, "shell") }  // lint-ok: the name of a bridge, not shown
     }
     Connections {
         target: Users
         function onUsersChanged() { Qt.callLater(root.win.settle) }
-        function onRefused(action, code, detail) { root.win.fail(code, detail, "users") }  // lint-ok: a code or a format, not shown
+        function onRefusedProblem(action, problem) { root.win.fail(problem, "users") }  // lint-ok: the name of a bridge, not shown
     }
     Connections {
         target: Projects
@@ -39,7 +39,7 @@ Item {
                 root.win.say(qsTr("Renamed %1 to %2").arg(root.win.leaf(names[0])).arg(root.win.leaf(names[1])))
             }
         }
-        function onRefused(action, code, detail) { root.win.fail(code, detail, "projects") }  // lint-ok: a code or a format, not shown
+        function onRefusedProblem(action, problem) { root.win.fail(problem, "projects") }  // lint-ok: the name of a bridge, not shown
     }
     Connections {
         target: Runs
@@ -76,21 +76,21 @@ Item {
     }
     Connections {
         target: Settings
-        function onRefused(action, code, detail) { root.win.fail(code, detail, "settings") }  // lint-ok: a code or a format, not shown
+        function onRefusedProblem(action, problem) { root.win.fail(problem, "settings") }  // lint-ok: the name of a bridge, not shown
     }
     Connections {
         target: Finder
-        function onRefused(action, code, detail) { root.win.fail(code, detail, "finder") }  // lint-ok: a code or a format, not shown
+        function onRefusedProblem(action, problem) { root.win.fail(problem, "finder") }  // lint-ok: the name of a bridge, not shown
     }
     Connections {
         target: Language
-        function onRefused(action, code, detail) { root.win.fail(code, detail, "language") }  // lint-ok: a code or a format, not shown
+        function onRefusedProblem(action, problem) { root.win.fail(problem, "language") }  // lint-ok: the name of a bridge, not shown
         function onLanguageChanged() { root.win.commands.register() }
         function onLanguagesChanged() { root.win.commands.register() }
     }
 
     Connections {
         target: Navigator
-        function onRefused(action, code, detail) { root.win.fail(code, detail, "navigator") } // lint-ok: a code or a format, not shown
+        function onRefusedProblem(action, problem) { root.win.fail(problem, "navigator") }  // lint-ok: the name of a bridge, not shown
     }
 }

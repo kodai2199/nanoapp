@@ -1027,7 +1027,7 @@ Module {
             name: "finished"
             Parameter { name: "arg1"; type: "QString" }
             Parameter { name: "arg2"; type: "QString" }
-            Parameter { name: "arg3"; type: "QString" }
+            Parameter { name: "arg3"; type: "QVariantMap" }
         }
         Signal { name: "runningChanged" }
         Method {

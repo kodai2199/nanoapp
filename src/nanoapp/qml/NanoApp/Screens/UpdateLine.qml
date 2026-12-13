@@ -47,30 +47,6 @@ ColumnLayout {
         return qsTr("The update to %1 failed: %2.").arg(outcome.version).arg(reason)
     }
 
-    function refusalText(code, detail) {
-        switch (code) {
-        case "busy":
-            return qsTr("Not now: an update is being prepared, or a run or a queue is going. Try again when it is done.")
-        case "no-update":
-            return qsTr("There is no update to install.")
-        case "not-self":
-            return qsTr("This install is updated another way. Use the page or the command shown.")
-        case "not-prepared":
-            return qsTr("No update was ready to start. Press Update again.")
-        case "no-previous":
-            return qsTr("This version is not a release, so an update could not be undone. Nothing was changed.")
-        case "no-constraints":
-            return qsTr("The list of parts of the release could not be fetched. Nothing was changed; check the connection and try again.")
-        case "not-writable":
-        case "os-error":
-            return qsTr("The choice could not be saved: %1. The line stays.").arg(detail)
-        case "internal":
-            return qsTr("Something went wrong: %1. Nothing was changed.").arg(detail)
-        default:
-            return Messages.text(code, detail)
-        }
-    }
-
     // Update asks the leaving question once the files are ready; the person's answer starts it or drops it.
     Connections {
         target: Updates
@@ -189,7 +165,7 @@ ColumnLayout {
         objectName: "updateMessage"
         visible: root.refused
         tone: "error"
-        text: root.refused ? root.refusalText(root.refusal.code, root.refusal.detail) : ""
+        text: root.refused ? Messages.said(root.refusal) : ""
         Layout.fillWidth: true
     }
 }

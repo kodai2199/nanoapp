@@ -157,32 +157,6 @@
 <context>
     <name>AnalyseWords</name>
     <message numerus="yes">
-        <source>needs at least %n run(s)</source>
-        <translation>
-            <numerusform>needs at least %n run</numerusform>
-            <numerusform>needs at least %n runs</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>takes at most %n run(s)</source>
-        <translation>
-            <numerusform>takes at most %n run</numerusform>
-            <numerusform>takes at most %n runs</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>needs a column in %1 for “%2”</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>needs a column without unit for “%1”</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>does not fit these runs</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message numerus="yes">
         <source>%n more need columns these runs lack</source>
         <translation>
             <numerusform>%n more needs columns these runs lack</numerusform>
@@ -190,133 +164,11 @@
         </translation>
     </message>
     <message>
-        <source>“%1” is still being recorded; analyse it once it has finished.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No run was given to analyse.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message numerus="yes">
-        <source>“%1” needs at least %n run(s).</source>
-        <translation>
-            <numerusform>“%1” needs at least %n run.</numerusform>
-            <numerusform>“%1” needs at least %n runs.</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>“%1” takes at most %n run(s).</source>
-        <translation>
-            <numerusform>“%1” takes at most %n run.</numerusform>
-            <numerusform>“%1” takes at most %n runs.</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>“%1” needs a column in %2 for “%3” in every run.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>“%1” needs a column without unit for “%2” in every run.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The analysis has no input “%1”; its inputs are: %2.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No column was chosen for “%1”.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>In “%1” the column “%2” is in %3, but the analysis needs %4.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>no unit</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>“%1” has no column “%2”.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>In “%1” the column “%2” holds text, not numbers.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The column “%1” is not in the table.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>A run was written by a version of NanoApp that this one cannot read.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>A run could not be read.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The reader</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>One of the runs is not there any more.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>“%1” is not there any more.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>This analysis does not fit these runs.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>A field of the form is not right.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>An analysis is running: wait for it to end.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The analysis could not start.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The analysis was stopped before it began.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The project folder cannot be written to.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The system said: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The system refused.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Something went wrong inside NanoApp.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>The analysis failed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>The plugin</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>choose a column</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>not a column of these runs</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -2327,47 +2179,7 @@
 <context>
     <name>Messages</name>
     <message>
-        <source>Type a name first.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>“%1” already exists here. Choose another name.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>“%1” is not there any more. It was moved or removed outside NanoApp. The list is up to date now.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>That is not there any more. It was moved or removed outside NanoApp. The list is up to date now.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>NanoApp may not write there (%1). Choose another folder, or change the folder’s permissions.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>This project is open. Leave it first, then rename it.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>A run is writing in this project. Wait for it to end, then rename it.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>A name cannot contain a slash or a backslash.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The system reported a problem: %1. Nothing was changed. Try again, or check the folder.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>The settings file could not be read, so NanoApp started with the default settings. A copy of the file is kept in %1.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>This system has no trash to move it to (%1), so nothing was removed. NanoApp never deletes outright.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2383,19 +2195,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The number of runs changed while you were deciding (now %1). Nothing was removed; look again and confirm once more.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>“%1” cannot be used here. A name needs at least one letter or digit, and a folder must be given with its full path.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Something went wrong: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Something went wrong. Nothing was changed.</source>
+        <source>Could not %1: %2</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -4462,239 +4262,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>“%1”</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The plugin “%1” is not installed (the nearest is “%2”). Suggestions left out: %3, in %4.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The plugin “%1” is not installed. Suggestions left out: %2, in %3.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The plugin “%1” has no analysis “%2” (the nearest is “%3”). Suggestion left out: %4, in %5.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The plugin “%1” has no analysis “%2”. Suggestion left out: %3, in %4.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>%1 says: “%2”</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>(exit code %1)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Its manifest cannot be read.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The manifest reader</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 is not in the generated part of its manifest. Run “python -m nanoapp_sdk sync” in %2.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 is already provided by %2; this folder is ignored.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 is not made for %2; it is made for %3.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>no system</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The system</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The plugin’s environment was built with an older SDK (it speaks protocol %1, this app speaks %2). Prepare the plugin again to rebuild it.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The reader</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The manifest of “%1” no longer matches its code (differs in: %2). Run “python -m nanoapp_sdk sync” in %3.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Its last line: “%1”</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Nothing answered within %1 s.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>It did not answer its check within %1 s.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Its check failed.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The instruments are being closed.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The search was cancelled.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>An unexpected error (%1).</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The app</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The plugin “%1” is not declared for %2; it may not work here.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The plugin “%1” cannot be used; Settings, Plugins says why.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>There is no plugin named “%1”. Plugins found: %2.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>none</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The plugin “%1” has several %2 entries; name one as “%1:module:object”. They are: %3.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Manifest cannot be read</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Manifest not synced</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Duplicate plugin</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Not started</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Environment has an old SDK</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Manifest out of date</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No answer in time</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No answer to its check</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Its check failed</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Being closed</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Cancelled</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Unexpected error</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Not declared for %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Plugin not usable</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Plugin “%1” is missing</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No %1 entry</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Several %1 entries</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>uv is not installed</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Lock file out of date</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No lock file</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Build took too long</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Environment not built</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>driver</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>analysis</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>experiment</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>uv is not installed, and NanoApp needs it to prepare a plugin.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Its lock file is out of date. Run “uv lock” in its folder, then prepare it again.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>It has no lock file. Run “uv lock” in its folder, then prepare it again.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Building its environment took too long and was stopped.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4773,86 +4341,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>That folder holds no NanoApp plugin: its pyproject.toml has no [tool.nanoapp] table.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>That plugin is in the list already.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>That plugin is not in the list any more. Look for it again.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Git is not installed. Install it (the Doctor page says how), then try again.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Git could not do it: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>This plugin did not come from Git, so it has nothing to update.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>This plugin was not added from a folder, so it cannot be forgotten.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Its folder could not be moved to the trash, so it stays: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>A plugin that comes with NanoApp cannot be removed. Hide it instead.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>uv is not installed, and NanoApp needs it to prepare a plugin. The Doctor page says how to install it.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The plugin’s lock file is out of date. Ask its author for a new one, or run “uv lock” in its folder, then prepare it again.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The plugin has no lock file. Ask its author for one, or run “uv lock” in its folder, then prepare it again.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Preparing was stopped.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Something else is still being done. Try again when it ends.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>A run or the queue is using this plugin. Try again when it ends.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Type an address first.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>That address or folder cannot be used.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>NanoApp cannot write in its settings folder: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The system refused: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Something went wrong: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Fine</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4901,10 +4389,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Its environment could not be built.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Not generated</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4914,110 +4398,6 @@
     </message>
     <message>
         <source>Cannot be used</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Some texts are in %1, a language the app does not have (it has %2). Those texts are never shown.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Some texts are in %1, languages the app does not have (it has %2). Those texts are never shown.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The plugin’s process was ended before it started.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The plugin’s process could not be started.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The plugin’s process ended before it was ready%1.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The process</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The plugin’s process did not answer within %1 s of starting and was stopped.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The plugin’s process did not start within %1 s.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The first message of the plugin’s process could not be read.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The plugin’s process is not running%1.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The plugin’s process did not answer “%1” within %2 s.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The plugin’s process said nothing for %1 s while it was asked “%2”.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The plugin’s process ended while it was asked “%1”%2.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The plugin’s process ended%1.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The plugin</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The plugin says: “%1”</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The plugin “%1” has no %2 entry “%3”. Its entries: %4.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The plugin “%1” has no %2 entry. Its entries: %3.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Process could not start</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Process ended</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Process did not start</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Process not understood</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Process not running</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The plugin’s manifest cannot be read.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The plugin’s environment could not be built.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Building the plugin’s environment took too long and was stopped.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5078,38 +4458,6 @@
     </message>
     <message>
         <source>The report is copied.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>This copy of NanoApp runs from where you unpacked it, so it makes no icons. Start it from there.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The checks are still running. Try again when they end.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The icons could not be made: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>A run or the queue is going. Update when it ends.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>There is no new version to update to.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>NanoApp cannot update itself here. Use the command or the page shown.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No update was ready to start. Try Update again.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>NanoApp could not get what it needs to update safely: %1</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -5271,38 +4619,6 @@
     </message>
     <message>
         <source>The update to %1 failed: %2.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Not now: an update is being prepared, or a run or a queue is going. Try again when it is done.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>There is no update to install.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>This install is updated another way. Use the page or the command shown.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No update was ready to start. Press Update again.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>This version is not a release, so an update could not be undone. Nothing was changed.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The list of parts of the release could not be fetched. Nothing was changed; check the connection and try again.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The choice could not be saved: %1. The line stays.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Something went wrong: %1. Nothing was changed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

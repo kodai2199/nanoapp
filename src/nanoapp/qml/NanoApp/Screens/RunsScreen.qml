@@ -201,7 +201,7 @@ FocusScope {
         target: Run
         function onRefusedProblem(action, problem) {
             if (action === "useParameters") {
-                root.message = ExperimentWords.couldNot(action, problem)
+                root.message = Messages.refusal(action, problem)
                 root.messageIsDone = false
             }
         }
@@ -210,12 +210,12 @@ FocusScope {
         target: Runs
         function onRowsChanged() { root.reselect() }
         function onFilterChanged() { if (toolbar.find.text !== Runs.filter) toolbar.find.text = Runs.filter }
-        function onRefused(action, code, detail) {
+        function onRefusedProblem(action, problem) {
             root.pendingExport = ""
             // the sheets of a change say their refusals themselves
             if ((action === "edit" && dialogs.editSheet.opened) || (action === "move" && dialogs.moveSheet.opened))
                 return
-            root.message = RunWords.refusal(action, code, detail)
+            root.message = Messages.refusal(action, problem)
             root.messageIsDone = false
         }
         function onDone(action, detail) {

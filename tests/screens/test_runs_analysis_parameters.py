@@ -384,7 +384,7 @@ def test_using_an_analysis_result_asks_for_the_form_of_its_analysis(rig: Any) ->
     refused: list[tuple] = []
     wanted: list[tuple] = []
     project.runs.analysisWanted.connect(lambda *a: asked.append(a))
-    project.runs.refused.connect(lambda *a: refused.append(a))
+    project.runs.refusedProblem.connect(lambda *a: refused.append(a))
     project.runs.parametersWanted.connect(lambda *a: wanted.append(a))
     project.runs.useParameters(str(project.project / "ana"))
     until(lambda: asked or refused, what="the form")
@@ -404,10 +404,11 @@ def test_using_an_analysis_result_whose_input_is_gone_says_so(rig: Any) -> None:
     asked: list[tuple] = []
     refused: list[tuple] = []
     project.runs.analysisWanted.connect(lambda *a: asked.append(a))
-    project.runs.refused.connect(lambda *a: refused.append(a))
+    project.runs.refusedProblem.connect(lambda *a: refused.append(a))
     project.runs.useParameters(str(project.project / "ana"))
     until(lambda: refused, what="the refusal")
-    assert asked == [] and refused[0][:2] == ("useParameters", "no-inputs")
+    assert asked == []
+    assert refused[0][0] == "useParameters" and refused[0][1]["code"] == "no-inputs"
 
 
 def test_the_button_opens_the_analyse_form_with_the_parameters(
@@ -459,7 +460,7 @@ def test_an_analysis_whose_runs_are_gone_says_so_from_the_list(
     screen = runs_screen(written)
     screen.runs.useParameters(str(screen.project / "ana"))
     screen.wait(lambda: screen.present("messageBox"), "the refusal")
-    assert "a run it read is gone" in screen.visible("messageBox").property("text")
+    assert "A run it read is gone" in screen.visible("messageBox").property("text")
 
 
 # --- the list ------------------------------------------------------------------------------------

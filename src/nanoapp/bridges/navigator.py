@@ -34,6 +34,8 @@ SHEETS = (
 class Navigator(Bridge):
     """`screen`: select, start, overview, bench, runs, experiments or experiment (a page open)."""
 
+    tells_problems = True
+
     opening = Signal(str, "QVariantMap")
 
     screen = state(str, "start")
@@ -146,7 +148,7 @@ class Navigator(Bridge):
         """Open the sheet or dialog `name` (with `args` for it) if it may open now; whether it did.
         An unknown name is refused; one that may not (no data folder, a project open) is not."""
         if name not in SHEETS:
-            refuse("invalid", name)
+            refuse("invalid-value", value=name)
         if name in self.sheets:
             return False
         if not self._may_open(name):
@@ -167,7 +169,7 @@ class Navigator(Bridge):
     def shown(self, name: str, opened: bool) -> None:
         """`Overlays.qml` says the sheet `name` opened or closed (it may close itself)."""
         if name not in SHEETS:
-            refuse("invalid", name)
+            refuse("invalid-value", value=name)
         sheets = [one for one in self.sheets if one != name]
         if opened:
             sheets.append(name)
@@ -180,7 +182,7 @@ class Navigator(Bridge):
     def chooseSection(self, name: str) -> bool:
         """Show a section of the open project; a name that is none is refused."""
         if name not in SECTIONS:
-            refuse("invalid", name)
+            refuse("invalid-value", value=name)
         return bool(self._shell.setSection(name))
 
     @action("showRun")

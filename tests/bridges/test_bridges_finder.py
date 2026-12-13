@@ -197,7 +197,7 @@ def test_bad_commands_fail_and_change_nothing(found: Set) -> None:
     failures = collect(found.finder)
     found.finder.setCommands([{"id": "a", "title": "Alpha"}, {"id": "b"}])
     found.finder.setCommands(["x"])
-    assert [code for code, _ in failures] == ["invalid", "invalid"]
+    assert [code for code, _ in failures] == ["invalid-value", "invalid-value"]
     assert titles(found, "settings") == ["command:Settings"]
 
 
@@ -245,7 +245,7 @@ def test_go_to_a_stale_result_is_not_found(found: Set) -> None:
     # a project of a user that is gone, and nonsense
     assert not found.finder.go({"kind": "project", "user": "Zoe", "project": "x"})
     assert not found.finder.go({"kind": "other"})
-    assert [code for code, _ in failures][3:] == ["not-found", "invalid"]
+    assert [code for code, _ in failures][3:] == ["not-found", "invalid-value"]
 
 
 def test_the_index_follows_the_bridges_and_refresh(found: Set) -> None:

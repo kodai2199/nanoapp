@@ -50,6 +50,8 @@ def _scan(i18n_dir: Path) -> list[dict[str, str]]:
 class Language(Bridge):
     """The interface language. ``engine`` is set by the app and may stay None."""
 
+    tells_problems = True
+
     language = state(str, "en")
     languages = state("QVariantList", [])
     # English and one other language, the side bar's switch (the language in use if not English,
@@ -135,7 +137,7 @@ class Language(Bridge):
     def setLanguage(self, code: str) -> bool:
         """Use ``code``; kept as the chosen user's language and as the last one used here."""
         if not self._available(code):
-            refuse("invalid", code)
+            refuse("invalid-value", value=code)
         # The switch keeps the last language other than English: the one chosen, or the one left for English.
         remember = code if code != "en" else self.language
         write = self._context.write_setting

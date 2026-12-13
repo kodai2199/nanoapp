@@ -15,7 +15,9 @@ import pytest
 from PySide6.QtCore import Qt
 
 from nanoapp.bridges import analyses as analyses_module
+from nanoapp.bridges.base import said
 from nanoapp_core.bench import Bench as CoreBench
+from nanoapp_core.problems import Problem
 from nanoapp_core.runner import Runner, RunSettings
 from core_support import analyses as support
 from tests.harness.runs import Make, RunsScreen
@@ -146,13 +148,13 @@ def sheet_said(screen: RunsScreen) -> str:
     [
         (
             recording,
-            "“S2” is still being recorded; analyse it once it has finished.",
-            "“S2” è ancora in registrazione: analizzarla a registrazione conclusa.",
+            "“S2” is still being recorded; it can be used once it has ended.",
+            "“S2” è ancora in registrazione: si può usare quando è finita.",
         ),
         (
             other_format,
-            "A run was written by a version of NanoApp that this one cannot read.",
-            "Una misura è stata scritta da una versione di NanoApp che questa non sa leggere.",
+            "The record is in a format this version does not read (99).",
+            "Il registro è in un formato che questa versione non legge (99).",
         ),
     ],
 )
@@ -175,10 +177,10 @@ def test_the_sheet_on_an_unreadable_record_says_so(
     unreadable(screen.project)
     language(screen, "en")
     ask(screen)
-    assert sheet_said(screen).startswith("A run could not be read.")
+    assert sheet_said(screen).startswith("The record cannot be read")
     language(screen, "it")
     screen.wait(
-        lambda: sheet_said(screen).startswith("Non si è potuta leggere una misura."),
+        lambda: sheet_said(screen).startswith("Il registro non si può leggere"),
         "the Italian words",
     )
 
@@ -218,14 +220,12 @@ def test_a_language_switch_keeps_the_cause_the_form_said(
     screen.wait(lambda: form.property("opened"), "the form")
     form.setProperty(
         "said",
-        {
-            "kind": "refusal",
-            "action": "start",
-            "code": "unit-differs",
-            "detail": json.dumps(
-                {"run": "S2", "column": "vg", "unit": "s", "wanted": "V"}
-            ),
-        },
+        said(
+            Problem(
+                "unit-differs",
+                {"run": "S2", "column": "vg", "unit": "s", "wanted": "V"},
+            )
+        ),
     )
     shutil.rmtree(screen.project / "r1")  # re-fetching the form now would be refused
     language(screen, "it")

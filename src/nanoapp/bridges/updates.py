@@ -20,6 +20,7 @@ import tempfile
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 from nanoapp_core import environments, updates
 from PySide6.QtCore import Property, QCoreApplication, QObject, QUrl, Signal, Slot
@@ -103,15 +104,17 @@ class Updates(Bridge):
 
     Slots: `start()` (the app calls it once, after the window is made), `setEnabled(bool)`,
     `dismiss()`, `openPage()`, `update()`, `askToLeave()`, `leave()`, `cancelUpdate()`,
-    `showLog()` and `dismissOutcome()`. `update()` is refused with `busy` while a run goes or
+    `showLog()` and `dismissOutcome()`. `update()` is refused with `update-busy` while a run goes or
     a queue holds entries (or a job runs), `no-update` without an available release, `not-self`
     unless `how` is `"self"`; the core's `no-previous` and `no-constraints` and `os-error` say
     why it could not be prepared. When it is prepared `readyToLeave()` is emitted and nothing
     is started. `askToLeave()` puts the leaving question (`gate`, set by `register`; without one,
     or when nothing is open, it leaves at once). `leave()` starts the prepared hand-over and quits
-    the app; it is refused with `busy` when a run or a queue began since, `not-prepared` without a
+    the app; it is refused with `update-busy` when a run or a queue began since, `not-prepared` without a
     prepared script. `cancelUpdate()` forgets the prepared script.
     """
+
+    tells_problems = True
 
     available = state("QVariantMap", {})
     checking = state(bool, False)
@@ -156,10 +159,10 @@ class Updates(Bridge):
             updates.read_install(self.prefix)
         )
         self.enabled = self._context.settings.update_check
-        self.refused.connect(self._remember)
+        self.refusedProblem.connect(self._remember)
 
-    def _remember(self, name: str, code: str, detail: str) -> None:
-        self.message = {"action": name, "code": code, "detail": detail}
+    def _remember(self, name: str, problem: dict[str, Any]) -> None:
+        self.message = {"action": name, **problem}
 
     def _state_file(self) -> Path:
         return self._context.folders.settings / STATE_FILE
@@ -195,8 +198,8 @@ class Updates(Bridge):
     @action("setEnabled", bool)
     def setEnabled(self, value: bool) -> None:
         """Ask (or not) for newer releases at start-up; saved in the app settings first. A save
-        that fails changes nothing and says `refused`. Switching on asks once; off hides what was
-        found."""
+        that fails changes nothing and says `refusedProblem`. Switching on asks once; off hides
+        what was found."""
         if value == self._context.settings.update_check:
             return
         self._context.write_setting("app", "update_check", value)
@@ -225,7 +228,7 @@ class Updates(Bridge):
             refuse("no-update")
         url = self.available["url"] or f"https://github.com/{updates.REPO}/releases"
         if not open_url(url):  # looked up at call time: tests replace it
-            refuse("os-error", url)
+            refuse("cannot-open", path=url)
 
     @action("update")
     def update(self) -> None:
@@ -234,11 +237,11 @@ class Updates(Bridge):
         goes or the queue holds entries."""
         self.message = {}
         if self._shut or self.launching() or self._hub.has_work():
-            refuse("busy")
+            refuse("update-busy")
         if not self.available:
             refuse("no-update")
         if self._how != "self":
-            refuse("not-self", self._how)
+            refuse("not-self")
         release = updates.Release(
             self.available["version"], self.available["tag"], self.available["url"]
         )
@@ -279,14 +282,14 @@ class Updates(Bridge):
     @action("leave")
     def leave(self) -> None:
         """The user went on: start the prepared hand-over, which waits for this process to end,
-        and quit. Refused `busy` if a run began (or the queue holds entries) since it was
+        and quit. Refused `update-busy` if a run began (or the queue holds entries) since it was
         prepared, `not-prepared` without a script; the script stays for another try."""
         self.message = {}
         script = self._script
         if script is None or self._shut:
             refuse("not-prepared")
         if self._hub.has_work():
-            refuse("busy")
+            refuse("update-busy")
         self.starter(script)
         self._script = None
         self._made = []  # the script runs now
@@ -310,7 +313,7 @@ class Updates(Bridge):
         self.message = {}
         folder = self._context.folders.logs
         if not open_url(QUrl.fromLocalFile(str(folder)).toString()):
-            refuse("os-error", str(folder))
+            refuse("cannot-open", path=str(folder))
 
     @Slot()
     def dismissOutcome(self) -> None:
@@ -336,7 +339,7 @@ class Updates(Bridge):
             return
         if self._hub.has_work():  # a run began while the files were fetched
             self._discard_work()
-            refuse("busy")
+            refuse("update-busy")
         self._script = script
         self.readyToLeave.emit()
 

@@ -17,6 +17,7 @@ from urllib.parse import urlsplit
 
 from nanoapp_core import doctor as core_doctor
 from nanoapp_core import environments
+from nanoapp_core.problems import Problem
 from nanoapp_core import plugins as core_plugins
 from nanoapp_core.settings import plugin_folders
 from PySide6.QtCore import Property, QObject, Signal
@@ -24,7 +25,7 @@ from PySide6.QtCore import Property, QObject, Signal
 from nanoapp import __version__, shortcuts
 from nanoapp._shipped import shipped_plugins
 from nanoapp.bridges import run as run_module
-from nanoapp.bridges.base import Bridge, action, refuse, state
+from nanoapp.bridges.base import Bridge, action, refuse, said, state
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.plugins import Plugins
 
@@ -69,19 +70,41 @@ def _requires(plugin: core_plugins.Plugin) -> tuple[tuple[str, str, str], ...]:
     )
 
 
+# The checks that say why an environment failed, and the `environment` cause each says.
+_ENVIRONMENT_CAUSES = {
+    "env-failed": "build-failed",
+    "env-build-timeout": "build-timeout",
+    "env-lock-outdated": "lock-outdated",
+    "env-lock-missing": "lock-missing",
+    "env-uv-missing": "uv-missing",
+}
+
+
+def _environment_said(check: core_doctor.Check) -> dict[str, Any]:
+    """Why a plugin's environment check failed, said (`{}` for any other check)."""
+    cause = _ENVIRONMENT_CAUSES.get(check.code, "")
+    if not cause:
+        return {}
+    detail = check.details[0] if check.details else ""
+    return said(Problem("environment", {"cause": cause, "detail": detail}))
+
+
 class Doctor(Bridge):
     """Is the computer ready for the app and its plugins.
 
-    `checks`: a list of `{id, state, code, details}` (the core's `Check`), empty until
-    `checkAgain()` has been answered; `busy` is true while a job runs; `appVersion` and `system`
+    `checks`: a list of `{id, state, code, details, problem}` (the core's `Check`; `problem`, said,
+    is why an environment check failed, `{}` for any other), empty until `checkAgain()` has been
+    answered; `busy` is true while a job runs; `appVersion` and `system`
     (`"windows"`, `"linux"` or `"macos"`) are for the screen's header; `message` is the last
-    refusal or failure, `{action, code, detail}` (an empty map: none).
+    refusal or failure, `{action, code, facts, words, short}` (an empty map: none).
 
     Slots: `checkAgain()` (a second call while the checks run does nothing), `copyReport()`,
     which puts the plain-text report of the last answer on the clipboard, returns it and emits
     `done("copyReport", "")`, and `makeShortcuts()`, which makes the icons in a job (refused
-    `zip-install`, `busy`; failed `os-error`; made: `done("makeShortcuts", count)`).
+    `zip-install`, `checks-running`; failed `os-error`; made: `done("makeShortcuts", count)`).
     """
+
+    tells_problems = True
 
     checks = state("QVariantList", [])
     busy = state(bool, False)
@@ -106,10 +129,10 @@ class Doctor(Bridge):
         # The icons: why none can be made here (None: they can be), and making them.
         self.icons_refusal: Callable[[], str | None] = shortcuts.refusal
         self.make_icons: Callable[[], list[Path]] = _make_icons
-        self.refused.connect(self._remember)
+        self.refusedProblem.connect(self._remember)
 
-    def _remember(self, name: str, code: str, detail: str) -> None:
-        self.message = {"action": name, "code": code, "detail": detail}
+    def _remember(self, name: str, problem: dict[str, Any]) -> None:
+        self.message = {"action": name, **problem}
 
     # --- checks ------------------------------------------------------------------
 
@@ -158,7 +181,7 @@ class Doctor(Bridge):
             return
         self.message = {}
         if self.launching():
-            refuse("busy")
+            refuse("checks-running")
         if self.icons_refusal() is not None:
             refuse("zip-install")
         self.busy = True
@@ -181,6 +204,7 @@ class Doctor(Bridge):
                 "state": check.state,
                 "code": check.code,
                 "details": list(check.details),
+                "problem": _environment_said(check),
             }
             for check in checks
         ]
@@ -229,13 +253,16 @@ def _info(
     item: dict[str, Any], manifest: core_plugins.Plugin | None
 ) -> core_doctor.PluginInfo:
     """One plugin of the Plugins bridge's list, as the core's checks read it."""
+    failure = item["envProblem"].get(
+        "facts", {}
+    )  # why its environment failed, if it did
     return core_doctor.PluginInfo(
         name=item["name"],
         label=item["label"],
         systems=tuple(item["systems"]),
         requires=_requires(manifest) if manifest is not None else (),
         env_state=_ENV.get(item["env"], "to-prepare"),
-        env_detail=item["envDetail"],
-        env_cause=item["envCause"],
+        env_detail=failure.get("detail", ""),
+        env_cause=failure.get("cause", ""),
         source_kind=item["sourceKind"],
     )

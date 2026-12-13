@@ -15,10 +15,11 @@ from typing import Any
 
 from nanoapp_core import analyses as core_analyses
 from nanoapp_core.datafolder import RunSummary, is_run
+from nanoapp_core.problems import Problem
 from nanoapp_core.record import read_record
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
-from nanoapp.bridges.base import Bridge, action, one_line, refusal, state
+from nanoapp.bridges.base import Bridge, action, one_line, problem_of, said, state
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.labels import plugin_folders_of
 from nanoapp.bridges.runs.common import (
@@ -41,7 +42,7 @@ from nanoapp.bridges.runs.tidying import Desk, Tidy
 from nanoapp.bridges.runs.wording import _entry_ref
 from nanoapp.bridges.runs.writes import Writes
 from nanoapp.bridges.runs.writing import (
-    _code_of,
+    _read_problem,
     _move_to_trash,
     _write_export,
     _write_list,
@@ -78,6 +79,7 @@ class Runs(Bridge):
     filterChanged = Signal()
     scopeChanged = Signal()
     done = Signal(str, str)  # action, detail
+    tells_problems = True
     # experiment, parameters, sample, and the record's picks: role -> [{channel, settings,
     # atEnd}] ({} for a record without any)
     parametersWanted = Signal(str, "QVariantMap", str, "QVariantMap")
@@ -126,14 +128,12 @@ class Runs(Bridge):
         self._writes = Writes(
             self.launch,
             self.launching,
-            lambda action, code, detail: self.refused.emit(action, code, detail),
+            self._tell,
         )
         self._tidy = Tidy(
             Desk(
                 run_folder=self._run_folder,
-                refuse=lambda action, code, detail: self.refused.emit(
-                    action, code, detail
-                ),
+                refuse=self._tell,
                 done=lambda action, detail: self.done.emit(action, detail),
                 follow_rows=self._follow_rows,
                 drop_rows=self._list.drop,
@@ -189,7 +189,7 @@ class Runs(Bridge):
 
     def _set_scope(self, scope: str) -> None:
         if scope not in SCOPES:
-            self.refused.emit("scope", "invalid", one_line(scope))
+            self._tell("scope", Problem("invalid-value", {"value": one_line(scope)}))
             return
         if scope != self._scope:
             self._scope = scope
@@ -306,10 +306,14 @@ class Runs(Bridge):
         if epoch != self._relabels:
             self._list.rebuild()
 
+    def _tell(self, action: str, problem: Problem) -> None:
+        """Say that `action` did not work: `refusedProblem(action, said)`."""
+        self.refusedProblem.emit(action, said(problem))
+
     def _list_failed(self, error: BaseException) -> None:
         self.loading = False
         self._list.replace([], [], [], {})
-        self.refused.emit("reload", _code_of(error), one_line(error))
+        self._tell("reload", _read_problem(error))
 
     @Slot(str)
     def select(self, folder: str) -> None:
@@ -375,7 +379,7 @@ class Runs(Bridge):
         """Read the run in `folder` (table and log) and show it as `opened`."""
         path = self._run_folder(folder)
         if path is None:
-            self.refused.emit("open", "not-found", folder)
+            self._tell("open", Problem("not-found", {"what": "thing"}))
             return
         self._start_open(path)
 
@@ -392,7 +396,7 @@ class Runs(Bridge):
             or path.parent.name.startswith(".")
             or not is_run(path)
         ):
-            self.refused.emit("open", "not-found", folder)
+            self._tell("open", Problem("not-found", {"what": "thing"}))
             return
         self._start_open(path)
 
@@ -418,7 +422,7 @@ class Runs(Bridge):
 
     def _open_failed(self, error: BaseException) -> None:
         self._opened.stop_opening()
-        self.refused.emit("open", _code_of(error), one_line(error))
+        self._tell("open", _read_problem(error))
 
     def _clear_opened(self) -> None:
         self.drop_launches("open")
@@ -452,11 +456,11 @@ class Runs(Bridge):
         going keeps its own (`in-run`)."""
         folder = self._opened.folder
         if folder is None:
-            self.refused.emit("setNotes", "not-found", "")
+            self._tell("setNotes", Problem("not-found", {"what": "thing"}))
             return
         active = self._active()
         if _is_active(folder, active):
-            self.refused.emit("setNotes", "in-run", str(folder))
+            self._tell("setNotes", Problem("in-run"))
             return
         self._writes.launch(
             f"setNotes:{folder}",
@@ -465,9 +469,9 @@ class Runs(Bridge):
             self._writes.told(
                 "setNotes",
                 lambda error: (
-                    "unreadable"
+                    Problem("unreadable")
                     if type(error) is ValueError
-                    else refusal(error, (), "setNotes")[0]
+                    else problem_of(error, (), "setNotes")
                 ),
             ),
             busy=[folder],
@@ -485,13 +489,13 @@ class Runs(Bridge):
         """Write the opened run as ``csv``, ``feather`` or ``png`` into its `exports/` folder."""
         folder = self._opened.folder
         if kind not in EXPORT_KINDS:
-            self.refused.emit("export", "invalid", kind)
+            self._tell("export", Problem("unknown-format"))
             return
         if folder is None:
-            self.refused.emit("export", "not-found", "")
+            self._tell("export", Problem("not-found", {"what": "thing"}))
             return
         if _is_active(folder, self._active()):
-            self.refused.emit("export", "in-run", str(folder))
+            self._tell("export", Problem("in-run"))
             return
         self._writes.launch(
             f"export:{folder}",
@@ -516,10 +520,10 @@ class Runs(Bridge):
         """Write the runs now listed (after the filter) as ``csv`` or ``feather`` into the project folder."""
         project = self._project_folder
         if kind not in LIST_KINDS:
-            self.refused.emit("exportList", "invalid", kind)
+            self._tell("exportList", Problem("unknown-format"))
             return
         if project is None:
-            self.refused.emit("exportList", "not-found", "")
+            self._tell("exportList", Problem("not-found", {"what": "thing"}))
             return
         shown = self._list.shown_summaries()
         rows = [summary.row(relative_to=self._list_base(project)) for summary in shown]
@@ -540,13 +544,13 @@ class Runs(Bridge):
         """Show a run's folder in the file manager (``""``: the opened run's)."""
         path = self._opened.folder if not folder else self._run_folder(folder)
         if path is None:
-            self.refused.emit("show", "not-found", folder)
+            self._tell("show", Problem("not-found", {"what": "thing"}))
             return
         shown = show_folder(path, self._context.data_folder.path)
         if shown is None:
-            self.refused.emit("show", "not-found", folder)
+            self._tell("show", Problem("not-found", {"what": "thing"}))
         elif not shown:
-            self.refused.emit("show", "os-error", str(path))
+            self._tell("show", Problem("cannot-open", {"path": str(path)}))
         else:
             self.done.emit("show", str(path))
 
@@ -556,10 +560,10 @@ class Runs(Bridge):
         a run that is going (`in-run`)."""
         path = self._run_folder(folder)
         if path is None:
-            self.refused.emit("trash", "not-found", folder)
+            self._tell("trash", Problem("not-found", {"what": "thing"}))
             return
         if _is_active(path, self._active()):
-            self.refused.emit("trash", "in-run", folder)
+            self._tell("trash", Problem("in-run"))
             return
         if self._writes.refuse_busy("trash", [path]):
             return
@@ -573,7 +577,7 @@ class Runs(Bridge):
     def _trashed(self, outcome: tuple[Path, str, bool, str]) -> None:
         path, folder, moved, why = outcome
         if not moved:
-            self.refused.emit("trash", "no-trash", why)
+            self._tell("trash", Problem("no-trash", {"reason": why}))
             return
         if self._opened.folder == path:
             self._clear_opened()
@@ -588,7 +592,7 @@ class Runs(Bridge):
         another project needs the open project to offer the experiment (else `not-here`)."""
         path = self._run_place(folder)
         if path is None:
-            self.refused.emit("useParameters", "not-found", folder)
+            self._tell("useParameters", Problem("not-found", {"what": "thing"}))
             return
         user = self._shell.current_user()
         within = user.folder if user is not None else None
@@ -597,23 +601,23 @@ class Runs(Bridge):
             "useParameters",
             lambda: _read_to_use(path, folder, within, trash),
             self._values_read,
-            self._writes.told("useParameters", _code_of),
+            self._writes.told("useParameters", _read_problem),
         )
 
     def _values_read(self, outcome: tuple[Path, str, Any, list[Path] | None]) -> None:
         path, folder, record, inputs = outcome
         if record is None:  # not a run any more
-            self.refused.emit("useParameters", "not-found", folder)
+            self._tell("useParameters", Problem("not-found", {"what": "thing"}))
             return
         if inputs is not None:  # an analysis result: its form, on the runs it read
             self._analysis_wanted(record, inputs)
             return
         ref = _entry_ref(record)
         if ref is None:
-            self.refused.emit("useParameters", "unreadable", folder)
+            self._tell("useParameters", Problem("unreadable"))
             return
         if path.parent != self._project_folder and not self._labels.offered(ref):
-            self.refused.emit("useParameters", "not-here", ref)
+            self._tell("useParameters", Problem("not-here"))
             return
         values = {
             str(item["name"]): item.get("value")
@@ -628,7 +632,7 @@ class Runs(Bridge):
         now) and its parameters; `no-inputs` when one of them is gone or none was recorded."""
         made = read_record(record).made_by
         if not inputs or not (made.get("plugin") and made.get("entry")):
-            self.refused.emit("useParameters", "no-inputs", "")
+            self._tell("useParameters", Problem("no-inputs"))
             return
         values = {
             str(item["name"]): item.get("value")

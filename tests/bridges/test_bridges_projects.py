@@ -81,7 +81,7 @@ def test_awkward_names_become_valid_folders(
 def test_a_blank_path_is_refused(bridges: Set, chosen: Path, path: str) -> None:
     failures = collect(bridges.projects)
     assert bridges.projects.create(path) == ""
-    assert failures == [("empty-name", "")]
+    assert failures == [("empty-name", {})]
 
 
 @pytest.mark.parametrize(
@@ -92,7 +92,7 @@ def test_a_name_with_a_separator_is_refused_not_renamed(
 ) -> None:
     failures = collect(bridges.projects)
     assert bridges.projects.create(name) == ""
-    assert failures == [("separator", name)]
+    assert failures == [("separator", {})]
     assert sorted(p.name for p in chosen.iterdir()) == ["settings.json"]
 
 
@@ -100,7 +100,7 @@ def test_a_part_that_is_a_run_is_invalid(bridges: Set, chosen: Path) -> None:
     make_run(chosen / "r1")
     failures = collect(bridges.projects)
     assert bridges.projects.create("r1") == ""
-    assert [code for code, _ in failures] == ["invalid"]
+    assert [code for code, _ in failures] == ["invalid-value"]
     assert not (chosen / "r1" / "inside").exists()
 
 
@@ -181,7 +181,7 @@ def test_a_stale_count_refuses(bridges: Set, chosen: Path, trashed: list[Path]) 
     make_run(chosen / "a" / "r2")
     failures = collect(bridges.projects)
     assert not bridges.projects.remove("a", 1)
-    assert failures == [("count-changed", "2")]
+    assert failures == [("count-changed", {"count": 2})]
     assert (chosen / "a").is_dir() and trashed == []
 
 
@@ -202,7 +202,7 @@ def test_a_refusing_trash_leaves_everything_in_place(
     assert bridges.shell.chooseProject("a")
     failures = collect(bridges.projects)
     assert not bridges.projects.remove("a", 0)
-    assert failures == [("no-trash", "no trash here")]
+    assert failures == [("no-trash", {"reason": "no trash here"})]
     assert (chosen / "a").is_dir()
     assert bridges.shell.project == "a"
     assert names(bridges) == ["a"]
@@ -243,7 +243,7 @@ def test_a_damaged_run_is_counted_and_blocks_a_removal_that_expects_none(
     failures = collect(bridges.projects)
     assert bridges.projects.runCount("g") == 1
     assert not bridges.projects.remove("g", 0)
-    assert failures == [("count-changed", "1")]
+    assert failures == [("count-changed", {"count": 1})]
     assert trashed == [] and (chosen / "g").is_dir()
 
 
@@ -255,7 +255,7 @@ def test_a_user_folder_that_vanished_is_not_recreated(
     shutil.rmtree(chosen)
     failures = collect(bridges.projects)
     assert bridges.projects.create("x") == ""
-    assert failures == [("not-found", chosen.name)]
+    assert failures == [("not-found", {"what": "folder", "name": chosen.name})]
     assert not chosen.exists()
 
 
@@ -265,7 +265,7 @@ def test_a_name_without_a_letter_or_digit_is_invalid(
 ) -> None:
     failures = collect(bridges.projects)
     assert bridges.projects.create(name) == ""
-    assert [code for code, _ in failures] in (["invalid"], ["separator"])
+    assert [code for code, _ in failures] in (["invalid-value"], ["separator"])
     assert names(bridges) == []
 
 
@@ -275,7 +275,7 @@ def test_create_refuses_a_slash_instead_of_renaming_it_or_making_two_levels(
     failures = collect(bridges.projects)
     assert bridges.projects.create("x/y") == ""
     assert bridges.projects.create("a\\b") == ""
-    assert failures == [("separator", "x/y"), ("separator", "a\\b")]
+    assert failures == [("separator", {}), ("separator", {})]
     assert names(bridges) == [] and not (chosen / "x").exists()
 
 
@@ -285,8 +285,8 @@ def test_create_refuses_what_create_refuses(bridges: Set, chosen: Path) -> None:
     bridges.projects.create("Curves")
     assert bridges.projects.create("curves") == ""
     assert failures == [
-        ("empty-name", ""),
-        ("exists", "curves"),
+        ("empty-name", {}),
+        ("exists", {"name": "curves"}),
     ]
     assert names(bridges) == ["Curves"]
 
@@ -336,7 +336,7 @@ def test_open_folder_opens_a_project_of_the_user_only(
     for bad in ("", "..", "../..", "/", str(tmp_path), "a/../..", "nope", "a\0b"):
         failures.clear()
         assert not bridges.projects.openFolder(bad)
-        assert [code for code, _ in failures] in (["not-found"], ["invalid"])
+        assert [code for code, _ in failures] in (["not-found"], ["invalid-value"])
     assert opened == [chosen / "ab"]
 
 

@@ -34,8 +34,8 @@ class Lab:
     rig: Rig
     bridge: Analyses
     folders: list[Path]
-    finished: list[tuple[str, str, str]]
-    refused: list[tuple[str, str, str]]
+    finished: list[tuple[str, str, dict]]
+    refused: list[tuple[str, str, dict]]
 
     @property
     def user(self) -> Path:
@@ -52,7 +52,7 @@ class Lab:
         support.plugin_of(tmp_path, "ana", blocks)
         self.folders[:] = [tmp_path / "plugins"]
 
-    def wait_finished(self, count: int = 1) -> tuple[str, str, str]:
+    def wait_finished(self, count: int = 1) -> tuple[str, str, dict]:
         until(
             lambda: len(self.finished) >= count, what="the analysis to end", timeout=60
         )
@@ -74,10 +74,14 @@ def lab(rig: Callable[..., Rig], monkeypatch: pytest.MonkeyPatch) -> Any:
         ),
     )
     bridge = Analyses(built.bridges.context, built.bridges.shell)
-    finished: list[tuple[str, str, str]] = []
-    refused: list[tuple[str, str, str]] = []
+    finished: list[tuple[str, str, dict]] = []
+    refused: list[tuple[str, str, dict]] = []
     bridge.finished.connect(lambda *a: finished.append(a))
-    bridge.refused.connect(lambda *a: refused.append(a))
+    bridge.refusedProblem.connect(
+        lambda action, problem: refused.append(
+            (action, problem["code"], problem["facts"])
+        )
+    )
     yield Lab(built, bridge, folders, finished, refused)
     bridge.shutdown()
     bridge.release()
@@ -123,8 +127,14 @@ def test_offer_lists_suggested_first_then_by_name_then_what_does_not_fit(
             "pick": "vg",
         }
     ]
-    assert (items[3]["code"], items[3]["detail"]) == ("few-runs", [2])
-    assert (items[4]["code"], items[4]["detail"]) == ("column", ["p", "W"])
+    assert (items[3]["problem"]["code"], items[3]["problem"]["facts"]) == (
+        "few-runs",
+        {"count": 2},
+    )
+    assert (items[4]["problem"]["code"], items[4]["problem"]["facts"]) == (
+        "column",
+        {"column": "p", "unit": "W"},
+    )
     two = lab.bridge.offer([one, lab.run("r2", experiment=EXPERIMENT)])
     assert [i["name"] for i in two if i["fits"]][-1] == "Pair"
 
@@ -203,10 +213,10 @@ def test_for_runs_of_several_samples_a_sample_field_has_one_value_per_sample(
 def test_the_form_is_refused_when_the_analysis_does_not_fit(lab: Lab) -> None:
     one = lab.run("r1", units={"x": "A"})
     assert lab.bridge.formFor(MEAN, [one]) == {}
-    code, detail = lab.refused[-1][1:]
-    assert code == "not-fit" and "vg" in detail
+    code, facts = lab.refused[-1][1:]
+    assert code == "column" and "vg" in str(facts)
     assert lab.bridge.formFor("nothing:here:at_all", [one]) == {}
-    assert lab.refused[-1][1] == "not-fit"
+    assert lab.refused[-1][1] == "no-plugin"
 
 
 def test_check_says_what_stops_start(lab: Lab, tmp_path: Path) -> None:
@@ -266,7 +276,7 @@ def test_start_runs_the_analysis_and_the_result_is_a_record_in_the_project(
     lab.bridge.start(MEAN, [one, two], {"scale": "2", "length": "3e-6"}, MAPPING)
     assert lab.bridge.running
     folder, state, error = lab.wait_finished()
-    assert (state, error) == ("done", "")
+    assert (state, error) == ("done", {})
     assert Path(folder).parent == lab.rig.project and Path(folder).is_dir()
     assert not lab.bridge.running
     record = read_record(Path(folder))
@@ -298,11 +308,14 @@ def test_a_field_left_empty_is_forgotten_and_not_filled_back(lab: Lab) -> None:
 def test_start_with_a_wrong_field_or_the_wrong_runs_is_refused(lab: Lab) -> None:
     one = lab.run("r1")
     lab.bridge.start(MEAN, [one], {"scale": "-1"}, MAPPING)
-    assert lab.refused[-1] == ("start", "invalid", "scale")
+    assert lab.refused[-1] == ("start", "form-wrong", {})
+    assert list(
+        lab.bridge.check(MEAN, [one], {"scale": "-1"}, MAPPING)["problems"]
+    ) == ["scale"]
     lab.bridge.start(MEAN, [one], {"scale": "1"}, {"vg": "vg"})
-    assert lab.refused[-1] == ("start", "invalid", "column@ids")
+    assert lab.refused[-1] == ("start", "form-wrong", {})
     lab.bridge.start(MEAN, [lab.run("r2", units={"x": "A"})], {}, MAPPING)
-    assert lab.refused[-1][:2] == ("start", "not-fit")
+    assert lab.refused[-1][:2] == ("start", "column")
     assert not lab.bridge.running and not lab.finished
 
 
@@ -350,7 +363,7 @@ def test_a_needed_field_empty_for_one_sample_disables_start_and_names_it(
     other = lab.bridge.check(ref, runs, {"width": {"B": "2e-6"}}, mapping)
     assert list(other["problems"]) == ["width@A"]  # a sample with no text is empty too
     lab.bridge.start(ref, runs, {"width": {"A": "", "B": "2e-6"}}, mapping)
-    assert lab.refused[-1] == ("start", "invalid", "width@A")
+    assert lab.refused[-1] == ("start", "form-wrong", {})
     assert not lab.bridge.running
 
 
@@ -405,7 +418,7 @@ def test_a_stop_once_the_record_exists_but_before_the_run_goes_ends_it_as_stoppe
     until(lambda: lab.finished or lab.refused, 30, "the end")
     assert not lab.refused, lab.refused
     folder, state, error = lab.finished[0]
-    assert state == "stopped" and error == ""
+    assert state == "stopped" and error == {}
     assert read_record(Path(folder)).raw["state"] == "stopped"
     until(lambda: not lab.bridge.running, what="the end")
     lab.bridge.start(MEAN, [one], {}, MAPPING)  # the bridge is free again
@@ -417,7 +430,7 @@ def test_one_analysis_runs_at_a_time_and_stop_ends_it_as_stopped(lab: Lab) -> No
     lab.bridge.start("means:means:slow", [one], {}, {"vg": "vg"})
     assert lab.bridge.running
     lab.bridge.start(MEAN, [one], {}, MAPPING)
-    assert lab.refused[-1] == ("start", "busy", "")
+    assert lab.refused[-1] == ("start", "analysis-running", {})
     # stopped before it is running, the job would end unstarted: wait for its first point
     until(lambda: _first_point(lab), what="the analysis going")
     lab.bridge.stop()

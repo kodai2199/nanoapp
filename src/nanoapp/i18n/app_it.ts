@@ -157,151 +157,11 @@
 <context>
     <name>AnalyseWords</name>
     <message numerus="yes">
-        <source>needs at least %n run(s)</source>
-        <translation>
-            <numerusform>richiede almeno %n&#xa0;misura</numerusform>
-            <numerusform>richiede almeno %n&#xa0;misure</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>takes at most %n run(s)</source>
-        <translation>
-            <numerusform>accetta al massimo %n&#xa0;misura</numerusform>
-            <numerusform>accetta al massimo %n&#xa0;misure</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>needs a column in %1 for “%2”</source>
-        <translation>richiede una colonna in %1 per «%2»</translation>
-    </message>
-    <message>
-        <source>needs a column without unit for “%1”</source>
-        <translation>richiede una colonna senza unità per «%1»</translation>
-    </message>
-    <message>
-        <source>does not fit these runs</source>
-        <translation>non si adatta a queste misure</translation>
-    </message>
-    <message numerus="yes">
         <source>%n more need columns these runs lack</source>
         <translation>
             <numerusform>%n&#xa0;altra richiede colonne che queste misure non hanno</numerusform>
             <numerusform>%n&#xa0;altre richiedono colonne che queste misure non hanno</numerusform>
         </translation>
-    </message>
-    <message>
-        <source>“%1” is still being recorded; analyse it once it has finished.</source>
-        <translation>“%1” è ancora in registrazione: analizzarla a registrazione conclusa.</translation>
-    </message>
-    <message>
-        <source>No run was given to analyse.</source>
-        <translation>Nessuna misura da analizzare.</translation>
-    </message>
-    <message numerus="yes">
-        <source>“%1” needs at least %n run(s).</source>
-        <translation>
-            <numerusform>“%1” richiede almeno %n&#xa0;misura.</numerusform>
-            <numerusform>“%1” richiede almeno %n&#xa0;misure.</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>“%1” takes at most %n run(s).</source>
-        <translation>
-            <numerusform>“%1” accetta al massimo %n&#xa0;misura.</numerusform>
-            <numerusform>“%1” accetta al massimo %n&#xa0;misure.</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>“%1” needs a column in %2 for “%3” in every run.</source>
-        <translation>“%1” richiede una colonna in %2 per “%3” in ogni misura.</translation>
-    </message>
-    <message>
-        <source>“%1” needs a column without unit for “%2” in every run.</source>
-        <translation>“%1” richiede una colonna senza unità per “%2” in ogni misura.</translation>
-    </message>
-    <message>
-        <source>The analysis has no input “%1”; its inputs are: %2.</source>
-        <translation>L’analisi non ha l’ingresso “%1”: gli ingressi sono %2.</translation>
-    </message>
-    <message>
-        <source>No column was chosen for “%1”.</source>
-        <translation>Non è stata scelta nessuna colonna per “%1”.</translation>
-    </message>
-    <message>
-        <source>In “%1” the column “%2” is in %3, but the analysis needs %4.</source>
-        <translation>In “%1” la colonna “%2” è in %3, ma l’analisi richiede %4.</translation>
-    </message>
-    <message>
-        <source>no unit</source>
-        <translation>senza unità</translation>
-    </message>
-    <message>
-        <source>“%1” has no column “%2”.</source>
-        <translation>“%1” non ha la colonna “%2”.</translation>
-    </message>
-    <message>
-        <source>In “%1” the column “%2” holds text, not numbers.</source>
-        <translation>In “%1” la colonna “%2” contiene testo, non numeri.</translation>
-    </message>
-    <message>
-        <source>The column “%1” is not in the table.</source>
-        <translation>La colonna “%1” non è nella tabella.</translation>
-    </message>
-    <message>
-        <source>A run was written by a version of NanoApp that this one cannot read.</source>
-        <translation>Una misura è stata scritta da una versione di NanoApp che questa non sa leggere.</translation>
-    </message>
-    <message>
-        <source>A run could not be read.</source>
-        <translation>Non si è potuta leggere una misura.</translation>
-    </message>
-    <message>
-        <source>The reader</source>
-        <translation>Il lettore</translation>
-    </message>
-    <message>
-        <source>One of the runs is not there any more.</source>
-        <translation>Una delle misure non c’è più.</translation>
-    </message>
-    <message>
-        <source>“%1” is not there any more.</source>
-        <translation>“%1” non c’è più.</translation>
-    </message>
-    <message>
-        <source>This analysis does not fit these runs.</source>
-        <translation>Questa analisi non si adatta a queste misure.</translation>
-    </message>
-    <message>
-        <source>A field of the form is not right.</source>
-        <translation>Un campo del modulo non è corretto.</translation>
-    </message>
-    <message>
-        <source>An analysis is running: wait for it to end.</source>
-        <translation>Un’analisi è in corso: attendere che finisca.</translation>
-    </message>
-    <message>
-        <source>The analysis could not start.</source>
-        <translation>L’analisi non è potuta partire.</translation>
-    </message>
-    <message>
-        <source>The analysis was stopped before it began.</source>
-        <translation>L’analisi è stata fermata prima di iniziare.</translation>
-    </message>
-    <message>
-        <source>The project folder cannot be written to.</source>
-        <translation>Non si può scrivere nella cartella del progetto.</translation>
-    </message>
-    <message>
-        <source>The system said: %1</source>
-        <translation>Il sistema ha risposto: %1</translation>
-    </message>
-    <message>
-        <source>The system refused.</source>
-        <translation>Il sistema ha rifiutato.</translation>
-    </message>
-    <message>
-        <source>Something went wrong inside NanoApp.</source>
-        <translation>Qualcosa è andato storto dentro NanoApp.</translation>
     </message>
     <message>
         <source>The analysis failed.</source>
@@ -310,14 +170,6 @@
     <message>
         <source>The plugin</source>
         <translation>Il plugin</translation>
-    </message>
-    <message>
-        <source>choose a column</source>
-        <translation>scegliere una colonna</translation>
-    </message>
-    <message>
-        <source>not a column of these runs</source>
-        <translation>non è una colonna di queste misure</translation>
     </message>
 </context>
 <context>
@@ -2327,48 +2179,8 @@
 <context>
     <name>Messages</name>
     <message>
-        <source>Type a name first.</source>
-        <translation>Scrivere prima un nome.</translation>
-    </message>
-    <message>
-        <source>“%1” already exists here. Choose another name.</source>
-        <translation>“%1” esiste già qui. Scegliere un altro nome.</translation>
-    </message>
-    <message>
-        <source>“%1” is not there any more. It was moved or removed outside NanoApp. The list is up to date now.</source>
-        <translation>“%1” non c’è più. È stato spostato o rimosso fuori da NanoApp. Ora l’elenco è aggiornato.</translation>
-    </message>
-    <message>
-        <source>That is not there any more. It was moved or removed outside NanoApp. The list is up to date now.</source>
-        <translation>Questo elemento non c’è più. È stato spostato o rimosso fuori da NanoApp. Ora l’elenco è aggiornato.</translation>
-    </message>
-    <message>
-        <source>NanoApp may not write there (%1). Choose another folder, or change the folder’s permissions.</source>
-        <translation>NanoApp non può scrivere lì (%1). Scegliere un’altra cartella o cambiare i permessi di quella cartella.</translation>
-    </message>
-    <message>
-        <source>This project is open. Leave it first, then rename it.</source>
-        <translation>Questo progetto è aperto. Uscire prima dal progetto, poi rinominarlo.</translation>
-    </message>
-    <message>
-        <source>A run is writing in this project. Wait for it to end, then rename it.</source>
-        <translation>Una misura sta scrivendo in questo progetto. Attendere che finisca, poi rinominarlo.</translation>
-    </message>
-    <message>
-        <source>A name cannot contain a slash or a backslash.</source>
-        <translation>Un nome non può contenere una barra o una barra rovesciata.</translation>
-    </message>
-    <message>
-        <source>The system reported a problem: %1. Nothing was changed. Try again, or check the folder.</source>
-        <translation>Il sistema ha segnalato un problema: %1. Non è stato modificato nulla. Riprovare o controllare la cartella.</translation>
-    </message>
-    <message>
         <source>The settings file could not be read, so NanoApp started with the default settings. A copy of the file is kept in %1.</source>
         <translation>Non è stato possibile leggere il file delle impostazioni, quindi NanoApp è partito con le impostazioni predefinite. Una copia del file è conservata in %1.</translation>
-    </message>
-    <message>
-        <source>This system has no trash to move it to (%1), so nothing was removed. NanoApp never deletes outright.</source>
-        <translation>Questo sistema non ha un cestino dove spostarlo (%1), quindi non è stato rimosso nulla. NanoApp non elimina mai in modo definitivo.</translation>
     </message>
     <message>
         <source>NanoApp cannot use the data folder. Choose another folder in Settings, or change the folder’s permissions.</source>
@@ -2383,20 +2195,8 @@
         <translation>Progetto: %1</translation>
     </message>
     <message>
-        <source>The number of runs changed while you were deciding (now %1). Nothing was removed; look again and confirm once more.</source>
-        <translation>Il numero di misure è cambiato mentre si decideva (ora %1). Non è stato rimosso nulla: controllare di nuovo e confermare ancora.</translation>
-    </message>
-    <message>
-        <source>“%1” cannot be used here. A name needs at least one letter or digit, and a folder must be given with its full path.</source>
-        <translation>“%1” non può essere usato qui. Un nome richiede almeno una lettera o una cifra e una cartella va indicata con il percorso completo.</translation>
-    </message>
-    <message>
-        <source>Something went wrong: %1</source>
-        <translation>Si è verificato un errore: %1</translation>
-    </message>
-    <message>
-        <source>Something went wrong. Nothing was changed.</source>
-        <translation>Si è verificato un errore. Non è stato modificato nulla.</translation>
+        <source>Could not %1: %2</source>
+        <translation>Non è stato possibile %1: %2</translation>
     </message>
 </context>
 <context>
@@ -4462,240 +4262,8 @@
         <translation>Pronto</translation>
     </message>
     <message>
-        <source>“%1”</source>
-        <translation>“%1”</translation>
-    </message>
-    <message>
-        <source>The plugin “%1” is not installed (the nearest is “%2”). Suggestions left out: %3, in %4.</source>
-        <translation>Il plugin “%1” non è installato (il più simile è “%2”). Suggerimenti tralasciati: %3, in %4.</translation>
-    </message>
-    <message>
-        <source>The plugin “%1” is not installed. Suggestions left out: %2, in %3.</source>
-        <translation>Il plugin “%1” non è installato. Suggerimenti tralasciati: %2, in %3.</translation>
-    </message>
-    <message>
-        <source>The plugin “%1” has no analysis “%2” (the nearest is “%3”). Suggestion left out: %4, in %5.</source>
-        <translation>Il plugin “%1” non ha l’analisi “%2” (la più simile è “%3”). Suggerimento tralasciato: %4, in %5.</translation>
-    </message>
-    <message>
-        <source>The plugin “%1” has no analysis “%2”. Suggestion left out: %3, in %4.</source>
-        <translation>Il plugin “%1” non ha l’analisi “%2”. Suggerimento tralasciato: %3, in %4.</translation>
-    </message>
-    <message>
         <source>%1 says: “%2”</source>
         <translation>%1 riporta: “%2”</translation>
-    </message>
-    <message>
-        <source>(exit code %1)</source>
-        <translation>(codice di uscita %1)</translation>
-    </message>
-    <message>
-        <source>Its manifest cannot be read.</source>
-        <translation>Il manifesto non si può leggere.</translation>
-    </message>
-    <message>
-        <source>The manifest reader</source>
-        <translation>Il lettore del manifesto</translation>
-    </message>
-    <message>
-        <source>%1 is not in the generated part of its manifest. Run “python -m nanoapp_sdk sync” in %2.</source>
-        <translation>%1 non è nella parte generata del manifesto. Eseguire “python -m nanoapp_sdk sync” in %2.</translation>
-    </message>
-    <message>
-        <source>%1 is already provided by %2; this folder is ignored.</source>
-        <translation>%1 è già fornito da %2: questa cartella viene ignorata.</translation>
-    </message>
-    <message>
-        <source>%1 is not made for %2; it is made for %3.</source>
-        <translation>%1 non è fatto per %2, ma per %3.</translation>
-    </message>
-    <message>
-        <source>no system</source>
-        <translation>nessun sistema</translation>
-    </message>
-    <message>
-        <source>The system</source>
-        <translation>Il sistema</translation>
-    </message>
-    <message>
-        <source>The plugin’s environment was built with an older SDK (it speaks protocol %1, this app speaks %2). Prepare the plugin again to rebuild it.</source>
-        <translation>L’ambiente del plugin è stato costruito con un SDK più vecchio (parla il protocollo %1, quest’app il %2). Il plugin va preparato di nuovo per ricostruirlo.</translation>
-    </message>
-    <message>
-        <source>The reader</source>
-        <translation>Il lettore</translation>
-    </message>
-    <message>
-        <source>The manifest of “%1” no longer matches its code (differs in: %2). Run “python -m nanoapp_sdk sync” in %3.</source>
-        <translation>Il manifesto di “%1” non corrisponde più al suo codice (differisce in: %2). Va eseguito “python -m nanoapp_sdk sync” in %3.</translation>
-    </message>
-    <message>
-        <source>Its last line: “%1”</source>
-        <translation>Ultima riga: “%1”</translation>
-    </message>
-    <message>
-        <source>Nothing answered within %1 s.</source>
-        <translation>Nessuna risposta entro %1 s.</translation>
-    </message>
-    <message>
-        <source>It did not answer its check within %1 s.</source>
-        <translation>Non ha risposto al controllo entro %1 s.</translation>
-    </message>
-    <message>
-        <source>Its check failed.</source>
-        <translation>Il controllo non è riuscito.</translation>
-    </message>
-    <message>
-        <source>The instruments are being closed.</source>
-        <translation>Gli strumenti si stanno chiudendo.</translation>
-    </message>
-    <message>
-        <source>The search was cancelled.</source>
-        <translation>La ricerca è stata annullata.</translation>
-    </message>
-    <message>
-        <source>An unexpected error (%1).</source>
-        <translation>Errore imprevisto (%1).</translation>
-    </message>
-    <message>
-        <source>The app</source>
-        <translation>L’app</translation>
-    </message>
-    <message>
-        <source>The plugin “%1” is not declared for %2; it may not work here.</source>
-        <translation>Il plugin “%1” non è dichiarato per %2: qui potrebbe non funzionare.</translation>
-    </message>
-    <message>
-        <source>The plugin “%1” cannot be used; Settings, Plugins says why.</source>
-        <translation>Il plugin “%1” non si può usare: Impostazioni, Plugin ne spiega il motivo.</translation>
-    </message>
-    <message>
-        <source>There is no plugin named “%1”. Plugins found: %2.</source>
-        <translation>Non esiste nessun plugin chiamato “%1”. Plugin trovati: %2.</translation>
-    </message>
-    <message>
-        <source>none</source>
-        <translation>nessuno</translation>
-    </message>
-    <message>
-        <source>The plugin “%1” has several %2 entries; name one as “%1:module:object”. They are: %3.</source>
-        <translation>Il plugin “%1” ha più voci di tipo %2: indicarne una come “%1:modulo:oggetto”. Sono: %3.</translation>
-    </message>
-    <message>
-        <source>Manifest cannot be read</source>
-        <translation>Manifesto illeggibile</translation>
-    </message>
-    <message>
-        <source>Manifest not synced</source>
-        <translation>Manifesto non sincronizzato</translation>
-    </message>
-    <message>
-        <source>Duplicate plugin</source>
-        <translation>Plugin duplicato</translation>
-    </message>
-    <message>
-        <source>Not started</source>
-        <translation>Non avviato</translation>
-    </message>
-    <message>
-        <source>Environment has an old SDK</source>
-        <translation>SDK dell’ambiente vecchio</translation>
-    </message>
-    <message>
-        <source>Manifest out of date</source>
-        <translation>Manifesto non aggiornato</translation>
-    </message>
-    <message>
-        <source>No answer in time</source>
-        <translation>Nessuna risposta in tempo</translation>
-    </message>
-    <message>
-        <source>No answer to its check</source>
-        <translation>Nessuna risposta al controllo</translation>
-    </message>
-    <message>
-        <source>Its check failed</source>
-        <translation>Controllo non riuscito</translation>
-    </message>
-    <message>
-        <source>Being closed</source>
-        <translation>In chiusura</translation>
-    </message>
-    <message>
-        <source>Cancelled</source>
-        <translation>Annullata</translation>
-    </message>
-    <message>
-        <source>Unexpected error</source>
-        <translation>Errore imprevisto</translation>
-    </message>
-    <message>
-        <source>Not declared for %1</source>
-        <translation>Non dichiarato per %1</translation>
-    </message>
-    <message>
-        <source>Plugin not usable</source>
-        <translation>Plugin non utilizzabile</translation>
-    </message>
-    <message>
-        <source>Plugin “%1” is missing</source>
-        <translation>Plugin “%1” assente</translation>
-    </message>
-    <message>
-        <source>No %1 entry</source>
-        <translation>Nessuna voce di tipo %1</translation>
-    </message>
-    <message>
-        <source>Several %1 entries</source>
-        <translation>Più voci di tipo %1</translation>
-    </message>
-    <message>
-        <source>uv is not installed</source>
-        <translation>uv non è installato</translation>
-    </message>
-    <message>
-        <source>Lock file out of date</source>
-        <translation>File di blocco non aggiornato</translation>
-    </message>
-    <message>
-        <source>No lock file</source>
-        <translation>Manca il file di blocco</translation>
-    </message>
-    <message>
-        <source>Build took too long</source>
-        <translation>Costruzione troppo lunga</translation>
-    </message>
-    <message>
-        <source>Environment not built</source>
-        <translation>Ambiente non costruito</translation>
-    </message>
-    <message>
-        <source>driver</source>
-        <translation>driver</translation>
-    </message>
-    <message>
-        <source>analysis</source>
-        <translation>analisi</translation>
-    </message>
-    <message>
-        <source>experiment</source>
-        <translation>esperimento</translation>
-    </message>
-    <message>
-        <source>uv is not installed, and NanoApp needs it to prepare a plugin.</source>
-        <translation>uv non è installato, e NanoApp ne ha bisogno per preparare un plugin.</translation>
-    </message>
-    <message>
-        <source>Its lock file is out of date. Run “uv lock” in its folder, then prepare it again.</source>
-        <translation>Il file di blocco non è aggiornato. Eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo.</translation>
-    </message>
-    <message>
-        <source>It has no lock file. Run “uv lock” in its folder, then prepare it again.</source>
-        <translation>Manca il file di blocco. Eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo.</translation>
-    </message>
-    <message>
-        <source>Building its environment took too long and was stopped.</source>
-        <translation>La costruzione dell’ambiente è durata troppo ed è stata interrotta.</translation>
     </message>
     <message>
         <source>Show folder</source>
@@ -4773,86 +4341,6 @@
         <translation>Alcuni plugin non si sono potuti preparare. Il perché è nelle loro righe.</translation>
     </message>
     <message>
-        <source>That folder holds no NanoApp plugin: its pyproject.toml has no [tool.nanoapp] table.</source>
-        <translation>Quella cartella non contiene un plugin di NanoApp: il suo pyproject.toml non ha la tabella [tool.nanoapp].</translation>
-    </message>
-    <message>
-        <source>That plugin is in the list already.</source>
-        <translation>Quel plugin è già nell’elenco.</translation>
-    </message>
-    <message>
-        <source>That plugin is not in the list any more. Look for it again.</source>
-        <translation>Quel plugin non è più nell’elenco. Cercarlo di nuovo.</translation>
-    </message>
-    <message>
-        <source>Git is not installed. Install it (the Doctor page says how), then try again.</source>
-        <translation>Git non è installato. Installarlo (la pagina Diagnostica spiega come), poi riprovare.</translation>
-    </message>
-    <message>
-        <source>Git could not do it: %1</source>
-        <translation>Git non ci è riuscito: %1</translation>
-    </message>
-    <message>
-        <source>This plugin did not come from Git, so it has nothing to update.</source>
-        <translation>Questo plugin non viene da Git, quindi non c’è nulla da aggiornare.</translation>
-    </message>
-    <message>
-        <source>This plugin was not added from a folder, so it cannot be forgotten.</source>
-        <translation>Questo plugin non è stato aggiunto da una cartella, quindi non si può dimenticare.</translation>
-    </message>
-    <message>
-        <source>Its folder could not be moved to the trash, so it stays: %1</source>
-        <translation>Non si è potuta spostare la sua cartella nel cestino, quindi resta: %1</translation>
-    </message>
-    <message>
-        <source>A plugin that comes with NanoApp cannot be removed. Hide it instead.</source>
-        <translation>Un plugin incluso in NanoApp non si può rimuovere. Nasconderlo.</translation>
-    </message>
-    <message>
-        <source>uv is not installed, and NanoApp needs it to prepare a plugin. The Doctor page says how to install it.</source>
-        <translation>uv non è installato e NanoApp ne ha bisogno per preparare un plugin. La pagina Diagnostica spiega come installarlo.</translation>
-    </message>
-    <message>
-        <source>The plugin’s lock file is out of date. Ask its author for a new one, or run “uv lock” in its folder, then prepare it again.</source>
-        <translation>Il file di blocco del plugin non è aggiornato. Chiederne uno nuovo al suo autore, oppure eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo.</translation>
-    </message>
-    <message>
-        <source>The plugin has no lock file. Ask its author for one, or run “uv lock” in its folder, then prepare it again.</source>
-        <translation>Il plugin non ha un file di blocco. Chiederlo al suo autore, oppure eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo.</translation>
-    </message>
-    <message>
-        <source>Preparing was stopped.</source>
-        <translation>La preparazione è stata interrotta.</translation>
-    </message>
-    <message>
-        <source>Something else is still being done. Try again when it ends.</source>
-        <translation>Si sta ancora facendo altro. Riprovare quando finisce.</translation>
-    </message>
-    <message>
-        <source>A run or the queue is using this plugin. Try again when it ends.</source>
-        <translation>Una misura o la coda sta usando questo plugin. Riprovare quando finisce.</translation>
-    </message>
-    <message>
-        <source>Type an address first.</source>
-        <translation>Scrivere prima un indirizzo.</translation>
-    </message>
-    <message>
-        <source>That address or folder cannot be used.</source>
-        <translation>Quell’indirizzo o quella cartella non si può usare.</translation>
-    </message>
-    <message>
-        <source>NanoApp cannot write in its settings folder: %1</source>
-        <translation>NanoApp non può scrivere nella sua cartella delle impostazioni: %1</translation>
-    </message>
-    <message>
-        <source>The system refused: %1</source>
-        <translation>Il sistema ha rifiutato: %1</translation>
-    </message>
-    <message>
-        <source>Something went wrong: %1</source>
-        <translation>Qualcosa è andato storto: %1</translation>
-    </message>
-    <message>
         <source>Fine</source>
         <translation>Va bene</translation>
     </message>
@@ -4901,10 +4389,6 @@
         <translation>Il suo ambiente non è ancora preparato. Aprire la pagina Plugin e prepararlo.</translation>
     </message>
     <message>
-        <source>Its environment could not be built.</source>
-        <translation>Non si è potuto costruire il suo ambiente.</translation>
-    </message>
-    <message>
         <source>Not generated</source>
         <translation>Non generato</translation>
     </message>
@@ -4915,110 +4399,6 @@
     <message>
         <source>Cannot be used</source>
         <translation>Non utilizzabile</translation>
-    </message>
-    <message>
-        <source>Some texts are in %1, a language the app does not have (it has %2). Those texts are never shown.</source>
-        <translation>Alcuni testi sono in %1, una lingua che l’app non ha (ha %2). Quei testi non vengono mai mostrati.</translation>
-    </message>
-    <message>
-        <source>Some texts are in %1, languages the app does not have (it has %2). Those texts are never shown.</source>
-        <translation>Alcuni testi sono in %1, lingue che l’app non ha (ha %2). Quei testi non vengono mai mostrati.</translation>
-    </message>
-    <message>
-        <source>The plugin’s process was ended before it started.</source>
-        <translation>Il processo del plugin è stato terminato prima di partire.</translation>
-    </message>
-    <message>
-        <source>The plugin’s process could not be started.</source>
-        <translation>Il processo del plugin non si è potuto avviare.</translation>
-    </message>
-    <message>
-        <source>The plugin’s process ended before it was ready%1.</source>
-        <translation>Il processo del plugin è terminato prima di essere pronto%1.</translation>
-    </message>
-    <message>
-        <source>The process</source>
-        <translation>Il processo</translation>
-    </message>
-    <message>
-        <source>The plugin’s process did not answer within %1 s of starting and was stopped.</source>
-        <translation>Il processo del plugin non ha risposto entro %1 s dall’avvio ed è stato fermato.</translation>
-    </message>
-    <message>
-        <source>The plugin’s process did not start within %1 s.</source>
-        <translation>Il processo del plugin non è partito entro %1 s.</translation>
-    </message>
-    <message>
-        <source>The first message of the plugin’s process could not be read.</source>
-        <translation>Il primo messaggio del processo del plugin non si è potuto leggere.</translation>
-    </message>
-    <message>
-        <source>The plugin’s process is not running%1.</source>
-        <translation>Il processo del plugin non è in esecuzione%1.</translation>
-    </message>
-    <message>
-        <source>The plugin’s process did not answer “%1” within %2 s.</source>
-        <translation>Il processo del plugin non ha risposto a “%1” entro %2 s.</translation>
-    </message>
-    <message>
-        <source>The plugin’s process said nothing for %1 s while it was asked “%2”.</source>
-        <translation>Il processo del plugin non ha detto nulla per %1 s mentre gli si chiedeva “%2”.</translation>
-    </message>
-    <message>
-        <source>The plugin’s process ended while it was asked “%1”%2.</source>
-        <translation>Il processo del plugin è terminato mentre gli si chiedeva “%1”%2.</translation>
-    </message>
-    <message>
-        <source>The plugin’s process ended%1.</source>
-        <translation>Il processo del plugin è terminato%1.</translation>
-    </message>
-    <message>
-        <source>The plugin</source>
-        <translation>Il plugin</translation>
-    </message>
-    <message>
-        <source>The plugin says: “%1”</source>
-        <translation>Il plugin riporta: “%1”</translation>
-    </message>
-    <message>
-        <source>The plugin “%1” has no %2 entry “%3”. Its entries: %4.</source>
-        <translation>Il plugin “%1” non ha voci di tipo %2 “%3”. Voci presenti: %4.</translation>
-    </message>
-    <message>
-        <source>The plugin “%1” has no %2 entry. Its entries: %3.</source>
-        <translation>Il plugin “%1” non ha voci di tipo %2. Voci presenti: %3.</translation>
-    </message>
-    <message>
-        <source>Process could not start</source>
-        <translation>Processo non avviabile</translation>
-    </message>
-    <message>
-        <source>Process ended</source>
-        <translation>Processo terminato</translation>
-    </message>
-    <message>
-        <source>Process did not start</source>
-        <translation>Processo non partito</translation>
-    </message>
-    <message>
-        <source>Process not understood</source>
-        <translation>Processo non compreso</translation>
-    </message>
-    <message>
-        <source>Process not running</source>
-        <translation>Processo non attivo</translation>
-    </message>
-    <message>
-        <source>The plugin’s manifest cannot be read.</source>
-        <translation>Il manifesto del plugin non si può leggere.</translation>
-    </message>
-    <message>
-        <source>The plugin’s environment could not be built.</source>
-        <translation>Non si è potuto costruire l’ambiente del plugin.</translation>
-    </message>
-    <message>
-        <source>Building the plugin’s environment took too long and was stopped.</source>
-        <translation>La costruzione dell’ambiente del plugin è durata troppo ed è stata interrotta.</translation>
     </message>
     <message>
         <source>Its environment cannot be told from here.</source>
@@ -5079,38 +4459,6 @@
     <message>
         <source>The report is copied.</source>
         <translation>Il resoconto è stato copiato.</translation>
-    </message>
-    <message>
-        <source>This copy of NanoApp runs from where you unpacked it, so it makes no icons. Start it from there.</source>
-        <translation>Questa copia di NanoApp parte da dove è stata estratta, quindi non crea icone. Avviarla da lì.</translation>
-    </message>
-    <message>
-        <source>The checks are still running. Try again when they end.</source>
-        <translation>I controlli sono ancora in corso. Riprovare quando finiscono.</translation>
-    </message>
-    <message>
-        <source>The icons could not be made: %1</source>
-        <translation>Non si sono potute creare le icone: %1</translation>
-    </message>
-    <message>
-        <source>A run or the queue is going. Update when it ends.</source>
-        <translation>Una misura o la coda è in corso. Aggiornare quando finisce.</translation>
-    </message>
-    <message>
-        <source>There is no new version to update to.</source>
-        <translation>Non c’è una nuova versione a cui aggiornare.</translation>
-    </message>
-    <message>
-        <source>NanoApp cannot update itself here. Use the command or the page shown.</source>
-        <translation>NanoApp qui non può aggiornarsi da solo. Usare il comando o la pagina indicati.</translation>
-    </message>
-    <message>
-        <source>No update was ready to start. Try Update again.</source>
-        <translation>Nessun aggiornamento era pronto a partire. Riprovare ad aggiornare.</translation>
-    </message>
-    <message>
-        <source>NanoApp could not get what it needs to update safely: %1</source>
-        <translation>NanoApp non ha potuto ottenere ciò che serve per aggiornarsi in sicurezza: %1</translation>
     </message>
 </context>
 <context>
@@ -5272,38 +4620,6 @@
     <message>
         <source>The update to %1 failed: %2.</source>
         <translation>L’aggiornamento alla %1 non è riuscito: %2.</translation>
-    </message>
-    <message>
-        <source>Not now: an update is being prepared, or a run or a queue is going. Try again when it is done.</source>
-        <translation>Non ora: un aggiornamento è in preparazione, oppure una misura o una coda è in corso. Riprovare quando ha finito.</translation>
-    </message>
-    <message>
-        <source>There is no update to install.</source>
-        <translation>Non c’è nessun aggiornamento da installare.</translation>
-    </message>
-    <message>
-        <source>This install is updated another way. Use the page or the command shown.</source>
-        <translation>Questa installazione si aggiorna in un altro modo. Usare la pagina o il comando indicato.</translation>
-    </message>
-    <message>
-        <source>No update was ready to start. Press Update again.</source>
-        <translation>Nessun aggiornamento era pronto. Premere di nuovo Aggiorna.</translation>
-    </message>
-    <message>
-        <source>This version is not a release, so an update could not be undone. Nothing was changed.</source>
-        <translation>Questa versione non è una release, quindi un aggiornamento non si potrebbe annullare. Non è stato cambiato nulla.</translation>
-    </message>
-    <message>
-        <source>The list of parts of the release could not be fetched. Nothing was changed; check the connection and try again.</source>
-        <translation>L’elenco delle parti della release non è stato scaricato. Non è stato cambiato nulla; controllare la connessione e riprovare.</translation>
-    </message>
-    <message>
-        <source>The choice could not be saved: %1. The line stays.</source>
-        <translation>La scelta non può essere salvata: %1. L’avviso resta.</translation>
-    </message>
-    <message>
-        <source>Something went wrong: %1. Nothing was changed.</source>
-        <translation>Qualcosa è andato storto: %1. Non è stato cambiato nulla.</translation>
     </message>
     <message>
         <source>Close</source>

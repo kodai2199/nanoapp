@@ -59,12 +59,12 @@ ApplicationWindow {
     readonly property string guidePage: Navigator.guidePage
 
     // Where a failure shows: the sheet that asked, else the screen.
-    function fail(code, detail, own) {
-        const sentence = Messages.text(code, detail)
+    function fail(problem, own) {
+        const sentence = Messages.said(problem)
         if (!overlays.showError(own, sentence))
             win.message = sentence
         // What names gone: show the lists now.
-        if (code === "not-found")
+        if (problem.code === "not-found")
             win.readAgain()
     }
 

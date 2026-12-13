@@ -47,9 +47,9 @@ ColumnLayout {
 
     AppMessage {
         objectName: "updatesMessage"
-        visible: (Updates.message.code ?? "") !== ""
+        visible: Messages.has(Updates.message)
         tone: "error"
-        text: SettingsWords.updateMessage(Updates.message)
+        text: Messages.said(Updates.message)
         Layout.fillWidth: true
     }
 

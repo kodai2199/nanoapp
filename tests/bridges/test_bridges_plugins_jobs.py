@@ -103,7 +103,8 @@ def test_a_clone_that_fails_leaves_nothing_and_says_why(
     ps.plugins.addGit(remote.url, "no-such-tag")
     ps.settle()
     assert [code for code, _ in ps.seen] == ["git-failed"]
-    assert ps.plugins.message["code"] == "git-failed" and ps.plugins.message["detail"]
+    assert ps.plugins.message["code"] == "git-failed"
+    assert ps.plugins.message["facts"]["detail"]
     assert ps.plugins.message["action"] == "addGit"
     assert ps.names() == [] and ps.done == []
     assert leftovers(ps.settings) == [] and sources.read(ps.settings) == []
@@ -119,7 +120,7 @@ def test_git_that_is_not_installed_is_named(
     ps.plugins.git = str(tmp_path / "no-such-git")
     ps.plugins.addGit("https://example.org/x.git", "")
     ps.settle()
-    assert ps.seen == [("git-missing", ps.seen[0][1])] and ps.seen[0][1]
+    assert [code for code, _ in ps.seen] == ["git-missing"] and ps.seen[0][1]["detail"]
     assert ps.plugins.busy is False and leftovers(ps.settings) == []
 
 
@@ -127,7 +128,10 @@ def test_an_empty_address_is_invalid_and_starts_nothing(
     plugins_set: PluginsSet,
 ) -> None:
     plugins_set.plugins.addGit("  ", "")
-    assert plugins_set.seen == [("invalid", "")] and plugins_set.plugins.busy is False
+    assert (
+        plugins_set.seen == [("empty-address", {})]
+        and plugins_set.plugins.busy is False
+    )
 
 
 def test_one_job_at_a_time_and_the_second_is_refused_as_busy(
@@ -143,7 +147,7 @@ def test_one_job_at_a_time_and_the_second_is_refused_as_busy(
         lambda: ps.plugins.addFolder(str(mine)),
     ):
         call()
-        assert ps.seen[-1][0] == "busy"
+        assert ps.seen[-1][0] == "plugins-busy"
     assert len(ps.seen) == 3 and sources.read(ps.settings) == []
     gate.set()
     ps.settle()
@@ -197,11 +201,17 @@ def test_an_update_whose_environment_fails_says_so_and_is_not_done(
     ps.settle()
     assert ("update", path) not in ps.done  # no "Updated." banner over the failure
     assert ps.item("remote-plugin")["version"] == "1.1.0"
-    assert ps.seen == [("lock-outdated", "")]
+    assert [(code, facts["cause"]) for code, facts in ps.seen] == [
+        ("environment", "lock-outdated")
+    ]
     assert ps.plugins.message["action"] == "prepare"
     assert ps.item("remote-plugin")["env"] == "failed"
-    assert ps.item("remote-plugin")["envCause"] == "lock-outdated"
-    assert ps.item("remote-plugin")["envDetail"] == ""
+    failure = ps.item("remote-plugin")["envProblem"]
+    assert (
+        failure["code"] == "environment"
+        and failure["facts"]["cause"] == "lock-outdated"
+    )
+    assert failure["facts"]["detail"] == ""
 
 
 # --- newer tags ----------------------------------------------------------------------------
@@ -284,7 +294,7 @@ def test_a_remote_that_cannot_be_asked_is_said_and_the_others_still_count(
     ps.plugins.checkUpdates()
     ps.settle()
     assert ps.item("two")["updateTo"] == "v1.3" and ps.item("one")["updateTo"] == ""
-    assert ps.seen == [("git-failed", "git ls-remote failed: offline")]
+    assert ps.seen == [("git-failed", {"detail": "git ls-remote failed: offline"})]
     assert ps.plugins.message["action"] == "checkUpdates"
 
 
@@ -340,13 +350,18 @@ def test_a_build_that_fails_says_why_and_can_be_tried_again(
     fake_ensure(monkeypatch, error=problem)
     ps.plugins.prepare(path)
     ps.settle()
-    assert ps.seen == [("build-failed", "error: x")]  # uv's words, not ours
+    assert ps.seen == [
+        (
+            "environment",
+            {"plugin": "alpha", "cause": "build-failed", "detail": "error: x"},
+        )
+    ]  # uv's words, not ours
     assert ps.item("alpha")["env"] == "failed"
-    assert ps.item("alpha")["envCause"] == "build-failed"
-    assert ps.item("alpha")["envDetail"] == "error: x"
+    assert ps.item("alpha")["envProblem"]["facts"]["cause"] == "build-failed"
+    assert ps.item("alpha")["envProblem"]["facts"]["detail"] == "error: x"
     fake_ensure(monkeypatch)  # the lock was written
     ps.plugins.prepare(path)
-    assert ps.item("alpha")["envDetail"] == ""  # the old reason goes at once
+    assert ps.item("alpha")["envProblem"] == {}  # the old reason goes at once
     ps.settle()
     assert ps.item("alpha")["env"] == "ready" and ps.plugins.message == {}
 
@@ -362,9 +377,9 @@ def test_a_plugin_that_cannot_be_read_or_is_not_listed_is_not_prepared(
     ps.plugins.refresh()
     built = fake_ensure(monkeypatch)
     ps.plugins.prepare(ps.item("broken")["path"])
-    assert ps.seen[-1][0] == "unreadable" and ps.seen[-1][1]
+    assert ps.seen[-1][0] == "manifest" and ps.seen[-1][1]["detail"]
     ps.plugins.prepare(str(tmp_path / "nowhere"))
-    assert ps.seen[-1][0] == "not-found"
+    assert ps.seen[-1] == ("not-found", {"what": "plugin"})
     assert built == [] and ps.plugins.busy is False
 
 
@@ -385,7 +400,7 @@ def test_shutdown_stops_a_build_and_leaves_no_thread(
     ps.plugins.release()
     assert no_job_threads()
     ps.plugins.addFolder("/nowhere")  # nothing is done once the app is quitting
-    assert ps.seen[-1][0] == "busy"
+    assert ps.seen[-1][0] == "plugins-busy"
 
 
 @needs_git

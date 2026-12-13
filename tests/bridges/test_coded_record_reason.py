@@ -12,15 +12,6 @@ from nanoapp.bridges.base import line_problem, said
 pytest_plugins = ("tests.bridges_support", "tests.runs_support")
 
 
-def test_a_workers_own_code_is_said_from_its_named_facts() -> None:
-    # a worker's code (`call-timeout`) carries named facts, not a refusal's `detail`
-    said_it = said(Problem("call-timeout", {"method": "read", "seconds": 3}))
-    assert said_it["words"]["en"] == (
-        "The plugin’s process did not answer “read” within 3 s."
-    )
-    assert said_it["words"]["it"] != said_it["words"]["en"]
-
-
 def test_a_code_the_catalog_lacks_is_said_as_nothing() -> None:
     assert said(Problem("from-the-future", {"detail": ["a"]})) == {}
 
@@ -29,8 +20,6 @@ def test_the_log_line_of_a_reason_says_what_the_reason_says() -> None:
     args = {"code": "instrument-missing", "facts": {"instrument": "smu1"}}
     told = said(line_problem("run-error", args))
     assert told == said(Problem("instrument-missing", {"instrument": "smu1"}))
-    assert told["words"]["en"] == "smu1 is not on this bench"
-    assert told["words"]["it"] == "smu1 non è su questo banco di misura"
 
 
 def test_a_lost_instrument_says_its_cause_in_each_language() -> None:

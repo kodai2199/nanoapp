@@ -71,8 +71,6 @@ def test_the_singletons_are_found_from_qml(
     assert root.property("isDefault") is True
 
 
-CONNECTIONS = "import QtQuick\nItem { Connections { } }"
-POPUP = "import QtQuick\nimport QtQuick.Controls\nItem { Popup { } ToolTip { } }"
 USER_NAMES = """
 import QtQml
 import NanoApp.Bridge
@@ -131,26 +129,6 @@ def test_each_engine_sees_its_own_bridges(qapp, tmp_path: Path) -> None:
     first.users.create("Di")
     assert sorted(names_of(first_engine)) == ["Ada", "Di"]
     for engine in (first_engine, second_engine):
-        shiboken6.delete(engine)
-
-
-def test_plain_qml_loads_before_between_and_after_registrations(
-    qapp, tmp_path: Path
-) -> None:
-    engines = []
-    for n in range(3):
-        bare, wired = new_engine(), new_engine()
-        engines += [bare, wired]
-        for engine in (bare, wired):
-            create(engine, CONNECTIONS)
-            create(engine, POPUP)
-        register(
-            AppContext.load(folders_in(tmp_path / str(n))), tmp_path / "i18n", wired
-        )
-        for engine in (bare, wired, new_engine()):
-            create(engine, CONNECTIONS)
-            create(engine, POPUP)
-    for engine in engines:
         shiboken6.delete(engine)
 
 

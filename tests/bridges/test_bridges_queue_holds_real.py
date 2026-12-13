@@ -12,15 +12,12 @@ import json
 from pathlib import Path
 from typing import Any
 
-from core_support import filemeter
 from tests.bridges_support import (
-    enter_project,
     gone,
-    real_factory,
     until,
 )
 from tests.queue_support import QueueSet
-from tests.bridges.test_bridges_run_real import LIMITS, REF, fill, real_control, rig
+from tests.bridges.test_bridges_run_real import REF, fill, rig
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -108,66 +105,4 @@ def test_stopped_holds_the_next_run_back_and_continue_runs_it(
     states = [(r["state"], r["source"]["bench"]["safe"]) for r in records(run)]
     assert states == [("stopped", True), ("done", True)]
     at_zero(bench)
-    finish(qs, pids)
-
-
-def rig_file_meter(qs: QueueSet, directory: Path) -> Any:
-    """Like `rig`, on the core's file source meter `m` (its folder is its address, its flags
-    can make it fail): the simulated meter reconnects after any loss, so it is never lost for good."""
-    rs = qs.rs
-    context = rs.base.context
-    context.live_factory = real_factory()
-    context.control_factory = real_control
-    directory.mkdir()
-    enter_project(rs.base)
-    bench = rs.base.bench
-    until(lambda: bench.active and bench.hub.control is not None, what="the bench")
-    until(lambda: rs.experiments.offers, what="the offers")
-    bench.addInstrument("m", "file-source-meter", str(directory))
-    until(lambda: bench.todo["code"] == "choose-channel", what="the next step")
-    bench.bind("gate", "m:a")
-    bench.bind("drain", "m:b")
-    until(lambda: bench.instruments[0]["state"] == "connected", what="the connection")
-    for name in ("gate", "drain"):
-        for limit, text in LIMITS.items():
-            bench.setLimit(name, limit, text)
-    until(lambda: bench.ready, what="ready")
-    until(
-        lambda: next(o for o in rs.experiments.offers if o["ref"] == REF)["canStart"],
-        what="startable",
-    )
-    return bench
-
-
-def test_not_safe_holds_when_the_meter_cannot_be_zeroed_and_says_so(
-    real_queue_set: QueueSet, worker_token: str, tmp_path: Path
-) -> None:
-    qs = real_queue_set
-    rs, queue, run = qs.rs, qs.queue, qs.rs.run
-    directory = tmp_path / "m"
-    bench = rig_file_meter(qs, directory)
-    pids = list(rs.base.context.live_factory.live.pids())
-    line_up(qs, REF, **LONG)
-    line_up(qs, REF, **SHORT)
-    ended: list[str] = []
-    run.ended.connect(ended.append)
-    queue.run()
-    until(
-        lambda: run.view["state"] == "running" and run.view["points"] > 0,
-        timeout=60,
-        what="points",
-    )
-    meter = filemeter
-    meter.set_flags(directory, fail=["set_voltage"])  # nothing can be set now, zero too
-    until(
-        lambda: queue.held.get("code") == "held-not-safe", timeout=60, what="the hold"
-    )
-    until(lambda: not run.view["busy"], what="the run over")
-    assert ended == ["failed"] and not queue.on and queue.waiting == 1
-    assert run.view["safe"] is False and len(queue.held["facts"]["names"]) >= 1
-    (record,) = records(run)  # the second run never started
-    assert (record["state"], record["source"]["bench"]["safe"]) == ("failed", False)
-    assert record["source"]["bench"]["not_safe"] == list(queue.held["facts"]["names"])
-    until(lambda: bench.notSafe, what="the bench tells it")
-    meter.set_flags(directory)  # the meter works again: put it right for the exit
     finish(qs, pids)

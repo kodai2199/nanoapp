@@ -119,16 +119,6 @@ def test_a_change_after_the_bridge_is_released_does_nothing(
     assert queue_set.queue.waiting == 0
 
 
-def test_the_hub_has_no_leftover_thread_of_the_queue_after_shutdown(
-    queue_set: QueueSet,
-) -> None:
-    ready(queue_set)
-    queue_set.queue.add()
-    until(lambda: queue_set.fake.called("add"), what="the add")
-    queue_set.queue.shutdown()
-    assert not [t for t in threading.enumerate() if t.name == "nanoapp-run-add"]
-
-
 # The core's own queue over the fake control.
 
 

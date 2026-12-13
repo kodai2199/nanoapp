@@ -107,8 +107,7 @@ def test_the_app_closing_leaves_the_run_bridge_inert(
     open_project(run_set)
     run_set.run.shutdown()
     bridges = SimpleNamespace(
-        updates=None,
-        doctor=None,
+        health=None,
         plugins=None,
         bench=run_set.bench,
         runs=run_set.runs,

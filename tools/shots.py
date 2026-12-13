@@ -47,8 +47,8 @@ class AppView:
     ready: str = (
         "opened"  # the property of the dialog that must be true before the picture
     )
-    update: str = ""  # a state of the Updates bridge (`_UPDATES`): the line, the note
-    # The Settings page shown ("plugins", "doctor" or "updates"): the Plugins, Doctor and Updates
+    update: str = ""  # a state of the Health bridge (`_UPDATES`): the line, the note
+    # The Settings page shown ("plugins" or "health"): the Plugins and Health
     # bridges then answer from fakes (see `_fake_settings`): no network, no real plugin.
     settings: str = ""
     # Stay on the screen of users the app opens on; else the last user is chosen first, so the steps
@@ -118,18 +118,12 @@ VIEWS: dict[str, AppView] = {
         height=800,
         settings="plugins",
     ),
-    "settings-doctor": AppView(
+    "settings-health": AppView(
         "full",
-        ("ctrl+,", "section:doctor"),
+        ("ctrl+,", "section:health"),
         "settingsSheet",
-        height=860,
-        settings="doctor",
-    ),
-    "settings-updates": AppView(
-        "full",
-        ("ctrl+,", "section:updates"),
-        "settingsSheet",
-        settings="updates",
+        height=1700,
+        settings="health",
     ),
     "warning": AppView("warning"),
     "bench": AppView("full", ("enter",), bench="ready"),
@@ -258,7 +252,7 @@ VIEWS: dict[str, AppView] = {
 }
 
 
-# What the Updates bridge holds in a view (`AppView.update`): the release found, how the install
+# What the Health bridge holds in a view (`AppView.update`): the release found, how the install
 # updates, the note of the last hand-over.
 _UPDATES: dict[str, dict[str, Any]] = {
     "available": {"found": True},
@@ -302,7 +296,7 @@ def _install_as(state: str) -> Callable[[], None]:
 
 
 def _show_update(bridge: Any, state: str, work: Path) -> None:
-    """Put the Updates bridge in `state`, with nothing outside it: no network, no hand-over."""
+    """Put the Health bridge in `state`, with nothing outside it: no network, no hand-over."""
     from nanoapp_core import updates as core_updates
 
     want = _UPDATES[state]
@@ -922,7 +916,7 @@ def _draw_steps(
             undo_install()
     running_bench.append(running.bridges.bench)
     if view.update:
-        _show_update(running.bridges.updates, view.update, work)
+        _show_update(running.bridges.health, view.update, work)
     if view.settings:
         _fake_settings(running.bridges, work)
     undo_runs = runs_fake.install(view.runs) if view.runs else None
@@ -980,9 +974,9 @@ def _draw_steps(
                         ),
                         f"the focus did not reach the {view.section}",
                     )
-        if view.settings == "doctor":
+        if view.settings == "health":
             _wait(
-                lambda: bool(running.bridges.doctor.checks),
+                lambda: bool(running.bridges.health.checks),
                 "the doctor's checks did not come",
             )
         if view.dialog:
@@ -1113,22 +1107,21 @@ def _fake_settings(bridges: Any, work: Path) -> None:
     plugins._preparing.add(where["old-rig"])
     plugins._reload()
     plugins.git = "nanoapp-shots-no-git"  # a button that asks Git finds none: no network, no clone
-    doctor = bridges.doctor
-    doctor.icons_refusal = lambda: None  # "Make the icons" must not touch the real menu
-    doctor.make_icons = lambda: []
-    doctor.find_uv = lambda: "/home/lab/.local/bin/uv"
-    doctor.checker = functools.partial(
+    health = bridges.health
+    health.icons_refusal = lambda: None  # "Make the icons" must not touch the real menu
+    health.make_icons = lambda: []
+    health.find_uv = lambda: "/home/lab/.local/bin/uv"
+    health.checker = functools.partial(
         core_doctor.run_checks,
         which=lambda name: None,
         run=lambda command: "uv 0.11.4 (shot)",
         reach=lambda url: True,
     )
-    updates = bridges.updates
-    updates._how, updates._command = (
+    health._how, health._command = (
         "self",
         "",
     )  # the same page whatever this install is
-    updates._set_available(
+    health._set_available(
         {
             "version": "0.8.0",
             "tag": "v0.8.0",
@@ -1139,8 +1132,8 @@ def _fake_settings(bridges: Any, work: Path) -> None:
     def offline(url: str) -> str:
         raise OSError("the picture tool is offline")
 
-    updates.fetch_text = offline  # Update says why it cannot, and starts nothing
-    updates.work_folder = lambda: (work / "update").resolve()
+    health.fetch_text = offline  # Update says why it cannot, and starts nothing
+    health.work_folder = lambda: (work / "update").resolve()
     (work / "update").mkdir(exist_ok=True)
 
 

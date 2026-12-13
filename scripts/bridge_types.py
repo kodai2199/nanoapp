@@ -119,9 +119,9 @@ def build() -> dict[str, str]:
     from nanoapp.bridges import (
         Analyses,
         Bench,
-        Doctor,
         Experiments,
         Finder,
+        Health,
         Projects,
         Language,
         Notifier,
@@ -132,7 +132,6 @@ def build() -> dict[str, str]:
         Runs,
         Settings,
         Shell,
-        Updates,
         Users,
     )
     from nanoapp.bridges.base import Bridge
@@ -160,8 +159,7 @@ def build() -> dict[str, str]:
         Run,
         Queue,
         Plugins,
-        Doctor,
-        Updates,
+        Health,
         Analyses,
         Compare,
         Navigator,

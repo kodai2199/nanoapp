@@ -27,8 +27,7 @@ NAMES = (
     "Queue",
     "Notifier",
     "Plugins",
-    "Doctor",
-    "Updates",
+    "Health",
     "Analyses",
     "Compare",
     "Navigator",
@@ -477,8 +476,8 @@ ALLOWED: dict[tuple[str, str], set[str]] = {
     # (only that folder) and the temporary folder of an update that was cancelled or replaced.
     ("bridges/plugins.py", ""): {"shutil"},
     ("bridges/plugins.py", "clear_incoming"): {"rmtree"},
-    ("bridges/updates.py", ""): {"shutil"},
-    ("bridges/updates.py", "_discard_work"): {"rmtree"},
+    ("bridges/health.py", ""): {"shutil"},
+    ("bridges/health.py", "_discard_work"): {"rmtree"},
     # the self-test writes its bench into a temporary folder it removes itself.
     ("selftest.py", "_execute"): {"write_text"},
 }

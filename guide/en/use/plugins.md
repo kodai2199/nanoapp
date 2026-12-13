@@ -97,8 +97,8 @@ until the busy sign stops.
     | "That folder holds no NanoApp plugin: its pyproject.toml has no [tool.nanoapp] table." | The folder is not a plugin. |
     | "The plugin’s manifest cannot be read: %1" | A mistake in `pyproject.toml`; the reason follows. |
     | "That plugin is in the list already." | Added twice. |
-    | "Git is not installed. Install it (the Doctor page says how), then try again." | Git is missing. |
-    | "uv is not installed, and NanoApp needs it to prepare a plugin. The Doctor page says how to install it." | uv is missing. |
+    | "Git is not installed. Install it (the Health page says how), then try again." | Git is missing. |
+    | "uv is not installed, and NanoApp needs it to prepare a plugin. The Health page says how to install it." | uv is missing. |
     | "A plugin that comes with NanoApp cannot be removed. Hide it instead." | **Remove**{.ui} on a shipped plugin. |
 
     The rest are in [A plugin cannot be prepared](problems.md#not-prepared) and [Other problems](problems.md#other-problems).

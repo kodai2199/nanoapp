@@ -109,7 +109,7 @@ The installers and zips are not signed, so the system asks once.
 The install line makes the icon. To make it again, or after any other install:
 
 - run `nanoapp --shortcuts` in a terminal, or
-- open [Settings](settings.md#settings), choose **Doctor**{.ui} and press **Make the icons**{.ui} (see [Doctor](settings.md#doctor)).
+- open [Settings](settings.md#settings), choose **Health**{.ui} and press **Make the icons**{.ui} (see [Health](settings.md#health)).
 
 The icon starts NanoApp without a console window. `nanoapp --shortcuts remove` takes the icons away.
 

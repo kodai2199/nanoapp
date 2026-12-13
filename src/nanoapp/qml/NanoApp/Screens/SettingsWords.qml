@@ -2,7 +2,7 @@ pragma Singleton
 import QtQuick
 import NanoApp.Bridge
 
-// The words of the Plugins, Doctor and Updates pages: what the bridges say in codes, as sentences
+// The words of the Plugins and Health pages: what the bridges say in codes, as sentences
 // people read, each saying what to do.
 QtObject {
     readonly property string gitPage: "https://git-scm.com/downloads" // lint-ok: an address, not words
@@ -24,7 +24,7 @@ QtObject {
     }
 
     function supported(item) {
-        return item.systems.length === 0 || item.systems.indexOf(Doctor.system) >= 0
+        return item.systems.length === 0 || item.systems.indexOf(Health.system) >= 0
     }
 
     // Where a plugin comes from, one line: "Git · v0.2.1 · main".
@@ -75,7 +75,7 @@ QtObject {
         if (item.env === "preparing")
             return { status: "busy", text: qsTr("Preparing…") }
         if (!supported(item))
-            return { status: "warn", text: qsTr("Not made for %1").arg(systemName(Doctor.system)) }
+            return { status: "warn", text: qsTr("Not made for %1").arg(systemName(Health.system)) }
         if (item.env === "failed")
             return { status: "bad", text: qsTr("Could not be prepared") }
         if (item.env === "to-prepare")
@@ -230,7 +230,7 @@ QtObject {
         return key === "data" ? qsTr("Data folder") : key === "settings" ? qsTr("Settings folder") : qsTr("Log folder")
     }
 
-    // What Doctor says it did or could not do, one sentence.
+    // What Health says it did or could not do, one sentence.
     function doctorDone(action, detail) {
         return action === "makeShortcuts" ? qsTr("The icons are made.") : action === "copyReport" ? qsTr("The report is copied.") : ""
     }

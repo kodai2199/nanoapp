@@ -83,7 +83,8 @@ def _reach(url: str, timeout: float = _REACH_TIMEOUT) -> bool:
     return bool(answer) and answer[0]
 
 
-def _check_uv(uv: str, run: Callable[[list[str]], str]) -> Check:
+def check_uv(uv: str, run: Callable[[list[str]], str] = _run) -> Check:
+    """The `uv` check, alone: the self-test (`nanoapp --self-test`) asks the same question."""
     try:
         out = run([uv, "--version"]).strip()
     except Exception as error:
@@ -162,7 +163,7 @@ def run_checks(
     ``folders`` maps ``data``, ``settings`` and ``logs`` to their paths; ``system`` is
     ``windows``, ``linux`` or ``macos``.
     """
-    checks = [_check_uv(uv, run)]
+    checks = [check_uv(uv, run)]
     for key, folder in folders.items():
         checks.append(_check_folder(key, folder))
     for plugin in sorted(plugins, key=lambda p: (p.label.casefold(), p.name)):

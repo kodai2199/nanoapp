@@ -150,14 +150,33 @@ def test_the_diagnostics_words_a_failed_build_and_a_wrong_system(
     pages: Pages,
 ) -> None:
     app = open_plugins(pages)
-    app.bridges.doctor.checker = lambda **kw: [
+    plugins = app.bridges.plugins
+    failures = (
+        ("failing", "lock-outdated", ""),
+        ("fresh", "build-failed", "error: boom"),
+    )
+    items = [dict(item) for item in plugins.items]
+    others = [item for item in items if item["name"] != "broken"]
+    for item, (name, cause, detail) in zip(others, failures, strict=False):
+        item.update(
+            name=name,
+            label=name.capitalize(),
+            hidden=False,
+            problem={},
+            env="failed",
+        )
+        item["envProblem"] = said(
+            Problem("environment", {"cause": cause, "detail": detail})
+        )
+    plugins.items = items
+    app.bridges.health.checker = lambda **kw: [
         core_doctor.Check("env:failing", "missing", "env-lock-outdated", ("",)),
         core_doctor.Check("env:fresh", "missing", "env-failed", ("error: boom",)),
         core_doctor.Check(
             "system:broken", "warning", "system-not-declared", ("linux", "windows")
         ),
     ]
-    section(app, "doctor")
+    section(app, "health")
     app.wait_until(lambda: lines(app), "the checks")
     texts = {title: text for title, _, text in lines(app)}
     assert texts["Failing"].startswith("The plugin’s lock file is out of date.")

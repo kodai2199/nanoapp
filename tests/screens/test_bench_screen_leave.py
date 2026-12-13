@@ -335,7 +335,7 @@ def test_a_sheet_closed_while_a_leave_waits_forgets_the_update_like_stay(
 
     screen, gate = gated(bench_screen, stuck=True)
     stuck(screen, gate)
-    updates = screen.shown.bridges.updates
+    updates = screen.shown.bridges.health
     folder = tmp_path / "update"
     folder.mkdir()
     updates._script, updates._made = Path("script.sh"), [folder]

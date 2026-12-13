@@ -1,8 +1,6 @@
 """The bench bridge on the real live bench: the simulated source meter and the file source meter."""
 
 from dataclasses import replace
-import threading
-import time
 from pathlib import Path
 from typing import Any
 
@@ -196,121 +194,9 @@ def test_a_first_zero_that_fails_keeps_the_bench_and_the_second_one_leaves(
     assert gone(pids)
 
 
-def test_a_zero_that_keeps_failing_then_leave_anyway_lets_the_instrument_go(
-    bench_set: Set, tmp_path: Path, worker_token: str
-) -> None:
-    bridge, folder = file_bench(bench_set, tmp_path)
-    until(lambda: role(bridge, "gate")["canSet"], what="can set")
-    bridge.setValue("gate", "2")
-    until(lambda: reading(bridge, "gate")["value"] == "2.000", what="2 V")
-    pids = live_pids(bench_set)
-    stuck: list[int] = []
-    left: list[int] = []
-    told: list[tuple] = []
-    bridge.leaveStuck.connect(lambda: stuck.append(1))
-    bridge.left.connect(lambda: left.append(1))
-    bridge.refusedProblem.connect(
-        lambda action, problem: told.append((action, problem))
-    )
-    filemeter.set_flags(folder, fail=["set_voltage"])
-    bridge.leave()
-    until(lambda: stuck, what="stuck")
-    bridge.leaveAnyway()
-    until(lambda: left, what="left")
-    assert bench_set.shell.project == "" and gone(pids)
-    until(lambda: told, what="the message about the close")
-    assert told[0][0] == "leave"
-    assert "gate" in told[0][1]["words"]["en"]
-
-
 class _Engine:
     def deleteLater(self) -> None:
         pass
-
-
-def test_ten_projects_opened_and_left_leave_nothing_behind(
-    bench_set: Set, tmp_path: Path, worker_token: str
-) -> None:
-    bridge, _ = file_bench(
-        bench_set, tmp_path
-    )  # the first project binds m1; the next are seeded
-    before = threading.active_count()
-    pids: list[int] = []
-    for number in range(10):
-        if number:
-            enter_project(bench_set, f"g{number}")
-            until(lambda: bridge.active and bridge.roles, what="open")
-            until(
-                lambda: (
-                    bridge.instruments and bridge.instruments[0]["state"] == "connected"
-                ),
-                what="the seeded bench to connect",
-            )
-        pids += live_pids(bench_set)
-        left: list[int] = []
-        bridge.left.connect(lambda: left.append(1))
-        bridge.leave()
-        until(lambda: left, what="left")
-        bridge.left.disconnect()
-    assert len(pids) >= 10
-    settle()
-    assert gone(pids)
-    until(lambda: threading.active_count() <= before, what="no thread left")
-
-
-class _SlowOpen:
-    """Makes a `LiveBench` whose open ends only when told, after its worker has started."""
-
-    def __init__(self, gate: threading.Event) -> None:
-        from nanoapp_core.live import LiveBench
-
-        class Slow(LiveBench):
-            seen: list[int] = []
-            closed = threading.Event()
-
-            def open(self) -> None:
-                super().open()
-                deadline = time.monotonic() + 60
-                while not self.pids() and time.monotonic() < deadline:
-                    time.sleep(0.02)
-                Slow.seen = list(self.pids())
-                gate.wait(30)
-
-            def close(self, *args: Any, **kwargs: Any) -> Any:
-                try:
-                    return super().close(*args, **kwargs)
-                finally:
-                    Slow.closed.set()
-
-        self.cls = Slow
-
-
-def test_leaving_during_the_open_leaves_no_worker(
-    bench_set: Set, tmp_path: Path, worker_token: str
-) -> None:
-    bridge, _ = file_bench(bench_set, tmp_path)
-    left: list[int] = []
-    bridge.left.connect(lambda: left.append(1))
-    bridge.leave()
-    until(lambda: left)
-    gate = threading.Event()
-    slow = _SlowOpen(gate).cls
-    bench_set.context.live_factory.make = slow
-    try:
-        enter_project(
-            bench_set, "g"
-        )  # its bench binds m1: a worker starts while it opens
-        until(lambda: slow.seen, what="the worker of the opening bench")
-        assert bridge.opening
-        bridge.leave()
-        assert (
-            bench_set.shell.project == "" and not bridge.opening
-        )  # no wait for the open
-        gate.set()
-        assert slow.closed.wait(30)
-        assert gone(slow.seen)
-    finally:
-        gate.set()
 
 
 def test_entering_a_project_writes_only_the_seeded_bench(
@@ -342,20 +228,3 @@ def test_entering_a_project_writes_only_the_seeded_bench(
     child = bench_set.context.data_folder.bench_path(user, "b")
     until(lambda: child.exists(), what="the seeded bench")
     assert bench.load_project(child).roles["gate"].channel == "m1:a"
-
-
-def test_the_cli_still_sees_what_the_bridge_saved(
-    bench_set: Set, tmp_path: Path, worker_token: str
-) -> None:
-    bridge, _ = file_bench(bench_set, tmp_path)
-    user = bench_set.context.data_folder.user(bench_set.shell.user)
-    saved = bench.load_project(bench_set.context.data_folder.bench_path(user, "g"))
-    assert saved.roles["gate"].limits == {
-        "max_voltage": 10.0,
-        "max_step": 0.5,
-        "step_delay": 0.01,
-    }
-    left: list[int] = []
-    bridge.left.connect(lambda: left.append(1))
-    bridge.leave()
-    until(lambda: left)

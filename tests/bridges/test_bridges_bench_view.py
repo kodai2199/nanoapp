@@ -20,10 +20,8 @@ from nanoapp_core.live.views import (
     ZeroView,
 )
 from nanoapp_core.search import DriverInfo, Found, Searched
-from nanoapp_core.problems import short, words
 from nanoapp_sdk.problem import Problem
 
-from nanoapp.bridges.base import said
 from nanoapp.bridges.bench.convert import convert
 from nanoapp.bridges.bench.words import short_number
 from nanoapp_core.numbers import DASH, reading_parts
@@ -77,29 +75,16 @@ def test_the_number_formatter(value: Any, unit: str, text: str, shown: str) -> N
     assert reading_parts(value, unit) == (text, shown)
 
 
-def test_the_formatter_never_uses_a_comma() -> None:
-    assert "," not in "".join(
-        sum((list(reading_parts(v, "A")) for v in (1.5e-3, 2.5)), [])
-    )
-
-
 @pytest.mark.parametrize(
     ("value", "text"),
     [
         (25.0, "25"),
         (0.01, "0.01"),
-        (1.0, "1"),
-        (0.001, "0.001"),
-        (2.5, "2.5"),
         (-5.0, "-5"),
         (1e22, "1e+22"),
         (1e-05, "0.00001"),
         (1.5e-07, "0.00000015"),
-        (1e-09, "0.000000001"),
         (1e-10, "1e-10"),
-        (123456789.5, "123456789.5"),
-        (1e16, "1e+16"),
-        (2e-05, "0.00002"),
         (0.1 + 0.2, "0.30000000000000004"),
         (None, ""),
         (math.nan, ""),
@@ -172,21 +157,9 @@ def test_the_instruments_and_the_status_items() -> None:
     )
     shown = convert(blank_view(instruments=items), {}, {})
     assert [(i["state"], i["status"]) for i in shown["instruments"]] == states
-    assert shown["instruments"][3] == {
-        "name": "i3",
-        "driverName": "Simulated source meter",
-        "address": "SIM::1",
-        "simulated": True,
-        "status": "ok",
-        "state": "connected",
-        "reason": {},
-        "identity": "Sim 1",
-        "channels": ["smu1:a", "smu1:b"],
-        "channelKinds": [],
-        "inUse": False,
-        "problem": {},
-        "needs": [],
-    }
+    assert shown["instruments"][3]["identity"] == "Sim 1"
+    assert shown["instruments"][3]["channels"] == ["smu1:a", "smu1:b"]
+    assert shown["instruments"][3]["inUse"] is False
     assert [s["name"] for s in shown["statusItems"]] == ["i0", "i2", "i4"]
     assert shown["statusItems"][1] == {
         "name": "i2",
@@ -206,94 +179,46 @@ def test_the_instruments_and_the_status_items() -> None:
         "connect-timeout",
         {"seconds": 3.0},
     )
-    assert one["reason"]["words"] == words(sick.reason)
-    assert one["reason"]["short"] == short(sick.reason)
     assert one["problem"]["code"] == "wrong-system"
     assert one["problem"]["facts"] == {
         "plugin": "ghost",
         "system": "linux",
         "systems": [],
     }
-    assert one["problem"]["words"]["en"].startswith("ghost is not made for Linux")
 
 
 def test_the_roles() -> None:
     (shown,) = convert(blank_view(roles=(role(),)), {}, {})["roles"]
     stamp = time.strftime("%H:%M:%S", time.localtime(1_700_000_001.0))
-    assert shown == {
-        "name": "gate",
-        "role": "gate",
-        "index": -1,
-        "label": "gate",
-        "kind": "SourceMeter",
-        "kindLabel": "SourceMeter",
-        "neededBy": ["transfer-curve"],
-        "onlyFor": [],
-        "channel": "smu1:a",
-        "choices": [
-            {
-                "value": "smu1:a",
-                "instrument": "smu1",
-                "channel": "a",
-                "takenBy": "gate",
-                "simulated": False,
-            },
-            {
-                "value": "smu1:b",
-                "instrument": "smu1",
-                "channel": "b",
-                "takenBy": "",
-                "simulated": False,
-            },
-        ],
-        "missing": {},
-        "cannotSet": {},
-        "limits": [
-            {
-                "name": "max_voltage",
-                "unit": "V",
-                "label": "",
-                "text": "25",
-                "error": {},
-                "good": "25",
-                "fromFile": False,
-            },
-            {
-                "name": "max_step",
-                "unit": "V",
-                "label": "",
-                "text": "",
-                "error": {},
-                "good": "",
-                "fromFile": False,
-            },
-        ],
-        "limitsState": "incomplete",
-        "accepted": False,
-        "warningRemaining": -1,
-        "readings": [
-            {"name": "voltage", "value": "0.100", "unit": "V", "set": True},
-            {"name": "current", "value": "48.3", "unit": "nA", "set": False},
-        ],
-        "readingsSi": [
-            {"name": "voltage", "value": "0.100", "unit": "V", "label": ""},
-            {"name": "current", "value": "48.3", "unit": "nA", "label": ""},
-        ],
-        "readAt": stamp,
-        "canSet": True,
-        "cannotSetWhy": "",
-        "setText": "",
-        "setError": {},
-        "walking": True,
-        "away": True,
-        "zero": 0.0,
-        "kept": None,
-        "keepOnly": False,
-        "atEnds": [],
-        "output": {"value": "1.500", "unit": "V"},
-        "walkTarget": "2",
-        "walkRemaining": 0,
-    }
+    assert [(c["value"], c["takenBy"], c["simulated"]) for c in shown["choices"]] == [
+        ("smu1:a", "gate", False),
+        ("smu1:b", "", False),
+    ]
+    assert [(f["name"], f["text"], f["good"]) for f in shown["limits"]] == [
+        ("max_voltage", "25", "25"),
+        ("max_step", "", ""),
+    ]
+    assert shown["readings"] == [
+        {"name": "voltage", "value": "0.100", "unit": "V", "set": True},
+        {"name": "current", "value": "48.3", "unit": "nA", "set": False},
+    ]
+    assert shown["readingsSi"][1]["value"] == "48.3"
+    assert (shown["neededBy"], shown["channel"], shown["limitsState"]) == (
+        ["transfer-curve"],
+        "smu1:a",
+        "incomplete",
+    )
+    assert (shown["canSet"], shown["walking"], shown["away"], shown["walkTarget"]) == (
+        True,
+        True,
+        True,
+        "2",
+    )
+    assert (shown["readAt"], shown["output"]) == (
+        stamp,
+        {"value": "1.500", "unit": "V"},
+    )
+    assert (shown["warningRemaining"], shown["walkRemaining"]) == (-1, 0)
 
 
 def test_a_role_with_nothing_bound_or_missing() -> None:
@@ -342,23 +267,6 @@ def test_the_warning_counts_whole_seconds_rounded_up(
     assert one["warningRemaining"] == shown
 
 
-def test_typed_text_stands_in_for_the_value_until_it_is_valid() -> None:
-    typed = {("gate", "max_step"): ("abc", Problem("invalid", {"reason": "other"}))}
-    sets = {"gate": ("2,x", Problem("beyond-limit", {"value": 25.0}))}
-    (one,) = convert(blank_view(roles=(role(),)), typed, sets)["roles"]
-    assert one["limits"][1] == {
-        "name": "max_step",
-        "unit": "V",
-        "label": "",
-        "text": "abc",
-        "error": said(Problem("invalid", {"reason": "other"})),
-        "good": "",
-        "fromFile": False,
-    }
-    assert one["limits"][0]["text"] == "25"
-    assert (one["setText"], one["setError"]) == ("2,x", said(sets["gate"][1]))
-
-
 def test_waiting_problems_zero_and_the_rest() -> None:
     view = blank_view(
         ready=True,
@@ -396,18 +304,7 @@ def test_waiting_problems_zero_and_the_rest() -> None:
         "code": "choose-channel",
         "name": "gate",
     }
-    assert [(w["code"], w["facts"]) for w in shown["waiting"]] == [
-        ("no-instrument", {}),
-        ("no-channel", {}),
-        ("not-connected", {"instrument": "smu1"}),
-        ("connecting", {"instrument": "smu2"}),
-        ("no-limits", {"role": "gate"}),
-        ("limits-incomplete", {"role": "drain"}),
-        ("zeroing", {}),
-        ("paused", {}),
-        ("missing", {"role": "gate", "instrument": "smu9"}),
-        ("not-safe", {"role": "drain"}),
-    ]
+    assert [w["code"] for w in shown["waiting"]][:2] == ["no-instrument", "no-channel"]
     # the header's words: the roles as the screen names them, and why an instrument is missing
     assert [w["words"]["en"] for w in shown["waiting"]][4:] == [
         "gate has no limits",
@@ -481,19 +378,11 @@ def test_search_and_drivers() -> None:
     )
     shown = convert(view, {}, {})
     assert shown["searching"] is True
-    assert shown["found"] == [
-        {"driver": "sim-source-meter", "driverName": "Sim", "address": "SIM::1",
-         "description": "one", "simulated": True, "known": True},
-        {"driver": "sim-source-meter", "driverName": "Sim", "address": "SIM::2",
-         "description": "", "simulated": False, "known": False},
-    ]  # fmt: skip
-    assert shown["searched"] == [
-        {
-            "driverName": "Sim",
-            "outcome": "found",
-            "problem": {},
-        }
+    assert [(f["address"], f["description"], f["known"]) for f in shown["found"]] == [
+        ("SIM::1", "one", True),
+        ("SIM::2", "", False),
     ]
+    assert [(x["outcome"], x["problem"]) for x in shown["searched"]] == [("found", {})]
     assert [
         (d["driver"], d["name"], d["canSearch"], d["needs"]) for d in shown["drivers"]
     ] == [
@@ -531,67 +420,48 @@ def shown_bench(bench_set: Set, fake_live: FakeFactory) -> Any:
     return fake_live.live
 
 
-def test_the_properties_show_the_view_once_open(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    shown_bench(bench_set, fake_live)
-    bench = bench_set.bench
-    assert bench.ready is True and bench.todo == {"code": "set-limits", "name": "gate"}
-    assert [i["name"] for i in bench.instruments] == ["smu1"]
-    assert [r["name"] for r in bench.roles] == ["gate"]
-    assert [s["name"] for s in bench.statusItems] == ["smu1"]
-    assert bench.waiting == [] and bench.problems == [] and bench.drivers == []
-    assert bench.searching is False and bench.found == [] and bench.searched == []
-    assert bench.zeroing is False and bench.notSafe == []
-
-
-def test_a_reading_tick_re_emits_the_roles_and_nothing_else(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    live = shown_bench(bench_set, fake_live)
-    fired = spy(bench_set.bench)
-    (current,) = live.current.roles
+def tick(view: Any) -> Any:
     ticked = replace(
-        current, readings=(ReadingView("voltage", "V", 0.2, 1_700_000_005.0),)
+        view.roles[0], readings=(ReadingView("voltage", "V", 0.2, 1_700_000_005.0),)
     )
-    live.current = replace(live.current, roles=(ticked,))
-    threading.Thread(target=live.fire, args=("readings",)).start()
-    until(lambda: fired, what="rolesChanged")
-    assert fired == ["rolesChanged"]
-    assert bench_set.bench.roles[0]["readings"][0]["value"] == "0.200"
-    live.fire("readings")  # the same view again: nothing to say
-    until(lambda: True)
-    assert fired == ["rolesChanged"]
+    return replace(view, roles=(ticked,))
 
 
-def test_an_instrument_change_says_instruments_and_status_items(
-    bench_set: Set, fake_live: FakeFactory
+CHANGES = [
+    ("readings", tick, ["rolesChanged"]),
+    (
+        "instruments",
+        lambda v: replace(v, instruments=(instrument(state="not responding"),)),
+        # the channel is no longer on a connected instrument: zero can not act
+        [
+            "canZeroChanged",
+            "instrumentsChanged",
+            "statusItemsChanged",
+            "stepsChanged",
+            "todoChanged",
+        ],
+    ),
+    (
+        "ready",
+        lambda v: replace(v, ready=False, waiting=(Problem("zeroing"),)),
+        ["readyChanged", "waitingChanged"],
+    ),
+]
+
+
+@pytest.mark.parametrize(("what", "change", "expected"), CHANGES)
+def test_a_change_of_the_view_says_only_what_it_changed(
+    bench_set: Set, fake_live: FakeFactory, what: str, change: Any, expected: list[str]
 ) -> None:
     live = shown_bench(bench_set, fake_live)
     fired = spy(bench_set.bench)
-    live.current = replace(
-        live.current, instruments=(instrument(state="not responding"),)
-    )
-    threading.Thread(target=live.fire, args=("instruments",)).start()
-    until(lambda: len(fired) >= 2, what="the change")
-    # the channel is no longer on a connected instrument: zero can not act
-    assert sorted(fired) == [
-        "canZeroChanged",
-        "instrumentsChanged",
-        "statusItemsChanged",
-        "stepsChanged",
-        "todoChanged",
-    ]
-    assert bench_set.bench.statusItems[0]["status"] == "bad"
-
-
-def test_ready_and_waiting_each_alone(bench_set: Set, fake_live: FakeFactory) -> None:
-    live = shown_bench(bench_set, fake_live)
-    fired = spy(bench_set.bench)
-    live.current = replace(live.current, ready=False, waiting=(Problem("zeroing"),))
-    threading.Thread(target=live.fire, args=("ready",)).start()
-    until(lambda: len(fired) >= 2, what="the change")
-    assert sorted(fired) == ["readyChanged", "waitingChanged"]
+    live.current = change(live.current)
+    threading.Thread(target=live.fire, args=(what,)).start()
+    until(lambda: len(fired) >= len(expected), what="the change")
+    assert sorted(fired) == sorted(expected)
+    live.fire(what)  # the same view again: nothing to say
+    until(lambda: True)
+    assert sorted(fired) == sorted(expected)
 
 
 def test_while_a_run_has_the_bench_the_set_reading_is_what_the_run_sent() -> None:

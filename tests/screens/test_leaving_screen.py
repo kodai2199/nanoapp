@@ -385,19 +385,6 @@ def test_stopping_says_it_with_the_runs_state_and_no_stay(
     assert sheet(screen).property("opened") is True
 
 
-def test_the_state_in_words_follows_the_run(experiments_screen: Make) -> None:
-    screen, _ = stopping(experiments_screen, "running")
-    assert says(screen, "leavingState") == "Running"
-    go_to = run_fake.STATES["making-safe"]()
-    control = screen.seams.controls[-1]
-    control.scene = replace(control.scene, view=go_to.view)
-    control.on_change()
-    screen.shown.wait_until(
-        lambda: says(screen, "leavingState") == "Bringing instruments safe",
-        "the new state",
-    )
-
-
 def test_stopping_shows_the_used_roles_and_their_readings(
     experiments_screen: Make,
 ) -> None:

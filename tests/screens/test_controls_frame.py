@@ -1,4 +1,4 @@
-"""The components of the Frame look (M4.1, step 3), driven off-screen in both colour schemes."""
+"""The components of the Frame look (M4.1, step 3), driven off-screen (looks in both colour schemes)."""
 
 import re
 from collections.abc import Callable

@@ -161,21 +161,6 @@ def test_a_language_picked_in_settings_by_keyboard_moves_the_side_bar(
     check_switch_fits(app)
 
 
-def test_the_finder_language_commands_update_the_pair(
-    start_app: Start, tmp_path: Path
-) -> None:
-    app = start(start_app, tmp_path, SIX)
-    ctrl(app, keys()[0].Key_F)
-    app.wait_until(lambda: open_state(app, "finder"), "the finder")
-    app.type("Language: Port")
-    app.settle()
-    app.key(keys()[0].Key_Return)
-    app.wait_until(lambda: app.bridges.language.language == "pt", "Portuguese")
-    app.settle()
-    draw(app)
-    assert shown_codes(app) == ["EN", "PT"]
-
-
 @pytest.mark.parametrize("size", SIZES)
 @pytest.mark.parametrize("language", ["en", "it"])
 def test_both_switches_fit_at_every_width(

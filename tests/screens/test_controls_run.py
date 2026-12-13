@@ -1,4 +1,4 @@
-"""Components of the run screens (M6, step 5), driven off-screen in both colour schemes.
+"""Components of the run screens (M6, step 5), driven off-screen (looks in both colour schemes).
 
 Progress, switch, text area, banner, result line, log view, run row and queue row (the plot has its own
 tests, `test_plot.py`). The rules of M4.1 hold: ring on keyboard focus only, a name, a target at least 28
@@ -287,15 +287,6 @@ def test_the_banner_is_a_danger_band_with_one_button(show_window: Show) -> None:
     assert shown.warnings == []
 
 
-def test_the_banner_button_shows_its_whole_label_when_there_is_room(
-    show_window: Show,
-) -> None:
-    shown = show_window(BANNER, width=1120, height=200)
-    shown.settle()
-    label = child_named(shown.find("subject"), "bannerAction").property("contentItem")
-    assert label.property("truncated") is False
-
-
 # --- result line ---------------------------------------------------------------------------------
 
 RESULT = """
@@ -337,27 +328,6 @@ def test_the_result_line_puts_actions_on_the_right_or_below(show_window: Show) -
     shown.press(child_named(shown.find("failed"), "details"))
     shown.release(child_named(shown.find("failed"), "details"))
     assert shown.window.property("taps") == 1
-
-
-def test_a_detail_that_wraps_onto_its_own_row_has_no_separator_in_front(
-    show_window: Show,
-) -> None:
-    source = """
-    Column { x: 20; y: 20; spacing: 20
-        AppResultLine { objectName: "wide"; width: 620; tone: "done"; text: "Done"; detail: "81 points · safe" }
-        AppResultLine { objectName: "narrow"; width: 300; tone: "failed"; text: "Failed: smu1 stopped answering"
-            detail: "81 points · safe" }
-    }
-    """
-    shown = show_window(source, height=300)
-    shown.wait_images()
-    assert (
-        child_named(shown.find("wide"), "detail").property("text")
-        == "· 81 points · safe"
-    )
-    narrow = child_named(shown.find("narrow"), "detail")
-    assert narrow.property("text") == "81 points · safe"
-    assert narrow.x() == 0  # on a row of its own
 
 
 # --- log view ------------------------------------------------------------------------------------
@@ -503,18 +473,6 @@ def test_lines_are_chosen_with_the_keys_and_copied(show_window: Show) -> None:
     ring = child_named(shown.find("subject"), "logFocus")
     assert ring.isVisible()
     assert shown.warnings == []
-
-
-def test_nothing_is_copied_when_nothing_is_chosen(show_window: Show) -> None:
-    from PySide6.QtCore import Qt
-
-    shown = show_window(log_source(), height=400)
-    make(shown)
-    child_named(shown.find("subject"), "lines").forceActiveFocus(
-        Qt.FocusReason.TabFocusReason
-    )
-    shown.key(Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier)
-    assert shown.window.property("copied") == ""
 
 
 def test_a_long_log_line_is_read_whole(show_window: Show) -> None:

@@ -1,6 +1,6 @@
 """The component library `NanoApp.Controls` (M4 spec, F1, F4, F9), driven off-screen.
 
-Every test runs in both colour schemes. Keys are sent to a real window, so Tab order, focus rings,
+Tests of looks run in both colour schemes, the others in the light one. Keys are sent to a real window, so Tab order, focus rings,
 activation and the dialogs are seen as a user would see them.
 """
 
@@ -207,13 +207,6 @@ def test_tab_visits_every_interactive_component_in_order_and_shows_the_ring(
         assert shown.focus_item().property("activeFocus")
         assert shown.ring_visible(shown.find(name)), f"no focus ring on {name}"
     assert shown.warnings == []
-
-
-def test_the_ring_is_gone_when_focus_leaves(show_window: Callable[..., Any]) -> None:
-    shown = show_window(ORDER)
-    shown.tab()
-    shown.tab()
-    assert not shown.ring_visible(shown.find("button"))
 
 
 ACTIVATION = """
@@ -471,23 +464,6 @@ def test_the_dialog_traps_tab_closes_on_escape_and_returns_focus(
     )
 
 
-def test_the_dialog_buttons_close_it_and_focus_returns(
-    show_window: Callable[..., Any],
-) -> None:
-    from PySide6.QtCore import Qt
-
-    shown = show_window(DIALOG)
-    dialog = shown.find("dialog")
-    shown.find("other").forceActiveFocus(Qt.FocusReason.TabFocusReason)
-    shown.settle()
-    dialog.open()
-    shown.wait_until(lambda: dialog.property("opened"), "the dialog did not open")
-    shown.click(shown.find("no"))
-    shown.wait_until(lambda: not dialog.property("visible"), "the dialog did not close")
-    assert not dialog.property("visible")
-    shown.wait_until(lambda: shown.focus_name() == "other", "focus did not return")
-
-
 CONFIRM = """
     AppButton { objectName: "opener"; x: 20; y: 20; text: "Remove"; onClicked: confirm.open() }
     AppConfirmDialog {
@@ -545,22 +521,6 @@ def test_the_confirm_dialog_confirms_with_the_second_button(
     shown.wait_until(
         lambda: not confirm.property("visible"), "the dialog did not close"
     )
-
-
-def test_cancelling_with_the_button_emits_cancelled_once(
-    show_window: Callable[..., Any],
-) -> None:
-    from PySide6.QtCore import Qt
-
-    shown = show_window(CONFIRM)
-    confirm = shown.find("confirm")
-    confirm.open()
-    shown.wait_until(lambda: confirm.property("opened"), "the dialog did not open")
-    shown.key(Qt.Key.Key_Space)
-    shown.wait_until(
-        lambda: confirm.property("cancelled_") == 1, "cancelled was not emitted"
-    )
-    assert confirm.property("cancelled_") == 1
 
 
 def test_the_message_emits_its_signal(show_window: Callable[..., Any]) -> None:

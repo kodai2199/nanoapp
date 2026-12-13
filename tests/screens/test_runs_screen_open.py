@@ -256,15 +256,9 @@ def test_with_several_plots_a_chooser_picks_one_and_the_log_switch_follows_it(
         "i against vg",
         "elapsed against vg",
     ]
-    screen.shown.key(Qt.Key.Key_2, Qt.KeyboardModifier.AltModifier)
-    # Alt+2 is the card's own key once the focus is inside the page: else click the segment
-    if (
-        screen.visible("view.runPlot").property("accessibleTitle")
-        != "elapsed against vg"
-    ):
-        screen.shown.click(
-            screen.visible("view.plotChooser").with_text("elapsed against vg")
-        )
+    screen.shown.click(
+        screen.visible("view.plotChooser").with_text("elapsed against vg")
+    )
     screen.wait(
         lambda: (
             screen.visible("view.runPlot").property("accessibleTitle")

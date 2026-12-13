@@ -77,38 +77,18 @@ def details(screen: RunsScreen) -> str:
     return str(screen.visible("view.plotCard.detailsText").property("text"))
 
 
-def test_the_result_line_words_the_reason_and_follows_the_language(
+def test_the_result_line_details_and_log_word_the_reason_and_follow_the_language(
     runs_screen: Make,
 ) -> None:
     screen = opened(runs_screen)
-    assert screen.visible("view.runResult").property("text") == f"Failed: {ENGLISH}"
-    say(screen, "it")
-    assert screen.visible("view.runResult").property("text") == f"Fallita: {ITALIAN}"
-    say(screen, "en")
-    assert screen.visible("view.runResult").property("text") == f"Failed: {ENGLISH}"
-
-
-def test_the_details_open_with_the_worded_reason_and_never_the_english_sentence(
-    runs_screen: Make,
-) -> None:
-    screen = opened(runs_screen)
-    text = details(screen)
-    assert text.startswith(ENGLISH)
-    assert SENTENCE not in text
-    say(screen, "it")
-    text = details(screen)
-    assert text.startswith(ITALIAN)
-    assert SENTENCE not in text
-    assert "State: failed" in text
-
-
-def test_the_log_line_of_the_reason_is_worded_in_the_window(runs_screen: Make) -> None:
-    screen = opened(runs_screen)
-    assert ENGLISH in log_words(screen)
-    assert SENTENCE not in log_words(screen)
-    say(screen, "it")
-    assert ITALIAN in log_words(screen)
-    assert SENTENCE not in log_words(screen)
+    result = screen.visible("view.runResult")
+    for code, word, reason in (("en", "Failed", ENGLISH), ("it", "Fallita", ITALIAN)):
+        say(screen, code)
+        assert result.property("text") == f"{word}: {reason}"
+        text = details(screen)
+        assert text.startswith(reason) and "State: failed" in text
+        assert reason in log_words(screen)
+        assert SENTENCE not in text and SENTENCE not in log_words(screen)
 
 
 def test_copy_details_carries_the_reason_once_in_both_kinds_of_record(

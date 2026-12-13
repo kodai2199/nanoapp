@@ -106,9 +106,9 @@ def test_a_variant_is_picked_by_its_fact() -> None:
     kept = Problem(
         "kept", {"role": "gate", "channel": "smu:a", "value": 1.25, "unit": "V"}
     )
-    assert sentence(kept) == "gate kept on at 1.250 V: zero it on the bench"
+    assert sentence(kept) == "gate is kept on at 1.250 V: zero it on the bench first."
     unknown = Problem("kept", {"role": "gate", "channel": "smu:a", "value": None})
-    assert sentence(unknown) == "gate is kept on: zero it on the bench"
+    assert sentence(unknown) == "gate is kept on: zero it on the bench first."
     assert sentence(Problem("run-active")) == "A run is going"
     assert sentence(Problem("run-active", {"experiment": "iv"})) == "A run is going: iv"
 
@@ -117,16 +117,19 @@ def test_a_problem_inside_a_fact_is_said_in_the_language_asked() -> None:
     cause = Problem("manifest", {"detail": "bad"}).to_json()
     problem = Problem("plugin-unusable", {"plugin": "p", "cause": cause})
     assert words(problem)["en"] == (
-        "The plugin p cannot be used: Its manifest cannot be read: bad"
+        "The plugin “p” cannot be used: Its manifest cannot be read: bad"
     )
-    assert words(problem)["it"].startswith("Il plugin p non si può usare: Il manifesto")
+    assert words(problem)["it"].startswith("Il plugin “p” non si può usare: Il manifesto")
 
 
 def test_the_authors_words_are_said_in_the_language_asked() -> None:
     problem = Problem(
         "driver-said", {"detail": {"en": "No cable", "it": "Manca il cavo"}}
     )
-    assert words(problem) == {"en": "No cable", "it": "Manca il cavo"}
+    assert words(problem) == {
+        "en": "The plugin says: “No cable”",
+        "it": "Il plugin riporta: “Manca il cavo”",
+    }
 
 
 def test_a_code_the_catalog_lacks_is_an_error() -> None:

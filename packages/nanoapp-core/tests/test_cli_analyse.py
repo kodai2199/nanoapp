@@ -126,7 +126,7 @@ def test_show_lists_the_runs_an_analysis_read(env, runs):
 def test_an_unknown_analysis_is_one_plain_error(env, runs):
     code, out, err = analyse(env, "nope", *runs)
     assert code == 1 and out == ""
-    assert err.startswith("error: ") and "no plugin named nope" in err
+    assert err.startswith("error: ") and "no plugin named “nope”" in err
     assert "Traceback" not in err
 
 

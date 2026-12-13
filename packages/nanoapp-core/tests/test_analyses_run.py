@@ -259,7 +259,7 @@ def test_an_unknown_analysis_is_refused_with_the_ones_there_are(rig, runs):
     r = rig()
     with pytest.raises(Refused, match="has no analysis entry"):
         analyses.run_analysis(r.runner, "means:nothing", list(runs))
-    with pytest.raises(Refused, match="no plugin named nope"):
+    with pytest.raises(Refused, match="no plugin named “nope”"):
         analyses.run_analysis(r.runner, "nope", list(runs))
 
 

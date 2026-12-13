@@ -7,12 +7,14 @@ facts as `{name}` placeholders (`str.format` rules). Two things go beyond that:
 - `by = "fact"` makes the entry's sentences a table, one per variant of that fact: `none`
   when it is absent, None, empty or an empty list; its own text when that is a key of the
   table (`by = "reason"`); `one` for a list of one item, when the table has that key; `some` for any other value; a variant with no sentence of its own takes `other`. `by = "a,b"`
-  joins two facts' variants with `+` (`"analysis+some"`).
+  joins two facts' variants with `+` (`"analysis+some"`). A key may name
+  only the first facts (`"build-failed"` for any `detail` that has no key of its own).
 - `{names:or}` says a list with "or" between ("a or b"; "a o b").
 - `{names:quoted}` says a list with each name in “ ”, `{names:commas}` says it with a comma
   between.
 - `{value:short}` says a number in the fewest digits (25.0 as “25”).
-- `{lines:lines}` says a list of lines on one line, with " / " between them.
+- `{lines:lines}` says a list of lines on one line, stripped, with " / " between them.
+- `{detail:tool}` says what a build tool wrote as one line (see `_tool_lines`).
 - `{system:system}` says a system's code as its name ("windows" as "Windows"), `{systems:systems}`
   a list of them, "no system" for none.
 
@@ -105,8 +107,18 @@ class _Said(string.Formatter):
         if format_spec == "short":
             return _short_number(value)
         if format_spec == "lines":
-            return " / ".join(str(line) for line in value)
+            return " / ".join(line for line in (str(one).strip() for one in value) if line)
+        if format_spec == "tool":
+            return _tool_lines(str(value))
         return super().format_field(value, format_spec)
+
+
+def _tool_lines(said: str) -> str:
+    """What a build tool said as one line: stripped, empty lines dropped, joined with a slash. uv's
+    progress lines before its first "error" are left out: they say nothing about what went wrong."""
+    lines = [line.strip() for line in said.splitlines() if line.strip()]
+    first = next((i for i, line in enumerate(lines) if line.startswith("error")), 0)
+    return " / ".join(lines[first:])
 
 
 def _template(entry: Mapping[str, Any], key: str, facts: Mapping[str, Any]) -> str:
@@ -115,8 +127,11 @@ def _template(entry: Mapping[str, Any], key: str, facts: Mapping[str, Any]) -> s
         return text
     names = entry["by"].split(",")
     parts = {part for key in text for part in key.split("+")}
-    key = "+".join(_variant(facts.get(name), parts) for name in names)
-    return text[key] if key in text else text["other"]
+    picked = [_variant(facts.get(name), parts) for name in names]
+    for length in range(len(picked), 0, -1):  # a key may name only the first facts
+        if "+".join(picked[:length]) in text:
+            return text["+".join(picked[:length])]
+    return text["other"]
 
 
 def _said(problem: Problem, prefix: str) -> dict[str, str]:

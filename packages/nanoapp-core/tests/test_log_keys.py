@@ -264,7 +264,9 @@ def test_a_driver_that_refuses_to_be_made_safe_is_said_as_the_plugin_s(make, tmp
     # the sentence keeps its code, and the driver's words apart from our own
     assert entry.code == "driver-said"
     assert entry.facts["role"] == "gate" and entry.facts["where"] == "m:a"
-    assert sentence(entry) == f"gate (m:a): {entry.facts['detail']}"
+    assert sentence(entry) == (
+        f"gate (m:a): the plugin says: “{entry.facts['detail']}”"
+    )
     assert "told to fail" in entry.facts["detail"]
     # the saved log says it with the same facts, so the record can word it
     stored = saved(rig, result)

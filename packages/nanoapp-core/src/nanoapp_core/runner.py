@@ -2251,7 +2251,6 @@ class Runner:
                     self._driver_said(
                         run,
                         name,
-                        f"{name}: {exc.type}: {exc.message}",
                         exc.message,
                         where=name,
                     )
@@ -2295,7 +2294,6 @@ class Runner:
                 self._driver_said(
                     run,
                     name,
-                    f"{argument} ({where}): {message}",
                     message,
                     role=argument,
                     where=where,
@@ -2304,26 +2302,27 @@ class Runner:
         return texts
 
     def _driver_said(
-        self, run: _Run, name: str, text: str, said: object, **facts: object
+        self, run: _Run, name: str, said: object, **facts: object
     ) -> Problem:
         """A `safe` failure that is the driver's own words: a `driver-said` problem (the words
         in `detail`) so the app labels them as the plugin's, and a log line carrying the same
         code and facts, which is what a saved run keeps."""
         facts = {"detail": str(said), **facts}
+        problem = Problem("driver-said", {**facts, "instrument": name})
         self._emit(
             "log",
             run.id,
             source="core",
-            text=f"{name}: could not be brought to its safe state: {text}",
+            text=f"{name}: could not be brought to its safe state: {sentence(problem)}",
             key="not-safe",
             args={
                 "name": name,
-                "problem": text,
+                "problem": sentence(problem),
                 "problemCode": "driver-said",
                 "problemFacts": facts,
             },
         )
-        return Problem("driver-said", {**facts, "instrument": name})
+        return problem
 
     def _note_lost(self, run: _Run, name: str, exc: InstrumentLost) -> Problem:
         """Remember (once) that `name` is lost in this run, and say so. Returns why the run

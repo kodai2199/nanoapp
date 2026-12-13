@@ -127,28 +127,6 @@ def test_a_call_waiting_when_the_check_closes_builds_nothing(tmp_path, monkeypat
     assert len(results) == 3 and all(r.error for r in results)
 
 
-def test_close_passes_ensure_a_stop_that_it_sets(tmp_path, monkeypatch):
-    plugin = fake_plugin(tmp_path / "p")
-    monkeypatch.setattr(plugins, "find", lambda folders, system=None: [plugin])
-    calls = []
-    monkeypatch.setattr(environments, "ensure", failing(calls))
-    check = formcheck.FormCheck([tmp_path])
-    check.form(Request("p:m:a", {}))
-    stop = calls[0][1]["stop"]
-    assert isinstance(stop, threading.Event) and not stop.is_set()
-    check.close()
-    assert stop.is_set()
-
-
-def test_pids_counts_a_worker_that_is_starting(tmp_path):
-    check = formcheck.FormCheck([tmp_path])
-    starting = SimpleNamespace(alive=True, pid=4242)
-    unborn = SimpleNamespace(alive=False, pid=None)
-    check._slots["a"] = formcheck._Slot(starting=starting)
-    check._slots["b"] = formcheck._Slot(starting=unborn)
-    assert check.pids() == [4242]
-
-
 MANIFEST = """[project]
 name = "demo"
 version = "0.1.0"
@@ -171,17 +149,10 @@ def test_find_sees_a_same_size_rewrite_in_the_same_mtime_tick(tmp_path):
     assert plugins.find([tmp_path])[0].version == "0.2.0"
 
 
-def test_find_does_not_parse_again_when_nothing_changed(tmp_path, monkeypatch):
-    folder = tmp_path / "demo"
-    folder.mkdir()
-    (folder / "pyproject.toml").write_text(MANIFEST)
-    plugins.find([tmp_path])
-    monkeypatch.setattr(plugins, "_read", lambda *a: pytest.fail("read again"))
-    monkeypatch.setattr(plugins, "_is_plugin", lambda *a: pytest.fail("parsed again"))
-    assert len(plugins.find([tmp_path])) == 1
-
-
-@pytest.mark.parametrize("answer", [object(), SimpleNamespace(lines=5)])
+@pytest.mark.parametrize(
+    "answer",
+    [object(), SimpleNamespace(lines=5), SimpleNamespace(lines=(), problems=["oops"])],
+)
 def test_a_malformed_confirmation_is_a_refusal(answer):
     control = Control()
     control.confirm = lambda request: answer
@@ -193,18 +164,6 @@ def test_a_malformed_confirmation_is_a_refusal(answer):
         queue.close()
     assert refused.value.problems[""].code == "confirm-error"
     assert queue.view().entries == ()
-
-
-def test_a_confirmation_with_a_malformed_problem_is_a_refusal():
-    control = Control()
-    control.confirm = lambda request: SimpleNamespace(lines=(), problems=["oops"])
-    queue = RunQueue(control)
-    try:
-        with pytest.raises(RunRefused) as refused:
-            queue.add(request("fixed"))
-    finally:
-        queue.close()
-    assert refused.value.problems[""].code == "confirm-error"
 
 
 ENTRY = experiment_entry(

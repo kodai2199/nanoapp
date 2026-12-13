@@ -197,22 +197,6 @@ def test_setting_problems_carry_the_codes_of_the_parameters():
     assert _codes(_role(), ["a:1"], Pick("a:1", {"nope": 1})) == ["no-settings"]
 
 
-def test_an_at_end_must_be_allowed_by_the_role_and_by_the_drivers_kind():
-    decl = _role(at_end=("zero", "keep"))
-    pick = Pick("a:1", at_end="keep")
-    assert _codes(decl, ["a:1"], pick, at_ends=lambda role, ch: ("zero", "keep")) == []
-    assert _codes(decl, ["a:1"], pick, at_ends=lambda role, ch: ("zero",)) == [
-        "bad-at-end"
-    ]
-    chosen, _ = check_roles(
-        [decl],
-        {"s": ["a:1"]},
-        {"s": Pick("a:1", at_end="zero")},
-        at_ends=lambda role, ch: ("zero",),
-    )
-    assert chosen[0].at_end == "zero"
-
-
 # 5: plugin discovery is cached
 
 

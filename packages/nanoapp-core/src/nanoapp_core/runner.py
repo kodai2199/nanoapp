@@ -7,7 +7,6 @@ what the workers tell into events, and always makes the instruments safe at the 
 Nothing of a plugin is imported here.
 """
 
-import base64
 import hashlib
 import importlib.metadata
 import platform
@@ -40,7 +39,7 @@ from nanoapp_sdk.wire import (
     parse,
 )
 
-from nanoapp_core import environments, names, plugins, table
+from nanoapp_core import environments, experiments, names, plugins, table
 from nanoapp_core.actor import Actor, Lane, LaneEffectors
 from nanoapp_core.bench import Bench
 from nanoapp_core.environments import EnvironmentProblem
@@ -227,17 +226,13 @@ def _problem(item: Mapping) -> dict:
 
 
 def _bench_targets(item, bench) -> list[tuple[str, tuple[str, str | None]]]:
-    """`(binding name, (instrument, channel))` the bench gives the declared role `item`.
-
-    A single role is bound as its own name, a list role as "role[i]" in bench order, an
+    """`(binding name, (instrument, channel))` the bench gives the declared role `item`:
+    a single role bound as its own name, a list role as "role[i]" in bench order, an
     optional role left without a channel not at all. Raises `Refused` when the bench has
-    no such role, gives the wrong shape of it, or a list of the wrong length.
-    """
+    no such role, gives the wrong shape of it, or a list of the wrong length."""
     name = item.name
+    found = _offered(item, bench)
     if item.shape == "list":
-        if name in bench.roles:
-            raise Refused(Problem("wrong-shape", {"role": name, "shape": "list"}))
-        found = bench.lists.get(name, ())
         if len(found) < item.min:
             raise Refused(
                 Problem(
@@ -252,29 +247,11 @@ def _bench_targets(item, bench) -> list[tuple[str, tuple[str, str | None]]]:
                 )
             )
         return [(f"{name}[{i}]", target) for i, target in enumerate(found)]
-    if name in bench.lists:
-        raise Refused(Problem("wrong-shape", {"role": name, "shape": item.shape}))
-    if name not in bench.roles:
+    if not found:
         if item.shape == "optional":
             return []
         raise Refused(Problem("missing-role", {"role": name, "kind": item.kind}))
-    return [(name, bench.roles[name])]
-
-
-def _wire(values: Mapping[str, object]) -> dict[str, object]:
-    """The parameters as `start` carries them: a file is its name, base64 text and sha256."""
-    return {
-        name: (
-            {
-                "name": value.name,
-                "data": base64.b64encode(value.data).decode("ascii"),
-                "sha256": value.sha256,
-            }
-            if isinstance(value, File)
-            else value
-        )
-        for name, value in values.items()
-    }
+    return [(name, found[0])]
 
 
 def _offered(item, bench) -> list[tuple[str, str | None]]:
@@ -1223,7 +1200,7 @@ class Runner:
         )
         try:
             worker.ask(
-                Start(run=run.id, params=_wire(values), **sent),
+                Start(run=run.id, params=experiments.wire(values), **sent),
                 timeout=self._settings.start_timeout,
             )
         except RemoteError as exc:

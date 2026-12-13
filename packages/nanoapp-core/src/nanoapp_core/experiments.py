@@ -379,15 +379,21 @@ def check_parameter_specs(
     """`check_parameters` for declarations that belong to no entry (a role's
     settings): the SDK's `convert_values`, with a file as the worker takes it."""
     converted, problems = convert_values(parameters, values)
-    return {name: _wire(value) for name, value in converted.items()}, dict(problems)
+    return wire(converted), dict(problems)
 
 
-def _wire(value: object) -> object:
-    """A file value as `{"name", "data", "sha256"}`, the data as base64 text."""
-    if not isinstance(value, File):
-        return value
+def wire(values: Mapping[str, object]) -> dict[str, object]:
+    """The parameters as `start` carries them: a file is `{"name", "data", "sha256"}`,
+    its data as base64 text."""
     return {
-        "name": value.name,
-        "data": base64.b64encode(value.data).decode("ascii"),
-        "sha256": value.sha256,
+        name: (
+            {
+                "name": value.name,
+                "data": base64.b64encode(value.data).decode("ascii"),
+                "sha256": value.sha256,
+            }
+            if isinstance(value, File)
+            else value
+        )
+        for name, value in values.items()
     }

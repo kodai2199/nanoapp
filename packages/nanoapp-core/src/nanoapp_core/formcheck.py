@@ -612,7 +612,7 @@ class FormCheck:
         key = f"{plugin.name}:{entry.ref}"
         converted, _ = experiments.check_parameters(entry, request.values)
         decls = entry.spec.roles
-        params = _wire(converted)
+        params = dict(converted)
         roles = roles_payload(decls, chosen)
         try:
             held = self._worker(key, plugin, entry)
@@ -752,11 +752,6 @@ def _flat(value: object) -> list[Pick]:
     if isinstance(value, (tuple, list)):
         return [p for p in value if isinstance(p, Pick)]
     return [value] if isinstance(value, Pick) else []
-
-
-def _wire(converted: Mapping[str, object]) -> dict:
-    """The converted parameters as the worker takes them (files are base64 text already)."""
-    return dict(converted)
 
 
 def _fixed_layout(entry) -> Mapping | None:

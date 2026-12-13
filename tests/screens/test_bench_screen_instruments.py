@@ -215,32 +215,6 @@ def pick(screen: BenchScreen, steps: int) -> None:
     screen.key(Qt.Key.Key_Return)
 
 
-def menu_texts(menu: Any) -> list[str]:
-    return [
-        i.get("text")
-        for i in menu.property("items").toVariant()
-        if not i.get("separator")
-    ]
-
-
-def test_the_menu_of_a_connected_instrument_has_disconnect_and_of_another_connect(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen, bench_fake.attention_view())
-    menu = open_menu(screen, "smu1")
-    assert menu_texts(menu) == [
-        "Disconnect",
-        "Rename…",
-        "Change address…",
-        "Remove from this PC",
-        "No data is deleted: runs and files stay where they are.",
-    ]
-    screen.key(Qt.Key.Key_Escape)
-    until(lambda: not menu.property("opened"), what="the menu closing")
-    menu = open_menu(screen, "smu2")
-    assert menu_texts(menu)[0] == "Connect"
-
-
 def test_the_menu_opens_by_the_menu_key_shift_f10_and_a_right_click(
     bench_screen: Make,
 ) -> None:

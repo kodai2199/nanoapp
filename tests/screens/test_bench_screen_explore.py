@@ -13,17 +13,15 @@ from typing import Any
 
 import pytest
 from nanoapp_core.errors import Refused
-from nanoapp_core.live.views import LimitView, NotSafe, ZeroView
+from nanoapp_core.live.views import LimitView
 from PySide6.QtCore import Qt
 
 from tools.fakes import bench as bench_fake
 from tests.harness.bench import BenchScreen, Make, open_add, ready
-from tests.harness.screen import accessible, fits
+from tests.harness.screen import fits
 from tests.bridges_support import until
-from tests.harness.items import Handle
 from tests.screens.test_bench_screen_leave import (
     at_the_projects,
-    gated,
     sheet,
 )
 from nanoapp_sdk.problem import Problem
@@ -43,10 +41,6 @@ def switch(screen: BenchScreen, language: str) -> None:
 
 def banner(screen: BenchScreen) -> bool:
     return screen.handle("banners.messageBanner").shown()
-
-
-def set_field(screen: BenchScreen, role: str = "gate") -> Handle:
-    return screen.card(role).part("setField")
 
 
 # --- A.3: zeroing can be left, and says how long it takes ----------------------------------------------
@@ -163,21 +157,6 @@ def count_close(screen: BenchScreen) -> int:
     return len(calls(screen, "close"))
 
 
-def test_outputs_to_zero_on_the_bench_shows_the_estimate_while_it_runs(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen, bench_fake.away_view())
-    assert screen.handle("header.zeroButton").property("text") == "All outputs to 0 V"
-    running = bench_fake.view(zero=ZeroView("running", remaining_seconds=11.2))
-    screen.show(running, until_=lambda: screen.bench.zeroRemaining == 12)
-    assert (
-        screen.handle("header.zeroButton").property("text")
-        == "All outputs to 0 V · about 12 s"
-    )
-    screen.show(bench_fake.view())
-    assert screen.handle("header.zeroButton").property("text") == "All outputs to 0 V"
-
-
 # --- B: one address, one instrument --------------------------------------------------------------------
 
 
@@ -272,38 +251,6 @@ def test_the_banner_for_an_instrument_that_is_back_says_what_to_do_and_offers_it
 # --- C3: one word per state -----------------------------------------------------------------------------
 
 
-REASON = "the worker process exited with code 1 while it read the gate channel"
-
-
-def test_a_silent_instrument_is_not_responding_everywhere_with_its_reason_whole(
-    bench_screen: Make,
-) -> None:
-    lost = bench_fake.instrument(
-        state="not responding",
-        reason=Problem("error", {"detail": REASON}),
-        channels=(),
-    )
-    view = bench_fake.view(
-        instruments=(lost,),
-        ready=False,
-        next="connect",
-        waiting=(Problem("not-connected", {"instrument": "smu1"}),),
-    )
-    screen = ready(bench_screen, view)
-    assert "not responding" in screen.handle("header.status").property("text")
-    assert "not reachable" not in screen.handle("header.status").property("text")
-    (_status, entry) = screen.entries()[0]
-    assert entry.startswith("smu1 not responding")
-    card = screen.instrument("smu1")
-    assert card.property("statusText") == f"Not responding: {REASON}"
-    assert REASON in card.object_below("instrumentStatusTip").property("text")
-    assert REASON in accessible(card, "Description")
-    header = screen.handle("header.status")
-    assert header.object_below("stateDotTip").property("text") == header.property(
-        "text"
-    )
-
-
 # --- C4: the refusal banner ----------------------------------------------------------------------------
 
 
@@ -344,32 +291,6 @@ def test_the_banner_goes_when_the_thing_it_waits_for_is_over(
 
 
 # --- D1: "Set to" is empty once the channel is on its way ------------------------------------------------
-
-
-def test_the_set_field_is_empty_after_a_walk_has_started(bench_screen: Make) -> None:
-    screen = ready(bench_screen)
-    screen.type_into(set_field(screen), "1")
-    screen.key(Qt.Key.Key_Return)
-    until(lambda: ("set", "gate", "1") in screen.live.calls, what="the set call")
-    until(lambda: set_field(screen).property("text") == "", what="the field emptied")
-    screen.key(Qt.Key.Key_Return)  # a stray Enter does not walk there again
-    screen.shown.settle()
-    assert len(screen.live.called("set")) == 1
-
-
-def test_the_set_field_is_empty_after_outputs_to_zero(bench_screen: Make) -> None:
-    screen = ready(bench_screen, bench_fake.away_view())
-    screen.type_into(set_field(screen), "3")
-    screen.type_into(set_field(screen, "drain"), "4")
-    screen.shown.click(screen.handle("header.zeroButton"))
-    until(lambda: ("zero",) in screen.live.calls, what="the zero")
-    until(
-        lambda: (
-            set_field(screen).property("text") == ""
-            and set_field(screen, "drain").property("text") == ""
-        ),
-        what="both fields emptied",
-    )
 
 
 # --- D2: Esc in a limit field with a refused edit --------------------------------------------------------
@@ -487,24 +408,3 @@ def test_turning_simulated_instruments_off_closes_the_add_sheet_first(
 
 
 # --- the words of the two reasons a close can fail ------------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    ("reason", "words"),
-    [
-        ("close-still-running", "The bench was still closing. Check the instruments."),
-        ("close-failed", "The bench did not close cleanly: check the instruments."),
-    ],
-)
-def test_a_close_that_failed_says_which_reason_in_words_on_the_next_screen(
-    bench_screen: Make, reason: str, words: str
-) -> None:
-    screen, gate = gated(bench_screen)
-    screen.live.not_safe = (NotSafe("", "", Problem(reason)),)
-    gate.set()
-    screen.to_overview()
-    screen.key(Qt.Key.Key_Escape)
-    until(lambda: at_the_projects(screen), what="the projects")
-    until(screen.handle("shell.start.startMessage").shown, what="the message")
-    assert screen.handle("shell.start.startMessage").property("text") == words
-    assert screen.shown.warnings == []

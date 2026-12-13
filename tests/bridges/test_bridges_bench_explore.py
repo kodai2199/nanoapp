@@ -355,73 +355,36 @@ def test_leave_anyway_while_the_close_is_slow_goes_on_when_it_ends(
     assert live.called("close") == [()]
 
 
-def test_a_zero_that_ends_while_the_person_cancels_loses_to_the_cancel(
-    bench_set: Set, fake_live: FakeFactory
+@pytest.mark.parametrize("anyway", [False, True], ids=["cancels", "leaves-anyway"])
+@pytest.mark.parametrize("fails", [False, True], ids=["zero-ends", "zero-fails"])
+def test_a_zero_that_ends_while_the_person_decides_loses_to_the_decision(
+    bench_set: Set, fake_live: FakeFactory, fails: bool, anyway: bool
 ) -> None:
     gate = threading.Event()
-    live = started(bench_set, fake_live, zero_gate=gate)
-    bench = bench_set.bench
-    left = seen(bench.left)
-    leaving(bench_set, live)
-    gate.set()
-    zero_job_ended(bench_set)  # its result is on its way
-    bench.cancelLeave()
-    assert not bench.closing and bench.active
-    settle()
-    settle()
-    assert live.called("close") == [] and left == [] and bench_set.shell.project == "g"
-    assert not bench.closing and not bench.stuck and len(fake_live.made) == 1
-
-
-def test_a_zero_that_ends_while_the_person_leaves_anyway_closes_once(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    gate = threading.Event()
-    live = started(bench_set, fake_live, zero_gate=gate)
-    bench = bench_set.bench
-    left = seen(bench.left)
-    leaving(bench_set, live)
-    gate.set()
-    zero_job_ended(bench_set)
-    bench.leaveAnyway()
-    until(lambda: left, what="the leave")
-    settle()
-    assert live.called("close") == [()] and bench_set.shell.project == ""
-    assert len(left) == 1 and not bench.closing
-
-
-def test_a_zero_that_fails_while_the_person_leaves_anyway_is_not_stuck(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    gate = threading.Event()
-    live = started(bench_set, fake_live, zero_gate=gate, zero_not_safe=(LOST,))
+    extra = {"zero_not_safe": (LOST,)} if fails else {}
+    live = started(bench_set, fake_live, zero_gate=gate, **extra)
     bench = bench_set.bench
     left, stuck = seen(bench.left), seen(bench.leaveStuck)
     leaving(bench_set, live)
     gate.set()
-    zero_job_ended(bench_set)
-    bench.leaveAnyway()
-    until(lambda: left, what="the leave")
-    settle()
-    assert live.called("close") == [()] and stuck == [] and not bench.stuck
-
-
-def test_a_zero_that_fails_while_the_person_cancels_stays_on_the_bench(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    gate = threading.Event()
-    live = started(bench_set, fake_live, zero_gate=gate, zero_not_safe=(LOST,))
-    bench = bench_set.bench
-    stuck = seen(bench.leaveStuck)
-    leaving(bench_set, live)
-    gate.set()
-    zero_job_ended(bench_set)
-    bench.cancelLeave()
+    zero_job_ended(bench_set)  # the result is on its way, the bridge has not heard it
+    if anyway:
+        bench.leaveAnyway()
+        until(lambda: left, what="the leave")
+    else:
+        bench.cancelLeave()
     settle()
     settle()
-    assert stuck == [] and not bench.stuck and not bench.closing and bench.active
-    assert [e["problem"]["code"] for e in bench.notSafe] == ["lost-at"]
-    assert live.called("close") == []
+    assert stuck == [] and not bench.stuck and not bench.closing
+    if anyway:
+        assert live.called("close") == [()] and len(left) == 1
+        assert bench_set.shell.project == ""
+    else:
+        assert live.called("close") == [] and left == [] and bench.active
+        assert bench_set.shell.project == "g" and len(fake_live.made) == 1
+        assert [e["problem"]["code"] for e in bench.notSafe] == (
+            ["lost-at"] if fails else []
+        )
 
 
 def test_two_calls_do_one_thing(bench_set: Set, fake_live: FakeFactory) -> None:

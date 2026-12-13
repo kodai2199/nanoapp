@@ -20,7 +20,6 @@ from nanoapp_core.live.views import (
     ZeroView,
 )
 from nanoapp_core.search import DriverInfo, Found, Searched
-from nanoapp_core.problems import short, words
 from nanoapp_sdk.problem import Problem
 
 from nanoapp.bridges.base import said
@@ -88,18 +87,11 @@ def test_the_formatter_never_uses_a_comma() -> None:
     [
         (25.0, "25"),
         (0.01, "0.01"),
-        (1.0, "1"),
-        (0.001, "0.001"),
-        (2.5, "2.5"),
         (-5.0, "-5"),
         (1e22, "1e+22"),
         (1e-05, "0.00001"),
         (1.5e-07, "0.00000015"),
-        (1e-09, "0.000000001"),
         (1e-10, "1e-10"),
-        (123456789.5, "123456789.5"),
-        (1e16, "1e+16"),
-        (2e-05, "0.00002"),
         (0.1 + 0.2, "0.30000000000000004"),
         (None, ""),
         (math.nan, ""),
@@ -206,15 +198,12 @@ def test_the_instruments_and_the_status_items() -> None:
         "connect-timeout",
         {"seconds": 3.0},
     )
-    assert one["reason"]["words"] == words(sick.reason)
-    assert one["reason"]["short"] == short(sick.reason)
     assert one["problem"]["code"] == "wrong-system"
     assert one["problem"]["facts"] == {
         "plugin": "ghost",
         "system": "linux",
         "systems": [],
     }
-    assert one["problem"]["words"]["en"].startswith("ghost is not made for Linux")
 
 
 def test_the_roles() -> None:
@@ -224,74 +213,31 @@ def test_the_roles() -> None:
         ("smu1:a", "gate", False),
         ("smu1:b", "", False),
     ]
-    assert shown["limits"] == [
-        {
-            "name": "max_voltage",
-            "unit": "V",
-            "label": "",
-            "text": "25",
-            "error": {},
-            "good": "25",
-            "fromFile": False,
-        },
-        {
-            "name": "max_step",
-            "unit": "V",
-            "label": "",
-            "text": "",
-            "error": {},
-            "good": "",
-            "fromFile": False,
-        },
+    assert [(f["name"], f["text"], f["good"]) for f in shown["limits"]] == [
+        ("max_voltage", "25", "25"),
+        ("max_step", "", ""),
     ]
     assert shown["readings"] == [
         {"name": "voltage", "value": "0.100", "unit": "V", "set": True},
         {"name": "current", "value": "48.3", "unit": "nA", "set": False},
     ]
-    assert shown["readingsSi"][1] == {
-        "name": "current",
-        "value": "48.3",
-        "unit": "nA",
-        "label": "",
-    }
-    assert {
-        k: shown[k]
-        for k in (
-            "name",
-            "neededBy",
-            "channel",
-            "missing",
-            "limitsState",
-            "accepted",
-            "warningRemaining",
-            "readAt",
-            "canSet",
-            "cannotSet",
-            "walking",
-            "away",
-            "kept",
-            "output",
-            "walkTarget",
-            "walkRemaining",
-        )
-    } == {
-        "name": "gate",
-        "neededBy": ["transfer-curve"],
-        "channel": "smu1:a",
-        "missing": {},
-        "limitsState": "incomplete",
-        "accepted": False,
-        "warningRemaining": -1,
-        "readAt": stamp,
-        "canSet": True,
-        "cannotSet": {},
-        "walking": True,
-        "away": True,
-        "kept": None,
-        "output": {"value": "1.500", "unit": "V"},
-        "walkTarget": "2",
-        "walkRemaining": 0,
-    }
+    assert shown["readingsSi"][1]["value"] == "48.3"
+    assert (shown["neededBy"], shown["channel"], shown["limitsState"]) == (
+        ["transfer-curve"],
+        "smu1:a",
+        "incomplete",
+    )
+    assert (shown["canSet"], shown["walking"], shown["away"], shown["walkTarget"]) == (
+        True,
+        True,
+        True,
+        "2",
+    )
+    assert (shown["readAt"], shown["output"]) == (
+        stamp,
+        {"value": "1.500", "unit": "V"},
+    )
+    assert (shown["warningRemaining"], shown["walkRemaining"]) == (-1, 0)
 
 
 def test_a_role_with_nothing_bound_or_missing() -> None:

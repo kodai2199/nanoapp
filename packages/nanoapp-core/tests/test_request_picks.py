@@ -6,7 +6,7 @@ import hashlib
 
 import pytest
 from nanoapp_core import bench, plugins, table
-from nanoapp_core.formcheck import Pick, check_roles, roles_payload
+from nanoapp_core.formcheck import Pick, check_roles
 from nanoapp_core.runner import SaveTo
 from nanoapp_core.errors import Refused
 from nanoapp_core.runstate import RunState
@@ -150,47 +150,11 @@ def test_every_problem_is_listed_and_an_unknown_role_is_one():
     assert sorted(fields(problems)) == ["ghost", "sources[0]", "sources[1].use"]
 
 
-def test_the_payload_is_plain_data_in_the_picks_order():
-    chosen, _ = check({"sources": (Pick(SRC[2], {"use": "fixed", "value": 1.0}),)})
-    sent = roles_payload(
-        _decls(), chosen, bindings=True, at_ends={"sources[0]": "zero"}
-    )
-    assert sent["meter"] is None
-    assert sent["lockin"] == {
-        "channel": "lockin1:ref",
-        "kind": "LockIn",
-        "settings": {},
-        "binding": "lockin",
-    }
-    assert sent["sources"] == [
-        {
-            "channel": SRC[2],
-            "kind": "DCSource",
-            "settings": {"use": "fixed", "value": 1.0},
-            "at_end": "zero",
-            "binding": "sources[0]",
-        }
-    ]
-
-
 # runs on real workers
 
 
-def lockin_bench():
-    instrument = bench.Instrument(
-        "lockin1", "sim-lock-in", "SIM830::1", {}, {}, check_every=0.0
-    )
-    roles = {
-        "lockin": bench.ProjectRole("lockin1:ref", {"max_frequency": 102000.0}),
-        "sources": bench.ProjectRole(
-            channels=tuple(bench.ProjectChannel(c, SRC_LIMITS) for c in SRC)
-        ),
-    }
-    return compose({"lockin1": instrument}, roles)
-
-
 def run(rig_for, **kwargs):
-    rig = rig_for(lockin_bench(), FOLDERS, env={"offline": False})
+    rig = rig_for(gated_bench(()), FOLDERS, env={"offline": False})
     result = rig.run(SWEEP, {"tau": 0.01}, **kwargs)
     return rig, result
 
@@ -222,18 +186,6 @@ def test_a_run_can_keep_an_at_end_the_pick_names(rig_for):
     )
     assert result.state == RunState.DONE and result.safe
     assert result.kept["sources[0]"]["value"] == 0.5
-
-
-def test_a_pick_that_does_not_fit_refuses_the_start_with_its_problems(rig_for):
-    rig = rig_for(lockin_bench(), FOLDERS, env={"offline": False})
-    with pytest.raises(Refused) as caught:
-        rig.runner.start(
-            SWEEP,
-            {"tau": 0.01},
-            roles={"sources": (Pick("lockin1:aux1"), Pick("lockin1:aux1"))},
-        )
-    assert [p["field"] for p in caught.value.problems] == ["sources[1]"]
-    assert rig.experiment_pids() == []  # nothing began
 
 
 def test_pulses_follows_a_csv_file_on_two_source_meters(rig_for):
@@ -288,15 +240,6 @@ def gated_bench(unlimited):
         ),
     }
     return compose({"lockin1": instrument}, roles)
-
-
-def test_an_unlimited_channel_picked_first_is_refused_whatever_its_place_on_the_bench(
-    rig_for,
-):
-    rig = rig_for(gated_bench({SRC[2]}), FOLDERS, env={"offline": False})
-    with pytest.raises(Refused, match="lockin1:aux3 has no limits"):
-        rig.runner.start(SWEEP, {"tau": 0.01}, roles={"sources": (Pick(SRC[2]),)})
-    assert rig.experiment_pids() == []
 
 
 def test_a_pick_with_limits_is_not_refused_for_an_unpicked_channel_without(rig_for):

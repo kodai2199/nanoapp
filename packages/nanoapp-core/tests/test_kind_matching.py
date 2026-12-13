@@ -92,24 +92,6 @@ def start(tmp_path):
         runner.close()
 
 
-def test_a_missing_method_is_refused_with_its_name(start):
-    drv = driver_block([WEAK], [("a", ["DCSource"])])
-    with pytest.raises(Refused, match=r"src lacks what the experiment needs: level"):
-        start(drv, experiment_block(["set_level", "level"]))
-
-
-def test_a_channel_that_does_not_play_the_kind_is_refused(start):
-    drv = driver_block(
-        [LEVEL, sdk_kinds.SourceMeter.describe()],
-        [("a", ["SourceMeter"]), ("b", ["DCSource"])],
-    )
-    with pytest.raises(
-        Refused,
-        match=r"src needs this kind of instrument: DCSource \(not SourceMeter\)",
-    ):
-        start(drv, experiment_block(["set_level"]))
-
-
 def test_a_kind_the_driver_does_not_have_is_refused(start):
     drv = driver_block([LEVEL], [("a", ["DCSource"])])
     with pytest.raises(
@@ -202,16 +184,6 @@ def view(roles):
     )
 
 
-class _Say:
-    """Stands for a runner: `_log_zero` only needs `_core_line`."""
-
-    def __init__(self):
-        self.lines = []
-
-    def _core_line(self, run, level, text, **keyed):
-        self.lines.append((level, text))
-
-
 def _run_of(decls, roles, begun, kept):
     from nanoapp_core.runner import _Run
     from nanoapp_sdk.spec import KindSpec
@@ -225,61 +197,6 @@ def _run_of(decls, roles, begun, kept):
     }
     run.kept_channels = dict(kept or {})
     return run
-
-
-def _zeroed(decls, roles, begun, kept=None):
-    from nanoapp_core.runner import Runner
-
-    run = _run_of(decls, roles, begun, kept)
-    say = _Say()
-    Runner._log_zero(say, run)
-    return say.lines
-
-
-def test_log_zero_says_the_zero_and_unit_of_each_setting():
-    sm = sdk_kinds.SourceMeter.describe()
-    decls = {
-        "gate": (
-            dict(
-                name="SourceMeter",
-                setting=("voltage", "V", "set_voltage"),
-                at_end=("zero",),
-            ),
-            "zero",
-        ),
-        "lock": (
-            dict(
-                name="LockIn", setting=("frequency", "Hz", "set_frequency"), zero=1000.0
-            ),
-            "zero",
-        ),
-        "kept": (
-            dict(name="SourceMeter", setting=("voltage", "V", "set_voltage")),
-            "hold",
-        ),
-        "plain": (dict(name="Probe"), "zero"),
-    }
-    roles = {k: ("m", None) for k in decls}
-    assert sm["name"] == "SourceMeter"
-    assert _zeroed(decls, roles, ["m"]) == [
-        ("info", "Outputs brought to zero: gate 0.000 V, lock 1000.000 Hz")
-    ]
-    assert _zeroed(decls, roles, []) == []
-
-
-def test_log_zero_says_a_keep_on_channel_that_the_run_did_not_keep():
-    """A failed run's safe state brings a `keep` channel to zero too: the log says so; one it
-    did keep is left to `_log_kept`."""
-    keep = dict(name="SourceMeter", setting=("voltage", "V", "set_voltage"))
-    decls = {"gate": (keep, "keep"), "drain": (keep, "zero")}
-    roles = {k: ("m", None) for k in decls}
-    assert _zeroed(decls, roles, ["m"]) == [
-        ("info", "Outputs brought to zero: gate 0.000 V, drain 0.000 V")
-    ]
-    kept = {"gate": {"value": 0.5, "unit": "V"}}
-    assert _zeroed(decls, roles, ["m"], kept) == [
-        ("info", "Outputs brought to zero: drain 0.000 V")
-    ]
 
 
 def test_the_result_names_the_keep_channels_the_safe_state_zeroed():

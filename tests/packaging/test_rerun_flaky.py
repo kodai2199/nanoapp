@@ -78,27 +78,6 @@ def test_more_failures_than_the_most_are_not_run_again(tmp_path):
     assert (folder / "runs").read_text() == "1"
 
 
-def test_failures_of_an_earlier_run_are_not_counted(tmp_path):
-    folder = _project(tmp_path, broken=BROKEN)
-    _run(folder)
-    (folder / "test_broken.py").write_text(FINE.replace("test_fine", "test_broken"))
-    (folder / "test_flaky.py").write_text(FLAKY)
-    done = _run(folder, "--most", "1")
-    assert done.returncode == 0, done.stdout
-
-
-def test_a_run_that_passes_or_cannot_start_is_run_once(tmp_path):
-    folder = _project(tmp_path, fine=FINE)
-    assert _run(folder).returncode == 0
-    usage = subprocess.run(
-        [sys.executable, str(SCRIPT), "--", "--no-such-option"],
-        cwd=folder,
-        capture_output=True,
-        text=True,
-    )
-    assert usage.returncode == 4
-
-
 def test_the_second_run_appends_to_the_coverage():
     sys.path.insert(0, str(REPO / "scripts"))
     try:

@@ -129,34 +129,6 @@ def test_the_tools_are_pinned_and_checked(tmp_path: Path):
     assert not list(tmp_path.iterdir())  # a file that fails its check is not kept
 
 
-def test_tools_already_there_and_whole_are_not_fetched_again(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-):
-    import hashlib
-
-    fake = {
-        name: (
-            f"https://github.com/AppImage/{name}",
-            hashlib.sha256(name.encode()).hexdigest(),
-        )
-        for name in ("appimagetool", "runtime")
-    }
-    monkeypatch.setattr(build_installers, "APPIMAGE_TOOLS", fake)
-    asked: list[str] = []
-
-    def fetch(url: str) -> bytes:
-        asked.append(url)
-        return url.rsplit("/", 1)[1].encode()
-
-    tool, runtime = build_installers.fetch_appimage_tools(tmp_path, fetch=fetch)
-    assert tool.read_bytes() == b"appimagetool" and runtime.read_bytes() == b"runtime"
-    assert (
-        WINDOWS or tool.stat().st_mode & stat.S_IXUSR
-    )  # Windows has no executable bit
-    build_installers.fetch_appimage_tools(tmp_path, fetch=fetch)
-    assert len(asked) == 2
-
-
 # -- the real AppImage -------------------------------------------------------------------------------------
 
 

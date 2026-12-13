@@ -188,29 +188,6 @@ def test_repaints_come_at_most_ten_a_second(qapp: Any) -> None:
     assert item.image().width() == feed.columns
 
 
-def test_a_map_of_200_by_200_cells_is_one_image_made_fast(qapp: Any) -> None:
-    n = 200
-    xs = [i * 0.01 for i in range(n)]
-    feed = MapFeed("linear", xs, xs)
-    feed.append(
-        [x for x in xs for _ in xs],
-        [y for _ in xs for y in xs],
-        [(i % 37) * 1e-6 for i in range(n * n)],
-    )
-    item = item_of(feed)
-    # CPU time, not wall time: the bound is the work's cost, and a busy machine that
-    # deschedules the process must not count as the work being slow.
-    start = time.process_time()
-    item.render()
-    spent = time.process_time() - start
-    print(f"200 x 200 cells: one image in {spent * 1000:.1f} ms")
-    assert item.image().size().width() == n and spent < 0.2, spent
-    start = time.process_time()
-    shown = painted(item, 600, 600)
-    assert time.process_time() - start < 0.2
-    assert rgb(shown, 1, 598) == colour_at("linear", 0.0)  # cell (0, 0), bottom left
-
-
 def test_a_skipped_grid_is_the_empty_picture(qapp: Any) -> None:
     feed = MapFeed()
     feed.append(

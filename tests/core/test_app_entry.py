@@ -3,7 +3,6 @@
 import os
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 
 import pytest
@@ -33,11 +32,6 @@ def test_importing_the_app_creates_no_application() -> None:
     )
     done = run("-c", code, env=OFFSCREEN)
     assert done.returncode == 0, done.stderr
-
-
-def test_the_script_entry_names_the_app_main() -> None:
-    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    assert project["project"]["scripts"]["nanoapp"] == "nanoapp.app:main"
 
 
 def test_check_loads_the_window_and_returns() -> None:

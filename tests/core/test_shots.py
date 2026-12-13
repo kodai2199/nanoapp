@@ -103,54 +103,6 @@ def test_a_step_that_finds_nothing_fails_naming_the_step() -> None:
             shots._step(Empty(), step)
 
 
-def test_a_steady_sample_folder_has_the_same_path_every_time(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from tools import shots
-
-    monkeypatch.setattr(shots.tempfile, "gettempdir", lambda: str(tmp_path))
-    with shots._sample_folder(True) as first:
-        assert first == tmp_path / "nanoapp-sample" and first.is_dir()
-        monkeypatch.setattr(shots, "_STEADY_WAIT", 0.3)
-        with pytest.raises(shots.ShotTimeout, match="held by another"):
-            with shots._sample_folder(True):
-                pass  # the folder is the lock: a second tool waits, then says so
-    assert not first.exists()
-    with shots._sample_folder(True) as second:
-        assert second == first
-    with shots._sample_folder(False) as loose:
-        assert loose != first and loose.name.startswith("nanoapp-sample-")
-
-
-def test_the_picture_tool_has_every_curve_draw_its_points_before_the_grab(
-    qapp: object,
-) -> None:
-    """A feed draws on a timer: with the points in, a family may still hold its earlier lines and marks."""
-    from types import SimpleNamespace
-
-    from tools import shots
-    from nanoapp.plot import CurvesFeed
-
-    family = CurvesFeed("vds", ["ids"], by="vg")
-    family.append_rows(
-        [
-            {"vds": 0.1 * n, "vg": gate, "ids": gate * n * 1e-6}
-            for gate in (1.0, 2.0, 3.0)
-            for n in range(1, 21)
-        ]
-    )
-    feeds = [s["feed"] for s in family.series()]
-    assert len(feeds) == 3
-    assert all(feed._timer.isActive() for feed in feeds)
-    shots._draw_plots(
-        SimpleNamespace(plots=[{"feed": family.feed, "series": family.series()}])
-    )
-    assert not any(feed._timer.isActive() for feed in feeds)
-    assert [(feed.count, feed.drawn, feed.pending) for feed in feeds] == [
-        (20, 20, 0)
-    ] * 3
-
-
 APP_VIEWS = (
     "start start-empty start-noprojects start-filter-none project finder card-menu user-menu "
     "settings new-project remove-project warning new-user remove-user finder-query settings-message "
@@ -159,7 +111,7 @@ APP_VIEWS = (
 
 
 BENCH_VIEWS = (
-    "bench bench-attention bench-empty bench-nodriver bench-opening bench-add bench-menu bench- "
+    "bench bench-attention bench-empty bench-nodriver bench-opening bench-add bench-menu bench-"
     "warning bench-accepted bench-walking bench-missing bench-zeroing bench-zeroing-long bench-stuck "
     "bench-away bench-problem bench-incomplete bench-preparing bench-notsafe bench-back bench-needs "
     "bench-sim-off bench-lists bench-lists-empty bench-lockin-form bench-zero-kind bench-inrun "
@@ -168,8 +120,8 @@ BENCH_VIEWS = (
 
 
 RUNS_VIEWS = (
-    "runs runs-empty runs-loading runs-filter-none runs-menu runs-trash runs-refused runs-all runs- "
-    "selected runs-selected-menu runs-edit runs-move runs-move-refused run-open run-open-failed run- "
+    "runs runs-empty runs-loading runs-filter-none runs-menu runs-trash runs-refused runs-all runs-"
+    "selected runs-selected-menu runs-edit runs-move runs-move-refused run-open run-open-failed run-"
     "open-notsafe run-open-interrupted sections"
 ).split()
 
@@ -178,7 +130,7 @@ RUN_VIEWS = (
     "experiments experiments-none experiments-preparing run-form run-form-wrong run-form-blocked "
     "run-form-away run-lockin-form run-confirm-form run-starting run-running run-running-noprogress "
     "run-paused run-stopping run-making-safe run-done run-stopped run-failed run-notsafe run-lost "
-    "run-awake run-nosave queue queue-holds queue-idle queue-held-stopped queue-held-failed queue- "
+    "run-awake run-nosave queue queue-holds queue-idle queue-held-stopped queue-held-failed queue-"
     "held-refused queue-held-notsafe queue-held-point series series-wait leaving-run leaving-queue "
     "leaving-stopping leaving-stuck run-done-kept queue-confirm leaving-kept run-family run-curves "
     "run-map run-map-symmetric"

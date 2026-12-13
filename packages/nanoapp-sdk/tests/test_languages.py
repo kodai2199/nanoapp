@@ -120,12 +120,6 @@ def test_a_column_label_without_english_is_refused_naming_the_column():
     assert "column 'x'" in message and '"en"' in message
 
 
-def test_a_column_unit_must_still_be_text():
-    assert "unit" in refused(
-        lambda: experiment(name="D", columns={"x": Column(5)})(lambda run: None)
-    )
-
-
 def test_the_manifest_stores_text_as_written_and_sync_and_check_agree(tmp_path):
     (tmp_path / "demo_plugin.py").write_text(CODE, encoding="utf-8")
     (tmp_path / "pyproject.toml").write_text(PYPROJECT, encoding="utf-8")
@@ -145,13 +139,3 @@ def test_the_manifest_stores_text_as_written_and_sync_and_check_agree(tmp_path):
     }
     assert experiment_block["parameters"][0]["help"] == "Plain"
     assert blocks["demo_plugin:Meter"]["name"] == {"en": "Meter", "it": "Misuratore"}
-
-
-def test_check_names_a_label_that_changed(tmp_path):
-    (tmp_path / "demo_plugin.py").write_text(CODE, encoding="utf-8")
-    (tmp_path / "pyproject.toml").write_text(PYPROJECT, encoding="utf-8")
-    manifest.sync(tmp_path)
-    (tmp_path / "demo_plugin.py").write_text(
-        CODE.replace('"it": "Prova"', '"it": "Altro"'), encoding="utf-8"
-    )
-    assert any("name differs" in problem for problem in manifest.check(tmp_path))

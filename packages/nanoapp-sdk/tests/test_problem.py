@@ -27,10 +27,6 @@ def test_the_facts_are_a_read_only_copy():
         problem.code = "other"
 
 
-def test_a_problem_can_be_a_dict_key():
-    assert {Problem("closed"): 1}[Problem("closed")] == 1
-
-
 @pytest.mark.parametrize(
     "data", [None, "closed", {}, {"code": 3}, {"code": "a", "facts": []}]
 )

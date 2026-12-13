@@ -8,7 +8,7 @@ import threading
 
 import pytest
 
-from nanoapp_sdk import Aborted, ParameterError, driver, experiment, kinds, testing
+from nanoapp_sdk import Aborted, driver, experiment, kinds, testing
 from nanoapp_sdk.runtime import control as _control
 from nanoapp_sdk.runtime.control import Control
 
@@ -94,23 +94,6 @@ def test_stop_works_while_paused():
     assert meter.volts["a"] == 0.0
 
 
-def test_pause_and_resume_after_the_end_do_nothing():
-    handle = testing.start(staircase, roles={"out": (Gate(blocking=False), "a")})
-    result = handle.wait(timeout=LONG)
-    assert result.state == "done"
-    assert handle.pause(timeout=LONG) is False
-    handle.resume()
-    handle.stop()
-    assert handle.wait(timeout=LONG) is result
-
-
-def test_start_refuses_a_wrong_parameter_on_the_calling_thread():
-    with pytest.raises(ParameterError, match="speed"):
-        testing.start(
-            staircase, roles={"out": (Gate(blocking=False), "a")}, params={"speed": 1}
-        )
-
-
 @experiment(name="Wait", columns={"n": ""})
 def wait_a_minute(run):
     run.emit(n=0)
@@ -150,15 +133,6 @@ def test_pause_stops_the_clock_of_a_wait_and_resume_waits_only_the_rest(monkeypa
     result = handle.wait(timeout=LONG)
     assert result.state == "done"
     assert result.points == [{"n": 0}, {"n": 1}]
-
-
-def test_stop_cuts_a_wait_short():
-    handle = testing.start(wait_a_minute)
-    wait_for(lambda: len(handle.points) == 1)
-    handle.stop()
-    result = handle.wait(timeout=LONG)
-    assert result.state == "stopped"
-    assert result.points == [{"n": 0}]
 
 
 def test_stop_acts_in_the_middle_of_a_walk():

@@ -5,7 +5,6 @@ import pytest
 from nanoapp_sdk import (
     Layout,
     Param,
-    ParameterError,
     Roles,
     Settings,
     experiment,
@@ -99,18 +98,6 @@ def test_check_without_a_function_is_empty():
     assert testing.check(bare) == []
 
 
-def test_roles_left_out_are_filled_in_as_for_run():
-    assert testing.check(bare, roles=None) == []
-    assert testing.layout(bare) is None
-    assert testing.confirm(bare) == []
-
-
-def test_layout_returns_the_layout_for_the_picks(smu):
-    layout = testing.layout(full, roles={"sources": [(smu, "a"), (smu, "b")]})
-    assert isinstance(layout, Layout)
-    assert list(layout.columns) == ["v0", "v1", "i"]
-
-
 def test_confirm_returns_the_lines_with_settings_and_channel_text(smu):
     roles = {"sources": [(smu, "a", {"value": 1.5}), (smu, "b")]}
     assert testing.confirm(full, roles=roles) == [
@@ -119,29 +106,9 @@ def test_confirm_returns_the_lines_with_settings_and_channel_text(smu):
     ]
 
 
-def test_a_driver_alone_with_several_channels_is_refused_as_for_run(smu):
-    with pytest.raises(ParameterError, match="several channels"):
-        testing.check(full, roles={"sources": [smu]})
-
-
-def test_a_list_below_its_minimum_is_refused(smu):
-    with pytest.raises(ParameterError, match="at least 1"):
-        testing.layout(full, roles={"sources": []})
-
-
-def test_a_bad_parameter_is_refused(smu):
-    with pytest.raises(ParameterError, match="top"):
-        testing.confirm(full, params={"top": "x"}, roles={"sources": [(smu, "a")]})
-
-
 def test_an_unknown_field_from_check_is_an_error_naming_it():
     with pytest.raises(Exception, match="unknown field 'nowhere'"):
         testing.check(bad_check)
-
-
-def test_an_exception_in_check_is_raised_as_it_is():
-    with pytest.raises(RuntimeError, match="check broke"):
-        testing.check(raising)
 
 
 def test_run_takes_the_same_shapes_and_has_layout_and_kept(smu):

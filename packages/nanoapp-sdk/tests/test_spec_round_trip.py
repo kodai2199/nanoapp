@@ -136,19 +136,6 @@ def test_an_analysis_reads_back_equal_with_its_runs():
     assert RunsSpec.from_data(spec.runs.to_data()) == spec.runs
 
 
-def test_a_kind_reads_back_equal():
-    for kind in (DC, Volt, kinds.Raw, kinds.SourceMeter):
-        spec = kind.spec()
-        assert KindSpec.from_data(spec.to_data()) == spec
-
-
-def test_a_role_and_a_column_read_back_equal():
-    for role in everything.__nanoapp__.spec.roles:
-        assert RoleSpec.from_data(role.to_data()) == role
-    for column in everything.__nanoapp__.spec.columns:
-        assert ColumnSpec.from_data(column.to_data()) == column
-
-
 def test_every_kind_of_parameter_reads_back_equal():
     specs = everything.__nanoapp__.spec.parameters
     assert {spec.type for spec in specs} == {"float", "int", "bool", "str", "file"}

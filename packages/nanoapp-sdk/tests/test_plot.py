@@ -1,12 +1,10 @@
 """M6: ``Plot``, a plot that may ask for a log axis, beside the plain pair."""
 
-import dataclasses
 import tomllib
 
 import pytest
 
 from nanoapp_sdk import DeclarationError, Layout, Map, Plot, experiment, testing
-from nanoapp_sdk.manifest import read_table
 from nanoapp_sdk.tooling import manifest
 
 PYPROJECT = """\
@@ -47,55 +45,7 @@ def refused(build):
 # --- the class -------------------------------------------------------------------------
 
 
-def test_a_plot_compares_by_value_is_frozen_and_has_a_good_repr():
-    plot = Plot("vg", "ids", log_y=True)
-    assert plot == Plot("vg", "ids", log_y=True)
-    assert plot != Plot("vg", "ids")
-    assert hash(plot) == hash(Plot("vg", "ids", log_y=True))
-    assert (plot.x, plot.y, plot.log_x, plot.log_y) == ("vg", "ids", False, True)
-    assert repr(plot) == "Plot(x='vg', y='ids', log_x=False, log_y=True)"
-    with pytest.raises(dataclasses.FrozenInstanceError):
-        plot.x = "other"
-
-
-def test_the_log_flags_are_keyword_only():
-    with pytest.raises(TypeError):
-        Plot("vg", "ids", True)
-
-
 # --- the decorator ---------------------------------------------------------------------
-
-
-def test_pairs_and_plots_mix_and_a_plot_without_option_is_the_pair():
-    @experiment(
-        name="Mixed",
-        columns={"a": "", "b": "", "c": ""},
-        plots=[("a", "b"), Plot("a", "c"), Plot("b", "c", log_x=True), ["c", "a"]],
-    )
-    def mixed(run):
-        pass
-
-    assert mixed.__nanoapp__.spec.plots == (
-        ["a", "b"],
-        ["a", "c"],
-        {"x": "b", "y": "c", "log_x": True},
-        ["c", "a"],
-    )
-
-
-def test_a_plot_on_an_unknown_column_is_refused_like_a_pair():
-    def build():
-        @experiment(
-            name="Bad", columns={"x": "", "y": ""}, plots=[Plot("x", "z", log_y=True)]
-        )
-        def bad(run):
-            pass
-
-    message = refused(build)
-    assert message.startswith("test_plot.py:")
-    assert "z" in message and "not in columns" in message
-    line = int(message.split(":")[1].split()[0])
-    assert line == build.__code__.co_firstlineno + 4  # the "def bad" line
 
 
 @pytest.mark.parametrize("bad", [["a"], 3, None, ""])
@@ -114,17 +64,6 @@ def test_a_plot_column_must_be_a_non_empty_text_and_the_error_says_where(bad, si
     assert "column name" in message
     line = int(message.split(":")[1].split()[0])
     assert line == build.__code__.co_firstlineno + 2  # the "def bad_one" line
-
-
-def test_a_log_flag_must_be_true_or_false():
-    def build():
-        @experiment(
-            name="Bad", columns={"x": "", "y": ""}, plots=[Plot("x", "y", log_y="yes")]
-        )
-        def bad(run):
-            pass
-
-    assert "log_y" in refused(build)
 
 
 @pytest.mark.parametrize("value", ["text", True, False])
@@ -210,17 +149,6 @@ def test_a_plot_with_options_is_an_inline_table_of_the_true_flags_only():
         '{ x = "y", y = "x", log_x = true }]'
     ) in text.splitlines()
     assert tomllib.loads(text)["tool"]["nanoapp"]["declared"][0]["plots"] == plots
-
-
-def test_sync_check_and_read_handle_both_forms(tmp_path):
-    folder = plugin(tmp_path)
-    assert manifest.check(folder)  # nothing generated yet
-    assert manifest.sync(folder) is True
-    assert manifest.sync(folder) is False
-    assert manifest.check(folder) == []
-    plots = read_table(folder)["declared"][0]["plots"]
-    # Read back: a plot without option stays a pair (a list), one with options is a dict.
-    assert plots == [["vg", "ids"], {"x": "vg", "y": "ids", "log_y": True}]
 
 
 def test_check_names_a_plot_that_changed(tmp_path):

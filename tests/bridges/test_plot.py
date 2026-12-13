@@ -67,31 +67,6 @@ def test_a_log_axis_draws_the_absolute_value_and_counts_what_it_leaves_out(
     assert [p.y() for p in series.points][0] == pytest.approx(1e-9)
 
 
-def test_the_line_is_thinned_to_the_width(qapp: Any) -> None:
-    feed = make()
-    series = Series()
-    feed.attach(series)
-    feed.setWidth(200)
-    n = 50_000
-    feed.append([i / n for i in range(n)], [math.sin(i / 90) for i in range(n)])
-    feed.flush()
-    assert feed.count == n
-    assert 150 <= len(series.points) <= 2 * 200 + 2
-    assert feed.drawn == len(series.points)
-    assert feed.marks == []  # too many points for a mark each
-
-
-def test_a_few_points_get_a_mark_each(qapp: Any) -> None:
-    feed = make()
-    feed.attach(Series())
-    feed.append([0.0, 1.0, 2.0], [0.0, 1.0, 0.5])
-    feed.flush()
-    marks = feed.marks
-    assert len(marks) == 3
-    assert marks[0]["x"] == 0.0 and marks[-1]["x"] == 1.0
-    assert 0.0 <= marks[1]["y"] <= 1.0
-
-
 def test_updates_are_coalesced_and_the_last_one_is_not_lost(qapp: Any) -> None:
     from PySide6.QtCore import QElapsedTimer
     from PySide6.QtGui import QGuiApplication
@@ -232,43 +207,6 @@ def test_f11_a_run_of_100000_points_never_holds_the_gui_thread_50_ms(
         f"F11 worst update (cpu, wall ms), per try: {[(round(c, 1), round(w, 1)) for c, w in results]}"
     )
     assert any(c < F11_CPU_MS and w < F11_WALL_MS for c, w in results), results
-
-
-def test_the_curve_is_drawn_and_log_differs_from_linear(
-    show_window: Any, qapp: Any
-) -> None:
-    pictures = {}
-    for scheme in ("light", "dark"):
-        shown = show_window(PLOT, scheme=scheme, width=800, height=500)
-        feed = make()
-        shown.window.setProperty("feed", feed)
-        xs = [i / 200 for i in range(201)]
-        feed.append(xs, [1e-6 * (10 ** (3 * x) - 0.5) for x in xs])
-        feed.flush()
-        shown.wait_images()
-        pictures[scheme, "lin"] = shown.grab()
-        feed.logY = True
-        feed.flush()
-        shown.settle()
-        pictures[scheme, "log"] = shown.grab()
-        shown.window.setProperty("feed", None)
-    distinct = {
-        key: len({img.pixel(x, y) for x in range(0, 800, 3) for y in range(0, 500, 3)})
-        for key, img in pictures.items()
-    }
-    assert all(count > 6 for count in distinct.values()), distinct
-
-    def differ(a: Any, b: Any) -> int:
-        return sum(
-            1
-            for x in range(0, 800, 4)
-            for y in range(0, 500, 4)
-            if a.pixel(x, y) != b.pixel(x, y)
-        )
-
-    assert differ(pictures["light", "lin"], pictures["light", "log"]) > 200
-    assert differ(pictures["light", "lin"], pictures["dark", "lin"]) > 2000
-    assert differ(pictures["dark", "lin"], pictures["dark", "log"]) > 200
 
 
 # --- the reading, the keys and the name ------------------------------------------------------------

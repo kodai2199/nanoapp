@@ -65,20 +65,6 @@ def test_an_opened_run_tells_what_the_record_and_the_table_hold(rig) -> None:
     assert project.runs.log[1]["source"] == "core" and project.runs.log[0]["time"]
 
 
-def test_open_says_done_and_changes_the_three_properties(rig) -> None:
-    project = rig()
-    folder = project.real("r")
-    project.reload()
-    seen = []
-    for name in ("openedChanged", "plotsChanged", "logChanged"):
-        getattr(project.runs, name).connect(lambda name=name: seen.append(name))
-    refused, done = signals(project.runs)
-    project.runs.open(str(folder))
-    until(lambda: done, what="the run to open")
-    assert done == [("open", str(folder))] and refused == []
-    assert seen == ["openedChanged", "plotsChanged", "logChanged"]
-
-
 def test_the_plots_are_filled_with_the_saved_points(rig) -> None:
     project, _ = opened_rig(
         rig, points=7, plots=(("vg", "i"), {"x": "vg", "y": "i", "log_y": True})

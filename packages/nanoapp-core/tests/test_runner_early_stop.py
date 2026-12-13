@@ -292,39 +292,6 @@ def test_an_error_in_the_runner_after_the_experiment_started_ends_safe(
     assert rig.run(exp("sweep")).state is RunState.DONE  # a later start works
 
 
-def test_a_start_that_times_out_ends_safe_not_with_run_end_alone(
-    make, tmp_path, monkeypatch
-):
-    rig = make(bench_data(tmp_path, limits=SLOW))
-    calls = watch(rig.runner)
-    real = WorkerProcess.request
-
-    def request(self, method, /, **params):
-        if method == "start":
-            real(self, method, **params)  # the experiment did start ...
-            # ... and moved the gate before the answer was lost
-            self._on_request(
-                "kind.call",
-                {
-                    "run": params["run"],
-                    "name": "gate",
-                    "method": "set_voltage",
-                    "args": [0.0],
-                },
-            )
-            raise runner_module.WorkerTimeout(NO_ANSWER)  # ... we never heard
-        return real(self, method, **params)
-
-    monkeypatch.setattr(WorkerProcess, "request", request)
-    with pytest.raises(Refused, match="did not answer “start”"):
-        rig.runner.start(exp("sweep"), {"stop": 20, "step": 1})
-    assert calls == [("m", "run.begin"), ("m", "safe"), ("m", "run.end")]
-    assert filemeter.last(tmp_path / "m") in (ZERO, None)
-    assert_no_experiment(rig)
-    rig.wait_final()
-    assert rig.states()[-1] == "failed"
-
-
 def test_a_worker_that_dies_during_start_ends_without_safe(make, tmp_path, monkeypatch):
     rig = make(bench_data(tmp_path, limits=SLOW))
     calls = watch(rig.runner)

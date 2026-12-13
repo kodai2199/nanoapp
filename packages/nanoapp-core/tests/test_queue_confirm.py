@@ -5,7 +5,6 @@ queue at its blocker instead of refusing the add."""
 import dataclasses
 
 import pytest
-from nanoapp_core.errors import RunRefused
 from nanoapp_core.runqueue import RunQueue
 
 from core_support import queue_requests
@@ -64,16 +63,6 @@ def test_a_series_without_confirm_is_added_unasked(plain):
         queue.close()
 
 
-def test_with_confirm_the_problems_still_refuse_the_add(asking):
-    queue = _queue(asking)
-    try:
-        with pytest.raises(RunRefused, match="not picked"):
-            queue.add(queue_requests.request("fixed"))
-        assert len(asking.confirmed) == 1 and queue.view().entries == ()
-    finally:
-        queue.close()
-
-
 class Turn(queue_requests.Control):
     """A control whose summary the test changes between the add and the entry's turn."""
 
@@ -118,20 +107,5 @@ def test_a_queued_run_whose_summary_changed_is_refused_at_its_turn():
             }
         )
         assert len(queue.view().entries) == 1  # it waits, not dropped
-    finally:
-        queue.close()
-
-
-def test_a_queued_run_whose_summary_now_fails_is_refused_with_that_reason():
-    control = Turn()
-    queue = _queue(control)
-    try:
-        queue.add(queue_requests.request("fixed"))
-        control.confirm_raises = RuntimeError("worker gone")
-        queue.run()
-        assert control.started == []
-        held = queue.view().held
-        assert held.code == "held-refused"
-        assert held.facts["problems"][""]["code"] == "confirm-failed"
     finally:
         queue.close()

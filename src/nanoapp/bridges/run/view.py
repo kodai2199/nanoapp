@@ -256,10 +256,9 @@ class RunView:
         on. A `run-active` with no run named (the bench lent to someone else) is not waiting
         for this run's ending: no notice of ours ends it."""
         blocker = self._get("blocker")
-        detail = blocker.get("detail") or [""]
         return (
             blocker.get("code") == "run-active"
-            and bool(detail[0])
+            and bool(blocker["facts"].get("experiment"))
             and not self._get("busy")
         )
 

@@ -3,14 +3,12 @@
 The form is kept per experiment while the project is open. The run comes from the control's
 `RunView`, read on the window's thread whenever the control says it changed (through a feed:
 never touched from a core thread). What reads files or asks the core (the check, a file, the
-start, an export) is a kit launch. Every refusal is `refused(action, code, detail)`; a blocker's
-detail is the JSON text of a list (so is a hold's, and the dict of `abandoned`), a form field's is
-its name.
+start, an export) is a kit launch. Every refusal is `refusedProblem(action, problem)`, the
+problem as `said` gives it (`code`, `facts`, `words`, `short`).
 """
 
 from __future__ import annotations
 
-import json
 import logging
 import math
 import time
@@ -21,6 +19,7 @@ from typing import Any
 from nanoapp_core.errors import Refused
 from nanoapp_core.experiments import Offer
 from nanoapp_core.plugins import ExperimentSpec
+from nanoapp_core.problems import Problem
 from nanoapp_core.runcontrol import Request
 from PySide6.QtCore import (
     Property,
@@ -36,7 +35,6 @@ from nanoapp.bridges.base import (
     Bridge,
     action,
     one_line,
-    refuse,
     state,
 )
 from nanoapp.bridges.bench import Bench
@@ -75,8 +73,8 @@ def copy_text(text: str) -> None:
 class Run(Bridge):
     """The form of the opened experiment and the run that goes or went last.
 
-    Form: `experiment`, `values`, `problems` (name -> {code, detail}), `name`, `sample`, `notes`,
-    `folderName`, `canStart`, `blocker` ({code, detail}: a wrong field is code "field", detail [name],
+    Form: `experiment`, `values`, `problems` (name -> problem), `name`, `sample`, `notes`,
+    `folderName`, `canStart`, `blocker` (a problem; a wrong field is code "field", facts {field},
     before a bench blocker), `ownBlocker` (the same without a run going or the bench moving: what is
     wrong with the form itself, which the queue will not take), `locked`. Run: `state`, `busy`, `runTitle`, `runName`, `points`,
     `doneCount`, `total`, `progress`, `elapsed`, `remaining`, `started`, `folder`, `result`,
@@ -85,12 +83,13 @@ class Run(Bridge):
     another run starts or the project moves), `runExperiment` (its name) and `runShown` (the form
     shown is the run's, or there is no run yet); another experiment's page shows its own form, and
     that form is free (`locked` refuses only the running experiment's form: editing touches no instrument).
-    `refused(action, code, detail)`: `locked`, `not-found`, `no-experiment`, `no-bench`, `field`,
-    `no-run`, `not-saved`, `invalid`, `refused` (the runner's), a blocker's code (detail: JSON list)
-    and the usual `not-writable`, `os-error`, `internal`; `done(action, detail)`; `ended(state)`.
+    `refusedProblem(action, problem)`: `locked`, `not-found`, `no-experiment`, `closed`, `no-run`,
+    `not-saved`, a blocker's own, the runner's own (`error`) and the usual `not-writable`,
+    `os-error`, `internal`; `done(action, detail)`; `ended(state)`.
     """
 
     done = Signal(str, str)  # action, detail
+    tells_problems = True  # its refusals go as `refusedProblem`
     ended = Signal(str)  # state
 
     experiment = state("QVariantMap", {})
@@ -133,7 +132,7 @@ class Run(Bridge):
     leaving = state(str, "")
     leaveFacts = state("QVariantMap", {})
     leaveCanForce = state(bool, False)
-    leaveReason = state(str, "")
+    leaveReason = state("QVariantMap", {})
     confirming = state(bool, False)
     confirmation = state("QVariantList", [])
     confirmReady = state(bool, False)
@@ -222,6 +221,7 @@ class Run(Bridge):
             request=self._edit.request,
             language=lambda: self._context.language,
             refused=self._refuse,
+            labels=self._parameter_labels,
         )
         self._plots = RunPlots(
             self,
@@ -454,7 +454,7 @@ class Run(Bridge):
         if ref is None and self._offer is not None:
             ref = self._offer.ref
         if self._locked_for(ref or ""):
-            refuse("locked")
+            raise Refused(Problem("locked"))
 
     @action("setValue", str, "QVariant")
     def setValue(self, name: str, value: Any) -> None:
@@ -485,9 +485,7 @@ class Run(Bridge):
         try:
             control.set_notes(text)
         except ValueError as error:
-            refuse("not-saved", one_line(error))
-        except Refused as error:
-            refuse("refused", one_line(error))
+            raise Refused(Problem("not-saved", {"detail": one_line(error)})) from error
 
     @action("defaults")
     def defaults(self) -> None:
@@ -566,12 +564,16 @@ class Run(Bridge):
         Answers "" when done, else the code that refused (`locked`, `not-found`)."""
         return self._edit.fill(request)
 
-    def _refuse(self, action: str, code: str, detail: Any = "") -> None:
-        """Say that `action` was refused, from a launch's end: a list or a dict as `detail` goes
-        as JSON text, a text as it is."""
-        self.refused.emit(
-            action, code, detail if isinstance(detail, str) else json.dumps(detail)
-        )
+    def _refuse(self, action: str, told: dict[str, Any]) -> None:
+        """Say that `action` was refused, from a launch's end (`told`: the problem as `said`)."""
+        self.refusedProblem.emit(action, told)
+
+    def _parameter_labels(self) -> dict[str, Any]:
+        """The shown experiment's parameters' labels by name, as the author wrote them."""
+        offer = self._offer
+        if offer is None:
+            return {}
+        return {str(p["name"]): p.get("label") for p in offer.parameters if "name" in p}
 
     # Leaving the project (or the app) while a run goes or runs wait.
 

@@ -6,10 +6,11 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from nanoapp_core.errors import Refused
 from nanoapp_core.experiments import Offer
 from nanoapp_core.plugins import ExperimentSpec, RoleSpec
+from nanoapp_core.problems import Problem
 
-from nanoapp.bridges.base import refuse
 from nanoapp.bridges.run.parts import drop_callbacks
 from nanoapp.bridges.run.fields import (
     _decls,
@@ -158,10 +159,10 @@ class RunPicks:
         """The form and declaration of `role` for a pick slot; refuses when there are none."""
         form = self._form()
         if form is None or self._offer() is None:
-            refuse("no-experiment", role)
+            raise Refused(Problem("no-experiment"))
         decl = next((d for d in self.specs() if d.name == role), None)
         if decl is None:
-            refuse("not-found", role)
+            raise Refused(Problem("not-found", {"name": role}))
         self._not_locked()
         if form.picks is None:
             self.fit(form)
@@ -173,10 +174,10 @@ class RunPicks:
         form, decl = self._on_role(role)
         offered = {o["channel"]: o for o in self.offered(decl)}
         if channel not in offered:
-            refuse("not-on-bench", channel)
+            raise Refused(Problem("not-on-bench", {"channels": [channel]}))
         picks = form.picks[role]  # type: ignore[index]
         if decl.shape != "list" and picks:
-            refuse("full", role)
+            raise Refused(Problem("full", {"role": role}))
         picks.append(self._new_pick(decl, offered[channel]))
         self._changed(form, role)
 
@@ -184,7 +185,7 @@ class RunPicks:
         form, _ = self._on_role(role)
         picks = form.picks[role]  # type: ignore[index]
         if not 0 <= index < len(picks):
-            refuse("not-found", role)
+            raise Refused(Problem("not-found", {"name": role}))
         del picks[index]
         self._changed(form, role)
 
@@ -193,7 +194,7 @@ class RunPicks:
         form, _ = self._on_role(role)
         picks = form.picks[role]  # type: ignore[index]
         if not (0 <= source < len(picks) and 0 <= target < len(picks)):
-            refuse("not-found", role)
+            raise Refused(Problem("not-found", {"name": role}))
         picks.insert(target, picks.pop(source))
         self._changed(form, role)
 
@@ -203,18 +204,18 @@ class RunPicks:
         form, decl = self._on_role(role)
         picks = form.picks[role]  # type: ignore[index]
         if not 0 <= index <= len(picks):
-            refuse("not-found", role)
+            raise Refused(Problem("not-found", {"name": role}))
         if index == len(picks) and decl.shape != "list" and picks:
-            refuse("full", role)
+            raise Refused(Problem("full", {"role": role}))
         if not channel:
             if decl.shape != "optional" or index >= len(picks):
-                refuse("not-optional", role)
+                raise Refused(Problem("not-optional", {"role": role}))
             del picks[index]
             self._changed(form, role)
             return
         offered = {o["channel"]: o for o in self.offered(decl)}
         if channel not in offered:
-            refuse("not-on-bench", channel)
+            raise Refused(Problem("not-on-bench", {"channels": [channel]}))
         if index == len(picks):
             picks.append(self._new_pick(decl, offered[channel]))
         else:
@@ -229,7 +230,7 @@ class RunPicks:
         spec = next((s for s in decl.settings if s["name"] == name), None)
         picks = form.picks[role]  # type: ignore[index]
         if spec is None or not 0 <= index < len(picks):
-            refuse("not-found", name)
+            raise Refused(Problem("not-found", {"name": name}))
         picks[index].settings[name] = _typed(spec, value)
         self._changed(form, role)
 
@@ -238,13 +239,13 @@ class RunPicks:
         form, decl = self._on_role(role)
         picks = form.picks[role]  # type: ignore[index]
         if not 0 <= index < len(picks):
-            refuse("not-found", role)
+            raise Refused(Problem("not-found", {"name": role}))
         offered = next(
             (o for o in self.offered(decl) if o["channel"] == picks[index].channel),
             None,
         )
         if offered is None or at_end not in offered["atEnds"]:
-            refuse("bad-at-end", at_end)
+            raise Refused(Problem("bad-at-end", {"at_end": at_end}))
         picks[index].at_end = at_end
         self._changed(form, role)
 

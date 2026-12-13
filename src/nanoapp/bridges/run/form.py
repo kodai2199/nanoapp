@@ -8,12 +8,14 @@ from pathlib import Path
 from typing import Any
 
 from nanoapp_core.datafolder import last_parameters
+from nanoapp_core.errors import Refused
 from nanoapp_core.experiments import Offer
 from nanoapp_core.plugins import ExperimentSpec
+from nanoapp_core.problems import Problem
 from nanoapp_core.runcontrol import Request
 from PySide6.QtCore import QObject
 
-from nanoapp.bridges.base import refuse
+from nanoapp.bridges.base import said
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.experiments import Experiments
 from nanoapp.bridges.run.fields import (
@@ -72,7 +74,7 @@ class RunForm:
         locked_for: Callable[[str], bool],
         record_notes: Callable[[str], None],
         problems: Callable[[], Mapping[str, Any]],
-        refused: Callable[[str, str, Any], None],
+        refused: Callable[[str, dict[str, Any]], None],
         launch: Callable[..., None],
         launching: Callable[[str], bool],
         drop_launches: Callable[..., None],
@@ -275,15 +277,15 @@ class RunForm:
         """Set a field of the form to what was typed (text, or a bool for a switch)."""
         form, offer = self.form, self.offer
         if form is None or offer is None:
-            refuse("no-experiment", name)
+            raise Refused(Problem("no-experiment"))
         spec = next((s for s in offer.parameters if s["name"] == name), None)
         if spec is None:
-            refuse("not-found", name)
+            raise Refused(Problem("not-found", {"name": name}))
         self._not_locked()
         if _kind(spec) == "file":
             # a file is chosen with `chooseFile`; here it is only cleared
             if value not in (None, ""):
-                refuse("invalid", name)
+                raise Refused(Problem("not-a-file", {"name": name}))
             self.files.drop(form, name)
             self.touch()
             self.files.moved(form)
@@ -359,7 +361,10 @@ class RunForm:
                     dict(roles) if roles else None,
                 )  # the offers are not read yet
             else:
-                self._refuse("useParameters", "not-found", ref)
+                self._refuse(
+                    "useParameters",
+                    said(Problem("unknown-experiment", {"experiment": ref})),
+                )
             return
         self.wanted = None
         self.use(offer, values, sample, roles)
@@ -417,7 +422,10 @@ class RunForm:
             return
         self.wanted = None
         if self._experiments.offer(wanted[0]) is None:
-            self._refuse("useParameters", "not-found", wanted[0])
+            self._refuse(
+                "useParameters",
+                said(Problem("unknown-experiment", {"experiment": wanted[0]})),
+            )
             return
         self.use_parameters(*wanted)
 

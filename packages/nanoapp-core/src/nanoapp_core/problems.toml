@@ -707,11 +707,11 @@ by = "value"
 
 [output-not-zero.en]
 none = "Bring outputs to zero first."
-some = "{role} is at {value:.3f} V: bring outputs to zero first"
+some = "{role} is at {value:.3f} V: bring outputs to zero first."
 
 [output-not-zero.it]
 none = "Portare prima le uscite a zero."
-some = "{role} è a {value:.3f} V: portare prima le uscite a zero"
+some = "{role} è a {value:.3f} V: portare prima le uscite a zero."
 
 [parameter]
 en = "{detail}"
@@ -1177,8 +1177,8 @@ none = "Il banco di misura non si è chiuso bene: controllare gli strumenti."
 some = "Il banco di misura non si è chiuso: {detail}"
 
 [close-unconfirmed]
-en = "NanoApp could not confirm these channels at zero: {channels:commas}. Check the instruments."
-it = "NanoApp non ha potuto confermare che questi canali siano a zero: {channels:commas}. Controllare gli strumenti."
+en = "NanoApp could not confirm these channels at zero: {channels:channels}. Check the instruments."
+it = "NanoApp non ha potuto confermare che questi canali siano a zero: {channels:channels}. Controllare gli strumenti."
 
 [zero-failed]
 by = "detail"
@@ -1225,3 +1225,132 @@ it = "Non è stato possibile aprire il banco di misura: {detail}"
 [late]
 en = "did not finish in time"
 it = "non ha finito in tempo"
+
+# the experiment and run screens
+
+[locked]
+en = "The form cannot be changed while a run goes"
+it = "Il modulo non si può cambiare mentre una misura è in corso"
+
+[no-experiment]
+en = "No experiment is open"
+it = "Nessun esperimento è aperto"
+
+[confirming]
+en = "A summary is already waiting for your answer"
+it = "Un riepilogo aspetta già una risposta"
+
+[no-confirmation]
+en = "There is no summary to confirm"
+it = "Non c’è nessun riepilogo da confermare"
+
+[stale]
+en = "The form changed while the summary was made: start again"
+it = "Il modulo è cambiato mentre si preparava il riepilogo: ricominciare"
+
+[plugin-changing]
+en = "{plugin} is being changed in Settings; try again when it is done"
+it = "{plugin} è in modifica nelle Impostazioni; riprovare quando ha finito"
+
+[plugin-damaged]
+en = "This experiment cannot be opened: its plugin is damaged"
+it = "Questo esperimento non si può aprire: il suo plugin è danneggiato"
+
+[full]
+en = "That instrument has its channel already"
+it = "Quello strumento ha già il suo canale"
+
+[not-optional]
+en = "That instrument cannot be left out"
+it = "Quello strumento non può essere escluso"
+
+[bad-at-end]
+en = "That channel cannot end that way"
+it = "Quel canale non può finire così"
+
+[abandoned]
+en = "The project was closed and the run {title} was abandoned."
+it = "Il progetto è stato chiuso e la misura {title} è stata abbandonata."
+
+[abandon-failed]
+en = "The run's program would not end."
+it = "Il programma della misura non si è fermato."
+
+[run-ending]
+en = "Finishing the last run: {experiment}"
+it = "Si sta concludendo l’ultima misura: {experiment}"
+
+[not-local]
+en = "not a file on this computer"
+it = "non è un file su questo PC"
+
+[file-unreadable]
+en = "cannot be read: {reason}"
+it = "non si può leggere: {reason}"
+
+[unknown-format]
+en = "That format is not known"
+it = "Formato non riconosciuto"
+
+[leaving]
+en = "The project is being left"
+it = "Si sta lasciando il progetto"
+
+[queue-on]
+en = "The queue is on"
+it = "La coda è attiva"
+
+[not-asking]
+en = "Something went wrong inside NanoApp"
+it = "Qualcosa è andato storto dentro NanoApp"
+
+[not-leaving]
+en = "Something went wrong inside NanoApp"
+it = "Qualcosa è andato storto dentro NanoApp"
+
+[no-file]
+en = "Something went wrong inside NanoApp"
+it = "Qualcosa è andato storto dentro NanoApp"
+
+[plugin-said]
+en = "{message}"
+it = "{message}"
+
+[unavailable]
+by = "detail"
+
+[unavailable.en]
+none = "Runs are not available"
+some = "{detail}"
+
+[unavailable.it]
+none = "Le misure non sono disponibili"
+some = "{detail}"
+
+[field]
+by = "problem"
+
+[field.en]
+"not-picked" = "{label} needs a channel"
+"no-bench-channel" = "{label} needs a channel"
+other = "{label} is not valid"
+
+[field.it]
+"not-picked" = "Per {label} serve un canale"
+"no-bench-channel" = "Per {label} serve un canale"
+other = "{label}: valore non valido"
+
+[not-on-bench]
+by = "channels"
+
+[not-on-bench.en]
+none = "not on the bench"
+some = "{channels:channels} is not on the bench"
+
+[not-on-bench.it]
+none = "non è sul banco"
+some = "{channels:channels} non è sul banco"
+
+[not-a-file]
+en = "Something went wrong inside NanoApp"
+it = "Qualcosa è andato storto dentro NanoApp"

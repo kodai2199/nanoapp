@@ -7,10 +7,12 @@ import logging
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from nanoapp_core.errors import Refused
 from nanoapp_core.experiments import Offer
+from nanoapp_core.problems import Problem
 from PySide6.QtCore import QObject, QTimer
 
-from nanoapp.bridges.base import one_line, refuse
+from nanoapp.bridges.base import problem_of, said
 from nanoapp.bridges.run.parts import cut, drop_callbacks
 from nanoapp.bridges.run.fields import _Form, _kind
 from nanoapp.bridges.run.files import (
@@ -19,7 +21,6 @@ from nanoapp.bridges.run.files import (
     _changed_on_disk,
     _file_entry,
     _file_key,
-    _FileRefused,
     _is_file,
     _local_path,
     _not_read,
@@ -50,7 +51,7 @@ class RunFiles:
         not_locked: Callable[..., None],
         locked_for: Callable[[str], bool],
         touch: Callable[[], None],
-        refused: Callable[[str, str, Any], None],
+        refused: Callable[[str, dict[str, Any]], None],
         read_in_background: Callable[..., None],
         launch: Callable[..., None],
         launching: Callable[[str], bool],
@@ -135,12 +136,12 @@ class RunFiles:
     def _found(self, name: str) -> tuple[_Form, Offer, Mapping]:
         form, offer = self._form(), self._offer()
         if form is None or offer is None:
-            refuse("no-experiment", name)
+            raise Refused(Problem("no-experiment"))
         spec = next((s for s in offer.parameters if s["name"] == name), None)
         if spec is None:
-            refuse("not-found", name)
+            raise Refused(Problem("not-found", {"name": name}))
         if _kind(spec) != "file":
-            refuse("not-a-file", name)
+            raise Refused(Problem("not-a-file", {"name": name}))
         self._not_locked()
         return form, offer, spec
 
@@ -165,7 +166,7 @@ class RunFiles:
         form, offer, spec = self._found(name)
         local = _local_path(path)
         if not local:  # a URL that is no local file: the file loaded stays
-            form.file_problems[name] = {"code": "not-local", "detail": [path]}
+            form.file_problems[name] = said(Problem("not-local", {"path": path}))
             self._refused(form)
             return
         self._read(offer, spec, local)
@@ -183,7 +184,7 @@ class RunFiles:
         form, offer, spec = self._found(name)
         value = form.values.get(name)
         if not _is_file(value) or not value.get("path"):
-            refuse("no-file", name)
+            raise Refused(Problem("no-file", {"name": name}))
         self._read(offer, spec, str(value["path"]), again=True)
 
     def _done(
@@ -203,15 +204,15 @@ class RunFiles:
             form.changed.discard(name)
             form.file_problems.pop(name, None)
             self._clear_problem(form, name)
-        elif isinstance(error, _FileRefused):
+        elif isinstance(error, Refused) and error.problem is not None:
             if not again:  # a file read again that fails stays as it was
                 self.drop(form, name)
-            form.file_problems[name] = {"code": error.code, "detail": error.detail}
+            form.file_problems[name] = said(error.problem)
             if self._form() is form:
                 self._fail()
         else:
             log.error("A file was not read: %s", error, exc_info=error)
-            self._refuse("chooseFile", "internal", one_line(error))
+            self._refuse("chooseFile", said(problem_of(error, (), "chooseFile")))
             return
         form.touched = True
         if self._form() is form:

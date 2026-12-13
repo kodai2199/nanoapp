@@ -10,6 +10,7 @@ facts as `{name}` placeholders (`str.format` rules). Two things go beyond that:
   joins two facts' variants with `+` (`"analysis+some"`). A key may name
   only the first facts (`"build-failed"` for any `detail` that has no key of its own).
 - `{names:or}` says a list with "or" between ("a or b"; "a o b").
+- `{channels:channels}` says channels ("smu1:a" as "smu1 · a") with a comma between.
 - `{names:quoted}` says a list with each name in “ ”, `{names:commas}` says it with a comma
   between.
 - `{value:short}` says a number in the fewest digits (25.0 as “25”).
@@ -96,6 +97,8 @@ class _Said(string.Formatter):
             return f" {_OR[self._language]} ".join(names)
         if format_spec == "quoted":
             return ", ".join(f"“{one}”" for one in value)
+        if format_spec == "channels":
+            return ", ".join(str(one).replace(":", " · ") for one in value)
         if format_spec == "commas":
             return ", ".join(str(one) for one in value)
         if format_spec == "system":

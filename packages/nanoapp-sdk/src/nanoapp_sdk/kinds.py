@@ -44,6 +44,47 @@ def usable_level(value, largest=None, *, who="", unit="", name="", bound=""):
     return float(value)
 
 
+class Stepper:
+    """The steps of one walk from ``start`` to ``target``, none longer than ``largest``
+    (``None``: one step), the last landing on ``target`` exactly. A walk longer than
+    ``MAX_STEPS`` steps is refused (``LimitError``), never shortened into a jump. The one
+    stepping for ``Kind``'s blocking walk and the core's, which sends one step a round.
+    ``who`` and ``unit`` only word the error."""
+
+    def __init__(self, start, target, largest=None, *, who="", unit=""):
+        self.start = start
+        self.target = target
+        self.delta = target - start
+        self.done = 0
+        self.steps = 1
+        if largest is not None:
+            ratio = abs(self.delta) / largest - 1e-9
+            if not ratio <= MAX_STEPS:
+                count = math.ceil(ratio) if math.isfinite(ratio) else "too many"
+                raise _TooManySteps(
+                    f"{who}going from {start} to {target} {unit} with max_step "
+                    f"{largest} {unit} takes {count} steps, more than the {MAX_STEPS} "
+                    "allowed; raise max_step, or check the instrument's present level"
+                )
+            self.steps = max(1, math.ceil(ratio))
+
+    @property
+    def left(self) -> int:
+        """Steps still to send."""
+        return self.steps - self.done
+
+    @property
+    def next_level(self) -> float:
+        """The level of the next step (nothing is counted until ``advance``)."""
+        if self.done + 1 == self.steps:
+            return self.target
+        return self.start + self.delta * (self.done + 1) / self.steps
+
+    def advance(self) -> None:
+        """The next step was sent."""
+        self.done += 1
+
+
 class Kind:
     """The base of every kind. A new kind is a class on ``Kind``.
 
@@ -248,28 +289,19 @@ class Kind:
         start = link.state.get(name)
         if start is None:
             start = cls._read_back(link, bounded)
-        delta = value - start
-        biggest = link.limits.get("max_step")
-        steps = 1
-        if biggest is not None:
-            ratio = abs(delta) / biggest - 1e-9
-            if not ratio <= MAX_STEPS:
-                count = math.ceil(ratio) if math.isfinite(ratio) else "too many"
-                raise _TooManySteps(
-                    f"{link.name}: going from {start} to {value} {unit} with max_step "
-                    f"{biggest} {unit} takes {count} steps, more than the {MAX_STEPS} "
-                    "allowed; raise max_step, or check the instrument's present level"
-                )
-            steps = max(1, math.ceil(ratio))
+        steps = Stepper(
+            start, value, link.limits.get("max_step"), who=f"{link.name}: ", unit=unit
+        )
         delay = link.limits.get("step_delay", 0)
-        for i in range(1, steps + 1):
-            if i > 1:
+        while steps.left:
+            if steps.done:
                 link.checkpoint()
                 if delay > 0:
                     link.sleep(delay)
-            step = value if i == steps else start + delta * i / steps
-            link.send(setter, step)
-            link.state[name] = step
+            level = steps.next_level
+            link.send(setter, level)
+            link.state[name] = level
+            steps.advance()
 
     @classmethod
     def _check_shapes(cls, refuse):

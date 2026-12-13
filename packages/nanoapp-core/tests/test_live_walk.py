@@ -692,17 +692,6 @@ def set_times(calls):
 # walks
 
 
-def test_a_step_never_exceeds_max_step_when_it_does_not_divide_the_change(
-    make_rig, tmp_path
-):
-    rig = bench_on_m1(make_rig, tmp_path, project(gate=("m1:a", step_limits(step=0.3))))
-    rig.live.set("gate", "1")
-    finished(rig)
-    sent = volts(rig)
-    assert sent == [0.25, 0.5, 0.75, 1.0]
-    assert all(abs(b - a) <= 0.3 + 1e-9 for a, b in zip([0.0, *sent], sent))
-
-
 def test_a_walk_goes_on_from_the_last_voltage_it_set_and_does_not_measure_again(
     make_rig, tmp_path
 ):

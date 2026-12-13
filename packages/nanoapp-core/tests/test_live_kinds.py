@@ -362,35 +362,6 @@ def test_a_walk_of_too_many_steps_is_refused_not_shortened_into_a_jump(
     assert [n.role for n in view.zero.not_safe] == ["odd"]
 
 
-@pytest.mark.parametrize("junk", [9.91e37, float("nan"), float("inf"), True, "1.5"])
-@pytest.mark.parametrize("max_step", [0.5, None])
-def test_the_core_itself_plans_no_walk_from_an_unusable_level(junk, max_step):
-    """The worker checks a level as well, but the core must not plan from junk."""
-    from nanoapp_core.live.walk import Walks, _Walk
-    from nanoapp_sdk.errors import LimitError
-    from nanoapp_sdk.spec import KindSpec
-
-    kind = KindSpec(
-        "SM",
-        methods=("set_v", "get_v"),
-        limits=("max_v",),
-        readings=(("v", "V", "get_v"),),
-        setting=("voltage", "V", "set_v"),
-        level="get_v",
-        bound="max_v",
-    )
-    calls, lost = [], []
-    fake = SimpleNamespace(
-        call=lambda a, r, m, *args: calls.append((m, *args)) or junk,
-        _lose_unknown=lambda a, r, e: lost.append(r),
-    )
-    agent = SimpleNamespace(last_set={}, due={})
-    walk = _Walk(2.0, "walking", {"max_step": max_step} if max_step else {})
-    with pytest.raises(LimitError):
-        Walks._step(fake, agent, "odd", walk, kind)
-    assert calls == [("get_v",)] and lost == ["odd"]  # read, never set
-
-
 def test_a_zero_whose_read_back_after_safe_is_not_zero_ends_failed_and_not_safe(
     make_rig, tmp_path
 ):

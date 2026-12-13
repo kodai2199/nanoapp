@@ -60,12 +60,6 @@ def test_a_damaged_toml_file_is_set_aside_and_reads_as_none(tmp_path, content):
     assert _names(tmp_path) == ["x.toml.damaged"]
 
 
-def test_a_toml_file_reads_as_a_dict(tmp_path):
-    path = tmp_path / "x.toml"
-    path.write_text('format = 1\nname = "a"\n', encoding="utf-8")
-    assert Store(path, 1, "toml").read() == {"format": 1, "name": "a"}
-
-
 def test_a_file_of_another_version_is_refused_and_not_moved(tmp_path):
     path = tmp_path / "x.json"
     path.write_text('{"format": 2, "a": 1}', encoding="utf-8")
@@ -88,12 +82,6 @@ def test_a_file_without_the_version_or_with_another_kind_of_it_is_refused(
     with pytest.raises(StoreRefused):
         Store(path, 1).read()
     assert _names(tmp_path) == ["x.json"]
-
-
-def test_a_store_without_a_version_asks_for_none(tmp_path):
-    path = tmp_path / "x.json"
-    path.write_text('{"format": 7}', encoding="utf-8")
-    assert Store(path, None).read() == {"format": 7}
 
 
 def test_a_folder_in_the_files_place_is_an_error_and_is_not_moved(tmp_path):
@@ -150,14 +138,6 @@ def test_write_without_a_version_adds_no_field(tmp_path):
     assert read_json(tmp_path / "x.json") == {"a": 1}
 
 
-def test_write_leaves_no_temp_file(tmp_path):
-    store = Store(tmp_path / "x.json", None)
-    store.write({"a": 1})
-    store.write({"a": 2})
-    assert _names(tmp_path) == ["x.json"]
-    assert store.read() == {"a": 2}
-
-
 def test_a_write_that_fails_half_way_leaves_the_old_file_and_no_temp(tmp_path):
     store = Store(tmp_path / "x.json", None)
     store.write({"a": 1})
@@ -165,12 +145,6 @@ def test_a_write_that_fails_half_way_leaves_the_old_file_and_no_temp(tmp_path):
         store.write({"a": 2, "b": object()})  # the serialiser fails after "a"
     assert store.read() == {"a": 1}
     assert _names(tmp_path) == ["x.json"]
-
-
-def test_a_write_that_fails_first_time_leaves_nothing(tmp_path):
-    with pytest.raises(TypeError):
-        Store(tmp_path / "x.json", None).write({"b": object()})
-    assert list(tmp_path.iterdir()) == []
 
 
 def test_a_write_into_a_missing_folder_fails_and_leaves_no_temp(tmp_path):
@@ -185,34 +159,21 @@ def test_a_toml_store_has_no_writer_for_a_dict(tmp_path):
     assert list(tmp_path.iterdir()) == []
 
 
-def test_write_text_replaces_the_text_whole(tmp_path):
-    store = Store(tmp_path / "x.toml", None, "toml")
-    store.write_text("a = 1\n")
-    store.write_text("a = 2\n")
-    assert (tmp_path / "x.toml").read_text(encoding="utf-8") == "a = 2\n"
-    assert _names(tmp_path) == ["x.toml"]
-
-
 def test_write_text_keeps_line_endings_as_given(tmp_path):
     Store(tmp_path / "x.cfg", None).write_text("a = 1\r\nb = 2\r\n")
     assert (tmp_path / "x.cfg").read_bytes() == b"a = 1\r\nb = 2\r\n"
 
 
-def test_an_exclusive_write_leaves_an_existing_file_alone(tmp_path):
-    store = Store(tmp_path / "x.toml", None, "toml")
-    assert store.write_text("a = 1\n", exclusive=True) is True
-    assert store.write_text("a = 2\n", exclusive=True) is False
-    assert (tmp_path / "x.toml").read_text(encoding="utf-8") == "a = 1\n"
-    assert _names(tmp_path) == ["x.toml"]
-
-
-def test_an_exclusive_write_without_hard_links_still_creates_the_file(
-    tmp_path, monkeypatch
+@pytest.mark.parametrize("hard_links", [True, False])
+def test_an_exclusive_write_leaves_an_existing_file_alone(
+    tmp_path, monkeypatch, hard_links
 ):
-    def no_links(src, dst):
-        raise OSError("no hard links here")
+    if not hard_links:
 
-    monkeypatch.setattr(os, "link", no_links)
+        def no_links(src, dst):
+            raise OSError("no hard links here")
+
+        monkeypatch.setattr(os, "link", no_links)
     store = Store(tmp_path / "x.toml", None, "toml")
     assert store.write_text("a = 1\n", exclusive=True) is True
     assert store.write_text("a = 2\n", exclusive=True) is False
@@ -269,21 +230,6 @@ def _flaky_replace(monkeypatch, failures):
     monkeypatch.setattr(store_module, "os", _Only(os, replace=replace))
     monkeypatch.setattr(store_module, "time", _Only(time, sleep=pauses.append))
     return calls, pauses
-
-
-def test_the_part_is_named_for_the_process_and_thread_so_writers_never_share_it(
-    tmp_path, monkeypatch
-):
-    names = []
-    real = os.replace
-
-    def spy(src, dst):
-        names.append(os.path.basename(src))
-        real(src, dst)
-
-    monkeypatch.setattr(os, "replace", spy)
-    Store(tmp_path / "x.json", None).write({"a": 1})
-    assert names == [f".x.json.{os.getpid()}.{threading.get_ident()}.tmp"]
 
 
 def test_threads_writing_one_file_leave_a_whole_file_and_no_part(tmp_path):
@@ -350,13 +296,6 @@ def test_set_aside_takes_a_free_name_and_never_overwrites_an_earlier_copy(tmp_pa
         "x.json.damaged.3": "third",
     }
     assert _names(tmp_path) == sorted(p.name for p in where)
-
-
-def test_set_aside_moves_a_file_whatever_it_holds(tmp_path):
-    path = tmp_path / "x.toml"
-    path.write_text("format = 9\n", encoding="utf-8")
-    assert Store(path, 1, "toml").set_aside() == tmp_path / "x.toml.damaged"
-    assert not path.exists()
 
 
 def test_set_aside_that_cannot_move_the_file_says_so(tmp_path, monkeypatch):

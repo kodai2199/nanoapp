@@ -61,8 +61,9 @@ def test_without_confirm_an_entry_is_added_unasked_and_holds_at_its_blocker(plai
         assert entry.confirmation == () and plain.confirmed == []
         queue.run()
         assert plain.started == []
-        reason, (blockers, _) = queue.view().held
-        assert reason == "refused" and blockers == (missing,)
+        assert queue.view().held == Problem(
+            "held-refused", {"blockers": [missing.to_json()], "problems": {}}
+        )
         assert len(queue.view().entries) == 1
     finally:
         queue.close()
@@ -128,10 +129,7 @@ def test_a_queued_run_whose_summary_changed_is_refused_at_its_turn():
         reason, (blockers, problems) = queue.view().held
         assert reason == "refused" and blockers == ()
         assert problems == {
-            "": (
-                "confirm-changed",
-                (("Sources go to 1 V",), ("Sources go to 2 V",)),
-            )
+            "": Problem("confirm-changed", {"shown": ("Sources go to 1 V",), "now": ("Sources go to 2 V",)})
         }
         assert len(queue.view().entries) == 1  # it waits, not dropped
     finally:

@@ -46,7 +46,7 @@ def test_a_shown_number_is_still_checked():
     _, problems = experiments.check_parameters(
         entry(USE, LEVEL), {"use": "fixed", "level": 99.0}
     )
-    assert problems == {"level": ("above-max", (1.0, ""))}
+    assert problems == {"level": Problem("above-max", {"max": 1.0, "unit": ""})}
 
 
 def test_the_condition_reads_the_default_of_the_other_parameter():
@@ -55,7 +55,7 @@ def test_the_condition_reads_the_default_of_the_other_parameter():
     converted, problems = experiments.check_parameters(
         entry(LEVEL, USE), {"level": 99.0}
     )  # the condition may come later in the declaration
-    assert problems == {"level": ("above-max", (1.0, ""))}
+    assert problems == {"level": Problem("above-max", {"max": 1.0, "unit": ""})}
 
 
 def test_a_hidden_file_is_not_required_and_a_bad_hidden_one_does_not_block():
@@ -66,7 +66,7 @@ def test_a_hidden_file_is_not_required_and_a_bad_hidden_one_does_not_block():
     )
     assert problems == {} and converted == {"use": "fixed"}
     _, problems = experiments.check_parameters(entry(USE, TABLE), {"use": "file"})
-    assert problems == {"table": ("missing-file", ())}
+    assert problems == {"table": Problem("missing-file")}
 
 
 def test_a_parameter_hidden_behind_a_hidden_one_is_hidden_too():

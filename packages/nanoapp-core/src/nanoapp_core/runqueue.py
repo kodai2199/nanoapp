@@ -83,20 +83,18 @@ class QueueView:
     """The queue as a window shows it. `position` and `total` ("Run 2 of 5") count the
     runs this queue started since it was last switched on, the going one included (0
     while it is on and waits for a run it did not start, one begun with Start, to end),
-    and those plus the waiting runs (hold points are not counted); None when off. `waiting` is the number of waiting runs. `held` is `(reason, detail)`,
-    structured, never text to parse: "stopped" (), "failed" (sentence,), "point" (): the
-    queue reached a hold point;
-    "refused" and a "not-safe" found at a turn's check: `(blockers, problems)` exactly as
-    `RunControl.check` returns them (`blockers` a tuple of `Problem`, `problems` a
-    mapping parameter -> `(code, detail)`); a start that raised something unexpected is
-    "refused" with `((), {"": ("error", (sentence,))})`; a run that ended not safe:
-    "not-safe" `result.not_safe`."""
+    and those plus the waiting runs (hold points are not counted); None when off. `waiting` is the number of waiting runs. `held` is a `Problem`, why the queue does not go on:
+    `held-stopped`, `held-failed` (`error`: the sentence), `held-point` (the queue reached a
+    hold point), `held-refused` and a `held-not-safe` found at a turn's check (`blockers` and
+    `problems`, `Problem.to_json()` of what `RunControl.check` returns; a start that raised
+    something unexpected is `held-refused` with the problem `error` under ``""``), and
+    `held-not-safe` of a run that ended not safe (`names`: `result.not_safe`)."""
 
     entries: tuple[QueueEntry, ...]
     on: bool
     position: int | None
     total: int | None
-    held: tuple[str, tuple] | None
+    held: Problem | None
     hold_after: bool
     waiting: int = 0
 
@@ -517,7 +515,7 @@ class RunQueue:
             ) as error:  # an interrupt: the queue holds, then it goes on
                 raised = error
                 sentence = f"{type(error).__name__}: {error}"
-                outcome = "refused", ((), {"": Problem("error", {"detail": sentence})})
+                outcome = _refusal((), {"": Problem("error", {"detail": sentence})})
             if isinstance(outcome, str):
                 event = EntryOutcome(item.id, outcome)
             else:
@@ -562,12 +560,12 @@ class RunQueue:
             if queue.dropped:
                 return "dropped"
             if queue.stop_asked:
-                return "stopped", ()
+                return Problem("held-stopped")
             self._changed()  # "Run n of m" is told before the run is: the window never shows a run first
             self._control.start(request)
             return "started"
         except StoppedBeforeStart:
-            return "stopped", ()  # a Stop pressed while the run was "Starting"
+            return Problem("held-stopped")  # a Stop pressed while the run was "Starting"
         except RunRefused as error:
             if any(b.code == "run-active" for b in error.blockers):
                 return "busy"
@@ -576,12 +574,12 @@ class RunQueue:
             if (
                 error.problem is not None
             ):  # the runner's own refusal: its code and facts
-                return "refused", ((), {"": error.problem})
+                return _refusal((), {"": error.problem})
             sentence = f"{type(error).__name__}: {error}"
-            return "refused", ((), {"": Problem("error", {"detail": sentence})})
+            return _refusal((), {"": Problem("error", {"detail": sentence})})
         except Exception as error:
             sentence = f"{type(error).__name__}: {error}"
-            return "refused", ((), {"": Problem("error", {"detail": sentence})})
+            return _refusal((), {"": Problem("error", {"detail": sentence})})
 
     # helpers
 
@@ -873,9 +871,21 @@ def _codes(
     return found
 
 
-def _refusal(blockers, problems) -> tuple[str, tuple]:
-    reason = "not-safe" if any(b.code == "not-safe" for b in blockers) else "refused"
-    return reason, (tuple(blockers), problems)
+def _refusal(blockers, problems) -> Problem:
+    """The hold of a start the check at its turn refused: `held-not-safe` when a blocker says
+    the instruments are not safe, else `held-refused`; the blockers and problems as JSON."""
+    code = (
+        "held-not-safe"
+        if any(b.code == "not-safe" for b in blockers)
+        else "held-refused"
+    )
+    return Problem(
+        code,
+        {
+            "blockers": [b.to_json() for b in blockers],
+            "problems": {name: p.to_json() for name, p in problems.items()},
+        },
+    )
 
 
 def _closed() -> RunRefused:

@@ -213,6 +213,26 @@ it = "Questa analisi richiede almeno {count} misure."
 en = "The form check is closed."
 it = "Il controllo del modulo è chiuso."
 
+[held-failed]
+en = "Failed: {error}"
+it = "Fallita: {error}"
+
+[held-not-safe]
+en = "NOT safe: {names:commas} may still be live"
+it = "NON in sicurezza: {names:commas} potrebbe essere ancora sotto tensione"
+
+[held-point]
+en = "Held here, as you asked"
+it = "In attesa qui, come richiesto"
+
+[held-refused]
+en = "Cannot start"
+it = "Non si può avviare"
+
+[held-stopped]
+en = "Stopped by you"
+it = "Fermata a mano"
+
 [hidden]
 en = "Not a valid series"
 it = "Serie non valida"
@@ -705,6 +725,17 @@ it = "Sono {count} misure: troppe per una sola serie"
 en = "{type}: {detail}"
 it = "{type}: {detail}"
 
+[unit-differs]
+by = "unit,wanted"
+[unit-differs.en]
+"some+some" = "In “{run}” the column “{column}” is in {unit}, but the analysis needs {wanted}."
+"some+none" = "In “{run}” the column “{column}” is in {unit}, but the analysis needs no unit."
+"none+some" = "In “{run}” the column “{column}” has no unit, but the analysis needs {wanted}."
+[unit-differs.it]
+"some+some" = "In “{run}” la colonna “{column}” è in {unit}, ma l’analisi richiede {wanted}."
+"some+none" = "In “{run}” la colonna “{column}” è in {unit}, ma l’analisi richiede senza unità."
+"none+some" = "In “{run}” la colonna “{column}” è senza unità, ma l’analisi richiede {wanted}."
+
 [unknown-channel]
 by = "channels"
 [unknown-channel.en]
@@ -725,17 +756,6 @@ it = "Quella voce non è più nella coda"
 [unknown-experiment]
 en = "This experiment is not there any more"
 it = "Questo esperimento non c’è più"
-
-[unit-differs]
-by = "unit,wanted"
-[unit-differs.en]
-"some+some" = "In “{run}” the column “{column}” is in {unit}, but the analysis needs {wanted}."
-"some+none" = "In “{run}” the column “{column}” is in {unit}, but the analysis needs no unit."
-"none+some" = "In “{run}” the column “{column}” has no unit, but the analysis needs {wanted}."
-[unit-differs.it]
-"some+some" = "In “{run}” la colonna “{column}” è in {unit}, ma l’analisi richiede {wanted}."
-"some+none" = "In “{run}” la colonna “{column}” è in {unit}, ma l’analisi richiede senza unità."
-"none+some" = "In “{run}” la colonna “{column}” è senza unità, ma l’analisi richiede {wanted}."
 
 [unknown-parameter]
 en = "not a parameter of this experiment"

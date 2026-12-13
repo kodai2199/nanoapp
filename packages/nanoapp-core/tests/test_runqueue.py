@@ -16,6 +16,19 @@ from nanoapp_core.runqueue import RunQueue, _hidden
 from core_support.queue_requests import Control, FOLDERS, REF, request
 from nanoapp_sdk.problem import Problem
 
+NOT_ZEROED = Problem("held-not-safe", {"names": ["n: could not be zeroed"]})
+
+
+def hold(blockers=(), problems=None, code="held-refused"):
+    """The `held` problem of a start the check at its turn refused."""
+    return Problem(
+        code,
+        {
+            "blockers": [b.to_json() for b in blockers],
+            "problems": {n: p.to_json() for n, p in (problems or {}).items()},
+        },
+    )
+
 
 def floats(*values):
     return tuple(float(v) for v in values)
@@ -71,7 +84,7 @@ def test_adding_works_while_on_and_while_kept(fake, made):
     assert queue.view().on
     queue.add(sweep(vds="0.3"))
     fake.end(RunState.STOPPED)
-    assert queue.view().held == ("stopped", ())
+    assert queue.view().held == Problem("held-stopped")
     queue.add(sweep(vds="0.4"))
     assert len(queue.view().entries) == 2
 
@@ -112,13 +125,13 @@ def test_a_range_lands_on_its_end_within_a_relative_1e_9(made):
 @pytest.mark.parametrize(
     "text, code",
     [
-        ("", "empty"),
-        ("  ", "empty"),
-        ("1;abc", "not-a-number"),
-        ("1;;2", "not-a-number"),
+        ("", "series-empty"),
+        ("  ", "series-empty"),
+        ("1;abc", "series-not-a-number"),
+        ("1;;2", "series-not-a-number"),
         ("1:2", "bad-range"),
         ("1:2:3:4", "bad-range"),
-        ("1:x:1", "not-a-number"),
+        ("1:x:1", "series-not-a-number"),
         ("0:1:0", "step-zero"),
         ("0:1:-0.1", "step-away"),
         ("1:0:0.1", "step-away"),
@@ -126,7 +139,7 @@ def test_a_range_lands_on_its_end_within_a_relative_1e_9(made):
 )
 def test_a_series_that_cannot_be_read_is_a_problem(made, text, code):
     values, problem = made().series_values(sweep(), "stop", text)
-    assert values == () and problem[0] == code
+    assert values == () and problem.code == code
 
 
 def test_a_series_has_at_most_200_values(made):
@@ -134,13 +147,13 @@ def test_a_series_has_at_most_200_values(made):
     values, problem = queue.series_values(sweep(), "stop", "0:199:1")
     assert problem is None and len(values) == 200
     values, problem = queue.series_values(sweep(), "stop", "0:200:1")
-    assert values == () and problem == ("too-many", (201,))
+    assert values == () and problem == Problem("too-many", {"count": 201})
     values, problem = queue.series_values(sweep(), "stop", "0:1e9:1")
-    assert problem[0] == "too-many" and problem[1][0] > 200
+    assert problem.code == "too-many" and problem.facts["count"] > 200
     values, problem = queue.series_values(
         sweep(), "stop", ";".join(str(i) for i in range(201))
     )
-    assert problem == ("too-many", (201,))
+    assert problem == Problem("too-many", {"count": 201})
     with pytest.raises(RunRefused):
         queue.add_series(sweep(), "stop", "0:200:1")
     assert queue.view().entries == ()
@@ -149,11 +162,17 @@ def test_a_series_has_at_most_200_values(made):
 def test_a_value_outside_the_bounds_is_named(made):
     values, problem = made().series_values(sweep(), "vds", "0.5; 1.5; 2.5; -3")
     assert values == floats(0.5, 1.5, 2.5, -3)
-    assert problem == ("above-max", (1.5, 1, "V"))
+    assert problem == Problem(
+        "series-above-max", {"value": 1.5, "max": 1, "unit": "V"}
+    )
     values, problem = made().series_values(sweep(), "vds", "-0.5:-1.5:-0.5")
-    assert problem == ("below-min", (-1.5, -1, "V"))
+    assert problem == Problem(
+        "series-below-min", {"value": -1.5, "min": -1, "unit": "V"}
+    )
     values, problem = made().series_values(sweep(), "step", "0.01;0")
-    assert problem == ("below-min", (0.0, 0.001, "V"))
+    assert problem == Problem(
+        "series-below-min", {"value": 0.0, "min": 0.001, "unit": "V"}
+    )
 
 
 def test_an_int_parameter_takes_whole_values_only(made):
@@ -164,25 +183,27 @@ def test_an_int_parameter_takes_whole_values_only(made):
     values, problem = queue.series_values(sweep(), "points", "3; 4.0; 5")
     assert problem is None and values == (3, 4, 5)
     values, problem = queue.series_values(sweep(), "points", "3; 4.5")
-    assert values == () and problem == ("not-an-integer", (4.5,))
+    assert values == () and problem == Problem("series-not-an-integer", {"value": 4.5})
     values, problem = queue.series_values(sweep(), "points", "0.5:2.5:1")
-    assert problem[0] == "not-an-integer"
+    assert problem.code == "series-not-an-integer"
     values, problem = queue.series_values(sweep(), "points", "50; 101")
-    assert problem == ("above-max", (101, 100, ""))
+    assert problem == Problem(
+        "series-above-max", {"value": 101, "max": 100, "unit": ""}
+    )
 
 
 def test_a_series_needs_a_numeric_parameter_that_exists(made):
     queue = made()
     assert queue.series_values(sweep(), "mode", "a;b") == (
         (),
-        ("not-numeric", ("mode",)),
+        Problem("not-numeric", {"parameter": "mode"}),
     )
     assert queue.series_values(sweep(), "colour", "1;2") == (
         (),
-        ("unknown-parameter", ("colour",)),
+        Problem("series-unknown-parameter", {"parameter": "colour"}),
     )
     values, problem = queue.series_values(Request("p:nothing", {}), "x", "1")
-    assert problem[0] == "unknown-experiment"
+    assert problem.code == "unknown-experiment"
     for parameter in ("mode", "colour"):
         with pytest.raises(RunRefused) as caught:
             queue.add_series(sweep(), parameter, "1;2")
@@ -201,7 +222,7 @@ def test_a_series_adds_all_its_entries_in_order_or_none(made):
     with pytest.raises(RunRefused) as caught:
         queue.add_series(sweep(), "vds", "0.1; 4")
     assert set(caught.value.problems) == {"vds"}
-    assert caught.value.problems["vds"][0] == "above-max"
+    assert caught.value.problems["vds"].code == "series-above-max"
     with pytest.raises(RunRefused) as caught:
         queue.add_series(sweep(step="abc"), "vds", "0.1; 0.2")
     assert set(caught.value.problems) == {"step"}
@@ -264,7 +285,7 @@ def test_clear_with_a_hold_drops_the_hold_too(fake, made):
     queue.add(sweep())
     queue.run()
     fake.end(RunState.FAILED, "broke")
-    assert queue.view().held == ("failed", ("broke",))
+    assert queue.view().held == Problem("held-failed", {"error": "broke"})
     queue.clear()
     view = queue.view()
     assert view.entries == () and view.held is None and not view.on
@@ -461,12 +482,22 @@ def test_starting_is_true_exactly_while_an_entry_is_being_checked(fake, made):
 @pytest.mark.parametrize(
     "state, error, safe, held",
     [
-        (RunState.STOPPED, None, True, ("stopped", ())),
-        (RunState.FAILED, "It broke.", True, ("failed", ("It broke.",))),
-        (RunState.FAILED, None, True, ("failed", ("The run failed.",))),
-        (RunState.FAILED, "x", False, ("not-safe", ("n: could not be zeroed",))),
-        (RunState.STOPPED, None, False, ("not-safe", ("n: could not be zeroed",))),
-        (RunState.DONE, None, False, ("not-safe", ("n: could not be zeroed",))),
+        (RunState.STOPPED, None, True, Problem("held-stopped")),
+        (
+            RunState.FAILED,
+            "It broke.",
+            True,
+            Problem("held-failed", {"error": "It broke."}),
+        ),
+        (
+            RunState.FAILED,
+            None,
+            True,
+            Problem("held-failed", {"error": "The run failed."}),
+        ),
+        (RunState.FAILED, "x", False, NOT_ZEROED),
+        (RunState.STOPPED, None, False, NOT_ZEROED),
+        (RunState.DONE, None, False, NOT_ZEROED),
     ],
 )
 def test_every_ending_but_a_safe_done_holds_the_queue_with_its_reason(
@@ -490,21 +521,14 @@ def test_a_refusal_at_the_turn_keeps_the_entry_first_and_proceed_tries_again(
     queue.run()
     fake.blockers = (Problem("no-limits", {"role": "gate"}),)
     fake.end()
-    assert queue.view().held == (
-        "refused",
-        ((Problem("no-limits", {"role": "gate"}),), {}),
-    )
+    assert queue.view().held == hold((Problem("no-limits", {"role": "gate"}),))
     assert [e.id for e in queue.view().entries] == [second.id]
     queue.proceed()
-    assert queue.view().held == (
-        "refused",
-        ((Problem("no-limits", {"role": "gate"}),), {}),
-    )
+    assert queue.view().held == hold((Problem("no-limits", {"role": "gate"}),))
     fake.blockers = (Problem("not-safe", {"role": "a", "channel": "b"}),)
     queue.proceed()
-    assert queue.view().held == (
-        "not-safe",
-        ((Problem("not-safe", {"role": "a", "channel": "b"}),), {}),
+    assert queue.view().held == hold(
+        (Problem("not-safe", {"role": "a", "channel": "b"}),), code="held-not-safe"
     )
     fake.blockers = ()
     queue.proceed()
@@ -532,10 +556,12 @@ def test_a_hold_by_a_parameter_problem_keeps_the_checks_own_mapping(fake, made):
     queue.add(sweep())
     second = queue.add(sweep(vds="0.2"))
     queue.run()
-    fake.check = lambda request: ({}, {"step": ("below-min", (0.0, 0.001, "V"))}, ())
+    fake.check = lambda request: ({}, {"step": Problem("below-min", {"min": 0.001, "unit": "V"})}, ())
     fake.end()
     held = queue.view().held
-    assert held == ("refused", ((), {"step": ("below-min", (0.0, 0.001, "V"))}))
+    assert held == hold(
+        problems={"step": Problem("below-min", {"min": 0.001, "unit": "V"})}
+    )
     assert [e.id for e in queue.view().entries] == [second.id]
 
 
@@ -546,9 +572,8 @@ def test_a_start_that_raises_holds_with_a_structured_error(fake, made):
     queue.run()
     fake.raises = RuntimeError("boom")
     fake.end()
-    assert queue.view().held == (
-        "refused",
-        ((), {"": ("error", ("RuntimeError: boom",))}),
+    assert queue.view().held == hold(
+        problems={"": Problem("error", {"detail": "RuntimeError: boom"})}
     )
 
 
@@ -596,10 +621,10 @@ def test_a_stop_in_the_gap_holds_the_queue_as_stopped_and_the_next_run_never_sta
     assert queue.view().on and fake.started == []
     assert queue.stop() is True
     view = queue.view()
-    assert view.held == ("stopped", ()) and not view.on and len(view.entries) == 2
+    assert view.held == Problem("held-stopped") and not view.on and len(view.entries) == 2
     fake.blockers = ()
     fake.end()
-    assert fake.started == [] and queue.view().held == ("stopped", ())
+    assert fake.started == [] and queue.view().held == Problem("held-stopped")
     queue.proceed()  # Continue still goes on from it
     assert len(fake.started) == 1
 
@@ -626,7 +651,7 @@ def test_a_stop_while_the_turn_is_checked_holds_before_the_start(fake, made):
         release.set()
         runner.join(10)
     view = queue.view()
-    assert fake.started == [] and view.held == ("stopped", ()) and not view.on
+    assert fake.started == [] and view.held == Problem("held-stopped") and not view.on
     assert len(view.entries) == 2  # the entry is kept
 
 
@@ -711,7 +736,7 @@ class ValueControl(Control):
     def check(self, request):
         converted, problems, blockers = super().check(request)
         if self._value(request) is not None and self._value(request) > 0.75:
-            problems = {"sources[0].value": ("above-max", (0.75,))}
+            problems = {"sources[0].value": Problem("above-max", {"max": 0.75})}
         return converted, problems, blockers
 
     def confirm(self, request):
@@ -725,7 +750,7 @@ def test_a_series_whose_last_value_is_refused_adds_nothing_and_names_it():
     try:
         with pytest.raises(RunRefused, match=r"= 1\.0") as refused:
             queue.add_series(request("fixed"), "sources[0].value", "0:1:0.5")
-        assert refused.value.problems == {"sources[0].value": ("above-max", (0.75,))}
+        assert refused.value.problems == {"sources[0].value": Problem("above-max", {"max": 0.75})}
         assert queue.view().entries == () and control.confirmed == []
     finally:
         queue.close()
@@ -790,7 +815,7 @@ def test_a_series_over_a_setting_changes_that_pick_only_and_keeps_the_rest(queue
 
 def test_a_series_over_a_setting_checks_its_bounds_like_a_parameter(queue):
     values, problem = queue.series_values(request("inner"), "sources[0].points", "1,5")
-    assert problem is not None and problem[0] == "below-min"
+    assert problem is not None and problem.code == "series-below-min"
     values, problem = queue.series_values(request("inner"), "sources[0].points", "3,5")
     assert values == (3, 5) and problem is None
 
@@ -816,7 +841,7 @@ def test_a_target_that_is_hidden_unknown_or_not_a_number_is_refused_with_its_rea
 ):
     with pytest.raises(RunRefused) as caught:
         queue.add_series(request(*uses), target, "0:1:0.5")
-    assert caught.value.problems[target][0] == code
+    assert caught.value.problems[target].code == code
     assert queue.view().entries == ()
 
 
@@ -824,7 +849,7 @@ def test_a_role_nobody_picked_is_not_a_target(queue):
     given = Request(REF, {})
     with pytest.raises(RunRefused) as caught:
         queue.add_series(given, "sources[0].value", "0,1")
-    assert caught.value.problems["sources[0].value"][0] == "not-picked"
+    assert caught.value.problems["sources[0].value"].code == "not-picked"
 
 
 def test_a_parameter_its_when_hides_is_refused_and_a_shown_one_is_not():
@@ -857,8 +882,7 @@ def test_a_kept_channel_holds_the_queue_with_its_blocker(control, queue):
     queue.add(request("fixed"))
     queue.run()
     assert control.started == []
-    reason, (blockers, problems) = queue.view().held
-    assert reason == "refused" and blockers == (kept,) and problems == {}
+    assert queue.view().held == hold((kept,))
     assert len(queue.view().entries) == 1  # nothing dropped
     control.blockers = ()
     queue.proceed()

@@ -57,7 +57,7 @@ def test_run_can_switch_on_first_and_settle_after():
     machine, answer, effects = step(machine, rs.QSettle())
     assert answer.item.ref == "e0" and rs.StartEntry(answer.item) in effects
     held = dataclasses.replace(
-        machine.queue, feeding=None, on=False, held=("stopped", ())
+        machine.queue, feeding=None, on=False, held=Problem("held-stopped")
     )
     held_machine = dataclasses.replace(machine, queue=held)
     machine, answer, _ = step(held_machine, rs.QProceed(settle=False))
@@ -79,9 +79,9 @@ def test_an_ending_done_starts_the_next_and_the_last_switches_the_queue_off():
 
 def test_a_run_that_ended_badly_holds_the_queue_with_its_reason():
     for ending, held in [
-        (result(RunState.STOPPED), ("stopped", ())),
-        (result(RunState.FAILED), ("failed", ("The run failed.",))),
-        (result(safe=False), Problem("not-safe", {"role": "smu: on"})),
+        (result(RunState.STOPPED), Problem("held-stopped")),
+        (result(RunState.FAILED), Problem("held-failed", {"error": "The run failed."})),
+        (result(safe=False), Problem("held-not-safe", {"names": ["smu: on"]})),
     ]:
         machine, first, _ = step(filled(2), rs.QRun())
         machine, _, _ = step(machine, rs.EntryOutcome(first.item.id, "started"))
@@ -107,7 +107,7 @@ def test_a_stop_in_the_gap_holds_the_queue_unless_nothing_waits():
     stopped, answer, _ = step(machine, rs.QStop())
     assert (
         answer is True
-        and stopped.queue.held == ("stopped", ())
+        and stopped.queue.held == Problem("held-stopped")
         and not stopped.queue.on
     )
     last, _, _ = step(filled(1), rs.QRun())
@@ -123,7 +123,7 @@ def test_a_stop_while_an_entry_is_in_hand_is_kept_for_its_answer():
     machine, answer, _ = step(machine, rs.QStop())
     assert answer is True and machine.queue.stop_asked
     held, answer, _ = step(machine, rs.EntryOutcome(first.item.id, "busy"))
-    assert answer == rs.Next() and held.queue.held == ("stopped", ())
+    assert answer == rs.Next() and held.queue.held == Problem("held-stopped")
     assert [i.ref for i in held.queue.items] == ["e0", "e1"]  # the entry is back, first
     done, answer, _ = step(machine, rs.EntryOutcome(first.item.id, "started"))
     assert answer == rs.Next(None, stop=True)  # the run just started is stopped
@@ -168,7 +168,10 @@ def test_an_ending_that_comes_while_an_entry_is_in_hand_is_taken_up_after_its_an
 
 def test_a_refused_entry_goes_back_to_the_top_and_holds_the_queue():
     machine, first, _ = step(filled(2), rs.QRun())
-    detail = ("refused", ((), {"": ("error", ("boom",))}))
+    detail = Problem(
+        "held-refused",
+        {"blockers": [], "problems": {"": Problem("error", {"detail": "boom"}).to_json()}},
+    )
     machine, answer, _ = step(machine, rs.EntryOutcome(first.item.id, "held", detail))
     queue = machine.queue
     assert answer == rs.Next() and queue.held == detail and not queue.on
@@ -187,7 +190,7 @@ def test_a_hold_point_at_the_top_holds_after_the_run_and_run_drops_it():
     machine, _, _ = step(machine, rs.QHoldAfter(True))
     machine, _, _ = step(machine, rs.EntryOutcome(first.item.id, "started"))
     machine, answer, _ = step(machine, rs.Ended("r", result()))
-    assert answer == rs.Next() and machine.queue.held == ("point", ())
+    assert answer == rs.Next() and machine.queue.held == Problem("held-point")
 
 
 def test_a_series_is_one_event_with_a_hold_between_runs():
@@ -233,7 +236,7 @@ def _events(rng: random.Random, machine: Machine):
     feeding = machine.queue.feeding
     ids = [i.id for i in machine.queue.items] or [1]
     kinds = ["started", "busy", "dropped", "stopped", "held"]
-    detail = ("refused", ((), {"": ("error", ("x",))}))
+    detail = ("refused", ((), {"": Problem("error", {"detail": "x"})}))
     return [
         lambda: rs.QAdd(f"e{rng.randrange(3)}", object()),
         lambda: rs.QAddMany(

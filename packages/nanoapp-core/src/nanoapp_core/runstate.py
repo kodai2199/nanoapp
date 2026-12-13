@@ -253,7 +253,7 @@ class QueueState:
     items: tuple[Item, ...] = ()
     ids_next: int = 1
     on: bool = False
-    held: tuple[str, tuple] | None = None  # (reason, detail): why it does not go on
+    held: Problem | None = None  # why it does not go on (a `held-…` problem)
     started: int = 0
     feeding: Item | None = None  # popped, its start not answered
     stop_asked: bool = False  # a Stop came while `feeding`
@@ -622,8 +622,8 @@ class QFreed(Event):
 
 @dataclass(frozen=True)
 class EntryOutcome(Event):
-    """What came of starting the entry in hand: kind "started", "busy", "dropped", "stopped", "refused"
-    (`detail` is `(blockers, problems)`) or "held" (`detail` is `(reason, detail)`)."""
+    """What came of starting the entry in hand: kind "started", "busy", "dropped", "stopped" or
+    "held" (`detail` is the `held-…` problem)."""
 
     id: int
     kind: str
@@ -1409,18 +1409,20 @@ def _tidy(items: Sequence[Item]) -> tuple[Item, ...]:
     return tuple(kept)
 
 
-def _hold_for(result: RunResult | None) -> tuple[str, tuple] | None:
+def _hold_for(result: RunResult | None) -> Problem | None:
     """The hold a run's ending asks for; None after "done". A run that could not be made safe
     holds the queue as not safe whatever its state."""
     if result is None:
-        return "failed", ("The run did not begin.",)
+        return Problem("held-failed", {"error": "The run did not begin."})
     if result.safe is False:
-        return "not-safe", tuple(result.not_safe)
+        return Problem("held-not-safe", {"names": list(result.not_safe)})
     if result.state is RunState.DONE:
         return None
     if result.state is RunState.STOPPED:
-        return "stopped", ()
-    return "failed", (str(result.error or "The run failed."),)
+        return Problem("held-stopped")
+    return Problem(
+        "held-failed", {"error": reason_text(result.error or "The run failed.")}
+    )
 
 
 def _q_sync(queue: QueueState) -> tuple[QueueState, tuple[Effect, ...]]:
@@ -1442,10 +1444,10 @@ def _q_settle(
         return (queue if ended is None else replace(queue, late_end=ended)), ()
     if ended is not None:
         held = _hold_for(ended[0])
-        if held is not None and held[0] == "stopped" and not queue.items:
+        if held is not None and held.code == "held-stopped" and not queue.items:
             held = None  # the last run was stopped: nothing waits, nothing is held
         if held is None and queue.items and queue.items[0].kind == "hold":
-            held = ("point", ())  # the hold stays first, shown
+            held = Problem("held-point")  # the hold stays first, shown
         if held is not None:
             return _q_sync(replace(queue, held=held, on=False))
     if queue.items and queue.items[0].kind == "hold":
@@ -1662,7 +1664,7 @@ def _q_stop(machine: Machine, event: QStop) -> Out:
     elif not queue.items:  # the last run just ended: nothing waits, so nothing is held
         return _quiet(machine, event, True)
     else:
-        queue = replace(queue, held=("stopped", ()), on=False)
+        queue = replace(queue, held=Problem("held-stopped"), on=False)
     return _q_done(machine, queue, event=event, value=True)
 
 
@@ -1674,7 +1676,10 @@ def _q_close(machine: Machine, event: QClose) -> Out:
     return _q_done(machine, queue, event=event)
 
 
-_HELD_KINDS = {"stopped": ("stopped", ()), "dropped": ("stopped", ())}
+_HELD_KINDS = {
+    "stopped": Problem("held-stopped"),
+    "dropped": Problem("held-stopped"),
+}
 
 
 @_handles(EntryOutcome, ROW)
@@ -1694,7 +1699,7 @@ def _entry_outcome(machine: Machine, event: EntryOutcome) -> Out:
         kind = "stopped"
     if not closed and dropped and kind != "started":
         if queue.items:  # added since: they wait for a Continue
-            queue = replace(queue, held=("stopped", ()), on=False)
+            queue = replace(queue, held=Problem("held-stopped"), on=False)
         else:
             queue = replace(queue, on=False)
         queue = replace(queue, started=0)
@@ -1709,9 +1714,7 @@ def _entry_outcome(machine: Machine, event: EntryOutcome) -> Out:
             ended = late
             queue = replace(queue, busy=late is None and not freed)
         else:
-            held = _HELD_KINDS.get(kind) or (
-                detail if kind == "held" else (kind, detail)
-            )
+            held = _HELD_KINDS.get(kind) or detail
             queue = replace(queue, held=held, on=False)
     elif kind == "started":
         ended = None if closed else late

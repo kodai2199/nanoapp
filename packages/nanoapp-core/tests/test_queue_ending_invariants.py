@@ -171,10 +171,10 @@ def test_a_stop_arriving_while_the_start_answers_busy_holds_stopped():
     c.trigger = RunState.STOPPED
     q.run()
     view = q.view()
-    assert view.held == ("stopped", ()) and not view.on
+    assert view.held == Problem("held-stopped") and not view.on
     assert len(view.entries) == 1
     c.end(RunState.DONE)  # a later ending of any run feeds nothing
-    assert len(c.started) == 1 and q.view().held == ("stopped", ())
+    assert len(c.started) == 1 and q.view().held == Problem("held-stopped")
 
 
 def test_a_done_arriving_while_the_start_answers_busy_goes_on():
@@ -216,7 +216,7 @@ def test_a_stop_during_starting_holds_stopped_not_refused():
     c.raises = StoppedBeforeStart("Stopped before the run started.")
     q.run()
     view = q.view()
-    assert view.held == ("stopped", ()) and not view.on and len(view.entries) == 2
+    assert view.held == Problem("held-stopped") and not view.on and len(view.entries) == 2
     assert view.position is None
 
 
@@ -277,7 +277,7 @@ def test_a_second_run_call_in_the_gap_after_a_stop_starts_nothing(control):
     assert len(b.spy.loans) == 1 and len(queue.view().entries) == 1
     release.set()
     until(lambda: queue.view().held is not None, "the hold")
-    assert queue.view().held == ("stopped", ()) and not queue.view().on
+    assert queue.view().held == Problem("held-stopped") and not queue.view().on
     assert len(b.spy.loans) == 1
 
 
@@ -390,7 +390,7 @@ def start_in_thread(b, request, out):
         try:
             out.append(("ok", b.rc.start(request)))
         except BaseException as error:  # noqa: BLE001
-            out.append(("error", error))
+            out.append(Problem("error", {"detail": error}))
 
     thread = threading.Thread(target=go)
     thread.start()

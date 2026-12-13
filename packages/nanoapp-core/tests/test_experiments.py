@@ -315,14 +315,14 @@ def test_typed_text_is_read_by_the_one_rule_for_numbers(entry) -> None:
         assert type(converted["vds"]) is float
     for text in ["1_0", "1 000", "abc", "1,0,0", "0x1", "1.5.2"]:
         assert check_parameters(entry, {"vds": text})[1] == {
-            "vds": ("not-a-number", ())
+            "vds": Problem("not-a-number")
         }
 
 
 def test_empty_text_is_empty(entry) -> None:
     for text in ["", "   "]:
-        assert check_parameters(entry, {"vds": text})[1] == {"vds": ("empty", ())}
-        assert check_parameters(entry, {"n": text})[1] == {"n": ("empty", ())}
+        assert check_parameters(entry, {"vds": text})[1] == {"vds": Problem("empty")}
+        assert check_parameters(entry, {"n": text})[1] == {"n": Problem("empty")}
 
 
 def test_every_wrong_value_has_a_code_and_a_detail(entry) -> None:
@@ -331,11 +331,11 @@ def test_every_wrong_value_has_a_code_and_a_detail(entry) -> None:
         {"vds": 5.0, "n": 0, "mode": "c", "fast": 1, "label": 3},
     )
     assert wrong == {
-        "vds": ("above-max", (1.0, "V")),
-        "n": ("below-min", (1, "")),
-        "mode": ("not-a-choice", (("a", "b"),)),
-        "fast": ("wrong-type", ("bool",)),
-        "label": ("wrong-type", ("str",)),
+        "vds": Problem("above-max", {"max": 1.0, "unit": "V"}),
+        "n": Problem("below-min", {"min": 1, "unit": ""}),
+        "mode": Problem("not-a-choice", {"choices": ("a", "b")}),
+        "fast": Problem("wrong-type", {"type": "bool"}),
+        "label": Problem("wrong-type", {"type": "str"}),
     }
     assert converted == {}  # no parameter without a problem was given
 
@@ -349,13 +349,13 @@ def test_converted_holds_only_what_has_no_problem(entry) -> None:
 def test_below_min_not_a_number_and_not_finite(entry) -> None:
     nan, inf = float("nan"), float("inf")
     assert check_parameters(entry, {"vds": -2.0})[1] == {
-        "vds": ("below-min", (-1.0, "V"))
+        "vds": Problem("below-min", {"min": -1.0, "unit": "V"})
     }
     for bad in [nan, inf, -float("inf"), "inf", "-inf", "nan", "NaN", "1e400", 10**400]:
         assert check_parameters(entry, {"vds": bad})[1] == {
-            "vds": ("not-a-number", ())
+            "vds": Problem("not-a-number")
         }, bad
-    assert check_parameters(entry, {"n": nan})[1] == {"n": ("not-a-number", ())}
+    assert check_parameters(entry, {"n": nan})[1] == {"n": Problem("not-a-number")}
 
 
 def test_the_bounds_are_inclusive_at_the_edge(entry) -> None:
@@ -373,9 +373,9 @@ def test_an_int_takes_whole_text_and_refuses_a_fraction(entry) -> None:
     assert check_parameters(entry, {"n": " +4 "})[0]["n"] == 4
     for bad in ["3.0", "3,0", "3.5", "1e1", 3.5, -0.5]:
         assert check_parameters(entry, {"n": bad})[1] == {
-            "n": ("not-an-integer", ())
+            "n": Problem("not-an-integer")
         }, bad
-    assert check_parameters(entry, {"n": "x"})[1] == {"n": ("not-a-number", ())}
+    assert check_parameters(entry, {"n": "x"})[1] == {"n": Problem("not-a-number")}
     big = check_parameters(entry, {"n": 10**30})
     assert big == ({**big[0], "n": 10**30}, {})
 
@@ -387,17 +387,17 @@ def test_a_whole_float_for_an_int_is_taken_as_an_int(entry) -> None:
 
 def test_a_boolean_is_not_a_number(entry) -> None:
     assert check_parameters(entry, {"vds": True})[1] == {
-        "vds": ("wrong-type", ("float",))
+        "vds": Problem("wrong-type", {"type": "float"})
     }
-    assert check_parameters(entry, {"n": False})[1] == {"n": ("wrong-type", ("int",))}
+    assert check_parameters(entry, {"n": False})[1] == {"n": Problem("wrong-type", {"type": "int"})}
     assert check_parameters(entry, {"fast": "true"})[1] == {
-        "fast": ("wrong-type", ("bool",))
+        "fast": Problem("wrong-type", {"type": "bool"})
     }
 
 
 def test_a_name_that_is_not_a_parameter_is_reported(entry) -> None:
     converted, wrong = check_parameters(entry, {"zzz": 1, "n": 2})
-    assert wrong == {"zzz": ("unknown-parameter", ())}
+    assert wrong == {"zzz": Problem("unknown-parameter")}
     assert "zzz" not in converted and converted["n"] == 2
 
 

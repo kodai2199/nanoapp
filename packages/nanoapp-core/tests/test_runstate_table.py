@@ -203,7 +203,7 @@ def test_a_refusal_has_a_stable_code_and_the_old_sentence():
     assert effects[0].value == Denied(Problem("no-run", {"action": "pause"}))
     closed, _ = transition(idle, rs.CloseRequested())
     _, effects = transition(closed, rs.StartRequested(ticket=TICKET))
-    assert effects == (Reply(TICKET, Denied(Problem("closed"))),)
+    assert effects == (Reply(TICKET, Denied(Problem("project-closing"))),)
 
 
 # --- random walks ------------------------------------------------------------------------------

@@ -4,6 +4,7 @@ import base64
 import hashlib
 from nanoapp_core import experiments
 from tests.harness.entries import experiment_entry
+from nanoapp_sdk.problem import Problem
 
 CSV = b"0.0\n1.0\n"
 
@@ -41,33 +42,33 @@ def test_the_path_the_bridge_keeps_is_ignored_and_a_missing_sha_is_not_a_change(
 
 def test_the_suffix_must_be_one_the_parameter_names_in_either_case():
     _, problems = experiments.check_parameters(entry(), {"f": value(name="v.txt")})
-    assert problems == {"f": ("wrong-suffix", (".csv",))}
+    assert problems == {"f": Problem("wrong-suffix", {"suffixes": ".csv"})}
     _, problems = experiments.check_parameters(entry(), {"f": value(name="V.CSV")})
     assert problems == {}
 
 
 def test_the_size_stays_within_max_kb_and_the_hard_ceiling():
     _, problems = experiments.check_parameters(entry(), {"f": value(b"x" * 1025)})
-    assert problems == {"f": ("too-large", (1,))}
+    assert problems == {"f": Problem("too-large", {"max_kb": 1})}
     _, problems = experiments.check_parameters(entry(), {"f": value(b"x" * 1024)})
     assert problems == {}
     big = b"x" * (1025 * 1024)  # asks for more than 1024 kB: the ceiling holds
     _, problems = experiments.check_parameters(entry(max_kb=4096), {"f": value(big)})
-    assert problems == {"f": ("too-large", (1024,))}
+    assert problems == {"f": Problem("too-large", {"max_kb": 1024})}
 
 
 def test_a_file_whose_data_no_longer_matches_its_sha_has_changed():
     given = {**value(), "sha256": hashlib.sha256(b"other").hexdigest()}
     _, problems = experiments.check_parameters(entry(), {"f": given})
-    assert problems == {"f": ("changed", ())}
+    assert problems == {"f": Problem("changed")}
 
 
 def test_no_file_is_a_missing_file_and_a_wrong_shape_a_wrong_type():
     _, problems = experiments.check_parameters(entry(), {})
-    assert problems == {"f": ("missing-file", ())}
+    assert problems == {"f": Problem("missing-file")}
     _, problems = experiments.check_parameters(entry(), {"f": None})
-    assert problems == {"f": ("missing-file", ())}
+    assert problems == {"f": Problem("missing-file")}
     _, problems = experiments.check_parameters(entry(), {"f": "v.csv"})
-    assert problems == {"f": ("wrong-type", ("file",))}
+    assert problems == {"f": Problem("wrong-type", {"type": "file"})}
     _, problems = experiments.check_parameters(entry(), {"f": {"name": "v.csv"}})
-    assert problems == {"f": ("wrong-type", ("file",))}
+    assert problems == {"f": Problem("wrong-type", {"type": "file"})}

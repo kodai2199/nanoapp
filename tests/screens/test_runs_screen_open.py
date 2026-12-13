@@ -39,7 +39,7 @@ LOG = (
 
 
 def written(project: Path) -> None:
-    """One run of each ending, `r-done` the full one: oldest is `r-done`, newest `r-cut`."""
+    """One run of each outcome, `r-done` the full one: oldest is `r-done`, newest `r-cut`."""
     make_record_run(
         project / "r-done",
         started=stamp(0),
@@ -520,7 +520,7 @@ def test_an_interrupted_run_says_interrupted_in_the_result_line(
     assert screen.present("view.runNotSafe") == []
 
 
-def test_every_ending_is_one_word_in_the_header_the_result_and_the_list(
+def test_every_outcome_is_one_word_in_the_header_the_result_and_the_list(
     runs_screen: Make,
 ) -> None:
     screen = runs_screen(written)

@@ -26,6 +26,7 @@ from tools.fakes import run as run_fake
 from nanoapp.bridges import experiments as experiments_module
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.experiments import Offer
+from nanoapp_sdk.problem import Problem
 
 from nanoapp_core.datafolder import DataFolder
 from tests.harness.bench import BenchScreen, enter, make_context
@@ -48,7 +49,7 @@ def offer(
     *,
     plugin: str | None = None,
     version: str = "0.3.1",
-    blockers: tuple[Blocker, ...] = (),
+    blockers: tuple[Problem, ...] = (),
     roles: tuple[tuple[str, str], ...] = (
         ("gate", "SourceMeter"),
         ("drain", "SourceMeter"),

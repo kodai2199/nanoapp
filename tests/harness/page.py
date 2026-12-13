@@ -43,7 +43,7 @@ NAMES = tuple(p["name"] for p in PARAMETERS)
 
 def form_offer(
     name: str = "Transfer curve",
-    blockers: tuple[Blocker, ...] = (),
+    blockers: tuple[Problem, ...] = (),
     parameters: tuple[dict[str, Any], ...] = PARAMETERS,
     **more: Any,
 ) -> Offer:

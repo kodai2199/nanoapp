@@ -76,7 +76,7 @@ def parameters(vds: float = 0.1) -> tuple[dict[str, Any], ...]:
     )  # fmt: skip
 
 
-def transfer_offer(blockers: tuple[Blocker, ...] = (), vds: float = 0.1) -> Offer:
+def transfer_offer(blockers: tuple[Problem, ...] = (), vds: float = 0.1) -> Offer:
     return Offer(
         ref=REF,
         name={"en": "Transfer curve", "it": "Curva di trasferimento"},
@@ -305,7 +305,7 @@ def lockin_layout() -> dict[str, Any]:
     }
 
 
-def lockin_offer(blockers: tuple[Blocker, ...] = ()) -> Offer:
+def lockin_offer(blockers: tuple[Problem, ...] = ()) -> Offer:
     """A lock-in sweep: a lock-in, a list of sources, an optional meter."""
     return Offer(
         ref=LOCKIN,
@@ -585,14 +585,14 @@ class Scene:
     wont_end: bool = False  # the run's program does not end unless `abandon` is forced
 
 
-def _listed(transfer: Offer, running: tuple[Blocker, ...] = ()) -> tuple[Offer, ...]:
+def _listed(transfer: Offer, running: tuple[Problem, ...] = ()) -> tuple[Offer, ...]:
     """The offers; `running` (a run going) goes first among the others' blockers, as the core says it."""
     other = resistance_offer()
     other = replace(other, blockers=(*running, *other.blockers))
     return (transfer, other, unreadable_offer())
 
 
-def _form(blockers: tuple[Blocker, ...] = (), vds: float = 0.1, **more: Any) -> Scene:
+def _form(blockers: tuple[Problem, ...] = (), vds: float = 0.1, **more: Any) -> Scene:
     return Scene(_listed(transfer_offer(blockers, vds)), opened=REF, **more)
 
 
@@ -615,7 +615,7 @@ def _ended(
     state: str,
     count: int,
     *after: dict,
-    blockers: tuple[Blocker, ...] = (),
+    blockers: tuple[Problem, ...] = (),
     bench: str = "ready",
     **changes: Any,
 ) -> Scene:
@@ -771,7 +771,7 @@ OUTPUT_TOTAL = OUTPUT_SWEEP * len(OUTPUT_GATES)
 OUTPUT_VALUES: dict[str, object] = {"vds_stop": 4.0, "vds_step": 0.1}
 
 
-def output_offer(blockers: tuple[Blocker, ...] = ()) -> Offer:
+def output_offer(blockers: tuple[Problem, ...] = ()) -> Offer:
     """An experiment that draws a family (Ids against Vds, a curve for each value of Vg: `by`) and one curve."""
     names = {"vds": "Vds", "vg": "Vg", "ids": "Ids"}
     return Offer(
@@ -848,7 +848,7 @@ MAP_BIASES = tuple(round(0.05 * i, 2) for i in range(16))  # and its rows
 MAP_TOTAL = len(MAP_GATES) * len(MAP_BIASES)
 
 
-def lockin_map_offer(blockers: tuple[Blocker, ...] = (), first: str = "R") -> Offer:
+def lockin_map_offer(blockers: tuple[Problem, ...] = (), first: str = "R") -> Offer:
     """The lock-in sweep over gate and bias, drawing two maps on a declared grid: R (a
     positive magnitude, linear) and X (signed, around zero); `first` is the one the page shows."""
     maps = {
@@ -1057,7 +1057,7 @@ class FakeControl:
         self.calls: list[tuple[Any, ...]] = []
         self.offer_list: list[Offer] = [make_offer()]
         self.problems: dict[str, tuple] = {}
-        self.blockers: tuple[Blocker, ...] = ()
+        self.blockers: tuple[Problem, ...] = ()
         self.current = make_view()
         self.refuse: dict[str, Exception] = {}
         self.start_gate: threading.Event | None = None
@@ -1235,7 +1235,7 @@ class StillControl(FakeControl):
         self._do("offers")
         return list(self.scene.offers)
 
-    def check(self, request: Request) -> tuple[dict, dict, tuple[Blocker, ...]]:
+    def check(self, request: Request) -> tuple[dict, dict, tuple[Problem, ...]]:
         found = self._find(request.experiment)
         if found is None:
             return dict(request.values), {}, (Problem("unknown-experiment"),)

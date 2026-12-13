@@ -10,6 +10,7 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
+from nanoapp.bridges.base import said
 from nanoapp_core.errors import Refused
 from nanoapp_core.formcheck import ConfirmResult
 from nanoapp_core.live.views import KeptChannel
@@ -277,10 +278,22 @@ def test_a_kept_refusal_is_worded_from_its_parts(bench_screen: BenchMake) -> Non
         )
     )
     seen: list[Any] = []
-    screen.bench.refused.connect(lambda action, code, info: seen.append((code, info)))
+    screen.bench.refusedProblem.connect(
+        lambda action, problem: seen.append((problem["code"], problem["facts"]))
+    )
     screen.shown.click(screen.items("removeChannel")[0])
     until(lambda: screen.items("benchMessage") != [], what="the reason")
-    assert seen == [("kept", '["sources[0]", "lockin1:aux1", 0.5, "V"]')]  # JSON text
+    assert seen == [
+        (
+            "kept",
+            {
+                "role": "sources[0]",
+                "channel": "lockin1:aux1",
+                "value": 0.5,
+                "unit": "V",
+            },
+        )
+    ]
     assert (
         screen.one("benchMessage").property("text")
         == "Sources 1 is kept on at 0.500 V: zero it on the bench first."
@@ -291,8 +304,13 @@ def test_a_kept_refusal_with_no_value_is_worded_without_one(
     bench_screen: BenchMake,
 ) -> None:
     screen = ready(bench_screen, bench_fake.lists_view())
-    screen.bench.refused.emit(
-        "removeChannel", "kept", '["sources[0]", "lockin1:aux1", null, "V"]'
+    screen.bench.refusedProblem.emit(
+        "removeChannel",
+        said(
+            Problem(
+                "kept", {"role": "sources[0]", "channel": "lockin1:aux1", "unit": "V"}
+            )
+        ),
     )
     until(
         lambda: (

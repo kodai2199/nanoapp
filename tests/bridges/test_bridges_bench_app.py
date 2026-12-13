@@ -134,7 +134,7 @@ def test_the_bench_is_described_in_the_generated_types() -> None:
     for member in (
         'name: "leave"',
         'name: "setLimit"',
-        'name: "refused"',
+        'name: "refusedProblem"',
         'name: "ready"',
     ):
         assert member in text

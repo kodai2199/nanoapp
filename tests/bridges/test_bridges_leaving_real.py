@@ -28,7 +28,7 @@ def test_leaving_during_a_run_stops_it_zeroes_and_leaves_no_worker(
     run.ended.connect(ended.append)
     run.ended.connect(lambda _state: results.append(dict(run.result)))
     refused = collect_refusals(run.refusedProblem)
-    bench_refused = collect_pairs(bench.refused, 3)
+    bench_refused = collect_refusals(bench.refusedProblem)
     left = collect_pairs(bench.left, 0)
     run.start()
     until(lambda: run.state == "running" and run.points > 0, timeout=60, what="points")

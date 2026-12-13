@@ -306,7 +306,7 @@ def test_nothing_starts_or_is_added_while_leaving(leave: Leave, stage: str) -> N
     leave.going()
     leave.waiting()
     run_refused = collect_codes(leave.run.refusedProblem)
-    queue_refused = collect_pairs(leave.qs.queue.refused, 2)
+    queue_refused = collect_codes(leave.qs.queue.refusedProblem)
     _shell(leave).leaveProject()
     if stage == "stopping":
         leave.run.leaveConfirm()
@@ -536,7 +536,7 @@ def test_cancel_at_the_zero_sheet_after_stop_and_leave_keeps_the_project_usable(
     assert leave.fake.called("close") == [] and not leave.live.called("close")
     a_run_starts_and_ends(leave, "r2")
     # the queue works at once on the same control too
-    queue_refused = collect_pairs(leave.qs.queue.refused, 2)
+    queue_refused = collect_codes(leave.qs.queue.refusedProblem)
     leave.qs.queue.add()
     leave.qs.queue.run()
     until(lambda: leave.fake.called("run"), what="the queue run")
@@ -669,7 +669,7 @@ def test_nothing_starts_once_the_bench_is_closing(leave: Leave) -> None:
     gate = threading.Event()
     leave.live.zero_gate = gate  # the zero waits: the bench is closing meanwhile
     run_refused = collect_codes(leave.run.refusedProblem)
-    queue_refused = collect_pairs(leave.qs.queue.refused, 2)
+    queue_refused = collect_codes(leave.qs.queue.refusedProblem)
     _shell(
         leave
     ).leaveProject()  # nothing going, nothing waiting: straight to the bench

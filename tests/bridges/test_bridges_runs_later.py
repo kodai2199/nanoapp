@@ -28,7 +28,9 @@ def answers_later(project, held, name: str, call) -> tuple[list, list]:
     refused, done = signals(project.runs)
     threads: list[threading.Thread] = []
     project.runs.done.connect(lambda *a: threads.append(threading.current_thread()))
-    project.runs.refused.connect(lambda *a: threads.append(threading.current_thread()))
+    project.runs.refusedProblem.connect(
+        lambda *a: threads.append(threading.current_thread())
+    )
     one = held(name)
     call()
     assert one.started.wait(10)  # in the job, off this thread

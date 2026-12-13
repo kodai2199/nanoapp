@@ -6,6 +6,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 import pytest
+from nanoapp.bridges.base import said
 from nanoapp_sdk.problem import Problem
 from PySide6.QtCore import Qt
 
@@ -127,7 +128,9 @@ def test_the_bench_names_a_run_that_goes_in_its_words(experiments_screen: Make) 
         ),
         what="the reason",
     )
-    screen.shown.bridges.bench.refused.emit("setValue", "in-run", "gate")
+    screen.shown.bridges.bench.refusedProblem.emit(
+        "setValue", said(Problem("in-run", {"name": "gate"}))
+    )
     until(
         lambda: screen.present("shell.bench.banners.messageBanner") != [],
         what="the refusal",
@@ -143,7 +146,7 @@ def test_the_bench_words_a_reload_refused_in_run_like_its_other_refusals(
     page = open_run(experiments_screen, "running")
     screen = page.screen
     to(screen, "bench")
-    screen.shown.bridges.bench.refused.emit("reload", "in-run", "")
+    screen.shown.bridges.bench.refusedProblem.emit("reload", said(Problem("in-run")))
     until(
         lambda: screen.present("shell.bench.banners.messageBanner") != [],
         what="the refusal",

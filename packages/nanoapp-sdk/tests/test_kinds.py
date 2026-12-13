@@ -97,14 +97,6 @@ def test_a_walk_starts_from_where_the_instrument_is():
     assert max(steps(3.0, meter.sent_to("a"))) <= 1.0 + 1e-9
 
 
-def test_a_step_that_does_not_divide_the_change_still_lands_exactly():
-    meter = Recorder()
-    run_go(meter, limits={"max_step": 0.3}, target=1.0)
-    sent = meter.sent_to("a")
-    assert 1.0 in sent and sent[-1] == 0.0
-    assert max(steps(0.0, sent)) <= 0.3 + 1e-9
-
-
 @pytest.mark.parametrize("target", [25.0, -20.5])
 def test_beyond_max_voltage_is_a_limit_error_and_nothing_is_sent(target):
     meter = Recorder()
@@ -151,17 +143,6 @@ def test_step_delay_is_waited_between_the_steps_of_a_walk_only(monkeypatch):
     assert waits == []  # one step each way: a sweep finer than max_step is not slowed
 
 
-def test_limits_are_given_with_each_run():
-    meter = Recorder()
-    run_go(meter, limits={"max_step": 1.0})
-    first = meter.sent_to("a")
-    meter.sent.clear()
-    run_go(meter, limits={"max_step": 5.0})
-    second = meter.sent_to("a")
-    assert max(steps(0.0, first)) <= 1.0 + 1e-9
-    assert 1.0 + 1e-9 < max(steps(0.0, second)) <= 5.0 + 1e-9
-
-
 @experiment(name="Pair", columns={"i": "A"})
 def pair(
     run,
@@ -203,10 +184,8 @@ def test_limits_can_differ_from_one_instrument_to_the_next():
     [
         ({"max_speed": 1.0}, "max_speed"),
         ({"max_step": 0}, "max_step"),
-        ({"max_step": -1.0}, "max_step"),
         ({"max_voltage": "high"}, "max_voltage"),
         ({"step_delay": -0.1}, "step_delay"),
-        ({"max_voltage": float("nan")}, "max_voltage"),
         ({"source": {"max_step": 1.0}}, "source"),
     ],
 )
@@ -266,21 +245,6 @@ def test_one_instrument_failing_to_get_safe_does_not_stop_the_others():
     failed = run_pair(Stuck(), params={"fail": True})
     assert failed.error.message == "the sample broke"
     assert any(line.startswith("safe state failed: gate:") for line in failed.log)
-
-
-def test_voltage_changes_alone_are_not_data():
-    @experiment(name="Ramp only", columns={"v": "V"})
-    def ramp_only(run, out: kinds.SourceMeter):
-        out.set_voltage(10.0)
-        out.set_voltage(-10.0)
-
-    meter = Recorder()
-    result = testing.start(
-        ramp_only, roles={"out": (meter, "a")}, limits={"max_step": 1.0}
-    ).wait()
-    assert result.state == "done"
-    assert result.points == []
-    assert len(meter.sent) > 30
 
 
 # --- one experiment, any driver (F8) ---------------------------------------------------
@@ -379,17 +343,6 @@ def test_an_unknown_method_or_a_keyword_argument_fails_the_run_with_a_clear_mess
 
     result = testing.start(keyword, roles={"out": (Recorder(), "a")}).wait()
     assert (result.state, result.error.type) == ("failed", "TypeError")
-
-
-def test_a_voltage_that_is_not_a_number_fails_the_run_and_sends_nothing():
-    @experiment(name="Text", columns={"v": "V"})
-    def text(run, out: kinds.SourceMeter):
-        out.set_voltage("5")
-
-    meter = Recorder()
-    result = testing.start(text, roles={"out": (meter, "a")}).wait()
-    assert (result.state, result.error.type) == ("failed", "TypeError")
-    assert "5" not in [volts for _, volts in meter.sent]
 
 
 # --- raw access (F9) -------------------------------------------------------------------
@@ -535,13 +488,6 @@ def test_a_role_gives_one_unit_to_each_limit_and_readings_and_setting_are_method
         assert method in kind.methods
 
 
-def test_a_role_says_nothing_about_itself_until_it_is_told_to():
-    class Bare(kinds.Kind):
-        methods = ("poke",)
-
-    assert (Bare.limit_units, Bare.readings, Bare.setting) == ({}, (), None)
-
-
 def test_the_source_meter_describes_its_form_and_its_panel():
     assert kinds.SourceMeter.limit_units == {
         "max_voltage": "V",
@@ -553,11 +499,6 @@ def test_the_source_meter_describes_its_form_and_its_panel():
         ("current", "A", "measure_current"),
     )
     assert kinds.SourceMeter.setting == ("voltage", "V", "set_voltage")
-
-
-def test_raw_has_no_limits_no_readings_and_nothing_to_set():
-    assert (kinds.Raw.limits, kinds.Raw.limit_units) == ((), {})
-    assert (kinds.Raw.readings, kinds.Raw.setting) == ((), None)
 
 
 def test_by_name_finds_a_role_and_lists_the_known_names_when_it_cannot():

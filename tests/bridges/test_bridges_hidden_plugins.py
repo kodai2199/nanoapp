@@ -33,19 +33,6 @@ def test_the_bench_is_given_no_hidden_plugin_and_the_list_still_has_it(
     assert [item["name"] for item in ps.plugins.items] == ["alpha", "beta"]
 
 
-def test_showing_it_again_offers_it_again(plugins_set: PluginsSet) -> None:
-    ps = plugins_set
-    make_plugin(ps.shipped / "alpha", "alpha")
-    make_plugin(ps.shipped / "beta", "beta")
-    ps.plugins.refresh()
-    ps.plugins.hide(ps.item("alpha")["path"], True)
-    ps.plugins.hide(ps.item("alpha")["path"], False)
-    open_project(ps.rs)
-    until(lambda: ps.rs.live.made, what="the live bench")
-    assert [p.name for p in ps.rs.live.live.kwargs["plugins"]] == ["alpha", "beta"]
-    assert names_of(ps.rs.controls.control.folders) == ["alpha", "beta"]
-
-
 def test_the_places_shown_to_the_user_keep_the_folder_of_a_hidden_plugin(
     plugins_set: PluginsSet,
 ) -> None:

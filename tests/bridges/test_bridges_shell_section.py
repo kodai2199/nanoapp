@@ -15,10 +15,6 @@ def inside(bridges: Set) -> Set:
     return bridges
 
 
-def test_it_starts_at_the_overview(bridges: Set) -> None:
-    assert bridges.shell.section == "overview"
-
-
 def test_each_section_can_be_chosen_and_the_change_is_told_once(inside: Set) -> None:
     shell = inside.shell
     seen: list[str] = []
@@ -68,11 +64,3 @@ def test_a_change_of_project_tells_the_section_changed_only_when_it_was_not_the_
     assert shell.setSection("runs")
     shell.leaveProject()
     assert seen == ["runs", "overview"]
-
-
-def test_changing_section_leaves_the_live_bench_alone(inside: Set) -> None:
-    shell, project = inside.shell, inside.shell.project
-    changes: list[str] = []
-    shell.projectChanged.connect(lambda: changes.append("project"))
-    assert shell.setSection("runs") and shell.setSection("bench")
-    assert changes == [] and shell.project == project

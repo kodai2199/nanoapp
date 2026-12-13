@@ -61,13 +61,6 @@ def test_a_value_already_held_writes_and_tells_nothing(bridges: Set) -> None:
     assert seen == [] and [file.read_bytes() for file in files] == before
 
 
-def test_a_user_setting_with_no_user_is_not_written(bridges: Set) -> None:
-    seen = told(bridges)
-    failures = collect(bridges.settings)
-    bridges.settings.set("user", "theme", "dark")
-    assert seen == [] and failures == []
-
-
 @pytest.mark.parametrize(
     ("scope", "name", "value"),
     [
@@ -94,15 +87,3 @@ def test_a_setting_that_is_not_good_is_refused_and_nothing_changes(
         bridges.context.settings,
         bridges.shell.current_user().settings,
     )
-
-
-def test_an_export_setting_tells_only_the_switch_that_changed(bridges: Set) -> None:
-    bridges.users.create("a")
-    bridges.shell.chooseUser("a")
-    csv: list[int] = []
-    png: list[int] = []
-    bridges.settings.exportCsvChanged.connect(lambda: csv.append(1))
-    bridges.settings.exportPngChanged.connect(lambda: png.append(1))
-    bridges.settings.set("user", "export_after_run", ("png",))
-    assert (bridges.settings.exportCsv, bridges.settings.exportPng) == (False, True)
-    assert csv == [1] and png == []

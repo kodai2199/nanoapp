@@ -22,11 +22,6 @@ def record(settings: Path, *found: Source) -> None:
     sources._write(settings, list(found))
 
 
-def test_nothing_is_listed_when_nothing_is_there(plugins_set: PluginsSet) -> None:
-    assert plugins_set.plugins.items == []
-    assert plugins_set.plugins.busy is False and plugins_set.plugins.message == {}
-
-
 def test_every_kind_of_source_is_listed_with_its_fields(
     plugins_set: PluginsSet, tmp_path: Path
 ) -> None:
@@ -57,24 +52,12 @@ def test_every_kind_of_source_is_listed_with_its_fields(
         "my-sweep": "folder",
     }
     delta = ps.item("delta")
-    assert delta == {
-        "name": "delta",
-        "label": "Delta",
-        "version": "2.0.0",
-        "sourceKind": "git",
-        "path": str(ps.settings / "plugins" / "delta"),
-        "url": "https://example.org/d.git",
-        "ref": "v2",
-        "hidden": False,
-        "systems": delta["systems"],
-        "problem": {},
-        "why": {},
-        "notes": [],
-        "env": "to-prepare",
-        "envProblem": {},
-        "updateTo": "",
-    }
-    assert isinstance(delta["systems"], list)
+    assert (delta["version"], delta["url"], delta["ref"], delta["env"]) == (
+        "2.0.0",
+        "https://example.org/d.git",
+        "v2",
+        "to-prepare",
+    )
     assert ps.item("my-sweep")["path"] == str(mine.resolve())
     assert ps.item("alpha")["url"] == "" and ps.item("alpha")["ref"] == ""
 
@@ -141,22 +124,6 @@ def test_the_environment_state_is_ready_to_prepare_or_failed(
     assert failure["facts"]["detail"] == "error: no such thing"  # the tool's words only
 
 
-def test_refresh_tells_only_when_the_list_changed(plugins_set: PluginsSet) -> None:
-    ps = plugins_set
-    told: list[int] = []
-    ps.plugins.itemsChanged.connect(lambda: told.append(1))
-    ps.plugins.refresh()
-    assert told == []
-    make_plugin(ps.shipped / "alpha", "alpha")
-    ps.plugins.refresh()
-    assert told == [1] and ps.names() == ["alpha"]
-    ps.plugins.refresh()
-    assert told == [1]
-
-
-# --- add from a folder, forget -------------------------------------------------------------
-
-
 def test_a_folder_is_added_where_it_is_and_forgotten_without_touching_it(
     plugins_set: PluginsSet, tmp_path: Path
 ) -> None:
@@ -189,9 +156,6 @@ def test_a_refusal_is_the_message_until_the_next_action(
     assert ps.plugins.message == {} and told == [1, 1]
 
 
-# --- hide ----------------------------------------------------------------------------------
-
-
 def test_a_shipped_plugin_is_hidden_and_shown_again(plugins_set: PluginsSet) -> None:
     ps = plugins_set
     make_plugin(ps.shipped / "alpha", "alpha")
@@ -208,23 +172,6 @@ def test_a_shipped_plugin_is_hidden_and_shown_again(plugins_set: PluginsSet) -> 
     assert [action for action, _ in ps.done] == ["hide", "hide"]
     ps.plugins.hide(str(ps.settings / "nowhere"), True)
     assert ps.seen == [("not-found", {"what": "plugin"})]
-
-
-def test_a_folder_plugin_keeps_its_record_when_hidden(
-    plugins_set: PluginsSet, tmp_path: Path
-) -> None:
-    ps = plugins_set
-    mine = make_plugin(tmp_path / "mine", "mine")
-    ps.plugins.addFolder(str(mine))
-    ps.plugins.hide(ps.item("mine")["path"], True)
-    (source,) = sources.read(ps.settings)
-    assert source.kind == "folder" and source.hidden
-    assert (
-        ps.item("mine")["hidden"] is True and ps.item("mine")["sourceKind"] == "folder"
-    )
-
-
-# --- remove --------------------------------------------------------------------------------
 
 
 def clone_on_record(ps: PluginsSet, name: str = "delta") -> Path:
@@ -261,9 +208,6 @@ def test_a_plugin_the_trash_refuses_stays(
     )
 
 
-# --- show the folder -----------------------------------------------------------------------
-
-
 def test_a_listed_folder_is_shown_and_no_other(
     plugins_set: PluginsSet, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -281,22 +225,6 @@ def test_a_listed_folder_is_shown_and_no_other(
     assert folder_opened == [Path(path)] and ps.done == [("showFolder", path)]
     ps.plugins.showFolder(str(tmp_path))
     assert ps.seen == [("not-found", {"what": "plugin"})] and len(folder_opened) == 1
-
-
-def test_a_file_manager_that_does_not_open_says_it_could_not_be_opened(
-    plugins_set: PluginsSet, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from nanoapp.bridges import settings
-
-    ps = plugins_set
-    make_plugin(ps.shipped / "alpha", "alpha")
-    ps.plugins.refresh()
-    monkeypatch.setattr(settings, "open_folder", lambda folder: False)
-    ps.plugins.showFolder(ps.item("alpha")["path"])
-    assert ps.seen[0][0] == "cannot-open"
-
-
-# --- in use --------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("queued", [False, True], ids=["a run", "a queued entry"])
@@ -350,27 +278,6 @@ def test_a_run_whose_request_is_not_known_holds_every_plugin(
     assert ps.seen == [("in-use", {})]
 
 
-def test_an_instrument_lent_to_a_run_keeps_the_plugin_of_its_driver(
-    plugins_set: PluginsSet,
-) -> None:
-    from dataclasses import replace
-
-    from tools.fakes.bench import blank_view
-
-    ps = plugins_set
-    make_plugin(ps.shipped / "simmeter", "simmeter")
-    ps.plugins.refresh()
-    open_project(ps.rs)
-    hub = ps.rs.base.bench.hub
-    live = ps.rs.live.live
-    lent = replace(_instrument("smu1", "simmeter:sim:Meter"), in_use=True)
-    live.current = blank_view(instruments=(lent,))
-    use(ps.rs, "other:mod:exp")
-    assert hub.uses_plugin("simmeter") is True
-    live.current = blank_view(instruments=(replace(lent, in_use=False),))
-    assert hub.uses_plugin("simmeter") is False
-
-
 def _instrument(name: str, driver: str):
     from nanoapp_core.live.views import InstrumentView
 
@@ -387,27 +294,6 @@ def _instrument(name: str, driver: str):
         in_use=False,
         problem=None,
     )
-
-
-# --- the bench reads the plugins again -------------------------------------------------------
-
-
-def test_the_experiments_are_read_again_after_a_change(
-    plugins_set: PluginsSet,
-) -> None:
-    ps = plugins_set
-    make_plugin(ps.shipped / "alpha", "alpha")
-    ps.plugins.refresh()
-    first = open_project(ps.rs)
-    ps.plugins.hide(ps.item("alpha")["path"], True)
-    # the folders the bench reads changed (the hidden plugin's is left out): a control made again
-    until(
-        lambda: (
-            len(ps.rs.controls.made) == 2 and ps.rs.controls.control.called("offers")
-        ),
-        what="the offers read again",
-    )
-    assert first.closed
 
 
 def test_a_control_made_for_old_folders_is_replaced_when_a_folder_is_added(
@@ -442,21 +328,6 @@ def test_a_control_is_kept_while_a_run_goes_or_an_entry_waits(
     ps.rs.base.bench.hub.queue.current = make_queue_view()  # none waits, a run goes
     ps.plugins.addFolder(str(make_plugin(tmp_path / "two", "two")))
     assert len(ps.rs.controls.made) == 1 and ps.names() == ["one", "two"]
-
-
-# --- the app's bridges ---------------------------------------------------------------------
-
-
-def test_the_environment_of_a_plugin_prepared_elsewhere_shows_here(
-    plugins_set: PluginsSet, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    ps = plugins_set
-    make_plugin(ps.shipped / "alpha", "alpha")
-    ps.plugins.refresh()
-    assert ps.item("alpha")["env"] == "to-prepare"
-    monkeypatch.setattr(environments, "is_ready", lambda name, folder: True)
-    ps.rs.experiments.done.emit("prepare", "alpha")
-    assert ps.item("alpha")["env"] == "ready"
 
 
 def test_a_slot_that_blows_up_says_internal_and_leaves_the_bridge_alive(

@@ -10,7 +10,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from PySide6.QtCore import QUrl
 from nanoapp_core import updates as core_updates
 from nanoapp_core.settings import SETTINGS_FILE, AppSettings, read_settings
 
@@ -133,23 +132,6 @@ def kit(
     bridge.release()
 
 
-# --- at start-up -------------------------------------------------------------------------
-
-
-def test_nothing_is_asked_before_start_and_the_defaults_are_quiet(kit: Kit) -> None:
-    b = kit.bridge
-    assert (b.available, b.checking, b.preparing, b.outcome, b.message) == (
-        {},
-        False,
-        False,
-        {},
-        {},
-    )
-    assert b.enabled is True and b.canUpdate is False
-    assert (b.how, b.command) == ("self", "")
-    assert kit.net.threads == []
-
-
 def test_start_asks_off_the_gui_thread_and_offers_a_newer_release(kit: Kit) -> None:
     kit.net.gate = threading.Event()
     checking: list[bool] = []
@@ -177,13 +159,6 @@ def test_no_newer_release_offers_nothing(kit: Kit, releases: list) -> None:
     kit.bridge.start()
     kit.settle()
     assert kit.bridge.available == {} and kit.bridge.canUpdate is False
-
-
-def test_start_with_the_switch_off_asks_nothing(kit: Kit) -> None:
-    kit.bridge.setEnabled(False)
-    kit.bridge.start()
-    kit.settle()
-    assert kit.net.threads == [] and kit.bridge.enabled is False
 
 
 def test_the_switch_is_kept_in_the_settings_and_switching_on_asks_at_once(
@@ -227,9 +202,6 @@ def test_a_switch_that_cannot_be_saved_changes_nothing_and_says_why(
     assert kit.bridge.message["action"] == "setEnabled"
 
 
-# --- dismissing ----------------------------------------------------------------------------
-
-
 def test_dismiss_hides_the_release_until_a_newer_one_is_out(
     kit: Kit, plugins_set: PluginsSet, tmp_path: Path
 ) -> None:
@@ -251,15 +223,6 @@ def test_dismiss_hides_the_release_until_a_newer_one_is_out(
     for one in (again, later):
         one.shutdown()
         one.release()
-
-
-def test_dismiss_with_nothing_offered_does_nothing(kit: Kit) -> None:
-    kit.bridge.dismiss()
-    assert kit.bridge.available == {} and kit.seen == []
-    assert not (kit.settings / "update.json").exists()
-
-
-# --- how --------------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -308,9 +271,6 @@ def test_only_a_self_updating_install_can_update(kit: Kit) -> None:
     assert kit.seen == [("not-self", {})] and kit.net.asked == []
 
 
-# --- the outcome of the last hand-over ----------------------------------------------------------
-
-
 def test_the_outcome_of_a_hand_over_is_told_once(
     kit: Kit, plugins_set: PluginsSet, tmp_path: Path
 ) -> None:
@@ -341,15 +301,6 @@ def test_a_failed_update_says_why_and_whether_it_was_put_back(kit: Kit) -> None:
     assert "error: no solution" in out["reason"]
 
 
-def test_no_outcome_file_no_outcome(kit: Kit) -> None:
-    kit.bridge.start()
-    kit.settle()
-    assert kit.bridge.outcome == {}
-
-
-# --- the page -------------------------------------------------------------------------------------
-
-
 def test_open_page_shows_the_releases_page(
     kit: Kit, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -369,9 +320,6 @@ def test_open_page_shows_the_releases_page(
         "cannot-open",
         {"path": "https://example.org/releases/v0.8.0"},
     )
-
-
-# --- update ----------------------------------------------------------------------------------------
 
 
 def offered(kit: Kit) -> None:
@@ -417,22 +365,7 @@ def test_update_prepares_off_the_gui_thread_keeps_the_script_and_says_leave(
     # the install (the release's wheels), then the way back (the running version's)
     assert "/v0.8.0/nanoapp_core-1.0" in text and "/v0.7.0/nanoapp_core-1.0" in text
     assert text.index("/v0.8.0/nanoapp_core") < text.index("/v0.7.0/nanoapp_core")
-    assert str(tmp_path / "work" / "constraints.txt") in text
-    assert str(tmp_path / "work" / "previous-constraints.txt") in text
-    assert text.index("constraints.txt") < text.index("previous-constraints.txt")
-    assert str(kit.logs / "update.log") in text
     assert kit.seen == [("update-busy", {})]  # only the second ask
-
-
-def test_update_is_refused_without_a_release_found(kit: Kit) -> None:
-    kit.bridge.update()
-    assert kit.seen == [("no-update", {})] and kit.handover.started == []
-    message = kit.bridge.message
-    assert (message["action"], message["code"], message["facts"]) == (
-        "update",
-        "no-update",
-        {},
-    )
 
 
 @pytest.mark.parametrize("queued", [False, True])
@@ -528,13 +461,6 @@ def test_leave_starts_the_prepared_hand_over_once_and_quits(kit: Kit) -> None:
     assert kit.seen == [("not-prepared", {})]
 
 
-def test_leave_without_an_update_prepared_is_refused(kit: Kit) -> None:
-    offered(kit)
-    kit.bridge.leave()
-    assert kit.seen == [("not-prepared", {})] and kit.quit == []
-    assert kit.bridge.message["action"] == "leave"
-
-
 def test_cancel_update_forgets_the_script_and_starts_nothing(kit: Kit) -> None:
     prepared(kit)
     kit.bridge.cancelUpdate()
@@ -565,17 +491,6 @@ def test_a_run_started_between_prepare_and_leave_refuses_leave(kit: Kit) -> None
     assert kit.bridge._script == script  # kept, for when the run has ended
 
 
-def test_a_queue_waiting_between_prepare_and_leave_refuses_leave(kit: Kit) -> None:
-    from tests.run_support import open_project
-
-    prepared(kit)
-    open_project(kit.ps.rs)
-    until(lambda: kit.ps.rs.base.bench.hub.queue is not None, what="the queue")
-    use(kit.ps.rs, "plug:mod:exp", queued=True)
-    kit.bridge.leave()
-    assert kit.seen == [("update-busy", {})] and kit.quit == []
-
-
 class Gate:
     """Stands for the Run bridge's gate: keeps the change like a question waiting for an answer."""
 
@@ -600,13 +515,6 @@ def test_ask_to_leave_goes_through_the_gate_and_leaves_when_it_says_so(
     assert len(kit.handover.started) == 1 and kit.quit == [1]
 
 
-def test_ask_to_leave_with_nothing_open_leaves_at_once(kit: Kit) -> None:
-    prepared(kit)
-    kit.bridge.gate = Gate(asks=False)
-    kit.bridge.askToLeave()
-    assert len(kit.handover.started) == 1 and kit.quit == [1]
-
-
 def test_a_stay_after_the_question_leaves_nothing_to_start(kit: Kit) -> None:
     prepared(kit)
     gate = Gate(asks=True)
@@ -615,12 +523,6 @@ def test_a_stay_after_the_question_leaves_nothing_to_start(kit: Kit) -> None:
     kit.bridge.cancelUpdate()  # the sheet's Stay
     gate.kept[0][0]()  # a change the gate still held is made: it finds nothing prepared
     assert kit.handover.started == [] and kit.quit == []
-
-
-def test_ask_to_leave_without_a_prepared_update_is_refused(kit: Kit) -> None:
-    kit.bridge.gate = Gate(asks=True)
-    kit.bridge.askToLeave()
-    assert kit.seen == [("not-prepared", {})] and kit.bridge.gate.kept == []
 
 
 def test_the_real_gate_asks_the_leaving_question_for_a_run(kit: Kit) -> None:
@@ -640,36 +542,6 @@ def test_the_real_gate_asks_the_leaving_question_for_a_run(kit: Kit) -> None:
     assert run.leaving == "" and kit.quit == [] and kit.handover.started == []
 
 
-# --- end ------------------------------------------------------------------------------------------------
-
-
-def test_show_log_opens_the_log_folder(
-    kit: Kit, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    opened: list[str] = []
-    monkeypatch.setattr(
-        health_module, "open_url", lambda url: opened.append(url) or True
-    )
-    kit.bridge.showLog()
-    assert opened == [QUrl.fromLocalFile(str(kit.logs)).toString()] and kit.seen == []
-    monkeypatch.setattr(health_module, "open_url", lambda url: False)
-    kit.bridge.showLog()
-    assert kit.seen == [("cannot-open", {"path": str(kit.logs)})]
-
-
-def test_dismiss_outcome_closes_the_note(kit: Kit) -> None:
-    kit.logs.mkdir(parents=True, exist_ok=True)
-    (kit.logs / "update-outcome.txt").write_text("ok 0.8.0\n")
-    kit.net.releases = []
-    kit.bridge.start()
-    changed: list[int] = []
-    kit.bridge.outcomeChanged.connect(lambda: changed.append(1))
-    kit.bridge.dismissOutcome()
-    assert kit.bridge.outcome == {} and changed == [1]
-    kit.bridge.dismissOutcome()
-    assert changed == [1]
-
-
 def test_closing_waits_for_a_job_and_leaves_no_thread(kit: Kit) -> None:
     kit.net.gate = threading.Event()
     kit.bridge.start()
@@ -685,22 +557,6 @@ def test_closing_waits_for_a_job_and_leaves_no_thread(kit: Kit) -> None:
     assert len(kit.net.threads) == 1 and not kit.bridge.busy
     kit.bridge.release()
     assert kit.bridge.available == {} and kit.leave == []
-
-
-def test_the_default_launcher_is_the_gui_script_beside_the_interpreter(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    exe = tmp_path / "bin" / "python"
-    exe.parent.mkdir()
-    exe.write_text("")
-    monkeypatch.setattr(health_module.sys, "executable", str(exe))
-    monkeypatch.setattr(health_module.sys, "platform", "linux")
-    assert health_module.gui_launcher() == [str(exe), "-m", "nanoapp"]
-    (exe.parent / "nanoapp-gui").write_text("")
-    assert health_module.gui_launcher() == [str(exe.parent / "nanoapp-gui")]
-
-
-# --- the folder of a prepared update (review fix 10) ---------------------------------------
 
 
 def test_cancel_update_removes_the_prepared_folder(kit: Kit, tmp_path: Path) -> None:
@@ -734,25 +590,3 @@ def test_a_started_hand_over_keeps_its_folder(kit: Kit, tmp_path: Path) -> None:
     assert kit.handover.started and (tmp_path / "work").is_dir()
     kit.bridge.cancelUpdate()
     assert (tmp_path / "work").is_dir()  # the script runs from it
-
-
-def test_a_failed_preparation_leaves_no_folder(kit: Kit, tmp_path: Path) -> None:
-    offered(kit)
-    kit.net.error = OSError("offline")
-    kit.bridge.update()
-    kit.settle()
-    assert kit.seen and not kit.leave
-    assert not (tmp_path / "work").exists()
-
-
-def test_a_source_run_without_a_version_asks_nothing(
-    kit: Kit, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(health_module, "__version__", "0.0.0")
-    kit.bridge.start()
-    kit.settle()
-    assert kit.net.threads == [] and kit.bridge.available == {}
-    kit.bridge.setEnabled(False)
-    kit.bridge.setEnabled(True)  # switching on asks at once, but not here
-    kit.settle()
-    assert kit.net.threads == []

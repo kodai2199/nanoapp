@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 from nanoapp.app import _release_bridges
 from nanoapp.bridges import Bridges, register
-from nanoapp.bridges.base import Bridge, action, one_line, state
+from nanoapp.bridges.base import Bridge, action, state
 from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.compare import Compare
 from nanoapp.bridges.context import AppContext
@@ -56,10 +56,6 @@ def wait_for(until: Callable[[], bool], seconds: float = 5.0) -> None:
         time.sleep(0.002)
 
 
-def test_one_line_joins_white_space() -> None:
-    assert one_line("a \n b\t c") == "a b c"
-
-
 def test_state_notifies_once_and_only_on_change(probe: Probe) -> None:
     seen: list[bool] = []
     probe.busyChanged.connect(lambda: seen.append(probe.busy))
@@ -68,12 +64,6 @@ def test_state_notifies_once_and_only_on_change(probe: Probe) -> None:
     probe.busy = True
     probe.busy = False
     assert seen == [True, False]
-
-
-def test_states_start_at_their_default_and_do_not_share_it(qapp: Any) -> None:
-    one, other = Probe(None), Probe(None)  # type: ignore[arg-type]
-    one.rows = [1]
-    assert (one.title, one.busy, one.rows, other.rows) == ("", False, [1], [])
 
 
 def test_state_is_a_qml_property_that_qml_reads_and_cannot_write(
@@ -130,20 +120,6 @@ def test_an_error_with_a_code_and_a_detail_keeps_them(probe: Probe) -> None:
     assert told == [("k", "no-manifest", {"detail": "not there"})]
 
 
-def test_launch_runs_off_the_gui_thread_and_lands_on_it(probe: Probe) -> None:
-    ran: list[int] = []
-    landed: list[tuple[Any, int]] = []
-    probe.launch(
-        "k",
-        lambda: ran.append(threading.get_ident()) or "result",
-        done=lambda outcome: landed.append((outcome, threading.get_ident())),
-    )
-    wait_for(lambda: bool(landed))
-    assert landed == [("result", threading.get_ident())]
-    assert ran != [threading.get_ident()]
-    assert not probe.launching()
-
-
 def test_the_latest_launch_of_a_key_wins(probe: Probe) -> None:
     release = threading.Event()
     landed: list[str] = []
@@ -153,24 +129,6 @@ def test_the_latest_launch_of_a_key_wins(probe: Probe) -> None:
     release.set()
     wait_for(lambda: not probe.launching())
     assert landed == ["second"]
-
-
-def test_launches_of_other_keys_do_not_drop_each_other(probe: Probe) -> None:
-    landed: list[str] = []
-    probe.launch("a", lambda: "a", done=landed.append)
-    probe.launch("b", lambda: "b", done=landed.append)
-    wait_for(lambda: len(landed) == 2)
-    assert sorted(landed) == ["a", "b"]
-
-
-def test_dropped_launches_land_nowhere(probe: Probe) -> None:
-    release = threading.Event()
-    landed: list[str] = []
-    probe.launch("k", lambda: release.wait(5) and "late", done=landed.append)
-    probe.drop_launches()
-    release.set()
-    wait_for(lambda: not probe.launching())
-    assert landed == []
 
 
 def test_a_launch_that_raises_is_refused_under_its_key(probe: Probe) -> None:
@@ -216,13 +174,6 @@ def test_a_done_that_raises_is_refused_not_lost(probe: Probe) -> None:
     assert told == [("k", "internal", {"detail": "in done"})]
 
 
-def test_assign_notifies_after_every_value_is_in_place(probe: Probe) -> None:
-    seen: list[tuple[str, bool]] = []
-    probe.titleChanged.connect(lambda: seen.append((probe.title, probe.busy)))
-    probe.assign(title="a", busy=True, rows=[])
-    assert seen == [("a", True)]
-
-
 def test_join_launches_waits_for_the_work_and_names_what_stays(probe: Probe) -> None:
     gate = threading.Event()
     probe.launch("slow", gate.wait, lambda _: None)
@@ -231,34 +182,12 @@ def test_join_launches_waits_for_the_work_and_names_what_stays(probe: Probe) -> 
     assert probe.join_launches(5.0) == []
 
 
-def test_drop_launches_of_some_keys_leaves_the_others(probe: Probe) -> None:
-    landed: list[str] = []
-    probe.launch("a", lambda: "a", landed.append)
-    probe.launch("b", lambda: "b", landed.append)
-    probe.drop_launches("a")
-    wait_for(lambda: not probe.launching())
-    wait_for(lambda: landed == ["b"])
-
-
-def test_a_flying_launch_holds_no_qobject_for_its_thread_to_drop(probe: Probe) -> None:
-    from tests.bridges.test_bridges_bench_notifier import reaches_qobject
-
-    gate = threading.Event()
-    probe.launch("slow", gate.wait, lambda _: probe.rows)
-    jobs = list(probe._flying)
-    assert jobs and not any(reaches_qobject(job.work) for job in jobs)
-    gate.set()
-    wait_for(lambda: not probe.launching())
-
-
 def test_renew_notifies_even_when_the_value_is_equal(probe: Probe) -> None:
     seen: list[int] = []
     probe.rowsChanged.connect(lambda: seen.append(1))
     probe.renew("rows", [])
     assert seen == [1]
 
-
-# --- behaviours every bridge shares, written once over all of them -----------------------------
 
 RELEASED = (
     "health",

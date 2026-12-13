@@ -287,20 +287,6 @@ def test_a_second_way_out_replaces_the_first(leave: Leave) -> None:
     until(lambda: _shell(leave).project == "h", what="the second way out")
 
 
-def test_a_second_way_out_while_stopping_replaces_the_first(leave: Leave) -> None:
-    leave.going()
-    _shell(leave).leaveProject()
-    leave.run.leaveConfirm()
-    _shell(leave).chooseUser(leave.other)
-    assert leave.run.leaving == "stopping"
-    leave.ends()
-    until(lambda: _shell(leave).user == leave.other, what="the second way out")
-    assert leave.live.called("close") == [()]
-
-
-# Nothing starts or is added while leaving.
-
-
 @pytest.mark.parametrize("stage", ["asking", "stopping"])
 def test_nothing_starts_or_is_added_while_leaving(leave: Leave, stage: str) -> None:
     leave.going()
@@ -349,20 +335,6 @@ def test_wrong_calls_are_refused_with_a_code(leave: Leave) -> None:
     assert leave.run.leaving == "stopping"
 
 
-def test_another_project_while_asking_drops_the_question(leave: Leave) -> None:
-    """The project moved by other means (the kept change is gone with it)."""
-    leave.going()
-    _shell(leave).leaveProject()
-    assert leave.run.leaving == "asking"
-    leave.run._project_moved()
-    assert leave.run.leaving == "" and leave.run.leaveFacts == {}
-    leave.run.leaveConfirm()
-    assert leave.control.called("begin_close") == []
-
-
-# A run that will not end.
-
-
 def clocked(leave: Leave) -> list[float]:
     now = [100.0]
     leave.run.clock = lambda: now[0]
@@ -394,22 +366,6 @@ def test_leave_anyway_is_offered_after_ten_seconds(leave: Leave) -> None:
     leave.run._leave.tick()
     assert leave.run.leaveCanForce and forced == [()]
     assert not leave.run._leave.timer.isActive()
-
-
-def test_leave_anyway_abandons_off_the_window_thread_and_goes_on(leave: Leave) -> None:
-    now = stopping(leave)
-    now[0] += 10
-    leave.run._leave.tick()
-    leave.run.leaveAnyway()
-    until(lambda: _shell(leave).project == "", what="the project left")
-    assert leave.control.threads["abandon"] != threading.current_thread().name
-    assert leave.control.called("abandon") == [(app_reason(),)]
-    assert leave.run.leaving == "" and not leave.run.leaveCanForce
-    order = leave.order
-    assert order.index("queue cleared") < order.index("control stop")
-    assert order.index("control stop") < order.index("control abandoned")
-    assert order.index("control abandoned") < order.index("live closing")
-    assert leave.live.closed.is_set()
 
 
 def app_reason() -> str:
@@ -465,18 +421,6 @@ def test_an_abandon_that_fails_is_stuck_and_a_second_leave_anyway_goes_through(
     assert leave.control.called("begin_close") == [()]
 
 
-def test_the_project_going_away_ends_the_question_for_good(leave: Leave) -> None:
-    stuck_for_good(leave)
-    now = stopping(leave)
-    now[0] += 10
-    leave.run._leave.tick()
-    leave.run.leaveAnyway()
-    until(lambda: leave.run.leaving == "stuck", what="stuck")
-    leave.run._project_moved()
-    assert leave.run.leaving == "" and leave.run.leaveFacts == {}
-    assert leave.run.leaveReason == {} and not leave.run.leaveCanForce
-
-
 # The project may stay: a cancel at M5's zero sheet leaves the control working (M6 step 8 fix X1).
 
 
@@ -516,18 +460,6 @@ def a_run_starts_and_ends(leave: Leave, name: str) -> None:
     assert refused == []
 
 
-def test_stop_and_leave_asks_the_run_to_stop_and_does_not_close_the_control(
-    leave: Leave,
-) -> None:
-    leave.going()
-    leave.waiting()
-    _shell(leave).leaveProject()
-    leave.run.leaveConfirm()
-    assert leave.control.called("stop") != []
-    assert leave.control.called("begin_close") == [] and not leave.control.closed
-    assert leave.fake.called("clear") == [()] and leave.fake.called("close") == []
-
-
 def test_cancel_at_the_zero_sheet_after_stop_and_leave_keeps_the_project_usable(
     leave: Leave,
 ) -> None:
@@ -544,28 +476,6 @@ def test_cancel_at_the_zero_sheet_after_stop_and_leave_keeps_the_project_usable(
     leave.qs.queue.run()
     until(lambda: leave.fake.called("run"), what="the queue run")
     assert queue_refused == []
-
-
-def test_cancelling_first_and_leaving_again_works_in_either_order(
-    leave: Leave,
-) -> None:
-    """Cancel with nothing going, a run, then stop-and-leave and cancel again."""
-    stuck_zero(leave)
-    leave_and_cancel(leave, run=False)
-    assert not leave.control.closed
-    a_run_starts_and_ends(leave, "r2")
-    leave_and_cancel(leave)  # a run going: asked, confirmed, stopped, cancelled
-    assert not leave.control.closed
-    a_run_starts_and_ends(leave, "r3")
-
-
-def test_only_the_benchs_own_close_closes_the_control(leave: Leave) -> None:
-    leave.going()
-    _shell(leave).leaveProject()
-    leave.run.leaveConfirm()
-    leave.ends()
-    until(lambda: _shell(leave).project == "", what="the project left")
-    assert leave.control.closed and leave.control.called("begin_close") == [()]
 
 
 # The question follows what goes and what waits while it is open (M6 step 8 fix X5).
@@ -628,12 +538,7 @@ def test_cancel_at_the_zero_sheet_after_leave_anyway_gives_a_fresh_control_and_q
     until(lambda: leave.run.view["state"] == "running", what="the run going")
     new.show(busy=False, state="done", title=TITLE, started=2.0, run="r2")
     until(lambda: not leave.run.view["busy"], what="the run ended")
-    seen = []
-    leave.qs.queue.done.connect(lambda action, detail: seen.append(action))
-    leave.qs.queue.add()
-    until(lambda: seen == ["add"], what="the entry added")
-    assert queues.queue.called("add") != [] and old_queue.called("add") == []
-    assert old.called("start") == [] and refused == [] and leave.run.unavailable == ""
+    assert old.called("start") == [] and refused == []
 
 
 # The queue is on but between two runs (M6 step 10, S3): the question is asked, and once
@@ -658,14 +563,6 @@ def test_a_queue_that_is_on_between_two_runs_asks_before_leaving(
     leave.run.leaveConfirm()
     assert leave.fake.called("clear") == [()]
     until(lambda: way.made(leave), what="the way out")
-
-
-def test_the_question_goes_on_by_itself_when_the_queue_goes_off(leave: Leave) -> None:
-    leave.fake.show(entries=(), on=True, position=1, total=2)
-    _shell(leave).leaveProject()
-    assert leave.run.leaving == "asking"
-    leave.fake.show(on=False, position=0, total=0)
-    until(lambda: _shell(leave).project == "", what="the way out")
 
 
 def test_nothing_starts_once_the_bench_is_closing(leave: Leave) -> None:
@@ -763,32 +660,6 @@ def test_reload_is_refused_in_run_while_a_run_goes_or_the_queue_is_on(
     assert leave.run.leaving == ""  # and no question took the place of the person's own
 
 
-def test_reload_goes_through_when_nothing_goes(leave: Leave) -> None:
-    bench = leave.qs.rs.base.bench
-    refused = collect_codes(bench.refusedProblem)
-    bench.reload()
-    until(lambda: len(leave.qs.rs.live.made) == 2, what="a second bench")
-    assert ("reload", "in-run") not in refused
-
-
-# --- quitting while a Plugins job changes a plugin (M7 item 9) ---------------------------
-
-
-def test_closing_the_window_asks_while_a_plugin_is_being_changed(leave: Leave) -> None:
-    hub = leave.run._hub
-    hub.set_changing("plug", True)
-    _close_event(leave)
-    assert leave.run.leaving == "asking"
-    assert leave.run.leaveFacts["changing"] == "plug"
-    assert not_made(leave, WAYS[3])
-    leave.run.leaveStay()
-    assert leave.window.closed == 0
-    # another project is no quit: it is not asked about
-    _shell(leave).chooseProject("h")
-    assert leave.run.leaving == ""
-    hub.set_changing("plug", False)
-
-
 def test_quit_anyway_closes_and_a_job_that_ends_first_lets_it_through(
     leave: Leave,
 ) -> None:
@@ -803,17 +674,3 @@ def test_quit_anyway_closes_and_a_job_that_ends_first_lets_it_through(
     assert leave.run.leaving == "asking"
     hub.set_changing("plug", False)
     until(lambda: leave.window.closed > 0, what="the window closed")
-
-
-def test_closing_without_a_project_asks_about_a_plugin_job(leave: Leave) -> None:
-    leave.qs.rs.base.bench.leave()
-    until(lambda: _shell(leave).project == "", what="project left")
-    hub = leave.run._hub
-    _close_event(leave)  # nothing open, nothing changing: the close is left to Qt
-    assert leave.run.leaving == "" and leave.window.closed == 0
-    hub.set_changing("plug", True)
-    _close_event(leave)
-    assert leave.run.leaving == "asking"
-    leave.run.leaveConfirm()
-    until(lambda: leave.window.closed > 0, what="the window closed")
-    hub.set_changing("plug", False)

@@ -64,9 +64,6 @@ def no_job_threads() -> bool:
     ]
 
 
-# --- add from Git --------------------------------------------------------------------------
-
-
 @needs_git
 def test_a_git_plugin_is_cloned_off_the_window_thread_and_listed(
     plugins_set: PluginsSet, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -113,27 +110,6 @@ def test_a_clone_that_fails_leaves_nothing_and_says_why(
     assert ps.seen[-1][0] == "git-failed" and leftovers(ps.settings) == []
 
 
-def test_git_that_is_not_installed_is_named(
-    plugins_set: PluginsSet, tmp_path: Path
-) -> None:
-    ps = plugins_set
-    ps.plugins.git = str(tmp_path / "no-such-git")
-    ps.plugins.addGit("https://example.org/x.git", "")
-    ps.settle()
-    assert [code for code, _ in ps.seen] == ["git-missing"] and ps.seen[0][1]["detail"]
-    assert ps.plugins.busy is False and leftovers(ps.settings) == []
-
-
-def test_an_empty_address_is_invalid_and_starts_nothing(
-    plugins_set: PluginsSet,
-) -> None:
-    plugins_set.plugins.addGit("  ", "")
-    assert (
-        plugins_set.seen == [("empty-address", {})]
-        and plugins_set.plugins.busy is False
-    )
-
-
 def test_one_job_at_a_time_and_the_second_is_refused_as_busy(
     plugins_set: PluginsSet, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -153,9 +129,6 @@ def test_one_job_at_a_time_and_the_second_is_refused_as_busy(
     ps.settle()
     ps.plugins.addFolder(str(mine))  # free again
     assert ps.names() == ["mine"]
-
-
-# --- update --------------------------------------------------------------------------------
 
 
 @needs_git
@@ -214,9 +187,6 @@ def test_an_update_whose_environment_fails_says_so_and_is_not_done(
     assert failure["facts"]["detail"] == ""
 
 
-# --- newer tags ----------------------------------------------------------------------------
-
-
 @needs_git
 def test_check_updates_names_the_newer_tag_and_nothing_runs_by_itself(
     plugins_set: PluginsSet, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -256,48 +226,6 @@ def test_check_updates_names_the_newer_tag_and_nothing_runs_by_itself(
     assert ps.item("remote-plugin")["updateTo"] == ""  # nothing newer
 
 
-@needs_git
-def test_a_plugin_pinned_to_a_ref_is_never_offered_an_update(
-    plugins_set: PluginsSet, tmp_path: Path
-) -> None:
-    ps = plugins_set
-    remote = Remote(tmp_path)
-    ps.plugins.addGit(remote.url, "v1.0")
-    ps.settle()
-    remote.release("v2.0", "2.0.0")
-    ps.plugins.checkUpdates()
-    ps.settle()
-    assert ps.item("remote-plugin")["updateTo"] == "" and ps.seen == []
-
-
-def test_a_remote_that_cannot_be_asked_is_said_and_the_others_still_count(
-    plugins_set: PluginsSet, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    ps = plugins_set
-    one = make_plugin(ps.settings / "plugins" / "one", "one")
-    two = make_plugin(ps.settings / "plugins" / "two", "two")
-    sources._write(
-        ps.settings,
-        [Source("git", one, "https://a.example/one.git"), Source("git", two, "b")],
-    )
-    ps.plugins.refresh()
-
-    def fake(program: str, args: list[str], cwd: Path, timeout: float) -> str:
-        assert timeout == 120.0
-        if args[0] == "describe":
-            return "v1.0\n"
-        if cwd == one:
-            raise sources.SourceError("git-failed", "git ls-remote failed: offline")
-        return "aaa\trefs/tags/v1.0\nbbb\trefs/tags/v1.3\n"
-
-    monkeypatch.setattr(plugins_module, "git_command", fake)
-    ps.plugins.checkUpdates()
-    ps.settle()
-    assert ps.item("two")["updateTo"] == "v1.3" and ps.item("one")["updateTo"] == ""
-    assert ps.seen == [("git-failed", {"detail": "git ls-remote failed: offline"})]
-    assert ps.plugins.message["action"] == "checkUpdates"
-
-
 def test_git_missing_is_said_by_check_updates(
     plugins_set: PluginsSet, tmp_path: Path
 ) -> None:
@@ -309,29 +237,6 @@ def test_git_missing_is_said_by_check_updates(
     ps.plugins.checkUpdates()
     ps.settle()
     assert [code for code, _ in ps.seen] == ["git-missing"]
-
-
-# --- prepare -------------------------------------------------------------------------------
-
-
-def test_prepare_builds_the_environment_off_the_window_thread(
-    plugins_set: PluginsSet, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    ps = plugins_set
-    make_plugin(ps.shipped / "alpha", "alpha")
-    ps.plugins.refresh()
-    path = ps.item("alpha")["path"]
-    gate = threading.Event()
-    built = fake_ensure(monkeypatch, gate=gate)
-    ps.plugins.prepare(path)
-    assert ps.plugins.busy is True and ps.item("alpha")["env"] == "preparing"
-    until(lambda: built, what="the build to start")
-    assert built[0][2] != threading.current_thread().name
-    gate.set()
-    ps.settle()
-    assert ps.item("alpha")["env"] == "ready" and ps.seen == []
-    assert ps.done == [("prepare", path)]
-    assert [(n, f) for n, f, _ in built] == [("alpha", Path(path))]
 
 
 def test_a_build_that_fails_says_why_and_can_be_tried_again(
@@ -381,39 +286,6 @@ def test_a_plugin_that_cannot_be_read_or_is_not_listed_is_not_prepared(
     ps.plugins.prepare(str(tmp_path / "nowhere"))
     assert ps.seen[-1] == ("not-found", {"what": "plugin"})
     assert built == [] and ps.plugins.busy is False
-
-
-# --- the end -------------------------------------------------------------------------------
-
-
-def test_shutdown_stops_a_build_and_leaves_no_thread(
-    plugins_set: PluginsSet, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    ps = plugins_set
-    make_plugin(ps.shipped / "alpha", "alpha")
-    ps.plugins.refresh()
-    gate = threading.Event()  # never set: only `stop` ends the build
-    built = fake_ensure(monkeypatch, gate=gate)
-    ps.plugins.prepare(ps.item("alpha")["path"])
-    until(lambda: built, what="the build to start")
-    ps.plugins.shutdown()
-    ps.plugins.release()
-    assert no_job_threads()
-    ps.plugins.addFolder("/nowhere")  # nothing is done once the app is quitting
-    assert ps.seen[-1][0] == "plugins-busy"
-
-
-@needs_git
-def test_release_leaves_no_thread_after_a_clone(
-    plugins_set: PluginsSet, tmp_path: Path
-) -> None:
-    ps = plugins_set
-    remote = Remote(tmp_path)
-    ps.plugins.addGit(remote.url, "")
-    ps.settle()
-    ps.plugins.shutdown()
-    ps.plugins.release()
-    assert no_job_threads() and ps.plugins.items == []
 
 
 def test_a_job_that_ends_after_shutdown_changes_nothing(

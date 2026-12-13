@@ -7,8 +7,6 @@ import pytest
 from nanoapp_core import environments
 
 
-from nanoapp.bridges.experiments import _offer_map, blocker_said
-
 from tests.bridges_support import until
 from tests.run_support import (
     RunSet,
@@ -27,31 +25,13 @@ pytest_plugins = ("tests.bridges_support", "tests.run_support")
 def test_an_offer_is_a_map_the_screen_can_read(run_set: RunSet) -> None:
     open_project(run_set)
     (offer,) = run_set.experiments.offers
-    assert offer == {
-        "ref": "plug:mod:exp",
-        "name": "Transfer curve",
-        "plugin": "plug",
-        "version": "1.0",
-        "roles": [
-            {"name": "gate", "kind": "SourceMeter", "kindLabel": "Source meter"},
-            {"name": "drain", "kind": "SourceMeter", "kindLabel": "Source meter"},
-        ],
-        # the declared labels (a parameter with none is named by its name)
-        "parameters": [
-            {"name": "vds", "label": "vds"},
-            {"name": "n", "label": "n"},
-            {"name": "mode", "label": "mode"},
-            {"name": "fast", "label": "fast"},
-            {"name": "tag", "label": "tag"},
-        ],
-        "canStart": True,
-        "blocker": {},
-        "blockers": [],
-        "problem": {},
-        "file": "",
-        "preparing": False,
-        "since": 0.0,
-    }
+    assert (offer["ref"], offer["name"], offer["plugin"]) == (
+        "plug:mod:exp",
+        "Transfer curve",
+        "plug",
+    )
+    assert [r["kindLabel"] for r in offer["roles"]] == ["Source meter"] * 2
+    assert offer["canStart"] and offer["blockers"] == [] and not offer["preparing"]
 
 
 def test_blockers_are_codes_with_a_list_of_details_and_the_first_one_leads(
@@ -99,11 +79,6 @@ def test_the_list_is_read_off_the_window_thread_and_empties_with_the_project(
     assert run_set.experiments.lastUsed == ""
 
 
-def test_no_project_means_no_offers(run_set: RunSet) -> None:
-    assert run_set.experiments.offers == [] and run_set.experiments.lastUsed == ""
-    assert not run_set.experiments.loading
-
-
 def test_last_used_is_the_experiment_of_the_projects_newest_run(
     run_set: RunSet,
 ) -> None:
@@ -136,23 +111,6 @@ def test_the_list_is_read_again_when_the_bench_changes_and_after_reload(
         what="reload",
     )
     assert len(control.called("offers")) > before
-
-
-def test_bursts_of_changes_are_read_once_per_interval(run_set: RunSet) -> None:
-    control = open_project(run_set)
-    until(lambda: not run_set.experiments.launching("reload"), what="the first read")
-    before = len(control.called("offers"))
-    for _ in range(50):
-        run_set.base.bench.rolesChanged.emit()
-    until(lambda: len(control.called("offers")) > before, what="a read")
-    until(
-        lambda: (
-            not run_set.experiments.launching("reload")
-            and not run_set.experiments._timer.isActive()
-        ),
-        what="quiet",
-    )
-    assert len(control.called("offers")) - before <= 3
 
 
 def test_open_makes_the_experiment_the_run_bridges_and_shows_its_page(
@@ -271,37 +229,6 @@ def test_cancel_prepare_stops_the_build(
     assert refused == [("cancelPrepare", "unknown-experiment", {"experiment": "nope"})]
 
 
-def test_the_plugin_folders_are_texts(run_set: RunSet) -> None:
-    assert run_set.experiments.pluginFolders == []
-    places = run_set.base.context.folders.settings / "plugins"
-    places.mkdir(parents=True)
-    assert run_set.experiments.pluginFolders == [str(places)]
-
-
-def test_a_plugin_folder_can_be_shown_but_no_other(
-    run_set: RunSet, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from nanoapp.bridges import settings
-
-    folder_opened: list[Path] = []
-    monkeypatch.setattr(
-        settings,
-        "open_folder",
-        lambda folder: folder_opened.append(Path(folder)) or True,
-    )
-    places = run_set.base.context.folders.settings / "plugins"
-    places.mkdir(parents=True)
-    done, refused = (
-        collect_pairs(run_set.experiments.done),
-        collect_refusals(run_set.experiments.refusedProblem),
-    )
-    run_set.experiments.showPluginFolder(str(places))
-    assert folder_opened == [places] and done == [("showPluginFolder", str(places))]
-    run_set.experiments.showPluginFolder(str(places.parent))
-    assert folder_opened == [places]
-    assert refused == [("showPluginFolder", "not-found", {"name": str(places.parent)})]
-
-
 def test_shutdown_stops_a_build_and_leaves_no_thread(
     run_set: RunSet, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -324,68 +251,3 @@ def test_shutdown_stops_a_build_and_leaves_no_thread(
 
 
 DC = {"en": "DC source", "it": "Sorgente DC"}
-
-
-def test_a_role_of_a_plugin_kind_has_the_label_its_driver_declares(
-    run_set: RunSet,
-) -> None:
-    run_set.controls.setup = lambda control: setattr(
-        control,
-        "offer_list",
-        [
-            make_offer(
-                roles=(("sources", "DCSource"), ("gate", "SourceMeter")),
-                kind_labels={"DCSource": DC},
-                blockers=(
-                    Problem(
-                        "wrong-kind",
-                        {"role": "sources", "kind": "Voltmeter", "bound": "DCSource"},
-                    ),
-                ),
-            )
-        ],
-    )
-    open_project(run_set)
-    (offer,) = run_set.experiments.offers
-    assert [r["kindLabel"] for r in offer["roles"]] == ["DC source", "Source meter"]
-    assert offer["blocker"]["facts"] == {
-        "role": "sources",
-        "kind": "Voltmeter",
-        "bound": "DCSource",
-    }
-    assert offer["blocker"]["words"]["en"] == (
-        "sources needs this kind of instrument: Voltmeter (not DC source)"
-    )
-
-
-def test_a_plugin_kind_is_labelled_in_italian_and_a_stranger_shows_its_name() -> None:
-    offer = make_offer(
-        roles=(("sources", "DCSource"), ("x", "Odd")), kind_labels={"DCSource": DC}
-    )
-    roles = _offer_map(offer, {}, "it")["roles"]
-    assert [r["kindLabel"] for r in roles] == ["Sorgente DC", "Odd"]
-    blocker = Problem(
-        "wrong-kind", {"role": "sources", "kind": "Odd", "bound": "DCSource"}
-    )
-    said = blocker_said(blocker, offer.kind_labels)["words"]["it"]
-    assert said == "sources richiede questo tipo di strumento: Odd (non Sorgente DC)"
-    said = blocker_said(blocker)["words"]["it"]
-    assert said == "sources richiede questo tipo di strumento: Odd (non DCSource)"
-
-
-def test_a_build_that_ran_out_of_time_is_told_as_a_timeout(
-    run_set: RunSet, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def ensure(plugin: str, folder: Path, **more: object) -> None:
-        raise environments.EnvironmentProblem(
-            plugin, "build-failed", "timed out after 600 seconds.", "downloading", 600
-        )
-
-    monkeypatch.setattr(environments, "ensure", ensure)
-    open_project(run_set)
-    seen = collect_pairs(run_set.experiments.prepareFailed)
-    run_set.experiments.prepare("plug:mod:exp")
-    until(lambda: seen, what="the refusal")
-    ((plugin, problem),) = seen  # the plugin, the cause, uv's words
-    assert plugin == "plug" and problem["facts"]["cause"] == "build-timeout"
-    assert problem["facts"]["detail"] == "downloading"

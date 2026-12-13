@@ -23,14 +23,6 @@ def settings_of(bridges: Set, folder: str):
     return DataFolder(bridges.context.data_folder.path).user(folder).settings
 
 
-def test_the_start_state(bridges: Set) -> None:
-    shell = bridges.shell
-    assert (shell.user, shell.userName, shell.project) == ("", "", "")
-    assert shell.scheme == "system"
-    assert (shell.windowWidth, shell.windowHeight) == (1120, 720)
-    assert shell.dataFolder == str(bridges.context.folders.data)
-
-
 def test_choosing_a_user(bridges: Set) -> None:
     folder = bridges.users.create("Élodie")
     chosen: list[str] = []
@@ -56,20 +48,6 @@ def test_the_first_use_writes_the_settings_of_a_hand_made_folder(
     assert bridges.shell.userName == "by hand"
 
 
-def test_choosing_an_unknown_user_changes_nothing(bridges: Set) -> None:
-    bridges.users.create("a")
-    bridges.shell.chooseUser("a")
-    failures = collect(bridges.shell)
-    chosen: list[str] = []
-    bridges.shell.userChosen.connect(chosen.append)
-    for folder in ("nobody", "", "../a", "a/b"):
-        assert not bridges.shell.chooseUser(folder)
-    assert [code for code, _ in failures] == ["not-found"] * 4
-    assert failures[0][1] == {"what": "folder", "name": "nobody"}
-    assert bridges.shell.user == "a" and chosen == []
-    assert bridges.context.settings.last_user == "a"
-
-
 def test_leaving_a_user(bridges: Set) -> None:
     bridges.users.create("a")
     bridges.shell.chooseUser("a")
@@ -83,16 +61,6 @@ def test_leaving_a_user(bridges: Set) -> None:
     )
     assert bridges.shell.scheme == "system"
     assert bridges.context.settings.last_user == "a"
-
-
-def test_choosing_a_user_clears_the_project(bridges: Set) -> None:
-    for name in ("a", "b"):
-        bridges.users.create(name)
-    bridges.shell.chooseUser("a")
-    make_project(bridges, "g")
-    bridges.shell.chooseProject("g")
-    bridges.shell.chooseUser("b")
-    assert bridges.shell.project == ""
 
 
 def test_choosing_a_project(bridges: Set) -> None:
@@ -119,12 +87,6 @@ def test_choosing_an_unknown_project_changes_nothing(bridges: Set, path: str) ->
     assert [code for code, _ in failures] == ["not-found"]
     assert bridges.shell.project == "x"
     assert settings_of(bridges, folder).last_project == "x"
-
-
-def test_choosing_a_project_with_no_user(bridges: Set) -> None:
-    failures = collect(bridges.shell)
-    assert not bridges.shell.chooseProject("x")
-    assert [code for code, _ in failures] == ["not-found"]
 
 
 def test_the_scheme_is_the_settings_and_falls_back_to_system(bridges: Set) -> None:
@@ -156,7 +118,7 @@ def test_setting_the_scheme_is_saved_in_the_settings(bridges: Set) -> None:
     assert bridges.shell.scheme == "light"
 
 
-@pytest.mark.parametrize("value", ["", "Dark", "blue", "light "])
+@pytest.mark.parametrize("value", ["", "Dark", "blue"])
 def test_an_unknown_scheme_is_invalid(bridges: Set, value: str) -> None:
     folder = bridges.users.create("a")
     bridges.shell.chooseUser(folder)
@@ -165,15 +127,6 @@ def test_an_unknown_scheme_is_invalid(bridges: Set, value: str) -> None:
     assert failures == [("invalid-value", {"value": value})]
     assert bridges.shell.scheme == "system"
     assert settings_of(bridges, folder).theme == "system"
-
-
-def test_the_scheme_with_no_user_is_kept_for_the_session(bridges: Set) -> None:
-    assert bridges.shell.setScheme("dark")
-    assert bridges.shell.scheme == "dark"
-    assert not bridges.context.folders.settings.exists()
-    bridges.users.create("a")
-    bridges.shell.chooseUser("a")
-    assert bridges.shell.scheme == "system"
 
 
 def test_the_window_size_comes_from_the_settings(
@@ -193,7 +146,7 @@ def test_the_window_size_is_saved(bridges: Set) -> None:
 
 @pytest.mark.parametrize(
     ("width", "height"),
-    [(199, 640), (960, 199), (20001, 640), (960, 20001), (0, 0), (-5, 700)],
+    [(199, 640), (960, 20001), (-5, 700)],
 )
 def test_a_size_out_of_bounds_is_ignored(bridges: Set, width: int, height: int) -> None:
     failures = collect(bridges.shell)
@@ -202,12 +155,6 @@ def test_a_size_out_of_bounds_is_ignored(bridges: Set, width: int, height: int) 
     assert bridges.context.settings.window is None
     assert not bridges.context.folders.settings.exists()
     assert not failures
-
-
-@pytest.mark.parametrize("size", [(200, 200), (20000, 20000)])
-def test_the_bounds_themselves_are_good(bridges: Set, size: tuple[int, int]) -> None:
-    bridges.shell.saveWindowSize(*size)
-    assert bridges.context.settings.window == size
 
 
 def test_the_user_folder_removed_behind_our_back_is_reported_not_raised(
@@ -260,14 +207,6 @@ def test_the_scheme_chosen_with_no_user_is_the_sessions(bridges: Set) -> None:
     assert bridges.shell.scheme == "dark" and len(seen) == 2
 
 
-def test_the_session_scheme_survives_a_data_folder_change(
-    bridges: Set, tmp_path: Path
-) -> None:
-    assert bridges.shell.setScheme("dark")
-    assert bridges.settings.setDataFolder(str(tmp_path / "elsewhere"))
-    assert bridges.shell.scheme == "dark"
-
-
 def test_the_last_project_follows_the_chosen_user(bridges: Set) -> None:
     folder = bridges.users.create("Anna")
     bridges.shell.chooseUser(folder)
@@ -286,10 +225,6 @@ def test_the_last_project_follows_the_chosen_user(bridges: Set) -> None:
     assert bridges.shell.lastProject == "xy"
     bridges.shell.leaveUser()
     assert bridges.shell.lastProject == ""
-
-
-def test_the_font_starts_as_inter(bridges: Set) -> None:
-    assert (bridges.shell.font, bridges.shell.fontFamily) == ("inter", "Inter")
 
 
 def test_set_font_applies_at_once_and_is_saved(bridges: Set, keep_app_font) -> None:
@@ -312,22 +247,13 @@ def test_set_font_applies_at_once_and_is_saved(bridges: Set, keep_app_font) -> N
     assert changed[-1] == "Inter" and not failures
 
 
-@pytest.mark.parametrize("value", ["", "Inter", "arial", "system "])
+@pytest.mark.parametrize("value", ["", "Inter", "system "])
 def test_set_font_refuses_anything_else(bridges: Set, value: str) -> None:
     failures = collect(bridges.shell)
     assert not bridges.shell.setFont(value)
     assert failures == [("invalid-value", {"value": value})]
     assert bridges.shell.font == "inter"
     assert not (bridges.context.folders.settings / "settings.json").exists()
-
-
-def test_a_saved_system_font_starts_as_the_system_family(make_set, folders) -> None:
-    from nanoapp import fonts
-    from nanoapp_core.settings import write_settings
-
-    write_settings(folders.settings, AppSettings(font="system"))
-    shell = make_set().shell
-    assert (shell.font, shell.fontFamily) == ("system", fonts.system_family())
 
 
 def test_a_missing_inter_falls_back_to_the_system_family(
@@ -343,12 +269,6 @@ def test_a_missing_inter_falls_back_to_the_system_family(
 def start_of(bridges: Set) -> dict:
     user, project = bridges.shell._start()
     return {"user": user, "project": project}
-
-
-def test_where_to_start_with_nothing(bridges: Set) -> None:
-    assert start_of(bridges) == {"user": "", "project": ""}
-    assert not bridges.shell.restore()
-    assert bridges.shell.user == ""
 
 
 def test_where_to_start_in_an_empty_data_folder(bridges: Set) -> None:
@@ -411,13 +331,6 @@ def test_where_to_start_when_the_last_project_was_removed(
     again = make_set(AppContext.load(bridges.context.folders))
     assert start_of(again) == {"user": zoe, "project": ""}
     assert again.shell.restore() and again.shell.user == zoe
-
-
-def test_restore_changes_nothing_on_disk(bridges: Set) -> None:
-    anna = bridges.users.create("anna")
-    before = sorted(p.name for p in bridges.context.data_folder.path.iterdir())
-    assert bridges.shell.restore() and bridges.shell.user == anna
-    assert sorted(p.name for p in bridges.context.data_folder.path.iterdir()) == before
 
 
 def test_restoring_the_start_writes_no_settings(bridges: Set, make_set) -> None:

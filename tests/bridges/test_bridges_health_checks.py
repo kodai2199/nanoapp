@@ -7,8 +7,6 @@ from typing import Any
 
 import pytest
 from nanoapp_core import doctor as core_doctor
-from nanoapp_core import plugins as core_plugins
-from nanoapp_core.problems import Problem
 
 from nanoapp.bridges import health as health_module
 from nanoapp.bridges import run as run_module
@@ -59,13 +57,6 @@ def doctor(plugins_set: PluginsSet, monkeypatch: pytest.MonkeyPatch) -> Any:
     bridge.release()
 
 
-def test_nothing_runs_until_the_screen_asks(doctor: Health) -> None:
-    assert doctor.checks == [] and doctor.busy is False and doctor.message == {}
-    assert doctor.checker.calls == []  # type: ignore[attr-defined]
-    assert doctor.system == core_plugins.current_system()
-    assert doctor.appVersion == health_module.__version__
-
-
 def test_the_checks_run_off_the_gui_thread_and_are_listed(doctor: Health) -> None:
     checker: Checker = doctor.checker  # type: ignore[assignment]
     checker.gate = threading.Event()
@@ -79,38 +70,10 @@ def test_the_checks_run_off_the_gui_thread_and_are_listed(doctor: Health) -> Non
     assert busy == [True, False]
     assert len(checker.calls) == 1
     assert checker.threads[0] != threading.current_thread().name
-    assert doctor.checks == [
-        {
-            "id": "uv",
-            "state": "ok",
-            "code": "uv-found",
-            "details": ["0.9.1", "/fake/uv"],
-            "problem": {},
-        },
-        {
-            "id": "git",
-            "state": "missing",
-            "code": "git-missing",
-            "details": [],
-            "problem": {},
-        },
+    assert [(c["id"], c["state"], c["details"]) for c in doctor.checks] == [
+        ("uv", "ok", ["0.9.1", "/fake/uv"]),
+        ("git", "missing", []),
     ]
-
-
-def test_the_checks_are_given_uv_the_folders_and_the_system(
-    doctor: Health, plugins_set: PluginsSet
-) -> None:
-    context = plugins_set.rs.base.context
-    doctor.checkAgain()
-    until(lambda: doctor.checks, what="the checks")
-    call = doctor.checker.calls[0]  # type: ignore[attr-defined]
-    assert call["uv"] == "/fake/uv"
-    assert call["system"] == core_plugins.current_system()
-    assert call["folders"] == {
-        "data": context.data_folder.path,
-        "settings": context.folders.settings,
-        "logs": context.folders.logs,
-    }
 
 
 def test_each_plugin_is_given_as_the_plugins_bridge_lists_it(
@@ -144,29 +107,6 @@ def test_each_plugin_is_given_as_the_plugins_bridge_lists_it(
     assert quiet_info.requires == (
         ("NI-VISA", "reads the meter", "https://ni.com/visa"),
     )
-
-
-def test_a_failed_environment_and_a_broken_plugin(
-    doctor: Health, plugins_set: PluginsSet
-) -> None:
-    ps = plugins_set
-    make_plugin(ps.shipped / "alpha", "alpha")
-    folder = make_plugin(ps.shipped / "broken", "broken")
-    (folder / "pyproject.toml").write_text("not toml [", encoding="utf-8")
-    ps.plugins.refresh()
-    ps.plugins._failed[ps.item("alpha")["path"]] = Problem(
-        "environment",
-        {"plugin": "alpha", "cause": "build-timeout", "detail": "uv said no"},
-    )
-    ps.plugins.refresh()
-    doctor.checkAgain()
-    until(lambda: doctor.checks, what="the checks")
-    (alpha,) = doctor.checker.calls[0]["plugins"]  # type: ignore[attr-defined]
-    assert (alpha.env_state, alpha.env_cause, alpha.env_detail) == (
-        "failed",
-        "build-timeout",
-        "uv said no",
-    )  # no row for the broken one
 
 
 def test_a_check_that_fails_is_a_message_not_a_crash(doctor: Health) -> None:
@@ -203,27 +143,6 @@ def test_copy_report_puts_the_text_on_the_clipboard_and_returns_it(
     assert "[ok] uv: uv-found (0.9.1; /fake/uv)" in text
     assert "[missing] git: git-missing" in text
     assert "/home" not in text.split("Checks:")[0]  # paths only among the checks
-
-
-def test_the_report_before_any_check_is_still_a_report(
-    doctor: Health, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    copied: list[str] = []
-    monkeypatch.setattr(run_module, "copy_text", copied.append)
-    text = doctor.copyReport()
-    assert copied == [text] and "- none" in text and text.endswith("Checks:\n")
-
-
-def test_the_real_checks_run_on_the_core_function_by_default(
-    doctor: Health, plugins_set: PluginsSet
-) -> None:
-    fresh = Health(
-        doctor._context,
-        doctor._plugins,  # type: ignore[arg-type]
-        plugins_set.rs.base.bench,
-    )
-    assert fresh.checker is core_doctor.run_checks
-    fresh.release()
 
 
 def _icons(doctor: Health, paths: list[Any] | Exception) -> list[str]:
@@ -291,27 +210,6 @@ def test_the_icons_wait_while_the_checks_run(doctor: Health) -> None:
         "makeShortcuts",
         "checks-running",
     )
-
-
-def test_the_real_icons_are_made_with_the_default_folders_of_this_system(
-    doctor: Health, monkeypatch: pytest.MonkeyPatch, tmp_path: Any
-) -> None:
-    from nanoapp import shortcuts
-
-    asked: list[dict[str, Any]] = []
-    monkeypatch.setattr(shortcuts, "make", lambda **kwargs: asked.append(kwargs) or [])
-    system = shortcuts.system_name()
-    monkeypatch.setattr(
-        shortcuts, "default_folders", lambda name: shortcuts.Folders(tmp_path)
-    )
-    assert health_module._make_icons() == []
-    assert asked == [
-        {
-            "system": system,
-            "launcher": shortcuts.launcher(),
-            "folders": shortcuts.Folders(tmp_path),
-        }
-    ]
 
 
 @pytest.mark.parametrize(

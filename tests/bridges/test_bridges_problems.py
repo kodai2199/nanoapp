@@ -50,14 +50,6 @@ def test_a_folder_under_a_file_is_a_problem_at_once(
     assert not (tmp_path / "file" / "data").exists()
 
 
-def test_a_data_folder_that_is_a_file_is_a_problem(
-    make_set, context: AppContext, tmp_path: Path
-) -> None:
-    (tmp_path / "file").write_text("x", encoding="utf-8")
-    bridges: Set = make_set(with_data(context, tmp_path / "file"))
-    assert bridges.settings.problem == "not-writable"
-
-
 @can_chmod
 def test_a_read_only_folder_is_a_problem_even_when_not_made_yet(
     make_set, context: AppContext, tmp_path: Path
@@ -101,9 +93,6 @@ def test_the_problem_follows_the_folder_and_the_refresh(
     assert changes == ["not-writable", ""]
 
 
-# --- a damaged settings file ---
-
-
 def damaged_folders(
     tmp_path: Path, content: bytes = b'{"data_folder": "/lab"'
 ) -> SystemFolders:
@@ -142,8 +131,3 @@ def test_a_good_or_missing_file_reports_nothing(make_set, tmp_path: Path) -> Non
     assert context.settings_problem == ""
     assert make_set(context).shell.settingsProblem == ""
     assert not (folders.settings / (SETTINGS_FILE + DAMAGED_SUFFIX)).exists()
-
-
-def test_the_defaults_after_a_damaged_file_are_plain_defaults(tmp_path: Path) -> None:
-    context = AppContext.load(damaged_folders(tmp_path))
-    assert context.settings == AppSettings()

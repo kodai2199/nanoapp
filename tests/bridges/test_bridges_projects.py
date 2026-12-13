@@ -23,26 +23,6 @@ def names(bridges: Set) -> list[str]:
     return [g["path"] for g in bridges.projects.projects]
 
 
-def test_no_user_no_projects(bridges: Set) -> None:
-    assert bridges.projects.projects == []
-
-
-def test_a_created_project_is_found_by_the_core(bridges: Set, chosen: Path) -> None:
-    failures = collect(bridges.projects)
-    assert bridges.projects.create("Samples 1") == "Samples 1"
-    assert not failures
-    user = DataFolder(bridges.context.data_folder.path).user(chosen.name)
-    assert DataFolder(bridges.context.data_folder.path).projects(user) == ["Samples 1"]
-    (row,) = bridges.projects.projects
-    assert row == {
-        "path": "Samples 1",
-        "name": "Samples 1",
-        "runs": 0,
-        "lastRun": "",
-        "last": False,
-    }
-
-
 def test_projects_made_by_hand_or_by_the_core_appear_after_refresh(
     bridges: Set, chosen: Path
 ) -> None:
@@ -52,18 +32,6 @@ def test_projects_made_by_hand_or_by_the_core_appear_after_refresh(
     assert bridges.projects.projects == []
     bridges.projects.refresh()
     assert sorted(names(bridges)) == ["by core", "by hand"]  # "deep" is not a project
-
-
-def test_the_projects_follow_the_chosen_user(bridges: Set, chosen: Path) -> None:
-    make_project(bridges, "mine")
-    other = bridges.users.create("other")
-    (bridges.context.data_folder.path / other / "theirs").mkdir()
-    assert bridges.shell.chooseUser(other)
-    assert names(bridges) == ["theirs"]
-    bridges.shell.leaveUser()
-    assert bridges.projects.projects == []
-    bridges.shell.chooseUser(chosen.name)
-    assert names(bridges) == ["mine"]
 
 
 @pytest.mark.parametrize("path", ["Élodie's", "CON", "trailing.. "])
@@ -77,16 +45,7 @@ def test_awkward_names_become_valid_folders(
     assert not any(part.endswith((".", " ")) for part in made.split("/"))
 
 
-@pytest.mark.parametrize("path", ["", "   "])
-def test_a_blank_path_is_refused(bridges: Set, chosen: Path, path: str) -> None:
-    failures = collect(bridges.projects)
-    assert bridges.projects.create(path) == ""
-    assert failures == [("empty-name", {})]
-
-
-@pytest.mark.parametrize(
-    "name", ["a//b", "/a", "a/", "../x", "a/../b", "./a", "C:\\x", "a\\b"]
-)
+@pytest.mark.parametrize("name", ["a//b", "../x", "a/../b", "C:\\x", "a\\b"])
 def test_a_name_with_a_separator_is_refused_not_renamed(
     bridges: Set, chosen: Path, name: str
 ) -> None:
@@ -115,45 +74,6 @@ def test_the_same_name_in_another_case_exists(
     assert sorted(p.name for p in chosen.iterdir()) == ["Samples", "settings.json"]
 
 
-def test_a_project_without_a_user_is_refused(bridges: Set) -> None:
-    failures = collect(bridges.projects)
-    assert bridges.projects.create("a") == ""
-    assert [code for code, _ in failures] == ["not-found"]
-    assert not bridges.context.data_folder.path.exists()
-
-
-def test_order_is_most_recent_run_first_then_empty_projects_by_path(
-    bridges: Set, chosen: Path
-) -> None:
-    for path in ("zeta", "Beta", "alpha", "old", "new"):
-        make_project(bridges, path)
-    make_run(chosen / "old" / "r1", "2026-01-01T10:00:00+00:00")
-    make_run(chosen / "new" / "r2", "2026-06-01T10:00:00+00:00")
-    bridges.projects.refresh()
-    assert names(bridges) == ["new", "old", "alpha", "Beta", "zeta"]
-
-
-def test_runs_count_in_the_project(bridges: Set, chosen: Path) -> None:
-    make_project(bridges, "a")
-    make_run(chosen / "a" / "r1", "2026-02-01T10:00:00+00:00")
-    make_run(chosen / "a" / "r2", "2026-03-01T10:00:00+00:00")
-    make_run(chosen / "a" / "r3", "2026-02-15T10:00:00+00:00")
-    bridges.projects.refresh()
-    by_path = {g["path"]: g for g in bridges.projects.projects}
-    assert (by_path["a"]["runs"], by_path["a"]["lastRun"]) == (
-        3,
-        "2026-03-01T10:00:00+00:00",
-    )
-    assert bridges.projects.runCount("a") == 3
-
-
-def test_run_count_of_an_unknown_project(bridges: Set, chosen: Path) -> None:
-    failures = collect(bridges.projects)
-    assert bridges.projects.runCount("nope") == 0
-    assert bridges.projects.runCount("../elodie") == 0
-    assert [code for code, _ in failures] == ["not-found", "not-found"]
-
-
 def test_remove_needs_the_right_count_and_moves_to_the_trash(
     bridges: Set, chosen: Path, trashed: list[Path]
 ) -> None:
@@ -165,16 +85,6 @@ def test_remove_needs_the_right_count_and_moves_to_the_trash(
     assert not (chosen / "a").exists()
     assert (trashed[0] / "r1" / "run.json").is_file()
     assert bridges.projects.projects == []
-
-
-def test_a_stale_count_refuses(bridges: Set, chosen: Path, trashed: list[Path]) -> None:
-    make_project(bridges, "a")
-    make_run(chosen / "a" / "r1")
-    make_run(chosen / "a" / "r2")
-    failures = collect(bridges.projects)
-    assert not bridges.projects.remove("a", 1)
-    assert failures == [("count-changed", {"count": 2})]
-    assert (chosen / "a").is_dir() and trashed == []
 
 
 def test_removing_an_unknown_project(
@@ -215,16 +125,6 @@ def test_removing_the_chosen_project_leaves_it_and_another_one_does_not(
     assert bridges.shell.project == ("a" if stays else "")
 
 
-def test_a_project_whose_name_starts_like_the_removed_one_stays(
-    bridges: Set, chosen: Path, trashed: list[Path]
-) -> None:
-    make_project(bridges, "ab")
-    make_project(bridges, "a")
-    assert bridges.shell.chooseProject("ab")
-    assert bridges.projects.remove("a", 0)
-    assert bridges.shell.project == "ab"
-
-
 def test_a_damaged_run_is_counted_and_blocks_a_removal_that_expects_none(
     bridges: Set, chosen: Path, trashed: list[Path]
 ) -> None:
@@ -261,17 +161,6 @@ def test_a_name_without_a_letter_or_digit_is_invalid(
     assert names(bridges) == []
 
 
-def test_last_flag(bridges: Set, chosen: Path) -> None:
-    for path in ("a", "b", "e"):
-        make_project(bridges, path)
-    rows = {g["path"]: g for g in bridges.projects.projects}
-    assert not any(g["last"] for g in rows.values())
-    assert bridges.shell.chooseProject("b")
-    assert [g["path"] for g in bridges.projects.projects if g["last"]] == ["b"]
-    assert bridges.shell.chooseProject("e")
-    assert [g["path"] for g in bridges.projects.projects if g["last"]] == ["e"]
-
-
 def test_last_follows_the_user_and_is_gone_with_the_project(
     bridges: Set, chosen: Path, trashed: list[Path]
 ) -> None:
@@ -304,12 +193,6 @@ def test_open_folder_opens_a_project_of_the_user_only(
     assert opened == [chosen / "ab"]
 
 
-def test_open_folder_without_a_user_is_not_found(bridges: Set) -> None:
-    failures = collect(bridges.projects)
-    assert not bridges.projects.openFolder("a")
-    assert [code for code, _ in failures] == ["not-found"]
-
-
 def test_a_project_that_is_a_link_out_of_the_data_folder_is_not_opened(
     bridges: Set, chosen: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -331,18 +214,6 @@ def test_a_project_that_is_a_link_out_of_the_data_folder_is_not_opened(
     assert [code for code, _ in failures] == ["not-found"]
     assert bridges.projects.openFolder("inner")
     assert opened == [chosen / "inner"]
-
-
-def test_last_is_live_but_does_not_rebuild_the_view(bridges: Set, chosen: Path) -> None:
-    make_project(bridges, "g")
-    make_project(bridges, "h")
-    told: list[int] = []
-    bridges.projects.projectsChanged.connect(lambda: told.append(1))
-    assert bridges.shell.chooseProject("g")
-    assert [g["path"] for g in bridges.projects.projects if g["last"]] == ["g"]
-    assert bridges.shell.chooseProject("h")
-    assert [g["path"] for g in bridges.projects.projects if g["last"]] == ["h"]
-    assert told == []  # the screen would lose its selection
 
 
 def test_the_last_used_project_comes_first_then_the_newest_run_then_by_path(

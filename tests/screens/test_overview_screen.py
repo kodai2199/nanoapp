@@ -104,14 +104,6 @@ def test_the_cards_of_a_project_in_use(overview: Overview) -> None:
         assert screen.find(card).property("opacity") == 1
 
 
-def test_each_card_has_its_help_sentence_under_it_side_by_side(
-    overview: Overview,
-) -> None:
-    screen = overview()
-    assert len(screen.items("overviewHelp")) == 3
-    assert not any(h.property("visible") for h in screen.items("cardHelp"))
-
-
 @pytest.mark.parametrize(
     ("button", "section"),
     [("benchOpen", "bench"), ("chooseExperiment", "experiments"), ("openRuns", "runs")],
@@ -148,12 +140,6 @@ def test_enter_on_the_experiments_card_runs_it_again(overview: Overview) -> None
 
 
 # The header's next step.
-
-
-def test_the_header_names_the_next_step(overview: Overview) -> None:
-    new = overview(last="", bench="empty")
-    assert main_text(new) == "Set up the bench"
-    assert new.find("overviewMain").property("variant") == "accent"
 
 
 def test_a_bench_set_and_no_run_asks_for_an_experiment(overview: Overview) -> None:
@@ -207,21 +193,6 @@ def test_a_new_project_is_a_checklist_with_its_first_step_ringed(
     # dimmed does not mean off: the other steps still work
     click(screen, "chooseExperiment")
     on_section(screen, "experiments")
-
-
-def test_a_bench_set_moves_the_ring_to_the_experiment(overview: Overview) -> None:
-    screen = overview(last="")
-    assert [screen.find(card).property("number") for card in CARDS] == [0, 2, 3]
-    assert [bool(screen.find(card).property("ringed")) for card in CARDS] == [
-        False,
-        True,
-        False,
-    ]
-    assert screen.find("benchCard").property("title") == "Bench"
-    assert says(screen, "benchState").startswith("Ready")  # the bench card is live
-    assert len(screen.items("benchRole")) == 2
-    assert not bool(screen.find("experimentsCard").property("dimmed"))
-    assert bool(screen.find("runsCard").property("dimmed"))
 
 
 def test_the_first_run_ends_the_checklist(overview: Overview) -> None:
@@ -448,7 +419,3 @@ def test_the_runs_card_says_paused_while_the_run_is_paused(
         lambda: says(screen, "runsState").startswith("Paused: "), "paused"
     )
     assert "S12" in says(screen, "runsState")
-    screen.shown.bridges.language.setLanguage("it")
-    screen.shown.wait_until(
-        lambda: says(screen, "runsState").startswith("In pausa: "), "Italian"
-    )

@@ -512,6 +512,7 @@ def test_trash_many_with_no_trash_says_so(rig, refusing_trash) -> None:
     project.runs.trashMany([str(a)])
     until(lambda: refused or done, what="the trash")
     assert [item[:2] for item in refused] == [("trash", "no-trash")] and done == []
+    assert "moved" not in refused[0][2]  # nothing went, so no count of runs gone
     assert a.exists()
 
 
@@ -863,9 +864,10 @@ def test_trash_many_that_fails_part_way_says_how_many_went(
     refused, done = signals(project.runs)
     project.runs.trashMany([str(a), str(b)])
     until(lambda: refused or done, what="the trash")
-    assert (
-        refused == [("trash", "no-trash", {"reason": "no trash here"})] and done == []
-    )
+    assert done == []
+    assert refused == [
+        ("trash", "trash-partial", {"moved": 1, "left": 1, "reason": "no trash here"})
+    ]
     until(lambda: project.runs.total == 1 and not project.runs.loading, what="list")
 
 

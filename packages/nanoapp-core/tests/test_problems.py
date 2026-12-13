@@ -115,6 +115,16 @@ def test_a_variant_is_picked_by_its_fact() -> None:
     assert sentence(Problem("run-active", {"experiment": "iv"})) == "A run is going: iv"
 
 
+def test_a_trash_that_stopped_part_way_says_how_many_went_in_both_languages() -> None:
+    partial = Problem("trash-partial", {"moved": 2, "left": 1, "reason": "no bin"})
+    said = words(partial)
+    assert "no bin" in said["en"] and "moved to the trash: 2" in said["en"]
+    assert "left where they were: 1" in said["en"]
+    assert "no bin" in said["it"] and "nel cestino: 2" in said["it"]
+    assert "rimaste dov’erano: 1" in said["it"]
+    assert "nothing" not in said["en"].lower()  # something was removed
+
+
 def test_a_problem_inside_a_fact_is_said_in_the_language_asked() -> None:
     cause = Problem("manifest", {"detail": "bad"}).to_json()
     problem = Problem("plugin-unusable", {"plugin": "p", "cause": cause})

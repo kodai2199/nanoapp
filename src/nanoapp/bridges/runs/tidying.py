@@ -245,7 +245,7 @@ class Tidy:
         self._writes.launch(
             "trashMany",
             lambda: _trash_all(paths),
-            self._many_trashed,
+            lambda tried: self._many_trashed(tried, len(paths)),
             self._many_failed,
         )
 
@@ -253,7 +253,7 @@ class Tidy:
         self._writes.told("trash")(error)
         self._desk.reload()  # some may be gone
 
-    def _many_trashed(self, tried: list[tuple[Path, bool, str]]) -> None:
+    def _many_trashed(self, tried: list[tuple[Path, bool, str]], total: int) -> None:
         gone = [path for path, moved, _ in tried if moved]
         if self._opened.folder in gone:
             self._desk.clear_opened()
@@ -261,7 +261,13 @@ class Tidy:
             self._desk.reload()
         failed = [why for _, moved, why in tried if not moved]
         if failed:
-            self._desk.refuse("trash", Problem("no-trash", {"reason": failed[0]}))
+            reason = failed[0]
+            if gone:
+                # The job stops at the first run that cannot go: the rest was never tried.
+                facts = {"moved": len(gone), "left": total - len(gone), "reason": reason}
+                self._desk.refuse("trash", Problem("trash-partial", facts))
+            else:
+                self._desk.refuse("trash", Problem("no-trash", {"reason": reason}))
             return
         self._desk.done("trash", str(len(gone)))
 

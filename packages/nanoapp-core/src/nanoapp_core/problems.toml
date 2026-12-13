@@ -1458,6 +1458,10 @@ it = "non è un’impostazione di questo strumento"
 en = "This system has no trash to move it to ({reason}), so nothing was removed. NanoApp never deletes outright."
 it = "Questo sistema non ha un cestino dove spostarlo ({reason}), quindi non è stato rimosso nulla. NanoApp non elimina mai in modo definitivo."
 
+[trash-partial]
+en = "Stopped part way ({reason}). Runs moved to the trash: {moved}. Runs left where they were: {left}. NanoApp never deletes outright."
+it = "Operazione interrotta ({reason}). Misure spostate nel cestino: {moved}. Misure rimaste dov’erano: {left}. NanoApp non elimina mai in modo definitivo."
+
 [separator]
 en = "A name cannot contain a slash or a backslash."
 it = "Un nome non può contenere una barra o una barra rovesciata."

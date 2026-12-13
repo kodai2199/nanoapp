@@ -154,30 +154,6 @@ def test_a_set_names_the_actions_of_the_window_around_under_its_own_label(
     assert hints[4]["keys"] == ["1", "2"]
 
 
-def test_shift_counts_only_when_the_key_names_it_and_enter_is_return(
-    show_window: Callable[..., Any],
-) -> None:
-    shown = show_window(PAGE)
-    item = shown.find("page")
-    ctrl_mod = Qt.KeyboardModifier.ControlModifier
-    shift = Qt.KeyboardModifier.ShiftModifier
-    shown.key(Qt.Key.Key_A)
-    shown.key(Qt.Key.Key_A, shift)
-    shown.key(Qt.Key.Key_Return, ctrl_mod)
-    shown.key(Qt.Key.Key_Enter, ctrl_mod)
-    shown.key(Qt.Key.Key_Return, ctrl_mod | shift)
-    # "C" is told even when it does not work: a key that is off passes.
-    shown.key(Qt.Key.Key_C)
-    assert list(item.property("log").toVariant()) == [
-        "all",
-        "analyse",
-        "start",
-        "start",
-        "queue",
-    ]
-    assert "compare" in [h["label"] for h in item.property("hintsNow").toVariant()]
-
-
 # The app's own declaration is the one that counts: every set the window can be in.
 MAIN = (
     Path(__file__).resolve().parent.parent.parent

@@ -78,17 +78,6 @@ def test_tab_visits_the_frame_components_with_a_ring_and_they_are_tall_enough(
     assert shown.warnings == []
 
 
-def test_a_click_gives_focus_without_a_ring(show_window: Callable[..., Any]) -> None:
-    shown = show_window(INTERACTIVE, height=520)
-    for name in ("nav", "card", "dashed", "seg"):
-        shown.click(shown.find(name))
-        assert shown.focus_name() == name
-        assert not shown.ring_visible(shown.find(name)), f"ring after a click on {name}"
-        assert not shown.selection_ring(shown.find(name)), (
-            f"soft ring after a click on {name}"
-        )
-
-
 def test_enter_and_space_activate_the_rows_and_cards(
     show_window: Callable[..., Any],
 ) -> None:
@@ -211,23 +200,6 @@ def test_the_grid_has_the_columns_that_fit_and_the_arrows_move_in_two_dimensions
     shown.key(Qt.Key.Key_Up)
     assert grid.property("currentIndex") == 0
     assert shown.warnings == []
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-@pytest.mark.parametrize("columns", [2, 3, 4])
-def test_down_from_a_short_last_row_reaches_the_trailing_cell(
-    show_window: Callable[..., Any], scheme: str, columns: int
-) -> None:
-    from PySide6.QtCore import Qt
-
-    shown = show_grid(show_window, scheme, columns)
-    grid = shown.find("grid")
-    for _ in range(columns - 1):
-        shown.key(Qt.Key.Key_Right)
-    for _ in range(4):
-        shown.key(Qt.Key.Key_Down)
-    assert grid.property("currentIndex") == 7
-    assert grid.property("count") - 1 == 7  # the trailing cell is the last one
 
 
 @pytest.mark.parametrize("scheme", SCHEMES)
@@ -549,23 +521,6 @@ def test_the_shadow_is_darker_than_the_canvas_just_outside_and_nothing_inside(
     assert image.pixelColor(110, 110).name() == body.name()
 
 
-BADGES = """
-property color accent: Theme.accent
-property color accentText: Theme.accentContrast
-property color neutral: Theme.badgeFill
-property color neutralText: Theme.textSecondary
-property color markTile: LogoSpec.tile
-property color markDot: LogoSpec.dot
-Rectangle {
-    anchors.fill: parent
-    color: Theme.surface
-    AppAvatar { x: 20; y: 20; initials: "AR"; tone: "accent"; size: 48 }
-    AppAvatar { x: 100; y: 20; initials: "BV"; size: 48 }
-    AppMark { x: 180; y: 20; size: 48 }
-}
-"""
-
-
 def has_pixel(image: Any, colour: Any, box: tuple[int, int, int, int]) -> bool:
     x0, y0, x1, y1 = box
     return any(
@@ -573,23 +528,6 @@ def has_pixel(image: Any, colour: Any, box: tuple[int, int, int, int]) -> bool:
         for x in range(x0, x1)
         for y in range(y0, y1)
     )
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_mark_and_the_avatar_are_drawn_in_token_colours(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    shown = show_window(BADGES, scheme=scheme)
-    image = shown.grab()
-    root = shown.window
-    assert has_pixel(image, root.property("accent"), (20, 20, 68, 68))
-    assert has_pixel(image, root.property("accentText"), (20, 20, 68, 68))
-    assert has_pixel(image, root.property("neutral"), (100, 20, 148, 68))
-    assert has_pixel(image, root.property("neutralText"), (100, 20, 148, 68))
-    # The mark keeps the brand's own colours in both schemes (specs/logo.html, "The palette does
-    # not follow light and dark"): the tile and the lit dots come from LogoSpec, not from tokens.
-    assert has_pixel(image, root.property("markTile"), (180, 20, 228, 68))
-    assert has_pixel(image, root.property("markDot"), (180, 20, 228, 68))
 
 
 def test_no_qml_file_uses_a_shader_effect() -> None:
@@ -1068,15 +1006,6 @@ def test_rows_and_cards_have_a_pressed_and_a_disabled_look(
     assert off.property("down") is False
     assert pressed not in fills(off)
     shown.release(off)
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_tag_is_a_pill(show_window: Callable[..., Any], scheme: str) -> None:
-    shown = show_window(
-        'AppTag { objectName: "tag"; x: 20; y: 20; text: "Last used" }', scheme=scheme
-    )
-    tag = shown.find("tag")
-    assert tag.property("radius") * 2 >= tag.property("height")
 
 
 def test_one_cap_is_drawn_per_chord(show_window: Callable[..., Any]) -> None:

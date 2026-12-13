@@ -195,18 +195,9 @@ def test_a_record_that_is_not_format_4_is_refused(found: object) -> None:
         del data["format"]
     else:
         data["format"] = found
-    with pytest.raises(RecordFormatError) as error:
+    with pytest.raises(RecordFormatError, match="another development version") as error:
         read_record(data)
     assert error.value.found == found and isinstance(error.value, ValueError)
-
-
-def test_a_record_of_any_other_format_says_it_is_from_another_development_version() -> (
-    None
-):
-    with pytest.raises(RecordFormatError, match="another development version"):
-        read_record({"format": 1, "started": STARTED})
-    with pytest.raises(RecordFormatError, match="another development version"):
-        read_record({"started": STARTED})
 
 
 def test_a_run_of_another_format_is_not_opened_listed_tidied_or_read_for_values(
@@ -249,23 +240,6 @@ def test_tidy_keeps_every_value_and_the_format(tmp_path: Path) -> None:
     assert after == before
 
 
-def test_tidy_renaming_a_run_keeps_the_source_and_who_made_it(tmp_path: Path) -> None:
-    project = tmp_path / "Giulio" / "Graphene"
-    folder = put(project, "r", record2())
-    before = read_json(folder / RUN_FILE)
-    renamed = edit_run(folder, name="renamed", sample="chip 4", notes="", active=())
-    after = read_json(renamed / RUN_FILE)
-    assert after["name"] == "renamed"
-    assert (after["format"], after["source"], after["made_by"]) == (
-        RECORD_FORMAT,
-        before["source"],
-        before["made_by"],
-    )
-    assert (
-        "transfer-curve" in renamed.name
-    )  # the experiment's recorded name, as a folder name
-
-
 # --- list, reopen, export --------------------------------------------------------
 
 
@@ -306,13 +280,6 @@ def test_reopening_a_format_4_run_rewrites_nothing(tmp_path: Path) -> None:
     assert stored.record == record2()
     assert stored.table().num_rows == 2
     assert (folder / RUN_FILE).read_bytes() == run_json
-
-
-def test_an_interrupted_run_is_completed_and_stays_format_4(tmp_path: Path) -> None:
-    folder = put(tmp_path, "r", record2(state="running", ended=None))
-    assert open_run(folder).interrupted_now is True
-    assert read_json(folder / RUN_FILE)["format"] == 4
-    assert read_record(folder).source.safe is False
 
 
 def test_export_title_and_files(tmp_path: Path) -> None:

@@ -168,3 +168,12 @@ def test_the_control_alone():
     control.sleep(0)
     control.finish()
     assert control.wait_until_paused(timeout=LONG) is False
+
+
+def test_stop_cuts_a_wait_short():
+    handle = testing.start(wait_a_minute)
+    wait_for(lambda: len(handle.points) == 1)
+    handle.stop()
+    result = handle.wait(timeout=LONG)
+    assert result.state == "stopped"
+    assert result.points == [{"n": 0}]

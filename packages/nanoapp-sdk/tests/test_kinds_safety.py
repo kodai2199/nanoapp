@@ -266,3 +266,10 @@ def test_a_walk_of_too_many_steps_to_safety_is_not_a_jump():
         Safe.make_safe(link)
     assert link.sent == []
     assert link.calls == [("measure_voltage",), ("output_off",)]  # safe is still asked
+
+
+def test_a_huge_read_back_without_a_bound_is_stopped_by_the_step_count():
+    link = Link({"max_step": 0.1}, read=1e6)
+    with pytest.raises(LimitError, match="max_step"):
+        kinds.SourceMeter.call(link, "set_voltage", 1.0)
+    assert link.sent == []

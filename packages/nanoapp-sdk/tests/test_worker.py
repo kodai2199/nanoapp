@@ -857,3 +857,26 @@ def test_a_worker_sends_nothing_outside_a_run_and_at_most_four_a_second(meter):
     # one at once, then at most one per READINGS_EVERY, and the last one at the end
     assert 2 <= sent <= int(elapsed / READINGS_EVERY) + 3
     assert last_state(core)["a"][0] == {"voltage": 0.0}
+
+
+def test_the_end_of_input_in_a_ramp_stops_it_then_makes_safe(meter):
+    core, path = meter
+    begin(core, binding("out", **RAMP))
+    core.later("call", run=1, name="out", method="set_voltage", args=[1.0])
+    wait_for_steps(path, 2)
+    core.close_input()
+    assert core.exit_code() == 0
+    sent = volts(path)
+    assert sent[-1] == 0.0 and max(sent) < 1.0
+    assert max(steps_of(sent)) <= 0.1 + 1e-9
+
+
+def test_the_end_of_input_with_a_notice_waiting_makes_safe_and_leaves_quietly(meter):
+    core, path = meter
+    begin(core, binding("gate", "a", max_step=0.25))
+    core.request("call", run=1, name="gate", method="set_voltage", args=[0.25])
+    core.request("call", run=1, name="gate", method="set_voltage", args=[0.5])
+    core.close_input()  # the owner dies; the last notice is held back by the interval
+    assert core.exit_code() == 0
+    assert volts(path)[-1] == 0.0
+    assert core.stderr == ""

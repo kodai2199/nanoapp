@@ -36,6 +36,11 @@ QtObject {
         return problem?.short?.[Language.language] ?? problem?.short?.en ?? ""
     }
 
+    // A refused action of the Runs screen, in one sentence: what was refused, then why.
+    function refusal(action, problem) {
+        return qsTr("Could not %1: %2").arg(RunWords.verb(action)).arg(said(problem))
+    }
+
     // Whether a bridge said a problem here (an empty map: none).
     function has(problem) {
         return problem?.code !== undefined

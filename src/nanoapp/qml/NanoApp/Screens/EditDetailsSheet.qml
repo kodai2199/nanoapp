@@ -73,9 +73,9 @@ AppFormDialog {
             if (action === "edit" && root.opened)
                 root.close()
         }
-        function onRefused(action, code, detail) {
+        function onRefusedProblem(action, problem) {
             if (action === "edit" && root.opened)
-                root.error = RunWords.tidyReason(action, code, detail)
+                root.error = Messages.said(problem)
         }
     }
 

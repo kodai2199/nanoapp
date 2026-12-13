@@ -141,6 +141,14 @@ some = "No run has a column “{column}” in {unit}."
 none = "Nessuna misura ha una colonna “{column}”."
 some = "Nessuna misura ha una colonna “{column}” in {unit}."
 
+[column.short_en]
+none = "needs a column without unit for “{column}”"
+some = "needs a column in {unit} for “{column}”"
+
+[column.short_it]
+none = "richiede una colonna senza unità per “{column}”"
+some = "richiede una colonna in {unit} per “{column}”"
+
 [confirm-changed]
 en = "What it would run changed since it was queued"
 it = "Quello che verrebbe eseguito è cambiato da quando è in coda"
@@ -315,6 +323,8 @@ it = "L’esperimento ha rifiutato di partire: {said}"
 [few-runs]
 en = "This analysis needs at least {count} runs."
 it = "Questa analisi richiede almeno {count} misure."
+short_en = "needs at least {count} runs"
+short_it = "richiede almeno {count} misure"
 
 [form-check-closed]
 en = "The form check is closed."
@@ -486,6 +496,8 @@ short_it = "Più voci di tipo {kind}"
 [many-runs]
 en = "This analysis takes at most {count} runs."
 it = "Questa analisi accetta al massimo {count} misure."
+short_en = "takes at most {count} runs"
+short_it = "accetta al massimo {count} misure"
 
 [missing]
 en = "{role} needs {instrument}, which is not available"
@@ -1524,5 +1536,5 @@ en = "choose a column"
 it = "scegliere una colonna"
 
 [not-a-column]
-en = "not a column of the runs"
-it = "non è una colonna delle misure"
+en = "not a column of these runs"
+it = "non è una colonna di queste misure"

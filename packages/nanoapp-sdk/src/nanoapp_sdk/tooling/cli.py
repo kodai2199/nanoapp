@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import signal
 import sys
 from pathlib import Path
 
@@ -434,24 +435,34 @@ def _run(folder, entry, assignments, wirings=(), runs=(), input_fields=()) -> in
         if spec.layout is None:
             header(spec.columns)
 
-    # refused (ParameterError) before the header or anything else is printed
-    handle = testing._launch(
-        spec, params, roles, None, None, None, inputs, on_event, before
-    )
+    # Ctrl+C during the start is held, not raised: the run's first point can be printed
+    # (and answered with Ctrl+C) before ``_launch`` has returned the handle that stops it.
+    held = []
+    outside = signal.signal(signal.SIGINT, lambda number, frame: held.append(number))
     try:
-        result = handle.wait()
-    except KeyboardInterrupt:
-        handle.stop()
-        while True:
-            try:
-                result = handle.wait()
-                break
-            except KeyboardInterrupt:
-                print(
-                    "still bringing the instruments to their safe state",
-                    file=sys.stderr,
-                    flush=True,
-                )
+        # refused (ParameterError) before the header or anything else is printed
+        handle = testing._launch(
+            spec, params, roles, None, None, None, inputs, on_event, before
+        )
+        try:
+            signal.signal(signal.SIGINT, outside)
+            if held:
+                raise KeyboardInterrupt
+            result = handle.wait()
+        except KeyboardInterrupt:
+            handle.stop()
+            while True:
+                try:
+                    result = handle.wait()
+                    break
+                except KeyboardInterrupt:
+                    print(
+                        "still bringing the instruments to their safe state",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+    finally:
+        signal.signal(signal.SIGINT, outside)
 
     count = len(result.points)
     if result.state == "stopped":

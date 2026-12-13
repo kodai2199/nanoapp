@@ -403,6 +403,23 @@ def test_a_second_ctrl_c_while_stopping_is_ignored(tmp_path, capsys, monkeypatch
     assert err[-1].startswith("stopped: ")
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="needs POSIX signals")
+def test_ctrl_c_while_the_run_starts_stops_it_too(tmp_path, capsys, monkeypatch):
+    """The first point can be answered before the start has returned the handle."""
+    real = testing._launch
+
+    def launch_then_interrupt(*args):
+        handle = real(*args)
+        signal.raise_signal(signal.SIGINT)
+        return handle
+
+    monkeypatch.setattr(testing, "_launch", launch_then_interrupt)
+    assert main(["run"], folder=plugin(tmp_path, entries=("plugin:wait",))) == 130
+    err = capsys.readouterr().err
+    assert err.splitlines()[-1].startswith("stopped: ")
+    assert "safe state" in err
+
+
 # --- a real process --------------------------------------------------------------------
 
 

@@ -7,8 +7,9 @@ import NanoApp.Theme
 // duration and how it ended. The words are the caller's. `outcome` is "done", "stopped", "failed",
 // "interrupted" or "notsafe" (`outcomeText` is its word); `tags` are `{text, tone}` more tags after
 // it ("Simulated", "No limits").
-// Every column has a fixed share of the row (`Theme.runColumns`; the header takes the same), so a
-// column never moves when runs come or go. A text longer than its share ends in "…" and the tooltip
+// Every column has a width the rows do not decide (the header takes the same), so a column never
+// moves when runs come or go: When, Points and Time a fixed one (`widths`), the others a share of the
+// rest of the row (`Theme.runColumns`). A text longer than its share ends in "…" and the tooltip
 // says it whole. The outcome column is the exception: a tag is never cut, so it has a fixed width
 // and a tag that does not fit beside the others wraps under them, the row growing.
 AppRow {
@@ -35,6 +36,8 @@ AppRow {
     property bool roomy: true
     // The least width of each column, by the key of `Theme.runColumns` (the header's words).
     property var minimums: ({})
+    // The width of the fixed columns (`when`, `points`, `duration`); without it, that of the text.
+    property var widths: ({})
     // In selection of runs: marked by a bar in the well colour.
     property bool marked: false
 
@@ -84,11 +87,15 @@ AppRow {
         // Its share of the row (a value of `Theme.runColumns`) and its least width (one of `minimums`).
         property real share: -1
         property var least
+        // A fixed column's width (a value of `widths`, else that of the text); negative: it takes a share.
+        property real fixedWidth: -1
         // The tooltip's text: the text itself unless the caller knows a longer way to say it.
         property string full: text
         elide: Text.ElideRight
+        // A fixed column grows no wider than its width, and shrinks only in a window too narrow for all.
         Layout.fillWidth: true
-        Layout.preferredWidth: 0
+        Layout.preferredWidth: fixedWidth < 0 ? 0 : fixedWidth
+        Layout.maximumWidth: fixedWidth < 0 ? Number.POSITIVE_INFINITY : fixedWidth
         Layout.minimumWidth: least ?? 0
         Layout.horizontalStretchFactor: share
         readonly property alias hover: hover
@@ -107,7 +114,7 @@ AppRow {
         spacing: Theme.space2
         Cell {
             objectName: "when"
-            share: Theme.runColumns.when
+            fixedWidth: root.widths.when ?? implicitWidth
             least: root.minimums.when
             text: root.when
             full: root.whenLong !== "" ? root.whenLong : root.when
@@ -171,7 +178,7 @@ AppRow {
         Cell {
             id: pointsLabel
             objectName: "points"
-            share: Theme.runColumns.points
+            fixedWidth: root.widths.points ?? implicitWidth
             least: root.minimums.points
             text: root.points
             horizontalAlignment: Text.AlignRight
@@ -180,7 +187,7 @@ AppRow {
         Cell {
             id: durationLabel
             objectName: "duration"
-            share: Theme.runColumns.duration
+            fixedWidth: root.widths.duration ?? implicitWidth
             least: root.minimums.duration
             text: root.duration
             horizontalAlignment: Text.AlignRight

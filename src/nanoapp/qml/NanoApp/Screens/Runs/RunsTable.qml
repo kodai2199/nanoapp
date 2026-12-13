@@ -216,6 +216,7 @@ Rectangle {
                     width: list.width
                     roomy: root.roomy
                     minimums: columns.minimums
+                    widths: columns.widths
                     when: root.roomy ? Format.when(modelData.when, Language.language) : Format.shortWhen(modelData.when, Language.language)
                     whenLong: root.roomy ? "" : Format.longWhen(modelData.when, Language.language)
                     experiment: modelData.experiment

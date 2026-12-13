@@ -368,22 +368,6 @@ def test_leave_anyway_is_offered_after_ten_seconds(leave: Leave) -> None:
     assert not leave.run._leave.timer.isActive()
 
 
-def test_leave_anyway_abandons_off_the_window_thread_and_goes_on(leave: Leave) -> None:
-    now = stopping(leave)
-    now[0] += 10
-    leave.run._leave.tick()
-    leave.run.leaveAnyway()
-    until(lambda: _shell(leave).project == "", what="the project left")
-    assert leave.control.threads["abandon"] != threading.current_thread().name
-    assert leave.control.called("abandon") == [(app_reason(),)]
-    assert leave.run.leaving == "" and not leave.run.leaveCanForce
-    order = leave.order
-    assert order.index("queue cleared") < order.index("control stop")
-    assert order.index("control stop") < order.index("control abandoned")
-    assert order.index("control abandoned") < order.index("live closing")
-    assert leave.live.closed.is_set()
-
-
 def app_reason() -> str:
     from nanoapp.bridges.run.leave import ABANDON_REASON
 

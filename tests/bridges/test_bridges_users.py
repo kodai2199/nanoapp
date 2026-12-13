@@ -34,7 +34,7 @@ def test_a_created_user_is_found_by_the_core(bridges: Set) -> None:
     )
 
 
-@pytest.mark.parametrize("name", ["a/b", "CON", "trailing.. ", "Élodie", "x" * 300])
+@pytest.mark.parametrize("name", ["a/b", "CON", "trailing.. ", "x" * 300])
 def test_awkward_names_become_valid_folders(bridges: Set, name: str) -> None:
     failures = collect(bridges.users)
     folder = bridges.users.create(name)

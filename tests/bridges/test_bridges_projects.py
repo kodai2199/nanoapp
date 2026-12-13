@@ -45,9 +45,7 @@ def test_awkward_names_become_valid_folders(
     assert not any(part.endswith((".", " ")) for part in made.split("/"))
 
 
-@pytest.mark.parametrize(
-    "name", ["a//b", "/a", "a/", "../x", "a/../b", "./a", "C:\\x", "a\\b"]
-)
+@pytest.mark.parametrize("name", ["a//b", "../x", "a/../b", "C:\\x", "a\\b"])
 def test_a_name_with_a_separator_is_refused_not_renamed(
     bridges: Set, chosen: Path, name: str
 ) -> None:

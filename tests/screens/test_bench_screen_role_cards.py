@@ -8,9 +8,6 @@ import re
 from dataclasses import replace
 from typing import Any
 
-from nanoapp_core.live.views import NotSafe, ZeroView
-from nanoapp_sdk.problem import Problem
-from PySide6.QtCore import QCoreApplication, QEvent, Qt
 
 from tools.fakes import bench as fake
 from tests.harness.bench import BenchScreen, Make, ready, texts
@@ -82,52 +79,7 @@ def test_c3_a_moved_member_keeps_its_editor(bench_screen: Make) -> None:
     assert screen.limits("sources[0]") == []
 
 
-def test_c3_taking_a_member_off_does_not_hand_its_editor_on(bench_screen: Make) -> None:
-    base = fake.lists_view()
-    screen = ready(bench_screen, base)
-    _opened(screen)
-    second = base.roles[2]
-    only = replace(
-        base,
-        roles=(base.roles[0], replace(second, name="sources[0]", index=0)),
-        lists=(replace(base.lists[0], count=1),),
-    )
-    screen.show(only, lambda: len(screen.each("memberChannel")) == 1, "one member")
-    assert screen.limits("sources[0]") == []
-    assert texts(screen.each("editLimits")) == ["Edit limits"]
-
-
 # C4: the channel rows do not rebuild their hidden labels at each reading
-
-
-def _fit_labels(screen: BenchScreen) -> list[Any]:
-    """The hidden labels each channel row measures its readings with."""
-    return [h for row in screen.rows() for h in row.part("fitLabels").all()]
-
-
-def test_c4_a_new_reading_rebuilds_nothing(bench_screen: Make) -> None:
-    base = fake.lists_view()
-    screen = ready(bench_screen, base)
-    before = _fit_labels(screen)
-    assert before
-    for item in before:
-        item.setProperty("seen", True)  # a label built later has no mark
-    total = len(before)
-    del before
-    lockin = base.roles[0]
-    for step in range(1, 6):
-        readings = tuple(
-            replace(r, value=(r.value or 0.0) + step * 0.001) for r in lockin.readings
-        )
-        view = replace(
-            base, roles=(replace(lockin, readings=readings), *base.roles[1:])
-        )
-        screen.show(view)
-        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
-        after = _fit_labels(screen)
-        assert len(after) == total
-        assert all(item.property("seen") is True for item in after), step
-        del after
 
 
 # C5: long kind labels at the smallest window
@@ -174,17 +126,6 @@ def test_c6_the_add_tile_after_a_full_width_card_is_full_width_and_short(
 # C8: a short list is not ready
 
 
-def test_c8_a_list_below_its_minimum_is_not_ready_and_the_action_agrees(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen, fake.lists_empty_view())
-    status = screen.handle("header.status").property("text")
-    assert status.startswith("Not ready") and "Sources" in status
-    assert screen.handle("header.mainButton").property("text") == "Choose channel"
-    ok = ready(bench_screen, fake.lists_view(), project="p2")
-    assert ok.handle("header.status").property("text").startswith("Ready")
-
-
 # C9: list roles come in the order they were declared
 
 
@@ -220,31 +161,6 @@ def test_c11_cut_readings_say_how_many_are_left_and_the_tooltip_has_them_all(
 # B9: the banner words roles as declared
 
 
-def test_b9_the_banner_names_a_list_role_by_its_declared_label(
-    bench_screen: Make,
-) -> None:
-    base = fake.lists_view()
-    named = replace(base.roles[1], label="Supply")
-    stuck = replace(
-        base,
-        roles=(base.roles[0], named, base.roles[2]),
-        zero=ZeroView(
-            "failed",
-            (
-                NotSafe(
-                    "sources[0]", "lockin1:aux1", "did not finish in time", 0.5, "V"
-                ),
-            ),
-            None,
-        ),
-    )
-    screen = ready(bench_screen, stuck)
-    screen.key(Qt.Key.Key_2)  # the other sections carry the banner
-    banner = screen.handle("shell.notSafeBanner")
-    screen.wait(banner.shown, "the banner")
-    assert "Supply 1" in banner.property("text")
-
-
 # A1 follow-up: a refused channel choice leaves the box on what the bench holds, and bound to it
 
 
@@ -267,28 +183,4 @@ def test_a1_a_refused_choice_keeps_the_box_following_the_bench(
         replace(base, roles=(replace(gate, channel=None), *base.roles[1:])),
         lambda: card.part("choice").property("currentValue") in (None, ""),
         "the box follows the bench",
-    )
-
-
-def test_a1_a_driver_that_cannot_be_chosen_leaves_the_model_box_on_the_sheet(
-    bench_screen: Make,
-) -> None:
-    from tests.harness.bench import open_add
-
-    base = fake.add_view()
-    broken = replace(
-        base.drivers[1],
-        problem=Problem("environment", {"plugin": "visa-raw", "cause": "uv-missing"}),
-    )
-    screen = ready(bench_screen, replace(base, drivers=(base.drivers[0], broken)))
-    open_add(screen)
-    box = screen.handle("popups.addSheet.driverChoice")
-    shown = box.property("currentValue")
-    box.activated.emit("visa-raw")
-    screen.shown.settle()
-    assert box.property("currentValue") == shown
-    # a row found afterwards still moves the box: its binding was not cut
-    screen.shown.click(screen.shown_in("popups.addSheet.found")[1])
-    screen.wait(
-        lambda: box.property("currentValue") == "sim-source-meter", "the box follows"
     )

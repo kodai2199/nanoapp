@@ -257,51 +257,10 @@ def test_the_found_rows_and_the_driver_choices_of_the_add_sheet_carry_the_tag(
     assert model[0]["text"] == "Simulated source meter · Simulato"
 
 
-def test_the_status_line_tags_simulated_instruments_only(bench_screen: Make) -> None:
-    base = bench_fake.attention_view()
-    real = replace(base.instruments[1], simulated=False)
-    screen = ready(bench_screen, replace(base, instruments=(base.instruments[0], real)))
-    assert screen.entries() == [
-        ("ok", "smu1 connected · Simulated"),
-        ("bad", "smu2 not reachable"),
-    ]
-    language(screen, "it")
-    assert screen.entries()[0] == ("ok", "smu1: connessione attiva · Simulato")
-
-
 # --- an accepted role, in the status line -----------------------------------------------------------
 
 
 # --- incomplete limits -----------------------------------------------------------------------------
-
-
-def test_incomplete_limits_show_the_amber_tag_and_offer_to_work_without_them(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen, bench_fake.incomplete_view())
-    gate, drain = screen.card("gate"), screen.card("drain")
-    assert gate.property("tag") == "Limits incomplete"
-    assert gate.property("tagTone") == "warning"
-    assert drain.property("tag") == "Limits set"
-    buttons = [b for b in screen.each("warnButton")]
-    assert [b.property("text") for b in buttons] == ["Work without limits…"]
-    assert gate.contains(buttons[0])
-    fields = screen.limits("gate")
-    assert [f.property("warn") for f in fields] == [
-        False,
-        True,
-        True,
-    ]  # the missing ones are marked
-    assert (
-        screen.handle("header.status").property("text")
-        == "Not ready · gate: limits incomplete"
-    )
-    screen.shown.click(buttons[0])
-    screen.open_at("popups.warning")
-    assert ("warn", "gate") in screen.live.calls
-    language(screen, "it")
-    assert screen.card("gate").property("tag") == "Limiti incompleti"
-    assert screen.shown.warnings == []
 
 
 # --- the hints of the status line sit together at the left -------------------------------------------

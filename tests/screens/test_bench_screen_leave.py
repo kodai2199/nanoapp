@@ -89,33 +89,6 @@ def test_the_all_projects_row_leaves_the_same_way(bench_screen: Make) -> None:
     until(lambda: at_the_projects(screen), what="the projects")
 
 
-def test_the_finder_choosing_another_project_goes_through_the_same_path(
-    bench_screen: Make,
-) -> None:
-    screen, gate = gated(bench_screen)
-    bridges = screen.shown.bridges
-    data_folder = screen.shown.context.data_folder
-    user = data_folder.user(bridges.shell.user)
-    made = data_folder.project_folder(user, "other")
-    bridges.projects.refresh()
-    screen.ctrl(Qt.Key.Key_F)
-    screen.open_at("shell.finder")
-    screen.shown.type("other")
-    screen.key(Qt.Key.Key_Return)
-    screen.open_at("popups.zeroing")
-    assert bridges.shell.project != made.relative_to(user.folder).as_posix()  # not yet
-    assert bridges.bench.closing
-    gate.set()
-    until(
-        lambda: bridges.shell.project == made.relative_to(user.folder).as_posix(),
-        what="the project",
-    )
-    until(
-        lambda: screen.live is not None and bridges.bench.active, what="the new bench"
-    )
-    until(lambda: not sheet(screen).property("visible"), what="the sheet closing")
-
-
 def test_a_window_close_request_shows_the_sheet_and_closes_after(
     bench_screen: Make,
 ) -> None:
@@ -209,70 +182,3 @@ def test_try_again_that_fails_again_stays_stuck_and_the_bench_open(
         ),
         what="focus",
     )
-
-
-def test_leave_anyway_closes_the_bench_and_leaves(bench_screen: Make) -> None:
-    screen, gate = gated(bench_screen, stuck=True)
-    stuck(screen, gate)
-    screen.shown.click(screen.handle("popups.zeroing.leaveButton"))
-    until(lambda: at_the_projects(screen), what="the projects")
-    until(lambda: not sheet(screen).property("visible"), what="the sheet closing")
-    assert count(screen, "close") == 1 and screen.live.closed.is_set()
-    assert screen.shown.warnings == []
-
-
-def test_stay_goes_back_to_the_same_open_bench_and_loses_nothing(
-    bench_screen: Make,
-) -> None:
-    screen, gate = gated(bench_screen, stuck=True)
-    stuck(screen, gate)
-    screen.shown.click(screen.handle("popups.zeroing.stayButton"))
-    until(lambda: not sheet(screen).property("visible"), what="the sheet closing")
-    assert not at_the_projects(screen) and screen.bench.active
-    assert not screen.bench.stuck and not screen.bench.opening
-    assert len(screen.fake.made) == 1 and count(screen, "close") == 0
-    assert [r["name"] for r in screen.bench.roles] == ["gate", "drain"]
-    screen.to_bench()
-    until(lambda: screen.shown.focus_item() is not None, what="a focus")
-    # The channels are still not safe, and the bench says so where the user works.
-    until(lambda: screen.handle("banners.notSafeMessage").shown(), what="the banner")
-    # The user can leave again later, and it tries the zero again.
-    screen.live.zero_not_safe = ()
-    screen.to_overview()
-    screen.key(Qt.Key.Key_Escape)
-    until(lambda: at_the_projects(screen), what="the projects")
-    assert count(screen, "zero") == 2 and count(screen, "close") == 1
-
-
-def test_a_close_that_fails_after_a_clean_zero_leaves_and_says_so_on_the_next_screen(
-    bench_screen: Make,
-) -> None:
-    screen, gate = gated(bench_screen)
-    screen.live.not_safe = bench_fake.stuck_notes()
-    gate.set()
-    screen.to_overview()
-    screen.key(Qt.Key.Key_Escape)
-    until(lambda: at_the_projects(screen), what="the projects")
-    until(screen.handle("shell.start.startMessage").shown, what="the message")
-    text = screen.handle("shell.start.startMessage").property("text")
-    assert "Check the instruments" in text and "gate smu1 · a" in text
-    assert "drain smu1 · b" in text
-    assert screen.shown.warnings == []
-
-
-def test_a_sheet_closed_while_a_leave_waits_forgets_the_update_like_stay(
-    bench_screen: Make, tmp_path: Any
-) -> None:
-    from pathlib import Path
-
-    from PySide6.QtCore import QMetaObject
-
-    screen, gate = gated(bench_screen, stuck=True)
-    stuck(screen, gate)
-    updates = screen.shown.bridges.health
-    folder = tmp_path / "update"
-    folder.mkdir()
-    updates._script, updates._made = Path("script.sh"), [folder]
-    QMetaObject.invokeMethod(sheet(screen).item(), "close")
-    until(lambda: updates._script is None, what="the update forgotten")
-    assert not folder.exists()

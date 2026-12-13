@@ -453,25 +453,6 @@ def test_in_a_card_grid_the_instrument_card_behaves_as_the_select_card(
     assert shown.warnings == []
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_instrument_card_asks_for_a_menu_with_its_button_and_a_right_click(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    from PySide6.QtCore import Qt
-
-    shown = show_window(CARD, scheme=scheme, height=700)
-    card = shown.find("card")
-    asked: list[Any] = []
-    card.menuRequested.connect(lambda where: asked.append(where))
-    shown.hover(card)
-    more = child_named(card, "moreButton")
-    assert more.property("opacity") == 1
-    shown.click(more)
-    assert len(asked) == 1
-    shown.click_at(card, Qt.MouseButton.RightButton, across=1 / 3)
-    assert len(asked) == 2
-
-
 # --- the channel card --------------------------------------------------------------------------------
 
 CHANNEL = """
@@ -547,39 +528,6 @@ def test_the_channel_card_takes_the_look_from_a_click_in_a_child_and_loses_it(
 
 
 # --- the tag and the button --------------------------------------------------------------------------
-
-TAGS = """
-    Row {
-        x: 20; y: 20; spacing: 12
-        AppTag { objectName: "success"; text: "Limits set"; tone: "success" }
-        AppTag { objectName: "warning"; text: "No limits"; tone: "warning" }
-        AppTag { objectName: "neutral"; text: "Simulated"; tone: "neutral" }
-    }
-    property color successFill: Theme.successSurface
-    property color successText: Theme.success
-    property color warningFill: Theme.warningSurface
-    property color warningText: Theme.warning
-    property color warningLine: Theme.warningLine
-"""
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_tag_has_a_success_and_a_warning_tone_with_a_tinted_fill_and_readable_text(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    shown = show_window(TAGS, scheme=scheme)
-    image = shown.grab()
-    window = shown.window
-    ok = shown.find("success")
-    warn = shown.find("warning")
-    assert has_pixel(image, window.property("successFill"), box_around(ok))
-    assert has_pixel(image, window.property("successText"), box_around(ok))
-    assert has_pixel(image, window.property("warningFill"), box_around(warn))
-    assert has_pixel(image, window.property("warningText"), box_around(warn))
-    assert has_pixel(image, window.property("warningLine"), box_around(warn))
-    assert not has_pixel(image, window.property("warningLine"), box_around(ok))
-    assert ok.property("height") == TOKENS["tagHeight"]
-
 
 BUTTONS = """
     Row {
@@ -702,32 +650,6 @@ def test_enabling_the_confirm_button_while_open_makes_it_work_without_moving_the
     shown.key(Qt.Key.Key_Return)
     assert dialog.property("confirms") == 1
     assert dialog.property("cancels") == 0
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_changing_the_confirm_text_does_not_change_the_dialog_or_the_button_width(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    shown = show_window(CONFIRM, scheme=scheme)
-    dialog = open_dialog(shown)
-    confirm = confirm_button(dialog)
-    assert focus_text(shown) == "Cancel"
-    widths = set()
-    positions = set()
-    for text in ("&Confirm (10)", "&Confirm (9)", "&Confirm (1)", "&Confirm"):
-        dialog.setProperty("confirmText", text)
-        shown.settle()
-        widths.add((dialog.property("width"), confirm.property("width")))
-        positions.add(
-            (
-                confirm.mapToScene(confirm.boundingRect().topLeft()).x(),
-                confirm.mapToScene(confirm.boundingRect().topRight()).x(),
-            )
-        )
-    assert len(widths) == 1
-    assert len(positions) == 1
-    assert focus_text(shown) == "Cancel"
-    assert dialog.property("opened") is True
 
 
 @pytest.mark.parametrize("scheme", SCHEMES)

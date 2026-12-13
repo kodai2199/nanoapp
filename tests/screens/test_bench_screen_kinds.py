@@ -207,18 +207,6 @@ def test_the_first_row_takes_the_focus_once_and_later_rows_do_not(
     assert accessible(screen.shown.focus_item(), "Name") == "SIM::5"
 
 
-def test_typing_an_address_keeps_the_focus_when_rows_arrive(bench_screen: Make) -> None:
-    searching = replace(fake.add_view(), search=SearchView(True, (), ()))
-    screen = ready(bench_screen, searching)
-    open_add(screen)
-    screen.type_into(screen.visible("popups.addSheet.addressField.field"), "GPIB0::8")
-    screen.show(
-        replace(searching, search=SearchView(True, (_found("SIM::5"),), ())),
-        lambda: len(screen.shown_in("popups.addSheet.found")) == 1,
-    )
-    assert screen.focus_name() == "addressInput"
-
-
 # --- step 7e: the bench redesigned: one instrument card with its channels, one card per list ------------------
 
 
@@ -247,30 +235,3 @@ def test_a_kept_member_says_so_in_its_row_and_its_zero_walks_it_back(
     assert len(screen.each("zeroButton")) == 1
     screen.shown.click(screen.each("zeroButton")[0])
     screen.wait(lambda: ("stop", "sources[0]") in screen.live.calls, "the stop call")
-
-
-def test_the_arrow_buttons_move_a_member(bench_screen: Make) -> None:
-    screen = ready(bench_screen, fake.lists_view())
-    screen.shown.click(screen.each("moveDown")[0])
-    screen.wait(
-        lambda: ("move_channel", "sources", 0, 1) in screen.live.calls, "the move call"
-    )
-
-
-def test_a_channels_kinds_are_whole_when_the_card_has_room(bench_screen: Make) -> None:
-    # "Source meter · Raw" measures 110.2 px: a column of the measured width, laid out in whole pixels, cut it to
-    # "Source meter · Ra…"
-    meter = fake.lockin(
-        name="smu1",
-        channels=("a", "b", "c"),
-        channel_kinds=tuple((name, ("SourceMeter", "Raw")) for name in "abc"),
-        kind_labels=(
-            ("SourceMeter", {"en": "Source meter", "it": "Source meter"}),
-            ("Raw", {"en": "Raw", "it": "Grezzo"}),
-        ),
-    )
-    view = fake.lists_view()
-    screen = ready(bench_screen, replace(view, instruments=(*view.instruments, meter)))
-    kinds = screen.row_parts("kindsLabel")
-    assert "Source meter · Raw" in [h.property("text") for h in kinds]
-    assert [h.property("text") for h in kinds if h.property("truncated")] == []

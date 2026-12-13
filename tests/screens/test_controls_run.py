@@ -89,18 +89,41 @@ def test_progress_without_a_total_draws_no_bar_and_no_animation(
     assert child_named(subject, "middleText").property("text") == "00:38 elapsed"
 
 
+LONG_ITEMS = {
+    "progress": f"""AppProgress {{ objectName: "subject"; x: 20; y: 20; width: 300; value: 0.3
+        leftText: "{LONG}"; middleText: "{LONG}"; rightText: "{LONG}" }}""",
+    "banner": f"""AppBanner {{ objectName: "subject"; x: 0; y: 0; width: {MIN_WIDTH}; text: "{LONG} {LONG}"; actionLabel: "{LONG}" }}""",
+    "result": f"""AppResultLine {{ objectName: "subject"; x: 20; y: 20; width: 400; tone: "failed"; text: "{LONG}"; detail: "{LONG}"
+        AppButton {{ text: "Details"; small: true }} }}""",
+    "log": f"""ListModel {{ id: lines
+        Component.onCompleted: {{
+            lines.append({{ time: "14:03:00", level: "error", source: "smu1", text: "{LONG} {LONG} {LONG}" }})
+            log.model = lines
+        }} }}
+    AppLogView {{ id: log; objectName: "subject"; x: 20; y: 20; width: 400; height: 160 }}""",
+    "queue": f"""AppQueueRow {{ objectName: "subject"; x: 20; y: 20; width: 360; position: 12; experiment: "{LONG}"
+        parameters: "{LONG} {LONG}"; tagText: "next" }}""",
+}
+
+
 @pytest.mark.parametrize("spacing", SPACINGS)
 @pytest.mark.parametrize("scheme", SCHEMES)
-def test_long_progress_text_stays_inside(
-    show_window: Show, widen_font: Callable[[int], None], scheme: str, spacing: int
+@pytest.mark.parametrize("kind", LONG_ITEMS)
+def test_long_text_stays_inside(
+    show_window: Show,
+    widen_font: Callable[[int], None],
+    scheme: str,
+    spacing: int,
+    kind: str,
 ) -> None:
     widen_font(spacing)
-    source = f"""
-    AppProgress {{ objectName: "subject"; x: 20; y: 20; width: 300; value: 0.3
-        leftText: "{LONG}"; middleText: "{LONG}"; rightText: "{LONG}" }}
-    """
-    shown = show_window(source, scheme=scheme, width=MIN_WIDTH, height=300)
+    shown = show_window(LONG_ITEMS[kind], scheme=scheme, width=MIN_WIDTH, height=300)
+    shown.tab()
+    shown.settle()
+    shown.wait_images()
     assert paints_outside(shown.find("subject")) == []
+    if kind == "banner":
+        assert shown.find("subject").property("height") >= 44
     assert shown.warnings == []
 
 
@@ -299,20 +322,6 @@ def test_the_banner_button_shows_its_whole_label_when_there_is_room(
     assert label.property("truncated") is False
 
 
-@pytest.mark.parametrize("spacing", SPACINGS)
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_a_long_banner_text_wraps_inside_the_band(
-    show_window: Show, widen_font: Callable[[int], None], scheme: str, spacing: int
-) -> None:
-    widen_font(spacing)
-    source = f"""
-    AppBanner {{ objectName: "subject"; x: 0; y: 0; width: {MIN_WIDTH}; text: "{LONG} {LONG}"; actionLabel: "{LONG}" }}
-    """
-    shown = show_window(source, scheme=scheme, width=MIN_WIDTH, height=300)
-    assert paints_outside(shown.find("subject")) == []
-    assert shown.find("subject").property("height") >= 44
-
-
 # --- result line ---------------------------------------------------------------------------------
 
 RESULT = """
@@ -381,21 +390,6 @@ def test_a_detail_that_wraps_onto_its_own_row_has_no_separator_in_front(
     narrow = child_named(shown.find("narrow"), "detail")
     assert narrow.property("text") == "81 points · safe"
     assert narrow.x() == 0  # on a row of its own
-
-
-@pytest.mark.parametrize("spacing", SPACINGS)
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_long_result_text_stays_inside(
-    show_window: Show, widen_font: Callable[[int], None], scheme: str, spacing: int
-) -> None:
-    widen_font(spacing)
-    source = f"""
-    AppResultLine {{ objectName: "subject"; x: 20; y: 20; width: 400; tone: "failed"; text: "{LONG}"; detail: "{LONG}"
-        AppButton {{ text: "Details"; small: true }} }}
-    """
-    shown = show_window(source, scheme=scheme, width=MIN_WIDTH, height=300)
-    shown.wait_images()
-    assert paints_outside(shown.find("subject")) == []
 
 
 # --- log view ------------------------------------------------------------------------------------
@@ -569,25 +563,6 @@ def test_nothing_is_copied_when_nothing_is_chosen(
     )
     shown.key(Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier)
     assert shown.window.property("copied") == ""
-
-
-@pytest.mark.parametrize("spacing", SPACINGS)
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_a_long_log_line_wraps_inside_the_view(
-    show_window: Show, widen_font: Callable[[int], None], scheme: str, spacing: int
-) -> None:
-    widen_font(spacing)
-    source = f"""
-    ListModel {{ id: lines
-        Component.onCompleted: {{
-            lines.append({{ time: "14:03:00", level: "error", source: "smu1", text: "{LONG} {LONG} {LONG}" }})
-            log.model = lines
-        }} }}
-    AppLogView {{ id: log; objectName: "subject"; x: 20; y: 20; width: 400; height: 160 }}
-    """
-    shown = show_window(source, scheme=scheme, width=MIN_WIDTH, height=300)
-    shown.settle()
-    assert paints_outside(shown.find("subject")) == []
 
 
 def test_a_long_log_line_is_read_whole(show_window: Show) -> None:
@@ -804,18 +779,3 @@ def test_a_queue_row_asks_to_move_remove_and_edit(
     assert shown.window.property("edited") == 1
     shown.click(child_named(shown.find("subject"), "editLink"))
     assert shown.window.property("edited") == 2
-
-
-@pytest.mark.parametrize("spacing", SPACINGS)
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_a_long_queue_row_stays_inside(
-    show_window: Show, widen_font: Callable[[int], None], scheme: str, spacing: int
-) -> None:
-    widen_font(spacing)
-    source = f"""
-    AppQueueRow {{ objectName: "subject"; x: 20; y: 20; width: 360; position: 12; experiment: "{LONG}"
-        parameters: "{LONG} {LONG}"; tagText: "next" }}
-    """
-    shown = show_window(source, scheme=scheme, width=MIN_WIDTH, height=300)
-    shown.tab()
-    assert paints_outside(shown.find("subject")) == []

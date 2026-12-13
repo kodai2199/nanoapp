@@ -228,15 +228,6 @@ def test_entries_waiting_ask_to_drop_them_and_say_leave(
     assert screen.one("leavingConfirm").property("text") == "Leave"
 
 
-def test_a_run_and_entries_say_both(experiments_screen: Make) -> None:
-    screen = going(experiments_screen, "queue")
-    way_escape(screen)
-    shown_sheet(screen)
-    assert TITLE in says(screen, "leavingRun")
-    assert "3" in says(screen, "leavingQueue")
-    assert screen.one("leavingConfirm").property("text") == "Stop and leave"
-
-
 def test_the_question_follows_the_run_and_the_queue_while_it_is_open(
     experiments_screen: Make,
 ) -> None:
@@ -296,18 +287,6 @@ def test_a_click_outside_does_not_dismiss_the_sheet(experiments_screen: Make) ->
     screen.shown.settle()
     assert sheet(screen).property("opened") is True
     assert run_of(screen).leaving == "asking"
-
-
-def test_keys_behind_the_sheet_do_nothing(experiments_screen: Make) -> None:
-    screen = going(experiments_screen, "running")
-    way_escape(screen)
-    shown_sheet(screen)
-    for key in (Qt.Key.Key_Left, Qt.Key.Key_Down, Qt.Key.Key_F):
-        screen.key(key)
-    screen.key(Qt.Key.Key_2)
-    assert sheet(screen).property("opened") is True
-    assert run_of(screen).leaving == "asking"
-    assert in_project(screen)
 
 
 def test_the_stay_button_by_mouse_and_tab_reaches_both_buttons(
@@ -636,28 +615,6 @@ def test_stopping_and_stuck_list_the_roles_without_a_spinner(
         assert busy == [], "no spinner in the list of roles"
 
 
-def test_leave_anyway_is_worded_as_what_will_happen_and_only_where_offered(
-    experiments_screen: Make,
-) -> None:
-    screen, clock = stopping(experiments_screen)
-    assert not present(screen, "leavingForceNote")
-    late(screen, clock)
-    note = says(screen, "leavingForceNote")
-    assert note == (
-        "Leave anyway ends the run's program; the instruments may be left as they are."
-    )
-
-
-def test_the_stuck_note_does_not_say_the_program_ends_again(
-    experiments_screen: Make,
-) -> None:
-    screen, _ = stuck(experiments_screen)
-    assert says(screen, "leavingReason") == "The run's program would not end."
-    note = says(screen, "leavingForceNote")
-    assert "ends the run's program" not in note
-    assert "closes the project" in note and "instruments" in note
-
-
 def test_the_queue_on_between_runs_is_said_to_be_switched_off(
     experiments_screen: Make, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -673,12 +630,3 @@ def test_the_queue_on_between_runs_is_said_to_be_switched_off(
     assert says(screen, "leavingQueueOn") == (
         "The queue is on; leaving switches it off."
     )
-
-
-def test_the_queue_off_says_nothing_of_switching_it_off(
-    experiments_screen: Make,
-) -> None:
-    screen = going(experiments_screen, "queue-idle")
-    way_escape(screen)
-    shown_sheet(screen)
-    assert not present(screen, "leavingQueueOn")

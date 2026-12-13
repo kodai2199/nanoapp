@@ -13,6 +13,7 @@ from nanoapp_core.experiments import (
 )
 from nanoapp_core.formcheck import FormResult, Pick
 from nanoapp_core.plugins import ExperimentSpec, ParamSpec, RoleSpec, When
+from nanoapp_core.problems import Problem
 
 from nanoapp.bridges._text import column_label, group_name, in_language
 from nanoapp.bridges.run.files import _is_file
@@ -309,20 +310,18 @@ def _at_end_default(decl: RoleSpec | None, offered: Mapping[str, Any] | None) ->
     return str(decl.at_end[0]) if decl is not None and decl.at_end else "zero"
 
 
-def _defaults_of(specs: Sequence[Mapping[str, Any]]) -> dict[str, object]:
-    return {str(s["name"]): _typed(s, s.get("default")) for s in specs}
+def _defaults_of(specs: Sequence[ParamSpec]) -> dict[str, object]:
+    return {s.name: _typed(s, s.default) for s in specs}
 
 
 def _hidden_in(
-    specs: Sequence[Mapping[str, Any]], values: Mapping[str, object]
-) -> tuple[dict[str, object], dict[str, tuple], list[str]]:
+    specs: Sequence[ParamSpec], values: Mapping[str, object]
+) -> tuple[dict[str, object], Mapping[str, Problem], list[str]]:
     """`(converted, problems, hidden names)` of `values` against `specs` by the core's own rule: a
     field its `when` hides is neither converted nor checked."""
     converted, problems = check_parameter_specs(list(specs), dict(values))
     hidden = [
-        str(s["name"])
-        for s in specs
-        if s["name"] not in converted and s["name"] not in problems
+        s.name for s in specs if s.name not in converted and s.name not in problems
     ]
     return converted, problems, hidden
 

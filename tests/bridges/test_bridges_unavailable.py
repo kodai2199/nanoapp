@@ -8,7 +8,7 @@ from typing import Any
 from nanoapp_core.errors import RunRefused
 from tests.bridges_support import enter_project, until
 from tests.queue_support import QueueSet, ready
-from tests.run_support import RunSet, collect_pairs
+from tests.run_support import RunSet, collect_refusals
 from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")
@@ -33,7 +33,7 @@ def test_a_control_that_could_not_be_made_is_told_to_the_window(
     assert run.unavailable == "no control"
     assert run.blocker == {"code": "unavailable", "detail": ["no control"]}
     assert run.canStart is False
-    refused = collect_pairs(run.refused, 2)
+    refused = collect_refusals(run.refusedProblem)
     run.start()
     assert refused and refused[0][1] in ("unavailable", "no-experiment")
     run_set.base.shell.leaveProject()
@@ -68,7 +68,7 @@ def test_a_queue_that_could_not_be_made_is_told_and_the_queue_refuses(
     assert rs.run.unavailable == "no queue"
     assert rs.run.blocker == {"code": "unavailable", "detail": ["no queue"]}
     assert rs.run.canStart is False
-    refused = collect_pairs(queue_set.queue.refused, 3)
+    refused = collect_refusals(queue_set.queue.refusedProblem)
     queue_set.queue.add()
     queue_set.queue.run()
     assert refused[0] == ("add", "unavailable", '["no queue"]')  # JSON text
@@ -85,19 +85,19 @@ def test_a_refusal_because_the_control_is_closed_reaches_the_window_as_a_code(
     queue_set: QueueSet,
 ) -> None:
     control = ready(queue_set)
-    refused = collect_pairs(queue_set.rs.run.refused, 2)
+    refused = collect_refusals(queue_set.rs.run.refusedProblem)
     control.refuse["start"] = RunRefused(
         "The run control closed.", (Problem("project-closing"),)
     )
     queue_set.rs.run.start()
     until(lambda: refused, what="the refusal")
-    assert refused == [("start", "closed")]
+    assert [r[:2] for r in refused] == [("start", "closed")]
 
 
 def test_the_queue_refuses_with_the_same_code(queue_set: QueueSet) -> None:
     ready(queue_set)
-    refused = collect_pairs(queue_set.queue.refused, 2)
+    refused = collect_refusals(queue_set.queue.refusedProblem)
     queue_set.fake.refuse = {"add": RunRefused("x", (Problem("project-closing"),))}
     queue_set.queue.add()
     until(lambda: refused, what="the refusal")
-    assert refused == [("add", "closed")]
+    assert [r[:2] for r in refused] == [("add", "closed")]

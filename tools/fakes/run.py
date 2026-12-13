@@ -32,7 +32,7 @@ from nanoapp_core.experiments import Offer
 from nanoapp_core.formcheck import ConfirmResult, FormResult
 from nanoapp_core.runcontrol import LeftBehind, Request, RunView
 from nanoapp_core.runqueue import QueueEntry, QueueView, RunQueue
-from nanoapp_core.plugins import ExperimentSpec
+from nanoapp_core.plugins import ExperimentSpec, ParamSpec
 from nanoapp_core.problems import sentence
 from nanoapp_sdk.problem import Problem
 
@@ -77,6 +77,11 @@ def parameters(vds: float = 0.1) -> tuple[dict[str, Any], ...]:
     )  # fmt: skip
 
 
+def specs(tables: tuple[dict[str, Any], ...]) -> tuple[ParamSpec, ...]:
+    """The parameters an offer holds, from the tables a manifest would."""
+    return tuple(ParamSpec.from_data(table) for table in tables)
+
+
 def transfer_offer(blockers: tuple[Problem, ...] = (), vds: float = 0.1) -> Offer:
     return Offer(
         ref=REF,
@@ -85,7 +90,7 @@ def transfer_offer(blockers: tuple[Problem, ...] = (), vds: float = 0.1) -> Offe
         version="0.3.1",
         folder=Path("/plugins/transfer-curve"),
         roles=(("gate", "SourceMeter"), ("drain", "SourceMeter")),
-        parameters=parameters(vds),
+        parameters=specs(parameters(vds)),
         columns=COLUMNS,
         plots=(("vg", "ids"), ("vg", "ig")),
         in_name=("vds",),
@@ -105,12 +110,12 @@ def resistance_offer() -> Offer:
         version="0.2.0",
         folder=Path("/plugins/resistance-time"),
         roles=(("probe", "SourceMeter"),),
-        parameters=(
+        parameters=specs((
             {"name": "current", "label": "Current", "type": "float", "unit": "A",
              "default": 1e-6},
             {"name": "duration", "label": "Duration", "type": "float", "unit": "s",
              "default": 60.0, "min": 0.0},
-        ),
+        )),
         columns={"t": "s", "r": "ohm"},
         plots=(("t", "r"),),
         in_name=(),
@@ -315,7 +320,7 @@ def lockin_offer(blockers: tuple[Problem, ...] = ()) -> Offer:
         version="0.1.0",
         folder=Path("/plugins/lockin-sweep"),
         roles=(("lockin", "LockIn"), ("sources", "DCSource"), ("meter", "Voltmeter")),
-        parameters=lockin_parameters(),
+        parameters=specs(lockin_parameters()),
         columns={"gate": "V", "X": "V", "Y": "V"},
         plots=(("gate", "X"),),
         in_name=(),
@@ -366,7 +371,7 @@ def pulses_offer() -> Offer:
         version="0.1.0",
         folder=Path("/plugins/gate-pulses"),
         roles=(),
-        parameters=pulses_parameters(),
+        parameters=specs(pulses_parameters()),
         columns={"gate": "V", "ids": "A"},
         plots=(("gate", "ids"),),
         in_name=(),
@@ -406,7 +411,7 @@ def make_offer(
         "version": "1.0",
         "folder": Path("/plugins") / plugin,
         "roles": (("gate", "SourceMeter"), ("drain", "SourceMeter")),
-        "parameters": parameters,
+        "parameters": specs(parameters),
         "columns": {"vg": "V", "ids": "A"},
         "plots": (["vg", "ids"],),
         "in_name": ("vds",),
@@ -784,12 +789,12 @@ def output_offer(blockers: tuple[Problem, ...] = ()) -> Offer:
         version="0.1.0",
         folder=Path("/plugins/output-curve"),
         roles=(("gate", "SourceMeter"), ("drain", "SourceMeter")),
-        parameters=(
+        parameters=specs((
             {"name": "vds_stop", "label": {"en": "Drain to", "it": "Drain a"},
              "type": "float", "unit": "V", "default": 4.0},
             {"name": "vds_step", "label": {"en": "Drain step", "it": "Passo del drain"},
              "type": "float", "unit": "V", "default": 0.1, "min": 0.001},
-        ),
+        )),
         columns={"vds": "V", "vg": "V", "ids": "A"},
         plots=({"x": "vds", "y": "ids", "by": "vg"}, ("vg", "ids")),
         in_name=(),

@@ -134,7 +134,7 @@ def test_a_start_refused_before_the_loan_is_followed_by_a_listener_call(control)
 
 def test_a_bench_lent_to_someone_else_is_not_a_run_going(control):
     b = control()
-    foreign = b.rig.live.lend(["gate", "drain"])
+    foreign = b.rig.live.loans.lend(["gate", "drain"])
     try:
         assert "run-active" not in [x.code for x in b.rc.check(tagged())[2]]
         with pytest.raises(RunRefused) as caught:
@@ -223,11 +223,11 @@ def test_a_second_run_call_in_the_gap_after_a_stop_starts_nothing(control):
     assert inside.wait(WAIT)
     queue.run()  # a double click, in the gap
     queue.proceed()
-    assert len(b.spy.loans) == 1 and len(queue.view().entries) == 1
+    assert len(b.spy.lent) == 1 and len(queue.view().entries) == 1
     release.set()
     until(lambda: queue.view().held is not None, "the hold")
     assert queue.view().held == Problem("held-stopped") and not queue.view().on
-    assert len(b.spy.loans) == 1
+    assert len(b.spy.lent) == 1
 
 
 def test_a_run_call_while_a_start_that_fails_before_the_loan_is_in_flight_is_not_stuck(
@@ -260,7 +260,7 @@ def test_a_run_call_while_a_start_that_fails_before_the_loan_is_in_flight_is_not
 
 def test_a_bench_lent_to_someone_else_holds_the_queue_refused(control):
     b = control()
-    foreign = b.rig.live.lend(["gate", "drain"])
+    foreign = b.rig.live.loans.lend(["gate", "drain"])
     try:
         queue = RunQueue(b.rc, keep_awake=NOAWAKE)
         queue.add(tagged())
@@ -298,7 +298,7 @@ def test_a_run_with_no_result_ends_failed_and_not_safe_and_names_every_instrumen
     view = b.rc.view()
     assert (view.state, view.safe) == ("failed", False)
     assert view.not_safe and view.error
-    names = tuple(sorted(b.spy.loans[0].bench.instruments))
+    names = tuple(sorted(b.spy.lent[0].bench.instruments))
     assert names and b.spy.kwargs == [{"not_safe_unknown": names}]
     assert b.spy.given == [None]
     until(lambda: not b.rig.view().lent, "the loan to end")

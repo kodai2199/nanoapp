@@ -103,7 +103,7 @@ def run(tmp_path):
 
     def go(rig, roles, experiment, params=None, *, save=True, meanwhile=None, **more):
         out = Outcome()
-        out.loan = loan = rig.live.lend(roles)
+        out.loan = loan = rig.live.loans.lend(roles)
         loans.append(loan)
         runner = Runner(
             FOLDERS,
@@ -186,7 +186,7 @@ def lend(make_rig):
     loans = []
 
     def take(rig, roles, expect="r1", **kwargs):
-        loan = rig.live.lend(roles, **kwargs)
+        loan = rig.live.loans.lend(roles, **kwargs)
         if expect:  # the run the notices of these tests name
             loan.expect(expect)
         loans.append(loan)

@@ -142,7 +142,9 @@ def test_a_damaged_instruments_file_is_kept_and_the_bench_starts_empty(
     assert list(view.problems) == [Problem("damaged-instruments", {"moved": str(kept)})]
     assert kept.read_text(encoding="utf-8") == "[instruments.m1\nbroken"
     assert not path.exists()
-    rig.live.add_instrument("m9", "file-source-meter", str(tmp_path / "m9"))  # usable
+    rig.live.connections.add_instrument(
+        "m9", "file-source-meter", str(tmp_path / "m9")
+    )  # usable
     assert "m9" in bench.load_instruments(path)
 
 
@@ -169,7 +171,7 @@ def test_a_damaged_bench_file_is_kept_and_the_project_starts_empty(make_rig, tmp
     assert list(view.problems) == [Problem("damaged-bench", {"moved": str(kept)})]
     assert kept.read_bytes() == b"\xff\xfe not text"
     assert all(r.channel is None for r in view.roles)
-    rig.live.bind("gate", "m1:a")
+    rig.live.channels.bind("gate", "m1:a")
     assert bench.load_project(path).roles["gate"].channel == "m1:a"
 
 
@@ -179,7 +181,7 @@ def test_a_second_open_is_refused_and_a_closed_bench_refuses_actions(make_rig):
         rig.live.open()
     assert rig.close() == ()
     with pytest.raises(Refused) as caught:
-        rig.live.zero()
+        rig.live.zeroing.zero()
     assert caught.value.problem.code == "closed"
 
 
@@ -229,9 +231,11 @@ def test_a_project_naming_an_instrument_this_pc_lacks_says_so_and_loses_nothing(
     gate = rig.role("gate")
     assert gate.channel is None and gate.missing == ("not-on-this-pc", "smu9")
     assert bench.load_project(rig.bench_path).roles["gate"].channel == "smu9:a"
-    rig.live.set_limit("drain", "max_voltage", "5")  # saving other things keeps it
+    rig.live.channels.set_limit(
+        "drain", "max_voltage", "5"
+    )  # saving other things keeps it
     assert bench.load_project(rig.bench_path).roles["gate"].channel == "smu9:a"
-    rig.live.bind("gate", "m1:b")  # only choosing again replaces it
+    rig.live.channels.bind("gate", "m1:b")  # only choosing again replaces it
     assert bench.load_project(rig.bench_path).roles["gate"].channel == "m1:b"
     assert rig.role("gate").missing is None
 
@@ -244,7 +248,7 @@ def test_a_role_in_the_file_no_experiment_asks_for_is_kept_and_not_shown(
         roles=project(gate="m1:a", extra=("m1:b", {"max_voltage": 3.0})),
     ).open()
     assert "extra" not in [r.name for r in rig.view().roles]
-    rig.live.set_limit("gate", "max_voltage", "4")
+    rig.live.channels.set_limit("gate", "max_voltage", "4")
     saved = bench.load_project(rig.bench_path).roles
     assert saved["extra"].channel == "m1:b" and saved["extra"].limits == {
         "max_voltage": 3.0
@@ -286,13 +290,13 @@ def _meters(view):
 
 def test_search_finds_the_simulated_meters_only_when_they_are_on(make_rig):
     off = make_rig().open()
-    off.live.search()
+    off.live.connections.search()
     view = off.wait_until(lambda v: not v.search.searching and v.search.searched)
     assert view.search.found == ()
     assert [s.driver for s in view.search.searched] == ["file-source-meter"]
     assert view.search.searched[0].outcome == "cannot-search"
     on = make_rig(tmp_path=off.tmp_path / "on", simulated=True).open()
-    on.live.search()
+    on.live.connections.search()
     assert on.view().search.searching
     view = on.wait_until(
         lambda v: not v.search.searching and len(_meters(v)) == 2,
@@ -301,14 +305,14 @@ def test_search_finds_the_simulated_meters_only_when_they_are_on(make_rig):
     assert sorted(f.address for f in _meters(view)) == ["SIM::1", "SIM::2"]
     assert all(f.simulated for f in view.search.found)
     count = len(view.search.found)  # the simulated lock-in answers too
-    on.live.search()  # again: a new search, the old results are replaced
+    on.live.connections.search()  # again: a new search, the old results are replaced
     on.wait_until(lambda v: not v.search.searching and len(v.search.found) == count)
 
 
 def test_cancel_search_ends_it(make_rig):
     rig = make_rig(simulated=True).open()
-    rig.live.search()
-    rig.live.cancel_search()
+    rig.live.connections.search()
+    rig.live.connections.cancel_search()
     rig.wait_until(lambda v: not v.search.searching, what="the search to end")
 
 
@@ -342,24 +346,33 @@ def _hidden_bench(tmp_path):
 
 WRITES = {
     "add": (
-        lambda rig, tmp: rig.live.add_instrument(
+        lambda rig, tmp: rig.live.connections.add_instrument(
             "m4", "file-source-meter", str(tmp / "m4")
         ),
         (),
     ),
-    "rename": (lambda rig, tmp: rig.live.rename_instrument("m3", "m3x"), ()),
-    "address": (
-        lambda rig, tmp: rig.live.set_address("m3", str(tmp / "elsewhere")),
+    "rename": (
+        lambda rig, tmp: rig.live.connections.rename_instrument("m3", "m3x"),
         (),
     ),
-    "remove": (lambda rig, tmp: rig.live.remove_instrument("m3"), ()),
+    "address": (
+        lambda rig, tmp: rig.live.connections.set_address("m3", str(tmp / "elsewhere")),
+        (),
+    ),
+    "remove": (lambda rig, tmp: rig.live.connections.remove_instrument("m3"), ()),
     "limit": (
-        lambda rig, tmp: rig.live.set_limit("drain", "max_voltage", "7"),
+        lambda rig, tmp: rig.live.channels.set_limit("drain", "max_voltage", "7"),
         ("drain",),
     ),
-    "bind": (lambda rig, tmp: rig.live.bind("drain", "m2:b"), ("drain",)),
-    "bind-hidden-away": (lambda rig, tmp: rig.live.bind("gate", "m1:b"), ("gate",)),
-    "bind-hidden-none": (lambda rig, tmp: rig.live.bind("gate", None), ("gate",)),
+    "bind": (lambda rig, tmp: rig.live.channels.bind("drain", "m2:b"), ("drain",)),
+    "bind-hidden-away": (
+        lambda rig, tmp: rig.live.channels.bind("gate", "m1:b"),
+        ("gate",),
+    ),
+    "bind-hidden-none": (
+        lambda rig, tmp: rig.live.channels.bind("gate", None),
+        ("gate",),
+    ),
 }
 
 
@@ -399,8 +412,8 @@ def test_a_hidden_binding_can_go_to_a_visible_channel_and_back_to_none(
 ):
     rig = make_rig(**_hidden_bench(tmp_path)).open()
     entry = _entry(rig.instruments_path, "sim1")
-    rig.live.bind("gate", "m1:b")
-    rig.live.bind("gate", None)
+    rig.live.channels.bind("gate", "m1:b")
+    rig.live.channels.bind("gate", None)
     assert bench.load_project(rig.bench_path).roles["gate"].channel is None
     assert _entry(rig.instruments_path, "sim1") == entry
     assert bench.load_project(rig.bench_path).roles["extra"].channel == "m2:a"

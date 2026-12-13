@@ -76,7 +76,7 @@ def test_a_failed_run_brings_the_kept_channel_to_zero(
     assert gate_at(tmp_path) == 0.0
     assert not any("kept on" in text for text in out.logs())
     bench.wait_until(lambda v: bench.role("gate").kept is None, what="no kept channel")
-    assert bench.live.kept() == []
+    assert bench.live.channels.kept() == []
 
 
 def test_a_failed_run_names_the_kept_channel_it_brought_to_zero(

@@ -57,7 +57,8 @@ class Spy:
 
     def __init__(self, live, order):
         self.live, self.order = live, order
-        self.loans, self.given, self.kwargs, self.reclaims = [], [], [], []
+        self.lent, self.given, self.kwargs, self.reclaims = [], [], [], []
+        self.loans = self  # run control reaches `lend` and `reclaim` through the part
         self.simulated = frozenset()
         self.refuse = None
 
@@ -67,8 +68,8 @@ class Spy:
     def lend(self, roles, **kwargs):
         if self.refuse is not None:
             raise self.refuse
-        loan = self.live.lend(roles, **kwargs)
-        self.loans.append(loan)
+        loan = self.live.loans.lend(roles, **kwargs)
+        self.lent.append(loan)
 
         def give_back(result=None, **more):
             self.given.append(result)
@@ -82,8 +83,7 @@ class Spy:
 
     def reclaim(self, reason=""):
         self.reclaims.append(reason)
-        found = getattr(self.live, "reclaim", None)
-        return found(reason) if found is not None else False
+        return self.live.loans.reclaim(reason)
 
 
 class Bundle:
@@ -176,7 +176,7 @@ class Bundle:
         until(lambda: self.order[-1:] == ["runner closed"], "the ending")
         expected = ["loan back"] + (["released"] if held else []) + ["runner closed"]
         assert self.order == expected
-        assert len(self.spy.loans) == len(self.spy.given) == 1
+        assert len(self.spy.lent) == len(self.spy.given) == 1
         assert len(self.closed) == 1
         if held:
             assert [h.released for h in self.awake.holds] == [1]

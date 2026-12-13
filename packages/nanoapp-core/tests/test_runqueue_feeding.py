@@ -226,7 +226,7 @@ def test_a_run_that_was_stopped_holds_the_queue_and_continue_goes_on(rig):
     assert view.held == Problem("held-stopped")
     assert [e.id for e in view.entries] == [waiting.id]
     r.b.rc.wait(WAIT)
-    assert len(r.b.spy.loans) == 1
+    assert len(r.b.spy.lent) == 1
     assert [h.released for h in r.awake.holds] == [1]  # held only while it fed
     r.proceed()
     r.over(2)
@@ -245,7 +245,7 @@ def test_a_run_that_failed_holds_the_queue_with_its_sentence(rig):
     assert result.state is RunState.FAILED and result.error
     assert view.held == Problem("held-failed", {"error": reason_text(result.error)})
     assert [e.id for e in view.entries] == [waiting.id]
-    assert len(r.b.spy.loans) == 1
+    assert len(r.b.spy.lent) == 1
     r.proceed()
     r.over(2)
     assert r.b.spy.given[1].state is RunState.DONE
@@ -263,7 +263,7 @@ def test_an_entry_the_core_refuses_at_its_turn_holds_the_queue_and_stays_first(
     ):  # a limit is cleared as the first run ends, before the queue looks
         stop.append(
             bundle.rc.on_ended(
-                lambda result: bench.live.set_limit(drain, "max_voltage", None)
+                lambda result: bench.live.channels.set_limit(drain, "max_voltage", None)
             )
         )
 
@@ -279,13 +279,13 @@ def test_an_entry_the_core_refuses_at_its_turn_holds_the_queue_and_stays_first(
     assert any(b.code in ("no-limits", "limits-incomplete") for b in blockers)
     assert any(drain in b.facts.values() for b in blockers)
     assert not view.held.facts["problems"]
-    assert len(r.b.spy.loans) == 1
+    assert len(r.b.spy.lent) == 1
     # still refused: the same hold again, the entry still first
     r.proceed()
     view = r.held("refused")
-    assert [e.id for e in view.entries] == [second.id] and len(r.b.spy.loans) == 1
+    assert [e.id for e in view.entries] == [second.id] and len(r.b.spy.lent) == 1
     stop[0]()
-    bench.live.set_limit(drain, "max_voltage", "30")
+    bench.live.channels.set_limit(drain, "max_voltage", "30")
     bench.wait_until(lambda v: bench.role(drain).limits_state == "set", what="limit")
     r.proceed()
     r.over(2)
@@ -323,16 +323,16 @@ def test_a_bench_that_is_not_safe_holds_the_queue_and_nothing_starts(
     assert view.held.code == "held-not-safe" and not view.held.facts["problems"]
     blockers = [Problem.from_json(b) for b in view.held.facts["blockers"]]
     assert any("drain" in b.facts.values() for b in blockers if b.code == "not-safe")
-    assert [e.id for e in view.entries] == [second.id] and len(r.b.spy.loans) == 1
+    assert [e.id for e in view.entries] == [second.id] and len(r.b.spy.lent) == 1
     # outputs brought to zero and confirmed: Continue goes on
     until(lambda: not bench.view().lent, "the bench to be free")
-    bench.live.zero()
+    bench.live.zeroing.zero()
     bench.wait_until(
         lambda v: v.zero.state == "idle" and not v.zero.not_safe, what="the zero end"
     )
     r.proceed()
     r.over(2)
-    assert r.b.spy.given[1].state is RunState.DONE and len(r.b.spy.loans) == 2
+    assert r.b.spy.given[1].state is RunState.DONE and len(r.b.spy.lent) == 2
 
 
 # 3. things around the run
@@ -353,7 +353,7 @@ def test_a_hold_after_this_run_asks_for_it_and_continue_goes_on(rig):
     ]
     assert not view.hold_after
     until(lambda: len(r.b.spy.given) == 1, "the first run to end")
-    assert len(r.b.spy.loans) == 1
+    assert len(r.b.spy.lent) == 1
     r.proceed()
     r.over(3)
     assert [x.state for x in r.b.spy.given] == [RunState.DONE] * 3
@@ -372,7 +372,7 @@ def test_clear_during_a_run_drops_what_waits_and_never_touches_the_run(rig):
     assert r.b.rc.view().state in ("running", "starting")
     r.over(1)
     assert r.b.spy.given[0].state is RunState.DONE
-    assert len(r.b.spy.loans) == 1 and r.q.view().held is None
+    assert len(r.b.spy.lent) == 1 and r.q.view().held is None
 
 
 def test_an_entry_added_during_a_run_is_run_after_it(rig):
@@ -393,7 +393,7 @@ def test_run_while_another_run_goes_waits_for_it_to_end_done(rig):
     r.b.voltage()
     r.q.add(tagged())
     r.q.run()
-    assert r.q.view().on and len(r.b.spy.loans) == 1  # never two at once
+    assert r.q.view().on and len(r.b.spy.lent) == 1  # never two at once
     r.over(2)
     assert [x.state for x in r.b.spy.given] == [RunState.DONE] * 2
 
@@ -406,7 +406,7 @@ def test_run_while_another_run_goes_and_it_is_stopped_holds_the_queue(rig):
     r.q.run()
     assert r.b.rc.stop()
     r.held("stopped")
-    assert len(r.b.spy.loans) == 1 and len(r.q.view().entries) == 1
+    assert len(r.b.spy.lent) == 1 and len(r.q.view().entries) == 1
 
 
 def test_a_run_started_directly_while_the_queue_is_off_does_not_switch_it_on(rig):
@@ -416,7 +416,7 @@ def test_a_run_started_directly_while_the_queue_is_off_does_not_switch_it_on(rig
     r.b.rc.wait(WAIT)
     until(lambda: r.b.order[-1:] == ["runner closed"], "the ending")
     view = r.q.view()
-    assert not view.on and len(view.entries) == 1 and len(r.b.spy.loans) == 1
+    assert not view.on and len(view.entries) == 1 and len(r.b.spy.lent) == 1
     assert r.awake.calls == []
 
 
@@ -492,7 +492,7 @@ def test_close_during_a_run_drops_the_queue_and_leaves_the_run_to_the_control(ri
     assert r.b.rc.stop()
     result = r.b.rc.wait(WAIT)
     until(lambda: r.b.order[-1:] == ["runner closed"], "the ending")
-    assert result.state is RunState.STOPPED and len(r.b.spy.loans) == 1
+    assert result.state is RunState.STOPPED and len(r.b.spy.lent) == 1
     assert r.q.view().held is None and not r.q.view().on
 
 

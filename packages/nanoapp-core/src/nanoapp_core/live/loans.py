@@ -7,12 +7,12 @@ import threading
 import time
 import traceback
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
-from typing import TYPE_CHECKING
 
 from nanoapp_core import bench
 from nanoapp_core.bench import ProjectRole
 from nanoapp_core.errors import Refused
 from nanoapp_core.instruments import State
+from nanoapp_core.live.parts import Part
 from nanoapp_core.live.limits import (
     _limit_error,
     _number,
@@ -25,15 +25,6 @@ from nanoapp_core.runstate import RunResult
 from nanoapp_sdk.problem import Problem
 from nanoapp_sdk.errors import ParameterError
 from nanoapp_sdk.wire import RunReadings, Safe
-
-if TYPE_CHECKING:
-    from nanoapp_core.live.channels import Channels
-    from nanoapp_core.live.connections import Connections
-    from nanoapp_core.live.life import Lifecycle
-    from nanoapp_core.live.notify import Notifier
-    from nanoapp_core.live.view import Viewing
-    from nanoapp_core.live.walk import Walks
-    from nanoapp_core.live.zero import Zeroing
 
 
 log = logging.getLogger("nanoapp.core.live")
@@ -64,7 +55,7 @@ class _Lent:
         ] = {}  # channel text -> kept (value, unit)
 
 
-class Loans:
+class Loans(Part):
     """The loan to a run and the pause of the live part. It owns the loan, the pause flag and its event; the instrument threads ask it whether to stand down."""
 
     def __init__(self, lock: threading.RLock):
@@ -72,26 +63,6 @@ class Loans:
         self.paused = False
         self.pause_event: threading.Event | None = None
         self.loan: _Lent | None = None
-
-    def wire(
-        self,
-        *,
-        channels: "Channels",
-        connections: "Connections",
-        life: "Lifecycle",
-        notify: "Notifier",
-        viewing: "Viewing",
-        walks: "Walks",
-        zeroing: "Zeroing",
-    ) -> None:
-        """The parts this one calls: set once, before `open`."""
-        self._channels = channels
-        self._connections = connections
-        self._life = life
-        self._notify = notify
-        self._viewing = viewing
-        self._walks = walks
-        self._zeroing = zeroing
 
     def pause_live(self) -> threading.Event:
         """End the bench runs and stop the readings, the instruments left connected.
@@ -430,7 +401,7 @@ class Loans:
                 if reclaimed is not None:
                     why = "was in a run that did not end"
                     for role in loan.roles:
-                        self._lose_lent(
+                        self._channels.lose(
                             role, f"{why}: {reclaimed}" if reclaimed else why
                         )
                     return
@@ -460,12 +431,12 @@ class Loans:
                 for role in loan.roles:
                     target = self._channels.target(role)
                     if target is not None and target.instrument in named:
-                        self._lose_lent(role, None)
+                        self._channels.lose(role, None)
         except Exception:
             traceback.print_exc(file=sys.stderr)
             with self._lock:
                 for role in loan.roles:
-                    self._lose_lent(role, None)
+                    self._channels.lose(role, None)
 
     def _note_kept(
         self, loan: _Lent, result: RunResult, only: Collection[str] | None = None
@@ -514,11 +485,7 @@ class Loans:
             log.warning("a run kept %s, which no lent channel has", sorted(unmatched))
             for role in loan.roles if only is None else only:
                 if role not in matched:
-                    self._lose_lent(role, None)
-
-    def _lose_lent(self, role: str, why: Problem | None) -> None:
-        """A lent role is not known to be at zero. Caller holds the lock."""
-        self._channels.lose(role, why)
+                    self._channels.lose(role, None)
 
     def _note_safe(self, loan: _Lent, only: Collection[str] | None = None) -> None:
         """A run ended safe: each lent role (of `only`, if given) is at its safe state, the

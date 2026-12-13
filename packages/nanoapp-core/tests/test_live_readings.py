@@ -74,10 +74,10 @@ def test_readings_go_blank_when_the_instrument_is_disconnected(make_rig, tmp_pat
         instruments=[instrument(tmp_path, "m1")], roles=project(gate=("m1:a", FULL))
     ).open()
     read(rig, "gate", voltage=1.0, current=1e-6)
-    rig.live.disconnect("m1")
+    rig.live.connections.disconnect("m1")
     view = read(rig, "gate", voltage=None, current=None)
     assert values(view, "gate")["voltage"][1] is None
-    rig.live.connect("m1")  # and come back by themselves
+    rig.live.connections.connect("m1")  # and come back by themselves
     read(rig, "gate", voltage=1.0, current=1e-6)
 
 

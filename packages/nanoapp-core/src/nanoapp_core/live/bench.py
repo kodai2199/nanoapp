@@ -22,7 +22,7 @@ pause) until it has been brought to zero.
 
 import threading
 import time
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 from nanoapp_core.instruments import Instruments
@@ -32,7 +32,7 @@ from nanoapp_core.live.life import Lifecycle
 from nanoapp_core.live.loans import Loans
 from nanoapp_core.live.notify import Notifier
 from nanoapp_core.live.view import Viewing
-from nanoapp_core.live.views import BenchView, KeptChannel, Loan, NotSafe
+from nanoapp_core.live.views import BenchView, NotSafe
 from nanoapp_core.live.walk import Walks
 from nanoapp_core.live.zero import Zeroing
 from nanoapp_core.plugins import Plugin
@@ -53,23 +53,13 @@ class LiveBench:
     of that file (milliseconds, longer on a slow disk). `open()` reads the two files before it
     returns. `close()` waits up to its `timeout`.
 
-    Locks, and the order to take them in. The bench has one `RLock`, `_lock`, made here
-    and handed to every part (`Notifier`, `Lifecycle`, `Channels`,
-    `Zeroing`, `Loans`, `Connections`, `Walks`, `Viewing`): each part keeps its own
-    state, and a section that changes the state of several parts at once runs under that
-    one lock. It is never held across a call out to an instrument, a plugin, a file
-    read or the owner's `on_change`. Two more locks sit below it. An agent's `plock`
-    belongs to its `_Agent` in `Walks` (the walks and flags other threads set); `Channels`
-    and `Viewing` take it as well, always inside `_lock`. The `Notifier`'s `_call_lock`
-    keeps two `on_change` calls apart and is taken with no other lock held. Order:
-    `_lock` first, then an agent's `plock`, never the reverse. A section that holds a
-    `plock` takes no `_lock` it does not already hold, directly or through a helper
-    (`Channels.kind_for`, `Channels.zero_of`, `Channels.kept_for`, `Channels.set_out`,
-    `Channels.clear_kept`, ...): what it needs is computed before the `plock` is taken, or
-    read from the agent, which its own thread owns. (`Walks.stop` reads `zero_of` under a
-    `plock` only inside its caller's `_lock`, which the RLock re-enters.) Only `Walks`
-    writes an agent record: the other parts call its methods (`request_zero`,
-    `wish_connected`, ...), which take the `plock` where the section had it."""
+    Actions are the parts' methods, called on the part that owns them: `channels` (roles, limits,
+    kept), `connections` (instruments), `loans` (lend, pause), `walks` (set, stop), `zeroing`.
+
+    Lock order: the one `RLock` every part shares (never held across a call out of the
+    bench), then an agent's `plock` inside it, never the reverse; the `Notifier`'s
+    `_call_lock` is taken with no other lock held.
+    """
 
     def __init__(
         self,
@@ -97,22 +87,22 @@ class LiveBench:
 
         self._notify = Notifier(self._lock, on_change=on_change)
         self._life = Lifecycle(self._lock)
-        self._channels = Channels(
+        self.channels = Channels(
             self._lock,
             bench_path=bench_path,
             seed=seed,
             warning_seconds=warning_seconds,
         )
-        self._zeroing = Zeroing(self._lock)
-        self._loans = Loans(self._lock)
-        self._connections = Connections(
+        self.zeroing = Zeroing(self._lock)
+        self.loans = Loans(self._lock)
+        self.connections = Connections(
             self._lock,
             env=env,
             instruments_path=instruments_path,
             plugins=plugins,
             simulated=simulated,
         )
-        self._walks = Walks(self._lock, read_every=read_every, clock=clock, wait=wait)
+        self.walks = Walks(self._lock, read_every=read_every, clock=clock, wait=wait)
         self._viewing = Viewing(self._lock)
         self._wire_parts()
 
@@ -123,255 +113,49 @@ class LiveBench:
         try:
             self._open()
         finally:
-            self._life.end_open()
+            self._life.open_done.set()
 
     def _open(self) -> None:
-        self._connections.load()
-        self._channels.load()
-        self._channels.read_roles()
-        shown = self._connections.open()
+        self.connections.load()
+        self.channels.load()
+        self.channels.read_roles()
+        shown = self.connections.open()
         self._notify.start()
         for name in shown:
-            self._walks.start_agent(name)
-        for name in self._channels.used_instruments():
-            self._connections.want_connected(self._walks.agents[name])
+            self.walks.start_agent(name)
+        for name in self.channels.used_instruments():
+            self.connections.want_connected(self.walks.agents[name])
         self._notify.mark("instruments", "roles", "ready", "problems")
-
-    def kept(self) -> list[KeptChannel]:
-        """The channels a run left on that the bench has not taken back, for the quit
-        question; a kind that only keeps is left out (it is always in that state)."""
-        return self._channels.kept()
-
-    def warn(self, role: str) -> None:
-        """Start the countdown before working without limits is accepted."""
-        return self._channels.warn(role)
-
-    def accept(self, role: str) -> None:
-        """Accept working without limits, once `warning_seconds` have passed since `warn`."""
-        return self._channels.accept(role)
-
-    def cancel_warning(self, role: str) -> None:
-        """Drop the 10-second warning of a role that was asked to work without limits."""
-        return self._channels.cancel_warning(role)
-
-    def bind(self, role: str, channel: str | None) -> None:
-        """Choose the channel a role plays, saved at once; None leaves the role unbound.
-
-        Refused "busy" while the role walks, and "output-not-zero" while its channel is
-        away from zero. A list role's channels are changed with `add_channel`,
-        `remove_channel` and `move_channel`: refused "not-found" here.
-        """
-        return self._channels.bind(role, channel)
-
-    def add_channel(self, role: str, channel: str) -> None:
-        """Append `channel` ("instrument:channel") to a list role, saved at once.
-
-        Refused "not-found" for a role that is no list, "unknown-channel" and
-        "wrong-kind" as `bind`, "taken" when another role has the channel, "in-run" on
-        loan, "busy" while the list walks or zeroing goes on."""
-        return self._channels.add_channel(role, channel)
-
-    def remove_channel(self, role: str, index: int) -> None:
-        """Remove channel number `index` of a list role, saved at once; the later ones
-        move up and keep their limits, outputs and kept channels.
-
-        Refused "not-found" for a role that is no list or a number it has no channel at,
-        "output-not-zero" while that channel is away from zero, "kept" while a run left
-        it kept, "in-run" and "busy" as `add_channel`."""
-        return self._channels.remove_channel(role, index)
-
-    def move_channel(self, role: str, source: int, target: int) -> None:
-        """Move channel number `source` of a list role to place `target`, saved at once;
-        its limits, output and kept channel go with it.
-
-        Refused "not-found" for a role that is no list or a number it has no channel at,
-        "in-run" and "busy" as `add_channel`."""
-        return self._channels.move_channel(role, source, target)
-
-    def set_limit(self, role: str, limit: str, text: str | None) -> None:
-        """Set one limit of a role from what a user typed; None or "" clears it.
-
-        Refused "busy" while the role walks or a zero goes on; "output-not-zero" to
-        clear a limit while the channel is away from zero; "below-output" for a
-        maximum voltage under the voltage the channel is at.
-        """
-        return self._channels.set_limit(role, limit, text)
-
-    def zero(self) -> None:
-        """Stop every walk and bring every bound, connected channel to zero."""
-        return self._zeroing.zero()
-
-    def pause_live(self) -> threading.Event:
-        """End the bench runs and stop the readings, the instruments left connected.
-
-        Refused "busy" while a walk or a zero goes on, "output-not-zero" while a
-        channel the bench set is not at zero, and "in-run" while the instruments are on
-        loan. The event is set once no bench run is open or being begun.
-        """
-        return self._loans.pause_live()
-
-    def resume_live(self) -> None:
-        """Begin the bench runs again and go on with the readings; refused "in-run"
-        while the instruments are on loan (`Loan.give_back` ends that)."""
-        return self._loans.resume_live()
-
-    def lend(self, roles: Iterable[str], *, timeout: float = 10.0) -> Loan:
-        """Hand the connected instruments of `roles` to a run, and stop using them.
-
-        The bench's runs end, its readings stop and nothing of it begins again until
-        `Loan.give_back` (or `reclaim`); the workers stay connected, so the run never
-        connects. The gap a plain pause had (an agent already past its look at the pause
-        beginning a run after it was declared) is closed in `_rebind`. Refused: "closed",
-        "lent" (a loan is out), "not-bound" (a role), "not-connected" (its instrument),
-        "busy" and "output-not-zero" (as `pause_live`; "busy" "paused" while paused),
-        "busy" with the instrument when a connect, disconnect or replace of a lent
-        instrument is wanted or under way (the check and the loan are one step under the
-        lock, so none can be queued between), and "timeout" when the bench's runs did not
-        end within `timeout` seconds (the bench then goes on as if nothing had happened).
-        Anything else that goes wrong after the loan is declared (an interrupt in the
-        wait included) undoes it before it propagates: a loan is never left abandoned.
-
-        From the declare to the end of the loan the bench marks the lent instruments as lent in
-        `Instruments` (no idle check talks to a lent driver) and releases them once.
-        While lent, the actions that touch a lent instrument or role are refused
-        "in-run", `search` too (a scan may disturb a bus a run measures on). The whole
-        bench is quiet: the readings of the instruments not lent stay stopped too. The
-        run's readings (`run.readings` notices of runs that are not the bench's own)
-        fill the same `RoleView` fields.
-
-        `Runner._recover` reconnecting a lost borrowed instrument to bring it safe stays
-        as it is: it is the safe path, the one place a run connects, and the bench's
-        agents stay paused while it does.
-        """
-        return self._loans.lend(roles, timeout=timeout)
-
-    def reclaim(self, reason: str = "") -> bool:
-        """Take the loan back without its borrower; False when nothing is lent or the loan
-        had already ended (a `give_back` won the race and recorded the ending, not this call).
-
-        For a borrower that never returns. The caller must first have ended the
-        borrower's run or killed its experiment worker: the bench starts reading and
-        setting again at once. Every lent role is recorded not safe ("was in a run that
-        did not end", with `reason` and the last value the readings gave, if any), the
-        bench resumes, the loan's later `give_back` does nothing. `close()` then works as
-        it does with any not-safe output."""
-        return self._loans.reclaim(reason)
-
-    def add_instrument(self, name: str, driver: str, address: str) -> None:
-        """Add an instrument (name, driver, address) to this PC's file and to the bench."""
-        return self._connections.add_instrument(name, driver, address)
-
-    def rename_instrument(self, name: str, new: str) -> None:
-        """Rename an instrument; the roles bound to it follow, and the old name stays an alias."""
-        return self._connections.rename_instrument(name, new)
-
-    def set_address(self, name: str, address: str) -> None:
-        """Give an instrument another address, saved at once; refused while a role on it is away from zero."""
-        return self._connections.set_address(name, address)
-
-    def remove_instrument(self, name: str) -> None:
-        """Take an instrument off this PC's file; refused while a role on it is away from zero."""
-        return self._connections.remove_instrument(name)
-
-    def connect(self, name: str | None = None) -> None:
-        """Connect one instrument, or every one in use; returns at once."""
-        return self._connections.connect(name)
-
-    def disconnect(self, name: str | None = None) -> None:
-        """Disconnect one instrument, or every one; returns at once.
-
-        Refused "output-not-zero" while a channel of it is away from zero: bring the
-        outputs to zero first.
-        """
-        return self._connections.disconnect(name)
-
-    def search(self) -> None:
-        """Ask every installed driver which instruments it can find; results come to
-        the view. Refused "in-run" while instruments are on loan: a driver's `discover()`
-        may scan a bus a run is measuring on (`cancel_search` stays allowed)."""
-        return self._connections.search()
-
-    def cancel_search(self) -> None:
-        """End a running search for instruments; nothing happens when none runs."""
-        return self._connections.cancel_search()
-
-    def set(self, role: str, text: str) -> None:
-        """Walk the role's channel to a voltage, under its limits; returns at once."""
-        return self._walks.set(role, text)
-
-    def stop(self, role: str) -> None:
-        """Bring the channel back to zero: a walk ends and walks back; a channel the
-        bench left away from zero is walked there; otherwise nothing is done."""
-        return self._walks.stop(role)
 
     def view(self) -> BenchView:
         """An immutable picture of the whole bench; cheap, from any thread."""
         return self._viewing.view()
 
     def _wire_parts(self) -> None:
-        """Tell each part which others it calls."""
-        self._channels.wire(
-            connections=self._connections,
-            life=self._life,
-            loans=self._loans,
-            notify=self._notify,
-            viewing=self._viewing,
-            walks=self._walks,
-            zeroing=self._zeroing,
-        )
-        self._zeroing.wire(
-            channels=self._channels,
-            connections=self._connections,
-            life=self._life,
-            loans=self._loans,
-            notify=self._notify,
-            walks=self._walks,
-        )
-        self._loans.wire(
-            channels=self._channels,
-            connections=self._connections,
-            life=self._life,
-            notify=self._notify,
-            viewing=self._viewing,
-            walks=self._walks,
-            zeroing=self._zeroing,
-        )
-        self._connections.wire(
-            channels=self._channels,
-            life=self._life,
-            loans=self._loans,
-            notify=self._notify,
-            walks=self._walks,
-            zeroing=self._zeroing,
-        )
-        self._walks.wire(
-            channels=self._channels,
-            connections=self._connections,
-            life=self._life,
-            loans=self._loans,
-            notify=self._notify,
-            viewing=self._viewing,
-            zeroing=self._zeroing,
-        )
-        self._viewing.wire(
-            channels=self._channels,
-            connections=self._connections,
-            loans=self._loans,
-            notify=self._notify,
-            walks=self._walks,
-            zeroing=self._zeroing,
-        )
+        """Tell each part the others, to call."""
+        parts = {
+            "channels": self.channels,
+            "connections": self.connections,
+            "life": self._life,
+            "loans": self.loans,
+            "notify": self._notify,
+            "viewing": self._viewing,
+            "walks": self.walks,
+            "zeroing": self.zeroing,
+        }
+        for name in ("channels", "connections", "loans", "viewing", "walks", "zeroing"):
+            parts[name].wire(**{n: p for n, p in parts.items() if n != name})
 
     @property
     def instruments(self) -> Instruments:
         """The instruments, for the run screen: it runs on the same connections."""
-        return self._connections.instruments
+        return self.connections.instruments
 
     def pids(self) -> list[int]:
         """The process ids of the driver workers running (for diagnostics and tests)."""
         return (
-            self._connections.instruments.pids()
-            if self._connections.instruments is not None
+            self.connections.instruments.pids()
+            if self.connections.instruments is not None
             else []
         )
 
@@ -391,12 +175,12 @@ class LiveBench:
         """
         deadline = time.monotonic() + timeout
         with self._lock:
-            state = self._life.claim_close(in_run=self._loans.loan is not None)
+            state = self._life.claim_close(in_run=self.loans.loan is not None)
         if state == "done":
             return self._life.answer()
         if state == "waiting":
             if not self._notify.on_thread():
-                self._life.wait_closed(max(0.0, deadline - time.monotonic()))
+                self._life.closed_event.wait(max(0.0, deadline - time.monotonic()))
             if self._life.answered:
                 return self._life.answer()
             return (NotSafe("", "", Problem("close-still-running")),)
@@ -422,39 +206,39 @@ class LiveBench:
     def _shutdown(self, deadline: float) -> list[NotSafe]:
         if not self._life.opened:
             return []
-        self._life.wait_open(self._left(deadline))
-        if self._connections.instruments is None:
+        self._life.open_done.wait(self._left(deadline))
+        if self.connections.instruments is None:
             return []
         with self._lock:
-            self._loans.clear_pause()
-            self._channels.end_notices()
-        searching = self._connections.end_search()
-        agents = self._walks.stand_down()
+            self.loans.clear_pause()
+            self.channels.end_notices()
+        searching = self.connections.end_search()
+        agents = self.walks.stand_down()
         with self._lock:
-            running = self._zeroing.running
+            running = self.zeroing.running
         if not running:
-            self._zeroing.start()
-        self._zeroing.wait(self._left(deadline))
+            self.zeroing.start()
+        self.zeroing.idle.wait(self._left(deadline))
         with self._lock:
-            report = self._zeroing.not_safe()
+            report = self.zeroing.not_safe()
             seen = {entry.role for entry in report}
-            for name in self._zeroing.pending():
-                for role in self._channels.roles_on(name):
+            for name in self.zeroing.pending():
+                for role in self.channels.roles_on(name):
                     if role not in seen:
-                        text = self._channels.target(role).text
+                        text = self.channels.target(role).text
                         report.append(
                             NotSafe(
                                 role,
                                 text,
                                 Problem("zero-late"),
-                                self._channels.out_of(role),
-                                self._zeroing.unit_of(role),
+                                self.channels.out_of(role),
+                                self.zeroing.unit_of(role),
                             )
                         )
-        self._walks.end_agents(agents, min(_AGENT_JOIN, self._left(deadline, 0.5)))
-        self._connections.instruments.close()  # also cuts a call that never answers
+        self.walks.end_agents(agents, min(_AGENT_JOIN, self._left(deadline, 0.5)))
+        self.connections.instruments.close()  # also cuts a call that never answers
         until = time.monotonic() + self._left(deadline, 1.0)
-        for service in self._walks.all_threads(agents):
+        for service in self.walks.all_threads(agents):
             service.join(max(0.0, until - time.monotonic()))
         for thread in searching:
             if thread is not threading.current_thread():

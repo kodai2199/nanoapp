@@ -237,7 +237,7 @@ def test_a_zero_that_fails_leaves_a_view_the_core_could_produce() -> None:
     for state in ("ready", "stuck"):
         live = bench_fake.StillLive(bench_fake.STATES[state]())
         live.zero_not_safe = bench_fake.stuck_notes()
-        live.zero()
+        live.zeroing.zero()
         view = live.view()
         assert view.zero.state == "failed"
         assert {e.role for e in view.zero.not_safe} == {"gate", "drain"}

@@ -44,11 +44,11 @@ def settled(view):
     # "connected" shows a moment before the connect is counted out; a lend then is refused
     # "busy" (slow on Windows)
     with live._lock:
-        return not live._walks.agents["m1"].ops
+        return not live.walks.agents["m1"].ops
 
 
 until(settled)
-loan = live.lend(["gate", "drain"])
+loan = live.loans.lend(["gate", "drain"])
 runner = Runner(
     [plugin_folder],
     loan.bench,

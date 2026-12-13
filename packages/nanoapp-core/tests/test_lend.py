@@ -87,7 +87,7 @@ def test_a_listener_hears_the_state_changes(make_rig, tmp_path):
     rig = bench_rig(make_rig, tmp_path)
     seen = []
     stop = rig.live.instruments.listen(on_change=lambda status: seen.append(status))
-    rig.live.disconnect("m")
+    rig.live.connections.disconnect("m")
     until(lambda: any(s.name == "m" and s.state.value != "connected" for s in seen))
     stop()
 
@@ -148,10 +148,10 @@ def test_a_role_with_incomplete_limits_has_none_and_one_accepted_without_is_name
         drain="m:b",  # none, to be accepted
     )
     rig = bench_rig(make_rig, tmp_path, roles=roles)
-    rig.live.warn("drain")
+    rig.live.channels.warn("drain")
     rig.now += 11.0
     rig.wait_until(lambda v: rig.role("drain").warning_remaining == 0.0)
-    rig.live.accept("drain")
+    rig.live.channels.accept("drain")
     loan = lend(rig, BOTH)
     assert loan.accepted == frozenset({"drain"})
     for channel in ("a", "b"):
@@ -183,29 +183,29 @@ def test_the_simulated_instruments_of_a_loan_are_named(make_rig, tmp_path, lend)
 
 def test_lend_is_refused_closed_and_not_bound(make_rig, tmp_path):
     rig = bench_rig(make_rig, tmp_path, roles=project(gate=("m:a", FULL)))
-    assert refusal(rig.live.lend, ["drain"]) == "not-bound"  # known, not bound
-    assert refusal(rig.live.lend, ["nobody"]) == "not-bound"
-    assert refusal(rig.live.lend, ["gate", "drain"]) == "not-bound"
-    assert refusal(rig.live.lend, []) == "not-bound"
+    assert refusal(rig.live.loans.lend, ["drain"]) == "not-bound"  # known, not bound
+    assert refusal(rig.live.loans.lend, ["nobody"]) == "not-bound"
+    assert refusal(rig.live.loans.lend, ["gate", "drain"]) == "not-bound"
+    assert refusal(rig.live.loans.lend, []) == "not-bound"
     view = rig.view()
     assert not view.lent and not view.paused  # a refusal changes nothing
     rig.close(timeout=30.0)
-    assert refusal(rig.live.lend, ["gate"]) == "closed"
+    assert refusal(rig.live.loans.lend, ["gate"]) == "closed"
 
 
 def test_lend_is_refused_while_a_loan_is_out(make_rig, tmp_path, lend):
     rig = bench_rig(make_rig, tmp_path)
     lend(rig, ["gate"])
-    assert refusal(rig.live.lend, ["drain"]) == "lent"
-    assert refusal(rig.live.pause_live) == "in-run"
-    assert refusal(rig.live.resume_live) == "in-run"
+    assert refusal(rig.live.loans.lend, ["drain"]) == "lent"
+    assert refusal(rig.live.loans.pause_live) == "in-run"
+    assert refusal(rig.live.loans.resume_live) == "in-run"
 
 
 def test_lend_is_refused_while_an_instrument_is_not_connected(make_rig, tmp_path):
     rig = bench_rig(make_rig, tmp_path)
-    rig.live.disconnect("m")
+    rig.live.connections.disconnect("m")
     rig.wait_until(lambda v: rig.instrument_view("m").state != "connected")
-    assert refusal(rig.live.lend, BOTH) == "not-connected"
+    assert refusal(rig.live.loans.lend, BOTH) == "not-connected"
     assert not rig.view().lent and not rig.view().paused
 
 
@@ -214,27 +214,27 @@ def test_lend_is_refused_when_a_walk_or_a_zero_goes_on_or_an_output_is_up(
 ):
     rig = bench_rig(make_rig, tmp_path)
     rig.waits.hold(2)
-    rig.live.set("gate", "2")
+    rig.live.walks.set("gate", "2")
     rig.waits.wait_for_steps(2)
-    assert refusal(rig.live.lend, BOTH) == "busy"
+    assert refusal(rig.live.loans.lend, BOTH) == "busy"
     rig.waits.release()
     rig.wait_until(lambda v: rig.role("gate").walk is None)
-    assert refusal(rig.live.lend, BOTH) == "output-not-zero"
+    assert refusal(rig.live.loans.lend, BOTH) == "output-not-zero"
     rig.waits.hold(rig.waits.steps + 1)
-    rig.live.zero()
+    rig.live.zeroing.zero()
     rig.waits.wait_for_steps(rig.waits.steps + 1)
-    assert refusal(rig.live.lend, BOTH) == "zeroing"
+    assert refusal(rig.live.loans.lend, BOTH) == "zeroing"
     rig.waits.release()
     rig.wait_until(lambda v: v.zero.state == "idle", what="the zero end")
     assert not rig.view().lent and not rig.view().paused
-    rig.live.lend(BOTH).give_back(None)  # at zero, a loan is allowed
+    rig.live.loans.lend(BOTH).give_back(None)  # at zero, a loan is allowed
 
 
 def test_lend_is_refused_while_the_bench_is_paused(make_rig, tmp_path):
     rig = bench_rig(make_rig, tmp_path)
-    assert rig.live.pause_live().wait(WAIT)
-    assert refusal(rig.live.lend, BOTH) == "paused"
-    rig.live.resume_live()
+    assert rig.live.loans.pause_live().wait(WAIT)
+    assert refusal(rig.live.loans.lend, BOTH) == "paused"
+    rig.live.loans.resume_live()
 
 
 def test_a_lend_that_times_out_leaves_the_bench_as_it_was(make_rig, tmp_path, requests):
@@ -251,12 +251,12 @@ def test_a_lend_that_times_out_leaves_the_bench_as_it_was(make_rig, tmp_path, re
         roles=project(gate=("m:a", FULL), drain=("m:b", FULL)),
         waits=support.Waits("real"),
     )
-    rig.live._walks.seam = seam
+    rig.live.walks.seam = seam
     rig.open()
     try:
         assert held.wait(WAIT)
         connected(rig, "m")
-        assert refusal(rig.live.lend, BOTH, timeout=0.3) == "timeout"
+        assert refusal(rig.live.loans.lend, BOTH, timeout=0.3) == "timeout"
         view = rig.view()
         assert not view.lent and not view.paused
     finally:
@@ -291,7 +291,7 @@ def test_no_bench_run_begins_after_the_loan_is_declared(
         roles=project(gate=("m:a", FULL), drain=("m:b", FULL)),
         waits=support.Waits("real"),
     )
-    rig.live._walks.seam = seam
+    rig.live.walks.seam = seam
     rig.open()
     try:
         assert held.wait(WAIT)
@@ -329,14 +329,14 @@ def test_a_run_being_begun_when_the_loan_is_declared_is_ended_before_it_is_grant
         roles=project(gate=("m:a", FULL), drain=("m:b", FULL)),
         waits=support.Waits("real"),
     )
-    rig.live._walks.seam = seam
+    rig.live.walks.seam = seam
     rig.open()
     granted = []
     errors = []
 
     def lend_it():
         try:
-            granted.append(rig.live.lend(BOTH, timeout=WAIT))
+            granted.append(rig.live.loans.lend(BOTH, timeout=WAIT))
         except BaseException as error:
             errors.append(error)
 
@@ -365,23 +365,26 @@ def test_what_touches_a_lent_instrument_is_refused_in_run_and_the_rest_works(
     live = rig.live
     loan = lend(rig, BOTH)
     actions = [
-        ("set", lambda: live.set("gate", "1")),
-        ("zero", live.zero),
-        ("stop", lambda: live.stop("gate")),
-        ("bind", lambda: live.bind("gate", "m:b")),
-        ("bind away", lambda: live.bind("gate", None)),
-        ("bind raw", lambda: live.bind("inst", "m")),
-        ("set_limit", lambda: live.set_limit("gate", "max_voltage", "5")),
-        ("warn", lambda: live.warn("gate")),
-        ("accept", lambda: live.accept("gate")),
-        ("connect", live.connect),
-        ("connect m", lambda: live.connect("m")),
-        ("disconnect", live.disconnect),
-        ("disconnect m", lambda: live.disconnect("m")),
-        ("remove", lambda: live.remove_instrument("m")),
-        ("rename", lambda: live.rename_instrument("m", "m2")),
-        ("set_address", lambda: live.set_address("m", str(tmp_path / "other"))),
-        ("search", live.search),
+        ("set", lambda: live.walks.set("gate", "1")),
+        ("zero", live.zeroing.zero),
+        ("stop", lambda: live.walks.stop("gate")),
+        ("bind", lambda: live.channels.bind("gate", "m:b")),
+        ("bind away", lambda: live.channels.bind("gate", None)),
+        ("bind raw", lambda: live.channels.bind("inst", "m")),
+        ("set_limit", lambda: live.channels.set_limit("gate", "max_voltage", "5")),
+        ("warn", lambda: live.channels.warn("gate")),
+        ("accept", lambda: live.channels.accept("gate")),
+        ("connect", live.connections.connect),
+        ("connect m", lambda: live.connections.connect("m")),
+        ("disconnect", live.connections.disconnect),
+        ("disconnect m", lambda: live.connections.disconnect("m")),
+        ("remove", lambda: live.connections.remove_instrument("m")),
+        ("rename", lambda: live.connections.rename_instrument("m", "m2")),
+        (
+            "set_address",
+            lambda: live.connections.set_address("m", str(tmp_path / "other")),
+        ),
+        ("search", live.connections.search),
         ("close", live.close),
     ]
     for label, action in actions:
@@ -391,15 +394,15 @@ def test_what_touches_a_lent_instrument_is_refused_in_run_and_the_rest_works(
     assert rig.role("gate").channel == "m:a" and rig.role("drain").channel == "m:b"
     assert rig.instrument_view("m").state == "connected"
     # what does not touch them keeps working
-    live.rename_instrument("n", "n2")
-    live.set_address("n2", str(tmp_path / "n-elsewhere"))
-    live.add_instrument("x", "file-source-meter", str(tmp_path / "x"))
-    live.cancel_search()
-    live.remove_instrument("x")
-    live.remove_instrument("n2")
+    live.connections.rename_instrument("n", "n2")
+    live.connections.set_address("n2", str(tmp_path / "n-elsewhere"))
+    live.connections.add_instrument("x", "file-source-meter", str(tmp_path / "x"))
+    live.connections.cancel_search()
+    live.connections.remove_instrument("x")
+    live.connections.remove_instrument("n2")
     assert loan.instruments is live.instruments
     loan.give_back(None)
-    live.set_limit("gate", "max_voltage", "5")  # and now this one too
+    live.channels.set_limit("gate", "max_voltage", "5")  # and now this one too
 
 
 def test_a_role_not_lent_but_on_a_lent_instrument_is_refused_in_run(
@@ -409,11 +412,11 @@ def test_a_role_not_lent_but_on_a_lent_instrument_is_refused_in_run(
     live = rig.live
     lend(rig, ["gate"])  # only the gate is lent: the drain shares its instrument
     for label, action in [
-        ("set", lambda: live.set("drain", "1")),
-        ("stop", lambda: live.stop("drain")),
-        ("bind", lambda: live.bind("drain", "m:a")),
-        ("set_limit", lambda: live.set_limit("drain", "max_voltage", "5")),
-        ("warn", lambda: live.warn("drain")),
+        ("set", lambda: live.walks.set("drain", "1")),
+        ("stop", lambda: live.walks.stop("drain")),
+        ("bind", lambda: live.channels.bind("drain", "m:a")),
+        ("set_limit", lambda: live.channels.set_limit("drain", "max_voltage", "5")),
+        ("warn", lambda: live.channels.warn("drain")),
     ]:
         assert refusal(action) == "in-run", label
 

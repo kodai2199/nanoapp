@@ -45,7 +45,7 @@ def lock_rig(make_rig):
     bench_.connected("lockin1")
     # The state turns "connected" a moment before the connect operation is counted out,
     # and a lend meanwhile is refused "busy": wait for it to end (slow on Windows).
-    agent = bench_.live._walks.agents["lockin1"]
+    agent = bench_.live.walks.agents["lockin1"]
 
     def settled():
         with bench_.live._lock:
@@ -57,6 +57,6 @@ def lock_rig(make_rig):
 
 def keep_third(rig, value=0.7):
     """A finished run says it left aux3 kept at `value` (the instrument is not moved)."""
-    loan = rig.live.lend(["sources[2]"])
+    loan = rig.live.loans.lend(["sources[2]"])
     finish(rig, loan, result({"sources[0]": {"value": value, "unit": "V"}}))
     assert rig.role("sources[2]").kept == (value, "V")

@@ -24,7 +24,7 @@ def connected(rig, *names):
     refuses "busy" an instrument whose operation is still under way, as it is just after."""
     rig.connected(*names)
     until(
-        lambda: all(rig.live._walks.agents[n].ops == 0 for n in names),
+        lambda: all(rig.live.walks.agents[n].ops == 0 for n in names),
         "the connect operations to end",
     )
 

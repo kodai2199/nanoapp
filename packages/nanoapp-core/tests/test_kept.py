@@ -47,7 +47,7 @@ def test_a_keep_at_end_leaves_the_channel_kept(make_rig, tmp_path, run):
     gate, drain = bench.role("gate"), bench.role("drain")
     assert gate.kept == (0.5, "V") and gate.output == 0.5 and not gate.keep_only
     assert drain.kept is None and drain.output == 0.0
-    (kept,) = bench.live.kept()
+    (kept,) = bench.live.channels.kept()
     assert (kept.instrument, kept.channel, kept.value, kept.unit) == (
         "m",
         "a",
@@ -68,7 +68,7 @@ def test_a_start_that_leaves_it_out_is_blocked_and_refused(make_rig, tmp_path, r
         codes = {b.code for b in blockers_of(bench.view(), name)}
         assert not codes & {"kept", "output-not-zero"}, name
     with pytest.raises(Refused) as caught:
-        bench.live.lend(["drain"])
+        bench.live.loans.lend(["drain"])
     assert caught.value.problem == Problem(
         "kept", {"role": "gate", "channel": "m:a", "value": 0.5, "unit": "V"}
     )
@@ -88,7 +88,7 @@ def test_a_start_that_uses_it_takes_it_over_and_ends_at_zero(make_rig, tmp_path,
     bench.wait_until(
         lambda v: bench.role("gate").kept is None, what="the kept channel to end"
     )
-    assert bench.role("gate").output == 0.0 and bench.live.kept() == []
+    assert bench.role("gate").output == 0.0 and bench.live.channels.kept() == []
 
 
 def test_a_run_that_takes_it_over_keeps_it_again_only_if_it_says_so(
@@ -105,24 +105,24 @@ def test_zero_on_the_bench_walks_a_kept_channel_to_zero_and_clears_it(
     make_rig, tmp_path, run
 ):
     bench, _ = kept_gate(make_rig, tmp_path, run)
-    bench.live.zero()
+    bench.live.zeroing.zero()
     bench.wait_until(
         lambda v: v.zero.state == "idle" and bench.role("gate").kept is None,
         what="the zero to end",
     )
     assert filemeter.last(tmp_path / "m")["a"] == 0.0
-    assert bench.live.kept() == []
+    assert bench.live.channels.kept() == []
 
 
 def test_a_failing_zero_walk_keeps_it_kept(make_rig, tmp_path, run):
     bench, _ = kept_gate(make_rig, tmp_path, run)
     filemeter.set_flags(tmp_path / "m", fail=["set_voltage"])
-    bench.live.zero()
+    bench.live.zeroing.zero()
     view = bench.wait_until(lambda v: v.zero.state == "failed", what="the zero to fail")
     assert [n.role for n in view.zero.not_safe] == ["gate"]
     assert bench.role("gate").kept == (0.5, "V")
     filemeter.set_flags(tmp_path / "m")
-    bench.live.zero()
+    bench.live.zeroing.zero()
     bench.wait_until(
         lambda v: v.zero.state == "idle" and bench.role("gate").kept is None,
         what="the second zero",
@@ -131,10 +131,10 @@ def test_a_failing_zero_walk_keeps_it_kept(make_rig, tmp_path, run):
 
 def test_set_by_hand_clears_it(make_rig, tmp_path, run):
     bench, _ = kept_gate(make_rig, tmp_path, run)
-    bench.live.set("gate", "0.3")
+    bench.live.walks.set("gate", "0.3")
     # the kept channel clears at the walk's first real step, so a set that fails keeps it
     bench.wait_until(lambda v: bench.role("gate").walk is None, what="the walk to end")
-    assert bench.role("gate").kept is None and bench.live.kept() == []
+    assert bench.role("gate").kept is None and bench.live.channels.kept() == []
     assert filemeter.last(tmp_path / "m")["a"] == 0.3
 
 

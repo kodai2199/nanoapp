@@ -2,11 +2,11 @@
 
 import threading
 from collections.abc import Mapping, Sequence
-from typing import TYPE_CHECKING
 
 from nanoapp_sdk.problem import Problem
 from nanoapp_core.bench import Instrument
 from nanoapp_core.instruments import State
+from nanoapp_core.live.parts import Part
 from nanoapp_core.live.limits import (
     _limit_error,
 )
@@ -25,40 +25,14 @@ from nanoapp_core.live.views import (
     ZeroView,
 )
 
-if TYPE_CHECKING:
-    from nanoapp_core.live.channels import Channels
-    from nanoapp_core.live.connections import Connections
-    from nanoapp_core.live.loans import Loans
-    from nanoapp_core.live.notify import Notifier
-    from nanoapp_core.live.walk import Walks
-    from nanoapp_core.live.zero import Zeroing
 
-
-class Viewing:
+class Viewing(Part):
     """The picture of the bench. It owns the cached picture and the version it was built at; everything else it reads from the other parts."""
 
     def __init__(self, lock: threading.RLock):
         self._lock = lock
         self.cache: BenchView | None = None
         self.cache_version = -1
-
-    def wire(
-        self,
-        *,
-        channels: "Channels",
-        connections: "Connections",
-        loans: "Loans",
-        notify: "Notifier",
-        walks: "Walks",
-        zeroing: "Zeroing",
-    ) -> None:
-        """The parts this one calls: set once, before `open`."""
-        self._channels = channels
-        self._connections = connections
-        self._loans = loans
-        self._notify = notify
-        self._walks = walks
-        self._zeroing = zeroing
 
     def view(self) -> BenchView:
         """An immutable picture of the whole bench; cheap, from any thread."""

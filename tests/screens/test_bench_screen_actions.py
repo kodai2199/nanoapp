@@ -203,13 +203,13 @@ class Clock:
         self.accepted = False
         self.base = bench_fake.warning_view()
         live.dynamic = self.view
-        accept = live.accept
+        accept = live.channels.accept
 
         def accepting(role: str) -> None:
             accept(role)  # records the call, raises a refusal
             self.accepted = True
 
-        live.accept = accepting
+        live.channels.accept = accepting
 
     def view(self) -> Any:
         calls = [c[0] for c in self.live.calls]

@@ -152,6 +152,7 @@ class FakeLive:
         self._instruments = instruments
         self._lock = threading.Lock()
         self.out: list[int] = []  # loans not yet taken back
+        self.loans = self  # run control reaches `lend` and `reclaim` through the part
         self.lent = 0
         self.taken = 0
         self.reclaims = 0

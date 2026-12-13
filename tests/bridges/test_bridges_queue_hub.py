@@ -84,9 +84,10 @@ def test_a_queue_that_cannot_be_made_is_told_to_the_window(
     seen = refusals(queue_set.queue)
     queue_set.queue.add()
     # M6 step 8 fix X4: not silent, and nothing can start without its queue
-    assert seen == [("add", "unavailable", ["no queue"])]
+    assert seen == [("add", "unavailable", {"detail": "no queue"})]
     assert run.canStart is False
-    assert run.blocker == {"code": "unavailable", "detail": ["no queue"]}
+    assert run.blocker["code"] == "unavailable"
+    assert run.blocker["facts"] == {"detail": "no queue"}
 
 
 def test_the_callback_the_queue_holds_reaches_no_qobject(queue_set: QueueSet) -> None:
@@ -187,7 +188,7 @@ def test_the_real_queue_holds_after_a_stop_and_goes_on_at_proceed(
     queue.run()
     until(lambda: control.called("start"), what="the start")
     control.end(ended(RunState.STOPPED))
-    until(lambda: queue.held == {"code": "stopped"}, what="the hold")
+    until(lambda: queue.held.get("code") == "held-stopped", what="the hold")
     assert (queue.on, queue.waiting) == (False, 1)
     queue.proceed()
     until(lambda: len(control.called("start")) == 2, what="the next start")
@@ -242,10 +243,13 @@ def test_the_real_queues_refusals_of_a_field_and_of_an_unknown_experiment(
     control = ready(real_queue_set)
     queue = real_queue_set.queue
     refused = refusals(queue)
-    control.problems = {"vds": ("above-max", (5.0, 1.0, "V"))}
+    control.problems = {
+        "vds": Problem("above-max", {"value": 5.0, "max": 1.0, "unit": "V"})
+    }
     queue.add()
     until(lambda: refused, what="the refusal")
-    assert refused == [("add", "field", ["vds"])]
+    assert [r[:2] for r in refused] == [("add", "field")]
+    assert refused[0][2]["field"] == "vds"
     assert queue.waiting == 0
 
 
@@ -286,9 +290,9 @@ def test_a_stop_in_the_gap_between_two_runs_holds_the_real_queue_as_stopped(
     queue.run()
     until(lambda: queue.on, what="the queue on")
     run.stop()
-    until(lambda: queue.held == {"code": "stopped"}, what="the hold")
+    until(lambda: queue.held.get("code") == "held-stopped", what="the hold")
     assert not queue.on and queue.waiting == 2 and control.called("start") == []
-    assert ("stop", "no-run", "") not in seen
+    assert ("stop", "no-run", {}) not in seen
     control.blockers = ()
     control.end(ended())
     assert control.called("start") == []  # the next run never starts

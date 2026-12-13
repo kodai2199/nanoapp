@@ -1514,6 +1514,10 @@
         <translation>Non serve nessuno strumento</translation>
     </message>
     <message>
+        <source>%1: the queue cannot change</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1: %2</source>
         <translation>%1: %2</translation>
     </message>
@@ -1550,14 +1554,6 @@
     <message>
         <source>No plugins folder exists yet</source>
         <translation>La cartella dei plugin non esiste ancora</translation>
-    </message>
-    <message>
-        <source>This experiment is not there any more</source>
-        <translation>Questo esperimento non c’è più</translation>
-    </message>
-    <message>
-        <source>Cannot start</source>
-        <translation>Non si può avviare</translation>
     </message>
     <message>
         <source>Go to the bench</source>
@@ -1712,14 +1708,6 @@
         <translation>%1 non è sul banco</translation>
     </message>
     <message>
-        <source>No experiment is open</source>
-        <translation>Nessun esperimento è aperto</translation>
-    </message>
-    <message>
-        <source>The bench is not open</source>
-        <translation>Il banco di misura non è aperto</translation>
-    </message>
-    <message>
         <source>Could not start: %1</source>
         <translation>Non è stato possibile avviare: %1</translation>
     </message>
@@ -1736,68 +1724,12 @@
         <translation>lasciato acceso a %1</translation>
     </message>
     <message>
-        <source>Something went wrong inside NanoApp</source>
-        <translation>Qualcosa è andato storto dentro NanoApp</translation>
-    </message>
-    <message>
         <source>%1 = %2</source>
         <translation>%1 = %2</translation>
     </message>
     <message>
         <source>Could not %1: %2</source>
         <translation>Non è stato possibile %1: %2</translation>
-    </message>
-    <message>
-        <source>Type a list (0.1, 0.2, 0.5) or a range (0.1:0.5:0.1)</source>
-        <translation>Scrivere un elenco (0.1, 0.2, 0.5) o un intervallo (0.1:0.5:0.1)</translation>
-    </message>
-    <message>
-        <source>“%1” is not a number</source>
-        <translation>“%1” non è un numero</translation>
-    </message>
-    <message>
-        <source>A range is three numbers, from:to:step, for example 0.1:0.5:0.1</source>
-        <translation>Un intervallo è fatto di tre numeri, da:a:passo, per esempio 0.1:0.5:0.1</translation>
-    </message>
-    <message>
-        <source>The step cannot be zero</source>
-        <translation>Il passo non può essere zero</translation>
-    </message>
-    <message>
-        <source>The step goes away from the end of the range</source>
-        <translation>Il passo si allontana dalla fine dell’intervallo</translation>
-    </message>
-    <message>
-        <source>That makes %1 runs: too many for one series</source>
-        <translation>Sono %1 misure: troppe per una sola serie</translation>
-    </message>
-    <message>
-        <source>%1 is not a whole number</source>
-        <translation>%1 non è un numero intero</translation>
-    </message>
-    <message>
-        <source>%1 is below the lowest value, %2</source>
-        <translation>%1 è sotto il valore minimo, %2</translation>
-    </message>
-    <message>
-        <source>%1 is above the highest value, %2</source>
-        <translation>%1 è sopra il valore massimo, %2</translation>
-    </message>
-    <message>
-        <source>%1 is not one of: %2</source>
-        <translation>%1 non è tra i valori ammessi: %2</translation>
-    </message>
-    <message>
-        <source>%1 is not a number parameter</source>
-        <translation>%1 non è un parametro numerico</translation>
-    </message>
-    <message>
-        <source>%1 is not a parameter of this experiment</source>
-        <translation>%1 non è un parametro di questo esperimento</translation>
-    </message>
-    <message>
-        <source>Not a valid series</source>
-        <translation>Serie non valida</translation>
     </message>
     <message>
         <source>%1, …</source>
@@ -1814,18 +1746,6 @@
     <message>
         <source>Could not add the series: %1</source>
         <translation>Non è stato possibile aggiungere la serie: %1</translation>
-    </message>
-    <message>
-        <source>Could not add to the queue: the project is being left</source>
-        <translation>Non è stato possibile aggiungere alla coda: si sta lasciando il progetto</translation>
-    </message>
-    <message>
-        <source>The project is being left: the queue cannot change</source>
-        <translation>Si sta lasciando il progetto: la coda non può cambiare</translation>
-    </message>
-    <message>
-        <source>Held here, as you asked</source>
-        <translation>In attesa qui, come richiesto</translation>
     </message>
     <message numerus="yes">
         <source>%n channel(s) are kept on by a run. Leaving brings them to zero.</source>
@@ -1845,10 +1765,6 @@
     <message>
         <source>Leave anyway closes the project without waiting; the program and the instruments may be left as they are.</source>
         <translation>Con “Esci comunque” il progetto si chiude senza aspettare; il programma e gli strumenti possono restare come sono.</translation>
-    </message>
-    <message>
-        <source>Could not add to the queue: something went wrong inside NanoApp</source>
-        <translation>Non è stato possibile aggiungere alla coda: qualcosa è andato storto dentro NanoApp</translation>
     </message>
     <message>
         <source>a %1</source>
@@ -1908,18 +1824,6 @@
         <translation>Non è stato possibile aggiungere alla coda: %1</translation>
     </message>
     <message>
-        <source>That entry is not in the queue any more</source>
-        <translation>Quella voce non è più nella coda</translation>
-    </message>
-    <message>
-        <source>Cannot edit while a run goes: the form is locked</source>
-        <translation>Non si può modificare durante una misura: il modulo è bloccato</translation>
-    </message>
-    <message>
-        <source>The entry could not be put back into the queue and is lost</source>
-        <translation>La voce non si è potuta rimettere nella coda ed è andata persa</translation>
-    </message>
-    <message>
         <source>Could not run the queue: %1</source>
         <translation>Non è stato possibile eseguire la coda: %1</translation>
     </message>
@@ -1930,14 +1834,6 @@
     <message>
         <source>Run %1 of %2</source>
         <translation>Misura %1 di %2</translation>
-    </message>
-    <message>
-        <source>Stopped by you</source>
-        <translation>Fermata a mano</translation>
-    </message>
-    <message>
-        <source>Failed: %1</source>
-        <translation>Fallita: %1</translation>
     </message>
     <message>
         <source>Cannot start: %1</source>

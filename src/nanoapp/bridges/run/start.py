@@ -175,14 +175,16 @@ class RunStart:
         view = self._view()
         going = view.experiment if view is not None and view.busy else ""
         self._own_run(going or self._ran_before)
+        self._refused("start", self.refusal(error))
+        self._check.schedule()
+
+    def refusal(self, error: BaseException) -> dict[str, Any]:
+        """A refused start as the page says it (`said`): the first blocker, else the first wrong
+        field, else the refusal as it came (a sentence, or `internal`)."""
         if isinstance(error, RunRefused) and error.blockers:
             labels = self._offer().kind_labels if self._offer() else None
-            self._refused("start", blocker_said(error.blockers[0], labels))
-        elif isinstance(error, RunRefused) and error.problems:
+            return blocker_said(error.blockers[0], labels)
+        if isinstance(error, RunRefused) and error.problems:
             field = next(iter(error.problems))
-            self._refused(
-                "start", self._check.field_blocker(field, error.problems[field].code)
-            )
-        else:
-            self._refused("start", said(problem_of(error, (), "start")))
-        self._check.schedule()
+            return self._check.field_blocker(field, error.problems[field].code)
+        return said(problem_of(error, (), "start"))

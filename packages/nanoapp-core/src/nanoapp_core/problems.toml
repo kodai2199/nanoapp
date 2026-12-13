@@ -229,6 +229,10 @@ short_it = "Non avviata"
 en = "The previous run is still being brought to its safe state; one run at a time."
 it = "La misura precedente viene ancora portata allo stato sicuro: una misura alla volta."
 
+[entry-lost]
+en = "The entry could not be put back into the queue and is lost"
+it = "La voce non si è potuta rimettere in coda ed è andata persa"
+
 [environment]
 by = "cause,detail"
 

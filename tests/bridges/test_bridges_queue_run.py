@@ -9,6 +9,7 @@ from tests.bridges_support import settle, until
 from tests.queue_support import QueueSet, ready
 from tools.fakes.run import FORM_REF, make_entry
 from tests.bridges.test_bridges_queue import dones, refusals
+from nanoapp.bridges.base import said
 from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")
@@ -37,13 +38,10 @@ def test_a_preview_keeps_the_values_the_core_gave_with_a_problem(
     queue_set: QueueSet,
 ) -> None:
     ready(queue_set)
-    queue_set.fake.series = ((0.5, 2.0), ("above-max", (2.0, 1.0, "V")))
+    above = Problem("series-above-max", {"value": 2.0, "max": 1.0, "unit": "V"})
+    queue_set.fake.series = ((0.5, 2.0), above)
     shown = queue_set.queue.seriesPreview("vds", "0.5, 2")
-    assert shown == {
-        "count": 2,
-        "values": ["0.5", "2"],
-        "problem": {"code": "above-max", "detail": [2.0, 1.0, "V"]},
-    }
+    assert shown == {"count": 2, "values": ["0.5", "2"], "problem": said(above)}
 
 
 def test_a_preview_that_reads_nothing_says_why(queue_set: QueueSet) -> None:
@@ -78,7 +76,7 @@ def test_a_preview_with_no_experiment_or_no_project_says_so(
     until(lambda: queue_set.queue._hub.queue is None, what="the project left")
     assert queue_set.queue.seriesPreview("vds", "1")["problem"]["code"] in (
         "no-experiment",
-        "no-bench",
+        "closed",
     )
 
 
@@ -102,39 +100,54 @@ def test_add_series_adds_one_entry_per_value_off_the_window_thread(
 
 
 @pytest.mark.parametrize(
-    ("error", "code", "detail"),
+    ("error", "code", "facts"),
     [
-        (RunRefused("no", problems={"vds": ("step-zero", ())}), "step-zero", []),
-        (RunRefused("no", problems={"vds": ("too-many", (250,))}), "too-many", [250]),
+        (RunRefused("no", problems={"vds": Problem("step-zero")}), "step-zero", {}),
         (
-            RunRefused("no", problems={"vds": ("not-a-number", ("x",))}),
-            "not-a-number",
-            ["x"],
+            RunRefused(
+                "no", problems={"vds": Problem("series-too-many", {"count": 250})}
+            ),
+            "series-too-many",
+            {"count": 250},
         ),
         (
-            RunRefused("no", problems={"vds": ("below-min", (-2.0, -1.0, "V"))}),
-            "below-min",
-            [-2.0, -1.0, "V"],
+            RunRefused(
+                "no",
+                problems={"vds": Problem("series-not-a-number", {"value": "x"})},
+            ),
+            "series-not-a-number",
+            {"value": "x"},
         ),
-        (RunRefused("no", problems={"n": ("not-an-integer", (2.5,))}), "field", ["n"]),
+        (
+            RunRefused(
+                "no",
+                problems={
+                    "vds": Problem(
+                        "series-below-min", {"value": -2.0, "min": -1.0, "unit": "V"}
+                    )
+                },
+            ),
+            "series-below-min",
+            {"value": -2.0, "min": -1.0, "unit": "V"},
+        ),
         (
             RunRefused("no", (Problem("no-limits", {"role": "drain"}),)),
             "no-limits",
-            ["drain"],
+            {"role": "drain"},
         ),
-        (RunRefused("The sentence."), "refused", "The sentence."),
-        (RuntimeError("boom"), "internal", "boom"),
+        (RunRefused("The sentence."), "error", {"detail": "The sentence."}),
+        (RuntimeError("boom"), "internal", {"detail": "boom"}),
     ],
 )
-def test_each_series_refusal_has_its_code_and_structured_detail(
-    queue_set: QueueSet, error: Exception, code: str, detail: object
+def test_each_series_refusal_has_its_code_and_named_facts(
+    queue_set: QueueSet, error: Exception, code: str, facts: object
 ) -> None:
     ready(queue_set)
     queue_set.fake.refuse["add_series"] = error
     seen = refusals(queue_set.queue)
     queue_set.queue.addSeries("vds", "1:2:1")
     until(lambda: seen, what="the refusal")
-    assert seen == [("addSeries", code, detail)]
+    assert seen == [("addSeries", code, facts)]
     assert queue_set.queue.waiting == 0
 
 
@@ -161,7 +174,10 @@ def test_run_and_proceed_refusals_are_internal(queue_set: QueueSet) -> None:
     queue_set.queue.run()
     queue_set.queue.proceed()
     until(lambda: len(seen) == 2, what="the refusals")
-    assert seen == [("run", "internal", "boom"), ("proceed", "internal", "bang")]
+    assert seen == [
+        ("run", "internal", {"detail": "boom"}),
+        ("proceed", "internal", {"detail": "bang"}),
+    ]
 
 
 def test_run_with_no_project_is_refused(queue_set: QueueSet) -> None:
@@ -170,9 +186,9 @@ def test_run_with_no_project_is_refused(queue_set: QueueSet) -> None:
     queue_set.queue.proceed()
     queue_set.queue.setHoldAfter(True)
     assert [r[:2] for r in seen] == [
-        ("run", "no-bench"),
-        ("proceed", "no-bench"),
-        ("setHoldAfter", "no-bench"),
+        ("run", "closed"),
+        ("proceed", "closed"),
+        ("setHoldAfter", "closed"),
     ]
 
 
@@ -189,7 +205,7 @@ def test_hold_after_goes_to_the_queue_and_shows(queue_set: QueueSet) -> None:
 
 def test_proceed_after_a_hold_goes_on(queue_set: QueueSet) -> None:
     ready(queue_set)
-    queue_set.fake.show(entries=(make_entry(1),), held=("stopped", ()))
+    queue_set.fake.show(entries=(make_entry(1),), held=Problem("held-stopped"))
     until(lambda: queue_set.queue.held, what="the hold")
     queue_set.queue.proceed()
     until(
@@ -237,7 +253,7 @@ def test_start_is_refused_queue_on_while_the_queue_is_on(queue_set: QueueSet) ->
 
 def test_a_held_queue_is_not_on_so_start_works(queue_set: QueueSet) -> None:
     control = ready(queue_set)
-    queue_set.fake.show(entries=(make_entry(1),), held=("point", ()))
+    queue_set.fake.show(entries=(make_entry(1),), held=Problem("held-point"))
     until(lambda: queue_set.queue.held, what="the hold")
     queue_set.rs.run.start()
     until(lambda: control.called("start"), what="the start")

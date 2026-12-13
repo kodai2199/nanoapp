@@ -12,7 +12,9 @@ from tools.fakes import run as run_fake
 from nanoapp_core.formcheck import Pick
 from nanoapp_core.runcontrol import Request
 from nanoapp_core.errors import RunRefused
+from nanoapp_sdk.problem import Problem
 from nanoapp_sdk.tooling.manifest import ExperimentSpec
+from nanoapp.bridges.base import said
 
 from tests.bridges_support import until
 from tests.queue_support import QueueSet, ready
@@ -262,33 +264,36 @@ def test_a_choice_in_a_row_reads_as_its_label(queue_set: QueueSet) -> None:
 
 @pytest.mark.parametrize("action", ["add", "addSeries"])
 @pytest.mark.parametrize(
-    ("problems", "code", "detail"),
+    ("problems", "code", "facts"),
     [
-        ({"": ("confirm-failed", ("boom",))}, "confirm-failed", ["boom"]),
         (
-            {"": ("confirm-error", ("ValueError", "bad"))},
+            {"": Problem("confirm-failed", {"detail": "boom"})},
+            "confirm-failed",
+            {"detail": "boom"},
+        ),
+        (
+            {"": Problem("confirm-error", {"kind": "ValueError", "text": "bad"})},
             "confirm-error",
-            ["ValueError", "bad"],
+            {"kind": "ValueError", "text": "bad"},
         ),
         (
             {
-                "gate[0]": ("confirm-problem", ("too hot", "too cold")),
-                "": ("confirm-problem", ("no",)),
+                "gate[0]": Problem(
+                    "confirm-problem", {"lines": ["too hot", "too cold"]}
+                ),
+                "": Problem("confirm-problem", {"lines": ["no"]}),
             },
             "confirm-problem",
-            [
-                {"field": "gate[0]", "messages": ["too hot", "too cold"]},
-                {"field": "", "messages": ["no"]},
-            ],
+            {"lines": ["too hot", "too cold", "no"]},
         ),
     ],
 )
-def test_a_refusal_by_the_summary_reaches_qml_with_its_code_and_detail(
+def test_a_refusal_by_the_summary_reaches_qml_with_its_code_and_facts(
     queue_set: QueueSet,
     action: str,
-    problems: dict[str, tuple],
+    problems: dict[str, Problem],
     code: str,
-    detail: object,
+    facts: object,
 ) -> None:
     ready(queue_set)
     queue_set.fake.refuse["add" if action == "add" else "add_series"] = RunRefused(
@@ -300,7 +305,7 @@ def test_a_refusal_by_the_summary_reaches_qml_with_its_code_and_detail(
     else:
         queue_set.queue.addSeries("vds", "1:2:1", False)
     until(lambda: seen, what="the refusal")
-    assert seen == [(action, code, detail)]
+    assert seen == [(action, code, facts)]
     assert queue_set.queue.waiting == 0
 
 
@@ -309,14 +314,12 @@ def test_a_confirm_problem_on_the_series_target_keeps_its_confirm_code(
 ) -> None:
     ready(queue_set)
     queue_set.fake.refuse["add_series"] = RunRefused(
-        "x", problems={"vds": ("confirm-problem", ("no",))}
+        "x", problems={"vds": Problem("confirm-problem", {"lines": ["no"]})}
     )
     seen = refusals(queue_set.queue)
     queue_set.queue.addSeries("vds", "1:2:1", False)
     until(lambda: seen, what="the refusal")
-    assert seen == [
-        ("addSeries", "confirm-problem", [{"field": "vds", "messages": ["no"]}])
-    ]
+    assert seen == [("addSeries", "confirm-problem", {"lines": ["no"]})]
 
 
 # Adding is slow: off the GUI thread, with busy.
@@ -493,16 +496,17 @@ def test_a_series_problem_on_a_setting_target_reaches_qml(
     queue_set: QueueSet,
 ) -> None:
     ready(queue_set)
-    queue_set.fake.series = ((), ("hidden", ("sources[0].value",)))
+    hidden = Problem("series-hidden", {"parameter": "sources[0].value"})
+    queue_set.fake.series = ((), hidden)
     preview = queue_set.queue.seriesPreview("sources[0].value", "1:2:1")
-    assert preview["problem"] == {"code": "hidden", "detail": ["sources[0].value"]}
+    assert preview["problem"] == said(hidden)
     queue_set.fake.refuse["add_series"] = RunRefused(
-        "x", problems={"sources[0].value": ("hidden", ("sources[0].value",))}
+        "x", problems={"sources[0].value": hidden}
     )
     seen = refusals(queue_set.queue)
     queue_set.queue.addSeries("sources[0].value", "1:2:1", False)
     until(lambda: seen, what="the refusal")
-    assert seen == [("addSeries", "hidden", ["sources[0].value"])]
+    assert seen == [("addSeries", "series-hidden", {"parameter": "sources[0].value"})]
 
 
 # Edit.
@@ -548,24 +552,31 @@ def test_a_queued_file_parameter_shows_its_name_and_carries_no_bytes() -> None:
 
 
 @pytest.mark.parametrize(
-    ("code", "detail", "shown"),
+    ("problem", "changed"),
     [
-        ("confirm-changed", (("old",), ("new", "lines")), [["old"], ["new", "lines"]]),
-        ("confirm-error", ("ValueError", "bad"), ["ValueError", "bad"]),
-        ("confirm-failed", ("it broke",), ["it broke"]),
-        ("confirm-problem", ("too hot",), ["too hot"]),
+        (
+            Problem("confirm-changed", {"shown": ["old"], "now": ["new", "lines"]}),
+            [["old"], ["new", "lines"]],
+        ),
+        (Problem("confirm-error", {"kind": "ValueError", "text": "bad"}), None),
+        (Problem("confirm-failed", {"detail": "it broke"}), None),
+        (Problem("confirm-problem", {"lines": ["too hot"]}), None),
     ],
 )
-def test_an_entry_refused_at_its_turn_for_its_summary_holds_with_a_code_and_detail(
-    queue_set: QueueSet, code: str, detail: tuple, shown: list
+def test_an_entry_refused_at_its_turn_for_its_summary_holds_with_the_problem(
+    queue_set: QueueSet, problem: Problem, changed: list | None
 ) -> None:
     ready(queue_set)
     queue_set.fake.show(
         entries=(make_entry(1),),
         on=False,
-        held=("refused", ((), {"": (code, detail)})),
+        held=Problem(
+            "held-refused",
+            {"blockers": [], "problems": {"": problem.to_json()}},
+        ),
     )
     until(lambda: queue_set.queue.held, what="the hold")
     held = queue_set.queue.held
-    assert held["confirm"] == {"code": code, "detail": shown}
-    assert "sentence" not in held and held["problems"] == {}
+    assert held["refusal"] == said(problem)
+    assert held.get("changed") == changed
+    assert held["problems"] == {} and held["blockers"] == []

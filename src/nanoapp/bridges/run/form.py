@@ -459,16 +459,16 @@ class RunForm:
             hidden=self.picks.hidden(offer, form),
         )
 
-    def fill(self, request: Request) -> str:
+    def fill(self, request: Request) -> Problem | None:
         """Give the form a request taken back from the queue and show its experiment.
-        Answers "" when done, else the code that refused (`locked`, `not-found`)."""
+        Answers None when done, else the problem that refused (`locked`, `unknown-experiment`)."""
         if self._locked_for(request.experiment):
-            return (
-                "locked"  # a run of this project goes: its form is not ours to change
-            )
+            return Problem(
+                "locked"
+            )  # a run of this project goes: its form is not ours to change
         offer = self._experiments.offer(request.experiment)
         if offer is None:
-            return "not-found"
+            return Problem("unknown-experiment", {"experiment": request.experiment})
         form = self.forms.get(offer.ref) or _Form(_defaults(offer))
         known = {str(s["name"]): s for s in offer.parameters}
         form.values = {
@@ -493,7 +493,7 @@ class RunForm:
         self.since_run = False
         self.show()
         self._shell.setSection("experiments")
-        return ""
+        return None
 
     def _last_read(self, ref: str, outcome: Any) -> None:
         form = self.forms.get(ref)

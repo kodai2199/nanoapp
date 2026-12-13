@@ -72,7 +72,7 @@ AppFormDialog {
     }
     AppLabel {
         id: previewLine
-        text: ExperimentWords.seriesText(root.preview, root.parameters)
+        text: ExperimentWords.seriesText(root.preview)
         color: root.good ? Theme.textSecondary : valuesField.text === "" ? Theme.textMuted : Theme.danger
         wrap: true
         Layout.fillWidth: true

@@ -753,7 +753,7 @@ def _confirmed() -> Scene:
     )  # fmt: skip
 
 
-def _held(scene: Scene, held: tuple[str, tuple], **view: Any) -> Scene:
+def _held(scene: Scene, held: Problem, **view: Any) -> Scene:
     return _queued(scene, held=held, **view)
 
 
@@ -762,7 +762,9 @@ def _refused_at_turn() -> Scene:
     ended = _ended(
         "done", TOTAL, done=TOTAL, elapsed=64.0, blockers=(block,), bench="away"
     )
-    return _held(ended, ("refused", ((block,), {})))
+    return _held(
+        ended, Problem("held-refused", {"blockers": [block.to_json()], "problems": {}})
+    )
 
 
 OUTPUT = "output-curve:output_curve:output_curve"
@@ -981,13 +983,17 @@ STATES: dict[str, Callable[[], Scene]] = {
         Scene(_listed(transfer_offer()), opened=REF),
         queue=make_queue_view(entries=entries(0.2, 0.5, 1.0)),
     ),
-    "queue-held-stopped": lambda: _held(_stopped(), ("stopped", ())),
-    "queue-held-failed": lambda: _held(_failed(), ("failed", (RAISED,))),
+    "queue-held-stopped": lambda: _held(_stopped(), Problem("held-stopped")),
+    "queue-held-failed": lambda: _held(
+        _failed(), Problem("held-failed", {"error": RAISED})
+    ),
     "queue-held-refused": _refused_at_turn,
-    "queue-held-notsafe": lambda: _held(_notsafe(), ("not-safe", (UNSAFE,))),
+    "queue-held-notsafe": lambda: _held(
+        _notsafe(), Problem("held-not-safe", {"names": [UNSAFE]})
+    ),
     "queue-held-point": lambda: _held(  # the hold stays first, shown, until Continue
         _done(),
-        ("point", ()),
+        Problem("held-point"),
         entries=(make_hold(10), *entries(0.2, 0.5, 1.0)),
         hold_after=True,
     ),

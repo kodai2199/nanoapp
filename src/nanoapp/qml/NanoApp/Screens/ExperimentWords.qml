@@ -319,98 +319,42 @@ QtObject {
 
     // The problems of a series (`Queue.seriesPreview().problem.code`, or a refusal of `addSeries`).
     readonly property var seriesCodes: [
-        "empty", "not-a-number", "bad-range", "step-zero", "step-away", "too-many", // lint-ok: codes, not shown
-        "not-an-integer", "below-min", "above-max", "not-a-choice", "not-numeric", "unknown-parameter" // lint-ok: codes, not shown
+        "series-empty", "series-not-a-number", "bad-range", "step-zero", "step-away", "series-too-many", // lint-ok: codes, not shown
+        "series-not-an-integer", "series-below-min", "series-above-max", "series-not-a-choice", "not-numeric", // lint-ok: codes, not shown
+        "series-unknown-parameter", "series-hidden", "series-unknown-setting", "series-not-picked" // lint-ok: codes, not shown
     ]
-
-    // What is wrong with the series as typed, one sentence; `problem` {code, detail: [..]}.
-    function seriesProblem(problem, parameters) {
-        const detail = listOf(problem.detail)
-        const unit = String(detail[2] ?? "")
-        switch (problem.code) {
-        case "empty":
-            return qsTr("Type a list (0.1, 0.2, 0.5) or a range (0.1:0.5:0.1)")
-        case "not-a-number":
-            return qsTr("\u201c%1\u201d is not a number").arg(detail[0])
-        case "bad-range":
-            return qsTr("A range is three numbers, from:to:step, for example 0.1:0.5:0.1")
-        case "step-zero":
-            return qsTr("The step cannot be zero")
-        case "step-away":
-            return qsTr("The step goes away from the end of the range")
-        case "too-many":
-            return qsTr("That makes %1 runs: too many for one series").arg(detail[0])
-        case "not-an-integer":
-            return qsTr("%1 is not a whole number").arg(detail[0])
-        case "below-min":
-            return qsTr("%1 is below the lowest value, %2").arg(Format.quantity(detail[0], unit)).arg(Format.quantity(detail[1], unit))
-        case "above-max":
-            return qsTr("%1 is above the highest value, %2").arg(Format.quantity(detail[0], unit)).arg(Format.quantity(detail[1], unit))
-        case "not-a-choice":
-            return qsTr("%1 is not one of: %2").arg(Format.quantity(detail[0], unit))
-                .arg(listOf(detail[1]).map(choice => Format.quantity(choice, unit)).join(", "))
-        case "not-numeric":
-            return qsTr("%1 is not a number parameter").arg(labelOf(parameters, detail[0]))
-        case "unknown-parameter":
-            return qsTr("%1 is not a parameter of this experiment").arg(detail[0])
-        case "no-experiment":
-            return qsTr("No experiment is open")
-        case "no-bench":
-            return qsTr("The bench is not open")
-        default:
-            return problem.code === "internal" ? qsTr("Something went wrong inside NanoApp") : qsTr("Not a valid series")
-        }
-    }
 
     // The line under the values of the series dialog: the problem, or "That makes 5 runs: 0.1, 0.2, ...";
     // `preview` is what `Queue.seriesPreview` answered ({count, values, problem}).
-    function seriesText(preview, parameters) {
-        if (preview.problem !== undefined && preview.problem.code !== undefined)
-            return seriesProblem(preview.problem, parameters)
+    function seriesText(preview) {
+        if (Messages.has(preview.problem))
+            return Messages.said(preview.problem)
         const values = listOf(preview.values).join(", ")
         const more = preview.count > listOf(preview.values).length ? qsTr("%1, …").arg(values) : values
         return preview.count === 1 ? qsTr("That makes one run: %1").arg(more) : qsTr("That makes %1 runs: %2").arg(preview.count).arg(more)
     }
 
-    // refusal of a queue action, one sentence; `detail` is a list or a text.
-    function queueRefusal(action, code, detail, parameters) {
-        const list = listOf(detail)
-        if (action === "addSeries" && seriesCodes.includes(code))
-            return qsTr("Could not add the series: %1").arg(seriesProblem({ code: code, detail: list }, parameters))
-        if (action === "add" || action === "addSeries") {
-            switch (code) {
-            case "leaving":
-                return qsTr("Could not add to the queue: the project is being left")
-            case "internal":
-                return qsTr("Could not add to the queue: something went wrong inside NanoApp")
-            default:
-                return qsTr("Could not add to the queue: %1").arg(blocker({ code: code, detail: list }))
-            }
-        }
-        switch (code) {
-        case "not-found":
-            return qsTr("That entry is not in the queue any more")
-        case "no-bench":
-            return qsTr("The bench is not open")
-        case "leaving":
-            return qsTr("The project is being left: the queue cannot change")
-        case "locked":
-            return qsTr("Cannot edit while a run goes: the form is locked")
-        case "entry-lost":
-            return qsTr("The entry could not be put back into the queue and is lost")
-        case "unknown-experiment":
-            return qsTr("This experiment is not there any more")
-        case "unavailable":
-            return list[0]
-        case "internal":
-            return qsTr("Something went wrong inside NanoApp")
-        default:
-            if (action === "run")
-                return qsTr("Could not run the queue: %1").arg(blocker({ code: code, detail: list }))
-            if (action === "proceed")
-                return qsTr("Could not continue: %1").arg(blocker({ code: code, detail: list }))
-            return qsTr("Something went wrong inside NanoApp")
-        }
+    // The queue's own refusals: they stand alone, whatever was asked.
+    readonly property var queueOwn: [
+        "closed", "unknown-entry", "unknown-experiment", "entry-lost", "unavailable", "internal", "locked" // lint-ok: codes, not shown
+    ]
+
+    // The refusal of a queue action, one sentence; `problem` is what `Queue.refusedProblem` said.
+    function queueRefusal(action, problem) {
+        const said = Messages.said(problem)
+        if (action === "addSeries" && seriesCodes.includes(problem.code))
+            return qsTr("Could not add the series: %1").arg(said)
+        if (action === "add" || action === "addSeries")
+            return qsTr("Could not add to the queue: %1").arg(said)
+        if (problem.code === "leaving")
+            return qsTr("%1: the queue cannot change").arg(said)
+        if (queueOwn.includes(problem.code))
+            return said
+        if (action === "run")
+            return qsTr("Could not run the queue: %1").arg(said)
+        if (action === "proceed")
+            return qsTr("Could not continue: %1").arg(said)
+        return said
     }
 
     // "Run 2 of 5", header and status line, while the queue goes.
@@ -427,57 +371,44 @@ QtObject {
     // The tone of a hold line: red where outputs may be live or the run failed, amber where the queue
     // only waits for the user ("danger" or "warning", by the hold's code).
     function heldTone(code) {
-        return code === "not-safe" || code === "failed" ? "danger" : "warning" // lint-ok: name or a tone code, not shown
+        return code === "held-not-safe" || code === "held-failed" ? "danger" : "warning" // lint-ok: name or a tone code, not shown
     }
     // "Continue" is the main button only where going on is the sure next step; elsewhere the core decides.
     function heldContinueVariant(code) {
-        return code === "stopped" || code === "point" ? "accent" : "plain" // lint-ok: name or a variant code, not shown
+        return code === "held-stopped" || code === "held-point" ? "accent" : "plain" // lint-ok: name or a variant code, not shown
     }
 
-    // Why the queue waits for "Continue"; `held` is `Queue.held` ({code, sentence, blockers, problems,
-    // notSafe}, only what the hold has).
+    // Why the queue waits for "Continue"; `held` is `Queue.held` (the hold said and, for a check at the
+    // turn, its `blockers`, `problems` and `refusal`, each said).
     function heldText(held, parameters) {
-        switch (held.code) {
-        case "stopped":
-            return qsTr("Stopped by you")
-        case "failed":
-            return qsTr("Failed: %1").arg(held.sentence ?? "")
-        case "refused":
-            // a summary that changed is no failure to start: it stands as its own sentence
-            if (held.confirm?.code === "confirm-changed" && (held.blockers ?? []).length === 0 && Object.keys(held.problems ?? {}).length === 0)
-                return blocker(held.confirm)
-            return qsTr("Cannot start: %1").arg(heldCause(held, parameters))
-        case "not-safe":
-            return blocker({ code: "not-safe", detail: [(held.notSafe ?? []).join(", ")] }) // lint-ok: a code, not shown
-        case "point":
-            return qsTr("Held here, as you asked")
-        default:
-            return ""
-        }
+        if (held.code !== "held-refused")
+            return Messages.said(held)
+        // a summary that changed is no failure to start: it stands as its own sentence
+        if (held.refusal?.code === "confirm-changed" && (held.blockers ?? []).length === 0 && Object.keys(held.problems ?? {}).length === 0)
+            return Messages.said(held.refusal)
+        return qsTr("Cannot start: %1").arg(heldCause(held, parameters))
     }
 
-    // What stopped a queued run from starting: the blocker, else the first wrong field, else the summary
-    // (`held.confirm`, worded from its code), else the core's sentence.
+    // What stopped a queued run from starting: the blocker, else the first wrong field, else what
+    // has no field (the summary, the runner's own refusal), else the hold's own words.
     function heldCause(held, parameters) {
         const blockers = held.blockers ?? []
         if (blockers.length > 0)
-            return blocker(blockers[0])
+            return Messages.said(blockers[0])
         const names = Object.keys(held.problems ?? {})
         if (names.length > 0)
-            return qsTr("%1: %2").arg(labelOf(parameters, names[0])).arg(problem(held.problems[names[0]]))
-        if (held.refusal?.code !== undefined)
-            return blocker(held.refusal)
-        if (held.confirm?.code !== undefined)
-            return blocker(held.confirm)
-        return held.sentence ?? qsTr("Cannot start")
+            return qsTr("%1: %2").arg(labelOf(parameters, names[0])).arg(Messages.said(held.problems[names[0]]))
+        if (Messages.has(held.refusal))
+            return Messages.said(held.refusal)
+        return Messages.said(held)
     }
 
     // The lines a `confirm-changed` hold differs by, to tell it in full: "Was: <line>" and "Now: <line>" for the
     // lines only one of the two summaries has, in pairs, at most 6, then "and %n more". `held` is `Queue.held`;
     // nothing for any other hold.
     function changedLines(held) {
-        const detail = held.confirm?.detail ?? []
-        if (held.confirm?.code !== "confirm-changed" || detail.length < 2)
+        const detail = held.changed ?? []
+        if (detail.length < 2)
             return []
         const was = detail[0].filter(line => !detail[1].includes(line))
         const now = detail[1].filter(line => !detail[0].includes(line))

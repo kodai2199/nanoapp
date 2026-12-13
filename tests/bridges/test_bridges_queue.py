@@ -1,38 +1,27 @@
 """The Queue bridge: properties, adding, moving, removing, editing and clearing (M6 step 8b)."""
 
-import json
 import threading
 from typing import Any
 
 import pytest
 from nanoapp_core.errors import RunRefused
-from nanoapp.bridges.queue import Queue
 from nanoapp_core.runcontrol import Request
 
 from tests.bridges_support import settle, until
 from tests.queue_support import QueueSet, ready
+from tests.run_support import collect_refusals
 from tools.fakes.run import FORM_REF, make_entry
 from tools.fakes.run import make_offer
+from nanoapp.bridges.base import said
 from nanoapp_sdk.problem import Problem
+
+FIELD_LABEL = {"en": "vds", "it": "vds"}  # what the fake offer calls its parameter
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")
 
 
-def refusals(queue: Any) -> list[tuple[str, str, object]]:
-    seen: list[tuple[str, str, object]] = []
-    decode = isinstance(
-        queue, Queue
-    )  # the queue's detail is JSON, but under `internal`
-    queue.refused.connect(
-        lambda action, code, detail: seen.append(
-            (
-                action,
-                code,
-                json.loads(detail) if decode and code != "internal" else detail,
-            )
-        )
-    )
-    return seen
+def refusals(queue: Any) -> list[tuple[str, str, dict[str, Any]]]:
+    return collect_refusals(queue.refusedProblem)
 
 
 def dones(queue: Any) -> list[tuple[str, object]]:
@@ -148,48 +137,47 @@ def test_a_whole_value_reads_without_a_point_and_the_label_falls_back_to_the_nam
     assert item["label"] == "n"  # the offers of this fixture name no label
 
 
-def test_each_hold_reason_reads_as_a_map(queue_set: QueueSet) -> None:
+def test_each_hold_reads_as_a_said_map(queue_set: QueueSet) -> None:
     ready(queue_set)
     q = queue_set.queue
     blocker = Problem("no-limits", {"role": "drain"})
+    below = Problem("below-min", {"value": -2.0, "min": -1.0, "unit": "V"})
+    broke = Problem("error", {"detail": "RuntimeError: boom"})
     cases = [
-        (("stopped", ()), {"code": "stopped"}),
-        (("point", ()), {"code": "point"}),
-        (("failed", ("It broke.",)), {"code": "failed", "sentence": "It broke."}),
+        (Problem("held-stopped"), "held-stopped", {}),
+        (Problem("held-point"), "held-point", {}),
+        (Problem("held-failed", {"error": "It broke."}), "held-failed", {}),
         (
-            ("refused", ((blocker,), {"vds": ("below-min", (-2.0, -1.0, "V"))})),
+            Problem(
+                "held-refused",
+                {"blockers": [blocker.to_json()], "problems": {"vds": below.to_json()}},
+            ),
+            "held-refused",
             {
-                "code": "refused",
-                "blockers": [{"code": "no-limits", "detail": ["drain"]}],
-                "problems": {"vds": {"code": "below-min", "detail": [-2.0, -1.0, "V"]}},
+                "blockers": [said(blocker)],
+                "problems": {"vds": said(below)},
             },
         ),
         (
-            ("refused", ((), {"": ("error", ("RuntimeError: boom",))})),
-            {
-                "code": "refused",
-                "sentence": "RuntimeError: boom",
-                "blockers": [],
-                "problems": {},
-            },
+            Problem(
+                "held-refused",
+                {"blockers": [], "problems": {"": broke.to_json()}},
+            ),
+            "held-refused",
+            {"blockers": [], "problems": {}, "refusal": said(broke)},
         ),
         (
-            ("not-safe", ("drain", "gate")),
-            {"code": "not-safe", "notSafe": ["drain", "gate"]},
-        ),
-        (
-            ("not-safe", ((Problem("not-safe", {"role": "drain"}),), {})),
-            {
-                "code": "not-safe",
-                "blockers": [{"code": "not-safe", "detail": ["drain"]}],
-                "problems": {},
-                "notSafe": ["drain"],
-            },
+            Problem("held-not-safe", {"names": ["drain", "gate"]}),
+            "held-not-safe",
+            {},
         ),
     ]
-    for held, shown in cases:
+    for held, code, more in cases:
         queue_set.fake.show(held=held)
-        until(lambda shown=shown: q.held == shown, what=f"the hold {held[0]}")
+        until(lambda code=code: q.held.get("code") == code, what=f"the hold {code}")
+        assert q.held["words"] == said(held)["words"]
+        for name, value in more.items():
+            assert q.held[name] == value
     queue_set.fake.show(held=None)
     until(lambda: q.held == {}, what="no hold")
 
@@ -277,14 +265,14 @@ def test_add_with_no_experiment_open_is_refused(queue_set: QueueSet) -> None:
     seen = refusals(queue_set.queue)
     queue_set.queue.add()
     queue_set.queue.addSeries("vds", "1:2:1")
-    assert seen == [("add", "no-experiment", ""), ("addSeries", "no-experiment", "")]
+    assert seen == [("add", "no-experiment", {}), ("addSeries", "no-experiment", {})]
     assert queue_set.fake.called("add") == []
 
 
 def test_add_with_no_project_is_refused(queue_set: QueueSet) -> None:
     seen = refusals(queue_set.queue)
     queue_set.queue.add()
-    assert seen == [("add", "no-bench", "")]
+    assert seen == [("add", "closed", {})]
 
 
 def test_nothing_is_added_while_leaving(queue_set: QueueSet) -> None:
@@ -307,38 +295,45 @@ def test_nothing_is_added_while_leaving(queue_set: QueueSet) -> None:
 
 
 @pytest.mark.parametrize(
-    ("error", "code", "detail"),
+    ("error", "code", "facts"),
     [
         (
             RunRefused("no", (Problem("no-limits", {"role": "drain"}),)),
             "no-limits",
-            ["drain"],
+            {"role": "drain"},
         ),
         (
             RunRefused(
                 "no", (Problem("unknown-experiment", {"experiment": FORM_REF}),)
             ),
             "unknown-experiment",
-            [FORM_REF],
+            {"experiment": FORM_REF},
         ),
         (
-            RunRefused("no", problems={"vds": ("below-min", (-2.0, -1.0, "V"))}),
+            RunRefused(
+                "no",
+                problems={
+                    "vds": Problem(
+                        "below-min", {"value": -2.0, "min": -1.0, "unit": "V"}
+                    )
+                },
+            ),
             "field",
-            ["vds"],
+            {"field": "vds", "problem": "below-min", "label": FIELD_LABEL},
         ),
-        (RunRefused("The sentence."), "refused", "The sentence."),
-        (RuntimeError("boom"), "internal", "boom"),
+        (RunRefused("The sentence."), "error", {"detail": "The sentence."}),
+        (RuntimeError("boom"), "internal", {"detail": "boom"}),
     ],
 )
-def test_each_refusal_of_the_core_has_its_code_and_structured_detail(
-    queue_set: QueueSet, error: Exception, code: str, detail: object
+def test_each_refusal_of_the_core_has_its_code_and_named_facts(
+    queue_set: QueueSet, error: Exception, code: str, facts: object
 ) -> None:
     ready(queue_set)
     queue_set.fake.refuse["add"] = error
     seen = refusals(queue_set.queue)
     queue_set.queue.add()
     until(lambda: seen, what="the refusal")
-    assert seen == [("add", code, detail)]
+    assert seen == [("add", code, facts)]
     assert queue_set.queue.waiting == 0
 
 
@@ -384,9 +379,9 @@ def test_a_stale_id_is_refused_not_found_with_the_id(queue_set: QueueSet) -> Non
     queue_set.queue.remove(9)
     queue_set.queue.edit(9)
     assert seen == [
-        ("move", "not-found", 9),
-        ("remove", "not-found", 9),
-        ("edit", "not-found", 9),
+        ("move", "unknown-entry", {"entry": 9}),
+        ("remove", "unknown-entry", {"entry": 9}),
+        ("edit", "unknown-entry", {"entry": 9}),
     ]
 
 
@@ -397,7 +392,7 @@ def test_a_slot_that_fails_unexpectedly_is_refused_internal(
     queue_set.fake.refuse["remove"] = RuntimeError("boom")
     seen = refusals(queue_set.queue)
     queue_set.queue.remove(1)
-    assert seen == [("remove", "internal", "boom")]
+    assert seen == [("remove", "internal", {"detail": "boom"})]
 
 
 def test_move_remove_clear_with_no_project_are_refused(queue_set: QueueSet) -> None:
@@ -456,7 +451,7 @@ def test_edit_of_an_experiment_that_is_gone_keeps_the_entry(
     until(lambda: queue_set.queue.waiting == 1, what="the view")
     seen = refusals(queue_set.queue)
     queue_set.queue.edit(1)
-    assert seen == [("edit", "unknown-experiment", ["plug:mod:gone"])]
+    assert seen == [("edit", "unknown-experiment", {"experiment": "plug:mod:gone"})]
     assert queue_set.fake.called("take") == []
     assert queue_set.queue.waiting == 1
 
@@ -482,8 +477,8 @@ def test_a_form_that_cannot_run_is_not_added_but_a_run_going_does_not_refuse(
     queue_set.queue.add()
     queue_set.queue.addSeries("vds", "1:2:1")
     assert seen == [
-        ("add", "missing-role", ["probe", "SourceMeter"]),
-        ("addSeries", "missing-role", ["probe", "SourceMeter"]),
+        ("add", "missing-role", {"role": "probe", "kind": "SourceMeter"}),
+        ("addSeries", "missing-role", {"role": "probe", "kind": "SourceMeter"}),
     ]
     assert queue_set.fake.called("add") == []
     control.blockers = (

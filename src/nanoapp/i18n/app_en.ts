@@ -1514,6 +1514,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1: the queue cannot change</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1: %2</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1549,14 +1553,6 @@
     </message>
     <message>
         <source>No plugins folder exists yet</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>This experiment is not there any more</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Cannot start</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1712,14 +1708,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>No experiment is open</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The bench is not open</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Could not start: %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1736,67 +1724,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Something went wrong inside NanoApp</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>%1 = %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Could not %1: %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Type a list (0.1, 0.2, 0.5) or a range (0.1:0.5:0.1)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>“%1” is not a number</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>A range is three numbers, from:to:step, for example 0.1:0.5:0.1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The step cannot be zero</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The step goes away from the end of the range</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>That makes %1 runs: too many for one series</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 is not a whole number</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 is below the lowest value, %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 is above the highest value, %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 is not one of: %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 is not a number parameter</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 is not a parameter of this experiment</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Not a valid series</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1813,18 +1745,6 @@
     </message>
     <message>
         <source>Could not add the series: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Could not add to the queue: the project is being left</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The project is being left: the queue cannot change</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Held here, as you asked</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
@@ -1844,10 +1764,6 @@
     </message>
     <message>
         <source>Leave anyway closes the project without waiting; the program and the instruments may be left as they are.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Could not add to the queue: something went wrong inside NanoApp</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1908,18 +1824,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>That entry is not in the queue any more</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Cannot edit while a run goes: the form is locked</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The entry could not be put back into the queue and is lost</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Could not run the queue: %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1929,14 +1833,6 @@
     </message>
     <message>
         <source>Run %1 of %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Stopped by you</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Failed: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

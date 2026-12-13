@@ -559,10 +559,14 @@ class Run(Bridge):
         """The form as a request (what the queue adds), or None with no experiment open."""
         return self._edit.request()
 
-    def fill_form(self, request: Request) -> str:
+    def fill_form(self, request: Request) -> Problem | None:
         """Give the form a request taken back from the queue and show its experiment.
-        Answers "" when done, else the code that refused (`locked`, `not-found`)."""
+        Answers None when done, else the problem that refused (`locked`, `unknown-experiment`)."""
         return self._edit.fill(request)
+
+    def refusal(self, error: BaseException) -> dict[str, Any]:
+        """A refused start as the page says it (`said`), for a bridge that starts runs."""
+        return self._start.refusal(error)
 
     def _refuse(self, action: str, told: dict[str, Any]) -> None:
         """Say that `action` was refused, from a launch's end (`told`: the problem as `said`)."""

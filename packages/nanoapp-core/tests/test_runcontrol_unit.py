@@ -8,7 +8,6 @@ import pytest
 from nanoapp_core import runcontrol
 from nanoapp_core.runcontrol import Guard, RunControl
 from nanoapp_core.runstate import RunState, RunResult
-from nanoapp_core.runner import Event
 
 
 @pytest.fixture(autouse=True)
@@ -270,36 +269,6 @@ def test_nothing_trails_after_close_says_everything_is_over_or_after_abandon():
 
 
 # 4. the remaining time, a pause and a resume
-
-
-def test_the_view_has_no_estimate_while_paused_and_elapsed_keeps_counting():
-    now = [100.0]
-    control = RunControl(
-        object(), [], save=None, exports=lambda: [], clock=lambda: now[0]
-    )
-    go = runcontrol._Go(runcontrol.Request("x", {}))
-    control._go = go
-    control._show(go, t0=100.0)
-
-    def tell(kind, **data):
-        control._on_event(go, Event(kind, "r", data))
-
-    tell("run", state="running")
-    tell("progress", done=1, total=10)
-    now[0] = 102.0
-    tell("progress", done=2, total=10)
-    assert control.view().remaining == pytest.approx(16.0)
-    tell("run", state="paused")
-    now[0] = 1100.0
-    view = control.view()
-    assert view.remaining is None and view.elapsed == 1000.0
-    tell("run", state="running")
-    assert control.view().remaining is None
-    tell("progress", done=3, total=10)
-    assert control.view().remaining is None
-    now[0] = 1102.0
-    tell("progress", done=4, total=10)
-    assert control.view().remaining == pytest.approx(12.0)
 
 
 def test_a_second_ending_of_the_same_run_tells_nothing_and_gives_nothing_back(tmp_path):

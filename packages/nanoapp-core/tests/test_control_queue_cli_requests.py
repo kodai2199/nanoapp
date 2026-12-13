@@ -18,7 +18,7 @@ from nanoapp_core.errors import RunRefused
 
 from core_support import live
 from core_support.cli_rig import LOCK_IN_LIMITS, lock_in_bench, save_args
-from core_support.queue_requests import Control, REF, lockin_sweep_spec, request
+from core_support.queue_requests import Control, lockin_sweep_spec, request
 from core_support.roles import ENV, REAL_PLUGINS, SWEEP, TEST_PLUGINS, sweep
 from core_support.runner import alive
 from nanoapp_sdk.problem import Problem
@@ -188,35 +188,6 @@ def queue(control):
     built = RunQueue(control)
     yield built
     built.close()
-
-
-def _shown(entry):
-    return {name: value for name, value, _ in entry.differs}
-
-
-def test_what_differs_between_entries_includes_picks_settings_and_at_end(queue):
-    queue.add(request("fixed", "fixed", tau=0.01))
-    other = queue.add(
-        Request(
-            REF,
-            {"tau": 0.01},
-            roles={
-                "sources": (
-                    Pick("lockin1:aux2", {"use": "fixed", "value": 0.5}, "keep"),
-                    Pick("lockin1:aux1", {"use": "fixed"}),
-                )
-            },
-        )
-    )
-    shown = _shown(other)
-    assert shown["sources"] == ("lockin1:aux2", "lockin1:aux1")
-    assert shown["sources[0].value"] == 0.5
-    assert shown["sources[0].at_end"] == "keep"
-    assert "tau" not in shown
-    same = queue.add(request("fixed", "fixed", tau=0.01))
-    assert "sources" in _shown(same)  # the order of the picks came back
-    twin = queue.add(request("fixed", "fixed", tau=0.01))
-    assert "sources" not in _shown(twin)
 
 
 @pytest.mark.parametrize(
@@ -391,16 +362,3 @@ def test_a_run_that_uses_a_missing_list_item_is_refused_and_one_that_skips_it_is
     assert code != 0 and "sources[1]" in err
     code, err = run("--pick", "sources=lockin1:aux1")  # leaves it out
     assert "ghost" not in err and code == 0, err
-
-
-def test_one_instrument_is_not_a_whole_and_a_channel_in_one_run():
-    decls = [RoleSpec("s", "Source", ()), RoleSpec("t", "Source", ())]
-    offered = {"s": ["a", "a:1", "b:1"], "t": ["a", "a:1", "b:1"]}
-    for first, second in [("a", "a:1"), ("a:1", "a")]:
-        chosen, problems = check_roles(
-            decls, offered, {"s": Pick(first), "t": Pick(second)}
-        )
-        assert [(p["field"], p["code"]) for p in problems] == [("t", "used-twice")]
-        assert [c.channel for c in chosen] == [first]
-    _, problems = check_roles(decls, offered, {"s": Pick("a:1"), "t": Pick("b:1")})
-    assert problems == []

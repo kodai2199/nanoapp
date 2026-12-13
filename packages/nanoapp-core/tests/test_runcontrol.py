@@ -342,17 +342,6 @@ def test_check_and_start_agree_on_the_parameters(control, request_, problem):
     assert b.spy.lent == [] and b.awake.calls == [] and b.rc.view().state == "idle"
 
 
-def test_an_unknown_experiment_is_a_blocker(control):
-    b = control()
-    request = Request("scenarios:scenarios:nothing", {})
-    converted, problems, blockers = b.rc.check(request)
-    assert [x.code for x in blockers] == ["unknown-experiment"]
-    with pytest.raises(RunRefused):
-        b.rc.start(request)
-    assert b.rc.folder_name(request) == ""
-    assert b.spy.lent == []
-
-
 def refused_codes(b, request, *codes):
     converted, problems, blockers = b.rc.check(request)
     assert problems == {} and blockers

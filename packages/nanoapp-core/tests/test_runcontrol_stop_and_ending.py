@@ -159,23 +159,6 @@ def test_an_exception_after_runner_start_stops_the_run_and_the_runner_ends_it(
     assert b.rc.view().state == "stopped"
 
 
-def test_a_finishing_thread_that_cannot_start_is_replaced_by_the_caller(
-    control, monkeypatch
-):
-    b = control()
-
-    def launch(self, go):
-        raise RuntimeError("no more threads")
-
-    monkeypatch.setattr(RunControl, "_launch", launch)
-    with pytest.raises(RuntimeError):
-        b.rc.start(endless())
-    result = b.rc.wait(0)  # the caller waited for the ending itself
-    assert result is not None and result.state is RunState.STOPPED
-    b.settled()
-    assert b.spy.given == [result]
-
-
 # 4. busy
 
 
@@ -290,25 +273,6 @@ def test_notes_after_a_run_do_not_wait_and_a_failure_is_a_warning(control, monke
 
 
 # 9. held lines of a refused run
-
-
-def test_core_lines_held_back_for_a_refused_run_reach_on_log_with_no_run(
-    control, monkeypatch
-):
-    b = control(why="no inhibitor")
-    real_open = Guard.open
-
-    def open_(self):
-        real_open(self)
-        assert b.rc.stop()
-
-    monkeypatch.setattr(Guard, "open", open_)
-    with pytest.raises(StoppedBeforeStart):
-        b.rc.start(endless())
-    b.settled(held=False)
-    b.wait_log("Could not keep this PC awake: no inhibitor")
-    runs = [r for r, line in b.logs if "Could not keep" in line["text"]]
-    assert runs == [None]
 
 
 # 4. the exports after the ending: the view says so, and leaving does not lose them

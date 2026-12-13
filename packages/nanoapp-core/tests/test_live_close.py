@@ -166,7 +166,6 @@ def waits_for(predicate, what, timeout=support.WAIT):
         time.sleep(0.05)
 
 
-
 def test_close_twice_and_from_several_threads_gives_one_answer(make_rig, tmp_path):
     rig = bench_on_m1(make_rig, tmp_path)
     rig.live.walks.set("gate", "1")

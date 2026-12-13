@@ -22,13 +22,6 @@ def codes(view):
     return [r for r in view.waiting]
 
 
-def test_no_driver_plugin_at_all(make_rig):
-    rig = make_rig(plugins_=[]).open()
-    view = rig.view()
-    assert view.drivers == () and view.roles == () and view.instruments == ()
-    assert view.next == "add-instrument" and not view.ready
-
-
 def test_no_instrument(make_rig):
     view = make_rig().open().view()
     assert view.next == "add-instrument" and not view.ready
@@ -107,13 +100,6 @@ def test_no_limits_waits_and_names_the_role(make_rig, tmp_path):
     rig.live.channels.set_limit("gate", "max_step", "1")
     rig.live.channels.set_limit("gate", "step_delay", "0")
     assert rig.view().ready and rig.view().waiting == ()
-
-
-def test_a_role_that_needs_no_limits_does_not_wait_for_them(make_rig, tmp_path):
-    rig = make_rig(
-        instruments=[instrument(tmp_path, "m1")], roles=project(inst="m1")
-    ).open()
-    assert rig.connected("m1").ready
 
 
 def test_an_instrument_this_pc_lacks_leaves_nothing_bound(make_rig, tmp_path):

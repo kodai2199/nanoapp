@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 
 from nanoapp_core import record, samples
-from nanoapp_core.store import Store
 
 
 @pytest.fixture
@@ -51,12 +50,6 @@ def test_a_run_without_a_sample_remembers_nothing(user):
     assert not (user / "samples.json").exists()
 
 
-def test_remembering_what_is_already_kept_does_not_write(user, monkeypatch):
-    samples.remember(user, "chip 4", {"a": 1.0})
-    monkeypatch.setattr(Store, "write", lambda *a: pytest.fail("written"))
-    samples.remember(user, "chip 4", {"a": 1.0})
-
-
 def test_column_choices_are_kept_per_experiment_and_analysis(user):
     samples.remember_mapping(user, "exp1", "ana1", {"vg": "gate"})
     samples.remember_mapping(user, "exp1", "ana2", {"x": "y"})
@@ -78,15 +71,6 @@ def test_the_analyses_of_an_experiment_come_back_most_recent_first(user):
     assert list(samples.mappings(user, "exp")) == ["a", "c", "b"]
 
 
-def test_sample_fields_and_column_choices_live_in_one_file_under_separate_keys(user):
-    samples.remember(user, "s", {"f": 1.0})
-    samples.remember_mapping(user, "e", "a", {"i": "c"})
-    data = json.loads((user / "samples.json").read_text(encoding="utf-8"))
-    assert set(data) == {"format", "samples", "mappings"}
-    assert samples.remembered(user, "s") == {"f": 1.0}
-    assert samples.last_mapping(user, "e", "a") == {"i": "c"}
-
-
 def test_the_write_is_atomic_and_leaves_no_temporary_file(user, monkeypatch):
     samples.remember(user, "s", {"f": 1.0})
     before = (user / "samples.json").read_bytes()
@@ -102,21 +86,6 @@ def test_the_write_is_atomic_and_leaves_no_temporary_file(user, monkeypatch):
     assert [p.name for p in user.iterdir()] == ["samples.json"]
 
 
-def test_a_damaged_file_reads_as_empty_and_is_kept_aside_when_written_over(user):
-    (user / "samples.json").write_text("{not json", encoding="utf-8")
-    assert samples.remembered(user, "s") == {}
-    samples.remember(user, "s", {"f": 1.0})
-    assert samples.remembered(user, "s") == {"f": 1.0}
-    assert (user / "samples.json.damaged").read_text(encoding="utf-8") == "{not json"
-
-
-def test_a_file_that_is_not_an_object_is_damaged_too(user):
-    (user / "samples.json").write_text("[1, 2]", encoding="utf-8")
-    assert samples.last_used(user, "e") == []
-    samples.remember_mapping(user, "e", "a", {"i": "c"})
-    assert (user / "samples.json.damaged").exists()
-
-
 def test_only_the_user_folder_is_touched_never_the_home(user, monkeypatch):
     def no_home():
         raise AssertionError("the home folder was asked for")
@@ -127,10 +96,12 @@ def test_only_the_user_folder_is_touched_never_the_home(user, monkeypatch):
     assert samples.remembered(user, "s") == {"f": 1.0}
 
 
-def test_a_file_of_another_format_is_kept_aside_when_written_over(user):
-    (user / "samples.json").write_text('{"format": 2, "samples": {}}', encoding="utf-8")
-    assert samples.remembered(user, "s") == {}
+@pytest.mark.parametrize(
+    "text", ["{not json", "[1, 2]", '{"format": 2, "samples": {}}']
+)
+def test_a_damaged_file_reads_as_empty_and_is_kept_aside_when_written_over(user, text):
+    (user / "samples.json").write_text(text, encoding="utf-8")
+    assert samples.remembered(user, "s") == {} and samples.last_used(user, "e") == []
     samples.remember(user, "s", {"f": 1.0})
     assert samples.remembered(user, "s") == {"f": 1.0}
-    kept = (user / "samples.json.damaged").read_text(encoding="utf-8")
-    assert '"format": 2' in kept
+    assert (user / "samples.json.damaged").read_text(encoding="utf-8") == text

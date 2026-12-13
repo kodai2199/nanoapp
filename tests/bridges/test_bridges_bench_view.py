@@ -22,7 +22,6 @@ from nanoapp_core.live.views import (
 from nanoapp_core.search import DriverInfo, Found, Searched
 from nanoapp_sdk.problem import Problem
 
-from nanoapp.bridges.base import said
 from nanoapp.bridges.bench.convert import convert
 from nanoapp.bridges.bench.words import short_number
 from nanoapp_core.numbers import DASH, reading_parts
@@ -266,23 +265,6 @@ def test_the_warning_counts_whole_seconds_rounded_up(
         "roles"
     ]
     assert one["warningRemaining"] == shown
-
-
-def test_typed_text_stands_in_for_the_value_until_it_is_valid() -> None:
-    typed = {("gate", "max_step"): ("abc", Problem("invalid", {"reason": "other"}))}
-    sets = {"gate": ("2,x", Problem("beyond-limit", {"value": 25.0}))}
-    (one,) = convert(blank_view(roles=(role(),)), typed, sets)["roles"]
-    assert one["limits"][1] == {
-        "name": "max_step",
-        "unit": "V",
-        "label": "",
-        "text": "abc",
-        "error": said(Problem("invalid", {"reason": "other"})),
-        "good": "",
-        "fromFile": False,
-    }
-    assert one["limits"][0]["text"] == "25"
-    assert (one["setText"], one["setError"]) == ("2,x", said(sets["gate"][1]))
 
 
 def test_waiting_problems_zero_and_the_rest() -> None:

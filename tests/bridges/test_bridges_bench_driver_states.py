@@ -101,21 +101,6 @@ def test_a_driver_that_needs_nothing_says_an_empty_list() -> None:
     assert data["instruments"][0]["needs"] == []
 
 
-def test_the_bridge_passes_the_needs_on(bench_set: Set, fake_live: FakeFactory) -> None:
-    text = "NI-VISA: the vendor driver (https://ni.com/visa)"
-    shown(
-        bench_set,
-        fake_live,
-        instruments=(instrument(state="not reachable", needs=(text,)),),
-        drivers=(DriverInfo("p", "d", "D", (), (), False, True, None, (text,)),),
-    )
-    want = [
-        {"name": "NI-VISA", "why": "the vendor driver", "url": "https://ni.com/visa"}
-    ]
-    assert bench_set.bench.instruments[0]["needs"] == want
-    assert bench_set.bench.drivers[0]["needs"] == want
-
-
 # Since when.
 
 

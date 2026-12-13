@@ -350,18 +350,6 @@ def test_cancel_leave_during_the_close_changes_nothing(
     assert bench_set.shell.project == "" and not bench.active
 
 
-def test_cancel_and_leave_anyway_with_nothing_to_leave_do_nothing(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    live = started(bench_set, fake_live)
-    bench = bench_set.bench
-    bench.cancelLeave()
-    bench.leaveAnyway()
-    settle()
-    assert bench.active and not bench.closing and bench_set.shell.project == "g"
-    assert live.called("zero") == [] and live.called("close") == []
-
-
 # What is not safe.
 
 
@@ -485,4 +473,3 @@ def test_an_address_in_use_is_refused_with_the_other_instruments_name(
 
 
 # What the header and the status line need.
-

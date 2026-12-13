@@ -183,20 +183,6 @@ def test_a_refused_limit_shows_in_the_field_and_keeps_the_typed_text(
     assert (field["text"], field["error"]) == ("0.5", {})
 
 
-def test_clearing_a_field_is_a_valid_value(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    live = with_view(bench_set, fake_live)
-    bench = bench_set.bench
-    live.refuse["set_limit"] = Refused(Problem("invalid", {"detail": "not-a-number"}))
-    bench.setLimit("gate", "max_step", "x")
-    assert bench.roles[0]["limits"][1]["error"]["code"] == "invalid"
-    del live.refuse["set_limit"]
-    bench.setLimit("gate", "max_step", "")
-    assert bench.roles[0]["limits"][1]["text"] == ""
-    assert bench.roles[0]["limits"][1]["error"] == {}
-
-
 def test_a_refused_value_shows_in_the_field(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:

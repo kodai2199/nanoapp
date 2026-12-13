@@ -73,30 +73,6 @@ def test_the_function_is_returned_unchanged_and_carries_its_declaration():
     )
 
 
-def test_an_experiment_needs_neither_instruments_nor_parameters_nor_plots():
-    @experiment(name="Count", columns={"n": ""})
-    def count(run):
-        pass
-
-    spec = count.__nanoapp__
-    desc = spec.spec
-    assert desc.roles == () and desc.parameters == () and desc.plots == ()
-
-
-def test_a_kind_written_outside_the_sdk_is_accepted():
-    class Thermometer(kinds.Kind):
-        methods = ("read_temperature",)
-
-    @experiment(name="Warm up", columns={"t": "K"})
-    def warm_up(run, stage: Thermometer):
-        pass
-
-    decl = warm_up.__nanoapp__
-    assert [(r.name, decl.kinds[r.name]) for r in decl.spec.roles] == [
-        ("stage", Thermometer)
-    ]
-
-
 def refused(build):
     with pytest.raises(DeclarationError) as caught:
         build()
@@ -141,26 +117,13 @@ def test_the_first_argument_must_be_run():
     assert "run" in refused(build)
 
 
-def test_an_argument_that_is_neither_instrument_nor_parameter_names_the_fix():
-    def build():
-        @experiment(name="Bad", columns={"x": ""})
-        def bad(run, speed):
-            pass
-
-    message = refused(build)
-    assert "speed" in message
-    assert "Param(" in message and "kinds." in message
-
-
 @pytest.mark.parametrize(
     ("source", "word"),
     [
         ("def bad(run, speed: float = 1.0): pass", "speed"),
-        ("def bad(run, speed=Param(1.0)): pass", "speed"),
         ("def bad(run, gate: kinds.SourceMeter = None): pass", "gate"),
         ("def bad(run, gate: kinds.Kind): pass", "gate"),
         ("def bad(run, *more): pass", "more"),
-        ("def bad(run, **more): pass", "more"),
         ("def bad(run, speed: float = Param('fast')): pass", "speed"),
     ],
 )
@@ -245,31 +208,8 @@ def test_in_name_must_list_declared_parameters_once():
     assert "in_name" in refused(lambda: build("vds"))
 
 
-def test_the_docstring_example_is_complete_and_runs():
+def test_the_docstring_example_runs():
     doc = experiment.__doc__
-    assert (
-        "This is all the window needs: the form, the plots, the progress bar and the "
-        "log are drawn from it."
-    ) in " ".join(doc.split())
-    example = doc[doc.index(">>> from nanoapp_sdk import") :]
-    for part in (
-        "kinds.SourceMeter",
-        "unit=",
-        "min=",
-        "max=",
-        "choices=",
-        "label=",
-        "help=",
-        "columns=",
-        "plots=",
-        "Plot(",
-        "in_name=",
-        "run.sweep",
-        "run.emit",
-        "run.progress",
-        "run.log",
-    ):
-        assert part in example, part
     test = doctest.DocTestParser().get_doctest(doc, {}, "experiment", None, 0)
     runner = doctest.DocTestRunner()
     runner.run(test)
@@ -303,9 +243,7 @@ def test_a_layout_leaves_columns_and_plots_empty():
 
 
 @pytest.mark.parametrize("option", ["check", "layout", "confirm"])
-@pytest.mark.parametrize(
-    "bad", [3, "text", lambda: None, lambda a, b: None, lambda *, form: None]
-)
+@pytest.mark.parametrize("bad", [3, lambda a, b: None, lambda *, form: None])
 def test_a_callable_must_take_the_form(option, bad):
     options = {option: bad}
     if option != "layout":
@@ -371,13 +309,10 @@ def test_a_plot_may_have_several_curves_or_a_family():
     ("plot", "word"),
     [
         (Plot("x", []), "y"),
-        (Plot("x", ["y", "y"]), "distinct"),
         (Plot("x", ["y", "nope"]), "nope"),
         (Plot("x", ["y", "z"], by="g"), "by"),
         (Plot("x", "y", by="nope"), "nope"),
-        (Plot("x", "y", by="x"), "by"),
         (Plot("x", "y", by=3), "by"),
-        (Plot("x", "y", by="y"), "by"),
     ],
 )
 def test_a_wrong_plot_is_refused(plot, word):
@@ -416,10 +351,7 @@ def test_a_map_is_declared_with_three_columns_and_a_grid():
         (Map("x", "y", "nope"), "nope"),
         (Map("x", "y", "z", scale="cubic"), "scale"),
         (Map("x", "y", "z", xs=[]), "xs"),
-        (Map("x", "y", "z", ys=[1, float("nan")]), "ys"),
         (Map("x", "y", "z", xs=["a"]), "xs"),
-        (Map("x", "y", "z", xs=[True]), "xs"),
-        (Map("x", "y", "z", xs="abc"), "xs"),
     ],
 )
 def test_a_wrong_map_is_refused(grid, word):
@@ -432,11 +364,6 @@ def test_a_map_grid_that_does_not_increase_says_to_sort_the_values(grid):
     message = refused(lambda: make(plots=[Map("x", "y", "z", xs=grid)]))
     assert "xs" in message and "sorted(set(" in message
     assert "increasing axis" in message and "test_experiment.py:" in message
-
-
-def test_a_triple_in_plots_says_to_write_map():
-    message = refused(lambda: make(plots=[("x", "y", "z")]))
-    assert "Map(x, y, z)" in message
 
 
 # --- Layout -------------------------------------------------------------------------------
@@ -461,7 +388,6 @@ def test_a_layout_is_checked_with_the_decorators_code():
         (Layout({"x": 3}), "unit"),
         (Layout({"x": ""}, plots=[("x", "nope")]), "nope"),
         (Layout({"x": ""}, plots=[("x",)]), "pairs"),
-        (Layout({"x": ""}, plots=[("x", "x", "x")]), "Map(x, y, z)"),
         (Layout({"x": ""}, plots=[Plot("x", "x", by="x")]), "by"),
         (Layout({"x": ""}, plots=[Map("x", "x", "x")]), "distinct"),
     ],

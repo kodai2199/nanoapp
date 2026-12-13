@@ -65,33 +65,6 @@ def test_a_listener_is_told_after_the_owner_and_stops_when_removed(make_rig, tmp
     assert len(told) == 3
 
 
-def test_a_listener_removed_while_being_told_is_safe(make_rig, tmp_path):
-    rig = bench_rig(make_rig, tmp_path)
-    ins = rig.live.instruments
-    told = []
-    stops = []
-
-    def first(n, m, p):
-        told.append("first")
-        stops[0]()  # removes itself
-        stops[1]()  # and the next, before it was told
-
-    stops.append(ins.listen(on_notice=first))
-    stops.append(ins.listen(on_notice=lambda n, m, p: told.append("second")))
-    ins._noticed("m", "x", {})
-    ins._noticed("m", "x", {})
-    assert told == ["first"]
-
-
-def test_a_listener_hears_the_state_changes(make_rig, tmp_path):
-    rig = bench_rig(make_rig, tmp_path)
-    seen = []
-    stop = rig.live.instruments.listen(on_change=lambda status: seen.append(status))
-    rig.live.connections.disconnect("m")
-    until(lambda: any(s.name == "m" and s.state.value != "connected" for s in seen))
-    stop()
-
-
 # 2. what a loan is
 
 

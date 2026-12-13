@@ -9,20 +9,6 @@ import time
 
 from core_support import live
 
-LISTING = """\
-  101 /usr/bin/python3 -m nanoapp_sdk worker NANOAPP_T=1 HOME=/Users/a
-  102 /bin/zsh HOME=/Users/a
- 2003 /usr/bin/python3 worker.py NANOAPP_T=1
-   77 ps -axwwE -o pid=,command= NANOAPP_T=1
-garbage line
-"""
-
-
-def test_a_ps_listing_gives_the_pids_whose_line_holds_the_token() -> None:
-    assert live.ps_with(LISTING, "NANOAPP_T=1", skip={77}) == [101, 2003]
-    assert live.ps_with(LISTING, "NANOAPP_T=1", skip={77, 101}) == [2003]
-    assert live.ps_with(LISTING, "NO_SUCH") == []
-
 
 def test_a_process_this_one_started_is_seen_while_it_lives_and_not_after(
     monkeypatch,

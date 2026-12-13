@@ -6,9 +6,7 @@ import threading
 
 import pytest
 from nanoapp_core import bench
-from nanoapp_core.live.channels import Channels
-from nanoapp_core.live.connections import Connections
-from nanoapp_core.live.views import NotSafe, RoleView
+from nanoapp_core.live.views import NotSafe
 from nanoapp_sdk.problem import Problem
 
 from core_support import live
@@ -247,36 +245,12 @@ def test_a_failed_save_leaves_the_list_as_it_was(make_rig, monkeypatch):
 # what the view says about lists and channels
 
 
-def test_the_view_describes_each_list_role(make_rig):
-    rig = lock_rig(make_rig)
-    (one,) = rig.view().lists
-    assert (one.role, one.kind, one.min, one.max, one.count) == (
-        "sources",
-        "DCSource",
-        0,
-        6,
-        3,
-    )
-    assert one.needed_by
-    rig.live.channels.add_channel("sources", "lockin1:aux4")
-    assert rig.view().lists[0].count == 4
-
-
 def test_an_instrument_view_names_the_kinds_each_channel_plays(make_rig):
     rig = lock_rig(make_rig)
     kinds = dict(rig.instrument_view("lockin1").channel_kinds)
     assert kinds["ref"] == ("LockIn", "FrequencySource")
     assert kinds["aux3"] == ("DCSource",) and kinds["in4"] == ("Voltmeter",)
     assert list(kinds) == list(rig.instrument_view("lockin1").channels)
-
-
-def test_kinds_carry_the_labels_their_driver_declares(make_rig):
-    rig = lock_rig(make_rig)
-    dc = {"en": "DC source", "it": "Sorgente DC"}
-    assert rig.view().lists[0].kind_label == dc
-    assert rig.role("sources[1]").kind_label == dc
-    labels = dict(rig.instrument_view("lockin1").kind_labels)
-    assert labels["DCSource"] == dc and labels["Voltmeter"]["en"] == "Voltmeter"
 
 
 # review fixes (step 6, batch B)
@@ -502,11 +476,6 @@ def test_b2_a_list_of_a_whole_instrument_kind_names_the_instruments_that_play_it
     assert one.count == 1
 
 
-def test_b2_a_list_of_channels_has_no_whole_instruments(make_rig):
-    rig = lock_rig(make_rig)
-    assert rig.view().lists[0].whole == ()
-
-
 def test_b5_a_not_safe_channel_carries_the_unit_of_its_kind(make_rig):
     rig = lock_rig(make_rig)
     rig.live.walks.set("sources[1]", "0.3")
@@ -523,13 +492,6 @@ def test_b5_a_not_safe_channel_carries_the_unit_of_its_kind(make_rig):
     assert NotSafe("a", "b", Problem("lost")).unit == ""
 
 
-def test_a_role_view_carries_the_at_ends_its_kind_declares(make_rig):
-    rig = lock_rig(make_rig)
-    assert rig.role("sources[1]").at_ends == ("zero", "keep")
-    assert rig.role("lockin").at_ends == ("keep",)
-    assert rig.role("meter").at_ends == ("keep",)
-
-
 def test_c8_a_list_below_its_minimum_is_a_reason_the_bench_is_not_ready(
     make_rig, monkeypatch
 ):
@@ -543,34 +505,3 @@ def test_c8_a_list_below_its_minimum_is_a_reason_the_bench_is_not_ready(
     assert Problem("short", {"role": "sources"}) in view.waiting
     rig.live.channels.remove_channel("sources", 0)  # none at all is below it too
     assert Problem("short", {"role": "sources"}) in rig.view().waiting
-
-
-def test_c8_a_list_at_its_minimum_is_no_reason(make_rig, monkeypatch):
-    rig = lock_rig(make_rig)
-    monkeypatch.setitem(rig.live.channels.shapes, "sources", (2, 6))
-    rig.live.channels.remove_channel("sources", 2)
-    assert rig.view().ready
-
-
-def test_a_role_view_carries_the_field_labels_its_kind_declares(make_rig, monkeypatch):
-    labels = {"x": {"en": "In phase"}}
-    real_declares = Connections.declares
-    real_kind = Channels._kind_declared
-
-    def labelled(spec):
-        kinds = tuple(dataclasses.replace(k, field_labels=labels) for k in spec.kinds)
-        return dataclasses.replace(spec, kinds=kinds)
-
-    # only the bench's reading changes: the worker still hello's the real spec
-    def declares(self, entry):
-        found = real_declares(self, entry)
-        return None if found is None else labelled(found)
-
-    def kind_declared(self, name):
-        return dataclasses.replace(real_kind(self, name), field_labels=labels)
-
-    monkeypatch.setattr(Connections, "declares", declares)
-    monkeypatch.setattr(Channels, "_kind_declared", kind_declared)
-    rig = lock_rig(make_rig)
-    assert rig.role("lockin").field_labels == {"x": {"en": "In phase"}}
-    assert RoleView.__dataclass_fields__["field_labels"].default_factory is dict

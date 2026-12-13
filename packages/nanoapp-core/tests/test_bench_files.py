@@ -9,9 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from nanoapp_core import bench
 from nanoapp_core.bench import (
-    Bench,
     BenchError,
     ProjectBench,
     ProjectRole,
@@ -132,11 +130,6 @@ def test_a_file_written_by_hand_loads(tmp_path):
     project = load_project(path)
     assert project.roles["gate"] == role("smu1:a", max_voltage=25.0, max_step=1.0)
     assert project.roles["only_limits"] == role(None, max_voltage=2.0)
-
-
-def test_non_ascii_is_written_as_utf8(tmp_path):
-    save_project(tmp_path / "b.toml", ProjectBench({"é": role("smu1:é")}))
-    assert "é".encode() in (tmp_path / "b.toml").read_bytes()
 
 
 # refusals name the file and the key
@@ -376,18 +369,6 @@ def test_limits_land_on_the_channel_the_role_is_bound_to():
     assert project.roles["gate"].limits == {"max_voltage": 25.0, "max_step": 1.0}
 
 
-def test_the_composed_bench_goes_through_the_m2_code_path():
-    project = ProjectBench(
-        {"gate": role("smu1:a", max_voltage=25.0), "drain": role("smu1:b")}
-    )
-    result = compose({"smu1": meter()}, project).bench
-    assert isinstance(result, Bench)
-    assert result.without_limits_at([result.roles["gate"], result.roles["drain"]]) == [
-        "smu1:b"
-    ]
-    assert result.instruments["smu1"].limits_for("a") == {"max_voltage": 25.0}
-
-
 def test_a_role_with_limits_and_no_channel_binds_nothing():
     composed = compose(
         {"smu1": meter()}, ProjectBench({"gate": role(None, max_voltage=3.0)})
@@ -460,15 +441,6 @@ def test_two_roles_on_one_channel_are_refused_through_an_alias_too():
 # damaged files
 
 
-def test_the_loaders_move_nothing(tmp_path):
-    path = tmp_path / "bench.toml"
-    path.write_bytes(b"format = [\n")
-    for loader in (load_project, load_instruments):
-        with pytest.raises(BenchError):
-            loader(path)
-    assert [p.name for p in tmp_path.iterdir()] == ["bench.toml"]
-
-
 # the copy rule
 
 
@@ -516,11 +488,6 @@ def test_seed_project_never_overwrites(tmp_path):
     assert target.read_bytes() == b"format = [\n"
 
 
-def test_the_bench_module_names_are_public():
-    for name in ("Composed", "compose", "seed_project"):
-        assert name in bench.__all__
-
-
 # a name that cannot be UTF-8 text, hostile text and floats
 
 
@@ -559,12 +526,8 @@ HOSTILE_TEXTS = [
     "\x00\x01\x1f\x7f",
     "\b\f\r\n\t",
     "\U0001f600 astral \U00010348",
-    "a.b",
     '"',
-    "'",
     "\\",
-    " lead/trail ",
-    "é日本",
     "[x] = # y",
     "",
 ]

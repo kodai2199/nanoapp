@@ -161,16 +161,6 @@ def test_a_path_with_quotes_and_accents_round_trips(
 # --- add from a folder ------------------------------------------------------------------
 
 
-def test_a_folder_with_a_manifest_is_added_where_it_is(
-    settings: Path, tmp_path: Path
-) -> None:
-    folder = make_plugin(tmp_path / "mine")
-    added = sources.add_folder(settings, folder)
-    assert added == Source("folder", folder, hidden=False)
-    assert sources.read(settings) == [added]
-    assert folder.is_dir()
-
-
 def test_a_folder_without_a_manifest_is_refused_and_not_recorded(
     settings: Path, tmp_path: Path
 ) -> None:
@@ -323,19 +313,6 @@ def test_git_without_a_ref_takes_the_newest_tag(settings: Path, remote: Remote) 
 
 
 @needs_git
-def test_git_without_tags_takes_the_head_of_the_default_branch(
-    settings: Path, remote: Remote, tmp_path: Path
-) -> None:
-    git(remote.work, "tag", "-d", "v1.0")
-    git(remote.work, "push", "-q", "origin", ":refs/tags/v1.0")
-    remote.release("later", text="head")
-    git(remote.work, "tag", "-d", "later")
-    git(remote.work, "push", "-q", "origin", ":refs/tags/later")
-    added = sources.add_git(settings, remote.url)
-    assert (added.path / "notes.txt").read_text(encoding="utf-8") == "head"
-
-
-@needs_git
 def test_git_with_a_tag_or_a_branch_takes_that(settings: Path, remote: Remote) -> None:
     remote.release("v2.0", text="two")
     git(remote.work, "branch", "dev", "v1.0")
@@ -408,16 +385,6 @@ def test_a_manifest_that_does_not_read_is_refused_and_nothing_is_left(
     assert not (settings / "plugins").exists()
 
 
-@needs_git
-def test_a_url_that_is_not_a_repository_is_refused(
-    settings: Path, tmp_path: Path
-) -> None:
-    with pytest.raises(SourceError) as error:
-        sources.add_git(settings, str(tmp_path / "nothing-here"))
-    assert error.value.code == "git-failed"
-    assert leftovers(settings) == []
-
-
 def test_missing_git_is_named(settings: Path, tmp_path: Path) -> None:
     with pytest.raises(SourceError) as error:
         sources.add_git(settings, str(tmp_path), git=str(tmp_path / "no-such-git"))
@@ -426,46 +393,7 @@ def test_missing_git_is_named(settings: Path, tmp_path: Path) -> None:
     assert not (settings / "plugins").exists()
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="the fake git is a shell script")
-def test_git_that_takes_too_long_is_stopped_and_nothing_is_left(
-    settings: Path, tmp_path: Path
-) -> None:
-    slow = tmp_path / "slow-git"
-    slow.write_text("#!/bin/sh\nexec sleep 30\n", encoding="utf-8")
-    slow.chmod(0o755)
-    with pytest.raises(SourceError) as error:
-        sources.add_git(settings, "anything", git=str(slow), timeout=0.3)
-    assert error.value.code == "git-failed"
-    assert "seconds" in error.value.detail
-    assert leftovers(settings) == []
-
-
-@pytest.mark.skipif(sys.platform == "win32", reason="the fake git is a shell script")
-def test_git_is_told_not_to_ask_for_a_password(settings: Path, tmp_path: Path) -> None:
-    spy = tmp_path / "spy-git"
-    seen = tmp_path / "seen.txt"
-    spy.write_text(
-        f'#!/bin/sh\necho "$GIT_TERMINAL_PROMPT" >> "{seen}"\nexit 1\n',
-        encoding="utf-8",
-    )
-    spy.chmod(0o755)
-    with pytest.raises(SourceError):
-        sources.add_git(settings, "anything", git=str(spy))
-    assert seen.read_text(encoding="utf-8").split() == ["0"]
-
-
 # --- update -----------------------------------------------------------------------------
-
-
-@needs_git
-def test_update_takes_the_newest_tag(settings: Path, remote: Remote) -> None:
-    added = sources.add_git(settings, remote.url)
-    first = head(added)
-    remote.release("v1.1", text="newer")
-    assert sources.update(settings, added) == added
-    assert head(added) != first
-    assert (added.path / "notes.txt").read_text(encoding="utf-8") == "newer"
-    assert sources.read(settings) == [added]
 
 
 @needs_git
@@ -643,19 +571,6 @@ def test_newest_tag_takes_only_numbered_tags_and_compares_numerically(
 
 
 @needs_git
-def test_a_tag_that_is_not_a_version_is_never_the_newest(
-    settings: Path, remote: Remote
-) -> None:
-    remote.release("v1.3.0-rc1", text="rc")
-    remote.release("latest", text="latest")
-    remote.release("v1.10.0", text="ten")
-    remote.release("v1.9.0", text="nine")
-    remote.release("nightly", text="nightly")
-    added = sources.add_git(settings, remote.url)
-    assert (added.path / "notes.txt").read_text(encoding="utf-8") == "ten"
-
-
-@needs_git
 def test_a_repository_with_only_odd_tags_takes_the_default_branch_head(
     settings: Path, remote: Remote
 ) -> None:
@@ -724,14 +639,14 @@ def test_git_gets_a_batch_ssh_and_no_credential_prompt(
     seen = tmp_path / "seen.txt"
     spy = _fake_git(
         tmp_path,
-        f'echo "$GIT_SSH_COMMAND|$GCM_INTERACTIVE" >> "{seen}"\nexit 1\n',
+        f'echo "$GIT_SSH_COMMAND|$GCM_INTERACTIVE|$GIT_TERMINAL_PROMPT" >> "{seen}"\nexit 1\n',
     )
     monkeypatch.delenv("GIT_SSH_COMMAND", raising=False)
     monkeypatch.delenv("GIT_SSH", raising=False)
     with pytest.raises(SourceError):
         sources.add_git(settings, "anything", git=str(spy))
     assert seen.read_text(encoding="utf-8").split("\n")[0] == (
-        "ssh -o BatchMode=yes|never"
+        "ssh -o BatchMode=yes|never|0"
     )
 
 

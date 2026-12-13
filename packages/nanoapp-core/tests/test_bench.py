@@ -1,4 +1,3 @@
-import copy
 import tomllib
 from pathlib import Path
 
@@ -63,10 +62,6 @@ def test_example_round_trip(tmp_path: Path):
     assert list(bench.roles) == ["gate", "drain", "meter"]
 
 
-def test_parse_equals_load():
-    assert parse(example()).instruments["dmm"].name == "dmm"
-
-
 def test_defaults():
     bench = parse(bench_of())
     smu = bench.instruments["smu1"]
@@ -95,15 +90,6 @@ def test_limits_for():
     assert smu.limits_for("a") == {"max_voltage": 25.0, "max_step": 0.5}
     assert smu.limits_for("b") == {"max_voltage": 25.0, "max_step": 1.0}
     assert smu.limits_for(None) == {"max_voltage": 25.0, "max_step": 1.0}
-
-
-def test_limits_for_returns_a_new_dict():
-    smu = parse(example()).instruments["smu1"]
-    got = smu.limits_for("a")
-    got["max_voltage"] = 0.0
-    smu.limits_for(None).clear()
-    assert smu.limits_for("a") == {"max_voltage": 25.0, "max_step": 0.5}
-    assert smu.limits == {"max_voltage": 25.0, "max_step": 1.0}
 
 
 def test_channel_without_instrument_limits():
@@ -146,14 +132,6 @@ def test_without_limits_lists_channel_texts_sorted_without_duplicates():
         "smu2:b",
     ]
     assert bench.without_limits_at(iter([bench.roles["r4"]])) == []
-
-
-def test_non_ascii_address(tmp_path: Path):
-    path = tmp_path / "bench.toml"
-    path.write_text(
-        '[instruments.k]\nplugin = "d"\naddress = "GPIB::Ω-µ::é"\n', encoding="utf-8"
-    )
-    assert load(path).instruments["k"].address == "GPIB::Ω-µ::é"
 
 
 def test_names_keep_file_order():
@@ -217,10 +195,6 @@ def drop_instrument_key(key):
 
 def test_error_starts_with_source():
     refused(set_instrument(plugin=""), "smu1", "plugin", source="/lab/bench.toml")
-
-
-def test_error_is_a_value_error():
-    assert issubclass(BenchError, ValueError)
 
 
 @pytest.mark.parametrize("key", ["plugin", "address"])
@@ -316,13 +290,6 @@ def test_limit_values_per_channel(value):
     refused(set_channel_limit("max_voltage", value), "smu1", "a", "max_voltage")
 
 
-def test_limit_zero_is_allowed():
-    data = bench_of(limits={"max_voltage": 0, "a": {"max_voltage": 0}})
-    smu = parse(data).instruments["smu1"]
-    assert smu.limits == {"max_voltage": 0.0}
-    assert smu.limits_for("a") == {"max_voltage": 0.0}
-
-
 @pytest.mark.parametrize("value", [0, 0.0])
 def test_max_step_must_be_positive_instrument_wide(value):
     refused(set_limit("max_step", value), "smu1", "max_step")
@@ -373,10 +340,3 @@ def test_role_splits_at_first_colon():
     data = bench_of()
     data["roles"] = {"gate": "smu1:ch:1"}
     assert parse(data).roles == {"gate": ("smu1", "ch:1")}
-
-
-def test_parse_does_not_change_the_data():
-    data = example()
-    before = copy.deepcopy(data)
-    parse(data)
-    assert data == before

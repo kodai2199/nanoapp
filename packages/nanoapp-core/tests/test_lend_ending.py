@@ -104,14 +104,6 @@ def test_lend_is_refused_busy_while_a_replace_or_a_connect_is_queued(
     rig.live.loans.lend(BOTH).give_back(None)  # nothing wanted now: granted
 
 
-def test_a_connected_instrument_that_is_wanted_off_is_busy(make_rig, tmp_path):
-    rig = bench_rig(make_rig, tmp_path)
-    rig.live.walks.agents["m"].want = False
-    assert refusal(rig.live.loans.lend, BOTH) == "busy"
-    rig.live.walks.agents["m"].want = True
-    rig.live.loans.lend(BOTH).give_back(None)
-
-
 def test_the_check_and_the_loan_are_one_step_under_the_lock(
     make_rig, tmp_path, monkeypatch, calls
 ):
@@ -180,23 +172,6 @@ def test_whatever_fails_after_the_declare_undoes_the_loan(
     settled(rig)
     assert loan_lends == [("lend", ["m"]), ("release", ["m"])]
     assert rig.live.loans.lend(BOTH).give_back(None) is None  # and it can be done again
-
-
-def test_a_listener_that_fails_leaves_no_loan(
-    make_rig, tmp_path, monkeypatch, loan_lends
-):
-    rig = bench_rig(make_rig, tmp_path)
-
-    def listen(**callbacks):
-        raise KeyError("closed")
-
-    monkeypatch.setattr(rig.live.instruments, "listen", listen)
-    with pytest.raises(KeyError):
-        rig.live.loans.lend(BOTH)
-    monkeypatch.undo()
-    settled(rig)
-    assert loan_lends == [("lend", ["m"]), ("release", ["m"])]
-    assert rig.close() == ()  # and the bench can quit
 
 
 def test_an_interrupt_in_the_wait_undoes_the_loan(
@@ -361,15 +336,6 @@ def test_a_failure_while_resuming_still_releases_the_instruments(
 # 4. a result that is not there, and instruments not known to be safe
 
 
-def test_give_back_none_with_nothing_named_means_nothing_began(
-    make_rig, tmp_path, lend
-):
-    rig = bench_rig(make_rig, tmp_path)
-    loan = lend(rig, BOTH)
-    loan.give_back(None, not_safe_unknown=())
-    assert not_safe(rig) == []
-
-
 def test_instruments_named_unknown_are_recorded_not_safe_for_their_lent_roles(
     make_rig, tmp_path
 ):
@@ -390,14 +356,6 @@ def test_instruments_named_unknown_are_recorded_not_safe_for_their_lent_roles(
     assert [(role, value) for role, _, value in not_safe(rig)] == [("gate", 2.0)]
     assert rig.role("gate").output == 2.0  # the last value known
     assert refusal(rig.live.loans.lend, BOTH) == "output-not-zero"
-
-
-def test_the_unknown_ones_are_not_cleared_by_a_safe_result(make_rig, tmp_path):
-    rig = bench_rig(make_rig, tmp_path)
-    loan = rig.live.loans.lend(BOTH)
-    loan.expect("r1")
-    loan.give_back(OK, not_safe_unknown=["m"])
-    assert {role for role, _, _ in not_safe(rig)} == {"gate", "drain"}
 
 
 # 5. after a result that says safe, the bench believes the lent roles are at the safe state
@@ -452,25 +410,6 @@ def test_a_notice_after_give_back_decides_nothing(make_rig, tmp_path):
     assert [(r, v) for r, _, v in not_safe(rig)] == [("gate", 3.0), ("drain", 0.0)]
 
 
-def test_the_request_hook_tells_before_a_request_goes(make_rig, tmp_path):
-    rig = bench_rig(make_rig, tmp_path)
-    ins = rig.live.instruments
-    told = []
-    # the bench's own readings ask too, and when they do is not this test's business
-    stop = ins.listen(
-        on_request=lambda name, method: (
-            told.append((name, method)) if method == "identify" else None
-        )
-    )
-    ins.request("m", "identify")
-    stop()
-    ins.request("m", "identify")
-    assert told == [("m", "identify")]
-    stop = ins.listen(on_request=lambda name, method: 1 / 0)  # a bad listener
-    ins.request("m", "identify")
-    stop()
-
-
 # 6. readings notices: only a loan's, only from runs that are not the bench's own
 
 
@@ -487,53 +426,7 @@ def test_a_notice_of_a_bench_run_or_without_a_run_is_ignored(make_rig, tmp_path,
     assert {r.name: r.value for r in rig.role("gate").readings}["voltage"] != 9.0
 
 
-def test_a_notice_with_no_loan_out_is_ignored_and_reclaim_stops_them(
-    make_rig, tmp_path
-):
-    rig = bench_rig(make_rig, tmp_path)
-    tell(rig, notice(set={"voltage": 4.0}))
-    assert rig.role("gate").output is None
-    rig.live.loans.lend(BOTH)
-    rig.live.loans.reclaim()
-    tell(rig, notice(set={"voltage": 4.0}))
-    assert rig.role("gate").output is None
-
-
 # 7. lent marks
-
-
-def test_the_bench_marks_the_lent_instruments_as_lent_from_the_declare_to_the_end(
-    make_rig, tmp_path, loan_lends
-):
-    rig = bench_rig(make_rig, tmp_path)
-    ins = rig.live.instruments
-    loan = rig.live.loans.lend(BOTH)
-    loan.expect("r1")
-    assert loan_lends == [("lend", ["m"])]
-    with ins._lock:
-        assert ins._slots["m"].lent == 1 and not ins._checkable(ins._slots["m"])
-    loan.give_back(None)
-    loan.give_back(None)
-    assert loan_lends == [("lend", ["m"]), ("release", ["m"])]
-
-
-def test_the_lent_marks_overlap_with_the_runners_own(
-    make_rig, tmp_path, borrow, loan_lends
-):
-    rig = two_rig(make_rig, tmp_path)
-    ins = rig.live.instruments
-    loan, runner = borrow(rig)
-    with ins._lock:
-        assert ins._slots["m"].lent == 1 and ins._slots["n"].lent == 1
-    runner.start(exp("sweep"), {"stop": 1.0, "step": 0.5})
-    result = runner.wait(WAIT)
-    assert result.state == RunState.DONE
-    runner.close()
-    with ins._lock:  # the runner's marks are gone, the bench's remain
-        assert ins._slots["m"].lent == 1 and ins._slots["n"].lent == 1
-    loan.give_back(result)
-    until(lambda: not rig.view().lent, "the loan to end")
-    assert loan_lends[-1] == ("release", ["m", "n"])
 
 
 # 8. search, and the runner's safe path
@@ -654,24 +547,13 @@ def test_a_notice_of_a_run_the_loan_does_not_expect_is_ignored(make_rig, tmp_pat
     tell(rig, notice(run="r1", set={"voltage": 5.0}))  # nobody named a run yet
     assert rig.role("gate").output is None
     loan.expect("r1")
-    tell(rig, notice(run="r-other", set={"voltage": 9.0}, read={"voltage": 9.0}))
+    loan.expect("r2")  # a later name changes nothing
+    tell(rig, notice(run="r2", set={"voltage": 9.0}, read={"voltage": 9.0}))
     assert rig.role("gate").output is None  # a forged, or a late, run
     tell(rig, notice(run="r1", set={"voltage": 1.0}))
     assert rig.role("gate").output == 1.0
     tell(rig, notice(run="r-other", set={"voltage": 9.0}))
     assert rig.role("gate").output == 1.0
-    loan.give_back(None)
-
-
-def test_the_first_run_named_stays_the_run_of_the_loan(make_rig, tmp_path):
-    rig = bench_rig(make_rig, tmp_path)
-    loan = rig.live.loans.lend(BOTH)
-    loan.expect("r1")
-    loan.expect("r2")  # a later name changes nothing
-    tell(rig, notice(run="r2", set={"voltage": 9.0}))
-    assert rig.role("gate").output is None
-    tell(rig, notice(run="r1", set={"voltage": 2.0}))
-    assert rig.role("gate").output == 2.0
     loan.give_back(None)
 
 

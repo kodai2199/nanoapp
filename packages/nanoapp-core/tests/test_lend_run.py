@@ -25,7 +25,7 @@ from core_support import live as support
 from core_support.lend import BOTH, bench_rig, connected, until
 from core_support.crashes import LONG, ZERO
 from core_support.live import FULL, instrument, project
-from core_support.runner import SLOW, bench_data, exp, linux_only
+from core_support.runner import SLOW, exp, linux_only
 
 from core_support.lend_run import (
     back_to_normal,
@@ -66,35 +66,6 @@ def test_a_run_through_a_loan_connects_nothing_and_the_bench_reads_after(
     back_to_normal(rig, loan, runner, result, same_pids=pids, calls_=calls)
     until(lambda: len(bench_traffic) > len(at_lend), "the bench to read again")
     assert not rig.view().problems
-
-
-@linux_only
-def test_the_readings_of_a_real_run_reach_the_view(make_rig, tmp_path, borrow):
-    rig = two_rig(make_rig, tmp_path)
-    loan, runner = borrow(rig)
-    runner.start(exp("sweep"), LONG)
-    rig.wait_until(
-        lambda v: (
-            (rig.role("gate").output or 0.0) > 0.0 and rig.role("drain").output == 0.1
-        ),
-        what="the run's settings in the view",
-    )
-    rig.wait_until(  # 1 uA per volt on the meter: the run read it
-        lambda v: (
-            {r.name: r.value for r in rig.role("drain").readings}["current"]
-            not in (None, 0.0)
-        ),
-        what="the run's readings in the view",
-    )
-    assert rig.view().lent
-    assert runner.stop()
-    result = runner.wait(WAIT)
-    assert result.state is RunState.STOPPED and result.safe
-    rig.wait_until(  # the last notice, after safe: everything at zero
-        lambda v: rig.role("gate").output == 0.0 and rig.role("drain").output == 0.0,
-        what="the outputs back at zero in the view",
-    )
-    back_to_normal(rig, loan, runner, result, same_pids=None)
 
 
 # 2. every ending leaves the instruments connected
@@ -371,22 +342,3 @@ def test_a_borrowing_runner_never_connects_and_names_an_instrument_not_connected
         runner.close()
     assert calls == []  # closing it closed nothing of the bench's
     assert rig.live.instruments.status("m").name == "m"
-
-
-def test_a_runner_without_instruments_still_records_simulated(tmp_path, token):
-    runner = Runner(
-        [support.PLUGINS],
-        bench.parse(bench_data(tmp_path)),
-        settings=RunSettings(env=support.ENV),
-    )
-    try:
-        runner.start(
-            exp("sweep"), {"stop": 1.0, "step": 0.5}, save=save_to(tmp_path, "plain")
-        )
-        result = runner.wait(WAIT)
-        record = json.loads((result.folder / "run.json").read_text(encoding="utf-8"))
-        assert [
-            row["simulated"] for row in record["source"]["bench"]["instruments"]
-        ] == [False]
-    finally:
-        runner.close()

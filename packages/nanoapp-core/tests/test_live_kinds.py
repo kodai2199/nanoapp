@@ -297,20 +297,6 @@ def test_a_hand_set_from_an_unusable_level_sends_nothing_and_leaves_it_not_safe(
     assert bench_.role("odd").output is None
 
 
-def test_a_hand_set_from_a_level_beyond_the_bound_is_refused(make_rig, tmp_path):
-    bench_ = probe_rig(
-        make_rig,
-        tmp_path,
-        odd_role(max_v=0.5, max_step=0.5, step_delay=0.0),  # the driver is at 1.0 V
-    )
-    bench_.live.walks.set("odd", "0.2")
-    view = bench_.wait_until(
-        lambda v: any(p.code == "set-failed" for p in v.problems), what="the refusal"
-    )
-    assert sent(tmp_path) == []
-    assert [n.role for n in view.zero.not_safe] == ["odd"]
-
-
 def test_one_zero_brings_a_channel_beyond_its_bound_to_zero_in_steps_and_flags_nothing(
     make_rig, tmp_path
 ):
@@ -348,20 +334,6 @@ def test_a_zero_from_an_unusable_level_walks_nothing_and_stays_not_safe(
     assert {s[2] for s in sent(tmp_path)} <= {0.0} and len(sent(tmp_path)) <= 1
 
 
-def test_a_walk_of_too_many_steps_is_refused_not_shortened_into_a_jump(
-    make_rig, tmp_path
-):
-    bench_ = probe_rig(
-        make_rig, tmp_path, odd_role(max_v=5.0, max_step=1e-5, step_delay=0.0)
-    )
-    bench_.live.walks.set("odd", "2.0")  # from 1.0 V: 100000 steps
-    view = bench_.wait_until(
-        lambda v: any(p.code == "set-failed" for p in v.problems), what="the refusal"
-    )
-    assert sent(tmp_path) == []
-    assert [n.role for n in view.zero.not_safe] == ["odd"]
-
-
 def test_a_zero_whose_read_back_after_safe_is_not_zero_ends_failed_and_not_safe(
     make_rig, tmp_path
 ):
@@ -376,3 +348,24 @@ def test_a_zero_whose_read_back_after_safe_is_not_zero_ends_failed_and_not_safe(
     assert view.zero.state == "failed"
     assert [n.role for n in view.zero.not_safe] == ["odd"]
     assert bench_.role("odd").output is None
+
+
+@pytest.mark.parametrize(
+    "limits, target",
+    [
+        # driver level 1.0 V beyond the bound of 0.5 V; and a walk of 100000 steps
+        (dict(max_v=0.5, max_step=0.5, step_delay=0.0), "0.2"),
+        (dict(max_v=5.0, max_step=1e-5, step_delay=0.0), "2.0"),
+    ],
+    ids=["beyond-the-bound", "too-many-steps"],
+)
+def test_a_set_that_cannot_be_walked_in_steps_is_refused_not_made_a_jump(
+    make_rig, tmp_path, limits, target
+):
+    bench_ = probe_rig(make_rig, tmp_path, odd_role(**limits))
+    bench_.live.walks.set("odd", target)
+    view = bench_.wait_until(
+        lambda v: any(p.code == "set-failed" for p in v.problems), what="the refusal"
+    )
+    assert sent(tmp_path) == []
+    assert [n.role for n in view.zero.not_safe] == ["odd"]

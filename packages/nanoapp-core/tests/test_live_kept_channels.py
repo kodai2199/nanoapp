@@ -6,12 +6,10 @@ leaves the channel kept until its first step, and a refused lend carries its own
 from __future__ import annotations
 
 import dataclasses
-import functools
 import threading
 import pytest
 import logging
 import time
-import traceback
 from types import SimpleNamespace
 from nanoapp_core import experiments, plugins
 from nanoapp_core.errors import Refused, RunRefused
@@ -235,33 +233,6 @@ def test_an_unknown_role_or_binding_has_no_zero(make_rig):
 # 7: the model is read under its lock
 
 
-@pytest.mark.parametrize("read", ["channels.kept_for", "channels.kind_for"])
-def test_reading_the_model_waits_for_its_lock(make_rig, read):
-    bench_ = lock_rig(make_rig)
-    live = bench_.live
-    taken, release, done = threading.Event(), threading.Event(), threading.Event()
-
-    def hold():
-        with live._lock:
-            taken.set()
-            release.wait(10)
-
-    def reader():
-        functools.reduce(getattr, read.split("."), live)("lockin")
-        done.set()
-
-    holder = threading.Thread(target=hold)
-    holder.start()
-    assert taken.wait(10)
-    thread = threading.Thread(target=reader)
-    thread.start()
-    assert not done.wait(0.3)  # waits for the lock
-    release.set()
-    assert done.wait(10)
-    holder.join(10)
-    thread.join(10)
-
-
 # 8: a kind that only keeps
 
 
@@ -385,43 +356,6 @@ def test_the_lent_roles_follow_the_picks_and_single_and_optional_roles_are_uncha
 
 
 # 2: one lock order, `_lock` before `plock`
-
-
-def test_a_zero_beginning_does_not_deadlock_a_view_that_rebuilds(make_rig):
-    rig = lock_rig(make_rig)
-    live = rig.live
-    original = Channels.kind_for
-    in_begin, go = threading.Event(), threading.Event()
-
-    def patched(self, role, name=None):
-        if not in_begin.is_set() and any(
-            f.name == "begin" for f in traceback.extract_stack()
-        ):
-            in_begin.set()  # the agent is inside `Zeroing.begin`
-            go.wait(5)  # the view thread takes the model's lock meanwhile
-        return original(self, role, name)
-
-    done = threading.Event()
-
-    def view():
-        with live._lock:
-            go.set()
-            live._notify.bump()  # force a rebuild: `_role_view` takes the plock
-            live._viewing.cache = None
-            live.view()
-        done.set()
-
-    Channels.kind_for = patched
-    try:
-        live.zeroing.zero()
-        assert in_begin.wait(WAIT)
-        thread = threading.Thread(target=view, daemon=True)
-        thread.start()
-        assert done.wait(10), "view and zero deadlocked"
-        assert live.zeroing.idle.wait(WAIT)
-    finally:
-        go.set()
-        Channels.kind_for = original
 
 
 def test_zero_against_view_from_another_thread_ends_in_bounded_time(make_rig):

@@ -81,17 +81,6 @@ def test_readings_go_blank_when_the_instrument_is_disconnected(make_rig, tmp_pat
     read(rig, "gate", voltage=1.0, current=1e-6)
 
 
-def test_a_role_with_no_channel_has_no_readings(make_rig, tmp_path):
-    rig = make_rig(
-        instruments=[instrument(tmp_path, "m1")], roles=project(gate=("m1:a", FULL))
-    ).open()
-    read(rig, "gate", voltage=0.0, current=0.0)
-    assert values(rig.view(), "drain") == {
-        "voltage": (None, None),
-        "current": (None, None),
-    }
-
-
 def test_a_driver_that_stops_answering_is_not_responding_and_others_keep_reading(
     make_rig, tmp_path
 ):

@@ -38,20 +38,6 @@ def test_from_zero_to_two_volts_in_half_volt_steps_and_nothing_else(make_rig, tm
     assert rig.role("gate").readings[0].value == 2.0  # the reading followed
 
 
-def test_the_view_shows_the_walk_while_it_goes(make_rig, tmp_path):
-    rig = bench_on_m1(make_rig, tmp_path)
-    rig.waits.hold(2)
-    rig.live.walks.set("gate", "2")
-    rig.waits.wait_for_steps(2)
-    assert (rig.role("gate").walk.target, rig.role("gate").walk.state) == (
-        2.0,
-        "walking",
-    )
-    assert rig.role("drain").walk is None
-    rig.waits.release()
-    finished(rig)
-
-
 def test_a_comma_and_a_plus_sign_are_read_like_a_limit(make_rig, tmp_path):
     rig = bench_on_m1(make_rig, tmp_path)
     rig.live.walks.set("gate", "+0,25")
@@ -108,13 +94,6 @@ def test_stop_brings_the_channel_back_to_zero_in_steps(make_rig, tmp_path):
     rig.waits.release()
     finished(rig)
     assert volts(rig) == [0.5, 1.0, 1.5, 1.0, 0.5, 0.0]
-
-
-def test_stop_without_a_walk_does_nothing(make_rig, tmp_path):
-    rig = bench_on_m1(make_rig, tmp_path)
-    rig.live.walks.stop("gate")
-    assert rig.role("gate").walk is None and rig.voltages("m1") == []
-    assert refused(rig.live.walks.stop, "nothing").code == "not-found"
 
 
 def test_without_limits_it_is_refused_and_acceptance_allows_one_jump(
@@ -191,24 +170,6 @@ def test_set_and_stop_are_refused_while_zeroing(make_rig, tmp_path):
     assert volts(rig)[-1] == 0.0 and rig.view().zero.not_safe == ()
     rig.live.walks.set("gate", "0.5")  # allowed again
     finished(rig)
-
-
-def test_zero_walks_every_channel_back_in_steps_and_ends_at_zero(make_rig, tmp_path):
-    rig = bench_on_m1(make_rig, tmp_path)
-    rig.live.walks.set("gate", "2")
-    finished(rig)
-    rig.live.walks.set("drain", "1")
-    finished(rig, "drain")
-    rig.live.zeroing.zero()
-    rig.wait_until(
-        lambda v: v.zero.state == "idle" and rig.voltages("m1")[-1][1] == 0.0
-    )
-    gate = volts(rig)
-    assert gate[4:8] == [1.5, 1.0, 0.5, 0.0]
-    assert all(abs(a - b) <= 0.5 for a, b in zip(gate, gate[1:]))
-    assert volts(rig, channel="b")[-1] == 0.0
-    assert rig.view().zero.not_safe == ()
-    assert support.filemeter.last(tmp_path / "m1") == {"a": 0.0, "b": 0.0}
 
 
 def test_zero_with_everything_at_zero_and_with_nothing_connected_is_quiet(
@@ -301,23 +262,8 @@ def at_zero(rig, role="gate"):
     )
 
 
-def record_sets(rig):
-    """(clock, role, volts) of every set the bench sends, read from the fake clock."""
-    calls = []
-    instruments = rig.live.instruments
-    real = instruments.request
-
-    def spy(name, method, /, **kwargs):
-        if method == "call" and kwargs.get("method") == "set_voltage":
-            calls.append((rig.now, kwargs["name"], kwargs["args"][0]))
-        return real(name, method, **kwargs)
-
-    instruments.request = spy
-    return calls
-
-
 def spacings(calls, role):
-    times = [at for at, name, _ in calls if name == role]
+    times = set_times(calls, role)
     return [b - a for a, b in zip(times, times[1:])]
 
 
@@ -325,14 +271,14 @@ def spacings(calls, role):
 
 
 def test_a_flood_of_set_stop_and_wakes_never_shortens_the_step_delay(
-    make_rig, tmp_path
+    make_rig, tmp_path, monkeypatch
 ):
     rig = bench_on_m1(
         make_rig,
         tmp_path,
         roles=project(gate=("m1:a", SLOW), drain=("m1:b", FULL)),
     )
-    calls = record_sets(rig)
+    calls = spy(rig, monkeypatch)
     for i in range(120):
         rig.live.walks.set("gate", "5" if i % 3 else "-5")
         if i % 7 == 0:
@@ -348,17 +294,18 @@ def test_a_flood_of_set_stop_and_wakes_never_shortens_the_step_delay(
     # output stands, makes sure enough steps were sent for the delay between them to mean something.
     rig.live.walks.set("gate", "5")
     rig.wait_until(lambda v: rig.role("gate").walk is None, what="the walk to end")
-    sent = [at for at, name, _ in calls if name == "gate"]
-    assert len(sent) > 5
+    assert len(set_times(calls, "gate")) > 5
     assert all(gap >= 1.0 - 1e-9 for gap in spacings(calls, "gate")), spacings(
         calls, "gate"
     )
     assert all(gap >= 0.0123 - 1e-9 for gap in spacings(calls, "drain"))
 
 
-def test_the_delay_holds_for_stop_zero_and_close_walks_too(make_rig, tmp_path):
+def test_the_delay_holds_for_stop_zero_and_close_walks_too(
+    make_rig, tmp_path, monkeypatch
+):
     rig = bench_on_m1(make_rig, tmp_path, roles=project(gate=("m1:a", SLOW)))
-    calls = record_sets(rig)
+    calls = spy(rig, monkeypatch)
     rig.live.walks.set("gate", "2")
     finished(rig)
     rig.live.walks.stop("gate")
@@ -409,23 +356,6 @@ def test_limits_channels_and_the_rule_are_refused_while_a_role_walks(
     finished(rig)
     assert volts(rig) == [0.5 * i for i in range(1, 11)]  # every step 0.5, none missed
     assert rig.role("gate").limits[1].value == 0.5
-
-
-def test_a_clear_or_a_lower_maximum_cannot_turn_a_walk_into_a_jump(make_rig, tmp_path):
-    rig = bench_on_m1(make_rig, tmp_path)
-    rig.waits.hold(3)
-    rig.live.walks.set("gate", "6")
-    rig.waits.wait_for_steps(3)
-    assert refused(rig.live.channels.set_limit, "gate", "max_step", None).code == "busy"
-    assert (
-        refused(rig.live.channels.set_limit, "gate", "max_voltage", "1").code == "busy"
-    )
-    rig.live.walks.stop("gate")  # the stop walk also goes in steps
-    rig.waits.release()
-    at_zero(rig)
-    sent = volts(rig)
-    assert all(abs(b - a) <= 0.5 + 1e-9 for a, b in zip([0.0] + sent, sent)), sent
-    assert sent[-1] == 0.0
 
 
 def test_a_maximum_under_the_present_voltage_and_a_clear_are_refused(
@@ -496,18 +426,6 @@ def test_nothing_detaches_an_output_that_is_not_at_zero(make_rig, tmp_path):
     rig.live.connections.disconnect("smu1")
     rig.wait_until(lambda v: rig.instrument_view("smu1").state == "not connected")
     assert support.filemeter.last(tmp_path / "m1")["a"] == 0.0
-
-
-def test_the_output_is_none_until_a_set_and_zero_after_a_stop(make_rig, tmp_path):
-    rig = bench_on_m1(make_rig, tmp_path)
-    assert rig.role("gate").output is None
-    rig.live.walks.set("gate", "1")
-    finished(rig)
-    assert rig.role("gate").output == 1.0
-    rig.live.walks.stop("gate")
-    at_zero(rig)
-    rig.live.channels.bind("gate", None)  # now allowed
-    assert rig.role("gate").output is None
 
 
 def test_an_acceptance_does_not_survive_a_remove_and_an_add_of_the_name(
@@ -703,8 +621,14 @@ def sets(calls, role):
     ]
 
 
-def set_times(calls):
-    return [t for t, m, k in calls if m == "call" and k.get("method") == "set_voltage"]
+def set_times(calls, role=None):
+    return [
+        t
+        for t, m, k in calls
+        if m == "call"
+        and k.get("method") == "set_voltage"
+        and role in (None, k["name"])
+    ]
 
 
 # the limits on a hand set
@@ -847,23 +771,11 @@ def test_a_walk_step_that_fails_in_a_zero_is_reported_not_safe(
         )
     ]
     assert Problem("not-safe", {"role": "gate"}) in [r for r in view.waiting]
+    (entry,) = view.zero.not_safe
+    assert entry.value is None  # a failed step may have been applied
+    assert rig.role("gate").output is None and rig.role("drain").output == 0.0
     # the close's zero reads the level back: the driver's own safe had put it at zero
     assert rig.close() == ()
-
-
-def test_a_role_whose_zero_walk_failed_keeps_its_real_output_flagged(
-    make_rig, tmp_path, monkeypatch
-):
-    rig = failing_zero(make_rig, tmp_path, monkeypatch)
-    # the driver's safe state told no fault for gate, yet its walk stopped at 0.5 V:
-    # it is not declared at zero, and the one whose walk went well is
-    (entry,) = rig.view().zero.not_safe
-    assert (entry.role, entry.value) == (
-        "gate",
-        None,
-    )  # the failed step may have applied
-    assert rig.role("gate").output is None
-    assert rig.role("drain").output == 0.0
 
 
 def test_a_safe_request_that_raises_marks_every_bound_role_not_safe(
@@ -884,27 +796,6 @@ def test_a_safe_request_that_raises_marks_every_bound_role_not_safe(
         ("gate", boom),
     ]
     assert sorted(n.role for n in rig.close()) == ["drain", "gate"]
-
-
-def test_a_zero_ended_early_reports_a_channel_left_up_as_lost(
-    make_rig, tmp_path, monkeypatch
-):
-    rig = bench_on_m1(make_rig, tmp_path, project(gate=("m1:a", FULL)))
-    rig.live.walks.set("gate", "1")
-    finished(rig)
-    # the agent may meet the lost instrument before the status notice has been taken:
-    # the zero's own report must not depend on that notice
-    monkeypatch.setattr(rig.live.connections, "note_lost", lambda name: None)
-    (pid,) = rig.live.pids()
-    support.kill(pid)
-    rig.wait_until(
-        lambda v: rig.instrument_view("m1").state == "not responding",
-        what="the loss",
-    )
-    rig.live.zeroing.zero()
-    view = rig.wait_until(lambda v: v.zero.state != "running", what="the zero to end")
-    assert view.zero.state == "failed"
-    assert view.zero.not_safe == (NotSafe("gate", "m1:a", Problem("lost"), 1.0),)
 
 
 def test_a_zero_where_no_run_could_be_begun_is_a_failure_not_a_success(

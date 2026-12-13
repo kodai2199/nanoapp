@@ -35,7 +35,7 @@ def saved(rig):
 def refused_with(code, call, *args):
     with pytest.raises(Refused) as caught:
         call(*args)
-    assert caught.value.code == code, caught.value
+    assert caught.value.problem.code == code, caught.value
     return caught.value
 
 

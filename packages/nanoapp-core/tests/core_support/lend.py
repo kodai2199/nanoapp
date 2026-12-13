@@ -33,14 +33,14 @@ def refusal(call, *args, **kwargs):
     """The code `call` is refused with."""
     with pytest.raises(Refused) as caught:
         call(*args, **kwargs)
-    return caught.value.code
+    return caught.value.problem.code
 
 
 def refused(call, *args):
-    """The code and the detail `call` is refused with."""
+    """The problem `call` is refused with."""
     with pytest.raises(Refused) as caught:
         call(*args)
-    return caught.value
+    return caught.value.problem
 
 
 def bench_rig(make_rig, tmp_path, *, names=("m",), roles=None, used=None, **kwargs):

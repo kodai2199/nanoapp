@@ -2,13 +2,31 @@
 # language. See problems.py for the placeholders ({name}, {names:list}, {lines:lines}) and `by`.
 # English and Italian come from what the user reads in the windows; Italian is impersonal.
 
+[above-max]
+by = "unit"
+[above-max.en]
+none = "at most {max}"
+some = "at most {max} {unit}"
+[above-max.it]
+none = "al massimo {max}"
+some = "al massimo {max} {unit}"
+
 [address-in-use]
 en = "{instrument} is already at this address."
 it = "{instrument} ha già questo indirizzo."
 
 [analysis-missing]
-en = "The plugin “{plugin}” has no analysis “{analysis}”; suggestion skipped in {experiments:list}."
-it = "Il plugin “{plugin}” non ha l’analisi “{analysis}”: suggerimento ignorato in {experiments:list}."
+by = "nearest"
+[analysis-missing.en]
+none = "The plugin “{plugin}” has no analysis “{analysis}”. Suggestion left out: {refs:quoted}, in {experiments:commas}."
+some = "The plugin “{plugin}” has no analysis “{analysis}” (the nearest is “{nearest}”). Suggestion left out: {refs:quoted}, in {experiments:commas}."
+[analysis-missing.it]
+none = "Il plugin “{plugin}” non ha l’analisi “{analysis}”. Suggerimento tralasciato: {refs:quoted}, in {experiments:commas}."
+some = "Il plugin “{plugin}” non ha l’analisi “{analysis}” (la più simile è “{nearest}”). Suggerimento tralasciato: {refs:quoted}, in {experiments:commas}."
+
+[bad-file-name]
+en = "the file name cannot be used"
+it = "il nome del file non può essere usato"
 
 [bad-hello]
 en = "{name}: malformed hello ({detail})"
@@ -17,6 +35,19 @@ it = "{name}: messaggio di avvio non valido ({detail})"
 [bad-name]
 en = "A name can use letters, digits, - and _ (40 at most)."
 it = "Un nome può usare lettere, cifre, - e _ (al massimo 40)."
+
+[bad-range]
+en = "A range is three numbers, from:to:step, for example 0.1:0.5:0.1"
+it = "Un intervallo è fatto di tre numeri, da:a:passo, per esempio 0.1:0.5:0.1"
+
+[below-min]
+by = "unit"
+[below-min.en]
+none = "at least {min}"
+some = "at least {min} {unit}"
+[below-min.it]
+none = "almeno {min}"
+some = "almeno {min} {unit}"
 
 [below-output]
 en = "Below what the channel is at now ({value:.3f})."
@@ -38,6 +69,14 @@ it = "Gli strumenti sono prestati dal banco di misura: si collegano da lì"
 en = "Wait for the channel to arrive."
 it = "Attendere che il canale raggiunga il valore."
 
+[call-quiet]
+en = "The plugin’s process said nothing for {seconds} s while it was asked “{method}”."
+it = "Il processo del plugin non ha detto nulla per {seconds} s mentre gli si chiedeva “{method}”."
+
+[call-timeout]
+en = "The plugin’s process did not answer “{method}” within {seconds} s."
+it = "Il processo del plugin non ha risposto a “{method}” entro {seconds} s."
+
 [cancelled]
 en = "The search was cancelled."
 it = "La ricerca è stata annullata."
@@ -45,6 +84,10 @@ it = "La ricerca è stata annullata."
 [cannot-start]
 en = "{name}: cannot start ({detail})"
 it = "{name}: impossibile avviare ({detail})"
+
+[changed]
+en = "changed on disk: read it again"
+it = "cambiato sul disco: rileggerlo"
 
 [closed]
 en = "The bench is not open."
@@ -62,6 +105,22 @@ some = "No run has a column “{column}” in {unit}."
 [column.it]
 none = "Nessuna misura ha una colonna “{column}”."
 some = "Nessuna misura ha una colonna “{column}” in {unit}."
+
+[confirm-changed]
+en = "What it would run changed since it was queued"
+it = "Quello che verrebbe eseguito è cambiato da quando è in coda"
+
+[confirm-error]
+en = "The summary stopped with an error: {text}"
+it = "Il riepilogo si è fermato con un errore: {text}"
+
+[confirm-failed]
+en = "The summary could not be made: {detail}"
+it = "Non è stato possibile preparare il riepilogo: {detail}"
+
+[confirm-problem]
+en = "The summary was refused: {lines:lines}"
+it = "Il riepilogo è stato rifiutato: {lines:lines}"
 
 [connect-timeout]
 en = "The instrument did not answer within {seconds} s."
@@ -87,6 +146,10 @@ it = "{detail}"
 [duplicate]
 en = "{name} is already provided by {other}; this folder is ignored"
 it = "{name} è già fornito da {other}: questa cartella viene ignorata"
+
+[empty]
+en = "enter a value"
+it = "inserire un valore"
 
 [empty-address]
 en = "Type an address first."
@@ -121,6 +184,10 @@ build-timeout = "La costruzione dell’ambiente del plugin è durata troppo ed �
 build-failed = "Non si è potuto costruire l’ambiente del plugin: {detail}"
 other = "Il plugin “{plugin}” non si è potuto preparare. {detail}"
 
+[error]
+en = "{detail}"
+it = "{detail}"
+
 [exists]
 en = "“{name}” already exists here. Choose another name."
 it = "“{name}” esiste già qui. Scegliere un altro nome."
@@ -145,6 +212,10 @@ it = "Questa analisi richiede almeno {count} misure."
 [form-check-closed]
 en = "The form check is closed."
 it = "Il controllo del modulo è chiuso."
+
+[hidden]
+en = "Not a valid series"
+it = "Serie non valida"
 
 [identify-failed]
 en = "The instrument could not be identified: {detail}"
@@ -188,6 +259,21 @@ en = "Interrupted again and again while the run was being ended: the instruments
 it = "Interrotta più volte mentre la misura veniva conclusa: gli strumenti potrebbero NON essere allo stato sicuro"
 
 
+[invalid]
+by = "reason"
+[invalid.en]
+negative = "Zero or more."
+zero-step = "Above zero."
+not-finite = "A finite number is needed."
+too-large = "At most {max} s."
+other = "A number is needed."
+[invalid.it]
+negative = "Zero o più."
+zero-step = "Maggiore di zero."
+not-finite = "Serve un numero finito."
+too-large = "Al massimo {max} s."
+other = "Serve un numero."
+
 [kept]
 by = "value"
 [kept.en]
@@ -198,8 +284,13 @@ none = "Il canale {role} è lasciato acceso: azzerarlo dal banco"
 some = "Il canale {role} è lasciato acceso a {value:.3f} {unit}: azzerarlo dal banco"
 
 [language]
-en = "The plugin “{plugin}” has texts in {languages:list}, which the app does not translate."
-it = "Il plugin “{plugin}” ha testi in {languages:list}, che l’app non traduce."
+by = "languages"
+[language.en]
+one = "Some texts are in {languages:quoted}, a language the app does not have (it has {app:quoted}). Those texts are never shown."
+some = "Some texts are in {languages:quoted}, languages the app does not have (it has {app:quoted}). Those texts are never shown."
+[language.it]
+one = "Alcuni testi sono in {languages:quoted}, una lingua che l’app non ha (ha {app:quoted}). Quei testi non vengono mai mostrati."
+some = "Alcuni testi sono in {languages:quoted}, lingue che l’app non ha (ha {app:quoted}). Quei testi non vengono mai mostrati."
 
 [lent]
 en = "The bench is on loan to a run."
@@ -249,6 +340,14 @@ it = "Questa analisi accetta al massimo {count} misure."
 en = "{role} needs {instrument}, which is not available"
 it = "{role} richiede {instrument}, che non è disponibile"
 
+[missing-file]
+en = "choose a file"
+it = "scegliere un file"
+
+[missing-methods]
+en = "The instrument lacks what the experiment needs: {lacking:list}"
+it = "Allo strumento manca quanto serve all’esperimento: {lacking:list}"
+
 [missing-role]
 en = "{role} needs a channel"
 it = "Per {role} serve un canale"
@@ -260,6 +359,10 @@ it = "nessun canale scelto"
 [no-column]
 en = "The run has no column “{column}”."
 it = "La misura non ha la colonna “{column}”."
+
+[no-column-chosen]
+en = "No column was chosen for “{column}”."
+it = "Non è stata scelta nessuna colonna per “{column}”."
 
 [no-entry]
 en = "The plugin {plugin} has no {kind} entry. Its entries: {have:list}."
@@ -273,6 +376,10 @@ some = "{name}: no hello within {seconds} s. Its last lines: {tail:lines}"
 [no-hello.it]
 none = "{name}: nessuna risposta di avvio entro {seconds} s"
 some = "{name}: nessuna risposta di avvio entro {seconds} s. Le sue ultime righe: {tail:lines}"
+
+[no-input-column]
+en = "The analysis has no input “{column}”; its inputs are: {columns:list}."
+it = "L’analisi non ha l’ingresso “{column}”: gli ingressi sono {columns:list}."
 
 [no-instrument]
 en = "no instrument"
@@ -299,13 +406,37 @@ some = "Impossibile {action}: nessuna misura in corso."
 en = "no run could be begun on the instrument"
 it = "non si è potuta avviare nessuna misura sullo strumento"
 
+[no-run-column]
+en = "“{run}” has no column “{column}”."
+it = "“{run}” non ha la colonna “{column}”."
+
 [no-runs]
 en = "No runs were given to analyse."
 it = "Non è stata indicata nessuna misura da analizzare."
 
+[no-setting]
+en = "{role} has nothing to set"
+it = "{role} non ha nulla da impostare"
+
 [no-such-channel]
 en = "There is no such channel ({channel})."
 it = "Il canale ({channel}) non esiste."
+
+[not-a-choice]
+en = "choose one of the list"
+it = "scegliere uno della lista"
+
+[not-a-number]
+en = "not a number"
+it = "non è un numero"
+
+[not-a-run]
+en = "{folder} is not a run: it has no run.json."
+it = "{folder} non è una misura: manca il file run.json."
+
+[not-an-integer]
+en = "a whole number"
+it = "un numero intero"
 
 [not-bound]
 en = "Choose a channel for {role} first."
@@ -327,6 +458,14 @@ it = "“{name}” non c’è più."
 en = "{ref} is not in the generated part of its manifest. Run “python -m nanoapp_sdk sync” in {folder}."
 it = "{ref} non è nella parte generata del manifesto. Eseguire “python -m nanoapp_sdk sync” in {folder}."
 
+[not-numeric]
+en = "{parameter} is not a number parameter"
+it = "{parameter} non è un parametro numerico"
+
+[not-picked]
+en = "Not a valid series"
+it = "Serie non valida"
+
 [not-running]
 by = "tail"
 [not-running.en]
@@ -347,10 +486,6 @@ it = "Non è stato modificato nulla: non è stato possibile scrivere il file ({d
 [not-this-kind]
 en = "That instrument cannot do this role."
 it = "Quello strumento non può svolgere questo ruolo."
-
-[no-setting]
-en = "{role} has nothing to set"
-it = "{role} non ha nulla da impostare"
 
 [not-warned]
 en = "Read the warning first."
@@ -386,8 +521,13 @@ en = "The channels chosen do not fit: see the form"
 it = "I canali scelti non vanno bene: si veda il modulo"
 
 [plugin-missing]
-en = "The plugin “{plugin}” is not installed; suggestions skipped in {experiments:list}."
-it = "Il plugin “{plugin}” non è installato: suggerimenti ignorati in {experiments:list}."
+by = "nearest"
+[plugin-missing.en]
+none = "The plugin “{plugin}” is not installed. Suggestions left out: {refs:quoted}, in {experiments:commas}."
+some = "The plugin “{plugin}” is not installed (the nearest is “{nearest}”). Suggestions left out: {refs:quoted}, in {experiments:commas}."
+[plugin-missing.it]
+none = "Il plugin “{plugin}” non è installato. Suggerimenti tralasciati: {refs:quoted}, in {experiments:commas}."
+some = "Il plugin “{plugin}” non è installato (il più simile è “{nearest}”). Suggerimenti tralasciati: {refs:quoted}, in {experiments:commas}."
 
 [plugin-unusable]
 en = "The plugin {plugin} cannot be used: {cause}"
@@ -459,6 +599,44 @@ it = "La misura non si può salvare: {why}"
 en = "The search did not finish within {seconds} s."
 it = "La ricerca non è finita entro {seconds} s."
 
+[series-above-max]
+by = "unit"
+[series-above-max.en]
+none = "{value} is above the highest value, {max}"
+some = "{value} {unit} is above the highest value, {max} {unit}"
+[series-above-max.it]
+none = "{value} è sopra il valore massimo, {max}"
+some = "{value} {unit} è sopra il valore massimo, {max} {unit}"
+
+[series-below-min]
+by = "unit"
+[series-below-min.en]
+none = "{value} is below the lowest value, {min}"
+some = "{value} {unit} is below the lowest value, {min} {unit}"
+[series-below-min.it]
+none = "{value} è sotto il valore minimo, {min}"
+some = "{value} {unit} è sotto il valore minimo, {min} {unit}"
+
+[series-empty]
+en = "Type a list (0.1, 0.2, 0.5) or a range (0.1:0.5:0.1)"
+it = "Scrivere un elenco (0.1, 0.2, 0.5) o un intervallo (0.1:0.5:0.1)"
+
+[series-not-a-choice]
+en = "{value} is not one of: {choices:list}"
+it = "{value} non è tra i valori ammessi: {choices:list}"
+
+[series-not-a-number]
+en = "“{value}” is not a number"
+it = "“{value}” non è un numero"
+
+[series-not-an-integer]
+en = "{value} is not a whole number"
+it = "{value} non è un numero intero"
+
+[series-unknown-parameter]
+en = "{parameter} is not a parameter of this experiment"
+it = "{parameter} non è un parametro di questo esperimento"
+
 [set-failed]
 en = "Setting {role} failed: {detail}"
 it = "Impostazione di {role} non riuscita: {detail}"
@@ -474,6 +652,14 @@ it = "La misura {run} è {why}."
 [start-timeout]
 en = "The search worker did not start within {seconds} s."
 it = "Il programma di ricerca non è partito entro {seconds} s."
+
+[step-away]
+en = "The step goes away from the end of the range"
+it = "Il passo si allontana dalla fine dell’intervallo"
+
+[step-zero]
+en = "The step cannot be zero"
+it = "Il passo non può essere zero"
 
 [still-recording]
 en = "“{run}” is still being recorded; it can be used once it has ended."
@@ -507,6 +693,14 @@ it = "Il banco di misura non si è liberato entro {seconds} s."
 en = "Not yet: wait for the countdown."
 it = "Non ancora: attendere il conto alla rovescia."
 
+[too-large]
+en = "larger than {max_kb} kB"
+it = "più grande di {max_kb} kB"
+
+[too-many]
+en = "That makes {count} runs: too many for one series"
+it = "Sono {count} misure: troppe per una sola serie"
+
 [unexpected]
 en = "{type}: {detail}"
 it = "{type}: {detail}"
@@ -531,6 +725,25 @@ it = "Quella voce non è più nella coda"
 [unknown-experiment]
 en = "This experiment is not there any more"
 it = "Questo esperimento non c’è più"
+
+[unit-differs]
+by = "unit,wanted"
+[unit-differs.en]
+"some+some" = "In “{run}” the column “{column}” is in {unit}, but the analysis needs {wanted}."
+"some+none" = "In “{run}” the column “{column}” is in {unit}, but the analysis needs no unit."
+"none+some" = "In “{run}” the column “{column}” has no unit, but the analysis needs {wanted}."
+[unit-differs.it]
+"some+some" = "In “{run}” la colonna “{column}” è in {unit}, ma l’analisi richiede {wanted}."
+"some+none" = "In “{run}” la colonna “{column}” è in {unit}, ma l’analisi richiede senza unità."
+"none+some" = "In “{run}” la colonna “{column}” è senza unità, ma l’analisi richiede {wanted}."
+
+[unknown-parameter]
+en = "not a parameter of this experiment"
+it = "non è un parametro di questo esperimento"
+
+[unknown-setting]
+en = "Not a valid series"
+it = "Serie non valida"
 
 [unreadable]
 en = "The record cannot be read: {reason}"
@@ -575,181 +788,18 @@ other = "{role} è un solo canale in questo esperimento; il banco di misura ne d
 en = "{run}: cannot {action} while {state}"
 it = "{run}: impossibile {action} mentre la misura è {state}"
 
-[wrong-system]
-en = "{plugin} is not for {system}; it is for {systems:list}."
-it = "{plugin} non è per {system}: è per {systems:list}."
-
-[zeroing]
-en = "Outputs are going to zero. Try again in a moment."
-it = "Le uscite stanno andando a zero. Riprovare tra un momento."
-
-[invalid]
-by = "reason"
-[invalid.en]
-negative = "Zero or more."
-zero-step = "Above zero."
-not-finite = "A finite number is needed."
-too-large = "At most {max} s."
-other = "A number is needed."
-[invalid.it]
-negative = "Zero o più."
-zero-step = "Maggiore di zero."
-not-finite = "Serve un numero finito."
-too-large = "Al massimo {max} s."
-other = "Serve un numero."
-
-[above-max]
-by = "unit"
-[above-max.en]
-none = "at most {max}"
-some = "at most {max} {unit}"
-[above-max.it]
-none = "al massimo {max}"
-some = "al massimo {max} {unit}"
-
-[below-min]
-by = "unit"
-[below-min.en]
-none = "at least {min}"
-some = "at least {min} {unit}"
-[below-min.it]
-none = "almeno {min}"
-some = "almeno {min} {unit}"
-
-[bad-file-name]
-en = "the file name cannot be used"
-it = "il nome del file non può essere usato"
-
-[bad-range]
-en = "A range is three numbers, from:to:step, for example 0.1:0.5:0.1"
-it = "Un intervallo è fatto di tre numeri, da:a:passo, per esempio 0.1:0.5:0.1"
-
-[changed]
-en = "changed on disk: read it again"
-it = "cambiato sul disco: rileggerlo"
-
-[confirm-changed]
-en = "What it would run changed since it was queued"
-it = "Quello che verrebbe eseguito è cambiato da quando è in coda"
-
-[confirm-error]
-en = "The summary stopped with an error: {text}"
-it = "Il riepilogo si è fermato con un errore: {text}"
-
-[confirm-failed]
-en = "The summary could not be made: {detail}"
-it = "Non è stato possibile preparare il riepilogo: {detail}"
-
-[confirm-problem]
-en = "The summary was refused: {lines:lines}"
-it = "Il riepilogo è stato rifiutato: {lines:lines}"
-
-[empty]
-en = "enter a value"
-it = "inserire un valore"
-
-[error]
-en = "{detail}"
-it = "{detail}"
-
-[hidden]
-en = "Not a valid series"
-it = "Serie non valida"
-
-[missing-file]
-en = "choose a file"
-it = "scegliere un file"
-
-[missing-methods]
-en = "The instrument lacks what the experiment needs: {lacking:list}"
-it = "Allo strumento manca quanto serve all’esperimento: {lacking:list}"
-
-[not-a-choice]
-en = "choose one of the list"
-it = "scegliere uno della lista"
-
-[not-a-number]
-en = "not a number"
-it = "non è un numero"
-
-[not-an-integer]
-en = "a whole number"
-it = "un numero intero"
-
-[not-numeric]
-en = "{parameter} is not a number parameter"
-it = "{parameter} non è un parametro numerico"
-
-[not-picked]
-en = "Not a valid series"
-it = "Serie non valida"
-
-[series-above-max]
-by = "unit"
-[series-above-max.en]
-none = "{value} is above the highest value, {max}"
-some = "{value} {unit} is above the highest value, {max} {unit}"
-[series-above-max.it]
-none = "{value} è sopra il valore massimo, {max}"
-some = "{value} {unit} è sopra il valore massimo, {max} {unit}"
-
-[series-below-min]
-by = "unit"
-[series-below-min.en]
-none = "{value} is below the lowest value, {min}"
-some = "{value} {unit} is below the lowest value, {min} {unit}"
-[series-below-min.it]
-none = "{value} è sotto il valore minimo, {min}"
-some = "{value} {unit} è sotto il valore minimo, {min} {unit}"
-
-[series-empty]
-en = "Type a list (0.1, 0.2, 0.5) or a range (0.1:0.5:0.1)"
-it = "Scrivere un elenco (0.1, 0.2, 0.5) o un intervallo (0.1:0.5:0.1)"
-
-[series-not-a-choice]
-en = "{value} is not one of: {choices:list}"
-it = "{value} non è tra i valori ammessi: {choices:list}"
-
-[series-not-a-number]
-en = "“{value}” is not a number"
-it = "“{value}” non è un numero"
-
-[series-not-an-integer]
-en = "{value} is not a whole number"
-it = "{value} non è un numero intero"
-
-[series-unknown-parameter]
-en = "{parameter} is not a parameter of this experiment"
-it = "{parameter} non è un parametro di questo esperimento"
-
-[step-away]
-en = "The step goes away from the end of the range"
-it = "Il passo si allontana dalla fine dell’intervallo"
-
-[step-zero]
-en = "The step cannot be zero"
-it = "Il passo non può essere zero"
-
-[too-large]
-en = "larger than {max_kb} kB"
-it = "più grande di {max_kb} kB"
-
-[too-many]
-en = "That makes {count} runs: too many for one series"
-it = "Sono {count} misure: troppe per una sola serie"
-
-[unknown-parameter]
-en = "not a parameter of this experiment"
-it = "non è un parametro di questo esperimento"
-
-[unknown-setting]
-en = "Not a valid series"
-it = "Serie non valida"
-
 [wrong-suffix]
 en = "must be a {suffixes:or} file"
 it = "deve essere un file {suffixes:or}"
 
+[wrong-system]
+en = "{plugin} is not for {system}; it is for {systems:list}."
+it = "{plugin} non è per {system}: è per {systems:list}."
+
 [wrong-type]
 en = "not a valid value"
 it = "valore non valido"
+
+[zeroing]
+en = "Outputs are going to zero. Try again in a moment."
+it = "Le uscite stanno andando a zero. Riprovare tra un momento."

@@ -98,8 +98,8 @@ def test_a_larger_delay_cannot_be_accepted_away_and_the_role_cannot_be_set(
 ):
     rig = too_slow(tmp_path, make_rig).open()
     rig.connected("m1")
-    assert refused(rig.live.warn, "gate")[0] == "invalid"
-    assert refused(rig.live.accept, "gate")[0] in ("not-warned", "invalid")
+    assert refused(rig.live.warn, "gate").code == "invalid"
+    assert refused(rig.live.accept, "gate").code in ("not-warned", "invalid")
     assert refused(rig.live.set, "gate", "1") == Problem("no-limits", {"role": "gate"})
     assert rig.role("gate").can_set is False
     assert rig.voltages("m1") == []

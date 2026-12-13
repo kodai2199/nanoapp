@@ -6,9 +6,11 @@ facts as `{name}` placeholders (`str.format` rules). Two things go beyond that:
 - `{names:list}` says a list of names ("a, b and c"; "a, b e c").
 - `by = "fact"` makes the entry's sentences a table, one per variant of that fact: `none`
   when it is absent, None, empty or an empty list; its own text when that is a key of the
-  table (`by = "reason"`); `some` for any other value; a variant with no sentence of its own takes `other`. `by = "a,b"`
+  table (`by = "reason"`); `one` for a list of one item, when the table has that key; `some` for any other value; a variant with no sentence of its own takes `other`. `by = "a,b"`
   joins two facts' variants with `+` (`"analysis+some"`).
 - `{names:or}` says a list with "or" between ("a or b"; "a o b").
+- `{names:quoted}` says a list with each name in “ ”, `{names:commas}` says it with a comma
+  between.
 - `{lines:lines}` says a list of lines on one line, with " / " between them.
 
 A fact that is the plugin author's own words (`{"en": ..., "it": ...}`) is said in the
@@ -41,6 +43,8 @@ def _variant(value: object, options: Mapping[str, str] = {}) -> str:
     """Which of an entry's variant sentences a fact picks (see the module docstring)."""
     if value is None or value in ("", [], ()):
         return "none"
+    if isinstance(value, list) and len(value) == 1 and "one" in options:
+        return "one"
     return value if isinstance(value, str) and value in options else "some"
 
 
@@ -70,6 +74,10 @@ class _Said(string.Formatter):
         if format_spec == "or":
             names = [str(value)] if isinstance(value, str) else [str(i) for i in value]
             return f" {_OR[self._language]} ".join(names)
+        if format_spec == "quoted":
+            return ", ".join(f"“{one}”" for one in value)
+        if format_spec == "commas":
+            return ", ".join(str(one) for one in value)
         if format_spec == "lines":
             return " / ".join(str(line) for line in value)
         return super().format_field(value, format_spec)
@@ -80,9 +88,8 @@ def _template(entry: Mapping[str, Any], language: str, facts: Mapping[str, Any])
     if isinstance(text, str):
         return text
     names = entry["by"].split(",")
-    key = "+".join(
-        _variant(facts.get(name), text if len(names) == 1 else {}) for name in names
-    )
+    parts = {part for key in text for part in key.split("+")}
+    key = "+".join(_variant(facts.get(name), parts) for name in names)
     return text[key] if key in text else text["other"]
 
 

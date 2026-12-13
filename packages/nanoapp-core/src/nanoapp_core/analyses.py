@@ -207,7 +207,7 @@ def _columns(record: Mapping) -> dict[str, str]:
 
 
 def _going(record: Mapping, folder: object = None) -> Problem:
-    """The sentence that refuses a run still being recorded: it is read once it has ended."""
+    """The problem of a run still being recorded: it is read once it has ended."""
     label = record.get("name") or record.get("run") or folder or "a run"
     return Problem("still-recording", {"run": str(label)})
 
@@ -219,7 +219,7 @@ def _fit(
 ) -> _Fit:
     for record in records:
         if record.get("state") == "running":
-            raise _refusal(ValueError(_going(record)))
+            raise Refused(_going(record))
     common: dict[str, str] | None = None
     for record in records:
         units = {name: _split(unit)[1] for name, unit in _columns(record).items()}
@@ -330,7 +330,7 @@ def offers(
             continue
         for decl in plugin.analyses:
             offer = _offer(plugin, decl, fit)
-            if not isinstance(offer, str):
+            if not isinstance(offer, Problem):
                 found.append(offer)
     return _ordered(found, fit)
 
@@ -511,7 +511,7 @@ def _read(
                 folder=str(folder),
             ) from None
         if head.get("state") == "running":
-            raise ValueError(_going(head, folder.name))
+            raise ProblemValueError(_going(head, folder.name))
         stored = table.open_run(folder)
         record = stored.record
         label = str(record.get("name") or folder.name)

@@ -46,5 +46,8 @@ class Problem:
             raise ValueError(f"not a problem: {data!r}")
         return cls(data["code"], data.get("facts", {}))
 
+    def __reduce__(self):  # a read-only mapping does not copy or pickle by itself
+        return (type(self), (self.code, dict(self.facts)))
+
     def __hash__(self) -> int:
         return hash(self.code)

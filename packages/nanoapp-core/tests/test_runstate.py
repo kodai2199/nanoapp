@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import pytest
 from nanoapp_sdk.problem import Problem
+from nanoapp_core.problems import sentence
 from nanoapp_core.runstate import (
     FINAL,
     BodyEnded,
@@ -182,8 +183,9 @@ def test_transition_table(state, action):
         denied = call(m, action)
         assert isinstance(denied, Denied)
         assert denied.problem.code == "wrong-state"
-        assert denied.text.startswith("r1: cannot ")
-        assert denied.text.endswith(f" while {state.value}")
+        text = sentence(denied.problem)
+        assert text.startswith("r1: cannot ")
+        assert text.endswith(f" while {state.value}")
         assert m.state is state
         assert len(changes) == before
     elif expected == NOOP:

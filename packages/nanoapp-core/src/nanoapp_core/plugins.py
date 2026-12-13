@@ -268,7 +268,7 @@ def _note(
             "plugin-missing",
             {
                 "plugin": owner,
-                "analyses": names,
+                "refs": [f"{owner}:{name}" for name in names],
                 "experiments": experiments,
                 "nearest": near[0] if near else "",
             },
@@ -280,6 +280,7 @@ def _note(
         {
             "plugin": owner,
             "analysis": name,
+            "refs": [f"{owner}:{name}"],
             "experiments": experiments,
             "nearest": close[0] if close else "",
         },

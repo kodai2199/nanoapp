@@ -189,12 +189,12 @@ def test_accept_without_a_warning_is_refused_and_warn_needs_missing_limits(
     rig = two_roles(make_rig, tmp_path)
     assert refused(rig.live.accept, "gate") == ("not-warned", "gate")
     assert refused(rig.live.warn, "drain") == Problem("limits-set", {"role": "drain"})
-    assert refused(rig.live.warn, "nothing")[0] == "not-found"
-    assert refused(rig.live.accept, "nothing")[0] == "not-found"
+    assert refused(rig.live.warn, "nothing").code == "not-found"
+    assert refused(rig.live.accept, "nothing").code == "not-found"
     rig.live.warn("gate")
     rig.live.cancel_warning("gate")
     rig.now = 50.0
-    assert refused(rig.live.accept, "gate")[0] == "not-warned"
+    assert refused(rig.live.accept, "gate").code == "not-warned"
 
 
 def accepted_rig(make_rig, tmp_path):

@@ -13,6 +13,7 @@ import random
 
 import pytest
 from nanoapp_sdk.problem import Problem
+from nanoapp_core.problems import sentence
 from nanoapp_core import runstate as rs
 from nanoapp_core.runstate import (
     FINAL,
@@ -176,7 +177,7 @@ def test_every_pair_is_a_row_a_refusal_or_an_ignore(cls, phase):
         assert answered.queue == machine.queue
         assert [e for e in effects if not isinstance(e, Reply)] == []
         assert replies and all(isinstance(r.value, Denied) for r in replies)
-        assert all(r.value.code and r.value.text for r in replies)
+        assert all(r.value.problem.code and sentence(r.value.problem) for r in replies)
     else:
         assert declared == ROW
 
@@ -197,7 +198,7 @@ def test_a_refusal_has_a_stable_code_and_the_old_sentence():
     _, effects = transition(
         in_phase(Phase.MAKING_SAFE), rs.StartRequested(ticket=TICKET)
     )
-    assert effects[0].value.code == "ending"
+    assert effects[0].value.problem.code == "ending"
     _, effects = transition(idle, rs.PauseRequested(TICKET))
     assert effects[0].value == Denied(Problem("no-run", {"action": "pause"}))
     closed, _ = transition(idle, rs.CloseRequested())

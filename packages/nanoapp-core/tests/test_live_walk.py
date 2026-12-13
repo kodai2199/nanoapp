@@ -111,7 +111,7 @@ def test_stop_without_a_walk_does_nothing(make_rig, tmp_path):
     rig = bench_on_m1(make_rig, tmp_path)
     rig.live.stop("gate")
     assert rig.role("gate").walk is None and rig.voltages("m1") == []
-    assert refused(rig.live.stop, "nothing")[0] == "not-found"
+    assert refused(rig.live.stop, "nothing").code == "not-found"
 
 
 def test_without_limits_it_is_refused_and_acceptance_allows_one_jump(
@@ -152,8 +152,8 @@ def test_set_says_why_it_cannot(make_rig, tmp_path):
     assert refused(rig.live.set, "drain", "1") == Problem(
         "not-bound", {"role": "drain"}
     )
-    assert refused(rig.live.set, "inst", "1")[0] == "no-setting"
-    assert refused(rig.live.set, "nothing", "1")[0] == "not-found"
+    assert refused(rig.live.set, "inst", "1").code == "no-setting"
+    assert refused(rig.live.set, "nothing", "1").code == "not-found"
     assert rig.role("drain").cannot_set_why == "not-bound"
     assert rig.role("inst").setting is None
     rig.live.disconnect("m1")
@@ -384,7 +384,7 @@ def test_limits_channels_and_the_rule_are_refused_while_a_role_walks(
     assert refused(rig.live.set_limit, "gate", "max_voltage", "1") == Problem(
         "busy", {"name": "gate"}
     )
-    assert refused(rig.live.bind, "gate", "m1:b")[0] in Problem(
+    assert refused(rig.live.bind, "gate", "m1:b").code in Problem(
         "busy", {"name": "taken"}
     )
     assert refused(rig.live.bind, "gate", None) == Problem("busy", {"name": "gate"})
@@ -403,8 +403,8 @@ def test_a_clear_or_a_lower_maximum_cannot_turn_a_walk_into_a_jump(make_rig, tmp
     rig.waits.hold(3)
     rig.live.set("gate", "6")
     rig.waits.wait_for_steps(3)
-    assert refused(rig.live.set_limit, "gate", "max_step", None)[0] == "busy"
-    assert refused(rig.live.set_limit, "gate", "max_voltage", "1")[0] == "busy"
+    assert refused(rig.live.set_limit, "gate", "max_step", None).code == "busy"
+    assert refused(rig.live.set_limit, "gate", "max_voltage", "1").code == "busy"
     rig.live.stop("gate")  # the stop walk also goes in steps
     rig.waits.release()
     at_zero(rig)
@@ -422,7 +422,7 @@ def test_a_maximum_under_the_present_voltage_and_a_clear_are_refused(
     assert refused(rig.live.set_limit, "gate", "max_voltage", "5") == Problem(
         "below-output", {"value": 6.0}
     )
-    assert refused(rig.live.set_limit, "gate", "max_voltage", "5,9")[0] == (
+    assert refused(rig.live.set_limit, "gate", "max_voltage", "5,9").code == (
         "below-output"
     )
     assert refused(rig.live.set_limit, "gate", "max_step", None) == Problem(
@@ -551,7 +551,7 @@ def test_a_zero_ends_when_the_instrument_is_lost_in_the_middle(make_rig, tmp_pat
     view = rig.wait_until(lambda v: v.zero.state != "running", what="the zero to end")
     assert view.zero.state == "failed"
     assert view.zero.not_safe[0].role == "gate" and view.zero.not_safe[0].value > 0
-    assert refused(rig.live.set, "gate", "1")[0] == "not-connected"
+    assert refused(rig.live.set, "gate", "1").code == "not-connected"
 
 
 def test_zero_and_actions_are_refused_while_zeroing_and_set_cannot_slip_in(
@@ -568,7 +568,7 @@ def test_zero_and_actions_are_refused_while_zeroing_and_set_cannot_slip_in(
         "busy", {"name": "zeroing"}
     )
     assert refused(rig.live.bind, "gate", None) == Problem("busy", {"name": "zeroing"})
-    assert refused(rig.live.warn, "gate")[0] in Problem("busy", {"name": "limits-set"})
+    assert refused(rig.live.warn, "gate").code in Problem("busy", {"name": "limits-set"})
     rig.waits.release()
     rig.wait_until(lambda v: v.zero.state == "idle")
     assert volts(rig)[-1] == 0.0 and max(volts(rig)) == 2.0

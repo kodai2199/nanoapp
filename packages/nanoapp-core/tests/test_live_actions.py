@@ -62,7 +62,7 @@ def test_add_instrument_refuses_and_saves_nothing(
 ):
     rig = two_meters(make_rig, tmp_path)
     before = files(rig)
-    assert refused(rig.live.add_instrument, name, driver, address)[0] == code
+    assert refused(rig.live.add_instrument, name, driver, address).code == code
     assert files(rig) == before
     assert [i.name for i in rig.view().instruments] == ["m1", "m2"]
 
@@ -79,7 +79,7 @@ def test_a_name_that_is_another_instruments_alias_is_taken(make_rig, tmp_path):
     rig = two_meters(make_rig, tmp_path)
     rig.live.rename_instrument("m1", "first")
     assert (
-        refused(rig.live.add_instrument, "m1", "file-source-meter", "x")[0] == "exists"
+        refused(rig.live.add_instrument, "m1", "file-source-meter", "x").code == "exists"
     )
 
 
@@ -118,7 +118,7 @@ def test_rename_keeps_the_connection_writes_an_alias_and_the_project_follows(
 def test_rename_refuses_and_saves_nothing(make_rig, tmp_path, name, new, code):
     rig = two_meters(make_rig, tmp_path)
     before = files(rig)
-    assert refused(rig.live.rename_instrument, name, new)[0] == code
+    assert refused(rig.live.rename_instrument, name, new).code == code
     assert files(rig) == before
 
 
@@ -144,8 +144,8 @@ def test_set_address_reconnects_at_the_new_address(make_rig, tmp_path):
 def test_set_address_refuses(make_rig, tmp_path):
     rig = two_meters(make_rig, tmp_path)
     before = files(rig)
-    assert refused(rig.live.set_address, "m1", " ")[0] == "empty-address"
-    assert refused(rig.live.set_address, "nope", "x")[0] == "not-found"
+    assert refused(rig.live.set_address, "m1", " ").code == "empty-address"
+    assert refused(rig.live.set_address, "nope", "x").code == "not-found"
     assert files(rig) == before
 
 
@@ -168,7 +168,7 @@ def test_remove_instrument_ends_its_worker_and_leaves_the_other_alone(
     assert list(bench.load_instruments(rig.instruments_path)) == ["m2"]
     assert rig.role("gate").missing == ("not-on-this-pc", "m1")  # the file keeps it
     assert bench.load_project(rig.bench_path).roles["gate"].channel == "m1:a"
-    assert refused(rig.live.remove_instrument, "m1")[0] == "not-found"
+    assert refused(rig.live.remove_instrument, "m1").code == "not-found"
 
 
 def test_connect_and_disconnect_one_instrument_or_all(make_rig, tmp_path):
@@ -189,8 +189,8 @@ def test_connect_and_disconnect_one_instrument_or_all(make_rig, tmp_path):
         ),
         what="everything to disconnect",
     )
-    assert refused(rig.live.connect, "nope")[0] == "not-found"
-    assert refused(rig.live.disconnect, "nope")[0] == "not-found"
+    assert refused(rig.live.connect, "nope").code == "not-found"
+    assert refused(rig.live.disconnect, "nope").code == "not-found"
 
 
 def test_an_instrument_that_cannot_be_reached_says_why_and_can_be_tried_again(
@@ -235,11 +235,11 @@ def test_bind_saves_connects_and_refuses(make_rig, tmp_path):
     rig.connected("m1")  # binding connected it
     assert rig.instrument_view("m2").state == "not connected"
     before = files(rig)
-    assert refused(rig.live.bind, "nothing", "m1:a")[0] == "not-found"
-    assert refused(rig.live.bind, "drain", "m1:z")[0] == "unknown-channel"
-    assert refused(rig.live.bind, "drain", "zz:a")[0] == "unknown-channel"
-    assert refused(rig.live.bind, "drain", "m1")[0] == "unknown-channel"
-    assert refused(rig.live.bind, "stage", "m1:a")[0] == "wrong-kind"
+    assert refused(rig.live.bind, "nothing", "m1:a").code == "not-found"
+    assert refused(rig.live.bind, "drain", "m1:z").code == "unknown-channel"
+    assert refused(rig.live.bind, "drain", "zz:a").code == "unknown-channel"
+    assert refused(rig.live.bind, "drain", "m1").code == "unknown-channel"
+    assert refused(rig.live.bind, "stage", "m1:a").code == "wrong-kind"
     assert refused(rig.live.bind, "drain", "m1:a") == Problem("taken", {"role": "gate"})
     assert files(rig) == before
 
@@ -256,7 +256,7 @@ def test_a_whole_instrument_role_binds_the_instrument(make_rig, tmp_path):
     rig = two_meters(make_rig, tmp_path)
     rig.live.bind("inst", "m2")
     assert rig.role("inst").channel == "m2"
-    assert refused(rig.live.bind, "inst", "m2:a")[0] == "unknown-channel"
+    assert refused(rig.live.bind, "inst", "m2:a").code == "unknown-channel"
 
 
 def test_unbinding_keeps_the_limits(make_rig, tmp_path):
@@ -341,9 +341,9 @@ def test_a_zero_delay_and_a_zero_maximum_are_allowed(make_rig, tmp_path):
 
 def test_limits_refuse_what_is_not_there(make_rig, tmp_path):
     rig = two_meters(make_rig, tmp_path)
-    assert refused(rig.live.set_limit, "nothing", "max_voltage", "1")[0] == "not-found"
-    assert refused(rig.live.set_limit, "gate", "max_current", "1")[0] == "not-found"
-    assert refused(rig.live.set_limit, "stage", "anything", "1")[0] == "not-found"
+    assert refused(rig.live.set_limit, "nothing", "max_voltage", "1").code == "not-found"
+    assert refused(rig.live.set_limit, "gate", "max_current", "1").code == "not-found"
+    assert refused(rig.live.set_limit, "stage", "anything", "1").code == "not-found"
 
 
 def test_limits_state_goes_none_incomplete_set_and_clearing_goes_back(
@@ -458,7 +458,7 @@ def test_pause_ends_the_bench_runs_and_resume_begins_them_again(make_rig, tmp_pa
     assert rig.live.pids() == [pid]  # connected, the same worker
     assert rig.role("gate").readings[0].value is None  # the readings stopped
     assert refused(rig.live.set, "gate", "1") == Problem("busy", {"name": "gate"})
-    assert refused(rig.live.zero)[0] == "busy"
+    assert refused(rig.live.zero).code == "busy"
     # a run of someone else may begin now: the instrument has no run of ours
     run = [{"name": "gate", "channel": "a", "kind": "SourceMeter", "limits": FULL}]
     instruments = rig.live.instruments
@@ -671,7 +671,7 @@ def test_a_hidden_simulated_instrument_holds_its_address_too(make_rig, tmp_path)
     ).open()
     assert [i.name for i in rig.view().instruments] == ["m1"]
     # the simulated driver is refused first while they are off, and nothing leaks
-    assert refused(rig.live.add_instrument, "x", "sim-source-meter", "SIM::1")[0] == (
+    assert refused(rig.live.add_instrument, "x", "sim-source-meter", "SIM::1").code == (
         "unknown-driver"
     )
     # and the check itself looks at the whole file, shown or not

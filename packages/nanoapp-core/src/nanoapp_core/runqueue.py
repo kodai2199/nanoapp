@@ -163,9 +163,10 @@ class RunQueue:
         try:
             return self._actor.ask(event)
         except Refused as error:
-            if error.code == "closed":
+            code = error.problem.code if error.problem else None
+            if code == "closed":
                 return closed
-            if error.code == "unknown-entry":
+            if code == "unknown-entry":
                 raise KeyError(key) from None
             raise
 

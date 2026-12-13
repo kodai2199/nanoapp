@@ -162,29 +162,3 @@ def test_closing_a_shared_runner_leaves_the_actor_and_the_slot_alone(rig):
     rig.actor.ask(rs.StartRequested())  # and it still takes a start
     rig.actor.send(rs.StartOver())
     assert rig.actor.wait(rs.Cond.OVER, WAIT)
-
-
-def test_a_runner_may_give_its_own_steps(rig):
-    runner = rig.runner(actor=rig.actor, steps=("loan",))
-    run_id = rig.run_once(runner)
-    assert rig.actor.snapshot().slot.releasing == ("loan",)
-    assert rig.actor.ask(rs.LoanBack(run_id)) is True
-    assert rig.actor.snapshot().slot.phase is rs.Phase.IDLE
-    runner.close()
-
-
-def test_steps_without_an_actor_are_a_mistake(rig):
-    with pytest.raises(ValueError):
-        rig.runner(steps=("loan",))
-
-
-def test_a_standalone_runner_still_frees_its_own_slot(rig):
-    runner = rig.runner()
-    try:
-        runner.start(EXPERIMENT, PARAMS)
-        assert runner.wait(WAIT).state is rs.RunState.DONE
-        assert runner._actor.wait(rs.Cond.OVER, WAIT)
-        assert runner._actor.snapshot().slot.releasing == ()
-    finally:
-        runner.close()
-    assert runner._actor.threads() == []

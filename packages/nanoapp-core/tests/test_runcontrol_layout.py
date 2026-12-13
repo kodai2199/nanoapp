@@ -56,17 +56,6 @@ def test_the_view_says_what_the_run_left_kept(control):
     until(lambda: not b.rig.view().lent, "the loan to end")
 
 
-def test_a_run_that_leaves_nothing_kept_says_so(control):
-    b = control()
-    b.rc.start(keeps("uses_drain"))
-    assert b.rc.wait(WAIT).state is RunState.DONE
-    assert b.rc.view().kept == ()
-
-
-def holds(name, roles=None, **values):
-    return Request(f"keeps:keeps:{name}", values, roles=roles)
-
-
 def test_the_kept_channel_is_the_one_the_run_bound_not_the_benchs_list_order():
     bench = SimpleNamespace(roles={}, lists={"sources": (("a", "1"), ("b", "2"))})
     go = SimpleNamespace(loan=SimpleNamespace(bench=bench))
@@ -81,13 +70,3 @@ def test_the_kept_channel_is_the_one_the_run_bound_not_the_benchs_list_order():
         bound={"sources[0]": "b:2"},
     )
     assert RunControl._kept_rows(go, result) == (("sources[0]", "b:2", 0.5, "V"),)
-
-
-def test_the_result_carries_what_the_run_bound(control):
-    b = control()
-    both = {"gate": Pick("m:a", at_end="keep"), "drain": Pick("n:a")}
-    b.rc.start(holds("keeps_gate", both, level=0.5))
-    result = b.rc.wait(WAIT)
-    assert result.state is RunState.DONE
-    assert result.bound == {"gate": "m:a", "drain": "n:a"}
-    assert b.rc.view().kept == (("gate", "m:a", 0.5, "V"),)

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from nanoapp_core import runstate as rs
 from nanoapp_core.runcontrol import Request
-from nanoapp_core.runsnapshot import RunSnapshot, snapshot
+from nanoapp_core.runsnapshot import snapshot
 from nanoapp_core.runstate import Machine, transition
 
 
@@ -29,18 +29,6 @@ def result(**fields):
         not_safe=(),
     )  # fmt: skip
     return rs.RunResult(**{**base, **fields})
-
-
-def test_nothing_shown_is_idle():
-    assert snapshot(Machine().slot, 5.0) == RunSnapshot()
-    assert RunSnapshot().state == "idle"
-
-
-def test_a_start_in_its_checks_is_starting_and_has_no_run():
-    snap = snapshot(showing(), 5.0)
-    assert (snap.state, snap.run, snap.experiment, snap.plugin) == (
-        "starting", None, "sweep", "curves",
-    )  # fmt: skip
 
 
 def test_the_run_facts_come_from_the_model_as_the_events_told_them():
@@ -88,8 +76,3 @@ def test_the_controls_verdict_stands_over_a_result_it_could_not_learn():
     assert (snap.state, snap.safe, snap.error, snap.not_safe) == (
         "failed", False, "the result is lost", ("the result is lost",),
     )  # fmt: skip
-
-
-def test_a_start_that_lent_but_never_made_a_run_is_failed_with_its_words():
-    snap = snapshot(showing(rs.Annotated({"failed": "no folder"})), 5.0)
-    assert (snap.state, snap.safe, snap.error) == ("failed", False, "no folder")

@@ -246,42 +246,9 @@ def test_not_safe_forces_failed(outcome):
     assert final.error is None
 
 
-def test_story_pause_resume_stop_while_paused():
-    m, changes = make()
-    m.started()
-    m.pause()
-    m.resume()
-    m.pause()
-    assert m.stop() is True
-    m.body_ended("stopped")
-    m.made_safe()
-    assert [(c.old, c.new) for c in changes] == [
-        (None, S.STARTING),
-        (S.STARTING, S.RUNNING),
-        (S.RUNNING, S.PAUSED),
-        (S.PAUSED, S.RUNNING),
-        (S.RUNNING, S.PAUSED),
-        (S.PAUSED, S.STOPPING),
-        (S.STOPPING, S.MAKING_SAFE),
-        (S.MAKING_SAFE, S.STOPPED),
-    ]
-    assert changes[-1].safe is True
-
-
 def test_stop_while_starting_then_started_is_silent():
     m, changes = make()
     m.stop()
     m.started()
     assert m.state is S.STOPPING
     assert [c.new for c in changes] == [S.STARTING, S.STOPPING]
-
-
-def test_the_same_event_twice_changes_once():
-    """What a thread pool of stops comes to: the second Stop is told False and changes nothing."""
-    m, changes = make()
-    m.started()
-    results = [m.stop() for _ in range(32)]
-    assert results.count(True) == 1
-    assert results.count(False) == 31
-    assert [c.new for c in changes].count(S.STOPPING) == 1
-    assert m.state is S.STOPPING

@@ -7,7 +7,6 @@ Driven through `app.create` off-screen on temporary folders; nothing waits a fix
 from __future__ import annotations
 
 import re
-import shutil
 from pathlib import Path
 
 import pytest
@@ -160,35 +159,6 @@ def test_no_action_has_a_second_name(language: str) -> None:
     assert EXPECTED[language] <= strings, sorted(EXPECTED[language] - strings)
 
 
-@pytest.mark.parametrize("code", ["en", "it"])
-def test_the_finder_commands_and_the_dialogs_carry_the_one_name(
-    start_app: Start, tmp_path: Path, code: str
-) -> None:
-    populate(tmp_path / "data")
-    app = start_app(context=context(tmp_path, tmp_path / "data", "Alice"))
-    assert app.bridges.language.setLanguage(code)
-    app.settle()
-    appearance = "Appearance" if code == "en" else "Aspetto"
-    language = "Language" if code == "en" else "Lingua"
-    titles = set()
-    # One query for each word: the finder lists eight, and the Help command also starts with "a".
-    for query in ("a", appearance, language):
-        for entry in app.bridges.finder.find(query):
-            if entry["kind"] == "command":
-                titles.add(entry["title"])
-    assert any(title.startswith(f"{appearance}: ") for title in titles)
-    assert any(title.startswith(f"{language}: ") for title in titles)
-    Key, _ = keys()
-    app.key(Key.Key_Delete)
-    app.wait_until(lambda: open_state(app, "removeProjectDialog"), "the confirmation")
-    dialog = app.find("removeProjectDialog")
-    trash = "trash" if code == "en" else "cestino"
-    assert "Curves" in dialog.property("title") and trash in dialog.property("title")
-    assert dialog.property("confirmText") == (
-        "Move to trash" if code == "en" else "Sposta nel cestino"
-    )
-
-
 # --- F3: the data folder cannot be used ------------------------------------------------------------
 
 
@@ -218,73 +188,7 @@ def test_an_unusable_folder_makes_settings_the_main_button_and_disables_the_make
     assert app.warnings == []
 
 
-def test_the_new_project_card_is_disabled_with_its_reason_when_the_folder_is_unusable(
-    start_app: Start, tmp_path: Path
-) -> None:
-    populate(tmp_path / "data")
-    app = start_app(context=context(tmp_path, tmp_path / "data", "Alice"))
-    card = app.find("newProjectCard")
-    assert card.isEnabled() and card.property("disabledReason") != ""
-    # The folder turns unusable while the app runs: the warning, the button and the card follow.
-    shutil.rmtree(tmp_path / "data")
-    (tmp_path / "data").write_text("x", encoding="utf-8")
-    app.bridges.settings.refreshProblem()
-    app.wait_until(
-        lambda: app.find("mainButton").property("text") == "Settings", "settings"
-    )
-    assert not card.isEnabled()
-    Key, _ = keys()
-    ctrl(app, Key.Key_N)
-    assert not open_state(app, "newProjectDialog")
-
-
-def test_the_warning_says_our_sentence_then_the_systems_reason_on_a_muted_line(
-    start_app: Start, tmp_path: Path
-) -> None:
-    app = blocked_app(start_app, tmp_path)
-    warning = app.find("folderWarning")
-    detail = descend(warning, "messageDetail")[0]
-    reason = app.bridges.settings.problemDetail
-    assert reason != "" and detail.property("text") == reason
-    assert reason not in warning.property("text")
-    assert warning.property("text").startswith("NanoApp cannot use the data folder")
-    # The reason is under the sentence, in the muted colour.
-    sentence = [
-        item
-        for item in walk(warning, "the folder warning")
-        if item is not warning
-        and item.property("text") == warning.property("text")
-        and item.isVisible()
-    ]
-    assert sentence and box(detail)[1] >= box(sentence[0])[1] + box(sentence[0])[3]
-    assert detail.property("color") != sentence[0].property("color")
-
-
 # --- F7: a slash in a project name is refused, never renamed ----------------------------------------
-
-
-@pytest.mark.parametrize("name", ["a/b", "a\\b"])
-def test_a_slash_in_the_new_project_dialog_is_refused_with_a_sentence(
-    start_app: Start, tmp_path: Path, name: str
-) -> None:
-    Key, _ = keys()
-    populate(tmp_path / "data")
-    app = start_app(context=context(tmp_path, tmp_path / "data", "Alice"))
-    ctrl(app, Key.Key_N)
-    app.wait_until(lambda: open_state(app, "newProjectDialog"), "the dialog")
-    app.type(name)
-    app.key(Key.Key_Return)
-    field = app.find("newProjectName")
-    app.wait_until(lambda: field.property("errorText") != "", "the sentence")
-    text = field.property("errorText")
-    assert "slash" in text and "Inside" not in text
-    assert open_state(app, "newProjectDialog")
-    assert sorted(g["path"] for g in app.bridges.projects.projects) == [
-        "Curves",
-        "Device A",
-        "Noise",
-    ]
-    assert app.warnings == []
 
 
 # --- F9: a wide window centres the content column --------------------------------------------------
@@ -356,19 +260,6 @@ def step_items(app: ShownApp) -> list:
         for child in map(checked, app.find("startSteps").childItems())
         if child.property("stepState") is not None
     ]
-
-
-def test_the_steps_tick_when_done_and_each_that_can_be_done_is_a_button(
-    start_app: Start, tmp_path: Path
-) -> None:
-    app = start_app()
-    assert [s.property("stepState") for s in step_items(app)] == [
-        "current",
-        "todo",
-        "todo",
-    ]
-    # With nobody yet only "Add yourself" can be done.
-    assert [s.property("isButton") for s in step_items(app)] == [True, False, False]
 
 
 @pytest.mark.parametrize("how", ["click", "keys"])

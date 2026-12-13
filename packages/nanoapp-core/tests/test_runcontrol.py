@@ -57,6 +57,10 @@ def test_a_run_from_start_to_the_loan_back(control):
     assert view.experiment == request.experiment and view.title == "Tagged"
     assert view.request == request and view.error is None and not view.simulated
     assert view.points == len(b.points) == 3
+    kept = (
+        b.rc._actor.snapshot().slot.run.result
+    )  # the model keeps the ending with the run
+    assert kept is result and kept.points == view.points
     assert (view.done, view.total) == (3, 3)
     assert view.started is not None and view.no_limits == () and view.awake is None
     # the folder is the one the name promised (the clock may have moved on a second)

@@ -48,6 +48,7 @@ from nanoapp_core.runstate import (
     Cond,
     Contended,
     ControlBegan,
+    Ended,
     Exported,
     GaveUp,
     ListenersDone,
@@ -767,6 +768,8 @@ class RunControl:
         if not claimed and self._has(go):
             return  # the one ending was claimed already
         go.result = told
+        if told is not None:
+            self._actor.send(Ended(told.run, told))  # the model keeps it with the run
         released: bool | None = None  # the last step was sent before `over`
         listeners: tuple | None = None  # read before `over`, called after it
         try:

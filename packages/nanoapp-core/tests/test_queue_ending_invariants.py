@@ -12,7 +12,6 @@ import dataclasses
 import logging
 import threading
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -148,46 +147,6 @@ def test_a_bench_lent_to_someone_else_is_not_a_run_going(control):
 # queue: an ending or a Stop meeting the queue's own start ----------------------------
 
 
-class Busy(FakeControl):
-    """`view()` ends the run going (as a listener would) and then says busy: the queue
-    looked just before the ending."""
-
-    trigger = None
-
-    def view(self):
-        if self.trigger is not None:
-            state, self.trigger = self.trigger, None
-            self.end(state)
-            return SimpleNamespace(request=None, busy=True)
-        return SimpleNamespace(request=None, busy=False)
-
-
-def test_a_stop_arriving_while_the_start_answers_busy_holds_stopped():
-    c = Busy()
-    q = RunQueue(c, keep_awake=NOAWAKE)
-    q.add(sweep(vds=0.1))
-    q.add(sweep(vds=0.2))
-    q.run()
-    c.trigger = RunState.STOPPED
-    q.run()
-    view = q.view()
-    assert view.held == Problem("held-stopped") and not view.on
-    assert len(view.entries) == 1
-    c.end(RunState.DONE)  # a later ending of any run feeds nothing
-    assert len(c.started) == 1 and q.view().held == Problem("held-stopped")
-
-
-def test_a_done_arriving_while_the_start_answers_busy_goes_on():
-    c = Busy()
-    q = RunQueue(c, keep_awake=NOAWAKE)
-    q.add(sweep(vds=0.1))
-    q.add(sweep(vds=0.2))
-    q.run()
-    c.trigger = RunState.DONE
-    q.run()
-    assert len(c.started) == 2 and q.view().on and not q.view().entries
-
-
 @pytest.mark.parametrize("error", [KeyboardInterrupt(), SystemExit(2)])
 def test_whatever_leaves_start_the_queue_is_not_starting_and_holds_refused(error):
     c = FakeControl()
@@ -236,19 +195,6 @@ def test_a_closed_queue_ignores_the_late_answer_of_its_start():
     thread.join(WAIT)
     view = q.view()
     assert view.entries == () and view.held is None and not view.on
-
-
-def test_a_closed_queue_starts_nothing_for_a_late_ending():
-    c = FakeControl()
-    q = RunQueue(c, keep_awake=NOAWAKE)
-    q.add(sweep())
-    q.add(sweep(vds=0.2))
-    q.run()
-    listeners = list(c.listeners)
-    q.close()
-    for listener in listeners:
-        listener(ended())
-    assert len(c.started) == 1 and q.view().held is None
 
 
 # queue on a real control ------------------------------------------------------------

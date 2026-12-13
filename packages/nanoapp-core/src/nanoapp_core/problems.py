@@ -15,6 +15,8 @@ facts as `{name}` placeholders (`str.format` rules). Two things go beyond that:
   between.
 - `{value:short}` says a number in the fewest digits (25.0 as “25”).
 - `{lines:lines}` says a list of lines on one line, stripped, with " / " between them.
+- `{lines:joined}` says a list of lines (each text, or the author's own words in each language) on
+  one line, stripped, "; " between them.
 - `{detail:tool}` says what a build tool wrote as one line (see `_tool_lines`).
 - `{system:system}` says a system's code as its name ("windows" as "Windows"), `{systems:systems}`
   a list of them, "no system" for none.
@@ -112,6 +114,14 @@ class _Said(string.Formatter):
         if format_spec == "lines":
             return " / ".join(
                 line for line in (str(one).strip() for one in value) if line
+            )
+        if format_spec == "joined":
+            return "; ".join(
+                line
+                for line in (
+                    str(_own_words(one, self._language)).strip() for one in value
+                )
+                if line
             )
         if format_spec == "tool":
             return _tool_lines(str(value))

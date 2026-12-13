@@ -245,7 +245,7 @@ class RunPicks:
             None,
         )
         if offered is None or at_end not in offered["atEnds"]:
-            raise Refused(Problem("bad-at-end", {"at_end": at_end}))
+            raise Refused(Problem("bad-at-end", {"value": at_end}))
         picks[index].at_end = at_end
         self._changed(form, role)
 

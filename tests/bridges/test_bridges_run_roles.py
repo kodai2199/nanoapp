@@ -15,10 +15,10 @@ from nanoapp_core.runner import RunSettings
 
 from tests.bridges_support import enter_project, until
 from tests.run_support import (
+    collect_refusals,
     LOCKIN_BENCH,
     RunSet,
     bench_role,
-    collect_pairs,
     open_lockin,
     open_project,
 )
@@ -244,7 +244,7 @@ def test_add_remove_and_move_a_pick_re_check_the_form(run_set: RunSet) -> None:
 def test_a_slot_that_cannot_do_it_says_why_and_changes_nothing(run_set: RunSet) -> None:
     open_lockin(run_set)
     run = run_set.run
-    seen = collect_pairs(run.refused, 3)
+    seen = collect_refusals(run.refusedProblem)
     before = dict(run.picks)
     run.addPick("sources", "nowhere:x")  # not a bench channel of the role
     run.addPick("lockin", "sr830:ref")  # a one-channel role already has it
@@ -321,10 +321,15 @@ def test_the_cores_codes_reach_the_field_the_sdk_names(run_set: RunSet) -> None:
     run = run_set.run
     change(run_set, control, lambda: run.addPick("sources", "smu1:a"))
     until(lambda: run.problems.get("sources[2]"), what="the problem")
-    assert run.problems == {
-        "sources[2]": {"code": "used-twice", "detail": []},
-    }
-    assert run.blocker == {"code": "field", "detail": ["sources[2]"]}
+    assert list(run.problems) == ["sources[2]"]
+    problem = run.problems["sources[2]"]
+    assert (problem["code"], problem["facts"]) == (
+        "used-twice",
+        {"channel": "smu1:a", "holder": "sources[0]"},
+    )
+    assert problem["words"]["en"] == "this channel is already used"
+    assert run.blocker["code"] == "field"
+    assert run.blocker["facts"]["field"] == "sources[2]"
     change(run_set, control, lambda: run.removePick("sources", 2))
     change(run_set, control, lambda: run.setPickSetting("sources", 1, "use", "inner"))
     change(run_set, control, lambda: run.setPickSetting("sources", 1, "points", "1"))
@@ -386,13 +391,19 @@ def test_a_parameter_hidden_by_when_is_not_sent_either(run_set: RunSet) -> None:
 
 def test_core_problems_are_keyed_by_field_with_their_detail(run_set: RunSet) -> None:
     control = open_lockin(run_set)
-    control.problems = {"sources[1].start": ("below-min", (-1.0, "V"))}
+    control.problems = {
+        "sources[1].start": Problem("below-min", {"min": -1.0, "unit": "V"})
+    }
     run_set.run.setName("x")
     until(lambda: run_set.run.problems, what="the problem")
-    assert run_set.run.problems == {
-        "sources[1].start": {"code": "below-min", "detail": [-1.0, "V"]}
-    }
-    assert run_set.run.blocker == {"code": "field", "detail": ["sources[1].start"]}
+    assert list(run_set.run.problems) == ["sources[1].start"]
+    problem = run_set.run.problems["sources[1].start"]
+    assert (problem["code"], problem["facts"]) == (
+        "below-min",
+        {"min": -1.0, "unit": "V"},
+    )
+    assert run_set.run.blocker["code"] == "field"
+    assert run_set.run.blocker["facts"]["field"] == "sources[1].start"
     assert not run_set.run.canStart
 
 
@@ -405,10 +416,13 @@ def test_a_plugins_problem_is_in_the_apps_language(run_set: RunSet) -> None:
     run_set.base.context.language = "it"
     run_set.run.setName("x")
     until(lambda: run_set.run.problems, what="the problems")
-    assert run_set.run.problems == {
-        "sources[1]": {"code": "plugin", "detail": ["Troppo caldo"]},
-        "frequency": {"code": "plugin", "detail": ["Out of range"]},
+    problems = run_set.run.problems
+    assert {name: problem["code"] for name, problem in problems.items()} == {
+        "sources[1]": "plugin-said",
+        "frequency": "plugin-said",
     }
+    assert problems["sources[1]"]["words"] == {"en": "Too hot", "it": "Troppo caldo"}
+    assert problems["frequency"]["words"]["en"] == "Out of range"
     assert not run_set.run.canStart
     control.plugin_problems = []
     run_set.run.setName("y")
@@ -459,10 +473,11 @@ def test_a_kept_blocker_keeps_its_detail(run_set: RunSet) -> None:
     )
     run_set.run.setName("x")
     until(lambda: run_set.run.blocker, what="the blocker")
-    assert run_set.run.blocker == {
-        "code": "kept",
-        "detail": ["sources[0]", "smu1:a", 0.5, "V"],
-    }
+    blocker = run_set.run.blocker
+    assert (blocker["code"], blocker["facts"]) == (
+        "kept",
+        {"role": "sources[0]", "channel": "smu1:a", "value": 0.5, "unit": "V"},
+    )
     assert not run_set.run.canStart
 
 
@@ -559,10 +574,11 @@ def test_a_pick_the_bench_no_longer_has_is_dropped_and_shown(run_set: RunSet) ->
     assert run_set.run.fill_form(request) == ""
     assert [p["channel"] for p in run_set.run.picks["sources"]] == ["smu1:a"]
     until(lambda: "sources" in run_set.run.problems, what="the problem")
-    assert run_set.run.problems["sources"] == {
-        "code": "not-on-bench",
-        "detail": ["gone:ch"],
-    }
+    problem = run_set.run.problems["sources"]
+    assert (problem["code"], problem["facts"]) == (
+        "not-on-bench",
+        {"channels": ["gone:ch"]},
+    )
     assert not run_set.run.canStart
     run_set.run.addPick(
         "sources", "sr830:aux1"
@@ -589,10 +605,11 @@ def test_the_bench_moving_gives_an_untouched_form_the_new_channels(
         "smu2:a",
     ]
     until(lambda: "sources" in run_set.run.problems, what="the problem")
-    assert run_set.run.problems["sources"] == {
-        "code": "not-on-bench",
-        "detail": ["sr830:aux1", "smu2:a"],
-    }
+    problem = run_set.run.problems["sources"]
+    assert (problem["code"], problem["facts"]) == (
+        "not-on-bench",
+        {"channels": ["sr830:aux1", "smu2:a"]},
+    )
     offered = [r for r in run_set.run.experiment["roles"] if r["name"] == "sources"]
     assert offered[0]["offered"] == []
 

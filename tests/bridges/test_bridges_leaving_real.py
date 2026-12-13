@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from tests.bridges_support import gone, until
-from tests.run_support import RunSet, collect_pairs
+from tests.run_support import collect_refusals, RunSet, collect_pairs
 from tests.bridges.test_bridges_run_real import REF, fill, rig
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
@@ -27,7 +27,7 @@ def test_leaving_during_a_run_stops_it_zeroes_and_leaves_no_worker(
     ] = []  # the project's end clears the result: read it as the run ends
     run.ended.connect(ended.append)
     run.ended.connect(lambda _state: results.append(dict(run.result)))
-    refused = collect_pairs(run.refused, 3)
+    refused = collect_refusals(run.refusedProblem)
     bench_refused = collect_pairs(bench.refused, 3)
     left = collect_pairs(bench.left, 0)
     run.start()

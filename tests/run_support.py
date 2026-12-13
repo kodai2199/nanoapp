@@ -154,6 +154,16 @@ def collect_pairs(signal: Any, arity: int = 2) -> list[tuple[Any, ...]]:
     return seen
 
 
+def collect_refusals(signal: Any) -> list[tuple[str, str, dict[str, Any]]]:
+    """What a refusal signal (`refusedProblem(action, problem)`) emits from now on: the action,
+    the problem's code and its facts."""
+    seen: list[tuple[str, str, dict[str, Any]]] = []
+    signal.connect(
+        lambda action, problem: seen.append((action, problem["code"], problem["facts"]))
+    )
+    return seen
+
+
 def bench_role(
     name: str,
     channel: str,

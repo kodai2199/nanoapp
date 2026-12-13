@@ -12,7 +12,7 @@ from typing import Any
 from nanoapp_core.runcontrol import Request
 from PySide6.QtCore import QUrl
 from tests.bridges_support import until
-from tests.run_support import RunSet, collect_pairs, open_project
+from tests.run_support import collect_refusals, RunSet, open_project
 from tools.fakes.run import FORM_PARAMETERS, make_offer
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
@@ -123,7 +123,12 @@ def test_a_suffix_not_accepted_is_refused_with_the_accepted_ones(
     opened(run_set)
     chosen(run_set, write(tmp_path / "rows.txt", "1\n"))
     assert run_set.run.files == {}
-    assert run_set.run.problems["table"] == {"code": "bad-suffix", "detail": [".csv"]}
+    problem = run_set.run.problems["table"]
+    assert (problem["code"], problem["facts"]) == (
+        "wrong-suffix",
+        {"suffixes": [".csv"]},
+    )
+    assert problem["words"]["en"] == "must be a .csv file"
     assert run_set.run.values["table"] is None
 
 
@@ -133,7 +138,9 @@ def test_a_file_over_the_limit_is_refused_with_the_limit(
     opened(run_set)
     chosen(run_set, write(tmp_path / "big.csv", "x" * 2048))
     assert run_set.run.files == {}
-    assert run_set.run.problems["table"] == {"code": "too-big", "detail": [1]}
+    problem = run_set.run.problems["table"]
+    assert (problem["code"], problem["facts"]) == ("too-large", {"max_kb": 1})
+    assert problem["words"]["en"] == "larger than 1 kB"
 
 
 def test_a_file_that_cannot_be_read_is_refused_and_a_good_one_clears_it(
@@ -142,7 +149,7 @@ def test_a_file_that_cannot_be_read_is_refused_and_a_good_one_clears_it(
     opened(run_set)
     chosen(run_set, tmp_path / "missing.csv")
     problem = run_set.run.problems["table"]
-    assert problem["code"] == "unreadable" and problem["detail"]
+    assert problem["code"] == "file-unreadable" and problem["facts"]["reason"]
     chosen(run_set, write(tmp_path / "rows.csv", "1\n"))
     until(lambda: not run_set.run.problems.get("table"), what="the problem to go")
     assert run_set.run.files["table"]["name"] == "rows.csv"
@@ -211,7 +218,7 @@ def test_a_file_gone_from_the_disk_reads_as_changed(
 
 def test_read_again_of_an_unknown_or_empty_field_is_refused(run_set: RunSet) -> None:
     opened(run_set)
-    seen = collect_pairs(run_set.run.refused, 3)
+    seen = collect_refusals(run_set.run.refusedProblem)
     run_set.run.readFileAgain("table")  # nothing chosen yet
     run_set.run.readFileAgain("nope")
     run_set.run.chooseFile("vds", "x.csv")  # not a file field
@@ -247,9 +254,9 @@ def test_set_value_clears_a_file_and_refuses_text_for_it(
 ) -> None:
     opened(run_set)
     chosen(run_set, write(tmp_path / "rows.csv", "1\n"))
-    seen = collect_pairs(run_set.run.refused, 3)
+    seen = collect_refusals(run_set.run.refusedProblem)
     run_set.run.setValue("table", "something")
-    assert [item[:2] for item in seen] == [("setValue", "invalid")]
+    assert [item[:2] for item in seen] == [("setValue", "not-a-file")]
     assert "table" in run_set.run.files
     run_set.run.setValue("table", None)
     assert run_set.run.files == {} and run_set.run.values["table"] is None

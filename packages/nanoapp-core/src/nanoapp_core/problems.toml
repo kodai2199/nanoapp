@@ -150,8 +150,8 @@ en = "The summary could not be made: {detail}"
 it = "Non è stato possibile preparare il riepilogo: {detail}"
 
 [confirm-problem]
-en = "The summary was refused: {lines:lines}"
-it = "Il riepilogo è stato rifiutato: {lines:lines}"
+en = "The summary was refused: {lines:joined}"
+it = "Il riepilogo è stato rifiutato: {lines:joined}"
 
 [connect-timeout]
 en = "The instrument did not answer within {seconds} s."

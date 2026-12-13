@@ -25,7 +25,7 @@ from nanoapp import app
 from tests.bridges_support import make_project, settle, until
 from tests.queue_support import QueueSet, ready
 from tools.fakes.run import FakeQueue, make_entry
-from tests.run_support import collect_pairs
+from tests.run_support import collect_refusals, collect_pairs
 from tools.fakes.run import FakeControl
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")
@@ -444,7 +444,7 @@ def test_an_abandon_that_fails_is_stuck_and_a_second_leave_anyway_goes_through(
     now = stopping(leave)
     now[0] += 10
     leave.run._leave.tick()
-    refused = collect_pairs(leave.run.refused, 3)
+    refused = collect_refusals(leave.run.refusedProblem)
     leave.run.leaveAnyway()
     until(lambda: leave.run.leaving == "stuck", what="stuck")
     assert leave.run.leaveReason == "abandon-failed"

@@ -12,7 +12,7 @@ from nanoapp.bridges.run import view as view_module
 from nanoapp_core.runcontrol import Request
 
 from tests.bridges_support import settle, until
-from tests.run_support import RunSet, open_project
+from tests.run_support import RunSet, collect_refusals, open_project
 from tools.fakes.run import FakeControl, make_view
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
@@ -134,8 +134,7 @@ def test_a_refused_start_leaves_the_last_run_as_it_was(run_set: RunSet) -> None:
     )
     until(lambda: run.log.rowCount() == 1, what="a line")
     control.refuse["start"] = RunRefused("Not now.", ())
-    refused: list[tuple] = []
-    run.refused.connect(lambda *a: refused.append(a))
+    refused = collect_refusals(run.refusedProblem)
     run.start()
     until(lambda: refused, what="the refusal")
     until(lambda: not run.busy, what="not busy")

@@ -33,6 +33,7 @@ from nanoapp_core.formcheck import ConfirmResult, FormResult
 from nanoapp_core.runcontrol import LeftBehind, Request, RunView
 from nanoapp_core.runqueue import QueueEntry, QueueView, RunQueue
 from nanoapp_core.plugins import ExperimentSpec
+from nanoapp_core.problems import sentence
 from nanoapp_sdk.problem import Problem
 
 STARTED = time.mktime(datetime(2026, 5, 21, 14, 2, 13).timetuple())
@@ -1030,22 +1031,32 @@ def _stopping() -> Scene:
     return _going("stopping", log=log_of(47, line(38.5, "State: stopping")))
 
 
-def _problem(spec: Mapping[str, Any], value: object) -> tuple[str, tuple] | None:
+def _flaw(field: str, problem: Problem) -> dict[str, Any]:
+    """A field's problem as the core's form check gives it."""
+    return {
+        "field": field,
+        "message": sentence(problem),
+        "code": problem.code,
+        "facts": dict(problem.facts),
+    }
+
+
+def _problem(spec: Mapping[str, Any], value: object) -> Problem | None:
     """What the core says of a number typed in a field (a number's range, nothing else)."""
     if spec.get("type") not in ("float", "int"):
         return None
     try:
         number = float(str(value).replace(",", "."))
     except ValueError:
-        return ("not-a-number", ())
+        return Problem("not-a-number")
     if not math.isfinite(number):
-        return ("not-a-number", ())
+        return Problem("not-a-number")
     unit = spec.get("unit") or ""
     low, high = spec.get("min"), spec.get("max")
     if low is not None and number < low:
-        return ("below-min", (low, unit))
+        return Problem("below-min", {"min": low, "unit": unit})
     if high is not None and number > high:
-        return ("above-max", (high, unit))
+        return Problem("above-max", {"max": high, "unit": unit})
     return None
 
 
@@ -1056,7 +1067,7 @@ class FakeControl:
         self.live, self.folders, self.kwargs = live, folders, kwargs
         self.calls: list[tuple[Any, ...]] = []
         self.offer_list: list[Offer] = [make_offer()]
-        self.problems: dict[str, tuple] = {}
+        self.problems: dict[str, Problem] = {}
         self.blockers: tuple[Problem, ...] = ()
         self.current = make_view()
         self.refuse: dict[str, Exception] = {}
@@ -1109,10 +1120,7 @@ class FakeControl:
         self._do("form", request)
         if self.form_hook is not None:
             return self.form_hook(request)
-        core = [
-            {"field": name, "message": code, "code": code, "detail": detail}
-            for name, (code, detail) in self.problems.items()
-        ]
+        core = [_flaw(name, problem) for name, problem in self.problems.items()]
         return FormResult(
             tuple(core) or tuple(self.plugin_problems),
             self.layout,
@@ -1254,17 +1262,14 @@ class StillControl(FakeControl):
         """What the form shows: the problems `check` finds (one per field), and the scene's layout."""
         _, problems, _ = self.check(request)
         problems = {**problems, **self._pick_problems(request)}
-        found = tuple(
-            {"field": name, "message": code, "code": code, "detail": detail}
-            for name, (code, detail) in problems.items()
-        )
+        found = tuple(_flaw(name, problem) for name, problem in problems.items())
         return FormResult(found, self.scene.layout, None, request)
 
-    def _pick_problems(self, request: Request) -> dict[str, tuple[str, tuple]]:
+    def _pick_problems(self, request: Request) -> dict[str, Problem]:
         """What core says of the picks' settings (a number's range), on the field the SDK names:
         `sources[1].points`, or `gate.level` for a role of one channel."""
         spec = self.scene.specs.get(request.experiment)
-        found: dict[str, tuple[str, tuple]] = {}
+        found: dict[str, Problem] = {}
         for role in spec.roles if spec else ():
             given = (request.roles or {}).get(role.name)
             picks = given if isinstance(given, (tuple, list)) else [given]

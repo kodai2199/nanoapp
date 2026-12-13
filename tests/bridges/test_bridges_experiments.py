@@ -13,6 +13,7 @@ from tests.bridges_support import until
 from tests.run_support import (
     RunSet,
     collect_pairs,
+    collect_refusals,
     project_folder,
     open_project,
     record_run,
@@ -163,7 +164,7 @@ def test_open_refuses_an_unknown_and_an_unreadable_experiment(run_set: RunSet) -
         control, "offer_list", [make_offer("Broken", "bad", "m:x", problem="no")]
     )
     open_project(run_set)
-    seen = collect_pairs(run_set.experiments.refused, 3)
+    seen = collect_refusals(run_set.experiments.refusedProblem)
     run_set.experiments.open("nope")
     run_set.experiments.open("bad:m:x")
     assert seen == [("open", "not-found", "nope"), ("open", "unreadable", "bad:m:x")]
@@ -238,7 +239,7 @@ def test_cancel_prepare_stops_the_build(
     open_project(run_set)
     done, refused = (
         collect_pairs(run_set.experiments.done),
-        collect_pairs(run_set.experiments.refused, 3),
+        collect_refusals(run_set.experiments.refusedProblem),
     )
     run_set.experiments.prepare("plug:mod:exp")
     until(started.is_set, what="the build")
@@ -271,7 +272,7 @@ def test_a_plugin_folder_can_be_shown_but_no_other(
     places.mkdir(parents=True)
     done, refused = (
         collect_pairs(run_set.experiments.done),
-        collect_pairs(run_set.experiments.refused, 3),
+        collect_refusals(run_set.experiments.refusedProblem),
     )
     run_set.experiments.showPluginFolder(str(places))
     assert folder_opened == [places] and done == [("showPluginFolder", str(places))]

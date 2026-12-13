@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 from nanoapp_core import bench, experiments
+from nanoapp_core.problems import sentence
 from nanoapp_sdk.tooling.manifest import RoleSpec
 
 from tests.harness.entries import experiment_entry
@@ -68,7 +69,7 @@ def test_a_set_that_fails_after_the_instrument_applied_it_leaves_the_channel_not
     assert filemeter.last(tmp_path / "m")["a"] > 0.0  # the instrument did apply it
     (entry,) = view.zero.not_safe
     assert entry.role == "gate" and entry.value is None
-    assert "failed after applying" in entry.reason
+    assert "failed after applying" in sentence(entry.reason)
     assert view.zero.state == "failed"
     assert any(w.code == "not-safe" for w in view.waiting)
     assert bench_.role("gate").output is None  # no longer believed at its old level

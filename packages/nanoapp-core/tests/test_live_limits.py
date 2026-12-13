@@ -46,8 +46,9 @@ def test_a_delay_over_the_bound_is_refused_with_the_bound_and_nothing_is_saved(
 ):
     rig = bench_with_delay(make_rig, tmp_path)
     before = files(rig)
-    code, detail = refused(rig.live.set_limit, "gate", "step_delay", text)
-    assert (code, detail) == ("invalid", Problem("too-large", {"max_kb": 60.0}))
+    assert refused(rig.live.set_limit, "gate", "step_delay", text) == Problem(
+        "invalid", {"reason": "too-large", "max": 60.0}
+    )
     assert files(rig) == before
 
 

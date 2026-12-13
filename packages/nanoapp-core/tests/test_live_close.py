@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 from nanoapp_core import bench
 from nanoapp_core.live.views import NotSafe
+from nanoapp_core.problems import sentence
 from nanoapp_sdk.problem import Problem
 from core_support import live as support
 from core_support.live import FULL, instrument, project
@@ -48,7 +49,7 @@ def test_close_reports_what_it_could_not_make_safe(make_rig, tmp_path):
         ("gate", "m1:a"),
         ("drain", "m1:b"),
     ]
-    assert all("told to fail" in n.reason for n in report)
+    assert all("told to fail" in sentence(n.reason) for n in report)
     assert rig.close() == report  # the same answer the second time
 
 

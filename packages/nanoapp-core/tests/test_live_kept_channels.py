@@ -13,7 +13,7 @@ import logging
 import time
 import traceback
 from types import SimpleNamespace
-from nanoapp_core import errors, experiments, plugins
+from nanoapp_core import experiments, plugins
 from nanoapp_core.errors import Refused, RunRefused
 from nanoapp_core.live.channels import Channels
 from core_support import live

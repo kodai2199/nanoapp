@@ -118,7 +118,7 @@ La riga di installazione crea l’icona da sola. Per ricrearla, oppure dopo un�
 strade:
 
 - eseguire `nanoapp --shortcuts` in un terminale;
-- aprire le [Impostazioni](settings.md#settings), scegliere **Diagnostica**{.ui} e premere **Crea le icone**{.ui} (maggiori
+- aprire le [Impostazioni](settings.md#settings), scegliere **Stato**{.ui} e premere **Crea le icone**{.ui} (maggiori
   dettagli in [Diagnostica](settings.md#doctor)).
 
 L’icona avvia NanoApp senza aprire una finestra di console. Per togliere le icone si usa `nanoapp --shortcuts remove`.

@@ -90,7 +90,7 @@ readonly property string changing: root.facts.changing ?? ""
     // Stay: the project stays as it is, and so does an update that waited for the answer.
     function stay() {
         Run.leaveStay()
-        Updates.cancelUpdate()
+        Health.cancelUpdate()
     }
 
     // Esc closes the sheet while it asks: that is Stay.

@@ -261,8 +261,7 @@ def test_renew_notifies_even_when_the_value_is_equal(probe: Probe) -> None:
 # --- behaviours every bridge shares, written once over all of them -----------------------------
 
 RELEASED = (
-    "updates",
-    "doctor",
+    "health",
     "plugins",
     "bench",
     "runs",

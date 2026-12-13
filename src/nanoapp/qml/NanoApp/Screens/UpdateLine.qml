@@ -8,23 +8,23 @@ import NanoApp.Bridge
 
 // What the updates have to say on the start screen (M7, R8, R9): the note of the last update, told once;
 // the line "NanoApp 0.8.0 is out. You have 0.7.0." with Update, What is new and a ✕; and why an update did not go.
-// Update asks the app's leaving question first (`Updates.askToLeave`): nothing starts until the person goes on.
+// Update asks the app's leaving question first (`Health.askToLeave`): nothing starts until the person goes on.
 ColumnLayout {
     id: root
     objectName: "updateLine"
 
     // A run goes, the queue is on or entries wait: an update would end them.
     readonly property bool working: Run.busy || Run.leaving !== "" || Queue.on || Queue.waiting > 0
-    readonly property bool offered: Updates.available.version !== undefined
-    readonly property bool hasOutcome: Updates.outcome.version !== undefined
-    readonly property var refusal: Updates.message
+    readonly property bool offered: Health.available.version !== undefined
+    readonly property bool hasOutcome: Health.outcome.version !== undefined
+    readonly property var refusal: Health.message
     readonly property bool refused: root.refusal.code !== undefined
         && ["update", "askToLeave", "leave", "openPage", "showLog", "dismiss"].includes(root.refusal.action) // lint-ok: actions, not shown
     // For the tab order: where Tab goes from the ✕ (null: the next item on the screen), and the ends of the line.
     property Item after
     // ... and where Shift+Tab goes from the first item of the line (null: the previous item on the screen).
     property Item before
-    readonly property Item firstItem: root.offered ? (Updates.how === "command" ? commandField : updateButton) : null
+    readonly property Item firstItem: root.offered ? (Health.how === "command" ? commandField : updateButton) : null
     readonly property Item lastItem: root.offered ? dismissButton : null
 
     spacing: Theme.space3
@@ -49,22 +49,22 @@ ColumnLayout {
 
     // Update asks the leaving question once the files are ready; the person's answer starts it or drops it.
     Connections {
-        target: Updates
+        target: Health
         function onReadyToLeave() {
-            Updates.askToLeave()
+            Health.askToLeave()
         }
     }
 
     AppMessage {
         objectName: "updateOutcome"
         visible: root.hasOutcome
-        tone: Updates.outcome.ok ? "success" : "warning"
-        text: root.hasOutcome ? root.outcomeText(Updates.outcome) : ""
+        tone: Health.outcome.ok ? "success" : "warning"
+        text: root.hasOutcome ? root.outcomeText(Health.outcome) : ""
         closeLabel: qsTr("Close")
-        actionLabel: Updates.outcome.ok ? "" : qsTr("Show the log")
+        actionLabel: Health.outcome.ok ? "" : qsTr("Show the log")
         actionButton.objectName: "updateShowLog"
-        onAction: Updates.showLog()
-        onClosed: Updates.dismissOutcome()
+        onAction: Health.showLog()
+        onClosed: Health.dismissOutcome()
         Layout.fillWidth: true
     }
 
@@ -96,7 +96,7 @@ ColumnLayout {
             AppLabel {
                 id: updateText
                 objectName: "updateText"
-                text: root.offered ? qsTr("NanoApp %1 is out. You have %2.").arg(Updates.available.version).arg(Shell.version) : ""
+                text: root.offered ? qsTr("NanoApp %1 is out. You have %2.").arg(Health.available.version).arg(Shell.version) : ""
                 wrap: true
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignVCenter
@@ -106,8 +106,8 @@ ColumnLayout {
             AppTextField {
                 id: commandField
                 objectName: "updateCommand"
-                visible: Updates.how === "command"
-                text: Updates.command
+                visible: Health.how === "command"
+                text: Health.command
                 readOnly: true
                 Accessible.name: qsTr("The command that updates NanoApp")
                 Layout.preferredWidth: Theme.space7 * 4
@@ -118,12 +118,12 @@ ColumnLayout {
             AppButton {
                 id: updateButton
                 objectName: "updateButton"
-                visible: Updates.how !== "command"
-                text: Updates.how === "self" ? qsTr("Update") : qsTr("Download")
+                visible: Health.how !== "command"
+                text: Health.how === "self" ? qsTr("Update") : qsTr("Download")
                 variant: "accent"
                 small: true
-                busy: Updates.busy
-                enabled: (Updates.how !== "self" || !root.working) && !Updates.busy
+                busy: Health.preparing
+                enabled: (Health.how !== "self" || !root.working) && !Health.preparing
                 Layout.alignment: Qt.AlignVCenter
                 KeyNavigation.tab: newsButton
                 KeyNavigation.backtab: root.before
@@ -135,7 +135,7 @@ ColumnLayout {
                     text: qsTr("Not while a run goes or entries wait: an update would end them.")
                     visible: updateHover.hovered && !updateButton.enabled
                 }
-                onClicked: Updates.how === "self" ? Updates.update() : Updates.openPage()
+                onClicked: Health.how === "self" ? Health.update() : Health.openPage()
             }
             AppButton {
                 id: newsButton
@@ -144,8 +144,8 @@ ColumnLayout {
                 small: true
                 Layout.alignment: Qt.AlignVCenter
                 KeyNavigation.tab: dismissButton
-                KeyNavigation.backtab: Updates.how === "command" ? commandField : updateButton
-                onClicked: Updates.openPage()
+                KeyNavigation.backtab: Health.how === "command" ? commandField : updateButton
+                onClicked: Health.openPage()
             }
             AppIconButton {
                 id: dismissButton
@@ -156,7 +156,7 @@ ColumnLayout {
                 KeyNavigation.tab: root.after
                 KeyNavigation.backtab: newsButton
                 Layout.alignment: Qt.AlignVCenter
-                onClicked: Updates.dismiss()
+                onClicked: Health.dismiss()
             }
         }
     }

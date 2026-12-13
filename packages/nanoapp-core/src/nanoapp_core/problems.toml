@@ -1532,8 +1532,8 @@ none = "Il manifesto del plugin non si può leggere."
 some = "Il manifesto del plugin non si può leggere. Il lettore del manifesto riporta: “{detail:tool}”"
 
 [git-missing]
-en = "Git is not installed. Install it (the Doctor page says how), then try again."
-it = "Git non è installato. Installarlo (la pagina Diagnostica spiega come), poi riprovare."
+en = "Git is not installed. Install it (the Health page says how), then try again."
+it = "Git non è installato. Installarlo (la pagina Stato spiega come), poi riprovare."
 
 [git-failed]
 en = "Git could not do it: {detail}"

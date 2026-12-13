@@ -72,8 +72,7 @@ APP_VIEWS = (
     "settings-data",
     "settings-plugins",
     "settings-plugin-menu",
-    "settings-doctor",
-    "settings-updates",
+    "settings-health",
 )
 
 

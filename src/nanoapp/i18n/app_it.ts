@@ -3867,45 +3867,6 @@
     </message>
 </context>
 <context>
-    <name>SettingsDoctor</name>
-    <message>
-        <source>NanoApp %1 · %2</source>
-        <translation>NanoApp %1 · %2</translation>
-    </message>
-    <message>
-        <source>Checking</source>
-        <translation>Controllo in corso</translation>
-    </message>
-    <message>
-        <source>Copy the report</source>
-        <translation>Copia il resoconto</translation>
-    </message>
-    <message>
-        <source>Check again</source>
-        <translation>Controlla di nuovo</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation>Chiudi</translation>
-    </message>
-    <message>
-        <source>Checking…</source>
-        <translation>Controllo in corso…</translation>
-    </message>
-    <message>
-        <source>Icons</source>
-        <translation>Icone</translation>
-    </message>
-    <message>
-        <source>To start NanoApp from your applications menu.</source>
-        <translation>Per avviare NanoApp dal menu delle applicazioni.</translation>
-    </message>
-    <message>
-        <source>Make the icons</source>
-        <translation>Crea le icone</translation>
-    </message>
-</context>
-<context>
     <name>SettingsGeneral</name>
     <message>
         <source>Language</source>
@@ -4036,6 +3997,101 @@
     </message>
 </context>
 <context>
+    <name>SettingsHealth</name>
+    <message>
+        <source>NanoApp %1 · %2</source>
+        <translation>NanoApp %1 · %2</translation>
+    </message>
+    <message>
+        <source>Checking</source>
+        <translation>Controllo in corso</translation>
+    </message>
+    <message>
+        <source>Doctor</source>
+        <translation>Diagnostica</translation>
+    </message>
+    <message>
+        <source>Copy the report</source>
+        <translation>Copia il resoconto</translation>
+    </message>
+    <message>
+        <source>Check again</source>
+        <translation>Controlla di nuovo</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Controllo in corso…</translation>
+    </message>
+    <message>
+        <source>Icons</source>
+        <translation>Icone</translation>
+    </message>
+    <message>
+        <source>To start NanoApp from your applications menu.</source>
+        <translation>Per avviare NanoApp dal menu delle applicazioni.</translation>
+    </message>
+    <message>
+        <source>Make the icons</source>
+        <translation>Crea le icone</translation>
+    </message>
+    <message>
+        <source>Updates</source>
+        <translation>Aggiornamenti</translation>
+    </message>
+    <message>
+        <source>New versions</source>
+        <translation>Nuove versioni</translation>
+    </message>
+    <message>
+        <source>NanoApp asks GitHub once a day, and says nothing when it cannot. Nothing is installed without your click.</source>
+        <translation>NanoApp interroga GitHub una volta al giorno e non dice nulla se non ci riesce. Non installa nulla senza un clic dell’utente.</translation>
+    </message>
+    <message>
+        <source>Look for a new version once a day</source>
+        <translation>Cercare una nuova versione una volta al giorno</translation>
+    </message>
+    <message>
+        <source>Looking for a new version…</source>
+        <translation>Cerco una nuova versione…</translation>
+    </message>
+    <message>
+        <source>NanoApp %1 is out. You have %2.</source>
+        <translation>È uscito NanoApp %1. La versione in uso è la %2.</translation>
+    </message>
+    <message>
+        <source>NanoApp is up to date.</source>
+        <translation>NanoApp è aggiornato.</translation>
+    </message>
+    <message>
+        <source>Not looking for a new version.</source>
+        <translation>Non cerco nuove versioni.</translation>
+    </message>
+    <message>
+        <source>Update to %1</source>
+        <translation>Aggiorna alla %1</translation>
+    </message>
+    <message>
+        <source>Getting ready</source>
+        <translation>Preparazione</translation>
+    </message>
+    <message>
+        <source>Open the release page</source>
+        <translation>Apri la pagina della versione</translation>
+    </message>
+    <message>
+        <source>Update NanoApp with this command:</source>
+        <translation>Aggiornare NanoApp con questo comando:</translation>
+    </message>
+    <message>
+        <source>Command</source>
+        <translation>Comando</translation>
+    </message>
+</context>
+<context>
     <name>SettingsPlugins</name>
     <message numerus="yes">
         <source>%n plugin</source>
@@ -4112,75 +4168,16 @@
         <translation>Plugin</translation>
     </message>
     <message>
-        <source>Doctor</source>
-        <translation>Diagnostica</translation>
-    </message>
-    <message>
-        <source>Updates</source>
-        <translation>Aggiornamenti</translation>
-    </message>
-    <message>
         <source>Data folder</source>
         <translation>Cartella dei dati</translation>
     </message>
     <message>
+        <source>Health</source>
+        <translation>Stato</translation>
+    </message>
+    <message>
         <source>Choose the data folder</source>
         <translation>Scegliere la cartella dei dati</translation>
-    </message>
-</context>
-<context>
-    <name>SettingsUpdates</name>
-    <message>
-        <source>NanoApp %1</source>
-        <translation>NanoApp %1</translation>
-    </message>
-    <message>
-        <source>New versions</source>
-        <translation>Nuove versioni</translation>
-    </message>
-    <message>
-        <source>NanoApp asks GitHub once a day, and says nothing when it cannot. Nothing is installed without your click.</source>
-        <translation>NanoApp interroga GitHub una volta al giorno e non dice nulla se non ci riesce. Non installa nulla senza un clic dell’utente.</translation>
-    </message>
-    <message>
-        <source>Look for a new version once a day</source>
-        <translation>Cercare una nuova versione una volta al giorno</translation>
-    </message>
-    <message>
-        <source>Looking for a new version…</source>
-        <translation>Cerco una nuova versione…</translation>
-    </message>
-    <message>
-        <source>NanoApp %1 is out. You have %2.</source>
-        <translation>È uscito NanoApp %1. La versione in uso è la %2.</translation>
-    </message>
-    <message>
-        <source>NanoApp is up to date.</source>
-        <translation>NanoApp è aggiornato.</translation>
-    </message>
-    <message>
-        <source>Not looking for a new version.</source>
-        <translation>Non cerco nuove versioni.</translation>
-    </message>
-    <message>
-        <source>Update to %1</source>
-        <translation>Aggiorna alla %1</translation>
-    </message>
-    <message>
-        <source>Getting ready</source>
-        <translation>Preparazione</translation>
-    </message>
-    <message>
-        <source>Open the release page</source>
-        <translation>Apri la pagina della versione</translation>
-    </message>
-    <message>
-        <source>Update NanoApp with this command:</source>
-        <translation>Aggiornare NanoApp con questo comando:</translation>
-    </message>
-    <message>
-        <source>Command</source>
-        <translation>Comando</translation>
     </message>
 </context>
 <context>

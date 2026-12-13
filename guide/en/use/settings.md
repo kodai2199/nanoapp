@@ -3,8 +3,8 @@
 ## Settings {#settings}
 
 !!! abstract "At a glance"
-    **Settings**{.ui} (<kbd>Ctrl ,</kbd>) opens a sheet with five sections: **General**{.ui}, **Data folder**{.ui}, **Plugins**{.ui},
-    **Doctor**{.ui} and **Updates**{.ui}. A choice applies at once; nothing is saved by hand. Some settings belong to the user
+    **Settings**{.ui} (<kbd>Ctrl ,</kbd>) opens a sheet with four sections: **General**{.ui}, **Data folder**{.ui}, **Plugins**{.ui}
+    and **Health**{.ui}. A choice applies at once; nothing is saved by hand. Some settings belong to the user
     who made them, some to the computer.
 
 Open the sheet with **Settings**{.ui} in the side bar or <kbd>Ctrl ,</kbd>; close it with **Close**{.ui} or <kbd>Esc</kbd>.
@@ -62,13 +62,17 @@ change waits.
 **Plugins**{.ui} lists the plugins NanoApp knows, where each comes from and whether it is ready, and adds, updates, hides and
 removes them. See [Plugins in Settings](plugins.md).
 
-### Doctor {#doctor}
+### Health {#health}
 
-**Doctor**{.ui} runs one check per line on what the computer needs for NanoApp and its plugins, and says what to do about each.
-It runs when opened and again with **Check again**{.ui}. The first line gives the version and the system, for example
-**NanoApp 0.7.0 · Windows**.
+**Health**{.ui} holds three parts under the version and the system, for example **NanoApp 0.7.0 · Windows**: the Doctor,
+the icons and the updates.
 
-![The Doctor page](../assets/pictures/settings-doctor.png)
+![The Health page](../assets/pictures/settings-health.png)
+
+#### Doctor {#doctor}
+
+The **Doctor**{.ui} runs one check per line on what the computer needs for NanoApp and its plugins, and says what to do about each.
+It runs when the page opens and again with **Check again**{.ui}.
 
 Each line has a mark, a word and a sentence. The word is always written, so the marks do not depend on colour.
 
@@ -104,9 +108,9 @@ after a click the page says "The report is copied."
 from its `.AppImage` file) makes none, and says "This copy of NanoApp runs from where you unpacked it, so it makes no icons. Start
 it from there."
 
-### Updates {#updates}
+#### Updates {#updates}
 
-**Updates**{.ui} shows the installed version, **NanoApp 0.7.0** for example, and the switch **Look for a new version once a day**{.ui},
+The **Updates**{.ui} part shows the switch **Look for a new version once a day**{.ui},
 on by default. NanoApp asks GitHub when it starts and when the switch is turned on, at most once a day (there is no timer while
 it stays open, and a development build never asks). It says nothing if GitHub does not answer, and never installs without a
 click. A line under the switch says what is known: **Looking for a new version…**{.ui}, **NanoApp is up to date.**{.ui},

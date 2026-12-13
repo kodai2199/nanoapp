@@ -150,7 +150,7 @@ def test_the_diagnostics_words_a_failed_build_and_a_wrong_system(
     pages: Pages,
 ) -> None:
     app = open_plugins(pages)
-    app.bridges.doctor.checker = lambda **kw: [
+    app.bridges.health.checker = lambda **kw: [
         core_doctor.Check("env:failing", "missing", "env-lock-outdated", ("",)),
         core_doctor.Check("env:fresh", "missing", "env-failed", ("error: boom",)),
         core_doctor.Check(

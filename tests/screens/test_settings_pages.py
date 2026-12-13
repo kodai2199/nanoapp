@@ -1,4 +1,4 @@
-"""Settings in sections, and the Plugins, Doctor and Updates pages (M7 step 6c-1; R5, R7, R8, R10).
+"""Settings in sections, and the Plugins and Health pages (M7 step 6c-1; R5, R7, R8, R10).
 
 The real app on temporary folders, off-screen: the bridges run for real on fakes (a local bare Git
 repository, a fake environment, fake checks, a fake release list). Nothing reaches the network, the
@@ -106,8 +106,8 @@ class Pages:
         ctx = context(self.tmp, self.tmp / "data", "Alice")
         ctx.app_root = None  # no checkout: only the plugins this test makes
         app = self.start(context=ctx, **more)
-        app.bridges.doctor.checker = self.checks
-        app.bridges.doctor.find_uv = lambda: "/fake/uv"
+        app.bridges.health.checker = self.checks
+        app.bridges.health.find_uv = lambda: "/fake/uv"
         app.bridges.plugins.git = "no-such-git-program"
         ctrl(app, keys()[0].Key_Comma)
         app.wait_until(lambda: open_state(app, "settingsSheet"), "the settings")
@@ -210,7 +210,7 @@ def settled(app: ShownApp) -> None:
 # --- the sections ----------------------------------------------------------------------------------
 
 
-def test_settings_has_five_sections_and_opens_on_general(pages: Pages) -> None:
+def test_settings_has_four_sections_and_opens_on_general(pages: Pages) -> None:
     app = pages.open()
     sheet = app.find("settingsSheet")
     assert sheet.property("section") == "general"
@@ -220,22 +220,19 @@ def test_settings_has_five_sections_and_opens_on_general(pages: Pages) -> None:
         "general",
         "data",
         "plugins",
-        "doctor",
-        "updates",
+        "health",
     ]
     assert [m["text"] for m in model] == [
         "General",
         "Data folder",
         "Plugins",
-        "Doctor",
-        "Updates",
+        "Health",
     ]
     assert app.find("settingsGeneral").isVisible()
     for hidden in (
         "settingsData",
         "settingsPlugins",
-        "settingsDoctor",
-        "settingsUpdates",
+        "settingsHealth",
     ):
         assert not app.find(hidden).isVisible()
 
@@ -246,7 +243,7 @@ def test_the_keyboard_walks_the_sections_and_one_page_shows(pages: Pages) -> Non
     app.key(Key.Key_Backtab)
     assert app.focus_name() == "settingsSections"
     seen = []
-    for _ in range(4):
+    for _ in range(3):
         app.key(Key.Key_Right)
         seen.append(app.find("settingsSheet").property("section"))
         visible = [
@@ -255,17 +252,16 @@ def test_the_keyboard_walks_the_sections_and_one_page_shows(pages: Pages) -> Non
                 "settingsGeneral",
                 "settingsData",
                 "settingsPlugins",
-                "settingsDoctor",
-                "settingsUpdates",
+                "settingsHealth",
             )
             if app.find(n).isVisible()
         ]
         assert visible == ["settings" + seen[-1].capitalize()]
-    assert seen == ["data", "plugins", "doctor", "updates"]
+    assert seen == ["data", "plugins", "health"]
     app.key(Key.Key_Right)  # the last: nowhere further
-    assert app.find("settingsSheet").property("section") == "updates"
+    assert app.find("settingsSheet").property("section") == "health"
     app.key(Key.Key_Left)
-    assert app.find("settingsSheet").property("section") == "doctor"
+    assert app.find("settingsSheet").property("section") == "plugins"
 
 
 def test_the_sheet_opens_on_general_again_and_a_page_keeps_its_own_message(
@@ -537,7 +533,7 @@ def test_the_git_dialog_closes_with_escape_and_adds_nothing(pages: Pages) -> Non
 def lines(app: ShownApp) -> list[tuple[str, str, str]]:
     """The check lines: (title, state word, text)."""
     found = []
-    for line in named(app, "settingsDoctor", "doctorLine"):
+    for line in named(app, "settingsHealth", "doctorLine"):
         parts = {
             n: [i for i in walk(line, "a check line") if i.objectName() == n]
             for n in ("doctorTitle", "doctorState", "doctorText")
@@ -553,7 +549,7 @@ def test_the_doctor_checks_when_the_page_opens_and_words_every_line(
 ) -> None:
     app = pages.open()
     assert pages.checks.calls == 0  # nothing runs before the page is asked for
-    section(app, "doctor")
+    section(app, "health")
     app.wait_until(lambda: lines(app), "the checks")
     assert pages.checks.calls == 1
     assert (
@@ -574,13 +570,13 @@ def test_a_line_that_can_be_acted_on_offers_its_action(
     pages: Pages, opened: list[str]
 ) -> None:
     app = pages.open()
-    section(app, "doctor")
+    section(app, "health")
     app.wait_until(lambda: lines(app), "the checks")
-    acts = named(app, "settingsDoctor", "doctorAct")
+    acts = named(app, "settingsHealth", "doctorAct")
     assert [a.property("text") for a in acts] == ["Open the page", "How to install it"]
     app.click(acts[0])
     app.wait_until(lambda: opened == ["https://example.org/visa"], "the page")
-    app.click(named(app, "settingsDoctor", "doctorAct")[1])
+    app.click(named(app, "settingsHealth", "doctorAct")[1])
     app.wait_until(lambda: opened[-1] == "https://git-scm.com/downloads", "git's page")
 
 
@@ -589,7 +585,7 @@ def test_check_again_asks_again_and_the_keyboard_reaches_every_button(
 ) -> None:
     Key = keys()[0]
     app = pages.open()
-    section(app, "doctor")
+    section(app, "health")
     app.wait_until(lambda: lines(app), "the checks")
     app.find("settingsSections").forceActiveFocus()
     reached = []
@@ -611,7 +607,7 @@ def test_copy_the_report_puts_the_text_on_the_clipboard(
     copied: list[str] = []
     monkeypatch.setattr(run_module, "copy_text", copied.append)
     app = pages.open()
-    section(app, "doctor")
+    section(app, "health")
     assert app.find("copyReport").property("enabled") is False  # nothing to copy yet
     app.wait_until(lambda: lines(app), "the checks")
     app.click(app.find("copyReport"))
@@ -625,16 +621,16 @@ def test_make_the_icons_runs_off_the_page_and_a_zip_install_says_why(
 ) -> None:
     app = pages.open()
     made: list[int] = []
-    app.bridges.doctor.make_icons = lambda: made.append(1) or []
-    app.bridges.doctor.icons_refusal = lambda: None
-    section(app, "doctor")
+    app.bridges.health.make_icons = lambda: made.append(1) or []
+    app.bridges.health.icons_refusal = lambda: None
+    section(app, "health")
     app.wait_until(lambda: lines(app), "the checks")
     app.click(app.find("makeIcons"))
     app.wait_until(
         lambda: text_of(app, "doctorNotice") == "The icons are made.", "made"
     )
     assert made == [1]
-    app.bridges.doctor.icons_refusal = lambda: "a zip install makes no icons"
+    app.bridges.health.icons_refusal = lambda: "a zip install makes no icons"
     app.click(app.find("makeIcons"))
     app.wait_until(lambda: shown(app, "doctorMessage"), "the refusal")
     assert text_of(app, "doctorMessage").startswith(
@@ -656,7 +652,7 @@ class Releases:
 
     def open(self, available: bool = True) -> ShownApp:
         app = self.pages.open()
-        bridge = app.bridges.updates
+        bridge = app.bridges.health
         bridge.fetch, bridge.fetch_text = self.net.fetch, self.net.fetch_text
         bridge.starter = self.handover
         bridge.launcher = lambda: ["/fake/nanoapp-gui"]
@@ -680,15 +676,14 @@ def test_the_updates_page_says_the_version_and_the_switch_follows_the_setting(
 ) -> None:
     Key = keys()[0]
     app = Releases(pages).open(available=False)
-    section(app, "updates")
-    assert text_of(app, "updatesVersion") == f"NanoApp {app.bridges.shell.version}"
+    section(app, "health")
     switch = app.find("updatesEnabled")
     assert switch.property("checked") is True
     assert switch.property("label") == "Look for a new version once a day"
     assert text_of(app, "updatesState") == "NanoApp is up to date."
     switch.forceActiveFocus()
     app.key(Key.Key_Space)
-    app.wait_until(lambda: not app.bridges.updates.enabled, "off")
+    app.wait_until(lambda: not app.bridges.health.enabled, "off")
     assert app.context.settings.update_check is False
     assert switch.property("checked") is False
     assert text_of(app, "updatesState") == "Not looking for a new version."
@@ -699,20 +694,20 @@ def test_a_new_version_is_said_and_update_prepares_the_hand_over(
 ) -> None:
     kit = Releases(pages)
     app = kit.open()
-    section(app, "updates")
+    section(app, "health")
     assert text_of(app, "updatesState") == (
         f"NanoApp 9.9.0 is out. You have {app.bridges.shell.version}."
     )
     button = app.find("updateNow")
     assert button.property("text") == "Update to 9.9.0" and button.property("enabled")
     left: list[int] = []
-    app.bridges.updates.readyToLeave.connect(lambda: left.append(1))
+    app.bridges.health.readyToLeave.connect(lambda: left.append(1))
     app.click(button)
     until(lambda: left and kit.handover.started, what="the hand-over")
     assert len(kit.handover.started) == 1 and left == [
         1
     ]  # the bridge says it is ready to leave
-    assert not shown(app, "updatesMessage")
+    assert not shown(app, "doctorMessage")
 
 
 def test_update_is_refused_while_a_run_or_the_queue_goes(
@@ -720,11 +715,11 @@ def test_update_is_refused_while_a_run_or_the_queue_goes(
 ) -> None:
     app = Releases(pages).open()
     monkeypatch.setattr(app.bridges.bench.hub, "has_work", lambda: True)
-    section(app, "updates")
+    section(app, "health")
     app.click(app.find("updateNow"))
-    app.wait_until(lambda: shown(app, "updatesMessage"), "the refusal")
+    app.wait_until(lambda: shown(app, "doctorMessage"), "the refusal")
     assert (
-        text_of(app, "updatesMessage")
+        text_of(app, "doctorMessage")
         == "A run or the queue is going. Update when it ends."
     )
 
@@ -733,7 +728,7 @@ def test_a_zip_install_gets_the_release_page_and_a_package_manager_its_command(
     pages: Pages, opened: list[str]
 ) -> None:
     app = Releases(pages, ("page", "")).open()
-    section(app, "updates")
+    section(app, "health")
     assert not shown(app, "updateNow") and shown(app, "settingsUpdatePage")
     app.click(app.find("settingsUpdatePage"))
     app.wait_until(
@@ -743,7 +738,7 @@ def test_a_zip_install_gets_the_release_page_and_a_package_manager_its_command(
 
 def test_a_package_manager_install_shows_its_command_to_select(pages: Pages) -> None:
     app = Releases(pages, ("command", "winget upgrade kodai2199.NanoApp")).open()
-    section(app, "updates")
+    section(app, "health")
     assert not shown(app, "updateNow") and not shown(app, "settingsUpdatePage")
     field = app.find("settingsUpdateCommand")
     assert (

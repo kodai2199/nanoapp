@@ -294,7 +294,7 @@ def test_an_unlimited_channel_picked_first_is_refused_whatever_its_place_on_the_
     rig_for,
 ):
     rig = rig_for(gated_bench({SRC[2]}), FOLDERS, env={"offline": False})
-    with pytest.raises(Refused, match="No limits are set for lockin1:aux3"):
+    with pytest.raises(Refused, match="lockin1:aux3 has no limits"):
         rig.runner.start(SWEEP, {"tau": 0.01}, roles={"sources": (Pick(SRC[2]),)})
     assert rig.experiment_pids() == []
 
@@ -387,7 +387,9 @@ def test_the_experiments_own_refusal_is_quoted_without_the_sdks_prefix():
     assert wrapped.problem == Problem(
         "experiment-refused", {"said": "vg: too high; vd: negative"}
     )
-    assert str(wrapped) == "sentence"
+    assert str(wrapped) == "The experiment refused to start: vg: too high; vd: negative"
     # what the author's own code said stays as it was
     own = _wrapped(RemoteError("RuntimeError", "the form has problems: mine"), "s")
-    assert own.detail == ("the form has problems: mine",)
+    assert own.problem == Problem(
+        "experiment-refused", {"said": "the form has problems: mine"}
+    )

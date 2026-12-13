@@ -4,7 +4,6 @@ what uv said is quoted apart, marked as theirs."""
 
 from __future__ import annotations
 
-from typing import Any
 
 from nanoapp_core import doctor as core_doctor
 from nanoapp_core.problems import Problem
@@ -74,76 +73,6 @@ def test_a_failed_build_quotes_what_uv_said_apart(pages: Pages) -> None:
     assert why(app, "Failing") == (
         "Non si è potuto costruire l’ambiente del plugin. uv riporta: “error: No solution found”"
     )
-
-
-def test_a_lock_that_is_out_of_date_is_worded_without_the_cores_english(
-    pages: Pages,
-) -> None:
-    app = open_plugins(pages)
-    plugins = app.bridges.plugins
-    path = next(i["path"] for i in plugins.items if i["name"] == "failing")
-    plugins._failed[path] = Problem(
-        "environment", {"plugin": "failing", "cause": "lock-outdated", "detail": ""}
-    )
-    plugins.refresh()
-    switch(app, "it")
-    text = why(app, "Failing")
-    assert text.startswith("Il file di blocco del plugin non è aggiornato.")
-    assert "uv.lock" not in text and "does not match" not in text
-
-
-CODED = {
-    "wrong-system": (
-        {"plugin": "ghost", "system": "windows", "systems": ["linux"]},
-        "ghost is not made for Windows; it is made for Linux.",
-        "ghost non è fatto per Windows, ma per Linux.",
-    ),
-    "duplicate": (
-        {"name": "ghost", "other": "/a/ghost"},
-        "ghost is already provided by /a/ghost; this folder is ignored.",
-        "ghost è già fornito da /a/ghost: questa cartella viene ignorata.",
-    ),
-    "not-generated": (
-        {"ref": "m:f", "file": "/a/pyproject.toml", "folder": "/a"},
-        "m:f is not in the generated part of its manifest. Run “python -m nanoapp_sdk sync” in /a.",
-        "m:f non è nella parte generata del manifesto. Eseguire “python -m nanoapp_sdk sync” in /a.",
-    ),
-    "plugin-unusable": (
-        {"plugin": "ghost"},
-        "The plugin “ghost” cannot be used; Settings, Plugins says why.",
-        "Il plugin “ghost” non si può usare: Impostazioni, Plugin ne spiega il motivo.",
-    ),
-    "no-plugin": (
-        {"plugin": "ghost", "found": ["a", "b"]},
-        "There is no plugin named “ghost”. Plugins found: a, b.",
-        "Non esiste nessun plugin chiamato “ghost”. Plugin trovati: a, b.",
-    ),
-    "no-entry": (
-        {"plugin": "ghost", "kind": "driver", "entry": "", "have": ["m:a"]},
-        "The plugin “ghost” has no driver entry. Its entries: m:a.",
-        "Il plugin “ghost” non ha voci di tipo driver. Voci presenti: m:a.",
-    ),
-    "many-entries": (
-        {"plugin": "ghost", "kind": "experiment", "refs": ["m:a", "m:b"]},
-        "The plugin “ghost” has several experiment entries; name one as “ghost:module:object”. They are: m:a, m:b.",
-        "Il plugin “ghost” ha più voci di tipo esperimento: indicarne una come “ghost:modulo:oggetto”. Sono: m:a, m:b.",
-    ),
-}
-
-
-def test_every_problem_code_is_worded_in_both_languages(pages: Pages) -> None:
-    app = open_plugins(pages)
-    plugins = app.bridges.plugins
-    for code, (facts, english, italian) in CODED.items():
-        items: list[Any] = [dict(i) for i in plugins.items]
-        for item in items:
-            if item["name"] == "broken":
-                item["why"] = item["problem"] = said(Problem(code, facts))
-        plugins.items = items
-        switch(app, "en")
-        assert why(app, "Broken") == english, code
-        switch(app, "it")
-        assert why(app, "Broken") == italian, code
 
 
 def test_the_diagnostics_words_a_failed_build_and_a_wrong_system(

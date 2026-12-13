@@ -2,7 +2,6 @@
 its channels and takes every voltage to where it was asked, one step at a time."""
 
 import itertools
-import math
 import sys
 import threading
 import time
@@ -11,7 +10,7 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING
 
 from nanoapp_sdk.errors import LimitError
-from nanoapp_sdk.kinds import MAX_STEPS, usable_level
+from nanoapp_sdk.kinds import Stepper, usable_level
 from nanoapp_sdk.spec import KindSpec
 from nanoapp_sdk.wire import Call, RunBegin, RunEnd
 
@@ -586,18 +585,17 @@ class Walks:
         """Steps a walk has still to send. Before its first step, from the last voltage the
         bench set (zero if it set none); a channel whose voltage is unknown counts one."""
         if walk.plan is not None:
-            _, delta, steps, done = walk.plan
-            return 0 if delta == 0 and done == 0 else steps - done
+            plan = walk.plan
+            return 0 if plan.delta == 0 and plan.done == 0 else plan.left
         start = a.last_set.get(role, self._channels.out_of(role))
         if start is None:
             return 1
-        delta = walk.target - start
-        if delta == 0:
+        if walk.target == start:
             return 0
-        largest = walk.limits.get("max_step")
-        if not largest:
+        try:
+            return Stepper(start, walk.target, walk.limits.get("max_step") or None).left
+        except LimitError:  # refused when it starts; one counts meanwhile
             return 1
-        return max(1, math.ceil(abs(delta) / largest - 1e-9))
 
     def walk_left(self, a: _Agent, role: str, walk: _Walk, now: float) -> float:
         """Seconds a walk has still to run, at most: the wait for its next step, then one
@@ -695,30 +693,25 @@ class Walks:
                 except LimitError as error:
                     self._lose_unknown(a, role, error)  # nothing sent: level unknown
                     raise
-            delta = walk.target - start
-            largest = limits.get("max_step")
-            steps = 1
-            if largest:
-                ratio = abs(delta) / largest - 1e-9
-                if not ratio <= MAX_STEPS:  # never shortened into a jump
-                    error = LimitError(
-                        f"from {start} to {walk.target} {kind.setting[1]} with max_step "
-                        f"{largest} takes more than the {MAX_STEPS} steps allowed"
-                    )
-                    if read:
-                        self._lose_unknown(a, role, error)
-                    raise error
-                steps = max(1, math.ceil(ratio))
-            walk.plan = [start, delta, steps, 0]
-        start, delta, steps, done = walk.plan
-        if delta == 0 and done == 0:  # already there: nothing to send
+            try:
+                walk.plan = Stepper(
+                    start,
+                    walk.target,
+                    limits.get("max_step") or None,
+                    unit=kind.setting[1],
+                )
+            except LimitError as error:  # never shortened into a jump
+                if read:
+                    self._lose_unknown(a, role, error)
+                raise
+        plan = walk.plan
+        if plan.delta == 0 and plan.done == 0:  # already there: nothing to send
             a.last_set[role] = walk.target
             self._channels.set_out(role, walk.target)
             if walk.takes_over or walk.target == self._channels.zero_of(role):
                 self._channels.clear_kept(role)
             return False
-        done += 1
-        value = walk.target if done == steps else start + delta * done / steps
+        value = plan.next_level
         try:
             self.call(a, role, method, value)
         except Exception as error:
@@ -726,19 +719,19 @@ class Walks:
             # not known, as for a channel lost
             self._lose_unknown(a, role, error)
             raise
+        plan.advance()
         a.last_set[role] = value
         a.due[role] = self.clock() + float(limits.get("step_delay") or 0.0)
-        walk.plan[3] = done
         self._channels.set_out(role, value)
         if walk.takes_over or (
-            done == steps and walk.target == self._channels.zero_of(role)
+            not plan.left and walk.target == self._channels.zero_of(role)
         ):
             walk.takes_over = False
             self._channels.clear_kept(
                 role
             )  # the bench owns the value now, or it is at zero
         self._read_role(a, role)
-        return done < steps
+        return plan.left > 0
 
     def _lose_unknown(self, a: _Agent, role: str, error: Exception) -> None:
         """A set raised: the channel's level is not known, so it is not safe and is not

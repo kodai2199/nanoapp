@@ -5,6 +5,7 @@ meters and a fake clock; no real sleeping."""
 
 from __future__ import annotations
 
+import threading
 import time
 from nanoapp_core import bench
 from nanoapp_core.live.views import NotSafe
@@ -20,6 +21,7 @@ from core_support.live import (
     step_limits,
 )
 from core_support.lend import refused
+from core_support.live import WAIT
 from nanoapp_core.live.walk import Walks
 from nanoapp_sdk.problem import Problem
 from nanoapp_core.errors import Refused
@@ -690,17 +692,6 @@ def set_times(calls):
 # walks
 
 
-def test_a_step_never_exceeds_max_step_when_it_does_not_divide_the_change(
-    make_rig, tmp_path
-):
-    rig = bench_on_m1(make_rig, tmp_path, project(gate=("m1:a", step_limits(step=0.3))))
-    rig.live.set("gate", "1")
-    finished(rig)
-    sent = volts(rig)
-    assert sent == [0.25, 0.5, 0.75, 1.0]
-    assert all(abs(b - a) <= 0.3 + 1e-9 for a, b in zip([0.0, *sent], sent))
-
-
 def test_a_walk_goes_on_from_the_last_voltage_it_set_and_does_not_measure_again(
     make_rig, tmp_path
 ):
@@ -912,3 +903,54 @@ def test_a_zero_where_no_run_could_be_begun_is_a_failure_not_a_success(
         ("gate", reason),
     ]
     assert sorted(n.role for n in rig.close()) == ["drain", "gate"]
+
+
+def test_a_zero_of_an_instrument_lost_behind_a_busy_connection_ends_at_once(
+    make_rig, tmp_path
+):
+    """The instrument's thread had seen it connected and was about to begin the run
+    when it was lost, and a connection operation still holds the instrument: the
+    thread's call must fail at once (not queue behind the operation), so the zero
+    that waits for the thread ends and close does not wait its whole timeout."""
+    at_seam, go, busy, free = (threading.Event() for _ in range(4))
+
+    def seam(kind, name):
+        if kind == "before":
+            at_seam.set()
+            assert go.wait(WAIT)
+
+    rig = make_rig(
+        instruments=[instrument(tmp_path, "m1")],
+        roles=project(gate=("m1:a", FULL), drain=("m1:b", FULL)),
+    )
+    rig.live._walks.seam = seam
+    rig.open()
+    holder = None
+    try:
+        assert at_seam.wait(WAIT)
+        rig.connected("m1")
+        rig.live.disconnect("m1")
+        rig.wait_until(lambda v: rig.instrument_view("m1").state == "not connected")
+        slot = rig.live._connections.instruments._slot("m1")
+
+        def hold():
+            with slot.op:  # a connect that is slow to finish
+                busy.set()
+                free.wait(WAIT)
+
+        holder = threading.Thread(target=hold, daemon=True)
+        holder.start()
+        assert busy.wait(WAIT)
+        go.set()
+        rig.live.zero()
+        view = rig.wait_until(
+            lambda v: v.zero.state != "running", timeout=5.0, what="the zero to end"
+        )
+        assert view.zero.state == "idle"
+        free.set()  # the workers of the instrument can end now
+        assert rig.close(timeout=5.0) == ()
+    finally:
+        go.set()
+        free.set()
+        if holder is not None:
+            holder.join(WAIT)

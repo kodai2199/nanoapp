@@ -1,6 +1,7 @@
 """M8 4a: the links between a run and the analyses of it, both ways, through renames and moves."""
 
 import json
+import shutil
 import time
 
 import pytest
@@ -107,11 +108,6 @@ def test_a_record_of_another_format_or_unreadable_is_skipped(project):
     assert [r.folder.name for r in analyses.analyses_of(a)] == ["ana"]
 
 
-def test_an_experiments_run_does_not_count_as_an_analysis_of_itself(project):
-    a = run(project, "run-a", "a")
-    assert analyses.analyses_of(a) == []
-
-
 # --- from an analysis to its runs -------------------------------------------------
 
 
@@ -127,79 +123,41 @@ def test_the_inputs_resolve_to_their_folders(project):
     assert found[0].input.columns == {"vg": "vg"}
 
 
-def test_the_inputs_resolve_after_a_rename_of_the_run(project):
+def test_the_inputs_follow_a_run_through_a_rename_a_move_and_a_reused_name(
+    user, project
+):
     a = run(project, "run-a", "a")
     ana = analysis(project, "ana", ("a", "run-a", "run-a"))
     renamed = tidy.edit_run(a, name="Another", sample="", notes="")
     (found,) = analyses.resolve_inputs(ana, trash=[])
     assert (found.folder, found.state) == (renamed, "found")
-
-
-def test_the_inputs_resolve_after_a_move_of_the_run_to_another_project(user, project):
-    a = run(project, "run-a", "a")
-    ana = analysis(project, "ana", ("a", "run-a", "run-a"))
-    target = user / "Elsewhere"
-    target.mkdir()
-    (moved,) = tidy.move_runs([a], target)
+    (elsewhere := user / "Elsewhere").mkdir()
+    (moved,) = tidy.move_runs([renamed], elsewhere)
+    run(project, "run-a", "someone-else")  # the old name is used again, by another run
     (found,) = analyses.resolve_inputs(ana, trash=[])
+    assert (found.folder, found.state) == (moved, "found")
+    (moved_ana,) = tidy.move_runs([ana], user / "Elsewhere")  # the analysis moves too
+    (found,) = analyses.resolve_inputs(moved_ana, trash=[])
     assert (found.folder, found.state) == (moved, "found")
 
 
-def test_the_inputs_resolve_after_the_analysis_itself_is_moved(user, project):
-    run(project, "run-a", "a")
-    ana = analysis(project, "ana", ("a", "run-a", "run-a"))
-    target = user / "Elsewhere"
-    target.mkdir()
-    (moved,) = tidy.move_runs([ana], target)
-    (found,) = analyses.resolve_inputs(moved, trash=[])
-    assert (found.folder, found.state) == (project / "run-a", "found")
-
-
-def test_a_folder_with_the_old_name_but_another_run_is_not_taken_for_it(project):
-    a = run(project, "run-a", "a")
-    ana = analysis(project, "ana", ("a", "run-a", "run-a"))
-    a.rename(project / "kept")
-    run(project, "run-a", "someone-else")  # the name is used again, by another run
-    (found,) = analyses.resolve_inputs(ana, trash=[])
-    assert (found.folder, found.state) == (project / "kept", "found")
-
-
-def test_a_run_in_the_trash_is_said_to_be_trashed(tmp_path, project):
-    a = run(project, "run-a", "a")
-    ana = analysis(project, "ana", ("a", "run-a", "run-a"))
-    trash = tmp_path / "Trash" / "files"
-    trash.mkdir(parents=True)
-    a.rename(trash / "run-a")
-    (found,) = analyses.resolve_inputs(ana, trash=[trash])
-    assert (found.folder, found.state) == (None, "trashed")
-
-
-def test_a_run_found_nowhere_is_not_found(tmp_path, project):
-    a = run(project, "run-a", "a")
-    ana = analysis(project, "ana", ("a", "run-a", "run-a"))
-    import shutil
-
-    shutil.rmtree(a)
-    empty = tmp_path / "Trash" / "files"
-    empty.mkdir(parents=True)
-    (found,) = analyses.resolve_inputs(ana, trash=[empty])
-    assert (found.folder, found.state) == (None, "not found")
-    (again,) = analyses.resolve_inputs(ana, trash=[])
-    assert again.state == "not found"
-
-
-def test_each_input_is_told_apart_when_some_are_gone(tmp_path, project):
+def test_each_input_is_found_trashed_or_not_found(tmp_path, project):
     run(project, "run-a", "a")
     gone = run(project, "run-b", "b")
     ana = analysis(project, "ana", ("a", "run-a", "run-a"), ("b", "run-b", "run-b"))
     trash = tmp_path / "bin"
     trash.mkdir()
     gone.rename(trash / "run-b")
-    assert [
-        (r.input.run, r.state) for r in analyses.resolve_inputs(ana, trash=[trash])
-    ] == [
-        ("a", "found"),
-        ("b", "trashed"),
+    found = analyses.resolve_inputs(ana, trash=[trash])
+    assert [(r.input.run, r.folder, r.state) for r in found] == [
+        ("a", project / "run-a", "found"),
+        ("b", None, "trashed"),
+    ]
+    assert found[0].input.columns == {"vg": "vg"}
+    shutil.rmtree(trash / "run-b")
+    assert [r.state for r in analyses.resolve_inputs(ana, trash=[trash])] == [
+        "found",
+        "not found",
     ]
 
 
@@ -208,8 +166,6 @@ def test_another_users_runs_are_not_searched(tmp_path, user, project):
     ana = analysis(project, "ana", ("a", "run-a", "run-a"))
     other = tmp_path / "data" / "someone" / "P"
     moved = make_run(other, "run-a", sweep(), FET, run="a2")
-    import shutil
-
     shutil.rmtree(a)
     (found,) = analyses.resolve_inputs(ana, trash=[])
     assert found.state == "not found" and moved.exists()

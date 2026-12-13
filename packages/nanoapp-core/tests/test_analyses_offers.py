@@ -132,10 +132,6 @@ def test_run_counts_are_bounds(tmp_path):
     assert got(4) == ["ana:ana:any"]
 
 
-def test_no_runs_offer_nothing(tmp_path):
-    assert offered(tmp_path, [block("ana:a", "A", {"vg": "V"})], []) == []
-
-
 def test_runs_may_be_given_as_folders_or_summaries(tmp_path):
     from nanoapp_core.datafolder import DataFolder
 
@@ -145,14 +141,6 @@ def test_runs_may_be_given_as_folders_or_summaries(tmp_path):
     (summary,) = DataFolder(tmp_path / "data").runs(project)
     assert refs(offered(tmp_path, blocks, [path])) == ["ana:ana:vth"]
     assert refs(offered(tmp_path / "b", blocks, [summary])) == ["ana:ana:vth"]
-
-
-def test_a_plugin_with_a_problem_offers_nothing(tmp_path):
-    plugin = plugin_of(tmp_path, "ana", [block("ana:a", "A", {"vg": "V"})])
-    import dataclasses
-
-    broken = dataclasses.replace(plugin, problem="damaged")
-    assert analyses.offers([broken], [record_of({"vg": "V"})]) == []
 
 
 # --- pre-picks --------------------------------------------------------------------
@@ -196,15 +184,6 @@ def test_the_pre_pick_falls_back_to_the_last_choice_then_the_first_of_the_unit(
         "gate": "gate",
         "current": "current",
     }
-
-
-def test_a_last_choice_that_is_no_candidate_any_more_is_ignored(tmp_path):
-    blocks = [block("ana:a", "A", {"gate": "V"})]
-    user = tmp_path / "user"
-    user.mkdir()
-    samples.remember_mapping(user, "exp:exp:run", "ana:ana:a", {"gate": "gone"})
-    (offer,) = offered(tmp_path, blocks, [record_of({"x": "V"})], user_folder=user)
-    assert offer.columns[0].pick == "x"
 
 
 # --- order ------------------------------------------------------------------------

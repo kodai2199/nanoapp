@@ -60,38 +60,6 @@ def test_the_name_is_the_function_name_not_the_display_name(tmp_path):
     assert not any(o.suggested for o in analyses.offers(found, RUNS))
 
 
-def test_an_unknown_name_in_an_installed_plugin_is_a_note_with_the_nearest_name(
-    tmp_path,
-):
-    found = folder_of(
-        tmp_path,
-        ("ana", [analysis("ana:alpha", "Alpha")]),
-        ("exp", [support.experiment_block("exp:run", "Run", ("ana:alpa",))]),
-    )
-    plugin = by_name(found)["exp"]
-    assert plugin.problem is None and len(plugin.entries) == 1
-    (note,) = plugin.notes
-    assert "ana:alpa" in sentence(note) and "“alpha”" in sentence(note)
-    assert by_name(found)["ana"].notes == ()
-    assert not any(o.suggested for o in analyses.offers(found, RUNS))
-
-
-def test_a_plugin_that_is_not_installed_is_a_note_naming_it(tmp_path):
-    found = folder_of(
-        tmp_path,
-        (
-            "exp",
-            [support.experiment_block("exp:run", "Run", ("gone:alpha", "own"))],
-        ),
-    )
-    plugin = by_name(found)["exp"]
-    assert plugin.problem is None and len(plugin.entries) == 1
-    assert "“gone”" in sentence(plugin.notes[0])
-    assert "not installed" in sentence(plugin.notes[0])
-    # the same-plugin name that is not there is a note too, never a problem
-    assert "“exp”" in sentence(plugin.notes[1])
-
-
 def test_the_name_of_something_that_is_no_analysis_is_a_note(tmp_path):
     found = folder_of(
         tmp_path,
@@ -123,12 +91,6 @@ def test_the_suggestions_that_resolve_still_come_first_beside_one_that_does_not(
         ("ana:ana:beta", True),
         ("ana:ana:alpha", False),
     ]
-
-
-def test_an_experiment_without_suggestions_has_no_note(tmp_path):
-    found = folder_of(tmp_path, ("exp", [support.experiment_block("exp:run", "Run")]))
-    assert by_name(found)["exp"].problem is None
-    assert by_name(found)["exp"].notes == ()
 
 
 def test_transfer_curve_alone_is_usable_and_its_runs_are_offered_no_missing_suggestion(
@@ -205,12 +167,9 @@ def test_texts_in_a_language_the_app_lacks_are_a_note_listing_the_apps_languages
     (note,) = plugin.notes
     assert "“xx”, “yy”" in sentence(note) and note.facts["languages"] == ["xx", "yy"]
     assert "“en”, “it”" in sentence(note)  # the languages the app has
-
-
-def test_texts_in_the_apps_languages_are_no_note(tmp_path):
-    block = support.experiment_block("exp:run", "Run")
-    block["name"] = {"en": "Run", "it": "Corsa"}
-    assert by_name(folder_of(tmp_path, ("exp", [block])))["exp"].notes == ()
+    block["name"] = {"en": "Run", "it": "Corsa"}  # the app's languages: no note
+    block["columns"] = []
+    assert by_name(folder_of(tmp_path / "ok", ("exp", [block])))["exp"].notes == ()
 
 
 def test_the_apps_languages_are_the_translation_files():

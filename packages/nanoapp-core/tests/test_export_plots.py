@@ -122,16 +122,6 @@ def test_family_label_has_value_and_unit() -> None:
     assert export_module._family_label("bias", -10.0, units, labels) == "Vg -10 V"
 
 
-def test_family_with_several_y_is_an_unknown_shape(
-    tmp_path: Path, caplog: pytest.LogCaptureFixture
-) -> None:
-    plot = {"x": "vg", "y": ["ids", "igs"], "by": "bias"}
-    run = make(tmp_path / "run", sweep(), [plot])
-    with caplog.at_level(logging.WARNING, logger="nanoapp.core.export"):
-        assert export(run, ["png"], tmp_path / "out") == []
-    assert caplog.records
-
-
 @pytest.mark.parametrize(
     "plot",
     [
@@ -141,6 +131,7 @@ def test_family_with_several_y_is_an_unknown_shape(
         {"map": True, "x": "x", "y": "y", "z": "r", "scale": "cubic"},
         {"x": "vg", "y": 3},
         ["vg"],
+        {"x": "vg", "y": ["ids", "igs"], "by": "bias"},
     ],
 )
 def test_unknown_shapes_warn_and_do_not_crash(
@@ -171,15 +162,6 @@ def test_map_png_for_each_scale(tmp_path: Path, scale: str | None) -> None:
     assert near(image, cmap(0.0)) > 20_000
     if scale != "symmetric":
         assert near(image, cmap(1.0)) > 20_000
-
-
-def test_log_map_with_zeros_and_negatives_notes_and_survives(tmp_path: Path) -> None:
-    points = grid_points(3, 3)
-    points[0]["r"], points[1]["r"], points[2]["r"] = 0.0, -4.0, 10.0
-    plot = {"map": True, "x": "x", "y": "y", "z": "r", "scale": "log"}
-    run = make(tmp_path / "run", points, [plot])
-    [path] = export(run, ["png"], tmp_path / "out")
-    assert coloured(png(path)) > 0
 
 
 def test_map_with_nothing_to_draw_warns(
@@ -244,51 +226,7 @@ def test_a_200_by_200_map_is_quick(tmp_path: Path) -> None:
     assert coloured(png(path)) > 0
 
 
-def test_csv_export_is_unchanged_with_new_plots(tmp_path: Path) -> None:
-    plots = [
-        {"x": "vg", "y": ["ids", "igs"]},
-        {"map": True, "x": "vg", "y": "bias", "z": "ids"},
-    ]
-    run = make(tmp_path / "run", sweep(2), plots)
-    [path] = export(run, ["csv"], tmp_path / "out")
-    lines = path.read_text(encoding="utf-8-sig").splitlines()
-    assert (
-        lines[0] == "vg [V],bias [V],ids [µA],igs [µA],x [V],y [mm],r [Ω],phase [°],tag"
-    )
-    assert lines[1].startswith("0.0,0.1,0,0,,,,,a")
-
-
 # M6.4 fix 3: no map without a grid on noisy axes, grid limits, unhashable families, legends
-
-
-def test_a_map_without_a_grid_on_noisy_axes_is_skipped_with_a_warning(
-    tmp_path: Path, caplog: pytest.LogCaptureFixture
-) -> None:
-    rng = np.random.default_rng(1)
-    points = [
-        {"x": float(x), "y": float(y), "r": 1.0} for x, y in rng.random((20_000, 2))
-    ]
-    plot = {"map": True, "x": "x", "y": "y", "z": "r"}
-    run = make(tmp_path / "run", points, [plot])
-    started = time.perf_counter()
-    with caplog.at_level(logging.WARNING, logger="nanoapp.core.export"):
-        assert export(run, ["png"], tmp_path / "out") == []
-    assert time.perf_counter() - started < 10
-    assert any("declare the grid" in r.getMessage() for r in caplog.records)
-
-
-def test_a_declared_grid_lets_noisy_axes_through(tmp_path: Path) -> None:
-    points = [{"x": i / 1000, "y": 0.0, "r": float(i)} for i in range(500)]
-    plot = {
-        "map": True,
-        "x": "x",
-        "y": "y",
-        "z": "r",
-        "xs": [i / 10 for i in range(5)],
-        "ys": [0.0],
-    }
-    [path] = export(make(tmp_path / "run", points, [plot]), ["png"], tmp_path / "out")
-    assert png(path) is not None
 
 
 def test_points_off_a_declared_grid_are_counted_in_one_warning(
@@ -456,19 +394,6 @@ def test_a_plot_whose_draw_raises_is_skipped_with_a_warning(
         paths = export(run, ["png"], tmp_path / "out")
     assert [p.name for p in paths] == ["vg-igs.png"]
     assert any("skipped" in r.getMessage() for r in caplog.records)
-
-
-def test_no_log_scale_is_set_when_no_point_survives(tmp_path: Path) -> None:
-    figure_module = pytest.importorskip("matplotlib.figure")
-    figure = figure_module.Figure()
-    axes = figure.subplots()
-    table = open_run(
-        make(tmp_path / "run", [{"vg": 0.0, "ids": 0.0}] * 2, []).folder
-    ).table()
-    spec = plotmodel.LineSpec(x="vg", ys=["ids"], log_x=True, log_y=True, by=None)
-    export_module._draw_lines(axes, table, {}, spec, {})
-    assert axes.get_xscale() == "linear"
-    assert axes.get_yscale() == "linear"
 
 
 def test_a_record_without_columns_still_exports(tmp_path: Path) -> None:

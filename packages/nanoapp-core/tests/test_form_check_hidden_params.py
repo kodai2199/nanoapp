@@ -86,35 +86,13 @@ def test_a_parameter_hidden_behind_a_hidden_one_is_hidden_too():
     assert problems == {} and converted == {"use": "file"}
 
 
-@pytest.mark.parametrize(
-    "name",
-    [
-        "CON",
-        "con.csv",
-        "Prn.csv",
-        "AUX.tar.csv",
-        "nul.csv",
-        "COM1.csv",
-        "com9",
-        "LPT3.csv",
-        "lpt1.csv",
-        "a<b.csv",
-        "a>b.csv",
-        "a:b.csv",
-        'a"b.csv',
-        "a/b.csv",
-        "a\\b.csv",
-        "a|b.csv",
-        "a?b.csv",
-        "a*b.csv",
-        "a\x00b.csv",
-        "a\tb.csv",
-        "a\x7fb.csv",
-        "v.csv.",
-        "v.csv ",
-        "",
-    ],
+BAD_NAMES = (
+    "CON con.csv Prn.csv AUX.tar.csv nul.csv COM1.csv com9 LPT3.csv lpt1.csv".split()
 )
+BAD_NAMES += [f"a{c}b.csv" for c in '<>:"/\\|?*\x00\t\x7f'] + ["v.csv.", "v.csv ", ""]
+
+
+@pytest.mark.parametrize("name", BAD_NAMES)
 def test_a_bad_file_name_is_refused(name):
     spec = ParamSpec.from_data({"name": "f", "type": "file", "suffixes": [".csv"]})
     _, problems = experiments.check_parameters(

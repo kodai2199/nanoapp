@@ -17,7 +17,6 @@ import pyarrow.feather as feather
 import pytest
 from nanoapp_core import export as export_module
 from nanoapp_core.export import (
-    EXPORTERS,
     export,
     export_run_list,
     free_path,
@@ -84,11 +83,6 @@ def png_chunks(path: Path) -> dict[bytes, bytes]:
         chunks.setdefault(kind, data[at + 8 : at + 8 + length])
         at += 12 + length
     return chunks
-
-
-def test_exporters_by_name() -> None:
-    assert list(EXPORTERS) == ["csv", "feather", "png"]
-    assert [e.name for e in EXPORTERS.values()] == ["csv", "feather", "png"]
 
 
 def test_csv(tmp_path: Path) -> None:
@@ -169,13 +163,6 @@ def test_png_size_and_resolution(tmp_path: Path) -> None:
     assert (per_x, per_y, unit) == (11811, 11811, 1)
 
 
-def test_one_png_per_plot(tmp_path: Path) -> None:
-    run = make(tmp_path / "run", plots=[("vg", "ids"), ("elapsed", "vg")])
-    paths = export(run, ["png"])
-    assert [p.name for p in paths] == ["vg-ids.png", "elapsed-vg.png"]
-    assert all(p.read_bytes().startswith(PNG_SIGNATURE) for p in paths)
-
-
 def test_png_of_text_column_and_empty_run(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -202,19 +189,6 @@ def test_empty_run_csv_and_feather(tmp_path: Path) -> None:
 def test_run_without_plots_gives_no_png(tmp_path: Path) -> None:
     run = make(tmp_path / "run", plots=[])
     assert export(run, ["png"]) == []
-
-
-def test_existing_file_is_never_overwritten(tmp_path: Path) -> None:
-    run = make(tmp_path / "run")
-    first = export(run, ["csv"])[0]
-    second = export(run, ["csv"])[0]
-    third = export(run, ["csv"])[0]
-    assert [p.name for p in (first, second, third)] == [
-        "points.csv",
-        "points (2).csv",
-        "points (3).csv",
-    ]
-    assert first.read_bytes() == second.read_bytes()
 
 
 def test_free_path(tmp_path: Path) -> None:

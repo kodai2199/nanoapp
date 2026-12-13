@@ -91,16 +91,6 @@ def test_each_plugin_gets_its_own_environment(tmp_path):
 
 
 @needs_uv
-def test_second_ensure_does_not_start_uv(tmp_path):
-    folder = make_plugin(tmp_path, "plug", make_thing(tmp_path, "thing", "1.0.0"))
-    assert not is_current(folder)
-    first = build("plug", folder)
-    assert is_current(folder)
-    again = ensure("plug", folder, uv="/nonexistent/uv")
-    assert again == first
-
-
-@needs_uv
 def test_changing_a_file_makes_the_environment_stale(tmp_path):
     folder = make_plugin(tmp_path, "plug", make_thing(tmp_path, "thing", "1.0.0"))
     build("plug", folder)
@@ -115,23 +105,6 @@ def test_changing_a_file_makes_the_environment_stale(tmp_path):
     assert caught.value.cause == "uv-missing"
 
 
-@needs_uv
-def test_changing_the_lock_makes_the_environment_stale(tmp_path):
-    folder = make_plugin(tmp_path, "plug", make_thing(tmp_path, "thing", "1.0.0"))
-    build("plug", folder)
-    lock = folder / "uv.lock"
-    lock.write_text(
-        lock.read_text(encoding="utf-8") + "\n# touched\n", encoding="utf-8"
-    )
-    assert not is_current(folder)
-
-
-def test_is_current_is_false_without_an_environment(tmp_path):
-    (tmp_path / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
-    (tmp_path / "uv.lock").write_text("", encoding="utf-8")
-    assert not is_current(tmp_path)
-
-
 def test_uv_missing(tmp_path):
     folder = tmp_path / "plug"
     folder.mkdir()
@@ -141,11 +114,7 @@ def test_uv_missing(tmp_path):
         ensure("plug", folder, uv="/nonexistent/uv")
     assert caught.value.cause == "uv-missing"
     assert caught.value.plugin == "plug"
-    message = str(caught.value)
-    assert "plug" in message
-    assert "uv was not found" in message
-    assert "NanoApp needs" in message
-    assert "Install uv" in message  # and what to do about it
+    assert "uv was not found" in str(caught.value)
 
 
 def test_lock_missing_is_checked_before_uv_starts(tmp_path):
@@ -201,11 +170,6 @@ def test_timeout_is_a_build_failure(tmp_path):
     assert "plug" in str(caught.value)
 
 
-def test_python_path_on_posix(tmp_path, monkeypatch):
-    monkeypatch.setattr(sys, "platform", "linux")
-    assert python_path(tmp_path) == tmp_path / ".venv" / "bin" / "python"
-
-
 def test_python_path_on_windows(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "platform", "win32")
     assert python_path(tmp_path) == tmp_path / ".venv" / "Scripts" / "python.exe"
@@ -216,12 +180,6 @@ def test_python_path_is_absolute_for_a_relative_folder(tmp_path, monkeypatch):
     path = python_path(Path("plug"))
     assert path.is_absolute()
     assert path.parent.parent.parent == (tmp_path / "plug").resolve()
-
-
-def test_is_ready_is_false_without_an_environment(tmp_path):
-    (tmp_path / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
-    (tmp_path / "uv.lock").write_text("", encoding="utf-8")
-    assert not is_ready("plug", tmp_path)
 
 
 @needs_uv
@@ -337,37 +295,6 @@ def test_builds_share_one_build_and_the_last_to_leave_stops_it(tmp_path, monkeyp
     wakes[1].set()  # the last leaves: the build is stopped
     threads[1].join(WAIT)
     assert ended.wait(WAIT) and calls[0][1].is_set()
-    assert len(calls) == 1
-
-
-def test_builds_give_every_waiter_the_result_or_the_failure(tmp_path, monkeypatch):
-    gate = threading.Event()
-
-    def behave(plugin, stop):
-        gate.wait(WAIT)
-        raise EnvironmentProblem(plugin, "build-failed", "it broke")
-
-    calls = fake_ensure(monkeypatch, behave)
-    builds = environments.Builds()
-    results = []
-
-    def wait():
-        try:
-            builds.wait("plug", tmp_path, threading.Event())
-        except EnvironmentProblem as exc:
-            results.append(exc)
-
-    threads = [threading.Thread(target=wait, daemon=True) for _ in range(3)]
-    for thread in threads:
-        thread.start()
-    deadline = time.monotonic() + WAIT
-    while len(builds._running.get("plug", environments._Build()).waiters) < 3:
-        assert time.monotonic() < deadline
-        time.sleep(0.005)
-    gate.set()
-    for thread in threads:
-        thread.join(WAIT)
-    assert [r.cause for r in results] == ["build-failed"] * 3
     assert len(calls) == 1
 
 

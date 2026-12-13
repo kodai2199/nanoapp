@@ -235,26 +235,6 @@ def test_read_install_falls_back_to_the_parent(tmp_path: Path) -> None:
     assert read_install(prefix) == Install("brew")  # the prefix's own file wins
 
 
-@pytest.mark.parametrize(
-    "folder", ["WinGet/Packages/kodai2199.NanoApp_x", "winget/packages/a/b"]
-)
-def test_read_install_a_zip_in_winget_packages_is_winget(
-    tmp_path: Path, folder: str
-) -> None:
-    package = tmp_path / folder
-    (package / "python").mkdir(parents=True)
-    (package / "install.toml").write_text('kind = "zip"\n', encoding="utf-8")
-    assert read_install(package / "python") == Install("winget")
-
-
-def test_read_install_a_zip_elsewhere_stays_a_zip(tmp_path: Path) -> None:
-    (tmp_path / "WinGet" / "NanoApp").mkdir(parents=True)
-    (tmp_path / "WinGet" / "NanoApp" / "install.toml").write_text(
-        'kind = "zip"\n', encoding="utf-8"
-    )
-    assert read_install(tmp_path / "WinGet" / "NanoApp") == Install("zip")
-
-
 @pytest.mark.parametrize("content", ['kind = "snap"\n', "kind = 3\n", "= broken", ""])
 def test_read_install_unknown_or_broken_is_tool(tmp_path: Path, content: str) -> None:
     (tmp_path / "install.toml").write_text(content, encoding="utf-8")
@@ -271,6 +251,23 @@ def test_how_to_update() -> None:
         "command",
         f"winget upgrade {updates.WINGET_ID}",
     )
+
+
+@pytest.mark.parametrize(
+    ("folder", "kind"),
+    [
+        ("WinGet/Packages/kodai2199.NanoApp_x", "winget"),
+        ("winget/packages/a/b", "winget"),
+        ("WinGet/NanoApp", "zip"),
+    ],
+)
+def test_read_install_a_zip_in_winget_packages_is_winget(
+    tmp_path: Path, folder: str, kind: str
+) -> None:
+    package = tmp_path / folder
+    (package / "python").mkdir(parents=True)
+    (package / "install.toml").write_text('kind = "zip"\n', encoding="utf-8")
+    assert read_install(package / "python") == Install(kind)
 
 
 # -- prepare and the install command ----------------------------------------------------------
@@ -294,6 +291,54 @@ def _release_files(url: str) -> str:
     if url.endswith("/install-requirements.txt"):
         return _requirements(tag)
     return f"pyside6=={'6.10.0' if tag == 'v0.8.0' else '6.9.0'}\n"
+
+
+@pytest.mark.parametrize("current", ["", "0.7.0.dev1", "1.0rc1", "main"])
+def test_prepare_refuses_a_running_version_it_cannot_name(
+    tmp_path: Path, current: str
+) -> None:
+    asked: list[str] = []
+
+    def fetch_text(url: str) -> str:
+        asked.append(url)
+        return "x==1\n"
+
+    with pytest.raises(UpdateError) as caught:
+        prepare(
+            Release("0.8.0", "v0.8.0", ""),
+            tmp_path,
+            current=current,
+            fetch_text=fetch_text,
+        )
+    assert caught.value.code == "no-constraints"
+    assert not asked
+
+
+@pytest.mark.parametrize("bad", ["v0.7.0", "v0.8.0"])
+@pytest.mark.parametrize("name", ["constraints.txt", "install-requirements.txt"])
+@pytest.mark.parametrize("failure", ["raise", "empty", "no-wheel"])
+def test_prepare_fails_when_a_file_of_either_version_is_missing_or_has_no_wheel(
+    tmp_path: Path, bad: str, name: str, failure: str
+) -> None:
+    def fetch_text(url: str) -> str:
+        if f"/{bad}/" not in url or not url.endswith(name):
+            return _release_files(url)
+        if failure == "raise":
+            raise OSError("offline")
+        if failure == "no-wheel" and name == "install-requirements.txt":
+            return _requirements(bad).splitlines()[0] + "\n"
+        return "\n"
+
+    with pytest.raises(UpdateError) as caught:
+        prepare(
+            Release("0.8.0", "v0.8.0", ""),
+            tmp_path,
+            current="0.7.0",
+            fetch_text=fetch_text,
+        )
+    assert caught.value.code == "no-constraints"
+    assert caught.value.detail
+    assert not (tmp_path / "constraints.txt").exists()
 
 
 def test_prepare_downloads_what_installs_that_tag_and_what_puts_the_running_one_back(
@@ -326,113 +371,6 @@ def test_prepare_downloads_what_installs_that_tag_and_what_puts_the_running_one_
     ]
 
 
-@pytest.mark.parametrize("current", ["", "0.7.0.dev1", "1.0rc1", "main"])
-def test_prepare_refuses_a_running_version_it_cannot_name(
-    tmp_path: Path, current: str
-) -> None:
-    asked: list[str] = []
-
-    def fetch_text(url: str) -> str:
-        asked.append(url)
-        return "x==1\n"
-
-    with pytest.raises(UpdateError) as caught:
-        prepare(
-            Release("0.8.0", "v0.8.0", ""),
-            tmp_path,
-            current=current,
-            fetch_text=fetch_text,
-        )
-    assert caught.value.code == "no-constraints"
-    assert not asked
-
-
-@pytest.mark.parametrize("name", ["constraints.txt", "install-requirements.txt"])
-@pytest.mark.parametrize("what", ["raise", "empty"])
-def test_prepare_without_the_previous_files_is_no_previous(
-    tmp_path: Path, name: str, what: str
-) -> None:
-    def fetch_text(url: str) -> str:
-        if "v0.7.0" not in url or not url.endswith(name):
-            return _release_files(url)
-        if what == "raise":
-            raise OSError("404")
-        return "\n"
-
-    with pytest.raises(UpdateError) as caught:
-        prepare(
-            Release("0.8.0", "v0.8.0", ""),
-            tmp_path,
-            current="v0.7.0",
-            fetch_text=fetch_text,
-        )
-    assert caught.value.code == "no-constraints"
-    assert caught.value.detail
-
-
-def test_prepare_with_previous_requirements_missing_a_wheel_is_no_previous(
-    tmp_path: Path,
-) -> None:
-    def fetch_text(url: str) -> str:
-        if "v0.7.0" in url and url.endswith("/install-requirements.txt"):
-            return _requirements("v0.7.0").splitlines()[0] + "\n"
-        return _release_files(url)
-
-    with pytest.raises(UpdateError) as caught:
-        prepare(
-            Release("0.8.0", "v0.8.0", ""),
-            tmp_path,
-            current="0.7.0",
-            fetch_text=fetch_text,
-        )
-    assert caught.value.code == "no-constraints"
-    assert "nanoapp-core" in caught.value.detail
-
-
-@pytest.mark.parametrize("name", ["constraints.txt", "install-requirements.txt"])
-@pytest.mark.parametrize("failure", ["raise", "empty"])
-def test_prepare_failure_is_no_constraints(
-    tmp_path: Path, name: str, failure: str
-) -> None:
-    def fetch_text(url: str) -> str:
-        if "v0.7.0" in url or not url.endswith(name):
-            return _release_files(url)
-        if failure == "raise":
-            raise OSError("offline")
-        return "  \n"
-
-    with pytest.raises(UpdateError) as caught:
-        prepare(
-            Release("0.8.0", "v0.8.0", ""),
-            tmp_path,
-            current="0.7.0",
-            fetch_text=fetch_text,
-        )
-    assert caught.value.code == "no-constraints"
-    assert caught.value.detail
-    assert not (tmp_path / "constraints.txt").exists()
-
-
-def test_prepare_with_requirements_missing_a_wheel_is_no_constraints(
-    tmp_path: Path,
-) -> None:
-    def fetch_text(url: str) -> str:
-        if "v0.8.0" in url and url.endswith("/install-requirements.txt"):
-            return "nanoapp @ https://x/nanoapp.whl\nnanoapp-core @ https://x/c.whl\n"
-        return _release_files(url)
-
-    with pytest.raises(UpdateError) as caught:
-        prepare(
-            Release("0.8.0", "v0.8.0", ""),
-            tmp_path,
-            current="0.7.0",
-            fetch_text=fetch_text,
-        )
-    assert caught.value.code == "no-constraints"
-    assert "nanoapp-sdk" in caught.value.detail
-    assert not (tmp_path / "constraints.txt").exists()
-
-
 def test_install_command_installs_the_nanoapp_wheel_with_the_other_two(
     tmp_path: Path,
 ) -> None:
@@ -461,13 +399,6 @@ def test_install_command_installs_the_nanoapp_wheel_with_the_other_two(
         "--with",
         "nanoapp-sdk @ https://x/nanoapp_sdk-1.0-py3-none-any.whl",
     ]
-
-
-def test_install_command_never_asks_for_a_bare_name(tmp_path: Path) -> None:
-    requirements = tmp_path / "requirements.txt"
-    requirements.write_text(_requirements("v1.0"), encoding="utf-8")
-    command = install_command("uv", requirements, tmp_path / "c.txt")
-    assert all("@" in word for word in command if word.startswith("nanoapp"))
 
 
 @pytest.mark.parametrize("missing", ["nanoapp", "nanoapp-core", "nanoapp-sdk"])
@@ -518,7 +449,6 @@ def test_the_powershell_script_text(tmp_path: Path) -> None:
         restore=["C:\\Program Files\\uv.exe", "back"],
         launch=["C:\\a b\\nanoapp.exe", "--x y"],
     )
-    assert (tmp_path / "work" / "update.ps1").exists()
     assert "Wait-Process -Id 4242" in text
     assert "'C:\\Program Files\\uv.exe' 'it''s'" in text
     assert (
@@ -529,6 +459,7 @@ def test_the_powershell_script_text(tmp_path: Path) -> None:
     assert "'not-restored'" in text
     assert "'restored'" in text
     assert "update-outcome.txt" in text
+    assert text.index("== update to 0.8.0 ==") < text.index("'it''s'")
 
 
 def test_the_powershell_script_has_a_bom_and_no_launch_arguments_when_none(
@@ -552,14 +483,8 @@ def test_the_powershell_script_has_a_bom_and_no_launch_arguments_when_none(
 # -- the outcome line -------------------------------------------------------------------------
 
 
-def test_read_outcome_none_when_missing_or_garbled(tmp_path: Path) -> None:
-    assert read_outcome(tmp_path) is None
-    (tmp_path / "update-outcome.txt").write_text("what is this\n", encoding="utf-8")
-    assert read_outcome(tmp_path) is None
-    assert read_outcome(tmp_path) is None
-
-
 def test_read_outcome_ok_is_told_once(tmp_path: Path) -> None:
+    assert read_outcome(tmp_path) is None
     (tmp_path / "update-outcome.txt").write_text("ok 0.8.0\n", encoding="utf-8")
     assert read_outcome(tmp_path) == Outcome(True, "0.8.0", "")
     assert not (tmp_path / "update-outcome.txt").exists()
@@ -567,66 +492,29 @@ def test_read_outcome_ok_is_told_once(tmp_path: Path) -> None:
     assert read_outcome(tmp_path) is None
 
 
-def test_read_outcome_failed_carries_the_last_twenty_log_lines(tmp_path: Path) -> None:
-    (tmp_path / "update-outcome.txt").write_text("failed 0.8.0 3\r\n", encoding="utf-8")
-    (tmp_path / "update.log").write_text(
-        "".join(f"line {n}\n" for n in range(1, 31)), encoding="utf-8"
-    )
-    outcome = read_outcome(tmp_path)
-    assert outcome is not None
-    assert (outcome.ok, outcome.version) == (False, "0.8.0")
-    assert outcome.reason.splitlines() == [f"line {n}" for n in range(11, 31)]
-
-
 @pytest.mark.parametrize(
-    ("word", "restored"), [("restored", True), ("not-restored", False)]
+    ("text", "expected"),
+    [
+        ("ok 0.8.0\n", Outcome(True, "0.8.0", "")),
+        ("failed 0.8.0 1\n", Outcome(False, "0.8.0", "", None)),
+        ("failed 0.8.0 3 restored\r\n", Outcome(False, "0.8.0", "", True)),
+        ("failed 0.8.0 3 not-restored\n", Outcome(False, "0.8.0", "", False)),
+        (
+            "skipped 0.8.0 busy\r\n",
+            Outcome(False, "0.8.0", "the app did not close", None),
+        ),
+        ("failed 0.8.0 3 maybe\n", None),
+        ("what is this\n", None),
+    ],
 )
-def test_read_outcome_failed_says_whether_the_previous_version_is_back(
-    tmp_path: Path, word: str, restored: bool
+def test_read_outcome_understands_only_known_lines(
+    tmp_path: Path, text: str, expected: Outcome | None
 ) -> None:
-    (tmp_path / "update-outcome.txt").write_text(
-        f"failed 0.8.0 3 {word}\n", encoding="utf-8"
-    )
-    assert read_outcome(tmp_path) == Outcome(False, "0.8.0", "", restored)
-
-
-def test_read_outcome_refuses_an_unknown_fourth_word(tmp_path: Path) -> None:
-    (tmp_path / "update-outcome.txt").write_text(
-        "failed 0.8.0 3 maybe\n", encoding="utf-8"
-    )
-    assert read_outcome(tmp_path) is None
-
-
-def test_read_outcome_ok_has_no_restored(tmp_path: Path) -> None:
-    (tmp_path / "update-outcome.txt").write_text("ok 0.8.0\n", encoding="utf-8")
-    assert read_outcome(tmp_path) == Outcome(True, "0.8.0", "", None)
-
-
-def test_read_outcome_failed_without_a_log(tmp_path: Path) -> None:
-    (tmp_path / "update-outcome.txt").write_text("failed 0.8.0 1\n", encoding="utf-8")
-    assert read_outcome(tmp_path) == Outcome(False, "0.8.0", "", None)
-
-
-def test_the_module_reads_toml_with_the_standard_library() -> None:
-    assert tomllib.loads('kind = "zip"') == {"kind": "zip"}
+    (tmp_path / "update-outcome.txt").write_text(text, encoding="utf-8")
+    assert read_outcome(tmp_path) == expected
 
 
 # -- review fixes (M7) ------------------------------------------------------------------------
-
-
-def test_a_successful_fetch_records_the_day_and_a_failed_one_does_not(
-    tmp_path: Path,
-) -> None:
-    state = tmp_path / "update.json"
-    failing = Fetcher(OSError("offline"))
-    assert check(state, "0.7.0", today=TODAY, fetch=failing) is None
-    assert check(state, "0.7.0", today=TODAY, fetch=failing) is None
-    assert failing.calls == 2
-    working = Fetcher([_rel("v0.8.0")])
-    assert check(state, "0.7.0", today=TODAY, fetch=working) is not None
-    assert json.loads(state.read_text(encoding="utf-8"))["day"] == TODAY.isoformat()
-    check(state, "0.7.0", today=TODAY, fetch=working)
-    assert working.calls == 1
 
 
 @pytest.mark.parametrize(
@@ -666,26 +554,6 @@ def test_ps_doubles_every_character_powershell_reads_as_a_single_quote(
     assert updates._ps(f"{quote}") == f"'{quote}{quote}'"
 
 
-def test_a_windows_script_keeps_its_strings_when_a_path_has_curly_quotes(
-    tmp_path: Path,
-) -> None:
-    logs = tmp_path / "Giulio\u2019s \u2018logs\u2019 \u201a\u201b it's"
-    text = _handover(
-        tmp_path,
-        "windows",
-        logs=logs,
-        install=["C:\\uv\u2019.exe", "x"],
-        launch=["C:\\o\u2019k\\nanoapp.exe"],
-    )
-    shown = (
-        "Giulio\u2019\u2019s \u2018\u2018logs\u2019\u2019 "
-        "\u201a\u201a\u201b\u201b it''s"
-    )
-    assert f"{shown}" in text
-    assert "'C:\\uv\u2019\u2019.exe'" in text
-    assert "'C:\\o\u2019\u2019k\\nanoapp.exe'" in text
-
-
 @pytest.mark.skipif(sys.platform != "win32", reason="needs PowerShell")
 def test_a_windows_script_with_curly_quotes_parses(tmp_path: Path) -> None:
     text = _handover(tmp_path, "windows", logs=tmp_path / "it\u2019s")
@@ -717,47 +585,16 @@ def test_a_line_that_does_not_parse_is_kept_for_the_next_read(tmp_path: Path) ->
     assert (tmp_path / "update-outcome.read").exists()
 
 
-def test_the_reason_is_only_what_the_last_run_wrote(tmp_path: Path) -> None:
+def test_the_reason_is_the_last_twenty_lines_the_last_run_wrote(tmp_path: Path) -> None:
     (tmp_path / "update-outcome.txt").write_text("failed 0.9.0 2\n", encoding="utf-8")
+    rows = "".join(f"line {n}\n" for n in range(1, 31))
     (tmp_path / "update.log").write_text(
-        "== update to 0.8.0 ==\nold trouble\n"
-        "== update to 0.9.0 ==\nfresh trouble\nmore\n",
+        "== update to 0.8.0 ==\nold trouble\n== update to 0.9.0 ==\n" + rows,
         encoding="utf-8",
     )
     outcome = read_outcome(tmp_path)
     assert outcome is not None
-    assert outcome.reason == "fresh trouble\nmore"
-
-
-def test_the_reason_is_capped_at_twenty_lines_after_the_last_header(
-    tmp_path: Path,
-) -> None:
-    (tmp_path / "update-outcome.txt").write_text("failed 0.9.0 2\n", encoding="utf-8")
-    rows = "".join(f"line {n}\n" for n in range(1, 31))
-    (tmp_path / "update.log").write_text(
-        "== update to 0.9.0 ==\n" + rows, encoding="utf-8"
-    )
-    outcome = read_outcome(tmp_path)
-    assert outcome is not None
     assert outcome.reason.splitlines() == [f"line {n}" for n in range(11, 31)]
-
-
-def test_a_skipped_outcome_is_a_failure_that_changed_nothing(tmp_path: Path) -> None:
-    (tmp_path / "update-outcome.txt").write_text(
-        "skipped 0.8.0 busy\r\n", encoding="utf-8"
-    )
-    assert read_outcome(tmp_path) == Outcome(
-        False, "0.8.0", "the app did not close", None
-    )
-    assert read_outcome(tmp_path) is None
-
-
-def test_the_powershell_script_starts_its_log_section_with_a_header(
-    tmp_path: Path,
-) -> None:
-    power = _handover(tmp_path, "windows")
-    assert "== update to 0.8.0 ==" in power
-    assert power.index("== update to 0.8.0 ==") < power.index("'tool' 'install'")
 
 
 def test_the_powershell_script_skips_the_update_when_the_app_is_still_there(

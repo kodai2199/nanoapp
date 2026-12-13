@@ -31,7 +31,6 @@ from nanoapp_sdk.problem import Problem
 if TYPE_CHECKING:
     from nanoapp_core.live.channels import Channels
     from nanoapp_core.live.connections import Connections
-    from nanoapp_core.live.levels import Levels
     from nanoapp_core.live.life import Lifecycle
     from nanoapp_core.live.loans import Loans
     from nanoapp_core.live.notify import Notifier
@@ -135,7 +134,6 @@ class Walks:
         *,
         channels: "Channels",
         connections: "Connections",
-        levels: "Levels",
         life: "Lifecycle",
         loans: "Loans",
         notify: "Notifier",
@@ -145,7 +143,6 @@ class Walks:
         """The parts this one calls: set once, before `open`."""
         self._channels = channels
         self._connections = connections
-        self._levels = levels
         self._life = life
         self._loans = loans
         self._notify = notify
@@ -439,9 +436,9 @@ class Walks:
 
     def _clear_readings(self, a: _Agent) -> None:
         with self._lock:
-            roles = [r for r in self._levels.reading_roles() if self._on(r, a)]
+            roles = [r for r in self._channels.reading_roles() if self._on(r, a)]
             for role in roles:
-                self._levels.drop_readings([role])
+                self._channels.drop_readings([role])
         if roles:
             self._notify.mark("readings")
 
@@ -573,7 +570,7 @@ class Walks:
                 or self._loans.paused
             ):
                 return  # the role moved, or the bench paused, while it answered
-            self._levels.set_readings(role, values)
+            self._channels.set_readings(role, values)
         self._notify.mark("readings")
 
     def walking(self, role: str) -> bool:
@@ -591,7 +588,7 @@ class Walks:
         if walk.plan is not None:
             _, delta, steps, done = walk.plan
             return 0 if delta == 0 and done == 0 else steps - done
-        start = a.last_set.get(role, self._levels.out_of(role))
+        start = a.last_set.get(role, self._channels.out_of(role))
         if start is None:
             return 1
         delta = walk.target - start
@@ -716,9 +713,9 @@ class Walks:
         start, delta, steps, done = walk.plan
         if delta == 0 and done == 0:  # already there: nothing to send
             a.last_set[role] = walk.target
-            self._levels.set_out(role, walk.target)
+            self._channels.set_out(role, walk.target)
             if walk.takes_over or walk.target == self._channels.zero_of(role):
-                self._levels.clear_kept(role)
+                self._channels.clear_kept(role)
             return False
         done += 1
         value = walk.target if done == steps else start + delta * done / steps
@@ -732,12 +729,12 @@ class Walks:
         a.last_set[role] = value
         a.due[role] = self.clock() + float(limits.get("step_delay") or 0.0)
         walk.plan[3] = done
-        self._levels.set_out(role, value)
+        self._channels.set_out(role, value)
         if walk.takes_over or (
             done == steps and walk.target == self._channels.zero_of(role)
         ):
             walk.takes_over = False
-            self._levels.clear_kept(
+            self._channels.clear_kept(
                 role
             )  # the bench owns the value now, or it is at zero
         self._read_role(a, role)
@@ -747,7 +744,7 @@ class Walks:
         """A set raised: the channel's level is not known, so it is not safe and is not
         believed where it was. A zero that reaches it clears it (`_set_out`)."""
         with self._lock:
-            self._levels.lose_unknown(role, _why(error))
+            self._channels.lose_unknown(role, _why(error))
         a.last_set.pop(role, None)
         self._notify.mark("roles", "zero", "ready")
 
@@ -802,11 +799,11 @@ class Walks:
                 else:
                     acted = False
             if not acted:
-                if not self._levels.away(
+                if not self._channels.away(
                     role
                 ):  # a level not known is away: walked back
-                    if self._levels.out_of(role) is not None:
-                        self._levels.clear_kept(
+                    if self._channels.out_of(role) is not None:
+                        self._channels.clear_kept(
                             role
                         )  # already at zero: nothing to walk
                     return
@@ -844,6 +841,8 @@ class Walks:
         limits, state = self._viewing.limits_state(info)
         if any(limit.error for limit in limits):
             return Problem("no-limits", {"role": info.name})
-        if state in ("none", "incomplete") and not self._levels.is_accepted(info.name):
+        if state in ("none", "incomplete") and not self._channels.is_accepted(
+            info.name
+        ):
             return Problem("no-limits", {"role": info.name})
         return None

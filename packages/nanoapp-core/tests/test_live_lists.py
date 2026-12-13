@@ -7,7 +7,7 @@ import threading
 import pytest
 from nanoapp_core import bench
 from nanoapp_core.live.channels import Channels
-from nanoapp_core.live.registry import Registry
+from nanoapp_core.live.connections import Connections
 from nanoapp_core.live.views import NotSafe, RoleView
 from nanoapp_sdk.problem import Problem
 
@@ -507,7 +507,7 @@ def test_b5_a_not_safe_channel_carries_the_unit_of_its_kind(make_rig):
     until(lambda: rig.role("sources[1]").output == 0.3, "the set")
     until(lambda: rig.role("sources[1]").walk is None, "the walk to end")
     with rig.live._lock:
-        rig.live._levels.lose("sources[1]")  # its value 0.3 stands
+        rig.live._channels.lose("sources[1]")  # its value 0.3 stands
         shown = rig.live._zeroing.not_safe()
     (one,) = shown
     assert (one.role, one.value, one.unit) == ("sources[1]", 0.3, "V")
@@ -548,7 +548,7 @@ def test_c8_a_list_at_its_minimum_is_no_reason(make_rig, monkeypatch):
 
 def test_a_role_view_carries_the_field_labels_its_kind_declares(make_rig, monkeypatch):
     labels = {"x": {"en": "In phase"}}
-    real_declares = Registry.declares
+    real_declares = Connections.declares
     real_kind = Channels._kind_declared
 
     def labelled(spec):
@@ -563,7 +563,7 @@ def test_a_role_view_carries_the_field_labels_its_kind_declares(make_rig, monkey
     def kind_declared(self, name):
         return dataclasses.replace(real_kind(self, name), field_labels=labels)
 
-    monkeypatch.setattr(Registry, "declares", declares)
+    monkeypatch.setattr(Connections, "declares", declares)
     monkeypatch.setattr(Channels, "_kind_declared", kind_declared)
     rig = lock_rig(make_rig)
     assert rig.role("lockin").field_labels == {"x": {"en": "In phase"}}

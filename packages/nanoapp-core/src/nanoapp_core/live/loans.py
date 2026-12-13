@@ -29,10 +29,8 @@ from nanoapp_sdk.wire import RunReadings, Safe
 if TYPE_CHECKING:
     from nanoapp_core.live.channels import Channels
     from nanoapp_core.live.connections import Connections
-    from nanoapp_core.live.levels import Levels
     from nanoapp_core.live.life import Lifecycle
     from nanoapp_core.live.notify import Notifier
-    from nanoapp_core.live.registry import Registry
     from nanoapp_core.live.view import Viewing
     from nanoapp_core.live.walk import Walks
     from nanoapp_core.live.zero import Zeroing
@@ -80,10 +78,8 @@ class Loans:
         *,
         channels: "Channels",
         connections: "Connections",
-        levels: "Levels",
         life: "Lifecycle",
         notify: "Notifier",
-        registry: "Registry",
         viewing: "Viewing",
         walks: "Walks",
         zeroing: "Zeroing",
@@ -91,10 +87,8 @@ class Loans:
         """The parts this one calls: set once, before `open`."""
         self._channels = channels
         self._connections = connections
-        self._levels = levels
         self._life = life
         self._notify = notify
-        self._registry = registry
         self._viewing = viewing
         self._walks = walks
         self._zeroing = zeroing
@@ -123,13 +117,13 @@ class Loans:
             if self._walks.walking(role):
                 raise Refused(Problem("busy", {"name": role}))
         for role in self._channels.bound():
-            if self._levels.away(role) and (
-                role not in taking or self._levels.is_lost(role)
+            if self._channels.away(role) and (
+                role not in taking or self._channels.is_lost(role)
             ):
                 raise Refused(
                     Problem(
                         "output-not-zero",
-                        {"role": role, "value": self._levels.away_value(role)},
+                        {"role": role, "value": self._channels.away_value(role)},
                     )
                 )
 
@@ -233,7 +227,7 @@ class Loans:
             self._lend_instruments(loan)
             try:
                 self.loan = loan
-                self._levels.drop_readings()  # the run's come in their place
+                self._channels.drop_readings()  # the run's come in their place
                 self._declare_pause(event)
             except BaseException:
                 self._end_loan(loan, None)
@@ -248,7 +242,7 @@ class Loans:
                     self._loan_bench(loan),
                     self._connections.instruments,
                     frozenset(
-                        role for role in loan.roles if self._levels.is_accepted(role)
+                        role for role in loan.roles if self._channels.is_accepted(role)
                     ),
                     self._simulated_among(loan.instruments),
                     lambda result=None, *, not_safe_unknown=(): self._give_back(
@@ -273,7 +267,7 @@ class Loans:
         Caller holds the lock."""
         taking = {}
         for role, target in bound.items():
-            found = self._levels.kept_for(role)
+            found = self._channels.kept_for(role)
             if found is None or not found.blocking:
                 continue
             if role not in asked:
@@ -313,7 +307,7 @@ class Loans:
         """The instruments of `names` whose driver is a simulated one. Caller holds the lock."""
         found = set()
         for name in names:
-            entry, _, _ = self._registry.lookup(self._registry.file[name].driver)
+            entry, _, _ = self._connections.lookup(self._connections.file[name].driver)
             if entry is not None and entry.simulated:
                 found.add(name)
         return frozenset(found)
@@ -325,7 +319,7 @@ class Loans:
         user did set. Caller holds the lock."""
         instruments = {
             name: dataclasses.replace(item, limits={}, channel_limits={})
-            for name, item in self._registry.file.items()
+            for name, item in self._connections.file.items()
             if name in loan.instruments
         }
         project: dict[str, ProjectRole] = {}
@@ -335,7 +329,7 @@ class Loans:
             state = self._viewing.limits_state(info)[1]
             limits = dict(saved.limits)
             if state == "incomplete":
-                if self._levels.is_accepted(role):
+                if self._channels.is_accepted(role):
                     limits = {
                         key: value
                         for key, value in limits.items()
@@ -480,7 +474,7 @@ class Loans:
         reply said so, else clear. A run not safe for some instruments still leaves the
         channels of the others kept. `only` limits it to those roles. Caller holds the lock."""
         for role in loan.roles if only is None else only:
-            self._levels.drop_kept(role)
+            self._channels.drop_kept(role)
         # a run not safe: only the instruments it did not name are properly kept
         lost = set() if result.safe else self._unsafe_names(loan, result.not_safe)
         matched, unmatched = set(), []
@@ -499,7 +493,7 @@ class Loans:
             value = _number(item.get("value"))
             kind = self._channels.kind_for(role)
             unit = str(item.get("unit") or (kind.setting[1] if kind.setting else ""))
-            self._levels.keep(
+            self._channels.keep(
                 _Kept(
                     role,
                     target.instrument,
@@ -511,9 +505,9 @@ class Loans:
                 )
             )
             if value is None:
-                self._levels.lose(role)
+                self._channels.lose(role)
             else:
-                self._levels.set_out(role, float(value))
+                self._channels.set_out(role, float(value))
         if unmatched:
             # a kept channel the loan cannot name: which channel it is on is not known, so no
             # lent role it might be is believed at zero
@@ -524,7 +518,7 @@ class Loans:
 
     def _lose_lent(self, role: str, why: Problem | None) -> None:
         """A lent role is not known to be at zero. Caller holds the lock."""
-        self._levels.lose(role, why)
+        self._channels.lose(role, why)
 
     def _note_safe(self, loan: _Lent, only: Collection[str] | None = None) -> None:
         """A run ended safe: each lent role (of `only`, if given) is at its safe state, the
@@ -532,7 +526,7 @@ class Loans:
         Caller holds the lock."""
         for role in loan.roles if only is None else only:
             if self._channels.target(role) is not None:
-                self._levels.set_out(
+                self._channels.set_out(
                     role, loan.after_safe.get(role, self._channels.zero_of(role))
                 )
 
@@ -587,7 +581,7 @@ class Loans:
         for role in loan.roles if only is None else only:
             target = self._channels.target(role)
             if target is not None and target.instrument in names:
-                self._levels.lose(role)
+                self._channels.lose(role)
 
     def _on_run_notice(self, name: str, method: str, params: object) -> None:
         """`run.readings` of a lent instrument's driver: what the run set and read, shown
@@ -664,7 +658,7 @@ class Loans:
         if isinstance(read, dict):
             for quantity, value in read.items():
                 if quantity in known and (value is None or _number(value) is not None):
-                    self._levels.add_reading(
+                    self._channels.add_reading(
                         role, quantity, None if value is None else float(value), at
                     )
                     changed = True
@@ -672,7 +666,7 @@ class Loans:
         if isinstance(sent, dict) and kind.setting is not None:
             value = _number(sent.get(kind.setting[0]))
             if value is not None:
-                self._levels.set_out(role, float(value))
+                self._channels.set_out(role, float(value))
                 if self._channels.target(role).instrument in loan.asked_safe:
                     loan.after_safe[role] = float(value)
                 changed = True

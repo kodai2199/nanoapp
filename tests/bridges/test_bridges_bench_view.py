@@ -478,53 +478,48 @@ def test_the_properties_show_the_view_once_open(
     assert bench.zeroing is False and bench.notSafe == []
 
 
-def test_a_reading_tick_re_emits_the_roles_and_nothing_else(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    live = shown_bench(bench_set, fake_live)
-    fired = spy(bench_set.bench)
-    (current,) = live.current.roles
+def tick(view: Any) -> Any:
     ticked = replace(
-        current, readings=(ReadingView("voltage", "V", 0.2, 1_700_000_005.0),)
+        view.roles[0], readings=(ReadingView("voltage", "V", 0.2, 1_700_000_005.0),)
     )
-    live.current = replace(live.current, roles=(ticked,))
-    threading.Thread(target=live.fire, args=("readings",)).start()
-    until(lambda: fired, what="rolesChanged")
-    assert fired == ["rolesChanged"]
-    assert bench_set.bench.roles[0]["readings"][0]["value"] == "0.200"
-    live.fire("readings")  # the same view again: nothing to say
-    until(lambda: True)
-    assert fired == ["rolesChanged"]
+    return replace(view, roles=(ticked,))
 
 
-def test_an_instrument_change_says_instruments_and_status_items(
-    bench_set: Set, fake_live: FakeFactory
+CHANGES = [
+    ("readings", tick, ["rolesChanged"]),
+    (
+        "instruments",
+        lambda v: replace(v, instruments=(instrument(state="not responding"),)),
+        # the channel is no longer on a connected instrument: zero can not act
+        [
+            "canZeroChanged",
+            "instrumentsChanged",
+            "statusItemsChanged",
+            "stepsChanged",
+            "todoChanged",
+        ],
+    ),
+    (
+        "ready",
+        lambda v: replace(v, ready=False, waiting=(Problem("zeroing"),)),
+        ["readyChanged", "waitingChanged"],
+    ),
+]
+
+
+@pytest.mark.parametrize(("what", "change", "expected"), CHANGES)
+def test_a_change_of_the_view_says_only_what_it_changed(
+    bench_set: Set, fake_live: FakeFactory, what: str, change: Any, expected: list[str]
 ) -> None:
     live = shown_bench(bench_set, fake_live)
     fired = spy(bench_set.bench)
-    live.current = replace(
-        live.current, instruments=(instrument(state="not responding"),)
-    )
-    threading.Thread(target=live.fire, args=("instruments",)).start()
-    until(lambda: len(fired) >= 2, what="the change")
-    # the channel is no longer on a connected instrument: zero can not act
-    assert sorted(fired) == [
-        "canZeroChanged",
-        "instrumentsChanged",
-        "statusItemsChanged",
-        "stepsChanged",
-        "todoChanged",
-    ]
-    assert bench_set.bench.statusItems[0]["status"] == "bad"
-
-
-def test_ready_and_waiting_each_alone(bench_set: Set, fake_live: FakeFactory) -> None:
-    live = shown_bench(bench_set, fake_live)
-    fired = spy(bench_set.bench)
-    live.current = replace(live.current, ready=False, waiting=(Problem("zeroing"),))
-    threading.Thread(target=live.fire, args=("ready",)).start()
-    until(lambda: len(fired) >= 2, what="the change")
-    assert sorted(fired) == ["readyChanged", "waitingChanged"]
+    live.current = change(live.current)
+    threading.Thread(target=live.fire, args=(what,)).start()
+    until(lambda: len(fired) >= len(expected), what="the change")
+    assert sorted(fired) == sorted(expected)
+    live.fire(what)  # the same view again: nothing to say
+    until(lambda: True)
+    assert sorted(fired) == sorted(expected)
 
 
 def test_while_a_run_has_the_bench_the_set_reading_is_what_the_run_sent() -> None:

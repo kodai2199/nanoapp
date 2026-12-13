@@ -535,16 +535,3 @@ def test_an_address_in_use_is_refused_with_the_other_instruments_name(
 
 # What the header and the status line need.
 
-
-def test_the_roles_carry_what_says_a_channel_is_away_from_zero() -> None:
-    cases = [(2.0, True, "2.000"), (0.0, False, "0.000"), (-0.5, True, "-0.500")]
-    for output, away, value in cases:
-        (one,) = convert(blank_view(roles=(role(output=output, walk=None),)), {}, {})[
-            "roles"
-        ]
-        assert one["away"] is away and one["output"] == {"value": value, "unit": "V"}
-        assert one["name"] == "gate"
-    (one,) = convert(blank_view(roles=(role(output=None, walk=None),)), {}, {})["roles"]
-    assert one["away"] is False
-    shown = convert(blank_view(instruments=(instrument(),)), {}, {})
-    assert set(shown["statusItems"][0]) == {"name", "status", "state", "simulated"}

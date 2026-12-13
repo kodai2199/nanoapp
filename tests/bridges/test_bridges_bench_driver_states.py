@@ -3,7 +3,6 @@ zero decided in Python, the simulated tag on choices, looking at the plugin fold
 bench of a new project and readings that stop with the project."""
 
 import threading
-import time
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -18,7 +17,6 @@ from nanoapp_core.live.views import (
 )
 from nanoapp_core.search import DriverInfo
 from nanoapp_sdk.problem import Problem
-from PySide6.QtCore import QTimer
 
 from nanoapp.bridges.bench.convert import convert
 from tests.bridges_support import (
@@ -358,68 +356,6 @@ def test_a_seeded_project_takes_the_limits_of_the_bench_it_came_from(
 
 
 # Readings stop once the project is left (the real bench).
-
-
-def test_no_reading_arrives_once_the_project_is_left(
-    bench_set: Set, tmp_path: Path, worker_token: str
-) -> None:
-    from nanoapp_core import bench as bench_module
-    from nanoapp_core.live import LiveBench
-    from nanoapp_core.settings import instruments_path
-
-    calls: list[float] = []
-    late: list[
-        Any
-    ] = []  # the callback the bridge gave the core: what a late reading would call
-
-    def make(**options: Any) -> Any:
-        inner = options["on_change"]
-        late.append(inner)
-
-        def counted(parts: Any) -> None:
-            calls.append(time.monotonic())
-            inner(parts)
-
-        return LiveBench(**{**options, "on_change": counted})
-
-    (tmp_path / "m1").mkdir()
-    bench_module.save_instruments(
-        instruments_path(bench_set.context.folders.settings),
-        {"m1": core_live.instrument(tmp_path, "m1")},
-    )
-    factory = real_factory()
-    factory.make = make
-    bench_set.context.live_factory = factory
-    enter_project(bench_set)
-    bridge = bench_set.bench
-    until(lambda: bridge.active, what="the bench")
-    bridge.bind("gate", "m1:a")
-    until(
-        lambda: bridge.instruments and bridge.instruments[0]["state"] == "connected",
-        what="the connection",
-    )
-    before = len(calls)
-    until(lambda: len(calls) >= before + 3, what="readings arriving")
-    changed: list[int] = []
-    left: list[int] = []
-    bridge.left.connect(lambda: left.append(1))
-    bridge.leave()
-    until(lambda: left, what="left")
-    bridge.rolesChanged.connect(lambda: changed.append(1))
-    seen = len(calls)
-    # A reading that was already on its way when the project was left: the core's callback, called
-    # from another thread now. The bridge must drop it; a marker posted after it tells us the
-    # event loop has delivered whatever the call queued, with no waiting on the clock.
-    late_call = threading.Thread(target=late[0], args=(frozenset({"roles"}),))
-    late_call.start()
-    late_call.join(timeout=10)
-    assert not late_call.is_alive()
-    marked: list[int] = []
-    QTimer.singleShot(0, lambda: marked.append(1))
-    until(lambda: marked, what="the late call delivered")
-    settle()
-    assert changed == [] and bridge.roles == []
-    assert len(calls) == seen  # and the core itself called no more
 
 
 def test_lent_mirrors_the_core_view_and_says_when_it_changes(

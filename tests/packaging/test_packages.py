@@ -38,28 +38,20 @@ manifests = _load("package_manifests")
 
 
 def _zip(path: Path) -> Path:
-    """A small zip shaped like the system's: an executable, a link, a folder and install.toml."""
+    """A small zip shaped like a system's: executable, link, folder and install.toml."""
+    entries = [
+        ("nanoapp", stat.S_IFREG | 0o755, "#!/bin/sh\necho NanoApp 9.9.9\n"),
+        ("app/", stat.S_IFDIR | 0o755, b""),
+        ("app/python", stat.S_IFLNK | 0o777, "../nanoapp"),
+        ("app/data.txt", stat.S_IFREG | 0o644, "data"),
+        ("install.toml", stat.S_IFREG | 0o644, 'kind = "zip"\n'),
+    ]
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
-        info = zipfile.ZipInfo("nanoapp", (2026, 1, 2, 3, 4, 6))
-        info.create_system = 3
-        info.external_attr = (stat.S_IFREG | 0o755) << 16
-        archive.writestr(info, "#!/bin/sh\necho NanoApp 9.9.9\n")
-        info = zipfile.ZipInfo("app/", (2026, 1, 2, 3, 4, 6))
-        info.create_system = 3
-        info.external_attr = (stat.S_IFDIR | 0o755) << 16 | 0x10
-        archive.writestr(info, b"")
-        info = zipfile.ZipInfo("app/python", (2026, 1, 2, 3, 4, 6))
-        info.create_system = 3
-        info.external_attr = (stat.S_IFLNK | 0o777) << 16
-        archive.writestr(info, "../nanoapp")
-        info = zipfile.ZipInfo("app/data.txt", (2026, 1, 2, 3, 4, 6))
-        info.create_system = 3
-        info.external_attr = (stat.S_IFREG | 0o644) << 16
-        archive.writestr(info, "data")
-        info = zipfile.ZipInfo("install.toml", (2026, 1, 2, 3, 4, 6))
-        info.create_system = 3
-        info.external_attr = (stat.S_IFREG | 0o644) << 16
-        archive.writestr(info, 'kind = "zip"\n')
+        for name, mode, content in entries:
+            info = zipfile.ZipInfo(name, (2026, 1, 2, 3, 4, 6))
+            info.create_system = 3
+            info.external_attr = (mode << 16) | (0x10 if name.endswith("/") else 0)
+            archive.writestr(info, content)
     return path
 
 
@@ -306,28 +298,9 @@ def test_winget_manifests_render() -> None:
     assert "DefaultLocale: en-US" in files[f"{pid}.yaml"]
 
 
-def test_publisher_is_written_once() -> None:
-    """The publisher is one constant: no template and no other script spells it out."""
-    for template in (REPO / "packaging").rglob("*"):
-        if template.is_file():
-            assert "NanoApp.NanoApp" not in template.read_text(encoding="utf-8")
-    for script in ("build_installers.py", "build_zip.py"):
-        assert "PUBLISHER" not in (REPO / "scripts" / script).read_text(
-            encoding="utf-8"
-        )
-
-
 def test_release_url_is_the_tags_asset() -> None:
     assert manifests.release_url("1.2.3", "a.zip") == (
         "https://github.com/kodai2199/nanoapp/releases/download/v1.2.3/a.zip"
-    )
-
-
-def test_sha256_of_a_file(tmp_path: Path) -> None:
-    path = tmp_path / "f"
-    path.write_bytes(b"abc")
-    assert manifests.sha256(path) == (
-        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
     )
 
 

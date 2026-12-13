@@ -116,14 +116,6 @@ def test_apprun_starts_the_launcher_of_its_own_folder(
     assert done.stdout.splitlines() == [str(appdir.resolve()), "--version", "two words"]
 
 
-class _Reply:
-    def __init__(self, data: bytes) -> None:
-        self.data = data
-
-    def read(self) -> bytes:
-        return self.data
-
-
 def test_the_tools_are_pinned_and_checked(tmp_path: Path):
     tools = build_installers.APPIMAGE_TOOLS
     assert set(tools) == {"appimagetool", "runtime"}

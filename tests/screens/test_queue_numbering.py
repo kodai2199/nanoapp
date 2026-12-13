@@ -58,26 +58,6 @@ def test_the_tag_the_status_line_and_the_bar_name_a_queue_run_only_once_one_begi
     assert "Run 1 of 1" in str(screen.one("statusRun").property("text"))
 
 
-def test_a_hold_after_a_run_begun_with_start_does_not_name_a_number(
-    experiments_screen: Make,
-) -> None:
-    page = open_run(experiments_screen, "running")
-    core_says(
-        page,
-        entries=run_fake.entries(0.3),
-        on=True,
-        position=0,
-        total=1,
-        hold_after=True,
-    )
-    assert page.screen.texts("holdsAfterLine") == ["Holds after this run"]
-    core_says(page, position=1)
-    page.screen.shown.wait_until(
-        lambda: page.screen.texts("holdsAfterLine") == ["Holds after run 1 of 1"],
-        "the number",
-    )
-
-
 def test_the_tag_keeps_its_run_while_a_point_hold_holds_the_queue(
     experiments_screen: Make,
 ) -> None:

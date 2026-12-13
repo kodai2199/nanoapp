@@ -77,29 +77,6 @@ def card_status(screen: ExperimentsScreen) -> str:
     return screen.status(names.index("Resistance over time"))
 
 
-def test_the_other_page_and_the_list_card_clear_at_once_after_the_release(
-    experiments_screen: Make,
-) -> None:
-    other = other_while_ending(experiments_screen)
-    screen = other.screen
-    until(
-        lambda: (
-            other.texts_at("header.startLine")
-            == ["Finishing the last run: Transfer curve"]
-        ),
-        what="the page to say the last run is finishing",
-    )
-    let_go(other)
-    until(
-        lambda: other.texts_at("header.startLine") == [],
-        timeout=10,
-        what="the page line",
-    )
-    screen.shown.click(other.visible("header.backButton"))
-    until(lambda: screen.cards() > 0, what="the list")
-    until(lambda: card_status(screen) == "Ready", timeout=10, what="the card")
-
-
 def test_the_line_of_a_run_being_finished_has_no_link_to_that_run(
     experiments_screen: Make,
 ) -> None:

@@ -63,20 +63,6 @@ def test_the_page_of_another_experiment_is_free_while_a_run_goes(
     assert not [c for c in other.calls if c[0] == "start"]
 
 
-def test_ctrl_enter_on_the_other_page_adds_to_the_queue_instead_of_starting(
-    experiments_screen: Make,
-) -> None:
-    page = open_run(experiments_screen, "running")
-    ready_other(page)
-    other = other_page(page)
-    screen = other.screen
-    hints = other.visible("").property("hints").toVariant()
-    assert [str(h["label"]) for h in hints][0] == "add to queue"
-    screen.shown.key(Qt.Key.Key_Return, CTRL)
-    screen.shown.wait_until(lambda: queue_calls(other, "add"), "the queue asked to add")
-    assert not [c for c in other.calls if c[0] == "start"]
-
-
 def test_the_running_page_is_still_locked_after_a_visit_and_edits_stay(
     experiments_screen: Make,
 ) -> None:

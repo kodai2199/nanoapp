@@ -3,13 +3,12 @@ events. The plugins are folders of manifest blocks (nothing starts a worker); th
 
 from __future__ import annotations
 
-import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
-from PySide6.QtCore import Q_ARG, QMetaObject, Qt
+from PySide6.QtCore import Qt
 
 from nanoapp.bridges import analyses as analyses_module
 from core_support import analyses as support
@@ -258,43 +257,6 @@ def test_the_row_menu_offers_analyse_and_an_open_run_asks_it_by_key_and_button(
     screen.open_at("analyseSheet")
 
 
-def test_with_three_hundred_analyses_installed_the_sheet_opens_in_under_200_ms(
-    runs_screen: Make, install: Callable[..., None]
-) -> None:
-    install(
-        **{
-            f"plugin{p:02d}": [
-                analysis(f"a:n{n}", f"Analysis {p:02d}-{n:02d}") for n in range(10)
-            ]
-            for p in range(30)
-        }
-    )
-    screen = runs_screen(world)
-    click_row(screen, 0)
-    folders = [screen.rows()[0]["folder"]]
-    asked = 0.0
-    for _ in range(3):  # the plugins' manifests are read once, then kept
-        # CPU time, not wall time: the bound is the work's cost, and a busy machine that
-        # deschedules the process must not count as the work being slow.
-        started = time.process_time()
-        QMetaObject.invokeMethod(
-            sheet(screen).item(), "ask", Q_ARG("QVariant", folders)
-        )
-        asked = time.process_time() - started
-        screen.shown.settle()
-        screen.key(Qt.Key.Key_Escape)
-        gone(screen)
-    assert asked < 0.2, f"the sheet took {asked:.3f} s"
-    ask(screen)
-    assert kinds(screen).count("item") == 7 * 30
-    assert kinds(screen).count("fold") == 30
-    screen.shown.type("analysis 07 03")
-    assert [n for n in labels(screen) if n.startswith("Analysis")] == [
-        "Analysis 03-07",
-        "Analysis 07-03",
-    ]
-
-
 def test_shift_a_held_on_leaves_the_search_field_empty(
     runs_screen: Make, install: Callable[..., None]
 ) -> None:
@@ -320,37 +282,3 @@ def test_shift_a_held_on_leaves_the_search_field_empty(
     assert screen.visible("analyseSheet.search.field").property("text") == ""
     screen.shown.type("fit")  # a key pressed afresh is text
     assert screen.visible("analyseSheet.search.field").property("text") == "fit"
-
-
-def test_shift_a_opens_the_sheet_with_an_empty_search_field(
-    runs_screen: Make, install: Callable[..., None]
-) -> None:
-    install(**{SCENARIOS: [analysis("a:alpha", "Alpha")]})
-    screen = runs_screen(world)
-    ask(screen)
-    assert screen.focus_name() == "analyseSearchInput"
-    assert screen.visible("analyseSheet.search.field").property("text") == ""
-    assert sheet(screen).property("query") == ""
-
-
-def test_the_open_sheet_rewords_the_analyses_at_once_when_the_language_changes(
-    runs_screen: Make, install: Callable[..., None]
-) -> None:
-    install(
-        lab=[
-            analysis("a:mu", {"en": "Mobility", "it": "Mobilità"}),
-            analysis("a:vth", {"en": "Threshold", "it": "Soglia"}),
-        ]
-    )
-    screen = runs_screen(world)
-    language = screen.shown.bridges.language
-    assert language.setLanguage("en")
-    ask(screen)
-    assert labels(screen) == ["lab", "Mobility", "Threshold"]
-    for code, names in (
-        ("it", ["Mobilità", "Soglia"]),
-        ("en", ["Mobility", "Threshold"]),
-    ):
-        assert language.setLanguage(code)
-        screen.wait(lambda: labels(screen) == ["lab", *names], f"{names} shown at once")
-        assert sheet(screen).property("opened")

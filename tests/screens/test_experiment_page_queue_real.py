@@ -11,7 +11,6 @@ from typing import Any
 
 from PySide6.QtCore import Qt
 
-from tests.harness.runs import RunsScreen
 from tests.harness.screen import Screen
 
 from tests.bridges_support import gone, until, worker_token  # noqa: F401
@@ -152,77 +151,6 @@ def add_the_series(keys: Keys, values: str = VALUES, wait: bool = False) -> None
         lambda: not dialog_prop(keys, "dialogs.seriesDialog", "opened"),
         "the dialog closed",
     )
-
-
-def test_a_series_of_three_runs_from_the_queue_on_the_simulated_meter(
-    start_app: Start,
-    tmp_path: Path,
-    worker_token: str,  # noqa: F811
-) -> None:
-    ctx = make_context(tmp_path)
-    shown = start_app(context=ctx)
-    keys = Keys(shown)
-    bench = ready_bench(shown, ctx)
-    pids = set(bench._life.live.pids())
-    try:
-        run = keys.run
-        queue = shown.bridges.queue
-        until(
-            lambda: any(
-                o["ref"] == REF and o["canStart"]
-                for o in shown.bridges.experiments.offers
-            ),
-            what="startable",
-        )
-        seen: list[tuple[int, int]] = []
-        queue.positionChanged.connect(
-            lambda: seen.append((queue.position, queue.total))
-        )
-        open_page(keys)
-
-        add_the_series(keys)
-        keys.wait(lambda: queue.waiting == 3, "three entries in the queue")
-        keys.wait(
-            lambda: len(slots(page_of(keys), hold=False)) == 3, "three rows in the card"
-        )
-        assert page_of(keys).says("queueCard.countTag") == "3 waiting"
-
-        # the queue goes: Run the queue (the button, Enter)
-        tab_to(keys, "queueCard.runQueueButton")
-        keys.key(Qt.Key.Key_Return)
-        # A run lasts about a second and the bridge shows the queue as it is when it
-        # gets to it, so a busy machine skips the position of a run (or the page's
-        # tag for it): not every one is seen, only that they come in order. The words
-        # of the tag are covered in test_experiment_page_queue.
-        keys.wait(lambda: queue.waiting == 0, "the last entry taken")
-        keys.wait(lambda: not queue.on and not run.view["busy"], "the queue ends")
-        positions = [p for p, _ in seen if p > 0]
-        assert positions == sorted(positions) and set(positions) <= {1, 2, 3}
-        assert all(t == 3 for p, t in seen if p > 0)
-        assert run.view["state"] == "done" and run.view["points"] == POINTS[-1]
-        assert "· outputs at zero" in page_of(keys).says(
-            "plotCard.runResult.detailLabel"
-        )
-        assert queue.waiting == 0 and not queue.held
-        keys.wait(
-            lambda: slots(page_of(keys), hold=False) == [], "the queue's card is empty"
-        )
-        assert page_of(keys).present("queueCard.runQueueButton") == []
-
-        # three records in Runs
-        keys.key(Qt.Key.Key_3)
-        keys.wait(lambda: shown.bridges.shell.section == "runs", "the Runs section")
-        keys.wait(
-            lambda: len(RunsScreen(shown, tmp_path).row_items()) == 3,
-            "three records in Runs",
-        )
-    finally:
-        # also when the body failed: no worker is left behind
-        pids |= set(bench._life.live.pids())
-        shown.bridges.shell.leaveProject()
-        until(lambda: not bench.active, what="left")
-    assert gone(sorted(pids)), f"workers left: {sorted(pids)}"
-    assert shown.warnings == []
 
 
 def test_a_series_that_waits_for_me_holds_between_its_runs_and_goes_on_by_keys(

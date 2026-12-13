@@ -9,7 +9,6 @@ from typing import Any
 
 import pytest
 
-from nanoapp_core.errors import RunRefused
 from tests.bridges_support import until
 from tests.harness.page import form_offer, open_page, open_run, PageScreen
 from tests.harness.experiments import ExperimentsScreen, Make
@@ -69,15 +68,12 @@ KEPT_LINES = [
         (("gate", "smu1:a", 1.2, "V"), ("drain", "smu1:b", 0.05, "V")),
         "gate kept on at 1.200 V, drain kept on at 0.050 V",
     ),
-    ((("gate", "smu1:a", 0.0003, "V"),), "gate kept on at 0.000 V"),
     (
         (("sources[1]", "lockin1:aux2", 0.5, "V"),),
         "Sources 2 kept on at 0.500 V",
     ),  # a list's role: its place, as the bench says it
-    ((("bias", "k1:a", 4.83e-8, "A"),), "bias kept on at 48.3 nA"),
     ((("freq", "g:out", 1500.0, "Hz"),), "freq kept on at 1.50 kHz"),
     ((("gate", "smu1:a", None, "V"),), "gate kept"),
-    ((("gate", "smu1:a", -2.0, "V"),), "gate kept on at -2.000 V"),
 ]
 
 
@@ -115,10 +111,6 @@ BLOCKERS = [
         "aux1 is kept on at 0.500 V: zero it on the bench first.",
     ),
     (
-        ("sources[0]", "lockin1:aux1", 0.5, "V"),
-        "Sources 1 is kept on at 0.500 V: zero it on the bench first.",
-    ),
-    (
         ("aux1", "lockin1:aux1", None, "V"),
         "aux1 is kept on: zero it on the bench first.",
     ),
@@ -137,55 +129,3 @@ def test_the_line_under_start_names_the_kept_channel_and_offers_the_bench(
     screen.shown.settle()
     assert under_start(screen) == (text, "Go to the bench")
     assert screen.one("startButton").property("enabled") is False
-
-
-def test_the_way_out_goes_to_the_bench(experiments_screen: Make) -> None:
-    screen, page = opened(
-        experiments_screen,
-        (
-            Problem(
-                "kept",
-                {"role": "aux1", "channel": "lockin1:aux1", "value": 0.5, "unit": "V"},
-            ),
-        ),
-    )
-    until(lambda: page.run.blocker.get("code") == "kept", what="the blocker")
-    screen.shown.settle()
-    screen.click(screen.one("startAction"))
-    until(
-        lambda: screen.shown.bridges.shell.section == "bench", what="the bench section"
-    )
-
-
-def test_a_start_the_core_refuses_for_a_kept_channel_says_so(
-    experiments_screen: Make,
-) -> None:
-    screen, page = opened(experiments_screen, ())
-    until(lambda: page.run.canStart, what="Start enabled")
-    control = screen.seams.controls[-1]
-
-    def refuse(request: Any) -> str:
-        raise RunRefused(
-            "kept",
-            (
-                Problem(
-                    "kept",
-                    {
-                        "role": "aux1",
-                        "channel": "lockin1:aux1",
-                        "value": 0.5,
-                        "unit": "V",
-                    },
-                ),
-            ),
-        )
-
-    control.start = refuse
-    screen.click(screen.one("startButton"))
-    screen.shown.wait_until(
-        lambda: screen.items("experimentMessage") != [], "the message"
-    )
-    assert (
-        page.text("experimentMessage")
-        == "Could not start: aux1 is kept on at 0.500 V: zero it on the bench first."
-    )

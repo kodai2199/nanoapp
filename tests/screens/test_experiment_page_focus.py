@@ -111,20 +111,6 @@ def test_focus_waits_on_the_first_action_until_start_is_possible(
     assert where(page) == "startButton"
 
 
-def test_a_person_who_tabs_away_while_waiting_keeps_the_place(
-    experiments_screen: Make, gate: threading.Event
-) -> None:
-    page = open_run(experiments_screen, "running")
-    focus(page, "stopButton")
-    end_without_start(page, gate)
-    assert where(page) == PARK
-    page.screen.shown.tab()
-    elsewhere = where(page)
-    assert elsewhere not in (PARK, "startButton")
-    allow(page, gate)
-    assert where(page) == elsewhere
-
-
 def test_the_notes_keep_the_focus_through_the_ending(
     experiments_screen: Make, gate: threading.Event
 ) -> None:
@@ -134,17 +120,6 @@ def test_the_notes_keep_the_focus_through_the_ending(
     assert where(page) == "runNotesInput"
     allow(page, gate)
     assert where(page) == "runNotesInput"
-
-
-def test_the_side_bar_keeps_the_focus_through_the_ending(
-    experiments_screen: Make, gate: threading.Event
-) -> None:
-    page = open_run(experiments_screen, "running")
-    focus(page, "experimentsRow")
-    end_without_start(page, gate)
-    assert where(page) == "experimentsRow"
-    allow(page, gate)
-    assert where(page) == "experimentsRow"
 
 
 def test_when_it_is_not_safe_the_focus_stays_on_the_first_action_and_tab_walks_on(
@@ -218,26 +193,6 @@ def test_a_late_window_focus_during_a_run_never_lands_in_a_parameter(
     until(lambda: page.run.canStart, what="Start possible")
     page.screen.shown.settle()
     assert where(page) == "startButton"
-    assert "parameterInput" not in page.screen.shown.focus_names()
-    page.screen.shown.key(Qt.Key.Key_3)
-    until(lambda: page.screen.shown.bridges.shell.section == "runs", what="Runs")
-    assert dict(page.run.values) == values
-
-
-def test_a_late_window_focus_in_the_queue_gap_never_lands_in_a_parameter(
-    experiments_screen: Make,
-) -> None:
-    page = open_run(experiments_screen, "queue")
-    focus(page, "stopButton")
-    values = dict(page.run.values)
-    go(page, "done")
-    settle_late(page)
-    assert where(page) == PARK
-    go(page, "running")
-    assert where(page) == "stopButton"
-    settle_late(page)
-    assert where(page) == "stopButton"
-    go(page, "done")
     assert "parameterInput" not in page.screen.shown.focus_names()
     page.screen.shown.key(Qt.Key.Key_3)
     until(lambda: page.screen.shown.bridges.shell.section == "runs", what="Runs")

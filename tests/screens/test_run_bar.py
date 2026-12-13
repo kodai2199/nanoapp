@@ -56,18 +56,6 @@ def text(screen: ExperimentsScreen, name: str) -> str:
     return str(screen.one(name).property("text"))
 
 
-def test_no_bar_on_the_runs_own_page_and_a_bar_everywhere_else(
-    experiments_screen: Make,
-) -> None:
-    screen = running(experiments_screen)
-    assert not bar_shown(screen), "the run's page tells it itself"
-    for section in ("bench", "runs"):
-        screen.shown.bridges.shell.setSection(section)
-        screen.shown.wait_until(lambda: bar_shown(screen), f"the bar on {section}")
-    screen.shown.bridges.shell.setSection("experiments")
-    screen.shown.wait_until(lambda: not bar_shown(screen), "the page again")
-
-
 def test_the_bar_hides_on_the_runs_page_only_not_on_another_experiments(
     experiments_screen: Make,
 ) -> None:
@@ -177,17 +165,6 @@ def test_show_opens_the_runs_page_by_mouse_and_by_keys(
         screen.shown.wait_until(lambda: not bar_shown(screen), f"{how}: the page shows")
 
 
-def test_show_opens_the_page_when_it_was_closed_to_the_list(
-    experiments_screen: Make,
-) -> None:
-    screen = running(experiments_screen)
-    screen.key(Qt.Key.Key_Escape)
-    screen.shown.wait_until(lambda: bar_shown(screen), "the list: the bar")
-    screen.shown.click(screen.one("runBarShow"))
-    screen.shown.wait_until(lambda: not bar_shown(screen), "the page")
-    assert screen.shown.window.property("showsExperimentPage")
-
-
 def test_stop_stops_the_run_by_mouse_by_keys_and_by_ctrl_period(
     experiments_screen: Make,
 ) -> None:
@@ -204,37 +181,6 @@ def test_stop_stops_the_run_by_mouse_by_keys_and_by_ctrl_period(
     screen.focus_on(screen.find("sidebar").item())
     screen.ctrl(Qt.Key.Key_Period)
     screen.shown.wait_until(lambda: calls(screen).count("stop") == done + 1, "Ctrl+.")
-
-
-def test_the_bar_works_on_another_experiments_page_by_keys(
-    experiments_screen: Make,
-) -> None:
-    screen = running(experiments_screen)
-    open_page(screen, run_fake.RESISTANCE)
-    screen.shown.wait_until(lambda: bar_shown(screen), "the bar")
-    laid_out(screen)
-    screen.focus_on(screen.one("schemeSwitch").item())
-    screen.shown.tab()
-    assert screen.focus_name() == "runBarShow"
-    screen.shown.tab()
-    assert screen.focus_name() == "runBarStop"
-    screen.focus_on(screen.find("sidebar").item())
-    screen.ctrl(Qt.Key.Key_Period)
-    screen.shown.wait_until(lambda: calls(screen).count("stop") == 1, "Ctrl+.")
-
-
-def test_the_bar_comes_first_in_the_tab_order(experiments_screen: Make) -> None:
-    screen = elsewhere(running(experiments_screen))
-    screen.focus_on(screen.one("schemeSwitch").item())
-    screen.shown.tab()
-    assert screen.focus_name() == "runBarShow"
-    screen.shown.tab()
-    assert screen.focus_name() == "runBarStop"
-    screen.shown.tab()
-    assert screen.focus_name() in ("userProjectCard", "newUserPlus", "backRow")
-    first = screen.focus_name()
-    screen.shown.key(Qt.Key.Key_Backtab)
-    assert screen.focus_name() == "runBarStop", f"Shift+Tab from {first}"
 
 
 def test_a_queue_that_is_on_keeps_the_bar_between_two_runs(

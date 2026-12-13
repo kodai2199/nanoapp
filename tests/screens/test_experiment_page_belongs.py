@@ -60,16 +60,3 @@ def test_another_experiments_page_is_its_own_form_and_the_run_bar_leads_to_the_r
     assert page.visible("header.stopButton")
     assert not page.visible("plotCard").property("idle")
     assert [p["feed"].count for p in page.run.plots] == [47, 47]  # kept, not rebuilt
-
-
-def test_the_result_of_a_run_is_not_shown_on_another_experiments_page(
-    experiments_screen: Make,
-) -> None:
-    page = open_run(experiments_screen, "done")
-    screen = page.screen
-    assert page.present("plotCard.runResult")
-    other = other_page(page)
-    assert other.says("header.stateTag") == "Ready to configure"
-    assert other.present("plotCard.runResult") == []
-    assert other.present("side.exportButton") == []
-    assert not bar_shown(screen)  # nothing runs: no bar

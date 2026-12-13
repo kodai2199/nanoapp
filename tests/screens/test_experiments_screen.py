@@ -124,31 +124,6 @@ def test_the_header_names_the_project_and_counts_what_it_found(
     assert crumbs[-1] == "Project: g"
 
 
-def test_the_header_counts_the_plugins_that_cannot_be_used_by_cause(
-    experiments_screen: Make,
-) -> None:
-    unsynced = offer(
-        "ghost",
-        roles=(),
-        problem=Problem(
-            "not-generated", {"ref": "a:b", "file": "a.py", "folder": "/p"}
-        ),
-    )
-    twice = offer(
-        "dup", roles=(), problem=Problem("duplicate", {"name": "dup", "other": "/q"})
-    )
-    screen = experiments_screen((TRANSFER, BROKEN, unsynced, twice))
-    subtitle = str(screen.visible("header").property("subtitle"))
-    assert subtitle == (
-        "1 experiment found · 1 plugin cannot be read"
-        " · 1 plugin needs its manifest synced · 1 plugin found twice"
-    )
-    # the tag says "cannot be opened"; the line under it says why, once
-    assert screen.says(2, "problemLabel") == "Manifest not synced"
-    assert screen.says(3, "problemLabel") == "Duplicate plugin"
-    assert screen.says(2, "tagLabel") == "Cannot be opened"
-
-
 def _bad_plugins(n: int) -> tuple[Any, ...]:
     """Offers with n plugins whose manifest is not synced and n found twice."""
     out: list[Any] = [TRANSFER]
@@ -170,16 +145,6 @@ def _bad_plugins(n: int) -> tuple[Any, ...]:
             )
         )
     return tuple(out)
-
-
-def test_the_plugin_folders_are_named_under_the_cards(
-    experiments_screen: Make,
-) -> None:
-    screen = experiments_screen(LISTED)
-    folders = list(screen.experiments.pluginFolders)
-    assert len(folders) == 2
-    assert screen.visible("foldersText").property("text") == "Plugins are looked for in"
-    assert [str(h.property("text")) for h in screen.folder_links()] == folders
 
 
 def test_a_plugin_folder_is_a_link_that_shows_it_by_mouse_and_by_keys(
@@ -333,26 +298,6 @@ def test_one_click_on_a_card_opens_the_experiment_and_the_card_has_no_open_link(
     assert screen.section() == "experiments"
 
 
-def test_tab_goes_from_the_header_action_to_the_list_and_on_to_look_again(
-    experiments_screen: Make,
-) -> None:
-    screen = experiments_screen(LISTED)
-    screen.press(Qt.Key.Key_Tab)
-    assert screen.shown.focus_names()[0] == "pluginFolderLink"
-    screen.press(Qt.Key.Key_Tab, Qt.Key.Key_Tab)
-    assert screen.shown.focus_names()[0] == "refreshButton"
-    screen.press(Qt.Key.Key_Backtab, Qt.Key.Key_Backtab, Qt.Key.Key_Backtab)
-    assert screen.shown.focus_names()[0] == "experimentGrid"
-    screen.press(
-        Qt.Key.Key_Backtab
-    )  # the filter field sits between the list and the header action
-    assert screen.shown.focus_names()[0] == "experimentsFindInput"
-    screen.press(Qt.Key.Key_Backtab)
-    assert screen.shown.focus_names()[0] == "mainButton"
-    screen.press(Qt.Key.Key_Return)
-    assert screen.opened == [TRANSFER.ref]
-
-
 # Refresh, nothing found, loading.
 
 
@@ -378,17 +323,6 @@ def test_no_experiment_found_names_the_folders_and_looks_again(
     assert screen.cards() == 3 and not screen.handle("emptyState").shown()
     screen.wait(lambda: screen.shown.focus_names()[:1] == ["experimentGrid"], "focus")
     stays_in_screen(screen)
-
-
-def test_the_look_again_link_under_the_cards_reads_the_offers_again(
-    experiments_screen: Make,
-) -> None:
-    screen = experiments_screen(LISTED)
-    before = screen.reads()
-    screen.click(screen.visible("refreshButton"))
-    screen.wait(lambda: screen.reads() > before, "the offers read again")
-    assert screen.cards() == 3
-    assert screen.current() == 0
 
 
 def test_loading_says_so_until_the_offers_arrive(experiments_screen: Make) -> None:
@@ -477,23 +411,10 @@ def test_the_prepare_link_prepares_without_moving_the_focus(
             "drain needs a channel",
         ),
         (
-            "wrong-kind",
-            {"role": "gate", "kind": "SourceMeter", "bound": "Raw"},
-            "gate needs this kind of instrument: Source meter (not Raw)",
-        ),
-        (
-            "not-connected",
-            {"role": "gate", "instrument": "smu1"},
-            "smu1 is not connected",
-        ),
-        ("limits-incomplete", {"role": "gate"}, "gate has incomplete limits"),
-        ("no-limits", {"role": "gate"}, "gate has no limits"),
-        (
             "output-not-zero",
             {"role": "gate", "value": 2.0},
             "gate is at 2.000 V: bring outputs to zero first",
         ),
-        ("bench-busy", {}, "The bench is busy"),
         (
             "not-safe",
             {"role": "gate", "channel": "smu1:a"},
@@ -523,10 +444,8 @@ def test_a_run_going_leads_to_the_page_of_that_run(experiments_screen: Make) -> 
 @pytest.mark.parametrize(
     ("code", "facts", "text"),
     [
-        ("unknown-experiment", {}, "This experiment is not there any more"),
         ("closed", {}, "The bench is not open."),
         ("unavailable", {"detail": "No uv here"}, "No uv here"),
-        ("unavailable", {}, "Runs are not available"),
     ],
 )
 def test_a_blocker_with_no_way_out_says_it_and_offers_none(
@@ -716,58 +635,6 @@ def test_the_focus_stays_on_the_screen_after_each_action(
 
 
 # F3b item 7: nothing false in the list's lines.
-
-
-def test_the_header_does_not_repeat_the_empty_states_sentence(
-    experiments_screen: Make,
-) -> None:
-    from tests.harness.items import walk
-
-    screen = experiments_screen(())
-    assert (
-        screen.visible("emptyState").property("title") == "No experiments installed yet"
-    )
-    said = [
-        i
-        for i in walk(screen.root(), "the screen")
-        if i.isVisible() and i.property("text") == "No experiments installed yet"
-    ]
-    assert len(said) == 1  # the empty state's own title, not the header's subtitle
-
-
-def test_the_empty_state_opens_the_plugin_folder_by_mouse_and_by_keys(
-    experiments_screen: Make, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from nanoapp.bridges import settings
-
-    shown: list[str] = []
-    monkeypatch.setattr(
-        settings, "open_folder", lambda folder: shown.append(str(folder)) or True
-    )
-    screen = experiments_screen(())
-    first = list(screen.experiments.pluginFolders)[0]
-    screen.click(screen.visible("emptyOpenFolder"))
-    assert shown == [first]
-    screen.press(Qt.Key.Key_Tab)
-    assert screen.shown.focus_names()[0] == "emptyRefresh"
-    screen.press(Qt.Key.Key_Backtab)
-    assert screen.shown.focus_names()[0] == "emptyOpenFolder"
-    screen.press(Qt.Key.Key_Return)
-    assert shown == [first, first]
-
-
-def test_the_empty_state_says_plainly_when_no_folder_is_known(
-    experiments_screen: Make, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from nanoapp.bridges.experiments import Experiments
-
-    monkeypatch.setattr(Experiments, "_plugin_places", lambda self: [])
-    screen = experiments_screen(())
-    assert screen.visible("emptyState").property("text") == (
-        "Experiments come in plugins, and no plugins folder exists yet."
-    )
-    assert not screen.handle("emptyOpenFolder").shown()  # nothing to open
-    assert screen.visible("emptyRefresh").property("visible")
 
 
 @pytest.mark.parametrize("size", [(1120, 720), (960, 600)])

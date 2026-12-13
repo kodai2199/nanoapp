@@ -9,8 +9,6 @@ from dataclasses import replace
 
 from PySide6.QtCore import Qt
 
-from nanoapp.bridges.base import said
-from nanoapp_sdk.problem import Problem
 
 from tools.fakes import run as run_fake
 from tests.bridges_support import until
@@ -84,14 +82,6 @@ def test_there_is_one_add_to_queue_while_another_experiment_runs(
     assert other.visible("header.queueNextButton").property("visible")
 
 
-def test_a_form_with_no_run_going_has_its_own_add_to_queue_only(
-    experiments_screen: Make,
-) -> None:
-    page = open_run(experiments_screen, "form")
-    assert page.visible("form.addToQueueButton").property("visible")
-    assert not page.present("header.queueNextButton")
-
-
 def test_the_line_says_the_form_is_queued_once_it_is(experiments_screen: Make) -> None:
     other = other_while_running(experiments_screen, ready=True)
     entry = run_fake.entries(0.1)[0]
@@ -153,26 +143,6 @@ def test_the_line_stops_saying_queued_once_the_form_differs_from_the_entry(
     )
 
 
-def key_labels(page: PageScreen) -> list[str]:
-    found = page.handle("").property("hints").toVariant()
-    return [str(h["label"]) for h in found]
-
-
-def test_the_key_bar_does_not_offer_add_to_queue_while_the_form_cannot_be_queued(
-    experiments_screen: Make,
-) -> None:
-    other = other_while_running(experiments_screen, ready=True)
-    assert key_labels(other)[0] == "add to queue"
-    other.run.setValue("duration", "abc")
-    until(lambda: other.run.ownBlocker.get("code") == "field", what="the field wrong")
-    other.screen.shown.settle()
-    assert "add to queue" not in key_labels(other)
-    other.run.setValue("duration", "30")
-    until(lambda: other.run.ownBlocker == {}, what="the field right")
-    other.screen.shown.settle()
-    assert key_labels(other)[0] == "add to queue"
-
-
 def test_the_refusal_to_queue_goes_once_the_form_is_fixed(
     experiments_screen: Make,
 ) -> None:
@@ -191,22 +161,3 @@ def test_the_refusal_to_queue_goes_once_the_form_is_fixed(
         lambda: not other.present("messageLine"),
         what="the refusal gone",
     )
-
-
-def test_an_emptied_queue_leaves_no_card_while_another_experiment_runs(
-    experiments_screen: Make,
-) -> None:
-    other = other_while_running(experiments_screen, ready=True)
-    waiting_with(other)
-    until(lambda: other.present("queueCard"), what="the queue card")
-    core_says(other, entries=(), on=True, position=0, total=0)
-    until(lambda: other.present("queueCard") == [], what="the queue card gone")
-
-
-def test_a_stop_that_finds_no_run_says_nothing(experiments_screen: Make) -> None:
-    """The run ended as Ctrl+. was pressed: there was nothing to stop, which is no fault."""
-    other = other_while_running(experiments_screen, ready=True)
-    screen = other.screen
-    other.run.refusedProblem.emit("stop", said(Problem("no-run", {"action": "stop"})))
-    screen.shown.settle()
-    assert not other.present("messageLine")

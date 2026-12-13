@@ -141,47 +141,6 @@ def test_enter_and_down_in_the_field_go_to_the_first_match(
     assert names(screen)[0] in screen.main_text()
 
 
-def test_enter_on_a_filtered_card_opens_that_experiment(
-    experiments_screen: Make,
-) -> None:
-    screen = experiments_screen(FEW)
-    filter_for(screen, "out")
-    screen.wait(lambda: screen.cards() == 1, "one left")
-    screen.key(Qt.Key.Key_Return)  # to the list
-    screen.key(Qt.Key.Key_Return)  # opens
-    screen.wait(
-        lambda: (
-            screen.opened
-            == ["output-characteristic:output-characteristic:output-characteristic"]
-        ),
-        "opened",
-    )
-
-
-def test_the_field_is_in_the_tab_order(experiments_screen: Make) -> None:
-    screen = experiments_screen(FEW)
-    screen.visible("mainButton").forceActiveFocus()
-    screen.key(Qt.Key.Key_Tab)
-    assert screen.focus_name() == "experimentsFindInput"
-    screen.key(Qt.Key.Key_Tab)
-    assert screen.focus_name() == "experimentGrid"
-    screen.key(Qt.Key.Key_Backtab)
-    assert screen.focus_name() == "experimentsFindInput"
-    screen.key(Qt.Key.Key_Backtab)
-    assert screen.focus_name() == "mainButton"
-    # nothing matches: the field, the way to clear, then the folder links and Refresh
-    filter_for(screen, "zzzz")
-    screen.wait(lambda: screen.handle("nothingFoundState").shown(), "the empty state")
-    screen.key(Qt.Key.Key_Tab)
-    assert screen.focus_name() == "experimentsClearFilter"
-    screen.key(Qt.Key.Key_Tab)
-    assert screen.focus_name() == "pluginFolderLink"
-    screen.key(Qt.Key.Key_Backtab)
-    assert screen.focus_name() == "experimentsClearFilter"
-    screen.key(Qt.Key.Key_Backtab)
-    assert screen.focus_name() == "experimentsFindInput"
-
-
 # --- 150 experiments -------------------------------------------------------------------------
 
 

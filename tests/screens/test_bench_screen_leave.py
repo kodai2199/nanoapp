@@ -321,8 +321,8 @@ def test_a_close_that_fails_after_a_clean_zero_leaves_and_says_so_on_the_next_sc
     until(lambda: at_the_projects(screen), what="the projects")
     until(screen.handle("shell.start.startMessage").shown, what="the message")
     text = screen.handle("shell.start.startMessage").property("text")
-    assert "Check the instruments" in text and "gate smu1:a" in text
-    assert "drain smu1:b" in text
+    assert "Check the instruments" in text and "gate smu1 · a" in text
+    assert "drain smu1 · b" in text
     assert screen.shown.warnings == []
 
 

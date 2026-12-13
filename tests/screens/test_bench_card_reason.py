@@ -107,8 +107,8 @@ def _kinds() -> list[Kind]:
             "no-plugin-reason",
             lost(ghost),
             (
-                "Not reachable: There is no plugin named “ghost-plugin”. Plugins found: a and b.",
-                "Non raggiungibile: Non esiste nessun plugin chiamato “ghost-plugin”. Plugin trovati: a e b.",
+                "Not reachable: There is no plugin named “ghost-plugin”. Plugins found: a, b.",
+                "Non raggiungibile: Non esiste nessun plugin chiamato “ghost-plugin”. Plugin trovati: a, b.",
             ),
             (
                 "Not reachable: Plugin “ghost-plugin” is missing",
@@ -119,8 +119,8 @@ def _kinds() -> list[Kind]:
             "no-plugin",
             {"problem": ghost, "state": "not connected", "in_use": False},
             (
-                "There is no plugin named “ghost-plugin”. Plugins found: a and b.",
-                "Non esiste nessun plugin chiamato “ghost-plugin”. Plugin trovati: a e b.",
+                "There is no plugin named “ghost-plugin”. Plugins found: a, b.",
+                "Non esiste nessun plugin chiamato “ghost-plugin”. Plugin trovati: a, b.",
             ),
             ("Plugin “ghost-plugin” is missing", "Plugin “ghost-plugin” assente"),
         ),

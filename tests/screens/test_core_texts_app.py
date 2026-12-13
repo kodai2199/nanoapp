@@ -55,16 +55,14 @@ def open_plugins(pages: Pages) -> ShownApp:
 def test_a_broken_manifest_reads_in_english_and_italian(pages: Pages) -> None:
     app = open_plugins(pages)
     text = why(app, "Broken")
-    assert text.startswith("Its manifest cannot be read. The manifest reader says: “")
+    assert text.startswith("The manifest reader says: “")
     assert "entries" in text  # the SDK's own sentence, quoted
     switch(app, "it")
     text = why(app, "Broken")
-    assert text.startswith(
-        "Il manifesto non si può leggere. Il lettore del manifesto riporta: “"
-    )
-    assert "Its manifest" not in text
+    assert text.startswith("Il lettore del manifesto riporta: “")
+    assert "The manifest reader" not in text
     switch(app, "en")  # and back
-    assert why(app, "Broken").startswith("Its manifest cannot be read. The manifest")
+    assert why(app, "Broken").startswith("The manifest reader says: “")
 
 
 def test_a_failed_build_quotes_what_uv_said_apart(pages: Pages) -> None:
@@ -140,7 +138,7 @@ def test_every_problem_code_is_worded_in_both_languages(pages: Pages) -> None:
         items: list[Any] = [dict(i) for i in plugins.items]
         for item in items:
             if item["name"] == "broken":
-                item["problem"] = said(Problem(code, facts))
+                item["why"] = item["problem"] = said(Problem(code, facts))
         plugins.items = items
         switch(app, "en")
         assert why(app, "Broken") == english, code

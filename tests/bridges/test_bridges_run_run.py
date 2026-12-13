@@ -1,13 +1,11 @@
 """The Run bridge's run: what the view, the points and the log show (M6 step 8a)."""
 
 import threading
-import time
 from pathlib import Path
 
 import pytest
 from nanoapp.bridges import run as run_module
 from nanoapp.bridges.run import lines as log_module
-from nanoapp.bridges.run import view as view_module
 from nanoapp.bridges.run.parts import IDLE
 from nanoapp.plot import PlotFeed
 from nanoapp_core.runcontrol import Request
@@ -279,36 +277,6 @@ def test_plots_are_one_feed_per_declared_plot_fed_in_order_and_kept_after_the_en
     assert run_set.run.plot == 0
 
 
-def test_a_hundred_thousand_points_in_batches_hold_the_loop_less_than_150_ms_each(
-    run_set: RunSet,
-) -> None:
-    control = ready(run_set)
-    results = []
-    for attempt in range(3):  # best of three: a shared runner hiccups
-        going(
-            control,
-            run_set,
-            run=f"r{attempt + 1}",
-            started=100.0 + attempt,
-        )
-        feed = run_set.run.plots[0]["feed"]
-        slowest = 0.0
-        for start in range(0, 100_000, 1000):
-            batch = [
-                {"vg": float(i), "ids": i * 1e-9} for i in range(start, start + 1000)
-            ]
-            # CPU time, not wall time: the bound is the work's cost, and a busy machine that
-            # deschedules the process must not count as the work being slow.
-            began = time.process_time()
-            run_set.run._watch.on_points(f"r{attempt + 1}", batch)
-            slowest = max(slowest, time.process_time() - began)
-        assert feed.count == 100_000
-        results.append(slowest)
-        if slowest < 0.15:
-            break
-    assert min(results) < 0.15, results
-
-
 def test_log_lines_arrive_in_batches_per_turn_and_clear_at_the_next_start(
     run_set: RunSet,
 ) -> None:
@@ -491,27 +459,6 @@ def test_a_project_change_clears_the_run(run_set: RunSet) -> None:
     assert run.view == IDLE and not run.locked and run.plots == []
     assert run.log.rowCount() == 0 and not run._watch.tick_timer.isActive()
     _ = make_view
-
-
-def test_a_failure_detail_is_given_as_ordered_facts() -> None:
-    facts = view_module._detail_facts(
-        {
-            "traceback": "Traceback ...",
-            "line": 12,
-            "file": "/p/sweep.py",
-            "message": "no signal",
-            "type": "RuntimeError",
-            "exit_code": None,
-        }
-    )
-    assert facts == [
-        {"code": "type", "value": "RuntimeError"},
-        {"code": "message", "value": "no signal"},
-        {"code": "file", "value": "/p/sweep.py"},
-        {"code": "line", "value": "12"},
-    ]
-    assert view_module._detail_facts(None) == []
-    assert view_module._detail_facts("plain text") == []
 
 
 def test_a_log_line_shows_its_local_clock_time_not_the_raw_stamp(

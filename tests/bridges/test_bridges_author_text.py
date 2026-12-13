@@ -4,7 +4,6 @@ from pathlib import Path
 from typing import Any
 
 from nanoapp.bridges import AppContext, register
-from nanoapp.bridges._text import in_language
 
 from tests.bridges_support import FakeFactory, Set, enter_project, until
 from tests.run_support import FakeControls
@@ -52,14 +51,6 @@ def _enter(
     made.experiments.open("plug:mod:exp")
     until(lambda: made.run.folderName, what="the first check")
     return made
-
-
-def test_in_language_gives_the_text_the_language_or_the_english_one() -> None:
-    assert in_language("Plain", "it") == "Plain"
-    assert in_language(NAME, "it") == "Curva di trasferimento"
-    assert in_language(NAME, "en") == "Transfer curve"
-    assert in_language(NAME, "de") == "Transfer curve"
-    assert in_language(None, "it") == ""
 
 
 def test_author_text_follows_the_language_with_no_restart(

@@ -317,50 +317,48 @@ def test_busy_goes_down_after_a_refusal(queue_set: QueueSet) -> None:
 # Series targets.
 
 
+def _field(name: str, kind: str, unit: str = "") -> dict:
+    return {"name": name, "label": name.capitalize(), "kind": kind, "unit": unit}
+
+
 def _form_with_roles() -> tuple[dict, dict, set]:
+    def role(name: str, shape: str, *settings: dict) -> dict:
+        return {
+            "name": name,
+            "label": name.capitalize(),
+            "shape": shape,
+            "settings": list(settings),
+        }
+
     experiment: dict[str, Any] = {
         "ref": FORM_REF,
         "parameters": [
-            {"name": "vds", "label": "Drain", "kind": "number", "unit": "V"},
-            {"name": "n", "label": "Count", "kind": "integer", "unit": ""},
-            {"name": "mode", "label": "Mode", "kind": "choice", "unit": ""},
-            {"name": "fast", "label": "Fast", "kind": "switch", "unit": ""},
-            {"name": "wait", "label": "Wait", "kind": "number", "unit": "s"},
+            _field("vds", "number", "V"),
+            _field("n", "integer"),
+            _field("mode", "choice"),
+            _field("fast", "switch"),
+            _field("wait", "number", "s"),
         ],
         "roles": [
-            {
-                "name": "sources",
-                "label": "Sources",
-                "shape": "list",
-                "settings": [
-                    {"name": "value", "label": "Value", "kind": "number", "unit": "V"},
-                    {"name": "use", "label": "Use", "kind": "choice", "unit": ""},
-                    {
-                        "name": "points",
-                        "label": "Points",
-                        "kind": "integer",
-                        "unit": "",
-                    },
-                ],
-            },
-            {
-                "name": "meter",
-                "label": "Meter",
-                "shape": "optional",
-                "settings": [
-                    {"name": "range", "label": "Range", "kind": "number", "unit": "A"}
-                ],
-            },
-            {"name": "bath", "label": "Bath", "shape": "one", "settings": []},
+            role(
+                "sources",
+                "list",
+                _field("value", "number", "V"),
+                _field("use", "choice"),
+                _field("points", "integer"),
+            ),
+            role("meter", "optional", _field("range", "number", "A")),
+            role("bath", "one"),
         ],
     }
+    pick = {"settings": {}, "atEnd": None}
     picks = {
         "sources": [
-            {"channel": "k:a", "settings": {"value": 1.0}, "atEnd": None},
-            {"channel": "k:b", "settings": {"value": 2.0}, "atEnd": None},
+            {"channel": "k:a", **pick, "settings": {"value": 1.0}},
+            {"channel": "k:b", **pick, "settings": {"value": 2.0}},
         ],
         "meter": [],
-        "bath": [{"channel": "t:1", "settings": {}, "atEnd": None}],
+        "bath": [{"channel": "t:1", **pick}],
     }
     return experiment, picks, {"wait", "sources[1].points"}
 
@@ -380,7 +378,7 @@ def test_series_targets_are_the_numeric_fields_the_form_shows(
     ]
     assert targets[0] == {
         "target": "vds",
-        "label": "Drain",
+        "label": "Vds",
         "unit": "V",
         "role": "",
         "roleLabel": "",

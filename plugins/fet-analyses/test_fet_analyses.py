@@ -8,7 +8,7 @@ import pytest
 from nanoapp_sdk import testing
 from nanoapp_sdk.manifest import Manifest
 from nanoapp_sdk.tooling.simfet import FetModel, drain_current, gate_current
-from nanoapp_sdk.declare.analysis import AnalysisSpec
+from nanoapp_sdk.spec import AnalysisSpec
 
 from fet_analyses import (
     gate_leakage,
@@ -249,9 +249,9 @@ def test_output_resistance_per_gate_voltage_matches_the_linear_region(pol, noise
 
 def test_the_regime_choices_are_captioned_in_both_languages():
     spec = Manifest.read(Path(__file__).parent).spec("fet_analyses:threshold_voltage")
-    (field,) = [p for p in spec.parameters if p["name"] == "regime"]
-    assert field["choices"] == ["auto", "linear", "saturation"]
-    assert field["choice_labels"] == {
+    (field,) = [p for p in spec.parameters if p.name == "regime"]
+    assert field.choices == ("auto", "linear", "saturation")
+    assert field.choice_labels == {
         "auto": {"en": "Auto", "it": "Automatico"},
         "linear": {"en": "Linear", "it": "Lineare"},
         "saturation": {"en": "Saturation", "it": "Saturazione"},
@@ -260,14 +260,14 @@ def test_the_regime_choices_are_captioned_in_both_languages():
 
 def test_output_resistance_range_is_a_fraction_of_the_drain_sweep():
     run = output_curve((20,), noise=0)
-    spec = output_resistance.__nanoapp__
-    (field,) = [p for p in spec.parameters if p["name"] == "range"]
-    assert (field["default"], field["min"], field["max"]) == (0.1, 0.01, 0.5)
+    spec = output_resistance.__nanoapp__.spec
+    (field,) = [p for p in spec.parameters if p.name == "range"]
+    assert (field.default, field.min, field.max) == (0.1, 0.01, 0.5)
     narrow = rows_of(
         testing.start(output_resistance, runs=[run], params={"range": 0.03}).wait()
     )
     assert narrow[0]["ron"] == pytest.approx(1 / (FetModel().k * (20 - 2.5)), rel=0.1)
-    assert spec.plots[0].log_y
+    assert spec.plots[0]["log_y"]
 
 
 def test_gate_leakage_is_the_largest_gate_current_and_the_ratio_at_the_largest_drain_current():
@@ -300,7 +300,7 @@ def test_the_four_analyses_are_declared_as_the_curves_suggest_them():
         "Output resistance",
         "Gate leakage",
     }
-    assert all(isinstance(fn.__nanoapp__, AnalysisSpec) for fn in names.values())
+    assert all(isinstance(fn.__nanoapp__.spec, AnalysisSpec) for fn in names.values())
     threshold = shown.spec("fet_analyses:threshold_voltage")
     assert threshold.name["it"] == "Tensione di soglia"
     runs = threshold_voltage.__nanoapp__.spec.runs
@@ -309,8 +309,8 @@ def test_the_four_analyses_are_declared_as_the_curves_suggest_them():
         ("vds",),
         1,
     )
-    plots = transconductance.__nanoapp__.plots
-    assert [(p.x, p.y, p.by, p.directions) for p in plots] == [
+    plots = transconductance.__nanoapp__.spec.plots
+    assert [(p["x"], p["y"], p["by"], p["directions"]) for p in plots] == [
         ("vg", "gm", "run", True),
         ("vg", "mu", "run", True),
     ]

@@ -160,8 +160,8 @@ class Param:
         self.suffixes = suffixes
         self.max_kb = max_kb
 
-    def describe(self, name: str, annotation: type) -> dict:
-        """Return this parameter as plain data, or raise ``DeclarationError``.
+    def describe(self, name: str, annotation: type) -> ParamSpec:
+        """Return this parameter as a `ParamSpec`, or raise ``DeclarationError``.
 
         Refused, each with a message naming ``name`` and the fix: an annotation that is
         not float, int, bool, str or File; a default, bound or choice of the wrong type; a
@@ -341,7 +341,7 @@ class Param:
             )
         return When(other, tuple(values))
 
-    def _describe_file(self, name: str, texts: dict, when, refuse) -> dict:
+    def _describe_file(self, name: str, texts: dict, when, refuse) -> ParamSpec:
         if self.default is not _MISSING and self.default is not None:
             raise DeclarationError(
                 f"argument '{name}': a File parameter has no default; "
@@ -488,7 +488,7 @@ class Settings:
     """A class of ``Param`` fields that a role carries: its own settings.
 
     Write a subclass whose attributes are ``Param`` with a type each, as for an
-    experiment's arguments. ``describe()`` lists them as plain data, in class order
+    experiment's arguments. ``describe()`` lists them as `ParamSpec`s, in class order
     (``when`` may name another field of the same class). ``from_values(dict)`` checks a
     dict of values like ``check_values`` and returns an object with one attribute per
     field that shows; a hidden field has none. A ``File`` is not allowed here.
@@ -534,8 +534,8 @@ class Settings:
         return found
 
     @classmethod
-    def describe(cls) -> list:
-        """The fields as plain data, or ``DeclarationError`` naming the class and field."""
+    def describe(cls) -> list[ParamSpec]:
+        """The fields as `ParamSpec`s, or ``DeclarationError`` naming the class and field."""
         where = f"Settings {cls.__name__}"
         try:
             hints = typing.get_type_hints(cls)

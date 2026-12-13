@@ -12,7 +12,6 @@ from pathlib import Path
 
 from nanoapp_sdk.spec import File, ParamSpec, convert_values
 from nanoapp_sdk.kinds import by_name
-from nanoapp_sdk.spec import KindSpec, ManifestError
 
 from nanoapp_core import environments, plugins
 
@@ -84,8 +83,8 @@ def sdk_kind_label(name: str) -> str | dict | None:
     """The label of a kind the SDK ships (as written: text, or one text per
     language), else None."""
     try:
-        return KindSpec.from_data(by_name(name).describe()).label
-    except LookupError, ManifestError:
+        return by_name(name).spec().label
+    except LookupError:
         return None
 
 

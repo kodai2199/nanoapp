@@ -99,13 +99,13 @@ def test_the_form_and_the_columns_are_labelled_in_english_and_italian():
     # the Italian texts are in strings.toml; the manifest carries both languages
     shown = Manifest.read(Path(__file__).parent).spec("output_curve:output_curve")
     assert shown.name == {"en": "Output curve", "it": "Curva di uscita"}
-    labels = {p["name"]: p["label"] for p in shown.parameters}
+    labels = {p.name: p.label for p in shown.parameters}
     assert labels["gate_voltages"] == {"en": "Gate voltages", "it": "Tensioni di gate"}
     assert all(label["it"] for label in labels.values())
-    spec = output_curve.__nanoapp__
+    spec = output_curve.__nanoapp__.spec
     assert spec.analyses == ("fet-analyses:output_resistance",)
-    assert set(spec.column_labels) == {"vds", "vg", "ids", "ig"}
-    assert [(p.x, p.y, p.by) for p in spec.plots] == [
+    assert {c.name for c in spec.columns} == {"vds", "vg", "ids", "ig"}
+    assert [(p["x"], p["y"], p["by"]) for p in spec.plots] == [
         ("vds", "ids", "vg"),
         ("vds", "ig", "vg"),
     ]

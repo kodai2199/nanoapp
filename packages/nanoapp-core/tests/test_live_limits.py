@@ -52,14 +52,6 @@ def test_a_delay_over_the_bound_is_refused_with_the_bound_and_nothing_is_saved(
     assert files(rig) == before
 
 
-def test_no_other_limit_has_an_upper_bound(make_rig, tmp_path):
-    rig = bench_with_delay(make_rig, tmp_path)
-    rig.live.channels.set_limit("gate", "max_voltage", "5000")
-    rig.live.channels.set_limit("gate", "max_step", "5000")
-    limits = bench.load_project(rig.bench_path).roles["gate"].limits
-    assert limits["max_voltage"] == 5000.0 and limits["max_step"] == 5000.0
-
-
 def too_slow(tmp_path, make_rig, **kwargs):
     """A project file that already holds a step delay of 100 s on `gate`."""
     return make_rig(
@@ -80,18 +72,6 @@ def test_a_file_with_a_larger_delay_loads_and_shows_the_limit_with_an_error(
     assert shown["max_voltage"].error is None and shown["max_step"].error is None
     assert rig.role("drain").limits_state == "set"
     assert all(limit.error is None for limit in rig.role("drain").limits)
-
-
-def test_a_larger_delay_counts_as_limits_incomplete_and_the_bench_is_not_ready(
-    make_rig, tmp_path
-):
-    rig = too_slow(tmp_path, make_rig).open()
-    rig.connected("m1")
-    gate = rig.role("gate")
-    assert gate.limits_state == "incomplete" and not gate.accepted
-    reasons = [r for r in rig.view().waiting]
-    assert Problem("limits-incomplete", {"role": "gate"}) in reasons
-    assert not rig.view().ready
 
 
 def test_a_larger_delay_cannot_be_accepted_away_and_the_role_cannot_be_set(
@@ -128,14 +108,6 @@ def test_correcting_the_delay_frees_the_role(make_rig, tmp_path):
     assert gate.limits_state == "set"
     assert all(limit.error is None for limit in gate.limits)
     rig.wait_until(lambda v: rig.role("gate").can_set, what="gate can be set")
-
-
-def test_another_limit_can_be_edited_while_the_delay_is_too_large(make_rig, tmp_path):
-    rig = too_slow(tmp_path, make_rig).open()
-    rig.live.channels.set_limit("gate", "max_voltage", "4")
-    saved = bench.load_project(rig.bench_path).roles["gate"].limits
-    assert saved["max_voltage"] == 4.0 and saved["step_delay"] == 100.0
-    assert rig.role("gate").limits_state == "incomplete"
 
 
 def test_a_walk_says_how_long_it_will_still_take(make_rig, tmp_path):

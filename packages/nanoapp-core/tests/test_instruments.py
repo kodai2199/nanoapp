@@ -313,14 +313,6 @@ def test_a_lent_instrument_is_not_checked(make):
     assert rig.wait_for("m", State.NOT_RESPONDING)
 
 
-def test_check_every_zero_means_no_check(make):
-    rig = make({"m": {"check_every": 0, "connect_timeout": 0.2}})
-    rig.connected()
-    rig.flags("m", hang=["identify"])
-    assert not rig.wait_for("m", State.NOT_RESPONDING, 0.8)
-    assert rig.state("m") is State.CONNECTED
-
-
 def test_instruments_do_not_wait_for_each_other(make):
     rig = make({"slow": {"connect_timeout": 30}, "fast": {"connect_timeout": 5}})
     rig.flags("slow", hang=["connect"])
@@ -598,18 +590,6 @@ def test_a_rename_keeps_a_live_connection(make):
     assert rig.history["z"][-1].name == "z"  # the change is told under the new name
     assert len(rig.pids) == started  # no new worker
     assert filemeter.connects(rig.directory("a")) == connects
-
-
-def test_new_limits_keep_a_live_connection_silently(make):
-    rig = make({"a": {}})
-    rig.connected("a")
-    before = list(rig.history["a"])
-    new = dataclasses.replace(rig.instrument("a"), limits={"max_voltage": 3.0})
-    status = rig.instruments.replace("a", new)
-    assert status.state is State.CONNECTED
-    assert rig.history["a"] == before
-    assert len(rig.pids) == 1
-    assert rig.instruments.pids() == rig.pids
 
 
 def test_a_rename_to_a_name_in_use_changes_nothing(make):

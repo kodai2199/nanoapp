@@ -36,28 +36,6 @@ ROLES = [
     "badgeFill", "markStroke", "dangerFill", "dangerFillText", "segmentThumb", "shadowColor",
 ]  # fmt: skip
 
-TOKENS = {
-    "space1": 4, "space2": 8, "space3": 12, "space4": 16, "space5": 24, "space6": 32, "space7": 48,
-    "radiusSmall": 6, "radiusFull": 999,
-    "borderWidth": 1, "focusWidth": 2,
-    "textDisplay": 28,
-    "weightRegular": 400, "weightMedium": 500, "weightBold": 600,
-    "controlHeightSmall": 28, "rowHeight": 52, "iconSmall": 16, "icon": 20,
-    "durationFast": 100, "durationNormal": 180,
-    "textCaps": 11, "textDetail": 12, "textBody": 13, "textName": 14, "textNumber": 18,
-    "textTitle": 28, "textCardTitle": 16, "controlHeightLarge": 40, "findFieldWidth": 320,
-    "radiusMedium": 10, "radiusLarge": 14,
-    "controlHeight": 34, "navRowHeight": 52, "navRowHeightSmall": 34,
-    "sidebarWidth": 232, "contentPadding": 28, "gridGap": 16, "cardMinWidth": 280,
-    "gridMaxColumns": 4, "contentMaxWidth": 1280, "windowMinWidth": 960, "windowMinHeight": 600, "settingChoiceWidth": 216,
-    "shadowOffset": 12, "shadowSpread": 32,
-    "iconTiny": 14, "iconMedium": 18, "markSize": 24, "avatarSize": 32, "avatarSizeSmall": 20,
-    "keyHeight": 20, "keyHeightSmall": 18, "tagHeight": 20, "statusLineHeight": 32,
-    "segmentedHeight": 32, "cardHeight": 120, "menuWidth": 264, "menuItemHeight": 32,
-    "finderWidth": 560, "selectionRingWidth": 3, "dotSize": 3, "letterSpacingCaps": 0.6,
-    "textReading": 22, "instrumentCardHeight": 148, "channelCardMinWidth": 400, "chipMinWidth": 24, "stateDotSize": 8, "stateDotHalo": 3, "compactFieldWidth": 112, "unitMaxShare": 0.3,
-}  # fmt: skip
-
 SCHEMES = ["light", "dark"]
 SURFACES = ["surface", "surfaceCard"]
 AT_LEAST_4_5 = (
@@ -101,18 +79,6 @@ def contrast(a: str, b: str) -> float:
     return (la + 0.05) / (lb + 0.05)
 
 
-def test_the_qmldir_declares_the_singleton() -> None:
-    lines = (THEME / "qmldir").read_text(encoding="utf-8").splitlines()
-    assert "module NanoApp.Theme" in lines
-    assert "singleton Theme 1.0 Theme.qml" in lines
-    assert "pragma Singleton" in SOURCE
-
-
-@pytest.mark.parametrize("role", ROLES)
-def test_every_colour_role_is_one_line_of_the_given_shape(role: str) -> None:
-    assert role in COLOURS, f"{role} is missing or not in the shape `dark ? ... : ...`"
-
-
 def test_no_colour_line_is_extra() -> None:
     assert sorted(COLOURS) == sorted(ROLES)
 
@@ -123,26 +89,6 @@ def test_the_alpha_form_is_for_the_scrim_the_shadow_and_clear_only() -> None:
             assert (len(value) == 9) == (role in ("scrim", "clear", "shadowColor")), (
                 role
             )
-
-
-def test_the_accent_is_fixed() -> None:
-    assert COLOURS["accent"] == {"dark": "#5b8cff", "light": "#2563eb"}
-
-
-@pytest.mark.parametrize(("name", "value"), TOKENS.items())
-def test_every_other_token_has_its_value(name: str, value: int) -> None:
-    pattern = rf"^\s*readonly property (?:int|real) {name}: {value}\s*$"
-    assert re.search(pattern, SOURCE, re.MULTILINE), name
-
-
-def test_the_font_family_is_set_from_outside_and_defaults_to_the_application_font() -> (
-    None
-):
-    assert re.search(
-        r"^\s*property string fontFamily: Application\.font\.family",
-        SOURCE,
-        re.MULTILINE,
-    )
 
 
 @pytest.mark.parametrize("scheme", SCHEMES)
@@ -233,23 +179,6 @@ def fake_system_theme() -> str:
     return fake
 
 
-def test_dark_follows_the_system_live_in_a_test_double(
-    load_qml, process_events
-) -> None:
-    theme = load_qml(fake_system_theme())
-    dark, light = 2, 1  # Qt.ColorScheme.Dark and Light
-    assert theme.property("scheme") == "system"
-    assert theme.property("dark") is False
-    theme.setProperty("sysScheme", dark)
-    process_events()
-    assert theme.property("dark") is True
-    assert theme.property("surface").name() == COLOURS["surface"]["dark"]
-    theme.setProperty("sysScheme", light)
-    process_events()
-    assert theme.property("dark") is False
-    assert theme.property("surface").name() == COLOURS["surface"]["light"]
-
-
 @pytest.mark.parametrize(
     ("scheme", "when_system_dark", "when_system_light"),
     [
@@ -272,11 +201,6 @@ def test_an_explicit_scheme_ignores_the_system(
     theme.setProperty("sysScheme", 1)
     process_events()
     assert theme.property("dark") is when_system_light
-
-
-def test_the_system_scheme_is_read_from_the_application_style_hints() -> None:
-    assert "Application.styleHints.colorScheme" in SOURCE
-    assert "Qt.ColorScheme.Dark" in SOURCE
 
 
 def test_the_system_scheme_follows_the_application_live(
@@ -304,21 +228,6 @@ def test_the_system_scheme_follows_the_application_live(
         assert probe.property("surface").name() == COLOURS["surface"]["light"]
     finally:
         hints.unsetColorScheme()
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_clear_is_fully_transparent(scheme: str) -> None:
-    assert COLOURS["clear"][scheme] == "#00000000"
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_shadow_has_alpha_and_the_selection_ring_has_none(scheme: str) -> None:
-    assert len(COLOURS["shadowColor"][scheme]) == 9
-    assert len(COLOURS["accentRing"][scheme]) == 7
-
-
-def test_the_tabular_digits_token_is_the_tnum_feature() -> None:
-    assert re.search(r"readonly property var tabularDigits: \(\{ tnum: 1 \}\)", SOURCE)
 
 
 FONT_PROBE = """

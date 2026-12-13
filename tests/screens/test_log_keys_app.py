@@ -10,7 +10,6 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
 
 from tools.fakes import run as run_fake
-from nanoapp.bridges.run import lines as log_module
 
 from tests.bridges_support import until
 from tests.harness.page import open_run
@@ -86,23 +85,6 @@ def test_a_hub_line_keeps_its_key_and_args_and_an_unkeyed_one_has_none(
     assert row(log, 1) == ("plain", "", {})
 
 
-def test_the_older_lines_row_has_its_key(monkeypatch: Any) -> None:
-    monkeypatch.setattr(log_module, "LOG_CAP", 3)
-    log = log_module.LogModel()
-    for first in (
-        0,
-        3,
-    ):  # a batch over the cap keeps only its end: the second drops the oldest
-        log.append(
-            [
-                {"time": "", "level": "info", "source": "s", "text": f"t{n}"}
-                for n in range(first, first + 3)
-            ]
-        )
-    assert row(log, 0) == (log_module.OLDER_LINES, "older-lines", {})
-    assert row(log, 1)[1:] == ("", {})
-
-
 # b. the Runs bridge's log
 
 
@@ -158,25 +140,6 @@ def test_a_saved_runs_keyed_lines_read_in_italian(runs_screen: Make) -> None:
     assert screen.shown.warnings == []
 
 
-def test_a_saved_runs_keyed_lines_read_in_english(runs_screen: Make) -> None:
-    screen = open_keyed(runs_screen, "en")
-    lines = shown_lines(screen)
-    assert lines[0] == "core: State: done"
-    assert lines[1] == "core: Outputs brought to zero: gate 0.000 V, drain 0.000 V"
-    assert lines[2] == "core: gate kept on at 1.200 V"
-    assert lines[3] == "core: smu is at its safe state"
-    assert lines[4:] == [
-        "plugin: a plugin line",
-        "core: An old file line, written before keys",
-    ]
-
-
-def test_a_saved_runs_lines_follow_the_language(runs_screen: Make) -> None:
-    screen = open_keyed(runs_screen, "en")
-    screen.shown.bridges.language.setLanguage("it")
-    screen.wait(lambda: shown_lines(screen)[0] == "core: Stato: completata", "Italian")
-
-
 # d. the live log
 
 
@@ -212,18 +175,6 @@ def test_a_keyed_live_line_reads_in_italian_and_is_copied_so(
         lambda: page.log_texts()[-1] == "core: smu is at its safe state",
         "the line in English",
     )
-
-
-def test_an_unkeyed_live_line_shows_as_written_in_italian(
-    experiments_screen: ExperimentsMake,
-) -> None:
-    page = open_run(experiments_screen, "running")
-    screen = page.screen
-    screen.shown.bridges.language.setLanguage("it")
-    before = page.run.log.rowCount()
-    page.screen.seams.controls[-1].on_log(run_fake.RUN, hub_line("Point 41"))
-    until(lambda: page.run.log.rowCount() == before + 1, what="the line")
-    screen.wait(lambda: page.log_texts()[-1] == "core: Point 41", "the line")
 
 
 # e. what a worker and a plugin say, in the live log

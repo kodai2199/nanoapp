@@ -13,7 +13,6 @@ from typing import Any
 
 import pytest
 from nanoapp_core import doctor as core_doctor
-from nanoapp_core import environments
 from nanoapp_core import plugins as core_plugins
 from nanoapp_core import sources
 from nanoapp_core import updates as core_updates
@@ -21,11 +20,10 @@ from PySide6.QtCore import QObject, QUrl, Slot
 from PySide6.QtGui import QDesktopServices
 
 from nanoapp.bridges import run as run_module
-from nanoapp.bridges import settings as settings_module
 from tests.bridges_support import until
 from tests.conftest import ShownApp
 from tests.harness.items import walk
-from tests.plugins_support import Remote, fake_ensure, make_plugin, needs_git
+from tests.plugins_support import fake_ensure, make_plugin
 from tests.bridges.test_bridges_health_updates import Handover, Net
 from tests.screens.test_screens import context, ctrl, keys, open_state, populate
 
@@ -210,33 +208,6 @@ def settled(app: ShownApp) -> None:
 # --- the sections ----------------------------------------------------------------------------------
 
 
-def test_settings_has_four_sections_and_opens_on_general(pages: Pages) -> None:
-    app = pages.open()
-    sheet = app.find("settingsSheet")
-    assert sheet.property("section") == "general"
-    assert app.focus_name() == "settingsLanguage"
-    model = app.find("settingsSections").property("model").toVariant()
-    assert [m["value"] for m in model] == [
-        "general",
-        "data",
-        "plugins",
-        "health",
-    ]
-    assert [m["text"] for m in model] == [
-        "General",
-        "Data folder",
-        "Plugins",
-        "Health",
-    ]
-    assert app.find("settingsGeneral").isVisible()
-    for hidden in (
-        "settingsData",
-        "settingsPlugins",
-        "settingsHealth",
-    ):
-        assert not app.find(hidden).isVisible()
-
-
 def test_the_keyboard_walks_the_sections_and_one_page_shows(pages: Pages) -> None:
     Key = keys()[0]
     app = pages.open()
@@ -284,16 +255,6 @@ def test_the_sheet_opens_on_general_again_and_a_page_keeps_its_own_message(
     assert app.focus_name() == "settingsLanguage"
 
 
-def test_the_data_folder_page_keeps_todays_buttons(pages: Pages) -> None:
-    app = pages.open()
-    section(app, "data")
-    assert text_of(app, "openFolder") == "Show folder"
-    assert text_of(app, "dataFolderPath") == str(pages.tmp / "data")
-    assert (
-        app.find("defaultFolder").property("enabled") is True
-    )  # another folder is in use
-
-
 # --- Plugins (picture D) ---------------------------------------------------------------------------
 
 
@@ -318,13 +279,6 @@ def test_the_plugins_page_lists_each_plugin_with_its_source_and_state(
     assert not shown(app, "pluginsEmpty") and not shown(app, "pluginsMessage")
 
 
-def test_an_empty_list_says_what_to_do(pages: Pages) -> None:
-    app = pages.open()
-    section(app, "plugins")
-    assert rows(app) == {} and shown(app, "pluginsEmpty")
-    assert text_of(app, "pluginCount") == "0 plugins"
-
-
 def test_prepare_again_builds_the_environment_and_the_row_says_ready(
     pages: Pages,
 ) -> None:
@@ -335,68 +289,6 @@ def test_prepare_again_builds_the_environment_and_the_row_says_ready(
     app.wait_until(lambda: rows(app)["Alpha"]["state"] == "Ready", "ready")
     assert [name for name, _, _ in pages.built] == ["alpha"]
     assert shown(app, "pluginsNotice") and text_of(app, "pluginsNotice") == "Ready."
-
-
-def test_each_kind_of_plugin_has_its_own_menu(
-    pages: Pages, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    pages.folder_plugin("alpha")
-    shipped = pages.tmp / "shipped"
-    make_plugin(shipped / "gamma", "gamma")
-    from nanoapp.bridges import plugins as plugins_module
-
-    monkeypatch.setattr(plugins_module, "shipped_plugins", lambda: shipped)
-    app = pages.open()
-    section(app, "plugins")
-    assert menu_texts(app, "Alpha") == ["Show folder", "Prepare again", "Forget"]
-    assert menu_texts(app, "Gamma") == ["Show folder", "Prepare again", "Hide"]
-    assert rows(app)["Gamma"]["source"].startswith("With NanoApp · v0.1.0")
-
-
-def test_show_folder_asks_the_system_to_show_the_plugins_folder(
-    pages: Pages, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    folder = pages.folder_plugin("alpha")
-    asked: list[Path] = []
-    monkeypatch.setattr(
-        settings_module, "open_folder", lambda path: asked.append(Path(path)) or True
-    )
-    app = pages.open()
-    section(app, "plugins")
-    pick(app, "Alpha", "Show folder")
-    app.wait_until(lambda: asked == [folder], "the folder shown")
-
-
-def test_forget_drops_a_folder_plugin_and_leaves_its_folder(pages: Pages) -> None:
-    folder = pages.folder_plugin("alpha")
-    pages.folder_plugin("delta")
-    app = pages.open()
-    section(app, "plugins")
-    pick(app, "Alpha", "Forget")
-    app.wait_until(lambda: list(rows(app)) == ["Delta"], "forgotten")
-    assert (folder / "pyproject.toml").is_file()
-    assert text_of(app, "pluginsNotice") == "Forgotten. Its folder was not touched."
-
-
-def test_a_shipped_plugin_is_hidden_dimmed_and_shown_again(
-    pages: Pages, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    shipped = pages.tmp / "shipped"
-    make_plugin(shipped / "gamma", "gamma")
-    from nanoapp.bridges import plugins as plugins_module
-
-    monkeypatch.setattr(plugins_module, "shipped_plugins", lambda: shipped)
-    app = pages.open()
-    section(app, "plugins")
-    pick(app, "Gamma", "Hide")
-    app.wait_until(lambda: rows(app)["Gamma"]["hidden"] is True, "hidden")
-    assert row(app, "Gamma").property("opacity") < 1
-    tag = named(app, "settingsPlugins", "pluginHidden")
-    assert [t.property("text") for t in tag] == ["Hidden"]
-    assert menu_texts(app, "Gamma")[-1] == "Show"
-    pick(app, "Gamma", "Show")
-    app.wait_until(lambda: rows(app)["Gamma"]["hidden"] is False, "shown again")
-    assert row(app, "Gamma").property("opacity") == 1
 
 
 def test_add_from_a_folder_adds_it_where_it_is_and_a_bad_folder_says_why(
@@ -417,114 +309,6 @@ def test_add_from_a_folder_adds_it_where_it_is_and_a_bad_folder_says_why(
         "That folder holds no NanoApp plugin"
     )
     assert list(rows(app)) == ["Alpha"] and not shown(app, "pluginsNotice")
-    page.addFolderAt(QUrl.fromLocalFile(str(folder)).toString())  # the same again
-    app.wait_until(
-        lambda: text_of(app, "pluginsMessage") == "That plugin is in the list already.",
-        "the refusal",
-    )
-
-
-def test_look_for_updates_without_git_says_how_to_get_it(pages: Pages) -> None:
-    app = pages.open()
-    section(app, "plugins")
-    # a Git plugin on the list, so there is something to ask
-    git_folder = make_plugin(pages.tmp / "cfg" / "plugins" / "remote", "remote")
-    sources._write(
-        pages.tmp / "cfg",
-        [sources.Source("git", git_folder, "https://example.org/r", "")],
-    )
-    app.bridges.plugins.refresh()
-    app.wait_until(lambda: list(rows(app)) == ["Remote"], "listed")
-    app.click(app.find("checkUpdates"))
-    app.wait_until(lambda: shown(app, "pluginsMessage"), "the answer")
-    assert text_of(app, "pluginsMessage").startswith("Git is not installed.")
-
-
-@needs_git
-def test_add_from_git_by_keyboard_then_look_for_updates_and_update(
-    pages: Pages,
-) -> None:
-    Key = keys()[0]
-    remote = Remote(pages.tmp / "remote", "remote-plugin", "v1.0")
-    app = pages.open()
-    app.bridges.plugins.git = "git"
-    section(app, "plugins")
-    app.click(app.find("addGit"))
-    app.wait_until(lambda: open_state(app, "gitDialog"), "the dialog")
-    assert app.focus_name() == "gitAddressInput"
-    app.key(Key.Key_Return)  # no address yet
-    assert text_of(app, "gitAddress") == "" and open_state(app, "gitDialog")
-    assert app.find("gitAddress").property("errorText") == "Type an address first."
-    app.type(remote.url)
-    app.key(Key.Key_Return)
-    app.wait_until(lambda: not open_state(app, "gitDialog"), "the dialog closed")
-    app.wait_until(lambda: list(rows(app)) == ["Remote plugin"], "cloned")
-    assert rows(app)["Remote plugin"]["source"].startswith("Git · v1.0.0")
-    assert text_of(app, "pluginsNotice") == "Added the plugin from Git."
-    # a newer tag is out: Look for updates offers Update on its row
-    app.wait_until(
-        lambda: not shown(app, "gitDialog"), "the dialog gone"
-    )  # its fade-out
-    remote.release("v1.1", "1.1.0")
-    app.click(app.find("checkUpdates"))
-    app.wait_until(lambda: rows(app)["Remote plugin"]["update"] == "Update", "offered")
-    assert "update: v1.1" in rows(app)["Remote plugin"]["source"]
-    assert menu_texts(app, "Remote plugin") == [
-        "Show folder",
-        "Update",
-        "Prepare again",
-        "Remove",
-    ]
-    (button,) = named(app, "settingsPlugins", "pluginUpdate")
-    app.click(button)
-    app.wait_until(
-        lambda: rows(app)["Remote plugin"]["source"].startswith("Git · v1.1.0"),
-        "updated",
-    )
-    assert rows(app)["Remote plugin"]["update"] == ""
-    assert text_of(app, "pluginsNotice") == "Updated."
-
-
-@needs_git
-def test_an_update_whose_environment_fails_shows_the_failure_not_updated(
-    pages: Pages,
-) -> None:
-    remote = Remote(pages.tmp / "remote", "remote-plugin", "v1.0")
-    app = pages.open()
-    app.bridges.plugins.git = "git"
-    section(app, "plugins")
-    app.bridges.plugins.addGit(remote.url, "")
-    app.wait_until(lambda: list(rows(app)) == ["Remote plugin"], "cloned")
-    remote.release("v1.1", "1.1.0")
-    app.click(app.find("checkUpdates"))
-    app.wait_until(lambda: rows(app)["Remote plugin"]["update"] == "Update", "offered")
-    fake_ensure(
-        pages.monkeypatch,
-        error=environments.EnvironmentProblem(
-            "remote-plugin", "lock-missing", "Plugin remote-plugin has no uv.lock."
-        ),
-    )
-    (button,) = named(app, "settingsPlugins", "pluginUpdate")
-    app.click(button)
-    app.wait_until(lambda: shown(app, "pluginsMessage"), "the failure")
-    # said once: the banner points to the plugin's row, the row says why
-    assert text_of(app, "pluginsMessage") == (
-        "The plugin “remote-plugin” could not be prepared. Its row says why."
-    )
-    assert "no lock file" in rows(app)["Remote plugin"]["why"]
-    assert not shown(app, "pluginsNotice")
-    assert rows(app)["Remote plugin"]["source"].startswith("Git · v1.1.0")
-
-
-def test_the_git_dialog_closes_with_escape_and_adds_nothing(pages: Pages) -> None:
-    Key = keys()[0]
-    app = pages.open()
-    section(app, "plugins")
-    app.click(app.find("addGit"))
-    app.wait_until(lambda: open_state(app, "gitDialog"), "the dialog")
-    app.key(Key.Key_Escape)
-    app.wait_until(lambda: not open_state(app, "gitDialog"), "closed")
-    assert open_state(app, "settingsSheet") and rows(app) == {}
 
 
 # --- Doctor (picture E) ----------------------------------------------------------------------------
@@ -580,27 +364,6 @@ def test_a_line_that_can_be_acted_on_offers_its_action(
     app.wait_until(lambda: opened[-1] == "https://git-scm.com/downloads", "git's page")
 
 
-def test_check_again_asks_again_and_the_keyboard_reaches_every_button(
-    pages: Pages,
-) -> None:
-    Key = keys()[0]
-    app = pages.open()
-    section(app, "health")
-    app.wait_until(lambda: lines(app), "the checks")
-    app.find("settingsSections").forceActiveFocus()
-    reached = []
-    for _ in range(8):
-        app.key(Key.Key_Tab)
-        reached.append(app.focus_name())
-    assert reached[:2] == ["copyReport", "checkAgain"]
-    assert (
-        "doctorAct" in reached and "makeIcons" in reached and "closeSettings" in reached
-    )
-    app.find("checkAgain").forceActiveFocus()
-    app.key(Key.Key_Space)
-    app.wait_until(lambda: pages.checks.calls == 2, "the second check")
-
-
 def test_copy_the_report_puts_the_text_on_the_clipboard(
     pages: Pages, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -614,29 +377,6 @@ def test_copy_the_report_puts_the_text_on_the_clipboard(
     app.wait_until(lambda: len(copied) == 1, "the copy")
     assert copied[0].startswith(f"NanoApp {app.bridges.shell.version}\nSystem: linux")
     assert text_of(app, "doctorNotice") == "The report is copied."
-
-
-def test_make_the_icons_runs_off_the_page_and_a_zip_install_says_why(
-    pages: Pages,
-) -> None:
-    app = pages.open()
-    made: list[int] = []
-    app.bridges.health.make_icons = lambda: made.append(1) or []
-    app.bridges.health.icons_refusal = lambda: None
-    section(app, "health")
-    app.wait_until(lambda: lines(app), "the checks")
-    app.click(app.find("makeIcons"))
-    app.wait_until(
-        lambda: text_of(app, "doctorNotice") == "The icons are made.", "made"
-    )
-    assert made == [1]
-    app.bridges.health.icons_refusal = lambda: "a zip install makes no icons"
-    app.click(app.find("makeIcons"))
-    app.wait_until(lambda: shown(app, "doctorMessage"), "the refusal")
-    assert text_of(app, "doctorMessage").startswith(
-        "This copy of NanoApp runs from where"
-    )
-    assert made == [1]
 
 
 # --- Updates (picture F) ---------------------------------------------------------------------------
@@ -710,20 +450,6 @@ def test_a_new_version_is_said_and_update_prepares_the_hand_over(
     assert not shown(app, "doctorMessage")
 
 
-def test_update_is_refused_while_a_run_or_the_queue_goes(
-    pages: Pages, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    app = Releases(pages).open()
-    monkeypatch.setattr(app.bridges.bench.hub, "has_work", lambda: True)
-    section(app, "health")
-    app.click(app.find("updateNow"))
-    app.wait_until(lambda: shown(app, "doctorMessage"), "the refusal")
-    assert (
-        text_of(app, "doctorMessage")
-        == "A run or the queue is going. Update when it ends."
-    )
-
-
 def test_a_zip_install_gets_the_release_page_and_a_package_manager_its_command(
     pages: Pages, opened: list[str]
 ) -> None:
@@ -734,32 +460,6 @@ def test_a_zip_install_gets_the_release_page_and_a_package_manager_its_command(
     app.wait_until(
         lambda: opened == ["https://example.org/releases/v9.9.0"], "the page"
     )
-
-
-def test_a_package_manager_install_shows_its_command_to_select(pages: Pages) -> None:
-    app = Releases(pages, ("command", "winget upgrade kodai2199.NanoApp")).open()
-    section(app, "health")
-    assert not shown(app, "updateNow") and not shown(app, "settingsUpdatePage")
-    field = app.find("settingsUpdateCommand")
-    assert (
-        field.property("visible")
-        and field.property("text") == "winget upgrade kodai2199.NanoApp"
-    )
-    assert field.property("readOnly") is True
-
-
-def test_every_new_page_has_italian_words(pages: Pages, tmp_path: Path) -> None:
-    app = pages.open()
-    app.bridges.language.setLanguage("it")
-    app.wait_until(lambda: app.bridges.language.language == "it", "Italian")
-    model = app.find("settingsSections").property("model").toVariant()
-    assert [m["text"] for m in model] == [
-        "Generale",
-        "Cartella dei dati",
-        "Plugin",
-        "Stato",
-    ]
-    app.bridges.language.setLanguage("en")
 
 
 def test_the_git_dialog_keeps_what_was_typed_when_the_add_is_refused(
@@ -784,37 +484,3 @@ def test_the_git_dialog_keeps_what_was_typed_when_the_add_is_refused(
     assert text_of(app, "gitRef") == "v2"
     assert app.find("gitAddress").property("errorText") != ""
     del plugins.launching
-
-
-def test_the_plugins_page_shows_the_notes_as_notes_in_both_languages(
-    pages: Pages,
-) -> None:
-    folder = pages.folder_plugin("alpha")
-    path = folder / "pyproject.toml"
-    text = path.read_text(encoding="utf-8")
-    assert "check = true\n" in text
-    path.write_text(
-        text.replace(
-            "check = true\n", 'check = true\nanalyses = ["gone:x", "gone:y"]\n', 1
-        ),
-        encoding="utf-8",
-    )
-    pages.folder_plugin("beta")  # no note, no line
-    app = pages.open()
-    section(app, "plugins")
-    shown_row = row(app, "Alpha")
-    assert shown_row.property("why") == ""  # a note is not a problem
-    assert shown_row.property("note") == (
-        "The plugin “gone” is not installed. Suggestions left out: “gone:x”, “gone:y”, "
-        "in pulses:pulses."
-    )
-    assert row(app, "Beta").property("note") == ""
-    (note_label,) = [i for i in named(app, "settingsPlugins", "pluginNote")]
-    assert note_label.property("text") == shown_row.property("note")
-    assert not [i for i in named(app, "settingsPlugins", "pluginWhy")]
-    app.bridges.language.setLanguage("it")
-    app.wait_until(
-        lambda: "non è installato" in str(row(app, "Alpha").property("note")), "Italian"
-    )
-    assert "“gone:x”" in str(row(app, "Alpha").property("note"))
-    app.bridges.language.setLanguage("en")

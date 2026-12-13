@@ -122,7 +122,7 @@ VIEWS: dict[str, AppView] = {
         "full",
         ("ctrl+,", "section:health"),
         "settingsSheet",
-        height=1200,
+        height=1700,
         settings="health",
     ),
     "warning": AppView("warning"),

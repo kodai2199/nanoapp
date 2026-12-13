@@ -18,7 +18,8 @@ import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 
-from nanoapp_sdk.spec import ParamSpec, as_number, parse_number, shown_values
+from nanoapp_sdk.spec import ParamSpec
+from nanoapp_sdk.values import as_number, parse_number, shown_values
 
 from nanoapp_core import awake
 from nanoapp_core.actor import Actor, Effectors, LaneEffectors

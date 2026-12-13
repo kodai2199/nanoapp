@@ -21,13 +21,9 @@ from pathlib import Path
 
 from nanoapp_sdk import wire
 from nanoapp_sdk.errors import ParameterError
-from nanoapp_sdk.spec import (
-    File,
-    KindSpec,
-    file_name_problem,
-    fill_values,
-    shown_values,
-)
+from nanoapp_sdk.spec import KindSpec
+from nanoapp_sdk.file import File, file_name_problem
+from nanoapp_sdk.values import fill_values, shown_values
 from nanoapp_sdk.wire import (
     Call,
     KindCall,

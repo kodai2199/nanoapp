@@ -36,7 +36,7 @@ from nanoapp_sdk.declare.experiment import (
     _check_plots,
     log_columns_of,
 )
-from nanoapp_sdk.spec import convert_values, sentences
+from nanoapp_sdk.values import convert_values, sentences
 
 
 class PluginError(Exception):

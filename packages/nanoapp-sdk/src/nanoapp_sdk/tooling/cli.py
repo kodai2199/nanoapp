@@ -15,7 +15,8 @@ from nanoapp_sdk.declare.form import layout_parts
 from nanoapp_sdk import testing
 from nanoapp_sdk.errors import ParameterError
 from nanoapp_sdk.manifest import read_table
-from nanoapp_sdk.spec import ManifestError, ParamSpec, as_number
+from nanoapp_sdk.spec import ManifestError, ParamSpec
+from nanoapp_sdk.values import as_number
 from nanoapp_sdk.testing import SimSourceMeter, _with_defaults
 from nanoapp_sdk.tooling import manifest
 from nanoapp_sdk.transport import worker

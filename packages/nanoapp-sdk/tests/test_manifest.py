@@ -11,7 +11,7 @@ from nanoapp_sdk.manifest import read_table
 from nanoapp_sdk.tooling import manifest
 from nanoapp_sdk.tooling.manifest import BEGIN, END
 from nanoapp_sdk.spec import ParamSpec, ManifestError
-from nanoapp_sdk.spec import fill_values
+from nanoapp_sdk.values import fill_values
 
 AUTHOR_PART = """\
 [project]

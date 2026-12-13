@@ -6,7 +6,8 @@ import pytest
 from nanoapp_sdk.declare.experiment import DeclaredExperiment
 from nanoapp_sdk.runtime.control import Control
 from nanoapp_sdk.runtime.engine import Result, play
-from nanoapp_sdk.spec import ExperimentSpec, file_name_problem
+from nanoapp_sdk.spec import ExperimentSpec
+from nanoapp_sdk.file import file_name_problem
 
 
 class _Sink:

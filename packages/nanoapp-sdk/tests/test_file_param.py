@@ -14,7 +14,14 @@ from nanoapp_sdk import (
     experiment,
     testing,
 )
-from nanoapp_sdk.spec import ParamSpec, check_value, fill_values
+from nanoapp_sdk.spec import ParamSpec
+from nanoapp_sdk.values import fill_values
+
+
+def check_value(spec, value):
+    """What `fill_values` makes of one given value: the converted value, or the refusal."""
+    return fill_values([spec], {spec.name: value})[spec.name]
+
 
 SPEC = ParamSpec.from_data(
     {

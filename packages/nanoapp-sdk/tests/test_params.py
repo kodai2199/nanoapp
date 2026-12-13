@@ -6,7 +6,13 @@ from dataclasses import replace
 import pytest
 
 from nanoapp_sdk import DeclarationError, Param, ParameterError
-from nanoapp_sdk.spec import ParamSpec, When, check_value, fill_values
+from nanoapp_sdk.spec import ParamSpec, When
+from nanoapp_sdk.values import fill_values
+
+
+def check_value(spec, value):
+    """What `fill_values` makes of one given value: the converted value, or the refusal."""
+    return fill_values([spec], {spec.name: value})[spec.name]
 
 
 def test_a_param_becomes_plain_data_with_only_the_keys_given():

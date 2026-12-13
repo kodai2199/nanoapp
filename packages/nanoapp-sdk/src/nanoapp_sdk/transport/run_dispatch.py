@@ -47,7 +47,7 @@ from nanoapp_sdk.wire import (
 )
 from nanoapp_sdk.errors import Aborted, LimitError, ParameterError
 from nanoapp_sdk.declare.experiment import _plot_block
-from nanoapp_sdk.spec import fill_values
+from nanoapp_sdk.values import fill_values
 from nanoapp_sdk.transport.supervision import Busy, _remote, _Watcher, _Worker
 
 _POINTS_EVERY = 0.05  # how often waiting points are sent

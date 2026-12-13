@@ -23,7 +23,7 @@ from nanoapp_sdk.runtime.run import Run
 from nanoapp_sdk._text import plain
 from nanoapp_sdk.declare.driver import DeclaredDriver
 from nanoapp_sdk.errors import Aborted, ParameterError
-from nanoapp_sdk.spec import fill_values
+from nanoapp_sdk.values import fill_values
 
 _SDK_FOLDER = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + os.sep
 

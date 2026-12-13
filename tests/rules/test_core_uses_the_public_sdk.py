@@ -18,6 +18,8 @@ PUBLIC = {
     "nanoapp_sdk.InputRun",
     "nanoapp_sdk.manifest",
     "nanoapp_sdk.spec",
+    "nanoapp_sdk.values",
+    "nanoapp_sdk.file",
     "nanoapp_sdk.problem",
     "nanoapp_sdk.errors",
     "nanoapp_sdk.kinds",
@@ -55,7 +57,7 @@ def private_imports(source: str) -> list[str]:
 @pytest.mark.parametrize(
     ("source", "expected"),
     [
-        ("from nanoapp_sdk.spec import ParamSpec, check_values", []),
+        ("from nanoapp_sdk.values import convert_values", []),
         ("from nanoapp_sdk import wire as _protocol", []),
         ("from nanoapp_sdk.kinds import by_name", []),
         (

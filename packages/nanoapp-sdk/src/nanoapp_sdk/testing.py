@@ -23,7 +23,7 @@ from nanoapp_sdk.errors import ParameterError
 from nanoapp_sdk.declare.analysis import DeclaredAnalysis, input_sets
 from nanoapp_sdk.declare.experiment import DeclaredExperiment
 from nanoapp_sdk.tooling.manifest import check_plugin
-from nanoapp_sdk.spec import fill_values
+from nanoapp_sdk.values import fill_values
 
 __all__ = [
     "FormError",

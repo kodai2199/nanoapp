@@ -16,9 +16,7 @@ from pathlib import Path
 
 from nanoapp_sdk.declare._signature import declared_kind
 from nanoapp_sdk.manifest import ADVICE, Manifest, pyproject_path, read_table
-from nanoapp_sdk.spec import (
-    ManifestError,
-)
+from nanoapp_sdk.spec import ManifestError
 from nanoapp_sdk.tooling import strings
 
 __all__ = [

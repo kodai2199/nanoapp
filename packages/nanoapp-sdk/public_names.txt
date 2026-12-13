@@ -33,6 +33,8 @@ nanoapp_sdk.declare.params.Settings
 nanoapp_sdk.device
 nanoapp_sdk.driver
 nanoapp_sdk.experiment
+nanoapp_sdk.file.File
+nanoapp_sdk.file.file_name_problem
 nanoapp_sdk.kinds
 nanoapp_sdk.kinds.Kind
 nanoapp_sdk.kinds.Raw
@@ -46,7 +48,6 @@ nanoapp_sdk.spec.ColumnSpec
 nanoapp_sdk.spec.DriverSpec
 nanoapp_sdk.spec.ExperimentSpec
 nanoapp_sdk.spec.FORMAT
-nanoapp_sdk.spec.File
 nanoapp_sdk.spec.KindSpec
 nanoapp_sdk.spec.ManifestError
 nanoapp_sdk.spec.ParamSpec
@@ -54,16 +55,6 @@ nanoapp_sdk.spec.RoleSpec
 nanoapp_sdk.spec.RunsSpec
 nanoapp_sdk.spec.Spec
 nanoapp_sdk.spec.When
-nanoapp_sdk.spec.as_number
-nanoapp_sdk.spec.check_value
-nanoapp_sdk.spec.check_values
-nanoapp_sdk.spec.convert_values
-nanoapp_sdk.spec.file_name_problem
-nanoapp_sdk.spec.fill_values
-nanoapp_sdk.spec.parse_number
-nanoapp_sdk.spec.resolve
-nanoapp_sdk.spec.sentences
-nanoapp_sdk.spec.shown_values
 nanoapp_sdk.spec.spec_from_data
 nanoapp_sdk.testing.FormError
 nanoapp_sdk.testing.SimSourceMeter
@@ -81,6 +72,13 @@ nanoapp_sdk.tooling.manifest.declared_from_code
 nanoapp_sdk.tooling.manifest.load
 nanoapp_sdk.tooling.manifest.render
 nanoapp_sdk.tooling.manifest.sync
+nanoapp_sdk.values.as_number
+nanoapp_sdk.values.convert_values
+nanoapp_sdk.values.fill_values
+nanoapp_sdk.values.parse_number
+nanoapp_sdk.values.resolve
+nanoapp_sdk.values.sentences
+nanoapp_sdk.values.shown_values
 result.error
 result.kept
 result.layout

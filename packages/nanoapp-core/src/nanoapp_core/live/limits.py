@@ -5,7 +5,8 @@ import re
 from collections.abc import Mapping
 
 from nanoapp_sdk.problem import Problem
-from nanoapp_sdk.spec import KindSpec, parse_number
+from nanoapp_sdk.spec import KindSpec
+from nanoapp_sdk.values import parse_number
 
 
 _NAME = re.compile(r"[A-Za-z0-9_-]{1,40}")

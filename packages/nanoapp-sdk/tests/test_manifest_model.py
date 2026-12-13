@@ -7,12 +7,7 @@ import pytest
 from nanoapp_sdk import kinds
 
 from nanoapp_sdk.manifest import Manifest, read_table
-from nanoapp_sdk.spec import (
-    DriverSpec,
-    KindSpec,
-    ManifestError,
-    spec_from_data,
-)
+from nanoapp_sdk.spec import DriverSpec, KindSpec, ManifestError, spec_from_data
 
 ROOT = Path(__file__).resolve().parents[3]
 PLUGINS = sorted(

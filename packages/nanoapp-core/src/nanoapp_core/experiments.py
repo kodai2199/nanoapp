@@ -10,7 +10,9 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from nanoapp_sdk.spec import File, ParamSpec, convert_values
+from nanoapp_sdk.spec import ParamSpec
+from nanoapp_sdk.file import File
+from nanoapp_sdk.values import convert_values
 from nanoapp_sdk.kinds import by_name
 
 from nanoapp_core import environments, plugins

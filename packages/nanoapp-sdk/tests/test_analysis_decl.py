@@ -230,18 +230,18 @@ def test_none_default_needs_an_optional_annotation():
 
 
 def test_an_optional_field_accepts_none_and_a_number_at_run_time():
-    from nanoapp_sdk.spec import check_value, fill_values
+    from nanoapp_sdk.values import fill_values
 
     spec = Param(None, min=0).describe("x", float | None)
-    assert check_value(spec, None) is None
-    assert check_value(spec, 3) == 3.0
+    assert fill_values([spec], {"x": None}) == {"x": None}
+    assert fill_values([spec], {"x": 3}) == {"x": 3.0}
     with pytest.raises(Exception, match="at least 0"):
-        check_value(spec, -1)
+        fill_values([spec], {"x": -1})
     assert fill_values([spec], {}) == {"x": None}
     # a field that is not optional still refuses None
     plain = Param(1.0).describe("y", float)
     with pytest.raises(Exception, match="must be a finite number"):
-        check_value(plain, None)
+        fill_values([plain], {"y": None})
 
 
 # -- device fields -----------------------------------------------------------------

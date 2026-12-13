@@ -17,7 +17,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from nanoapp_sdk.spec import convert_values, sentences, shown_values
+from nanoapp_sdk.values import convert_values, sentences, shown_values
 from nanoapp_sdk.wire import Confirm, Form, RemoteError
 from nanoapp_sdk.spec import RoleSpec
 

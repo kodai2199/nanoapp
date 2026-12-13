@@ -12,7 +12,8 @@ from nanoapp_core.live.views import (
     WalkView,
     ZeroView,
 )
-from nanoapp_sdk.spec import ParameterError, fill_values
+from nanoapp_sdk.errors import ParameterError
+from nanoapp_sdk.values import fill_values
 from nanoapp_sdk.spec import FORMAT
 
 from core_support.bench_views import declare, instrument, make, role, view

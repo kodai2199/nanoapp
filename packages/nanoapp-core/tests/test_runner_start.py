@@ -29,7 +29,8 @@ from core_support.lend_run import two_rig
 from core_support.roles import REAL_PLUGINS, compose
 from pathlib import Path
 from nanoapp_core.record import RecordError
-from nanoapp_sdk.spec import ParamSpec, file_name_problem
+from nanoapp_sdk.spec import ParamSpec
+from nanoapp_sdk.file import file_name_problem
 from nanoapp_sdk.problem import Problem
 
 

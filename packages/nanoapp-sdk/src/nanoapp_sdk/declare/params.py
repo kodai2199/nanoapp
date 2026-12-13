@@ -37,12 +37,11 @@ from dataclasses import replace
 
 from nanoapp_sdk._text import check_text, plain, readable
 from nanoapp_sdk.errors import DeclarationError
-from nanoapp_sdk.spec import (
+from nanoapp_sdk.spec import ParamSpec, When
+from nanoapp_sdk.file import File
+from nanoapp_sdk.values import (
     DEFAULT_MAX_KB,
     MAX_KB,
-    File,
-    ParamSpec,
-    When,
     describe_type,
     fill_values,
     kind_of,

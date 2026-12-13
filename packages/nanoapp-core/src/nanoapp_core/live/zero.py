@@ -1,11 +1,11 @@
 """Bringing every output to zero: the `zero` action and what it does on each instrument's thread."""
 
 import threading
-from typing import TYPE_CHECKING
 
 from nanoapp_sdk.kinds import usable_level
 
 from nanoapp_core.errors import Refused
+from nanoapp_core.live.parts import Part
 from nanoapp_core.live.views import (
     NotSafe,
 )
@@ -13,16 +13,8 @@ from nanoapp_core.live.walk import _Agent, _Walk, _why
 from nanoapp_sdk.problem import Problem
 from nanoapp_sdk.wire import Safe
 
-if TYPE_CHECKING:
-    from nanoapp_core.live.channels import Channels
-    from nanoapp_core.live.connections import Connections
-    from nanoapp_core.live.life import Lifecycle
-    from nanoapp_core.live.loans import Loans
-    from nanoapp_core.live.notify import Notifier
-    from nanoapp_core.live.walk import Walks
 
-
-class Zeroing:
+class Zeroing(Part):
     """The zero sequence: its state (idle, running, done), the instruments still to finish and what is not safe. It owns that state; the instrument threads call `begin`/`end` as they take their part, and `zero()` starts it."""
 
     def __init__(self, lock: threading.RLock):
@@ -32,24 +24,6 @@ class Zeroing:
         self._open: set[str] = set()
         self.idle = threading.Event()  # set while no zero is in progress
         self.idle.set()
-
-    def wire(
-        self,
-        *,
-        channels: "Channels",
-        connections: "Connections",
-        life: "Lifecycle",
-        loans: "Loans",
-        notify: "Notifier",
-        walks: "Walks",
-    ) -> None:
-        """The parts this one calls: set once, before `open`."""
-        self._channels = channels
-        self._connections = connections
-        self._life = life
-        self._loans = loans
-        self._notify = notify
-        self._walks = walks
 
     def zero(self) -> None:
         """Stop every walk and bring every bound, connected channel to zero."""

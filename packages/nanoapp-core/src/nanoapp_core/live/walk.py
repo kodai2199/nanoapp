@@ -7,7 +7,6 @@ import threading
 import time
 import traceback
 from collections.abc import Callable, Mapping, Sequence
-from typing import TYPE_CHECKING
 
 from nanoapp_sdk.errors import LimitError
 from nanoapp_sdk.kinds import Stepper, usable_level
@@ -17,6 +16,7 @@ from nanoapp_sdk.wire import Call, RunBegin, RunEnd
 from nanoapp_core.bench import ProjectRole
 from nanoapp_core.errors import Refused
 from nanoapp_core.instruments import InstrumentLost, State
+from nanoapp_core.live.parts import Part
 from nanoapp_core.live.limits import (
     _beyond,
     _Invalid,
@@ -26,15 +26,6 @@ from nanoapp_core.live.records import _RoleInfo
 from nanoapp_core.service import Service
 from nanoapp_core.worker import said
 from nanoapp_sdk.problem import Problem
-
-if TYPE_CHECKING:
-    from nanoapp_core.live.channels import Channels
-    from nanoapp_core.live.connections import Connections
-    from nanoapp_core.live.life import Lifecycle
-    from nanoapp_core.live.loans import Loans
-    from nanoapp_core.live.notify import Notifier
-    from nanoapp_core.live.view import Viewing
-    from nanoapp_core.live.zero import Zeroing
 
 
 def _why(error: BaseException) -> Problem:
@@ -115,7 +106,7 @@ class _Agent:
         self.ready.set()
 
 
-class Walks:
+class Walks(Part):
     """The agents (one thread per instrument), the walks they run and what times them: the clock, the wait between readings and the numbers of the bench's runs. It owns that state; the other parts reach an agent through it."""
 
     def __init__(self, lock: threading.RLock, read_every, clock, wait):
@@ -127,26 +118,6 @@ class Walks:
         self.seam: Callable[[str, str], None] | None = None  # tests: hold an agent
         self.run_numbers = itertools.count(1)
         self.threads: list[Service] = []
-
-    def wire(
-        self,
-        *,
-        channels: "Channels",
-        connections: "Connections",
-        life: "Lifecycle",
-        loans: "Loans",
-        notify: "Notifier",
-        viewing: "Viewing",
-        zeroing: "Zeroing",
-    ) -> None:
-        """The parts this one calls: set once, before `open`."""
-        self._channels = channels
-        self._connections = connections
-        self._life = life
-        self._loans = loans
-        self._notify = notify
-        self._viewing = viewing
-        self._zeroing = zeroing
 
     def rename_agent(self, name: str, text: str) -> _Agent:
         """The instrument `name` is now called `text`: its agent follows, one more

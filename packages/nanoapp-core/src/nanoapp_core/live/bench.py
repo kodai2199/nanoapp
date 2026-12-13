@@ -132,58 +132,19 @@ class LiveBench:
         return self._viewing.view()
 
     def _wire_parts(self) -> None:
-        """Tell each part which others it calls."""
-        self.channels.wire(
-            connections=self.connections,
-            life=self._life,
-            loans=self.loans,
-            notify=self._notify,
-            viewing=self._viewing,
-            walks=self.walks,
-            zeroing=self.zeroing,
-        )
-        self.zeroing.wire(
-            channels=self.channels,
-            connections=self.connections,
-            life=self._life,
-            loans=self.loans,
-            notify=self._notify,
-            walks=self.walks,
-        )
-        self.loans.wire(
-            channels=self.channels,
-            connections=self.connections,
-            life=self._life,
-            notify=self._notify,
-            viewing=self._viewing,
-            walks=self.walks,
-            zeroing=self.zeroing,
-        )
-        self.connections.wire(
-            channels=self.channels,
-            life=self._life,
-            loans=self.loans,
-            notify=self._notify,
-            walks=self.walks,
-            zeroing=self.zeroing,
-        )
-        self.walks.wire(
-            channels=self.channels,
-            connections=self.connections,
-            life=self._life,
-            loans=self.loans,
-            notify=self._notify,
-            viewing=self._viewing,
-            zeroing=self.zeroing,
-        )
-        self._viewing.wire(
-            channels=self.channels,
-            connections=self.connections,
-            loans=self.loans,
-            notify=self._notify,
-            walks=self.walks,
-            zeroing=self.zeroing,
-        )
+        """Tell each part the others, to call."""
+        parts = {
+            "channels": self.channels,
+            "connections": self.connections,
+            "life": self._life,
+            "loans": self.loans,
+            "notify": self._notify,
+            "viewing": self._viewing,
+            "walks": self.walks,
+            "zeroing": self.zeroing,
+        }
+        for name in ("channels", "connections", "loans", "viewing", "walks", "zeroing"):
+            parts[name].wire(**{n: p for n, p in parts.items() if n != name})
 
     @property
     def instruments(self) -> Instruments:

@@ -4,7 +4,6 @@ import dataclasses
 import threading
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 from nanoapp_sdk.spec import KindSpec
 
@@ -12,6 +11,7 @@ from nanoapp_core import bench
 from nanoapp_core.bench import BenchError, ProjectRole
 from nanoapp_core.errors import Refused
 from nanoapp_core.instruments import State
+from nanoapp_core.live.parts import Part
 from nanoapp_core.live.limits import (
     _MAX_STEP_DELAY,
     _below_output,
@@ -25,17 +25,8 @@ from nanoapp_core.live.walk import _Agent
 from nanoapp_core.names import plain_text
 from nanoapp_sdk.problem import Problem
 
-if TYPE_CHECKING:
-    from nanoapp_core.live.connections import Connections
-    from nanoapp_core.live.life import Lifecycle
-    from nanoapp_core.live.loans import Loans
-    from nanoapp_core.live.notify import Notifier
-    from nanoapp_core.live.view import Viewing
-    from nanoapp_core.live.walk import Walks
-    from nanoapp_core.live.zero import Zeroing
 
-
-class Channels:
+class Channels(Part):
     """The roles the experiments ask for, the project's bindings of them to instrument channels (the bench file), and their limits; and what the bench knows of each channel's level: the last voltage it set, the channels not known to be at zero, what a run left on, the readings and the 10-second rule's warnings. It owns that state; others read it and ask it to change."""
 
     def __init__(self, lock: threading.RLock, bench_path, seed, warning_seconds):
@@ -63,26 +54,6 @@ class Channels:
         self._kept: dict[tuple[str, str | None], _Kept] = {}
         self._accepted: set[str] = set()
         self._warned: dict[str, float] = {}
-
-    def wire(
-        self,
-        *,
-        connections: "Connections",
-        life: "Lifecycle",
-        loans: "Loans",
-        notify: "Notifier",
-        viewing: "Viewing",
-        walks: "Walks",
-        zeroing: "Zeroing",
-    ) -> None:
-        """The parts this one calls: set once, before `open`."""
-        self._connections = connections
-        self._life = life
-        self._loans = loans
-        self._notify = notify
-        self._viewing = viewing
-        self._walks = walks
-        self._zeroing = zeroing
 
     def read_roles(self) -> None:
         """The roles every installed experiment asks for, in order of first appearance."""

@@ -5,7 +5,6 @@ import threading
 from collections.abc import Mapping
 from pathlib import Path
 from types import MappingProxyType
-from typing import TYPE_CHECKING
 
 from nanoapp_sdk.spec import DriverSpec
 
@@ -13,22 +12,15 @@ from nanoapp_core import bench, plugins, search
 from nanoapp_core.bench import BenchError, Instrument
 from nanoapp_core.errors import Refused
 from nanoapp_core.instruments import Instruments, State, Status
+from nanoapp_core.live.parts import Part
 from nanoapp_core.live.limits import _NAME
 from nanoapp_core.live.walk import _Agent
 from nanoapp_core.plugins import Plugin, PluginEntry, PluginNotFound
 from nanoapp_core.store import Store
 from nanoapp_sdk.problem import Problem
 
-if TYPE_CHECKING:
-    from nanoapp_core.live.channels import Channels
-    from nanoapp_core.live.life import Lifecycle
-    from nanoapp_core.live.loans import Loans
-    from nanoapp_core.live.notify import Notifier
-    from nanoapp_core.live.walk import Walks
-    from nanoapp_core.live.zero import Zeroing
 
-
-class Connections:
+class Connections(Part):
     """The instruments of the PC: the `Instruments` handle, the latest status of each, the search in progress and its findings, the drivers installed and the names being removed, the instruments file of the PC (`instruments.toml`), the plugins that supply their drivers and the problems found reading the bench's files. It owns that state; the instrument threads report into it and the actions on instruments go through it."""
 
     def __init__(
@@ -54,24 +46,6 @@ class Connections:
         self.drivers: tuple[search.DriverInfo, ...] = ()
         self.instruments: Instruments | None = None
         self.removing: dict[str, threading.Event] = {}  # names being removed
-
-    def wire(
-        self,
-        *,
-        channels: "Channels",
-        life: "Lifecycle",
-        loans: "Loans",
-        notify: "Notifier",
-        walks: "Walks",
-        zeroing: "Zeroing",
-    ) -> None:
-        """The parts this one calls: set once, before `open`."""
-        self._channels = channels
-        self._life = life
-        self._loans = loans
-        self._notify = notify
-        self._walks = walks
-        self._zeroing = zeroing
 
     def open(self) -> dict[str, Instrument]:
         """Find the drivers, make the `Instruments` for the shown items of the file and

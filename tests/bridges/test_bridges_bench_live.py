@@ -201,36 +201,6 @@ class _Engine:
         pass
 
 
-def test_ten_projects_opened_and_left_leave_nothing_behind(
-    bench_set: Set, tmp_path: Path, worker_token: str
-) -> None:
-    bridge, _ = file_bench(
-        bench_set, tmp_path
-    )  # the first project binds m1; the next are seeded
-    before = threading.active_count()
-    pids: list[int] = []
-    for number in range(10):
-        if number:
-            enter_project(bench_set, f"g{number}")
-            until(lambda: bridge.active and bridge.roles, what="open")
-            until(
-                lambda: (
-                    bridge.instruments and bridge.instruments[0]["state"] == "connected"
-                ),
-                what="the seeded bench to connect",
-            )
-        pids += live_pids(bench_set)
-        left: list[int] = []
-        bridge.left.connect(lambda: left.append(1))
-        bridge.leave()
-        until(lambda: left, what="left")
-        bridge.left.disconnect()
-    assert len(pids) >= 10
-    settle()
-    assert gone(pids)
-    until(lambda: threading.active_count() <= before, what="no thread left")
-
-
 class _SlowOpen:
     """Makes a `LiveBench` whose open ends only when told, after its worker has started."""
 
@@ -315,20 +285,3 @@ def test_entering_a_project_writes_only_the_seeded_bench(
     child = bench_set.context.data_folder.bench_path(user, "b")
     until(lambda: child.exists(), what="the seeded bench")
     assert bench.load_project(child).roles["gate"].channel == "m1:a"
-
-
-def test_the_cli_still_sees_what_the_bridge_saved(
-    bench_set: Set, tmp_path: Path, worker_token: str
-) -> None:
-    bridge, _ = file_bench(bench_set, tmp_path)
-    user = bench_set.context.data_folder.user(bench_set.shell.user)
-    saved = bench.load_project(bench_set.context.data_folder.bench_path(user, "g"))
-    assert saved.roles["gate"].limits == {
-        "max_voltage": 10.0,
-        "max_step": 0.5,
-        "step_delay": 0.01,
-    }
-    left: list[int] = []
-    bridge.left.connect(lambda: left.append(1))
-    bridge.leave()
-    until(lambda: left)

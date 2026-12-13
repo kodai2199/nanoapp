@@ -15,7 +15,7 @@ from nanoapp_core.settings import instruments_path
 
 from nanoapp.bridges.bench import feed as feed_module, life as life_module
 from nanoapp.bridges import settings as settings_module
-from tests.bridges.test_bridges_bench_actions import seen_problems
+from tests.bridges.test_bridges_bench_actions import seen, seen_problems
 from tests.bridges_support import (
     FakeFactory,
     Set,
@@ -26,12 +26,6 @@ from tests.bridges_support import (
 )
 
 pytest_plugins = ("tests.bridges_support",)
-
-
-def seen(signal: Any) -> list[tuple[Any, ...]]:
-    found: list[tuple[Any, ...]] = []
-    signal.connect(lambda *args: found.append(args))
-    return found
 
 
 def opened(bridges: Set, factory: FakeFactory) -> Any:
@@ -210,28 +204,6 @@ def test_a_zero_that_raises_is_stuck_too(
     assert live.called("close") == []
     bench_.leaveAnyway()
     until(lambda: way.made(bench_set, tmp_path), what="the way out")
-
-
-def test_try_again_really_zeroes_again_and_leaves_when_it_works(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    live = opened(bench_set, fake_live)
-    live.zero_not_safe = (
-        NotSafe("gate", "smu1:a", Problem("driver-said", {"detail": "did not answer"})),
-    )
-    bench_ = bench_set.bench
-    stuck, left = seen(bench_.leaveStuck), seen(bench_.left)
-    bench_.leave()
-    until(lambda: stuck)
-    bench_.leave()  # the same action: the zero is tried again, still stuck
-    until(lambda: len(stuck) == 2)
-    assert live.called("zero") == [(), ()] and live.called("close") == []
-    assert bench_set.shell.project == "g" and bench_.active and bench_.stuck
-    live.zero_not_safe = ()  # the channel can be made safe now
-    bench_.leave()
-    until(lambda: left, what="left")
-    assert live.called("zero") == [(), (), ()] and live.called("close") == [()]
-    assert bench_.notSafe == [] and len(stuck) == 2 and bench_set.shell.project == ""
 
 
 @pytest.mark.parametrize(

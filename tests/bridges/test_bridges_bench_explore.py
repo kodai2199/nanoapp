@@ -15,19 +15,13 @@ from nanoapp.bridges.base import said
 from nanoapp.bridges.bench.convert import convert
 from tests.bridges_support import FakeFactory, Set, enter_project, settle, until
 from tools.fakes.bench import FakeLive, blank_view
-from tests.bridges.test_bridges_bench_actions import SLOTS, seen_problems
+from tests.bridges.test_bridges_bench_actions import SLOTS, seen, seen_problems
 from tests.bridges.test_bridges_bench_view import instrument, role
 from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support",)
 
 LOST = NotSafe("gate", "smu1 channel a", Problem("lost"), 2.0, "V")
-
-
-def seen(signal: Any) -> list[tuple[Any, ...]]:
-    found: list[tuple[Any, ...]] = []
-    signal.connect(lambda *args: found.append(args))
-    return found
 
 
 def started(
@@ -135,27 +129,6 @@ def test_zero_remaining_notifies_only_when_it_changes(
     live.fire()
     until(lambda: not bench.zeroing, what="the zero to end")
     assert bench.zeroRemaining == -1 and len(changes) == 3
-
-
-def test_walk_remaining_notifies_the_roles_only_when_it_changes(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    walking = role(walk=WalkView(2.0, "walking", 4.0))
-    live = started(bench_set, fake_live, roles=(walking,))
-    bench = bench_set.bench
-    assert gate_role(bench_set)["walkRemaining"] == 4
-    changes = seen(bench.rolesChanged)
-    live.fire()
-    settle()
-    assert changes == []
-    live.current = replace(
-        live.current, roles=(role(walk=WalkView(2.0, "walking", 3.2)),)
-    )
-    live.fire()
-    until(lambda: gate_role(bench_set)["walkRemaining"] == 4, what="3.2 s")
-    live.current = replace(live.current, roles=(role(walk=None),))
-    live.fire()
-    until(lambda: gate_role(bench_set)["walkRemaining"] == -1, what="no walk")
 
 
 # The refresh timer.

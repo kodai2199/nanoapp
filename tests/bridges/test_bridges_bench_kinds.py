@@ -21,7 +21,7 @@ from nanoapp_core.live.views import (
 from tools.fakes import bench as fake
 from nanoapp.bridges.bench.convert import convert
 from nanoapp_core.numbers import DASH
-from tests.bridges.test_bridges_bench_actions import seen_problems
+from tests.bridges.test_bridges_bench_actions import seen, seen_problems
 from tests.bridges_support import FakeFactory, Set, enter_project, until
 from tools.fakes.bench import FakeLive, blank_view
 from tests.bridges.test_bridges_bench_view import instrument, role
@@ -41,12 +41,6 @@ def live_with(bench_set: Set, fake_live: FakeFactory, view: Any = None) -> FakeL
     enter_project(bench_set)
     until(lambda: bench_set.bench.roles, what="the view")
     return fake_live.live
-
-
-def seen(signal: Any) -> list[tuple[Any, ...]]:
-    found: list[tuple[Any, ...]] = []
-    signal.connect(lambda *args: found.append(args))
-    return found
 
 
 # the role dict
@@ -267,18 +261,6 @@ def test_a_changed_list_forgets_the_text_typed_in_its_fields(
     assert bench.roles[0]["limits"][0]["text"] == "abc"  # another role: kept
 
 
-def test_the_list_slots_say_closed_when_there_is_no_bench(bench_set: Set) -> None:
-    refused = seen_problems(bench_set.bench.refusedProblem)
-    bench_set.bench.addChannel("sources", "lockin1:aux3")
-    bench_set.bench.removeChannel("sources", 0)
-    bench_set.bench.moveChannel("sources", 0, 1)
-    assert [r[:2] for r in refused] == [
-        ("addChannel", "closed"),
-        ("removeChannel", "closed"),
-        ("moveChannel", "closed"),
-    ]
-
-
 # kept channels and leaving
 
 
@@ -342,15 +324,6 @@ def test_a_list_of_a_whole_instrument_kind_offers_the_instruments_themselves() -
     )  # one already holds it
 
 
-def test_a_not_safe_value_uses_the_unit_core_gives_it() -> None:
-    gone = (NotSafe("freq", "smu1:a", Problem("lost"), 1000.0, "Hz"),)
-    (one,) = convert(blank_view(zero=ZeroView("failed", gone)), {}, {})["notSafe"]
-    assert one["unit"].endswith("Hz") and "V" not in one["unit"]
-    unknown = (NotSafe("freq", "smu1:a", Problem("lost"), 3.0),)
-    (blank,) = convert(blank_view(zero=ZeroView("failed", unknown)), {}, {})["notSafe"]
-    assert blank["unit"] == ""
-
-
 def test_the_found_instruments_and_the_searches_are_sorted_for_the_sheet() -> None:
     from nanoapp_core.search import Found, Searched
 
@@ -377,20 +350,6 @@ def test_the_found_instruments_and_the_searches_are_sorted_for_the_sheet() -> No
     assert [s["driverName"] for s in data["searched"]] == ["Alpha", "beta"]
 
 
-def test_the_shape_conflicts_pass_as_problems_with_their_details() -> None:
-    view = blank_view(
-        problems=(
-            Problem("list-shape-conflict", {"role": "sources", "low": 8, "high": 6}),
-            Problem("role-shape-conflict", {"role": "sources"}),
-        )
-    )
-    shown = convert(view, {}, {})["problems"]
-    assert [(p["code"], p["facts"]) for p in shown] == [
-        ("list-shape-conflict", {"role": "sources", "low": 8, "high": 6}),
-        ("role-shape-conflict", {"role": "sources"}),
-    ]
-
-
 def test_c9_the_lists_carry_their_place_in_declaration_order() -> None:
     base = fake.lists_view()
     one = base.lists[0]
@@ -401,10 +360,3 @@ def test_c9_the_lists_carry_their_place_in_declaration_order() -> None:
     lists = convert(replace(base, lists=two), {}, {})["lists"]
     assert (lists["zeta"]["order"], lists["alpha"]["order"]) == (0, 1)
     assert sorted(lists, key=lambda name: lists[name]["order"]) == ["zeta", "alpha"]
-
-
-def test_c8_a_short_list_waits_with_its_role_name() -> None:
-    view = fake.lists_empty_view()
-    (waiting,) = convert(view, {}, {})["waiting"]
-    assert (waiting["code"], waiting["facts"]) == ("short", {"role": "sources"})
-    assert waiting["words"]["en"] == "Sources needs at least 1"

@@ -12,20 +12,13 @@ from nanoapp_core.settings import instruments_path
 
 from nanoapp.bridges.bench import instruments as bench_bridge
 from tests.bridges.test_bridges_bench_driver_states import instrument, role, show, shown
-from tests.bridges.test_bridges_bench_actions import seen_problems
+from tests.bridges.test_bridges_bench_actions import seen, seen_problems
 from tests.bridges_support import FakeFactory, Set, enter_project, settle, until
 from tools.fakes.bench import blank_view
 
 pytest_plugins = ("tests.bridges_support",)
 
 REPO = Path(__file__).resolve().parent.parent.parent
-
-
-def seen(signal: Any) -> list[tuple[Any, ...]]:
-    """What `signal` emits from now on."""
-    found: list[tuple[Any, ...]] = []
-    signal.connect(lambda *args: found.append(args))
-    return found
 
 
 def gated(factory: FakeFactory, *, open: bool = False, close: bool = False):

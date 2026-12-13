@@ -881,13 +881,13 @@ def _refusal(blockers, problems) -> Problem:
         if any(b.code == "not-safe" for b in blockers)
         else "held-refused"
     )
-    return Problem(
-        code,
-        {
-            "blockers": [b.to_json() for b in blockers],
-            "problems": {name: p.to_json() for name, p in problems.items()},
-        },
-    )
+    facts = {
+        "blockers": [b.to_json() for b in blockers],
+        "problems": {name: p.to_json() for name, p in problems.items()},
+    }
+    if code == "held-not-safe":  # the sentence names who may still be live
+        facts["names"] = [b.facts["role"] for b in blockers if b.code == "not-safe"]
+    return Problem(code, facts)
 
 
 def _closed() -> RunRefused:

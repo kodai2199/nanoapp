@@ -200,8 +200,9 @@ def test_whatever_leaves_start_the_queue_is_not_starting_and_holds_refused(error
     view = q.view()
     assert q.starting is False and not view.on
     assert [e.id for e in view.entries][0] == first.id and len(view.entries) == 2
-    assert view.held[0] == "refused"
-    assert type(error).__name__ in view.held[1][1][""][1][0]
+    assert view.held.code == "held-refused"
+    unexpected = view.held.facts["problems"][""]
+    assert type(error).__name__ in unexpected["facts"]["detail"]
     assert view.position is None
     c.raises = None
     q.proceed()
@@ -307,7 +308,7 @@ def test_a_run_call_while_a_start_that_fails_before_the_loan_is_in_flight_is_not
     release.set()
     thread.join(WAIT)
     until(lambda: queue.view().held is not None, "the queue to hold, not to hang on")
-    assert not queue.view().on and queue.view().held[0] == "failed"
+    assert not queue.view().on and queue.view().held.code == "held-failed"
     assert len(queue.view().entries) == 1
 
 
@@ -319,7 +320,7 @@ def test_a_bench_lent_to_someone_else_holds_the_queue_refused(control):
         queue.add(tagged())
         queue.run()
         view = queue.view()
-        assert not view.on and view.held[0] == "refused"
+        assert not view.on and view.held.code == "held-refused"
         assert len(view.entries) == 1
     finally:
         foreign.give_back(None)
@@ -392,7 +393,7 @@ def start_in_thread(b, request, out):
         try:
             out.append(("ok", b.rc.start(request)))
         except BaseException as error:  # noqa: BLE001
-            out.append(Problem("error", {"detail": error}))
+            out.append(("error", error))
 
     thread = threading.Thread(target=go)
     thread.start()
@@ -482,7 +483,7 @@ def test_abandon_calls_the_ending_listeners_and_a_queue_on_holds_not_safe(
     assert told[0].safe is False and told[0].state is RunState.FAILED
     assert told[0].not_safe
     view = queue.view()
-    assert view.held is not None and view.held[0] == "not-safe" and not view.on
+    assert view.held is not None and view.held.code == "held-not-safe" and not view.on
     assert len(view.entries) == 1
     release.set()
     b.rc.close(WAIT)

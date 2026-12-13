@@ -8,12 +8,13 @@ from pathlib import Path
 from typing import Any
 
 from nanoapp_core import tidy
+from nanoapp_core.problems import Problem
 from nanoapp_core.names import folder_name
 
 from nanoapp.bridges._text import analysis_name
 from nanoapp.bridges.base import one_line
 from nanoapp.bridges.context import AnyFolder, AppContext
-from nanoapp.bridges.runs.common import _CODES, _is_active, _nothing
+from nanoapp.bridges.runs.common import _is_active, _nothing
 from nanoapp.bridges.runs.opened import OpenedRun
 from nanoapp.bridges.runs.rowlist import RunList
 from nanoapp.bridges.runs.writes import Writes
@@ -21,12 +22,30 @@ from nanoapp.bridges.runs.writing import _trash_all
 from nanoapp.bridges.shell import Shell
 
 
+def _problem_of(action: str, error: tidy.Refused) -> Problem:
+    """What a refusal of the core's change (`tidy.Refused.code`) says in the catalog."""
+    code = error.code
+    if code == "not-a-run":
+        return Problem("not-found", {"what": "thing"})
+    if code == "unreadable":
+        return Problem("unreadable", {"reason": one_line(error)})
+    if code == "invalid-name":
+        if action == "edit":
+            return Problem("bad-details")
+        return Problem("invalid-value", {"value": one_line(error)})
+    if code == "name-taken":
+        return Problem("exists", {"name": error.path.name if error.path else ""})
+    if code == "os":
+        return Problem("os-error", {"reason": one_line(error)})
+    return Problem(code)  # in-run, project-open, not-a-project, same-project
+
+
 @dataclass(frozen=True)
 class Desk:
     """What tidying asks of the bridge it serves."""
 
     run_folder: Callable[[str], Path | None]  # the run a text names, or None
-    refuse: Callable[[str, str, str], None]  # action, code, detail
+    refuse: Callable[[str, Problem], None]  # action, what it refused
     done: Callable[[str, str], None]  # action, detail
     follow_rows: Callable[
         ..., None
@@ -75,7 +94,7 @@ class Tidy:
         self._active = lambda: ()
 
     def _refuse(self, action: str, error: tidy.Refused) -> None:
-        self._desk.refuse(action, _CODES.get(error.code, error.code), one_line(error))
+        self._desk.refuse(action, _problem_of(action, error))
 
     def _follow(self, moves: Mapping[Path, Path], **fields: str) -> None:
         """`follow_rows`, the list read again: a list job already in flight must not bring
@@ -89,7 +108,7 @@ class Tidy:
         written (an export, notes): `busy`."""
         path = self._desk.run_folder(folder)
         if path is None:
-            self._desk.refuse("edit", "not-found", folder)
+            self._desk.refuse("edit", Problem("not-found", {"what": "thing"}))
             return
         if self._writes.refuse_busy("edit", [path]):
             return
@@ -121,10 +140,10 @@ class Tidy:
         "<count>\\t<project>")`."""
         user = self._shell.current_user()
         if user is None:
-            self._desk.refuse("move", "not-found", project)
+            self._desk.refuse("move", Problem("not-found", {"what": "thing"}))
             return
         if project not in self._context.data_folder.projects(user):
-            self._desk.refuse("move", "not-a-project", project)
+            self._desk.refuse("move", Problem("not-a-project"))
             return
         paths = self._movable(folders)
         if paths is None:
@@ -135,27 +154,27 @@ class Tidy:
         """Make the project `name` and move the runs into it."""
         user = self._shell.current_user()
         if user is None:
-            self._desk.refuse("move", "not-found", name)
+            self._desk.refuse("move", Problem("not-found", {"what": "thing"}))
             return
         name = name.strip()
         if not name:
-            self._desk.refuse("move", "empty-name", "")
+            self._desk.refuse("move", Problem("empty-name"))
             return
         if "/" in name or "\\" in name:
-            self._desk.refuse("move", "separator", name)
+            self._desk.refuse("move", Problem("separator"))
             return
         data_folder = self._context.data_folder
         wanted = folder_name(name).casefold()
         if any(one.casefold() == wanted for one in data_folder.projects(user)):
-            self._desk.refuse("move", "exists", name)
+            self._desk.refuse("move", Problem("exists", {"name": name}))
             return
         paths = self._movable(folders)
         if paths is None:
             return  # refused before the project is made, none left empty
         try:
             target = data_folder.project_folder(user, name)
-        except ValueError as error:
-            self._desk.refuse("move", "invalid", one_line(error))
+        except ValueError:
+            self._desk.refuse("move", Problem("invalid-value", {"value": name}))
             return
         self._move(paths, target)  # a failure now leaves the new project
 
@@ -166,16 +185,16 @@ class Tidy:
         for text in dict.fromkeys(str(one) for one in folders):
             path = self._desk.run_folder(text)
             if path is None:
-                self._desk.refuse("move", "not-found", text)
+                self._desk.refuse("move", Problem("not-found", {"what": "thing"}))
                 return None
             paths.append(path)
         if not paths:
-            self._desk.refuse("move", "invalid", "no run")
+            self._desk.refuse("move", Problem("not-found", {"what": "thing"}))
             return None
         active = self._active()
         for path in paths:
             if _is_active(path, active) or isinstance(active, AnyFolder):
-                self._desk.refuse("move", "in-run", str(path))
+                self._desk.refuse("move", Problem("in-run"))
                 return None
         if self._writes.refuse_busy("move", paths):
             return None
@@ -208,16 +227,16 @@ class Tidy:
         for text in dict.fromkeys(str(one) for one in folders):
             path = self._desk.run_folder(text)
             if path is None:
-                self._desk.refuse("trash", "not-found", text)
+                self._desk.refuse("trash", Problem("not-found", {"what": "thing"}))
                 return
             paths.append(path)
         if not paths:
-            self._desk.refuse("trash", "not-found", "")
+            self._desk.refuse("trash", Problem("not-found", {"what": "thing"}))
             return
         active = self._active()
         for path in paths:
             if _is_active(path, active):
-                self._desk.refuse("trash", "in-run", str(path))
+                self._desk.refuse("trash", Problem("in-run"))
                 return
         if self._writes.refuse_busy("trash", paths):
             return
@@ -242,8 +261,7 @@ class Tidy:
             self._desk.reload()
         failed = [why for _, moved, why in tried if not moved]
         if failed:
-            detail = f"{len(gone)}\t{failed[0]}" if gone else failed[0]
-            self._desk.refuse("trash", "no-trash", detail)
+            self._desk.refuse("trash", Problem("no-trash", {"reason": failed[0]}))
             return
         self._desk.done("trash", str(len(gone)))
 

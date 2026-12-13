@@ -155,9 +155,10 @@ def refusal(
     return "internal", one_line(error)
 
 
-def refuse(code: str, detail: str = "") -> NoReturn:
-    """Say, from inside an action, that it did not work: ``refused(action, code, detail)``."""
-    raise Refused(Problem(code, {"detail": detail}))
+def refuse(code: str, **facts: Any) -> NoReturn:
+    """Say, from inside an action, that it did not work: `refusedProblem(action, said)` (the
+    catalog says `code` with the named `facts`)."""
+    raise Refused(Problem(code, facts))
 
 
 def action(

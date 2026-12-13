@@ -18,12 +18,25 @@ from nanoapp.bridges.users import show_folder
 # `tidy.Refused` codes as the codes of `failed`; any other is ``invalid``.
 _REFUSED = {
     "not-a-project": "not-found",
-    "invalid-name": "invalid",
+    "invalid-name": "invalid-value",
     "name-taken": "exists",
     "project-open": "project-open",
-    "in-run": "in-run",
+    "in-run": "project-in-run",
     "os": "os-error",
 }
+
+
+def _facts(code: str, path: str, name: str, said: str) -> dict[str, str]:
+    """What the catalog says of a refusal of `tidy`, by its code in `_REFUSED`."""
+    if code == "not-found":
+        return {"what": "folder", "name": path}
+    if code == "invalid-value":
+        return {"value": name}
+    if code == "exists":
+        return {"name": name}
+    if code == "os-error":
+        return {"reason": said}
+    return {}
 
 
 def _match(parent: Path, part: str) -> str | None:
@@ -46,6 +59,7 @@ class Projects(Bridge):
     selects with `Shell.lastProject` and `Shell.startState`.
     """
 
+    tells_problems = True
     projects = state("QVariantList", [])
     renamed = Signal(str, str)  # old path, new path
     done = Signal(str, str)  # action ("rename"), detail ("old\tnew")
@@ -108,12 +122,12 @@ class Projects(Bridge):
         """Show the folder of project ``path`` of the user in the file manager."""
         folder = self._folder(path)
         if folder is None:
-            refuse("not-found", path)
+            refuse("not-found", what="folder", name=path)
         shown = show_folder(folder, self._context.data_folder.path)
         if shown is None:
-            refuse("not-found", path)
+            refuse("not-found", what="folder", name=path)
         if not shown:
-            refuse("os-error", str(folder))
+            refuse("cannot-open", path=str(folder))
         return True
 
     @action("create", str, result=str, nothing="")
@@ -125,14 +139,16 @@ class Projects(Bridge):
         """
         user = self._shell.current_user()
         if user is None or not user.folder.is_dir():
-            refuse("not-found", "" if user is None else user.folder.name)
+            if user is None:
+                refuse("not-found", what="thing")
+            refuse("not-found", what="folder", name=user.folder.name)
         name = name.strip()
         if not name:
             refuse("empty-name")
         if "/" in name or "\\" in name:  # one folder name, never renamed
-            refuse("separator", name)
+            refuse("separator")
         if not any(char.isalnum() for char in name):
-            refuse("invalid", name)
+            refuse("invalid-value", value=name)
         return self._make(user, name, [folder_name(name)])
 
     def _make(self, user: User, shown: str, parts: list[str]) -> str:
@@ -145,11 +161,11 @@ class Projects(Bridge):
             resolved.append(part if found is None else found)
             folder = None if found is None or folder is None else folder / found
         if folder is not None:
-            refuse("exists", shown)
+            refuse("exists", name=shown)
         try:
             made = self._context.data_folder.project_folder(user, "/".join(resolved))
         except ValueError:
-            refuse("invalid", shown)
+            refuse("invalid-value", value=shown)
         self.refresh()
         return made.relative_to(user.folder).as_posix()
 
@@ -165,20 +181,20 @@ class Projects(Bridge):
         user = self._shell.current_user()
         folder = self._folder(path)
         if user is None or folder is None:
-            refuse("not-found", path)
+            refuse("not-found", what="folder", name=path)
         name = newName.strip()
         if not name:
             refuse("empty-name")
         if "/" in name or "\\" in name:
-            refuse("separator", name)
+            refuse("separator")
         if not any(char.isalnum() for char in name):
-            refuse("invalid", name)
+            refuse("invalid-value", value=name)
         chosen = self._shell.project
         if chosen == path or chosen.startswith(f"{path}/"):
-            refuse("project-open", path)
+            refuse("project-open")
         active = self._context.active_runs()
         if isinstance(active, AnyFolder):
-            refuse("in-run", path)
+            refuse("project-in-run")
         try:
             adopted, target = tidy.rename_project(
                 self._context.data_folder,
@@ -190,7 +206,7 @@ class Projects(Bridge):
             )
         except tidy.Refused as refused:
             code = _REFUSED.get(refused.code, "invalid")
-            refuse(code, str(refused) if code == "os-error" else name)
+            refuse(code, **_facts(code, path, name, str(refused)))
         new = target.relative_to(user.folder).as_posix()
         if new == path:  # names, not Paths: those are blind to case on Windows
             return path
@@ -205,7 +221,7 @@ class Projects(Bridge):
         """The runs in a project and below it; 0 and ``not-found`` when there is no such project."""
         folder = self._folder(path)
         if folder is None:
-            refuse("not-found", path)
+            refuse("not-found", what="folder", name=path)
         return self._context.data_folder.stats(folder).count
 
     @action("remove", str, int, result=bool, nothing=False)
@@ -213,10 +229,10 @@ class Projects(Bridge):
         """Move a project and the projects below it to the trash, if it holds ``expectedRuns`` runs."""
         folder = self._folder(path)
         if folder is None:
-            refuse("not-found", path)
+            refuse("not-found", what="folder", name=path)
         present = self._context.data_folder.stats(folder).count
         if present != expectedRuns:
-            refuse("count-changed", str(present))
+            refuse("count-changed", count=present)
         chosen = self._shell.project
         if (chosen == path or chosen.startswith(f"{path}/")) and self._shell.gated(
             lambda: self.remove(path, expectedRuns)
@@ -224,7 +240,7 @@ class Projects(Bridge):
             return True  # the open bench closes first
         moved, why = trash.move_to_trash(folder)
         if not moved:
-            refuse("no-trash", why)
+            refuse("no-trash", reason=why)
         if chosen == path or chosen.startswith(f"{path}/"):
             self._shell.leaveProject()
         self.refresh()

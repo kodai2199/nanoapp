@@ -244,6 +244,7 @@ build-timeout = "Building the plugin’s environment took too long and was stopp
 "build-timeout+some" = "Building the plugin’s environment took too long and was stopped. uv says: “{detail:tool}”"
 build-failed = "The plugin’s environment could not be built."
 "build-failed+some" = "The plugin’s environment could not be built. uv says: “{detail:tool}”"
+cancelled = "Preparing was stopped."
 other = "The plugin “{plugin}” could not be prepared. {detail}"
 
 [environment.it]
@@ -254,6 +255,7 @@ build-timeout = "La costruzione dell’ambiente del plugin è durata troppo ed �
 "build-timeout+some" = "La costruzione dell’ambiente del plugin è durata troppo ed è stata interrotta. uv riporta: “{detail:tool}”"
 build-failed = "Non si è potuto costruire l’ambiente del plugin."
 "build-failed+some" = "Non si è potuto costruire l’ambiente del plugin. uv riporta: “{detail:tool}”"
+cancelled = "Preparazione interrotta."
 other = "Il plugin “{plugin}” non si è potuto preparare. {detail}"
 
 [environment.short_en]
@@ -280,10 +282,12 @@ by = "what"
 [exists.en]
 none = "“{name}” already exists here. Choose another name."
 instrument = "There is already an instrument called “{name}”. Choose another name."
+plugin = "That plugin is in the list already."
 
 [exists.it]
 none = "“{name}” esiste già qui. Scegliere un altro nome."
 instrument = "Esiste già uno strumento chiamato “{name}”. Scegliere un altro nome."
+plugin = "Quel plugin è già nell’elenco."
 
 [exited-early]
 by = "tail"
@@ -642,8 +646,17 @@ short_en = "Not declared for {system:system}"
 short_it = "Non dichiarato per {system:system}"
 
 [not-found]
-en = "“{name}” is not there any more."
-it = "“{name}” non c’è più."
+by = "what"
+[not-found.en]
+none = "“{name}” is not there any more."
+folder = "“{name}” is not there any more. It was moved or removed outside NanoApp. The list is up to date now."
+thing = "That is not there any more. It was moved or removed outside NanoApp. The list is up to date now."
+plugin = "That plugin is not in the list any more. Look for it again."
+[not-found.it]
+none = "“{name}” non c’è più."
+folder = "“{name}” non c’è più. È stato spostato o rimosso fuori da NanoApp. Ora l’elenco è aggiornato."
+thing = "Questo elemento non c’è più. È stato spostato o rimosso fuori da NanoApp. Ora l’elenco è aggiornato."
+plugin = "Quel plugin non è più nell’elenco. Cercarlo di nuovo."
 
 [not-generated]
 en = "{ref} is not in the generated part of its manifest. Run “python -m nanoapp_sdk sync” in {folder}."
@@ -996,8 +1009,15 @@ en = "Not a valid series"
 it = "Serie non valida"
 
 [unreadable]
-en = "The record cannot be read: {reason}"
-it = "Il registro non si può leggere: {reason}"
+by = "reason"
+
+[unreadable.en]
+none = "The record cannot be read."
+some = "The record cannot be read: {reason}"
+
+[unreadable.it]
+none = "Il registro non si può leggere."
+some = "Il registro non si può leggere: {reason}"
 
 [worker-exited]
 by = "noun,last"
@@ -1065,15 +1085,8 @@ it = "Le uscite stanno andando a zero. Riprovare tra un momento."
 # What the window itself refuses or fails at (a bridge's problems), words as the screens had them.
 
 [internal]
-by = "detail"
-
-[internal.en]
-none = "Something went wrong. Nothing was changed."
-some = "Something went wrong: {detail}"
-
-[internal.it]
-none = "Si è verificato un errore. Non è stato modificato nulla."
-some = "Si è verificato un errore: {detail}"
+en = "Something went wrong inside NanoApp."
+it = "Qualcosa è andato storto dentro NanoApp."
 
 [not-writable]
 en = "NanoApp may not write there ({reason}). Choose another folder, or change the folder’s permissions."
@@ -1354,3 +1367,142 @@ some = "{channels:channels} non è sul banco"
 [not-a-file]
 en = "Something went wrong inside NanoApp"
 it = "Qualcosa è andato storto dentro NanoApp"
+
+# the settings, plugins, projects, runs, analyses and compare screens.
+
+[no-trash]
+en = "This system has no trash to move it to ({reason}), so nothing was removed. NanoApp never deletes outright."
+it = "Questo sistema non ha un cestino dove spostarlo ({reason}), quindi non è stato rimosso nulla. NanoApp non elimina mai in modo definitivo."
+
+[separator]
+en = "A name cannot contain a slash or a backslash."
+it = "Un nome non può contenere una barra o una barra rovesciata."
+
+[same-project]
+en = "The run is already in that project."
+it = "La misura è già in quel progetto."
+
+[not-a-project]
+en = "That project is not there any more."
+it = "Quel progetto non esiste più."
+
+[not-here]
+en = "This project does not offer the experiment of that run."
+it = "Questo progetto non offre l’esperimento di quella misura."
+
+[bad-details]
+en = "Name and Sample are one line of at most 80 characters."
+it = "Nome e Campione sono una sola riga di al massimo 80 caratteri."
+
+[cannot-open]
+en = "“{path}” could not be opened. Check that it is still there."
+it = "“{path}” non si è potuto aprire. Controllare che ci sia ancora."
+
+[being-written]
+en = "The file is still being written."
+it = "Il file è ancora in scrittura."
+
+[no-inputs]
+en = "A run it read is gone."
+it = "Una misura che aveva letto non c’è più."
+
+[fewer-than-two]
+en = "At least two runs are needed."
+it = "Servono almeno due misure."
+
+[nothing-compared]
+en = "No runs are compared yet."
+it = "Nessuna misura è ancora a confronto."
+
+[nothing-shared]
+en = "These runs have no plot in common."
+it = "Queste misure non hanno nessun grafico in comune."
+
+[no-manifest]
+en = "That folder holds no NanoApp plugin: its pyproject.toml has no [tool.nanoapp] table."
+it = "Quella cartella non contiene un plugin di NanoApp: il suo pyproject.toml non ha la tabella [tool.nanoapp]."
+
+[bad-manifest]
+by = "detail"
+[bad-manifest.en]
+none = "The plugin’s manifest cannot be read."
+some = "The plugin’s manifest cannot be read. The manifest reader says: “{detail:tool}”"
+[bad-manifest.it]
+none = "Il manifesto del plugin non si può leggere."
+some = "Il manifesto del plugin non si può leggere. Il lettore del manifesto riporta: “{detail:tool}”"
+
+[git-missing]
+en = "Git is not installed. Install it (the Doctor page says how), then try again."
+it = "Git non è installato. Installarlo (la pagina Diagnostica spiega come), poi riprovare."
+
+[git-failed]
+en = "Git could not do it: {detail}"
+it = "Git non ci è riuscito: {detail}"
+
+[not-git]
+en = "This plugin did not come from Git, so it has nothing to update."
+it = "Questo plugin non viene da Git, quindi non c’è nulla da aggiornare."
+
+[not-folder]
+en = "This plugin was not added from a folder, so it cannot be forgotten."
+it = "Questo plugin non è stato aggiunto da una cartella, quindi non si può dimenticare."
+
+[trash-failed]
+en = "Its folder could not be moved to the trash, so it stays: {detail}"
+it = "Non si è potuta spostare la sua cartella nel cestino, quindi resta: {detail}"
+
+[shipped]
+en = "A plugin that comes with NanoApp cannot be removed. Hide it instead."
+it = "Un plugin incluso in NanoApp non si può rimuovere. Nasconderlo."
+
+[in-use]
+en = "A run or the queue is using this plugin. Try again when it ends."
+it = "Una misura o la coda sta usando questo plugin. Riprovare quando finisce."
+
+[plugins-busy]
+en = "Something else is still being done. Try again when it ends."
+it = "Si sta ancora facendo altro. Riprovare quando finisce."
+
+[checks-running]
+en = "The checks are still running. Try again when they end."
+it = "I controlli sono ancora in corso. Riprovare quando finiscono."
+
+[zip-install]
+en = "This copy of NanoApp runs from where you unpacked it, so it makes no icons. Start it from there."
+it = "Questa copia di NanoApp parte da dove è stata estratta, quindi non crea icone. Avviarla da lì."
+
+[no-update]
+en = "There is no new version to update to."
+it = "Non c’è una nuova versione a cui aggiornare."
+
+[not-self]
+en = "NanoApp cannot update itself here. Use the command or the page shown."
+it = "NanoApp qui non può aggiornarsi da solo. Usare il comando o la pagina indicati."
+
+[not-prepared]
+en = "No update was ready to start. Try Update again."
+it = "Nessun aggiornamento era pronto a partire. Riprovare ad aggiornare."
+
+[update-busy]
+en = "A run or the queue is going. Update when it ends."
+it = "Una misura o la coda è in corso. Aggiornare quando finisce."
+
+[no-previous]
+en = "NanoApp could not get what it needs to update safely: {detail}"
+it = "NanoApp non ha potuto ottenere ciò che serve per aggiornarsi in sicurezza: {detail}"
+
+[no-constraints]
+en = "NanoApp could not get what it needs to update safely: {detail}"
+it = "NanoApp non ha potuto ottenere ciò che serve per aggiornarsi in sicurezza: {detail}"
+
+[form-wrong]
+en = "A field of the form is not right."
+it = "Un campo del modulo non è corretto."
+
+[analysis-running]
+en = "An analysis is running: wait for it to end."
+it = "Un’analisi è in corso: attendere che finisca."
+
+[stopped]
+en = "The analysis was stopped before it began."
+it = "L’analisi è stata fermata prima di iniziare."

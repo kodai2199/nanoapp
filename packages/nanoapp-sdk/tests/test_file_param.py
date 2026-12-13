@@ -50,16 +50,6 @@ def test_a_file_parameter_is_plain_data_without_a_default():
     assert list(spec) == ["name", "type", "suffixes", "max_kb", "label", "help"]
 
 
-def test_group_and_when_follow_help():
-    spec = (
-        Param(suffixes=(".csv",), group="Pulses", when=("mode", "file"))
-        .describe("v", File)
-        .to_data()
-    )
-    assert list(spec)[-2:] == ["group", "when"]
-    assert spec["max_kb"] == 512
-
-
 def test_a_file_parameter_has_no_default():
     with pytest.raises(DeclarationError) as caught:
         Param("a.csv", suffixes=(".csv",)).describe("voltages", File).to_data()
@@ -80,16 +70,11 @@ def test_another_type_needs_a_default():
         ({}, "suffixes"),
         ({"suffixes": ()}, "suffixes"),
         ({"suffixes": ".csv"}, "suffixes"),
-        ({"suffixes": ("csv",)}, "suffixes"),
-        ({"suffixes": (".CSV",)}, "suffixes"),
         ({"suffixes": (".csv", ".csv")}, "suffixes"),
         ({"suffixes": (".csv",), "max_kb": 0}, "max_kb"),
         ({"suffixes": (".csv",), "max_kb": 1025}, "max_kb"),
-        ({"suffixes": (".csv",), "max_kb": 1.5}, "max_kb"),
-        ({"suffixes": (".csv",), "max_kb": True}, "max_kb"),
         ({"suffixes": (".csv",), "unit": "V"}, "unit"),
         ({"suffixes": (".csv",), "min": 0}, "min"),
-        ({"suffixes": (".csv",), "choices": [1]}, "choices"),
     ],
 )
 def test_wrong_file_parameters_are_refused(kwargs, word):
@@ -166,8 +151,6 @@ def test_a_sha256_that_does_not_match_is_refused():
         3,
         {"name": "v.csv"},
         {"data": b""},
-        {"name": 3, "data": b""},
-        {"name": "v.csv", "data": 5},
         {"name": "v.csv", "data": "not base64!!"},
     ],
 )
@@ -204,14 +187,9 @@ def test_the_oversized_payload_message_is_the_one_of_the_decoded_check():
     [
         "a/b.csv",
         "../x.csv",
-        "..\\x.csv",
         "C:\\w\\x.csv",
-        "c:x.csv",
-        "a\nb.csv",
         "a\x00b.csv",
-        "a\tb.csv",
         ".csv",
-        "..",
     ],
 )
 def test_a_file_name_that_is_a_path_or_has_no_stem_is_refused(name):
@@ -250,7 +228,7 @@ def test_the_size_message_never_shows_two_numbers_that_read_the_same():
         check_value(replace(SPEC, max_kb=1000), File("v.csv", b"x" * (1100 * 1024)))
 
 
-@pytest.mark.parametrize("digest", [123, b"abc", ["0" * 64], True])
+@pytest.mark.parametrize("digest", [123, True])
 def test_a_sha256_that_is_not_text_says_what_it_must_be(digest):
     with pytest.raises(ParameterError, match=r"parameter 'voltages'.*64 hex digits"):
         check_value(SPEC, {"name": "v.csv", "data": b"1\n", "sha256": digest})

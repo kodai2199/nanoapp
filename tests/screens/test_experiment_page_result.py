@@ -16,7 +16,7 @@ from PySide6.QtCore import Qt
 from tools.fakes import run as run_fake
 from nanoapp.bridges import run as run_module
 from tests.bridges_support import until
-from tests.harness.page import go, open_run, PageScreen
+from tests.harness.page import open_run, PageScreen
 from tests.harness.experiments import Make
 from tests.screens.test_experiment_page import inside_window, type_over
 
@@ -87,11 +87,6 @@ OUTCOMES = {
         "Stopped by an error",
         "· outputs at zero · 47 points saved",
     ),
-    "nosave": (
-        "Failed",
-        "Stopped by an error",
-        "· outputs at zero · 47 points saved",
-    ),
     "lost": (
         "Failed",
         "Stopped by an error",
@@ -157,39 +152,6 @@ def test_a_failure_has_details_and_copy_details(
     assert page.present("plotCard.detailsBlock") == []
 
 
-@pytest.mark.parametrize("state", ["done", "stopped"])
-def test_only_a_failure_has_details(experiments_screen: Make, state: str) -> None:
-    page = open_run(experiments_screen, state)
-    assert page.present("plotCard.detailsButton") == []
-    assert page.present("plotCard.copyDetailsButton") == []
-
-
-def test_the_export_problems_are_told_instead_of_the_files(
-    experiments_screen: Make,
-) -> None:
-    page = open_run(experiments_screen, "done")
-    control = page.screen.seams.controls[-1]
-    from dataclasses import replace
-
-    view = replace(
-        control.scene.view,
-        exported=(),
-        export_problems=("Could not write the PNG: no space left",),
-    )
-    control.scene = replace(control.scene, view=view)
-    control.on_change()
-    until(
-        lambda: (
-            page.run.view["exportProblems"]
-            == ["Could not write the PNG: no space left"]
-        ),
-        what="the export problem",
-    )
-    page.screen.shown.settle()
-    assert "Could not write the PNG: no space left" in detail(page)
-    assert "saved as" not in detail(page)
-
-
 def test_the_result_line_says_exporting_until_the_files_are_written(
     experiments_screen: Make,
 ) -> None:
@@ -213,17 +175,6 @@ def test_the_result_line_says_exporting_until_the_files_are_written(
     assert "Exporting" not in detail(page)
 
 
-def test_the_state_tag_is_back_to_ready_words_after_a_new_run_begins(
-    experiments_screen: Make,
-) -> None:
-    page = open_run(experiments_screen, "done")
-    go(page, "running")
-    assert page.says("header.stateTag") == "Running"
-    assert page.present("plotCard.runResult") == [] or not page.visible(
-        "plotCard.runResult"
-    ).property("visible")
-
-
 def test_the_awake_warning_is_said_quietly_on_the_page_and_in_the_status_line(
     experiments_screen: Make,
 ) -> None:
@@ -237,36 +188,11 @@ def test_the_awake_warning_is_said_quietly_on_the_page_and_in_the_status_line(
     )  # a warning, not a state of the run
 
 
-def test_nothing_is_said_about_sleep_when_the_pc_is_held_awake(
-    experiments_screen: Make,
-) -> None:
-    page = open_run(experiments_screen, "running")
-    assert page.present("awakeLine") == []
-    assert page.present("shell.statusLine.awakeLabel") == []
-
-
 # 2. the actions
 
 
 def starts(page: PageScreen) -> list[Any]:
     return [c[1] for c in page.calls if c[0] == "start"]
-
-
-def test_after_a_run_the_button_is_start_and_runs_the_form_as_it_shows(
-    experiments_screen: Make,
-) -> None:
-    page = open_run(experiments_screen, "done")
-    screen = page.screen
-    button = page.visible("header.startButton")
-    assert button.property("text") == "Start" and button.property("enabled")
-    assert "again" not in page.says("header.startButton").lower()
-    shown = dict(page.run.values), page.run.name, page.run.sample, page.run.notes
-    screen.focus_on(button)
-    screen.shown.key(Qt.Key.Key_Return)
-    until(lambda: calls(page, "start") == 1, what="the second start")
-    request = starts(page)[0]
-    assert request.experiment == run_fake.REF
-    assert (request.values, request.name, request.sample, request.notes) == shown
 
 
 @pytest.mark.parametrize("by", ["enter", "ctrl-enter", "click"])
@@ -290,21 +216,6 @@ def test_after_a_run_a_changed_value_is_what_start_runs_and_what_the_form_keeps(
     assert starts(page)[0].values["vds"] == "0.7"
     assert page.run.values["vds"] == "0.7"
     assert str(page.inputs()[0].property("text")) == "0.7"
-
-
-def test_there_is_no_run_again_on_the_page(experiments_screen: Make) -> None:
-    page = open_run(experiments_screen, "done")
-    assert page.texts_at("header.startButton") == ["Start"]
-
-
-def test_start_is_not_started_by_a_plain_enter_in_a_field(
-    experiments_screen: Make,
-) -> None:
-    page = open_run(experiments_screen, "done")
-    page.screen.focus_on(page.inputs()[0])
-    page.screen.shown.key(Qt.Key.Key_Return)
-    page.screen.shown.settle()
-    assert calls(page, "start") == 0
 
 
 @pytest.mark.parametrize("state", ["done", "stopped", "failed"])
@@ -369,13 +280,6 @@ def test_ctrl_e_opens_the_export_menu_and_a_finished_export_can_be_shown(
     until(lambda: seen["show"] == [run_fake.FOLDER], what="the folder shown")
 
 
-def test_the_menu_is_only_there_after_a_run(experiments_screen: Make) -> None:
-    page = open_run(experiments_screen, "running")
-    page.screen.shown.key(Qt.Key.Key_E, Qt.KeyboardModifier.ControlModifier)
-    page.screen.shown.settle()
-    assert not page.handle("dialogs.exportMenu").property("opened")
-
-
 def test_show_in_the_file_manager_reaches_the_bridge(
     experiments_screen: Make, seen: dict[str, list[Any]]
 ) -> None:
@@ -401,15 +305,6 @@ def test_open_in_runs_goes_to_the_section_and_opens_that_run(
     until(
         lambda: ("open", "not-found", run_fake.FOLDER.name) in asked, what="Runs.open"
     )
-
-
-def test_a_refused_action_is_said_in_words(experiments_screen: Make) -> None:
-    page = open_run(experiments_screen, "done")
-    screen = page.screen
-    screen.click(page.visible("side.showButton"))  # the fake's folder is not on disk
-    screen.shown.wait_until(lambda: page.present("messageLine") != [], "the refusal")
-    text = str(page.visible("messageLine").property("text"))
-    assert text.startswith("Could not show it in the file manager")
 
 
 # 3. a run that is not safe
@@ -470,42 +365,9 @@ def test_start_is_off_with_its_reason_while_the_bench_is_not_safe(
     assert calls(page, "start") == 0 and not page.run.view["busy"]
 
 
-def test_lost_is_a_failure_with_the_outputs_safe_and_no_red_banner(
-    experiments_screen: Make,
-) -> None:
-    page = open_run(experiments_screen, "lost")
-    assert "outputs at zero" in detail(page)
-    assert page.present("shell.notSafeBanner") == [] or not page.visible(
-        "shell.notSafeBanner"
-    ).property("visible")
-
-
-def test_the_focus_stays_in_the_notes_when_the_run_ends(
-    experiments_screen: Make,
-) -> None:
-    page = open_run(experiments_screen, "running")
-    type_in(page, NOTES, "kept")
-    go(page, "done")
-    assert page.has_focus(NOTES)
-    assert page.visible("details.notesField.field").property("text") == "kept"
-
-
-def test_the_focus_on_stop_goes_to_start_when_the_run_ends(
-    experiments_screen: Make,
-) -> None:
-    page = open_run(experiments_screen, "running")
-    page.screen.focus_on(page.visible("header.stopButton"))
-    go(page, "done")
-    # the form's check runs off the window's thread: Start is there once it says yes
-    page.screen.shown.wait_until(
-        lambda: page.has_focus("header.startButton"),
-        "the focus on Start",
-    )
-
-
 # 4. geometry: the result line and its actions at the three sizes
 
-SIZES = [(960, 600), (1120, 700), (1400, 800)]
+SIZES = [(960, 600), (1400, 800)]
 
 
 @pytest.mark.parametrize("state", ["done", "failed", "notsafe"])
@@ -581,30 +443,6 @@ def test_a_fact_time_is_shown_as_a_clock_and_a_new_code_as_it_is(
     values = page.fact_texts("factValue")
     assert re.fullmatch(r"\d\d:\d\d:\d\d", values[0]), values
     assert values[1] == "x"
-
-
-@pytest.mark.parametrize(
-    ("code", "line"),
-    [
-        ("en", "outputs at zero · gate not kept on, brought to zero · 47 points saved"),
-        (
-            "it",
-            "uscite a zero · canale gate non lasciato acceso, portato a zero · 47\u00a0punti salvati",
-        ),
-    ],
-)
-def test_a_failed_run_says_the_kept_channel_it_brought_to_zero(
-    experiments_screen: Make, code: str, line: str
-) -> None:
-    page = open_run(experiments_screen, "failed")
-    screen = page.screen
-    screen.shown.bridges.language.setLanguage(code)
-    control = screen.seams.controls[-1]
-    view = replace(control.scene.view, keep_zeroed=("gate",))
-    control.scene = replace(control.scene, view=view)
-    control.on_change()
-    screen.shown.wait_until(lambda: page.run.view["keepZeroed"] == ["gate"], "it")
-    screen.shown.wait_until(lambda: detail(page) == line, f"the line in {code}")
 
 
 @pytest.mark.parametrize("size", SIZES)

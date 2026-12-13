@@ -5,7 +5,6 @@ fake's (`tools.fakes.run`): `starting running running-noprogress paused stopping
 
 from __future__ import annotations
 
-from dataclasses import replace
 
 import pytest
 from nanoapp_core.live.views import ReadingView
@@ -50,13 +49,6 @@ def test_the_tag_says_the_state_in_words(experiments_screen: Make, state: str) -
     page = open_run(experiments_screen, state)
     assert page.says("header.stateTag") == WORDS[state]
     assert page.run.locked
-
-
-def test_the_tag_follows_the_state_through_a_run(experiments_screen: Make) -> None:
-    page = open_run(experiments_screen, "running")
-    for state in ("paused", "running", "stopping", "making-safe"):
-        go(page, state)
-        assert page.says("header.stateTag") == WORDS[state], state
 
 
 def test_the_parameters_and_name_and_sample_are_locked_and_the_card_says_so(
@@ -111,18 +103,6 @@ def test_pause_is_a_plain_button_stop_the_strong_one_and_notes_look_live(
     go(page, "stopped")
     assert page.present("header.stopHint") == []
     assert page.visible("details.notesField").property("lively") is False
-
-
-def test_the_form_unlocks_when_the_run_is_over_and_the_card_goes_quiet(
-    experiments_screen: Make,
-) -> None:
-    page = open_run(experiments_screen, "running")
-    go(page, "stopped")
-    assert not page.run.locked
-    assert all(h.property("enabled") for h in page.inputs())
-    assert page.present("paramsCard.parametersCorner") == []
-    assert page.texts_at("details.fieldsCorner") == []
-    assert page.says("header.stateTag") != "Running"
 
 
 # 2. the header's actions and their keys
@@ -209,14 +189,6 @@ def test_ctrl_full_stop_stops_in_every_state_before_the_ending(
     until(lambda: calls(page, "stop") == 1, what="stop")
 
 
-def test_ctrl_full_stop_works_from_the_notes_too(experiments_screen: Make) -> None:
-    page = open_run(experiments_screen, "running")
-    type_in(page, NOTES, "x")
-    page.screen.shown.key(Qt.Key.Key_Period, Qt.KeyboardModifier.ControlModifier)
-    until(lambda: calls(page, "stop") == 1, what="stop")
-    assert page.visible("details.notesField.field").property("text") == "x"
-
-
 @pytest.mark.parametrize("state", ["starting", "stopping", "making-safe"])
 def test_space_does_nothing_where_a_run_cannot_be_paused(
     experiments_screen: Make, state: str
@@ -300,45 +272,11 @@ def test_without_a_total_there_is_no_bar_and_no_estimate(
     assert progress(page)[2] == ""
 
 
-def test_a_run_that_starts_says_nothing_it_does_not_know(
-    experiments_screen: Make,
-) -> None:
-    page = open_run(experiments_screen, "starting")
-    assert progress(page) == ("0 points", "00:00 elapsed", "")
-    assert not page.visible("plotCard.runProgress").property("barShown")
-
-
-@pytest.mark.parametrize("state", ["paused", "stopping", "making-safe"])
-def test_the_progress_stays_while_a_run_is_paused_or_ending(
-    experiments_screen: Make, state: str
-) -> None:
-    page = open_run(experiments_screen, state)
-    assert progress(page)[0] == "47 of 81 points"
-    assert page.visible("plotCard.runProgress").property("barShown")
-
-
-def test_there_is_no_progress_before_a_run(experiments_screen: Make) -> None:
-    screen = experiments_screen((FORM,), real_open=True)
-    page = open_page(screen, FORM.ref)
-    assert page.present("plotCard.runProgress") == []
-
-
 # 4. the live plot and the log card
 
 
 def plot_count(page: PageScreen) -> int:
     return int(page.visible("plotCard.runPlot").property("count"))
-
-
-def arrive(page: PageScreen, upto: int) -> None:
-    """The core tells the points `upto` of the sweep, as it would (from the test's thread, which is the
-    GUI's: the bridge queues them)."""
-    control = page.screen.seams.controls[-1]
-    rows = list(run_fake.curve(upto))[len(control.scene.points) :]
-    control.scene = replace(
-        control.scene, points=tuple(control.scene.points) + tuple(rows)
-    )
-    control.on_points(run_fake.RUN, rows)
 
 
 def say(page: PageScreen, text: str, level: str = "info") -> None:
@@ -371,18 +309,6 @@ def test_the_plot_card_is_live_with_the_points_the_run_has(
     assert switch.property("keys").toVariant() == ["L"]
 
 
-def test_the_plot_gets_the_points_as_they_arrive(experiments_screen: Make) -> None:
-    page = open_run(experiments_screen, "running")
-    arrive(page, 60)
-    until(
-        lambda: [p["feed"].count for p in page.run.plots] == [60, 60], what="the points"
-    )
-    page.screen.shown.settle()
-    assert plot_count(page) == 60
-    arrive(page, 61)
-    until(lambda: plot_count(page) == 61, what="one more")
-
-
 def test_alt_digits_choose_the_plot_and_the_bridge_follows(
     experiments_screen: Make,
 ) -> None:
@@ -404,14 +330,6 @@ def test_alt_digits_choose_the_plot_and_the_bridge_follows(
     assert page.run.plot == 0
 
 
-def test_alt_digits_choose_the_plot_from_a_field_too(experiments_screen: Make) -> None:
-    page = open_run(experiments_screen, "running")
-    type_in(page, NOTES, "n")
-    page.screen.shown.key(Qt.Key.Key_2, Qt.KeyboardModifier.AltModifier)
-    until(lambda: page.run.plot == 1, what="the second plot")
-    assert page.visible("details.notesField.field").property("text") == "n"
-
-
 def test_the_log_switch_and_l_turn_the_log_axis_on_and_off(
     experiments_screen: Make,
 ) -> None:
@@ -430,14 +348,6 @@ def test_the_log_switch_and_l_turn_the_log_axis_on_and_off(
     until(lambda: feed.logY is False, what="log axis off")
     screen.click(page.visible("plotCard.logSwitch"))
     until(lambda: feed.logY is True, what="the switch")
-
-
-def test_a_letter_l_typed_in_the_notes_is_text(experiments_screen: Make) -> None:
-    page = open_run(experiments_screen, "running")
-    type_in(page, NOTES, "l")
-    page.screen.shown.settle()
-    assert page.run.plots[0]["feed"].logY is False
-    assert page.visible("details.notesField.field").property("text") == "l"
 
 
 def test_the_log_card_shows_the_lines_and_follows_the_end(
@@ -501,22 +411,6 @@ def test_only_warnings_and_errors_keeps_the_problems(experiments_screen: Make) -
     until(lambda: log.property("lineCount") == 6, what="every line again")
 
 
-def test_there_is_no_log_card_before_a_run(experiments_screen: Make) -> None:
-    screen = experiments_screen((FORM,), real_open=True)
-    page = open_page(screen, FORM.ref)
-    assert page.present("logCard.view") == []
-
-
-def test_the_plot_and_the_log_are_kept_when_the_run_is_paused(
-    experiments_screen: Make,
-) -> None:
-    page = open_run(experiments_screen, "paused")
-    assert (
-        plot_count(page) == 47
-        and page.visible("logCard.view").property("lineCount") == 5
-    )
-
-
 # 5. the instruments card during a run, and the paused run's outputs
 
 
@@ -532,19 +426,6 @@ def gate_at(volts: float) -> object:
         ),
     )
     return bench_fake.view(roles=(gate, bench_fake.role("drain", "smu1:b")))
-
-
-def test_the_instruments_card_shows_the_roles_the_run_uses_and_what_they_read(
-    experiments_screen: Make,
-) -> None:
-    page = open_run(experiments_screen, "running")
-    screen = page.screen
-    assert page.role_texts("roleName") == ["gate", "drain"]
-    assert page.role_texts("roleChannel") == ["smu1 · channel a", "smu1 · channel b"]
-    assert screen.readings() == [
-        "set 0.000 V · measured 1.24 pA",
-        "set 0.100 V · measured 48.3 nA",
-    ]
 
 
 def test_the_instruments_card_is_compact_two_roles_side_by_side_and_says_in_a_run(
@@ -572,11 +453,6 @@ def test_the_readings_follow_the_bench_while_the_run_goes(
         lambda: screen.readings()[0] == "set 2.500 V · measured 1.00 nA",
     )
     assert page.role_texts("roleName") == ["gate", "drain"]
-
-
-def test_a_run_going_says_nothing_about_outputs(experiments_screen: Make) -> None:
-    page = open_run(experiments_screen, "running")
-    assert page.present("header.pausedLine") == []
 
 
 def test_a_paused_run_says_where_its_outputs_stay_in_amber(

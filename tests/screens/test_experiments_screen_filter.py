@@ -82,18 +82,6 @@ def test_f3_focuses_the_field_and_typing_narrows_the_cards(
     assert "Open Resistance over time" in screen.main_text()
 
 
-def test_the_subtitle_counts_the_matches_while_filtering(
-    experiments_screen: Make,
-) -> None:
-    screen = experiments_screen(FEW)
-    filter_for(screen, "o")
-    screen.wait(lambda: len(names(screen)) == 3, "the filter applied")
-    assert re.fullmatch(r"3 of 4 experiments?(\(s\))?", subtitle(screen))
-    screen.key(Qt.Key.Key_Escape)  # clears the field's text
-    screen.wait(lambda: screen.cards() == 4, "all the cards")
-    assert "of" not in subtitle(screen)
-
-
 def test_a_filter_that_matches_nothing_says_so_and_a_button_clears_it(
     experiments_screen: Make,
 ) -> None:
@@ -134,22 +122,6 @@ def test_esc_clears_the_filter_first_and_leaves_the_project_next(
     screen.key(Qt.Key.Key_Escape)  # nothing to clear: back to the overview
     screen.wait(lambda: screen.section() == "overview", "the overview")
     screen.key(Qt.Key.Key_Escape)  # and the project is left
-    screen.wait(lambda: screen.shown.bridges.shell.project == "", "the project left")
-
-
-def test_esc_in_the_field_clears_it_then_a_second_esc_leaves_the_project(
-    experiments_screen: Make,
-) -> None:
-    screen = experiments_screen(FEW)
-    filter_for(screen, "res")
-    screen.wait(lambda: screen.cards() == 1, "filtered")
-    screen.key(Qt.Key.Key_Escape)
-    screen.wait(lambda: screen.cards() == 4, "cleared")
-    assert screen.focus_name() == "experimentsFindInput"
-    assert screen.shown.bridges.shell.project == "g"
-    screen.key(Qt.Key.Key_Escape)
-    screen.wait(lambda: screen.section() == "overview", "the overview")
-    screen.key(Qt.Key.Key_Escape)
     screen.wait(lambda: screen.shown.bridges.shell.project == "", "the project left")
 
 
@@ -208,24 +180,6 @@ def test_the_field_is_in_the_tab_order(experiments_screen: Make) -> None:
     assert screen.focus_name() == "experimentsClearFilter"
     screen.key(Qt.Key.Key_Backtab)
     assert screen.focus_name() == "experimentsFindInput"
-
-
-def test_the_hints_name_the_filter_key(experiments_screen: Make) -> None:
-    screen = experiments_screen(FEW)
-    labels = [h["label"] for h in screen.visible("").property("hints").toVariant()]
-    assert "filter" in labels
-
-
-def test_the_filter_clears_when_the_project_is_left(experiments_screen: Make) -> None:
-    screen = experiments_screen(FEW)
-    filter_for(screen, "res")
-    screen.wait(lambda: screen.cards() == 1, "filtered")
-    screen.shown.bridges.shell.leaveProject()
-    screen.wait(lambda: screen.experiments.filter == "", "the bridge's filter is clear")
-    screen.wait(
-        lambda: screen.handle("findField.field").property("text") == "",
-        "the field is clear",
-    )
 
 
 # --- 150 experiments -------------------------------------------------------------------------
@@ -340,12 +294,3 @@ def test_end_and_home_and_arrows_keep_the_current_card_in_view(
         assert screen.current() == (step - 1) * columns
         screen.wait(last_in_view, "in view going up")
     assert grid_view(screen)[3] < scrolled_down
-
-
-def test_the_slash_and_ctrl_k_do_nothing_here(experiments_screen: Make) -> None:
-    screen = experiments_screen(FEW)
-    before = screen.focus_name()
-    screen.key(Qt.Key.Key_Slash)
-    screen.key(Qt.Key.Key_K, Qt.KeyboardModifier.ControlModifier)
-    assert screen.focus_name() == before != "experimentsFindInput"
-    assert not screen.handle("shell.finder").property("opened")

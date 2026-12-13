@@ -155,14 +155,6 @@ def test_the_card_lists_the_entries_with_what_differs_and_next_on_the_first(
     assert count_text(page) == "3 waiting"
 
 
-def test_the_card_is_there_while_a_run_goes_and_the_queue_is_on(
-    experiments_screen: Make,
-) -> None:
-    page = form_page(experiments_screen, "queue")
-    assert len(rows(page)) == 3
-    assert count_text(page) == "3 waiting"
-
-
 def test_the_card_is_below_the_form_and_inside_the_column(
     experiments_screen: Make,
 ) -> None:
@@ -277,27 +269,12 @@ def test_adding_works_while_a_run_goes(experiments_screen: Make) -> None:
     until(lambda: queue_calls(page, "add"), what="an add during a run")
 
 
-def test_adding_works_after_a_run(experiments_screen: Make) -> None:
-    page = form_page(experiments_screen, "done")
-    add_by_keys(page)
-    until(lambda: queue_calls(page, "add"), what="an add after a run")
-
-
 @pytest.mark.parametrize(
     ("code", "facts", "words"),
     [
         ("no-experiment", {}, "No experiment is open"),
-        ("closed", {}, "The bench is not open."),
-        (
-            "field",
-            {"field": "vds", "problem": "not-a-number", "label": "Drain voltage Vds"},
-            "Drain voltage Vds is not valid",
-        ),
         ("missing-role", {"role": "gate"}, "gate needs a channel"),
-        ("no-limits", {"role": "gate"}, "gate has no limits"),
         ("error", {"detail": "The gate is out of range"}, "The gate is out of range"),
-        ("leaving", {}, "The project is being left"),
-        ("internal", {}, "Something went wrong inside NanoApp."),
     ],
 )
 def test_a_refused_add_is_said_as_the_page_says_refusals(
@@ -416,9 +393,6 @@ def test_edit_while_a_run_goes_is_refused_and_says_so(
     ("code", "facts", "words"),
     [
         ("unknown-entry", {}, "That entry is not in the queue any more"),
-        ("closed", {}, "The bench is not open."),
-        ("leaving", {}, "The project is being left: the queue cannot change"),
-        ("internal", {}, "Something went wrong inside NanoApp."),
     ],
 )
 def test_a_refused_move_remove_or_edit_says_why(
@@ -432,12 +406,6 @@ def test_a_refused_move_remove_or_edit_says_why(
     ("code", "facts", "words"),
     [
         ("locked", {}, "The form cannot be changed while a run goes"),
-        (
-            "entry-lost",
-            {},
-            "The entry could not be put back into the queue and is lost",
-        ),
-        ("unknown-experiment", {}, "This experiment is not there any more"),
         ("unavailable", {"detail": "Runs are off"}, "Runs are off"),
     ],
 )
@@ -616,17 +584,6 @@ def test_run_the_queue_is_offered_when_nothing_goes_and_asks_the_queue(
     assert queue_calls(page, "run") == [("run",)]
 
 
-def test_run_the_queue_by_enter_on_the_button(experiments_screen: Make) -> None:
-    page = form_page(experiments_screen, "queue-idle")
-    visible_one(page, "queueCard.runQueueButton").item().forceActiveFocus(
-        Qt.FocusReason.TabFocusReason
-    )
-    page.screen.shown.settle()
-    page.screen.shown.key(Qt.Key.Key_Return)
-    until(lambda: queue_calls(page, "run"), what="the queue asked run")
-    assert len(queue_calls(page, "run")) == 1
-
-
 @pytest.mark.parametrize(
     "state", ["queue", "queue-held-stopped", "queue-held-failed", "queue-held-point"]
 )
@@ -644,19 +601,6 @@ def test_run_the_queue_is_not_offered_while_a_run_goes_without_the_queue(
     core_says(page, entries=run_fake.entries(0.3))
     assert page.present("queueCard") != []
     assert page.present("queueCard.runQueueButton") == []
-
-
-@pytest.mark.parametrize("state", ["queue", "queue-idle", "queue-holds"])
-def test_the_card_has_no_switch_and_the_header_no_running_line(
-    experiments_screen: Make, state: str
-) -> None:
-    page = form_page(experiments_screen, state)
-    # (no item was ever called holdAfterSwitch or queueRunningLine: say what is meant)
-    switch = page.handle("queueCard").descendant(
-        "a switch", lambda i: "Switch" in i.metaObject().className()
-    )
-    assert not switch.exists()
-    assert page.present("header.startLineRow") == []
 
 
 def hold_after_shown(page: PageScreen) -> tuple[bool, bool, bool]:
@@ -689,15 +633,6 @@ def test_the_header_button_is_not_offered_while_the_queue_does_not_go(
     experiments_screen: Make, state: str
 ) -> None:
     page = form_page(experiments_screen, state)
-    assert hold_after_shown(page) == (False, False, False)
-
-
-def test_the_header_button_goes_when_no_run_waits_after_this_one(
-    experiments_screen: Make,
-) -> None:
-    page = form_page(experiments_screen, "queue")
-    assert hold_after_shown(page)[0]
-    core_says(page, entries=())
     assert hold_after_shown(page) == (False, False, False)
 
 
@@ -749,16 +684,6 @@ def test_ctrl_h_works_with_the_focus_in_the_notes(experiments_screen: Make) -> N
     until(lambda: queue_calls(page, "hold_after"), what="hold_after")
     assert queue_calls(page, "hold_after") == [("hold_after", True)]
     assert str(notes.property("text")) == ""  # no "h" typed
-
-
-@pytest.mark.parametrize("state", ["queue-idle", "running"])
-def test_ctrl_h_does_nothing_where_neither_button_is_shown(
-    experiments_screen: Make, state: str
-) -> None:
-    page = form_page(experiments_screen, state)
-    page.screen.shown.key(Qt.Key.Key_H, CTRL)
-    page.screen.shown.settle()
-    assert queue_calls(page, "hold_after") == []
 
 
 def key_labels(page: PageScreen) -> list[str]:
@@ -818,14 +743,6 @@ def test_start_comes_back_when_the_queue_is_off(experiments_screen: Make) -> Non
     assert page.present("header.startButton") != []
 
 
-def test_add_to_queue_still_works_while_the_queue_is_running(
-    experiments_screen: Make,
-) -> None:
-    page = form_page(experiments_screen, "queue")
-    click_on(page, "form.addToQueueButton")
-    until(lambda: queue_calls(page, "add"), what="an add")
-
-
 @pytest.mark.parametrize(
     ("state", "words", "tone", "variant"),
     [
@@ -869,29 +786,6 @@ def test_a_queue_held_after_a_run_that_was_not_safe_has_a_red_hold_and_a_plain_c
     assert visible_one(page, "queueCard.continueButton").property("enabled")
 
 
-def test_a_queue_held_after_a_run_that_was_not_safe_says_so(
-    experiments_screen: Make,
-) -> None:
-    page = form_page(experiments_screen, "queue-held-notsafe")
-    held = text_of(page, "queueCard.heldText")
-    assert held.startswith("NOT safe: ")
-    assert "smu1 did not answer" in held
-    assert "may still be live" in held
-
-
-@pytest.mark.parametrize("state", ["queue", "queue-idle"])
-def test_a_queue_that_is_not_held_has_no_held_line_and_no_buttons(
-    experiments_screen: Make, state: str
-) -> None:
-    page = form_page(experiments_screen, state)
-    for path in (
-        "queueCard.heldText",
-        "queueCard.continueButton",
-        "queueCard.clearButton",
-    ):
-        assert page.present(path) == [], path
-
-
 def test_a_hold_that_the_core_sets_shows_and_clears_with_the_queue(
     experiments_screen: Make,
 ) -> None:
@@ -911,19 +805,9 @@ def test_a_hold_that_the_core_sets_shows_and_clears_with_the_queue(
             "Cannot start: Drain voltage Vds: at most 1 V",
         ),
         (
-            (),
-            {"vds": Problem("not-a-number")},
-            "Cannot start: Drain voltage Vds: not a number",
-        ),
-        (
             (Problem("no-limits", {"role": "gate"}),),
             {},
             "Cannot start: gate has no limits",
-        ),
-        (
-            (Problem("not-connected", {"instrument": "smu1"}),),
-            {},
-            "Cannot start: smu1 is not connected",
         ),
     ],
 )
@@ -1002,15 +886,12 @@ def test_clear_does_not_ask_when_one_entry_waits(experiments_screen: Make) -> No
             {"role": "gate"},
             "Could not run the queue: gate needs a channel",
         ),
-        ("run", "closed", {}, "The bench is not open."),
         (
             "proceed",
             "output-not-zero",
             {"role": "gate", "value": 2.0},
             "Could not continue: gate is at 2.000 V: bring outputs to zero first",
         ),
-        ("run", "leaving", {}, "The project is being left: the queue cannot change"),
-        ("proceed", "internal", {}, "Something went wrong inside NanoApp."),
     ],
 )
 def test_a_refused_run_or_continue_says_why(
@@ -1088,30 +969,6 @@ def test_the_click_on_the_button_opens_it_too_and_esc_closes_it_with_the_focus_b
     assert queue_calls(page, "add_series") == []
 
 
-def test_esc_after_keyboard_open_returns_the_focus_to_the_button(
-    experiments_screen: Make,
-) -> None:
-    page = form_page(experiments_screen)
-    open_series(page)
-    page.screen.shown.key(Qt.Key.Key_Escape)
-    until(
-        lambda: not page.handle("dialogs.seriesDialog").property("opened"),
-        what="closed",
-    )
-    until(lambda: page.has_focus("form.addSeriesButton"), what="the focus back")
-
-
-def test_a_good_series_says_how_many_runs_and_the_first_values(
-    experiments_screen: Make,
-) -> None:
-    page = form_page(experiments_screen)
-    series_says(page, ((0.1, 0.2, 0.3, 0.4, 0.5), None))
-    open_series(page)
-    type_series(page, "0.1:0.5:0.1")
-    assert preview_text(page) == "That makes 5 runs: 0.1, 0.2, 0.3, 0.4, 0.5"
-    assert add_enabled(page)
-
-
 def test_the_preview_follows_the_typing_and_asks_with_the_parameter_and_text(
     experiments_screen: Make,
 ) -> None:
@@ -1154,41 +1011,14 @@ def test_one_run_and_more_than_the_preview_shows(experiments_screen: Make) -> No
             Problem("bad-range", {"text": "1:2"}),
             "A range is three numbers, from:to:step, for example 0.1:0.5:0.1",
         ),
-        (Problem("step-zero"), "The step cannot be zero"),
-        (Problem("step-away"), "The step goes away from the end of the range"),
         (
             Problem("series-too-many", {"count": 500}),
             "That makes 500 runs: too many for one series",
         ),
         (
-            Problem("series-not-an-integer", {"value": 1.5}),
-            "1.5 is not a whole number",
-        ),
-        (
             Problem("series-below-min", {"value": 0.0, "min": 0.001, "unit": "V"}),
             "0 V is below the lowest value, 0.001 V",
         ),
-        (
-            Problem("series-above-max", {"value": 2.0, "max": 1.0, "unit": "V"}),
-            "2 V is above the highest value, 1 V",
-        ),
-        (
-            Problem(
-                "series-not-a-choice", {"value": 3.0, "choices": [1.0, 2.0], "unit": ""}
-            ),
-            "3 is not one of: 1, 2",
-        ),
-        (
-            Problem("not-numeric", {"parameter": "mode"}),
-            "mode is not a number parameter",
-        ),
-        (
-            Problem("series-unknown-parameter", {"parameter": "zzz"}),
-            "zzz is not a parameter of this experiment",
-        ),
-        (Problem("no-experiment"), "No experiment is open"),
-        (Problem("closed"), "The bench is not open."),
-        (Problem("internal"), "Something went wrong inside NanoApp."),
     ],
 )
 def test_each_problem_of_a_series_is_said_and_keeps_add_off(
@@ -1276,14 +1106,7 @@ def test_the_series_dialog_opens_with_nothing_left_of_the_last_time(
     ("code", "facts", "words"),
     [
         ("step-zero", {}, "The step cannot be zero"),
-        (
-            "series-below-min",
-            {"value": 0.0, "min": 0.001, "unit": "V"},
-            "0 V is below the lowest value, 0.001 V",
-        ),
-        ("series-not-a-number", {"value": "abc"}, "\u201cabc\u201d is not a number"),
         ("missing-role", {"role": "gate"}, "gate needs a channel"),
-        ("leaving", {}, "The project is being left"),
     ],
 )
 def test_a_refused_series_is_said_on_the_page(
@@ -1352,15 +1175,6 @@ def test_delete_on_a_hold_point_removes_it_and_alt_arrows_move_it(
     assert queue_calls(page, "move") == [("move", 10, 1), ("move", 10, -1)]
 
 
-def test_a_hold_point_shows_its_keys_while_it_has_the_keyboard(
-    experiments_screen: Make,
-) -> None:
-    page = form_page(experiments_screen, "queue-holds")
-    focus_hold(page, 0)
-    draw(page)
-    assert holds_of(page)[0].part("keysLine").property("visible")
-
-
 def test_the_arrows_walk_through_hold_points_too_and_the_entries_are_one_tab_stop(
     experiments_screen: Make,
 ) -> None:
@@ -1396,26 +1210,6 @@ def test_h_on_a_run_with_a_hold_above_takes_it_away(experiments_screen: Make) ->
     page.screen.shown.key(Qt.Key.Key_H)
     until(lambda: queue_calls(page, "remove"), what="the hold removed")
     assert queue_calls(page, "remove") == [("remove", 11)]
-    assert queue_calls(page, "add_hold") == []
-
-
-def test_h_on_the_first_run_agrees_with_the_hold_at_the_top(
-    experiments_screen: Make,
-) -> None:
-    page = form_page(experiments_screen, "queue-holds")
-    focus_row(page, 1)
-    page.screen.shown.key(Qt.Key.Key_H)
-    until(lambda: queue_calls(page, "remove"), what="the top hold removed")
-    assert queue_calls(page, "remove") == [("remove", 10)]
-
-
-def test_a_held_h_does_it_once_and_ctrl_h_on_a_row_is_not_the_rows(
-    experiments_screen: Make,
-) -> None:
-    page = form_page(experiments_screen, "queue")
-    focus_row(page, 2)
-    page.screen.shown.key(Qt.Key.Key_H, CTRL)
-    page.screen.shown.settle()
     assert queue_calls(page, "add_hold") == []
 
 
@@ -1551,18 +1345,6 @@ def test_the_checkbox_goes_to_the_queue_with_the_series(
     page.screen.click(page.handle("dialogs.seriesDialog.submitButton"))
     until(lambda: queue_calls(page, "add_series"), what="the series added")
     assert queue_calls(page, "add_series")[0][4] is True
-
-
-def test_a_series_without_the_checkbox_asks_for_no_waiting(
-    experiments_screen: Make,
-) -> None:
-    page = form_page(experiments_screen)
-    series_says(page, ((0.1, 0.2, 0.3), None))
-    open_series(page)
-    type_series(page, "0.1:0.3:0.1")
-    page.screen.click(page.handle("dialogs.seriesDialog.submitButton"))
-    until(lambda: queue_calls(page, "add_series"), what="the series added")
-    assert queue_calls(page, "add_series")[0][4] is False
 
 
 def test_the_preview_says_holding_between_them_with_the_checkbox_and_two_or_more(

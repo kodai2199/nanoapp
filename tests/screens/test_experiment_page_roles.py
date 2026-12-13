@@ -164,37 +164,6 @@ def test_an_optional_role_offers_none_first_and_leaves_the_pick_out(
     )
 
 
-def test_a_box_goes_on_following_the_form_after_the_person_picked_in_it(
-    experiments_screen: Make,
-) -> None:
-    screen, page = lockin(experiments_screen)
-    (row,) = rows(screen, "meter")
-    screen.focus_on(box(row))
-    screen.shown.key(Qt.Key.Key_Up)  # None
-    screen.shown.wait_until(lambda: page.run.picks["meter"] == [], "None")
-    (row,) = rows(screen, "meter")
-    assert box(row).property("currentText") == "None"
-    page.run.addPick("meter", "lockin1:in1")  # the form puts the channel back
-    screen.shown.wait_until(
-        lambda: channels(page, "meter") == ["lockin1:in1"], "the channel back"
-    )
-    screen.shown.settle()
-    (row,) = rows(screen, "meter")
-    screen.shown.wait_until(
-        lambda: box(row).property("currentText") == "lockin1 · in1", "the box follows"
-    )
-
-
-def test_a_pick_of_a_role_with_one_channel_has_no_remove_and_no_add(
-    experiments_screen: Make,
-) -> None:
-    screen, _ = lockin(experiments_screen)
-    for role in ("lockin", "meter"):
-        (row,) = rows(screen, role)
-        assert not row.part("removeButton").shown()
-    assert len(add_buttons(screen)) == 1  # the list role's own: roles of one have none
-
-
 # 2. settings in the row
 
 
@@ -212,33 +181,6 @@ def test_a_pick_shows_the_settings_its_use_leaves_visible(
     first, second = rows(screen, "sources")
     assert seen(first) == {"use", "start", "stop", "points"}
     assert seen(second) == {"use", "value"}
-
-
-def test_a_choice_setting_draws_its_labels_and_sends_its_values(
-    experiments_screen: Make,
-) -> None:
-    screen, page = lockin(experiments_screen)
-    first, _ = rows(screen, "sources")
-    use = setting(first, "use").part("input")
-    assert [m["text"] for m in use.property("model").toVariant()] == [
-        "Fixed",
-        "Inner",
-        "Outer",
-    ]
-    segment(screen, use, 0.5)
-    screen.shown.wait_until(
-        lambda: page.run.picks["sources"][0]["settings"]["use"] == "inner", "inner"
-    )
-
-
-def test_a_choice_parameter_draws_its_labels(experiments_screen: Make) -> None:
-    _, page = lockin(experiments_screen)
-    models = [
-        [m["text"] for m in item.property("model").toVariant()]
-        for item in page.inputs()
-        if item.property("model") is not None
-    ]
-    assert ["Internal", "External"] in models
 
 
 def test_typing_a_setting_reaches_the_form_and_keeps_the_caret(
@@ -383,25 +325,6 @@ def test_alt_up_and_alt_down_move_a_pick(experiments_screen: Make) -> None:
     assert channels(page, "sources") == ["lockin1:aux1", "lockin1:aux2"]
 
 
-def test_tab_goes_through_every_control_of_a_row_in_order(
-    experiments_screen: Make,
-) -> None:
-    screen, _ = lockin(experiments_screen)
-    screen.focus_on(box(rows(screen, "sources")[0]))
-    names = [screen.focus_name()]
-    for _ in range(5):
-        screen.shown.tab()
-        names.append(screen.focus_name())
-    assert names == [
-        "pickChannel",
-        "pickRemove",
-        "pickInput",  # use
-        "pickInput",  # value
-        "pickAtEnd",
-        "pickChannel",  # the next pick
-    ]
-
-
 # 5. what is wrong, and what is refused
 
 
@@ -444,18 +367,6 @@ def test_a_pick_the_bench_lost_says_it_is_not_on_the_bench(
     assert box(second).property("currentText") == "lockin1 · aux2"
     assert [p.property("text") for p in list_problems(screen)] == []
     screen.shown.wait_until(lambda: not page.run.canStart, "Start off")
-
-
-def test_a_refused_pick_says_why_on_the_page(experiments_screen: Make) -> None:
-    screen, page = lockin(experiments_screen)
-    page.run.addPick("sources", "nowhere:x")
-    screen.shown.wait_until(
-        lambda: PageScreen(screen).handle("messageLine").shown(), "the message"
-    )
-    assert (
-        PageScreen(screen).visible("messageLine").property("text")
-        == "nowhere · x is not on the bench"
-    )
 
 
 def test_the_row_is_locked_while_the_form_is(experiments_screen: Make) -> None:

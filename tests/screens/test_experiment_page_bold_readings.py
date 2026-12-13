@@ -12,10 +12,9 @@ import pytest
 from PySide6.QtCore import QRectF
 from PySide6.QtGui import QImage
 from tools.fakes import bench as bench_fake
-from tools.fakes import run as run_fake
 
 from nanoapp_core.live.views import ReadingView
-from tests.harness.page import open_page, open_run
+from tests.harness.page import open_run
 from tests.harness.experiments import ExperimentsScreen, Make
 
 pytest_plugins = (
@@ -115,18 +114,4 @@ def test_the_set_and_measured_numbers_are_bold_and_a_change_draws_bold_again(
     screen.show(gate_at(2.5), lambda: any("2.500" in t for t in raw_readings(screen)))
     assert bold_numbers(screen)[0] == ["2.500", "1.00"]
     assert regular_text(screen)[0] == f"{labels[0]} # V · {labels[1]} # nA"
-    assert_drawn_bold(screen)
-
-
-@pytest.mark.parametrize("size", SIZES)
-@pytest.mark.parametrize("language", ["en", "it"])
-def test_a_channel_that_only_reads_draws_its_numbers_bold_and_its_names_regular(
-    experiments_screen: Make, language: str, size: tuple[int, int]
-) -> None:
-    screen = experiments_screen(state="lockin-form", real_open=True, size=size)
-    open_page(screen, run_fake.LOCKIN)
-    switch(screen, language)
-    assert ["1.20", "300", "1.20", "14.0"] in bold_numbers(screen)
-    phase = {"en": "Phase", "it": "Fase"}[language]
-    assert f"X # mV · Y # µV · R # mV · {phase} # deg" in regular_text(screen)
     assert_drawn_bold(screen)

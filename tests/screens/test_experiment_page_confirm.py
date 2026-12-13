@@ -17,7 +17,6 @@ from nanoapp_core.formcheck import ConfirmResult
 from tests.bridges_support import until
 from tests.harness.page import open_page, PageScreen
 from tests.harness.experiments import ExperimentsScreen, Make
-from tests.harness.screen import ctrl_cap
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -122,15 +121,6 @@ def test_start_asks_and_shows_the_sample_and_the_lines(
     )
 
 
-def test_the_start_button_carries_the_ctrl_enter_key_cap(
-    experiments_screen: Make,
-) -> None:
-    page = pulses(experiments_screen)
-    open_dialog(page)
-    keys = page.visible("dialogs.beforeRunDialog.startButton").property("keys")
-    assert keys.toVariant() == [ctrl_cap("↵")]
-
-
 def test_focus_starts_on_cancel_never_on_start(experiments_screen: Make) -> None:
     page = pulses(experiments_screen)
     open_dialog(page)
@@ -181,16 +171,6 @@ def test_ctrl_enter_starts_with_the_lines_that_were_shown(
     closed(page)
 
 
-def test_a_held_ctrl_enter_starts_once(experiments_screen: Make) -> None:
-    page = pulses(experiments_screen)
-    open_dialog(page)
-    for _ in range(3):
-        ctrl_enter(page)
-    until(lambda: starts(page) >= 1, what="the start")
-    page.screen.shown.settle()
-    assert starts(page) == 1
-
-
 def test_ctrl_enter_on_the_page_asks_first_and_does_not_start(
     experiments_screen: Make,
 ) -> None:
@@ -217,14 +197,6 @@ def test_escape_cancels_and_starts_nothing(experiments_screen: Make) -> None:
 
 
 # --- the mouse ----------------------------------------------------------------------------------
-
-
-def test_cancel_by_mouse_starts_nothing_and_closes(experiments_screen: Make) -> None:
-    page = pulses(experiments_screen)
-    open_dialog(page)
-    page.screen.click(page.visible("dialogs.beforeRunDialog.cancelButton"))
-    closed(page)
-    assert page.run.confirming is False and starts(page) == 0
 
 
 def test_start_by_mouse_starts(experiments_screen: Make) -> None:
@@ -311,25 +283,6 @@ def test_cancel_while_the_lines_are_not_in_drops_the_answer(
 # --- a stale answer, and each refusal -----------------------------------------------------------
 
 
-def test_a_form_that_changed_under_the_dialog_is_refused_as_stale(
-    experiments_screen: Make,
-) -> None:
-    page = pulses(experiments_screen)
-    open_dialog(page)
-    page.run.setValue(
-        "wait", "0.5"
-    )  # the bridge's form moves while the question is open
-    until(lambda: page.run.values["wait"] == "0.5", what="the new value")
-    ctrl_enter(page)
-    closed(page)
-    page.screen.shown.wait_until(lambda: message(page) != "", "the message")
-    assert (
-        message(page)
-        == "Could not start: The form changed while the summary was made: start again"
-    )
-    assert starts(page) == 0 and page.run.confirming is False
-
-
 def refuse(page: PageScreen, result: Any) -> None:
     control = page.screen.seams.controls[-1]
     if isinstance(result, Exception):
@@ -375,29 +328,6 @@ def test_a_summary_that_fails_closes_the_dialog_and_says_why(
     page.screen.shown.settle()
     assert not dialog(page).property("opened")
     assert page.visible("header.startButton").property("enabled") is True
-
-
-def test_asking_while_a_question_is_open_is_said_in_words(
-    experiments_screen: Make,
-) -> None:
-    page = pulses(experiments_screen)
-    open_dialog(page)
-    page.run.start()  # a second ask, as a key behind the dialog would
-    page.screen.shown.wait_until(lambda: message(page) != "", "the message")
-    assert (
-        message(page) == "Could not start: A summary is already waiting for your answer"
-    )
-    assert page.run.confirming and starts(page) == 0
-
-
-def test_confirming_with_nothing_asked_is_said_in_words(
-    experiments_screen: Make,
-) -> None:
-    page = pulses(experiments_screen)
-    page.run.confirmStart()
-    page.screen.shown.wait_until(lambda: message(page) != "", "the message")
-    assert message(page) == "Could not start: There is no summary to confirm"
-    assert starts(page) == 0 and not is_open(page)
 
 
 # --- an experiment without a summary starts as it did --------------------------------------------

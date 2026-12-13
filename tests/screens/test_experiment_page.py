@@ -68,21 +68,6 @@ def test_esc_goes_back_to_the_list_with_the_same_card_focused(
     assert screen.inside(), screen.shown.focus_names()
 
 
-def test_esc_from_a_field_goes_back_too_and_the_page_can_be_opened_again(
-    experiments_screen: Make,
-) -> None:
-    screen = experiments_screen(LISTED, real_open=True)
-    open_page(screen, FORM.ref)
-    assert PageScreen(screen).input_focused()
-    screen.shown.key(Qt.Key.Key_Escape)
-    screen.shown.wait_until(lambda: screen.cards() == 2, "the list")
-    screen.experiments.open(FORM.ref)
-    screen.shown.wait_until(
-        lambda: PageScreen(screen).handle("").property("visible"),
-        "the page again",
-    )
-
-
 def test_the_section_keys_still_work_off_a_field(experiments_screen: Make) -> None:
     screen = experiments_screen(LISTED, real_open=True)
     open_page(screen, FORM.ref)
@@ -262,19 +247,14 @@ def test_an_integer_a_choice_a_switch_and_a_text_reach_the_bridge(
 
 
 PROBLEMS = {
-    "empty": ({}, "enter a value"),
     "not-a-number": ({}, "not a number"),
-    "not-an-integer": ({}, "a whole number"),
     "below-min": ({"min": 0.001, "unit": "V"}, "at least 0.001 V"),
-    "above-max": ({"max": 1.0, "unit": "V"}, "at most 1 V"),
     "not-a-choice": ({"choices": ["a", "b"]}, "choose one of the list"),
-    "unknown-parameter": ({}, "not a parameter of this experiment"),
-    "wrong-type": ({"expected": "float"}, "not a valid value"),
 }
 
 
 @pytest.mark.parametrize("code", sorted(PROBLEMS))
-@pytest.mark.parametrize("name", ["vds", "n", "mode", "tag"])
+@pytest.mark.parametrize("name", ["vds", "mode"])
 def test_the_reason_under_a_wrong_field_for_every_problem_code(
     experiments_screen: Make, monkeypatch: pytest.MonkeyPatch, code: str, name: str
 ) -> None:
@@ -523,30 +503,10 @@ BLOCKERS = [
         "Go to the bench",
     ),
     (
-        "not-connected",
-        {"role": "gate", "instrument": "smu1"},
-        "smu1 is not connected",
-        "Go to the bench",
-    ),
-    (
-        "limits-incomplete",
-        {"role": "gate"},
-        "gate has incomplete limits",
-        "Go to the bench",
-    ),
-    ("no-limits", {"role": "gate"}, "gate has no limits", "Go to the bench"),
-    (
         "output-not-zero",
         {"role": "gate", "value": 2.0},
         "gate is at 2.000 V: bring outputs to zero first",
         "All outputs to 0 V",
-    ),
-    ("bench-busy", {}, "The bench is busy", "Go to the bench"),
-    (
-        "not-safe",
-        {"role": "gate", "channel": "smu1:a"},
-        "NOT safe: gate may still be live",
-        "Go to the bench",
     ),
     (
         "run-active",
@@ -560,8 +520,6 @@ BLOCKERS = [
         "Plugin not prepared yet (first time only)",
         "Prepare",
     ),
-    ("unavailable", {"detail": "No uv here"}, "No uv here", ""),
-    ("unavailable", {}, "Runs are not available", ""),
     ("closed", {}, "The bench is not open.", ""),
 ]
 

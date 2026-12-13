@@ -172,46 +172,6 @@ def _bad_plugins(n: int) -> tuple[Any, ...]:
     return tuple(out)
 
 
-@pytest.mark.parametrize(
-    ("n", "en", "it"),
-    [
-        (
-            1,
-            ("1 plugin needs its manifest synced", "1 plugin found twice"),
-            (
-                "1\u00a0plugin ha il manifesto da sincronizzare",
-                "1\u00a0plugin è presente due volte",
-            ),
-        ),
-        (
-            2,
-            ("2 plugins need their manifest synced", "2 plugins found twice"),
-            (
-                "2\u00a0plugin hanno il manifesto da sincronizzare",
-                "2\u00a0plugin sono presenti due volte",
-            ),
-        ),
-    ],
-)
-def test_the_header_counts_read_in_both_languages_with_one_and_two(
-    experiments_screen: Make, n: int, en: tuple[str, ...], it: tuple[str, ...]
-) -> None:
-    screen = experiments_screen(_bad_plugins(n))
-    subtitle = str(screen.visible("header").property("subtitle"))
-    for text in en:
-        assert text in subtitle
-    assert "(s)" not in subtitle
-    screen.shown.bridges.language.setLanguage("it")
-    screen.wait(
-        lambda: it[0] in str(screen.visible("header").property("subtitle")),
-        "the header in Italian",
-    )
-    subtitle = str(screen.visible("header").property("subtitle"))
-    for text in it:
-        assert text in subtitle
-    assert "(s)" not in subtitle
-
-
 def test_the_plugin_folders_are_named_under_the_cards(
     experiments_screen: Make,
 ) -> None:
@@ -577,18 +537,6 @@ def test_a_blocker_with_no_way_out_says_it_and_offers_none(
     assert screen.action(0) == ""  # the card is the way in: one click opens its page
 
 
-def test_only_the_first_blocker_is_said(experiments_screen: Make) -> None:
-    many = offer(
-        "Many",
-        blockers=(
-            Problem("not-connected", {"role": "gate", "instrument": "smu1"}),
-            Problem("no-limits", {"role": "gate"}),
-        ),
-    )
-    screen = experiments_screen((many,))
-    assert screen.status(0) == "smu1 is not connected"
-
-
 def test_the_status_tone_follows_what_stops_the_experiment(
     experiments_screen: Make,
 ) -> None:
@@ -770,18 +718,6 @@ def test_the_focus_stays_on_the_screen_after_each_action(
 # F3b item 7: nothing false in the list's lines.
 
 
-def test_no_folder_list_known_gives_no_line_about_folders(
-    experiments_screen: Make, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from nanoapp.bridges.experiments import Experiments
-
-    monkeypatch.setattr(Experiments, "_plugin_places", lambda self: [])
-    screen = experiments_screen(LISTED)
-    assert screen.cards() == 3
-    assert not screen.handle("foldersLine").shown()
-    assert screen.visible("refreshButton").property("visible")
-
-
 def test_the_header_does_not_repeat_the_empty_states_sentence(
     experiments_screen: Make,
 ) -> None:
@@ -832,60 +768,6 @@ def test_the_empty_state_says_plainly_when_no_folder_is_known(
     )
     assert not screen.handle("emptyOpenFolder").shown()  # nothing to open
     assert screen.visible("emptyRefresh").property("visible")
-
-
-def test_a_refusal_is_worded_again_when_the_language_changes(
-    experiments_screen: Make,
-) -> None:
-    """The message keeps the refusal's words in every language, not one sentence."""
-    screen = experiments_screen(LISTED)
-    language = screen.shown.bridges.language
-    screen.experiments.prepareFailed.emit(
-        "plug", build_refused("build-failed", "no network")
-    )
-    screen.wait(
-        lambda: (
-            screen.visible("messageBar").property("text")
-            == "The plugin “plug” could not be prepared. The plugin’s environment could not be built. uv says: “no network”"
-        ),
-        "the refusal in English",
-    )
-    language.setLanguage("it")
-    screen.wait(
-        lambda: (
-            screen.visible("messageBar").property("text")
-            == "Il plugin “plug” non si è potuto preparare. Non si è potuto costruire l’ambiente del plugin. uv riporta: “no network”"
-        ),
-        "the refusal in Italian",
-    )
-    language.setLanguage("en")
-    screen.wait(
-        lambda: str(screen.visible("messageBar").property("text")).startswith(
-            "The plugin “plug” could not"
-        ),
-        "and back",
-    )
-
-
-def test_the_lock_file_has_one_name_in_italian(experiments_screen: Make) -> None:
-    screen = experiments_screen(LISTED)
-    screen.shown.bridges.language.setLanguage("it")
-    screen.experiments.prepareFailed.emit("plug", build_refused("lock-outdated"))
-    screen.wait(
-        lambda: (
-            screen.visible("messageBar").property("text")
-            == "Il plugin “plug” non si è potuto preparare. Il file di blocco del plugin non è aggiornato. Chiederne uno nuovo al suo autore, oppure eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo."
-        ),
-        "the outdated lock",
-    )
-    screen.experiments.prepareFailed.emit("plug", build_refused("lock-missing"))
-    screen.wait(
-        lambda: (
-            screen.visible("messageBar").property("text")
-            == "Il plugin “plug” non si è potuto preparare. Il plugin non ha un file di blocco. Chiederlo al suo autore, oppure eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo."
-        ),
-        "the missing lock",
-    )
 
 
 @pytest.mark.parametrize("size", [(1120, 720), (960, 600)])

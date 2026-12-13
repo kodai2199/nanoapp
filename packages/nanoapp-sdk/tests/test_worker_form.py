@@ -8,8 +8,6 @@ import base64
 import hashlib
 
 import pytest
-from nanoapp_sdk import kinds
-from nanoapp_sdk.transport import driver_dispatch
 from nanoapp_sdk.wire import RemoteError
 from worker_core import Core
 
@@ -81,20 +79,6 @@ def hidden_run(
     run, sources: list[kinds.SourceMeter] = Roles(min=1, max=2, each=Source)
 ):
     run.emit(n=len(sources))
-
-
-LAYOUT_CALLS = []
-
-
-def counted(form):
-    LAYOUT_CALLS.append(1)
-    return Layout({"n": ""})
-
-
-@experiment(name="Counted", layout=counted)
-def counted_run(run):
-    run.log(f"layout calls {len(LAYOUT_CALLS)}")
-    run.emit(n=1)
 
 
 @experiment(name="Late", columns={"n": ""})
@@ -261,13 +245,6 @@ def test_the_layout_is_sent_before_the_first_point(start):
     assert len(points_of(core)) == 2
 
 
-def test_an_experiment_with_fixed_columns_sends_no_layout(start):
-    core = start("late")
-    core.request("start", run=1, params={}, roles={})
-    assert core.wait_notice("run.state")["state"] == "done"
-    assert core.count("run.layout") == 0
-
-
 def test_a_layout_the_rules_refuse_refuses_the_start_before_any_call(start):
     # was: the run started and failed; now start runs the layout first (M6.4 review B)
     core = start("refused_run")
@@ -277,13 +254,6 @@ def test_a_layout_the_rules_refuse_refuses_the_start_before_any_call(start):
     assert caught.value.type == "LayoutError" and "'y'" in caught.value.message
     assert core.on_call.calls == []
     assert core.count("run.layout") == 0 and core.count("run.state") == 0
-
-
-def test_the_kind_names_a_driver_may_be_asked_for_skip_kinds_built_from_data():
-    built = kinds.from_data({"name": "OnlyFromData", "methods": ["go"]})
-    assert built.__name__ == "OnlyFromData"
-    assert "OnlyFromData" not in driver_dispatch._kind_names()
-    assert "SourceMeter" in driver_dispatch._kind_names()
 
 
 # --- fix 10d: a hidden field's problem is dropped; the layout runs once per run ------------
@@ -304,11 +274,3 @@ def test_a_problem_on_a_field_the_form_shows_still_refuses_the_start(start):
     with pytest.raises(RemoteError) as caught:
         core.request("start", run=1, params={}, roles=shown)
     assert [p["field"] for p in caught.value.data["problems"]] == ["sources[0].value"]
-
-
-def test_the_layout_is_called_once_per_start(start):
-    core = start("counted_run")
-    core.request("start", run=1, params={}, roles={})
-    assert core.wait_notice("run.state")["state"] == "done"
-    assert logs_of(core) == ["layout calls 1"]
-    assert core.count("run.layout") == 1

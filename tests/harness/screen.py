@@ -271,9 +271,3 @@ class Screen:
         found = self.handle(where) if isinstance(where, str) else where
         focused = self.shown.focus_item()
         return focused is not None and found.exists() and found.contains(focused)
-
-    def focus_property(self, prop: str) -> Any:
-        """A property of the item with the focus."""
-        item = self.shown.focus_item()
-        assert item is not None, "nothing has the focus"
-        return checked(item, "the focus").property(prop)

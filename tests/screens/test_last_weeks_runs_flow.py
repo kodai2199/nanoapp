@@ -100,21 +100,6 @@ class Tidy(Whole):
     def subtitle(self) -> str:
         return str(self.prop("runsHeader", "subtitle"))
 
-    def row_item(self, name: str) -> Any:
-        """The drawn row of run `name`, once there."""
-        found: list[Any] = []
-
-        def there() -> bool:
-            found[:] = [
-                row
-                for row in self.named_items("runRow")
-                if row.property("runName") == name
-            ]
-            return bool(found)
-
-        self.wait(there, f"the row of {name}")
-        return found[0]
-
     def menu_choose(self, entry: str) -> None:
         """The row menu by the Menu key, Down to `entry`, Enter."""
         menu = self.shown.find("runMenu")

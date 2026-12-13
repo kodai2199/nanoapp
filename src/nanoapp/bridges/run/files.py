@@ -11,13 +11,10 @@ from pathlib import Path
 from typing import Any
 
 from nanoapp_core.errors import Refused
-from nanoapp_core.experiments import (
-    _FILE_CEILING_KB,
-    _FILE_KB,
-)
 from PySide6.QtCore import (
     QUrl,
 )
+from nanoapp_core.plugins import ParamSpec, file_limit_kb
 from nanoapp_core.problems import Problem
 
 log = logging.getLogger("nanoapp.run")
@@ -55,14 +52,14 @@ def _local_path(text: str) -> str:
     return "" if _URL.match(text) else text
 
 
-def _read_file(path: str, spec: Mapping[str, Any]) -> dict[str, Any]:
+def _read_file(path: str, spec: ParamSpec) -> dict[str, Any]:
     """Read `path` for the file parameter `spec`, off the window's thread: `{"value": {name, data,
     sha256, path}, "disk": (mtime_ns, size)}`, or a `Refused` (`wrong-suffix`, `too-large`, `file-unreadable`)."""
     name = Path(path).name
-    suffixes = [str(s) for s in spec.get("suffixes") or ()]
+    suffixes = list(spec.suffixes or ())
     if suffixes and not name.lower().endswith(tuple(s.lower() for s in suffixes)):
         raise Refused(Problem("wrong-suffix", {"suffixes": suffixes}))
-    limit = min(int(spec.get("max_kb") or _FILE_KB), _FILE_CEILING_KB)
+    limit = file_limit_kb(spec)
     try:
         with open(path, "rb") as handle:
             found = os.fstat(handle.fileno())

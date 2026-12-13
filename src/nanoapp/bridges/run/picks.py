@@ -227,7 +227,7 @@ class RunPicks:
     def set_setting(self, role: str, index: int, name: str, value: Any) -> None:
         """Set one setting of the pick at `index` to what was typed (text, or a bool for a switch)."""
         form, decl = self._on_role(role)
-        spec = next((s for s in decl.settings if s["name"] == name), None)
+        spec = next((s for s in decl.settings if s.name == name), None)
         picks = form.picks[role]  # type: ignore[index]
         if spec is None or not 0 <= index < len(picks):
             raise Refused(Problem("not-found", {"name": name}))
@@ -274,7 +274,7 @@ class RunPicks:
                     form.dropped.setdefault(decl.name, []).append(item.channel)
                     continue
                 settings = _defaults_of(decl.settings)
-                known = {str(s["name"]): s for s in decl.settings}
+                known = {s.name: s for s in decl.settings}
                 for name, value in (item.settings or {}).items():
                     if name in known and value is not None:
                         settings[name] = _typed(known[name], value)

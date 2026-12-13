@@ -306,10 +306,7 @@ class Queue(Bridge):
         language = self._context.language
         offer = self._experiments.offer(entry.request.experiment)
         labels = (
-            {
-                str(s["name"]): in_language(s.get("label"), language) or str(s["name"])
-                for s in offer.parameters
-            }
+            {s.name: in_language(s.label, language) or s.name for s in offer.parameters}
             if offer
             else {}
         )
@@ -458,11 +455,7 @@ class Queue(Bridge):
         name = str(problem.facts["parameter"])
         request = self._run.present_request()
         offer = self._experiments.offer(request.experiment) if request else None
-        labels = (
-            {str(p["name"]): p.get("label") for p in offer.parameters if "name" in p}
-            if offer
-            else {}
-        )
+        labels = {p.name: p.label for p in offer.parameters} if offer else {}
         label = {
             language: in_language(labels.get(name), language) or name
             for language in LANGUAGES

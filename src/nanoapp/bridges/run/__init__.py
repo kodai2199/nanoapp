@@ -577,7 +577,7 @@ class Run(Bridge):
         offer = self._offer
         if offer is None:
             return {}
-        return {str(p["name"]): p.get("label") for p in offer.parameters if "name" in p}
+        return {p.name: p.label for p in offer.parameters}
 
     # Leaving the project (or the app) while a run goes or runs wait.
 

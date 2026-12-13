@@ -9,6 +9,7 @@ from typing import Any
 
 from nanoapp_core.errors import Refused
 from nanoapp_core.experiments import Offer
+from nanoapp_core.plugins import ParamSpec
 from nanoapp_core.problems import Problem
 from PySide6.QtCore import QObject, QTimer
 
@@ -137,7 +138,7 @@ class RunFiles:
         form, offer = self._form(), self._offer()
         if form is None or offer is None:
             raise Refused(Problem("no-experiment"))
-        spec = next((s for s in offer.parameters if s["name"] == name), None)
+        spec = next((s for s in offer.parameters if s.name == name), None)
         if spec is None:
             raise Refused(Problem("not-found", {"name": name}))
         if _kind(spec) != "file":
@@ -146,9 +147,9 @@ class RunFiles:
         return form, offer, spec
 
     def _read(
-        self, offer: Offer, spec: Mapping, path: str, again: bool = False
+        self, offer: Offer, spec: ParamSpec, path: str, again: bool = False
     ) -> None:
-        ref, name = offer.ref, str(spec["name"])
+        ref, name = offer.ref, spec.name
         self._read_in_background(
             _file_key(ref, name),
             lambda: _read_file(path, spec),

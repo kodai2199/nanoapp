@@ -12,7 +12,7 @@ from nanoapp_core.experiments import (
     check_parameter_specs,
 )
 from nanoapp_core.formcheck import FormResult, Pick
-from nanoapp_core.plugins import ExperimentSpec, RoleSpec
+from nanoapp_core.plugins import ExperimentSpec, ParamSpec, RoleSpec, When
 
 from nanoapp.bridges._text import column_label, group_name, in_language
 from nanoapp.bridges.run.files import _is_file
@@ -31,17 +31,17 @@ def _text(value: object) -> str:
     return "" if value is None else str(value)
 
 
-def _kind(spec: Mapping[str, Any]) -> str:
-    if spec.get("type") == "file":
+def _kind(spec: ParamSpec) -> str:
+    if spec.type == "file":
         return "file"
-    if spec.get("choices"):
+    if spec.choices:
         return "choice"
     return {"float": "number", "int": "integer", "bool": "switch"}.get(
-        str(spec.get("type")), "text"
+        spec.type, "text"
     )
 
 
-def _typed(spec: Mapping[str, Any], value: object) -> object:
+def _typed(spec: ParamSpec, value: object) -> object:
     """What a field holds for `value`: a bool for a switch, else text."""
     if _kind(spec) == "file":  # a read file's value, or none: never text
         return dict(value) if _is_file(value) else None
@@ -50,41 +50,41 @@ def _typed(spec: Mapping[str, Any], value: object) -> object:
     return value if isinstance(value, str) else _text(value)
 
 
-def _choice_labels(spec: Mapping[str, Any], language: str) -> list[str]:
+def _choice_labels(spec: ParamSpec, language: str) -> list[str]:
     """The labels of a choice's values in the app's language, aligned with `choices`; a value
     with no label shows its text."""
-    given = spec.get("choice_labels") or {}
+    given = spec.choice_labels or {}
     return [
         in_language(given.get(_text(c)), language) or _text(c)
-        for c in spec.get("choices") or []
+        for c in spec.choices or ()
     ]
 
 
-def _parameter(spec: Mapping[str, Any], language: str) -> dict[str, Any]:
+def _parameter(spec: ParamSpec, language: str) -> dict[str, Any]:
     found: dict[str, Any] = {
-        "name": str(spec["name"]),
-        "label": in_language(spec.get("label"), language) or str(spec["name"]),
-        "help": in_language(spec.get("help"), language),
+        "name": spec.name,
+        "label": in_language(spec.label, language) or spec.name,
+        "help": in_language(spec.help, language),
         "kind": _kind(spec),
-        "unit": str(spec.get("unit") or ""),
-        "min": spec.get("min"),
-        "max": spec.get("max"),
-        "choices": [_text(c) for c in spec.get("choices") or []],
+        "unit": spec.unit or "",
+        "min": spec.min,
+        "max": spec.max,
+        "choices": [_text(c) for c in spec.choices or ()],
         "choiceLabels": _choice_labels(spec, language),
-        "default": _typed(spec, spec.get("default")),
-        "group": group_name(spec.get("group")),
-        "when": _when(spec.get("when")),
+        "default": _typed(spec, spec.default),
+        "group": group_name(spec.group),
+        "when": _when(spec.when),
     }
     if found["kind"] == "file":
-        found["suffixes"] = list(spec.get("suffixes") or [])
-        found["maxKb"] = spec.get("max_kb")
+        found["suffixes"] = list(spec.suffixes or ())
+        found["maxKb"] = spec.max_kb
     return found
 
 
-def _when(when: object) -> dict[str, Any] | None:
-    if not isinstance(when, Mapping):
+def _when(when: When | None) -> dict[str, Any] | None:
+    if when is None:
         return None
-    return {"name": str(when["name"]), "values": list(when.get("values") or [])}
+    return {"name": when.name, "values": list(when.values)}
 
 
 def _decls(offer: Offer, spec: ExperimentSpec | None) -> tuple[RoleSpec, ...]:
@@ -169,7 +169,7 @@ def _role_map(
 
 
 def _groups(
-    parameters: Sequence[Mapping[str, Any]],
+    parameters: Sequence[ParamSpec],
     decls: Sequence[RoleSpec],
     language: str,
 ) -> list[dict[str, Any]]:
@@ -178,10 +178,10 @@ def _groups(
     found: dict[str, Any] = {}
     folded: dict[str, bool] = {}
     for spec in (*parameters, *(s for decl in decls for s in decl.settings)):
-        name = group_name(spec.get("group"))
+        name = group_name(spec.group)
         if name and name not in found:
-            found[name] = in_language(spec.get("group"), language) or name
-        if name and spec.get("folded") is True:
+            found[name] = in_language(spec.group, language) or name
+        if name and spec.folded:
             folded[name] = True
     return [
         {"name": name, "label": label, "folded": folded.get(name, False)}
@@ -247,7 +247,7 @@ def _experiment_map(
 
 
 def _defaults(offer: Offer) -> dict[str, object]:
-    return {str(s["name"]): _typed(s, s.get("default")) for s in offer.parameters}
+    return {s.name: _typed(s, s.default) for s in offer.parameters}
 
 
 @dataclass

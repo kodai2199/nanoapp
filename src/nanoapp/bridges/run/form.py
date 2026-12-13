@@ -278,7 +278,7 @@ class RunForm:
         form, offer = self.form, self.offer
         if form is None or offer is None:
             raise Refused(Problem("no-experiment"))
-        spec = next((s for s in offer.parameters if s["name"] == name), None)
+        spec = next((s for s in offer.parameters if s.name == name), None)
         if spec is None:
             raise Refused(Problem("not-found", {"name": name}))
         self._not_locked()
@@ -334,7 +334,7 @@ class RunForm:
         form.values = _defaults(offer)
         form.forget_files()
         self.files.stale(
-            offer.ref, *(str(s["name"]) for s in offer.parameters if _kind(s) == "file")
+            offer.ref, *(s.name for s in offer.parameters if _kind(s) == "file")
         )
         self.touch()
         self._set(
@@ -380,7 +380,7 @@ class RunForm:
         form = self.forms.get(offer.ref) or _Form(_defaults(offer))
         form.read = True
         form.touched = True
-        known = {str(s["name"]): s for s in offer.parameters}
+        known = {s.name: s for s in offer.parameters}
         for name, value in values.items():
             # a past run's file comes without its bytes: keep the file the form has
             if (
@@ -470,7 +470,7 @@ class RunForm:
         if offer is None:
             return Problem("unknown-experiment", {"experiment": request.experiment})
         form = self.forms.get(offer.ref) or _Form(_defaults(offer))
-        known = {str(s["name"]): s for s in offer.parameters}
+        known = {s.name: s for s in offer.parameters}
         form.values = {
             **form.values,
             **{
@@ -501,7 +501,7 @@ class RunForm:
             return
         values, sample = outcome
         offer = self._experiments.offer(ref) or self.offer
-        known = {str(s["name"]): s for s in (offer.parameters if offer else ())}
+        known = {s.name: s for s in (offer.parameters if offer else ())}
         if values:
             for name, value in (values.get("parameters") or {}).items():
                 # a past run's file comes without its bytes: keep the form's file

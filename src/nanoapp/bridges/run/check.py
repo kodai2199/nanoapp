@@ -245,11 +245,7 @@ class RunCheck:
         """The blocker for the first wrong field: the parameter is named by its label (a role by
         its name); a field with no channel chosen says it needs one."""
         offer = self._offer()
-        labels = {
-            str(p["name"]): p.get("label")
-            for p in (offer.parameters if offer else ())
-            if "name" in p
-        }
+        labels = {p.name: p.label for p in (offer.parameters if offer else ())}
         label = {
             language: in_language(labels.get(name), language) or name
             for language in LANGUAGES
@@ -272,9 +268,7 @@ class RunCheck:
         if result.request is not None and result.request != self._request():
             return  # the form went on while the answer came: the check after it is the one to show
         mine = self._problem_map(result.problems, form)
-        order = [
-            str(s["name"]) for s in (self._offer().parameters if self._offer() else ())
-        ]
+        order = [s.name for s in (self._offer().parameters if self._offer() else ())]
         first = next((n for n in order if n in mine), next(iter(mine), None))
         labels = self._offer().kind_labels if self._offer() else None
         if first is not None:

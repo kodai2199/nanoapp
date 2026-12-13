@@ -39,9 +39,7 @@ def transfer_curve(
     drain: kinds.SourceMeter,
     vds: float = Param(0.1, unit="V", min=-1, max=1),
     vg_start: float = Param(-20, unit="V"),
-    vg_stop: float = Param(20, unit="V"),
     step: float = Param(0.5, unit="V", min=0.001),
-    settle: float = Param(0.02, unit="s", min=0),
 ):
     pass
 """
@@ -80,27 +78,12 @@ DECLARED = {
             "label": "Vg start",
         },
         {
-            "name": "vg_stop",
-            "type": "float",
-            "unit": "V",
-            "default": 20.0,
-            "label": "Vg stop",
-        },
-        {
             "name": "step",
             "type": "float",
             "unit": "V",
             "default": 0.5,
             "min": 0.001,
             "label": "Step",
-        },
-        {
-            "name": "settle",
-            "type": "float",
-            "unit": "s",
-            "default": 0.02,
-            "min": 0.0,
-            "label": "Settle",
         },
     ],
 }

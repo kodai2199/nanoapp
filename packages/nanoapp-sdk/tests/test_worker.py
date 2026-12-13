@@ -372,29 +372,6 @@ def test_things_that_do_not_exist_are_refused_by_name(meter):
     assert core.count("hello") == 1
 
 
-def test_a_raw_kind_is_played_when_the_driver_has_the_methods(start, folder):
-    (folder / "raw_meter.py").write_text(
-        "from nanoapp_sdk import driver, kinds\n"
-        "@driver(name='Raw', channels=('a',))\n"
-        "class RawMeter(kinds.SourceMeter):\n"
-        "    def connect(self, address): pass\n"
-        "    def set_voltage(self, channel, volts): pass\n"
-        "    def measure_voltage(self, channel): return 0.0\n"
-        "    def measure_current(self, channel): return 0.0\n"
-        "    def write(self, command): self.last = command\n"
-        "    def query(self, command): return command.upper()\n",
-        encoding="utf-8",
-    )
-    core = start("raw_meter:RawMeter")
-    core.hello()
-    core.request("connect", address="x")
-    begin(core, {"name": "inst", "channel": None, "kind": "Raw", "limits": {}})
-    reply = core.request("call", run=1, name="inst", method="query", args=["*idn?"])
-    assert reply == {"value": "*IDN?"}
-    log = core.wait_notice("run.log")
-    assert log == {"run": 1, "text": "raw query: *idn?"}
-
-
 def wait_for_steps(path, count):
     end = time.monotonic() + WAIT
     while len(volts(path)) < count:

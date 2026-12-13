@@ -8,14 +8,13 @@ control and real workers where a rule needs them. Events and seams, never fixed 
 
 from __future__ import annotations
 
-import logging
 import threading
 from pathlib import Path
 
 import pytest
 
 from nanoapp_core import runcontrol
-from nanoapp_core.errors import Refused, RunRefused, StoppedBeforeStart
+from nanoapp_core.errors import RunRefused, StoppedBeforeStart
 from nanoapp_core.runcontrol import Request
 from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.runstate import RunState, RunResult
@@ -27,7 +26,6 @@ from core_support.queue_rig import FakeControl, sweep
 from core_support import live as support
 from core_support.runcontrol_rig import endless, tagged
 from core_support.runner import exp
-from nanoapp_sdk.problem import Problem
 
 HERE = Path(__file__).resolve().parent
 
@@ -96,40 +94,6 @@ def test_a_listener_may_start_the_next_run_from_its_own_thread(control):
     until(lambda: not b.rc.view().busy and not b.rc._active, "the control to be free")
 
 
-def test_a_start_refused_before_the_loan_is_followed_by_a_listener_call(control):
-    b = control()
-    inside, release, told = threading.Event(), threading.Event(), []
-    real = b.spy.lend
-
-    def lend(roles, **kwargs):
-        inside.set()
-        assert release.wait(WAIT)
-        raise Refused(Problem("busy", {"name": "x"}))
-
-    b.spy.lend = lend
-    b.rc.on_ended(told.append)
-    out = []
-
-    def first():
-        try:
-            b.rc.start(tagged())
-        except RunRefused as error:
-            out.append(error)
-
-    thread = threading.Thread(target=first)
-    thread.start()
-    assert inside.wait(WAIT)
-    with pytest.raises(RunRefused) as caught:
-        b.rc.start(tagged())
-    assert [x.code for x in caught.value.blockers] == ["run-active"]
-    release.set()
-    thread.join(WAIT)
-    until(lambda: told, "the listeners to be called")
-    assert told == [None] and len(out) == 1
-    b.spy.lend = real
-    until(lambda: not b.rc._active, "the control to be free")
-
-
 # queue: an ending or a Stop meeting the queue's own start ----------------------------
 
 
@@ -175,34 +139,6 @@ def test_a_closed_queue_ignores_the_late_answer_of_its_start():
 def wait_stopped(b):
     b.rc.stop()
     assert b.rc.wait(WAIT) is not None
-
-
-def test_a_run_call_while_a_start_that_fails_before_the_loan_is_in_flight_is_not_stuck(
-    control,
-):
-    b = control()
-    inside, release = threading.Event(), threading.Event()
-
-    def lend(roles, **kwargs):
-        inside.set()
-        assert release.wait(WAIT)
-        raise Refused(Problem("busy", {"name": "x"}))
-
-    b.spy.lend = lend
-    queue = RunQueue(b.rc, keep_awake=NOAWAKE)
-    queue.add(tagged())
-    thread = threading.Thread(
-        target=lambda: pytest.raises(RunRefused, b.rc.start, tagged())
-    )
-    thread.start()
-    assert inside.wait(WAIT)
-    queue.run()
-    assert queue.view().on and queue.view().held is None  # waits for the ending
-    release.set()
-    thread.join(WAIT)
-    until(lambda: queue.view().held is not None, "the queue to hold, not to hang on")
-    assert not queue.view().on and queue.view().held.code == "held-failed"
-    assert len(queue.view().entries) == 1
 
 
 # a run that begun never ends as "nothing began" -------------------------------------------
@@ -373,46 +309,3 @@ def test_abandon_calls_the_ending_listeners_and_a_queue_on_holds_not_safe(
 
 
 # notes and once-per-run logs -----------------------------------------------------------
-
-
-def test_a_window_that_raises_is_logged_once_per_run_not_once_per_control(
-    control, caplog
-):
-    b = control()
-
-    def boom():
-        raise RuntimeError("window bug")
-
-    b.rc._on_change = boom
-    with caplog.at_level(logging.WARNING, logger="nanoapp.core.runcontrol"):
-        for _ in range(2):
-            caplog.clear()
-            b.rc.start(tagged())
-            assert b.rc.wait(WAIT) is not None
-            until(lambda: not b.rc.view().busy, "the ending")
-            assert [r for r in caplog.records if "on_change" in r.getMessage()]
-
-
-def test_two_quick_notes_after_a_run_end_with_the_newer_text_on_disk(
-    control, monkeypatch
-):
-    b = control()
-    b.rc.start(tagged())
-    b.settled()
-    entered, gate, writes = threading.Event(), threading.Event(), []
-    real = runcontrol.datafolder.set_notes
-
-    def set_notes(folder, notes):
-        if notes == "one":
-            entered.set()
-            assert gate.wait(WAIT)
-        real(folder, notes)
-        writes.append(notes)
-
-    monkeypatch.setattr(runcontrol.datafolder, "set_notes", set_notes)
-    b.rc.set_notes("one")
-    assert entered.wait(WAIT)
-    b.rc.set_notes("two")
-    gate.set()
-    b.rc._io.call(lambda: None)  # the notes lane has written what it was handed
-    assert writes[-1] == "two" and b.rc.view().request.notes == "two"

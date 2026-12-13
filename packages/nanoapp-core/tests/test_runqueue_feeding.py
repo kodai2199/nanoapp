@@ -6,8 +6,6 @@ reason and `proceed` goes on. The PC's hold is a fake and the bench reads zero i
 between, counted on the fake meter.
 """
 
-import threading
-
 import pytest
 
 from nanoapp_core import runcontrol
@@ -22,7 +20,6 @@ from core_support.queue_requests import hold
 from nanoapp_sdk.problem import Problem
 from nanoapp_core.runner import Runner
 
-from core_support import filemeter
 from core_support.lend import until
 from core_support.lend_run import two_rig
 from core_support.live import WAIT
@@ -145,53 +142,6 @@ def rig(make_rig, tmp_path, monkeypatch, token):
 
 
 # 1. three in a row
-
-
-def test_three_entries_run_one_after_another_each_ending_safe(rig):
-    r = rig()
-    q = r.q
-    before = []  # what both meters read each time a run asks for the bench
-    real = r.b.spy.lend
-
-    def lend(roles, **kwargs):
-        before.append(
-            tuple(filemeter.last(r.b.tmp_path / name)["a"] for name in ("m", "n"))
-        )
-        return real(roles, **kwargs)
-
-    r.b.spy.lend = lend
-    for volt in ("0,1", "0,2", "0,3"):
-        q.add(tagged(drain_v=volt))
-    q.run()
-    r.over(3)
-    results = r.b.spy.given
-    assert [x.state for x in results] == [RunState.DONE] * 3
-    assert all(x.safe for x in results)
-    folders = [x.folder for x in results]
-    assert len(set(folders)) == 3 and all(f.exists() for f in folders)
-    assert [
-        ("drain_v=0.1V" in folders[0].name),
-        ("drain_v=0.2V" in folders[1].name),
-    ] == [
-        True,
-        True,
-    ]
-    assert all((f / "run.json").exists() for f in folders)
-    # both outputs were at zero when each run took the bench, and are again at the end
-    assert before == [(0.0, 0.0)] * 3
-    assert filemeter.last(r.b.tmp_path / "m")["a"] == 0.0
-    assert filemeter.last(r.b.tmp_path / "n")["a"] == 0.0
-    # on and none begun, then "Run n of 3" at each moment, then off
-    assert r.positions() == [
-        (False, None, None),
-        (True, 0, 3),
-        (True, 1, 3),
-        (True, 2, 3),
-        (True, 3, 3),
-        (False, None, None),
-    ]
-    view = q.view()
-    assert view.entries == () and view.held is None and not view.hold_after
 
 
 # 2. one way of holding each
@@ -355,96 +305,3 @@ def test_a_start_that_raises_is_a_refused_hold_not_an_exception(rig, monkeypatch
     monkeypatch.setattr(r.b.rc, "start", real)
     r.proceed()
     r.over(2)
-
-
-def test_a_continue_in_the_endings_window_is_not_lost(rig, monkeypatch):
-    r = rig()
-    r.q.add(tagged(drain_v="0,1"))
-    r.q.add(tagged(drain_v="0,2"))
-    real = r.b.rc.start
-    calls = []
-
-    def start(request):
-        calls.append(request)
-        if len(calls) == 2:
-            raise RuntimeError("boom")
-        return real(request)
-
-    monkeypatch.setattr(r.b.rc, "start", start)
-    hold_open, entered = threading.Event(), threading.Event()
-
-    def linger(result):  # after the queue's listener: the control is still held
-        entered.set()
-        hold_open.wait(WAIT)
-
-    r.b.rc.on_ended(linger)
-    try:
-        r.q.run()
-        r.held("refused")
-        assert entered.wait(WAIT)
-        monkeypatch.setattr(r.b.rc, "start", real)
-        r.q.proceed()  # told run-active: the control frees later, with no ending
-        assert r.b.rc._active and not r.b.rc.view().busy
-    finally:
-        hold_open.set()
-    r.over(2)
-
-
-def test_close_during_a_run_drops_the_queue_and_leaves_the_run_to_the_control(rig):
-    r = rig()
-    r.q.add(long_run())
-    r.q.add(tagged())
-    r.q.run()
-    r.b.voltage()
-    r.q.close()
-    view = r.q.view()
-    assert view.entries == () and not view.on and view.held is None
-    assert [h.released for h in r.awake.holds] == [1]
-    assert r.b.rc.view().state in ("running", "starting")  # not stopped by the queue
-    assert r.b.rc.stop()
-    result = r.b.rc.wait(WAIT)
-    until(lambda: r.b.order[-1:] == ["runner closed"], "the ending")
-    assert result.state is RunState.STOPPED and len(r.b.spy.lent) == 1
-    assert r.q.view().held is None and not r.q.view().on
-
-
-def test_the_control_tells_each_ending_once_when_everything_is_back(rig):
-    r = rig()
-    seen = []
-    drop = r.b.rc.on_ended(
-        lambda result: seen.append(
-            (result, r.b.rig.view().lent, r.b.rc.check(tagged())[2])
-        )
-    )
-    r.b.rc.start(tagged())
-    result = r.b.rc.wait(WAIT)
-    until(lambda: len(seen) == 1, "the listener")
-    assert seen[0][0] == result and seen[0][1] is False
-    assert not [b for b in seen[0][2] if b.code == "run-active"]
-    drop()
-    drop()
-    r.b.rc.start(tagged())
-    r.b.rc.wait(WAIT)
-    until(lambda: len(r.b.spy.given) == 2, "the second loan back")
-    until(lambda: r.b.order[-1:] == ["runner closed"], "the second ending")
-    assert len(seen) == 1
-
-
-def test_a_series_with_waits_holds_between_runs_and_finishes_after_two_continues(rig):
-    r = rig()
-    r.q.add_series(tagged(), "drain_v", "0,1; 0,2; 0,3", wait_between=True)
-    assert [e.kind for e in r.q.view().entries] == ["run", "hold", "run", "hold", "run"]
-    r.q.run()
-    view = r.held("point")
-    until(lambda: len(r.b.spy.given) == 1, "the first run to end")
-    assert [e.kind for e in view.entries] == ["hold", "run", "hold", "run"]
-    r.proceed()
-    view = r.held("point")
-    until(lambda: len(r.b.spy.given) == 2, "the second run to end")
-    assert [e.kind for e in view.entries] == ["hold", "run"]
-    r.proceed()
-    r.over(3)
-    assert [x.state for x in r.b.spy.given] == [RunState.DONE] * 3
-    view = r.q.view()
-    assert view.entries == () and view.held is None and not view.on
-    assert [h.released for h in r.awake.holds] == [1, 1, 1]

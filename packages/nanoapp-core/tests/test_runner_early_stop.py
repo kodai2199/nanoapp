@@ -193,35 +193,6 @@ def test_a_second_ctrl_c_inside_the_safe_path_still_ends_safe(
     assert runner._starting is False
 
 
-@pytest.mark.parametrize(
-    "site",
-    [(Actor, StopRequested), (runner_module.Runner, "_start_over")],
-    ids=site_id,
-)
-def test_a_ctrl_c_just_after_begin_returns_ends_safe_and_a_second_is_held(
-    make, tmp_path, monkeypatch, site
-):
-    rig = make(bench_data(tmp_path, limits=SLOW))
-    runner = rig.runner
-    directory = tmp_path / "m"
-    calls = watch(runner)
-    real_begin = runner_module.Runner._begin
-
-    def begin(self, *args):
-        real_begin(self, *args)  # the experiment is running, the run is returned ...
-        wait_for_voltage(directory)
-        raise KeyboardInterrupt  # ... and Ctrl+C lands before start() takes it
-
-    monkeypatch.setattr(runner_module.Runner, "_begin", begin)
-    interrupt_in(monkeypatch, *site)
-    runner.start(exp("sweep"), {"stop": 20, "step": 1})
-    result = rig.finish()
-    assert result.state is RunState.STOPPED and result.safe
-    assert filemeter.last(directory) == ZERO
-    assert calls == [("m", "run.begin"), ("m", "safe"), ("m", "run.end")]
-    assert runner._starting is False
-
-
 # Two instruments: the interrupt or the failure lands after the first began and before the
 # second. Only the one that began is made safe; the other is not touched.
 

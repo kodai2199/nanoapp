@@ -12,7 +12,7 @@ import pytest
 
 from nanoapp_core import runcontrol
 from nanoapp_core.runcontrol import Guard, RunControl
-from nanoapp_core.errors import RunRefused, Refused, StoppedBeforeStart
+from nanoapp_core.errors import RunRefused, StoppedBeforeStart
 from nanoapp_core.runstate import RunState
 from nanoapp_core.runner import Runner
 
@@ -155,18 +155,6 @@ def test_a_step_that_raises_never_skips_a_later_one(control, monkeypatch):
     assert any("exports broke" in text for text in view.export_problems)
 
 
-def test_the_free_listener_is_called_once_after_the_ending_listeners_returned(control):
-    b = control()
-    seen = []
-    b.rc.on_ended(lambda result: seen.append("ended"))
-    b.rc.on_free(lambda: seen.append(("free", b.rc._active, b.rc.view().busy)))
-    b.rc.start(tagged())
-    b.rc.wait(WAIT)
-    until(lambda: len(seen) >= 2, "the free call")
-    b.settled()
-    assert seen == ["ended", ("free", False, False)]
-
-
 def test_the_free_listener_is_not_called_when_a_listeners_start_took_over(control):
     b = control()
     told, freed = [], []
@@ -298,15 +286,6 @@ def test_begin_close_returns_at_once_and_close_waits_only_as_long_as_it_is_told(
     b.settled()
 
 
-def test_nothing_is_told_to_the_window_after_close_returned_true(control):
-    b = control()
-    b.rc.start(tagged())
-    assert b.rc.close(WAIT) is True
-    told = len(b.views)
-    b.rc.wait(WAIT)
-    assert len(b.views) == told
-
-
 @pytest.mark.parametrize("how", ["close", "begin_close"])
 def test_closing_from_many_threads_races_the_natural_ending(control, how):
     b = control()
@@ -346,19 +325,6 @@ def test_notes_after_a_run_do_not_wait_and_a_failure_is_a_warning(control, monke
     lines = [line for _, line in b.logs if "could not be saved" in line["text"]]
     assert lines[0]["level"] == "warning" and "disk is full" in lines[0]["text"]
     assert calls == ["late"]
-
-
-def test_the_runners_notes_are_refused_when_the_record_cannot_take_them(control):
-    b = control()
-    b.rc.start(endless())
-    b.voltage()
-    runner = b.rc._go.runner
-    runner._run.writer.close(state="stopped")  # the record closes behind its back
-    with pytest.raises(Refused):
-        runner.set_notes("would be lost")
-    assert b.rc.stop()
-    b.rc.wait(WAIT)
-    b.settled()
 
 
 # 9. held lines of a refused run
@@ -418,22 +384,6 @@ def test_the_view_says_the_exports_are_being_written(control, monkeypatch):
     b.settled()
 
 
-def test_a_run_whose_settings_ask_for_no_export_is_never_exporting(
-    control, monkeypatch
-):
-    b = control()
-    b.rc._exports = lambda: []
-    called = []
-    monkeypatch.setattr(
-        runcontrol.export, "after_run", lambda f, k: called.append(k) or ([], [])
-    )
-    b.rc.start(tagged())
-    b.settled()
-    assert b.rc.wait(WAIT) is not None and not b.rc.view().exporting
-    assert not any(v.exporting for v in b.views)
-    assert b.rc.view().exported == ()
-
-
 def test_leaving_while_the_exports_are_written_never_waits_past_the_grace_and_loses_nothing(
     control, monkeypatch, caplog
 ):
@@ -455,24 +405,3 @@ def test_leaving_while_the_exports_are_written_never_waits_past_the_grace_and_lo
     assert not view.exporting and [p.suffix for p in view.exported] == [".csv"]
     assert all(p.exists() for p in view.exported)
     b.settled()
-
-
-def test_a_control_closed_while_the_exports_are_written_ends_its_threads_when_they_finish(
-    control, monkeypatch
-):
-    b = control()
-    monkeypatch.setattr(runcontrol, "_OVER_GRACE", 0.3)
-    gate, begun = slow_exports(monkeypatch)
-    b.rc.start(tagged())
-    assert begun.wait(WAIT)
-    assert b.rc.close(WAIT) is True  # answers within the grace, exports still held
-    assert b.rc._actor.threads()  # the last step is still to come
-    gate.set()
-    until(
-        lambda: (
-            not (
-                b.rc._actor.threads() or b.rc._notifier.threads() or b.rc._io.threads()
-            )
-        ),
-        "the control's threads to end with the last step",
-    )

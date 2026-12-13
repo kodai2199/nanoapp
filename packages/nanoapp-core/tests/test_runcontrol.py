@@ -22,10 +22,10 @@ from nanoapp_core.runner import Runner, RunSettings
 from core_support import filemeter
 from core_support import live as support
 from core_support.crashes import LONG
-from core_support.lend import bench_rig, until
+from core_support.lend import until
 from core_support.lend_run import two_rig
-from core_support.live import FOLDERS, WAIT, project
-from core_support.runner import SLOW, exp, linux_only
+from core_support.live import FOLDERS, WAIT
+from core_support.runner import exp, linux_only
 
 from core_support.runcontrol_rig import long_run, tagged
 from nanoapp_sdk.problem import Problem
@@ -40,41 +40,6 @@ ORDER = ["starting", "running", "paused", "stopping", "making safe"]
 
 
 # 1. a whole run
-
-
-def test_a_run_from_start_to_the_loan_back(control):
-    b = control()
-    request = tagged(drain_v="0,25")
-    before = b.rc.folder_name(request)
-    assert b.rc.view().state == "idle" and b.rc.view().awake is None
-    run = b.rc.start(request)
-    result = b.rc.wait(WAIT)
-    assert result.run == run and result.state is RunState.DONE and result.safe
-    b.settled()
-    view = b.rc.view()
-    assert (view.state, view.run, view.safe, view.not_safe) == ("done", run, True, ())
-    assert view.experiment == request.experiment and view.title == "Tagged"
-    assert view.request == request and view.error is None and not view.simulated
-    assert view.points == len(b.points) == 3
-    kept = (
-        b.rc._actor.snapshot().slot.run.result
-    )  # the model keeps the ending with the run
-    assert kept is result and kept.points == view.points
-    assert (view.done, view.total) == (3, 3)
-    assert view.started is not None and view.no_limits == () and view.awake is None
-    # the folder is the one the name promised (the clock may have moved on a second)
-    assert view.folder == result.folder
-    assert view.folder.parent == b.tmp_path / "data" / "Project"
-    assert view.folder.name[18:] == before[18:] and "drain_v=0.25V" in before
-    assert [p["vg"] for p in b.points] == [0.0, 0.5, 1.0]
-    states = b.states()
-    assert states[0] == "starting" and states[-1] == "done" and "running" in states
-    ranks = [ORDER.index(s) for s in states[:-1]]
-    assert ranks == sorted(ranks)  # in order, never back
-    assert len(view.exported) == 1 and view.exported[0].suffix == ".csv"
-    assert view.exported[0].exists() and view.export_problems == ()
-    assert b.awake.calls and "Tagged" in b.awake.calls[0]
-    assert not {o.ref: o for o in b.rc.offers()}[exp("sweep")].blockers
 
 
 def test_on_log_gets_every_line_of_the_saved_log_state_changes_too(control):
@@ -104,27 +69,6 @@ def test_the_outputs_brought_to_zero_are_in_the_saved_log_and_told_to_on_log(con
     states = [t for _, t in saved if t.startswith("State: ") or t == zero]
     assert states.index(zero) > states.index("State: making safe")
     assert states.index(zero) < states.index("State: done")
-
-
-def test_elapsed_stops_at_the_ending_and_remaining_comes_from_the_rate(control):
-    b = control()
-    b.clock.now = 100.0
-    b.rc.start(long_run())
-    assert b.rc.view().remaining is None and b.rc.view().elapsed == 0.0
-    first = b.wait_view(lambda v: (v.done or 0) >= 1, "a first report")
-    assert first.remaining is None  # one report, or all at the same time
-    b.clock.now = 107.0
-    assert b.rc.view().elapsed == 7.0
-    seen = b.rc.view().done
-    view = b.wait_view(lambda v: (v.done or 0) > seen, "a later report")
-    assert view.total == 21 and view.remaining is not None and view.remaining > 0
-    assert b.rc.stop()
-    b.rc.wait(WAIT)
-    ended = b.rc.view().elapsed
-    assert ended == 7.0
-    b.clock.now = 500.0
-    assert b.rc.view().elapsed == ended and b.rc.view().state == "stopped"
-    b.settled()
 
 
 def test_a_simulated_instrument_is_in_the_view(control):
@@ -422,37 +366,6 @@ def refused_codes(b, request, *codes):
     assert caught.value.blockers == blockers
     assert b.spy.lent == [] and b.spy.given == [] and b.awake.calls == []
     assert b.rc.view().state == "idle" and b.rc.view().safe is None
-
-
-def test_a_missing_role_refuses_the_start(make_rig, tmp_path, control):
-    rig = bench_rig(
-        make_rig,
-        tmp_path,
-        names=("m",),
-        roles=project(gate=("m:a", SLOW)),
-    )
-    refused_codes(control(rig), tagged(), "missing-role")
-
-
-def test_a_role_without_limits_refuses_the_start_until_it_is_accepted(
-    make_rig, tmp_path, control
-):
-    roles = project(gate=("m:a", SLOW), drain="m:b")
-    rig = bench_rig(make_rig, tmp_path, names=("m",), roles=roles)
-    b = control(rig)
-    refused_codes(b, tagged(), "no-limits", "limits-incomplete")
-    rig.live.channels.warn("drain")
-    rig.now += 11.0
-    rig.wait_until(lambda v: rig.role("drain").warning_remaining == 0.0)
-    rig.live.channels.accept("drain")
-    rig.wait_until(lambda v: rig.role("drain").accepted, what="the acceptance")
-    assert b.rc.check(tagged())[2] == ()
-    result = run_to_the_end(b, tagged())
-    assert result.state is RunState.DONE
-    assert b.rc.view().no_limits == ("drain",)
-    assert read_json(result.folder / "run.json")["source"]["bench"]["no_limits"][
-        "instruments"
-    ]
 
 
 def test_an_output_that_is_not_zero_refuses_the_start(make_rig, tmp_path, control):

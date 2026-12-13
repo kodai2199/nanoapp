@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 from tools.fakes import bench as bench_fake
-from nanoapp_core.plugins import Problem
+from nanoapp_sdk.problem import Problem
 from PySide6.QtCore import Qt
 
 from tests.harness.screen import TEXT_SLACK
@@ -47,23 +47,11 @@ def _kinds() -> list[Kind]:
     def lost(why: Any) -> dict[str, Any]:
         return {"state": "not reachable", "reason": why, "in_use": False}
 
-    ghost = Problem(
-        "There is no plugin named “ghost-plugin”.",
-        "no-plugin",
-        plugin="ghost-plugin",
-        found=["a", "b"],
-    )
-    late = Problem(
-        "The plugin “late-broken” cannot be used.",
-        "plugin-unusable",
-        plugin="late-broken",
-    )
+    ghost = Problem("no-plugin", {"plugin": "ghost-plugin", "found": ["a", "b"]})
+    late = Problem("plugin-unusable", {"plugin": "late-broken"})
     other = Problem(
-        "wrong-os is not for linux.",
         "wrong-system",
-        plugin="wrong-os",
-        system="linux",
-        systems=["windows"],
+        {"plugin": "wrong-os", "system": "linux", "systems": ["windows"]},
     )
     return [
         Kind(
@@ -158,20 +146,24 @@ def _kinds() -> list[Kind]:
         ),
         Kind(
             "refusal",
-            lost(SHORT),
+            lost(Problem("error", {"detail": SHORT})),
             (f"Not reachable: {SHORT}", f"Non raggiungibile: {SHORT}"),
             None,
         ),
         Kind(
             "refusal-long",
-            lost(LONG),
+            lost(Problem("error", {"detail": LONG})),
             (f"Not reachable: {LONG}", f"Non raggiungibile: {LONG}"),
             None,
             elided=True,
         ),
         Kind(
             "silent-refusal",
-            {"state": "not responding", "reason": LONG, "in_use": False},
+            {
+                "state": "not responding",
+                "reason": Problem("error", {"detail": LONG}),
+                "in_use": False,
+            },
             (f"Not responding: {LONG}", f"Non risponde: {LONG}"),
             None,
             elided=True,

@@ -95,7 +95,9 @@ def broken_rules(view: BenchView) -> list[str]:
                 found.append(f"{item.name}: missing but bound to {item.channel}")
             if not says("missing", role=item.name, instrument=item.missing[1]):
                 found.append(f"{item.name}: missing {item.missing} but not waited for")
-        elif any(r.code == "missing" and r.facts.get("role") == item.name for r in waiting):
+        elif any(
+            r.code == "missing" and r.facts.get("role") == item.name for r in waiting
+        ):
             found.append(f"{item.name}: waited for as missing, but it is not")
         if not live and any(r.value is not None for r in item.readings):
             found.append(f"{item.name}: readings on a channel that is not connected")
@@ -111,7 +113,8 @@ def broken_rules(view: BenchView) -> list[str]:
                     f"{item.name}: waiting for limits-incomplete should be {incomplete}"
                 )
         elif any(
-            r.code in ("no-limits", "limits-incomplete") and r.facts.get("role") == item.name
+            r.code in ("no-limits", "limits-incomplete")
+            and r.facts.get("role") == item.name
             for r in waiting
         ):
             found.append(f"{item.name}: waits for limits though it is bound to nothing")
@@ -194,7 +197,9 @@ def test_the_rules_do_catch_what_the_review_found() -> None:
             bench_fake.warning_view(), ready=True
         ),
         "a wait on an instrument nobody uses": replace(
-            bench_fake.view(), waiting=(Problem("not-connected", {"instrument": "smu2"}),), ready=False
+            bench_fake.view(),
+            waiting=(Problem("not-connected", {"instrument": "smu2"}),),
+            ready=False,
         ),
         "live readings on a lost instrument": replace(
             bench_fake.not_safe_view(),

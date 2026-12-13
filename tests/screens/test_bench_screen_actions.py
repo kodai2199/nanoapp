@@ -21,23 +21,23 @@ pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 # --- limits and "Set to": every refusal in words, in place (test 6) ------------------------------------
 
 LIMIT_WORDS = [
-    ("invalid", "not-a-number", "A number, please."),
-    ("invalid", "negative", "Not below zero."),
-    ("invalid", "zero-step", "Above zero."),
-    ("invalid", "not-finite", "A finite number."),
-    ("below-output", 2.0, "Below what the channel is at now (2)."),
-    ("output-not-zero", ("gate", 2.0), "Bring outputs to zero first."),
-    ("busy", "gate", "Wait for the channel to arrive."),
-    ("beyond-limit", 25.0, "Beyond the safety limit (25)."),
+    ("invalid", {"reason": "not-a-number"}, "A number, please."),
+    ("invalid", {"reason": "negative"}, "Not below zero."),
+    ("invalid", {"reason": "zero-step"}, "Above zero."),
+    ("invalid", {"reason": "not-finite"}, "A finite number."),
+    ("below-output", {"value": 2.0}, "Below what the channel is at now (2)."),
+    ("output-not-zero", {"role": "gate", "value": 2.0}, "Bring outputs to zero first."),
+    ("busy", {"name": "gate"}, "Wait for the channel to arrive."),
+    ("beyond-limit", {"value": 25.0}, "Beyond the safety limit (25)."),
 ]
 
 
-@pytest.mark.parametrize(("code", "detail", "words"), LIMIT_WORDS)
+@pytest.mark.parametrize(("code", "facts", "words"), LIMIT_WORDS)
 def test_a_refused_limit_shows_its_words_under_its_field_and_nothing_else_changes(
-    bench_screen: Make, code: str, detail: Any, words: str
+    bench_screen: Make, code: str, facts: dict[str, Any], words: str
 ) -> None:
     screen = ready(bench_screen)
-    screen.live.refuse["set_limit"] = BenchRefused(code, detail)
+    screen.live.refuse["set_limit"] = Refused(Problem(code, facts))
     fields = screen.limits("gate")
     screen.type_into(fields[1], "abc")
     screen.key(Qt.Key.Key_Return)

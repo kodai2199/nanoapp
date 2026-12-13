@@ -226,7 +226,6 @@ def test_the_problem_of_a_file_limit_has_the_reason_and_the_bound(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
     started(bench_set, fake_live, roles=(role(limits=(TOO_LARGE,), walk=None),))
-    bench = bench_set.bench
     limits = gate_role(bench_set)["limits"]
     assert limits[0]["error"]["facts"] == {"reason": "too-large", "max": 60.0}
     assert limits[0]["error"]["words"]["en"] == "At most 60 s."

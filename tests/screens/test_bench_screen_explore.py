@@ -401,17 +401,17 @@ def test_the_banner_goes_when_the_same_action_later_works_and_the_focus_stays(
 
 
 @pytest.mark.parametrize(
-    ("code", "detail", "start", "end"),
+    ("code", "facts", "start", "end"),
     [
-        ("busy", "gate", bench_fake.walking_view, bench_fake.view),
-        ("output-not-zero", None, bench_fake.away_view, bench_fake.view),
+        ("busy", {"name": "gate"}, bench_fake.walking_view, bench_fake.view),
+        ("output-not-zero", {}, bench_fake.away_view, bench_fake.view),
     ],
 )
 def test_the_banner_goes_when_the_thing_it_waits_for_is_over(
-    bench_screen: Make, code: str, detail: Any, start: Any, end: Any
+    bench_screen: Make, code: str, facts: dict[str, Any], start: Any, end: Any
 ) -> None:
     screen = ready(bench_screen, start())
-    screen.live.refuse["disconnect"] = BenchRefused(code, detail)
+    screen.live.refuse["disconnect"] = Refused(Problem(code, facts))
     screen.bench.disconnectInstrument("smu1")
     until(lambda: banner(screen), what="the banner")
     screen.show(end())
@@ -506,7 +506,7 @@ def test_esc_in_a_limit_field_with_a_refused_edit_restores_the_saved_value(
 ) -> None:
     screen = ready(bench_screen)
     screen.live.refuse["set_limit"] = Refused(
-        Problem("invalid", {"detail": "negative"})
+        Problem("invalid", {"reason": "negative"})
     )
     field = screen.limits("gate")[0]
     screen.type_into(field, "-1")
@@ -549,7 +549,9 @@ def test_a_delay_over_the_bound_is_said_in_words_and_esc_shows_the_file_again(
     delay = screen.limits("gate")[2]
     assert delay.property("text") == "90"
     assert delay.property("errorText") == "At most 60 s."  # the file's value, refused
-    screen.live.refuse["set_limit"] = BenchRefused("invalid", ("too-large", 60.0))
+    screen.live.refuse["set_limit"] = Refused(
+        Problem("invalid", {"reason": "too-large", "max": 60.0})
+    )
     screen.type_into(delay, "120")
     screen.key(Qt.Key.Key_Return)
     until(

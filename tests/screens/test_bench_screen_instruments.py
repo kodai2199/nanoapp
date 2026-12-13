@@ -155,11 +155,11 @@ def test_add_sends_the_three_fields_closes_the_sheet_and_focuses_the_new_card(
 
 
 REFUSALS = [
-    ("empty-name", None, "instrumentName", "Type a name first."),
-    ("bad-name", "a b", "instrumentName", "A name can use letters, digits, - and _ (40 at most)."),
-    ("exists", "smu1", "instrumentName",
+    ("empty-name", {}, "instrumentName", "Type a name first."),
+    ("bad-name", {"name": "a b"}, "instrumentName", "A name can use letters, digits, - and _ (40 at most)."),
+    ("exists", {"name": "x", "what": "instrument"}, "instrumentName",
      "There is already an instrument called “x”. Choose another name."),
-    ("empty-address", None, "addressField", "Type an address first."),
+    ("empty-address", {}, "addressField", "Type an address first."),
 ]  # fmt: skip
 
 
@@ -169,8 +169,8 @@ def test_each_refusal_shows_under_the_field_it_concerns_and_the_sheet_stays(
     screen = ready(bench_screen, bench_fake.add_view())
     open_add(screen)
     screen.type_into(screen.visible("popups.addSheet.instrumentName"), "x")
-    for code, detail, field, words in REFUSALS:
-        screen.live.refuse["add_instrument"] = BenchRefused(code, detail)
+    for code, facts, field, words in REFUSALS:
+        screen.live.refuse["add_instrument"] = Refused(Problem(code, facts))
         screen.type_into(screen.visible("popups.addSheet.instrumentName"), "x")
         screen.key(Qt.Key.Key_Return)
         sheet = screen.handle("popups.addSheet")

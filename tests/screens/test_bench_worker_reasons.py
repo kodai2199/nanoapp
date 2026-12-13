@@ -9,7 +9,6 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from nanoapp_core.plugins import Coded
 from PySide6.QtCore import Qt
 
 from tests.harness.bench import Make, ready
@@ -28,7 +27,7 @@ from nanoapp_sdk.problem import Problem
 pytest_plugins = ("tests.harness.bench", "tests.screens.test_bench_card_reason")
 
 
-def lost(why: Coded, state: str = "not reachable") -> dict:
+def lost(why: Problem, state: str = "not reachable") -> dict:
     return {"state": state, "reason": why, "in_use": False}
 
 
@@ -198,16 +197,17 @@ def _core_codes() -> list[str]:
     found = {
         "call-timeout",
         "call-quiet",
-    }  # worded in `worker.request`, not by `Coded(...)`
+    }  # worded in `worker.request`, not by a `Problem(...)`
     for name in ("worker.py", "instruments.py"):
         for node in ast.walk(ast.parse((core / name).read_text(encoding="utf-8"))):
             if (
                 isinstance(node, ast.Call)
-                and getattr(node.func, "id", getattr(node.func, "attr", "")) == "Coded"
-                and len(node.args) > 1
-                and isinstance(node.args[1], ast.Constant)
+                and getattr(node.func, "id", getattr(node.func, "attr", ""))
+                == "Problem"
+                and node.args
+                and isinstance(node.args[0], ast.Constant)
             ):
-                found.add(node.args[1].value)
+                found.add(node.args[0].value)
     return sorted(found)
 
 

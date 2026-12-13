@@ -406,8 +406,8 @@ def add_view() -> BenchView:
         Found("sim", "sim-source-meter", "Simulated source meter", "SIM::2", None, True),
     )  # fmt: skip
     searched = (
-        Searched("sim-source-meter", "Simulated source meter", "found", ""),
-        Searched("visa-raw", "VISA instrument", "cannot-search", ""),
+        Searched("sim-source-meter", "Simulated source meter", "found", None),
+        Searched("visa-raw", "VISA instrument", "cannot-search", None),
     )
     return view(
         instruments=(instrument(in_use=False),),

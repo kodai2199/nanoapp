@@ -33,7 +33,10 @@ def two_lost() -> object:
     return replace(
         base,
         instruments=base.instruments + (third,),
-        waiting=(Problem("not-connected", {"instrument": "smu2"}), Problem("not-connected", {"instrument": "smu3"})),
+        waiting=(
+            Problem("not-connected", {"instrument": "smu2"}),
+            Problem("not-connected", {"instrument": "smu3"}),
+        ),
     )
 
 

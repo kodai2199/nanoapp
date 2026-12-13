@@ -131,6 +131,7 @@ def test_a_run_the_core_made_is_listed_and_opened_with_its_table_plots_and_log(
         "text",
         "key",
         "args",
+        "said",
     } == set(project.runs.log[0])
     # the notes written back are read by the core's own reader
     _, notes_done = signals(project.runs)

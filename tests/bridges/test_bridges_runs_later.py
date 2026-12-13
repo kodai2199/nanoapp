@@ -97,7 +97,10 @@ def test_a_failing_trash_or_notes_job_is_refused_later(
     refused, done = signals(project.runs)
     project.runs.trash(str(folder))
     until(lambda: refused, what="the refusal")
-    assert refused == [("trash", "no-trash", "no trash here")] and folder.exists()
+    assert (
+        refused == [("trash", "no-trash", {"reason": "no trash here"})]
+        and folder.exists()
+    )
     make_record_run(project.project / "x")  # (keeps the helper import honest)
     (folder / "run.json").unlink()
     refused.clear()

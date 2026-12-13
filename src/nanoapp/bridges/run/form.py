@@ -383,11 +383,7 @@ class RunForm:
         known = {s.name: s for s in offer.parameters}
         for name, value in values.items():
             # a past run's file comes without its bytes: keep the file the form has
-            if (
-                name in known
-                and value is not None
-                and known[name].get("type") != "file"
-            ):
+            if name in known and value is not None and known[name].type != "file":
                 form.values[name] = _typed(known[name], value)
         form.sample = sample
         self.forms[offer.ref] = form
@@ -479,7 +475,7 @@ class RunForm:
             },
         }
         for name, value in request.values.items():
-            if known.get(name, {}).get("type") == "file":
+            if name in known and known[name].type == "file":
                 self.files.stale(offer.ref, name)  # a read in flight is not this value
             if _is_file(value):  # taken back: read before, so not watched
                 form.disk.pop(name, None)
@@ -505,11 +501,7 @@ class RunForm:
         if values:
             for name, value in (values.get("parameters") or {}).items():
                 # a past run's file comes without its bytes: keep the form's file
-                if (
-                    name in known
-                    and value is not None
-                    and known[name].get("type") != "file"
-                ):
+                if name in known and value is not None and known[name].type != "file":
                     form.values[name] = _typed(known[name], value)
         if sample and not form.sample:
             form.sample = sample

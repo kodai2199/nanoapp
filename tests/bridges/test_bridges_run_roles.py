@@ -24,6 +24,7 @@ from tests.run_support import (
 )
 from tools.fakes.run import make_offer
 from nanoapp_sdk.problem import Problem
+from nanoapp_sdk.spec import ParamSpec
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 
@@ -539,7 +540,7 @@ def test_a_request_put_back_restores_the_picks_settings_and_at_end(
             "meter": None,
         },
     )
-    assert run_set.run.fill_form(request) == ""
+    assert run_set.run.fill_form(request) is None
     assert run_set.run.picks["sources"] == [
         {
             "channel": "sr830:aux1",
@@ -571,7 +572,7 @@ def test_a_pick_the_bench_no_longer_has_is_dropped_and_shown(run_set: RunSet) ->
             ),
         },
     )
-    assert run_set.run.fill_form(request) == ""
+    assert run_set.run.fill_form(request) is None
     assert [p["channel"] for p in run_set.run.picks["sources"]] == ["smu1:a"]
     until(lambda: "sources" in run_set.run.problems, what="the problem")
     problem = run_set.run.problems["sources"]
@@ -667,12 +668,13 @@ def test_an_accepted_answer_gives_the_live_plots_its_layout(run_set: RunSet) -> 
 def test_a_group_starts_open_unless_the_author_flagged_it_folded() -> None:
     from nanoapp.bridges.run.fields import _groups
 
+    advanced = {"en": "Advanced", "it": "Avanzate"}
     specs = [
-        {"name": "a", "group": "Reference"},
-        {"name": "b", "group": {"en": "Advanced", "it": "Avanzate"}, "folded": True},
-        {"name": "c", "group": {"en": "Advanced", "it": "Avanzate"}, "folded": True},
-        {"name": "d", "group": "Timing"},
-        {"name": "e"},
+        ParamSpec("a", "float", group="Reference"),
+        ParamSpec("b", "float", group=advanced, folded=True),
+        ParamSpec("c", "float", group=advanced, folded=True),
+        ParamSpec("d", "float", group="Timing"),
+        ParamSpec("e", "float"),
     ]
     assert _groups(specs, [], "it") == [
         {"name": "Reference", "label": "Reference", "folded": False},

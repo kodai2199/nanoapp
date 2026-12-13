@@ -113,7 +113,7 @@ def test_a_read_landing_after_a_request_was_taken_back_is_not_taken_in(
         "data": data,
         "sha256": hashlib.sha256(data).hexdigest(),
     }
-    assert run_set.run.fill_form(Request(REF, {"table": given})) == ""
+    assert run_set.run.fill_form(Request(REF, {"table": given})) is None
     landed(run_set, gate)
     assert run_set.run.files["table"]["name"] == "given.csv"
 
@@ -242,7 +242,7 @@ def test_a_none_at_end_stays_none_when_a_request_is_put_back(run_set: RunSet) ->
             "sources": (Pick("smu1:a", {}, None), Pick("sr830:aux1", {}, "keep")),
         },
     )
-    assert run.fill_form(asked) == ""
+    assert run.fill_form(asked) is None
     assert [p["atEnd"] for p in run.picks["sources"]] == [None, "keep"]
     assert run.picks["lockin"][0]["atEnd"] is None
     run.useParametersWithRoles(
@@ -349,7 +349,7 @@ def test_a_form_taken_back_holds_text_for_numbers(run_set: RunSet) -> None:
         REF,
         {"vds": 0.5, "n": 3, "mode": "b", "fast": True, "tag": "x"},
     )
-    assert run_set.run.fill_form(asked) == ""
+    assert run_set.run.fill_form(asked) is None
     assert run_set.run.values["vds"] == "0.5"
     assert run_set.run.values["n"] == "3"
     assert run_set.run.values["fast"] is True

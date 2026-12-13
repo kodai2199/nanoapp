@@ -241,7 +241,7 @@ def test_a_form_taken_back_keeps_its_file(run_set: RunSet, tmp_path: Path) -> No
     run_set.run.defaults()  # clears everything, the file too
     assert run_set.run.files == {} and run_set.run.values["table"] is None
     request = Request(REF, {"n": 4, "table": value})
-    assert run_set.run.fill_form(request) == ""
+    assert run_set.run.fill_form(request) is None
     entry = run_set.run.files["table"]
     assert entry["name"] == "rows.csv" and entry["size"] == 4
     assert run_set.run.values["table"] == entry

@@ -3,7 +3,6 @@ it is changed (M7 review fixes: Plugins, Experiments, Run and Queue share the ru
 
 from __future__ import annotations
 
-import json
 import threading
 from dataclasses import replace
 from pathlib import Path
@@ -58,7 +57,7 @@ def test_a_run_is_refused_while_settings_changes_its_plugin(
         assert ps.plugins.busy
         ps.rs.run.start()
         assert seen[-1][:2] == ("start", "plugin-changing")
-        assert json.loads(seen[-1][2]) == ["plug"]
+        assert seen[-1][2] == {"plugin": "plug"}
         assert ps.rs.control_calls("start") == []
         queue.add()
         assert queued[-1][:2] == ("add", "plugin-changing")
@@ -112,7 +111,7 @@ def test_plugins_and_experiments_refuse_each_other_for_one_plugin(
         path = ps.item("plug")["path"]
         for slot in (ps.plugins.prepare, ps.plugins.update, ps.plugins.remove):
             slot(path)
-            assert ps.seen[-1] == ("busy", "plug")
+            assert ps.seen[-1] == ("plugins-busy", {})
         assert not ps.plugins.busy
         gate.set()
         until(lambda: not hub.building("plug"), what="the build to end")
@@ -120,7 +119,7 @@ def test_plugins_and_experiments_refuse_each_other_for_one_plugin(
         until(lambda: not hub.uses_plugin("plug"), what="the check after the build")
         ps.plugins.prepare(path)  # Experiments is done: Plugins may
         ps.settle()
-        assert ps.seen[-1] == ("busy", "plug") and ps.done[-1][0] == "prepare"
+        assert ps.seen[-1] == ("plugins-busy", {}) and ps.done[-1][0] == "prepare"
     finally:
         gate.set()
         queue.shutdown()
@@ -139,7 +138,7 @@ def test_experiments_refuses_a_plugin_settings_is_changing(
         ps.plugins.prepare(ps.item("plug")["path"])
         until(lambda: built, what="the build")
         ps.rs.experiments.prepare(FORM_REF)
-        assert asked == [("prepare", "plugin-changing", "plug")]
+        assert asked == [("prepare", "plugin-changing", {"plugin": "plug"})]
         assert not ps.rs.base.bench.hub.building("plug")
     finally:
         gate.set()
@@ -205,7 +204,7 @@ def test_the_run_bridge_flags_a_check_in_flight(plugins_set: PluginsSet) -> None
         ps.rs.run._check.recheck()
         until(lambda: hub.checking is not None, what="the check flag")
         ps.plugins.hide(ps.item("plug")["path"], True)
-        assert ps.seen[-1] == ("in-use", "plug")
+        assert ps.seen[-1] == ("in-use", {})
         gate.set()
         until(lambda: hub.checking is None, what="the check to end")
     finally:
@@ -287,7 +286,7 @@ def test_a_plugin_whose_driver_the_bench_runs_is_in_use(
         ):
             until(lambda: hub.checking is None, what="the form check to end")
             slot(path, *args)
-            assert ps.seen[-1] == ("in-use", "bench:plug")
+            assert ps.seen[-1] == ("in-use", {})
         live.current = blank_view(
             instruments=(replace(running, state="not connected"),)
         )
@@ -349,7 +348,7 @@ def test_remove_asks_again_whether_the_plugin_is_in_use_when_the_job_runs(
     monkeypatch.setattr(hub, "uses_plugin", lambda name: next(asked))
     ps.plugins.remove(str(folder))
     ps.settle()
-    assert ps.seen[-1] == ("in-use", "delta")
+    assert ps.seen[-1] == ("in-use", {})
     assert moved == [] and folder.is_dir()
 
 

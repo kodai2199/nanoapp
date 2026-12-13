@@ -14,7 +14,7 @@ from tools.fakes import run as run_fake
 from nanoapp_core.experiments import check_parameter_specs
 from nanoapp_core.formcheck import Pick
 from nanoapp_core.runcontrol import Request
-from nanoapp_sdk.tooling.manifest import spec_from_data
+from nanoapp_sdk.spec import spec_from_data
 
 from nanoapp.bridges.run import filereads as runmod
 from tests.bridges_support import until
@@ -375,7 +375,7 @@ def test_numeric_choices_are_shown_as_text_and_the_core_takes_them(
     assert run.values["gain"] in shown["gain"]["choices"]
     assert run.values["ratio"] in shown["ratio"]["choices"]
     request = change(run_set, control, lambda: run.setValue("gain", "100"))
-    converted, problems = check_parameter_specs([gain, ratio], request.values)
+    converted, problems = check_parameter_specs(list(offer.parameters), request.values)
     assert problems == {} and converted == {"gain": 100, "ratio": 2.0}
 
 

@@ -70,6 +70,7 @@ def test_every_kind_of_source_is_listed_with_its_fields(
         "hidden": False,
         "systems": delta["systems"],
         "problem": {},
+        "why": {},
         "notes": [],
         "env": "to-prepare",
         "envProblem": {},

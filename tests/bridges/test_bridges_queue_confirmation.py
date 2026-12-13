@@ -13,7 +13,7 @@ from nanoapp_core.formcheck import Pick
 from nanoapp_core.runcontrol import Request
 from nanoapp_core.errors import RunRefused
 from nanoapp_sdk.problem import Problem
-from nanoapp_sdk.tooling.manifest import ExperimentSpec
+from nanoapp_sdk.spec import ExperimentSpec, ParamSpec
 from nanoapp.bridges.base import said
 
 from tests.bridges_support import until
@@ -225,13 +225,13 @@ def test_a_choice_in_a_row_reads_as_its_label(queue_set: QueueSet) -> None:
         "choice_labels": {"b": {"en": "Bee", "it": "Ape"}},
         "default": "a",
     }
-    kind = {
-        "name": "kind",
-        "type": "str",
-        "choices": ["dc", "ac"],
-        "choice_labels": {"ac": {"en": "Alternating", "it": "Alternata"}},
-        "default": "dc",
-    }
+    kind = ParamSpec(
+        "kind",
+        "str",
+        choices=("dc", "ac"),
+        choice_labels={"ac": {"en": "Alternating", "it": "Alternata"}},
+        default="dc",
+    )
     spec = dataclasses.replace(
         GATE_SPEC,
         roles=(dataclasses.replace(GATE_SPEC.roles[0], settings=(kind,)),),

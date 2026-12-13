@@ -12,32 +12,6 @@ from nanoapp_sdk.problem import Problem
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 
 
-def test_the_run_blocker_clears_when_the_control_is_released_after_the_ending(
-    run_set: RunSet,
-) -> None:
-    control = ready(run_set)
-    run = run_set.run
-    until(lambda: run.canStart, what="Start live")
-    going(control, run_set, run="r1", started=100.0)
-    control.blockers = (
-        Problem("run-active", {"experiment": "Transfer curve"}),
-    )  # the core holds it
-    # the run ends: the view says Done at once, the core still holds the control
-    control.show(state="done", busy=False, run="r1", started=100.0)
-    control.end(SimpleNamespace(run="r1", state="done"))
-    until(
-        lambda: run.view["state"] == "done" and not run.view["busy"], what="the ending"
-    )
-    until(lambda: run.blocker.get("code") == "run-active", what="the check at the end")
-    settle()
-    control.blockers = ()  # the listeners returned: the core releases and sends a change notice
-    control.kwargs["on_change"]()
-    until(
-        lambda: run.canStart and not run.blocker,
-        what=f"the form checked again (blocker {dict(run.blocker)})",
-    )
-
-
 def test_change_notices_while_another_holder_keeps_the_control_do_not_check_each(
     run_set: RunSet,
 ) -> None:

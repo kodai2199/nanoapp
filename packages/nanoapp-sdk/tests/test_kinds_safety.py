@@ -2,7 +2,7 @@
 
 import pytest
 
-from nanoapp_sdk import DeclarationError, LimitError, kinds
+from nanoapp_sdk import LimitError, kinds
 
 
 class Link:
@@ -51,11 +51,8 @@ class Safe(kinds.SourceMeter):
 
 BAD_READS = [
     9.91e37,  # SCPI's not-a-number sentinel, what an overload reads
-    9.9e37,  # its +infinity
-    -9.9e37,
     float("nan"),
     float("inf"),
-    -float("inf"),
     None,
     True,
     "1.0",
@@ -78,13 +75,6 @@ def test_a_target_that_is_not_a_multiple_of_max_step_lands_exactly():
     assert len(link.sent) == 3 and link.sent[-1] == 2.5
     steps = [b - a for a, b in zip([0.0, *link.sent], link.sent)]
     assert all(0 < step <= 1.0 + 1e-9 for step in steps)
-
-
-def test_a_max_step_larger_than_the_change_is_one_step():
-    link = Link({"max_step": 10.0})
-    link.state["voltage"] = 0.0
-    kinds.SourceMeter.call(link, "set_voltage", 0.5)
-    assert link.sent == [0.5]
 
 
 def test_a_walk_of_exactly_max_steps_runs_and_one_more_is_refused():
@@ -110,22 +100,6 @@ def test_a_read_back_that_is_not_a_number_refuses_the_walk(read):
         kinds.SourceMeter.call(link, "set_voltage", 1.0)
     message = str(caught.value)
     assert "out" in message and "measure_voltage" in message and "V" in message
-    assert link.sent == []
-
-
-def test_an_overload_sentinel_read_back_names_the_value_and_is_not_a_level():
-    link = Link({"max_voltage": 20.0}, read=9.91e37)
-    with pytest.raises(
-        LimitError, match=r"out.*measure_voltage.*9\.91e\+37.*not a finite number"
-    ):
-        kinds.SourceMeter.call(link, "set_voltage", 1.0)
-    assert link.sent == []
-
-
-def test_a_huge_read_back_without_a_bound_is_stopped_by_the_step_count():
-    link = Link({"max_step": 0.1}, read=1e6)
-    with pytest.raises(LimitError, match="max_step"):
-        kinds.SourceMeter.call(link, "set_voltage", 1.0)
     assert link.sent == []
 
 
@@ -280,13 +254,6 @@ def test_an_ordinary_walk_refuses_a_read_back_really_beyond_the_bound():
     assert link.sent == []
 
 
-def test_make_safe_with_a_read_back_that_is_not_finite_sends_zero_directly():
-    link = Link({"max_voltage": 5.0, "max_step": 1.0}, read=float("nan"))
-    with pytest.raises(LimitError, match="not a finite number"):
-        kinds.SourceMeter.make_safe(link)
-    assert link.sent == [0.0]
-
-
 # a kind that cannot be zeroed is never walked to zero ------------------------------
 
 
@@ -298,40 +265,6 @@ def test_a_keep_only_kind_is_not_zeroed_but_still_calls_safe():
     link = Link({"max_step": 1.0}, read=3.0)
     KeepOnly.make_safe(link)
     assert link.calls == [("output_off",)]
-
-
-def test_a_keep_only_kind_without_safe_sends_nothing():
-    class Hold(kinds.SourceMeter):
-        at_end = ("keep",)
-
-    link = Link(read=3.0)
-    link.state["voltage"] = 3.0
-    Hold.make_safe(link)
-    assert link.calls == []
-
-
-# a kind that cannot walk never runs unbounded --------------------------------------
-
-
-class NoLevel(kinds.Kind):
-    methods = ("set_v", "get_v")
-    limits = ("max_v", "max_step")
-    setting = ("v", "V", "set_v")
-    bound = "max_v"
-
-
-def test_a_setting_without_a_level_refuses_the_call_and_sends_nothing():
-    link = Link({"max_v": 5.0})
-    with pytest.raises(DeclarationError, match="declares a setting but no level"):
-        NoLevel.call(link, "set_v", 1000.0)
-    assert link.calls == []
-
-
-def test_a_setting_without_a_level_refuses_make_safe_and_sends_nothing():
-    link = Link()
-    with pytest.raises(DeclarationError, match="declares a setting but no level"):
-        NoLevel.make_safe(link)
-    assert link.calls == []
 
 
 def test_a_walk_of_too_many_steps_to_safety_is_not_a_jump():

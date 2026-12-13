@@ -157,9 +157,6 @@ def test_an_old_record_with_nothing_but_a_start_still_lists(rig) -> None:
     assert row["duration"] == "" and row["points"] == 0
 
 
-# the filter
-
-
 def filtered(project, text: str) -> list[str]:
     project.runs.filter = text
     return sorted(paths(project.runs.rows))
@@ -217,9 +214,6 @@ def test_a_filter_stays_over_a_reload_and_a_new_run(rig) -> None:
     project.run("c", name="other", started=stamp(8))
     project.reload()
     assert paths(project.runs.rows) == ["b", "a"] and project.runs.total == 3
-
-
-# when and how it is read
 
 
 def test_the_list_is_read_when_a_project_is_opened_and_while_loading_says_so(

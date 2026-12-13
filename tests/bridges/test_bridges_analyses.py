@@ -105,9 +105,6 @@ def blocks() -> list[dict]:
     ]
 
 
-# --- what fits ----------------------------------------------------------------------------------
-
-
 def test_offer_lists_suggested_first_then_by_name_then_what_does_not_fit(
     lab: Lab, tmp_path: Path
 ) -> None:
@@ -171,9 +168,6 @@ def test_offer_of_nothing_or_of_a_folder_that_is_no_run(lab: Lab) -> None:
     assert lab.bridge.offer([]) == []
     assert lab.bridge.offer([str(lab.user / "nowhere")]) == []
     assert lab.refused[-1][:2] == ("offer", "not-found")
-
-
-# --- the form -----------------------------------------------------------------------------------
 
 
 def test_the_form_holds_columns_settings_and_the_remembered_sample_fields(
@@ -285,9 +279,6 @@ def test_check_of_several_samples_names_the_sample_that_is_wrong(lab: Lab) -> No
     assert lab.bridge.check(
         MEAN, [a, b], {"scale": "1", "length": {"A": "", "B": ""}}, mapping
     )["ok"]
-
-
-# --- running ------------------------------------------------------------------------------------
 
 
 MAPPING = {"vg": "vg", "ids": "ids"}
@@ -470,9 +461,6 @@ def test_a_crashing_analysis_ends_failed_with_a_record_and_a_reason(lab: Lab) ->
     lab.bridge.start("means:means:crashes", [one], {}, {"vg": "vg"})
     _, state, error = lab.wait_finished(2)
     assert state == "failed" and error
-
-
-# --- links --------------------------------------------------------------------------------------
 
 
 def test_the_links_follow_a_rename_and_say_trashed_or_not_found(

@@ -33,9 +33,6 @@ def rows(n: int, **columns: Any) -> list[dict[str, Any]]:
     ]
 
 
-# --- the plot declarations ----------------------------------------------------------------------
-
-
 def test_every_declared_shape_is_read_as_export_reads_it() -> None:
     assert plot_spec(["vg", "i"]) == LineSpec("vg", ["i"], None, False, False)
     assert plot_spec({"x": "a", "y": "b", "log_x": 1, "log_y": True}) == LineSpec(
@@ -61,9 +58,6 @@ def test_every_declared_shape_is_read_as_export_reads_it() -> None:
         {"x": "a", "y": []},
     ):
         assert plot_spec(bad) is None
-
-
-# --- several curves ------------------------------------------------------------------------------
 
 
 def test_one_curve_per_y_column_shares_axes_and_gets_its_own_colour(qapp: Any) -> None:
@@ -118,9 +112,6 @@ def test_a_log_x_axis_ranges_in_decades_and_reads_back_the_nearest_point(
     assert reading["index"] == 1 and abs(reading["xAt"] - 1 / 3) < 1e-9
 
 
-# --- families ------------------------------------------------------------------------------------
-
-
 def family_rows(values: int, per: int = 3) -> list[dict[str, Any]]:
     out = []
     for step in range(per):
@@ -173,9 +164,6 @@ def test_family_rows_with_no_value_to_tell_them_apart_are_left_out(qapp: Any) ->
         ]
     )
     assert [s["feed"].count for s in family.series()] == [1]
-
-
-# --- maps ----------------------------------------------------------------------------------------
 
 
 def fill(feed: MapFeed, points: list[tuple[float, float, float]]) -> None:
@@ -353,9 +341,6 @@ def test_hovering_reads_the_cell_under_the_mouse(qapp: Any) -> None:
     assert feed.at(0, 1)["z"] == 2.0
 
 
-# --- the built plots -----------------------------------------------------------------------------
-
-
 def test_a_built_map_plot_is_named_in_the_language_and_fed_by_rows(qapp: Any) -> None:
     spec = plot_spec(
         {"map": True, "x": "a", "y": "b", "z": "c", "label": {"en": "X", "it": "Ics"}}
@@ -497,9 +482,6 @@ def test_a_new_layout_before_the_first_point_replaces_the_plots_and_relabel_foll
     run_set.context.language = "it"
     run_set.run.relabel()
     assert run_set.run.plots[0]["feed"].xName == "Frequenza"
-
-
-# --- the history --------------------------------------------------------------------------------
 
 
 def write_run(

@@ -52,9 +52,6 @@ def watch(runs) -> list[tuple]:
     return seen
 
 
-# scope
-
-
 def test_the_scope_is_the_project_until_told_and_refuses_another_word(rig) -> None:
     project = rig()
     refused, _ = signals(project.runs)
@@ -96,9 +93,6 @@ def test_the_scope_is_kept_when_another_project_is_opened(rig) -> None:
     assert project.bridges.shell.chooseProject("wafer-b")
     project.settle()
     assert project.runs.scope == "all" and names_of(project) == ["b", "a"]
-
-
-# filter: the start of a word
 
 
 def test_every_filter_word_must_start_a_word_of_the_run(rig) -> None:
@@ -150,9 +144,6 @@ def test_the_filter_also_reads_parameters_values_and_the_project(rig) -> None:
     offers.offersChanged.emit()
     assert shown("drain volt") == ["a", "b"] and shown("voltage drain") == ["a", "b"]
     assert shown("rain") == []
-
-
-# selection
 
 
 def three(project) -> list[str]:
@@ -237,9 +228,6 @@ def test_leaving_the_project_clears_the_selection(rig) -> None:
     assert project.runs.selection == []
 
 
-# details
-
-
 def test_editing_the_details_renames_the_folder_and_the_row_the_selection_and_the_opened_run(
     rig,
 ) -> None:
@@ -313,9 +301,6 @@ def test_editing_a_run_that_is_going_or_unknown_is_refused(rig, tmp_path) -> Non
         ("edit", "not-found"),
     ]
     assert done == [] and going.is_dir()
-
-
-# move
 
 
 def two_runs_and_a_target(project) -> tuple[Path, Path, Path]:
@@ -444,9 +429,6 @@ def test_move_to_new_refuses_a_bad_name_and_makes_no_project(
     assert sorted(entry.name for entry in user.iterdir()) == before and a.is_dir()
 
 
-# trash many
-
-
 def test_trash_many_moves_each_folder_and_says_how_many(rig, trashed) -> None:
     project = rig()
     a = project.real("a", started=stamp(0))
@@ -491,9 +473,6 @@ def test_trash_many_with_no_trash_says_so(rig, refusing_trash) -> None:
     assert [item[:2] for item in refused] == [("trash", "no-trash")] and done == []
     assert "moved" not in refused[0][2]  # nothing went, so no count of runs gone
     assert a.exists()
-
-
-# a run of another project
 
 
 def test_scope_all_opens_a_run_of_another_project_and_scope_project_does_not(
@@ -547,9 +526,6 @@ def test_use_values_of_a_run_of_another_project_needs_the_experiment_offered_her
     assert len(refused) == 1
 
 
-# a project renamed
-
-
 def test_a_renamed_project_is_followed_by_the_rows_the_selection_and_the_opened_run(
     rig,
 ) -> None:
@@ -570,15 +546,6 @@ def test_a_renamed_project_is_followed_by_the_rows_the_selection_and_the_opened_
     assert project.runs.opened["project"] == "wafer-c"
     project.settle()
     assert names_of(project) == ["b", "a"] and project.runs.selection[0] == str(new)
-
-
-# the pictures' fake
-
-
-# time
-
-
-# review findings: races, busy runs, stale views, folding, hidden projects
 
 
 def stale_list(
@@ -655,9 +622,6 @@ def test_a_renamed_project_is_not_undone_by_a_list_job_in_flight(
     assert [row["project"] for row in project.runs.rows] == ["wafer-c"]
 
 
-# a run being written
-
-
 @pytest.mark.parametrize("kind", ["export", "setNotes", "exportList"])
 def test_a_run_being_written_cannot_be_edited_moved_or_trashed(
     rig, held, kind: str
@@ -715,9 +679,6 @@ def test_a_move_drops_an_open_job_and_opens_the_run_at_its_new_folder(
         what="the run opened at its new folder",
     )
     assert project.runs.opened["project"] == "wafer-b"
-
-
-# trash many
 
 
 def test_trash_many_that_fails_part_way_says_how_many_went(
@@ -786,12 +747,6 @@ def test_trash_many_still_answers_when_the_project_changed_meanwhile(
     assert done == [("trash", "1")] and refused == [] and len(trashed) == 1
 
 
-# selection and "here"
-
-
-# filter folding
-
-
 def test_the_filter_folds_case_and_accents_on_both_sides(rig) -> None:
     project = rig()
     project.run("a", name="Café one", started=stamp(0))  # NFC
@@ -802,9 +757,6 @@ def test_the_filter_folds_case_and_accents_on_both_sides(rig) -> None:
         project.runs.filter = text
         assert names_of(project) == ["b", "a"], text
     project.runs.filter = ""
-
-
-# hidden projects
 
 
 def test_scope_all_refuses_runs_of_hidden_projects_and_of_what_is_no_project(

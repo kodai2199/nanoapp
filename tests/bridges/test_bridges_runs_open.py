@@ -26,9 +26,6 @@ def opened_rig(rig, name: str = "r", **fields):
     return project, folder
 
 
-# opening
-
-
 def test_an_opened_run_tells_what_the_record_and_the_table_hold(rig) -> None:
     project, folder = opened_rig(
         rig,
@@ -197,9 +194,6 @@ def test_a_run_outside_the_open_project_is_refused(rig, tmp_path: Path) -> None:
     assert project.runs.opened == {}
 
 
-# a record or a table that cannot be read
-
-
 def test_a_damaged_table_is_refused_with_a_sentence_and_the_run_stays_listed(
     rig,
 ) -> None:
@@ -248,9 +242,6 @@ def test_a_damaged_log_line_in_the_middle_is_refused_and_a_torn_last_one_is_not(
     assert [item[:2] for item in project.open(folder)] == [("open", "unreadable")]
 
 
-# an interrupted run
-
-
 def test_an_interrupted_run_is_completed_when_opened_and_says_so(rig) -> None:
     project = rig()
     folder = project.real("cut", state="running", points=3, ended=None)
@@ -281,9 +272,6 @@ def test_a_run_that_is_going_is_opened_as_it_is(rig) -> None:
         and project.runs.opened["interrupted"] is False
     )
     assert read_json(folder / "run.json")["state"] == "running"  # nothing was completed
-
-
-# notes
 
 
 def test_notes_are_written_to_the_record_and_read_back(rig) -> None:
@@ -319,9 +307,6 @@ def test_notes_with_no_opened_run_are_refused(rig) -> None:
     refused, _ = signals(project.runs)
     project.runs.setNotes("x")
     assert refused == [("setNotes", "not-found", {"what": "thing"})]
-
-
-# exports
 
 
 def exported(project, kind: str) -> list[str]:
@@ -414,9 +399,6 @@ def test_a_list_export_with_a_wrong_kind_is_refused(rig) -> None:
     refused, _ = signals(project.runs)
     project.runs.exportList("png")
     assert refused == [("exportList", "unknown-format", {})]
-
-
-# the file manager, the trash, the form
 
 
 def test_show_opens_the_run_folder_and_an_empty_text_means_the_opened_run(

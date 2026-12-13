@@ -140,13 +140,6 @@ def test_offer_lists_suggested_first_then_by_name_then_what_does_not_fit(
     assert [i["name"] for i in two if i["fits"]][-1] == "Pair"
 
 
-def test_offer_names_follow_the_language(lab: Lab, tmp_path: Path) -> None:
-    lab.plugin(tmp_path, blocks())
-    one = lab.run("r1", experiment=EXPERIMENT)
-    lab.rig.bridges.context.language = "it"
-    assert "Gamma it" in names(lab.bridge.offer([one]))
-
-
 def test_a_suggestion_by_id_is_offered_first_and_named_in_each_language(
     lab: Lab, tmp_path: Path
 ) -> None:

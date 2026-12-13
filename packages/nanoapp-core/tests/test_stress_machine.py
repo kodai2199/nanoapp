@@ -559,7 +559,6 @@ def walk_control(
     return totals
 
 
-
 # --- a run's ending, told once; a close from a listener ------------------------------------------
 
 

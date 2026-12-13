@@ -446,3 +446,33 @@ def test_a_folder_that_cannot_be_listed_refuses_and_changes_nothing(
         act()
     assert caught.value.code == "os"
     assert (run / RUN_FILE).read_bytes() == before
+
+
+def test_a_move_that_fails_writing_a_record_says_how_many_moved(user, monkeypatch):
+    source, target = user.folder / "A", user.folder / "B"
+    target.mkdir()
+    runs = [_run(source, f"r{n}") for n in (1, 2, 3)]
+    real = Store.write
+
+    def write(self, record):
+        if self.path.parent == runs[2]:
+            raise OSError(28, "No space left on device")
+        real(self, record)
+
+    monkeypatch.setattr(Store, "write", write)
+    with pytest.raises(Refused) as caught:
+        move_runs(runs, target)
+    assert caught.value.code == "os"
+    assert caught.value.path == runs[2]
+    assert "2 of 3" in str(caught.value)
+    assert (target / "r1").exists() and (target / "r2").exists() and runs[2].exists()
+
+
+def test_move_runs_refuses_when_the_target_cannot_be_checked(user, monkeypatch):
+    target = user.folder / "B"
+    target.mkdir()
+    run = _run(user.folder / "A", "r1")
+    monkeypatch.setattr(Path, "is_dir", _fail)
+    with pytest.raises(Refused) as caught:
+        move_runs([run], target)
+    assert caught.value.code == "os"

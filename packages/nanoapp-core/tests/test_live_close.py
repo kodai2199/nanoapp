@@ -21,7 +21,7 @@ from nanoapp_core import search
 
 def test_a_lost_instrument_is_returned_by_close(make_rig, tmp_path):
     rig = bench_on_m1(make_rig, tmp_path)
-    rig.live.set("gate", "1")
+    rig.live.walks.set("gate", "1")
     finished(rig)
     support.kill(rig.live.pids()[0])
     rig.wait_until(lambda v: v.zero.not_safe != ())
@@ -30,7 +30,7 @@ def test_a_lost_instrument_is_returned_by_close(make_rig, tmp_path):
 
 def test_close_brings_the_output_to_zero_first_and_leaves_no_worker(make_rig, tmp_path):
     rig = bench_on_m1(make_rig, tmp_path)
-    rig.live.set("gate", "2")
+    rig.live.walks.set("gate", "2")
     finished(rig)
     assert rig.close() == ()
     assert volts(rig)[-1] == 0.0
@@ -40,7 +40,7 @@ def test_close_brings_the_output_to_zero_first_and_leaves_no_worker(make_rig, tm
 
 def test_close_reports_what_it_could_not_make_safe(make_rig, tmp_path):
     rig = bench_on_m1(make_rig, tmp_path)
-    rig.live.set("gate", "1")
+    rig.live.walks.set("gate", "1")
     finished(rig)
     support.filemeter.set_flags(tmp_path / "m1", fail=["set_voltage"])
     report = rig.close()
@@ -56,7 +56,7 @@ def test_close_reports_what_it_could_not_make_safe(make_rig, tmp_path):
 def test_close_ends_a_walk_in_progress_at_zero(make_rig, tmp_path):
     rig = bench_on_m1(make_rig, tmp_path)
     rig.waits.hold(2)
-    rig.live.set("gate", "2")
+    rig.live.walks.set("gate", "2")
     rig.waits.wait_for_steps(2)
     rig.waits.release()
     assert rig.close() == ()
@@ -114,8 +114,8 @@ def test_after_close_no_thread_and_no_worker_of_the_bench_is_left(make_rig, tmp_
     )
     rig.open()
     rig.connected("m1", "m2")
-    rig.live.search()
-    rig.live.set("gate", "1")
+    rig.live.connections.search()
+    rig.live.walks.set("gate", "1")
     pids = rig.live.pids()
     assert len(pids) == 2 and bench_threads() - before
     rig.close()
@@ -127,7 +127,7 @@ def test_after_close_no_thread_and_no_worker_of_the_bench_is_left(make_rig, tmp_
 def test_closing_in_the_middle_of_a_search_leaves_no_search_behind(make_rig, tmp_path):
     before = bench_threads()
     rig = make_rig(simulated=True).open()
-    rig.live.search()
+    rig.live.connections.search()
     assert rig.close() == ()
     assert bench_threads() - before == set()
     assert not rig.view().search.searching
@@ -168,7 +168,7 @@ def waits_for(predicate, what, timeout=support.WAIT):
 
 def test_close_still_brings_an_output_to_zero_by_itself(make_rig, tmp_path):
     rig = bench_on_m1(make_rig, tmp_path)
-    rig.live.set("gate", "2")
+    rig.live.walks.set("gate", "2")
     finished(rig)
     assert rig.close() == ()
     assert support.filemeter.last(tmp_path / "m1")["a"] == 0.0
@@ -176,7 +176,7 @@ def test_close_still_brings_an_output_to_zero_by_itself(make_rig, tmp_path):
 
 def test_close_twice_and_from_several_threads_gives_one_answer(make_rig, tmp_path):
     rig = bench_on_m1(make_rig, tmp_path)
-    rig.live.set("gate", "1")
+    rig.live.walks.set("gate", "1")
     finished(rig)
     answers = []
     threads = [
@@ -218,7 +218,7 @@ def test_a_close_that_raised_raises_the_same_error_on_every_later_call(
     make_rig, tmp_path, monkeypatch
 ):
     rig = bench_on_m1(make_rig, tmp_path)
-    rig.live.set("gate", "1")
+    rig.live.walks.set("gate", "1")
     finished(rig)
     boom = RuntimeError("the close broke")
 
@@ -238,7 +238,7 @@ def test_a_second_close_that_times_out_does_not_say_all_is_safe(
     make_rig, tmp_path, monkeypatch
 ):
     rig = bench_on_m1(make_rig, tmp_path)
-    rig.live.set("gate", "1")
+    rig.live.walks.set("gate", "1")
     finished(rig)
     inside, release = threading.Event(), threading.Event()
     real = rig.live._shutdown
@@ -267,7 +267,7 @@ def test_a_ctrl_c_in_the_close_propagates_once_and_is_not_replayed(
     make_rig, tmp_path, monkeypatch, signal
 ):
     rig = bench_on_m1(make_rig, tmp_path)
-    rig.live.set("gate", "1")
+    rig.live.walks.set("gate", "1")
     finished(rig)
 
     def interrupted(deadline):
@@ -327,7 +327,7 @@ def test_close_ends_within_its_timeout_even_when_a_driver_hangs(make_rig, tmp_pa
         waits=support.Waits(ticks="none"),
     ).open()
     rig.connected("m1")
-    rig.live.set("gate", "1")
+    rig.live.walks.set("gate", "1")
     finished(rig)
     support.filemeter.set_flags(tmp_path / "m1", hang=["set_voltage"])
     start = time.monotonic()

@@ -62,7 +62,7 @@ def test_a_set_that_fails_after_the_instrument_applied_it_leaves_the_channel_not
 ):
     bench_ = two_rig(make_rig, tmp_path)
     filemeter.set_flags(tmp_path / "m", fail_after=["set_voltage"])
-    bench_.live.set("gate", "0.3")
+    bench_.live.walks.set("gate", "0.3")
     view = bench_.wait_until(
         lambda v: any(p.code == "set-failed" for p in v.problems), what="the failure"
     )
@@ -80,19 +80,19 @@ def test_a_channel_whose_set_failed_cannot_be_detached_until_zero_reaches_it(
 ):
     bench_ = two_rig(make_rig, tmp_path)
     filemeter.set_flags(tmp_path / "m", fail_after=["set_voltage"])
-    bench_.live.set("gate", "0.3")
+    bench_.live.walks.set("gate", "0.3")
     bench_.wait_until(
         lambda v: any(p.code == "set-failed" for p in v.problems), what="the failure"
     )
-    assert refusal(bench_.live.disconnect, "m") == "output-not-zero"
-    assert refusal(bench_.live.remove_instrument, "m") == "output-not-zero"
+    assert refusal(bench_.live.connections.disconnect, "m") == "output-not-zero"
+    assert refusal(bench_.live.connections.remove_instrument, "m") == "output-not-zero"
     filemeter.set_flags(tmp_path / "m")
-    bench_.live.zero()
+    bench_.live.zeroing.zero()
     view = bench_.wait_until(zero_ended, what="the zero to end")
     assert view.zero.state == "idle" and not view.zero.not_safe
     assert filemeter.last(tmp_path / "m")["a"] == 0.0
     assert bench_.role("gate").output == 0.0
-    bench_.live.disconnect("m")  # no longer refused
+    bench_.live.connections.disconnect("m")  # no longer refused
 
 
 def test_a_walk_that_fails_before_any_set_does_not_mark_the_channel_lost(
@@ -102,7 +102,7 @@ def test_a_walk_that_fails_before_any_set_does_not_mark_the_channel_lost(
     filemeter.set_flags(
         tmp_path / "m", fail=["measure_voltage"]
     )  # the start's read-back
-    bench_.live.set("gate", "0.3")
+    bench_.live.walks.set("gate", "0.3")
     view = bench_.wait_until(
         lambda v: any(p.code == "set-failed" for p in v.problems), what="the failure"
     )
@@ -113,7 +113,7 @@ def test_a_walk_that_fails_before_any_set_does_not_mark_the_channel_lost(
 def lose_gate(bench_, tmp_path):
     """A hand set whose reply fails after the meter applied it: gate level unknown."""
     filemeter.set_flags(tmp_path / "m", fail_after=["set_voltage"])
-    bench_.live.set("gate", "0.3")
+    bench_.live.walks.set("gate", "0.3")
     bench_.wait_until(
         lambda v: any(p.code == "set-failed" for p in v.problems), what="the failure"
     )
@@ -125,7 +125,7 @@ def test_stop_brings_a_channel_whose_level_is_not_known_back_to_zero(
 ):
     bench_ = two_rig(make_rig, tmp_path)
     lose_gate(bench_, tmp_path)
-    bench_.live.stop("gate")
+    bench_.live.walks.stop("gate")
     view = bench_.wait_until(
         lambda v: not v.zero.not_safe and bench_.role("gate").output == 0.0,
         what="the stop to bring it back",
@@ -139,10 +139,10 @@ def test_a_limit_cannot_be_removed_or_lowered_on_a_channel_whose_level_is_not_kn
 ):
     bench_ = two_rig(make_rig, tmp_path)
     lose_gate(bench_, tmp_path)
-    assert refusal(bench_.live.set_limit, "gate", "max_voltage", None) == (
+    assert refusal(bench_.live.channels.set_limit, "gate", "max_voltage", None) == (
         "output-not-zero"
     )
-    assert refusal(bench_.live.set_limit, "gate", "max_voltage", "0.1") == (
+    assert refusal(bench_.live.channels.set_limit, "gate", "max_voltage", "0.1") == (
         "below-output"
     )
     assert bench_.role("gate").limits_state == "set"
@@ -162,7 +162,7 @@ def test_a_set_on_a_kind_whose_level_is_named_unlike_its_setting_walks_in_steps(
     make_rig, tmp_path
 ):
     bench_ = probe_rig(make_rig, tmp_path, ODD)
-    bench_.live.set("odd", "2.0")
+    bench_.live.walks.set("odd", "2.0")
     bench_.wait_until(lambda v: bench_.role("odd").output == 2.0, what="the walk")
     assert [s[2] for s in sent(tmp_path)] == [1.5, 2.0]  # from the 1.0 it read
     assert not bench_.view().problems
@@ -172,7 +172,7 @@ def test_zero_on_a_kind_whose_level_is_named_unlike_its_setting_walks_in_steps(
     make_rig, tmp_path
 ):
     bench_ = probe_rig(make_rig, tmp_path, ODD)
-    bench_.live.zero()
+    bench_.live.zeroing.zero()
     view = bench_.wait_until(zero_ended, what="the zero to end")
     assert view.zero.state == "idle" and not view.zero.not_safe
     # the run's `safe` then sends zero once more
@@ -192,12 +192,12 @@ def test_zero_leaves_a_keep_only_kind_where_it_is_and_still_zeroes_the_others(
     make_rig, tmp_path
 ):
     bench_ = probe_rig(make_rig, tmp_path, KEEP_ONLY)
-    bench_.live.set("osc", "500")
+    bench_.live.walks.set("osc", "500")
     bench_.wait_until(lambda v: bench_.role("osc").output == 500.0, what="osc set")
-    bench_.live.set("dc", "1.0")
+    bench_.live.walks.set("dc", "1.0")
     bench_.wait_until(lambda v: bench_.role("dc").output == 1.0, what="dc set")
     for _ in range(2):
-        bench_.live.zero()
+        bench_.live.zeroing.zero()
         view = bench_.wait_until(zero_ended, what="the zero to end")
         assert view.zero.state == "idle" and not view.zero.not_safe
         assert bench_.role("dc").output == 0.0
@@ -210,9 +210,9 @@ def test_closing_leaves_a_keep_only_kind_where_it_is_and_reports_nothing(
     make_rig, tmp_path
 ):
     bench_ = probe_rig(make_rig, tmp_path, KEEP_ONLY)
-    bench_.live.set("osc", "500")
+    bench_.live.walks.set("osc", "500")
     bench_.wait_until(lambda v: bench_.role("osc").output == 500.0, what="osc set")
-    bench_.live.set("dc", "1.0")
+    bench_.live.walks.set("dc", "1.0")
     bench_.wait_until(lambda v: bench_.role("dc").output == 1.0, what="dc set")
     assert bench_.live.close() == ()
     assert ("ref", "set_frequency", 0.0) not in sent(tmp_path)
@@ -287,7 +287,7 @@ def test_a_hand_set_from_an_unusable_level_sends_nothing_and_leaves_it_not_safe(
         make_rig, tmp_path, odd_role(max_v=5.0, max_step=0.5, step_delay=0.0)
     )
     read_back(tmp_path, text)
-    bench_.live.set("odd", "2.0")
+    bench_.live.walks.set("odd", "2.0")
     view = bench_.wait_until(
         lambda v: any(p.code == "set-failed" for p in v.problems), what="the refusal"
     )
@@ -303,7 +303,7 @@ def test_a_hand_set_from_a_level_beyond_the_bound_is_refused(make_rig, tmp_path)
         tmp_path,
         odd_role(max_v=0.5, max_step=0.5, step_delay=0.0),  # the driver is at 1.0 V
     )
-    bench_.live.set("odd", "0.2")
+    bench_.live.walks.set("odd", "0.2")
     view = bench_.wait_until(
         lambda v: any(p.code == "set-failed" for p in v.problems), what="the refusal"
     )
@@ -319,7 +319,7 @@ def test_one_zero_brings_a_channel_beyond_its_bound_to_zero_in_steps_and_flags_n
         tmp_path,
         odd_role(max_v=0.3, max_step=0.25, step_delay=0.0),  # the driver is at 1.0 V
     )
-    bench_.live.zero()
+    bench_.live.zeroing.zero()
     view = bench_.wait_until(zero_ended, what="the zero to end")
     assert view.zero.state == "idle" and not view.zero.not_safe
     values = [s[2] for s in sent(tmp_path)]
@@ -340,7 +340,7 @@ def test_a_zero_from_an_unusable_level_walks_nothing_and_stays_not_safe(
         make_rig, tmp_path, odd_role(max_v=5.0, max_step=0.5, step_delay=0.0)
     )
     read_back(tmp_path, text)
-    bench_.live.zero()
+    bench_.live.zeroing.zero()
     view = bench_.wait_until(zero_ended, what="the zero to end")
     assert view.zero.state == "failed"
     assert [n.role for n in view.zero.not_safe] == ["odd"]
@@ -354,7 +354,7 @@ def test_a_walk_of_too_many_steps_is_refused_not_shortened_into_a_jump(
     bench_ = probe_rig(
         make_rig, tmp_path, odd_role(max_v=5.0, max_step=1e-5, step_delay=0.0)
     )
-    bench_.live.set("odd", "2.0")  # from 1.0 V: 100000 steps
+    bench_.live.walks.set("odd", "2.0")  # from 1.0 V: 100000 steps
     view = bench_.wait_until(
         lambda v: any(p.code == "set-failed" for p in v.problems), what="the refusal"
     )
@@ -371,7 +371,7 @@ def test_a_zero_whose_read_back_after_safe_is_not_zero_ends_failed_and_not_safe(
         odd_role(max_v=0.3, max_step=0.25, step_delay=0.0),  # the driver is at 1.0 V
     )
     read_back(tmp_path, "1.0")  # the getter keeps saying 1.0 whatever is sent
-    bench_.live.zero()
+    bench_.live.zeroing.zero()
     view = bench_.wait_until(zero_ended, what="the zero to end")
     assert view.zero.state == "failed"
     assert [n.role for n in view.zero.not_safe] == ["odd"]

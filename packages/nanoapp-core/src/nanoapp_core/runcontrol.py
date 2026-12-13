@@ -359,7 +359,7 @@ class RunControl:
     may still reach `on_change` and `on_log` first). See `start` for the invariant of
     `run-active` and the ending listeners.
 
-    `live` is the live bench (`view()`, `lend(roles)`, `reclaim(reason)`); `save(request)`
+    `live` is the live bench (`view()`, `loans.lend(roles)`, `loans.reclaim(reason)`); `save(request)`
     gives the `SaveTo` (who and where); `exports()` the kinds to write after a run.
 
     Leaving: `begin_close()` asks the going run to stop and returns at once; `close(timeout)`
@@ -620,7 +620,7 @@ class RunControl:
         plugin, entry = self._find(request.experiment)  # type: ignore[misc]
         go.title = names.plain_text(entry.name) or entry.ref
         try:
-            loan = self._live.lend(self._lend_names(entry, request))
+            loan = self._live.loans.lend(self._lend_names(entry, request))
         except Refused as error:
             if error.problem is None:
                 raise
@@ -1283,10 +1283,10 @@ class RunControl:
         sentence = (
             f"The run of {go.title or 'an experiment'} did not end and was abandoned."
         )
-        reclaim = getattr(self._live, "reclaim", None)
-        reclaimed = go.loan is None  # nothing was lent: nothing to take back
-        if reclaim is not None:
-            reclaimed = self._guarded("reclaim", reclaim, reason or sentence) is True
+        reclaimed = (
+            self._guarded("reclaim", self._live.loans.reclaim, reason or sentence)
+            is True
+        )
         if go.guard is not None:
             self._quietly(go.guard.close)
         told = RunResult(
@@ -1614,7 +1614,7 @@ class RunControl:
         """The live bench's role names to lend: those the request's picks use (a list role's
         channels are "role[i]"), or every one the bench has for the experiment's roles.
         A list role's names come in PICK order: the run numbers its bindings in that order
-        (`check_roles`) and `LiveBench.lend` maps `role[i]` to the i-th name it is given."""
+        (`check_roles`) and `Loans.lend` maps `role[i]` to the i-th name it is given."""
         view = self._live.view()
         seen = list(view.roles) if view is not None else []
         names: list[str] = []

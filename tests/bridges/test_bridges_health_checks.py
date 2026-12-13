@@ -1,4 +1,4 @@
-"""Doctor bridge: the checks off the GUI thread, the report on the clipboard (M7 step 6b; R7)."""
+"""Health bridge, checks: the checks off the GUI thread, the report on the clipboard (M7 step 6b; R7)."""
 
 from __future__ import annotations
 
@@ -10,9 +10,9 @@ from nanoapp_core import doctor as core_doctor
 from nanoapp_core import plugins as core_plugins
 from nanoapp_core.problems import Problem
 
-from nanoapp.bridges import doctor as doctor_module
+from nanoapp.bridges import health as health_module
 from nanoapp.bridges import run as run_module
-from nanoapp.bridges.doctor import Doctor
+from nanoapp.bridges.health import Health
 from tests.bridges_support import until
 from tests.plugins_support import PluginsSet, make_plugin
 
@@ -43,8 +43,10 @@ class Checker:
 
 @pytest.fixture
 def doctor(plugins_set: PluginsSet, monkeypatch: pytest.MonkeyPatch) -> Any:
-    monkeypatch.setattr(doctor_module, "shipped_plugins", lambda: plugins_set.shipped)
-    bridge = Doctor(plugins_set.rs.base.context, plugins_set.plugins)
+    monkeypatch.setattr(health_module, "shipped_plugins", lambda: plugins_set.shipped)
+    bridge = Health(
+        plugins_set.rs.base.context, plugins_set.plugins, plugins_set.rs.base.bench
+    )
     bridge.checker = Checker()
     bridge.find_uv = lambda: "/fake/uv"
     seen: list[tuple[str, dict]] = []
@@ -57,14 +59,14 @@ def doctor(plugins_set: PluginsSet, monkeypatch: pytest.MonkeyPatch) -> Any:
     bridge.release()
 
 
-def test_nothing_runs_until_the_screen_asks(doctor: Doctor) -> None:
+def test_nothing_runs_until_the_screen_asks(doctor: Health) -> None:
     assert doctor.checks == [] and doctor.busy is False and doctor.message == {}
     assert doctor.checker.calls == []  # type: ignore[attr-defined]
     assert doctor.system == core_plugins.current_system()
-    assert doctor.appVersion == doctor_module.__version__
+    assert doctor.appVersion == health_module.__version__
 
 
-def test_the_checks_run_off_the_gui_thread_and_are_listed(doctor: Doctor) -> None:
+def test_the_checks_run_off_the_gui_thread_and_are_listed(doctor: Health) -> None:
     checker: Checker = doctor.checker  # type: ignore[assignment]
     checker.gate = threading.Event()
     busy: list[bool] = []
@@ -96,7 +98,7 @@ def test_the_checks_run_off_the_gui_thread_and_are_listed(doctor: Doctor) -> Non
 
 
 def test_the_checks_are_given_uv_the_folders_and_the_system(
-    doctor: Doctor, plugins_set: PluginsSet
+    doctor: Health, plugins_set: PluginsSet
 ) -> None:
     context = plugins_set.rs.base.context
     doctor.checkAgain()
@@ -112,7 +114,7 @@ def test_the_checks_are_given_uv_the_folders_and_the_system(
 
 
 def test_each_plugin_is_given_as_the_plugins_bridge_lists_it(
-    doctor: Doctor, plugins_set: PluginsSet
+    doctor: Health, plugins_set: PluginsSet
 ) -> None:
     ps = plugins_set
     make_plugin(ps.shipped / "alpha", "alpha", "0.7.0")
@@ -145,7 +147,7 @@ def test_each_plugin_is_given_as_the_plugins_bridge_lists_it(
 
 
 def test_a_failed_environment_and_a_broken_plugin(
-    doctor: Doctor, plugins_set: PluginsSet
+    doctor: Health, plugins_set: PluginsSet
 ) -> None:
     ps = plugins_set
     make_plugin(ps.shipped / "alpha", "alpha")
@@ -167,7 +169,7 @@ def test_a_failed_environment_and_a_broken_plugin(
     )  # no row for the broken one
 
 
-def test_a_check_that_fails_is_a_message_not_a_crash(doctor: Doctor) -> None:
+def test_a_check_that_fails_is_a_message_not_a_crash(doctor: Health) -> None:
     doctor.checker.error = RuntimeError("boom\nline two")  # type: ignore[attr-defined]
     doctor.checkAgain()
     until(lambda: not doctor.busy and doctor.message, what="the failure")
@@ -184,7 +186,7 @@ def test_a_check_that_fails_is_a_message_not_a_crash(doctor: Doctor) -> None:
 
 
 def test_copy_report_puts_the_text_on_the_clipboard_and_returns_it(
-    doctor: Doctor, plugins_set: PluginsSet, monkeypatch: pytest.MonkeyPatch
+    doctor: Health, plugins_set: PluginsSet, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     make_plugin(plugins_set.shipped / "alpha", "alpha")
     plugins_set.plugins.refresh()
@@ -196,7 +198,7 @@ def test_copy_report_puts_the_text_on_the_clipboard_and_returns_it(
     until(lambda: doctor.checks, what="the checks")
     text = doctor.copyReport()
     assert copied == [text] and done == [("copyReport", "")]
-    assert text.startswith(f"NanoApp {doctor_module.__version__}\nSystem: ")
+    assert text.startswith(f"NanoApp {health_module.__version__}\nSystem: ")
     assert "- Alpha (alpha), shipped, to-prepare" in text
     assert "[ok] uv: uv-found (0.9.1; /fake/uv)" in text
     assert "[missing] git: git-missing" in text
@@ -204,7 +206,7 @@ def test_copy_report_puts_the_text_on_the_clipboard_and_returns_it(
 
 
 def test_the_report_before_any_check_is_still_a_report(
-    doctor: Doctor, monkeypatch: pytest.MonkeyPatch
+    doctor: Health, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     copied: list[str] = []
     monkeypatch.setattr(run_module, "copy_text", copied.append)
@@ -212,32 +214,19 @@ def test_the_report_before_any_check_is_still_a_report(
     assert copied == [text] and "- none" in text and text.endswith("Checks:\n")
 
 
-def test_closing_waits_for_the_checks_and_leaves_no_thread(
-    doctor: Doctor, plugins_set: PluginsSet
+def test_the_real_checks_run_on_the_core_function_by_default(
+    doctor: Health, plugins_set: PluginsSet
 ) -> None:
-    checker: Checker = doctor.checker  # type: ignore[assignment]
-    checker.gate = threading.Event()
-    doctor.checkAgain()
-    threading.Timer(0.2, checker.gate.set).start()
-    doctor.shutdown()
-    assert not [
-        t
-        for t in threading.enumerate()
-        if t.name == "nanoapp-run-checkAgain" and t.is_alive()
-    ]
-    doctor.checkAgain()  # after shutdown: nothing starts
-    assert len(checker.calls) == 1
-    doctor.release()
-    assert doctor.checks == []
-
-
-def test_the_real_checks_run_on_the_core_function_by_default(doctor: Doctor) -> None:
-    fresh = Doctor(doctor._context, doctor._plugins)  # type: ignore[arg-type]
+    fresh = Health(
+        doctor._context,
+        doctor._plugins,  # type: ignore[arg-type]
+        plugins_set.rs.base.bench,
+    )
     assert fresh.checker is core_doctor.run_checks
     fresh.release()
 
 
-def _icons(doctor: Doctor, paths: list[Any] | Exception) -> list[str]:
+def _icons(doctor: Health, paths: list[Any] | Exception) -> list[str]:
     """Make `doctor` start no real icon: `make_icons` answers `paths` (or raises), noting its thread."""
     threads: list[str] = []
 
@@ -253,7 +242,7 @@ def _icons(doctor: Doctor, paths: list[Any] | Exception) -> list[str]:
 
 
 def test_the_icons_are_made_off_the_gui_thread_and_it_is_told(
-    doctor: Doctor, tmp_path: Any
+    doctor: Health, tmp_path: Any
 ) -> None:
     threads = _icons(doctor, [tmp_path / "a", tmp_path / "b"])
     done: list[tuple[str, str]] = []
@@ -265,7 +254,7 @@ def test_the_icons_are_made_off_the_gui_thread_and_it_is_told(
     assert threads == ["nanoapp-run-makeShortcuts"] and doctor.message == {}
 
 
-def test_a_zip_install_makes_no_icons_and_says_why(doctor: Doctor) -> None:
+def test_a_zip_install_makes_no_icons_and_says_why(doctor: Health) -> None:
     threads = _icons(doctor, [])
     doctor.icons_refusal = lambda: "a zip install makes no icons"
     doctor.makeShortcuts()
@@ -277,7 +266,7 @@ def test_a_zip_install_makes_no_icons_and_says_why(doctor: Doctor) -> None:
     assert doctor.busy is False
 
 
-def test_icons_that_cannot_be_written_are_a_message(doctor: Doctor) -> None:
+def test_icons_that_cannot_be_written_are_a_message(doctor: Health) -> None:
     _icons(doctor, OSError("no room"))
     doctor.makeShortcuts()
     until(lambda: doctor.message, what="the failure")
@@ -289,7 +278,7 @@ def test_icons_that_cannot_be_written_are_a_message(doctor: Doctor) -> None:
     assert doctor.busy is False
 
 
-def test_the_icons_wait_while_the_checks_run(doctor: Doctor) -> None:
+def test_the_icons_wait_while_the_checks_run(doctor: Health) -> None:
     checker: Checker = doctor.checker  # type: ignore[assignment]
     checker.gate = threading.Event()
     threads = _icons(doctor, [])
@@ -305,7 +294,7 @@ def test_the_icons_wait_while_the_checks_run(doctor: Doctor) -> None:
 
 
 def test_the_real_icons_are_made_with_the_default_folders_of_this_system(
-    doctor: Doctor, monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+    doctor: Health, monkeypatch: pytest.MonkeyPatch, tmp_path: Any
 ) -> None:
     from nanoapp import shortcuts
 
@@ -315,7 +304,7 @@ def test_the_real_icons_are_made_with_the_default_folders_of_this_system(
     monkeypatch.setattr(
         shortcuts, "default_folders", lambda name: shortcuts.Folders(tmp_path)
     )
-    assert doctor_module._make_icons() == []
+    assert health_module._make_icons() == []
     assert asked == [
         {
             "system": system,
@@ -338,7 +327,7 @@ def test_the_real_icons_are_made_with_the_default_folders_of_this_system(
     ],
 )
 def test_only_web_addresses_reach_open_page(
-    doctor: Doctor, plugins_set: PluginsSet, url: str, kept: bool
+    doctor: Health, plugins_set: PluginsSet, url: str, kept: bool
 ) -> None:
     ps = plugins_set
     make_plugin(ps.shipped / "quiet", "quiet")

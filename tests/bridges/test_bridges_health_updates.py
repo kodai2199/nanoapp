@@ -1,4 +1,4 @@
-"""Updates bridge: the start-up check, the switch, dismissing, the way to update, the hand-over
+"""Health bridge, updates: the start-up check, the switch, dismissing, the way to update, the hand-over
 (M7 step 6b; R8, R9). No network, no real home or logs, no real hand-over."""
 
 from __future__ import annotations
@@ -15,8 +15,8 @@ from nanoapp_core import updates as core_updates
 from nanoapp_core.settings import SETTINGS_FILE, AppSettings, read_settings
 
 from nanoapp.bridges import settings as settings_module
-from nanoapp.bridges import updates as updates_module
-from nanoapp.bridges.updates import Updates
+from nanoapp.bridges import health as health_module
+from nanoapp.bridges.health import Health
 from tests.bridges_support import until
 from tests.plugins_support import PluginsSet, use
 
@@ -76,7 +76,7 @@ class Handover:
 
 
 class Kit:
-    def __init__(self, ps: PluginsSet, bridge: Updates, net: Net, handover: Handover):
+    def __init__(self, ps: PluginsSet, bridge: Health, net: Net, handover: Handover):
         self.ps, self.bridge, self.net, self.handover = ps, bridge, net, handover
         self.seen: list[tuple[str, dict]] = []
         self.quit = kit_quits
@@ -95,14 +95,17 @@ class Kit:
         return self.ps.rs.base.context.folders.logs
 
     def settle(self) -> None:
-        until(lambda: not self.bridge.checking and not self.bridge.busy, what="the job")
+        until(
+            lambda: not self.bridge.checking and not self.bridge.preparing,
+            what="the job",
+        )
 
 
 kit_quits: list[int] = []  # what the fake quitter saw; the kit fixture empties it
 
 
-def make_bridge(ps: PluginsSet, net: Net, handover: Handover, tmp: Path) -> Updates:
-    bridge = Updates(ps.rs.base.context, ps.rs.base.bench)
+def make_bridge(ps: PluginsSet, net: Net, handover: Handover, tmp: Path) -> Health:
+    bridge = Health(ps.rs.base.context, ps.plugins, ps.rs.base.bench)
     bridge.fetch = net.fetch
     bridge.fetch_text = net.fetch_text
     bridge.today = lambda: TODAY
@@ -120,7 +123,7 @@ def make_bridge(ps: PluginsSet, net: Net, handover: Handover, tmp: Path) -> Upda
 def kit(
     plugins_set: PluginsSet, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> Any:
-    monkeypatch.setattr(updates_module, "__version__", "0.7.0")
+    monkeypatch.setattr(health_module, "__version__", "0.7.0")
     kit_quits.clear()
     net, handover = Net(), Handover()
     bridge = make_bridge(plugins_set, net, handover, tmp_path)
@@ -135,7 +138,7 @@ def kit(
 
 def test_nothing_is_asked_before_start_and_the_defaults_are_quiet(kit: Kit) -> None:
     b = kit.bridge
-    assert (b.available, b.checking, b.busy, b.outcome, b.message) == (
+    assert (b.available, b.checking, b.preparing, b.outcome, b.message) == (
         {},
         False,
         False,
@@ -287,8 +290,10 @@ def test_how_the_install_updates_is_read_from_the_prefix_it_runs_in(
     prefix.mkdir()
     if text is not None:
         (prefix / "install.toml").write_text(text)
-    monkeypatch.setattr(updates_module.sys, "prefix", str(prefix))
-    bridge = Updates(plugins_set.rs.base.context, plugins_set.rs.base.bench)
+    monkeypatch.setattr(health_module.sys, "prefix", str(prefix))
+    bridge = Health(
+        plugins_set.rs.base.context, plugins_set.plugins, plugins_set.rs.base.bench
+    )
     assert (bridge.how, bridge.command) == (how, command)
     bridge.release()
 
@@ -350,7 +355,7 @@ def test_open_page_shows_the_releases_page(
 ) -> None:
     opened: list[str] = []
     monkeypatch.setattr(
-        updates_module, "open_url", lambda url: opened.append(url) or True
+        health_module, "open_url", lambda url: opened.append(url) or True
     )
     kit.bridge.openPage()
     assert opened == [] and kit.seen == [("no-update", {})]
@@ -358,7 +363,7 @@ def test_open_page_shows_the_releases_page(
     kit.settle()
     kit.bridge.openPage()
     assert opened == ["https://example.org/releases/v0.8.0"]
-    monkeypatch.setattr(updates_module, "open_url", lambda url: False)
+    monkeypatch.setattr(health_module, "open_url", lambda url: False)
     kit.bridge.openPage()
     assert kit.seen[-1] == (
         "cannot-open",
@@ -382,14 +387,18 @@ def test_update_prepares_off_the_gui_thread_keeps_the_script_and_says_leave(
     kit.net.threads.clear()
     kit.net.gate = threading.Event()
     busy: list[bool] = []
-    kit.bridge.busyChanged.connect(lambda: busy.append(kit.bridge.busy))
+    kit.bridge.preparingChanged.connect(lambda: busy.append(kit.bridge.preparing))
     kit.bridge.update()
-    assert kit.bridge.busy is True and kit.bridge.canUpdate is False and kit.leave == []
+    assert (
+        kit.bridge.preparing is True
+        and kit.bridge.canUpdate is False
+        and kit.leave == []
+    )
     kit.bridge.update()  # a second time while it prepares
     assert kit.seen == [("update-busy", {})]
     kit.net.gate.set()
     until(lambda: kit.leave, what="the leave")
-    assert busy == [True, False] and kit.bridge.busy is False
+    assert busy == [True, False] and kit.bridge.preparing is False
     assert kit.net.threads and set(kit.net.threads) != {threading.current_thread().name}
     base = f"https://github.com/{core_updates.REPO}/releases/download"
     assert kit.net.asked == [
@@ -438,7 +447,7 @@ def test_update_is_refused_while_a_run_goes_or_an_entry_waits(
     use(kit.ps.rs, "plug:mod:exp", queued=queued)
     kit.bridge.update()
     assert kit.seen == [("update-busy", {})] and kit.net.asked == [] and kit.leave == []
-    assert kit.handover.started == [] and kit.bridge.busy is False
+    assert kit.handover.started == [] and kit.bridge.preparing is False
 
 
 def test_a_run_that_begins_while_the_files_are_fetched_stops_the_update(
@@ -453,7 +462,7 @@ def test_a_run_that_begins_while_the_files_are_fetched_stops_the_update(
     kit.bridge.update()
     use(kit.ps.rs, "plug:mod:exp")
     kit.net.gate.set()
-    until(lambda: not kit.bridge.busy, what="the job")
+    until(lambda: not kit.bridge.preparing, what="the job")
     assert (
         kit.seen == [("update-busy", {})]
         and kit.handover.started == []
@@ -468,7 +477,7 @@ def test_what_could_not_be_fetched_is_a_code_and_nothing_starts(
     kit: Kit, monkeypatch: pytest.MonkeyPatch, version: str, code: str
 ) -> None:
     offered(kit)
-    monkeypatch.setattr(updates_module, "__version__", version)
+    monkeypatch.setattr(health_module, "__version__", version)
     if version == "0.7.0":
         real = kit.net.fetch_text
         kit.bridge.fetch_text = lambda url: "" if "v0.8.0" in url else real(url)
@@ -478,7 +487,9 @@ def test_what_could_not_be_fetched_is_a_code_and_nothing_starts(
     assert (
         kit.bridge.message["code"] == code and kit.bridge.message["action"] == "update"
     )
-    assert kit.handover.started == [] and kit.leave == [] and kit.bridge.busy is False
+    assert (
+        kit.handover.started == [] and kit.leave == [] and kit.bridge.preparing is False
+    )
 
 
 def prepared(kit: Kit) -> Path:
@@ -629,19 +640,6 @@ def test_the_real_gate_asks_the_leaving_question_for_a_run(kit: Kit) -> None:
     assert run.leaving == "" and kit.quit == [] and kit.handover.started == []
 
 
-def test_a_job_that_breaks_says_internal(kit: Kit) -> None:
-    offered(kit)
-
-    def broken() -> str:
-        raise RuntimeError("boom\nthere")
-
-    kit.bridge.find_uv = broken
-    kit.bridge.update()
-    until(lambda: kit.seen, what="the failure")
-    assert kit.seen == [("internal", {"detail": "boom there"})] and kit.leave == []
-    assert kit.handover.started == []
-
-
 # --- end ------------------------------------------------------------------------------------------------
 
 
@@ -650,11 +648,11 @@ def test_show_log_opens_the_log_folder(
 ) -> None:
     opened: list[str] = []
     monkeypatch.setattr(
-        updates_module, "open_url", lambda url: opened.append(url) or True
+        health_module, "open_url", lambda url: opened.append(url) or True
     )
     kit.bridge.showLog()
     assert opened == [QUrl.fromLocalFile(str(kit.logs)).toString()] and kit.seen == []
-    monkeypatch.setattr(updates_module, "open_url", lambda url: False)
+    monkeypatch.setattr(health_module, "open_url", lambda url: False)
     kit.bridge.showLog()
     assert kit.seen == [("cannot-open", {"path": str(kit.logs)})]
 
@@ -683,7 +681,8 @@ def test_closing_waits_for_a_job_and_leaves_no_thread(kit: Kit) -> None:
         if t.name.startswith("nanoapp-run-") and t.is_alive()
     ]
     kit.bridge.start()  # after shutdown: nothing more is asked
-    assert len(kit.net.threads) == 1
+    kit.bridge.checkAgain()
+    assert len(kit.net.threads) == 1 and not kit.bridge.busy
     kit.bridge.release()
     assert kit.bridge.available == {} and kit.leave == []
 
@@ -694,11 +693,11 @@ def test_the_default_launcher_is_the_gui_script_beside_the_interpreter(
     exe = tmp_path / "bin" / "python"
     exe.parent.mkdir()
     exe.write_text("")
-    monkeypatch.setattr(updates_module.sys, "executable", str(exe))
-    monkeypatch.setattr(updates_module.sys, "platform", "linux")
-    assert updates_module.gui_launcher() == [str(exe), "-m", "nanoapp"]
+    monkeypatch.setattr(health_module.sys, "executable", str(exe))
+    monkeypatch.setattr(health_module.sys, "platform", "linux")
+    assert health_module.gui_launcher() == [str(exe), "-m", "nanoapp"]
     (exe.parent / "nanoapp-gui").write_text("")
-    assert updates_module.gui_launcher() == [str(exe.parent / "nanoapp-gui")]
+    assert health_module.gui_launcher() == [str(exe.parent / "nanoapp-gui")]
 
 
 # --- the folder of a prepared update (review fix 10) ---------------------------------------
@@ -749,7 +748,7 @@ def test_a_failed_preparation_leaves_no_folder(kit: Kit, tmp_path: Path) -> None
 def test_a_source_run_without_a_version_asks_nothing(
     kit: Kit, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(updates_module, "__version__", "0.0.0")
+    monkeypatch.setattr(health_module, "__version__", "0.0.0")
     kit.bridge.start()
     kit.settle()
     assert kit.net.threads == [] and kit.bridge.available == {}

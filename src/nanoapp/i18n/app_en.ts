@@ -3647,45 +3647,6 @@
     </message>
 </context>
 <context>
-    <name>SettingsDoctor</name>
-    <message>
-        <source>NanoApp %1 · %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Checking</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Copy the report</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Check again</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Checking…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Icons</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>To start NanoApp from your applications menu.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Make the icons</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
     <name>SettingsGeneral</name>
     <message>
         <source>Language</source>
@@ -3816,6 +3777,101 @@
     </message>
 </context>
 <context>
+    <name>SettingsHealth</name>
+    <message>
+        <source>NanoApp %1 · %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Checking</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Doctor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy the report</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Check again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Icons</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>To start NanoApp from your applications menu.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Make the icons</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Updates</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New versions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>NanoApp asks GitHub once a day, and says nothing when it cannot. Nothing is installed without your click.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Look for a new version once a day</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Looking for a new version…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>NanoApp %1 is out. You have %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>NanoApp is up to date.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not looking for a new version.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update to %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Getting ready</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the release page</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update NanoApp with this command:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Command</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>SettingsPlugins</name>
     <message numerus="yes">
         <source>%n plugin</source>
@@ -3892,74 +3948,15 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Doctor</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Updates</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Data folder</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Health</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Choose the data folder</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
-    <name>SettingsUpdates</name>
-    <message>
-        <source>NanoApp %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>New versions</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>NanoApp asks GitHub once a day, and says nothing when it cannot. Nothing is installed without your click.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Look for a new version once a day</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Looking for a new version…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>NanoApp %1 is out. You have %2.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>NanoApp is up to date.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Not looking for a new version.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Update to %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Getting ready</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Open the release page</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Update NanoApp with this command:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Command</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

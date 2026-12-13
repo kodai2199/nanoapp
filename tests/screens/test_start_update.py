@@ -1,6 +1,6 @@
 """The update line and the note of the last update on the start screen (M7 step 6c-2; spec F, R8, R9).
 
-The app runs off-screen on temporary folders. The Updates bridge is given a release by hand and its
+The app runs off-screen on temporary folders. The Health bridge is given a release by hand and its
 outside parts are fakes: no network, no hand-over started, the app never quits.
 """
 
@@ -18,7 +18,7 @@ from nanoapp_core.problems import Problem
 from nanoapp_core.settings import AppSettings
 
 from nanoapp.bridges import AppContext
-from nanoapp.bridges import updates as updates_module
+from nanoapp.bridges import health as health_module
 from nanoapp.bridges.run.parts import IDLE
 from nanoapp.bridges.base import said
 from tests.conftest import ShownApp
@@ -57,7 +57,7 @@ class Outside:
 def outside(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Outside:
     made = Outside(tmp_path)
     monkeypatch.setattr(
-        updates_module, "open_url", lambda url: made.urls.append(url) or True
+        health_module, "open_url", lambda url: made.urls.append(url) or True
     )
     return made
 
@@ -89,7 +89,7 @@ def make_app(
             data_folder=tmp_path / "data", last_user="Alice", update_check=False
         )
         shown = start_app(context=AppContext(folders, settings))
-        outside.attach(shown.bridges.updates)
+        outside.attach(shown.bridges.health)
         return shown
 
     return make
@@ -101,7 +101,7 @@ def app(make_app: Callable[[], ShownApp]) -> ShownApp:
 
 
 def offer(app: ShownApp) -> Any:
-    bridge = app.bridges.updates
+    bridge = app.bridges.health
     bridge._set_available(dict(RELEASE))
     app.wait_until(lambda: app.find("updateBanner").property("visible"), "the line")
     return bridge
@@ -142,7 +142,7 @@ def test_the_cross_hides_the_line_until_a_newer_release(
     offer(app)
     app.click(app.find("updateDismiss"))
     app.wait_until(lambda: not shown(app, "updateBanner"), "the line to go")
-    assert app.bridges.updates.available == {}
+    assert app.bridges.health.available == {}
     assert (tmp_path / "cfg" / "update.json").is_file()
 
 
@@ -164,7 +164,7 @@ def test_update_is_off_while_a_run_goes_with_the_reason_and_does_nothing(
     app.wait_until(lambda: not app.find("updateButton").property("enabled"), "off")
     assert app.find("updateReason").property("text")
     app.click(app.find("updateButton"))
-    assert not app.bridges.updates.busy and outside.started == []
+    assert not app.bridges.health.preparing and outside.started == []
     app.bridges.run._set(view=IDLE)
     app.wait_until(lambda: app.find("updateButton").property("enabled"), "on again")
 
@@ -208,7 +208,7 @@ def test_an_install_that_cannot_update_itself_shows_the_page_or_the_command(
 ) -> None:
     install_kind(kind)
     app = make_app()
-    assert app.bridges.updates.how == how
+    assert app.bridges.health.how == how
     offer(app)
     if how == "page":
         assert app.find("updateButton").property("text") == "Download"
@@ -250,7 +250,7 @@ def note(app: ShownApp, tmp_path: Path, outcome: str, log: str = "") -> str:
     (logs / "update-outcome.txt").write_text(outcome)
     if log:
         (logs / "update.log").write_text(log)
-    app.bridges.updates.start()
+    app.bridges.health.start()
     app.wait_until(lambda: shown(app, "updateOutcome"), "the note")
     return str(app.find("updateOutcome").property("text"))
 
@@ -282,7 +282,7 @@ def test_show_the_log_opens_the_log_folder_and_the_cross_closes_the_note(
     assert len(outside.urls) == 1 and outside.urls[0].endswith("/logs")
     app.click(app.find("updateOutcome").findChild(QObject, "messageClose"))
     app.wait_until(lambda: not shown(app, "updateOutcome"), "the note to close")
-    assert app.bridges.updates.outcome == {}
+    assert app.bridges.health.outcome == {}
 
 
 def test_the_command_field_is_first_in_the_tab_chain_and_backtab_walks_back(
@@ -310,9 +310,9 @@ def test_the_command_field_is_first_in_the_tab_chain_and_backtab_walks_back(
 def test_the_update_button_is_off_while_the_update_is_prepared(app: ShownApp) -> None:
     bridge = offer(app)
     assert app.find("updateButton").property("enabled") is True
-    bridge._set_busy(True)
+    bridge._set_preparing(True)
     app.settle()
     assert app.find("updateButton").property("enabled") is False
-    bridge._set_busy(False)
+    bridge._set_preparing(False)
     app.settle()
     assert app.find("updateButton").property("enabled") is True

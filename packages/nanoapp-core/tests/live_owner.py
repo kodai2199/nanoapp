@@ -41,7 +41,7 @@ def gate(v):
 
 
 until(lambda v: gate(v).can_set)
-live.set("gate", "2")
+live.walks.set("gate", "2")
 until(lambda v: gate(v).walk is None and gate(v).readings[0].value == 2.0)
 print("READY", *live.pids(), flush=True)
 time.sleep(3600)

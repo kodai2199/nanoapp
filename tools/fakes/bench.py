@@ -12,6 +12,7 @@ import time
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime
+from types import SimpleNamespace
 from typing import Any
 
 from nanoapp_core.live.views import (
@@ -33,26 +34,30 @@ from nanoapp_core.search import DriverInfo, Found, Searched
 from nanoapp_sdk.problem import Problem
 
 READ_AT = time.mktime(datetime(2026, 5, 21, 13, 2, 14).timetuple())
-ACTIONS = (
-    "add_instrument",
-    "rename_instrument",
-    "set_address",
-    "remove_instrument",
-    "connect",
-    "disconnect",
-    "search",
-    "cancel_search",
-    "bind",
-    "add_channel",
-    "remove_channel",
-    "move_channel",
-    "set_limit",
-    "warn",
-    "accept",
-    "cancel_warning",
-    "set",
-    "stop",
-)
+# The actions the fake records, by the part of the core that owns them.
+ACTIONS = {
+    "channels": (
+        "bind",
+        "add_channel",
+        "remove_channel",
+        "move_channel",
+        "set_limit",
+        "warn",
+        "accept",
+        "cancel_warning",
+    ),
+    "connections": (
+        "add_instrument",
+        "rename_instrument",
+        "set_address",
+        "remove_instrument",
+        "connect",
+        "disconnect",
+        "search",
+        "cancel_search",
+    ),
+    "walks": ("set", "stop"),
+}
 
 
 def blank_view(**changes: Any) -> BenchView:
@@ -107,6 +112,11 @@ class FakeLive:
         self.closed = threading.Event()
         self.closing = threading.Event()
         self.threads: dict[str, str] = {}
+        for part, names in ACTIONS.items():
+            setattr(self, part, SimpleNamespace(**{n: _action(self, n) for n in names}))
+        # `kept` and `zero` do more than record, and `StillLive` changes them
+        self.channels.kept = lambda: self.kept()
+        self.zeroing = SimpleNamespace(zero=lambda: self.zero())
 
     def open(self) -> None:
         self.threads["open"] = threading.current_thread().name
@@ -163,19 +173,14 @@ class FakeLive:
         return [call[1:] for call in self.calls if call[0] == name]
 
 
-def _action(name: str) -> Callable[..., None]:
-    def method(self: FakeLive, *args: Any) -> None:
-        self.threads[name] = threading.current_thread().name
-        self.calls.append((name, *args))
-        if name in self.refuse:
-            raise self.refuse[name]
+def _action(live: FakeLive, name: str) -> Callable[..., None]:
+    def method(*args: Any) -> None:
+        live.threads[name] = threading.current_thread().name
+        live.calls.append((name, *args))
+        if name in live.refuse:
+            raise live.refuse[name]
 
-    method.__name__ = name
     return method
-
-
-for _name in ACTIONS:
-    setattr(FakeLive, _name, _action(_name))
 
 
 class StillLive(FakeLive):

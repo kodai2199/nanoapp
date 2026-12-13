@@ -5,9 +5,11 @@ import NanoApp.Theme
 import NanoApp.Controls
 import NanoApp.Bridge
 
-// The Doctor page: what this computer has and lacks. One line per check, a mark and a word for its
-// state (not colour alone), what it found and, where one exists, a way to act. It checks when the
-// page opens.
+// The Health page: the Doctor (what this computer has and lacks, one line per check: a mark and a
+// word for its state, not colour alone, what was found and, where one exists, a way to act; the
+// checks run each time the page opens), the icons, and the updates (which version this is, whether
+// a newer one is out, and how to get it: the app updates itself (`self`), the release page is
+// opened (`page`), or a command is run (`command`)). One message line serves them all.
 ColumnLayout {
     id: root
 
@@ -15,6 +17,7 @@ ColumnLayout {
     property bool active: false
     // What the last action did, one sentence ("" none).
     property string notice
+    readonly property bool out: (Health.available.version ?? "") !== ""
 
     function openPage(url: string): void {
         Qt.openUrlExternally(url)
@@ -23,15 +26,15 @@ ColumnLayout {
     onActiveChanged: {
         root.notice = ""
         if (active)
-            Doctor.checkAgain()
+            Health.checkAgain()
     }
 
-    objectName: "settingsDoctor"
+    objectName: "settingsHealth"
     spacing: Theme.space3
     Layout.fillWidth: true
 
     Connections {
-        target: Doctor
+        target: Health
 
         function onDone(action: string, detail: string): void {
             root.notice = SettingsWords.doctorDone(action, detail)
@@ -44,17 +47,23 @@ ColumnLayout {
 
         AppLabel {
             objectName: "doctorHeading"
-            text: qsTr("NanoApp %1 · %2").arg(Doctor.appVersion).arg(SettingsWords.systemName(Doctor.system))
+            text: qsTr("NanoApp %1 · %2").arg(Health.appVersion).arg(SettingsWords.systemName(Health.system))
             role: "name"
             Layout.fillWidth: true
         }
 
         AppBusy {
-            visible: Doctor.busy
-            running: Doctor.busy
+            visible: Health.busy
+            running: Health.busy
             size: Theme.iconMedium
             Accessible.name: qsTr("Checking")
         }
+    }
+
+    AppLabel {
+        text: qsTr("Doctor")
+        role: "name"
+        Layout.fillWidth: true
     }
 
     Flow {
@@ -64,29 +73,29 @@ ColumnLayout {
         AppButton {
             objectName: "copyReport"
             text: qsTr("Copy the report")
-            enabled: Doctor.checks.length > 0
+            enabled: Health.checks.length > 0
             onClicked: {
                 root.notice = ""
-                Doctor.copyReport()
+                Health.copyReport()
             }
         }
 
         AppButton {
             objectName: "checkAgain"
             text: qsTr("Check again")
-            enabled: !Doctor.busy
+            enabled: !Health.busy
             onClicked: {
                 root.notice = ""
-                Doctor.checkAgain()
+                Health.checkAgain()
             }
         }
     }
 
     AppMessage {
         objectName: "doctorMessage"
-        visible: root.notice === "" && Messages.has(Doctor.message)
+        visible: root.notice === "" && Messages.has(Health.message)
         tone: "error"
-        text: Messages.said(Doctor.message)
+        text: Messages.said(Health.message)
         Layout.fillWidth: true
     }
 
@@ -101,7 +110,7 @@ ColumnLayout {
     }
 
     AppLabel {
-        visible: Doctor.checks.length === 0 && Doctor.busy
+        visible: Health.checks.length === 0 && Health.busy
         text: qsTr("Checking…")
         role: "detail"
         Layout.fillWidth: true
@@ -113,7 +122,7 @@ ColumnLayout {
 
         Repeater {
             // A plugin made for this system is no news (the report still says it).
-            model: Doctor.checks.filter(entry => entry.code !== "system-declared")
+            model: Health.checks.filter(entry => entry.code !== "system-declared")
 
             RowLayout {
                 id: line
@@ -199,11 +208,92 @@ ColumnLayout {
         AppButton {
             objectName: "makeIcons"
             text: qsTr("Make the icons")
-            enabled: !Doctor.busy
+            enabled: !Health.busy
             onClicked: {
                 root.notice = ""
-                Doctor.makeShortcuts()
+                Health.makeShortcuts()
             }
+        }
+    }
+
+    AppLabel {
+        text: qsTr("Updates")
+        role: "name"
+        Layout.topMargin: Theme.space3
+        Layout.fillWidth: true
+    }
+
+    AppSettingRow {
+        title: qsTr("New versions")
+        note: qsTr("NanoApp asks GitHub once a day, and says nothing when it cannot. Nothing is installed without your click.")
+        Layout.topMargin: Theme.space3
+        Layout.bottomMargin: Theme.space3
+
+        AppSwitch {
+            objectName: "updatesEnabled"
+            label: qsTr("Look for a new version once a day")
+            checked: Health.enabled
+            onToggled: Health.setEnabled(checked)
+        }
+    }
+
+    AppStateDot {
+        objectName: "updatesState"
+        status: Health.checking ? "busy" : root.out ? "accent" : Health.enabled ? "ok" : "idle"
+        text: Health.checking ? qsTr("Looking for a new version…")
+            : root.out ? qsTr("NanoApp %1 is out. You have %2.").arg(Health.available.version).arg(Shell.version)
+            : Health.enabled ? qsTr("NanoApp is up to date.") : qsTr("Not looking for a new version.")
+        Layout.fillWidth: true
+    }
+
+    RowLayout {
+        spacing: Theme.space2
+        visible: root.out && Health.how === "self"
+        Layout.fillWidth: true
+
+        AppButton {
+            objectName: "updateNow"
+            text: qsTr("Update to %1").arg(Health.available.version ?? "")
+            variant: "accent"
+            enabled: Health.canUpdate
+            onClicked: Health.update()
+        }
+
+        AppBusy {
+            visible: Health.preparing
+            running: Health.preparing
+            size: Theme.iconMedium
+            Accessible.name: qsTr("Getting ready")
+        }
+    }
+
+    AppButton {
+        objectName: "settingsUpdatePage"
+        visible: root.out && Health.how === "page"
+        text: qsTr("Open the release page")
+        variant: "accent"
+        onClicked: Health.openPage()
+    }
+
+    ColumnLayout {
+        spacing: Theme.space2
+        visible: root.out && Health.how === "command"
+        Layout.fillWidth: true
+
+        AppLabel {
+            text: qsTr("Update NanoApp with this command:")
+            role: "detail"
+            wrap: true
+            Layout.fillWidth: true
+        }
+
+        AppTextField {
+            objectName: "settingsUpdateCommand"
+            label: qsTr("Command")
+            text: Health.command
+            readOnly: true
+            field.selectByMouse: true
+            Layout.fillWidth: true
         }
     }
 }

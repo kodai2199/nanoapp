@@ -90,7 +90,7 @@ def test_a_worker_that_dies_is_not_responding_and_connect_brings_it_back(
     view = rig.wait_until(lambda v: v.instruments[0].state == "not responding")
     assert view.next == "connect" and not view.ready
     assert view.instruments[0].reason
-    rig.live.connect("m1")
+    rig.live.connections.connect("m1")
     rig.wait_until(lambda v: v.ready, what="the bench to be ready again")
 
 
@@ -102,10 +102,10 @@ def test_no_limits_waits_and_names_the_role(make_rig, tmp_path):
     view = rig.connected("m1")
     assert not view.ready and view.next == ""
     assert codes(view) == [Problem("no-limits", {"role": "gate"})]
-    rig.live.set_limit("gate", "max_voltage", "5")
+    rig.live.channels.set_limit("gate", "max_voltage", "5")
     assert codes(rig.view()) == [Problem("limits-incomplete", {"role": "gate"})]
-    rig.live.set_limit("gate", "max_step", "1")
-    rig.live.set_limit("gate", "step_delay", "0")
+    rig.live.channels.set_limit("gate", "max_step", "1")
+    rig.live.channels.set_limit("gate", "step_delay", "0")
     assert rig.view().ready and rig.view().waiting == ()
 
 
@@ -166,13 +166,13 @@ def two_roles(make_rig, tmp_path, **kwargs):
 def test_the_warning_counts_down_on_the_injected_clock(make_rig, tmp_path):
     rig = two_roles(make_rig, tmp_path)
     assert rig.role("gate").warning_remaining is None
-    rig.live.warn("gate")
+    rig.live.channels.warn("gate")
     assert rig.role("gate").warning_remaining == 10.0
     rig.now = 4.0
     assert rig.role("gate").warning_remaining == 6.0
     rig.now = 99.0
     assert rig.role("gate").warning_remaining == 0.0
-    rig.live.cancel_warning("gate")
+    rig.live.channels.cancel_warning("gate")
     assert rig.role("gate").warning_remaining is None
 
 
@@ -180,15 +180,17 @@ def test_accept_is_refused_before_ten_seconds_and_allowed_at_ten(make_rig, tmp_p
     rig = two_roles(make_rig, tmp_path)
     rig.connected("m1")
     rig.now = 100.0
-    rig.live.warn("gate")
-    assert refused(rig.live.accept, "gate") == Problem("too-early", {"seconds": 10.0})
+    rig.live.channels.warn("gate")
+    assert refused(rig.live.channels.accept, "gate") == Problem(
+        "too-early", {"seconds": 10.0}
+    )
     rig.now = 109.99
-    early = refused(rig.live.accept, "gate")
+    early = refused(rig.live.channels.accept, "gate")
     assert early.code == "too-early"
     assert early.facts["seconds"] == pytest.approx(0.01)
     assert not rig.role("gate").accepted
     rig.now = 110.0
-    rig.live.accept("gate")
+    rig.live.channels.accept("gate")
     assert rig.role("gate").accepted and rig.role("gate").warning_remaining is None
     assert rig.view().ready
 
@@ -197,42 +199,46 @@ def test_accept_without_a_warning_is_refused_and_warn_needs_missing_limits(
     make_rig, tmp_path
 ):
     rig = two_roles(make_rig, tmp_path)
-    assert refused(rig.live.accept, "gate") == Problem("not-warned", {"role": "gate"})
-    assert refused(rig.live.warn, "drain") == Problem("limits-set", {"role": "drain"})
-    assert refused(rig.live.warn, "nothing").code == "not-found"
-    assert refused(rig.live.accept, "nothing").code == "not-found"
-    rig.live.warn("gate")
-    rig.live.cancel_warning("gate")
+    assert refused(rig.live.channels.accept, "gate") == Problem(
+        "not-warned", {"role": "gate"}
+    )
+    assert refused(rig.live.channels.warn, "drain") == Problem(
+        "limits-set", {"role": "drain"}
+    )
+    assert refused(rig.live.channels.warn, "nothing").code == "not-found"
+    assert refused(rig.live.channels.accept, "nothing").code == "not-found"
+    rig.live.channels.warn("gate")
+    rig.live.channels.cancel_warning("gate")
     rig.now = 50.0
-    assert refused(rig.live.accept, "gate").code == "not-warned"
+    assert refused(rig.live.channels.accept, "gate").code == "not-warned"
 
 
 def accepted_rig(make_rig, tmp_path):
     rig = two_roles(make_rig, tmp_path)
-    rig.live.warn("gate")
+    rig.live.channels.warn("gate")
     rig.now = 10.0
-    rig.live.accept("gate")
+    rig.live.channels.accept("gate")
     assert rig.role("gate").accepted
     return rig
 
 
 def test_acceptance_ends_when_the_role_changes_channel(make_rig, tmp_path):
     rig = accepted_rig(make_rig, tmp_path)
-    rig.live.bind("gate", "m1:a")  # the same channel: nothing changed
+    rig.live.channels.bind("gate", "m1:a")  # the same channel: nothing changed
     assert rig.role("gate").accepted
-    rig.live.bind("drain", None)
-    rig.live.bind("gate", "m1:b")
+    rig.live.channels.bind("drain", None)
+    rig.live.channels.bind("gate", "m1:b")
     assert not rig.role("gate").accepted
 
 
 def test_acceptance_ends_when_every_limit_becomes_set(make_rig, tmp_path):
     rig = accepted_rig(make_rig, tmp_path)
-    rig.live.set_limit("gate", "max_voltage", "5")
+    rig.live.channels.set_limit("gate", "max_voltage", "5")
     assert rig.role("gate").accepted  # still incomplete: the user said so
-    rig.live.set_limit("gate", "max_step", "1")
-    rig.live.set_limit("gate", "step_delay", "0")
+    rig.live.channels.set_limit("gate", "max_step", "1")
+    rig.live.channels.set_limit("gate", "step_delay", "0")
     assert rig.role("gate").limits_state == "set" and not rig.role("gate").accepted
-    rig.live.set_limit("gate", "step_delay", None)
+    rig.live.channels.set_limit("gate", "step_delay", None)
     assert rig.role("gate").limits_state == "incomplete"
     assert not rig.role("gate").accepted  # clearing does not bring it back
 
@@ -240,9 +246,9 @@ def test_acceptance_ends_when_every_limit_becomes_set(make_rig, tmp_path):
 def test_acceptance_ends_on_close_and_never_reaches_a_file(make_rig, tmp_path):
     rig = two_roles(make_rig, tmp_path)
     before = (rig.instruments_path.read_bytes(), rig.bench_path.read_bytes())
-    rig.live.warn("gate")
+    rig.live.channels.warn("gate")
     rig.now = 10.0
-    rig.live.accept("gate")
+    rig.live.channels.accept("gate")
     assert (rig.instruments_path.read_bytes(), rig.bench_path.read_bytes()) == before
     rig.close()
     assert not rig.role("gate").accepted

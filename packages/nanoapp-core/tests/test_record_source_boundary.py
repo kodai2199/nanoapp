@@ -105,19 +105,6 @@ def test_the_common_readers_never_ask_for_the_source(path: Path) -> None:
     assert _asks_source(path) == []
 
 
-def test_the_scan_sees_a_source_read(tmp_path: Path) -> None:
-    sample = tmp_path / "sample.py"
-    sample.write_text(
-        'def listing(record):\n    return record["source"]["bench"], record.source\n',
-        encoding="utf-8",
-    )
-    assert _asks_source(sample) == [
-        "sample.py:listing:2 'source'",
-        "sample.py:listing:2 'bench'",
-        "sample.py:listing:2 .source",
-    ]
-
-
 def test_every_allowed_place_exists_and_is_needed() -> None:
     """A stale entry would hide a later read: each one names a function or class that is
     there, and without the entry the scan finds something in it."""

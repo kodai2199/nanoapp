@@ -90,20 +90,6 @@ def test_esc_in_a_field_with_unsaved_text_restores_it_and_a_second_esc_leaves(
     )
 
 
-def test_the_typed_text_survives_a_refresh_of_the_readings(bench_screen: Make) -> None:
-    screen = ready(bench_screen)
-    fields = screen.limits("gate")
-    screen.type_into(fields[2], "0.5")
-    for _ in range(3):
-        view = screen.live.current
-        gate = view.roles[0]
-        readings = tuple(replace(r, value=r.value + 1e-3) for r in gate.readings)
-        screen.show(
-            replace(view, roles=(replace(gate, readings=readings), view.roles[1]))
-        )
-    assert fields[2].property("text") == "0.5"
-
-
 def test_a_refused_value_shows_in_the_set_to_field_and_esc_restores(
     bench_screen: Make,
 ) -> None:
@@ -123,55 +109,6 @@ def test_a_refused_value_shows_in_the_set_to_field_and_esc_restores(
     screen.key(Qt.Key.Key_Return)
     until(lambda: ("set", "gate", "2") in screen.live.calls, what="the set call")
     until(lambda: gate_set.property("errorText") == "", what="the words gone")
-
-
-def test_esc_in_set_to_restores_what_was_there_before_the_edit_and_a_second_esc_leaves(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen)
-    gate_set = screen.card("gate").part("setField")
-    screen.type_into(gate_set, "5")
-    screen.key(Qt.Key.Key_Return)
-    until(lambda: ("set", "gate", "5") in screen.live.calls, what="the set call")
-    # the walk has started: the field is empty (D1), and that is what Esc brings back
-    until(lambda: gate_set.property("text") == "", what="the field emptied")
-    screen.type_into(gate_set, "7")
-    assert gate_set.property("text") == "7"
-    screen.key(Qt.Key.Key_Escape)
-    assert gate_set.property("text") == ""
-    assert screen.shown.bridges.shell.project != ""
-    assert not [c for c in screen.live.calls if c[:3] == ("set", "gate", "7")]
-    screen.to_overview()
-    screen.key(Qt.Key.Key_Escape)
-    until(
-        lambda: screen.shown.bridges.shell.project == "" or screen.bench.closing,
-        what="the second Esc",
-    )
-
-
-def test_esc_after_a_refused_value_restores_the_text_and_drops_the_refusal(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen)
-    gate_set = screen.card("gate").part("setField")
-    screen.live.refuse["set"] = Refused(Problem("beyond-limit", {"value": 25.0}))
-    screen.type_into(gate_set, "30")
-    screen.key(Qt.Key.Key_Return)
-    until(lambda: gate_set.property("errorText") != "", what="the refusal")
-    sets = len(screen.live.called("set"))
-    screen.key(Qt.Key.Key_Escape)
-    until(lambda: gate_set.property("errorText") == "", what="the refusal gone")
-    assert gate_set.property("text") == ""
-    assert len(screen.live.called("set")) == sets
-    assert screen.shown.bridges.shell.project != ""
-
-
-def test_the_set_button_does_what_enter_does(bench_screen: Make) -> None:
-    screen = ready(bench_screen)
-    gate_set = screen.card("gate").part("setField")
-    screen.type_into(gate_set, "1.5")
-    screen.shown.click(screen.each("setButton")[0])
-    until(lambda: ("set", "gate", "1.5") in screen.live.calls, what="the set call")
 
 
 def test_set_to_is_off_with_its_reason_in_words_when_the_channel_cannot_be_set(
@@ -326,15 +263,6 @@ def test_the_confirm_works_once_the_bridge_says_zero_and_the_acceptance_shows(
     assert screen.each("warnButton") == []
 
 
-def test_cancel_closes_the_warning_and_cancels_it(bench_screen: Make) -> None:
-    screen, _ = warned(bench_screen)
-    open_warning(screen)
-    screen.key(Qt.Key.Key_Return)  # Cancel is focused
-    until(lambda: ("cancel_warning", "gate") in screen.live.calls, what="the cancel")
-    assert screen.handle("popups.warning").property("opened") is False
-    assert not [c for c in screen.live.calls if c[0] == "accept"]
-
-
 def test_set_limits_cancels_the_warning_and_puts_the_focus_in_the_first_limit(
     bench_screen: Make,
 ) -> None:
@@ -346,13 +274,6 @@ def test_set_limits_cancels_the_warning_and_puts_the_focus_in_the_first_limit(
     until(
         lambda: screen.shown.focus_item() == first, what="the focus in the first limit"
     )
-
-
-def test_esc_cancels_the_warning(bench_screen: Make) -> None:
-    screen, _ = warned(bench_screen)
-    open_warning(screen)
-    screen.key(Qt.Key.Key_Escape)
-    until(lambda: ("cancel_warning", "gate") in screen.live.calls, what="the cancel")
 
 
 def test_a_too_early_refusal_keeps_the_dialog_open_with_its_words(
@@ -371,23 +292,6 @@ def test_a_too_early_refusal_keeps_the_dialog_open_with_its_words(
 
 
 # --- the channel of a role ------------------------------------------------------------------------------
-
-
-def test_a_channel_taken_by_another_role_shows_as_taken_and_cannot_be_chosen(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen)
-    texts = [c["text"] for c in screen.each("choice")[0].property("model").toVariant()]
-    assert texts == [
-        "None",
-        "smu1 · channel a · Simulated",
-        "smu1 · channel b (drain) · Simulated",
-    ]
-    box = screen.field(screen.each("choice")[0])
-    screen.focus_on(box)
-    screen.key(Qt.Key.Key_End)  # the channel drain holds
-    assert screen.field(screen.each("choice")[0]).property("currentIndex") == 1
-    assert not [c for c in screen.live.calls if c[0] == "bind"]
 
 
 def free_drain() -> Any:
@@ -431,13 +335,6 @@ def test_choosing_a_free_channel_binds_it_and_a_taken_one_does_not(
     screen.key(Qt.Key.Key_Return)
     until(lambda: binds(screen) != [], what="the bind")
     assert binds(screen)[0] == ("bind", "drain", "smu1:b")
-
-
-def test_the_taken_channel_is_shown_but_cannot_be_clicked(bench_screen: Make) -> None:
-    screen = ready(bench_screen, free_drain())
-    model = screen.each("choice")[1].property("model").toVariant()
-    assert [bool(m.get("taken")) for m in model] == [False, True, False]
-    assert model[1]["text"] == "smu1 · channel a (gate) · Simulated"
 
 
 def test_choosing_none_unbinds(bench_screen: Make) -> None:

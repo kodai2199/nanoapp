@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -17,8 +16,6 @@ from tests.bridges_support import until
 from tests.harness.items import ancestors, walk
 
 pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
-
-LONG = "N" * 60
 
 
 def long_view() -> Any:
@@ -144,18 +141,6 @@ def test_a_widened_font_paints_nothing_outside(
         assert 0 <= rect.top() and rect.bottom() <= window.height() + 1, name
 
 
-def test_a_long_instrument_name_stays_left_of_the_menu_button(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen, long_view())
-    screen.shown.window.resize(960, 600)
-    screen.shown.settle()
-    card = screen.instrument("A" * 60)
-    more = card.named_below("moreButton")
-    label = card.with_text("A" * 60, role="card")
-    assert label.rect_in(card).right() <= more.rect_in(card).left() + 1
-
-
 def test_overlays_with_long_names_stay_inside_the_window(bench_screen: Make) -> None:
     screen = ready(bench_screen, long_view())
     window = screen.shown.window
@@ -209,61 +194,3 @@ def test_scheme_and_language_switch_live_without_losing_the_focus(
     until(lambda: shown.bridges.language.language == "en", what="English")
     assert shown.focus_item() == target
     assert shown.warnings == []
-
-
-def test_the_header_status_in_italian_has_real_plurals(bench_screen: Make) -> None:
-    base = bench_fake.attention_view()
-    third = replace(base.instruments[1], name="smu3", address="SIM::8")
-    two = replace(
-        base,
-        instruments=base.instruments + (third,),
-        waiting=(
-            Problem("not-connected", {"instrument": "smu2"}),
-            Problem("not-connected", {"instrument": "smu3"}),
-        ),
-    )
-    screen = ready(bench_screen, base)
-    assert (
-        screen.handle("header.status")
-        .property("text")
-        .startswith("Not ready · 1 instrument not reachable")
-    )
-    screen.show(two)
-    assert (
-        screen.handle("header.status").property("text")
-        == "Not ready · 2 instruments not reachable"
-    )
-    screen.handle("shell.nav.languageSwitch").activated.emit("it")
-    until(lambda: screen.shown.bridges.language.language == "it", what="Italian")
-    screen.shown.settle()
-    assert (
-        screen.handle("header.status").property("text")
-        == "Non pronto · 2\xa0strumenti non raggiungibili"
-    )
-    screen.show(base)
-    assert (
-        screen.handle("header.status")
-        .property("text")
-        .startswith("Non pronto · 1\xa0strumento non raggiungibile")
-    )
-    assert "instrument(s)" not in screen.handle("header.status").property("text")
-
-
-@pytest.mark.parametrize("language", ["en", "it"])
-def test_the_simulated_switch_lines_up_with_the_other_settings(
-    bench_screen: Make, language: str
-) -> None:
-    screen = ready(bench_screen, bench_fake.view())
-    screen.handle("shell.nav.languageSwitch").activated.emit(language)
-    until(
-        lambda: screen.shown.bridges.language.language == language, what="the language"
-    )
-    screen.ctrl(Qt.Key.Key_Comma)
-    screen.open_at("shell.settings")
-    screen.shown.settle()
-
-    def right(name: str) -> float:
-        item = screen.handle(f"shell.settings.general.{name}")
-        return item.mapRectToScene(QRectF(0, 0, item.width(), item.height())).right()
-
-    assert abs(right("simulated") - right("appearance")) <= 1

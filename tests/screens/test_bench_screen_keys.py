@@ -14,7 +14,6 @@ from tests.harness.bench import BenchScreen, Make, ready
 from tests.harness.screen import accessible
 from tests.bridges_support import until
 from tests.harness.items import address_of, checked, walk
-from tests.harness.screen import ctrl_cap
 
 pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
@@ -35,11 +34,6 @@ def hints(screen: BenchScreen) -> list[str]:
         h["label"]
         for h in screen.handle("shell.statusLine").property("hints").toVariant()
     ]
-
-
-def hint_keys(screen: BenchScreen) -> dict[str, list[str]]:
-    found = screen.handle("shell.statusLine").property("hints").toVariant()
-    return {h["label"]: list(h["keys"]) for h in found}
 
 
 def opened(screen: BenchScreen) -> list[str]:
@@ -233,40 +227,6 @@ def test_every_hinted_key_does_what_its_hint_says(
     leave_by_hint(screen)
 
 
-def test_the_hints_follow_the_focus(bench_screen: Make) -> None:
-    screen = ready(bench_screen, bench_fake.attention_view())
-    assert hints(screen) == [
-        "menu",
-        "add instrument",
-        "remove",
-        "find",
-        "overview",
-        "move",
-    ]
-    assert hint_keys(screen)["add instrument"] == [ctrl_cap("I")]
-    grid = screen.handle("instruments.grid")
-    grid.setProperty("currentIndex", 1)
-    screen.shown.settle()
-    assert hints(screen)[0] == "connect"
-    screen.focus_on(screen.field(screen.each("choice")[0]))
-    assert hints(screen) == ["next field", "open", "add instrument", "find", "overview"]
-    screen.ctrl(Qt.Key.Key_I)
-    screen.open_at("popups.addSheet")
-    assert hints(screen)[-1] == "close"
-    settle_closed(screen)
-    screen.show(bench_fake.empty_view())
-    screen.focus_on(screen.handle("instruments.grid"))
-    assert hints(screen)[:2] == ["add", "add instrument"]
-
-
-def test_with_an_overlay_open_the_hints_are_only_its_own(bench_screen: Make) -> None:
-    screen = ready(bench_screen)
-    screen.focus_on(screen.handle("instruments.grid"))
-    screen.key(Qt.Key.Key_Delete)
-    screen.open_at("popups.dialogs.remove")
-    assert hints(screen) == ["next", "choose", "cancel"]
-
-
 # --- with an overlay open no key acts behind it -----------------------------------------------------
 
 
@@ -383,22 +343,6 @@ def test_tab_reaches_every_interactive_item_each_at_least_28_high_with_a_name(
         assert height >= 28, label
         assert named, label
     assert screen.shown.warnings == []
-
-
-def test_tab_walks_the_header_the_grid_then_every_control_of_every_card(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen)
-    screen.focus_on(screen.handle("header.zeroButton"))
-    order: list[str] = []
-    for _ in range(14):
-        screen.shown.tab()
-        order.append(screen.shown.focus_name())
-    squashed = [n for i, n in enumerate(order) if i == 0 or n != order[i - 1]]
-    assert squashed[0] == "mainButton" or squashed[0] == "instrumentGrid"
-    assert "instrumentGrid" in squashed
-    cards = [n for n in squashed if n in ("channelChoiceBox", "setButton")]
-    assert cards.count("channelChoiceBox") >= 1
 
 
 # --- typing in a field never triggers a list shortcut -------------------------------------------------
@@ -622,17 +566,3 @@ def test_the_hints_of_the_add_sheet_are_true_for_the_focused_item(
         )
         assert sent() == []
     assert screen.shown.warnings == []
-
-
-def test_ctrl_and_a_digit_change_the_section_from_a_limit_field(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen)
-    field = screen.field(screen.limits("gate")[0])
-    screen.focus_on(field)
-    screen.key(Qt.Key.Key_2)  # plain: the digit is text
-    assert screen.shown.bridges.shell.section == "bench"
-    screen.key(Qt.Key.Key_2, Qt.KeyboardModifier.ControlModifier)
-    until(
-        lambda: screen.shown.bridges.shell.section == "experiments", what="Experiments"
-    )

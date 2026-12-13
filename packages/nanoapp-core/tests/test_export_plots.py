@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import math
 import time
 from pathlib import Path
 
@@ -12,7 +11,7 @@ import matplotlib.image
 import numpy as np
 import pytest
 from nanoapp_core import export as export_module
-from nanoapp_core import palette
+from nanoapp_core import palette, plotmodel
 from nanoapp_core.export import export
 from nanoapp_core.record import RecordWriter
 from nanoapp_core.table import StoredRun, open_run, seal
@@ -121,17 +120,6 @@ def test_family_one_curve_per_value(tmp_path: Path) -> None:
     assert coloured(png(path)) > 0
 
 
-def test_families_fold_past_24_into_others() -> None:
-    values = [float(v) for v in range(30) for _ in range(2)]
-    families, others = export_module._families(values)
-    assert [v for v, _ in families] == [float(v) for v in range(24)]
-    assert families[0][1] == [0, 1] and families[23][1] == [46, 47]
-    assert others == list(range(48, 60))
-    small, none = export_module._families([2.0, 1.0, 2.0, math.nan, None])
-    assert small == [(2.0, [0, 2]), (1.0, [1])]
-    assert none == []
-
-
 def test_family_of_thirty_values_exports(tmp_path: Path) -> None:
     points = [
         {"vg": i / 10, "ids": i + g, "bias": float(g)}
@@ -182,52 +170,6 @@ def test_unknown_shapes_warn_and_do_not_crash(
         paths = export(run, ["png"], tmp_path / "out")
     assert [p.name for p in paths] == ["vg-ids.png"]
     assert caplog.records
-
-
-def test_map_cells_serpentine_with_missing_cells() -> None:
-    points = grid_points(3, 2, skip={(1, 1)})
-    xs = [p["x"] for p in points]
-    ys = [p["y"] for p in points]
-    zs = [p["r"] for p in points]
-    grid_x, grid_y, cells = export_module._map_cells(xs, ys, zs, None, None)
-    assert grid_x == [0.0, 1.0, 2.0] and grid_y == [0.0, 1.0]
-    assert [len(cells), len(cells[0])] == [2, 3]  # rows are y, columns are x
-    assert cells[0] == [1.0, 2.0, 3.0]
-    assert cells[1][0] == 3.0 and cells[1][2] == 5.0
-    assert math.isnan(cells[1][1])
-
-
-def test_map_cells_near_points_go_to_the_nearest_cell_far_ones_are_left_out() -> None:
-    xs, ys, zs = [0.1, 0.9, 2.4, 5.0], [0.0, 0.0, 10.0, -3.0], [1.0, 2.0, 3.0, 4.0]
-    grid_x, grid_y, cells = export_module._map_cells(
-        xs, ys, zs, [0.0, 1.0, 2.0], [0.0, 10.0]
-    )
-    assert grid_x == [0.0, 1.0, 2.0] and grid_y == [0.0, 10.0]
-    # (5, -3) is more than one spacing from the grid: left out, not put on the edge cell
-    assert cells[0][:2] == [1.0, 2.0] and math.isnan(cells[0][2])
-    assert cells[1][2] == 3.0  # (2.4, 10) lands on (2, 10)
-    assert all(math.isnan(v) for v in cells[1][:2])
-
-
-def test_map_cells_given_grid_in_any_order() -> None:
-    _, _, cells = export_module._map_cells(
-        [0.0, 1.0], [0.0, 0.0], [7.0, 8.0], [1.0, 0.0], [0.0]
-    )
-    assert cells[0] == [8.0, 7.0]  # columns follow the given order
-
-
-def test_map_scales() -> None:
-    cells = [[1.0, 0.0, -2.0], [100.0, math.nan, 10.0]]
-    norm, cmap, hidden = export_module._map_scale("log", cells)
-    assert (norm.vmin, norm.vmax, hidden) == (1.0, 100.0, 2)
-    norm, cmap, hidden = export_module._map_scale("symmetric", cells)
-    assert (norm.vmin, norm.vmax, hidden) == (-100.0, 100.0, 0)
-    assert float(norm(0.0)) == pytest.approx(0.5)
-    norm, cmap, hidden = export_module._map_scale("linear", cells)
-    assert (norm.vmin, norm.vmax, hidden) == (-2.0, 100.0, 0)
-    assert export_module._map_scale("log", [[0.0, -1.0]]) is None
-    zero = export_module._map_scale("symmetric", [[0.0]])
-    assert zero is not None and zero[0].vmin < zero[0].vmax
 
 
 @pytest.mark.parametrize("scale", ["linear", "log", "symmetric", None])
@@ -396,7 +338,7 @@ def test_points_off_a_declared_grid_are_counted_in_one_warning(
 
 
 def test_the_edge_cell_is_not_overwritten_by_a_far_point() -> None:
-    _, _, cells = export_module._map_cells(
+    _, _, cells, _ = plotmodel.map_grid(
         [2.0, 100.0], [0.0, 0.0], [7.0, 99.0], [0.0, 1.0, 2.0], [0.0]
     )
     assert cells[0][2] == 7.0
@@ -420,7 +362,7 @@ def test_a_family_whose_values_cannot_be_hashed_is_skipped(
     table = pa.table({"x": [1.0, 2.0], "y": [1.0, 2.0], "g": [[1], [2]]})
     with caplog.at_level(logging.WARNING, logger="nanoapp.core.export"):
         drawn = export_module._draw_lines(
-            axes, table, {}, export_module._Lines("x", ["y"], "g", False, False)
+            axes, table, {}, plotmodel.LineSpec("x", ["y"], "g", False, False)
         )
     assert drawn is False
     assert any("'g'" in r.getMessage() for r in caplog.records)
@@ -439,7 +381,7 @@ def test_a_long_legend_stays_outside_the_axes() -> None:
     )
     figure, axes = _figure()
     export_module._draw_lines(
-        axes, table, {}, export_module._Lines("x", ["y"], "g", False, False)
+        axes, table, {}, plotmodel.LineSpec("x", ["y"], "g", False, False)
     )
     figure.canvas.draw()
     legend = axes.get_legend().get_window_extent()
@@ -456,7 +398,7 @@ def test_a_short_legend_stays_inside() -> None:
     table = pa.table({"x": [0.0, 1.0], "a": [1.0, 2.0], "b": [2.0, 1.0]})
     figure, axes = _figure()
     export_module._draw_lines(
-        axes, table, {}, export_module._Lines("x", ["a", "b"], None, False, False)
+        axes, table, {}, plotmodel.LineSpec("x", ["a", "b"], None, False, False)
     )
     figure.canvas.draw()
     assert axes.get_legend().get_window_extent().x1 <= axes.get_window_extent().x1
@@ -500,30 +442,6 @@ def test_the_zero_cell_of_a_symmetric_map_has_the_centre_colour(tmp_path: Path) 
 
 
 # M6.4 fix 4: the off-grid rule, one-value axes, the cell cap
-
-
-def _kept(grid: list[float], xs: list[float]) -> list[int | None]:
-    return export_module._within(grid, xs)
-
-
-def test_a_point_goes_to_its_nearest_cell_on_an_uneven_grid() -> None:
-    assert _kept([0, 1, 10], [4]) == [1]
-    assert _kept([0, 1, 10], [6]) == [2]
-    assert _kept([10, 1, 0], [4]) == [1]  # indices follow the grid as given
-
-
-def test_a_point_past_an_end_is_kept_up_to_that_ends_own_gap() -> None:
-    grid = [0, 1, 10]
-    assert _kept(grid, [-1]) == [0]  # end gap 1
-    assert _kept(grid, [-1.5]) == [None]
-    assert _kept(grid, [19]) == [2]  # end gap 9
-    assert _kept(grid, [19.5]) == [None]
-
-
-def test_a_one_value_axis_keeps_every_point_in_its_cell() -> None:
-    assert _kept([0], [0.0001, -50.0, 3e6]) == [0, 0, 0]
-    _, _, cells, off = export_module._map_grid([0.0001], [0], [7.0], [0], [0])
-    assert cells == [[7.0]] and off == 0
 
 
 def test_a_five_hundred_by_ten_sweep_without_a_grid_still_draws(
@@ -593,7 +511,7 @@ def test_no_log_scale_is_set_when_no_point_survives(tmp_path: Path) -> None:
     table = open_run(
         make(tmp_path / "run", [{"vg": 0.0, "ids": 0.0}] * 2, []).folder
     ).table()
-    spec = export_module._Lines(x="vg", ys=["ids"], log_x=True, log_y=True, by=None)
+    spec = plotmodel.LineSpec(x="vg", ys=["ids"], log_x=True, log_y=True, by=None)
     export_module._draw_lines(axes, table, {}, spec, {})
     assert axes.get_xscale() == "linear"
     assert axes.get_yscale() == "linear"

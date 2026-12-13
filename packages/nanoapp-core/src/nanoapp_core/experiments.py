@@ -21,7 +21,7 @@ from nanoapp_core import environments, plugins
 from nanoapp_core.errors import Blocker
 from nanoapp_core.instruments import State
 from nanoapp_core.live.views import BenchView
-from nanoapp_core.numtext import parse_number
+from nanoapp_core.numbers import parse_number
 from nanoapp_core.plugins import PluginEntry
 
 __all__ = [
@@ -341,7 +341,7 @@ def check_parameters(
     "data", "sha256"}`, see `_file`) `missing-file`, `bad-name` (the name: reserved, a forbidden character, a trailing
     dot or space), `wrong-suffix` (suffixes), `too-large` (max
     kB) and `changed` (the sha256 no longer matches the data). Text in a number field is
-    read by `numtext.parse_number`; an int takes "3" but not "3.0", and a whole float
+    read by `numbers.parse_number`; an int takes "3" but not "3.0", and a whole float
     (3.0, not text) is taken as 3. A parameter hidden by its `when` is neither checked nor
     required, as in the SDK. `problems == {}` exactly when the SDK's `check_values`
     accepts `converted`.

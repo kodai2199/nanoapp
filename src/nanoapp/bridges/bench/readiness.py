@@ -7,7 +7,7 @@ from typing import Any
 from nanoapp_core.live.views import BenchView, RoleView
 
 from nanoapp.bridges.base import coded
-from nanoapp.formatting import reading_parts
+from nanoapp_core.numbers import reading_parts
 
 _ROLE_WAITS = ("no-limits", "limits-incomplete", "missing", "not-safe", "short")
 

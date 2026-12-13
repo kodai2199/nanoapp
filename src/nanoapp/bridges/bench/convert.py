@@ -21,7 +21,7 @@ from nanoapp.bridges.bench.readiness import (
     _waiting,
 )
 from nanoapp.bridges.bench.words import _needs, _seconds_left, short_number
-from nanoapp.formatting import reading_parts
+from nanoapp_core.numbers import reading_parts
 
 _LOOK = {
     "connected": "ok",

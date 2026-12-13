@@ -6,13 +6,14 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from nanoapp_core.export import _nearest, _within
 from nanoapp_core.formcheck import FormResult
 from PySide6.QtCore import QCoreApplication
 
 from nanoapp.bridges.run.fields import _experiment_map
 from nanoapp.mapfeed import MapFeed
-from nanoapp.plot import BuiltPlot, CurvesFeed, LineSpec, PlotFeed, plot_spec
+from nanoapp_core.plotmodel import GridAxis, LineSpec, plot_spec
+
+from nanoapp.plot import BuiltPlot, CurvesFeed, PlotFeed
 from tests.bridges_support import until
 from tests.run_support import RunSet, open_project
 from tools.fakes.run import FakeControl, make_offer
@@ -267,8 +268,9 @@ def test_a_declared_grid_with_a_repeated_value_is_one_column_live_and_exported(
     qapp: Any,
 ) -> None:
     grid = [1.0, 2.0, 2.0, 3.0]
-    assert _nearest(grid, [3.0, 2.0]) == [2, 1]
-    assert _within(grid, [3.0, 2.0, 9.0]) == [2, 1, None]
+    axis = GridAxis(grid)
+    assert [axis.nearest(x) for x in (3.0, 2.0)] == [2, 1]
+    assert [axis.place(x) for x in (3.0, 2.0, 9.0)] == [2, 1, None]
     feed = MapFeed(xs=grid, ys=[0.0])
     feed.append([1.0, 2.0, 3.0], [0.0, 0.0, 0.0], [10.0, 20.0, 30.0])
     feed.flush()

@@ -13,7 +13,7 @@ from PySide6.QtCore import (
     QTimer,
 )
 
-from nanoapp.formatting import clock
+from nanoapp_core.numbers import clock
 from nanoapp.bridges.run.parts import cut
 
 LOG_CAP = 50_000  # lines the log model keeps (the file keeps all)

@@ -16,19 +16,17 @@ from pathlib import Path
 from nanoapp_core import palette
 from nanoapp_core.analyses import same_unit, scale
 from nanoapp_core.errors import Refused
-from nanoapp_core.export import (
-    _MAX_CURVES,
-    _families,
-    _Lines,
-    _number_text,
-    _numbers,
-    _Part,
-    _parts,
-    _plot_spec,
-    _write_csv,
-    free_path,
-)
+from nanoapp_core.export import _numbers, _write_csv, free_path
 from nanoapp_core.names import folder_name, natural_key, plain_text
+from nanoapp_core.numbers import number_text
+from nanoapp_core import plotmodel
+from nanoapp_core.plotmodel import (
+    MAX_CURVES,
+    LineSpec,
+    Part,
+    lines_model,
+    plot_spec,
+)
 from nanoapp_core.table import StoredRun
 
 log = logging.getLogger("nanoapp.core.compare")
@@ -95,10 +93,10 @@ class Comparison:
     )
 
 
-def _line_spec(plot: object) -> _Lines | None:
+def _line_spec(plot: object) -> LineSpec | None:
     """The plot as one curve per run: a single y column (maps and several y do not compare)."""
-    spec = _plot_spec(plot)
-    if isinstance(spec, _Lines) and len(spec.ys) == 1:
+    spec = plot_spec(plot)
+    if isinstance(spec, LineSpec) and len(spec.ys) == 1:
         return spec
     return None
 
@@ -189,7 +187,7 @@ def _text(
         if shown is not None:
             return f"{label} = {shown(None, unit, dict(ordered), name)}"
         return f"{label} = " + " \u00b7 ".join(
-            f"{sample}: {_number_text(one)}" + (f" {unit}" if unit else "")
+            f"{sample}: {number_text(one)}" + (f" {unit}" if unit else "")
             for sample, one in ordered
         )
     if value is None:  # no value: a dash alone, never a unit after it
@@ -198,7 +196,7 @@ def _text(
         value = "yes" if value else "no"
     elif shown is not None:
         return f"{label} = {shown(value, unit, None, name)}"
-    return f"{label} = {_number_text(value)}" + (f" {unit}" if unit else "")
+    return f"{label} = {number_text(value)}" + (f" {unit}" if unit else "")
 
 
 def legend(
@@ -242,13 +240,13 @@ def legend(
     return [text or name for text, name in zip(texts, names)]
 
 
-def _segments(spec: _Lines, xs: list[float], by_values: list | None) -> list[Segment]:
+def _segments(spec: LineSpec, xs: list[float], by_values: list | None) -> list[Segment]:
     """The rows of one run's curve: by family (when ``by``), and by direction when asked."""
     if by_values is None:
         curves = [list(range(len(xs)))]
     else:
         try:
-            families, others = _families(by_values, _MAX_CURVES)
+            families, others = plotmodel.families(by_values, MAX_CURVES)
         except TypeError:  # values that cannot tell curves apart: one curve
             families, others = [(None, list(range(len(xs))))], []
         curves = [rows for _, rows in families]
@@ -257,9 +255,9 @@ def _segments(spec: _Lines, xs: list[float], by_values: list | None) -> list[Seg
     found: list[Segment] = []
     for curve, rows in enumerate(curves):
         if spec.directions:
-            parts = _parts(xs, rows, curve)
+            parts = plotmodel.parts(xs, rows, curve)
         else:
-            parts = [_Part("forward", 1, rows, curve)]
+            parts = [Part("forward", 1, rows, curve)]
         found.extend(Segment(p.direction, p.cycle, p.rows, p.curve) for p in parts)
     return found
 
@@ -376,7 +374,7 @@ def write_png(comparison: Comparison, out_folder: Path) -> list[Path]:
     """One PNG per shared plot, ``compare-x-y.png``: the run export's look, the legend
     inside, y linear or log as the plot says (|y| on a log axis). Returns the files
     written; never overwrites one."""
-    from nanoapp_core.export import _new_axes, _plot_curves, _save_figure
+    from nanoapp_core.export import _new_axes, _save_figure, paint_lines
 
     out = Path(out_folder)
     out.mkdir(parents=True, exist_ok=True)
@@ -390,19 +388,21 @@ def write_png(comparison: Comparison, out_folder: Path) -> list[Path]:
                 s.x,
                 s.y,
                 s.colour,
-                [_Part(g.direction, g.cycle, g.rows, g.curve) for g in s.segments],
+                [Part(g.direction, g.cycle, g.rows, g.curve) for g in s.segments],
             )
             for s in plot.series
         ]
-        _plot_curves(
+        paint_lines(
             axes,
-            curves,
-            plot.x,
-            [plot.y],
-            units,
-            plot.log_x,
-            plot.log_y,
-            plot.directions,
+            lines_model(
+                curves,
+                plot.x,
+                [plot.y],
+                units,
+                plot.log_x,
+                plot.log_y,
+                plot.directions,
+            ),
         )
         axes.set_title(f"Comparison of {len(plot.series)} runs")
         path = free_path(out, f"compare-{plot.name}.png")

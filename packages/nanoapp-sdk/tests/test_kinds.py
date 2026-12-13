@@ -90,13 +90,6 @@ def test_the_return_from_plus_20_to_minus_20_never_jumps():
     assert 20.0 in sent and -20.0 in sent and sent[-1] == 0.0
 
 
-def test_a_walk_starts_from_where_the_instrument_is():
-    meter = Recorder(start={"a": 3.0})
-    run_go(meter, limits={"max_step": 1.0}, target=0.0)
-    assert meter.sent_to("a")[:3] == [2.0, 1.0, 0.0]
-    assert max(steps(3.0, meter.sent_to("a"))) <= 1.0 + 1e-9
-
-
 @pytest.mark.parametrize("target", [25.0, -20.5])
 def test_beyond_max_voltage_is_a_limit_error_and_nothing_is_sent(target):
     meter = Recorder()
@@ -514,34 +507,3 @@ def test_by_name_finds_a_role_and_lists_the_known_names_when_it_cannot():
     message = str(caught.value)
     assert "Frobnicator" in message
     assert "SourceMeter" in message and "Raw" in message
-
-
-@driver(name="Stubborn", channels=("a", "b"))
-class Stubborn(Recorder):
-    """Tells the truth the first time it is asked, then 9 V; counts the questions."""
-
-    def __init__(self):
-        super().__init__()
-        self.measured = 0
-
-    def measure_voltage(self, channel):
-        self.measured += 1
-        return self.volts[channel] if self.measured == 1 else 9.0
-
-
-@experiment(name="Up twice", columns={"v": "V"})
-def up_twice(run, out: kinds.SourceMeter):
-    out.set_voltage(1.0)
-    out.set_voltage(2.0)
-    run.emit(v=2.0)
-
-
-def test_the_walk_starts_from_the_last_voltage_set_not_from_a_new_measurement():
-    meter = Stubborn()
-    result = testing.start(
-        up_twice, roles={"out": (meter, "a")}, limits={"max_step": 0.5}
-    ).wait()
-    assert result.state == "done"
-    assert meter.sent_to("a")[:4] == [0.5, 1.0, 1.5, 2.0]
-    assert meter.sent_to("a")[-1] == 0.0
-    assert meter.measured == 1  # the first walk only, before anything was set

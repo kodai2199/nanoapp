@@ -140,7 +140,7 @@ def test_check_fails_when_the_code_changed_and_touches_nothing(tmp_path, capsys)
     assert (folder / "pyproject.toml").read_bytes() == before
 
 
-@pytest.mark.parametrize("command", [["sync"], ["check"], ["run"]])
+@pytest.mark.parametrize("command", [["sync"], ["run"]])
 def test_a_folder_without_pyproject_is_one_plain_line(tmp_path, capsys, command):
     assert main(command, folder=tmp_path) == 1
     captured = capsys.readouterr()

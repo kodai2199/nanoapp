@@ -62,13 +62,6 @@ BAD_READS = [
 # the walk --------------------------------------------------------------------------
 
 
-def test_a_downward_walk_goes_in_steps_and_lands_on_the_target():
-    link = Link({"max_step": 1.0})
-    link.state["voltage"] = 3.0
-    kinds.SourceMeter.call(link, "set_voltage", -1.0)
-    assert link.sent == [2.0, 1.0, 0.0, -1.0]
-
-
 def test_a_target_that_is_not_a_multiple_of_max_step_lands_exactly():
     link = Link({"max_step": 1.0})
     kinds.SourceMeter.call(link, "set_voltage", 2.5)

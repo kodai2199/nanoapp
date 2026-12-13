@@ -81,7 +81,7 @@ ENUM_LIKE = frozenset(
     }
 )
 ENUM_VALUE = re.compile(r"[a-z][a-z0-9-]*")
-# Dotted names that are shown to people although their last part is in TECHNICAL_PROPERTIES.
+# Dotted names that are shown to people although their last part is in FREE_FORM or ENUM_LIKE.
 ALWAYS_TRANSLATED = frozenset({"Accessible.name", "Accessible.description"})
 # Prefixes of dotted property names that hold colours, whatever the last part is called.
 COLOUR_PREFIXES = ("palette.", "Material.", "Universal.")

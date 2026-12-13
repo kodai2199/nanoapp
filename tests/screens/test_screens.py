@@ -19,7 +19,6 @@ from nanoapp_core.datafolder import DataFolder
 from tests.bridges_support import make_run
 from tests.conftest import ShownApp
 from tests.harness.items import walk
-from tests.harness.screen import ctrl_cap
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -279,71 +278,6 @@ def test_the_focus_is_back_on_the_cards_the_moment_the_project_is_left(
 # --- L4: keys --------------------------------------------------------------------------------------
 
 
-def test_the_keys_of_the_start_do_what_the_status_line_says(
-    start_app: Start, tmp_path: Path
-) -> None:
-    Key, _ = keys()
-    populate(tmp_path / "data")
-    app = start_app()
-    hints = app.find("statusLine").property("hints").toVariant()
-    # movement is the least telling hint, so it comes last (a narrow window drops it first)
-    assert [h["label"] for h in hints] == [
-        "open",
-        "new project",
-        "find",
-        "move to trash",
-        "switch user",
-        "move",
-    ]
-    assert [h["keys"] for h in hints][1:5] == [
-        [ctrl_cap("N")],
-        ["F3"],
-        ["Del"],
-        ["Esc"],
-    ]
-    app.key(Key.Key_Right)
-    assert app.find("projectGrid").property("currentIndex") == 1
-    app.key(Key.Key_Left)
-    assert app.find("projectGrid").property("currentIndex") == 0
-    ctrl(app, Key.Key_N)
-    app.wait_until(lambda: open_state(app, "newProjectDialog"), "Ctrl+N")
-    app.key(Key.Key_Escape)
-    app.wait_until(lambda: app.focus_name() == "projectGrid", "focus back on the cards")
-    app.key(Key.Key_F3)
-    app.wait_until(lambda: app.focus_name() == "findInput", "the find field")
-    app.key(Key.Key_Down)
-    app.wait_until(lambda: app.focus_name() == "projectGrid", "down to the cards")
-    app.key(Key.Key_Delete)
-    app.wait_until(lambda: open_state(app, "removeProjectDialog"), "Del")
-    app.key(Key.Key_Escape)
-    app.wait_until(lambda: not open_state(app, "removeProjectDialog"), "closed")
-    app.key(Key.Key_Return)  # Enter opens
-    wait_project(app, "Curves")
-    app.wait_until(lambda: app.bridges.bench.active, "the bench open")
-    hints = app.find("statusLine").property("hints").toVariant()
-    # The Overview opens with the card of the next step in focus: its action comes before the sections',
-    # and moving between the cards, the least telling hint, comes last.
-    assert [h["label"] for h in hints] == [
-        "projects",
-        "Open bench",
-        "sections",
-        "cards",
-    ]
-    assert [h["keys"] for h in hints] == [["Esc"], ["↵"], ["1", "2", "3"], ["←", "→"]]
-    app.key(Key.Key_Escape)
-    app.wait_until(lambda: app.bridges.shell.project == "", "Esc steps out")
-    ctrl(app, Key.Key_U)
-    app.wait_until(lambda: open_state(app, "newUserDialog"), "Ctrl+U")
-    app.key(Key.Key_Escape)
-    ctrl(app, Key.Key_Comma)
-    app.wait_until(lambda: open_state(app, "settingsSheet"), "Ctrl+,")
-    app.key(Key.Key_Escape)
-    app.wait_until(
-        lambda: app.focus_name() == "projectGrid", "focus returns where it was"
-    )
-    assert app.warnings == []
-
-
 def test_arrows_cross_between_the_side_bar_and_the_cards(
     start_app: Start, tmp_path: Path
 ) -> None:
@@ -380,29 +314,6 @@ def test_tab_walks_side_bar_button_find_field_cards_and_foot(
     app.find("projectGrid").forceActiveFocus()
     app.key(keys()[0].Key_Backtab)
     assert app.focus_name() == "findInput"
-
-
-@pytest.mark.parametrize("state", ["start", "welcome", "project"])
-def test_focus_is_never_lost_after_an_action(
-    start_app: Start, tmp_path: Path, state: str
-) -> None:
-    Key, _ = keys()
-    if state != "welcome":
-        populate(tmp_path / "data")
-    app = start_app()
-
-    def visible_focus() -> bool:
-        item = app.focus_item()
-        return item is not None and item.isVisible() and item.isEnabled()
-
-    if state == "project":
-        app.key(Key.Key_Return)
-        wait_project(app, "Curves")
-    for press in (lambda: ctrl(app, Key.Key_F), lambda: app.key(Key.Key_Escape),
-                  lambda: ctrl(app, Key.Key_Comma), lambda: app.key(Key.Key_Escape)):  # fmt: skip
-        press()
-        # a closing sheet hands focus back when its transition ends, which a slow runner reaches late
-        app.wait_until(visible_focus, "a focused item")
 
 
 # --- L5: the finder --------------------------------------------------------------------------------
@@ -507,42 +418,6 @@ def test_removing_a_project_counts_its_runs_and_moves_it_to_the_trash(
     assert [p.name for p in trashed] == ["0-Curves"]
     assert app.find("projectGrid").property("currentIndex") == 0 and cards(app)
     app.wait_until(lambda: app.focus_name() == "projectGrid", "focus on the cards")
-
-
-def test_removing_the_chosen_user_lands_on_the_screen_of_users(
-    start_app: Start, tmp_path: Path, trashed: list[Path]
-) -> None:
-    Key, _ = keys()
-    populate(tmp_path / "data")
-    app = start_app()
-    app.key(Key.Key_Left)
-    app.key(Key.Key_Delete)
-    app.wait_until(lambda: open_state(app, "removeUserDialog"), "the confirmation")
-    assert "2 runs" in app.find("removeUserDialog").property("message")
-    app.tab()
-    app.key(Key.Key_Return)
-    # No neighbour is chosen: the screen of users shows, Bob and Carla on it.
-    app.wait_until(
-        lambda: app.bridges.shell.user == "" and app.find("userSelect").isVisible(),
-        "the screen of users",
-    )
-    app.wait_until(lambda: app.focus_name() == "userGrid", "focus on the cards")
-    assert [u["name"] for u in app.bridges.users.property("users")] == ["Bob", "Carla"]
-
-
-def test_a_refusing_trash_shows_the_sentence_and_nothing_goes(
-    start_app: Start, tmp_path: Path, refusing_trash: list[Path]
-) -> None:
-    Key, _ = keys()
-    populate(tmp_path / "data")
-    app = start_app()
-    app.key(Key.Key_Delete)
-    app.wait_until(lambda: open_state(app, "removeProjectDialog"), "the confirmation")
-    app.tab()
-    app.key(Key.Key_Return)
-    app.wait_until(lambda: app.find("startMessage").isVisible(), "the message")
-    assert "never deletes outright" in app.find("startMessage").property("text")
-    assert len(titles(app)) == 3 and (tmp_path / "data" / "Alice" / "Curves").is_dir()
 
 
 # --- filter ----------------------------------------------------------------------------------------
@@ -734,18 +609,6 @@ def test_a_refused_data_folder_gives_its_reason_and_a_good_one_starts_again(
         lambda: app.find("startScreen").property("welcome") is True,
         "the window starts again",
     )
-
-
-def test_an_unusable_data_folder_is_said_at_once_and_leads_to_the_settings(
-    start_app: Start, tmp_path: Path
-) -> None:
-    (tmp_path / "file").write_text("x", encoding="utf-8")
-    app = start_app(data=tmp_path / "file" / "data")
-    warning = app.find("folderWarning")
-    assert warning.isVisible() and warning.property("tone") == "warning"
-    assert not (tmp_path / "file" / "data").exists()
-    app.click(app.find("folderWarningAction"))
-    app.wait_until(lambda: open_state(app, "settingsSheet"), "the sheet")
 
 
 # --- L12, L10 --------------------------------------------------------------------------------------

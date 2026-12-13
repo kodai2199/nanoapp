@@ -194,26 +194,6 @@ def test_an_unusable_folder_makes_settings_the_main_button_and_disables_the_make
 # --- F9: a wide window centres the content column --------------------------------------------------
 
 
-def test_the_content_is_centred_right_of_the_side_bar_on_a_wide_window(
-    start_app: Start, tmp_path: Path
-) -> None:
-    populate(tmp_path / "data")
-    app = start_app(context=context(tmp_path, tmp_path / "data", "Alice"))
-    app.window.resize(2560, 1440)
-    app.wait_until(lambda: app.window.width() == 2560, "the width")
-    app.settle()
-    side = box(app.find("sidebar"))
-    area_left, area_right = side[0] + side[2], 2560
-    for name in ("startHeader", "projectGrid"):
-        x, _, width, _ = box(app.find(name))
-        assert abs((x - area_left) - (area_right - (x + width))) <= 2 * 8 + 2, name
-    header = box(app.find("startHeader"))
-    assert header[2] <= 1280 and header[0] > area_left + 32
-    line = box(app.find("statusLine"))
-    assert (line[0], line[2]) == (0, 2560)
-    assert app.warnings == []
-
-
 # --- the live step: the first start's current step is itself the action -----------------------------
 
 

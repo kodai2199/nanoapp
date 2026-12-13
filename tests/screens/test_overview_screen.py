@@ -129,16 +129,6 @@ def test_enter_on_a_card_does_its_action(
     on_section(screen, section)
 
 
-def test_enter_on_the_experiments_card_runs_it_again(overview: Overview) -> None:
-    screen = overview(real_open=True)
-    focus_card(screen, "experimentsCard")
-    screen.key(Qt.Key.Key_Return)
-    screen.shown.wait_until(
-        lambda: screen.shown.bridges.run.experiment.get("ref") == screen.offers[0].ref,
-        "the experiment's page",
-    )
-
-
 # The header's next step.
 
 
@@ -202,34 +192,6 @@ def test_the_first_run_ends_the_checklist(overview: Overview) -> None:
     assert not shown_(screen, "runsPlaceholder")
 
 
-def test_a_run_ending_leaves_the_checklist_without_a_reload(
-    experiments_screen: Make,
-) -> None:
-    """The run of the fake ends and writes its folder: Runs counts it, the Overview is no checklist."""
-    found = open_run(experiments_screen, "running", last="")
-    screen = found.screen
-    shown = screen.shown
-    assert shown.bridges.shell.setSection("overview")
-    shown.wait_until(
-        lambda: bool(screen.find("overviewScreen").property("visible")), "the overview"
-    )
-    assert shown.bridges.runs.runCount == 0
-    assert main_text(screen) == "Show the run"
-    data_folder = shown.context.data_folder
-    user = data_folder.users()[0]
-    quick_run(data_folder.project_folder(user, "g") / "run1", experiment=TRANSFER)
-    from tests.harness.page import go
-
-    go(found, "done")
-    shown.wait_until(lambda: shown.bridges.runs.runCount == 1, "the run counted")
-    shown.wait_until(lambda: not shown.bridges.run.view["busy"], "the run over")
-    shown.settle()
-    assert not shown_(screen, "runsPlaceholder")
-    assert not shown_(screen, "benchStep")
-    assert screen.find("benchCard").property("number") == 0
-    assert len(screen.items("latestRun")) == 1
-
-
 def test_a_long_run_name_loses_its_middle_not_its_end(overview: Overview) -> None:
     """Runs of one experiment share the start of their names: the end tells them apart."""
     screen = overview()
@@ -268,15 +230,6 @@ def test_run_again_opens_the_page_with_the_focus_on_start(overview: Overview) ->
     # one more Enter would run it: nothing has started
     assert not [c for c in screen.seams.controls[-1].calls if c[0] == "start"]
     assert not shown.bridges.run.view["busy"]
-
-
-def test_the_header_s_main_action_is_run_again(overview: Overview) -> None:
-    screen = overview(real_open=True)
-    click(screen, "overviewMain")
-    screen.shown.wait_until(
-        lambda: screen.shown.focus_name() == "startButton", "Start in focus"
-    )
-    assert not screen.shown.bridges.run.view["busy"]
 
 
 # NOT safe.

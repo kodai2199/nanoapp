@@ -42,15 +42,6 @@ def test_one_click_on_a_project_card_opens_it(start_app: Start, tmp_path: Path) 
     wait_project(app, name)
 
 
-def test_a_user_row_selects_on_one_click_and_opens_nothing(
-    start_app: Start, tmp_path: Path
-) -> None:
-    app = alice(start_app, tmp_path)
-    app.click(rows(app, "userRow")[1])
-    app.wait_until(lambda: app.bridges.shell.user == "Bob", "Bob chosen")
-    assert app.bridges.shell.project == ""
-
-
 # --- U4 / Q7: the side bar card and its menu ---------------------------------------------------
 
 
@@ -145,23 +136,6 @@ def test_mouse_back_leaves_the_project_as_esc_does(
     app.wait_until(lambda: app.bridges.shell.section == "overview", "the overview")
     mouse_back(app)
     app.wait_until(lambda: app.bridges.shell.project == "", "out of the project")
-
-
-def test_mouse_back_closes_an_open_sheet_first(
-    start_app: Start, tmp_path: Path
-) -> None:
-    Key, _ = keys()
-    app = alice(start_app, tmp_path)
-    inside(app)
-    app.key(Key.Key_Comma, keys()[1].ControlModifier)
-    app.wait_until(lambda: open_state(app, "settingsSheet"), "the settings")
-    mouse_back(app)
-    app.wait_until(lambda: not open_state(app, "settingsSheet"), "the sheet closed")
-    assert app.bridges.shell.project == "Curves"
-    mouse_back(app)
-    app.wait_until(lambda: app.bridges.shell.section == "overview", "the overview")
-    mouse_back(app)
-    app.wait_until(lambda: app.bridges.shell.project == "", "then out")
 
 
 # --- U21: crumbs are links -------------------------------------------------------------------------

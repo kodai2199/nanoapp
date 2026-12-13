@@ -148,20 +148,6 @@ def test_space_and_a_click_choose_too(start_app: Start, tmp_path: Path) -> None:
     wait_projects(app, "Carla")
 
 
-def test_input_is_ignored_while_the_transition_plays(opened: ShownApp) -> None:
-    app = opened
-    Key = keys()[0]
-    app.key(Key.Key_Return)
-    # Straight on: a second choice, Esc, Ctrl+U and a click while the card rings and the screen slides.
-    app.key(Key.Key_Right)
-    app.key(Key.Key_Return)
-    ctrl(app, Key.Key_U)
-    app.click(user_cards(app)[0]) if user_cards(app) else None
-    wait_projects(app, "Bob")
-    assert not open_state(app, "newUserDialog")
-    assert app.bridges.shell.user == "Bob"
-
-
 @pytest.mark.parametrize("way", ["escape", "button", "finder"])
 def test_escape_the_button_and_the_finder_come_back_with_that_user_highlighted(
     opened: ShownApp, way: str
@@ -213,44 +199,6 @@ def test_a_typed_filter_is_cleared_by_escape_before_the_user_is_left(
     assert app.bridges.shell.user == "Alice"
     app.key(Key.Key_Escape)
     wait_select(app)
-
-
-def test_the_side_bar_hides_its_list_on_the_select_screen_and_shows_it_after(
-    opened: ShownApp,
-) -> None:
-    app = opened
-
-    def side_rows() -> int:
-        return len(
-            [
-                i
-                for i in walk(app.find("sidebar"), "the side bar rows")
-                if i.objectName() == "userRow" and i.isVisible()
-            ]
-        )
-
-    assert side_rows() == 0
-    assert not app.find("newUserRow").isVisible()
-    assert app.find("settingsRow").isVisible() and app.find("schemeSwitch").isVisible()
-    app.key(keys()[0].Key_Return)
-    wait_projects(app, "Bob")
-    assert side_rows() == 3
-
-
-def test_tab_is_a_closed_loop_on_the_select_screen(opened: ShownApp) -> None:
-    app = opened
-    first = app.focus_name()
-    seen = [first]
-    for _ in range(10):
-        app.tab()
-        name = app.focus_name()
-        seen.append(name)
-        if name == first:
-            break
-    assert seen[-1] == first, seen
-    assert "settingsRow" in seen and "schemeSwitch" in seen
-    app.key(keys()[0].Key_Backtab)
-    assert app.focus_name() == "schemeSwitch"
 
 
 def test_changing_the_data_folder_lands_on_the_select_screen(

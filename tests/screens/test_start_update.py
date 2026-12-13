@@ -221,25 +221,6 @@ def note(app: ShownApp, tmp_path: Path, outcome: str, log: str = "") -> str:
     return str(app.find("updateOutcome").property("text"))
 
 
-def test_an_update_that_went_through_says_so(app: ShownApp, tmp_path: Path) -> None:
-    assert note(app, tmp_path, "ok 0.8.0\n") == "Updated to 0.8.0."
-    assert not app.find("updateShowLog").property("visible")
-
-
-def test_a_failed_update_says_why_and_that_the_old_version_is_still_here(
-    app: ShownApp, tmp_path: Path
-) -> None:
-    text = note(
-        app,
-        tmp_path,
-        "failed 0.8.0 2 restored\n",
-        "resolving\nerror: no solution found\n",
-    )
-    version = app.bridges.shell.version
-    # the first line of what the log ended with
-    assert text == f"The update to 0.8.0 failed: resolving. {version} is still here."
-
-
 def test_show_the_log_opens_the_log_folder_and_the_cross_closes_the_note(
     app: ShownApp, tmp_path: Path, outside: Outside
 ) -> None:

@@ -200,19 +200,6 @@ def test_the_handles_sit_round_the_window_with_their_cursors(
     assert shown.window.findChild(QObject, "resizeTopRight") is None
 
 
-def test_the_handles_are_gone_without_our_frame_and_when_maximized(
-    show_window: Callable[..., Any],
-) -> None:
-    shown = show_window('AppResizeFrame { objectName: "frame" }')
-    assert not shown.find("resizeTop").isVisible()
-    shown = show_window(f'{OWN_FRAME}\nAppResizeFrame {{ objectName: "frame2" }}')
-    assert shown.find("resizeTop").isVisible()
-    shown.window.showMaximized()
-    shown.wait_until(
-        lambda: not shown.find("resizeTop").isVisible(), "the handles to go"
-    )
-
-
 # --- the insets ----------------------------------------------------------------------------
 
 

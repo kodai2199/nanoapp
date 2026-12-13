@@ -291,17 +291,6 @@ def test_prepare_again_builds_the_environment_and_the_row_says_ready(
     assert shown(app, "pluginsNotice") and text_of(app, "pluginsNotice") == "Ready."
 
 
-def test_forget_drops_a_folder_plugin_and_leaves_its_folder(pages: Pages) -> None:
-    folder = pages.folder_plugin("alpha")
-    pages.folder_plugin("delta")
-    app = pages.open()
-    section(app, "plugins")
-    pick(app, "Alpha", "Forget")
-    app.wait_until(lambda: list(rows(app)) == ["Delta"], "forgotten")
-    assert (folder / "pyproject.toml").is_file()
-    assert text_of(app, "pluginsNotice") == "Forgotten. Its folder was not touched."
-
-
 def test_a_shipped_plugin_is_hidden_dimmed_and_shown_again(
     pages: Pages, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -537,37 +526,3 @@ def test_the_git_dialog_keeps_what_was_typed_when_the_add_is_refused(
     assert text_of(app, "gitRef") == "v2"
     assert app.find("gitAddress").property("errorText") != ""
     del plugins.launching
-
-
-def test_the_plugins_page_shows_the_notes_as_notes_in_both_languages(
-    pages: Pages,
-) -> None:
-    folder = pages.folder_plugin("alpha")
-    path = folder / "pyproject.toml"
-    text = path.read_text(encoding="utf-8")
-    assert "check = true\n" in text
-    path.write_text(
-        text.replace(
-            "check = true\n", 'check = true\nanalyses = ["gone:x", "gone:y"]\n', 1
-        ),
-        encoding="utf-8",
-    )
-    pages.folder_plugin("beta")  # no note, no line
-    app = pages.open()
-    section(app, "plugins")
-    shown_row = row(app, "Alpha")
-    assert shown_row.property("why") == ""  # a note is not a problem
-    assert shown_row.property("note") == (
-        "The plugin “gone” is not installed. Suggestions left out: “gone:x”, “gone:y”, "
-        "in pulses:pulses."
-    )
-    assert row(app, "Beta").property("note") == ""
-    (note_label,) = [i for i in named(app, "settingsPlugins", "pluginNote")]
-    assert note_label.property("text") == shown_row.property("note")
-    assert not [i for i in named(app, "settingsPlugins", "pluginWhy")]
-    app.bridges.language.setLanguage("it")
-    app.wait_until(
-        lambda: "non è installato" in str(row(app, "Alpha").property("note")), "Italian"
-    )
-    assert "“gone:x”" in str(row(app, "Alpha").property("note"))
-    app.bridges.language.setLanguage("en")

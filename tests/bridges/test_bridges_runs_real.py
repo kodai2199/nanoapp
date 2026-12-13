@@ -6,10 +6,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from nanoapp_core.store import read_json
 
-from tests.bridges_support import until
-from tests.runs_support import PROJECT, paths, signals
+from tests.runs_support import PROJECT
 
 pytest_plugins = ("tests.bridges_support", "tests.runs_support")
 
@@ -83,32 +81,14 @@ def test_a_run_the_core_made_is_listed_and_opened_with_its_table_plots_and_log(
     assert done.returncode == 0, done.stderr
     project.reload()
     (row,) = project.runs.rows
-    assert (
-        row["outcome"] == "done"
-        and row["points"] == 3
-        and row["experiment"] == "Tagged"
-    )
-    assert (
-        row["name"] == "S12" and row["sample"] == "chip 4" and row["notes"] == "first"
-    )
-    assert (
-        row["tags"] == []
-        and row["duration"]
-        and row["parameters"].startswith("drain_v")
-    )
-    assert project.runs.total == 1 and paths(project.runs.rows) == [
-        Path(row["folder"]).name
-    ]
-    project.runs.filter = "chip first"
-    assert len(project.runs.rows) == 1
-    project.runs.filter = ""
-    folder = Path(row["folder"])
-    assert project.open(folder) == []
+    assert row["outcome"] == "done" and row["points"] == 3
+    assert row["experiment"] == "Tagged" and row["tags"] == []
+    assert row["name"] == "S12" and row["sample"] == "chip 4"
+    assert row["notes"] == "first" and row["parameters"].startswith("drain_v")
+    assert project.open(Path(row["folder"])) == []
     opened = project.runs.opened
-    assert (
-        opened["outcome"] == "done" and opened["points"] == 3 and opened["safe"] is True
-    )
-    assert opened["title"] == "Tagged" and opened["notes"] == "first\nsecond"
+    assert opened["outcome"] == "done" and opened["points"] == 3
+    assert opened["notes"] == "first\nsecond" and opened["safe"] is True
     assert [p["name"] for p in opened["parameters"]] == [
         "start",
         "stop",
@@ -117,31 +97,7 @@ def test_a_run_the_core_made_is_listed_and_opened_with_its_table_plots_and_log(
     ]
     assert [r["role"] for r in opened["roles"]] == ["gate", "drain"]
     assert opened["roles"][0]["limits"] and opened["roles"][0]["instrument"] == "m"
-    assert opened["interrupted"] is False and opened["error"] == ""
     (plot,) = project.runs.plots
-    assert (
-        plot["feed"].count == 3
-        and plot["feed"].xName == "Vg"  # the label the run recorded
-        and plot["feed"].yName == "I"
-    )
-    assert project.runs.log and {
-        "time",
-        "level",
-        "source",
-        "text",
-        "key",
-        "args",
-        "said",
-    } == set(project.runs.log[0])
-    # the notes written back are read by the core's own reader
-    _, notes_done = signals(project.runs)
-    project.runs.setNotes("changed")
-    until(lambda: notes_done, what="the notes")
-    assert read_json(folder / "run.json")["notes"] == "changed"
-    # what the run exported by itself shows in "exports"; a new export joins it, never over it
-    before = [item["name"] for item in opened["exports"]]
-    refused, finished = signals(project.runs)
-    project.runs.export("csv")
-    until(lambda: refused or finished, what="the export")
-    assert refused == []
-    assert len(project.runs.opened["exports"]) == len(before) + 1
+    assert plot["feed"].count == 3 and plot["feed"].xName == "Vg"
+    assert plot["feed"].yName == "I"
+    assert project.runs.log

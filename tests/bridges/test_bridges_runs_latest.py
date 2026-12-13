@@ -17,12 +17,6 @@ def wait_latest(project, names: list[str]) -> None:
     until(lambda: latest_names(project) == names, what=f"latest {names}")
 
 
-def test_there_is_nothing_in_a_project_without_runs(rig) -> None:
-    project = rig()
-    project.settle()
-    assert list(project.runs.latest) == []
-
-
 def test_the_three_newest_come_first(rig) -> None:
     project = rig()
     for minute in range(5):

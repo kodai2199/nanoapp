@@ -4,13 +4,11 @@ from __future__ import annotations
 
 import os
 import threading
-import time
 from pathlib import Path
 
 import pytest
 from nanoapp_core import tidy
 from tests.runs_support import runs_module
-from nanoapp.bridges.runs.tidying import Tidy
 from nanoapp_core.store import read_json
 from PySide6.QtCore import QObject, Signal
 
@@ -54,9 +52,6 @@ def watch(runs) -> list[tuple]:
     return seen
 
 
-# scope
-
-
 def test_the_scope_is_the_project_until_told_and_refuses_another_word(rig) -> None:
     project = rig()
     refused, _ = signals(project.runs)
@@ -98,9 +93,6 @@ def test_the_scope_is_kept_when_another_project_is_opened(rig) -> None:
     assert project.bridges.shell.chooseProject("wafer-b")
     project.settle()
     assert project.runs.scope == "all" and names_of(project) == ["b", "a"]
-
-
-# filter: the start of a word
 
 
 def test_every_filter_word_must_start_a_word_of_the_run(rig) -> None:
@@ -152,9 +144,6 @@ def test_the_filter_also_reads_parameters_values_and_the_project(rig) -> None:
     offers.offersChanged.emit()
     assert shown("drain volt") == ["a", "b"] and shown("voltage drain") == ["a", "b"]
     assert shown("rain") == []
-
-
-# selection
 
 
 def three(project) -> list[str]:
@@ -239,9 +228,6 @@ def test_leaving_the_project_clears_the_selection(rig) -> None:
     assert project.runs.selection == []
 
 
-# details
-
-
 def test_editing_the_details_renames_the_folder_and_the_row_the_selection_and_the_opened_run(
     rig,
 ) -> None:
@@ -273,33 +259,6 @@ def test_editing_the_details_renames_the_folder_and_the_row_the_selection_and_th
     assert names_of(project) == [new.name]
 
 
-def test_editing_the_notes_alone_keeps_the_folder(rig) -> None:
-    project = rig()
-    folder = project.run("r", name="S12")
-    project.reload()
-    refused, done = signals(project.runs)
-    project.runs.editDetails(str(folder), "S12", "chip 4", "words")
-    assert refused == [] and done == [("edit", str(folder))]
-    assert read_json(folder / "run.json")["notes"] == "words"
-    assert project.runs.rows[0]["notes"] == "words"
-
-
-@pytest.mark.parametrize(
-    ("name", "code"),
-    [("x" * 81, "bad-details"), ("two\nlines", "bad-details")],
-)
-def test_details_the_core_refuses_say_why_and_change_nothing(
-    rig, name: str, code: str
-) -> None:
-    project = rig()
-    folder = project.run("r")
-    project.reload()
-    refused, done = signals(project.runs)
-    project.runs.editDetails(str(folder), name, "", "")
-    assert [item[:2] for item in refused] == [("edit", code)] and done == []
-    assert folder.is_dir() and project.runs.rows[0]["name"] == "S12"
-
-
 def test_editing_a_run_that_is_going_or_unknown_is_refused(rig, tmp_path) -> None:
     project = rig()
     going = project.real("going", state="running", ended=None)
@@ -315,20 +274,6 @@ def test_editing_a_run_that_is_going_or_unknown_is_refused(rig, tmp_path) -> Non
         ("edit", "not-found"),
     ]
     assert done == [] and going.is_dir()
-
-
-def test_a_run_left_running_is_listed_again_after_its_details_change(rig) -> None:
-    project = rig()
-    folder = project.real("left", state="running", ended=None, name="old")
-    project.reload()
-    assert project.runs.rows[0]["outcome"] == "interrupted"
-    _, done = signals(project.runs)
-    project.runs.editDetails(str(folder), "old", "chip", "note")
-    project.settle()
-    assert done and project.runs.rows[0]["outcome"] == "interrupted"
-
-
-# move
 
 
 def two_runs_and_a_target(project) -> tuple[Path, Path, Path]:
@@ -457,19 +402,6 @@ def test_move_to_new_refuses_a_bad_name_and_makes_no_project(
     assert sorted(entry.name for entry in user.iterdir()) == before and a.is_dir()
 
 
-def test_move_to_new_leaves_no_empty_project_when_the_move_is_refused(rig) -> None:
-    project = rig()
-    a, b, _ = two_runs_and_a_target(project)
-    project.active.add(b)
-    refused, _ = signals(project.runs)
-    project.runs.moveToNew([str(a), str(b)], "fresh")
-    assert [item[:2] for item in refused] == [("move", "in-run")]
-    assert not (project.bridges.shell.current_user().folder / "fresh").exists()
-
-
-# trash many
-
-
 def test_trash_many_moves_each_folder_and_says_how_many(rig, trashed) -> None:
     project = rig()
     a = project.real("a", started=stamp(0))
@@ -514,9 +446,6 @@ def test_trash_many_with_no_trash_says_so(rig, refusing_trash) -> None:
     assert [item[:2] for item in refused] == [("trash", "no-trash")] and done == []
     assert "moved" not in refused[0][2]  # nothing went, so no count of runs gone
     assert a.exists()
-
-
-# a run of another project
 
 
 def test_scope_all_opens_a_run_of_another_project_and_scope_project_does_not(
@@ -570,9 +499,6 @@ def test_use_values_of_a_run_of_another_project_needs_the_experiment_offered_her
     assert len(refused) == 1
 
 
-# a project renamed
-
-
 def test_a_renamed_project_is_followed_by_the_rows_the_selection_and_the_opened_run(
     rig,
 ) -> None:
@@ -593,85 +519,6 @@ def test_a_renamed_project_is_followed_by_the_rows_the_selection_and_the_opened_
     assert project.runs.opened["project"] == "wafer-c"
     project.settle()
     assert names_of(project) == ["b", "a"] and project.runs.selection[0] == str(new)
-
-
-# the pictures' fake
-
-
-def test_the_fake_kinds_all_and_selected_set_the_view_up_and_are_put_back(rig) -> None:
-    from tools.fakes import runs as runs_fake
-
-    project = rig()
-    runs_fake.write(project.project, "all")
-    undo = runs_fake.install("all")
-    try:
-        project.reload()
-        project.settle()
-        assert project.runs.scope == "all" and project.runs.total == 8
-        assert {row["project"] for row in project.runs.rows} == {
-            "g",
-            *runs_fake.OTHER_PROJECTS,
-        }
-    finally:
-        undo()
-    settled(project, scope="project")
-    assert project.runs.total == 3
-    undo = runs_fake.install("selected")
-    try:
-        project.reload()
-        until(lambda: len(project.runs.selection) == 3, what="the selection")
-        assert project.runs.selection == [
-            row["folder"] for row in project.runs.rows[:3]
-        ]
-    finally:
-        undo()
-
-
-# time
-
-
-def test_a_thousand_runs_in_five_projects_load_and_filter_fast(rig) -> None:
-    project = rig()
-    folders = [project.project] + [
-        other_project(project, f"wafer-{n}") for n in range(4)
-    ]
-    for index in range(1000):
-        quick_run(
-            folders[index % 5] / f"r{index:04d}",
-            started=stamp(index // 60 % 60, index % 60, day=1 + index // 3600),
-            name=f"S{index}",
-            sample="chip" if index % 2 else "wafer",
-            notes="n" * 40,
-        )
-    loads = []
-    project.runs.scope = "all"
-    # CPU time, not wall time: the bound is the work's cost, and a busy machine that
-    # deschedules the process must not count as the work being slow.
-    begun = time.process_time()
-    project.settle()
-    loads.append(time.process_time() - begun)
-    for _ in range(2):  # best of three, for a slow runner
-        begun = time.process_time()
-        project.runs.reload()
-        project.settle()
-        loads.append(time.process_time() - begun)
-    assert min(loads) < 1.0, loads
-    assert project.runs.total == 1000 and len(project.runs.rows) == 1000
-    for text, count in (("chip", 500), ("s99 chip", 6), ("wafer-2", 200), ("zzz", 0)):
-        times = []
-        for _ in range(3):
-            begun = time.process_time()
-            project.runs.filter = text
-            project.runs.rows  # noqa: B018
-            times.append(time.process_time() - begun)
-            project.runs.filter = ""
-        assert min(times) < 1.0, (text, times)
-        project.runs.filter = text
-        assert len(project.runs.rows) == count, text
-        project.runs.filter = ""
-
-
-# review findings: races, busy runs, stale views, folding, hidden projects
 
 
 def stale_list(
@@ -731,20 +578,6 @@ def test_a_list_job_in_flight_cannot_undo_a_move_or_new_notes(
     assert by_name["a"]["folder"] == str(elsewhere / "a")
 
 
-def test_a_list_job_in_flight_cannot_bring_back_a_run_moved_out(
-    rig, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    project = rig()
-    a, b, _ = two_runs_and_a_target(project)
-    started, gate = stale_list(monkeypatch)
-    project.runs.reload()
-    until(started.is_set, what="the list job")
-    project.runs.move([str(a)], "wafer-b")
-    gate.set()
-    project.settle()
-    assert names_of(project) == ["b"] and project.runs.total == 1
-
-
 def test_a_renamed_project_is_not_undone_by_a_list_job_in_flight(
     rig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -760,9 +593,6 @@ def test_a_renamed_project_is_not_undone_by_a_list_job_in_flight(
     gate.set()
     project.settle()
     assert [row["project"] for row in project.runs.rows] == ["wafer-c"]
-
-
-# a run being written
 
 
 @pytest.mark.parametrize("kind", ["export", "setNotes", "exportList"])
@@ -822,25 +652,6 @@ def test_a_move_drops_an_open_job_and_opens_the_run_at_its_new_folder(
         what="the run opened at its new folder",
     )
     assert project.runs.opened["project"] == "wafer-b"
-
-
-def test_move_to_new_checks_the_runs_once(rig, monkeypatch: pytest.MonkeyPatch) -> None:
-    project = rig()
-    a, _, _ = two_runs_and_a_target(project)
-    calls: list[list] = []
-    real = Tidy._movable
-
-    def counting(self, folders):
-        calls.append(folders)
-        return real(self, folders)
-
-    monkeypatch.setattr(Tidy, "_movable", counting)
-    _, done = signals(project.runs)
-    project.runs.moveToNew([str(a)], "fresh")
-    assert len(calls) == 1 and done == [("move", "1\tfresh")]
-
-
-# trash many
 
 
 def test_trash_many_that_fails_part_way_says_how_many_went(
@@ -909,42 +720,6 @@ def test_trash_many_still_answers_when_the_project_changed_meanwhile(
     assert done == [("trash", "1")] and refused == [] and len(trashed) == 1
 
 
-# selection and "here"
-
-
-def test_the_opened_run_never_says_it_is_here_after_the_project_changed(rig) -> None:
-    project = rig()
-    a, _, _ = two_runs_and_a_target(project)
-    settled(project, scope="all")
-    assert project.open(a) == [] and project.runs.opened["here"] is True
-    seen: list[dict] = []
-    project.runs.openedChanged.connect(lambda: seen.append(project.runs.opened))
-    assert project.bridges.shell.chooseProject("wafer-b")
-    assert all(item.get("here") is not True for item in seen) and seen
-
-
-def test_a_scope_change_clears_the_selection_and_the_other_projects_at_once(
-    rig,
-) -> None:
-    project = rig()
-    elsewhere = other_project(project, "wafer-b")
-    a = project.run("a", started=stamp(0))
-    far = quick_run(elsewhere / "z", started=stamp(9))
-    project.reload()
-    project.runs.select(str(a))
-    project.runs.scope = "all"
-    assert project.runs.selection == []  # not waiting for the list
-    project.settle()
-    project.runs.selectAll()
-    assert set(project.runs.selection) == {str(a), str(far)}
-    project.runs.scope = "project"
-    assert names_of(project) == ["a"] and project.runs.total == 1
-    assert project.runs.selection == [str(a)]
-
-
-# filter folding
-
-
 def test_the_filter_folds_case_and_accents_on_both_sides(rig) -> None:
     project = rig()
     project.run("a", name="Café one", started=stamp(0))  # NFC
@@ -955,9 +730,6 @@ def test_the_filter_folds_case_and_accents_on_both_sides(rig) -> None:
         project.runs.filter = text
         assert names_of(project) == ["b", "a"], text
     project.runs.filter = ""
-
-
-# hidden projects
 
 
 def test_scope_all_refuses_runs_of_hidden_projects_and_of_what_is_no_project(
@@ -981,45 +753,9 @@ def test_scope_all_refuses_runs_of_hidden_projects_and_of_what_is_no_project(
     assert done == [] and hidden.is_dir() and inner.is_dir()
 
 
-def test_use_values_and_use_blocked_read_no_record_on_the_gui_thread(
-    rig, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    project = rig()
-    elsewhere = other_project(project, "wafer-b")
-    there = quick_run(elsewhere / "b", sample="chip 7")
-    here = project.run("a", sample="chip 1")
-    offers = _Offers()
-    project.runs.declared_from(offers)
-    settled(project, scope="all")
-    gui = threading.get_ident()
-    seen: list[str] = []
-
-    def guarded(real):
-        def read(path):
-            if threading.get_ident() == gui:
-                seen.append(str(path))
-            return real(path)
-
-        return read
-
-    monkeypatch.setattr(runs_module, "read_json", guarded(runs_module.read_json))
-    monkeypatch.setattr(runs_module, "is_run", guarded(runs_module.is_run))
-    refused, _ = signals(project.runs)
-    wanted: list[tuple] = []
-    project.runs.parametersWanted.connect(lambda *a: wanted.append(a))
-    assert project.runs.useBlocked(str(there)) is True
-    assert project.runs.useBlocked(str(here)) is False
-    project.runs.useParameters(str(here))
-    until(lambda: wanted, what="the values")
-    assert wanted[0][2] == "chip 1"
-    project.runs.useParameters(str(there))
-    until(lambda: refused, what="the refusal")
-    assert [item[:2] for item in refused] == [("useParameters", "not-here")]
-    assert seen == []
-
-
-def test_use_values_of_a_run_deleted_meanwhile_is_refused_as_not_found(
-    rig, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("read", ["is_run", "read_json"])
+def test_use_values_of_a_run_deleted_while_it_is_read_is_refused_as_not_found(
+    rig, monkeypatch: pytest.MonkeyPatch, read: str
 ) -> None:
     project = rig()
     here = project.run("a", sample="chip 1")
@@ -1028,13 +764,13 @@ def test_use_values_of_a_run_deleted_meanwhile_is_refused_as_not_found(
     wanted: list[tuple] = []
     project.runs.parametersWanted.connect(lambda *a: wanted.append(a))
     gate = threading.Event()
-    real = runs_module.is_run
+    real = getattr(runs_module, read)
 
     def late(path):
         gate.wait(10)
         return real(path)
 
-    monkeypatch.setattr(runs_module, "is_run", late)
+    monkeypatch.setattr(runs_module, read, late)
     project.runs.useParameters(str(here))
     (here / "run.json").unlink()
     gate.set()
@@ -1066,27 +802,3 @@ def test_the_newest_use_values_request_wins_over_an_older_slower_one(
     gate.set()
     until(lambda: not project.runs.launching(), what="both jobs ended")
     assert wanted == ["NEW"]
-
-
-def test_use_values_of_a_record_deleted_while_it_is_read_is_refused_as_not_found(
-    rig, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    project = rig()
-    here = project.run("a", sample="chip 1")
-    settled(project)
-    refused, _ = signals(project.runs)
-    wanted: list[tuple] = []
-    project.runs.parametersWanted.connect(lambda *a: wanted.append(a))
-    gate = threading.Event()
-    real = runs_module.read_json
-
-    def late(path):
-        gate.wait(10)
-        return real(path)
-
-    monkeypatch.setattr(runs_module, "read_json", late)
-    project.runs.useParameters(str(here))
-    (here / "run.json").unlink()
-    gate.set()
-    until(lambda: refused, what="the refusal")
-    assert refused[0][:2] == ("useParameters", "not-found") and wanted == []

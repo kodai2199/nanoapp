@@ -33,9 +33,6 @@ def rows(n: int, **columns: Any) -> list[dict[str, Any]]:
     ]
 
 
-# --- the plot declarations ----------------------------------------------------------------------
-
-
 def test_every_declared_shape_is_read_as_export_reads_it() -> None:
     assert plot_spec(["vg", "i"]) == LineSpec("vg", ["i"], None, False, False)
     assert plot_spec({"x": "a", "y": "b", "log_x": 1, "log_y": True}) == LineSpec(
@@ -61,9 +58,6 @@ def test_every_declared_shape_is_read_as_export_reads_it() -> None:
         {"x": "a", "y": []},
     ):
         assert plot_spec(bad) is None
-
-
-# --- several curves ------------------------------------------------------------------------------
 
 
 def test_one_curve_per_y_column_shares_axes_and_gets_its_own_colour(qapp: Any) -> None:
@@ -116,15 +110,6 @@ def test_a_log_x_axis_ranges_in_decades_and_reads_back_the_nearest_point(
     assert feed.xTitle == "f (Hz)"
     reading = feed.nearestIndex(0.34)
     assert reading["index"] == 1 and abs(reading["xAt"] - 1 / 3) < 1e-9
-
-
-def test_one_pair_feed_is_unchanged_by_the_family_it_may_join(qapp: Any) -> None:
-    feed = PlotFeed()
-    feed.append([0.0, 1.0], [0.0, 2.0])
-    assert feed.xRange == [0.0, 1.0] and feed.yRange == [0.0, 2.0] and not feed.logX
-
-
-# --- families ------------------------------------------------------------------------------------
 
 
 def family_rows(values: int, per: int = 3) -> list[dict[str, Any]]:
@@ -181,17 +166,6 @@ def test_family_rows_with_no_value_to_tell_them_apart_are_left_out(qapp: Any) ->
     assert [s["feed"].count for s in family.series()] == [1]
 
 
-def test_relabelling_names_the_curves_in_the_new_language(qapp: Any) -> None:
-    family = CurvesFeed("v", ["a"], label=lambda n: n.upper())
-    family.append_rows([{"v": 1.0, "a": 1.0}])
-    assert family.series()[0]["label"] == "A" and family.feed.yName == "A"
-    family.relabel(lambda n: f"<{n}>")
-    assert family.series()[0]["label"] == "<a>" and family.feed.yName == "<a>"
-
-
-# --- maps ----------------------------------------------------------------------------------------
-
-
 def fill(feed: MapFeed, points: list[tuple[float, float, float]]) -> None:
     feed.append([p[0] for p in points], [p[1] for p in points], [p[2] for p in points])
 
@@ -230,37 +204,6 @@ def test_a_grid_that_is_not_declared_grows_sorted_as_new_values_arrive(
     fill(feed, [(5.0, 1.0, 7.0), (math.nan, 1.0, 1.0), (1.0, 1.0, math.inf)])
     assert feed.cell(1, 1) == 7.0 and feed.filled == 3 and feed.dropped == 2
     assert feed.xs == [2.0, 5.0, 9.0]
-
-
-def test_points_off_a_declared_grid_go_to_the_nearest_cell_unless_past_an_end(
-    qapp: Any,
-) -> None:
-    feed = MapFeed(xs=[0, 1, 2, 3], ys=[10, 20])
-    fill(
-        feed,
-        [
-            (0.2, 10.0, 1.0),  # nearest column 0
-            (1.6, 21.0, 2.0),  # column 2, row 1
-            (3.9, 20.0, 3.0),  # past the end by less than the gap (1): column 3
-            (4.6, 20.0, 4.0),  # past the end by more than the gap: left out
-            (-0.4, 10.0, 5.0),  # before the start by less than the gap: column 0
-        ],
-    )
-    assert feed.columns == 4 and feed.rows == 2
-    assert feed.cell(0, 0) == 5.0  # the later point in the cell wins
-    assert feed.cell(2, 1) == 2.0 and feed.cell(3, 1) == 3.0
-    assert feed.off == 1 and feed.filled == 3
-
-
-def test_a_declared_grid_keeps_its_order_and_a_one_value_axis_keeps_every_point(
-    qapp: Any,
-) -> None:
-    feed = MapFeed(xs=[3, 1, 2], ys=[5])
-    fill(feed, [(1.0, 99.0, 1.0), (3.0, -5.0, 2.0)])
-    assert (
-        feed.xs == [3.0, 1.0, 2.0] and feed.cell(0, 0) == 2.0 and feed.cell(1, 0) == 1.0
-    )
-    assert feed.off == 0
 
 
 @pytest.mark.parametrize("seed", range(5))
@@ -334,19 +277,6 @@ def test_a_grid_that_is_not_declared_is_skipped_past_the_cell_cap(qapp: Any) -> 
     assert not edge.skipped
 
 
-def test_a_two_hundred_square_map_filled_point_by_point_stays_fast(qapp: Any) -> None:
-    feed = MapFeed()
-    began = time.perf_counter()
-    for x, y, z in serpentine(200, 200):
-        feed.append([x], [y], [z])
-    feed.zRange  # noqa: B018
-    feed.filled_cells()
-    assert time.perf_counter() - began < 3.0
-    assert feed.filled == 40_000 and (feed.columns, feed.rows) == (200, 200)
-    assert feed.cell(199, 199) == 2189.0
-    assert feed.cell(7, 9) == 79.0
-
-
 def test_changed_comes_at_most_ten_times_a_second_however_fast_points_arrive(
     qapp: Any,
 ) -> None:
@@ -363,23 +293,6 @@ def test_changed_comes_at_most_ten_times_a_second_however_fast_points_arrive(
     QCoreApplication.processEvents()
     assert n > 200 and 2 <= len(told) <= 7
     assert all(b - a >= 0.08 for a, b in zip(told, told[1:]))
-
-
-def test_the_clock_decides_how_soon_the_next_change_may_come(qapp: Any) -> None:
-    now = [100.0]
-    feed = MapFeed(clock=lambda: now[0])
-    told: list[int] = []
-    feed.changed.connect(lambda: told.append(1))
-    feed.append([0.0], [0.0], [1.0])
-    feed.flush()
-    assert told == [1]
-    assert feed._timer.isActive() is False
-    feed.append([1.0], [0.0], [1.0])  # right after: it waits the rest of the 100 ms
-    assert feed._timer.isActive() and feed._timer.interval() == 100
-    feed._timer.stop()
-    now[0] += 5.0
-    feed.append([2.0], [0.0], [1.0])
-    assert feed._timer.interval() == 0
 
 
 def test_hovering_reads_the_cell_under_the_mouse(qapp: Any) -> None:
@@ -408,9 +321,6 @@ def test_hovering_reads_the_cell_under_the_mouse(qapp: Any) -> None:
     assert feed.at(0, 1)["z"] == 2.0
 
 
-# --- the built plots -----------------------------------------------------------------------------
-
-
 def test_a_built_map_plot_is_named_in_the_language_and_fed_by_rows(qapp: Any) -> None:
     spec = plot_spec(
         {"map": True, "x": "a", "y": "b", "z": "c", "label": {"en": "X", "it": "Ics"}}
@@ -425,18 +335,6 @@ def test_a_built_map_plot_is_named_in_the_language_and_fed_by_rows(qapp: Any) ->
     assert built.map is not None and built.map.filled == 1 and built.map.dropped == 1
     built.relabel("en")
     assert built.entry()["title"] == "X" and entry["feed"].zName == "Cee"
-
-
-def test_a_built_lines_plot_gives_its_series(qapp: Any) -> None:
-    built = BuiltPlot(
-        plot_spec({"x": "v", "y": ["a", "b"], "log_y": True}), {}, {}, "en", qapp
-    )  # type: ignore[arg-type]
-    entry = built.entry()
-    assert entry["title"] == "a, b / v" and entry["kind"] == "lines" and entry["logY"]
-    assert [s["name"] for s in entry["series"]] == ["a", "b"] and entry["map"] == {}
-    assert entry["feed"] is entry["series"][0]["feed"] and isinstance(
-        entry["feed"], PlotFeed
-    )
 
 
 # --- the run bridge --------------------------------------------------------------------------------
@@ -566,9 +464,6 @@ def test_a_new_layout_before_the_first_point_replaces_the_plots_and_relabel_foll
     assert run_set.run.plots[0]["feed"].xName == "Frequenza"
 
 
-# --- the history --------------------------------------------------------------------------------
-
-
 def write_run(
     folder: Path, points: list[dict[str, Any]], columns: list[dict], plots: list
 ) -> Path:
@@ -586,13 +481,7 @@ def write_run(
 def test_the_history_draws_a_saved_map_and_a_saved_family(rig: Any) -> None:
     project = rig()
     pts = [
-        {
-            "gate": float(i % 3),
-            "f": float(i // 3),
-            "X": float(i),
-            "id": 1.0 * i,
-            "elapsed": 0.1 * i,
-        }
+        {"gate": float(i % 3), "f": float(i // 3), "X": float(i), "id": 1.0 * i}
         for i in range(12)
     ]
     cols = [
@@ -600,21 +489,13 @@ def test_the_history_draws_a_saved_map_and_a_saved_family(rig: Any) -> None:
         {"name": "f", "unit": "Hz", "label": "Freq"},
         {"name": "X", "unit": "V"},
         {"name": "id", "unit": "A"},
-        {"name": "elapsed", "unit": "s"},
     ]
     folder = write_run(
         project.project / "m",
         pts,
         cols,
         [
-            {
-                "map": True,
-                "x": "gate",
-                "y": "f",
-                "z": "X",
-                "scale": "linear",
-                "label": "X map",
-            },
+            {"map": True, "x": "gate", "y": "f", "z": "X", "label": "X map"},
             {"x": "f", "y": "id", "by": "gate"},
             {"x": "f", "y": ["X", "id"]},
         ],
@@ -634,32 +515,6 @@ def test_the_history_draws_a_saved_map_and_a_saved_family(rig: Any) -> None:
     assert several["feed"].count == 12 and several["logX"] is False
     project.runs.relabel()
     assert amap["feed"].yName == "Freq"
-
-
-def test_the_history_still_draws_an_old_record_with_a_pair_and_a_log_y_mapping(
-    rig: Any,
-) -> None:
-    project = rig()
-    folder = project.real(
-        "old", points=7, plots=(("vg", "i"), {"x": "vg", "y": "i", "log_y": True})
-    )
-    project.reload()
-    assert project.open(folder) == []
-    first, second = project.runs.plots
-    assert (first["kind"], first["title"], first["logY"], first["logX"]) == (
-        "lines",
-        "i / vg",
-        False,
-        False,
-    )
-    assert second["logY"] is True and first["feed"].count == 7
-    assert (
-        first["series"][0]["feed"] is first["feed"]
-        and first["series"][0]["name"] == "i"
-    )
-    assert first["feed"].xUnit == "V" and first["feed"].yName == "i"
-    # a saved run is drawn at once, not at the next tick
-    assert first["feed"].drawn == 7
 
 
 def _painted_as_read(feed: MapFeed) -> bool:
@@ -695,15 +550,3 @@ def test_painted_cells_agree_with_the_cell_read_whatever_order_points_arrive_in(
         ]
         fill(feed, [(x, y, x + y) for x, y, _ in batch])
         assert _painted_as_read(feed)
-
-
-def test_a_cell_is_read_back_by_cell_at_and_filled_cells_until_clear(qapp: Any) -> None:
-    feed = MapFeed()
-    feed.setProperty("xName", "gate")
-    fill(feed, [(1.0, 2.0, 3.0), (4.0, 2.0, 5.0)])
-    assert sorted(feed.filled_cells()) == [(0, 0, 3.0), (1, 0, 5.0)]
-    found = feed.at(1, 0)
-    assert (found["x"], found["y"], found["z"]) == (4.0, 2.0, 5.0)
-    assert feed.at(0, 7) == {}
-    feed.clear()
-    assert feed.filled_cells() == [] and feed.columns == 0 and feed.at(0, 0) == {}

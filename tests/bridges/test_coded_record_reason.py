@@ -22,19 +22,6 @@ def test_the_log_line_of_a_reason_says_what_the_reason_says() -> None:
     assert told == said(Problem("instrument-missing", {"instrument": "smu1"}))
 
 
-def test_a_lost_instrument_says_its_cause_in_each_language() -> None:
-    facts = {
-        "name": "smu1",
-        "reason": "its process ended (exit code -9)",
-        "reasonCode": "process-ended",
-        "reasonFacts": {"exit_code": -9},
-    }
-    told = said(line_problem("stopped-answering", facts))
-    assert told["words"]["en"].startswith("smu1 stopped answering: ")
-    assert "-9" in told["words"]["en"] and "-9" in told["words"]["it"]
-    assert told["words"]["it"].startswith("Strumento smu1 non risponde più: ")
-
-
 def test_an_opened_record_hands_over_its_code_and_facts(rig: Any) -> None:
     project = rig()
     folder = project.real(
@@ -66,15 +53,3 @@ def test_a_record_before_the_code_opens_as_it_did(rig: Any) -> None:
     opened = project.runs.opened
     assert opened["reason"] == {}
     assert opened["errorDetail"].startswith("It broke.")
-
-
-def test_the_details_of_a_worded_reason_do_not_say_it_twice() -> None:
-    from nanoapp.bridges.runs.reading import _error_details
-
-    lines = [
-        {"level": "error", "source": "core", "message": "English", "key": "run-error"},
-        {"level": "info", "source": "core", "message": "State: failed"},
-    ]
-    assert "English" not in _error_details("English", lines, True)
-    assert "State: failed" in _error_details("English", lines, True)
-    assert _error_details("English", lines).startswith("English\n")

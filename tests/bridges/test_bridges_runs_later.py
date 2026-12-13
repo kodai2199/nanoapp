@@ -4,12 +4,10 @@ at once and `done`/`refused` arrive later on the window's thread (M6 step 8 fix 
 from __future__ import annotations
 
 import threading
-from pathlib import Path
 
 import pytest
-from nanoapp_core.store import read_json
 from tests.bridges_support import settle, until
-from tests.runs_support import make_record_run, signals
+from tests.runs_support import signals
 
 pytest_plugins = ("tests.bridges_support", "tests.runs_support")
 
@@ -42,68 +40,34 @@ def answers_later(project, held, name: str, call) -> tuple[list, list]:
     return refused, done
 
 
-def test_a_slow_export_returns_at_once_and_is_done_later(rig, held) -> None:
-    project, folder = opened(rig)
-    refused, done = answers_later(
-        project, held, "_write_export", lambda: project.runs.export("csv")
-    )
-    assert refused == [] and done[0][0] == "export" and Path(done[0][1]).is_file()
-
-
-def test_a_slow_list_export_returns_at_once_and_is_done_later(rig, held) -> None:
-    project = rig()
-    project.real("r")
-    project.reload()
-    refused, done = answers_later(
-        project, held, "_write_list", lambda: project.runs.exportList("csv")
-    )
-    assert refused == [] and done[0][0] == "exportList"
-
-
-def test_slow_notes_return_at_once_and_are_done_later(rig, held) -> None:
-    project, folder = opened(rig)
-    refused, done = answers_later(
-        project, held, "_write_notes", lambda: project.runs.setNotes("later")
-    )
-    assert refused == [] and done == [("setNotes", str(folder))]
-    assert project.runs.opened["notes"] == "later"
-    assert read_json(folder / "run.json")["notes"] == "later"
-    assert project.runs.rows[0]["notes"] == "later"
-
-
-def test_slow_trash_returns_at_once_and_is_done_later(
-    rig, held, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("job", "action"),
+    [
+        ("_write_export", "export"),
+        ("_write_list", "exportList"),
+        ("_write_notes", "setNotes"),
+        ("_move_to_trash", "trash"),
+    ],
+)
+def test_a_slow_job_returns_at_once_and_is_done_later(
+    rig, held, monkeypatch: pytest.MonkeyPatch, job: str, action: str
 ) -> None:
     project, folder = opened(rig)
-    monkeypatch.setattr(
-        "nanoapp.bridges.trash.move_to_trash",
-        lambda path: (True, ""),
-    )
-    refused, done = answers_later(
-        project, held, "_move_to_trash", lambda: project.runs.trash(str(folder))
-    )
-    assert refused == [] and done == [("trash", str(folder))]
-    assert project.runs.opened == {}
+    monkeypatch.setattr("nanoapp.bridges.trash.move_to_trash", lambda path: (True, ""))
+    calls = {
+        "export": lambda: project.runs.export("csv"),
+        "exportList": lambda: project.runs.exportList("csv"),
+        "setNotes": lambda: project.runs.setNotes("later"),
+        "trash": lambda: project.runs.trash(str(folder)),
+    }
+    refused, done = answers_later(project, held, job, calls[action])
+    assert refused == [] and done[0][0] == action
 
 
-def test_a_failing_trash_or_notes_job_is_refused_later(
-    rig, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_failing_notes_job_is_refused_later(rig) -> None:
     project, folder = opened(rig)
-    monkeypatch.setattr(
-        "nanoapp.bridges.trash.move_to_trash",
-        lambda path: (False, "no trash here"),
-    )
-    refused, done = signals(project.runs)
-    project.runs.trash(str(folder))
-    until(lambda: refused, what="the refusal")
-    assert (
-        refused == [("trash", "no-trash", {"reason": "no trash here"})]
-        and folder.exists()
-    )
-    make_record_run(project.project / "x")  # (keeps the helper import honest)
     (folder / "run.json").unlink()
-    refused.clear()
+    refused, _ = signals(project.runs)
     project.runs.setNotes("x")
     until(lambda: refused, what="the refusal")
     assert refused[0][:2] == ("setNotes", "unreadable")

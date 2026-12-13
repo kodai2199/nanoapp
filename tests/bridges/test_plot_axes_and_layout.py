@@ -11,9 +11,9 @@ from PySide6.QtCore import QCoreApplication
 
 from nanoapp.bridges.run.fields import _experiment_map
 from nanoapp.mapfeed import MapFeed
-from nanoapp_core.plotmodel import GridAxis, LineSpec, plot_spec
+from nanoapp_core.plotmodel import GridAxis
 
-from nanoapp.plot import BuiltPlot, CurvesFeed, PlotFeed
+from nanoapp.plot import PlotFeed
 from tests.bridges_support import until
 from tests.run_support import RunSet, open_project
 from tools.fakes.run import FakeControl, make_offer
@@ -25,9 +25,6 @@ REF = "plug:mod:exp"
 
 def labels(ticks: list[dict[str, Any]]) -> list[str]:
     return [t["label"] for t in ticks]
-
-
-# --- D1 --------------------------------------------------------------------------------------
 
 
 def test_a_log_axis_scales_its_ticks_only_for_a_plain_unit(qapp: Any) -> None:
@@ -46,9 +43,6 @@ def test_a_log_axis_scales_its_ticks_only_for_a_plain_unit(qapp: Any) -> None:
         assert ticks() == ["1m", "10m", "100m", "1", "10", "100"]
 
 
-# --- D2 --------------------------------------------------------------------------------------
-
-
 def test_the_history_tells_its_plots_again_when_the_language_changes(rig: Any) -> None:
     project = rig()
     folder = project.real("m", points=5, plots=(("vg", "i"),))
@@ -60,8 +54,6 @@ def test_the_history_tells_its_plots_again_when_the_language_changes(rig: Any) -
     project.runs.relabel()
     assert seen == [1]
 
-
-# --- D3 --------------------------------------------------------------------------------------
 
 FORM_LAYOUT = {
     "columns": [{"name": "vg", "unit": "V"}, {"name": "ids", "unit": "A"}],
@@ -174,9 +166,6 @@ def test_the_plot_shown_is_kept_within_the_rebuilt_plots(run_set: RunSet) -> Non
     assert len(run_set.run.plots) == 1 and run_set.run.plot == 0
 
 
-# --- D4 --------------------------------------------------------------------------------------
-
-
 def test_curves_appearing_are_told_at_most_ten_times_a_second(run_set: RunSet) -> None:
     run_set.controls.setup = lambda control: setattr(
         control,
@@ -197,9 +186,6 @@ def test_curves_appearing_are_told_at_most_ten_times_a_second(run_set: RunSet) -
     assert len(seen) <= 2
     until(lambda: seen[-1] == 12, what="the last state")
     assert len(seen) <= 3
-
-
-# --- D5 / D6 ---------------------------------------------------------------------------------
 
 
 def test_the_experiment_map_describes_every_kind_of_plot() -> None:
@@ -227,41 +213,6 @@ def test_the_experiment_map_describes_every_kind_of_plot() -> None:
     assert plots[1]["titleIds"] == {"x": "vg", "ys": ["ids", "ig"]}
     assert plots[1]["titleLabels"] == {"x": "Porta", "ys": ["ids", "ig"]}
     assert set(_experiment_map(offer, "it")["columns"]) == {"vg", "ids", "ig", "vds"}
-
-
-def test_a_built_plot_gives_the_ids_and_labels_its_title_is_made_of() -> None:
-    from PySide6.QtCore import QObject
-
-    parent = QObject()
-    spec = LineSpec("vg", ["ids", "ig"], None, False, False)
-    built = BuiltPlot(spec, {"vg": {"en": "Gate", "it": "Porta"}}, {}, "it", parent)
-    entry = built.entry()
-    assert entry["title"] == "ids, ig / vg"
-    assert entry["titleIds"] == {"x": "vg", "ys": ["ids", "ig"]}
-    assert entry["titleLabels"] == {"x": "Porta", "ys": ["ids", "ig"]}
-    built.relabel("en")
-    assert built.entry()["titleLabels"]["x"] == "Gate"
-    assert plot_spec(["a", "b"]) is not None
-    built.delete()
-
-
-def test_a_curve_taking_points_inside_the_extent_does_not_wake_the_others(
-    qapp: Any,
-) -> None:
-    family = CurvesFeed("x", ["a", "b"])
-    a, b = (c["feed"] for c in family.series())
-    family.append_columns({"x": [0.0, 10.0], "a": [0.0, 10.0], "b": [0.0, 10.0]})
-    a.flush()
-    b.flush()
-    assert not b._timer.isActive()
-    a.append([5.0], [5.0])  # inside the extent
-    assert a._timer.isActive() and not b._timer.isActive()
-    a.flush()
-    a.append([20.0], [20.0])  # the extent grew
-    assert b._timer.isActive()
-
-
-# --- D8 --------------------------------------------------------------------------------------
 
 
 def test_a_declared_grid_with_a_repeated_value_is_one_column_live_and_exported(

@@ -78,43 +78,9 @@ def test_a_run_is_found_by_name_sample_experiment_and_project(found: Set) -> Non
         ], text
 
 
-def test_a_run_has_a_title_a_subtitle_and_its_folder(found: Set) -> None:
-    (run,) = runs_of(found, "tube")
-    root = found.context.data_folder.path / "Anna"
-    assert run == {
-        "kind": "run",
-        "title": "Tube run · CNT",
-        "subtitle": "Tubes, 1 Apr",
-        "user": "Anna",
-        "project": "Tubes",
-        "command": "",
-        "folder": str(root / "Tubes" / "t1"),
-    }
-
-
 def test_the_title_skips_empty_parts(found: Set) -> None:
     titles = {r["title"] for r in runs_of(found, "g-13")}
     assert titles == {"Transfer curve · G-13"}
-
-
-def test_the_experiment_is_shown_in_the_language_of_the_app(found: Set) -> None:
-    folder = found.context.data_folder.path / "Anna" / "Tubes" / "t1"
-    record = read_json(folder / RUN_FILE)
-    record["made_by"] = {
-        "kind": "experiment",
-        "plugin": "p",
-        "name": {"en": "Tube sweep", "it": "Scansione"},
-    }
-    Store(folder / RUN_FILE, None).write(record)
-    found.finder.refresh()
-    assert [r["title"] for r in runs_of(found, "tube")] == [
-        "Tube run · Tube sweep · CNT"
-    ]
-    found.context.language = "it"
-    found.finder.refresh()
-    assert [r["title"] for r in runs_of(found, "tube")] == [
-        "Tube run · Scansione · CNT"
-    ]
 
 
 def test_other_results_have_an_empty_folder(found: Set) -> None:

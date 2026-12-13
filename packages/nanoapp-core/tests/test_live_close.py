@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 from nanoapp_core import bench
 from nanoapp_core.live.views import NotSafe
+from nanoapp_sdk.problem import Problem
 from core_support import live as support
 from core_support.live import FULL, instrument, project
 from core_support.live import bench_on_m1, finished, volts

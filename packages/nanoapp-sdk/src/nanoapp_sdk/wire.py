@@ -22,6 +22,7 @@ import json
 import queue
 import threading
 import time
+import types
 import typing
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -145,7 +146,6 @@ class _Call:
 # request that gets it.
 
 RunId = str | int  # the core makes them text; a test may use a number
-RunId = str | int  # the core makes them text; a test may use a number
 MESSAGES: dict[str, type["Message"]] = {}
 
 _SAY = {
@@ -157,21 +157,38 @@ _SAY = {
 }
 
 
+def _members(kind: Any) -> tuple:
+    """The types a field may hold: `kind`, or each type of a union."""
+    if typing.get_origin(kind) in (types.UnionType, typing.Union):
+        return typing.get_args(kind)
+    return (kind,)
+
+
 def _fits(value: Any, kind: Any) -> bool:
+    """True when `value` is of `kind`: a type, a union, or ``list[...]`` of one (a bool is
+    no number; ``Any`` takes everything)."""
     if kind is Any:
         return True
-    if isinstance(value, bool) and kind is not bool and bool not in _members(kind):
-        return False
-    return isinstance(value, kind)
-
-
-def _members(kind: Any) -> tuple:
-    return typing.get_args(kind) or (kind,)
+    for member in _members(kind):
+        origin = typing.get_origin(member) or member
+        if isinstance(value, bool) and origin is not bool:
+            continue
+        if not isinstance(value, origin):
+            continue
+        if origin is list and typing.get_args(member):
+            if not all(_fits(item, typing.get_args(member)[0]) for item in value):
+                continue
+        return True
+    return False
 
 
 def _said(kind: Any) -> str:
-    first = next((m for m in _members(kind) if m is not type(None)), kind)
-    return _SAY.get(first, "the right kind of value")
+    members = [m for m in _members(kind) if m is not type(None)]
+    if float in members:
+        return "a number"
+    return _SAY.get(
+        typing.get_origin(members[0]) or members[0], "the right kind of value"
+    )
 
 
 @dataclass(frozen=True)
@@ -300,7 +317,7 @@ class RunBegin(Message):
     ``"zero"`` or ``"keep"``). Reply ``{}``."""
 
     run: RunId
-    bindings: list
+    bindings: list[dict]
 
 
 @message("call")
@@ -346,7 +363,7 @@ class RunReadings(Message):
     and the seconds since the binding was last set or read, by the worker's clock."""
 
     run: RunId
-    readings: list
+    readings: list[dict]
 
 
 # An experiment or analysis worker.
@@ -366,8 +383,8 @@ class Form(Message):
     "message", "file", "line"}``. While one check runs a new ``form`` or ``confirm``
     gets the same shape with ``"type": "Busy"``, not queued."""
 
-    params: Any = None
-    roles: Any = None
+    params: dict | None = None
+    roles: dict | None = None
 
 
 @message("confirm")
@@ -379,8 +396,8 @@ class Confirm(Message):
     overruns. A pick's ``at_end`` reaches the author's code as ``pick.at_end``. An
     analysis has no ``confirm``."""
 
-    params: Any = None
-    roles: Any = None
+    params: dict | None = None
+    roles: dict | None = None
 
 
 @message("start")
@@ -402,9 +419,9 @@ class Start(Message):
     rows, plots and log of all calls make one result."""
 
     run: RunId
-    params: Any = None
-    roles: Any = None
-    inputs: Any = None
+    params: dict | None = None
+    roles: dict | None = None
+    inputs: list[dict] | None = None
 
 
 @message("kind.call")
@@ -449,7 +466,7 @@ class RunPoints(Message):
     """Notice: a batch of points, each ``{column: value}``."""
 
     run: RunId
-    points: list
+    points: list[dict]
 
 
 @message("run.progress")
@@ -458,8 +475,8 @@ class RunProgress(Message):
     """Notice: ``done`` of ``total`` steps."""
 
     run: RunId
-    done: Any
-    total: Any
+    done: int | float
+    total: int | float
 
 
 @message("run.log")
@@ -468,7 +485,7 @@ class RunLog(Message):
     """Notice: a line for the run's log (from the author, or a driver's ``Raw`` command)."""
 
     run: RunId
-    text: Any
+    text: str
 
 
 @message("run.layout")
@@ -478,8 +495,8 @@ class RunLayout(Message):
     ``plots`` in the manifest's shapes."""
 
     run: RunId
-    columns: list
-    plots: list
+    columns: list[dict]
+    plots: list[list | dict]
 
 
 @message("run.paused")
@@ -510,7 +527,7 @@ class RunState(Message):
 
     run: RunId
     state: str
-    error: Any = None
+    error: dict | None = None
     started: bool = False
 
 

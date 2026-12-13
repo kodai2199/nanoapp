@@ -23,7 +23,7 @@ def test_a_pick_that_does_not_fit_is_a_problem_in_check_and_refuses_start(contro
     b = control()
     request = keeps("keeps_gate", {"gate": Pick("m:zz"), "drain": Pick("n:a")})
     _, problems, blockers = b.rc.check(request)
-    assert list(problems) == ["gate"] and problems["gate"][0] == "bad-pick"
+    assert list(problems) == ["gate"] and problems["gate"].code == "bad-pick"
     assert blockers == ()
     with pytest.raises(RunRefused) as caught:
         b.rc.start(request)

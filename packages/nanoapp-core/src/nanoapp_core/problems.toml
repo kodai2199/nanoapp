@@ -36,6 +36,10 @@ it = "{name}: messaggio di avvio non valido ({detail})"
 en = "A name can use letters, digits, - and _ (40 at most)."
 it = "Un nome può usare lettere, cifre, - e _ (al massimo 40)."
 
+[bad-pick]
+en = "{message}"
+it = "{message}"
+
 [bad-range]
 en = "A range is three numbers, from:to:step, for example 0.1:0.5:0.1"
 it = "Un intervallo è fatto di tre numeri, da:a:passo, per esempio 0.1:0.5:0.1"

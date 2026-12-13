@@ -816,7 +816,7 @@ def test_a_start_after_the_close_is_refused_with_the_code_closed(control):
     b.rc.close()
     with pytest.raises(RunRefused) as caught:
         b.rc.start(Request(exp("ignores_stop"), {}))
-    assert [x.code for x in caught.value.blockers] == ["closed"]
+    assert [x.code for x in caught.value.blockers] == ["project-closing"]
     assert b.spy.loans == []
 
 

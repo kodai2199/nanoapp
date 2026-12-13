@@ -686,7 +686,7 @@ class RunControl:
             if error.problem is None:
                 raise
             blocker = error.problem
-            if blocker.code in ("lent", "busy"):
+            if blocker.code in ("lent", "busy", "paused"):
                 blocker = Problem("bench-busy")
             raise RunRefused(
                 f"The bench cannot lend the instruments: {error}", (blocker,)
@@ -1803,7 +1803,8 @@ class RunControl:
             )
             for item in found:
                 problems.setdefault(
-                    item["field"] or "roles", ("bad-pick", (item["message"],))
+                    item["field"] or "roles",
+                    Problem("bad-pick", {"message": item["message"]}),
                 )
         blockers = experiments.blockers(
             entry,

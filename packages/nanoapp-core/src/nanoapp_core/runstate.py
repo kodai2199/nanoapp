@@ -1415,7 +1415,9 @@ def _hold_for(result: RunResult | None) -> Problem | None:
     if result is None:
         return Problem("held-failed", {"error": "The run did not begin."})
     if result.safe is False:
-        return Problem("held-not-safe", {"names": [reason_text(item) for item in result.not_safe]})
+        return Problem(
+            "held-not-safe", {"names": [reason_text(item) for item in result.not_safe]}
+        )
     if result.state is RunState.DONE:
         return None
     if result.state is RunState.STOPPED:

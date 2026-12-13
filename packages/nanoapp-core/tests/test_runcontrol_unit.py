@@ -2,7 +2,6 @@
 the progress rate, the words for a duration, and the pace of `on_change`."""
 
 import gc
-import json
 import threading
 import weakref
 
@@ -341,7 +340,7 @@ def test_the_view_has_no_estimate_while_paused_and_elapsed_keeps_counting():
     tell("run", state="paused")
     now[0] = 1100.0
     view = control.view()
-    assert view.remaining is None and view.state == "paused" and view.elapsed == 1000.0
+    assert view.remaining is None and view.elapsed == 1000.0
     tell("run", state="running")
     assert control.view().remaining is None
     tell("progress", done=3, total=10)
@@ -349,39 +348,6 @@ def test_the_view_has_no_estimate_while_paused_and_elapsed_keeps_counting():
     now[0] = 1102.0
     tell("progress", done=4, total=10)
     assert control.view().remaining == pytest.approx(12.0)
-
-
-def test_events_after_the_final_state_change_nothing_and_points_come_from_the_record(
-    tmp_path,
-):
-    (tmp_path / "run.json").write_text(json.dumps({"points": 7}), encoding="utf-8")
-    control = RunControl(object(), [], save=None, exports=lambda: [])
-    go = runcontrol._Go(runcontrol.Request("x", {}))
-    control._go = go
-    control._show(go)
-    heard = []
-    control._on_points = lambda run, points: heard.append(len(points))
-    result = RunResult("r", RunState.STOPPED, None, None, True, (), tmp_path)
-
-    def tell(kind, **data):
-        control._on_event(go, Event(kind, "r", data))
-
-    tell("points", points=[{}, {}, {}])
-    assert control.view().points == 3
-    control._end(go, result, None)
-    view = control.view()
-    assert (view.state, view.points, view.busy) == ("stopped", 7, False)
-    tell("run", state="making safe", safe=False, not_safe=["x"])
-    tell("points", points=[{}, {}])
-    tell("progress", done=1, total=2)
-    after = control.view()
-    assert (after.state, after.points, after.safe, after.done) == (
-        "stopped",
-        7,
-        True,
-        None,
-    )
-    assert heard == [3, 2]  # the window still gets the points; the view does not count
 
 
 def test_a_second_ending_of_the_same_run_tells_nothing_and_gives_nothing_back(tmp_path):

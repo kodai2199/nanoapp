@@ -58,14 +58,6 @@ def recording(project: Path) -> None:
     edit_record(project / "r1", lambda d: d.update(state="running", ended=None))
 
 
-def other_format(project: Path) -> None:
-    edit_record(project / "r1", lambda d: d.__setitem__("format", 99))
-
-
-def unreadable(project: Path) -> None:
-    (project / "r1" / "run.json").write_text("{ not json", encoding="utf-8")
-
-
 def ask(screen: RunsScreen) -> None:
     """Both runs chosen, then Analyse (Shift A)."""
     click_row(screen, 0)
@@ -96,12 +88,6 @@ def pick(screen: RunsScreen, name: str) -> None:
 
 def form_of(screen: RunsScreen) -> Any:
     return screen.handle("analyseForm")
-
-
-def start_form(screen: RunsScreen) -> None:
-    button = screen.handle("analyseForm.startButton")
-    screen.wait(lambda: bool(button.property("enabled")), "Start enabled")
-    screen.shown.click(button.item())
 
 
 @pytest.fixture
@@ -151,11 +137,6 @@ def sheet_said(screen: RunsScreen) -> str:
             "“S2” is still being recorded; it can be used once it has ended.",
             "“S2” è ancora in registrazione: si può usare quando è finita.",
         ),
-        (
-            other_format,
-            "The record is in a format this version does not read (99).",
-            "Il registro è in un formato che questa versione non legge (99).",
-        ),
     ],
 )
 def test_the_sheet_says_why_a_run_cannot_be_analysed_and_rewords_it(
@@ -170,43 +151,7 @@ def test_the_sheet_says_why_a_run_cannot_be_analysed_and_rewords_it(
     screen.wait(lambda: sheet_said(screen) == italian, "the Italian words")
 
 
-def test_the_sheet_on_an_unreadable_record_says_so(
-    runs_screen: Make, real: Path
-) -> None:
-    screen = runs_screen(world)
-    unreadable(screen.project)
-    language(screen, "en")
-    ask(screen)
-    assert sheet_said(screen).startswith("The record cannot be read")
-    language(screen, "it")
-    screen.wait(
-        lambda: sheet_said(screen).startswith("Il registro non si può leggere"),
-        "the Italian words",
-    )
-
-
 # the form -------------------------------------------------------------------------------------
-
-
-def test_a_run_deleted_after_the_form_opened_has_one_wording_in_both_languages(
-    runs_screen: Make, real: Path
-) -> None:
-    screen = runs_screen(world)
-    language(screen, "en")
-    ask(screen)
-    pick(screen, "Pair")
-    form = form_of(screen)
-    screen.wait(lambda: form.property("opened"), "the form")
-    shutil.rmtree(screen.project / "r1")
-    start_form(screen)
-    screen.wait(lambda: form.property("error") != "", "the reason")
-    assert form.property("error") == "“r1” is not there any more."
-    language(screen, "it")
-    screen.wait(lambda: form.property("error") == "“r1” non c’è più.", "Italian")
-    language(screen, "en")
-    screen.wait(
-        lambda: form.property("error") == "“r1” is not there any more.", "English"
-    )
 
 
 def test_a_language_switch_keeps_the_cause_the_form_said(
@@ -322,7 +267,7 @@ def test_a_failed_analysis_quotes_what_the_plugin_said(runs_screen: Make) -> Non
 
 
 def test_a_crashed_analysis_is_not_quoted_as_the_plugin(runs_screen: Make) -> None:
-    said = "The analysis's process ended unexpectedly (exit code 3)."
+    said = "The analysis’s process ended unexpectedly (exit code 3)."
     screen, view = open_failed(runs_screen, said, "core")
     screen.wait(
         lambda: "ended unexpectedly" in str(view.property("resultText")), "text"

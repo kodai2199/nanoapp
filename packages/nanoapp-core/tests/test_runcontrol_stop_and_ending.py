@@ -219,14 +219,14 @@ def test_an_exception_after_runner_start_stops_the_run_and_the_runner_ends_it(
 ):
     b = control()
     caller = threading.get_ident()
-    real = RunControl._note_folder
+    real = RunControl._log_pending
 
     def note(self, go):
         if threading.get_ident() == caller:
-            raise RuntimeError("the folder broke")
+            raise RuntimeError("the log broke")
         return real(self, go)
 
-    monkeypatch.setattr(RunControl, "_note_folder", note)
+    monkeypatch.setattr(RunControl, "_log_pending", note)
     with pytest.raises(RuntimeError):
         b.rc.start(endless())
     result = b.rc.wait(WAIT)

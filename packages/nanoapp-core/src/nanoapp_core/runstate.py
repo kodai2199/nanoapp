@@ -80,6 +80,9 @@ class RunResult:
         Mapping, ...
     ] = ()  # {"field", "message"}: why the worker refused to start
     started: bool = True  # False: the experiment never ran, so no channel was touched
+    points: int | None = (
+        None  # what the record kept (None: no record; the events' count)
+    )
     safed: tuple[str, ...] = ()  # the instruments `safe` was asked of
     # binding -> "instrument:channel" ("instrument" for a whole instrument): what the run bound
     bound: Mapping[str, str] = field(default_factory=dict)
@@ -170,40 +173,37 @@ class RunStatus:
 
 @dataclass(frozen=True)
 class Shown:
-    """What the control shows of its run besides the run's own facts (`RunControl.view`)."""
+    """What the control shows beside the run's own facts (`RunControl.view`, `RunSnapshot`).
+
+    The run's state, progress, safety and reason are not here: they are the model's, in
+    `RunStatus`. `run` names the run shown (set when it exists), `key` the control's start."""
 
     title: str = ""
+    plugin: str = ""
     started: float | None = None  # wall clock
     t0: float = 0.0  # monotonic clock
     t_end: float | None = None
     no_limits: tuple[str, ...] = ()
+    lent: tuple[str, ...] = ()  # the instruments the loan holds, until it is back
     simulated: bool = False
     exported: tuple[Path, ...] = ()
     export_problems: tuple[str, ...] = ()
-    exporting: bool = False  # the exports of the ending are being written
-    busy: bool = False  # the loan is out, or the PC held, or the runner open
+    exporting: bool = False  # the exports the ending owes are being written
+    busy: bool = False  # the loan is out, or the PC is held, or the runner is open
     kept: tuple[tuple[str, str, float | None, str], ...] = ()
     keep_zeroed: tuple[str, ...] = ()  # "keep" roles brought to zero instead
     notes: str = ""
-    # what the window shows of the run itself (the control's `RunView`)
     key: int = 0  # whose facts these are: a late writer of an older run is dropped
-    request: object = None  # what was asked (the control's `Request`)
-    state: str = "starting"
+    request: object = None  # the control's `Request`
     run: str | None = None
-    folder: Path | None = None
-    points: int = 0
-    done: int | None = None
-    total: int | None = None
+    # the control's own verdict when it could not learn how the run ended (a lost result, an
+    # abandon, a start that failed after the lend): failed and not safe, with these words
+    failed: str | None = None
     remaining: float | None = None
-    safe: bool | None = None
-    not_safe: tuple[Problem | str, ...] = ()
-    error: Problem | str | None = None
-    error_detail: Mapping | None = None
-    layout: Mapping | None = None
-    awake: str | None = None  # None: held awake, else why not
+    awake: str | None = None  # None: the PC is held awake; else why it is not
     ended: bool = False  # the one ending was claimed
     abandoned: bool = False
-    expected: bool = False  # the loan was told the run's id (once)
+    expected: bool = False  # the loan was told of the run's id (once)
 
 
 @dataclass(frozen=True)
@@ -467,6 +467,9 @@ class Observed(Event):
     run: str
     kind: str
     data: object = None
+    ticket: object = (
+        None  # answered True once the fact is in the model: the view reads it
+    )
 
 
 # the ending
@@ -493,8 +496,6 @@ class RecordClosed(Event):
     """The record is closed: the ending is over. `steps` are what the control still owes (RELEASING)."""
 
     run: str
-    ok: bool = True
-    note: str | None = None
     steps: tuple[str, ...] = ()
     ticket: object = None
 
@@ -877,7 +878,10 @@ def _reached(machine: Machine, event: Reached) -> Out:
         return _quiet(machine, event)
     if slot.stop_early:
         return _quiet(machine, event, Gate.STOP_EARLY)
-    new = _put(machine, phase=Phase.STARTING, run=RunStatus(event.run))
+    shown = slot.shown
+    if shown is not None and shown.key == slot.holder:
+        shown = replace(shown, run=event.run)
+    new = _put(machine, phase=Phase.STARTING, run=RunStatus(event.run), shown=shown)
     first = Notify("change", Change(event.run, None, RunState.STARTING))
     return new, (first,) + _answer(event, Gate.PROCEED)
 
@@ -1158,7 +1162,7 @@ def _observed(machine: Machine, event: Observed) -> Out:
         Phase.CHECKING,
         Phase.RELEASING,
     ):
-        return machine, ()
+        return _quiet(machine, event, False)
     view = run.view
     if event.kind == "points":
         view = replace(view, points=event.data)
@@ -1168,7 +1172,7 @@ def _observed(machine: Machine, event: Observed) -> Out:
         view = replace(view, folder=event.data)
     elif event.kind == "layout":
         view = replace(view, layout=event.data)
-    return _put(machine, run=replace(run, view=view)), ()
+    return _put(machine, run=replace(run, view=view)), _answer(event, True)
 
 
 # the ending

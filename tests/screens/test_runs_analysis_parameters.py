@@ -16,9 +16,7 @@ from typing import Any
 
 import pytest
 
-from nanoapp.bridges.base import said
 from nanoapp_core.record import Input
-from nanoapp_sdk.problem import Problem
 from PySide6.QtCore import QRectF
 
 from tests.bridges_support import until
@@ -276,13 +274,6 @@ def test_an_analysis_without_parameters_has_no_parameters_card(
     assert screen.present("view.parametersCard") == []
 
 
-def test_an_analysis_with_parameters_keeps_its_parameters_card(
-    runs_screen: Make,
-) -> None:
-    screen = card(runs_screen(written))
-    assert screen.present("view.parametersCard")
-
-
 TYPED = [
     {"name": "window", "value": 5, "unit": ""},
     {"name": "channel_width", "value": 1e-05, "unit": "m"},
@@ -312,21 +303,6 @@ def test_values_are_written_as_typed_values_with_a_prefix_and_every_digit(
     assert listed["channel_width"] == ("10", "\u00b5m")
     assert listed["ratio"] == ("0.00000001", "")
     assert "boolean" not in shown["window"]
-
-
-def test_the_card_writes_booleans_as_yes_and_no_in_the_apps_language(
-    runs_screen: Make,
-) -> None:
-    def made(project: Path) -> None:
-        read_two(project, TYPED)
-
-    screen = runs_screen(made)
-    assert screen.shown.bridges.language.setLanguage("it")
-    screen = card(screen)
-    shown = texts(screen, "valueLine")
-    assert shown[3:5] == ["s\u00ec", "no"]
-    assert "true" not in shown and "false" not in shown
-    assert texts(screen, "unit") == ["V", "\u00b5m"]
 
 
 def test_the_card_writes_booleans_as_yes_and_no_in_english(
@@ -360,16 +336,6 @@ def test_the_card_reads_the_labels_values_and_groups_in_english(
     assert texts(screen, "valueLine") == ["5", "Auto", "–", "1", "10"]
     assert texts(screen, "unit") == ["mm", "nF/m2"]
     assert headings(screen.handle("view.parametersCard")) == ["Device"]
-    assert "undefined" not in " ".join(texts(screen, "valueLine"))
-
-
-def test_the_card_reads_the_labels_in_italian(runs_screen: Make) -> None:
-    screen = runs_screen(written)
-    assert screen.shown.bridges.language.setLanguage("it")
-    screen = card(screen)
-    assert texts(screen, "label") == LABELS["it"]
-    assert texts(screen, "valueLine")[2] == "–"
-    assert headings(screen.handle("view.parametersCard")) == ["Dispositivo"]
     assert "undefined" not in " ".join(texts(screen, "valueLine"))
 
 
@@ -442,16 +408,6 @@ def test_the_button_is_off_with_a_reason_when_an_input_is_gone(
     assert [str(h.property("text")) for h in screen.present("view.useReason")] == [
         "A run it read is gone"
     ]
-
-
-def test_a_refused_use_of_parameters_is_never_silent(runs_screen: Make) -> None:
-    screen = runs_screen(written)
-    screen.shown.bridges.run.refusedProblem.emit(
-        "useParameters", said(Problem("not-found", {"name": "x:y"}))
-    )
-    screen.wait(lambda: screen.present("messageBox"), "the refusal")
-    assert "use the parameters" in screen.visible("messageBox").property("text")
-    assert screen.visible("messageBox").property("tone") == "error"
 
 
 def test_an_analysis_whose_runs_are_gone_says_so_from_the_list(

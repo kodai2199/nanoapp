@@ -9,8 +9,6 @@ from nanoapp_core import environments, sources
 from nanoapp_core.problems import Problem
 from nanoapp_core.sources import Source
 
-from nanoapp.bridges import register
-from nanoapp.bridges.plugins import Plugins
 from tests.bridges_support import until
 from tests.plugins_support import PluginsSet, make_plugin, use
 from tools.fakes.run import make_queue_view
@@ -447,15 +445,6 @@ def test_a_control_is_kept_while_a_run_goes_or_an_entry_waits(
 
 
 # --- the app's bridges ---------------------------------------------------------------------
-
-
-def test_register_builds_the_plugins_bridge_and_close_ends_it(
-    qapp, context, tmp_path: Path
-) -> None:
-    made = register(context, tmp_path / "i18n")
-    assert isinstance(made.plugins, Plugins)
-    made.close()
-    assert made.plugins._shut
 
 
 def test_the_environment_of_a_plugin_prepared_elsewhere_shows_here(

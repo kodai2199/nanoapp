@@ -3,6 +3,7 @@ run through a worker process (no bench), and the links between a record and the 
 
 from __future__ import annotations
 
+import shutil
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -217,6 +218,36 @@ def test_the_form_is_refused_when_the_analysis_does_not_fit(lab: Lab) -> None:
     assert code == "column" and "vg" in str(facts)
     assert lab.bridge.formFor("nothing:here:at_all", [one]) == {}
     assert lab.refused[-1][1] == "no-plugin"
+
+
+@pytest.mark.parametrize(
+    ("damage", "code"),
+    [("{ not json", "unreadable"), ('{"format": 99}', "record-format")],
+)
+def test_a_run_that_cannot_be_read_is_refused_with_its_cause(
+    lab: Lab, damage: str, code: str
+) -> None:
+    one = lab.run("r1")
+    (Path(one) / "run.json").write_text(damage, encoding="utf-8")
+    assert lab.bridge.offer([one]) == []
+    assert lab.refused[-1][:2] == ("offer", code)
+
+
+def test_a_run_deleted_while_the_job_starts_is_refused_by_its_name(
+    lab: Lab, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    one = lab.run("r1")
+    real = analyses_module._work
+
+    def vanish(runner: Any, ref: str, folders: list[Path], *rest: Any) -> Any:
+        shutil.rmtree(folders[0])
+        return real(runner, ref, folders, *rest)
+
+    monkeypatch.setattr(analyses_module, "_work", vanish)
+    lab.bridge.start(MEAN, [one], {"scale": "1"}, MAPPING)
+    until(lambda: lab.refused, what="the refusal")
+    assert lab.refused[-1] == ("start", "not-found", {"name": "r1"})
+    assert not lab.bridge.running and not lab.finished
 
 
 def test_check_says_what_stops_start(lab: Lab, tmp_path: Path) -> None:

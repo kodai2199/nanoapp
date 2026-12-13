@@ -295,7 +295,7 @@ def test_an_instrument_that_stops_answering_is_not_responding(make):
     rig.connected()
     rig.flags("m", hang=["identify"])
     assert rig.wait_for("m", State.NOT_RESPONDING)
-    assert "identify" in sentence(rig.instruments.status("m").reason)
+    assert rig.instruments.status("m").reason.code == "identify-timeout"
     rig.assert_gone()
     assert rig.states("m")[-1] is State.NOT_RESPONDING
 
@@ -740,7 +740,7 @@ def test_the_idle_check_watches_an_instrument_added_later(make):
     rig.connected("n")
     rig.flags("n", hang=["identify"])
     assert rig.wait_for("n", State.NOT_RESPONDING)
-    assert "identify" in sentence(rig.instruments.status("n").reason)
+    assert rig.instruments.status("n").reason.code == "identify-timeout"
     rig.assert_gone()
 
 

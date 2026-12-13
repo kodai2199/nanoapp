@@ -6,7 +6,6 @@ from __future__ import annotations
 
 from typing import Any
 
-import pytest
 
 from nanoapp.bridges.base import said
 from nanoapp_core.problems import Problem
@@ -28,42 +27,12 @@ def told(code: str, **facts: object) -> dict[str, Any]:
     return said(Problem(code, facts), **shown)
 
 
-# code -> (facts, english, italian)
+# one code reaches the form in both languages; every code's own words are proved in test_problems.py
 CODED = {
-    "still-recording": (
-        {"run": "Live"},
-        "“Live” is still being recorded; it can be used once it has ended.",
-        "“Live” è ancora in registrazione: si può usare quando è finita.",
-    ),
-    "few-runs": (
-        {"count": 2},
-        "This analysis needs at least 2 runs.",
-        "Questa analisi richiede almeno 2 misure.",
-    ),
-    "column": (
-        {"column": "vg", "unit": "V"},
-        "No run has a column “vg” in V.",
-        "Nessuna misura ha una colonna “vg” in V.",
-    ),
-    "no-run-column": (
-        {"run": "R1", "column": "nope"},
-        "“R1” has no column “nope”.",
-        "“R1” non ha la colonna “nope”.",
-    ),
     "unit-differs": (
         {"run": "R1", "column": "elapsed", "unit": "s", "wanted": "A"},
         "In “R1” the column “elapsed” is in s, but the analysis needs A.",
         "In “R1” la colonna “elapsed” è in s, ma l’analisi richiede A.",
-    ),
-    "no-plugin": (
-        {"plugin": "ghost", "found": ["a"]},
-        "There is no plugin named “ghost”. Plugins found: a.",
-        "Non esiste nessun plugin chiamato “ghost”. Plugin trovati: a.",
-    ),
-    "unreadable": (
-        {"reason": "bad magic"},
-        "The record cannot be read: bad magic",
-        "Il registro non si può leggere: bad magic",
     ),
 }
 
@@ -73,15 +42,12 @@ def say(form: Any, problem: object) -> str:
     return str(form.property("error"))
 
 
-@pytest.mark.parametrize("code", sorted(CODED))
-def test_every_analysis_code_is_worded_in_both_languages(
-    runs_screen: Make, code: str
-) -> None:
+def test_an_analysis_code_is_worded_in_both_languages(runs_screen: Make) -> None:
     screen = card(runs_screen(read_two))
     assert screen.shown.bridges.language.setLanguage("en")
     form = open_use_form(screen)
-    facts, english, italian = CODED[code]
-    assert say(form, told(code, **facts)) == english
+    facts, english, italian = CODED["unit-differs"]
+    assert say(form, told("unit-differs", **facts)) == english
     assert screen.shown.bridges.language.setLanguage("it")
     screen.wait(lambda: form.property("error") == italian, "the Italian words")
 

@@ -701,18 +701,6 @@ def test_the_default_launcher_is_the_gui_script_beside_the_interpreter(
     assert updates_module.gui_launcher() == [str(exe.parent / "nanoapp-gui")]
 
 
-def test_register_builds_the_bridges_and_start_is_not_called_by_it(
-    qapp: Any, context: Any, tmp_path: Path
-) -> None:
-    from nanoapp.bridges import register
-
-    made = register(context, tmp_path / "i18n")
-    assert isinstance(made.updates, Updates) and made.updates.available == {}
-    assert made.doctor is not None and made.doctor.checks == []
-    made.close()
-    assert made.updates._shut and made.doctor._shut
-
-
 # --- the folder of a prepared update (review fix 10) ---------------------------------------
 
 

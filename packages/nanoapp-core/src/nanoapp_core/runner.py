@@ -15,7 +15,7 @@ import shutil
 import threading
 import uuid
 from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 
@@ -710,9 +710,7 @@ class Runner:
             run.points_seen = True
             points = list(message.points)
             run.points_total += len(points)
-            self._actor.send(
-                Observed(run.id, "points", run.points_total)
-            )  # one per batch
+            self._observe(run, "points", run.points_total)  # one per batch
             self._emit("points", run.id, points=points)
         elif isinstance(message, RunLayout):
             if run.layout_seen or run.points_seen:  # the columns never change in a run
@@ -734,23 +732,24 @@ class Runner:
                 columns=list(message.columns),
                 plots=list(message.plots),
             )
-            self._actor.send(
-                Observed(
-                    run.id,
-                    "layout",
-                    {
-                        "columns": list(message.columns),
-                        "plots": list(message.plots),
-                    },
-                )
+            self._observe(
+                run,
+                "layout",
+                {"columns": list(message.columns), "plots": list(message.plots)},
             )
         elif isinstance(message, RunProgress):
             self._emit("progress", run.id, done=message.done, total=message.total)
-            self._actor.send(
-                Observed(run.id, "progress", (message.done, message.total))
-            )
+            self._observe(run, "progress", (message.done, message.total))
         elif isinstance(message, wire.RunState):
             self._notice_state(run, message.state, message.error, message.started)
+
+    def _observe(self, run: _Run, kind: str, data: object) -> None:
+        """Tell the model a fact of the run; returns once it is in, so a view read after the
+        event that follows has it."""
+        try:
+            self._actor.ask(Observed(run.id, kind, data), _FINAL_WAIT)
+        except Refused:  # the model is closed: nobody reads the view
+            pass
 
     # instruments
 
@@ -1192,7 +1191,7 @@ class Runner:
         if not run.reached:  # a Stop came to the model first
             raise StoppedBeforeStart("Stopped before the run started.")
         if run.folder is not None:
-            self._actor.send(Observed(run.id, "folder", run.folder))
+            self._observe(run, "folder", run.folder)
         kinds = _binding_kinds(entry, roles)
         run.kinds = kinds
         run.kind_decls = self._kind_decls(entry, roles, run.picks)
@@ -2164,6 +2163,8 @@ class Runner:
                     result.safe,
                     result.not_safe,
                 )
+                if run.writer is not None:
+                    result = replace(result, points=run.writer.points_written)
             except Exception as exc:
                 self._note(run, notes, f"could not close the record: {exc}")
         finally:

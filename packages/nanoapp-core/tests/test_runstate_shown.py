@@ -130,15 +130,15 @@ def test_an_annotation_expecting_other_facts_is_dropped_and_says_so():
     answers = []
     for event in (
         rs.Annotated({"ended": True}, expect={"key": 7, "ended": False}),
-        rs.Annotated({"state": "late"}, expect={"ended": False}),  # the claim is made
-        rs.Annotated({"state": "older"}, expect={"key": 6}),  # another run's writer
+        rs.Annotated({"title": "late"}, expect={"ended": False}),  # the claim is made
+        rs.Annotated({"title": "older"}, expect={"key": 6}),  # another run's writer
     ):
         machine, effects = transition(machine, dataclasses.replace(event, ticket="t"))
         answers += [e.value for e in effects if isinstance(e, rs.Reply)]
     assert answers == [True, False, False]
-    assert machine.slot.shown.ended and machine.slot.shown.state == "starting"
+    assert machine.slot.shown.ended and machine.slot.shown.title == SHOWN.title
     with pytest.raises(ValueError):
-        transition(machine, rs.Annotated({"state": "x"}, expect={"colour": 1}))
+        transition(machine, rs.Annotated({"title": "x"}, expect={"colour": 1}))
 
 
 def test_unshown_goes_only_for_the_run_it_names():

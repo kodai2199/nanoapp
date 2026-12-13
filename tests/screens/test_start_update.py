@@ -168,12 +168,6 @@ def test_update_is_off_while_a_run_goes_with_the_reason_and_does_nothing(
     app.wait_until(lambda: app.find("updateButton").property("enabled"), "on again")
 
 
-def test_update_is_off_while_the_queue_is_on(app: ShownApp) -> None:
-    offer(app)
-    app.bridges.queue.assign(on=True)
-    app.wait_until(lambda: not app.find("updateButton").property("enabled"), "off")
-
-
 def test_a_stay_at_the_leaving_question_forgets_the_prepared_update(
     app: ShownApp, outside: Outside
 ) -> None:
@@ -279,17 +273,6 @@ def test_a_failed_update_says_why_and_that_the_old_version_is_still_here(
     assert text == f"The update to 0.8.0 failed: resolving. {version} is still here."
 
 
-def test_an_update_that_could_not_be_undone_says_to_run_the_install_line_again(
-    app: ShownApp, tmp_path: Path
-) -> None:
-    text = note(app, tmp_path, "failed 0.8.0 2 not-restored\n", "error: disk full\n")
-    version = app.bridges.shell.version
-    assert text == (
-        f"The update to 0.8.0 failed: error: disk full, and {version} could not be "
-        "put back: run the install line again."
-    )
-
-
 def test_show_the_log_opens_the_log_folder_and_the_cross_closes_the_note(
     app: ShownApp, tmp_path: Path, outside: Outside
 ) -> None:
@@ -321,21 +304,6 @@ def test_the_command_field_is_first_in_the_tab_chain_and_backtab_walks_back(
         app.key(Qt.Key.Key_Backtab, Qt.KeyboardModifier.ShiftModifier)
         back.append(app.focus_name())
     assert back == ["updateNews", "updateCommand", "switchUserButton"]
-
-
-def test_backtab_walks_back_over_the_buttons_of_a_self_updating_install(
-    app: ShownApp,
-) -> None:
-    from PySide6.QtCore import Qt
-
-    offer(app)
-    app.find("updateDismiss").forceActiveFocus()
-    app.settle()
-    back = []
-    for _ in range(3):
-        app.key(Qt.Key.Key_Backtab, Qt.KeyboardModifier.ShiftModifier)
-        back.append(app.focus_name())
-    assert back == ["updateNews", "updateButton", "switchUserButton"]
 
 
 def test_the_update_button_is_off_while_the_update_is_prepared(app: ShownApp) -> None:

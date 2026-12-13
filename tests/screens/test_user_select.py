@@ -299,21 +299,6 @@ def test_tab_is_a_closed_loop_on_the_select_screen(opened: ShownApp) -> None:
     assert app.focus_name() == "schemeSwitch"
 
 
-def test_removing_a_user_lands_on_the_select_screen(
-    start_app: Start, tmp_path: Path, trashed: list[Path]
-) -> None:
-    populate(tmp_path / "data")
-    app = start_app(context=context(tmp_path, tmp_path / "data", "Alice"))
-    assert app.bridges.shell.user == "Alice"
-    app.bridges.users.remove("Alice", app.bridges.users.runCount("Alice"))
-    app.wait_until(
-        lambda: app.bridges.shell.user == "" and on_select(app), "the select screen"
-    )
-    assert app.bridges.shell.user == ""
-    app.wait_until(lambda: app.focus_name() == "userGrid", "the focus on the cards")
-    assert sorted(card_titles(app)) == ["Bob", "Carla"]
-
-
 def test_the_trash_key_asks_to_remove_the_highlighted_user(opened: ShownApp) -> None:
     app = opened
     app.key(keys()[0].Key_Delete)

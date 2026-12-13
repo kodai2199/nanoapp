@@ -577,6 +577,12 @@ def test_roles_appearing_disappearing_and_changing_order_keep_each_typed_text(
 MIN_WIDTH = 960  # Theme.windowMinWidth
 
 
+def language(screen: BenchScreen, code: str) -> None:
+    screen.handle("shell.nav.languageSwitch").activated.emit(code)
+    until(lambda: screen.shown.bridges.language.language == code, what=code)
+    screen.shown.settle()
+
+
 # --- "Search for instruments" is not "Add instrument" ---------------------------------------
 
 

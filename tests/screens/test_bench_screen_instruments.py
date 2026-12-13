@@ -209,6 +209,14 @@ def open_menu(screen: BenchScreen, name: str) -> Any:
     return screen.open_at("popups.dialogs.menu")
 
 
+def menu_texts(menu: Any) -> list[str]:
+    return [
+        i.get("text")
+        for i in menu.property("items").toVariant()
+        if not i.get("separator")
+    ]
+
+
 def pick(screen: BenchScreen, steps: int) -> None:
     for _ in range(steps):
         screen.key(Qt.Key.Key_Down)

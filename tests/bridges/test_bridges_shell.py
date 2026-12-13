@@ -4,9 +4,15 @@ from pathlib import Path
 
 import pytest
 from nanoapp.bridges.context import AppContext
-from nanoapp_core.jsonio import write_json
+from nanoapp_core.store import Store
 from nanoapp_core.settings import AppSettings
-from nanoapp_core.datafolder import SETTINGS, DataFolder
+from nanoapp_core.datafolder import DataFolder
+from nanoapp_core.settings import (
+    SETTINGS_FILE,
+    USER_FORMAT,
+    UserSettings,
+    write_settings,
+)
 
 from tests.bridges_support import Set, collect, make_project
 
@@ -44,9 +50,9 @@ def test_the_first_use_writes_the_settings_of_a_hand_made_folder(
 ) -> None:
     (bridges.context.data_folder.path / "by hand").mkdir(parents=True)
     bridges.users.refresh()
-    assert not (bridges.context.data_folder.path / "by hand" / SETTINGS).exists()
+    assert not (bridges.context.data_folder.path / "by hand" / SETTINGS_FILE).exists()
     assert bridges.shell.chooseUser("by hand")
-    assert (bridges.context.data_folder.path / "by hand" / SETTINGS).is_file()
+    assert (bridges.context.data_folder.path / "by hand" / SETTINGS_FILE).is_file()
     assert bridges.shell.userName == "by hand"
 
 
@@ -125,8 +131,10 @@ def test_the_scheme_is_the_settings_and_falls_back_to_system(bridges: Set) -> No
     for name in ("dark one", "plain", "odd"):
         bridges.users.create(name)
     root = bridges.context.data_folder.path
-    write_json(root / "dark one" / SETTINGS, {"format": 1, "theme": "dark"})
-    write_json(root / "odd" / SETTINGS, {"format": 1, "theme": "purple"})
+    write_settings(root / "dark one", UserSettings(name="dark one", theme="dark"))
+    Store(root / "odd" / SETTINGS_FILE, USER_FORMAT).write(
+        {"name": "odd", "theme": "purple"}
+    )
     bridges.shell.chooseUser("dark one")
     assert bridges.shell.scheme == "dark"
     bridges.shell.chooseUser("plain")
@@ -218,45 +226,19 @@ def test_the_user_folder_removed_behind_our_back_is_reported_not_raised(
     assert bridges.shell.scheme == "system"
 
 
-DAMAGED = b'{"name": "Anna Maria", "theme": "dark", BROKEN'
-
-
-def damaged_user(bridges: Set) -> tuple[str, Path]:
-    folder = bridges.users.create("Anna")
-    path = bridges.context.data_folder.path / folder / SETTINGS
-    path.write_bytes(DAMAGED)
-    return folder, path
-
-
-def test_choosing_a_user_with_a_damaged_settings_works_and_writes_nothing(
+def test_a_user_with_a_damaged_settings_is_chosen_and_the_copy_is_reported(
     bridges: Set,
 ) -> None:
-    folder, path = damaged_user(bridges)
+    folder = bridges.users.create("Anna")
+    path = bridges.context.data_folder.path / folder / SETTINGS_FILE
+    path.write_bytes(b'{"name": "Anna Maria", "theme": "dark", BROKEN')
+    told: list[int] = []
+    bridges.shell.settingsProblemChanged.connect(lambda: told.append(1))
     failures = collect(bridges.shell)
     assert bridges.shell.chooseUser(folder)
     assert bridges.shell.user == folder and not failures
-    assert path.read_bytes() == DAMAGED
-
-
-def test_a_damaged_settings_is_never_overwritten_by_the_scheme(bridges: Set) -> None:
-    folder, path = damaged_user(bridges)
-    bridges.shell.chooseUser(folder)
-    failures = collect(bridges.shell)
-    assert bridges.shell.setScheme("light")  # for the session
-    assert bridges.shell.scheme == "light"
-    assert failures == [("damaged-user-settings", str(path))]
-    assert path.read_bytes() == DAMAGED
-
-
-def test_a_damaged_settings_is_never_overwritten_by_the_project(bridges: Set) -> None:
-    folder, path = damaged_user(bridges)
-    bridges.shell.chooseUser(folder)
-    make_project(bridges, "g")
-    failures = collect(bridges.shell)
-    assert bridges.shell.chooseProject("g")  # for the session
-    assert bridges.shell.project == "g"
-    assert failures == [("damaged-user-settings", str(path))]
-    assert path.read_bytes() == DAMAGED
+    assert bridges.shell.setScheme("light") and bridges.shell.scheme == "light"
+    assert told and bridges.shell.settingsProblem.endswith(".damaged")
 
 
 def test_the_scheme_chosen_with_no_user_is_the_sessions(bridges: Set) -> None:
@@ -341,9 +323,9 @@ def test_set_font_refuses_anything_else(bridges: Set, value: str) -> None:
 
 def test_a_saved_system_font_starts_as_the_system_family(make_set, folders) -> None:
     from nanoapp import fonts
-    from nanoapp_core.settings import save_settings
+    from nanoapp_core.settings import write_settings
 
-    save_settings(folders.settings, AppSettings(font="system"))
+    write_settings(folders.settings, AppSettings(font="system"))
     shell = make_set().shell
     assert (shell.font, shell.fontFamily) == ("system", fonts.system_family())
 

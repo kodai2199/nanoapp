@@ -7,11 +7,12 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
+
+from nanoapp_core.store import Store
 
 _STAMP = "nanoapp-stamp"
 _TAIL_LINES = 10
@@ -129,27 +130,11 @@ def repair_home(env: Path, python_home: Path) -> bool:
             return False
         ending = line[len(line.rstrip("\r\n")) :]
         lines[number] = f"home = {python_home}{ending}"
-        return _replace_text(cfg, "".join(lines))
+        try:
+            return Store(cfg, None).write_text("".join(lines))
+        except OSError:
+            return False
     return False
-
-
-def _replace_text(path: Path, text: str) -> bool:
-    """Write ``text`` to ``path`` through a temp file beside it and a replace; False when it cannot."""
-    temp = None
-    try:
-        fd, temp = tempfile.mkstemp(dir=path.parent, prefix=".pyvenv-", suffix=".tmp")
-        with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
-            handle.write(text)
-        shutil.copymode(path, temp)
-        os.replace(temp, path)
-        return True
-    except OSError:
-        if temp is not None:
-            try:
-                os.unlink(temp)
-            except OSError:
-                pass
-        return False
 
 
 def python_path(folder: Path) -> Path:

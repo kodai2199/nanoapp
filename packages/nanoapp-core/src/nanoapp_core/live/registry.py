@@ -1,6 +1,5 @@
 """The instruments file of this PC and the plugins' drivers: what instruments the bench can name."""
 
-import os
 import threading
 from collections.abc import Mapping
 from pathlib import Path
@@ -15,6 +14,7 @@ from nanoapp_core.live.limits import (
     _NAME,
 )
 from nanoapp_core.plugins import Plugin, PluginEntry, PluginNotFound
+from nanoapp_core.store import Store
 from nanoapp_sdk.problem import Problem
 
 
@@ -153,15 +153,8 @@ class Registry:
 
     def set_aside(self, code: str, path: Path) -> None:
         """Keep a file the bench cannot read beside itself; say where it went."""
-        moved = bench.keep_damaged(path)
-        if moved is None and path.exists():
-            number = 0
-            moved = path.with_name(path.name + ".damaged")
-            while moved.exists():
-                number += 1
-                moved = path.with_name(f"{path.name}.damaged.{number}")
-            try:
-                os.replace(path, moved)
-            except OSError:
-                moved = None
+        try:
+            moved = Store(path, None, "toml").set_aside()
+        except OSError:
+            moved = None
         self._problems.append(Problem(code, {"moved": str(moved) if moved else ""}))

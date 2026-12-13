@@ -6,7 +6,7 @@ from __future__ import annotations
 import threading
 from pathlib import Path
 
-from nanoapp_core.jsonio import read_json
+from nanoapp_core.store import read_json
 from tests.bridges_support import gone, until
 from tests.run_support import RunSet, collect_pairs, open_project
 from tools.fakes.run import make_view

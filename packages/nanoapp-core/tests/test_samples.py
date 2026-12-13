@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from nanoapp_core import record, samples
+from nanoapp_core.store import Store
 
 
 @pytest.fixture
@@ -52,7 +53,7 @@ def test_a_run_without_a_sample_remembers_nothing(user):
 
 def test_remembering_what_is_already_kept_does_not_write(user, monkeypatch):
     samples.remember(user, "chip 4", {"a": 1.0})
-    monkeypatch.setattr(samples, "write_json", lambda *a: pytest.fail("written"))
+    monkeypatch.setattr(Store, "write", lambda *a: pytest.fail("written"))
     samples.remember(user, "chip 4", {"a": 1.0})
 
 
@@ -126,14 +127,10 @@ def test_only_the_user_folder_is_touched_never_the_home(user, monkeypatch):
     assert samples.remembered(user, "s") == {"f": 1.0}
 
 
-def test_an_earlier_damaged_copy_is_never_overwritten(user):
-    path = user / "samples.json"
-    for n, text in enumerate(["{first", "{second", "[3]"]):
-        path.write_text(text, encoding="utf-8")
-        samples.remember(user, "s", {"f": float(n)})
-    kept = {p.name: p.read_text(encoding="utf-8") for p in user.glob("*.damaged*")}
-    assert kept == {
-        "samples.json.damaged": "{first",
-        "samples.json.damaged.1": "{second",
-        "samples.json.damaged.2": "[3]",
-    }
+def test_a_file_of_another_format_is_kept_aside_when_written_over(user):
+    (user / "samples.json").write_text('{"format": 2, "samples": {}}', encoding="utf-8")
+    assert samples.remembered(user, "s") == {}
+    samples.remember(user, "s", {"f": 1.0})
+    assert samples.remembered(user, "s") == {"f": 1.0}
+    kept = (user / "samples.json.damaged").read_text(encoding="utf-8")
+    assert '"format": 2' in kept

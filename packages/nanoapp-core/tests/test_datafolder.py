@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import shutil
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -10,19 +11,15 @@ from pathlib import Path
 import pytest
 
 from nanoapp_core.record import RECORD_FORMAT, RUN_FILE, RecordWriter
-from nanoapp_core.jsonio import read_json, write_json
+from nanoapp_core.store import Store, read_json
 from nanoapp_core.datafolder import (
-    LANDINGS,
-    SETTINGS,
-    THEMES,
-    Settings,
-    SettingsDamaged,
     RunStats,
     RunSummary,
     User,
     DataFolder,
     is_run,
 )
+from nanoapp_core.settings import SETTINGS_FILE, UserSettings, write_settings
 
 _LOGGER = "nanoapp.core.datafolder"
 
@@ -63,7 +60,7 @@ def _record(started: str = "2026-11-28T13:02:13.512+00:00", **fields: object) ->
 
 def _make_run(folder: Path, **fields: object) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
-    write_json(folder / RUN_FILE, _record(**fields))
+    Store(folder / RUN_FILE, None).write(_record(**fields))
     return folder
 
 
@@ -78,118 +75,6 @@ def datafolder(data: Path) -> DataFolder:
     return DataFolder(data)
 
 
-# --- Settings ---------------------------------------------------------------------
-
-
-def test_settings_defaults_and_json() -> None:
-    settings = Settings(name="Giulio")
-    assert settings.to_json() == {
-        "format": 1,
-        "name": "Giulio",
-        "language": "en",
-        "theme": "system",
-        "last_project": None,
-        "export_after_run": ["csv", "png"],
-        "landing": "overview",
-    }
-
-
-def test_settings_round_trip() -> None:
-    settings = Settings("Élodie", "fr", "light", "a/b", ("csv",))
-    assert Settings.from_json(settings.to_json(), name="x") == settings
-
-
-def test_settings_from_json_falls_back_with_one_warning(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    caplog.set_level(logging.WARNING, logger=_LOGGER)
-    data = {"format": 1, "name": "", "language": 3, "export_after_run": "csv"}
-    settings = Settings.from_json(data, name="Giulio")
-    assert settings == Settings(name="Giulio")
-    (warning,) = _warnings(caplog)
-    text = warning.getMessage()
-    for field in ("name", "language", "export_after_run"):
-        assert field in text
-    assert "theme" not in text and "last_project" not in text
-
-
-def test_settings_from_json_missing_fields_are_silent(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    caplog.set_level(logging.WARNING, logger=_LOGGER)
-    assert Settings.from_json({"name": "Anna"}, name="anna") == Settings(name="Anna")
-    assert _warnings(caplog) == []
-
-
-def test_settings_from_json_complete_is_silent(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    caplog.set_level(logging.WARNING, logger=_LOGGER)
-    Settings.from_json(Settings(name="a").to_json(), name="a")
-    assert _warnings(caplog) == []
-
-
-def test_settings_from_json_bad_list_item(caplog: pytest.LogCaptureFixture) -> None:
-    caplog.set_level(logging.WARNING, logger=_LOGGER)
-    data = Settings(name="a").to_json() | {"export_after_run": ["csv", 4]}
-    assert Settings.from_json(data, name="a").export_after_run == ("csv", "png")
-    assert len(_warnings(caplog)) == 1
-
-
-def test_themes_and_default() -> None:
-    assert THEMES == ("system", "light", "dark")
-    assert Settings(name="a").theme == "system"
-
-
-@pytest.mark.parametrize("theme", ["light", "dark", "system"])
-def test_settings_from_json_reads_every_theme(
-    theme: str, caplog: pytest.LogCaptureFixture
-) -> None:
-    caplog.set_level(logging.WARNING, logger=_LOGGER)
-    data = {"name": "a", "theme": theme}
-    assert Settings.from_json(data, name="a").theme == theme
-    assert _warnings(caplog) == []
-
-
-@pytest.mark.parametrize("theme", ["blue", "Dark", "", 3, None])
-def test_settings_from_json_other_theme_falls_back_and_is_listed(
-    theme: object, caplog: pytest.LogCaptureFixture
-) -> None:
-    caplog.set_level(logging.WARNING, logger=_LOGGER)
-    data = {"name": "a", "language": "fr", "theme": theme}
-    settings = Settings.from_json(data, name="a")
-    assert settings == Settings(name="a", language="fr", theme="system")
-    (warning,) = _warnings(caplog)
-    assert "theme" in warning.getMessage()
-
-
-def test_a_project_opens_on_its_overview_by_default() -> None:
-    assert LANDINGS == ("overview", "bench", "experiments", "runs", "last")
-    assert Settings(name="a").landing == "overview"
-    assert Settings.from_json({"name": "a"}, name="a").landing == "overview"
-
-
-@pytest.mark.parametrize("landing", LANDINGS)
-def test_settings_keep_where_a_project_opens(
-    landing: str, caplog: pytest.LogCaptureFixture
-) -> None:
-    caplog.set_level(logging.WARNING, logger=_LOGGER)
-    settings = Settings(name="a", landing=landing)
-    assert Settings.from_json(settings.to_json(), name="a") == settings
-    assert _warnings(caplog) == []
-
-
-@pytest.mark.parametrize("landing", ["plots", "Bench", "", 3, None])
-def test_settings_other_landing_falls_back_and_is_listed(
-    landing: object, caplog: pytest.LogCaptureFixture
-) -> None:
-    caplog.set_level(logging.WARNING, logger=_LOGGER)
-    settings = Settings.from_json({"name": "a", "landing": landing}, name="a")
-    assert settings == Settings(name="a")
-    (warning,) = _warnings(caplog)
-    assert "landing" in warning.getMessage()
-
-
 # --- users -----------------------------------------------------------------------
 
 
@@ -199,9 +84,9 @@ def test_users_from_hand_made_folders(
     caplog.set_level(logging.WARNING, logger=_LOGGER)
     (data / "zed").mkdir()  # no settings
     (data / "alice").mkdir()
-    write_json(data / "alice" / SETTINGS, Settings(name="Bea", theme="light").to_json())
+    write_settings(data / "alice", UserSettings(name="Bea", theme="light"))
     (data / "broken").mkdir()
-    (data / "broken" / SETTINGS).write_text("{not json", encoding="utf-8")
+    (data / "broken" / SETTINGS_FILE).write_text("{not json", encoding="utf-8")
     (data / ".hidden").mkdir()
     _make_run(data / "2026-11-28_run")
     (data / "file.txt").write_text("x", encoding="utf-8")
@@ -211,10 +96,11 @@ def test_users_from_hand_made_folders(
     assert [u.settings.name for u in users] == ["Bea", "broken", "zed"]
     assert users[0].settings.theme == "light"
     assert users[0].folder == data / "alice"
-    assert users[1].settings == Settings(name="broken")
-    assert not (data / "zed" / SETTINGS).exists()  # listing writes nothing
-    assert len(_warnings(caplog)) == 1
-    assert "broken" in _warnings(caplog)[0].getMessage()
+    assert users[1].settings == UserSettings(name="broken")
+    assert not (data / "zed" / SETTINGS_FILE).exists()  # listing writes nothing
+    # a damaged one is set aside (not lost), and the data folder says where it went
+    assert datafolder.kept == [data / "broken" / (SETTINGS_FILE + ".damaged")]
+    assert not (data / "broken" / SETTINGS_FILE).exists()
 
 
 def test_users_sorted_by_name_casefold(datafolder: DataFolder) -> None:
@@ -228,9 +114,9 @@ def test_users_settings_that_is_not_an_object(
 ) -> None:
     caplog.set_level(logging.WARNING, logger=_LOGGER)
     (data / "x").mkdir()
-    (data / "x" / SETTINGS).write_text("[1, 2]", encoding="utf-8")
-    assert [u.settings for u in datafolder.users()] == [Settings(name="x")]
-    assert len(_warnings(caplog)) == 1
+    (data / "x" / SETTINGS_FILE).write_text("[1, 2]", encoding="utf-8")
+    assert [u.settings for u in datafolder.users()] == [UserSettings(name="x")]
+    assert len(datafolder.kept) == 1
 
 
 def test_users_missing_data_folder_is_empty_and_not_created(tmp_path: Path) -> None:
@@ -245,7 +131,7 @@ def test_user_by_folder_name(datafolder: DataFolder, data: Path) -> None:
     with pytest.raises(LookupError, match="No user 'ghost' in"):
         datafolder.user("ghost")
     (data / "run_1").mkdir()
-    write_json(data / "run_1" / RUN_FILE, _record())
+    Store(data / "run_1" / RUN_FILE, None).write(_record())
     with pytest.raises(LookupError):
         datafolder.user("run_1")
     with pytest.raises(LookupError):
@@ -279,7 +165,7 @@ def test_bench_candidates_are_the_last_project_when_it_is_another(
 ) -> None:
     user = datafolder.create_user("Giulio")
     assert datafolder.bench_candidates(user, "a") == []
-    user = datafolder.save_settings(user, Settings("Giulio", last_project="z"))
+    user = datafolder.save_settings(user, UserSettings("Giulio", last_project="z"))
     assert datafolder.bench_candidates(user, "a") == [datafolder.bench_path(user, "z")]
     assert datafolder.bench_candidates(user, "z") == []
 
@@ -289,22 +175,22 @@ def test_bench_candidates_skip_a_last_project_that_is_not_a_project_name(
 ) -> None:
     user = datafolder.create_user("Giulio")
     for last in ("../x", "a/b"):
-        user = datafolder.save_settings(user, Settings("Giulio", last_project=last))
+        user = datafolder.save_settings(user, UserSettings("Giulio", last_project=last))
         assert datafolder.bench_candidates(user, "a") == []
 
 
 def test_create_user_keeps_name_as_typed(datafolder: DataFolder, data: Path) -> None:
     user = datafolder.create_user("Élodie")
     assert user.folder == data / "Élodie"
-    assert read_json(user.folder / SETTINGS)["name"] == "Élodie"
-    assert user.settings == Settings(name="Élodie")
+    assert read_json(user.folder / SETTINGS_FILE)["name"] == "Élodie"
+    assert user.settings == UserSettings(name="Élodie")
 
 
 def test_create_user_makes_data_folder(tmp_path: Path) -> None:
     ws = DataFolder(tmp_path / "a" / "b")
     user = ws.create_user("Giulio")
     assert user.folder == tmp_path / "a" / "b" / "Giulio"
-    assert (user.folder / SETTINGS).is_file()
+    assert (user.folder / SETTINGS_FILE).is_file()
 
 
 def test_create_user_makes_names_valid(datafolder: DataFolder, data: Path) -> None:
@@ -312,7 +198,7 @@ def test_create_user_makes_names_valid(datafolder: DataFolder, data: Path) -> No
     user = datafolder.create_user("CON")
     assert user.folder == data / "CON_"
     assert user.settings.name == "CON"
-    assert read_json(user.folder / SETTINGS)["name"] == "CON"
+    assert read_json(user.folder / SETTINGS_FILE)["name"] == "CON"
 
 
 def test_create_user_same_name_twice(datafolder: DataFolder, data: Path) -> None:
@@ -330,46 +216,32 @@ def test_use_writes_settings_only_on_first_use(
     folder = data / "hand"
     folder.mkdir()
     user = datafolder.users()[0]
-    assert not (folder / SETTINGS).exists()
+    assert not (folder / SETTINGS_FILE).exists()
 
     stored = datafolder.use(user)
-    assert stored == User(folder, Settings(name="hand"))
-    assert read_json(folder / SETTINGS)["name"] == "hand"
+    assert stored == User(folder, UserSettings(name="hand"))
+    assert read_json(folder / SETTINGS_FILE)["name"] == "hand"
 
     # The file now exists: a later use returns what is stored and rewrites nothing.
-    write_json(folder / SETTINGS, Settings(name="Hand", theme="light").to_json())
+    write_settings(folder, UserSettings(name="Hand", theme="light"))
     stored = datafolder.use(user)
-    assert stored.settings == Settings(name="Hand", theme="light")
-    assert read_json(folder / SETTINGS)["name"] == "Hand"
+    assert stored.settings == UserSettings(name="Hand", theme="light")
+    assert read_json(folder / SETTINGS_FILE)["name"] == "Hand"
 
 
 def test_save_settings(datafolder: DataFolder) -> None:
     user = datafolder.create_user("Giulio")
-    settings = Settings(name="Giulio", language="it", last_project="a/b")
+    settings = UserSettings(name="Giulio", language="it", last_project="a/b")
     saved = datafolder.save_settings(user, settings)
     assert saved == User(user.folder, settings)
     assert datafolder.user("Giulio").settings == settings
-    assert read_json(user.folder / SETTINGS)["last_project"] == "a/b"
-
-
-def test_save_settings_never_overwrites_a_settings_it_cannot_read(
-    datafolder: DataFolder,
-) -> None:
-    user = datafolder.create_user("Giulio")
-    path = user.folder / SETTINGS
-    for content in (b'{"name": "Anna Maria", BROKEN', b"[1, 2]", b"\xff\xfe\x00"):
-        path.write_bytes(content)
-        before = path.read_bytes()
-        with pytest.raises(SettingsDamaged) as caught:
-            datafolder.save_settings(user, Settings(name="Giulio", theme="dark"))
-        assert caught.value.path == path
-        assert path.read_bytes() == before
+    assert read_json(user.folder / SETTINGS_FILE)["last_project"] == "a/b"
 
 
 def test_save_settings_still_writes_a_missing_settings(datafolder: DataFolder) -> None:
     user = datafolder.create_user("Giulio")
-    (user.folder / SETTINGS).unlink()
-    datafolder.save_settings(user, Settings(name="Giulio", theme="dark"))
+    (user.folder / SETTINGS_FILE).unlink()
+    datafolder.save_settings(user, UserSettings(name="Giulio", theme="dark"))
     assert datafolder.user("Giulio").settings.theme == "dark"
 
 
@@ -479,7 +351,7 @@ def test_runs_skips_a_broken_record_with_one_warning(
     (worse / RUN_FILE).write_text("[]", encoding="utf-8")
     nostart = user.folder / "nostart"
     nostart.mkdir()
-    write_json(nostart / RUN_FILE, {"format": RECORD_FORMAT, "run": "x"})
+    Store(nostart / RUN_FILE, None).write({"format": RECORD_FORMAT, "run": "x"})
 
     runs = datafolder.runs(user.folder)
 
@@ -649,7 +521,7 @@ def test_stats_counts_a_broken_record_and_warns_as_runs_does(
     (bad / RUN_FILE).write_text('{"run": ', encoding="utf-8")
     nostart = base / "nostart"
     nostart.mkdir()
-    write_json(nostart / RUN_FILE, {"format": RECORD_FORMAT, "run": "x"})
+    Store(nostart / RUN_FILE, None).write({"format": RECORD_FORMAT, "run": "x"})
     # A folder holding a run.json is a run, readable or not: it counts, with no start.
     assert datafolder.stats(base) == RunStats(3, "2026-11-28T13:02:13.512+00:00")
     assert len(_warnings(caplog)) == 2
@@ -838,20 +710,6 @@ def test_an_old_record_has_no_folder_name_parameters_and_may_have_no_duration(
     assert by["back"].duration == 0.0  # a clock that went back is not a negative time
 
 
-def test_settings_other_language_round_trips_and_falls_back_alone(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    assert Settings(name="a").other_language is None
-    assert "other_language" not in Settings(name="a").to_json()
-    kept = Settings(name="a", language="en", other_language="de")
-    assert kept.to_json()["other_language"] == "de"
-    assert Settings.from_json(kept.to_json(), name="x") == kept
-    data = {"name": "a", "language": "fr", "other_language": 3}
-    settings = Settings.from_json(data, name="a")
-    assert settings == Settings(name="a", language="fr")
-    assert "other_language" in caplog.records[-1].getMessage()
-
-
 def test_a_run_summary_names_the_experiment_entry_of_its_record(
     datafolder: DataFolder,
 ) -> None:
@@ -868,3 +726,13 @@ def test_a_run_summary_names_the_experiment_entry_of_its_record(
     by_folder = {s.folder.name: s for s in datafolder.runs(user.folder)}
     assert by_folder["a"].entry == "tc:tc:curve"
     assert by_folder["b"].entry == ""
+
+
+def test_save_settings_does_not_bring_back_a_removed_user(
+    datafolder: DataFolder,
+) -> None:
+    user = datafolder.create_user("Giulio")
+    shutil.rmtree(user.folder)
+    with pytest.raises(OSError):
+        datafolder.save_settings(user, UserSettings(name="Giulio", theme="dark"))
+    assert not user.folder.exists()

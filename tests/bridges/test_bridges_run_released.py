@@ -119,7 +119,7 @@ def test_the_app_closing_leaves_the_run_bridge_inert(
         compare=None,
         notifier=None,
         shell=run_set.shell,
-        settings=SimpleNamespace(report=None),
+        settings=SimpleNamespace(report=None, release=lambda: None),
         language=SimpleNamespace(engine=None),
     )
     _release_bridges(bridges)

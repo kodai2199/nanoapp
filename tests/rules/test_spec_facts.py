@@ -43,6 +43,7 @@ from nanoapp_core import (
     samples,
     settings,
     sources,
+    store,
     table,
     updates,
 )
@@ -283,10 +284,9 @@ FACTS: dict[str, Callable[[], Found]] = {
     "exports-dir": lambda: _fact(
         record.EXPORTS_DIR + "/", "nanoapp_core/record.py EXPORTS_DIR"
     ),
-    "settings-file": lambda: [
-        (datafolder.SETTINGS, "nanoapp_core/datafolder.py SETTINGS"),
-        (settings.SETTINGS_FILE, "nanoapp_core/settings.py SETTINGS_FILE"),
-    ],
+    "settings-file": lambda: _fact(
+        settings.SETTINGS_FILE, "nanoapp_core/settings.py SETTINGS_FILE"
+    ),
     "instruments-file": lambda: _fact(
         settings.INSTRUMENTS_FILE, "nanoapp_core/settings.py INSTRUMENTS_FILE"
     ),
@@ -299,10 +299,9 @@ FACTS: dict[str, Callable[[], Found]] = {
     "samples-file": lambda: _fact(
         samples.SAMPLES_FILE, "nanoapp_core/samples.py SAMPLES_FILE"
     ),
-    "damaged-suffix": lambda: [
-        (settings.DAMAGED_SUFFIX, "nanoapp_core/settings.py DAMAGED_SUFFIX"),
-        (bench.DAMAGED_SUFFIX, "nanoapp_core/bench.py DAMAGED_SUFFIX"),
-    ],
+    "damaged-suffix": lambda: _fact(
+        store.DAMAGED_SUFFIX, "nanoapp_core/store.py DAMAGED_SUFFIX"
+    ),
     "winget-id": lambda: [
         (package_manifests.PACKAGE_ID, "scripts/package_manifests.py PACKAGE_ID"),
         (updates.WINGET_ID, "nanoapp_core/updates.py WINGET_ID"),

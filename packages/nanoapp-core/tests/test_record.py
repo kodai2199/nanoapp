@@ -12,7 +12,6 @@ import sys
 import threading
 import time
 
-import nanoapp_core.jsonio as jsonio_module
 import nanoapp_core.record as record_module
 import pytest
 from nanoapp_core.record import (
@@ -27,7 +26,7 @@ from nanoapp_core.record import (
     read_journal,
     read_log,
 )
-from nanoapp_core.jsonio import read_json, write_json
+from nanoapp_core.store import read_json
 
 BASE = {"run": "r1", "name": "S12", "columns": [{"name": "vg", "unit": "V"}]}
 
@@ -60,85 +59,6 @@ def test_now_iso_is_utc_with_milliseconds():
 
 def test_local_offset_looks_like_an_offset():
     assert re.fullmatch(r"[+-]\d\d:\d\d", local_offset())
-
-
-def test_write_json_round_trip_and_format(tmp_path):
-    path = tmp_path / "x.json"
-    write_json(path, {"name": "Zoë", "n": [1, 2]})
-    text = path.read_text(encoding="utf-8")
-    assert "Zoë" in text
-    assert text.startswith('{\n  "name"')
-    assert read_json(path) == {"name": "Zoë", "n": [1, 2]}
-
-
-def test_write_json_leaves_no_temp_file(tmp_path):
-    path = tmp_path / "x.json"
-    write_json(path, {"a": 1})
-    write_json(path, {"a": 2})
-    assert [p.name for p in tmp_path.iterdir()] == ["x.json"]
-    assert read_json(path) == {"a": 2}
-
-
-def test_write_json_failure_leaves_the_old_file(tmp_path):
-    path = tmp_path / "x.json"
-    write_json(path, {"a": 1})
-    with pytest.raises(TypeError):
-        write_json(path, {"a": object()})
-    assert read_json(path) == {"a": 1}
-    assert [p.name for p in tmp_path.iterdir()] == ["x.json"]
-
-
-class _Only:
-    """A stand-in for a module (``os``, ``time``) in ``record`` alone: ``changes`` apply on the calling thread only.
-
-    Patching the real module's attributes would reach every thread of the process, the test runner's own among them
-    (a ``time.sleep`` that returns at once makes any polling loop of theirs spin).
-    """
-
-    def __init__(self, real, **changes) -> None:
-        self._real, self._changes, self._owner = real, changes, threading.get_ident()
-
-    def __getattr__(self, name):
-        if name in self._changes and threading.get_ident() == self._owner:
-            return self._changes[name]
-        return getattr(self._real, name)
-
-
-def _flaky_replace(monkeypatch, failures):
-    """Make ``os.replace`` raise PermissionError ``failures`` times, then work; return the call log."""
-    real, calls, pauses = os.replace, [], []
-
-    def replace(src, dst):
-        calls.append(dst)
-        if len(calls) <= failures:
-            raise PermissionError(13, "in use")
-        real(src, dst)
-
-    monkeypatch.setattr(jsonio_module, "os", _Only(os, replace=replace))
-    monkeypatch.setattr(jsonio_module, "time", _Only(time, sleep=pauses.append))
-    return calls, pauses
-
-
-def test_write_json_tries_again_when_the_file_is_in_use(tmp_path, monkeypatch):
-    path = tmp_path / "x.json"
-    calls, pauses = _flaky_replace(monkeypatch, 2)
-    write_json(path, {"a": 1})
-    assert read_json(path) == {"a": 1}
-    assert len(calls) == 3
-    assert pauses == [0.05, 0.05]
-    assert [p.name for p in tmp_path.iterdir()] == ["x.json"]
-
-
-def test_write_json_gives_up_after_five_retries(tmp_path, monkeypatch):
-    path = tmp_path / "x.json"
-    write_json(path, {"a": 0})
-    calls, pauses = _flaky_replace(monkeypatch, 99)
-    with pytest.raises(PermissionError):
-        write_json(path, {"a": 1})
-    assert len(calls) == 6
-    assert pauses == [0.05] * 5
-    assert read_json(path) == {"a": 0}
-    assert [p.name for p in tmp_path.iterdir()] == ["x.json"]
 
 
 def test_writer_writes_run_json_at_once(tmp_path):

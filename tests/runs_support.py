@@ -18,7 +18,7 @@ from typing import Any
 import pytest
 from nanoapp_core import table
 from nanoapp_core.record import RECORD_FORMAT, RecordWriter
-from nanoapp_core.jsonio import write_json
+from nanoapp_core.store import Store
 from nanoapp.bridges.runs import Runs
 
 from tests.bridges_support import Set, make_project, until
@@ -177,9 +177,8 @@ def record_of(
 def quick_run(folder: Path, **fields: Any) -> Path:
     """Only `run.json`: what the list reads."""
     folder.mkdir(parents=True, exist_ok=True)
-    write_json(
-        folder / "run.json",
-        {"format": RECORD_FORMAT, "points": 0, **record_of(**fields)},
+    Store(folder / "run.json", None).write(
+        {"format": RECORD_FORMAT, "points": 0, **record_of(**fields)}
     )
     return folder
 

@@ -12,8 +12,9 @@ from typing import Any
 import pytest
 from PySide6.QtCore import QUrl
 from nanoapp_core import updates as core_updates
-from nanoapp_core.settings import SETTINGS_FILE, load_settings
+from nanoapp_core.settings import SETTINGS_FILE, AppSettings, read_settings
 
+from nanoapp.bridges import settings as settings_module
 from nanoapp.bridges import updates as updates_module
 from nanoapp.bridges.updates import Updates
 from tests.bridges_support import until
@@ -192,14 +193,14 @@ def test_the_switch_is_kept_in_the_settings_and_switching_on_asks_at_once(
     data = json.loads((kit.settings / SETTINGS_FILE).read_text())
     assert (
         data["update_check"] is False
-        and load_settings(kit.settings).update_check is False
+        and read_settings(AppSettings, kit.settings)[0].update_check is False
     )
     b.setEnabled(False)  # nothing changed: nothing said
     assert kit.net.threads == []
     b.setEnabled(True)
     kit.settle()
     assert changed == [False, True] and b.available["version"] == "0.8.0"
-    assert load_settings(kit.settings).update_check is True
+    assert read_settings(AppSettings, kit.settings)[0].update_check is True
 
 
 def test_switching_off_hides_what_was_found(kit: Kit) -> None:
@@ -216,7 +217,7 @@ def test_a_switch_that_cannot_be_saved_changes_nothing_and_says_why(
     def refuse(*_: Any) -> None:
         raise PermissionError(13, "Permission denied")
 
-    monkeypatch.setattr(updates_module, "save_settings", refuse)
+    monkeypatch.setattr(settings_module, "write_settings", refuse)
     kit.bridge.setEnabled(False)
     assert kit.bridge.enabled is True
     assert kit.seen == [("not-writable", "Permission denied")]

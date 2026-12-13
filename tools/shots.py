@@ -496,7 +496,7 @@ def _build_sample(
     from dataclasses import replace
 
     from nanoapp_core.datafolder import DataFolder
-    from nanoapp_core.jsonio import write_json
+    from nanoapp_core.store import Store
     from nanoapp_core.record import RECORD_FORMAT
 
     data_folder = DataFolder(data)
@@ -517,9 +517,8 @@ def _build_sample(
                 started = f"2026-{month:02d}-{max(1, day - number):02d}T10:{number:02d}:00+02:00"
                 run = folder / f"run-{number + 1}"
                 run.mkdir()
-                write_json(
-                    run / "run.json",
-                    {"format": RECORD_FORMAT, "started": started, "state": "done"},
+                Store(run / "run.json", None).write(
+                    {"format": RECORD_FORMAT, "started": started, "state": "done"}
                 )
 
 
@@ -586,11 +585,11 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
         _wait(lambda: sheet.property("opened"), "the settings sheet did not open")
         sheet.setProperty("section", step[8:])
     elif step == "refuse-folder":
-        from nanoapp_core.jsonio import write_json
+        from nanoapp_core.store import Store
         from PySide6.QtCore import QUrl
 
         refused = (work or Path()) / "file"
-        write_json(refused, {})  # a file where the data folder should be
+        Store(refused, None).write({})  # a file where the data folder should be
         sheet = window.findChild(QObject, "settingsSheet")
         if sheet is None:
             raise ShotTimeout("step 'refuse-folder': there is no settings sheet")
@@ -869,9 +868,9 @@ def _draw_steps(
 
     data = work / "data"
     if view.sample == "warning":
-        from nanoapp_core.jsonio import write_json
+        from nanoapp_core.store import Store
 
-        write_json(work / "file", {})  # a file where the data folder should be
+        Store(work / "file", None).write({})  # a file where the data folder should be
         data = work / "file" / "data"
     elif view.sample != "empty":
         _build_sample(data, scheme, language, fake_runs=bool(view.runs))
@@ -881,7 +880,7 @@ def _draw_steps(
         data_folder=data,
         last_user={"full": "Anna Rossi", "noprojects": "Chiara Neri"}.get(view.sample),
         window=(view.width, view.height),
-        language=language,
+        last_language=language,
     )
     folders = SystemFolders(work / "cfg", work / "logs", work / "docs")
     if view.run:  # the experiments are looked for in a folder that exists, as in use
@@ -895,7 +894,9 @@ def _draw_steps(
     benches: list[Any] = []
     running_bench: list[Any] = []  # the Bench bridge, once there is one
     if bench_name:
-        settings.simulated = view.simulated and bench_name != "nodriver"
+        context.settings = replace(
+            settings, simulated=view.simulated and bench_name != "nodriver"
+        )
         context.live_factory, benches = _fake_bench(bench_name)
         if bench_name == "preparing":
             # The time of the picture is fixed: the driver has been preparing for 42 seconds. The

@@ -68,8 +68,6 @@ ALLOWED = {
     "reading.py:_error_details",
     # not the record's source: the list's column names, `not_safe` and `no_limits` among them
     "datafolder.py:RunSummary",
-    # not the record's source: the sections a project may open on, the bench among them
-    "datafolder.py:LANDINGS",
 }
 
 

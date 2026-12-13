@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core.record import LOG, BenchSnapshot, RecordWriter, read_log
-from nanoapp_core.jsonio import read_json
 from nanoapp_core.problems import sentence
+from nanoapp_core.store import read_json
 from nanoapp_core.runstate import RunState
 from nanoapp_core.table import append_log, open_run
 

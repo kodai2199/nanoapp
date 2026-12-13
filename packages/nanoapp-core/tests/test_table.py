@@ -18,7 +18,7 @@ from nanoapp_core.record import (
     RecordWriter,
     read_log,
 )
-from nanoapp_core.jsonio import read_json, write_json
+from nanoapp_core.store import Store, read_json
 from nanoapp_core.table import (
     POINTS,
     RecordFormatError,
@@ -389,7 +389,7 @@ def test_a_moved_folder_opens(tmp_path):
 
 def test_another_format_is_refused(tmp_path):
     record = make_run(tmp_path, [{"vg": 1.0}], end={"state": "done"})
-    write_json(tmp_path / RUN_FILE, {**record, "format": 99})
+    Store(tmp_path / RUN_FILE, None).write({**record, "format": 99})
     with pytest.raises(RecordFormatError) as error:
         open_run(tmp_path)
     assert str(error.value) == (

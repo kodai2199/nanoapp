@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 from nanoapp_core import compare as core_compare
 from nanoapp_core.record import RUN_FILE
-from nanoapp_core.jsonio import read_json, write_json
+from nanoapp_core.store import Store, read_json
 from nanoapp_core.table import StoredRun
 
 from nanoapp.bridges import compare as compare_bridge
@@ -40,7 +40,7 @@ def analysis(rig: Rig, folder: str, parts: dict | None, stored: str) -> Path:
     record["made_by"] = {**record["made_by"], "kind": "analysis", "name": DECLARED}
     if parts is not None:
         record["name_parts"] = parts
-    write_json(path / RUN_FILE, record)
+    Store(path / RUN_FILE, None).write(record)
     return path
 
 
@@ -149,7 +149,7 @@ def test_an_analysis_result_lists_under_the_run_it_read_in_the_language(
             {"run": record["run"], "name": "S1", "folder": "source", "columns": {}}
         ]
     }
-    write_json(result / RUN_FILE, stored)
+    Store(result / RUN_FILE, None).write(stored)
     project.reload()
     set_language(bridges, "it")
     assert project.open(source) == []
@@ -204,7 +204,7 @@ def test_the_finder_words_the_run_and_finds_it_by_either_name(bridges: Set) -> N
         "started": "2026-05-01T10:00:00+02:00",
         "state": "done",
     }
-    write_json(path / RUN_FILE, record)
+    Store(path / RUN_FILE, None).write(record)
     set_language(bridges, "it")
     bridges.finder.refresh()
     found = [r for r in bridges.finder.find("soglia") if r["kind"] == "run"]

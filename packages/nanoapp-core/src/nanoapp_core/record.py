@@ -13,10 +13,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import IO
 
-from nanoapp_core.jsonio import read_json, write_json
+from nanoapp_core.store import Store, read_json
 
 RECORD_FORMAT = 4
-SETTINGS_FORMAT = 1  # settings.json files, which are not records
 RUN_FILE = "run.json"
 JOURNAL = "points.jsonl"
 LOG = "log.jsonl"
@@ -406,7 +405,7 @@ class RecordWriter:
         }
         path = self._folder / RUN_FILE
         try:
-            write_json(path, self._record)
+            Store(path, None).write(self._record)
             path = self._folder / JOURNAL
             self._journal = _Out(path, clock())
             self._outs.append(self._journal)
@@ -497,7 +496,7 @@ class RecordWriter:
     def _rewrite(self) -> None:
         path = self._folder / RUN_FILE
         try:
-            write_json(path, self._record)
+            Store(path, None).write(self._record)
         except OSError as error:
             raise self._fail(path, error) from error
 

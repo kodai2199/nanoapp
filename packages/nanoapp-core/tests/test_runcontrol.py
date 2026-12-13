@@ -14,7 +14,7 @@ import pytest
 
 from nanoapp_core import record, runcontrol
 from nanoapp_core import runner as runner_module
-from nanoapp_core.jsonio import read_json
+from nanoapp_core.store import read_json
 from nanoapp_core.errors import Refused, RunRefused, StoppedBeforeStart
 from nanoapp_core.runcontrol import Request
 from nanoapp_core.runstate import RunState

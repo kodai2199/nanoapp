@@ -5,10 +5,12 @@ Off-screen, real window; folders only under `tmp_path`."""
 from __future__ import annotations
 
 import shutil
+from dataclasses import replace
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from nanoapp_core.datafolder import DataFolder
 from PySide6.QtCore import QRectF
 from tests.conftest import ShownApp
 from tests.harness.items import walk
@@ -43,7 +45,10 @@ def start(
 ) -> ShownApp:
     populate(tmp_path / "data")
     ctx = context(tmp_path, tmp_path / "data", "Alice")
-    ctx.settings.other_language = other
+    if other is not None:  # the user's own, kept in their settings
+        data = DataFolder(tmp_path / "data")
+        alice = data.user("Alice")
+        data.save_settings(alice, replace(alice.settings, other_language=other))
     return start_app(context=ctx, i18n=i18n(tmp_path, codes))
 
 

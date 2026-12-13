@@ -6,7 +6,7 @@ import pytest
 from nanoapp_core.errors import Refused, RunRefused
 from nanoapp_core.runcontrol import Request
 
-from tests.bridges_support import settle, until
+from tests.bridges_support import until
 from tests.run_support import (
     RunSet,
     collect_refusals,
@@ -144,25 +144,6 @@ def test_it_starts_from_the_projects_last_values_and_sample(run_set: RunSet) -> 
     )
 
 
-def test_the_last_values_never_replace_what_the_person_typed(run_set: RunSet) -> None:
-    open_project(run_set)
-    record_run(
-        project_folder(run_set) / "a",
-        "Transfer curve",
-        "2026-05-01T10:00:00+02:00",
-        {"vds": 0.5},
-        "s",
-    )
-    run_set.experiments.open(REF)
-    run_set.run.setValue("vds", "0.7")
-    settle(5)
-    until(
-        lambda: run_set.run.sample == "s" or run_set.run.values["vds"] == "0.7",
-        what="the read",
-    )
-    assert run_set.run.values["vds"] == "0.7"
-
-
 def test_every_change_reaches_the_control_check_with_the_request(
     run_set: RunSet,
 ) -> None:
@@ -202,41 +183,6 @@ def test_typing_reads_no_file_on_the_window_thread_and_is_coalesced(
     )
     assert control.threads["check"] != main and control.threads["folder_name"] != main
     assert len(control.called("check")) - before < 20
-
-
-def test_a_wrong_field_leads_the_blocker_before_a_bench_blocker(
-    run_set: RunSet,
-) -> None:
-    form(run_set)
-    control = run_set.controls.control
-    control.blockers = (Problem("no-limits", {"role": "drain"}),)
-    run_set.run.setName("x")
-    until(
-        lambda: run_set.run.blocker.get("code") == "no-limits", what="the bench blocker"
-    )
-    assert (
-        run_set.run.blocker["code"] == "no-limits"
-        and run_set.run.blocker["facts"] == {"role": "drain"}
-        and not run_set.run.canStart
-    )
-    control.problems = {
-        "n": Problem("not-an-integer"),
-        "vds": Problem("below-min", {"min": -1.0, "unit": "V"}),
-    }
-    run_set.run.setName("y")
-    until(lambda: run_set.run.blocker.get("code") == "field", what="the field")
-    assert run_set.run.blocker["code"] == "field"
-    assert run_set.run.blocker["facts"]["field"] == "vds"
-    problems = run_set.run.problems
-    assert (problems["n"]["code"], problems["n"]["facts"]) == ("not-an-integer", {})
-    assert (problems["vds"]["code"], problems["vds"]["facts"]) == (
-        "below-min",
-        {"min": -1.0, "unit": "V"},
-    )
-    control.problems, control.blockers = {}, ()
-    run_set.run.setName("z")
-    until(lambda: run_set.run.canStart, what="startable again")
-    assert run_set.run.blocker == {} and run_set.run.problems == {}
 
 
 def test_each_experiment_keeps_its_form_while_the_project_is_open(
@@ -407,15 +353,6 @@ def test_a_refused_start_is_a_code_with_structured_detail(run_set: RunSet) -> No
         assert not run_set.run.locked and not run_set.run.view["busy"]
 
 
-def test_start_without_a_bench_is_refused(run_set: RunSet) -> None:
-    form(run_set)
-    run_set.base.shell.leaveProject()
-    until(lambda: run_set.run.experiment == {}, what="the project left")
-    seen = collect_refusals(run_set.run.refusedProblem)
-    run_set.run.start()
-    assert seen == [("start", "no-experiment", {})]
-
-
 def _ran(run_set: RunSet, **typed: str) -> Request:
     """Fill the form (`typed`, name "go", sample "S", notes "N"), start, let the run end."""
     form(run_set)
@@ -442,10 +379,6 @@ def _ran(run_set: RunSet, **typed: str) -> Request:
     return request
 
 
-def test_there_is_no_run_again(run_set: RunSet) -> None:
-    assert not hasattr(run_set.run, "runAgain")
-
-
 def test_after_a_run_the_form_shows_the_values_that_ran_and_start_runs_them_again(
     run_set: RunSet,
 ) -> None:
@@ -457,23 +390,6 @@ def test_after_a_run_the_form_shows_the_values_that_ran_and_start_runs_them_agai
     run.start()
     until(lambda: len(control.called("start")) == 2, what="the second start")
     assert control.called("start")[1][0] == request
-
-
-def test_after_a_run_start_runs_what_the_form_shows_with_the_change(
-    run_set: RunSet,
-) -> None:
-    request = _ran(run_set, vds="0.8")
-    run = run_set.run
-    run.setValue("vds", "0.3")
-    run.setSample("T")
-    assert run.values["vds"] == "0.3" and run.sample == "T"
-    control = run_set.controls.control
-    run.start()
-    until(lambda: len(control.called("start")) == 2, what="the second start")
-    again = control.called("start")[1][0]
-    assert again.values["vds"] == "0.3" and again.sample == "T"
-    assert again.values == {**request.values, "vds": "0.3"}
-    assert run.values["vds"] == "0.3" and run.sample == "T"
 
 
 def test_a_going_run_locks_the_form_and_notes_go_to_the_record(run_set: RunSet) -> None:

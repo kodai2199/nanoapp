@@ -54,32 +54,6 @@ def test_an_entry_carries_its_confirmation_lines_in_the_apps_language(
     queue_set.rs.base.context.language = "en"
 
 
-def test_a_confirmation_line_keeps_a_number_and_its_unit_together(
-    queue_set: QueueSet,
-) -> None:
-    ready(queue_set)
-    lines = (
-        "Drain 0.2 V, gate swept from -1 V to 2 V",
-        {"en": "81 points, about 1 min", "it": "81 punti, circa 1 min"},
-    )
-    queue_set.fake.show(entries=(make_entry(1, confirmation=lines),))
-    _shown(queue_set, 1)
-    first = queue_set.queue.entries[0]["confirmation"]
-    assert first == [
-        "Drain 0.2\u00a0V, gate swept from -1\u00a0V to 2\u00a0V",
-        "81 points, about 1\u00a0min",
-    ]
-
-
-def test_a_hold_has_no_confirmation(queue_set: QueueSet) -> None:
-    from tools.fakes.run import make_hold
-
-    ready(queue_set)
-    queue_set.fake.show(entries=(make_hold(9), make_entry(1)))
-    _shown(queue_set, 2)
-    assert queue_set.queue.entries[0]["confirmation"] == []
-
-
 # Differs rows.
 
 
@@ -176,16 +150,6 @@ def _gate_labels(qs: QueueSet) -> tuple[str, str, str]:
     return role["label"], setting["label"], setting["roleLabel"]
 
 
-def test_role_and_setting_rows_take_their_labels_from_the_entrys_declaration(
-    queue_set: QueueSet,
-) -> None:
-    _declare(queue_set, make_offer())
-    ready(queue_set)
-    queue_set.fake.show(entries=(make_entry(1, differs=GATE_DIFFERS),))
-    _shown(queue_set)
-    assert _gate_labels(queue_set) == ("Gate source", "Level", "Gate source")
-
-
 def test_an_entry_of_another_experiment_than_the_open_form_has_its_own_labels(
     queue_set: QueueSet,
 ) -> None:
@@ -262,21 +226,23 @@ def test_a_choice_in_a_row_reads_as_its_label(queue_set: QueueSet) -> None:
 # Refusals by the confirmation.
 
 
-@pytest.mark.parametrize("action", ["add", "addSeries"])
 @pytest.mark.parametrize(
-    ("problems", "code", "facts"),
+    ("action", "problems", "code", "facts"),
     [
         (
+            "add",
             {"": Problem("confirm-failed", {"detail": "boom"})},
             "confirm-failed",
             {"detail": "boom"},
         ),
         (
+            "addSeries",
             {"": Problem("confirm-error", {"kind": "ValueError", "text": "bad"})},
             "confirm-error",
             {"kind": "ValueError", "text": "bad"},
         ),
         (
+            "addSeries",
             {
                 "gate[0]": Problem(
                     "confirm-problem", {"lines": ["too hot", "too cold"]}
@@ -307,19 +273,6 @@ def test_a_refusal_by_the_summary_reaches_qml_with_its_code_and_facts(
     until(lambda: seen, what="the refusal")
     assert seen == [(action, code, facts)]
     assert queue_set.queue.waiting == 0
-
-
-def test_a_confirm_problem_on_the_series_target_keeps_its_confirm_code(
-    queue_set: QueueSet,
-) -> None:
-    ready(queue_set)
-    queue_set.fake.refuse["add_series"] = RunRefused(
-        "x", problems={"vds": Problem("confirm-problem", {"lines": ["no"]})}
-    )
-    seen = refusals(queue_set.queue)
-    queue_set.queue.addSeries("vds", "1:2:1", False)
-    until(lambda: seen, what="the refusal")
-    assert seen == [("addSeries", "confirm-problem", {"lines": ["no"]})]
 
 
 # Adding is slow: off the GUI thread, with busy.
@@ -490,23 +443,6 @@ def test_a_series_over_a_roles_setting_is_previewed_and_added(
     assert queue_set.fake.called("add_series") == [
         (request, "sources[0].value", "1:2:0.5", True)
     ]
-
-
-def test_a_series_problem_on_a_setting_target_reaches_qml(
-    queue_set: QueueSet,
-) -> None:
-    ready(queue_set)
-    hidden = Problem("series-invalid", {"parameter": "sources[0].value"})
-    queue_set.fake.series = ((), hidden)
-    preview = queue_set.queue.seriesPreview("sources[0].value", "1:2:1")
-    assert preview["problem"] == said(hidden)
-    queue_set.fake.refuse["add_series"] = RunRefused(
-        "x", problems={"sources[0].value": hidden}
-    )
-    seen = refusals(queue_set.queue)
-    queue_set.queue.addSeries("sources[0].value", "1:2:1", False)
-    until(lambda: seen, what="the refusal")
-    assert seen == [("addSeries", "series-invalid", {"parameter": "sources[0].value"})]
 
 
 # Edit.

@@ -9,6 +9,7 @@ from dataclasses import replace
 from typing import Any
 
 from nanoapp_core.live.views import NotSafe, ZeroView
+from nanoapp_sdk.problem import Problem
 from PySide6.QtCore import QCoreApplication, QEvent, Qt
 
 from tools.fakes import bench as fake
@@ -348,7 +349,10 @@ def test_a1_a_driver_that_cannot_be_chosen_leaves_the_model_box_on_the_sheet(
     from tests.harness.bench import open_add
 
     base = fake.add_view()
-    broken = replace(base.drivers[1], problem="NI-VISA is missing")
+    broken = replace(
+        base.drivers[1],
+        problem=Problem("environment", {"plugin": "visa-raw", "cause": "uv-missing"}),
+    )
     screen = ready(bench_screen, replace(base, drivers=(base.drivers[0], broken)))
     open_add(screen)
     box = screen.handle("popups.addSheet.driverChoice")

@@ -20,6 +20,7 @@ from nanoapp.bridges.bench.readiness import (
     _not_safe,
     _steps,
     _todo,
+    _told,
     _waiting,
 )
 from nanoapp.bridges.bench.words import _needs, _seconds_left, short_number
@@ -60,7 +61,7 @@ def _empty() -> dict[str, Any]:
 
 def _field_error(problem: Problem | None) -> dict[str, Any]:
     """The problem a limit or value field shows under it; none: an empty map."""
-    return said(problem) if problem is not None else {}
+    return _told(problem, None) if problem is not None else {}
 
 
 def _file_error(limit: Any) -> Problem | None:

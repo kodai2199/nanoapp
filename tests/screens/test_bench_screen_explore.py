@@ -425,13 +425,17 @@ def test_the_banner_goes_when_the_thing_it_waits_for_is_over(
 def test_the_banner_goes_when_the_instrument_it_names_is_connected(
     bench_screen: Make,
 ) -> None:
-    down = bench_fake.instrument(state="not reachable",
+    down = bench_fake.instrument(
+        state="not reachable",
         reason=Problem("error", {"detail": "no answer"}),
-        channels=(),)
+        channels=(),
+    )
     screen = ready(
         bench_screen, bench_fake.view(instruments=(down,), ready=False, next="connect")
     )
-    screen.live.refuse["bind"] = Refused(Problem("not-connected", {"role": "smu1"}))
+    screen.live.refuse["bind"] = Refused(
+        Problem("not-connected", {"instrument": "smu1"})
+    )
     screen.bench.bind("gate", "smu1:a")
     until(lambda: banner(screen), what="the banner")
     screen.show(bench_fake.view())
@@ -701,8 +705,8 @@ def test_turning_simulated_instruments_off_closes_an_instrument_dialog_first(
 @pytest.mark.parametrize(
     ("reason", "words"),
     [
-        ("close-still-running", "The bench was still closing"),
-        ("close-failed", "The bench did not close cleanly: check the instruments"),
+        ("close-still-running", "The bench was still closing. Check the instruments."),
+        ("close-failed", "The bench did not close cleanly: check the instruments."),
     ],
 )
 def test_a_zero_that_could_not_end_says_which_close_reason_in_words(

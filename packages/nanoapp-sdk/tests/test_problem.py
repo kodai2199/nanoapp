@@ -51,7 +51,10 @@ def test_the_facts_may_hold_lists_and_maps_and_are_frozen_all_the_way_down():
     assert json.loads(json.dumps(dict(problem.facts)))["found"] == ["a", "b"]
     assert problem.to_json() == {
         "code": "no-plugin",
-        "facts": {"found": ["a", "b"], "cause": {"code": "x", "facts": {"names": ["c"]}}},
+        "facts": {
+            "found": ["a", "b"],
+            "cause": {"code": "x", "facts": {"names": ["c"]}},
+        },
     }
     assert Problem.from_json(json.loads(json.dumps(problem.to_json()))) == problem
     assert hash(problem) == hash(Problem("no-plugin"))

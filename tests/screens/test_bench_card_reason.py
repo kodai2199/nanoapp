@@ -19,9 +19,7 @@ from tests.bridges.test_bridges_plugin_problem_texts import failed_build, langua
 
 pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
-LOCK = (
-    "The plugin’s lock file is out of date. Ask its author for a new one, or run “uv lock” in its folder, then prepare it again."
-)
+LOCK = "The plugin’s lock file is out of date. Ask its author for a new one, or run “uv lock” in its folder, then prepare it again."
 LOCK_IT = "Il file di blocco del plugin non è aggiornato. Chiederne uno nuovo al suo autore, oppure eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo."
 NO_LOCK = "The plugin has no lock file. Ask its author for one, or run “uv lock” in its folder, then prepare it again."
 NO_LOCK_IT = "Il plugin non ha un file di blocco. Chiederlo al suo autore, oppure eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo."

@@ -87,7 +87,9 @@ def said(problem: Problem, **shown: Any) -> dict[str, Any]:
         "code": problem.code,
         "facts": {
             name: value.to_json() if isinstance(value, Problem) else value
-            for name, value in problem.to_json()["facts"].items()  # plain maps and lists
+            for name, value in problem.to_json()[
+                "facts"
+            ].items()  # plain maps and lists
         },
         "words": words(spoken),
         "short": short(spoken),

@@ -119,7 +119,9 @@ def test_a_problem_inside_a_fact_is_said_in_the_language_asked() -> None:
     assert words(problem)["en"] == (
         "The plugin “p” cannot be used: Its manifest cannot be read: bad"
     )
-    assert words(problem)["it"].startswith("Il plugin “p” non si può usare: Il manifesto")
+    assert words(problem)["it"].startswith(
+        "Il plugin “p” non si può usare: Il manifesto"
+    )
 
 
 def test_the_authors_words_are_said_in_the_language_asked() -> None:

@@ -11,6 +11,7 @@ from tools.fakes import bench as bench_fake
 from tests.harness.bench import BenchScreen, Make
 from tests.bridges_support import until
 from tests.harness.items import walk
+from nanoapp_core.problems import sentence
 from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
@@ -173,8 +174,10 @@ def test_a_worker_that_ended_is_worded_in_the_language_on_the_leaving_sheet(
     screen.live.zero_not_safe = (NotSafe("drain", "smu1:b", why),)
     stuck(screen, gate)
     entry = screen.bench.notSafe[0]
-    assert entry["problem"]["code"] == "died-waiting"
-    assert entry["problem"]["words"]["en"] == sentence(why)
+    assert entry["problem"]["code"] == "not-brought-to-zero"
+    assert entry["problem"]["facts"]["reason"]["code"] == "died-waiting"
+    wrapped = Problem("not-brought-to-zero", {"role": "drain", "reason": why.to_json()})
+    assert entry["problem"]["words"]["en"] == sentence(wrapped)
     assert rows(screen) == [
         "drain could not be brought to zero: The plugin’s process (smu1) ended while it was asked “set” (exit code 3)."
     ]

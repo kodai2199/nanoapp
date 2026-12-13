@@ -107,7 +107,9 @@ class _Said(string.Formatter):
         if format_spec == "short":
             return _short_number(value)
         if format_spec == "lines":
-            return " / ".join(line for line in (str(one).strip() for one in value) if line)
+            return " / ".join(
+                line for line in (str(one).strip() for one in value) if line
+            )
         if format_spec == "tool":
             return _tool_lines(str(value))
         return super().format_field(value, format_spec)

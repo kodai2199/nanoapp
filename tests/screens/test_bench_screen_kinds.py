@@ -216,7 +216,10 @@ def test_the_refusals_of_a_list_are_worded(bench_screen: Make) -> None:
             "addChannel",
             Problem("not-saved", {"detail": "disk full"}),
         ): "Nothing was changed: the file could not be written (disk full).",
-        ("addChannel", Problem("taken", {"role": "lockin"})): "That channel is used by Lock-in.",
+        (
+            "addChannel",
+            Problem("taken", {"role": "lockin"}),
+        ): "That channel is used by Lock-in.",
     }
     for (action, problem), sentence in said.items():
         screen.bench._refuse(action, problem)

@@ -17,7 +17,6 @@ import pyarrow.feather as feather
 import pytest
 from nanoapp_core import export as export_module
 from nanoapp_core.export import (
-    EXPORTERS,
     export,
     export_run_list,
     free_path,

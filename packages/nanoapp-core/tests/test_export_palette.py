@@ -33,7 +33,6 @@ def test_a_family_takes_the_palette_not_a_ramp_and_its_others_are_the_grey() -> 
     assert set(colours[24:]) == {palette.OTHERS[False]}
 
 
-
 def test_the_map_colour_map_has_the_screens_stops_for_every_scale() -> None:
     for scale, stops in palette.STOPS.items():
         cmap = export_module._cmap(scale)
@@ -42,4 +41,3 @@ def test_the_map_colour_map_has_the_screens_stops_for_every_scale() -> None:
             got = matplotlib.colors.to_rgb(cmap(at))
             want = matplotlib.colors.to_rgb(stop)
             assert all(abs(a - b) < 0.01 for a, b in zip(got, want)), (scale, i)
-

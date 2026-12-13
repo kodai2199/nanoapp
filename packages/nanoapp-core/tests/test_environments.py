@@ -90,7 +90,6 @@ def test_each_plugin_gets_its_own_environment(tmp_path):
     assert version_in(py_two) == "2.0.0"
 
 
-
 @needs_uv
 def test_changing_a_file_makes_the_environment_stale(tmp_path):
     folder = make_plugin(tmp_path, "plug", make_thing(tmp_path, "thing", "1.0.0"))
@@ -104,7 +103,6 @@ def test_changing_a_file_makes_the_environment_stale(tmp_path):
     with pytest.raises(EnvironmentProblem) as caught:
         ensure("plug", folder, uv="/nonexistent/uv")
     assert caught.value.cause == "uv-missing"
-
 
 
 def test_uv_missing(tmp_path):
@@ -172,7 +170,6 @@ def test_timeout_is_a_build_failure(tmp_path):
     assert "plug" in str(caught.value)
 
 
-
 def test_python_path_on_windows(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "platform", "win32")
     assert python_path(tmp_path) == tmp_path / ".venv" / "Scripts" / "python.exe"
@@ -183,7 +180,6 @@ def test_python_path_is_absolute_for_a_relative_folder(tmp_path, monkeypatch):
     path = python_path(Path("plug"))
     assert path.is_absolute()
     assert path.parent.parent.parent == (tmp_path / "plug").resolve()
-
 
 
 @needs_uv
@@ -300,7 +296,6 @@ def test_builds_share_one_build_and_the_last_to_leave_stops_it(tmp_path, monkeyp
     threads[1].join(WAIT)
     assert ended.wait(WAIT) and calls[0][1].is_set()
     assert len(calls) == 1
-
 
 
 def test_two_builds_of_one_environment_never_overlap(tmp_path, monkeypatch):

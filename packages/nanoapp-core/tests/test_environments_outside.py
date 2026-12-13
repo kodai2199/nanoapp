@@ -103,7 +103,6 @@ def test_a_plugin_outside_every_root_keeps_its_dot_venv(tmp_path: Path) -> None:
     )
 
 
-
 def test_a_plugin_under_a_root_gets_its_environment_in_envs_named_by_its_stamp(
     tmp_path: Path,
 ) -> None:
@@ -238,7 +237,6 @@ def test_a_plugin_whose_name_starts_with_another_keeps_its_environment(
     assert mine.is_dir() and theirs.is_dir() and not stale.exists()
 
 
-
 # --- uv ---------------------------------------------------------------------------------
 
 
@@ -280,7 +278,6 @@ def test_uv_at_the_root_of_a_zip_is_found_above_the_prefix(
     monkeypatch.setattr(sys, "prefix", str(tmp_path / "python"))
     monkeypatch.setenv("UV", str(tmp_path / "from-env"))
     assert find_uv() == str(uv)
-
 
 
 def _venv(folder: Path, home: str, ending: str = "\n") -> Path:
@@ -429,7 +426,6 @@ def test_a_stamp_that_cannot_be_removed_does_not_stop_the_clean_up(
     assert mine.is_dir() and not old.exists()
 
 
-
 def test_repair_home_says_false_when_the_file_cannot_be_written(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -445,4 +441,3 @@ def test_repair_home_says_false_when_the_file_cannot_be_written(
     assert repair_home(tmp_path / "env", new) is False
     assert cfg.read_text(encoding="utf-8") == before
     assert sorted(p.name for p in cfg.parent.iterdir()) == ["pyvenv.cfg"]
-

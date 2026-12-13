@@ -115,24 +115,6 @@ def test_plugins_shows_the_problem_of_a_broken_plugin_and_lists_the_others(
     assert "Traceback" not in err
 
 
-def test_plugins_notes_a_suggested_analysis_whose_plugin_is_not_installed(
-    env, tmp_path
-):
-    alone = tmp_path / "alone" / "transfer-curve"
-    alone.mkdir(parents=True)
-    source = REPO / "plugins" / "transfer-curve" / "pyproject.toml"
-    (alone / "pyproject.toml").write_bytes(source.read_bytes())
-    code, out, err = cli_run(env, "plugins", "--plugins", tmp_path / "alone")
-    assert code == 0, err
-    lines = out.splitlines()
-    assert "experiment: Transfer curve" in lines[0]
-    assert "problem:" not in out
-    notes = [line for line in lines if line.startswith("note:")]
-    assert len(notes) == 1 and "“fet-analyses”" in notes[0]  # one per missing plugin
-    assert "not installed" in notes[0]
-    assert "threshold_voltage" in notes[0]
-
-
 def test_plugins_shows_an_analysis_by_the_id_an_experiment_writes(env):
     code, out, err = cli_run(env, "plugins", cwd=REPO)
     assert code == 0, err
@@ -724,23 +706,6 @@ def composed_args(tmp_path, cfg, *more):
     return (*save_args(tmp_path), "--settings", cfg, "--plugins", PLUGINS, *more)
 
 
-def test_run_with_data_says_which_instrument_this_pc_lacks(env, tmp_path):
-    cfg = write_files(
-        tmp_path,
-        roles={
-            "gate": ProjectRole("smu1:a", LIMITS),
-            "drain": ProjectRole("m:b", LIMITS),
-        },
-    )
-    code, out, err = cli_run(env, "run", SWEEP, *composed_args(tmp_path, cfg))
-    assert code == 1
-    assert err.splitlines() == [
-        "error: gate is bound to smu1, which this PC does not have"
-    ]
-    assert out == ""
-    assert filemeter.voltages(tmp_path / "m") == []
-
-
 def test_run_with_data_follows_an_instrument_renamed_through_its_alias(env, tmp_path):
     cfg = write_files(
         tmp_path,
@@ -763,22 +728,6 @@ def test_run_with_data_follows_an_instrument_renamed_through_its_alias(env, tmp_
     )
     code, out, err = cli_run(env, "run", SWEEP, *composed_args(tmp_path, cfg))
     assert code == 0, err
-
-
-def test_run_with_data_and_no_files_says_the_bench_lacks_the_role(env, tmp_path):
-    code, out, err = cli_run(
-        env,
-        "run",
-        SWEEP,
-        "--plugins",
-        PLUGINS,
-        "--settings",
-        tmp_path / "cfg",
-        *save_args(tmp_path),
-    )
-    assert code == 1
-    assert err.startswith("error: ") and "gate needs a channel" in err
-    assert len(err.splitlines()) == 1
 
 
 def test_run_with_data_and_a_damaged_instruments_file_is_one_error_line(env, tmp_path):

@@ -122,7 +122,6 @@ def test_family_label_has_value_and_unit() -> None:
     assert export_module._family_label("bias", -10.0, units, labels) == "Vg -10 V"
 
 
-
 @pytest.mark.parametrize(
     "plot",
     [
@@ -163,7 +162,6 @@ def test_map_png_for_each_scale(tmp_path: Path, scale: str | None) -> None:
     assert near(image, cmap(0.0)) > 20_000
     if scale != "symmetric":
         assert near(image, cmap(1.0)) > 20_000
-
 
 
 def test_map_with_nothing_to_draw_warns(
@@ -228,9 +226,7 @@ def test_a_200_by_200_map_is_quick(tmp_path: Path) -> None:
     assert coloured(png(path)) > 0
 
 
-
 # M6.4 fix 3: no map without a grid on noisy axes, grid limits, unhashable families, legends
-
 
 
 def test_points_off_a_declared_grid_are_counted_in_one_warning(
@@ -398,7 +394,6 @@ def test_a_plot_whose_draw_raises_is_skipped_with_a_warning(
         paths = export(run, ["png"], tmp_path / "out")
     assert [p.name for p in paths] == ["vg-igs.png"]
     assert any("skipped" in r.getMessage() for r in caplog.records)
-
 
 
 def test_a_record_without_columns_still_exports(tmp_path: Path) -> None:

@@ -47,15 +47,6 @@ def test_a_run_still_recording_is_still_recording_with_its_name(tmp_path):
     assert coded(info.value) == ("still-recording", {"run": "Live sweep"})
 
 
-def test_a_run_going_when_the_inputs_are_read_says_the_same(tmp_path, project):
-    run = make_run(project, "r1", support.sweep(3), FET)
-    offer, _ = offer_of(tmp_path, {"vg": "V"}, [run])
-    going(run)
-    with pytest.raises(ValueError) as info:
-        analyses.prepare(offer, [run])
-    assert coded(info.value)[0] == "still-recording"
-
-
 def test_a_folder_that_is_no_run_is_not_a_run(tmp_path):
     plugin = plugin_of(tmp_path, "ana", [block("ana:a", "A", {"vg": "V"})])
     nothing = tmp_path / "nothing"

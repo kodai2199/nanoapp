@@ -375,12 +375,13 @@ def test_a_summary_keeps_the_experiments_name_as_recorded(
     user = datafolder.create_user("Giulio")
     names = {"en": "Transfer curve", "it": "Curva di trasferimento"}
     for folder, name in (("one", "Plain"), ("two", names)):
-        _make_run(
-            user.folder / folder,
-            made_by={"kind": "experiment", "plugin": "p", "name": name},
-        )
+        made_by = {"kind": "experiment", "plugin": "p", "name": name}
+        if folder == "one":
+            made_by["entry"] = "tc:tc:curve"
+        _make_run(user.folder / folder, made_by=made_by)
     found = {s.folder.name: s for s in datafolder.runs(user.folder)}
     assert found["one"].experiment == "Plain"
+    assert (found["one"].entry, found["two"].entry) == ("tc:tc:curve", "")
     assert found["two"].experiment == names
     assert found["two"].row()["experiment"] == "Transfer curve"  # a table has one text
 
@@ -606,20 +607,11 @@ def test_runs_below_false_lists_only_the_runs_directly_in_the_folder(
     ]  # the default: all below
 
 
-def test_a_summary_has_the_parameters_of_the_folder_name_and_the_duration(
-    datafolder: DataFolder,
-) -> None:
-    user = datafolder.create_user("Giulio")
-    _make_run(user.folder / "r", in_name=["vds", "n"])
-    (summary,) = datafolder.runs(user.folder)
-    assert summary.in_name == ("vds", "n")
-    assert summary.duration == 60.0
-
-
 def test_an_old_record_has_no_folder_name_parameters_and_may_have_no_duration(
     datafolder: DataFolder,
 ) -> None:
     user = datafolder.create_user("Giulio")
+    _make_run(user.folder / "new", in_name=["vds", "n"])  # one minute long
     _make_run(user.folder / "open", ended=None, state="running")
     _make_run(user.folder / "odd", ended="not a time")
     _make_run(
@@ -628,27 +620,10 @@ def test_an_old_record_has_no_folder_name_parameters_and_may_have_no_duration(
         ended="2026-11-28T13:00:00+00:00",
     )
     by = {r.folder.name: r for r in datafolder.runs(user.folder)}
+    assert by["new"].in_name == ("vds", "n") and by["new"].duration == 60.0
     assert by["open"].in_name == () and by["open"].duration is None
     assert by["odd"].duration is None
     assert by["back"].duration == 0.0  # a clock that went back is not a negative time
-
-
-def test_a_run_summary_names_the_experiment_entry_of_its_record(
-    datafolder: DataFolder,
-) -> None:
-    user = datafolder.create_user("Giulio")
-    _make_run(
-        user.folder / "a",
-        made_by={
-            "kind": "experiment",
-            "entry": "tc:tc:curve",
-            "name": "Transfer curve",
-        },
-    )
-    _make_run(user.folder / "b")  # a record with no entry
-    by_folder = {s.folder.name: s for s in datafolder.runs(user.folder)}
-    assert by_folder["a"].entry == "tc:tc:curve"
-    assert by_folder["b"].entry == ""
 
 
 def test_save_settings_does_not_bring_back_a_removed_user(

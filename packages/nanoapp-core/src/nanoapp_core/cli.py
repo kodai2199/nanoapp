@@ -507,11 +507,26 @@ def _files(spec, assignments) -> tuple[dict, list]:
 _WHERE = re.compile(r"(\w+)(?:\[(\d+)\])?")
 
 
-def _place(text: str, what: str) -> tuple[str, int | None]:
+def _declared(decls, name: str) -> None:
+    if name not in decls:
+        raise CliError(
+            f"unknown role '{name}'; roles are: {', '.join(decls) or 'none'}"
+        )
+
+
+def _place(text: str, what: str, decls) -> tuple[str, int | None]:
+    """The declared role and index a `role` or `role[i]` option names; a list role needs one."""
     found = _WHERE.fullmatch(text)
     if found is None:
         raise CliError(f"{what}: '{text}' is not role or role[i]")
-    return found[1], None if found[2] is None else int(found[2])
+    name = found[1]
+    _declared(decls, name)
+    index = None if found[2] is None else int(found[2])
+    if decls[name].shape == "list" and index is None:
+        raise CliError(
+            f"{what}: '{name}' takes several channels; give an index: {name}[0]"
+        )
+    return name, index
 
 
 def _roles_of(entry, bench, picks, role_settings, at_ends):
@@ -527,10 +542,7 @@ def _roles_of(entry, bench, picks, role_settings, at_ends):
         name, equals, text = item.partition("=")
         if not equals:
             raise CliError(f"--pick needs role=instrument:channel; got '{item}'")
-        if name not in decls:
-            raise CliError(
-                f"unknown role '{name}'; roles are: {', '.join(decls) or 'none'}"
-            )
+        _declared(decls, name)
         channels.setdefault(name, []).extend(c for c in text.split(",") if c)
         asked.add(name)
     extra: dict[str, dict[int, dict]] = {}  # role -> index -> {"settings", "at_end"}
@@ -539,16 +551,8 @@ def _roles_of(entry, bench, picks, role_settings, at_ends):
         where, dot, setting = left.partition(".")
         if not (equals and dot and setting):
             raise CliError(f"--setting needs role[i].name=value; got '{item}'")
-        name, index = _place(where, "--setting")
-        role = decls.get(name)
-        if role is None:
-            raise CliError(
-                f"unknown role '{name}'; roles are: {', '.join(decls) or 'none'}"
-            )
-        if role.shape == "list" and index is None:
-            raise CliError(
-                f"--setting: '{name}' takes several channels; give an index: {name}[0]"
-            )
+        name, index = _place(where, "--setting", decls)
+        role = decls[name]
         spec = next((s for s in role.settings if s.name == setting), None)
         if spec is None:
             known = ", ".join(s.name for s in role.settings) or "none"
@@ -560,17 +564,9 @@ def _roles_of(entry, bench, picks, role_settings, at_ends):
         channels.setdefault(name, [])
     for item in at_ends:
         where, equals, text = item.partition("=")
-        name, index = _place(where, "--at-end")
+        name, index = _place(where, "--at-end", decls)
         if not (equals and text in ("zero", "keep")):
             raise CliError(f"--at-end needs role[i]=zero|keep; got '{item}'")
-        if name not in decls:
-            raise CliError(
-                f"unknown role '{name}'; roles are: {', '.join(decls) or 'none'}"
-            )
-        if decls[name].shape == "list" and index is None:
-            raise CliError(
-                f"--at-end: '{name}' takes several channels; give an index: {name}[0]"
-            )
         extra.setdefault(name, {}).setdefault(index or 0, {})["at_end"] = text
         channels.setdefault(name, [])
     roles: dict = {}

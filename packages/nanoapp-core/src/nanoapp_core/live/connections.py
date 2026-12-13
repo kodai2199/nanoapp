@@ -258,11 +258,15 @@ class Connections:
 
     def _connect_op(self, agent: _Agent) -> None:
         agent.ready.wait(30)
+
+        def wanted() -> bool:
+            return agent.want and not self._life.closing and not agent.dead
+
         for _ in range(3):
-            if not agent.want or self._life.closing or agent.dead:
+            if not wanted():
                 return
             try:
-                self.instruments.connect(agent.iname)
+                self.instruments.connect(agent.iname, wanted=wanted)
             except KeyError:
                 continue
             except Exception:

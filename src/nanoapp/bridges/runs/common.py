@@ -1,4 +1,4 @@
-"""What the runs modules share: the outcomes, the codes, the kinds an export takes."""
+"""What the runs modules share: the outcomes, the codes."""
 
 from __future__ import annotations
 
@@ -24,12 +24,6 @@ _OUTCOMES = ("done", "stopped", "failed", "interrupted", "running")
 def outcome_of(state: str | None) -> str:
     """How a record's state shows in the list: its own word, or "failed" for one not known."""
     return state if state in _OUTCOMES else "failed"
-
-
-EXPORT_KINDS = ("csv", "feather", "png")
-
-
-LIST_KINDS = ("csv", "feather")
 
 
 JOIN_WAIT = 5.0  # seconds a closing app waits for a job

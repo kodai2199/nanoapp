@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from tests.harness.items import elided_texts
+from tests.harness.items import elided_texts, items_named
 
 from tools import shots
 
@@ -47,7 +47,13 @@ def test_no_text_is_elided_at_the_default_size(
 
     def inspect(window: Any, running: Any, recorded: Any) -> None:
         seen.append(True)
-        found.extend(elided_texts(window.contentItem()))
+        content = window.contentItem()
+        found.extend(elided_texts(content))
+        # F9: a Runs table cell is given a share of the row and ends in "…" when its text is longer
+        # (the tooltip says it whole), so the rows are the one place where a cut is by design.
+        for row in items_named(content, "runRow"):
+            for text in elided_texts(row):
+                found.remove(text)
 
     problems: list[str] = []
     shots._draw_app(

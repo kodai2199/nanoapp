@@ -44,7 +44,7 @@ FocusScope {
     readonly property alias exportListButton: toolbar.exportButton
     readonly property alias compareButton: toolbar.compareButton
     readonly property alias mainButton: toolbar.mainButton
-    readonly property Item columns: runsTable.columns.heads
+    readonly property Item columns: runsTable.columns
     readonly property alias tablePage: runsTable
     readonly property alias loadingLine: loadingLine
     readonly property alias noRunsState: noRunsState

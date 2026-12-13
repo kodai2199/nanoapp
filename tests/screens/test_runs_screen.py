@@ -406,7 +406,9 @@ def header_words(screen: RunsScreen) -> list[Any]:
     words = [
         item
         for item in walk(checked(columns.item(), "the header"))
-        if isinstance(item.property("text"), str) and item.property("text") != ""
+        if isinstance(item.property("text"), str)
+        and item.property("text") != ""
+        and item.isVisible()
     ]
     return sorted(words, key=lambda item: item.mapToScene(QPointF(0, 0)).x())
 
@@ -424,7 +426,7 @@ def test_no_header_word_of_the_list_is_elided_at_the_minimum_width_in_both_langu
         screen.shown.window.grabWindow()  # layouts are polished by the next frame
         screen.shown.settle()
         words = header_words(screen)
-        assert len(words) == 8, code
+        assert len(words) == 7, code  # Parameters is left out of a table this narrow
         for word in words:
             assert word.property("truncated") is False, (code, word.property("text"))
             assert word.property("contentWidth") <= word.width() + 1, (
@@ -436,8 +438,8 @@ def test_no_header_word_of_the_list_is_elided_at_the_minimum_width_in_both_langu
         for name, word in (
             ("runName", 2),
             ("sample", 3),
-            ("points", 5),
-            ("duration", 6),
+            ("points", 4),
+            ("duration", 5),
         ):
             assert (
                 abs(
@@ -541,10 +543,10 @@ def test_the_parameters_column_summarises_every_value_with_the_sweep_in_one_piec
     def tip_property(name: str) -> Any:
         # found afresh: a wrapper held over the event loop may be dead
         row = screen.row_items()[0].item()
-        return part(row, "parametersTip").property(name)
+        return part(cell(row, "parameters"), "tip").property(name)
 
     assert tip_property("text") == text
-    shown.window.resize(960, 700)
+    shown.window.resize(1120, 700)
     last: list[tuple[int, int, int]] = []
 
     def cut_and_laid_out() -> bool:
@@ -556,7 +558,7 @@ def test_the_parameters_column_summarises_every_value_with_the_sweep_in_one_piec
         where = (shown.window.width(), round(scene_x(found)), round(found.width()))
         again = bool(last) and last[-1] == where
         last.append(where)
-        return again and where[0] == 960 and bool(found.property("truncated"))
+        return again and where[0] == 1120 and bool(found.property("truncated"))
 
     until(cut_and_laid_out, what="the summary cut at the new width")
 
@@ -564,7 +566,7 @@ def test_the_parameters_column_summarises_every_value_with_the_sweep_in_one_piec
         # A row made again under a still pointer is not hovered until the pointer moves, so
         # move it again then, as a person would; while hovered, wait out the tip's delay.
         found = cell(screen.row_items()[0].item(), "parameters")
-        if not part(screen.row_items()[0].item(), "parametersHover").property(
+        if not part(cell(screen.row_items()[0].item(), "parameters"), "hover").property(
             "hovered"
         ):
             shown.hover(found)
@@ -574,7 +576,7 @@ def test_the_parameters_column_summarises_every_value_with_the_sweep_in_one_piec
         until(shown_on_hover, what="the whole summary on hover")
     except AssertionError:
         found = cell(screen.row_items()[0].item(), "parameters")
-        hover = part(screen.row_items()[0].item(), "parametersHover")
+        hover = part(cell(screen.row_items()[0].item(), "parameters"), "hover")
         raise AssertionError(
             f"no tip: truncated={found.property('truncated')}, "
             f"hovered={hover.property('hovered') if hover else 'no handler'}, "
@@ -582,7 +584,7 @@ def test_the_parameters_column_summarises_every_value_with_the_sweep_in_one_piec
         ) from None
 
 
-def test_the_ending_takes_what_its_tags_need_and_no_tag_is_ever_cut(
+def test_no_tag_of_the_ending_is_ever_cut_and_a_tag_that_does_not_fit_wraps(
     runs_screen: Make,
 ) -> None:
     screen = runs_screen(tagged)
@@ -632,22 +634,6 @@ def test_the_ending_takes_what_its_tags_need_and_no_tag_is_ever_cut(
             widest = rows[-1] if rows[-1].property("tags").toVariant() else rows[0]
             outcome = cell(widest, "outcome")
             assert outcome.width() <= widest.width() * 0.4 + 1, where
-            # the experiment is the last to elide: the parameters are at their least first, and from 1120
-            # a name of ordinary length is shown in full (only the long one is cut, at its share)
-            for row in rows:
-                label = cell(row, "experiment")
-                long = len(label.property("text")) > 40
-                if label.property("truncated"):
-                    parameters = cell(row, "parameters")
-                    assert long or width == 960, (where, label.property("text"))
-                    assert parameters.width() <= header_words(screen)[4].width() + 1, (
-                        where
-                    )
-                if width >= 1120:
-                    assert label.property("truncated") is long, (
-                        where,
-                        label.property("text"),
-                    )
 
 
 @pytest.mark.parametrize(

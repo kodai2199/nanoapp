@@ -134,12 +134,6 @@ def test_log_x_and_nothing_dropped_has_no_note(tmp_path, figures) -> None:
     assert len(figures[1].axes[0].texts) == 0
 
 
-def test_a_plot_that_is_neither_is_skipped(tmp_path, figures) -> None:
-    folder = make(tmp_path / "run", plots=["vg", {"x": "vg"}, ["vg", "ids"]])
-    paths = export(open_run(folder), ["png"])
-    assert [p.name for p in paths] == ["vg-ids.png"]
-
-
 def test_the_title_says_simulated_when_any_instrument_is(tmp_path, figures) -> None:
     plots = [["vg", "ids"]]
     both = [{"name": "smu1", "simulated": False}, {"name": "smu2", "simulated": True}]

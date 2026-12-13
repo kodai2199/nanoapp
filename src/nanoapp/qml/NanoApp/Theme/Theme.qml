@@ -148,6 +148,15 @@ QtObject {
     readonly property int shadowOffset: 12
     readonly property int shadowSpread: 32
     readonly property int rowHeight: 52
+    // The Runs table: When, Points, Time and Outcome have a fixed width (the first three from a constant
+    // sample, see RunsColumns; the outcome column so that a tag is never cut). Experiment, Project, Name,
+    // Sample and Parameters share what is left by these numbers, Parameters taking most of it, and none is
+    // less than its header word. The right end of a row is left to its menu button. In a table narrower than
+    // `runRoomyWidth` the Parameters column is left out and the date is told the short way.
+    readonly property var runColumns: ({ experiment: 23, project: 8, name: 8, sample: 7, parameters: 100 })
+    readonly property int runRoomyWidth: 760
+    readonly property int runOutcomeWidth: 150
+    readonly property int runRowInset: controlHeightSmall + space2 + space1
     readonly property int iconSmall: 16
     readonly property int icon: 20
     readonly property int iconTiny: 14

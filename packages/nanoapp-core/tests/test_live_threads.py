@@ -106,7 +106,10 @@ def test_many_threads_driving_every_part_neither_deadlock_nor_fail(make_rig, tmp
     drive(BUSY)
     walking.set()
     walker.join(30.0)
-    closer = threading.Thread(target=lambda: rig.close(timeout=5.0), daemon=True)
+    closed = []
+    closer = threading.Thread(
+        target=lambda: closed.append(rig.close(timeout=5.0)), daemon=True
+    )
     closer.start()
     closer.join(15.0)
     stop.set()
@@ -115,3 +118,4 @@ def test_many_threads_driving_every_part_neither_deadlock_nor_fail(make_rig, tmp
     stuck = [t for t in (closer, *threads) if t.is_alive()]
     assert not stuck, f"{len(stuck)} threads still running: a deadlock"
     assert failures == []
+    assert closed == [()]  # close brought every output to zero within its timeout

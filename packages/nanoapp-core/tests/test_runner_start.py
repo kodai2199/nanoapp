@@ -457,7 +457,7 @@ def test_a_call_for_an_unknown_role_says_role_not_instrument():
     runner, fake, _, _ = fake_run()
     try:
         with pytest.raises(RemoteError) as caught:
-            runner._serve(fake, "kind.call", {"run": "r1", "name": "nope"})
+            runner._serve(fake, "kind.call", {"run": "r1", "name": "nope", "method": "read"})
         assert "no role 'nope'" in caught.value.message
         assert "instrument" not in caught.value.message
     finally:

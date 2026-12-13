@@ -11,6 +11,7 @@ from nanoapp_core.live.views import (
 )
 from nanoapp_core.live.walk import _Agent, _Walk, _why
 from nanoapp_sdk.problem import Problem
+from nanoapp_sdk.wire import Safe
 
 if TYPE_CHECKING:
     from nanoapp_core.live.channels import Channels
@@ -131,11 +132,10 @@ class Zeroing:
         failed = self._walks.zero_ended(a)
         if a.bindings and a.run_id is not None:
             try:
-                reply = self._connections.instruments.request(
+                reply = self._connections.instruments.ask(
                     a.iname,
-                    "safe",
+                    Safe(run=a.run_id),
                     quiet=self._call_timeout(a),
-                    run=a.run_id,
                 )
                 results = reply.get("results") if isinstance(reply, dict) else None
                 for role, message in (results or {}).items():

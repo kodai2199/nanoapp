@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from nanoapp_sdk.spec import convert_values, sentences, shown_values
-from nanoapp_sdk.wire import RemoteError
+from nanoapp_sdk.wire import Confirm, Form, RemoteError
 from nanoapp_sdk.spec import RoleSpec
 
 from nanoapp_core import environments, experiments, plugins
@@ -436,7 +436,7 @@ class FormCheck:
         chosen, problems = self._core(entry, request)
         if problems:
             return FormResult(tuple(problems), self._kept(key, entry), request=request)
-        answer, error = self._ask(plugin, entry, "form", request, chosen)
+        answer, error = self._ask(plugin, entry, Form, request, chosen)
         if error is not None:
             return FormResult((), self._kept(key, entry), error, request)
         layout = answer.get("layout")
@@ -461,7 +461,7 @@ class FormCheck:
         chosen, problems = self._core(entry, request)
         if problems:
             return ConfirmResult((), tuple(problems), request=request)
-        answer, error = self._ask(plugin, entry, "confirm", request, chosen)
+        answer, error = self._ask(plugin, entry, Confirm, request, chosen)
         if error is not None:
             return ConfirmResult((), (), error, request)
         return ConfirmResult(
@@ -561,7 +561,7 @@ class FormCheck:
         return chosen, parameters + problems
 
     def _ask(
-        self, plugin, entry, method: str, request, chosen
+        self, plugin, entry, message: type[Form | Confirm], request, chosen
     ) -> tuple[dict, dict | None]:
         """`(answer, error)`: the worker's reply, or the error that kept one from coming."""
         key = f"{plugin.name}:{entry.ref}"
@@ -580,8 +580,8 @@ class FormCheck:
             return {}, {"type": type(exc).__name__, "message": str(exc)}
         with held.lock:
             try:
-                answer = held.worker.request(
-                    method, timeout=self._timeout, params=params, roles=roles
+                answer = held.worker.ask(
+                    message(params=params, roles=roles), timeout=self._timeout
                 )
             except RemoteError as exc:
                 return {}, {"type": exc.type, "message": exc.message}

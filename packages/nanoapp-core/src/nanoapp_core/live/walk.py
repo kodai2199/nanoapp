@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 from nanoapp_sdk.errors import LimitError
 from nanoapp_sdk.kinds import MAX_STEPS, usable_level
 from nanoapp_sdk.spec import KindSpec
+from nanoapp_sdk.wire import Call, RunBegin, RunEnd
 
 from nanoapp_core.bench import ProjectRole
 from nanoapp_core.errors import Refused
@@ -449,8 +450,8 @@ class Walks:
         return target is not None and target.instrument == a.name
 
     def call(self, a: _Agent, role: str, method: str, *args: object) -> object:
-        reply = self._connections.instruments.request(
-            a.iname, "call", run=a.run_id, name=role, method=method, args=list(args)
+        reply = self._connections.instruments.ask(
+            a.iname, Call(run=a.run_id, name=role, method=method, args=list(args))
         )
         return reply.get("value") if isinstance(reply, dict) else reply
 
@@ -500,8 +501,8 @@ class Walks:
             try:
                 self._connections.instruments.lend([a.iname])
                 lent = True
-                self._connections.instruments.request(
-                    a.iname, "run.begin", run=run_id, bindings=list(wanted.values())
+                self._connections.instruments.ask(
+                    a.iname, RunBegin(run=run_id, bindings=list(wanted.values()))
                 )
             except Exception as error:
                 if lent:
@@ -529,7 +530,7 @@ class Walks:
             return
         if polite:
             try:
-                self._connections.instruments.request(a.iname, "run.end", run=a.run_id)
+                self._connections.instruments.ask(a.iname, RunEnd(run=a.run_id))
             except Exception:
                 pass
         try:

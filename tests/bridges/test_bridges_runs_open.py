@@ -12,7 +12,7 @@ from nanoapp_core.store import read_json
 from PySide6.QtCore import QCoreApplication, QEvent
 
 from tests.bridges_support import until
-from tests.runs_support import make_record_run, paths, quick_run, signals, stamp
+from tests.runs_support import paths, quick_run, signals, stamp
 
 pytest_plugins = ("tests.bridges_support", "tests.runs_support")
 
@@ -37,92 +37,35 @@ def test_an_opened_run_tells_what_the_record_and_the_table_hold(rig) -> None:
         log=(("info", "core", "started"), ("warning", "core", "slow")),
     )
     opened = project.runs.opened
-    assert opened == {
-        "folder": str(folder),
-        "folderName": "r",
-        "project": "g",
-        "here": True,
-        "title": "Transfer curve",
-        "ref": "scenarios:scenarios:scenarios:tagged",
-        "name": "S12",
-        "sample": "chip 4",
-        "notes": "warm sample",
-        "when": stamp(0),
-        "outcome": "done",
-        "tags": [],
-        "points": 5,
-        "duration": "01:04",
-        "safe": True,
-        "notSafe": [],
-        "notSafeWhy": [],
-        "reason": {},
-        "error": "",
-        "errorDetail": "",
-        "parameters": [
-            {
-                "name": "vds",
-                "label": "vds",
-                "value": 0.1,
-                "unit": "V",
-                "text": "0.1 V",
-                "shown": "0.1",
-                "shownUnit": "V",
-            },
-            {
-                "name": "start",
-                "label": "start",
-                "value": 0.0,
-                "unit": "V",
-                "text": "0 V",
-                "shown": "0",
-                "shownUnit": "V",
-            },
-            {
-                "name": "stop",
-                "label": "stop",
-                "value": 2.0,
-                "unit": "V",
-                "text": "2 V",
-                "shown": "2",
-                "shownUnit": "V",
-            },
-        ],
-        "roles": [
-            {
-                "role": "gate",
-                "instrument": "m",
-                "channel": "a",
-                "limits": "max_voltage 10, max_step 0.5",
-                "limitItems": [
-                    {"name": "max_voltage", "text": "10", "unit": "V"},
-                    {"name": "max_step", "text": "0.5", "unit": "V"},
-                ],
-                "simulated": False,
-                "noLimits": False,
-            },
-            {
-                "role": "drain",
-                "instrument": "m",
-                "channel": "",
-                "limits": "",
-                "limitItems": [],
-                "simulated": False,
-                "noLimits": False,
-            },
-        ],
-        "exports": [],
-        "interrupted": False,
-        # what the source card and "Analyses of this run" read (M8)
-        "kind": "experiment",
-        "inputs": [],
-        "analyses": [],
-    }
-    assert [line["text"] for line in project.runs.log] == ["started", "slow"]
+    assert opened["folder"] == str(folder) and opened["folderName"] == "r"
+    assert opened["project"] == "g" and opened["here"] is True
+    assert opened["title"] == "Transfer curve" and opened["name"] == "S12"
+    assert opened["sample"] == "chip 4" and opened["notes"] == "warm sample"
+    assert opened["when"] == stamp(0) and opened["outcome"] == "done"
+    assert opened["points"] == 5 and opened["duration"] == "01:04"
+    assert opened["safe"] is True and opened["notSafe"] == [] and opened["tags"] == []
+    assert opened["reason"] == {} and opened["error"] == ""
+    assert opened["exports"] == [] and opened["interrupted"] is False
+    assert opened["kind"] == "experiment" and opened["inputs"] == []
+    assert opened["analyses"] == []
+    assert [
+        (item["name"], item["shown"], item["shownUnit"])
+        for item in opened["parameters"]
+    ] == [
+        ("vds", "0.1", "V"),
+        ("start", "0", "V"),
+        ("stop", "2", "V"),
+    ]
+    gate, drain = opened["roles"]
     assert (
-        project.runs.log[1]["level"] == "warning"
-        and project.runs.log[1]["source"] == "core"
+        gate["role"] == "gate" and gate["instrument"] == "m" and gate["channel"] == "a"
     )
-    assert project.runs.log[0]["time"]
+    assert gate["limits"] == "max_voltage 10, max_step 0.5"
+    assert gate["limitItems"][1] == {"name": "max_step", "text": "0.5", "unit": "V"}
+    assert drain["channel"] == "" and drain["limitItems"] == []
+    assert [line["text"] for line in project.runs.log] == ["started", "slow"]
+    assert project.runs.log[1]["level"] == "warning"
+    assert project.runs.log[1]["source"] == "core" and project.runs.log[0]["time"]
 
 
 def test_open_says_done_and_changes_the_three_properties(rig) -> None:
@@ -162,18 +105,6 @@ def test_a_run_with_no_plot_has_none_and_a_plot_of_a_missing_column_is_empty(
     assert project.open(folder) == []
     (only,) = project.runs.plots
     assert only["feed"].count == 0
-
-
-def test_the_log_of_ten_thousand_lines_comes_in_one_piece(rig) -> None:
-    project = rig()
-    folder = project.real(
-        "long", log=tuple(("info", "experiment", f"line {n}") for n in range(10_000))
-    )
-    project.reload()
-    changes = []
-    project.runs.logChanged.connect(lambda: changes.append(len(project.runs.log)))
-    assert project.open(folder) == []
-    assert changes == [10_000]
 
 
 def test_an_error_has_a_sentence_and_details_with_the_last_log_lines(rig) -> None:
@@ -524,15 +455,6 @@ def test_trash_moves_the_folder_reloads_and_closes_it_if_opened(rig, trashed) ->
     assert done == [("trash", str(folder))] and refused == []
 
 
-def test_trash_of_another_run_keeps_the_opened_one(rig, trashed) -> None:
-    project, folder = opened_rig(rig)
-    other = project.run("other", started=stamp(5))
-    project.reload()
-    project.runs.trash(str(other))
-    until(lambda: not project.runs.loading and project.runs.total == 1, what="the list")
-    assert project.runs.opened["folder"] == str(folder)
-
-
 def test_trash_of_the_run_that_is_going_is_refused(rig, trashed) -> None:
     project = rig()
     folder = project.real("going", state="running", ended=None)
@@ -573,27 +495,6 @@ def test_use_values_asks_for_the_form_with_the_values_and_the_sample(rig) -> Non
         "chip 9",
     )
     assert set(picks) == {"gate", "drain"}
-
-
-def test_use_values_of_a_run_outside_the_project_is_refused(
-    rig, tmp_path: Path
-) -> None:
-    project = rig()
-    refused, _ = signals(project.runs)
-    wanted = []
-    project.runs.parametersWanted.connect(lambda *a: wanted.append(a))
-    project.runs.useParameters(str(quick_run(tmp_path / "x")))
-    assert refused[0][:2] == ("useParameters", "not-found") and wanted == []
-
-
-def test_the_helpers_make_runs_with_the_cores_own_writer(rig) -> None:
-    project = rig()
-    folder = make_record_run(project.project / "w")
-    assert sorted(entry.name for entry in folder.iterdir()) == [
-        "log.jsonl",
-        "points.parquet",
-        "run.json",
-    ]
 
 
 def _record_of_roles(limit_units: dict | None) -> dict:

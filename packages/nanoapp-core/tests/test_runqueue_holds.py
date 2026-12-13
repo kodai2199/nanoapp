@@ -30,17 +30,6 @@ class _Hold:
         self.done.set()
 
 
-class _Awake:
-    def __init__(self):
-        self.holds = []
-        self.taken = threading.Event()
-
-    def __call__(self, reason, *, on_lost=None, **kwargs):
-        self.holds.append(_Hold())
-        self.taken.set()
-        return self.holds[-1], None
-
-
 def test_add_hold_above_a_hold_returns_the_same_hold(made):
     changes = []
     queue = made(on_change=lambda: changes.append(1))

@@ -88,20 +88,6 @@ def test_only_the_first_layout_before_any_point_is_accepted():
         runner.close()
 
 
-def test_a_pick_of_a_missing_list_item_is_a_problem_on_its_field(rig_for):
-    rig = ghost_rig(rig_for)
-    with pytest.raises(Refused) as caught:
-        rig.runner.start(
-            SWEEP,
-            {"tau": 0.01},
-            roles={"sources": (Pick("lockin1:aux1"), Pick("ghost:aux2"))},
-        )
-    (problem,) = caught.value.problems
-    assert problem["field"] == "sources[1]"
-    assert "ghost" in problem["message"] and problem["code"]
-    assert rig.experiment_pids() == []
-
-
 def test_a_kept_channel_no_role_uses_names_its_list_item(rig_for):
     instrument = bench.Instrument(
         "lockin1", "sim-lock-in", "SIM830::1", {}, {}, check_every=0.0

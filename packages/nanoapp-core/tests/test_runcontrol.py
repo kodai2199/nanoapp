@@ -278,10 +278,6 @@ def test_a_run_that_could_not_be_made_safe_reaches_the_view_and_the_bench(
 # 4. keep awake and sleep
 
 
-def lines_of(folder):
-    return [line["message"] for line in record.read_log(folder / record.LOG)]
-
-
 # 5. notes
 
 

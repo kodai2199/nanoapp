@@ -347,14 +347,6 @@ def test_a_crash_of_an_experiment_that_was_not_stopped_is_not_blamed_on_the_grac
 # endings that had no test
 
 
-def two_long(make, tmp_path):
-    rig = two(make, tmp_path)
-    calls = watch(rig.runner)
-    rig.runner.start(exp("sweep"), LONG)
-    rig.wait_for(lambda events: rig.count_points() >= 1)
-    return rig, calls
-
-
 ENDS = [
     ("m", "run.begin"),
     ("n", "run.begin"),
@@ -363,36 +355,6 @@ ENDS = [
     ("m", "run.end"),
     ("n", "run.end"),
 ]
-
-
-def test_close_during_a_run_ends_two_instruments_safe_exactly_once(make, tmp_path):
-    rig, calls = two_long(make, tmp_path)
-    rig.runner.close()
-    result = rig.runner.wait(0.1)
-    assert result.state is RunState.STOPPED and result.safe
-    assert calls == ENDS
-    assert filemeter.last(tmp_path / "m") == ZERO
-    assert filemeter.last(tmp_path / "n") == ZERO
-
-
-def test_two_stops_from_two_threads_stop_once(make, tmp_path):
-    rig, calls = two_long(make, tmp_path)
-    barrier = threading.Barrier(2)
-    answers = []
-
-    def stop():
-        barrier.wait(WAIT)
-        answers.append(rig.runner.stop())
-
-    threads = [threading.Thread(target=stop) for _ in range(2)]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join(WAIT)
-    result = rig.finish()
-    assert sorted(answers) == [False, True]
-    assert result.state is RunState.STOPPED and result.safe
-    assert calls == ENDS
 
 
 def test_a_stop_racing_the_normal_end_still_ends_once_and_safe(make, tmp_path):

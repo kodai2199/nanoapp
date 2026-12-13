@@ -17,7 +17,7 @@ from nanoapp_core import runcontrol
 from nanoapp_core.errors import RunRefused, StoppedBeforeStart
 from nanoapp_core.runcontrol import Request
 from nanoapp_core.runqueue import RunQueue
-from nanoapp_core.runstate import RunState, RunResult
+from nanoapp_core.runstate import RunState
 from nanoapp_core.runner import Runner, RunSettings
 
 from core_support.analyses import WAIT
@@ -46,12 +46,6 @@ def _close_the_queues(monkeypatch):
     yield
     for queue in made:
         queue.close()
-
-
-def ended(state=RunState.DONE, safe=True):
-    return RunResult(
-        "r", state, None, None, safe, () if safe else ("m: not zero",), None
-    )
 
 
 # the invariant -----------------------------------------------------------------------
@@ -134,11 +128,6 @@ def test_a_closed_queue_ignores_the_late_answer_of_its_start():
 
 
 # queue on a real control ------------------------------------------------------------
-
-
-def wait_stopped(b):
-    b.rc.stop()
-    assert b.rc.wait(WAIT) is not None
 
 
 # a run that begun never ends as "nothing began" -------------------------------------------

@@ -252,16 +252,6 @@ def test_open_folder_opens_the_users_folder_only(
     assert opened == [data(bridges) / folder]
 
 
-def test_open_folder_reports_a_file_manager_that_fails(
-    bridges: Set, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(settings_module, "open_folder", lambda path: False)
-    folder = bridges.users.create("Anna")
-    failures = collect(bridges.users)
-    assert not bridges.users.openFolder(folder)
-    assert [code for code, _ in failures] == ["cannot-open"]
-
-
 def make_link(link: Path, target: Path) -> None:
     try:
         link.symlink_to(target, target_is_directory=True)

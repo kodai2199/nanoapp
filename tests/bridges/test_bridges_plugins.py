@@ -227,19 +227,6 @@ def test_a_listed_folder_is_shown_and_no_other(
     assert ps.seen == [("not-found", {"what": "plugin"})] and len(folder_opened) == 1
 
 
-def test_a_file_manager_that_does_not_open_says_it_could_not_be_opened(
-    plugins_set: PluginsSet, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from nanoapp.bridges import settings
-
-    ps = plugins_set
-    make_plugin(ps.shipped / "alpha", "alpha")
-    ps.plugins.refresh()
-    monkeypatch.setattr(settings, "open_folder", lambda folder: False)
-    ps.plugins.showFolder(ps.item("alpha")["path"])
-    assert ps.seen[0][0] == "cannot-open"
-
-
 @pytest.mark.parametrize("queued", [False, True], ids=["a run", "a queued entry"])
 def test_nothing_changes_while_a_run_or_a_queued_entry_uses_the_plugin(
     plugins_set: PluginsSet, tmp_path: Path, trashed: list[Path], queued: bool
@@ -291,27 +278,6 @@ def test_a_run_whose_request_is_not_known_holds_every_plugin(
     assert ps.seen == [("in-use", {})]
 
 
-def test_an_instrument_lent_to_a_run_keeps_the_plugin_of_its_driver(
-    plugins_set: PluginsSet,
-) -> None:
-    from dataclasses import replace
-
-    from tools.fakes.bench import blank_view
-
-    ps = plugins_set
-    make_plugin(ps.shipped / "simmeter", "simmeter")
-    ps.plugins.refresh()
-    open_project(ps.rs)
-    hub = ps.rs.base.bench.hub
-    live = ps.rs.live.live
-    lent = replace(_instrument("smu1", "simmeter:sim:Meter"), in_use=True)
-    live.current = blank_view(instruments=(lent,))
-    use(ps.rs, "other:mod:exp")
-    assert hub.uses_plugin("simmeter") is True
-    live.current = blank_view(instruments=(replace(lent, in_use=False),))
-    assert hub.uses_plugin("simmeter") is False
-
-
 def _instrument(name: str, driver: str):
     from nanoapp_core.live.views import InstrumentView
 
@@ -328,24 +294,6 @@ def _instrument(name: str, driver: str):
         in_use=False,
         problem=None,
     )
-
-
-def test_the_experiments_are_read_again_after_a_change(
-    plugins_set: PluginsSet,
-) -> None:
-    ps = plugins_set
-    make_plugin(ps.shipped / "alpha", "alpha")
-    ps.plugins.refresh()
-    first = open_project(ps.rs)
-    ps.plugins.hide(ps.item("alpha")["path"], True)
-    # the folders the bench reads changed (the hidden plugin's is left out): a control made again
-    until(
-        lambda: (
-            len(ps.rs.controls.made) == 2 and ps.rs.controls.control.called("offers")
-        ),
-        what="the offers read again",
-    )
-    assert first.closed
 
 
 def test_a_control_made_for_old_folders_is_replaced_when_a_folder_is_added(

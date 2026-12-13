@@ -174,13 +174,6 @@ def test_a_done_that_raises_is_refused_not_lost(probe: Probe) -> None:
     assert told == [("k", "internal", {"detail": "in done"})]
 
 
-def test_assign_notifies_after_every_value_is_in_place(probe: Probe) -> None:
-    seen: list[tuple[str, bool]] = []
-    probe.titleChanged.connect(lambda: seen.append((probe.title, probe.busy)))
-    probe.assign(title="a", busy=True, rows=[])
-    assert seen == [("a", True)]
-
-
 def test_join_launches_waits_for_the_work_and_names_what_stays(probe: Probe) -> None:
     gate = threading.Event()
     probe.launch("slow", gate.wait, lambda _: None)

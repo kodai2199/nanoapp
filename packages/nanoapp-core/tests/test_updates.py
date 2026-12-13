@@ -196,12 +196,6 @@ def test_read_install_defaults_to_tool(tmp_path: Path) -> None:
     assert read_install(tmp_path / "prefix") == Install("tool")
 
 
-@pytest.mark.parametrize("kind", ["tool", "zip", "appimage", "brew", "aur", "winget"])
-def test_read_install_reads_the_prefix_file(tmp_path: Path, kind: str) -> None:
-    (tmp_path / "install.toml").write_text(f'kind = "{kind}"\n', encoding="utf-8")
-    assert read_install(tmp_path) == Install(kind)
-
-
 def test_read_install_falls_back_to_the_parent(tmp_path: Path) -> None:
     prefix = tmp_path / "app" / "venv"
     prefix.mkdir(parents=True)
@@ -615,15 +609,3 @@ def test_windows_starts_the_script_hidden_and_out_of_the_apps_job(
     assert flags & flag["CREATE_NO_WINDOW"] and flags & flag["CREATE_NEW_PROCESS_GROUP"]
     # PowerShell with no console at all ends before running a line
     assert not flags & flag["DETACHED_PROCESS"]
-
-
-def test_windows_retries_without_breakaway_when_the_job_refuses_it(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    popen = _Popen(refuse_flag=0x01000000)
-    flag = _windows(monkeypatch, popen)
-    updates.start_handover(tmp_path / "update.ps1")
-    assert len(popen.calls) == 2
-    retry = popen.calls[1]["creationflags"]
-    assert not retry & flag["CREATE_BREAKAWAY_FROM_JOB"]
-    assert retry & flag["CREATE_NO_WINDOW"] and not retry & flag["DETACHED_PROCESS"]

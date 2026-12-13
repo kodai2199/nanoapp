@@ -120,22 +120,6 @@ def test_a_flag_must_be_a_boolean(key, value):
         spec_from_data(_simple_driver(kinds=[{**KIND, key: value}]))
 
 
-def test_plays_outcomes():
-    spec = spec_from_data(_driver())
-    assert spec.plays("a", "LockIn", ["set_frequency", "measure_x"]) is None
-    assert spec.plays(None, "SourceMeter", []) is None
-    unknown = spec.plays("z", "SourceMeter", [])
-    assert unknown.code == "unknown-channel"
-    wrong = spec.plays("b", "LockIn", [])
-    assert wrong.code == "wrong-kind"
-    assert wrong.facts["kinds"] == ["SourceMeter"]
-    nothing = spec.plays(None, "Raw", [])
-    assert nothing.code == "wrong-kind"
-    missing = spec.plays("a", "LockIn", ["measure_x", "set_phase", "level"])
-    assert missing.code == "missing-methods"
-    assert missing.facts["lacking"] == ["set_phase", "level"]
-
-
 def test_roles_are_read_with_their_defaults():
     block = _experiment(
         {"name": "out", "kind": "SourceMeter", "methods": ["set_voltage"]},

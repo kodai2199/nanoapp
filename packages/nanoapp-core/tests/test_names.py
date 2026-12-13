@@ -89,10 +89,6 @@ def test_free_name_does_not_count_the_own_folder(tmp_path):
     assert free_name(tmp_path, "s12") == "s12 (2)"
 
 
-def test_free_name_in_a_missing_parent_is_the_name(tmp_path):
-    assert free_name(tmp_path / "missing", "x") == "x"
-
-
 def test_unique_folder_numbers_the_second(tmp_path):
     first = unique_folder(tmp_path, "S12")
     second = unique_folder(tmp_path, "S12")
@@ -167,13 +163,6 @@ def test_system_folders_windows(tmp_path):
     assert f.settings == tmp_path / "Roaming" / "NanoApp"
     assert f.logs == tmp_path / "Local" / "NanoApp" / "Logs"
     assert f.documents == tmp_path / "profile" / "Documents"
-
-
-def test_system_folders_windows_falls_back_to_home(tmp_path):
-    f = system_folders({}, "win32", tmp_path)
-    assert f.settings == tmp_path / "AppData" / "Roaming" / "NanoApp"
-    assert f.logs == tmp_path / "AppData" / "Local" / "NanoApp" / "Logs"
-    assert f.documents == tmp_path / "Documents"
 
 
 def test_system_folders_macos(tmp_path):

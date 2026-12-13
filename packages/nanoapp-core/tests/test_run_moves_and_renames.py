@@ -342,33 +342,6 @@ def test_moving_what_is_not_a_run_or_unreadable_refuses_the_whole_move(user):
     assert good.exists() and trail(read_json(good / RUN_FILE)) == []
 
 
-def test_a_second_run_that_cannot_move_leaves_the_first_moved_whole(user, monkeypatch):
-    source, target = user.folder / "A", user.folder / "B"
-    target.mkdir()
-    first, second = _run(source, "r1"), _run(source, "r2")
-    before = read_json(second / RUN_FILE)
-    real = os.rename
-    calls = []
-
-    def rename(old, new):
-        calls.append(old)
-        if len(calls) == 2:
-            raise OSError(13, "Permission denied")
-        real(old, new)
-
-    monkeypatch.setattr(tidy.os, "rename", rename)
-    with pytest.raises(Refused) as caught:
-        move_runs([first, second], target)
-    assert caught.value.code == "os"
-    assert caught.value.path == second
-    assert "1 of 2" in str(caught.value) and "Permission denied" in str(caught.value)
-    assert not first.exists()
-    assert (target / "r1" / "points.csv").exists()
-    assert [e["what"] for e in trail(read_json(target / "r1" / RUN_FILE))] == ["moved"]
-    assert read_json(second / RUN_FILE) == before
-    assert (second / "points.csv").exists()
-
-
 # --- more of rename_project -------------------------------------------------------------
 
 

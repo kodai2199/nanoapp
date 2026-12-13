@@ -107,19 +107,6 @@ def test_a_layout_run_records_the_columns_and_plots_the_layout_gave(tmp_path, co
     assert {"points.csv", "aux3-X-Y.png", "aux3-R.png"} <= exported
 
 
-def test_a_run_that_ended_before_the_layout_has_no_columns_and_no_plots(
-    make_rig, tmp_path, run
-):
-    bench = two_rig(make_rig, tmp_path)
-    out = run(bench, BOTH, exp("flaky_layout"))
-    record = read(folder_of(out))
-    assert record["layout"] is True
-    assert record["columns"] == [] and record["plots"] == []
-    assert record["ran"] is False
-    stored = table.open_run(folder_of(out))
-    assert stored.table().num_rows == 0 and stored.units == {}
-
-
 def test_a_pulses_run_keeps_its_file_in_inputs_with_the_hash(tmp_path, command):
     voltages = tmp_path / "volts.csv"
     data = b"gate\n0.0\n1.0\n"

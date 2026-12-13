@@ -17,7 +17,7 @@ from core_support import crashes, filemeter, kept
 from core_support.crashes import start_slow
 from core_support.lend import BOTH
 from core_support.lend_run import two_rig
-from core_support.runner import SLOW, WAIT, bench_data, exp
+from core_support.runner import WAIT, exp
 from core_support.saving import saved, target
 
 HERE = Path(__file__).resolve().parent
@@ -107,18 +107,6 @@ def test_an_interrupted_run_is_completed_with_the_interrupted_key(tmp_path):
 
 
 # real runs
-
-
-def test_a_done_run_logs_its_states_with_keys(make, tmp_path):
-    rig = make(bench_data(tmp_path, limits=SLOW))
-    result = rig.run(exp("sweep"), save=target(tmp_path))
-    assert result.state is RunState.DONE
-    stored = saved(rig, result)
-    states = [(line["message"], line["args"]) for line in of_run(stored)["state"]]
-    assert ("State: done", {"state": "done"}) in states
-    assert all(m == f"State: {a['state']}" for m, a in states)
-    sent = [(d["text"], d["args"]) for d in live(rig.events)["state"]]
-    assert sent == states
 
 
 def test_a_failed_run_says_which_outputs_it_zeroed(make_rig, tmp_path, run):

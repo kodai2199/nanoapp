@@ -13,8 +13,8 @@ import logging
 import time
 import traceback
 from types import SimpleNamespace
-from nanoapp_core import errors, experiments, plugins
-from nanoapp_core.errors import BenchRefused, RunRefused
+from nanoapp_core import experiments, plugins
+from nanoapp_core.errors import Refused, RunRefused
 from nanoapp_core.live.channels import Channels
 from core_support import live
 from core_support.kept import exp
@@ -26,6 +26,7 @@ from nanoapp_core.runcontrol import Pick
 from nanoapp_core.runstate import RunState
 from core_support.live import WAIT
 from core_support.runcontrol_rig import tagged
+from nanoapp_sdk.problem import Problem
 
 
 def kept_gate(make_rig, tmp_path, run, level=0.5):
@@ -51,6 +52,12 @@ def sweep_entry():
 def kept_codes(view, entry, **kwargs):
     found = experiments.blockers(entry, view, prepared=lambda _: True, **kwargs)
     return [b for b in found if b.code == "kept"]
+
+
+def kept_problem(role, channel, value, unit):
+    return Problem(
+        "kept", {"role": role, "channel": channel, "value": value, "unit": unit}
+    )
 
 
 def pick(channel):
@@ -104,9 +111,9 @@ def test_a_reclaimed_loan_that_took_a_kept_channel_cannot_take_it_again(
     assert loan.kept == {"m:a": (0.5, "V")}
     assert bench_.live.reclaim("owner died")
     assert [n.role for n in bench_.view().zero.not_safe] == ["gate"]
-    with pytest.raises(BenchRefused) as caught:
+    with pytest.raises(Refused) as caught:
         bench_.live.lend(["gate"])
-    assert caught.value.code == "output-not-zero"
+    assert caught.value.problem.code == "output-not-zero"
     assert not bench_.view().lent
 
 
@@ -118,9 +125,9 @@ def test_a_refused_start_that_left_a_kept_channel_unknown_is_not_taken_over(
     loan.give_back(None, not_safe_unknown=("m",))
     until(lambda: not bench_.view().lent, "the loan to end")
     assert [n.role for n in bench_.view().zero.not_safe] == ["gate"]
-    with pytest.raises(BenchRefused) as caught:
+    with pytest.raises(Refused) as caught:
         bench_.live.lend(["gate"])
-    assert caught.value.code == "output-not-zero"
+    assert caught.value.problem.code == "output-not-zero"
 
 
 # 3: a rename follows the kept channel
@@ -139,7 +146,7 @@ def test_renaming_the_instrument_keeps_the_channel_kept(make_rig, tmp_path, run)
     assert kept.run == out.result.run
     found = experiments.offers([live.PLUGINS], bench_.view(), prepared=lambda _: True)
     (offer,) = [o for o in found if o.ref == exp("uses_drain")]
-    assert errors.Blocker("kept", ("gate", "mm:a", 0.5, "V")) in offer.blockers
+    assert kept_problem("gate", "mm:a", 0.5, "V") in offer.blockers
 
 
 # 4: stopping a channel that is kept at zero
@@ -172,7 +179,7 @@ def test_a_kept_channel_the_request_leaves_out_blocks_by_role_and_channel(make_r
     entry, view = sweep_entry(), bench_.view()
     left_out = {"sources": (pick("lockin1:aux1"),)}
     (blocker,) = kept_codes(view, entry, roles=left_out)
-    assert blocker.detail == ("sources[2]", "lockin1:aux3", 0.7, "V")
+    assert blocker == kept_problem("sources[2]", "lockin1:aux3", 0.7, "V")
     both = {"sources": (pick("lockin1:aux1"), pick("lockin1:aux3"))}
     assert kept_codes(view, entry, roles=both) == []
     assert kept_codes(view, entry, roles=None) == []  # today's default: every channel
@@ -187,8 +194,8 @@ def test_a_single_kept_role_the_request_leaves_out_still_blocks(
     bench_, _ = kept_gate(make_rig, tmp_path, run)
     found = experiments.offers([live.PLUGINS], bench_.view(), prepared=lambda _: True)
     (offer,) = [o for o in found if o.ref == exp("uses_drain")]
-    assert [b.detail for b in offer.blockers if b.code == "kept"] == [
-        ("gate", "m:a", 0.5, "V")
+    assert [b for b in offer.blockers if b.code == "kept"] == [
+        kept_problem("gate", "m:a", 0.5, "V")
     ]
 
 
@@ -219,7 +226,7 @@ def test_zero_walks_to_the_kinds_own_zero(make_rig, tmp_path, monkeypatch):
 def test_an_unknown_role_or_binding_has_no_zero(make_rig):
     bench_ = lock_rig(make_rig)
     assert bench_.role("lockin").zero == 0.0
-    with pytest.raises(BenchRefused):
+    with pytest.raises(Refused):
         bench_.live._channels.zero_of("nothing")
     with pytest.raises(KeyError):
         bench_.live._channels.zero_of("nothing", "NoSuchKind")
@@ -348,8 +355,8 @@ def test_a_kept_third_channel_picked_first_lands_on_the_third_channel(
         prepared=lambda _: True,
         roles={"sources": (Pick("lockin1:aux1"),)},
     )
-    assert [x.detail for x in blockers if x.code == "kept"] == [
-        ("sources[2]", "lockin1:aux3", 0.7, "V")
+    assert [x for x in blockers if x.code == "kept"] == [
+        kept_problem("sources[2]", "lockin1:aux3", 0.7, "V")
     ]
 
 
@@ -519,30 +526,30 @@ def test_a_zero_walk_that_failed_but_whose_safe_succeeded_clears_the_kept_channe
 
 
 @pytest.mark.parametrize(
-    "refusal, code, detail",
+    "refusal, blocker",
     [
         (
-            BenchRefused("output-not-zero", ("gate", 0.3)),
-            "output-not-zero",
-            ("gate", 0.3),
+            Refused(Problem("output-not-zero", {"role": "gate", "value": 0.3})),
+            Problem("output-not-zero", {"role": "gate", "value": 0.3}),
         ),
         (
-            BenchRefused("output-not-zero", ("gate", None)),
-            "output-not-zero",
-            ("gate", None),
+            Refused(Problem("output-not-zero", {"role": "gate", "value": None})),
+            Problem("output-not-zero", {"role": "gate", "value": None}),
         ),
-        (BenchRefused("not-bound", "drain"), "not-bound", ("drain",)),
-        (BenchRefused("closed"), "closed", ()),
-        (BenchRefused("lent"), "bench-busy", ()),
+        (
+            Refused(Problem("not-bound", {"role": "drain"})),
+            Problem("not-bound", {"role": "drain"}),
+        ),
+        (Refused(Problem("closed")), Problem("closed")),
+        (Refused(Problem("lent")), Problem("bench-busy")),
     ],
 )
-def test_every_refused_lend_is_a_blocker_with_the_refusals_own_detail(
-    control, refusal, code, detail
+def test_every_refused_lend_is_a_blocker_with_the_refusals_own_facts(
+    control, refusal, blocker
 ):
     b = control()
     b.spy.refuse = refusal
     with pytest.raises(RunRefused) as caught:
         b.rc.start(tagged())
-    (blocker,) = caught.value.blockers
-    assert (blocker.code, blocker.detail) == (code, detail)
+    assert caught.value.blockers == (blocker,)
     assert b.spy.loans == []

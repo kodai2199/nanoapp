@@ -221,7 +221,7 @@ def test_a_shared_runner_does_not_take_the_slot_or_end_its_start_itself(rig):
 def test_a_shared_runner_refused_by_the_slot_never_starts(rig):
     runner = rig.runner(actor=rig.actor)
     run_id = rig.run_once(runner)  # the slot stays held: nobody released it
-    with pytest.raises(Exception, match="already active"):
+    with pytest.raises(Exception, match="A run is going"):
         rig.start(rig.runner(actor=rig.actor))
     rig.release(run_id)
     runner.close()

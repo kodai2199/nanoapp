@@ -99,13 +99,13 @@ class Users(Bridge):
         if not name:
             refuse("empty-name")
         if not any(char.isalnum() for char in name):
-            refuse("invalid", name)
+            refuse("invalid-value", value=name)
         data_folder = self._context.data_folder
         there = data_folder.users()
         taken = {user.folder.name.casefold() for user in there}
         taken |= {user.settings.name.casefold() for user in there}
         if name.casefold() in taken:
-            refuse("exists", name)
+            refuse("exists", name=name)
         # A folder made and left without a settings if the write fails is a valid user (M3):
         # a folder without a settings is one with the folder's name, and it can be trashed.
         language = self._context.settings.last_language
@@ -121,12 +121,12 @@ class Users(Bridge):
         try:
             user = self._context.data_folder.user(folder)
         except LookupError:
-            refuse("not-found", folder)
+            refuse("not-found", what="folder", name=folder)
         shown = show_folder(user.folder, self._context.data_folder.path)
         if shown is None:
-            refuse("not-found", folder)
+            refuse("not-found", what="folder", name=folder)
         if not shown:
-            refuse("os-error", str(user.folder))
+            refuse("cannot-open", path=str(user.folder))
         return True
 
     @action("runCount", str, result=int, nothing=0)
@@ -136,7 +136,7 @@ class Users(Bridge):
         try:
             user = data_folder.user(folder)
         except LookupError:
-            refuse("not-found", folder)
+            refuse("not-found", what="folder", name=folder)
         return data_folder.stats(user.folder).count
 
     @action("remove", str, int, result=bool, nothing=False)
@@ -146,17 +146,17 @@ class Users(Bridge):
         try:
             user = data_folder.user(folder)
         except LookupError:
-            refuse("not-found", folder)
+            refuse("not-found", what="folder", name=folder)
         present = data_folder.stats(user.folder).count
         if present != expectedRuns:
-            refuse("count-changed", str(present))
+            refuse("count-changed", count=present)
         if self._shell.user == folder and self._shell.gated(
             lambda: self.remove(folder, expectedRuns)
         ):
             return True  # the open bench closes first
         moved, why = trash.move_to_trash(user.folder)
         if not moved:
-            refuse("no-trash", why)
+            refuse("no-trash", reason=why)
         if self._shell.user == folder:
             self._shell.leaveUser()
         if self._context.settings.last_user == folder:

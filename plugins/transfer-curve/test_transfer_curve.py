@@ -2,7 +2,8 @@ from pathlib import Path
 
 import pytest
 from nanoapp_sdk import ParameterError, testing
-from nanoapp_sdk.tooling.manifest import Manifest
+from nanoapp_sdk.manifest import Manifest
+from nanoapp_sdk.spec import When
 
 from transfer_curve import transfer_curve
 
@@ -60,10 +61,10 @@ def test_sweep_back_with_two_cycles_gives_four_legs_up_down_up_down():
 def test_cycles_is_hidden_and_ignored_without_sweep_back():
     result = testing.start(transfer_curve, params={"step": 20.0, "cycles": 5}).wait()
     assert [p["vg"] for p in result.points] == [-20.0, 0.0, 20.0]
-    spec = transfer_curve.__nanoapp__
-    (cycles,) = [p for p in spec.parameters if p["name"] == "cycles"]
-    assert cycles["when"] == {"name": "sweep_back", "values": [True]}
-    assert (cycles["min"], cycles["max"], cycles["default"]) == (1, 50, 1)
+    spec = transfer_curve.__nanoapp__.spec
+    (cycles,) = [p for p in spec.parameters if p.name == "cycles"]
+    assert cycles.when == When("sweep_back", (True,))
+    assert (cycles.min, cycles.max, cycles.default) == (1, 50, 1)
 
 
 def test_the_current_above_threshold_grows_with_the_gate():
@@ -123,8 +124,10 @@ def test_the_drain_voltage_reaches_forty_volts_and_no_further():
 
 
 def test_the_plots_and_the_analyses_are_declared():
-    spec = transfer_curve.__nanoapp__
-    assert [(p.x, p.y, p.log_y, p.directions) for p in spec.plots] == [
+    spec = transfer_curve.__nanoapp__.spec
+    assert [
+        (p["x"], p["y"], p.get("log_y", False), p["directions"]) for p in spec.plots
+    ] == [
         ("vg", "ids", False, True),
         ("vg", "ids", True, True),
         ("vg", "ig", False, True),
@@ -144,8 +147,8 @@ def test_the_form_and_the_columns_are_labelled_in_english_and_italian():
     # the Italian texts are in strings.toml; the manifest carries both languages
     spec = Manifest.read(Path(__file__).parent).spec("transfer_curve:transfer_curve")
     assert spec.name == {"en": "Transfer curve", "it": "Curva di trasferimento"}
-    params = {p["name"]: p for p in spec.parameters}
-    assert params["vg_start"]["label"] == {"en": "Gate from", "it": "Gate da"}
-    assert params["settle"]["label"]["it"] == "Tempo di assestamento"
-    assert params["sweep_back"]["help"]["en"] and params["cycles"]["help"]["it"]
+    params = {p.name: p for p in spec.parameters}
+    assert params["vg_start"].label == {"en": "Gate from", "it": "Gate da"}
+    assert params["settle"].label["it"] == "Tempo di assestamento"
+    assert params["sweep_back"].help["en"] and params["cycles"].help["it"]
     assert {c.name for c in spec.columns} == {"vg", "vds", "ids", "ig"}

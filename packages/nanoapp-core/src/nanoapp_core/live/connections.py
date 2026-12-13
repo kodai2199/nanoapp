@@ -7,9 +7,10 @@ from typing import TYPE_CHECKING
 
 from nanoapp_core import bench, search
 from nanoapp_core.bench import Instrument
-from nanoapp_core.errors import BenchRefused
+from nanoapp_core.errors import Refused
 from nanoapp_core.instruments import Instruments, State, Status
 from nanoapp_core.live.walk import _Agent
+from nanoapp_sdk.problem import Problem
 
 if TYPE_CHECKING:
     from nanoapp_core.live.channels import Channels
@@ -87,10 +88,10 @@ class Connections:
             ref = driver.strip() if isinstance(driver, str) else ""
             entry, _, _ = self._registry.lookup(ref) if ref else (None, None, None)
             if entry is None or (entry.simulated and not self._registry.simulated):
-                raise BenchRefused("unknown-driver", ref)
+                raise Refused(Problem("unknown-driver", {"driver": ref}))
             place = address.strip() if isinstance(address, str) else ""
             if not place:
-                raise BenchRefused("empty-address")
+                raise Refused(Problem("empty-address"))
             self._check_address(text, ref, place)
             item = Instrument(text, ref, place, {}, {})
             self._registry.put(item)
@@ -117,7 +118,7 @@ class Connections:
                 and other.driver == driver
                 and other.address.strip() == address
             ):
-                raise BenchRefused("address-in-use", other.name)
+                raise Refused(Problem("address-in-use", {"instrument": other.name}))
 
     def _add_op(
         self, agent: _Agent, item: Instrument, pending: threading.Event
@@ -139,7 +140,7 @@ class Connections:
             self._zeroing.check_idle()
             text = self._registry.check_name(new, besides=name)
             if text == name:
-                raise BenchRefused("exists", text)
+                raise Refused(Problem("exists", {"name": text, "what": "instrument"}))
             same = text.casefold() == name.casefold()
             aliases = tuple(a for a in old.aliases if a.casefold() != text.casefold())
             if not same:
@@ -149,7 +150,7 @@ class Connections:
             before_file = self._registry.put(item, replacing=name)
             try:
                 self._channels.rename_instrument(known, text)
-            except BenchRefused:
+            except Refused:
                 self._registry.restore(before_file)
                 raise
             self._levels.rename_instrument(name, text)  # what runs left on follows it
@@ -170,7 +171,7 @@ class Connections:
             self._zeroing.check_idle()
             place = address.strip() if isinstance(address, str) else ""
             if not place:
-                raise BenchRefused("empty-address")
+                raise Refused(Problem("empty-address"))
             if place == old.address:
                 return
             self._check_address(name, old.driver, place)

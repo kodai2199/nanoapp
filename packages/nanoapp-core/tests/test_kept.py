@@ -9,8 +9,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from nanoapp_core import bench, errors, experiments
-from nanoapp_core.errors import BenchRefused
+from nanoapp_core import bench, experiments
 from nanoapp_core.runner import kept_text
 from nanoapp_core.runstate import RunState
 
@@ -19,6 +18,8 @@ from core_support import filemeter
 from core_support.kept import exp
 from core_support.lend import BOTH, until
 from core_support.lend_run import two_rig
+from nanoapp_core.errors import Refused
+from nanoapp_sdk.problem import Problem
 
 
 def kept_gate(make_rig, tmp_path, run, level=0.5):
@@ -59,14 +60,18 @@ def test_a_keep_at_end_leaves_the_channel_kept(make_rig, tmp_path, run):
 def test_a_start_that_leaves_it_out_is_blocked_and_refused(make_rig, tmp_path, run):
     bench, out = kept_gate(make_rig, tmp_path, run)
     blockers = blockers_of(bench.view(), "uses_drain")
-    assert errors.Blocker("kept", ("gate", "m:a", 0.5, "V")) in blockers
+    assert (
+        Problem("kept", {"role": "gate", "channel": "m:a", "value": 0.5, "unit": "V"})
+        in blockers
+    )
     for name in ("uses_gate", "keeps_gate"):
         codes = {b.code for b in blockers_of(bench.view(), name)}
         assert not codes & {"kept", "output-not-zero"}, name
-    with pytest.raises(BenchRefused) as caught:
+    with pytest.raises(Refused) as caught:
         bench.live.lend(["drain"])
-    assert caught.value.code == "kept"
-    assert caught.value.detail == ("gate", "m:a", 0.5, "V")
+    assert caught.value.problem == Problem(
+        "kept", {"role": "gate", "channel": "m:a", "value": 0.5, "unit": "V"}
+    )
     # the runner too: a kept channel none of its roles binds
     refused = run(bench, BOTH, exp("uses_drain"))
     assert refused.refused is not None and "kept" in str(refused.refused)

@@ -1,69 +1,48 @@
 """Why a run failed or was refused, shown from its record in the app's language: the record holds the code
-and facts beside the sentence, the Runs screen words them (en and it, again on a language switch); a record
-without a code shows its sentence."""
+and facts beside the sentence, and the Runs bridge says them from the catalog, in every language; a record
+without a code, or with one the catalog lacks, shows its sentence."""
 
 from __future__ import annotations
 
-import json
 from typing import Any
 
-import pytest
-
-from tests.bridges.test_coded_start import WORDED, language
+from nanoapp.bridges.base import told, told_line
 
 pytest_plugins = ("tests.bridges_support", "tests.runs_support")
 
 
-def reason(load_qml: Any, code: str, facts: dict, sentence: str) -> Any:
-    return load_qml(
-        "import QtQuick\nimport NanoApp.Screens\n"
-        f"QtObject {{ property string text: RunWords.reasonText({code!r}, "
-        f"{json.dumps(facts)}, {sentence!r}) }}"
+def test_a_workers_own_code_is_said_from_its_named_facts() -> None:
+    # a worker's code (`call-timeout`) carries named facts, not a refusal's `detail`
+    said = told("call-timeout", {"method": "read", "seconds": 3})
+    assert said["words"]["en"] == (
+        "The plugin’s process did not answer “read” within 3 s."
     )
+    assert said["words"]["it"] != said["words"]["en"]
 
 
-@pytest.mark.parametrize("code, detail, en, it", WORDED)
-def test_a_recorded_reason_reads_in_english_and_italian(
-    load_qml: Any, qml_engine: Any, code: str, detail: tuple, en: str, it: str
-) -> None:
-    words = reason(load_qml, code, {"detail": list(detail)}, f"core sentence {code}")
-    assert en in words.property("text")
-    assert "core sentence" not in words.property("text")
-    with language("it", qml_engine):  # the open run, worded again
-        assert it in words.property("text")
-        assert "core sentence" not in words.property("text")
-    assert en in words.property("text")
+def test_a_code_the_catalog_lacks_is_said_as_nothing() -> None:
+    assert told("from-the-future", {"detail": ["a"]}) == {}
 
 
-def test_a_record_before_the_code_shows_its_sentence(load_qml: Any) -> None:
-    words = reason(load_qml, "", {}, "Instrument smu1 is not on this bench.")
-    assert words.property("text") == "Instrument smu1 is not on this bench."
+def test_the_log_line_of_a_reason_says_what_the_reason_says() -> None:
+    args = {"code": "instrument-missing", "facts": {"instrument": "smu1"}}
+    said = told_line("run-error", args)
+    assert said == told("instrument-missing", {"instrument": "smu1"})
+    assert said["words"]["en"] == "smu1 is not on this bench"
+    assert said["words"]["it"] == "smu1 non è su questo banco di misura"
 
 
-def test_a_code_the_screen_does_not_word_shows_the_sentence(load_qml: Any) -> None:
-    words = reason(load_qml, "from-the-future", {"detail": ["a"]}, "its sentence")
-    assert words.property("text") == "its sentence"
-
-
-def test_a_workers_own_code_is_worded_from_its_named_facts(load_qml: Any) -> None:
-    # a worker's code (coded-worker) carries named facts, not a refusal's `detail`
-    words = reason(load_qml, "no-hello", {"name": "w", "seconds": 3}, "w: no hello")
-    assert words.property("text") == (
-        "The plugin’s process did not answer within 3 s of starting and was stopped."
-    )
-
-
-def test_the_log_line_of_a_reason_is_worded_like_the_reason(
-    load_qml: Any, qml_engine: Any
-) -> None:
-    args = {"code": "instrument-missing", "facts": {"detail": ["smu1"]}}
-    words = load_qml(
-        "import QtQuick\nimport NanoApp.Screens\n"
-        f"QtObject {{ property string text: RunWords.logText('run-error', {json.dumps(args)}, 'English') }}"
-    )
-    assert words.property("text") == "smu1 is not on this bench"
-    with language("it", qml_engine):
-        assert words.property("text") == "smu1 non è su questo banco di misura"
+def test_a_lost_instrument_says_its_cause_in_each_language() -> None:
+    facts = {
+        "name": "smu1",
+        "reason": "its process ended (exit code -9)",
+        "reasonCode": "process-ended",
+        "reasonFacts": {"exit_code": -9},
+    }
+    said = told_line("stopped-answering", facts)
+    assert said["words"]["en"].startswith("smu1 stopped answering: ")
+    assert "-9" in said["words"]["en"] and "-9" in said["words"]["it"]
+    assert said["words"]["it"].startswith("Strumento smu1 non risponde più: ")
 
 
 def test_an_opened_record_hands_over_its_code_and_facts(rig: Any) -> None:
@@ -73,7 +52,7 @@ def test_an_opened_record_hands_over_its_code_and_facts(rig: Any) -> None:
         state="failed",
         error="Instrument smu1 is not on this bench.",
         error_code="instrument-missing",
-        error_facts={"detail": ["smu1"]},
+        error_facts={"instrument": "smu1"},
         log=(
             ("error", "core", "Instrument smu1 is not on this bench."),
             ("info", "core", "State: failed"),
@@ -82,8 +61,9 @@ def test_an_opened_record_hands_over_its_code_and_facts(rig: Any) -> None:
     project.reload()
     assert project.open(folder) == []
     opened = project.runs.opened
-    assert opened["reasonCode"] == "instrument-missing"
-    assert opened["reasonFacts"] == {"detail": ["smu1"]}
+    assert opened["reason"]["code"] == "instrument-missing"
+    assert opened["reason"]["facts"] == {"instrument": "smu1"}
+    assert opened["reason"]["words"]["en"] == "smu1 is not on this bench"
     assert opened["error"] == "Instrument smu1 is not on this bench."
     assert "State: failed" in opened["errorDetail"]
 
@@ -94,7 +74,7 @@ def test_a_record_before_the_code_opens_as_it_did(rig: Any) -> None:
     project.reload()
     assert project.open(folder) == []
     opened = project.runs.opened
-    assert "reasonCode" not in opened
+    assert opened["reason"] == {}
     assert opened["errorDetail"].startswith("It broke.")
 
 

@@ -48,16 +48,6 @@ LATEST = 3  # the runs the Overview shows
 _WORD = re.compile(r"[\s=,;:()\[\]]+")
 
 
-# How the core's refusals of a change (`tidy.Refused.code`) are told here; any other code is kept.
-_CODES = {
-    "in-run": "in-run",
-    "not-a-run": "not-found",
-    "unreadable": "unreadable",
-    "invalid-name": "invalid",
-    "os": "os-error",
-}
-
-
 def _resolved(folder: Path) -> Path:
     try:
         return folder.resolve()

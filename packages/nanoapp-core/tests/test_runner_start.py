@@ -14,7 +14,6 @@ from nanoapp_core import (
     environments,
     plugins,
     runner as runner_module,
-    experiments,
 )
 from nanoapp_core.errors import Refused
 from nanoapp_core.formcheck import Pick
@@ -22,7 +21,7 @@ from nanoapp_core.live.records import _Kept
 from nanoapp_core.runner import Runner, SaveTo
 from nanoapp_core.runstate import RunState
 from nanoapp_core.worker import WorkerDied, WorkerProcess, WorkerRefused, WorkerTimeout
-from nanoapp_sdk.transport.protocol import RemoteError
+from nanoapp_sdk.wire import RemoteError
 from core_support import filemeter
 from core_support.kept import exp
 from core_support.lend import BOTH
@@ -30,12 +29,18 @@ from core_support.lend_run import two_rig
 from core_support.roles import REAL_PLUGINS, compose
 from pathlib import Path
 from nanoapp_core.record import RecordError
-from nanoapp_sdk.declare.params import file_name_problem
+from nanoapp_sdk.spec import ParamSpec
+from nanoapp_sdk.file import file_name_problem
+from nanoapp_sdk.problem import Problem
 
 
 PULSES = "pulses:pulses:pulses"
 GATE_ONLY = "keeps:keeps:uses_gate"
 LIM = {"max_voltage": 10.0, "max_step": 0.5, "step_delay": 0.0}
+_ENDED = Problem("not-running", {"name": "experiment", "exit_code": -9, "tail": []})
+_NO_ANSWER = Problem(
+    "call-timeout", {"name": "experiment", "method": "start", "seconds": 30}
+)
 
 
 def kept_bench(make_rig, tmp_path, run):
@@ -92,16 +97,35 @@ def _env_fails(monkeypatch):
 
 
 def _spawn_fails(monkeypatch):
-    _only_experiment(monkeypatch, "start", lambda *_: WorkerDied("cannot start"))
+    _only_experiment(
+        monkeypatch,
+        "start",
+        lambda *_: WorkerDied(
+            Problem("cannot-start", {"name": "experiment", "detail": "no"})
+        ),
+    )
 
 
 def _no_hello(monkeypatch):
-    _only_experiment(monkeypatch, "start", lambda *_: WorkerTimeout("no hello"))
+    _only_experiment(
+        monkeypatch,
+        "start",
+        lambda *_: WorkerTimeout(
+            Problem("no-hello", {"name": "experiment", "seconds": 20})
+        ),
+    )
 
 
 def _declared_differs(monkeypatch):
     _only_experiment(
-        monkeypatch, "check_declared", lambda *_: WorkerRefused("declared differs")
+        monkeypatch,
+        "check_declared",
+        lambda *_: WorkerRefused(
+            Problem(
+                "manifest-differs",
+                {"name": "experiment", "fields": ["name"], "folder": "keeps"},
+            )
+        ),
     )
 
 
@@ -117,11 +141,11 @@ def _start_in_start(monkeypatch, error):
 
 
 def _dies_in_start(monkeypatch):
-    _start_in_start(monkeypatch, WorkerDied("the worker ended"))
+    _start_in_start(monkeypatch, WorkerDied(_ENDED))
 
 
 def _times_out_in_start(monkeypatch):
-    _start_in_start(monkeypatch, WorkerTimeout("no answer to start"))
+    _start_in_start(monkeypatch, WorkerTimeout(_NO_ANSWER))
 
 
 def _stop_in_start(monkeypatch):
@@ -136,7 +160,7 @@ def _stop_in_start(monkeypatch):
 
     def stopped(self, args, kwargs):
         runners[-1].stop()
-        return WorkerDied("the worker ended")
+        return WorkerDied(_ENDED)
 
     _only_experiment(monkeypatch, "check_declared", stopped)
 
@@ -196,7 +220,7 @@ def test_a_failed_start_that_sent_a_call_makes_that_instrument_safe(
                     "args": [0.7],
                 },
             )
-            raise WorkerTimeout("no answer to start")
+            raise WorkerTimeout(_NO_ANSWER)
         return original(self, method, **params)
 
     monkeypatch.setattr(WorkerProcess, "request", request)
@@ -229,7 +253,7 @@ def _moves_gate_then_times_out(monkeypatch):
                     "args": [0.7],
                 },
             )
-            raise WorkerTimeout("no answer to start")
+            raise WorkerTimeout(_NO_ANSWER)
         return original(self, method, **params)
 
     monkeypatch.setattr(WorkerProcess, "request", request)
@@ -434,7 +458,9 @@ def test_a_call_for_an_unknown_role_says_role_not_instrument():
     runner, fake, _, _ = fake_run()
     try:
         with pytest.raises(RemoteError) as caught:
-            runner._serve(fake, "kind.call", {"run": "r1", "name": "nope"})
+            runner._serve(
+                fake, "kind.call", {"run": "r1", "name": "nope", "method": "read"}
+            )
         assert "no role 'nope'" in caught.value.message
         assert "instrument" not in caught.value.message
     finally:
@@ -457,7 +483,9 @@ def test_a_kept_channel_no_role_uses_is_refused_with_its_detail(rig_for):
     rig = rig_for(built, FOLDERS, env={"offline": False})
     with pytest.raises(Refused) as caught:  # the experiment uses the gate only
         rig.runner.start(GATE_ONLY, {"level": 0.2}, kept={"sim:b": (0.4, "V")})
-    assert caught.value.kept == ("drain", "sim:b", 0.4, "V")
+    assert caught.value.problem == Problem(
+        "kept", {"role": "drain", "channel": "sim:b", "value": 0.4, "unit": "V"}
+    )
     assert rig.experiment_pids() == []
 
 
@@ -554,5 +582,7 @@ def test_a_call_arriving_once_the_run_is_ending_is_refused(rig_for):
 )
 def test_the_core_and_the_sdk_judge_a_file_name_alike(name):
     problem = file_name_problem(name)
-    _, refusal = experiments._file({}, {"name": name, "data": b"x"})
-    assert (refusal == ("bad-name", (name,))) is (problem is not None)
+    _, refusal = ParamSpec("f", "file").convert({"name": name, "data": b"x"})
+    assert (refusal == Problem("bad-file-name", {"name": name})) is (
+        problem is not None
+    )

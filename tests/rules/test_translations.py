@@ -4,6 +4,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tomllib
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -64,6 +65,38 @@ def test_an_italian_count_keeps_its_number_with_its_noun() -> None:
 def test_the_italian_register_is_impersonal() -> None:
     """Italian texts never address the user as tu: infinitive for instructions, si for descriptions."""
     found = [text for text in italian_translations() if SECOND_PERSON.search(text)]
+    assert found == []
+
+
+CATALOG = REPO / "packages" / "nanoapp-core" / "src" / "nanoapp_core" / "problems.toml"
+
+
+def catalog_italian() -> dict[str, str]:
+    """Every Italian sentence of the problem catalog, by code (and variant)."""
+    found = {}
+    for code, entry in tomllib.loads(CATALOG.read_text("utf-8")).items():
+        text = entry["it"]
+        for variant, sentence in (
+            {"": text} if isinstance(text, str) else text
+        ).items():
+            found[f"{code} {variant}".strip()] = sentence
+    return found
+
+
+def test_the_italian_register_is_impersonal_in_the_problem_catalog() -> None:
+    found = [
+        code for code, text in catalog_italian().items() if SECOND_PERSON.search(text)
+    ]
+    assert found == []
+
+
+def test_the_italian_problem_catalog_uses_the_typographic_quotes_and_apostrophe() -> (
+    None
+):
+    """“ ” for a quoted name, ’ for an apostrophe: never the keyboard's " or '."""
+    found = [
+        code for code, text in catalog_italian().items() if re.search(r"[\"'«»]", text)
+    ]
     assert found == []
 
 

@@ -8,8 +8,8 @@ from dataclasses import replace
 from typing import Any, NamedTuple
 
 import pytest
-from nanoapp_core.errors import BenchRefused
-from nanoapp_core.live.views import NotSafe, Reason, ZeroView
+from nanoapp_core.errors import Refused
+from nanoapp_core.live.views import NotSafe, ZeroView
 from PySide6.QtCore import Qt
 
 from tests.harness.bench import BenchScreen, Make, ready, searches
@@ -18,6 +18,7 @@ from tests.bridges_support import until
 from tests.harness.items import checked, Handle, walk
 from tests.screens.test_screens import box
 from tools.fakes import bench as bench_fake
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
@@ -32,7 +33,10 @@ def two_lost() -> object:
     return replace(
         base,
         instruments=base.instruments + (third,),
-        waiting=(Reason("not-connected", "smu2"), Reason("not-connected", "smu3")),
+        waiting=(
+            Problem("not-connected", {"instrument": "smu2"}),
+            Problem("not-connected", {"instrument": "smu3"}),
+        ),
     )
 
 
@@ -356,7 +360,10 @@ def test_a_zero_that_failed_lists_the_channels_with_try_again(
         == "All outputs to 0 V"
     )
     # nothing lost, only a zero that failed: the plain "Try again"
-    both = (NotSafe("gate", "smu1:a", "failed"), NotSafe("drain", "smu1:b", "failed"))
+    both = (
+        NotSafe("gate", "smu1:a", Problem("driver-said", {"detail": "failed"})),
+        NotSafe("drain", "smu1:b", Problem("driver-said", {"detail": "failed"})),
+    )
     screen.show(bench_fake.view(zero=ZeroView("failed", both)))
     message = screen.handle("banners.notSafeMessage").property("text")
     assert "gate" in message and "drain" in message and "is back" not in message
@@ -453,7 +460,7 @@ def test_a_refusal_in_the_add_sheet_shows_nowhere_else_and_nothing_stays_after_t
     screen = ready(bench_screen, bench_fake.add_view())
     screen.ctrl(Qt.Key.Key_I)
     screen.open_at("popups.addSheet")
-    screen.live.refuse["add_instrument"] = BenchRefused("exists", "smu1")
+    screen.live.refuse["add_instrument"] = Refused(Problem("exists", {"name": "smu1"}))
     screen.type_into(screen.visible("popups.addSheet.instrumentName"), "smu1")
     screen.key(Qt.Key.Key_Return)
     until(
@@ -484,7 +491,7 @@ def test_a_banner_that_is_there_goes_away_when_an_add_works(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen)
-    screen.live.refuse["connect"] = BenchRefused("not-found", "smu1")
+    screen.live.refuse["connect"] = Refused(Problem("not-found", {"name": "smu1"}))
     screen.bench.connectInstrument("smu1")
     until(lambda: screen.handle("banners.messageBanner").shown(), what="the banner")
     screen.ctrl(Qt.Key.Key_I)
@@ -565,7 +572,7 @@ def test_a_simulated_instrument_turned_off_says_so_in_the_header_and_the_card(
         replace(
             view,
             roles=(gate, view.roles[1]),
-            waiting=(Reason("missing", "gate", "smu1"),),
+            waiting=(Problem("missing", {"role": "gate", "instrument": "smu1"}),),
         )
     )
     until(
@@ -586,7 +593,7 @@ def test_a_simulated_instrument_turned_off_says_so_in_the_header_and_the_card(
 
 def test_a_refused_warning_shows_its_reason_and_no_dialog(bench_screen: Make) -> None:
     screen = ready(bench_screen, bench_fake.warning_view())
-    screen.live.refuse["warn"] = BenchRefused("busy", "gate")
+    screen.live.refuse["warn"] = Refused(Problem("busy", {"name": "gate"}))
     screen.shown.click(screen.each("warnButton")[0])
     until(lambda: screen.handle("banners.messageBanner").shown(), what="the reason")
     screen.shown.settle()

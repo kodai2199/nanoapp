@@ -98,7 +98,7 @@ def test_the_history_shows_that_nothing_jumped():
 
 def test_it_is_a_driver_that_also_answers_raw_commands():
     spec = testing.SimSourceMeter.__nanoapp__
-    assert spec.channels == ("a", "b", "c")
+    assert [c.name for c in spec.spec.channels] == ["a", "b", "c"]
     assert spec.kinds == (kinds.SourceMeter, kinds.Raw)
     smu = testing.SimSourceMeter()
     assert smu.query("*IDN?").startswith("NanoApp,SimSourceMeter")

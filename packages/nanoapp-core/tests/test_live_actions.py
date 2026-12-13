@@ -8,11 +8,13 @@ import time
 
 import pytest
 from nanoapp_core import bench, environments
-from nanoapp_core.errors import BenchRefused
 
 from core_support import live as support
 from core_support.live import FULL, files, instrument, project
 from core_support.lend import refused
+from nanoapp_core.problems import sentence
+from nanoapp_sdk.problem import Problem
+from nanoapp_core.errors import Refused
 
 
 def two_meters(make_rig, tmp_path, **kwargs):
@@ -61,7 +63,7 @@ def test_add_instrument_refuses_and_saves_nothing(
 ):
     rig = two_meters(make_rig, tmp_path)
     before = files(rig)
-    assert refused(rig.live.add_instrument, name, driver, address)[0] == code
+    assert refused(rig.live.add_instrument, name, driver, address).code == code
     assert files(rig) == before
     assert [i.name for i in rig.view().instruments] == ["m1", "m2"]
 
@@ -78,7 +80,8 @@ def test_a_name_that_is_another_instruments_alias_is_taken(make_rig, tmp_path):
     rig = two_meters(make_rig, tmp_path)
     rig.live.rename_instrument("m1", "first")
     assert (
-        refused(rig.live.add_instrument, "m1", "file-source-meter", "x")[0] == "exists"
+        refused(rig.live.add_instrument, "m1", "file-source-meter", "x").code
+        == "exists"
     )
 
 
@@ -117,7 +120,7 @@ def test_rename_keeps_the_connection_writes_an_alias_and_the_project_follows(
 def test_rename_refuses_and_saves_nothing(make_rig, tmp_path, name, new, code):
     rig = two_meters(make_rig, tmp_path)
     before = files(rig)
-    assert refused(rig.live.rename_instrument, name, new)[0] == code
+    assert refused(rig.live.rename_instrument, name, new).code == code
     assert files(rig) == before
 
 
@@ -143,8 +146,8 @@ def test_set_address_reconnects_at_the_new_address(make_rig, tmp_path):
 def test_set_address_refuses(make_rig, tmp_path):
     rig = two_meters(make_rig, tmp_path)
     before = files(rig)
-    assert refused(rig.live.set_address, "m1", " ")[0] == "empty-address"
-    assert refused(rig.live.set_address, "nope", "x")[0] == "not-found"
+    assert refused(rig.live.set_address, "m1", " ").code == "empty-address"
+    assert refused(rig.live.set_address, "nope", "x").code == "not-found"
     assert files(rig) == before
 
 
@@ -167,7 +170,7 @@ def test_remove_instrument_ends_its_worker_and_leaves_the_other_alone(
     assert list(bench.load_instruments(rig.instruments_path)) == ["m2"]
     assert rig.role("gate").missing == ("not-on-this-pc", "m1")  # the file keeps it
     assert bench.load_project(rig.bench_path).roles["gate"].channel == "m1:a"
-    assert refused(rig.live.remove_instrument, "m1")[0] == "not-found"
+    assert refused(rig.live.remove_instrument, "m1").code == "not-found"
 
 
 def test_connect_and_disconnect_one_instrument_or_all(make_rig, tmp_path):
@@ -188,8 +191,8 @@ def test_connect_and_disconnect_one_instrument_or_all(make_rig, tmp_path):
         ),
         what="everything to disconnect",
     )
-    assert refused(rig.live.connect, "nope")[0] == "not-found"
-    assert refused(rig.live.disconnect, "nope")[0] == "not-found"
+    assert refused(rig.live.connect, "nope").code == "not-found"
+    assert refused(rig.live.disconnect, "nope").code == "not-found"
 
 
 def test_an_instrument_that_cannot_be_reached_says_why_and_can_be_tried_again(
@@ -199,7 +202,7 @@ def test_an_instrument_that_cannot_be_reached_says_why_and_can_be_tried_again(
     support.filemeter.set_flags(tmp_path / "m1", fail_connect_from=1)
     rig = two_meters(make_rig, tmp_path, roles=project(gate="m1:a"))
     view = rig.wait_until(lambda v: v.instruments[0].state == "not reachable")
-    assert "told to fail" in view.instruments[0].reason
+    assert "told to fail" in sentence(view.instruments[0].reason)
     assert rig.instrument_view("m2").state == "not connected"
     assert view.next == "connect" or view.next == ""
     support.filemeter.set_flags(tmp_path / "m1")
@@ -234,12 +237,12 @@ def test_bind_saves_connects_and_refuses(make_rig, tmp_path):
     rig.connected("m1")  # binding connected it
     assert rig.instrument_view("m2").state == "not connected"
     before = files(rig)
-    assert refused(rig.live.bind, "nothing", "m1:a")[0] == "not-found"
-    assert refused(rig.live.bind, "drain", "m1:z")[0] == "unknown-channel"
-    assert refused(rig.live.bind, "drain", "zz:a")[0] == "unknown-channel"
-    assert refused(rig.live.bind, "drain", "m1")[0] == "unknown-channel"
-    assert refused(rig.live.bind, "stage", "m1:a")[0] == "wrong-kind"
-    assert refused(rig.live.bind, "drain", "m1:a") == ("taken", "gate")
+    assert refused(rig.live.bind, "nothing", "m1:a").code == "not-found"
+    assert refused(rig.live.bind, "drain", "m1:z").code == "no-such-channel"
+    assert refused(rig.live.bind, "drain", "zz:a").code == "no-such-channel"
+    assert refused(rig.live.bind, "drain", "m1").code == "no-such-channel"
+    assert refused(rig.live.bind, "stage", "m1:a").code == "not-this-kind"
+    assert refused(rig.live.bind, "drain", "m1:a") == Problem("taken", {"role": "gate"})
     assert files(rig) == before
 
 
@@ -255,7 +258,7 @@ def test_a_whole_instrument_role_binds_the_instrument(make_rig, tmp_path):
     rig = two_meters(make_rig, tmp_path)
     rig.live.bind("inst", "m2")
     assert rig.role("inst").channel == "m2"
-    assert refused(rig.live.bind, "inst", "m2:a")[0] == "unknown-channel"
+    assert refused(rig.live.bind, "inst", "m2:a").code == "no-such-channel"
 
 
 def test_unbinding_keeps_the_limits(make_rig, tmp_path):
@@ -322,7 +325,9 @@ def test_a_bad_limit_is_refused_with_its_reason_and_nothing_is_saved(
         make_rig, tmp_path, roles=project(gate=("m1:a", {"max_voltage": 3.0}))
     )
     before = files(rig)
-    assert refused(rig.live.set_limit, "gate", limit, text) == ("invalid", reason)
+    assert refused(rig.live.set_limit, "gate", limit, text) == Problem(
+        "invalid", {"reason": reason}
+    )
     assert files(rig) == before
 
 
@@ -338,9 +343,11 @@ def test_a_zero_delay_and_a_zero_maximum_are_allowed(make_rig, tmp_path):
 
 def test_limits_refuse_what_is_not_there(make_rig, tmp_path):
     rig = two_meters(make_rig, tmp_path)
-    assert refused(rig.live.set_limit, "nothing", "max_voltage", "1")[0] == "not-found"
-    assert refused(rig.live.set_limit, "gate", "max_current", "1")[0] == "not-found"
-    assert refused(rig.live.set_limit, "stage", "anything", "1")[0] == "not-found"
+    assert (
+        refused(rig.live.set_limit, "nothing", "max_voltage", "1").code == "not-found"
+    )
+    assert refused(rig.live.set_limit, "gate", "max_current", "1").code == "not-found"
+    assert refused(rig.live.set_limit, "stage", "anything", "1").code == "not-found"
 
 
 def test_limits_state_goes_none_incomplete_set_and_clearing_goes_back(
@@ -454,8 +461,8 @@ def test_pause_ends_the_bench_runs_and_resume_begins_them_again(make_rig, tmp_pa
     assert rig.instrument_view("m1").state == "connected"
     assert rig.live.pids() == [pid]  # connected, the same worker
     assert rig.role("gate").readings[0].value is None  # the readings stopped
-    assert refused(rig.live.set, "gate", "1") == ("busy", "gate")
-    assert refused(rig.live.zero)[0] == "busy"
+    assert refused(rig.live.set, "gate", "1") == Problem("busy", {"name": "gate"})
+    assert refused(rig.live.zero) == Problem("paused")
     # a run of someone else may begin now: the instrument has no run of ours
     run = [{"name": "gate", "channel": "a", "kind": "SourceMeter", "limits": FULL}]
     instruments = rig.live.instruments
@@ -484,15 +491,17 @@ def test_a_pause_is_refused_while_a_walk_or_a_zero_goes_on_or_a_channel_is_off_z
     rig.waits.hold(2)
     rig.live.set("gate", "2")
     rig.waits.wait_for_steps(2)
-    assert refused(rig.live.pause_live) == ("busy", "gate")
+    assert refused(rig.live.pause_live) == Problem("busy", {"name": "gate"})
     rig.waits.release()
     rig.wait_until(lambda v: rig.role("gate").walk is None)
-    assert refused(rig.live.pause_live) == ("output-not-zero", ("gate", 2.0))
+    assert refused(rig.live.pause_live) == Problem(
+        "output-not-zero", {"role": "gate", "value": 2.0}
+    )
     assert not rig.view().paused
     rig.waits.hold(rig.waits.steps + 1)
     rig.live.zero()
     rig.waits.wait_for_steps(rig.waits.steps + 1)
-    assert refused(rig.live.pause_live) == ("busy", "zeroing")
+    assert refused(rig.live.pause_live) == Problem("zeroing")
     rig.waits.release()
     rig.wait_until(lambda v: v.zero.state == "idle", what="the zero to end")
     assert rig.live.pause_live().wait(support.WAIT)  # at zero: allowed
@@ -516,7 +525,7 @@ def timed(calls):
         start = time.monotonic()
         try:
             call()
-        except BenchRefused:
+        except Refused:
             pass
         took = time.monotonic() - start
         assert took < QUICK, f"{name} took {took:.2f} s"
@@ -640,10 +649,7 @@ def test_add_instrument_refuses_an_address_another_one_has(make_rig, tmp_path, s
     taken = str(tmp_path / "m1") + suffix
     assert refused(
         rig.live.add_instrument, "new", "file-source-meter", f" {taken}"
-    ) == (
-        "address-in-use",
-        "m1",
-    )
+    ) == Problem("address-in-use", {"instrument": "m1"})
     assert files(rig) == before
     assert [i.name for i in rig.view().instruments] == ["m1", "m2"]
 
@@ -653,10 +659,9 @@ def test_add_instrument_allows_the_same_address_under_another_driver(
 ):
     rig = make_rig(simulated=True).open()
     rig.live.add_instrument("sim1", "sim-source-meter", "SIM::1")
-    assert refused(rig.live.add_instrument, "sim2", "sim-source-meter", "SIM::1") == (
-        "address-in-use",
-        "sim1",
-    )
+    assert refused(
+        rig.live.add_instrument, "sim2", "sim-source-meter", "SIM::1"
+    ) == Problem("address-in-use", {"instrument": "sim1"})
     rig.live.add_instrument("m1", "file-source-meter", "SIM::1")  # another driver
     assert rig.instrument_view("m1").address == "SIM::1"
 
@@ -670,7 +675,7 @@ def test_a_hidden_simulated_instrument_holds_its_address_too(make_rig, tmp_path)
     ).open()
     assert [i.name for i in rig.view().instruments] == ["m1"]
     # the simulated driver is refused first while they are off, and nothing leaks
-    assert refused(rig.live.add_instrument, "x", "sim-source-meter", "SIM::1")[0] == (
+    assert refused(rig.live.add_instrument, "x", "sim-source-meter", "SIM::1").code == (
         "unknown-driver"
     )
     # and the check itself looks at the whole file, shown or not
@@ -681,9 +686,8 @@ def test_a_hidden_simulated_instrument_holds_its_address_too(make_rig, tmp_path)
 def test_set_address_refuses_an_address_another_one_has(make_rig, tmp_path):
     rig = two_meters(make_rig, tmp_path)
     before = files(rig)
-    assert refused(rig.live.set_address, "m2", f"  {tmp_path / 'm1'} ") == (
-        "address-in-use",
-        "m1",
+    assert refused(rig.live.set_address, "m2", f"  {tmp_path / 'm1'} ") == Problem(
+        "address-in-use", {"instrument": "m1"}
     )
     assert files(rig) == before
     assert rig.instrument_view("m2").address == str(tmp_path / "m2")

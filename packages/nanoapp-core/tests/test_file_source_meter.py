@@ -32,9 +32,9 @@ def connected(directory):
 
 
 def test_the_driver_is_valid():
-    spec = FileSourceMeter.__nanoapp__
-    assert spec.channels == ("a", "b")
-    assert kinds.SourceMeter in spec.kinds
+    spec = FileSourceMeter.__nanoapp__.spec
+    assert [channel.name for channel in spec.channels] == ["a", "b"]
+    assert kinds.SourceMeter.__name__ in [kind.name for kind in spec.kinds]
 
 
 def test_voltages_are_recorded_in_order(tmp_path):

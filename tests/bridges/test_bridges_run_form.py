@@ -1,21 +1,21 @@
 """The Run bridge's form: what is typed, kept and checked (M6 step 8a)."""
 
-import json
 import threading
 
 import pytest
-from nanoapp_core.errors import Blocker, RunRefused, Refused
+from nanoapp_core.errors import Refused, RunRefused
 from nanoapp_core.runcontrol import Request
 
 from tests.bridges_support import settle, until
 from tests.run_support import (
     RunSet,
-    collect_pairs,
+    collect_refusals,
     project_folder,
     open_project,
     record_run,
 )
 from tools.fakes.run import make_offer, make_view
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 
@@ -108,12 +108,12 @@ def test_no_experiment_means_an_empty_form(run_set: RunSet) -> None:
         and run_set.run.values == {}
         and not run_set.run.canStart
     )
-    seen = collect_pairs(run_set.run.refused, 3)
+    seen = collect_refusals(run_set.run.refusedProblem)
     run_set.run.setValue("vds", "1")
     run_set.run.start()
     assert seen == [
-        ("setValue", "no-experiment", "vds"),
-        ("start", "no-experiment", ""),
+        ("setValue", "no-experiment", {}),
+        ("start", "no-experiment", {}),
     ]
 
 
@@ -209,26 +209,30 @@ def test_a_wrong_field_leads_the_blocker_before_a_bench_blocker(
 ) -> None:
     form(run_set)
     control = run_set.controls.control
-    control.blockers = (Blocker("no-limits", ("drain",)),)
+    control.blockers = (Problem("no-limits", {"role": "drain"}),)
     run_set.run.setName("x")
     until(
         lambda: run_set.run.blocker.get("code") == "no-limits", what="the bench blocker"
     )
     assert (
-        run_set.run.blocker == {"code": "no-limits", "detail": ["drain"]}
+        run_set.run.blocker["code"] == "no-limits"
+        and run_set.run.blocker["facts"] == {"role": "drain"}
         and not run_set.run.canStart
     )
     control.problems = {
-        "n": ("not-integer", ("2.5",)),
-        "vds": ("out-of-range", (-1.0, 1.0)),
+        "n": Problem("not-an-integer"),
+        "vds": Problem("below-min", {"min": -1.0, "unit": "V"}),
     }
     run_set.run.setName("y")
     until(lambda: run_set.run.blocker.get("code") == "field", what="the field")
-    assert run_set.run.blocker == {"code": "field", "detail": ["vds"]}
-    assert run_set.run.problems == {
-        "n": {"code": "not-integer", "detail": ["2.5"]},
-        "vds": {"code": "out-of-range", "detail": [-1.0, 1.0]},
-    }
+    assert run_set.run.blocker["code"] == "field"
+    assert run_set.run.blocker["facts"]["field"] == "vds"
+    problems = run_set.run.problems
+    assert (problems["n"]["code"], problems["n"]["facts"]) == ("not-an-integer", {})
+    assert (problems["vds"]["code"], problems["vds"]["facts"]) == (
+        "below-min",
+        {"min": -1.0, "unit": "V"},
+    )
     control.problems, control.blockers = {}, ()
     run_set.run.setName("z")
     until(lambda: run_set.run.canStart, what="startable again")
@@ -281,9 +285,9 @@ def test_defaults_puts_the_declared_defaults_back(run_set: RunSet) -> None:
 
 def test_a_value_for_no_parameter_is_refused(run_set: RunSet) -> None:
     form(run_set)
-    seen = collect_pairs(run_set.run.refused, 3)
+    seen = collect_refusals(run_set.run.refusedProblem)
     run_set.run.setValue("nope", "1")
-    assert seen == [("setValue", "not-found", "nope")]
+    assert seen == [("setValue", "not-found", {"name": "nope"})]
 
 
 def test_use_values_opens_that_experiment_with_them(run_set: RunSet) -> None:
@@ -296,9 +300,9 @@ def test_use_values_opens_that_experiment_with_them(run_set: RunSet) -> None:
     assert run_set.run.values["vds"] == "0.3" and run_set.run.values["n"] == "4"
     assert run_set.run.values["tag"] == "" and "junk" not in run_set.run.values
     assert run_set.run.sample == "S9"
-    seen = collect_pairs(run_set.run.refused, 3)
+    seen = collect_refusals(run_set.run.refusedProblem)
     run_set.run.useParameters("nope:x", {}, "")
-    assert seen == [("useParameters", "not-found", "nope:x")]
+    assert seen == [("useParameters", "unknown-experiment", {"experiment": "nope:x"})]
 
 
 def test_use_values_asked_before_the_offers_are_read_waits_for_them(
@@ -350,7 +354,7 @@ def test_start_reaches_the_control_in_a_job_with_the_form_as_text(
         "",
     )
     assert control.threads["start"] != threading.current_thread().name
-    seen = collect_pairs(run_set.run.refused, 3)
+    seen = collect_refusals(run_set.run.refusedProblem)
     run_set.run.setValue("vds", "0.9")
     run_set.run.start()
     assert [s[:2] for s in seen] == [("setValue", "locked"), ("start", "run-active")]
@@ -362,19 +366,36 @@ def test_start_reaches_the_control_in_a_job_with_the_form_as_text(
 def test_a_refused_start_is_a_code_with_structured_detail(run_set: RunSet) -> None:
     form(run_set)
     control = run_set.controls.control
-    seen = collect_pairs(run_set.run.refused, 3)
+    seen = collect_refusals(run_set.run.refusedProblem)
     cases = [
         (
-            RunRefused("no", (Blocker("missing-role", ("gate", "SourceMeter")),)),
-            ("start", "missing-role", '["gate", "SourceMeter"]'),
+            RunRefused(
+                "no",
+                (Problem("missing-role", {"role": "gate", "kind": "SourceMeter"}),),
+            ),
+            ("start", "missing-role", {"role": "gate", "kind": "SourceMeter"}),
         ),
-        (RunRefused("no", (), {"n": ("not-integer", ())}), ("start", "field", '["n"]')),
+        (
+            RunRefused("no", (), {"n": Problem("not-an-integer")}),
+            (
+                "start",
+                "field",
+                {
+                    "field": "n",
+                    "problem": "not-an-integer",
+                    "label": {"en": "n", "it": "n"},
+                },
+            ),
+        ),
         (
             RunRefused("The run control closed."),
-            ("start", "refused", "The run control closed."),
+            ("start", "error", {"detail": "The run control closed."}),
         ),
-        (Refused("The folder\nis full."), ("start", "refused", "The folder is full.")),
-        (ValueError("odd"), ("start", "internal", "odd")),
+        (
+            Refused("The folder\nis full."),
+            ("start", "error", {"detail": "The folder is full."}),
+        ),
+        (ValueError("odd"), ("start", "invalid-value", {"value": ""})),
     ]
     for error, expected in cases:
         control.refuse["start"] = error
@@ -384,16 +405,15 @@ def test_a_refused_start_is_a_code_with_structured_detail(run_set: RunSet) -> No
         )
         assert seen[-1] == expected
         assert not run_set.run.locked and not run_set.run.busy
-    assert json.loads(seen[0][2]) == ["gate", "SourceMeter"]
 
 
 def test_start_without_a_bench_is_refused(run_set: RunSet) -> None:
     form(run_set)
     run_set.base.shell.leaveProject()
     until(lambda: run_set.run.experiment == {}, what="the project left")
-    seen = collect_pairs(run_set.run.refused, 3)
+    seen = collect_refusals(run_set.run.refusedProblem)
     run_set.run.start()
-    assert seen == [("start", "no-experiment", "")]
+    assert seen == [("start", "no-experiment", {})]
 
 
 def _ran(run_set: RunSet, **typed: str) -> Request:
@@ -463,7 +483,7 @@ def test_a_going_run_locks_the_form_and_notes_go_to_the_record(run_set: RunSet) 
         state="running", busy=True, run="r1", experiment="Transfer curve", started=5.0
     )
     until(lambda: run_set.run.locked, what="the lock")
-    seen = collect_pairs(run_set.run.refused, 3)
+    seen = collect_refusals(run_set.run.refusedProblem)
     run_set.run.setValue("vds", "0.9")
     run_set.run.setName("x")
     run_set.run.setSample("x")
@@ -494,13 +514,13 @@ def test_notes_the_record_will_not_take_are_a_refusal(run_set: RunSet) -> None:
     control = run_set.controls.control
     control.show(state="running", busy=True, run="r1", started=5.0)
     until(lambda: run_set.run.locked, what="the lock")
-    seen = collect_pairs(run_set.run.refused, 3)
+    seen = collect_refusals(run_set.run.refusedProblem)
     control.refuse["set_notes"] = ValueError("not a run folder")
     run_set.run.setNotes("x")
-    assert seen == [("setNotes", "not-saved", "not a run folder")]
+    assert seen == [("setNotes", "not-saved", {"detail": "not a run folder"})]
     control.refuse["set_notes"] = Refused("no")
     run_set.run.setNotes("y")
-    assert seen[-1][:2] == ("setNotes", "refused")
+    assert seen[-1][:2] == ("setNotes", "error")
 
 
 @pytest.mark.parametrize("name", ["pause", "resume"])
@@ -511,12 +531,15 @@ def test_pause_and_resume_reach_the_control_and_a_refusal_is_a_code(
     control = run_set.controls.control
     getattr(run_set.run, name)()
     assert control.called(name) == [()]
-    seen = collect_pairs(run_set.run.refused, 3)
+    seen = collect_refusals(run_set.run.refusedProblem)
     control.refuse[name] = Refused("Not now.")
     getattr(run_set.run, name)()
     control.refuse[name] = RuntimeError("boom")
     getattr(run_set.run, name)()
-    assert seen == [(name, "refused", "Not now."), (name, "internal", "boom")]
+    assert seen == [
+        (name, "error", {"detail": "Not now."}),
+        (name, "internal", {"detail": "boom"}),
+    ]
 
 
 def test_stop_reaches_the_control_and_says_when_there_was_nothing_to_stop(
@@ -524,15 +547,15 @@ def test_stop_reaches_the_control_and_says_when_there_was_nothing_to_stop(
 ) -> None:
     form(run_set)
     control = run_set.controls.control
-    seen = collect_pairs(run_set.run.refused, 3)
+    seen = collect_refusals(run_set.run.refusedProblem)
     run_set.run.stop()
     assert control.called("stop") == [()] and not seen
     control.stop = lambda: False  # type: ignore[method-assign]
     run_set.run.stop()
-    assert seen == [("stop", "no-run", "")]
+    assert seen == [("stop", "no-run", {})]
     run_set.base.shell.leaveProject()
     until(lambda: run_set.run.experiment == {}, what="the project left")
     run_set.run.stop()
     run_set.run.pause()
-    assert seen[1:] == [("stop", "no-run", ""), ("pause", "no-run", "")]
+    assert seen[1:] == [("stop", "no-run", {}), ("pause", "no-run", {})]
     _ = make_view

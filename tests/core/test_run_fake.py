@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 from nanoapp_core.live.views import KeptChannel
 from nanoapp_core.runcontrol import Request
+from nanoapp_sdk.problem import Problem
 
 from tools.fakes import bench as bench_fake
 from tools.fakes import run as run_fake
@@ -65,11 +66,11 @@ RUNS: dict[str, tuple[str, int]] = {
     "map-symmetric": ("running", 231),
 }
 HELD = {
-    "queue-held-stopped": "stopped",
-    "queue-held-failed": "failed",
-    "queue-held-refused": "refused",
-    "queue-held-notsafe": "not-safe",
-    "queue-held-point": "point",
+    "queue-held-stopped": "held-stopped",
+    "queue-held-failed": "held-failed",
+    "queue-held-refused": "held-refused",
+    "queue-held-notsafe": "held-not-safe",
+    "queue-held-point": "held-point",
 }
 
 
@@ -100,7 +101,7 @@ def test_a_state_is_a_view_the_core_could_produce(name: str) -> None:
     else:
         assert queue.position is None and queue.total is None and queue.held is None
     if queue.held is not None:
-        assert queue.held[0] == HELD[name]
+        assert queue.held.code == HELD[name]
     # While a run goes the core offers its experiment as run-active, and nothing else.
     going = [o for o in scene.offers if o.ref == view.experiment and o.blockers]
     assert bool(going) == (view.busy or bool(going))
@@ -125,7 +126,10 @@ def test_the_still_control_checks_what_the_form_holds() -> None:
     control = run_fake.seams("form-wrong").control_factory(None, None)
     values = {"vds": "2", "settle": "0.02", "step": "x"}
     _converted, problems, blockers = control.check(Request(run_fake.REF, values))
-    assert problems == {"vds": ("above-max", (1.0, "V")), "step": ("not-a-number", ())}
+    assert problems == {
+        "vds": Problem("above-max", {"max": 1.0, "unit": "V"}),
+        "step": Problem("not-a-number"),
+    }
     assert blockers == ()
     name = control.folder_name(Request(run_fake.REF, {"vds": "0.1"}, "S12"))
     assert "transfer-curve" in name and "S12" in name and "vds=0.1V" in name
@@ -184,7 +188,7 @@ def test_the_bridges_say_what_the_state_promises(
     qs.rs.base.context.queue_factory = seams.queue_factory
     refusals: list[tuple[Any, ...]] = []
     for bridge in (qs.rs.experiments, qs.rs.run, qs.queue):
-        collect(bridge.refused, refusals)
+        collect(bridge.refusedProblem, refusals)
     open_project(qs, seams)
     seams.replay()
     run, queue, experiments = qs.rs.run, qs.queue, qs.rs.experiments
@@ -285,7 +289,7 @@ def test_form_wrong_has_a_field_wrong(real_queue_set: QueueSet) -> None:
     until(lambda: run.problems, what="the problem")
     assert run.problems["vds"]["code"] == "above-max"
     assert (run.canStart, run.blocker["code"]) == (False, "field")
-    assert run.blocker["detail"] == ["vds"]
+    assert run.blocker["facts"]["field"] == "vds"
 
 
 def test_form_blocked_cannot_start_for_want_of_limits(
@@ -293,9 +297,10 @@ def test_form_blocked_cannot_start_for_want_of_limits(
 ) -> None:
     start("form-blocked", real_queue_set)
     run = real_queue_set.rs.run
-    assert (run.canStart, run.blocker) == (
-        False,
-        {"code": "no-limits", "detail": ["gate"]},
+    assert not run.canStart
+    assert (run.blocker["code"], run.blocker["facts"]) == (
+        "no-limits",
+        {"role": "gate"},
     )
 
 
@@ -303,7 +308,10 @@ def test_form_away_has_an_output_away_from_zero(real_queue_set: QueueSet) -> Non
     start("form-away", real_queue_set)
     run = real_queue_set.rs.run
     assert run.canStart is False
-    assert run.blocker == {"code": "output-not-zero", "detail": ["gate", 2.0]}
+    assert (run.blocker["code"], run.blocker["facts"]) == (
+        "output-not-zero",
+        {"role": "gate", "value": 2.0},
+    )
 
 
 def test_running_says_47_of_81_and_has_a_log(real_queue_set: QueueSet) -> None:
@@ -414,13 +422,12 @@ def test_a_held_queue_gives_its_reason(name: str, real_queue_set: QueueSet) -> N
     held = queue.held
     assert held["code"] == HELD[name] and queue.waiting == 3 and queue.on
     if name == "queue-held-failed":
-        assert held["sentence"] == run_fake.RAISED
+        assert held["facts"]["error"] == run_fake.RAISED
     if name == "queue-held-refused":
-        assert held["blockers"] == [
-            {"code": "output-not-zero", "detail": ["gate", 2.0]}
-        ]
+        assert [b["code"] for b in held["blockers"]] == ["output-not-zero"]
+        assert held["blockers"][0]["facts"] == {"role": "gate", "value": 2.0}
     if name == "queue-held-notsafe":
-        assert held["notSafe"] == [run_fake.UNSAFE]
+        assert held["facts"]["names"] == [run_fake.UNSAFE]
     assert queue.holdAfter == (name == "queue-held-point")
 
 
@@ -470,9 +477,9 @@ def test_a_leaving_state_makes_the_run_bridge_say_what_the_sheet_needs(
     else:
         assert "kept" not in facts
     if name == "leaving-stopping":
-        assert run.leaveCanForce and run.leaveReason == ""
+        assert run.leaveCanForce and run.leaveReason == {}
     if name == "leaving-stuck":
-        assert run.leaveReason == "abandon-failed" and run.leaveCanForce
+        assert run.leaveReason["code"] == "abandon-failed" and run.leaveCanForce
     if LEAVING[name] == "asking":
         assert not run.leaveCanForce
         assert facts["waiting"] == (3 if name == "leaving-queue" else 0)
@@ -507,23 +514,28 @@ def test_the_still_queue_reads_a_series_from_its_text_like_the_core() -> None:
     assert read("0.2:0.6:0.2") == ((0.2, 0.4, 0.6), None)
     assert read("0.1; 0,2") == ((0.1, 0.2), None)  # ";" splits, "," is a decimal comma
     assert read("0.1,0.2,0.3") == ((0.1, 0.2, 0.3), None)
-    assert read("") == ((), ("empty", ()))
-    assert read("1:2") == ((), ("bad-range", ("1:2",)))
-    assert read("0.1:0.5:0") == ((), ("step-zero", ()))
-    assert read("0.1,x") == ((), ("not-a-number", ("x",)))
+    assert read("") == ((), Problem("series-empty"))
+    assert read("1:2") == ((), Problem("bad-range", {"text": "1:2"}))
+    assert read("0.1:0.5:0") == ((), Problem("step-zero"))
+    assert read("0.1,x") == ((), Problem("series-not-a-number", {"value": "x"}))
     values, problem = read("0.5, 2")
-    assert values == (0.5, 2.0) and problem == ("above-max", (2.0, 1.0, "V"))
-    assert read("1", "nothing") == ((), ("unknown-parameter", ("nothing",)))
+    assert values == (0.5, 2.0) and problem == Problem(
+        "series-above-max", {"value": 2.0, "max": 1.0, "unit": "V"}
+    )
+    assert read("1", "nothing") == (
+        (),
+        Problem("series-unknown-parameter", {"parameter": "nothing"}),
+    )
     assert queue.series_values(Request("no:such:thing", {}), "vds", "1") == (
         (),
-        ("unknown-experiment", ("no:such:thing",)),
+        Problem("unknown-experiment", {"experiment": "no:such:thing"}),
     )
     assert [c[0] for c in queue.calls] == ["series_values"] * 10
 
 
 def test_the_fake_transfer_curve_carries_the_real_plugins_labels() -> None:
     offer = run_fake.transfer_offer()
-    labels = {p["name"]: p["label"] for p in offer.parameters}
+    labels = {p.name: p.label for p in offer.parameters}
     assert labels["vg_start"] == {"en": "Gate from", "it": "Gate da"}
     assert labels["settle"]["it"] == "Tempo di assestamento"
     assert offer.name["it"] == "Curva di trasferimento"

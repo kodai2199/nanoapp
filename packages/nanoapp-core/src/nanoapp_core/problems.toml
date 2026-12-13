@@ -1,0 +1,1616 @@
+# The catalog of problems: every code the core, the SDK and the bridges can raise, said in each
+# language. See problems.py for the placeholders ({name}, {names:commas}, {lines:lines}) and `by`.
+# English and Italian come from what the user reads in the windows; Italian is impersonal.
+
+[above-max]
+by = "unit"
+
+[above-max.en]
+none = "at most {max:short}"
+some = "at most {max:short} {unit}"
+
+[above-max.it]
+none = "al massimo {max:short}"
+some = "al massimo {max:short} {unit}"
+
+[address-in-use]
+en = "{instrument} is already at this address."
+it = "{instrument} ha già questo indirizzo."
+
+[analysis-missing]
+by = "nearest"
+
+[analysis-missing.en]
+none = "The plugin “{plugin}” has no analysis “{analysis}”. Suggestion left out: {refs:quoted}, in {experiments:commas}."
+some = "The plugin “{plugin}” has no analysis “{analysis}” (the nearest is “{nearest}”). Suggestion left out: {refs:quoted}, in {experiments:commas}."
+
+[analysis-missing.it]
+none = "Il plugin “{plugin}” non ha l’analisi “{analysis}”. Suggerimento tralasciato: {refs:quoted}, in {experiments:commas}."
+some = "Il plugin “{plugin}” non ha l’analisi “{analysis}” (la più simile è “{nearest}”). Suggerimento tralasciato: {refs:quoted}, in {experiments:commas}."
+
+[bad-file-name]
+en = "the file name cannot be used"
+it = "il nome del file non può essere usato"
+
+[bad-hello]
+en = "{name}: malformed hello ({detail})"
+it = "{name}: messaggio di avvio non valido ({detail})"
+short_en = "Process not understood"
+short_it = "Processo non compreso"
+
+[bad-name]
+en = "A name can use letters, digits, - and _ (40 at most)."
+it = "Un nome può usare lettere, cifre, - e _ (al massimo 40)."
+
+[bad-range]
+en = "A range is three numbers, from:to:step, for example 0.1:0.5:0.1"
+it = "Un intervallo è fatto di tre numeri, da:a:passo, per esempio 0.1:0.5:0.1"
+
+[below-min]
+by = "unit"
+
+[below-min.en]
+none = "at least {min:short}"
+some = "at least {min:short} {unit}"
+
+[below-min.it]
+none = "almeno {min:short}"
+some = "almeno {min:short} {unit}"
+
+[below-output]
+by = "value"
+
+[below-output.en]
+none = "Below what the channel is at now."
+some = "Below what the channel is at now ({value:short})."
+
+[below-output.it]
+none = "Sotto il valore attuale del canale."
+some = "Sotto il valore attuale del canale ({value:short})."
+
+[bench-busy]
+en = "The bench is busy"
+it = "Il banco di misura è occupato"
+
+[beyond-limit]
+en = "Beyond the safety limit ({value:short})."
+it = "Oltre il limite di sicurezza ({value:short})."
+
+[borrowed]
+en = "The instruments are on loan from the bench: connect them there"
+it = "Gli strumenti sono prestati dal banco di misura: si collegano da lì"
+
+[busy]
+en = "Wait for the channel to arrive."
+it = "Attendere che il canale raggiunga il valore."
+
+[call-quiet]
+en = "The plugin’s process said nothing for {seconds} s while it was asked “{method}”."
+it = "Il processo del plugin non ha detto nulla per {seconds} s mentre gli si chiedeva “{method}”."
+short_en = "No answer in time"
+short_it = "Nessuna risposta in tempo"
+
+[call-timeout]
+en = "The plugin’s process did not answer “{method}” within {seconds} s."
+it = "Il processo del plugin non ha risposto a “{method}” entro {seconds} s."
+short_en = "No answer in time"
+short_it = "Nessuna risposta in tempo"
+
+[cannot-search]
+en = "This driver cannot search; add the instrument by its address."
+it = "Questo driver non può cercare: aggiungere lo strumento dal suo indirizzo."
+
+[cancelled]
+en = "The search was cancelled."
+it = "La ricerca è stata annullata."
+short_en = "Cancelled"
+short_it = "Annullata"
+
+[cannot-start]
+en = "{name}: cannot start ({detail})"
+it = "{name}: impossibile avviare ({detail})"
+short_en = "Process could not start"
+short_it = "Processo non avviabile"
+
+[changed]
+en = "changed on disk: read it again"
+it = "cambiato sul disco: rileggerlo"
+
+[closed]
+en = "The bench is not open."
+it = "Il banco di misura non è aperto."
+
+[closing]
+en = "The instruments are being closed."
+it = "Gli strumenti si stanno chiudendo."
+short_en = "Being closed"
+short_it = "In chiusura"
+
+[column]
+by = "unit"
+
+[column.en]
+none = "No run has a column “{column}”."
+some = "No run has a column “{column}” in {unit}."
+
+[column.it]
+none = "Nessuna misura ha una colonna “{column}”."
+some = "Nessuna misura ha una colonna “{column}” in {unit}."
+
+[column.short_en]
+none = "needs a column without unit for “{column}”"
+some = "needs a column in {unit} for “{column}”"
+
+[column.short_it]
+none = "richiede una colonna senza unità per “{column}”"
+some = "richiede una colonna in {unit} per “{column}”"
+
+[confirm-changed]
+en = "What it would run changed since it was queued"
+it = "Quello che verrebbe eseguito è cambiato da quando è in coda"
+
+[confirm-error]
+en = "The summary stopped with an error: {text}"
+it = "Il riepilogo si è fermato con un errore: {text}"
+
+[confirm-failed]
+en = "The summary could not be made: {detail}"
+it = "Non è stato possibile preparare il riepilogo: {detail}"
+
+[confirm-problem]
+en = "The summary was refused: {lines:joined}"
+it = "Il riepilogo è stato rifiutato: {lines:joined}"
+
+[connect-timeout]
+en = "The instrument did not answer within {seconds} s."
+it = "Lo strumento non ha risposto entro {seconds} s."
+short_en = "No answer in time"
+short_it = "Nessuna risposta in tempo"
+
+[connecting]
+en = "{instrument} connecting"
+it = "{instrument}: connessione in corso"
+
+[died-waiting]
+by = "tail,name"
+
+[died-waiting.short_en]
+none = "Process ended"
+some = "Process ended"
+
+[died-waiting.short_it]
+none = "Processo terminato"
+some = "Processo terminato"
+
+[died-waiting.en]
+"none+none" = "The plugin’s process ended while it was asked “{method}” (exit code {exit_code})."
+"none+some" = "The plugin’s process ({name}) ended while it was asked “{method}” (exit code {exit_code})."
+"some+none" = "The plugin’s process ended while it was asked “{method}” (exit code {exit_code}). The process says: “{tail:lines}”"
+"some+some" = "The plugin’s process ({name}) ended while it was asked “{method}” (exit code {exit_code}). The process says: “{tail:lines}”"
+
+[died-waiting.it]
+"none+none" = "Il processo del plugin è terminato mentre gli si chiedeva “{method}” (codice di uscita {exit_code})."
+"none+some" = "Il processo del plugin ({name}) è terminato mentre gli si chiedeva “{method}” (codice di uscita {exit_code})."
+"some+none" = "Il processo del plugin è terminato mentre gli si chiedeva “{method}” (codice di uscita {exit_code}). Il processo riporta: “{tail:lines}”"
+"some+some" = "Il processo del plugin ({name}) è terminato mentre gli si chiedeva “{method}” (codice di uscita {exit_code}). Il processo riporta: “{tail:lines}”"
+
+[driver-said]
+by = "role"
+
+[driver-said.short_en]
+none = "The plugin says: “{detail}”"
+some = "The plugin says: “{detail}”"
+
+[driver-said.short_it]
+none = "Il plugin riporta: “{detail}”"
+some = "Il plugin riporta: “{detail}”"
+
+[driver-said.en]
+none = "The plugin says: “{detail}”"
+some = "{role} ({where}): The plugin says: “{detail}”"
+
+[driver-said.it]
+none = "Il plugin riporta: “{detail}”"
+some = "{role} ({where}): Il plugin riporta: “{detail}”"
+
+[duplicate]
+en = "{name} is already provided by {other}; this folder is ignored."
+it = "{name} è già fornito da {other}: questa cartella viene ignorata."
+short_en = "Duplicate plugin"
+short_it = "Plugin duplicato"
+
+[empty]
+en = "enter a value"
+it = "inserire un valore"
+
+[empty-address]
+en = "Type an address first."
+it = "Scrivere prima un indirizzo."
+
+[empty-name]
+en = "Type a name first."
+it = "Scrivere prima un nome."
+
+[ended-first]
+en = "The plugin’s process was ended before it started."
+it = "Il processo del plugin è stato terminato prima di partire."
+short_en = "Not started"
+short_it = "Non avviata"
+
+[ending]
+en = "The previous run is still being brought to its safe state; one run at a time."
+it = "La misura precedente viene ancora portata allo stato sicuro: una misura alla volta."
+
+[entry-lost]
+en = "The entry could not be put back into the queue and is lost"
+it = "La voce non si è potuta rimettere in coda ed è andata persa"
+
+[environment]
+by = "cause,detail"
+
+[environment.en]
+lock-outdated = "The plugin’s lock file is out of date. Ask its author for a new one, or run “uv lock” in its folder, then prepare it again."
+lock-missing = "The plugin has no lock file. Ask its author for one, or run “uv lock” in its folder, then prepare it again."
+uv-missing = "uv is not installed, and NanoApp needs it to prepare a plugin."
+build-timeout = "Building the plugin’s environment took too long and was stopped."
+"build-timeout+some" = "Building the plugin’s environment took too long and was stopped. uv says: “{detail:tool}”"
+build-failed = "The plugin’s environment could not be built."
+"build-failed+some" = "The plugin’s environment could not be built. uv says: “{detail:tool}”"
+cancelled = "Preparing was stopped."
+other = "The plugin “{plugin}” could not be prepared. {detail}"
+
+[environment.it]
+lock-outdated = "Il file di blocco del plugin non è aggiornato. Chiederne uno nuovo al suo autore, oppure eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo."
+lock-missing = "Il plugin non ha un file di blocco. Chiederlo al suo autore, oppure eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo."
+uv-missing = "uv non è installato, e NanoApp ne ha bisogno per preparare un plugin."
+build-timeout = "La costruzione dell’ambiente del plugin è durata troppo ed è stata interrotta."
+"build-timeout+some" = "La costruzione dell’ambiente del plugin è durata troppo ed è stata interrotta. uv riporta: “{detail:tool}”"
+build-failed = "Non si è potuto costruire l’ambiente del plugin."
+"build-failed+some" = "Non si è potuto costruire l’ambiente del plugin. uv riporta: “{detail:tool}”"
+cancelled = "Preparazione interrotta."
+other = "Il plugin “{plugin}” non si è potuto preparare. {detail}"
+
+[environment.short_en]
+uv-missing = "uv is not installed"
+lock-outdated = "Lock file out of date"
+lock-missing = "No lock file"
+build-timeout = "Build took too long"
+other = "Environment not built"
+
+[environment.short_it]
+uv-missing = "uv non è installato"
+lock-outdated = "File di blocco non aggiornato"
+lock-missing = "Manca il file di blocco"
+build-timeout = "Costruzione troppo lunga"
+other = "Ambiente non costruito"
+
+[error]
+en = "{detail}"
+it = "{detail}"
+
+[exists]
+by = "what"
+
+[exists.en]
+none = "“{name}” already exists here. Choose another name."
+instrument = "There is already an instrument called “{name}”. Choose another name."
+plugin = "That plugin is in the list already."
+
+[exists.it]
+none = "“{name}” esiste già qui. Scegliere un altro nome."
+instrument = "Esiste già uno strumento chiamato “{name}”. Scegliere un altro nome."
+plugin = "Quel plugin è già nell’elenco."
+
+[exited-early]
+by = "tail"
+
+[exited-early.short_en]
+none = "Process ended"
+some = "Process ended"
+
+[exited-early.short_it]
+none = "Processo terminato"
+some = "Processo terminato"
+
+[exited-early.en]
+none = "The plugin’s process ended before it was ready (exit code {exit_code})."
+some = "The plugin’s process ended before it was ready (exit code {exit_code}). The process says: “{tail:lines}”"
+
+[exited-early.it]
+none = "Il processo del plugin è terminato prima di essere pronto (codice di uscita {exit_code})."
+some = "Il processo del plugin è terminato prima di essere pronto (codice di uscita {exit_code}). Il processo riporta: “{tail:lines}”"
+
+[experiment-refused]
+en = "The experiment refused to start: {said}"
+it = "L’esperimento ha rifiutato di partire: {said}"
+
+[few-runs]
+en = "This analysis needs at least {count} runs."
+it = "Questa analisi richiede almeno {count} misure."
+short_en = "needs at least {count} runs"
+short_it = "richiede almeno {count} misure"
+
+[form-check-closed]
+en = "The form check is closed."
+it = "Il controllo del modulo è chiuso."
+
+[held-failed]
+en = "Failed: {error}"
+it = "Fallita: {error}"
+
+[held-not-safe]
+en = "NOT safe: {names:commas} may still be live"
+it = "NON in sicurezza: {names:commas} potrebbe essere ancora sotto tensione"
+
+[held-point]
+en = "Held here, as you asked"
+it = "In attesa qui, come richiesto"
+
+[held-refused]
+en = "Cannot start"
+it = "Non si può avviare"
+
+[held-stopped]
+en = "Stopped by you"
+it = "Fermata a mano"
+
+[series-hidden]
+en = "Not a valid series"
+it = "Serie non valida"
+
+[identify-failed]
+en = "The instrument could not be identified: {detail}"
+it = "Lo strumento non si è potuto identificare: {detail}"
+short_en = "Its check failed"
+short_it = "Controllo non riuscito"
+
+[identify-timeout]
+en = "It did not answer its check within {seconds} s."
+it = "Non ha risposto al controllo entro {seconds} s."
+short_en = "No answer to its check"
+short_it = "Nessuna risposta al controllo"
+
+[in-run]
+by = "name"
+
+[in-run.en]
+none = "A run is going: wait for it to end."
+some = "A run is using {name}: wait for it to end."
+
+[in-run.it]
+none = "Una misura è in corso: attendere che finisca."
+some = "Una misura sta usando {name}: attendere che finisca."
+
+[instrument-absent]
+en = "{label} is bound to {instrument}, which this PC does not have"
+it = "{label} indica {instrument}, che questo computer non ha"
+
+[instrument-in-run]
+en = "{instrument} is in use by the run that is going"
+it = "{instrument} è in uso nella misura in corso"
+
+[instrument-missing]
+en = "{instrument} is not on this bench"
+it = "{instrument} non è su questo banco di misura"
+
+[instrument-not-connected]
+by = "reason"
+
+[instrument-not-connected.en]
+none = "{instrument} is not connected"
+some = "{instrument} is not connected: {reason}"
+
+[instrument-not-connected.it]
+none = "Nessuna connessione con {instrument}"
+some = "Nessuna connessione con {instrument}: {reason}"
+
+[instrument-refused-run]
+en = "{instrument} refused the run: {said}"
+it = "{instrument} ha rifiutato la misura: {said}"
+
+[interrupted-unsafe]
+en = "Interrupted again and again while the run was being ended: the instruments may NOT be at their safe state"
+it = "Interrotta più volte mentre la misura veniva conclusa: gli strumenti potrebbero NON essere allo stato sicuro"
+
+[invalid]
+by = "reason"
+
+[invalid.en]
+negative = "Not below zero."
+zero-step = "Above zero."
+not-finite = "A finite number."
+too-large = "At most {max:short} s."
+other = "A number, please."
+
+[invalid.it]
+negative = "Zero o più."
+zero-step = "Maggiore di zero."
+not-finite = "Serve un numero finito."
+too-large = "Al massimo {max:short} s."
+other = "Serve un numero."
+
+[kept]
+by = "value"
+
+[kept.en]
+none = "{role} is kept on: zero it on the bench first."
+some = "{role} is kept on at {value:.3f} {unit}: zero it on the bench first."
+
+[kept.it]
+none = "Il canale {role} è lasciato acceso: azzerarlo prima dal banco."
+some = "Il canale {role} è lasciato acceso a {value:.3f} {unit}: azzerarlo prima dal banco."
+
+[language]
+by = "languages"
+
+[language.en]
+one = "Some texts are in {languages:quoted}, a language the app does not have (it has {app:quoted}). Those texts are never shown."
+some = "Some texts are in {languages:quoted}, languages the app does not have (it has {app:quoted}). Those texts are never shown."
+
+[language.it]
+one = "Alcuni testi sono in {languages:quoted}, una lingua che l’app non ha (ha {app:quoted}). Quei testi non vengono mai mostrati."
+some = "Alcuni testi sono in {languages:quoted}, lingue che l’app non ha (ha {app:quoted}). Quei testi non vengono mai mostrati."
+
+[lent]
+en = "The bench is on loan to a run."
+it = "Il banco di misura è prestato a una misura."
+
+[limits-incomplete]
+en = "{role} has incomplete limits"
+it = "{role} ha limiti incompleti"
+
+[limits-set]
+en = "{role} has limits already."
+it = "{role} ha già dei limiti."
+
+[list-shape-conflict]
+en = "Experiments disagree on how many channels {role} takes ({low} to {high}). Change one of them."
+it = "Gli esperimenti non concordano su quanti canali prende {role} (da {low} a {high}). Cambiare uno dei due."
+
+[list-too-long]
+en = "{role} takes at most {max} channels; the bench gives {have}"
+it = "{role} accetta al massimo {max} canali; il banco di misura ne dà {have}"
+
+[list-too-short]
+en = "{role} needs at least {min} channels; the bench gives {have}"
+it = "{role} richiede almeno {min} canali; il banco di misura ne dà {have}"
+
+[lost]
+en = "Its instrument was lost while it was not at zero."
+it = "Lo strumento è andato perso mentre il canale non era a zero."
+
+[manifest]
+by = "detail"
+short_en = "Manifest cannot be read"
+short_it = "Manifesto illeggibile"
+
+[manifest.en]
+none = "Its manifest cannot be read."
+some = "Its manifest cannot be read. The manifest reader says: “{detail:tool}”"
+
+[manifest.it]
+none = "Il manifesto non si può leggere."
+some = "Il manifesto non si può leggere. Il lettore del manifesto riporta: “{detail:tool}”"
+
+[manifest-reader]
+en = "The manifest reader says: “{detail:tool}”"
+it = "Il lettore del manifesto riporta: “{detail:tool}”"
+
+[manifest-differs]
+en = "The manifest of “{name}” no longer matches its code (differs in: {fields:commas}). Run “python -m nanoapp_sdk sync” in {folder}."
+it = "Il manifesto di “{name}” non corrisponde più al suo codice (differisce in: {fields:commas}). Va eseguito “python -m nanoapp_sdk sync” in {folder}."
+short_en = "Manifest out of date"
+short_it = "Manifesto non aggiornato"
+
+[many-entries]
+en = "The plugin “{plugin}” has several {kind:kind} entries; name one as “{plugin}:module:object”. They are: {refs:commas}."
+it = "Il plugin “{plugin}” ha più voci di tipo {kind:kind}: indicarne una come “{plugin}:modulo:oggetto”. Sono: {refs:commas}."
+short_en = "Several {kind:kind} entries"
+short_it = "Più voci di tipo {kind:kind}"
+
+[many-runs]
+en = "This analysis takes at most {count} runs."
+it = "Questa analisi accetta al massimo {count} misure."
+short_en = "takes at most {count} runs"
+short_it = "accetta al massimo {count} misure"
+
+[missing]
+en = "{role} needs {instrument}, which is not available"
+it = "{role} richiede {instrument}, che non è disponibile"
+
+[missing-file]
+en = "choose a file"
+it = "scegliere un file"
+
+[missing-methods]
+en = "The instrument lacks what the experiment needs: {lacking:commas}"
+it = "Allo strumento manca quanto serve all’esperimento: {lacking:commas}"
+
+[missing-role]
+en = "{role} needs a channel"
+it = "Per {role} serve un canale"
+
+[no-channel]
+en = "no channel chosen"
+it = "nessun canale scelto"
+
+[no-column]
+en = "The run has no column “{column}”."
+it = "La misura non ha la colonna “{column}”."
+
+[no-column-chosen]
+en = "No column was chosen for “{column}”."
+it = "Non è stata scelta nessuna colonna per “{column}”."
+
+[no-entry]
+by = "entry"
+
+[no-entry.short_en]
+none = "No {kind:kind} entry"
+some = "No {kind:kind} entry"
+
+[no-entry.short_it]
+none = "Nessuna voce di tipo {kind:kind}"
+some = "Nessuna voce di tipo {kind:kind}"
+
+[no-entry.en]
+none = "The plugin “{plugin}” has no {kind:kind} entry. Its entries: {have:commas}."
+some = "The plugin “{plugin}” has no {kind:kind} entry “{entry}”. Its entries: {have:commas}."
+
+[no-entry.it]
+none = "Il plugin “{plugin}” non ha voci di tipo {kind:kind}. Voci presenti: {have:commas}."
+some = "Il plugin “{plugin}” non ha voci di tipo {kind:kind} “{entry}”. Voci presenti: {have:commas}."
+
+[no-hello]
+by = "tail"
+
+[no-hello.short_en]
+none = "Process did not start"
+some = "Process did not start"
+
+[no-hello.short_it]
+none = "Processo non partito"
+some = "Processo non partito"
+
+[no-hello.en]
+none = "The plugin’s process did not answer within {seconds} s of starting and was stopped."
+some = "The plugin’s process did not answer within {seconds} s of starting and was stopped. The process says: “{tail:lines}”"
+
+[no-hello.it]
+none = "Il processo del plugin non ha risposto entro {seconds} s dall’avvio ed è stato fermato."
+some = "Il processo del plugin non ha risposto entro {seconds} s dall’avvio ed è stato fermato. Il processo riporta: “{tail:lines}”"
+
+[no-input-column]
+en = "The analysis has no input “{column}”; its inputs are: {columns:commas}."
+it = "L’analisi non ha l’ingresso “{column}”: gli ingressi sono {columns:commas}."
+
+[no-instrument]
+en = "no instrument"
+it = "nessuno strumento"
+
+[no-limits]
+en = "{role} has no limits"
+it = "{role} non ha limiti"
+
+[no-plugin]
+by = "found"
+
+[no-plugin.en]
+none = "There is no plugin named “{plugin}”. Plugins found: none."
+some = "There is no plugin named “{plugin}”. Plugins found: {found:commas}."
+
+[no-plugin.it]
+none = "Non esiste nessun plugin chiamato “{plugin}”. Plugin trovati: nessuno."
+some = "Non esiste nessun plugin chiamato “{plugin}”. Plugin trovati: {found:commas}."
+
+[no-plugin.short_en]
+none = "Plugin “{plugin}” is missing"
+some = "Plugin “{plugin}” is missing"
+
+[no-plugin.short_it]
+none = "Plugin “{plugin}” assente"
+some = "Plugin “{plugin}” assente"
+
+[no-run]
+by = "action"
+
+[no-run.en]
+none = "No run is going"
+some = "Cannot {action}: no run is active."
+
+[no-run.it]
+none = "Nessuna misura in corso"
+some = "Impossibile {action}: nessuna misura in corso."
+
+[no-run-begun]
+en = "no run could be begun on the instrument"
+it = "non si è potuta avviare nessuna misura sullo strumento"
+
+[no-run-column]
+en = "“{run}” has no column “{column}”."
+it = "“{run}” non ha la colonna “{column}”."
+
+[no-runs]
+en = "No runs were given to analyse."
+it = "Non è stata indicata nessuna misura da analizzare."
+
+[no-setting]
+en = "{role} has nothing to set"
+it = "{role} non ha nulla da impostare"
+
+[no-such-channel]
+en = "There is no such channel ({channel})."
+it = "Il canale ({channel}) non esiste."
+
+[not-a-choice]
+en = "choose one of the list"
+it = "scegliere uno della lista"
+
+[not-a-number]
+en = "not a number"
+it = "non è un numero"
+
+[not-a-run]
+en = "{folder} is not a run: it has no run.json."
+it = "{folder} non è una misura: manca il file run.json."
+
+[not-an-integer]
+en = "a whole number"
+it = "un numero intero"
+
+[not-bound]
+en = "Choose a channel for {role} first."
+it = "Scegliere prima un canale per {role}."
+
+[not-connected]
+en = "{instrument} is not connected"
+it = "Nessuna connessione con {instrument}"
+
+[not-declared]
+en = "The plugin “{plugin}” is not declared for {system:system}; it may not work here."
+it = "Il plugin “{plugin}” non è dichiarato per {system:system}: qui potrebbe non funzionare."
+short_en = "Not declared for {system:system}"
+short_it = "Non dichiarato per {system:system}"
+
+[not-found]
+by = "what"
+[not-found.en]
+none = "“{name}” is not there any more."
+folder = "“{name}” is not there any more. It was moved or removed outside NanoApp. The list is up to date now."
+thing = "That is not there any more. It was moved or removed outside NanoApp. The list is up to date now."
+plugin = "That plugin is not in the list any more. Look for it again."
+[not-found.it]
+none = "“{name}” non c’è più."
+folder = "“{name}” non c’è più. È stato spostato o rimosso fuori da NanoApp. Ora l’elenco è aggiornato."
+thing = "Questo elemento non c’è più. È stato spostato o rimosso fuori da NanoApp. Ora l’elenco è aggiornato."
+plugin = "Quel plugin non è più nell’elenco. Cercarlo di nuovo."
+
+[not-generated]
+en = "{ref} is not in the generated part of its manifest. Run “python -m nanoapp_sdk sync” in {folder}."
+it = "{ref} non è nella parte generata del manifesto. Eseguire “python -m nanoapp_sdk sync” in {folder}."
+short_en = "Manifest not synced"
+short_it = "Manifesto non sincronizzato"
+
+[not-numeric]
+en = "{parameter} is not a number parameter"
+it = "{parameter} non è un parametro numerico"
+
+[series-not-picked]
+en = "Not a valid series"
+it = "Serie non valida"
+
+[not-running]
+by = "tail"
+
+[not-running.short_en]
+none = "Process not running"
+some = "Process not running"
+
+[not-running.short_it]
+none = "Processo non attivo"
+some = "Processo non attivo"
+
+[not-running.en]
+none = "The plugin’s process is not running (exit code {exit_code})."
+some = "The plugin’s process is not running (exit code {exit_code}). The process says: “{tail:lines}”"
+
+[not-running.it]
+none = "Il processo del plugin non è in esecuzione (codice di uscita {exit_code})."
+some = "Il processo del plugin non è in esecuzione (codice di uscita {exit_code}). Il processo riporta: “{tail:lines}”"
+
+[not-safe]
+en = "NOT safe: {role} may still be live"
+it = "NON in sicurezza: {role} potrebbe essere ancora sotto tensione"
+
+[not-saved]
+en = "Nothing was changed: the file could not be written ({detail})."
+it = "Non è stato modificato nulla: non è stato possibile scrivere il file ({detail})."
+
+[not-this-kind]
+en = "That instrument cannot do this role."
+it = "Quello strumento non può svolgere questo ruolo."
+
+[not-warned]
+en = "Read the warning first."
+it = "Leggere prima l’avviso."
+
+[notes-not-written]
+en = "The notes could not be written: the record is closed"
+it = "Non si sono potute scrivere le note: il registro è chiuso"
+
+[os-error]
+en = "The system reported a problem: {reason}. Nothing was changed."
+it = "Il sistema ha segnalato un problema: {reason}. Non è stato modificato nulla."
+
+[output-not-zero]
+by = "value"
+
+[output-not-zero.en]
+none = "Bring outputs to zero first."
+some = "{role} is at {value:.3f} V: bring outputs to zero first"
+
+[output-not-zero.it]
+none = "Portare prima le uscite a zero."
+some = "{role} è a {value:.3f} V: portare prima le uscite a zero"
+
+[parameter]
+en = "{detail}"
+it = "{detail}"
+
+[paused]
+en = "The bench is paused for a run."
+it = "Il banco di misura è in pausa per una misura."
+
+[picks]
+en = "The channels chosen do not fit: see the form"
+it = "I canali scelti non vanno bene: si veda il modulo"
+
+[plugin-missing]
+by = "nearest"
+
+[plugin-missing.en]
+none = "The plugin “{plugin}” is not installed. Suggestions left out: {refs:quoted}, in {experiments:commas}."
+some = "The plugin “{plugin}” is not installed (the nearest is “{nearest}”). Suggestions left out: {refs:quoted}, in {experiments:commas}."
+
+[plugin-missing.it]
+none = "Il plugin “{plugin}” non è installato. Suggerimenti tralasciati: {refs:quoted}, in {experiments:commas}."
+some = "Il plugin “{plugin}” non è installato (il più simile è “{nearest}”). Suggerimenti tralasciati: {refs:quoted}, in {experiments:commas}."
+
+[plugin-unusable]
+by = "cause"
+
+[plugin-unusable.en]
+none = "The plugin “{plugin}” cannot be used; Settings, Plugins says why."
+some = "The plugin “{plugin}” cannot be used: {cause}"
+
+[plugin-unusable.it]
+none = "Il plugin “{plugin}” non si può usare: Impostazioni, Plugin ne spiega il motivo."
+some = "Il plugin “{plugin}” non si può usare: {cause}"
+
+[plugin-unusable.short_en]
+none = "Plugin not usable"
+some = "Plugin not usable"
+
+[plugin-unusable.short_it]
+none = "Plugin non utilizzabile"
+some = "Plugin non utilizzabile"
+
+[preparing]
+en = "Plugin not prepared yet (first time only)"
+it = "Plugin non ancora preparato (solo la prima volta)"
+
+[process-ended]
+by = "last"
+
+[process-ended.short_en]
+none = "Process ended"
+some = "Process ended"
+
+[process-ended.short_it]
+none = "Processo terminato"
+some = "Processo terminato"
+
+[process-ended.en]
+none = "The plugin’s process ended (exit code {exit_code})."
+some = "The plugin’s process ended (exit code {exit_code}). Its last line: “{last}”"
+
+[process-ended.it]
+none = "Il processo del plugin è terminato (codice di uscita {exit_code})."
+some = "Il processo del plugin è terminato (codice di uscita {exit_code}). Ultima riga: “{last}”"
+
+[project-closing]
+en = "The project is closing"
+it = "Il progetto si sta chiudendo"
+
+[protocol]
+en = "The plugin’s environment was built with an older SDK (it speaks protocol {found}, this app speaks {expected}). Prepare the plugin again to rebuild it."
+it = "L’ambiente del plugin è stato costruito con un SDK più vecchio (parla il protocollo {found}, quest’app il {expected}). Il plugin va preparato di nuovo per ricostruirlo."
+short_en = "Environment has an old SDK"
+short_it = "SDK dell’ambiente vecchio"
+
+[record-closed]
+en = "The run is not saved, or its record is already closed"
+it = "La misura non è salvata, oppure il suo registro è già chiuso"
+
+[record-format]
+en = "The record is in a format this version does not read ({found})."
+it = "Il registro è in un formato che questa versione non legge ({found})."
+
+[role-driver]
+en = "{role} points at {instrument}, whose driver cannot be used: {cause}"
+it = "{role} indica {instrument}, il cui driver non si può usare: {cause}"
+
+[role-kind-conflict]
+en = "{role} is declared as two different kinds: {kinds:commas}."
+it = "Per {role} sono dichiarati due tipi diversi: {kinds:commas}."
+
+[role-shape-conflict]
+en = "{role} is one channel in one experiment and a list in another. Change one of them."
+it = "{role} è un canale in un esperimento e un elenco in un altro. Cambiare uno dei due."
+
+[run-active]
+by = "experiment"
+
+[run-active.en]
+none = "A run is going"
+some = "A run is going: {experiment}"
+
+[run-active.it]
+none = "Una misura è in corso"
+some = "Una misura è in corso: {experiment}"
+
+[save-folder]
+en = "The run cannot be saved: no folder could be made in “{project}”: {why}"
+it = "La misura non si può salvare: non si è potuta creare una cartella in “{project}”: {why}"
+
+[save-inputs]
+en = "The run cannot be saved: the input files could not be written in “{folder}”: {why}"
+it = "La misura non si può salvare: non si sono potuti scrivere i file di ingresso in “{folder}”: {why}"
+
+[save-record]
+en = "The run cannot be saved: {why}"
+it = "La misura non si può salvare: {why}"
+
+[search-timeout]
+en = "Nothing answered within {seconds} s."
+it = "Nessuna risposta entro {seconds} s."
+short_en = "No answer in time"
+short_it = "Nessuna risposta in tempo"
+
+[series-above-max]
+by = "unit"
+
+[series-above-max.en]
+none = "{value:short} is above the highest value, {max:short}"
+some = "{value:short} {unit} is above the highest value, {max:short} {unit}"
+
+[series-above-max.it]
+none = "{value:short} è sopra il valore massimo, {max:short}"
+some = "{value:short} {unit} è sopra il valore massimo, {max:short} {unit}"
+
+[series-below-min]
+by = "unit"
+
+[series-below-min.en]
+none = "{value:short} is below the lowest value, {min:short}"
+some = "{value:short} {unit} is below the lowest value, {min:short} {unit}"
+
+[series-below-min.it]
+none = "{value:short} è sotto il valore minimo, {min:short}"
+some = "{value:short} {unit} è sotto il valore minimo, {min:short} {unit}"
+
+[series-empty]
+en = "Type a list (0.1, 0.2, 0.5) or a range (0.1:0.5:0.1)"
+it = "Scrivere un elenco (0.1, 0.2, 0.5) o un intervallo (0.1:0.5:0.1)"
+
+[series-not-a-choice]
+en = "{value:short} is not one of: {choices:shorts}"
+it = "{value:short} non è tra i valori ammessi: {choices:shorts}"
+
+[series-not-a-number]
+en = "“{value}” is not a number"
+it = "“{value}” non è un numero"
+
+[series-not-an-integer]
+en = "{value} is not a whole number"
+it = "{value} non è un numero intero"
+
+[series-unknown-parameter]
+en = "{parameter} is not a parameter of this experiment"
+it = "{parameter} non è un parametro di questo esperimento"
+
+[set-failed]
+en = "{role} could not be set: {detail}"
+it = "Non è stato possibile impostare {role}: {detail}"
+
+[short]
+en = "{role} has fewer channels than it needs."
+it = "{role} ha meno canali di quelli richiesti."
+
+[stale-run]
+en = "Run {run} is {why}."
+it = "La misura {run} è {why}."
+
+[start-timeout]
+en = "The plugin’s process did not start within {seconds} s."
+it = "Il processo del plugin non è partito entro {seconds} s."
+short_en = "Process did not start"
+short_it = "Processo non partito"
+
+[step-away]
+en = "The step goes away from the end of the range"
+it = "Il passo si allontana dalla fine dell’intervallo"
+
+[step-zero]
+en = "The step cannot be zero"
+it = "Il passo non può essere zero"
+
+[still-recording]
+en = "“{run}” is still being recorded; it can be used once it has ended."
+it = "“{run}” è ancora in registrazione: si può usare quando è finita."
+
+[still-unsafe]
+en = "The run is still being brought to its safe state and the instruments may NOT be safe: {reason}"
+it = "La misura viene ancora portata allo stato sicuro e gli strumenti potrebbero NON essere sicuri: {reason}"
+
+[stopped-answering]
+en = "{name} stopped answering: {reason}"
+it = "Strumento {name} non risponde più: {reason}"
+
+[taken]
+en = "That channel is used by {role}."
+it = "Quel canale è usato da {role}."
+
+[text-column]
+en = "The column “{column}” holds text, not numbers."
+it = "La colonna “{column}” contiene testo, non numeri."
+
+[thread-failed]
+en = "{instrument} stopped answering: {detail}"
+it = "{instrument} ha smesso di rispondere: {detail}"
+
+[timeout]
+en = "The bench did not become free within {seconds} s."
+it = "Il banco di misura non si è liberato entro {seconds} s."
+
+[too-early]
+en = "Not yet: wait for the countdown."
+it = "Non ancora: attendere il conto alla rovescia."
+
+[too-large]
+en = "larger than {max_kb} kB"
+it = "più grande di {max_kb} kB"
+
+[series-too-many]
+en = "That makes {count} runs: too many for one series"
+it = "Sono {count} misure: troppe per una sola serie"
+
+[unexpected]
+en = "{type}: {detail}"
+it = "{type}: {detail}"
+short_en = "Unexpected error"
+short_it = "Errore imprevisto"
+
+[unit-differs]
+by = "unit,wanted"
+
+[unit-differs.en]
+"some+some" = "In “{run}” the column “{column}” is in {unit}, but the analysis needs {wanted}."
+"some+none" = "In “{run}” the column “{column}” is in {unit}, but the analysis needs no unit."
+"none+some" = "In “{run}” the column “{column}” has no unit, but the analysis needs {wanted}."
+
+[unit-differs.it]
+"some+some" = "In “{run}” la colonna “{column}” è in {unit}, ma l’analisi richiede {wanted}."
+"some+none" = "In “{run}” la colonna “{column}” è in {unit}, ma l’analisi richiede senza unità."
+"none+some" = "In “{run}” la colonna “{column}” è senza unità, ma l’analisi richiede {wanted}."
+
+[unknown-channel]
+by = "channels"
+
+[unknown-channel.en]
+none = "{role} points at channel “{channel}” of {instrument}, which has none"
+some = "{role} points at channel “{channel}” of {instrument}, which has: {channels:commas}"
+
+[unknown-channel.it]
+none = "{role} indica il canale “{channel}” di {instrument}, che non ne ha"
+some = "{role} indica il canale “{channel}” di {instrument}, che ha: {channels:commas}"
+
+[unknown-driver]
+en = "Choose a model first."
+it = "Scegliere prima un modello."
+
+[unknown-entry]
+en = "That entry is not in the queue any more"
+it = "Quella voce non è più nella coda"
+
+[unknown-experiment]
+en = "This experiment is not there any more"
+it = "Questo esperimento non c’è più"
+
+[unknown-parameter]
+en = "not a parameter of this experiment"
+it = "non è un parametro di questo esperimento"
+
+[series-unknown-setting]
+en = "Not a valid series"
+it = "Serie non valida"
+
+[unreadable]
+by = "reason"
+
+[unreadable.en]
+none = "The record cannot be read."
+some = "The record cannot be read: {reason}"
+
+[unreadable.it]
+none = "Il registro non si può leggere."
+some = "Il registro non si può leggere: {reason}"
+
+[worker-exited]
+by = "noun,last"
+
+[worker-exited.en]
+"analysis+none" = "The analysis's process ended unexpectedly (exit code {exit_code})."
+"analysis+some" = "The analysis's process ended unexpectedly (exit code {exit_code}). Its last lines: {last}"
+other = "The experiment's process ended unexpectedly (exit code {exit_code})."
+"experiment+some" = "The experiment's process ended unexpectedly (exit code {exit_code}). Its last lines: {last}"
+
+[worker-exited.it]
+"analysis+none" = "Il processo dell’analisi si è interrotto all’improvviso (codice di uscita {exit_code})."
+"analysis+some" = "Il processo dell’analisi si è interrotto all’improvviso (codice di uscita {exit_code}). Le sue ultime righe: {last}"
+other = "Il processo dell’esperimento si è interrotto all’improvviso (codice di uscita {exit_code})."
+"experiment+some" = "Il processo dell’esperimento si è interrotto all’improvviso (codice di uscita {exit_code}). Le sue ultime righe: {last}"
+
+[worker-overdue]
+en = "The experiment did not stop within {seconds} s and its process was killed."
+it = "L’esperimento non si è fermato entro {seconds} s e il suo processo è stato terminato."
+
+[wrong-kind]
+by = "lacking"
+
+[wrong-kind.en]
+none = "{role} needs this kind of instrument: {kind} (not {bound:commas})"
+some = "The instrument for {role} lacks what the experiment needs: {lacking:commas}"
+
+[wrong-kind.it]
+none = "{role} richiede questo tipo di strumento: {kind} (non {bound:commas})"
+some = "Allo strumento per {role} manca quanto serve all’esperimento: {lacking:commas}"
+
+[wrong-shape]
+by = "shape"
+
+[wrong-shape.en]
+list = "{role} is a list of channels in this experiment; the bench gives it one"
+other = "{role} is one channel in this experiment; the bench gives it a list"
+
+[wrong-shape.it]
+list = "{role} è un elenco di canali in questo esperimento; il banco di misura ne dà uno solo"
+other = "{role} è un solo canale in questo esperimento; il banco di misura ne dà un elenco"
+
+[wrong-state]
+en = "{run}: cannot {action} while {state}"
+it = "{run}: impossibile {action} mentre la misura è {state}"
+
+[wrong-suffix]
+en = "must be a {suffixes:or} file"
+it = "deve essere un file {suffixes:or}"
+
+[wrong-system]
+en = "{plugin} is not made for {system:system}; it is made for {systems:systems}."
+it = "{plugin} non è fatto per {system:system}, ma per {systems:systems}."
+short_en = "Not made for {system:system}"
+short_it = "Non fatto per {system:system}"
+
+[wrong-type]
+en = "not a valid value"
+it = "valore non valido"
+
+[zeroing]
+en = "Outputs are going to zero. Try again in a moment."
+it = "Le uscite stanno andando a zero. Riprovare tra un momento."
+
+# What the window itself refuses or fails at (a bridge's problems), words as the screens had them.
+
+[internal]
+en = "Something went wrong inside NanoApp."
+it = "Qualcosa è andato storto dentro NanoApp."
+
+[not-writable]
+en = "NanoApp may not write there ({reason}). Choose another folder, or change the folder’s permissions."
+it = "NanoApp non può scrivere lì ({reason}). Scegliere un’altra cartella o cambiare i permessi di quella cartella."
+
+[invalid-value]
+en = "“{value}” cannot be used here. A name needs at least one letter or digit, and a folder must be given with its full path."
+it = "“{value}” non può essere usato qui. Un nome richiede almeno una lettera o una cifra e una cartella va indicata con il percorso completo."
+
+# The bench's screens.
+
+[waiting-no-instrument]
+en = "no instrument"
+it = "nessuno strumento"
+
+[waiting-no-channel]
+en = "no channel chosen"
+it = "nessun canale scelto"
+
+[waiting-not-connected]
+en = "{instrument} not connected"
+it = "Nessuna connessione con {instrument}"
+
+[waiting-connecting]
+en = "{instrument} connecting"
+it = "{instrument}: connessione in corso"
+
+[waiting-missing]
+en = "{role}: {why}"
+it = "{role}: {why}"
+
+[waiting-no-limits]
+en = "{role} has no limits"
+it = "{role} non ha limiti"
+
+[waiting-limits-incomplete]
+en = "{role}: limits incomplete"
+it = "{role}: limiti incompleti"
+
+[waiting-not-safe]
+en = "{role} is not at zero"
+it = "{role} non è a zero"
+
+[waiting-short]
+en = "{role} needs at least {min}"
+it = "{role} richiede almeno {min}"
+
+[waiting-zeroing]
+en = "bringing outputs to zero"
+it = "uscite a zero in corso"
+
+[waiting-paused]
+en = "paused for a run"
+it = "in pausa per una misura"
+
+[waiting-in-run]
+en = "a run goes"
+it = "una misura è in corso"
+
+[not-on-this-pc]
+en = "{instrument} is not on this PC"
+it = "{instrument} non è su questo PC"
+
+[simulated-off]
+en = "{instrument} is simulated, turned off in Settings"
+it = "{instrument} è uno strumento simulato: gli strumenti simulati sono disattivati nelle Impostazioni"
+
+[cannot-set-no-setting]
+en = "{role} has nothing to set"
+it = "{role} non ha nulla da impostare"
+
+[cannot-set-not-bound]
+en = "no channel chosen"
+it = "nessun canale scelto"
+
+[cannot-set-busy]
+en = "wait for the bench to finish"
+it = "attendere che il banco di misura finisca"
+
+[cannot-set-not-connected]
+en = "{instrument} is not connected"
+it = "Nessuna connessione con {instrument}"
+
+[cannot-set-no-limits]
+en = "{role} has no limits"
+it = "{role} non ha limiti"
+
+[close-still-running]
+en = "The bench was still closing. Check the instruments."
+it = "Il banco di misura si stava ancora chiudendo. Controllare gli strumenti."
+
+[close-failed]
+by = "detail"
+
+[close-failed.en]
+none = "The bench did not close cleanly: check the instruments."
+some = "The bench did not close: {detail}"
+
+[close-failed.it]
+none = "Il banco di misura non si è chiuso bene: controllare gli strumenti."
+some = "Il banco di misura non si è chiuso: {detail}"
+
+[close-unconfirmed]
+en = "NanoApp could not confirm these channels at zero: {channels:channels}. Check the instruments."
+it = "NanoApp non ha potuto confermare che questi canali siano a zero: {channels:channels}. Controllare gli strumenti."
+
+[zero-failed]
+by = "detail"
+
+[zero-failed.en]
+none = "The outputs could not be brought to zero"
+some = "The outputs could not be brought to zero: {detail}"
+
+[zero-failed.it]
+none = "Non è stato possibile portare le uscite a zero"
+some = "Non è stato possibile portare le uscite a zero: {detail}"
+
+[zero-late]
+en = "{role} did not reach zero in time"
+it = "{role} non ha raggiunto lo zero in tempo"
+
+[lost-at]
+en = "{instrument} was lost with {role} at {value} {unit}: check the instrument"
+it = "Contatto con {instrument} perso: {role} era a {value} {unit}. Controllare lo strumento"
+
+[not-brought-to-zero]
+by = "reason"
+
+[not-brought-to-zero.en]
+none = "{role} could not be brought to zero"
+some = "{role} could not be brought to zero: {reason}"
+
+[not-brought-to-zero.it]
+none = "Non è stato possibile portare {role} a zero"
+some = "Non è stato possibile portare {role} a zero: {reason}"
+
+[damaged-instruments]
+en = "The list of instruments could not be read. A copy is kept in {moved}."
+it = "Non è stato possibile leggere l’elenco degli strumenti. Una copia è conservata in {moved}."
+
+[damaged-bench]
+en = "The bench file of this project could not be read. A copy is kept in {moved}."
+it = "Non è stato possibile leggere il file del banco di misura di questo progetto. Una copia è conservata in {moved}."
+
+[open-failed]
+en = "The bench could not be opened: {detail}"
+it = "Non è stato possibile aprire il banco di misura: {detail}"
+
+[late]
+en = "did not finish in time"
+it = "non ha finito in tempo"
+
+# the experiment and run screens
+
+[locked]
+en = "The form cannot be changed while a run goes"
+it = "Il modulo non si può cambiare mentre una misura è in corso"
+
+[no-experiment]
+en = "No experiment is open"
+it = "Nessun esperimento è aperto"
+
+[confirming]
+en = "A summary is already waiting for your answer"
+it = "Un riepilogo aspetta già una risposta"
+
+[no-confirmation]
+en = "There is no summary to confirm"
+it = "Non c’è nessun riepilogo da confermare"
+
+[stale]
+en = "The form changed while the summary was made: start again"
+it = "Il modulo è cambiato mentre si preparava il riepilogo: ricominciare"
+
+[plugin-changing]
+en = "{plugin} is being changed in Settings; try again when it is done"
+it = "{plugin} è in modifica nelle Impostazioni; riprovare quando ha finito"
+
+[plugin-damaged]
+en = "This experiment cannot be opened: its plugin is damaged"
+it = "Questo esperimento non si può aprire: il suo plugin è danneggiato"
+
+[full]
+en = "That instrument has its channel already"
+it = "Quello strumento ha già il suo canale"
+
+[not-optional]
+en = "That instrument cannot be left out"
+it = "Quello strumento non può essere escluso"
+
+[bad-at-end]
+en = "That channel cannot end that way"
+it = "Quel canale non può finire così"
+
+[abandoned]
+en = "The project was closed and the run {title} was abandoned."
+it = "Il progetto è stato chiuso e la misura {title} è stata abbandonata."
+
+[abandon-failed]
+en = "The run's program would not end."
+it = "Il programma della misura non si è fermato."
+
+[run-ending]
+en = "Finishing the last run: {experiment}"
+it = "Si sta concludendo l’ultima misura: {experiment}"
+
+[not-local]
+en = "not a file on this computer"
+it = "non è un file su questo PC"
+
+[file-unreadable]
+en = "cannot be read: {reason}"
+it = "non si può leggere: {reason}"
+
+[unknown-format]
+en = "That format is not known"
+it = "Formato non riconosciuto"
+
+[leaving]
+en = "The project is being left"
+it = "Si sta lasciando il progetto"
+
+[queue-on]
+en = "The queue is on"
+it = "La coda è attiva"
+
+[not-asking]
+en = "Something went wrong inside NanoApp"
+it = "Qualcosa è andato storto dentro NanoApp"
+
+[not-leaving]
+en = "Something went wrong inside NanoApp"
+it = "Qualcosa è andato storto dentro NanoApp"
+
+[no-file]
+en = "Something went wrong inside NanoApp"
+it = "Qualcosa è andato storto dentro NanoApp"
+
+[plugin-said]
+en = "{message}"
+it = "{message}"
+
+[unavailable]
+by = "detail"
+
+[unavailable.en]
+none = "Runs are not available"
+some = "{detail}"
+
+[unavailable.it]
+none = "Le misure non sono disponibili"
+some = "{detail}"
+
+[field]
+by = "problem"
+
+[field.en]
+"not-picked" = "{label} needs a channel"
+"no-bench-channel" = "{label} needs a channel"
+other = "{label} is not valid"
+
+[field.it]
+"not-picked" = "Per {label} serve un canale"
+"no-bench-channel" = "Per {label} serve un canale"
+other = "{label}: valore non valido"
+
+[not-on-bench]
+by = "channels"
+
+[not-on-bench.en]
+none = "not on the bench"
+some = "{channels:channels} is not on the bench"
+
+[not-on-bench.it]
+none = "non è sul banco"
+some = "{channels:channels} non è sul banco"
+
+[not-a-file]
+en = "Something went wrong inside NanoApp"
+it = "Qualcosa è andato storto dentro NanoApp"
+
+# what a form's roles can get wrong (the core's check of the picks); said under the role or its pick
+
+[unknown-role]
+by = "roles"
+
+[unknown-role.en]
+none = "not an instrument of this experiment"
+some = "not an instrument of this experiment; its instruments are: {roles:commas}"
+
+[unknown-role.it]
+none = "non è uno strumento di questo esperimento"
+some = "non è uno strumento di questo esperimento; gli strumenti sono: {roles:commas}"
+
+[not-a-pick]
+en = "a channel pick is needed here, not a {got}"
+it = "serve la scelta di un canale, non un valore di tipo {got}"
+
+[used-twice]
+en = "this channel is already used"
+it = "questo canale è già usato"
+
+[too-few]
+en = "pick at least {min}"
+it = "sceglierne almeno {min}"
+
+[too-many]
+en = "pick at most {max}"
+it = "sceglierne al massimo {max}"
+
+[not-a-list]
+en = "a list of picks is needed here, not a {got}"
+it = "serve un elenco di scelte, non un valore di tipo {got}"
+
+[not-one]
+en = "this takes one instrument, not a list"
+it = "serve uno strumento solo, non un elenco"
+
+[not-picked]
+en = "choose a channel"
+it = "scegliere un canale"
+
+[no-bench-channel]
+en = "choose a channel"
+it = "scegliere un canale"
+
+[bad-settings]
+en = "the settings must be an object, not a {got}"
+it = "le impostazioni devono essere un oggetto, non un valore di tipo {got}"
+
+[no-settings]
+en = "this instrument takes no settings; got {names:commas}"
+it = "questo strumento non ha impostazioni; ricevute: {names:commas}"
+
+[unknown-setting]
+en = "not a setting of this instrument"
+it = "non è un’impostazione di questo strumento"
+
+# the settings, plugins, projects, runs, analyses and compare screens.
+
+[no-trash]
+en = "This system has no trash to move it to ({reason}), so nothing was removed. NanoApp never deletes outright."
+it = "Questo sistema non ha un cestino dove spostarlo ({reason}), quindi non è stato rimosso nulla. NanoApp non elimina mai in modo definitivo."
+
+[trash-partial]
+en = "Stopped part way ({reason}). Runs moved to the trash: {moved}. Runs left where they were: {left}. NanoApp never deletes outright."
+it = "Operazione interrotta ({reason}). Misure spostate nel cestino: {moved}. Misure rimaste dov’erano: {left}. NanoApp non elimina mai in modo definitivo."
+
+[separator]
+en = "A name cannot contain a slash or a backslash."
+it = "Un nome non può contenere una barra o una barra rovesciata."
+
+[project-open]
+en = "This project is open. Leave it first, then rename it."
+it = "Questo progetto è aperto. Uscire prima dal progetto, poi rinominarlo."
+
+[project-in-run]
+en = "A run is writing in this project. Wait for it to end, then rename it."
+it = "Una misura sta scrivendo in questo progetto. Attendere che finisca, poi rinominarlo."
+
+[count-changed]
+en = "The number of runs changed while you were deciding (now {count}). Nothing was removed; look again and confirm once more."
+it = "Il numero di misure è cambiato mentre si decideva (ora {count}). Non è stato rimosso nulla: controllare di nuovo e confermare ancora."
+
+[same-project]
+en = "The run is already in that project."
+it = "La misura è già in quel progetto."
+
+[not-a-project]
+en = "That project is not there any more."
+it = "Quel progetto non esiste più."
+
+[not-here]
+en = "This project does not offer the experiment of that run."
+it = "Questo progetto non offre l’esperimento di quella misura."
+
+[bad-details]
+en = "Name and Sample are one line of at most 80 characters."
+it = "Nome e Campione sono una sola riga di al massimo 80 caratteri."
+
+[cannot-open]
+en = "“{path}” could not be opened. Check that it is still there."
+it = "“{path}” non si è potuto aprire. Controllare che ci sia ancora."
+
+[being-written]
+en = "The file is still being written."
+it = "Il file è ancora in scrittura."
+
+[no-inputs]
+en = "A run it read is gone."
+it = "Una misura che aveva letto non c’è più."
+
+[fewer-than-two]
+en = "At least two runs are needed."
+it = "Servono almeno due misure."
+
+[nothing-compared]
+en = "No runs are compared yet."
+it = "Nessuna misura è ancora a confronto."
+
+[nothing-shared]
+en = "These runs have no plot in common."
+it = "Queste misure non hanno nessun grafico in comune."
+
+[no-manifest]
+en = "That folder holds no NanoApp plugin: its pyproject.toml has no [tool.nanoapp] table."
+it = "Quella cartella non contiene un plugin di NanoApp: il suo pyproject.toml non ha la tabella [tool.nanoapp]."
+
+[bad-manifest]
+by = "detail"
+[bad-manifest.en]
+none = "The plugin’s manifest cannot be read."
+some = "The plugin’s manifest cannot be read. The manifest reader says: “{detail:tool}”"
+[bad-manifest.it]
+none = "Il manifesto del plugin non si può leggere."
+some = "Il manifesto del plugin non si può leggere. Il lettore del manifesto riporta: “{detail:tool}”"
+
+[git-missing]
+en = "Git is not installed. Install it (the Doctor page says how), then try again."
+it = "Git non è installato. Installarlo (la pagina Diagnostica spiega come), poi riprovare."
+
+[git-failed]
+en = "Git could not do it: {detail}"
+it = "Git non ci è riuscito: {detail}"
+
+[not-git]
+en = "This plugin did not come from Git, so it has nothing to update."
+it = "Questo plugin non viene da Git, quindi non c’è nulla da aggiornare."
+
+[not-folder]
+en = "This plugin was not added from a folder, so it cannot be forgotten."
+it = "Questo plugin non è stato aggiunto da una cartella, quindi non si può dimenticare."
+
+[trash-failed]
+en = "Its folder could not be moved to the trash, so it stays: {detail}"
+it = "Non si è potuta spostare la sua cartella nel cestino, quindi resta: {detail}"
+
+[shipped]
+en = "A plugin that comes with NanoApp cannot be removed. Hide it instead."
+it = "Un plugin incluso in NanoApp non si può rimuovere. Nasconderlo."
+
+[in-use]
+en = "A run or the queue is using this plugin. Try again when it ends."
+it = "Una misura o la coda sta usando questo plugin. Riprovare quando finisce."
+
+[plugins-busy]
+en = "Something else is still being done. Try again when it ends."
+it = "Si sta ancora facendo altro. Riprovare quando finisce."
+
+[checks-running]
+en = "The checks are still running. Try again when they end."
+it = "I controlli sono ancora in corso. Riprovare quando finiscono."
+
+[zip-install]
+en = "This copy of NanoApp runs from where you unpacked it, so it makes no icons. Start it from there."
+it = "Questa copia di NanoApp parte da dove è stata estratta, quindi non crea icone. Avviarla da lì."
+
+[no-update]
+en = "There is no new version to update to."
+it = "Non c’è una nuova versione a cui aggiornare."
+
+[not-self]
+en = "NanoApp cannot update itself here. Use the command or the page shown."
+it = "NanoApp qui non può aggiornarsi da solo. Usare il comando o la pagina indicati."
+
+[not-prepared]
+en = "No update was ready to start. Press Update again."
+it = "Nessun aggiornamento era pronto. Premere di nuovo Aggiorna."
+
+[update-busy]
+en = "A run or the queue is going. Update when it ends."
+it = "Una misura o la coda è in corso. Aggiornare quando finisce."
+
+[no-previous]
+en = "NanoApp could not get what it needs to update safely: {detail}"
+it = "NanoApp non ha potuto ottenere ciò che serve per aggiornarsi in sicurezza: {detail}"
+
+[no-constraints]
+en = "NanoApp could not get what it needs to update safely: {detail}"
+it = "NanoApp non ha potuto ottenere ciò che serve per aggiornarsi in sicurezza: {detail}"
+
+[form-wrong]
+en = "A field of the form is not right."
+it = "Un campo del modulo non è corretto."
+
+[analysis-running]
+en = "An analysis is running: wait for it to end."
+it = "Un’analisi è in corso: attendere che finisca."
+
+[stopped]
+en = "The analysis was stopped before it began."
+it = "L’analisi è stata fermata prima di iniziare."
+
+[no-column-picked]
+en = "choose a column"
+it = "scegliere una colonna"
+
+[not-a-column]
+en = "not a column of these runs"
+it = "non è una colonna di queste misure"

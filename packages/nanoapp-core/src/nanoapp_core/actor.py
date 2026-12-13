@@ -29,6 +29,7 @@ from nanoapp_core.runstate import (
     holds,
     transition,
 )
+from nanoapp_sdk.problem import Problem
 
 __all__ = ["Actor", "Effectors", "Lane", "LaneEffectors", "Ticket"]
 
@@ -243,7 +244,7 @@ class Actor:
         raised once the answer is in."""
         self._not_inside()
         if self._closed:
-            raise Refused("The runner is closed.", "closed")
+            raise Refused(Problem("closed"))
         ticket = Ticket()
         self.send(replace(event, ticket=ticket))  # type: ignore[type-var]
         interrupted: KeyboardInterrupt | None = None
@@ -255,11 +256,11 @@ class Actor:
                 interrupted = exc
         if not answered:
             if not self._thread.is_alive():  # closed after the event reached the inbox
-                raise Refused("The runner is closed.", "closed")
+                raise Refused(Problem("closed"))
             raise TimeoutError(f"no answer to {type(event).__name__}")
         value = ticket.value
         if isinstance(value, Denied):  # a refusal is raised first: an interrupt that
-            raise Refused(value.text, value.code)  # follows means the event was applied
+            raise Refused(value.problem)  # follows means the event was applied
         if isinstance(value, BaseException):
             raise value
         if interrupted is not None:
@@ -328,7 +329,7 @@ class Actor:
             if isinstance(effect, Reply) and effect.ticket is marker:  # type: ignore[attr-defined]
                 value = effect.value  # type: ignore[attr-defined]
                 if isinstance(value, Denied):
-                    raise Refused(value.text, value.code)
+                    raise Refused(value.problem)
                 return value
         return None
 

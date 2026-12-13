@@ -13,11 +13,12 @@ from typing import Any
 
 from nanoapp_core import environments
 from nanoapp_core.datafolder import last_parameters
-from nanoapp_core.errors import Blocker, Refused
+from nanoapp_core.errors import Refused
 from nanoapp_core.experiments import Offer, sdk_kind_label
 from nanoapp_core.names import plain_text
 from nanoapp_core.settings import plugin_folders
 from nanoapp_core.plugins import ExperimentSpec
+from nanoapp_core.problems import LANGUAGES, Problem
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from nanoapp._shipped import shipped_plugins
@@ -25,11 +26,8 @@ from nanoapp.bridges._text import in_language
 from nanoapp.bridges.base import (
     Bridge,
     action,
-    coded,
-    environment_refusal,
-    one_line,
-    refusal,
-    refuse,
+    problem_of,
+    said,
     state,
 )
 from nanoapp.bridges.bench import Bench
@@ -67,63 +65,38 @@ def _kind_label(kind: str, language: str, labels: Mapping[str, Any] | None) -> s
     )
 
 
-def _kinds_label(
-    kinds: object, language: str, labels: Mapping[str, Any] | None
-) -> str | list[str]:
-    """One kind in words, or each of a list of kinds (the ones a channel plays)."""
-    if isinstance(kinds, list):
-        return [_kind_label(str(k), language, labels) for k in kinds]
-    return _kind_label(str(kinds), language, labels)
+def _kind_words(kinds: object, labels: Mapping[str, Any] | None) -> dict[str, str]:
+    """The kind (or the kinds a role may be bound to) said in each language, for a sentence that
+    names it."""
+    names = [kinds] if isinstance(kinds, str) else list(kinds)  # type: ignore[call-overload]
+    return {
+        language: ", ".join(_kind_label(str(name), language, labels) for name in names)
+        for language in LANGUAGES
+    }
 
 
-def blocker_detail(
-    blocker: Blocker, language: str = "en", labels: Mapping[str, Any] | None = None
-) -> Any:
-    """A blocker's detail as plain data; a `wrong-kind` one (role, found, wanted) names the
-    kinds in words (`labels`: the offer's `kind_labels`)."""
-    detail = _plain(blocker.detail)
-    if blocker.code == "wrong-kind":
-        detail = [
-            detail[0],
-            *(_kinds_label(k, language, labels) for k in detail[1:3]),
-            *detail[3:],  # the methods the driver lacks, as they are
-        ]
-    return detail
-
-
-def refusal_detail(
-    error: Refused, language: str = "en", labels: Mapping[str, Any] | None = None
-) -> list[Any]:
-    """The detail a coded refusal of a start is told with: its facts (as a blocker of the same
-    code has them), then the core's sentence, which the screen says for a code it has no words
-    for."""
-    return [
-        *blocker_detail(Blocker(error.code, tuple(error.detail)), language, labels),
-        one_line(error),
-    ]
-
-
-def start_refusal(
-    error: Refused, language: str = "en", labels: Mapping[str, Any] | None = None
-) -> tuple[str, Any]:
-    """The `(code, detail)` a `Refused` of a start is told as: a coded one by its code with its
-    facts and sentence, any other as `refused` with the sentence."""
-    if error.code and isinstance(error.detail, tuple):
-        return error.code, refusal_detail(error, language, labels)
-    return "refused", one_line(error)
-
-
-def _blocker(
-    blocker: Blocker, language: str = "en", labels: Mapping[str, Any] | None = None
+def blocker_said(
+    blocker: Problem, labels: Mapping[str, Any] | None = None
 ) -> dict[str, Any]:
-    return {"code": blocker.code, "detail": blocker_detail(blocker, language, labels)}
+    """A blocker as the screens read it (`said`): a `wrong-kind` names its kinds in words
+    (`labels`: the offer's `kind_labels`), and a `run-active` that names its experiment also
+    carries `ending`, the sentence for a run that is over and still being finished."""
+    shown: dict[str, Any] = {}
+    if blocker.code == "wrong-kind":
+        shown = {
+            name: _kind_words(blocker.facts[name], labels) for name in ("kind", "bound")
+        }
+    told = said(blocker, **shown)
+    if blocker.code == "run-active" and blocker.facts.get("experiment"):
+        told["ending"] = said(Problem("run-ending", dict(blocker.facts)))
+    return told
 
 
 def _offer_map(
     offer: Offer, preparing: Mapping[str, float], language: str
 ) -> dict[str, Any]:
     """One offer as the screen reads it. `since` is when its plugin's environment began to build."""
-    blockers = [_blocker(b, language, offer.kind_labels) for b in offer.blockers]
+    blockers = [blocker_said(b, offer.kind_labels) for b in offer.blockers]
     building = offer.plugin in preparing
     return {
         "ref": offer.ref,
@@ -141,16 +114,15 @@ def _offer_map(
         # the declared labels, for a run of this experiment opened in Runs
         "parameters": [
             {
-                "name": str(p["name"]),
-                "label": in_language(p.get("label"), language) or str(p["name"]),
+                "name": p.name,
+                "label": in_language(p.label, language) or p.name,
             }
             for p in offer.parameters
-            if "name" in p
         ],
         "canStart": not blockers and not offer.problem and not building,
         "blocker": blockers[0] if blockers else {},
         "blockers": blockers,
-        **coded(offer.problem),
+        "problem": said(offer.problem) if offer.problem else {},
         "file": str(Path(offer.folder) / "pyproject.toml") if offer.problem else "",
         "preparing": building,
         "since": preparing.get(offer.plugin, 0.0) if building else 0.0,
@@ -164,17 +136,19 @@ def _last_map(
     `values` say them (`name`, `value`, `unit`) and the sample; {} for none. Files are left out."""
     if offer is None or last is None:
         return {}
-    specs = {str(p["name"]): p for p in offer.parameters if "name" in p}
+    specs = {p.name: p for p in offer.parameters}
     shown = []
     for name, value in last["parameters"].items():
-        spec = specs.get(name, {})
-        if spec.get("type") == "file" or value is None:
+        spec = specs.get(name)
+        if (spec is not None and spec.type == "file") or value is None:
             continue
         shown.append(
             {
                 "name": name,
-                **_value_and_unit(value, spec.get("unit")),
-                **_labelled(_choice_label(spec.get("choice_labels"), value, language)),
+                **_value_and_unit(value, spec.unit if spec else None),
+                **_labelled(
+                    _choice_label(spec.choice_labels if spec else None, value, language)
+                ),
             }
         )
     return {"values": shown, "sample": str(last["sample"])}
@@ -223,10 +197,10 @@ class Experiments(Bridge):
     `offers` (maps: ref, name, plugin, version, roles, parameters (name, label), canStart, blocker, blockers, problem, file,
     preparing, since), `lastUsed` (the ref of the experiment of the project's newest run), `pluginFolders`
     and `loading`. `open(ref)` shows an experiment's page; `prepare(ref)` builds its plugin's
-    environment. `refused(action, code, detail)` says why a slot did nothing (`not-found`,
-    `unreadable`, an environment's `uv-missing`, `lock-outdated`, `lock-missing`, `build-failed`,
-    `internal`); `done(action, detail)` that it did; `prepareFailed(plugin, code, detail)` that building a
-    plugin's environment failed (`code` as `environment_refusal` gives it, `detail` what uv said).
+    environment. `refusedProblem(action, problem)` says why a slot did nothing (the problem as `said`
+    gives it: `unknown-experiment`, `plugin-damaged`, `plugin-changing`, an environment's own,
+    `internal`); `done(action, detail)` did; `prepareFailed(plugin, problem)` building the
+    plugin's environment failed.
     """
 
     offers = state("QVariantList", [])
@@ -237,8 +211,8 @@ class Experiments(Bridge):
     filterChanged = Signal()
     done = Signal(str, str)  # action, detail
     prepareFailed = Signal(
-        str, str, str
-    )  # plugin, code, detail: a build of its environment failed
+        str, "QVariantMap"
+    )  # plugin, problem: a build of its environment failed
 
     def __init__(
         self,
@@ -373,7 +347,10 @@ class Experiments(Bridge):
         named = {
             ref: offer
             for ref, offer in self._found.items()
-            if any(b.code == "run-active" and b.detail for b in offer.blockers)
+            if any(
+                b.code == "run-active" and b.facts.get("experiment")
+                for b in offer.blockers
+            )
         }
         if not named:
             return
@@ -405,9 +382,9 @@ class Experiments(Bridge):
         )  # looked up at call time: tests replace `open_folder`
 
         if path not in self.pluginFolders:
-            refuse("not-found", path)
+            raise Refused(Problem("not-found", {"name": path}))
         if not settings.open_folder(Path(path)):
-            refuse("os-error", path)
+            raise Refused(Problem("os-error", {"reason": path}))
         self.done.emit("showPluginFolder", path)
 
     def _recompute(self) -> None:
@@ -490,7 +467,7 @@ class Experiments(Bridge):
         if self._shut:
             return
         if self._hub.control is not None:
-            self.refused.emit("reload", *refusal(error, (), "reload"))
+            self.refusedProblem.emit("reload", said(problem_of(error, (), "reload")))
             self._listing_over()
         if again:
             self._recompute()
@@ -509,9 +486,9 @@ class Experiments(Bridge):
         """Make `ref` the experiment of the Run bridge and show its page."""
         offer = self._found.get(ref)
         if offer is None:
-            refuse("not-found", ref)
+            raise Refused(Problem("unknown-experiment", {"experiment": ref}))
         if offer.problem:
-            refuse("unreadable", ref)
+            raise Refused(Problem("plugin-damaged", {"experiment": ref}))
         if self.on_open is not None:
             self.on_open(offer)
         self._shell.setSection("experiments")
@@ -522,12 +499,12 @@ class Experiments(Bridge):
         """Build the environment of the experiment's plugin, in a job."""
         offer = self._found.get(ref)
         if offer is None or offer.problem:
-            refuse("not-found", ref)
+            raise Refused(Problem("unknown-experiment", {"experiment": ref}))
         plugin, folder = offer.plugin, Path(offer.folder)
         if plugin in self._preparing:
             return
         if self._hub.changing(plugin):
-            refuse("plugin-changing", plugin)
+            raise Refused(Problem("plugin-changing", {"plugin": plugin}))
         stop = threading.Event()
         self._stops[plugin] = stop
         self._hub.set_building(plugin, True)
@@ -552,7 +529,7 @@ class Experiments(Bridge):
         offer = self._found.get(ref)
         stop = self._stops.get(offer.plugin) if offer is not None else None
         if stop is None:
-            refuse("not-found", ref)
+            raise Refused(Problem("unknown-experiment", {"experiment": ref}))
         stop.set()
 
     def _built(self, plugin: str, ref: str, error: BaseException | None) -> None:
@@ -565,9 +542,9 @@ class Experiments(Bridge):
         elif cause == "cancelled" or (cancelled is not None and cancelled.is_set()):
             self.done.emit("cancelPrepare", ref)
         elif isinstance(error, environments.EnvironmentProblem):
-            self.prepareFailed.emit(plugin, *environment_refusal(error))
+            self.prepareFailed.emit(plugin, said(problem_of(error)))
         else:
-            self.refused.emit("prepare", *refusal(error, (), "prepare"))
+            self.refusedProblem.emit("prepare", said(problem_of(error, (), "prepare")))
         self._set_offers(
             list(self._found.values()), self._preparing, self._last_used_name()
         )

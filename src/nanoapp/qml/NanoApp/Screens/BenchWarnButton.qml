@@ -15,7 +15,7 @@ AppButton {
 
     objectName: "warnButton"
     enabled: !root.locked
-    visible: root.entry.missingCode === "" && !root.entry.accepted
+    visible: !Messages.has(root.entry.missing) && !root.entry.accepted
         && (root.entry.limitsState === "none" || root.entry.limitsState === "incomplete")
     text: qsTr("Work without limits…")
     tone: "warning"

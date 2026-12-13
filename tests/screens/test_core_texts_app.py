@@ -1,13 +1,15 @@
-"""Plugin and environment problems in the app's language: the core gives a code and facts, the QML words
-them (en and it, re-worded on a language switch); a code nobody worded shows the core's English; what uv
-or the manifest reader said is quoted apart, marked as theirs."""
+"""Plugin and environment problems in the app's language: the bridge says a problem (code, facts and the
+words in both languages), the page shows the words of the language of the day (re-worded on a switch);
+what uv said is quoted apart, marked as theirs."""
 
 from __future__ import annotations
 
 from typing import Any
 
 from nanoapp_core import doctor as core_doctor
+from nanoapp_core.problems import Problem
 
+from nanoapp.bridges.base import said
 from tests.bridges_support import until
 from tests.conftest import ShownApp
 from tests.screens.test_settings_pages import Pages, lines, rows, section
@@ -36,7 +38,14 @@ def open_plugins(pages: Pages) -> ShownApp:
     app = pages.open()
     plugins = app.bridges.plugins
     path = next(i["path"] for i in plugins.items if i["name"] == "failing")
-    plugins._failed[path] = ("build-failed", "error: No solution found")
+    plugins._failed[path] = Problem(
+        "environment",
+        {
+            "plugin": "failing",
+            "cause": "build-failed",
+            "detail": "error: No solution found",
+        },
+    )
     plugins.refresh()
     section(app, "plugins")
     app.wait_until(lambda: len(rows(app)) == 3, "the rows")
@@ -46,13 +55,12 @@ def open_plugins(pages: Pages) -> ShownApp:
 def test_a_broken_manifest_reads_in_english_and_italian(pages: Pages) -> None:
     app = open_plugins(pages)
     text = why(app, "Broken")
-    # the state says what is wrong; the why gives only what the reader said, once
     assert text.startswith("The manifest reader says: “")
-    assert "entries" in text  # the SDK's own sentence, inside the quotes
+    assert "entries" in text  # the SDK's own sentence, quoted
     switch(app, "it")
     text = why(app, "Broken")
     assert text.startswith("Il lettore del manifesto riporta: “")
-    assert "Its manifest" not in text
+    assert "The manifest reader" not in text
     switch(app, "en")  # and back
     assert why(app, "Broken").startswith("The manifest reader says: “")
 
@@ -60,11 +68,11 @@ def test_a_broken_manifest_reads_in_english_and_italian(pages: Pages) -> None:
 def test_a_failed_build_quotes_what_uv_said_apart(pages: Pages) -> None:
     app = open_plugins(pages)
     assert why(app, "Failing") == (
-        "Its environment could not be built. uv says: “error: No solution found”"
+        "The plugin’s environment could not be built. uv says: “error: No solution found”"
     )
     switch(app, "it")
     assert why(app, "Failing") == (
-        "Non si è potuto costruire il suo ambiente. uv riporta: “error: No solution found”"
+        "Non si è potuto costruire l’ambiente del plugin. uv riporta: “error: No solution found”"
     )
 
 
@@ -74,25 +82,14 @@ def test_a_lock_that_is_out_of_date_is_worded_without_the_cores_english(
     app = open_plugins(pages)
     plugins = app.bridges.plugins
     path = next(i["path"] for i in plugins.items if i["name"] == "failing")
-    plugins._failed[path] = ("lock-outdated", "")
+    plugins._failed[path] = Problem(
+        "environment", {"plugin": "failing", "cause": "lock-outdated", "detail": ""}
+    )
     plugins.refresh()
     switch(app, "it")
     text = why(app, "Failing")
-    assert text.startswith("Il file di blocco non è aggiornato.")
+    assert text.startswith("Il file di blocco del plugin non è aggiornato.")
     assert "uv.lock" not in text and "does not match" not in text
-
-
-def test_a_problem_code_nobody_worded_shows_the_cores_english(pages: Pages) -> None:
-    app = open_plugins(pages)
-    plugins = app.bridges.plugins
-    items: list[Any] = [dict(i) for i in plugins.items]
-    for item in items:
-        if item["name"] == "broken":
-            item["problemCode"], item["problemFacts"] = "from-the-future", {}
-            item["problem"] = "The core says it in English."
-    plugins.items = items
-    switch(app, "it")
-    assert why(app, "Broken") == "The core says it in English."
 
 
 CODED = {
@@ -141,8 +138,7 @@ def test_every_problem_code_is_worded_in_both_languages(pages: Pages) -> None:
         items: list[Any] = [dict(i) for i in plugins.items]
         for item in items:
             if item["name"] == "broken":
-                item["problemCode"], item["problemFacts"] = code, facts
-                item["problem"] = "The core's English."
+                item["why"] = item["problem"] = said(Problem(code, facts))
         plugins.items = items
         switch(app, "en")
         assert why(app, "Broken") == english, code
@@ -164,14 +160,15 @@ def test_the_diagnostics_words_a_failed_build_and_a_wrong_system(
     section(app, "doctor")
     app.wait_until(lambda: lines(app), "the checks")
     texts = {title: text for title, _, text in lines(app)}
-    assert texts["Failing"].startswith("Its lock file is out of date.")
+    assert texts["Failing"].startswith("The plugin’s lock file is out of date.")
     assert (
-        texts["Fresh"] == "Its environment could not be built. uv says: “error: boom”"
+        texts["Fresh"]
+        == "The plugin’s environment could not be built. uv says: “error: boom”"
     )
     switch(app, "it")
     texts = {title: text for title, _, text in lines(app)}
-    assert texts["Failing"].startswith("Il file di blocco non è aggiornato.")
+    assert texts["Failing"].startswith("Il file di blocco del plugin non è aggiornato.")
     assert texts["Fresh"] == (
-        "Non si è potuto costruire il suo ambiente. uv riporta: “error: boom”"
+        "Non si è potuto costruire l’ambiente del plugin. uv riporta: “error: boom”"
     )
     assert "Windows" in texts["Broken"]

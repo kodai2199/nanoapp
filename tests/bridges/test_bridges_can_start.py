@@ -7,6 +7,7 @@ is unavailable; a start the queue made clears it too, with no `Run.start` and no
 from __future__ import annotations
 
 
+from nanoapp_sdk.problem import Problem
 from tests.bridges_support import until
 from tests.queue_support import QueueSet, ready
 from tools.fakes.run import make_entry
@@ -45,7 +46,7 @@ def test_can_start_is_false_while_the_queue_is_on(queue_set: QueueSet) -> None:
 def test_can_start_is_false_while_a_way_out_is_asked(queue_set: QueueSet) -> None:
     ready(queue_set)
     run = queue_set.rs.run
-    queue_set.fake.show(entries=(make_entry(1),), held=("asked", ()))
+    queue_set.fake.show(entries=(make_entry(1),), held=Problem("held-point"))
     until(lambda: queue_set.queue.waiting == 1, what="an entry waiting")
     assert run.canStart
     queue_set.rs.base.bench.leave()

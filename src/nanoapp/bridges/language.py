@@ -135,7 +135,7 @@ class Language(Bridge):
     def setLanguage(self, code: str) -> bool:
         """Use ``code``; kept as the chosen user's language and as the last one used here."""
         if not self._available(code):
-            refuse("invalid", code)
+            refuse("invalid-value", value=code)
         # The switch keeps the last language other than English: the one chosen, or the one left for English.
         remember = code if code != "en" else self.language
         write = self._context.write_setting

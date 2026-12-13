@@ -5,6 +5,7 @@ field, and only the first layout before any point is accepted."""
 from __future__ import annotations
 
 import pytest
+from nanoapp_sdk.problem import Problem
 from core_support.roles import FOLDERS, LIMITS, SWEEP, ghost_rig, fake_run
 from nanoapp_core import bench
 from nanoapp_core.errors import Refused
@@ -49,12 +50,13 @@ def test_a_run_that_uses_a_list_item_on_a_missing_instrument_never_starts(rig_fo
     rig = ghost_rig(rig_for)
     with pytest.raises(Refused, match=r"sources\[1\] is bound to ghost"):
         rig.runner.start(SWEEP, {"tau": 0.01})
-    with pytest.raises(Refused, match=r"sources\[1\] is bound to ghost"):
+    with pytest.raises(Refused) as caught:
         rig.runner.start(
             SWEEP,
             {"tau": 0.01},
             roles={"sources": (Pick("lockin1:aux1"), Pick("ghost:aux2"))},
         )
+    assert "sources[1] is bound to ghost" in caught.value.problems[0]["message"]
     assert rig.experiment_pids() == []
 
 
@@ -88,7 +90,7 @@ def test_only_the_first_layout_before_any_point_is_accepted():
 
 def test_a_pick_of_a_missing_list_item_is_a_problem_on_its_field(rig_for):
     rig = ghost_rig(rig_for)
-    with pytest.raises(Refused, match=r"sources\[1\] is bound to ghost") as caught:
+    with pytest.raises(Refused) as caught:
         rig.runner.start(
             SWEEP,
             {"tau": 0.01},
@@ -115,4 +117,7 @@ def test_a_kept_channel_no_role_uses_names_its_list_item(rig_for):
     rig = rig_for(compose({"lockin1": instrument}, roles), FOLDERS)
     with pytest.raises(Refused) as caught:
         rig.runner._take_over({}, {"lockin1:aux2": (0.5, "V")})
-    assert caught.value.kept == ("sources[1]", "lockin1:aux2", 0.5, "V")
+    assert caught.value.problem == Problem(
+        "kept",
+        {"role": "sources[1]", "channel": "lockin1:aux2", "value": 0.5, "unit": "V"},
+    )

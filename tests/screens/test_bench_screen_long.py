@@ -7,6 +7,7 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
+from nanoapp_sdk.problem import Problem
 from PySide6.QtCore import QRectF, Qt
 
 from tools.fakes import bench as bench_fake
@@ -29,7 +30,7 @@ def long_view() -> Any:
         name="B" * 60,
         address="SIM::7",
         state="not reachable",
-        reason="R" * 60,
+        reason=Problem("error", {"detail": "R" * 60}),
         channels=(),
     )
     choices = (
@@ -46,8 +47,8 @@ def long_view() -> Any:
         ready=False,
         next="connect",
         waiting=(
-            bench_fake.Reason("not-connected", "B" * 60),
-            bench_fake.Reason("no-channel"),
+            Problem("not-connected", {"instrument": "B" * 60}),
+            Problem("no-channel"),
         ),
     )
 
@@ -217,8 +218,8 @@ def test_the_header_status_in_italian_has_real_plurals(bench_screen: Make) -> No
         base,
         instruments=base.instruments + (third,),
         waiting=(
-            bench_fake.Reason("not-connected", "smu2"),
-            bench_fake.Reason("not-connected", "smu3"),
+            Problem("not-connected", {"instrument": "smu2"}),
+            Problem("not-connected", {"instrument": "smu3"}),
         ),
     )
     screen = ready(bench_screen, base)

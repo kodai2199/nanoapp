@@ -11,6 +11,8 @@ from tools.fakes import bench as bench_fake
 from tests.harness.bench import BenchScreen, Make
 from tests.bridges_support import until
 from tests.harness.items import walk
+from nanoapp_core.problems import sentence
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
@@ -164,23 +166,27 @@ def test_a_worker_that_ended_is_worded_in_the_language_on_the_leaving_sheet(
     bench_screen: Make,
 ) -> None:
     from nanoapp_core.live.views import NotSafe
-    from nanoapp_core.plugins import Coded
 
-    why = Coded("the process ended", "died-waiting", method="set", exit_code=3, tail="")
+    why = Problem(
+        "died-waiting", {"name": "smu1", "method": "set", "exit_code": 3, "tail": ""}
+    )
     screen, gate = gated(bench_screen)
     screen.live.zero_not_safe = (NotSafe("drain", "smu1:b", why),)
     stuck(screen, gate)
     entry = screen.bench.notSafe[0]
-    assert (entry["reason"], entry["reasonCode"]) == (str(why), "died-waiting")
+    assert entry["problem"]["code"] == "not-brought-to-zero"
+    assert entry["problem"]["facts"]["reason"]["code"] == "died-waiting"
+    wrapped = Problem("not-brought-to-zero", {"role": "drain", "reason": why.to_json()})
+    assert entry["problem"]["words"]["en"] == sentence(wrapped)
     assert rows(screen) == [
-        "drain could not be brought to zero: The plugin’s process ended while it was asked “set” (exit code 3)."
+        "drain could not be brought to zero: The plugin’s process (smu1) ended while it was asked “set” (exit code 3)."
     ]
     screen.shown.bridges.language.setLanguage("it")
     until(
         lambda: (
             rows(screen)
             == [
-                "Non è stato possibile portare drain a zero: Il processo del plugin è terminato mentre gli si chiedeva “set” (codice di uscita 3)."
+                "Non è stato possibile portare drain a zero: Il processo del plugin (smu1) è terminato mentre gli si chiedeva “set” (codice di uscita 3)."
             ]
         ),
         what="Italian",
@@ -191,13 +197,8 @@ def test_what_a_driver_said_on_the_leaving_sheet_is_labelled_the_plugin_s(
     bench_screen: Make,
 ) -> None:
     from nanoapp_core.live.views import NotSafe
-    from nanoapp_core.plugins import Coded
 
-    said = Coded(
-        "relay stuck closed on channel a",
-        "driver-said",
-        detail="relay stuck closed on channel a",
-    )
+    said = Problem("driver-said", {"detail": "relay stuck closed on channel a"})
     screen, gate = gated(bench_screen)
     screen.live.zero_not_safe = (NotSafe("drain", "smu1:b", said),)
     stuck(screen, gate)
@@ -320,8 +321,8 @@ def test_a_close_that_fails_after_a_clean_zero_leaves_and_says_so_on_the_next_sc
     until(lambda: at_the_projects(screen), what="the projects")
     until(screen.handle("shell.start.startMessage").shown, what="the message")
     text = screen.handle("shell.start.startMessage").property("text")
-    assert "Check the instruments" in text and "gate smu1:a" in text
-    assert "drain smu1:b" in text
+    assert "Check the instruments" in text and "gate smu1 · a" in text
+    assert "drain smu1 · b" in text
     assert screen.shown.warnings == []
 
 

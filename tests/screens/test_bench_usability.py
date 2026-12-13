@@ -8,6 +8,7 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
+from nanoapp_sdk.problem import Problem
 
 from tests.harness.items import Handle, walk
 
@@ -51,7 +52,6 @@ def test_a_linked_crumb_is_in_the_accent_tone_and_the_last_one_is_not(
 
 # --- U5, U6: the next step and the checklist ---------------------------------------------------------
 
-from nanoapp_core.live.views import Reason  # noqa: E402
 
 from tools.fakes import bench as bench_fake  # noqa: E402
 from tests.harness.bench import BenchScreen, Make, open_add, ready  # noqa: E402
@@ -71,7 +71,7 @@ def unbound_view() -> Any:
         roles=roles,
         ready=False,
         next="choose-channels",
-        waiting=(Reason("no-channel"),),
+        waiting=(Problem("no-channel"),),
     )
 
 
@@ -84,7 +84,7 @@ def no_limits_view() -> Any:
         roles=(gate, bench_fake.role("drain", "smu1:b")),
         ready=False,
         next="",
-        waiting=(Reason("no-limits", "gate"),),
+        waiting=(Problem("no-limits", {"role": "gate"}),),
     )
 
 
@@ -192,7 +192,7 @@ def test_each_step_of_the_checklist_moves_the_focus_to_where_it_is_done(
         bench_fake.view(
             roles=(gate, drain),
             ready=False,
-            waiting=(Reason("no-channel"),),
+            waiting=(Problem("no-channel"),),
         ),
     )
     assert step(screen, button).shown()

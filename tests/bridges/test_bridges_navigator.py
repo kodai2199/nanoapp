@@ -72,7 +72,7 @@ def test_a_section_that_is_none_is_refused(nav: Navigator, run_set: RunSet) -> N
     seen = collect(nav)
     in_project(run_set)
     assert not nav.chooseSection("nowhere")
-    assert seen == [("invalid", "nowhere")]
+    assert seen == [("invalid-value", {"value": "nowhere"})]
     assert nav.screen == "overview"
 
 
@@ -110,7 +110,7 @@ def test_a_sheet_opens_by_name_with_its_arguments_once(nav: Navigator) -> None:
 def test_an_unknown_name_is_refused(nav: Navigator) -> None:
     seen = collect(nav)
     assert not nav.open("nowhere", {})
-    assert seen == [("invalid", "nowhere")]
+    assert seen == [("invalid-value", {"value": "nowhere"})]
 
 
 def test_sheets_in_the_order_they_opened_and_whether_any_is_open(

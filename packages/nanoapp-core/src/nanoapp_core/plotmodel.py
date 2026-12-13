@@ -15,7 +15,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import NamedTuple
 
-from nanoapp_sdk.declare.analysis import InputRun
+from nanoapp_sdk import InputRun
 
 from nanoapp_core import palette
 from nanoapp_core.numbers import (

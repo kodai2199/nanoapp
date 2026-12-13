@@ -66,9 +66,9 @@ AppFormDialog {
             if (action === "move" && root.opened)
                 root.close()
         }
-        function onRefused(action, code, detail) {
+        function onRefusedProblem(action, problem) {
             if (action === "move" && root.opened)
-                root.error = RunWords.tidyReason(action, code, detail)
+                root.error = Messages.said(problem)
         }
     }
 

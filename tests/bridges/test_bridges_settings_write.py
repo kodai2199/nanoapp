@@ -88,7 +88,7 @@ def test_a_setting_that_is_not_good_is_refused_and_nothing_changes(
     seen = told(bridges)
     failures = collect(bridges.settings)
     bridges.settings.set(scope, name, value)
-    assert [code for code, _ in failures] == ["invalid"]
+    assert [code for code, _ in failures] == ["invalid-value"]
     assert seen == []
     assert before == (
         bridges.context.settings,

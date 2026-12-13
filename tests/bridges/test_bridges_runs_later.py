@@ -28,7 +28,9 @@ def answers_later(project, held, name: str, call) -> tuple[list, list]:
     refused, done = signals(project.runs)
     threads: list[threading.Thread] = []
     project.runs.done.connect(lambda *a: threads.append(threading.current_thread()))
-    project.runs.refused.connect(lambda *a: threads.append(threading.current_thread()))
+    project.runs.refusedProblem.connect(
+        lambda *a: threads.append(threading.current_thread())
+    )
     one = held(name)
     call()
     assert one.started.wait(10)  # in the job, off this thread
@@ -95,7 +97,10 @@ def test_a_failing_trash_or_notes_job_is_refused_later(
     refused, done = signals(project.runs)
     project.runs.trash(str(folder))
     until(lambda: refused, what="the refusal")
-    assert refused == [("trash", "no-trash", "no trash here")] and folder.exists()
+    assert (
+        refused == [("trash", "no-trash", {"reason": "no trash here"})]
+        and folder.exists()
+    )
     make_record_run(project.project / "x")  # (keeps the helper import honest)
     (folder / "run.json").unlink()
     refused.clear()

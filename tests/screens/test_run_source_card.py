@@ -284,9 +284,11 @@ def test_open_linked_opens_a_run_of_another_project_and_refuses_a_stranger(
     run_of(other, "r", "r1", "Far")
     stray = run_of(tmp_path / "stray", "s", "s1", "Stray")
     seen: list[tuple] = []
-    one.runs.refused.connect(lambda *a: seen.append(a))
+    one.runs.refusedProblem.connect(
+        lambda action, problem: seen.append((action, problem["code"], problem["facts"]))
+    )
     one.runs.openLinked(str(stray))
-    assert seen == [("open", "not-found", str(stray))]
+    assert seen == [("open", "not-found", {"what": "thing"})]
     one.runs.openLinked(str(other / "r"))
     until(lambda: one.runs.opened.get("name") == "Far", what="the run")
     assert one.runs.opened["here"] is False

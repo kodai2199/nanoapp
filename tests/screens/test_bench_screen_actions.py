@@ -9,10 +9,11 @@ import pytest
 from PySide6.QtCore import Qt
 
 from tools.fakes import bench as bench_fake
-from nanoapp_core.errors import BenchRefused
+from nanoapp_core.errors import Refused
 from tests.harness.bench import BenchScreen, Make, ready
 from tests.harness.screen import accessible
 from tests.bridges_support import until
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
@@ -20,23 +21,23 @@ pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 # --- limits and "Set to": every refusal in words, in place (test 6) ------------------------------------
 
 LIMIT_WORDS = [
-    ("invalid", "not-a-number", "A number, please."),
-    ("invalid", "negative", "Not below zero."),
-    ("invalid", "zero-step", "Above zero."),
-    ("invalid", "not-finite", "A finite number."),
-    ("below-output", 2.0, "Below what the channel is at now (2)."),
-    ("output-not-zero", ("gate", 2.0), "Bring outputs to zero first."),
-    ("busy", "gate", "Wait for the channel to arrive."),
-    ("beyond-limit", 25.0, "Beyond the safety limit (25)."),
+    ("invalid", {"reason": "not-a-number"}, "A number, please."),
+    ("invalid", {"reason": "negative"}, "Not below zero."),
+    ("invalid", {"reason": "zero-step"}, "Above zero."),
+    ("invalid", {"reason": "not-finite"}, "A finite number."),
+    ("below-output", {"value": 2.0}, "Below what the channel is at now (2)."),
+    ("output-not-zero", {"role": "gate", "value": 2.0}, "Bring outputs to zero first."),
+    ("busy", {"name": "gate"}, "Wait for the channel to arrive."),
+    ("beyond-limit", {"value": 25.0}, "Beyond the safety limit (25)."),
 ]
 
 
-@pytest.mark.parametrize(("code", "detail", "words"), LIMIT_WORDS)
+@pytest.mark.parametrize(("code", "facts", "words"), LIMIT_WORDS)
 def test_a_refused_limit_shows_its_words_under_its_field_and_nothing_else_changes(
-    bench_screen: Make, code: str, detail: Any, words: str
+    bench_screen: Make, code: str, facts: dict[str, Any], words: str
 ) -> None:
     screen = ready(bench_screen)
-    screen.live.refuse["set_limit"] = BenchRefused(code, detail)
+    screen.live.refuse["set_limit"] = Refused(Problem(code, facts))
     fields = screen.limits("gate")
     screen.type_into(fields[1], "abc")
     screen.key(Qt.Key.Key_Return)
@@ -108,7 +109,7 @@ def test_a_refused_value_shows_in_the_set_to_field_and_esc_restores(
 ) -> None:
     screen = ready(bench_screen)
     gate_set = screen.card("gate").part("setField")
-    screen.live.refuse["set"] = BenchRefused("beyond-limit", 25.0)
+    screen.live.refuse["set"] = Refused(Problem("beyond-limit", {"value": 25.0}))
     screen.type_into(gate_set, "30")
     screen.key(Qt.Key.Key_Return)
     until(
@@ -153,7 +154,7 @@ def test_esc_after_a_refused_value_restores_the_text_and_drops_the_refusal(
 ) -> None:
     screen = ready(bench_screen)
     gate_set = screen.card("gate").part("setField")
-    screen.live.refuse["set"] = BenchRefused("beyond-limit", 25.0)
+    screen.live.refuse["set"] = Refused(Problem("beyond-limit", {"value": 25.0}))
     screen.type_into(gate_set, "30")
     screen.key(Qt.Key.Key_Return)
     until(lambda: gate_set.property("errorText") != "", what="the refusal")
@@ -360,7 +361,7 @@ def test_a_too_early_refusal_keeps_the_dialog_open_with_its_words(
     screen, clock = warned(bench_screen)
     open_warning(screen)
     tick(screen, clock, 0.0)
-    screen.live.refuse["accept"] = BenchRefused("too-early", 3.5)
+    screen.live.refuse["accept"] = Refused(Problem("too-early", {"seconds": 3.5}))
     screen.shown.click(screen.visible("popups.warning.confirmButton"))
     until(lambda: ("accept", "gate") in screen.live.calls, what="the call")
     dialog = screen.handle("popups.warning")

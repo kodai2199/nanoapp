@@ -10,7 +10,13 @@ from nanoapp.bridges import run as run_module
 from nanoapp_core.runcontrol import Request
 
 from tests.bridges_support import until
-from tests.run_support import RunSet, collect_pairs, project_folder, open_project
+from tests.run_support import (
+    collect_refusals,
+    RunSet,
+    collect_pairs,
+    project_folder,
+    open_project,
+)
 from tools.fakes.run import FakeControl
 from tests.runs_support import make_record_run
 
@@ -46,7 +52,7 @@ def test_the_page_export_writes_the_file_with_the_real_writer(
     run_set: RunSet, kind: str
 ) -> None:
     _, folder = finished(run_set)
-    seen = collect_pairs(run_set.run.refused, 3)
+    seen = collect_refusals(run_set.run.refusedProblem)
     done = collect_pairs(run_set.run.done)
     run_set.run.export(kind)
     until(lambda: done or seen, timeout=90, what=f"the {kind} export")
@@ -61,7 +67,7 @@ def test_a_job_that_raises_is_told_not_swallowed(
     run_set: RunSet, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     finished(run_set)
-    seen = collect_pairs(run_set.run.refused, 3)
+    seen = collect_refusals(run_set.run.refusedProblem)
 
     def broke(folder: Path, kind: str) -> list[str]:
         raise RuntimeError("the writer broke")
@@ -69,14 +75,14 @@ def test_a_job_that_raises_is_told_not_swallowed(
     monkeypatch.setattr(run_module, "_write_export", broke)
     run_set.run.export("csv")
     until(lambda: seen, what="the refusal")
-    assert seen == [("export", "internal", "the writer broke")]
+    assert seen == [("export", "internal", {"detail": "the writer broke"})]
 
 
 def test_a_job_whose_ending_raises_is_told_too(
     run_set: RunSet, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     finished(run_set)
-    seen = collect_pairs(run_set.run.refused, 3)
+    seen = collect_refusals(run_set.run.refusedProblem)
     monkeypatch.setattr(run_module, "_write_export", lambda folder, kind: 5)
     run_set.run.export(
         "csv"

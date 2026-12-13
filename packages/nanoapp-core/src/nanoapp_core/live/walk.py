@@ -12,10 +12,11 @@ from typing import TYPE_CHECKING
 
 from nanoapp_sdk.errors import LimitError
 from nanoapp_sdk.kinds import MAX_STEPS, usable_level
-from nanoapp_sdk.tooling.manifest import KindSpec
+from nanoapp_sdk.spec import KindSpec
+from nanoapp_sdk.wire import Call, RunBegin, RunEnd
 
 from nanoapp_core.bench import ProjectRole
-from nanoapp_core.errors import BenchRefused
+from nanoapp_core.errors import Refused
 from nanoapp_core.instruments import InstrumentLost, State
 from nanoapp_core.live.limits import (
     _beyond,
@@ -23,9 +24,9 @@ from nanoapp_core.live.limits import (
     _typed,
 )
 from nanoapp_core.live.records import _RoleInfo
-from nanoapp_core.plugins import Coded
 from nanoapp_core.service import Service
 from nanoapp_core.worker import said
+from nanoapp_sdk.problem import Problem
 
 if TYPE_CHECKING:
     from nanoapp_core.live.channels import Channels
@@ -38,15 +39,15 @@ if TYPE_CHECKING:
     from nanoapp_core.live.zero import Zeroing
 
 
-def _why(error: BaseException) -> str:
-    """Why a step or a zero failed, as a sentence; a `Coded` one (the driver's words, the worker's,
-    or the cause an instrument was lost for) keeps its code and facts for the app to word."""
+def _why(error: BaseException) -> Problem:
+    """Why a step or a zero failed: the driver's words, the worker's, or the cause an
+    instrument was lost for."""
     told = getattr(error, "message", None)
     if told:  # the driver's own words: the app labels them as the plugin's
-        return Coded(told, "driver-said", detail=told)
-    if isinstance(error, InstrumentLost) and isinstance(error.reason, Coded):
-        return error.reason
-    return said(error) or type(error).__name__
+        return Problem("driver-said", {"detail": told})
+    if isinstance(error, InstrumentLost):
+        return error.reason or Problem("not-connected", {"instrument": error.name})
+    return said(error)
 
 
 class _BeyondBound(LimitError):
@@ -106,9 +107,9 @@ class _Agent:
         self.zero_failed: dict[str, str] = {}
         self.beyond: set[str] = set()  # roles a zero found past their bound
         self.tick = False
-        self.walk_errors: dict[str, str] = {}
-        self.run_error: tuple[str, str] | None = None
-        self.broken: str | None = None  # the thread met an unexpected error
+        self.walk_errors: dict[str, Problem] = {}
+        self.run_error: tuple[str, Problem] | None = None
+        self.broken: Problem | None = None  # the thread met an unexpected error
         self.beginning = (
             False  # a bench run is being begun (guarded by the bench's lock)
         )
@@ -374,9 +375,10 @@ class Walks:
         The instrument shows as not responding until `connect` tries it again.
         """
         traceback.print_exception(error, file=sys.stderr)
-        text = f"{type(error).__name__}: {error}"
         with self._lock:
-            a.broken = text
+            a.broken = Problem(
+                "unexpected", {"type": type(error).__name__, "detail": str(error)}
+            )
             self._connections.note_lost(a.name)
         with a.plock:
             a.walks.clear()
@@ -448,8 +450,8 @@ class Walks:
         return target is not None and target.instrument == a.name
 
     def call(self, a: _Agent, role: str, method: str, *args: object) -> object:
-        reply = self._connections.instruments.request(
-            a.iname, "call", run=a.run_id, name=role, method=method, args=list(args)
+        reply = self._connections.instruments.ask(
+            a.iname, Call(run=a.run_id, name=role, method=method, args=list(args))
         )
         return reply.get("value") if isinstance(reply, dict) else reply
 
@@ -499,8 +501,8 @@ class Walks:
             try:
                 self._connections.instruments.lend([a.iname])
                 lent = True
-                self._connections.instruments.request(
-                    a.iname, "run.begin", run=run_id, bindings=list(wanted.values())
+                self._connections.instruments.ask(
+                    a.iname, RunBegin(run=run_id, bindings=list(wanted.values()))
                 )
             except Exception as error:
                 if lent:
@@ -528,7 +530,7 @@ class Walks:
             return
         if polite:
             try:
-                self._connections.instruments.request(a.iname, "run.end", run=a.run_id)
+                self._connections.instruments.ask(a.iname, RunEnd(run=a.run_id))
             except Exception:
                 pass
         try:
@@ -744,9 +746,8 @@ class Walks:
     def _lose_unknown(self, a: _Agent, role: str, error: Exception) -> None:
         """A set raised: the channel's level is not known, so it is not safe and is not
         believed where it was. A zero that reaches it clears it (`_set_out`)."""
-        reason = getattr(error, "message", None) or str(error) or type(error).__name__
         with self._lock:
-            self._levels.lose_unknown(role, reason)
+            self._levels.lose_unknown(role, _why(error))
         a.last_set.pop(role, None)
         self._notify.mark("roles", "zero", "ready")
 
@@ -758,15 +759,15 @@ class Walks:
             self._loans.check_lent_role(role)
             why = self.why_not_set(info)
             if why is not None:
-                raise BenchRefused(*why)
+                raise Refused(why)
             try:
                 value = _typed(text)
             except _Invalid as error:
-                raise BenchRefused("invalid", error.args[0]) from None
+                raise Refused(error.problem) from None
             limits = (self._channels.entry(role) or ProjectRole()).limits
             largest = _beyond(self._channels.kind_for(info.name), limits, value)
             if largest is not None:
-                raise BenchRefused("beyond-limit", largest)
+                raise Refused(Problem("beyond-limit", {"value": largest}))
             agent = self.agents[self._channels.target(role).instrument]
             with (
                 agent.plock
@@ -784,7 +785,7 @@ class Walks:
             self._channels.role_info(role)
             self._loans.check_lent_role(role)
             if self._zeroing.running or self._loans.paused:
-                raise BenchRefused("busy", role)
+                raise Refused(Problem("busy", {"name": role}))
             target = self._channels.target(role)
             if target is None or not target.usable:
                 return
@@ -810,7 +811,9 @@ class Walks:
                         )  # already at zero: nothing to walk
                     return
                 if self._connections.state_of(target.instrument) is not State.CONNECTED:
-                    raise BenchRefused("not-connected", target.instrument)
+                    raise Refused(
+                        Problem("not-connected", {"instrument": target.instrument})
+                    )
                 limits = (self._channels.entry(role) or ProjectRole()).limits
                 with agent.plock:
                     agent.walks[role] = _Walk(
@@ -822,25 +825,25 @@ class Walks:
     def check_still(self, role: str) -> None:
         """The role may be changed: nothing walks it and nothing zeroes."""
         if self._zeroing.running:
-            raise BenchRefused("busy", "zeroing")
+            raise Refused(Problem("zeroing"))
         if self.walking(role):
-            raise BenchRefused("busy", role)
+            raise Refused(Problem("busy", {"name": role}))
 
-    def why_not_set(self, info: _RoleInfo) -> tuple[str, str] | None:
-        """Why the role cannot be set to a voltage now: a code and a detail, or None."""
+    def why_not_set(self, info: _RoleInfo) -> Problem | None:
+        """Why the role cannot be set to a voltage now, or None."""
         kind = self._channels.kind_for(info.name)
         if kind.setting is None:
-            return "no-setting", info.name
+            return Problem("no-setting", {"role": info.name})
         target = self._channels.target(info.name)
         if target is None or not target.usable:
-            return "not-bound", info.name
+            return Problem("not-bound", {"role": info.name})
         if self._zeroing.running or self._loans.paused:
-            return "busy", info.name
+            return Problem("busy", {"name": info.name})
         if self._connections.state_of(target.instrument) is not State.CONNECTED:
-            return "not-connected", target.instrument
+            return Problem("not-connected", {"instrument": target.instrument})
         limits, state = self._viewing.limits_state(info)
         if any(limit.error for limit in limits):
-            return "no-limits", info.name
+            return Problem("no-limits", {"role": info.name})
         if state in ("none", "incomplete") and not self._levels.is_accepted(info.name):
-            return "no-limits", info.name
+            return Problem("no-limits", {"role": info.name})
         return None

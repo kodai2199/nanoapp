@@ -89,7 +89,7 @@ def test_stopped_holds_the_next_run_back_and_continue_runs_it(
     until(lambda: run.state == "running" and run.points > 0, timeout=60, what="points")
     assert queue.on and queue.waiting == 1
     run.stop()
-    until(lambda: queue.held == {"code": "stopped"}, timeout=60, what="the hold")
+    until(lambda: queue.held.get("code") == "held-stopped", timeout=60, what="the hold")
     until(lambda: not run.busy, what="the run over")
     assert ended == ["stopped"] and run.result["safe"] is True
     assert not queue.on and queue.waiting == 1 and not run.busy
@@ -120,9 +120,9 @@ def test_failed_holds_after_a_run_that_raised_and_keeps_its_points(
     ended: list[str] = []
     run.ended.connect(ended.append)
     queue.run()
-    until(lambda: queue.held.get("code") == "failed", timeout=60, what="the hold")
+    until(lambda: queue.held.get("code") == "held-failed", timeout=60, what="the hold")
     until(lambda: not run.busy, what="the run over")
-    assert "ZeroDivisionError" in queue.held["sentence"]
+    assert "ZeroDivisionError" in queue.held["facts"]["error"]
     assert ended == ["failed"] and not queue.on and queue.waiting == 1
     assert run.result["safe"] is True and run.points == 1  # the first point is kept
     at_zero(bench)
@@ -184,13 +184,15 @@ def test_not_safe_holds_when_the_meter_cannot_be_zeroed_and_says_so(
     until(lambda: run.state == "running" and run.points > 0, timeout=60, what="points")
     meter = filemeter
     meter.set_flags(directory, fail=["set_voltage"])  # nothing can be set now, zero too
-    until(lambda: queue.held.get("code") == "not-safe", timeout=60, what="the hold")
+    until(
+        lambda: queue.held.get("code") == "held-not-safe", timeout=60, what="the hold"
+    )
     until(lambda: not run.busy, what="the run over")
     assert ended == ["failed"] and not queue.on and queue.waiting == 1
-    assert run.result["safe"] is False and len(queue.held["notSafe"]) >= 1
+    assert run.result["safe"] is False and len(queue.held["facts"]["names"]) >= 1
     (record,) = records(run)  # the second run never started
     assert (record["state"], record["source"]["bench"]["safe"]) == ("failed", False)
-    assert record["source"]["bench"]["not_safe"] == list(queue.held["notSafe"])
+    assert record["source"]["bench"]["not_safe"] == list(queue.held["facts"]["names"])
     until(lambda: bench.notSafe, what="the bench tells it")
     meter.set_flags(directory)  # the meter works again: put it right for the exit
     finish(qs, pids)

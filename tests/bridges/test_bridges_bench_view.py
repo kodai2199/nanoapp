@@ -12,9 +12,7 @@ from nanoapp_core.live.views import (
     InstrumentView,
     LimitView,
     NotSafe,
-    Problem,
     ReadingView,
-    Reason,
     RoleView,
     SearchView,
     SettingView,
@@ -22,8 +20,10 @@ from nanoapp_core.live.views import (
     ZeroView,
 )
 from nanoapp_core.search import DriverInfo, Found, Searched
-from nanoapp_core.plugins import Problem as PluginProblem
+from nanoapp_core.problems import short, words
+from nanoapp_sdk.problem import Problem
 
+from nanoapp.bridges.base import said
 from nanoapp.bridges.bench.convert import convert
 from nanoapp.bridges.bench.words import short_number
 from nanoapp_core.numbers import DASH, reading_parts
@@ -179,16 +179,12 @@ def test_the_instruments_and_the_status_items() -> None:
         "simulated": True,
         "status": "ok",
         "state": "connected",
-        "reason": "",
-        "reasonCode": "",
-        "reasonFacts": {},
+        "reason": {},
         "identity": "Sim 1",
         "channels": ["smu1:a", "smu1:b"],
         "channelKinds": [],
         "inUse": False,
-        "problem": "",
-        "problemCode": "",
-        "problemFacts": {},
+        "problem": {},
         "needs": [],
     }
     assert [s["name"] for s in shown["statusItems"]] == ["i0", "i2", "i4"]
@@ -199,27 +195,26 @@ def test_the_instruments_and_the_status_items() -> None:
         "simulated": True,
     }
     sick = instrument(
-        state="not reachable", reason="no answer", problem="not installed"
+        state="not reachable",
+        reason=Problem("connect-timeout", {"seconds": 3.0}),
+        problem=Problem(
+            "wrong-system", {"plugin": "ghost", "system": "linux", "systems": []}
+        ),
     )
     (one,) = convert(blank_view(instruments=(sick,)), {}, {})["instruments"]
-    assert (one["reason"], one["problem"]) == ("no answer", "not installed")
-    assert (one["problemCode"], one["problemFacts"]) == (
-        "",
-        {},
-    )  # no code: shown as written
-    coded = instrument(
-        problem=PluginProblem(
-            "ghost is not for linux",
-            "wrong-system",
-            plugin="ghost",
-            system="linux",
-            systems=[],
-        )
+    assert (one["reason"]["code"], one["reason"]["facts"]) == (
+        "connect-timeout",
+        {"seconds": 3.0},
     )
-    (one,) = convert(blank_view(instruments=(coded,)), {}, {})["instruments"]
-    assert one["problem"] == "ghost is not for linux"  # the sentence stays
-    assert one["problemCode"] == "wrong-system"
-    assert one["problemFacts"] == {"plugin": "ghost", "system": "linux", "systems": []}
+    assert one["reason"]["words"] == words(sick.reason)
+    assert one["reason"]["short"] == short(sick.reason)
+    assert one["problem"]["code"] == "wrong-system"
+    assert one["problem"]["facts"] == {
+        "plugin": "ghost",
+        "system": "linux",
+        "systems": [],
+    }
+    assert one["problem"]["words"]["en"].startswith("ghost is not made for Linux")
 
 
 def test_the_roles() -> None:
@@ -251,15 +246,15 @@ def test_the_roles() -> None:
                 "simulated": False,
             },
         ],
-        "missingCode": "",
-        "missingInstrument": "",
+        "missing": {},
+        "cannotSet": {},
         "limits": [
             {
                 "name": "max_voltage",
                 "unit": "V",
                 "label": "",
                 "text": "25",
-                "error": "",
+                "error": {},
                 "good": "25",
                 "fromFile": False,
             },
@@ -268,7 +263,7 @@ def test_the_roles() -> None:
                 "unit": "V",
                 "label": "",
                 "text": "",
-                "error": "",
+                "error": {},
                 "good": "",
                 "fromFile": False,
             },
@@ -288,7 +283,7 @@ def test_the_roles() -> None:
         "canSet": True,
         "cannotSetWhy": "",
         "setText": "",
-        "setError": "",
+        "setError": {},
         "walking": True,
         "away": True,
         "zero": 0.0,
@@ -318,10 +313,13 @@ def test_a_role_with_nothing_bound_or_missing() -> None:
     (shown,) = convert(blank_view(roles=(bare,)), {}, {})["roles"]
     assert shown["channel"] == "" and shown["walking"] is False
     assert shown["walkTarget"] == "" and shown["readAt"] == ""
-    assert (shown["missingCode"], shown["missingInstrument"]) == (
+    assert (shown["missing"]["code"], shown["missing"]["facts"]) == (
         "not-on-this-pc",
-        "smu9",
+        {"instrument": "smu9"},
     )
+    assert (
+        shown["cannotSet"] == shown["missing"]
+    )  # nothing is set on a channel that is not there
     assert (shown["canSet"], shown["cannotSetWhy"]) == (False, "not-bound")
     assert shown["readings"] == [
         {"name": "voltage", "value": DASH, "unit": "V", "set": False}
@@ -345,21 +343,20 @@ def test_the_warning_counts_whole_seconds_rounded_up(
 
 
 def test_typed_text_stands_in_for_the_value_until_it_is_valid() -> None:
-    typed = {("gate", "max_step"): ("abc", "invalid")}
-    (one,) = convert(
-        blank_view(roles=(role(),)), typed, {"gate": ("2,x", "beyond-limit")}
-    )["roles"]
+    typed = {("gate", "max_step"): ("abc", Problem("invalid", {"reason": "other"}))}
+    sets = {"gate": ("2,x", Problem("beyond-limit", {"value": 25.0}))}
+    (one,) = convert(blank_view(roles=(role(),)), typed, sets)["roles"]
     assert one["limits"][1] == {
         "name": "max_step",
         "unit": "V",
         "label": "",
         "text": "abc",
-        "error": "invalid",
+        "error": said(Problem("invalid", {"reason": "other"})),
         "good": "",
         "fromFile": False,
     }
     assert one["limits"][0]["text"] == "25"
-    assert (one["setText"], one["setError"]) == ("2,x", "beyond-limit")
+    assert (one["setText"], one["setError"]) == ("2,x", said(sets["gate"][1]))
 
 
 def test_waiting_problems_zero_and_the_rest() -> None:
@@ -367,28 +364,30 @@ def test_waiting_problems_zero_and_the_rest() -> None:
         ready=True,
         next="connect",
         waiting=(
-            Reason("no-instrument"),
-            Reason("no-channel"),
-            Reason("not-connected", "smu1"),
-            Reason("connecting", "smu2"),
-            Reason("no-limits", "gate"),
-            Reason("limits-incomplete", "drain"),
-            Reason("zeroing"),
-            Reason("paused"),
-            Reason("missing", "gate", "smu9"),
-            Reason("not-safe", "drain"),
+            Problem("no-instrument"),
+            Problem("no-channel"),
+            Problem("not-connected", {"instrument": "smu1"}),
+            Problem("connecting", {"instrument": "smu2"}),
+            Problem("no-limits", {"role": "gate"}),
+            Problem("limits-incomplete", {"role": "drain"}),
+            Problem("zeroing"),
+            Problem("paused"),
+            Problem("missing", {"role": "gate", "instrument": "smu9"}),
+            Problem("not-safe", {"role": "drain"}),
         ),
         roles=(role(missing=("not-on-this-pc", "smu9")),),
         instruments=(instrument(),),
         problems=(
-            Problem("damaged-bench", ("/x/bench.toml.damaged",)),
-            Problem("role-kind-conflict", ("gate", "SourceMeter", "Raw")),
+            Problem("damaged-bench", {"moved": "/x/bench.toml.damaged"}),
+            Problem(
+                "role-kind-conflict", {"role": "gate", "kinds": ["SourceMeter", "Raw"]}
+            ),
         ),
         zero=ZeroView(
             "failed",
             (
-                NotSafe("gate", "smu1:a", "no answer"),
-                NotSafe("drain", "smu1:b", "lost", 2.0, "V"),
+                NotSafe("gate", "smu1:a", Problem("connect-timeout", {"seconds": 3.0})),
+                NotSafe("drain", "smu1:b", Problem("lost"), 2.0, "V"),
             ),
         ),
     )
@@ -397,42 +396,45 @@ def test_waiting_problems_zero_and_the_rest() -> None:
         "code": "choose-channel",
         "name": "gate",
     }
-    assert shown["waiting"] == [
-        {"code": "no-instrument", "role": "", "instrument": ""},
-        {"code": "no-channel", "role": "", "instrument": ""},
-        {"code": "not-connected", "role": "", "instrument": "smu1"},
-        {"code": "connecting", "role": "", "instrument": "smu2"},
-        {"code": "no-limits", "role": "gate", "instrument": ""},
-        {"code": "limits-incomplete", "role": "drain", "instrument": ""},
-        {"code": "zeroing", "role": "", "instrument": ""},
-        {"code": "paused", "role": "", "instrument": ""},
-        {"code": "missing", "role": "gate", "instrument": "smu9"},
-        {"code": "not-safe", "role": "drain", "instrument": ""},
+    assert [(w["code"], w["facts"]) for w in shown["waiting"]] == [
+        ("no-instrument", {}),
+        ("no-channel", {}),
+        ("not-connected", {"instrument": "smu1"}),
+        ("connecting", {"instrument": "smu2"}),
+        ("no-limits", {"role": "gate"}),
+        ("limits-incomplete", {"role": "drain"}),
+        ("zeroing", {}),
+        ("paused", {}),
+        ("missing", {"role": "gate", "instrument": "smu9"}),
+        ("not-safe", {"role": "drain"}),
     ]
-    assert shown["problems"] == [
-        {"code": "damaged-bench", "detail": ["/x/bench.toml.damaged"]},
-        {"code": "role-kind-conflict", "detail": ["gate", "SourceMeter", "Raw"]},
+    # the header's words: the roles as the screen names them, and why an instrument is missing
+    assert [w["words"]["en"] for w in shown["waiting"]][4:] == [
+        "gate has no limits",
+        "drain: limits incomplete",
+        "bringing outputs to zero",
+        "paused for a run",
+        "gate: smu9 is not on this PC",
+        "drain is not at zero",
+    ]
+    assert [(p["code"], p["facts"]) for p in shown["problems"]] == [
+        ("damaged-bench", {"moved": "/x/bench.toml.damaged"}),
+        ("role-kind-conflict", {"role": "gate", "kinds": ["SourceMeter", "Raw"]}),
     ]
     assert shown["zeroing"] is False
-    assert shown["notSafe"] == [
-        {
-            "role": "gate",
-            "channel": "smu1:a",
-            "reason": "no answer",
-            "value": "",
-            "unit": "",
-            "detail": "",
-            "back": True,
-        },
-        {
-            "role": "drain",
-            "channel": "smu1:b",
-            "reason": "lost",
-            "value": "2.000",
-            "unit": "V",
-            "detail": "",
-            "back": False,
-        },
+    assert [
+        (
+            n["role"],
+            n["channel"],
+            n["problem"]["code"],
+            n["value"],
+            n["unit"],
+            n["back"],
+        )
+        for n in shown["notSafe"]
+    ] == [
+        ("gate", "smu1:a", "not-brought-to-zero", "", "", True),
+        ("drain", "smu1:b", "lost-at", "2.000", "V", False),
     ]
     running = convert(blank_view(zero=ZeroView("running")), {}, {})
     assert running["zeroing"] is True and running["notSafe"] == []
@@ -447,7 +449,7 @@ def test_search_and_drivers() -> None:
                 Found("p", "sim-source-meter", "Sim", "SIM::1", "one", True),
                 Found("p", "sim-source-meter", "Sim", "SIM::2", None, False),
             ),
-            searched=(Searched("sim-source-meter", "Sim", "found", ""),),
+            searched=(Searched("sim-source-meter", "Sim", "found", None),),
         ),
         drivers=(
             DriverInfo(
@@ -461,7 +463,20 @@ def test_search_and_drivers() -> None:
                 None,
                 ("lib",),
             ),
-            DriverInfo("q", "q", "Q", (), (), False, False, "not for linux", ()),
+            DriverInfo(
+                "q",
+                "q",
+                "Q",
+                (),
+                (),
+                False,
+                False,
+                Problem(
+                    "wrong-system",
+                    {"plugin": "q", "system": "linux", "systems": ["windows"]},
+                ),
+                (),
+            ),
         ),
     )
     shown = convert(view, {}, {})
@@ -476,19 +491,17 @@ def test_search_and_drivers() -> None:
         {
             "driverName": "Sim",
             "outcome": "found",
-            "detail": "",
-            "detailCode": "",
-            "detailFacts": {},
+            "problem": {},
         }
     ]
-    assert shown["drivers"] == [
-        {"driver": "sim-source-meter", "name": "Sim", "simulated": True,
-         "canSearch": True, "problem": "", "problemCode": "", "problemFacts": {},
-         "needs": [{"name": "lib", "why": "", "url": ""}]},
-        {"driver": "q", "name": "Q", "simulated": False,
-         "canSearch": False, "problem": "not for linux", "problemCode": "",
-         "problemFacts": {}, "needs": []},
-    ]  # fmt: skip
+    assert [
+        (d["driver"], d["name"], d["canSearch"], d["needs"]) for d in shown["drivers"]
+    ] == [
+        ("sim-source-meter", "Sim", True, [{"name": "lib", "why": "", "url": ""}]),
+        ("q", "Q", False, []),
+    ]
+    assert shown["drivers"][0]["problem"] == {}
+    assert shown["drivers"][1]["problem"]["code"] == "wrong-system"
 
 
 def spy(bench: Any) -> list[str]:
@@ -575,7 +588,7 @@ def test_an_instrument_change_says_instruments_and_status_items(
 def test_ready_and_waiting_each_alone(bench_set: Set, fake_live: FakeFactory) -> None:
     live = shown_bench(bench_set, fake_live)
     fired = spy(bench_set.bench)
-    live.current = replace(live.current, ready=False, waiting=(Reason("zeroing"),))
+    live.current = replace(live.current, ready=False, waiting=(Problem("zeroing"),))
     threading.Thread(target=live.fire, args=("ready",)).start()
     until(lambda: len(fired) >= 2, what="the change")
     assert sorted(fired) == ["readyChanged", "waitingChanged"]
@@ -599,3 +612,14 @@ def test_while_a_run_has_the_bench_the_set_reading_is_what_the_run_sent() -> Non
     assert lent["output"] == free["output"]
     unset = convert(blank_view(roles=(replace(held, output=None),), lent=True), {}, {})
     assert unset["roles"][0]["readings"][0]["value"] == "0.100", "nothing sent yet"
+
+
+def test_every_code_the_bench_maps_to_has_its_words() -> None:
+    """The header's and the cards' codes are chosen in a table, not written as `Problem("...")`,
+    so the catalog test cannot find them."""
+    from nanoapp_core.problems import CODES
+
+    from nanoapp.bridges.bench.convert import _CANNOT_SET
+    from nanoapp.bridges.bench.readiness import _WAITING
+
+    assert {*_WAITING.values(), *_CANNOT_SET.values()} <= CODES

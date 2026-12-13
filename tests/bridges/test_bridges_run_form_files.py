@@ -14,7 +14,7 @@ from tools.fakes import run as run_fake
 from nanoapp_core.experiments import check_parameter_specs
 from nanoapp_core.formcheck import Pick
 from nanoapp_core.runcontrol import Request
-from nanoapp_sdk.tooling.manifest import spec_from_data
+from nanoapp_sdk.spec import spec_from_data
 
 from nanoapp.bridges.run import filereads as runmod
 from tests.bridges_support import until
@@ -22,7 +22,7 @@ from tests.run_support import (
     LOCKIN_BENCH,
     RunSet,
     bench_role,
-    collect_pairs,
+    collect_refusals,
     open_lockin,
     open_project,
     set_bench_roles,
@@ -113,7 +113,7 @@ def test_a_read_landing_after_a_request_was_taken_back_is_not_taken_in(
         "data": data,
         "sha256": hashlib.sha256(data).hexdigest(),
     }
-    assert run_set.run.fill_form(Request(REF, {"table": given})) == ""
+    assert run_set.run.fill_form(Request(REF, {"table": given})) is None
     landed(run_set, gate)
     assert run_set.run.files["table"]["name"] == "given.csv"
 
@@ -124,7 +124,7 @@ def test_a_read_landing_after_a_request_was_taken_back_is_not_taken_in(
 def test_optional_second_pick(run_set: RunSet) -> None:
     open_lockin(run_set)
     run = run_set.run
-    seen = collect_pairs(run.refused, 3)
+    seen = collect_refusals(run.refusedProblem)
     run.addPick("meter", "dmm:v")  # refused: the bench's pick is there
     assert len(run.picks["meter"]) == 1
     run.setPickChannel("meter", 1, "dmm:v")
@@ -173,13 +173,13 @@ def test_a_pick_off_the_bench_stays_blocks_start_and_comes_back(
     assert run.picks["sources"][0] == mine  # settings and at_end kept
     until(
         lambda: (
-            run.problems.get("sources")
-            == {"code": "not-on-bench", "detail": ["smu1:a"]}
+            run.problems.get("sources", {}).get("code") == "not-on-bench"
+            and run.problems["sources"]["facts"] == {"channels": ["smu1:a"]}
         ),
         what="the problem",
     )
     until(lambda: not run.canStart, what="Start off")
-    assert run.blocker == {"code": "field", "detail": ["sources"]}
+    assert run.blocker["code"] == "field" and run.blocker["facts"]["field"] == "sources"
     assert [p.channel for p in requests(control)[-1].roles["sources"]] == ["sr830:aux1"]
     set_bench_roles(run_set, LOCKIN_BENCH)
     until(lambda: "sources" not in run.problems and run.canStart, what="cleared")
@@ -242,7 +242,7 @@ def test_a_none_at_end_stays_none_when_a_request_is_put_back(run_set: RunSet) ->
             "sources": (Pick("smu1:a", {}, None), Pick("sr830:aux1", {}, "keep")),
         },
     )
-    assert run.fill_form(asked) == ""
+    assert run.fill_form(asked) is None
     assert [p["atEnd"] for p in run.picks["sources"]] == [None, "keep"]
     assert run.picks["lockin"][0]["atEnd"] is None
     run.useParametersWithRoles(
@@ -282,9 +282,12 @@ def test_a_refused_file_blocks_start_and_a_failed_read_again_keeps_the_file(
     wrong = write(tmp_path / "rows.txt", "1\n")
     run.chooseFile("table", str(wrong))
     until(lambda: run.problems.get("table"), what="the refusal")
-    assert run.problems["table"]["code"] == "bad-suffix"
+    assert run.problems["table"]["code"] == "wrong-suffix"
     until(
-        lambda: run.blocker == {"code": "field", "detail": ["table"]},
+        lambda: (
+            run.blocker.get("code") == "field"
+            and run.blocker["facts"]["field"] == "table"
+        ),
         what="the blocker",
     )
     assert run._check.form_ok is False and not run.canStart
@@ -295,7 +298,7 @@ def test_a_refused_file_blocks_start_and_a_failed_read_again_keeps_the_file(
     path.unlink()
     run.readFileAgain("table")
     until(lambda: run.problems.get("table"), what="the problem")
-    assert run.problems["table"]["code"] == "unreadable"
+    assert run.problems["table"]["code"] == "file-unreadable"
     assert run.files["table"]["name"] == "rows.csv" and run.values["table"] == held
     until(lambda: not run.canStart, what="Start off")
 
@@ -308,7 +311,7 @@ def test_a_cancelled_dialog_changes_nothing(run_set: RunSet, tmp_path: Path) -> 
     run = run_set.run
     run.chooseFile("table", str(write(tmp_path / "rows.csv", "1\n")))
     until(lambda: run.files.get("table"), what="the file")
-    seen = collect_pairs(run.refused, 3)
+    seen = collect_refusals(run.refusedProblem)
     before = dict(run.files)
     run.chooseFile("table", "")
     assert not file_jobs(run_set) and run.files == before and run.problems == {}
@@ -325,7 +328,7 @@ def test_a_url_that_is_not_a_local_file_is_refused_and_keeps_the_file(
     for text in ("ftp://host/rows.csv", "file:"):
         run.chooseFile("table", text)
         until(
-            lambda: run.problems.get("table", {}).get("detail") == [text],
+            lambda: run.problems.get("table", {}).get("facts") == {"path": text},
             what="the refusal",
         )
         assert run.problems["table"]["code"] == "not-local"
@@ -346,7 +349,7 @@ def test_a_form_taken_back_holds_text_for_numbers(run_set: RunSet) -> None:
         REF,
         {"vds": 0.5, "n": 3, "mode": "b", "fast": True, "tag": "x"},
     )
-    assert run_set.run.fill_form(asked) == ""
+    assert run_set.run.fill_form(asked) is None
     assert run_set.run.values["vds"] == "0.5"
     assert run_set.run.values["n"] == "3"
     assert run_set.run.values["fast"] is True
@@ -372,7 +375,7 @@ def test_numeric_choices_are_shown_as_text_and_the_core_takes_them(
     assert run.values["gain"] in shown["gain"]["choices"]
     assert run.values["ratio"] in shown["ratio"]["choices"]
     request = change(run_set, control, lambda: run.setValue("gain", "100"))
-    converted, problems = check_parameter_specs([gain, ratio], request.values)
+    converted, problems = check_parameter_specs(list(offer.parameters), request.values)
     assert problems == {} and converted == {"gain": 100, "ratio": 2.0}
 
 
@@ -407,7 +410,7 @@ def test_a_confirmation_the_form_outran_is_refused_as_stale(run_set: RunSet) -> 
     run = run_set.run
     until(lambda: run.canStart, what="Start on")
     control.confirm_gate = gate = threading.Event()
-    seen = collect_pairs(run.refused, 3)
+    seen = collect_refusals(run.refusedProblem)
     try:
         run.start()
         assert run.confirming is True
@@ -415,6 +418,6 @@ def test_a_confirmation_the_form_outran_is_refused_as_stale(run_set: RunSet) -> 
     finally:
         gate.set()
     until(lambda: not run.launching("confirm"), what="the answer")
-    assert ("start", "stale", "") in seen
+    assert ("start", "stale", {}) in seen
     assert run.confirming is False and run.confirmation == []
     assert control.called("start") == []

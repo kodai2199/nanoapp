@@ -10,9 +10,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from nanoapp_core.problems import Problem, reason_text
 from PySide6.QtCore import QObject, QTimer
 
-from nanoapp.bridges.base import coded
+from nanoapp.bridges.base import told
 from nanoapp.bridges.run.check import RunCheck
 from nanoapp.bridges.run.leave import RunLeave
 from nanoapp.bridges.run.lines import RunLog
@@ -24,12 +25,11 @@ log = logging.getLogger("nanoapp.run")
 FINAL = ("done", "stopped", "failed")
 
 
-def _reason_code(error: object) -> dict[str, Any]:
-    """`reasonCode` and `reasonFacts` of a run's error that has a code (a lost instrument's), for
-    the screen to word in its language; nothing for a plain sentence."""
-    said = coded(error, "reason")
+def _reason(error: object) -> dict[str, Any]:
+    """`reason`, the run's error said as a problem (a lost instrument's, for instance), so the
+    screen words it in its language; nothing for a plain sentence, which `error` carries."""
     return (
-        {k: v for k, v in said.items() if k != "reason"} if said["reasonCode"] else {}
+        {"reason": told(error.code, error.facts)} if isinstance(error, Problem) else {}
     )
 
 
@@ -256,10 +256,9 @@ class RunView:
         on. A `run-active` with no run named (the bench lent to someone else) is not waiting
         for this run's ending: no notice of ours ends it."""
         blocker = self._get("blocker")
-        detail = blocker.get("detail") or [""]
         return (
             blocker.get("code") == "run-active"
-            and bool(detail[0])
+            and bool(blocker["facts"].get("experiment"))
             and not self._get("busy")
         )
 
@@ -361,8 +360,8 @@ class RunView:
             "duration": float(view.elapsed),
             "safe": view.safe,
             "notSafe": list(view.not_safe),
-            "error": view.error or "",
-            **_reason_code(view.error),
+            "error": reason_text(view.error or ""),
+            **_reason(view.error),
             "errorDetail": _detail_text(view.error_detail),
             "errorFacts": _detail_facts(view.error_detail),
             "exported": [

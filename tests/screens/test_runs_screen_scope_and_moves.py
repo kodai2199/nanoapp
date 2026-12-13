@@ -13,6 +13,8 @@ import pytest
 from PySide6.QtCore import Q_ARG, QMetaObject, QPointF, Qt
 from PySide6.QtTest import QTest
 
+from nanoapp.bridges.base import said as bridge_said
+from nanoapp_core.problems import Problem
 from nanoapp_core.store import read_json
 from tests.bridges_support import until
 from tests.harness.items import checked
@@ -30,6 +32,15 @@ pytest_plugins = (
 CTRL = Qt.KeyboardModifier.ControlModifier
 SHIFT = Qt.KeyboardModifier.ShiftModifier
 NOTES = "first line\nsecond line"
+# every fact a refusal of the edit or the move can carry
+FACTS = {
+    "name": "Wafer",
+    "path": "/p",
+    "reason": "the disk said no",
+    "detail": "the disk said no",
+    "value": "zz",
+    "found": 99,
+}
 
 
 def world(project: Path) -> None:
@@ -650,13 +661,13 @@ def test_every_refusal_of_a_change_is_said_under_the_fields_in_words(
         "not-found",
         "in-run",
         "unreadable",
-        "other-format",
+        "record-format",
         "not-writable",
         "os-error",
         "invalid",
         "internal",
     ):
-        screen.runs.refused.emit("edit", code, "the disk said no")
+        screen.runs.refusedProblem.emit("edit", bridge_said(Problem(code, FACTS)))
         screen.shown.settle()
         error = screen.handle("editSheet.errorLabel")
         assert error.property("visible"), code
@@ -666,7 +677,7 @@ def test_every_refusal_of_a_change_is_said_under_the_fields_in_words(
     assert len(said) == 8  # each code has its own sentence
     assert screen.handle("editSheet").property("opened")
     assert screen.visible("editSheet.errorLabel").property("text") != ""
-    screen.runs.refused.emit("edit", "os-error", "the disk said no")
+    screen.runs.refusedProblem.emit("edit", bridge_said(Problem("os-error", FACTS)))
     screen.shown.settle()
     assert "the disk said no" in str(
         screen.handle("editSheet.errorLabel").property("text")
@@ -783,7 +794,7 @@ def test_every_refusal_of_a_move_is_said_in_words(runs_screen: Make) -> None:
         "separator",
         "internal",
     ):
-        screen.runs.refused.emit("move", code, "Wafer")
+        screen.runs.refusedProblem.emit("move", bridge_said(Problem(code, FACTS)))
         screen.shown.settle()
         text = str(screen.handle("moveSheet.errorLabel").property("text"))
         assert screen.handle("moveSheet.errorLabel").property("visible"), code

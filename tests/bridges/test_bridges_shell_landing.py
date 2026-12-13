@@ -107,7 +107,7 @@ def test_another_value_is_refused_and_changes_nothing(bridges: Set, user: str) -
     for value in ("", "Bench", "settings", "bench ", "last "):
         assert not shell.setLanding(value)
     assert shell.landing == "bench"
-    assert [code for code, _ in failures] == ["invalid"] * 5
+    assert [code for code, _ in failures] == ["invalid-value"] * 5
     assert set(LANDINGS) == {"overview", "bench", "experiments", "runs", "last"}
 
 

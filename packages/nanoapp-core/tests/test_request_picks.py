@@ -10,9 +10,10 @@ from nanoapp_core.formcheck import Pick, check_roles, roles_payload
 from nanoapp_core.runner import SaveTo
 from nanoapp_core.errors import Refused
 from nanoapp_core.runstate import RunState
-from nanoapp_sdk.tooling.manifest import RoleSpec
+from nanoapp_sdk.spec import RoleSpec
 
 from core_support.roles import REAL_PLUGINS, TEST_PLUGINS, compose
+from nanoapp_sdk.problem import Problem
 
 SWEEP = "lockin-sweep:lockin_sweep:lockin_sweep"
 FOLDERS = (TEST_PLUGINS, REAL_PLUGINS)
@@ -293,7 +294,7 @@ def test_an_unlimited_channel_picked_first_is_refused_whatever_its_place_on_the_
     rig_for,
 ):
     rig = rig_for(gated_bench({SRC[2]}), FOLDERS, env={"offline": False})
-    with pytest.raises(Refused, match="No limits are set for lockin1:aux3"):
+    with pytest.raises(Refused, match="lockin1:aux3 has no limits"):
         rig.runner.start(SWEEP, {"tau": 0.01}, roles={"sources": (Pick(SRC[2]),)})
     assert rig.experiment_pids() == []
 
@@ -329,23 +330,40 @@ def test_the_refusal_of_a_start_has_a_code_and_its_facts(rig_for):
     rig = rig_for(gated_bench({SRC[2]}), FOLDERS, env={"offline": False})
     with pytest.raises(Refused) as caught:
         rig.runner.start(SWEEP, {"tau": 0.01}, roles={"sources": (Pick(SRC[2]),)})
-    assert caught.value.code == "no-limits"
-    assert caught.value.detail == ("lockin1:aux3",)
+    assert caught.value.problem == Problem("no-limits", {"role": "lockin1:aux3"})
     assert rig.experiment_pids() == []
 
 
 @pytest.mark.parametrize(
-    "shape, roles, lists, code, detail",
+    "shape, roles, lists, code, facts",
     [
-        ("list", {"x": ("a", "1")}, {}, "wrong-shape", ("x", "list")),
-        ("single", {}, {"x": [("a", "1")]}, "wrong-shape", ("x", "single")),
-        ("list", {}, {"x": [("a", "1")]}, "list-too-short", ("x", 1, 2)),
-        ("list", {}, {"x": [("a", "1")] * 4}, "list-too-long", ("x", 4, 3)),
-        ("single", {}, {}, "missing-role", ("x", "DCSource")),
+        ("list", {"x": ("a", "1")}, {}, "wrong-shape", {"role": "x", "shape": "list"}),
+        (
+            "single",
+            {},
+            {"x": [("a", "1")]},
+            "wrong-shape",
+            {"role": "x", "shape": "single"},
+        ),
+        (
+            "list",
+            {},
+            {"x": [("a", "1")]},
+            "list-too-short",
+            {"role": "x", "have": 1, "min": 2},
+        ),
+        (
+            "list",
+            {},
+            {"x": [("a", "1")] * 4},
+            "list-too-long",
+            {"role": "x", "have": 4, "max": 3},
+        ),
+        ("single", {}, {}, "missing-role", {"role": "x", "kind": "DCSource"}),
     ],
 )
 def test_a_bench_that_does_not_give_the_role_refuses_with_the_blockers_code(
-    shape, roles, lists, code, detail
+    shape, roles, lists, code, facts
 ):
     from types import SimpleNamespace
 
@@ -355,22 +373,23 @@ def test_a_bench_that_does_not_give_the_role_refuses_with_the_blockers_code(
     bench_ = SimpleNamespace(roles=roles, lists=lists)
     with pytest.raises(Refused) as caught:
         _bench_targets(item, bench_)
-    assert (caught.value.code, caught.value.detail) == (code, detail)
+    assert caught.value.problem == Problem(code, facts)
 
 
 def test_the_experiments_own_refusal_is_quoted_without_the_sdks_prefix():
     from nanoapp_core.runner import _wrapped
-    from nanoapp_sdk.transport.protocol import RemoteError
+    from nanoapp_sdk.wire import RemoteError
 
     problems = RemoteError(
         "ParameterError", "the form has problems: vg: too high; vd: negative"
     )
     wrapped = _wrapped(problems, "sentence")
-    assert (wrapped.code, wrapped.detail) == (
-        "experiment-refused",
-        ("vg: too high; vd: negative",),
+    assert wrapped.problem == Problem(
+        "experiment-refused", {"said": "vg: too high; vd: negative"}
     )
-    assert str(wrapped) == "sentence"
+    assert str(wrapped) == "The experiment refused to start: vg: too high; vd: negative"
     # what the author's own code said stays as it was
     own = _wrapped(RemoteError("RuntimeError", "the form has problems: mine"), "s")
-    assert own.detail == ("the form has problems: mine",)
+    assert own.problem == Problem(
+        "experiment-refused", {"said": "the form has problems: mine"}
+    )

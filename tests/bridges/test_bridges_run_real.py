@@ -1,7 +1,6 @@
 """The Experiments and Run bridges on the real core: the simulated source meter, off-screen (M6 step 8a)."""
 
 from dataclasses import replace
-import json
 from pathlib import Path
 from typing import Any
 
@@ -10,7 +9,7 @@ from nanoapp_core.runcontrol import RunControl
 from nanoapp_core.runner import RunSettings
 
 from tests.bridges_support import enter_project, gone, real_factory, until
-from tests.run_support import RunSet, collect_pairs
+from tests.run_support import collect_refusals, RunSet
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 
@@ -79,12 +78,10 @@ def test_a_start_the_bench_cannot_take_is_refused_with_its_blocker(
         what="the form's blocker",
     )
     assert not run_set.run.canStart
-    seen = collect_pairs(run_set.run.refused, 3)
+    seen = collect_refusals(run_set.run.refusedProblem)
     run_set.run.start()
     until(lambda: seen, what="the refusal")
-    assert seen[0][:2] == ("start", "missing-role") and isinstance(
-        json.loads(seen[0][2]), list
-    )
+    assert seen[0][:2] == ("start", "missing-role") and isinstance(seen[0][2], dict)
     assert not run_set.run.busy and not run_set.run.locked
     run_set.base.shell.leaveProject()  # the form's worker goes with the control
     until(lambda: not run_set.base.bench.active, what="left")
@@ -106,7 +103,7 @@ def test_a_run_from_the_form_to_the_record_with_exports_following_the_settings(
     run_set.run.ended.connect(ended.append)
     run_set.run.setName("real")
     until(lambda: "real" in run_set.run.folderName, what="the name")
-    refusals = collect_pairs(run_set.run.refused, 3)
+    refusals = collect_refusals(run_set.run.refusedProblem)
     run_set.run.start()
     until(
         lambda: ended or refusals, timeout=60, what=f"the ending ({run_set.run.state})"
@@ -155,7 +152,7 @@ def test_pause_resume_and_stop_on_a_long_run(
     run_set.experiments.open(REF)
     until(lambda: run_set.run.experiment.get("ref") == REF, what="the form")
     fill(run_set, start="0", stop="5", step="0.001")
-    refused = collect_pairs(run_set.run.refused, 3)
+    refused = collect_refusals(run_set.run.refusedProblem)
     ended: list[str] = []
     run_set.run.ended.connect(ended.append)
     run_set.run.start()
@@ -177,9 +174,7 @@ def test_pause_resume_and_stop_on_a_long_run(
     )
     run_set.run.start()  # a second start while one goes: the core says run-active
     until(lambda: refused, what="the refusal")
-    assert refused[0][:2] == ("start", "run-active") and isinstance(
-        json.loads(refused[0][2]), list
-    )
+    assert refused[0][:2] == ("start", "run-active") and isinstance(refused[0][2], dict)
     run_set.run.stop()
     until(lambda: ended, timeout=60, what="the ending")
     assert (

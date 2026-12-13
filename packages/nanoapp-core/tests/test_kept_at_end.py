@@ -300,4 +300,4 @@ def test_a_worker_that_dies_records_its_code_so_the_app_words_it(
     assert record["state"] == "failed"
     assert "ended unexpectedly" in record["error"]  # the sentence stays
     assert record["error_code"] == "worker-exited"
-    assert record["error_facts"]["detail"][0] == "3"
+    assert record["error_facts"]["exit_code"] == "3"

@@ -14,6 +14,7 @@ from pathlib import Path
 
 from nanoapp_core import compare as core_compare
 from nanoapp_core.errors import Refused
+from nanoapp_core.problems import Problem
 from nanoapp_core.datafolder import is_run, name_parts_of
 from nanoapp_core.record import RUN_FILE, RecordFormatError, read_record
 from nanoapp_core.store import read_json
@@ -126,22 +127,17 @@ def _write_csv(comparison: core_compare.Comparison, folder: Path) -> list[str]:
     return [str(core_compare.write_csv(comparison, folder))]
 
 
-def _code_of(error: BaseException) -> str:
-    if (
-        isinstance(error, Refused) and error.code
-    ):  # the core's own code (a run still recording)
-        return str(error.code)
+def _problem_of(error: BaseException) -> Problem:
+    """What a read that failed says in the catalog: the core's own problem (a run still
+    recording), a format this version does not read, a run that is gone, or a record that
+    cannot be read."""
+    if isinstance(error, Refused) and error.problem is not None:
+        return error.problem
     if isinstance(error, RecordFormatError):
-        return "other-format"
+        return Problem("record-format", {"found": error.found})
     if isinstance(error, FileNotFoundError):
-        return "not-found"
-    return "unreadable"
-
-
-def _detail_of(error: BaseException) -> str:
-    if isinstance(error, Refused) and isinstance(error.detail, dict):
-        return str(error.detail.get("run", ""))  # the run the core named
-    return one_line(error)
+        return Problem("not-found", {"what": "thing"})
+    return Problem("unreadable", {"reason": one_line(error)})
 
 
 class Compare(Bridge):
@@ -157,11 +153,7 @@ class Compare(Bridge):
     and ``compare.csv`` into `folder` (``""``: the ``exports`` folder of the first run) and say
     ``done(action, path)`` (the file for one, else the folder); ``show(folder)`` opens a folder (``""``:
     where the last export went) in the file manager. A slot that did not do what it was asked says
-    ``refused(action, code, detail)``; ``done("compare", "")`` says the runs were read.
-
-    Codes: ``not-found`` (a folder is no run of the user), ``unreadable``, ``other-format``,
-    ``nothing-shared`` (no plot in common), ``refused`` (the detail is the core's sentence), ``not-writable``, ``os-error``, ``busy`` (an export going),
-    ``invalid`` (fewer than two runs, a plot that is not there), ``internal``.
+    ``refusedProblem(action, said)``; ``done("compare", "")`` says the runs were read.
     """
 
     plotsChanged = Signal()
@@ -251,10 +243,10 @@ class Compare(Bridge):
         for text in dict.fromkeys(str(one) for one in run_ids):
             folder = self._folder_of(text)
             if folder is None:
-                refuse("not-found", text)
+                refuse("not-found", what="thing")
             folders.append(folder)
         if len(folders) < 2:
-            refuse("invalid", "fewer than two runs")
+            refuse("fewer-than-two")
         self._clear()
         self._folders = folders
         self.loading = True
@@ -290,7 +282,7 @@ class Compare(Bridge):
             return
         self._folders = []
         self.runsChanged.emit()
-        refuse(_code_of(error), _detail_of(error))
+        raise Refused(_problem_of(error))
 
     def _build(
         self, plot: core_compare.ComparedPlot, labels: Mapping[str, object]
@@ -380,7 +372,7 @@ class Compare(Bridge):
     def setLogY(self, index: int, on: bool) -> None:
         """Draw plot `index` with a logarithmic y axis (or a linear one): the PNG follows."""
         if self._comparison is None or not 0 <= index < len(self._plots):
-            refuse("invalid", str(index))
+            refuse("not-found", what="thing")
         curves = self._plots[index].curves
         if curves is not None:
             curves.feed.logY = bool(on)  # the curve plot follows, and `_scales_changed`
@@ -408,9 +400,9 @@ class Compare(Bridge):
     def _export(self, name: str, folder: str, work: Callable[..., list[str]]) -> None:
         comparison, target = self._comparison, self._target(folder)
         if comparison is None or target is None:
-            refuse("invalid", "nothing compared")
+            refuse("nothing-compared")
         if self.launching(name):
-            refuse("busy", str(target))
+            refuse("being-written")
 
         def done(paths: list[str]) -> None:
             self._exported = target
@@ -435,12 +427,12 @@ class Compare(Bridge):
         """Show the folder (``""``: where the last export went) in the file manager."""
         path = Path(folder) if folder else self._exported
         if path is None or not path.is_dir():
-            refuse("not-found", folder)
+            refuse("not-found", what="thing")
         shown = show_folder(path, self._context.data_folder.path)
         if shown is None:
-            refuse("not-found", folder)
+            refuse("not-found", what="thing")
         if not shown:
-            refuse("os-error", str(path))
+            refuse("cannot-open", path=str(path))
         self.done.emit("show", str(path))
 
     # The end.

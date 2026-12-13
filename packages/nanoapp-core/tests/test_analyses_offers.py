@@ -4,6 +4,7 @@ import time
 
 import pytest
 
+from nanoapp_sdk.problem import Problem
 from nanoapp_core import analyses, errors, samples
 
 from core_support import analyses as support
@@ -333,13 +334,15 @@ def test_unfit_names_each_analysis_left_out_and_what_the_runs_lack(tmp_path):
     run = record_of({"vg": "V", "ids": "mA"})
     found = {u.ref: u for u in analyses.unfit([plugin], [run])}
     assert sorted(found) == ["ana:a:needs_vds", "ana:a:pairs", "ana:a:z_power"]
-    assert found["ana:a:pairs"].code == "few-runs"
-    assert found["ana:a:pairs"].detail == (2,)
-    assert found["ana:a:needs_vds"].code == "column"
-    assert found["ana:a:needs_vds"].detail == ("r", "ohm")
-    assert found["ana:a:z_power"].detail == ("p", "W")
+    assert found["ana:a:pairs"].problem == Problem("few-runs", {"count": 2})
+    assert found["ana:a:needs_vds"].problem == Problem(
+        "column", {"column": "r", "unit": "ohm"}
+    )
+    assert found["ana:a:z_power"].problem == Problem(
+        "column", {"column": "p", "unit": "W"}
+    )
     both = analyses.unfit([plugin], [run, record_of({"vg": "V", "ids": "A"})])
-    assert {u.ref: u.code for u in both}["ana:a:single"] == "many-runs"
+    assert {u.ref: u.problem.code for u in both}["ana:a:single"] == "many-runs"
     assert [u.name for u in analyses.unfit([plugin], [run])] == [
         "Needs VDS",
         "Pairs",

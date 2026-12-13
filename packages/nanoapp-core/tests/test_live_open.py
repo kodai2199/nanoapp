@@ -6,11 +6,12 @@ from pathlib import Path
 import pytest
 from nanoapp_core import bench
 from nanoapp_core.plugins import current_system
-from nanoapp_core.errors import BenchRefused
-from nanoapp_sdk.tooling.manifest import RoleSpec
+from nanoapp_sdk.problem import Problem
+from nanoapp_sdk.spec import RoleSpec
 
 from core_support import live as support
 from core_support.live import instrument, project
+from nanoapp_core.errors import Refused
 
 
 def test_empty_files_give_an_empty_usable_bench(make_rig):
@@ -77,10 +78,8 @@ def test_two_experiments_that_declare_different_kinds_for_a_role_are_a_problem(
     rig = make_rig(plugins_=[scenarios, odd]).open()
     (problem,) = rig.view().problems
     assert problem.code == "role-kind-conflict"
-    assert problem.detail[0] == "gate" and set(problem.detail[1:]) == {
-        "SourceMeter",
-        "Raw",
-    }
+    assert problem.facts["role"] == "gate"
+    assert set(problem.facts["kinds"]) == {"SourceMeter", "Raw"}
     assert rig.role("gate").kind == "SourceMeter"  # the first one counts
 
 
@@ -140,9 +139,7 @@ def test_a_damaged_instruments_file_is_kept_and_the_bench_starts_empty(
     kept = tmp_path / "settings" / "instruments.toml.damaged"
     view = rig.view()
     assert view.instruments == () and view.next == "add-instrument"
-    assert [(p.code, p.detail) for p in view.problems] == [
-        ("damaged-instruments", (str(kept),))
-    ]
+    assert list(view.problems) == [Problem("damaged-instruments", {"moved": str(kept)})]
     assert kept.read_text(encoding="utf-8") == "[instruments.m1\nbroken"
     assert not path.exists()
     rig.live.add_instrument("m9", "file-source-meter", str(tmp_path / "m9"))  # usable
@@ -169,9 +166,7 @@ def test_a_damaged_bench_file_is_kept_and_the_project_starts_empty(make_rig, tmp
     ).open()
     view = rig.view()
     kept = tmp_path / "project" / "bench.toml.damaged"
-    assert [(p.code, p.detail) for p in view.problems] == [
-        ("damaged-bench", (str(kept),))
-    ]
+    assert list(view.problems) == [Problem("damaged-bench", {"moved": str(kept)})]
     assert kept.read_bytes() == b"\xff\xfe not text"
     assert all(r.channel is None for r in view.roles)
     rig.live.bind("gate", "m1:a")
@@ -183,9 +178,9 @@ def test_a_second_open_is_refused_and_a_closed_bench_refuses_actions(make_rig):
     with pytest.raises(RuntimeError):
         rig.live.open()
     assert rig.close() == ()
-    with pytest.raises(BenchRefused) as caught:
+    with pytest.raises(Refused) as caught:
         rig.live.zero()
-    assert caught.value.code == "closed"
+    assert caught.value.problem.code == "closed"
 
 
 def test_simulated_instruments_are_hidden_while_the_setting_is_off(make_rig, tmp_path):
@@ -260,7 +255,8 @@ def test_a_driver_not_installed_is_a_problem_on_its_instrument(make_rig, tmp_pat
     ghost = bench.Instrument("old", "vendor-driver", "GPIB0::1", {}, {})
     rig = make_rig(instruments=[ghost], roles=project(gate="old:a")).open()
     shown = rig.instrument_view("old")
-    assert shown.problem and "vendor-driver" in shown.problem
+    assert shown.problem.code == "no-plugin"
+    assert shown.problem.facts["plugin"] == "vendor-driver"
     assert shown.driver_name == "vendor-driver" and shown.channels == ()
     view = rig.wait_until(
         lambda v: v.instruments[0].state == "not reachable", what="the failed connect"
@@ -280,7 +276,7 @@ def test_a_plugin_not_for_this_system_is_a_problem_on_its_instrument(
     if current_system() == "windows":
         pytest.skip("this test is for the other systems")
     rig = make_rig(instruments=[instrument(tmp_path, "m1")], plugins_=plugins).open()
-    assert "not for" in rig.instrument_view("m1").problem
+    assert rig.instrument_view("m1").problem.code == "wrong-system"
 
 
 def _meters(view):

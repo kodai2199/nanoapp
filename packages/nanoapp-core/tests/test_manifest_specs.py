@@ -6,7 +6,7 @@ import pytest
 from nanoapp_core import experiments, plugins
 from nanoapp_sdk import kinds as sdk_kinds
 from nanoapp_sdk.tooling import manifest
-from nanoapp_sdk.tooling.manifest import KindSpec, ManifestError, spec_from_data
+from nanoapp_sdk.spec import KindSpec, ManifestError, ParamSpec, spec_from_data
 
 LOCKIN = {
     "name": "LockIn",
@@ -98,7 +98,7 @@ def test_driver_without_kinds_or_channels():
         ({"kinds": "SourceMeter"}, "kinds"),
         ({"kinds": [3]}, "kinds"),
         ({"kinds": [{"methods": []}]}, "name"),
-        ({"channels": [{"kinds": []}]}, "channels"),
+        ({"channels": [{"kinds": []}]}, "channel"),
         ({"channels": [{"name": "a", "kinds": "x"}]}, "kinds"),
         ({"channels": [{"name": "a", "kinds": ["Nope"]}]}, "Nope"),
         ({"channels": 4}, "channels"),
@@ -156,12 +156,12 @@ def test_plays_outcomes():
     assert unknown.code == "unknown-channel"
     wrong = spec.plays("b", "LockIn", [])
     assert wrong.code == "wrong-kind"
-    assert wrong.detail == ("SourceMeter",)
+    assert wrong.facts["kinds"] == ["SourceMeter"]
     nothing = spec.plays(None, "Raw", [])
     assert nothing.code == "wrong-kind"
     missing = spec.plays("a", "LockIn", ["measure_x", "set_phase", "level"])
     assert missing.code == "missing-methods"
-    assert missing.detail == ("set_phase", "level")
+    assert missing.facts["lacking"] == ["set_phase", "level"]
 
 
 def test_plays_with_per_channel_kinds_and_no_channel():
@@ -181,7 +181,7 @@ def test_roles_are_read_with_their_defaults():
             "min": 1,
             "max": 3,
             "at_end": ["keep"],
-            "settings": [{"name": "f"}],
+            "settings": [{"name": "f", "type": "float", "default": 0.0}],
             "label": "Lock",
             "help": "h",
         },
@@ -192,7 +192,7 @@ def test_roles_are_read_with_their_defaults():
     assert out.settings == () and out.label is None and out.help is None
     assert (lock.shape, lock.min, lock.max) == ("list", 1, 3)
     assert lock.at_end == ("keep",)
-    assert lock.settings == ({"name": "f"},)
+    assert lock.settings == (ParamSpec("f", "float", default=0.0),)
     assert (lock.label, lock.help) == ("Lock", "h")
 
 

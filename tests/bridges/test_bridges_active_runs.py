@@ -8,7 +8,7 @@ from pathlib import Path
 
 from nanoapp_core.store import read_json
 from tests.bridges_support import gone, until
-from tests.run_support import RunSet, collect_pairs, open_project
+from tests.run_support import RunSet, collect_pairs, collect_refusals, open_project
 from tools.fakes.run import make_view
 from tests.bridges.test_bridges_run_real import REF, fill, rig
 
@@ -94,7 +94,7 @@ def test_a_real_run_going_is_shown_read_only_by_runs_and_ends_done(
     runs = run_set.runs
     until(lambda: not runs.loading, what="the list")
     record = (folder / "run.json").read_bytes()
-    refused = collect_pairs(runs.refused, 3)
+    refused = collect_refusals(runs.refusedProblem)
     done = collect_pairs(runs.done, 2)
     runs.open(str(folder))
     until(lambda: done, timeout=60, what="the run opened")

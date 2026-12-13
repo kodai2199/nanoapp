@@ -15,7 +15,8 @@ from nanoapp_sdk import (
     experiment,
     kinds,
 )
-from nanoapp_sdk.declare.experiment import LayoutError, RoleSpec
+from nanoapp_sdk.declare.experiment import LayoutError
+from nanoapp_sdk.spec import RoleSpec
 
 
 def refused(build):
@@ -141,7 +142,7 @@ def test_a_map_grid_must_increase_strictly(axis, grid):
 
 def test_a_map_grid_that_increases_is_kept():
     spec = make(plots=[Map("x", "y", "z", xs=[-1, 0, 0.5], ys=(1, 2))])
-    assert spec.plots[0].xs == (-1, 0, 0.5)
+    assert spec.spec.plots[0]["xs"] == [-1, 0, 0.5]
 
 
 def test_a_map_label_must_not_be_empty():
@@ -227,9 +228,9 @@ def test_annotated_gets_a_clear_message():
 
 
 def test_a_role_differs_from_one_of_another_shape():
-    one = RoleSpec(name="a", kind=kinds.SourceMeter, shape="one")
-    optional = RoleSpec(name="a", kind=kinds.SourceMeter, shape="optional")
-    listed = RoleSpec(name="a", kind=kinds.SourceMeter, shape="list", max=2)
+    one = RoleSpec(name="a", kind="SourceMeter", methods=(), shape="one")
+    optional = RoleSpec(name="a", kind="SourceMeter", methods=(), shape="optional")
+    listed = RoleSpec(name="a", kind="SourceMeter", methods=(), shape="list", max=2)
     assert one != optional
     assert one != listed
-    assert one == RoleSpec(name="a", kind=kinds.SourceMeter, shape="one")
+    assert one == RoleSpec(name="a", kind="SourceMeter", methods=(), shape="one")

@@ -121,8 +121,8 @@ def test_an_unknown_code_is_invalid(make_set, tmp_path: Path) -> None:
     failures = collect(one.language)
     for code in ("de", "", "../it", "IT"):
         assert not one.language.setLanguage(code)
-    assert [c for c, _ in failures] == ["invalid"] * 4
-    assert failures[0][1] == "de"
+    assert [c for c, _ in failures] == ["invalid-value"] * 4
+    assert failures[0][1] == {"value": "de"}
     assert one.language.language == "it" and hello() == "Ciao"
 
 

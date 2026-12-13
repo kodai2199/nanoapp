@@ -78,11 +78,11 @@ class Handover:
 class Kit:
     def __init__(self, ps: PluginsSet, bridge: Updates, net: Net, handover: Handover):
         self.ps, self.bridge, self.net, self.handover = ps, bridge, net, handover
-        self.seen: list[tuple[str, str]] = []
+        self.seen: list[tuple[str, dict]] = []
         self.quit = kit_quits
         self.leave: list[int] = []
-        bridge.refused.connect(
-            lambda _name, code, detail: self.seen.append((code, detail))
+        bridge.refusedProblem.connect(
+            lambda _name, problem: self.seen.append((problem["code"], problem["facts"]))
         )
         bridge.readyToLeave.connect(lambda: self.leave.append(1))
 
@@ -220,7 +220,7 @@ def test_a_switch_that_cannot_be_saved_changes_nothing_and_says_why(
     monkeypatch.setattr(settings_module, "write_settings", refuse)
     kit.bridge.setEnabled(False)
     assert kit.bridge.enabled is True
-    assert kit.seen == [("not-writable", "Permission denied")]
+    assert kit.seen == [("not-writable", {"reason": "Permission denied"})]
     assert kit.bridge.message["action"] == "setEnabled"
 
 
@@ -300,7 +300,7 @@ def test_only_a_self_updating_install_can_update(kit: Kit) -> None:
     kit.bridge._settle()
     assert kit.bridge.canUpdate is False
     kit.bridge.update()
-    assert kit.seen == [("not-self", "page")] and kit.net.asked == []
+    assert kit.seen == [("not-self", {})] and kit.net.asked == []
 
 
 # --- the outcome of the last hand-over ----------------------------------------------------------
@@ -353,14 +353,17 @@ def test_open_page_shows_the_releases_page(
         updates_module, "open_url", lambda url: opened.append(url) or True
     )
     kit.bridge.openPage()
-    assert opened == [] and kit.seen == [("no-update", "")]
+    assert opened == [] and kit.seen == [("no-update", {})]
     kit.bridge.start()
     kit.settle()
     kit.bridge.openPage()
     assert opened == ["https://example.org/releases/v0.8.0"]
     monkeypatch.setattr(updates_module, "open_url", lambda url: False)
     kit.bridge.openPage()
-    assert kit.seen[-1] == ("os-error", "https://example.org/releases/v0.8.0")
+    assert kit.seen[-1] == (
+        "cannot-open",
+        {"path": "https://example.org/releases/v0.8.0"},
+    )
 
 
 # --- update ----------------------------------------------------------------------------------------
@@ -383,7 +386,7 @@ def test_update_prepares_off_the_gui_thread_keeps_the_script_and_says_leave(
     kit.bridge.update()
     assert kit.bridge.busy is True and kit.bridge.canUpdate is False and kit.leave == []
     kit.bridge.update()  # a second time while it prepares
-    assert kit.seen == [("busy", "")]
+    assert kit.seen == [("update-busy", {})]
     kit.net.gate.set()
     until(lambda: kit.leave, what="the leave")
     assert busy == [True, False] and kit.bridge.busy is False
@@ -409,13 +412,18 @@ def test_update_prepares_off_the_gui_thread_keeps_the_script_and_says_leave(
     assert str(tmp_path / "work" / "previous-constraints.txt") in text
     assert text.index("constraints.txt") < text.index("previous-constraints.txt")
     assert str(kit.logs / "update.log") in text
-    assert kit.seen == [("busy", "")]  # only the second ask
+    assert kit.seen == [("update-busy", {})]  # only the second ask
 
 
 def test_update_is_refused_without_a_release_found(kit: Kit) -> None:
     kit.bridge.update()
-    assert kit.seen == [("no-update", "")] and kit.handover.started == []
-    assert kit.bridge.message == {"action": "update", "code": "no-update", "detail": ""}
+    assert kit.seen == [("no-update", {})] and kit.handover.started == []
+    message = kit.bridge.message
+    assert (message["action"], message["code"], message["facts"]) == (
+        "update",
+        "no-update",
+        {},
+    )
 
 
 @pytest.mark.parametrize("queued", [False, True])
@@ -429,7 +437,7 @@ def test_update_is_refused_while_a_run_goes_or_an_entry_waits(
     until(lambda: kit.ps.rs.base.bench.hub.queue is not None, what="the queue")
     use(kit.ps.rs, "plug:mod:exp", queued=queued)
     kit.bridge.update()
-    assert kit.seen == [("busy", "")] and kit.net.asked == [] and kit.leave == []
+    assert kit.seen == [("update-busy", {})] and kit.net.asked == [] and kit.leave == []
     assert kit.handover.started == [] and kit.bridge.busy is False
 
 
@@ -446,7 +454,11 @@ def test_a_run_that_begins_while_the_files_are_fetched_stops_the_update(
     use(kit.ps.rs, "plug:mod:exp")
     kit.net.gate.set()
     until(lambda: not kit.bridge.busy, what="the job")
-    assert kit.seen == [("busy", "")] and kit.handover.started == [] and kit.leave == []
+    assert (
+        kit.seen == [("update-busy", {})]
+        and kit.handover.started == []
+        and kit.leave == []
+    )
 
 
 @pytest.mark.parametrize(
@@ -486,7 +498,10 @@ def test_a_hand_over_that_cannot_be_started_is_an_error_and_the_app_stays(
     prepared(kit)
     kit.handover.error = PermissionError(13, "Permission denied")
     kit.bridge.leave()
-    assert kit.seen == [("not-writable", "Permission denied")] and kit.quit == []
+    assert (
+        kit.seen == [("not-writable", {"reason": "Permission denied"})]
+        and kit.quit == []
+    )
     kit.handover.error = None  # the script is kept: a second try works
     kit.bridge.leave()
     assert len(kit.handover.started) == 1 and kit.quit == [1]
@@ -499,13 +514,13 @@ def test_leave_starts_the_prepared_hand_over_once_and_quits(kit: Kit) -> None:
     assert kit.handover.started == [script] and kit.quit == [1] and kit.seen == []
     kit.bridge.leave()  # the script is spent
     assert kit.handover.started == [script] and kit.quit == [1]
-    assert kit.seen == [("not-prepared", "")]
+    assert kit.seen == [("not-prepared", {})]
 
 
 def test_leave_without_an_update_prepared_is_refused(kit: Kit) -> None:
     offered(kit)
     kit.bridge.leave()
-    assert kit.seen == [("not-prepared", "")] and kit.quit == []
+    assert kit.seen == [("not-prepared", {})] and kit.quit == []
     assert kit.bridge.message["action"] == "leave"
 
 
@@ -513,10 +528,10 @@ def test_cancel_update_forgets_the_script_and_starts_nothing(kit: Kit) -> None:
     prepared(kit)
     kit.bridge.cancelUpdate()
     kit.bridge.leave()
-    assert kit.seen == [("not-prepared", "")]
+    assert kit.seen == [("not-prepared", {})]
     assert kit.handover.started == [] and kit.quit == []
     kit.bridge.cancelUpdate()  # nothing prepared: nothing happens, nothing says
-    assert kit.seen == [("not-prepared", "")]
+    assert kit.seen == [("not-prepared", {})]
     kit.bridge.update()  # the user may ask again
     until(lambda: len(kit.leave) == 2, what="the second leave")
     kit.bridge.leave()
@@ -531,7 +546,10 @@ def test_a_run_started_between_prepare_and_leave_refuses_leave(kit: Kit) -> None
     until(lambda: kit.ps.rs.base.bench.hub.queue is not None, what="the queue")
     use(kit.ps.rs, "plug:mod:exp")
     kit.bridge.leave()
-    assert kit.seen == [("busy", "")] and kit.bridge.message["code"] == "busy"
+    assert (
+        kit.seen == [("update-busy", {})]
+        and kit.bridge.message["code"] == "update-busy"
+    )
     assert kit.handover.started == [] and kit.quit == []
     assert kit.bridge._script == script  # kept, for when the run has ended
 
@@ -544,7 +562,7 @@ def test_a_queue_waiting_between_prepare_and_leave_refuses_leave(kit: Kit) -> No
     until(lambda: kit.ps.rs.base.bench.hub.queue is not None, what="the queue")
     use(kit.ps.rs, "plug:mod:exp", queued=True)
     kit.bridge.leave()
-    assert kit.seen == [("busy", "")] and kit.quit == []
+    assert kit.seen == [("update-busy", {})] and kit.quit == []
 
 
 class Gate:
@@ -591,7 +609,7 @@ def test_a_stay_after_the_question_leaves_nothing_to_start(kit: Kit) -> None:
 def test_ask_to_leave_without_a_prepared_update_is_refused(kit: Kit) -> None:
     kit.bridge.gate = Gate(asks=True)
     kit.bridge.askToLeave()
-    assert kit.seen == [("not-prepared", "")] and kit.bridge.gate.kept == []
+    assert kit.seen == [("not-prepared", {})] and kit.bridge.gate.kept == []
 
 
 def test_the_real_gate_asks_the_leaving_question_for_a_run(kit: Kit) -> None:
@@ -620,7 +638,7 @@ def test_a_job_that_breaks_says_internal(kit: Kit) -> None:
     kit.bridge.find_uv = broken
     kit.bridge.update()
     until(lambda: kit.seen, what="the failure")
-    assert kit.seen == [("internal", "boom there")] and kit.leave == []
+    assert kit.seen == [("internal", {"detail": "boom there"})] and kit.leave == []
     assert kit.handover.started == []
 
 
@@ -638,7 +656,7 @@ def test_show_log_opens_the_log_folder(
     assert opened == [QUrl.fromLocalFile(str(kit.logs)).toString()] and kit.seen == []
     monkeypatch.setattr(updates_module, "open_url", lambda url: False)
     kit.bridge.showLog()
-    assert kit.seen == [("os-error", str(kit.logs))]
+    assert kit.seen == [("cannot-open", {"path": str(kit.logs)})]
 
 
 def test_dismiss_outcome_closes_the_note(kit: Kit) -> None:

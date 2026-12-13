@@ -256,7 +256,7 @@ class Shell(Bridge):
         try:
             user = data_folder.use(data_folder.user(folder))
         except LookupError:
-            refuse("not-found", folder)
+            refuse("not-found", what="folder", name=folder)
         if remember:
             self._remember("last_user", folder)
         self._user = user
@@ -288,7 +288,7 @@ class Shell(Bridge):
         """Work in ``path``, one of the user's projects; remembered in the settings."""
         user = self._user
         if user is None or path not in self._context.data_folder.projects(user):
-            refuse("not-found", path)
+            refuse("not-found", what="folder", name=path)
         if (
             path != self._project
             and self._project
@@ -304,7 +304,7 @@ class Shell(Bridge):
     def setSection(self, name: str) -> bool:
         """Show ``"overview"``, ``"bench"``, ``"experiments"`` or ``"runs"`` of the open project; the live bench is untouched."""
         if name not in SECTIONS:
-            refuse("invalid", name)
+            refuse("invalid-value", value=name)
         if self._project and self._user is not None:
             self._left[self._user.folder.name] = name
         if name != self._section:
@@ -316,7 +316,7 @@ class Shell(Bridge):
     def setLanding(self, value: str) -> bool:
         """Open projects on ``value``, one of `LANDINGS`; kept in the user's settings."""
         if value not in LANDINGS:
-            refuse("invalid", value)
+            refuse("invalid-value", value=value)
         self._context.write_setting("user", "landing", value)
         return self._user is not None
 
@@ -331,7 +331,7 @@ class Shell(Bridge):
     def setScheme(self, value: str) -> bool:
         """Use ``"system"``, ``"light"`` or ``"dark"``; kept in the settings when there is a user."""
         if value not in THEMES:
-            refuse("invalid", value)
+            refuse("invalid-value", value=value)
         self._context.write_setting("user", "theme", value)
         if self._user is None:
             self._session_scheme = value
@@ -342,7 +342,7 @@ class Shell(Bridge):
     def setFont(self, value: str) -> bool:
         """Use ``"inter"`` or ``"system"`` as the typeface; saved in the app settings."""
         if value not in FONTS:
-            refuse("invalid", value)
+            refuse("invalid-value", value=value)
         if value != self._context.settings.font:
             self._context.write_setting("app", "font", value)
             self.fontChanged.emit()
@@ -379,10 +379,10 @@ class Shell(Bridge):
         from nanoapp.bridges import settings
 
         if not self._get_guide_file():
-            refuse("not-found", str(GUIDE_FILE))
+            refuse("not-found", what="folder", name=str(GUIDE_FILE))
         target = self._guide_page(page)
         if not settings.open_folder(target):
-            refuse("os-error", str(target))
+            refuse("cannot-open", path=str(target))
 
     @action("saveWindowSize", int, int)
     def saveWindowSize(self, width: int, height: int) -> None:

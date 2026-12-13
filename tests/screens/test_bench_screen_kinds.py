@@ -3,7 +3,6 @@ no kind named in QML, and the add sheet's focus while rows arrive late. Keys and
 
 from __future__ import annotations
 
-import json
 import re
 from dataclasses import replace
 from pathlib import Path
@@ -204,30 +203,26 @@ def test_alt_down_and_alt_up_move_a_channel_and_the_ends_stay(
 
 def test_the_refusals_of_a_list_are_worded(bench_screen: Make) -> None:
     screen = ready(bench_screen, fake.lists_view())
-    said = {
+    said: dict[tuple[str, Problem], str] = {
         (
             "removeChannel",
-            "kept",
-            ("sources[0]", "lockin1:aux1", 0.5, "V"),
+            Problem("kept", {"role": "sources[0]", "value": 0.5, "unit": "V"}),
         ): "Sources 1 is kept on at 0.500 V: zero it on the bench first.",
         (
             "removeChannel",
-            "output-not-zero",
-            "sources[0] 0.5",
+            Problem("output-not-zero", {"role": "sources[0]", "value": 0.5}),
         ): "Bring outputs to zero first.",
         (
             "addChannel",
-            "not-saved",
-            "disk full",
+            Problem("not-saved", {"detail": "disk full"}),
         ): "Nothing was changed: the file could not be written (disk full).",
-        ("addChannel", "taken", "lockin"): "That channel is used by Lock-in.",
+        (
+            "addChannel",
+            Problem("taken", {"role": "lockin"}),
+        ): "That channel is used by Lock-in.",
     }
-    for (action, code, detail), sentence in said.items():
-        screen.bench.refused.emit(
-            action,
-            code,
-            json.dumps(list(detail)) if isinstance(detail, tuple) else detail,
-        )
+    for (action, problem), sentence in said.items():
+        screen.bench._refuse(action, problem)
         screen.wait(
             lambda s=sentence: (
                 screen.handle("banners.messageBanner").property("text") == s
@@ -238,8 +233,8 @@ def test_the_refusals_of_a_list_are_worded(bench_screen: Make) -> None:
 
 def test_the_list_shape_problems_are_worded(bench_screen: Make) -> None:
     problems = (
-        Problem("list-shape-conflict", ("sources", "1", "6")),
-        Problem("role-shape-conflict", ("lockin",)),
+        Problem("list-shape-conflict", {"role": "sources", "low": 1, "high": 6}),
+        Problem("role-shape-conflict", {"role": "lockin"}),
     )
     screen = ready(bench_screen, replace(fake.lists_view(), problems=problems))
     assert texts(screen.shown_in("banners.problems")) == [

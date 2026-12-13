@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import pytest
 
+from nanoapp_sdk.problem import Problem
 from tests.harness.page import open_run, PageScreen
 from tests.harness.experiments import Make
 from tests.screens.test_experiment_page_queue import core_says
@@ -50,7 +51,7 @@ def test_a_hold_from_none_tells_once_with_the_run_that_waits(
     page.screen.shown.bridges.language.setLanguage(code)
     sent = listen(page)
     assert alerts(page) == 0
-    core_says(page, held=("stopped", ()))
+    core_says(page, held=Problem("held-stopped"))
     settle(page)
     assert sent == [told]
     assert alerts(page) == 1
@@ -75,7 +76,7 @@ def test_a_hold_point_tells_what_you_asked(
     page = open_run(experiments_screen, "queue")
     page.screen.shown.bridges.language.setLanguage(code)
     sent = listen(page)
-    core_says(page, held=("point", ()))
+    core_says(page, held=Problem("held-point"))
     settle(page)
     assert sent == [told]
     assert alerts(page) == 1
@@ -84,14 +85,14 @@ def test_a_hold_point_tells_what_you_asked(
 def test_a_queue_that_stays_held_tells_nothing_more(experiments_screen: Make) -> None:
     page = open_run(experiments_screen, "queue")
     sent = listen(page)
-    core_says(page, held=("stopped", ()))
+    core_says(page, held=Problem("held-stopped"))
     settle(page)
-    core_says(page, held=("stopped", ()), hold_after=True)
-    core_says(page, held=("failed", ("boom",)))
+    core_says(page, held=Problem("held-stopped"), hold_after=True)
+    core_says(page, held=Problem("held-failed", {"error": "boom"}))
     settle(page)
     assert len(sent) == 1 and alerts(page) == 1
     core_says(page, held=None)  # continued...
-    core_says(page, held=("stopped", ()))  # ...and held again: told again
+    core_says(page, held=Problem("held-stopped"))  # ...and held again: told again
     settle(page)
     assert len(sent) == 2 and alerts(page) == 2
 
@@ -104,7 +105,7 @@ def test_a_hold_in_a_queue_not_seen_going_has_the_sentence_alone(
     core_says(page, on=False, held=None, position=None, total=None)
     settle(page)
     assert sent == []  # a queue put off from a hold (cleared) is not "done"
-    core_says(page, on=True, position=None, total=None, held=("stopped", ()))
+    core_says(page, on=True, position=None, total=None, held=Problem("held-stopped"))
     settle(page)
     assert sent == [("Queue held", "Stopped by you")]
 
@@ -142,7 +143,7 @@ def test_the_switch_off_keeps_the_alert_and_drops_the_notification(
     page = open_run(experiments_screen, "queue")
     sent = listen(page)
     page.screen.shown.bridges.settings.set("app", "queue_notifications", False)
-    core_says(page, held=("stopped", ()))
+    core_says(page, held=Problem("held-stopped"))
     settle(page)
     assert sent == [] and alerts(page) == 1
 
@@ -154,7 +155,7 @@ def test_a_hold_after_the_last_run_names_no_run_that_waits(
     sent = listen(page)
     core_says(page, total=5, position=5)
     settle(page)
-    core_says(page, held=("stopped", ()))
+    core_says(page, held=Problem("held-stopped"))
     settle(page)
     assert sent == [("Queue held", "Stopped by you")]
 

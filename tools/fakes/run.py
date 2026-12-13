@@ -27,12 +27,14 @@ from pathlib import Path
 from typing import Any
 
 from nanoapp_core import names
-from nanoapp_core.errors import Blocker, RunRefused
+from nanoapp_core.errors import RunRefused
 from nanoapp_core.experiments import Offer
 from nanoapp_core.formcheck import ConfirmResult, FormResult
 from nanoapp_core.runcontrol import LeftBehind, Request, RunView
 from nanoapp_core.runqueue import QueueEntry, QueueView, RunQueue
-from nanoapp_core.plugins import ExperimentSpec
+from nanoapp_core.plugins import ExperimentSpec, ParamSpec
+from nanoapp_core.problems import sentence
+from nanoapp_sdk.problem import Problem
 
 STARTED = time.mktime(datetime(2026, 5, 21, 14, 2, 13).timetuple())
 REF = "transfer-curve:transfer_curve:transfer_curve"
@@ -75,7 +77,12 @@ def parameters(vds: float = 0.1) -> tuple[dict[str, Any], ...]:
     )  # fmt: skip
 
 
-def transfer_offer(blockers: tuple[Blocker, ...] = (), vds: float = 0.1) -> Offer:
+def specs(tables: tuple[dict[str, Any], ...]) -> tuple[ParamSpec, ...]:
+    """The parameters an offer holds, from the tables a manifest would."""
+    return tuple(ParamSpec.from_data(table) for table in tables)
+
+
+def transfer_offer(blockers: tuple[Problem, ...] = (), vds: float = 0.1) -> Offer:
     return Offer(
         ref=REF,
         name={"en": "Transfer curve", "it": "Curva di trasferimento"},
@@ -83,7 +90,7 @@ def transfer_offer(blockers: tuple[Blocker, ...] = (), vds: float = 0.1) -> Offe
         version="0.3.1",
         folder=Path("/plugins/transfer-curve"),
         roles=(("gate", "SourceMeter"), ("drain", "SourceMeter")),
-        parameters=parameters(vds),
+        parameters=specs(parameters(vds)),
         columns=COLUMNS,
         plots=(("vg", "ids"), ("vg", "ig")),
         in_name=("vds",),
@@ -103,16 +110,16 @@ def resistance_offer() -> Offer:
         version="0.2.0",
         folder=Path("/plugins/resistance-time"),
         roles=(("probe", "SourceMeter"),),
-        parameters=(
+        parameters=specs((
             {"name": "current", "label": "Current", "type": "float", "unit": "A",
              "default": 1e-6},
             {"name": "duration", "label": "Duration", "type": "float", "unit": "s",
              "default": 60.0, "min": 0.0},
-        ),
+        )),
         columns={"t": "s", "r": "ohm"},
         plots=(("t", "r"),),
         in_name=(),
-        blockers=(Blocker("missing-role", ("probe", "SourceMeter")),),
+        blockers=(Problem("missing-role", {"role": "probe", "kind": "SourceMeter"}),),
     )  # fmt: skip
 
 
@@ -121,7 +128,7 @@ def unreadable_offer() -> Offer:
     return Offer(
         "old-tools", "old-tools", "old-tools", "", Path("/plugins/old-tools"),
         (), (), {}, (), (), (),
-        'The manifest is not valid: line 14, expected "," or "}". This plugin cannot be opened.',
+        Problem("manifest", {"detail": 'line 14, expected "," or "}"'}),
     )  # fmt: skip
 
 
@@ -304,7 +311,7 @@ def lockin_layout() -> dict[str, Any]:
     }
 
 
-def lockin_offer(blockers: tuple[Blocker, ...] = ()) -> Offer:
+def lockin_offer(blockers: tuple[Problem, ...] = ()) -> Offer:
     """A lock-in sweep: a lock-in, a list of sources, an optional meter."""
     return Offer(
         ref=LOCKIN,
@@ -313,7 +320,7 @@ def lockin_offer(blockers: tuple[Blocker, ...] = ()) -> Offer:
         version="0.1.0",
         folder=Path("/plugins/lockin-sweep"),
         roles=(("lockin", "LockIn"), ("sources", "DCSource"), ("meter", "Voltmeter")),
-        parameters=lockin_parameters(),
+        parameters=specs(lockin_parameters()),
         columns={"gate": "V", "X": "V", "Y": "V"},
         plots=(("gate", "X"),),
         in_name=(),
@@ -364,7 +371,7 @@ def pulses_offer() -> Offer:
         version="0.1.0",
         folder=Path("/plugins/gate-pulses"),
         roles=(),
-        parameters=pulses_parameters(),
+        parameters=specs(pulses_parameters()),
         columns={"gate": "V", "ids": "A"},
         plots=(("gate", "ids"),),
         in_name=(),
@@ -393,7 +400,7 @@ def make_offer(
     plugin: str = "plug",
     entry: str = "mod:exp",
     blockers: tuple = (),
-    problem: str | None = None,
+    problem: Problem | None = None,
     parameters: tuple = FORM_PARAMETERS,
     **more: Any,
 ) -> Offer:
@@ -404,7 +411,7 @@ def make_offer(
         "version": "1.0",
         "folder": Path("/plugins") / plugin,
         "roles": (("gate", "SourceMeter"), ("drain", "SourceMeter")),
-        "parameters": parameters,
+        "parameters": specs(parameters),
         "columns": {"vg": "V", "ids": "A"},
         "plots": (["vg", "ids"],),
         "in_name": ("vds",),
@@ -584,21 +591,21 @@ class Scene:
     wont_end: bool = False  # the run's program does not end unless `abandon` is forced
 
 
-def _listed(transfer: Offer, running: tuple[Blocker, ...] = ()) -> tuple[Offer, ...]:
+def _listed(transfer: Offer, running: tuple[Problem, ...] = ()) -> tuple[Offer, ...]:
     """The offers; `running` (a run going) goes first among the others' blockers, as the core says it."""
     other = resistance_offer()
     other = replace(other, blockers=(*running, *other.blockers))
     return (transfer, other, unreadable_offer())
 
 
-def _form(blockers: tuple[Blocker, ...] = (), vds: float = 0.1, **more: Any) -> Scene:
+def _form(blockers: tuple[Problem, ...] = (), vds: float = 0.1, **more: Any) -> Scene:
     return Scene(_listed(transfer_offer(blockers, vds)), opened=REF, **more)
 
 
 def _going(state: str = "running", count: int = 47, **more: Any) -> Scene:
     """A run on the transfer curve (`state`, `count` points); the core says run-active meanwhile."""
     changes = more.pop("view", {})
-    blockers = (Blocker("run-active", ("Transfer curve",)),)
+    blockers = (Problem("run-active", {"experiment": "Transfer curve"}),)
     view = run_view(state, points=count, **changes)
     return Scene(
         _listed(transfer_offer(blockers), blockers),
@@ -614,7 +621,7 @@ def _ended(
     state: str,
     count: int,
     *after: dict,
-    blockers: tuple[Blocker, ...] = (),
+    blockers: tuple[Problem, ...] = (),
     bench: str = "ready",
     **changes: Any,
 ) -> Scene:
@@ -675,8 +682,8 @@ def _lost() -> Scene:
     """smu2 stopped answering during the run; the outputs were made safe."""
     error = "smu2 stopped answering: nothing answers at SIM::7"
     blockers = (
-        Blocker("not-connected", ("drain", "smu2")),
-        Blocker("no-limits", ("gate",)),
+        Problem("not-connected", {"role": "drain", "instrument": "smu2"}),
+        Problem("no-limits", {"role": "gate"}),
     )
     return _ended(
         "failed", 46, line(38, error, "error"), line(39, "State: failed"),
@@ -693,7 +700,7 @@ def _notsafe() -> Scene:
         line(39, f"NOT safe: {UNSAFE}", "error"), line(39, "State: failed"),
         error=error, safe=False, not_safe=(UNSAFE,), elapsed=39.0,
         error_detail={"type": "InstrumentLost", "message": error},
-        blockers=(Blocker("not-safe", ("gate", "smu1:a")),), bench="notsafe",
+        blockers=(Problem("not-safe", {"role": "gate", "channel": "smu1:a"}),), bench="notsafe",
     )  # fmt: skip
 
 
@@ -751,16 +758,18 @@ def _confirmed() -> Scene:
     )  # fmt: skip
 
 
-def _held(scene: Scene, held: tuple[str, tuple], **view: Any) -> Scene:
+def _held(scene: Scene, held: Problem, **view: Any) -> Scene:
     return _queued(scene, held=held, **view)
 
 
 def _refused_at_turn() -> Scene:
-    block = Blocker("output-not-zero", ("gate", 2.0))
+    block = Problem("output-not-zero", {"role": "gate", "value": 2.0})
     ended = _ended(
         "done", TOTAL, done=TOTAL, elapsed=64.0, blockers=(block,), bench="away"
     )
-    return _held(ended, ("refused", ((block,), {})))
+    return _held(
+        ended, Problem("held-refused", {"blockers": [block.to_json()], "problems": {}})
+    )
 
 
 OUTPUT = "output-curve:output_curve:output_curve"
@@ -770,7 +779,7 @@ OUTPUT_TOTAL = OUTPUT_SWEEP * len(OUTPUT_GATES)
 OUTPUT_VALUES: dict[str, object] = {"vds_stop": 4.0, "vds_step": 0.1}
 
 
-def output_offer(blockers: tuple[Blocker, ...] = ()) -> Offer:
+def output_offer(blockers: tuple[Problem, ...] = ()) -> Offer:
     """An experiment that draws a family (Ids against Vds, a curve for each value of Vg: `by`) and one curve."""
     names = {"vds": "Vds", "vg": "Vg", "ids": "Ids"}
     return Offer(
@@ -780,12 +789,12 @@ def output_offer(blockers: tuple[Blocker, ...] = ()) -> Offer:
         version="0.1.0",
         folder=Path("/plugins/output-curve"),
         roles=(("gate", "SourceMeter"), ("drain", "SourceMeter")),
-        parameters=(
+        parameters=specs((
             {"name": "vds_stop", "label": {"en": "Drain to", "it": "Drain a"},
              "type": "float", "unit": "V", "default": 4.0},
             {"name": "vds_step", "label": {"en": "Drain step", "it": "Passo del drain"},
              "type": "float", "unit": "V", "default": 0.1, "min": 0.001},
-        ),
+        )),
         columns={"vds": "V", "vg": "V", "ids": "A"},
         plots=({"x": "vds", "y": "ids", "by": "vg"}, ("vg", "ids")),
         in_name=(),
@@ -808,7 +817,7 @@ def output_curve(count: int) -> tuple[dict[str, float], ...]:
 
 def _family(count: int = 3 * OUTPUT_SWEEP + 7) -> Scene:
     """A run whose plot is a family: three curves done, the fourth under way."""
-    blockers = (Blocker("run-active", ("Output characteristic",)),)
+    blockers = (Problem("run-active", {"experiment": "Output characteristic"}),)
     rows = output_curve(count)
     last = rows[-1]
     view = run_view(
@@ -847,7 +856,7 @@ MAP_BIASES = tuple(round(0.05 * i, 2) for i in range(16))  # and its rows
 MAP_TOTAL = len(MAP_GATES) * len(MAP_BIASES)
 
 
-def lockin_map_offer(blockers: tuple[Blocker, ...] = (), first: str = "R") -> Offer:
+def lockin_map_offer(blockers: tuple[Problem, ...] = (), first: str = "R") -> Offer:
     """The lock-in sweep over gate and bias, drawing two maps on a declared grid: R (a
     positive magnitude, linear) and X (signed, around zero); `first` is the one the page shows."""
     maps = {
@@ -889,7 +898,7 @@ def map_curve(count: int) -> tuple[dict[str, float], ...]:
 
 def _mapped(first: str, count: int = 7 * len(MAP_GATES) + 14) -> Scene:
     """A lock-in sweep part way through its maps: seven rows done, the eighth half drawn."""
-    blockers = (Blocker("run-active", ("Lock-in sweep",)),)
+    blockers = (Problem("run-active", {"experiment": "Lock-in sweep"}),)
     rows = map_curve(count)
     last = rows[-1]
     view = run_view(
@@ -920,7 +929,7 @@ STATES: dict[str, Callable[[], Scene]] = {
     "none": lambda: Scene(()),
     "list": lambda: Scene(_listed(transfer_offer())),
     "preparing": lambda: Scene(
-        (transfer_offer((Blocker("preparing", ("transfer-curve",)),)),)
+        (transfer_offer((Problem("preparing", {"plugin": "transfer-curve"}),)),)
     ),
     "form": lambda: _form(),
     "lockin-form": lambda: Scene(
@@ -938,9 +947,11 @@ STATES: dict[str, Callable[[], Scene]] = {
         file={"name": "gate-pulses.csv", "path": "/data/Anna/gate-pulses.csv"},
     ),
     "form-wrong": lambda: _form(vds=2.0),
-    "form-blocked": lambda: _form((Blocker("no-limits", ("gate",)),), bench="warning"),
+    "form-blocked": lambda: _form(
+        (Problem("no-limits", {"role": "gate"}),), bench="warning"
+    ),
     "form-away": lambda: _form(
-        (Blocker("output-not-zero", ("gate", 2.0)),), bench="away"
+        (Problem("output-not-zero", {"role": "gate", "value": 2.0}),), bench="away"
     ),
     "starting": lambda: _going(
         "starting",
@@ -977,13 +988,17 @@ STATES: dict[str, Callable[[], Scene]] = {
         Scene(_listed(transfer_offer()), opened=REF),
         queue=make_queue_view(entries=entries(0.2, 0.5, 1.0)),
     ),
-    "queue-held-stopped": lambda: _held(_stopped(), ("stopped", ())),
-    "queue-held-failed": lambda: _held(_failed(), ("failed", (RAISED,))),
+    "queue-held-stopped": lambda: _held(_stopped(), Problem("held-stopped")),
+    "queue-held-failed": lambda: _held(
+        _failed(), Problem("held-failed", {"error": RAISED})
+    ),
     "queue-held-refused": _refused_at_turn,
-    "queue-held-notsafe": lambda: _held(_notsafe(), ("not-safe", (UNSAFE,))),
+    "queue-held-notsafe": lambda: _held(
+        _notsafe(), Problem("held-not-safe", {"names": [UNSAFE]})
+    ),
     "queue-held-point": lambda: _held(  # the hold stays first, shown, until Continue
         _done(),
-        ("point", ()),
+        Problem("held-point"),
         entries=(make_hold(10), *entries(0.2, 0.5, 1.0)),
         hold_after=True,
     ),
@@ -1027,22 +1042,32 @@ def _stopping() -> Scene:
     return _going("stopping", log=log_of(47, line(38.5, "State: stopping")))
 
 
-def _problem(spec: Mapping[str, Any], value: object) -> tuple[str, tuple] | None:
+def _flaw(field: str, problem: Problem) -> dict[str, Any]:
+    """A field's problem as the core's form check gives it."""
+    return {
+        "field": field,
+        "message": sentence(problem),
+        "code": problem.code,
+        "facts": dict(problem.facts),
+    }
+
+
+def _problem(spec: ParamSpec | None, value: object) -> Problem | None:
     """What the core says of a number typed in a field (a number's range, nothing else)."""
-    if spec.get("type") not in ("float", "int"):
+    if spec is None or spec.type not in ("float", "int"):
         return None
     try:
         number = float(str(value).replace(",", "."))
     except ValueError:
-        return ("not-a-number", ())
+        return Problem("not-a-number")
     if not math.isfinite(number):
-        return ("not-a-number", ())
-    unit = spec.get("unit") or ""
-    low, high = spec.get("min"), spec.get("max")
+        return Problem("not-a-number")
+    unit = spec.unit or ""
+    low, high = spec.min, spec.max
     if low is not None and number < low:
-        return ("below-min", (low, unit))
+        return Problem("below-min", {"min": low, "unit": unit})
     if high is not None and number > high:
-        return ("above-max", (high, unit))
+        return Problem("above-max", {"max": high, "unit": unit})
     return None
 
 
@@ -1053,8 +1078,8 @@ class FakeControl:
         self.live, self.folders, self.kwargs = live, folders, kwargs
         self.calls: list[tuple[Any, ...]] = []
         self.offer_list: list[Offer] = [make_offer()]
-        self.problems: dict[str, tuple] = {}
-        self.blockers: tuple[Blocker, ...] = ()
+        self.problems: dict[str, Problem] = {}
+        self.blockers: tuple[Problem, ...] = ()
         self.current = make_view()
         self.refuse: dict[str, Exception] = {}
         self.start_gate: threading.Event | None = None
@@ -1106,10 +1131,7 @@ class FakeControl:
         self._do("form", request)
         if self.form_hook is not None:
             return self.form_hook(request)
-        core = [
-            {"field": name, "message": code, "code": code, "detail": detail}
-            for name, (code, detail) in self.problems.items()
-        ]
+        core = [_flaw(name, problem) for name, problem in self.problems.items()]
         return FormResult(
             tuple(core) or tuple(self.plugin_problems),
             self.layout,
@@ -1132,7 +1154,7 @@ class FakeControl:
     def start(self, request: Request) -> str:
         self._do("start", request)
         if self.closed:
-            raise RunRefused("The run control closed.", (Blocker("closed", ()),))
+            raise RunRefused("The run control closed.", (Problem("project-closing"),))
         if self.start_gate is not None:
             assert self.start_gate.wait(30)
         return "r1"
@@ -1232,14 +1254,14 @@ class StillControl(FakeControl):
         self._do("offers")
         return list(self.scene.offers)
 
-    def check(self, request: Request) -> tuple[dict, dict, tuple[Blocker, ...]]:
+    def check(self, request: Request) -> tuple[dict, dict, tuple[Problem, ...]]:
         found = self._find(request.experiment)
         if found is None:
-            return dict(request.values), {}, (Blocker("unknown-experiment", ()),)
-        specs = {str(s["name"]): s for s in found.parameters}
+            return dict(request.values), {}, (Problem("unknown-experiment"),)
+        specs = {s.name: s for s in found.parameters}
         problems = {}
         for name, value in request.values.items():
-            problem = _problem(specs.get(name, {}), value)
+            problem = _problem(specs.get(name), value)
             if problem is not None:
                 problems[name] = problem
         return dict(request.values), problems, tuple(found.blockers)
@@ -1251,17 +1273,14 @@ class StillControl(FakeControl):
         """What the form shows: the problems `check` finds (one per field), and the scene's layout."""
         _, problems, _ = self.check(request)
         problems = {**problems, **self._pick_problems(request)}
-        found = tuple(
-            {"field": name, "message": code, "code": code, "detail": detail}
-            for name, (code, detail) in problems.items()
-        )
+        found = tuple(_flaw(name, problem) for name, problem in problems.items())
         return FormResult(found, self.scene.layout, None, request)
 
-    def _pick_problems(self, request: Request) -> dict[str, tuple[str, tuple]]:
+    def _pick_problems(self, request: Request) -> dict[str, Problem]:
         """What core says of the picks' settings (a number's range), on the field the SDK names:
         `sources[1].points`, or `gate.level` for a role of one channel."""
         spec = self.scene.specs.get(request.experiment)
-        found: dict[str, tuple[str, tuple]] = {}
+        found: dict[str, Problem] = {}
         for role in spec.roles if spec else ():
             given = (request.roles or {}).get(role.name)
             picks = given if isinstance(given, (tuple, list)) else [given]
@@ -1269,9 +1288,9 @@ class StillControl(FakeControl):
                 if pick is None:
                     continue
                 field = f"{role.name}[{index}]" if role.shape == "list" else role.name
-                specs = {str(s["name"]): s for s in role.settings}
+                specs = {s.name: s for s in role.settings}
                 for name, value in pick.settings.items():
-                    problem = _problem(specs.get(name, {}), value)
+                    problem = _problem(specs.get(name), value)
                     if problem is not None:
                         found[f"{field}.{name}"] = problem
         return found
@@ -1285,7 +1304,7 @@ class StillControl(FakeControl):
         found = self._find(request.experiment)
         if found is None:
             return ""
-        units = {str(s["name"]): s.get("unit", "") for s in found.parameters}
+        units = {s.name: s.unit or "" for s in found.parameters}
         return names.run_folder_name(
             datetime(2026, 5, 21, 14, 2, 13),
             names.plain_text(found.name),

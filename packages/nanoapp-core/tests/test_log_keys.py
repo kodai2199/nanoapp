@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core.record import LOG, BenchSnapshot, RecordWriter, read_log
+from nanoapp_core.problems import sentence
 from nanoapp_core.store import read_json
 from nanoapp_core.runstate import RunState
 from nanoapp_core.table import append_log, open_run
@@ -190,17 +191,17 @@ def test_a_run_that_lost_an_instrument_ends_with_its_code_and_facts(make, tmp_pa
     assert result.error.facts["name"] == "m"
     assert result.error.facts["reasonCode"] == "process-ended"
     assert result.error.facts["reasonFacts"]["exit_code"] == -9
-    assert str(result.error).startswith("Instrument m stopped answering: ")
+    assert sentence(result.error).startswith("m stopped answering: ")
     # its line in the log has the same key and facts, in the file and in the live events
     stored = saved(rig, result)
     last = [x for x in stored.log() if x["level"] == "error"][-1]
     assert last["key"] == "stopped-answering"
     assert last["args"]["reasonCode"] == "process-ended"
-    assert last["message"] == str(result.error)
+    assert last["message"] == sentence(result.error)
     final = [d for d in live(rig.events)["stopped-answering"]][-1]
     assert final["args"] == last["args"]
     # and the record's own reason has them too, so the Runs screen words it
-    assert stored.record["error"] == str(result.error)
+    assert stored.record["error"] == sentence(result.error)
     assert stored.record["error_code"] == "stopped-answering"
     assert stored.record["error_facts"]["name"] == "m"
     assert stored.record["error_facts"]["reasonCode"] == "process-ended"
@@ -259,18 +260,27 @@ def test_a_driver_that_refuses_to_be_made_safe_is_said_as_the_plugin_s(make, tmp
     result = rig.finish()
     assert result.safe is False
     entry = result.not_safe[0]
-    assert entry.startswith("gate (m:a): ")
+    assert sentence(entry).startswith("gate (m:a): ")
     # the sentence keeps its code, and the driver's words apart from our own
     assert entry.code == "driver-said"
     assert entry.facts["role"] == "gate" and entry.facts["where"] == "m:a"
-    assert entry == f"gate (m:a): {entry.facts['detail']}"
+    assert sentence(entry) == (
+        f"gate (m:a): The plugin says: “{entry.facts['detail']}”"
+    )
     assert "told to fail" in entry.facts["detail"]
     # the saved log says it with the same facts, so the record can word it
     stored = saved(rig, result)
-    lines = [x for x in of_run(stored)["not-safe"] if x["args"]["problem"] == entry]
+    lines = [
+        x for x in of_run(stored)["not-safe"] if x["args"]["problem"] == sentence(entry)
+    ]
     assert lines
     args = lines[0]["args"]
     assert args["problemCode"] == "driver-said"
-    assert args["problemFacts"] == dict(entry.facts)
+    assert args["problemFacts"] == {
+        k: v for k, v in entry.facts.items() if k != "instrument"
+    }  # the line's own `name` says whose
     assert args["name"] == "m"
-    assert lines[0]["message"] == f"m: could not be brought to its safe state: {entry}"
+    assert (
+        lines[0]["message"]
+        == f"m: could not be brought to its safe state: {sentence(entry)}"
+    )

@@ -29,7 +29,7 @@ from typing import Any
 
 import nanoapp_core
 import nanoapp_sdk
-import nanoapp_sdk.transport.protocol
+import nanoapp_sdk.wire
 import pytest
 from nanoapp_core import (
     bench,
@@ -48,7 +48,7 @@ from nanoapp_core import (
     updates,
 )
 from nanoapp_core.live import LiveBench, limits
-from nanoapp_sdk.tooling import manifest_model as _manifest_model
+from nanoapp_sdk import spec as _spec
 
 from nanoapp.bridges import plugins as plugins_bridge
 from nanoapp.bridges.run import leave as run_bridge
@@ -176,15 +176,13 @@ FACTS: dict[str, Callable[[], Found]] = {
     ],
     "install-python": _install_pythons,
     "protocol": lambda: _fact(
-        nanoapp_sdk.transport.protocol.PROTOCOL,
-        "nanoapp_sdk/transport/protocol.py PROTOCOL",
+        nanoapp_sdk.wire.PROTOCOL,
+        "nanoapp_sdk/wire.py PROTOCOL",
     ),
     "record-format": lambda: _fact(
         record.RECORD_FORMAT, "nanoapp_core/record.py RECORD_FORMAT"
     ),
-    "manifest-format": lambda: _fact(
-        _manifest_model.FORMAT, "nanoapp_sdk/tooling/manifest_model.py FORMAT"
-    ),
+    "manifest-format": lambda: _fact(_spec.FORMAT, "nanoapp_sdk/spec.py FORMAT"),
     "sdk-version": lambda: [
         (nanoapp_sdk.__version__, "nanoapp_sdk/__init__.py __version__"),
         *_versions("packages/nanoapp-sdk/pyproject.toml"),

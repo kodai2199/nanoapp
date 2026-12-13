@@ -7,10 +7,9 @@ Module {
         accessSemantics: "reference"
         prototype: "QObject"
         Signal {
-            name: "refused"
+            name: "refusedProblem"
             Parameter { name: "arg1"; type: "QString" }
-            Parameter { name: "arg2"; type: "QString" }
-            Parameter { name: "arg3"; type: "QString" }
+            Parameter { name: "arg2"; type: "QVariantMap" }
         }
     }
     Component {
@@ -422,12 +421,6 @@ Module {
             Parameter { name: "text"; type: "QString" }
         }
         Method {
-            name: "errorDetail"
-            type: "QString"
-            Parameter { name: "role"; type: "QString" }
-            Parameter { name: "limit"; type: "QString" }
-        }
-        Method {
             name: "discardLimit"
             Parameter { name: "role"; type: "QString" }
             Parameter { name: "limit"; type: "QString" }
@@ -591,8 +584,7 @@ Module {
         Signal {
             name: "prepareFailed"
             Parameter { name: "arg1"; type: "QString" }
-            Parameter { name: "arg2"; type: "QString" }
-            Parameter { name: "arg3"; type: "QString" }
+            Parameter { name: "arg2"; type: "QVariantMap" }
         }
         Signal { name: "offersChanged" }
         Signal { name: "shownChanged" }
@@ -666,7 +658,7 @@ Module {
         Property { name: "leaving"; type: "QString"; notify: "leavingChanged"; index: 37; isReadonly: true }
         Property { name: "leaveFacts"; type: "QVariantMap"; notify: "leaveFactsChanged"; index: 38; isReadonly: true }
         Property { name: "leaveCanForce"; type: "bool"; notify: "leaveCanForceChanged"; index: 39; isReadonly: true }
-        Property { name: "leaveReason"; type: "QString"; notify: "leaveReasonChanged"; index: 40; isReadonly: true }
+        Property { name: "leaveReason"; type: "QVariantMap"; notify: "leaveReasonChanged"; index: 40; isReadonly: true }
         Property { name: "confirming"; type: "bool"; notify: "confirmingChanged"; index: 41; isReadonly: true }
         Property { name: "confirmation"; type: "QVariantList"; notify: "confirmationChanged"; index: 42; isReadonly: true }
         Property { name: "confirmReady"; type: "bool"; notify: "confirmReadyChanged"; index: 43; isReadonly: true }
@@ -1029,7 +1021,7 @@ Module {
             name: "finished"
             Parameter { name: "arg1"; type: "QString" }
             Parameter { name: "arg2"; type: "QString" }
-            Parameter { name: "arg3"; type: "QString" }
+            Parameter { name: "arg3"; type: "QVariantMap" }
         }
         Signal { name: "runningChanged" }
         Method {

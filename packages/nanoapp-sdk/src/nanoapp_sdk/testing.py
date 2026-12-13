@@ -20,10 +20,10 @@ from nanoapp_sdk.declare.form import (
 )
 from nanoapp_sdk.declare.driver import driver
 from nanoapp_sdk.errors import ParameterError
-from nanoapp_sdk.declare.analysis import AnalysisSpec, input_sets
-from nanoapp_sdk.declare.experiment import ExperimentSpec
+from nanoapp_sdk.declare.analysis import DeclaredAnalysis, input_sets
+from nanoapp_sdk.declare.experiment import DeclaredExperiment
 from nanoapp_sdk.tooling.manifest import check_plugin
-from nanoapp_sdk.declare.params import check_values
+from nanoapp_sdk.values import fill_values
 
 __all__ = [
     "FormError",
@@ -127,17 +127,17 @@ def start(
         >>> len(handle.points)
         3
     """
-    spec = _spec_of(experiment, runs is not None)
-    if isinstance(spec, AnalysisSpec):
+    decl = _spec_of(experiment, runs is not None)
+    if isinstance(decl, DeclaredAnalysis):
         return _launch(
-            spec, params, {}, limits, stop_after, None, inputs=_input_runs(spec, runs)
+            decl, params, {}, limits, stop_after, None, inputs=_input_runs(decl, runs)
         )
-    roles = _with_defaults(spec, roles)
-    return _launch(spec, params, roles, limits, stop_after, at_end)
+    roles = _with_defaults(decl, roles)
+    return _launch(decl, params, roles, limits, stop_after, at_end)
 
 
 def _launch(
-    spec,
+    decl,
     params,
     roles,
     limits,
@@ -155,22 +155,22 @@ def _launch(
     layout as it happens (see ``engine.execute``).
     """
     if inputs is None:
-        check_values(spec.parameters, params)
-        bind(spec, roles, limits, at_end)
+        fill_values(decl.spec.parameters, params)
+        bind(decl, roles, limits, at_end)
     else:
         for fields, _runs in inputs:
-            check_values(spec.parameters, {**(params or {}), **fields})
+            fill_values(decl.spec.parameters, {**(params or {}), **fields})
     if before is not None:
         before()
-    return _Handle(spec, params, roles, limits, stop_after, at_end, inputs, on_event)
+    return _Handle(decl, params, roles, limits, stop_after, at_end, inputs, on_event)
 
 
 def _form_of(experiment, params, roles):
-    """The ``spec`` and ``Form`` of an experiment for these values and instruments."""
-    spec = _spec_of(experiment)
-    values = check_values(spec.parameters, params)
-    bindings = bind(spec, _with_defaults(spec, roles), None)
-    return spec, build_form(spec, values, _roles_data(spec, bindings))
+    """The ``decl`` and ``Form`` of an experiment for these values and instruments."""
+    decl = _spec_of(experiment)
+    values = fill_values(decl.spec.parameters, params)
+    bindings = bind(decl, _with_defaults(decl, roles), None)
+    return decl, build_form(decl, values, _roles_data(decl, bindings))
 
 
 class FormError(Exception):
@@ -200,14 +200,14 @@ class FormError(Exception):
         self.line = line
 
 
-def _as_raised(call, spec, form, what):
-    """``call(spec, form)``; the author's own exception comes out as it was raised."""
+def _as_raised(call, decl, form, what):
+    """``call(decl, form)``; the author's own exception comes out as it was raised."""
     try:
-        return call(spec, form)
+        return call(decl, form)
     except PluginError as error:
         if error.__cause__ is not None:
             raise error.__cause__
-        func = getattr(spec, what)
+        func = getattr(decl, what)
         info = error.error
         raise FormError(
             what, getattr(func, "__name__", "?"), info.message, info.file, info.line
@@ -237,8 +237,8 @@ def check(experiment, *, params=None, roles=None):
         >>> testing.check(top)
         []
     """
-    spec, form = _form_of(experiment, params, roles)
-    return _as_raised(run_check, spec, form, "check")
+    decl, form = _form_of(experiment, params, roles)
+    return _as_raised(run_check, decl, form, "check")
 
 
 def layout(experiment, *, params=None, roles=None):
@@ -257,8 +257,8 @@ def layout(experiment, *, params=None, roles=None):
         >>> list(testing.layout(many, params={"n": 3}).columns)
         ['v0', 'v1', 'v2']
     """
-    spec, form = _form_of(experiment, params, roles)
-    return _as_raised(run_layout, spec, form, "layout")
+    decl, form = _form_of(experiment, params, roles)
+    return _as_raised(run_layout, decl, form, "layout")
 
 
 def confirm(experiment, *, params=None, roles=None):
@@ -276,15 +276,15 @@ def confirm(experiment, *, params=None, roles=None):
         >>> testing.confirm(say, params={"top": 2})
         ['Sweep to 2.0 V']
     """
-    spec, form = _form_of(experiment, params, roles)
-    return _as_raised(run_confirm, spec, form, "confirm")
+    decl, form = _form_of(experiment, params, roles)
+    return _as_raised(run_confirm, decl, form, "confirm")
 
 
 class _Handle:
     """A run on another thread. See ``start``."""
 
     def __init__(
-        self, spec, params, roles, limits, stop_after, at_end, inputs, on_event
+        self, decl, params, roles, limits, stop_after, at_end, inputs, on_event
     ):
         self._control = Control()
         self._points = []
@@ -295,7 +295,7 @@ class _Handle:
         def work():
             try:
                 self._result = execute(
-                    spec,
+                    decl,
                     params,
                     roles,
                     limits,
@@ -350,23 +350,23 @@ class _Handle:
 
 
 def _spec_of(experiment, with_runs=False):
-    spec = getattr(experiment, "__nanoapp__", None)
-    if isinstance(spec, AnalysisSpec):
+    decl = getattr(experiment, "__nanoapp__", None)
+    if isinstance(decl, DeclaredAnalysis):
         if not with_runs:
             raise ParameterError(
                 "an analysis needs the runs it reads: testing.start(analysis, runs=[...])"
             )
-        return spec
-    if not isinstance(spec, ExperimentSpec):
+        return decl
+    if not isinstance(decl, DeclaredExperiment):
         raise TypeError(
             f"{experiment!r} is not an experiment: write @experiment(...) above the function"
         )
     if with_runs:
         raise TypeError(f"{experiment!r} is an experiment: runs= is for an @analysis")
-    return spec
+    return decl
 
 
-def _input_runs(spec, runs):
+def _input_runs(decl, runs):
     """The ``input_sets`` of the ``runs`` of ``start``."""
     if not isinstance(runs, (list, tuple)):
         raise ParameterError(
@@ -392,11 +392,11 @@ def _input_runs(spec, runs):
                 "sample": item.get("sample"),
                 "fields": item.get("fields") or {},
                 "parameters": item.get("parameters") or {},
-                "units": dict(spec.runs.columns),
+                "units": dict(decl.spec.runs.columns),
                 "columns": item.get("columns"),
             }
         )
-    return input_sets(spec.runs, inputs)
+    return input_sets(decl.spec.runs, inputs)
 
 
 _DEFAULT_CHANNELS = (
@@ -405,7 +405,7 @@ _DEFAULT_CHANNELS = (
 )  # the simulated meter's channels a role gets without asking
 
 
-def _with_defaults(spec, roles):
+def _with_defaults(decl, roles):
     """``roles`` with every argument left out bound to a new ``SimSourceMeter``, if it can be.
 
     Source meters left to the default take channels ``a`` and ``b`` only (the transistor's
@@ -413,8 +413,8 @@ def _with_defaults(spec, roles):
     """
     roles = dict(roles or {})
     missing = [
-        (role.name, role.kind)
-        for role in spec.roles
+        (role.name, decl.kinds[role.name])
+        for role in decl.spec.roles
         if role.shape == "one" and role.name not in roles
     ]
     if not missing:

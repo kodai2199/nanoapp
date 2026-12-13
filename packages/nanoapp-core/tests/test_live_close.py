@@ -11,6 +11,8 @@ import time
 from pathlib import Path
 from nanoapp_core import bench
 from nanoapp_core.live.views import NotSafe
+from nanoapp_core.problems import sentence
+from nanoapp_sdk.problem import Problem
 from core_support import live as support
 from core_support.live import FULL, instrument, project
 from core_support.live import bench_on_m1, finished, volts
@@ -23,7 +25,7 @@ def test_a_lost_instrument_is_returned_by_close(make_rig, tmp_path):
     finished(rig)
     support.kill(rig.live.pids()[0])
     rig.wait_until(lambda v: v.zero.not_safe != ())
-    assert rig.close() == (NotSafe("gate", "m1:a", "lost", 1.0),)
+    assert rig.close() == (NotSafe("gate", "m1:a", Problem("lost"), 1.0),)
 
 
 def test_close_brings_the_output_to_zero_first_and_leaves_no_worker(make_rig, tmp_path):
@@ -47,7 +49,7 @@ def test_close_reports_what_it_could_not_make_safe(make_rig, tmp_path):
         ("gate", "m1:a"),
         ("drain", "m1:b"),
     ]
-    assert all("told to fail" in n.reason for n in report)
+    assert all("told to fail" in sentence(n.reason) for n in report)
     assert rig.close() == report  # the same answer the second time
 
 
@@ -252,7 +254,7 @@ def test_a_second_close_that_times_out_does_not_say_all_is_safe(
     thread.start()
     assert inside.wait(support.WAIT)
     answer = rig.live.close(timeout=0.2)  # the first is still shutting down
-    assert [(e.reason) for e in answer] == ["close-still-running"]
+    assert [(e.reason) for e in answer] == [Problem("close-still-running")]
     assert answer != ()
     release.set()
     thread.join(support.WAIT)
@@ -276,7 +278,7 @@ def test_a_ctrl_c_in_the_close_propagates_once_and_is_not_replayed(
         rig.live.close(timeout=5)
     for _ in range(2):  # a later close (a cleanup, an atexit) is not interrupted
         answer = rig.live.close(timeout=5)
-        assert [e.reason for e in answer] == ["close-failed"]
+        assert [e.reason for e in answer] == [Problem("close-failed")]
     monkeypatch.undo()
     rig.live._shutdown(time.monotonic() + 20)
 

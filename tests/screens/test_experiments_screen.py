@@ -12,11 +12,12 @@ from typing import Any
 import pytest
 from PySide6.QtCore import Qt
 
-from nanoapp_core.errors import Blocker
-from nanoapp_core.plugins import Problem
+
 from tests.harness.screen import TEXT_SLACK
 from tests.harness.experiments import blocked, ExperimentsScreen, Make, offer
 from tests.harness.items import walk
+from nanoapp.bridges.base import said
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -29,19 +30,22 @@ RESISTANCE = offer(
     "Resistance over time",
     version="0.2.0",
     roles=(("probe", "SourceMeter"),),
-    blockers=(Blocker("missing-role", ("probe", "SourceMeter")),),
+    blockers=(Problem("missing-role", {"role": "probe", "kind": "SourceMeter"}),),
 )
 BROKEN = offer(
     "old-tools",
     version="",
     roles=(),
-    problem=Problem(
-        "The manifest is not valid: line 14. This plugin cannot be opened.",
-        "manifest",
-        detail="line 14",
-    ),
+    problem=Problem("manifest", {"detail": "line 14"}),
 )
 LISTED = (TRANSFER, RESISTANCE, BROKEN)
+
+
+def build_refused(cause: str, detail: str = "") -> dict[str, Any]:
+    """What `prepareFailed` carries when the build of the environment of "plug" fails."""
+    return said(
+        Problem("environment", {"plugin": "plug", "cause": cause, "detail": detail})
+    )
 
 
 def stays_in_screen(screen: ExperimentsScreen) -> None:
@@ -126,10 +130,12 @@ def test_the_header_counts_the_plugins_that_cannot_be_used_by_cause(
     unsynced = offer(
         "ghost",
         roles=(),
-        problem=Problem("x", "not-generated", ref="a:b", file="a.py", folder="/p"),
+        problem=Problem(
+            "not-generated", {"ref": "a:b", "file": "a.py", "folder": "/p"}
+        ),
     )
     twice = offer(
-        "dup", roles=(), problem=Problem("x", "duplicate", name="dup", other="/q")
+        "dup", roles=(), problem=Problem("duplicate", {"name": "dup", "other": "/q"})
     )
     screen = experiments_screen((TRANSFER, BROKEN, unsynced, twice))
     subtitle = str(screen.visible("header").property("subtitle"))
@@ -152,7 +158,7 @@ def _bad_plugins(n: int) -> tuple[Any, ...]:
                 f"g{i}",
                 roles=(),
                 problem=Problem(
-                    "x", "not-generated", ref="a:b", file="a.py", folder="/p"
+                    "not-generated", {"ref": "a:b", "file": "a.py", "folder": "/p"}
                 ),
             )
         )
@@ -160,7 +166,7 @@ def _bad_plugins(n: int) -> tuple[Any, ...]:
             offer(
                 f"d{i}",
                 roles=(),
-                problem=Problem("x", "duplicate", name=f"d{i}", other="/q"),
+                problem=Problem("duplicate", {"name": f"d{i}", "other": "/q"}),
             )
         )
     return tuple(out)
@@ -441,7 +447,7 @@ def test_loading_says_so_until_the_offers_arrive(experiments_screen: Make) -> No
 # Preparing.
 
 NOT_PREPARED = offer(
-    "Fresh plugin", blockers=(Blocker("preparing", ("fresh-plugin",)),)
+    "Fresh plugin", blockers=(Problem("preparing", {"plugin": "fresh-plugin"}),)
 )
 
 
@@ -503,30 +509,42 @@ def test_the_prepare_link_prepares_without_moving_the_focus(
 
 
 @pytest.mark.parametrize(
-    ("code", "detail", "text"),
+    ("code", "facts", "text"),
     [
-        ("missing-role", ("drain", "SourceMeter"), "drain needs a channel"),
+        (
+            "missing-role",
+            {"role": "drain", "kind": "SourceMeter"},
+            "drain needs a channel",
+        ),
         (
             "wrong-kind",
-            ("gate", "SourceMeter", "Raw"),
+            {"role": "gate", "kind": "SourceMeter", "bound": "Raw"},
             "gate needs this kind of instrument: Source meter (not Raw)",
         ),
-        ("not-connected", ("gate", "smu1"), "smu1 is not connected"),
-        ("limits-incomplete", ("gate",), "gate has incomplete limits"),
-        ("no-limits", ("gate",), "gate has no limits"),
+        (
+            "not-connected",
+            {"role": "gate", "instrument": "smu1"},
+            "smu1 is not connected",
+        ),
+        ("limits-incomplete", {"role": "gate"}, "gate has incomplete limits"),
+        ("no-limits", {"role": "gate"}, "gate has no limits"),
         (
             "output-not-zero",
-            ("gate", 2.0),
+            {"role": "gate", "value": 2.0},
             "gate is at 2.000 V: bring outputs to zero first",
         ),
-        ("bench-busy", (), "The bench is busy"),
-        ("not-safe", ("gate", "smu1:a"), "NOT safe: gate may still be live"),
+        ("bench-busy", {}, "The bench is busy"),
+        (
+            "not-safe",
+            {"role": "gate", "channel": "smu1:a"},
+            "NOT safe: gate may still be live",
+        ),
     ],
 )
 def test_a_blocker_that_the_bench_can_clear_says_it_and_leads_to_the_bench(
-    experiments_screen: Make, code: str, detail: tuple[Any, ...], text: str
+    experiments_screen: Make, code: str, facts: dict[str, Any], text: str
 ) -> None:
-    screen = experiments_screen((blocked(code, *detail),))
+    screen = experiments_screen((blocked(code, facts),))
     assert screen.status(0) == text
     assert screen.action(0) == "Go to the bench"
     screen.click(screen.part(0, "actionButton"))
@@ -534,7 +552,7 @@ def test_a_blocker_that_the_bench_can_clear_says_it_and_leads_to_the_bench(
 
 
 def test_a_run_going_leads_to_the_page_of_that_run(experiments_screen: Make) -> None:
-    going = blocked("run-active", "Transfer curve", name="Other one")
+    going = blocked("run-active", {"experiment": "Transfer curve"}, name="Other one")
     screen = experiments_screen((going, TRANSFER))
     assert screen.status(0) == "A run is going: Transfer curve"
     assert screen.action(0) == "Go to the run"
@@ -543,19 +561,18 @@ def test_a_run_going_leads_to_the_page_of_that_run(experiments_screen: Make) -> 
 
 
 @pytest.mark.parametrize(
-    ("code", "detail", "text"),
+    ("code", "facts", "text"),
     [
-        ("unknown-experiment", (), "This experiment is not there any more"),
-        ("closed", (), "The project is closing"),
-        ("unavailable", ("No uv here",), "No uv here"),
-        ("unavailable", (), "Runs are not available"),
-        ("something-new", (), "Cannot start"),
+        ("unknown-experiment", {}, "This experiment is not there any more"),
+        ("closed", {}, "The bench is not open."),
+        ("unavailable", {"detail": "No uv here"}, "No uv here"),
+        ("unavailable", {}, "Runs are not available"),
     ],
 )
 def test_a_blocker_with_no_way_out_says_it_and_offers_none(
-    experiments_screen: Make, code: str, detail: tuple[Any, ...], text: str
+    experiments_screen: Make, code: str, facts: dict[str, Any], text: str
 ) -> None:
-    screen = experiments_screen((blocked(code, *detail),))
+    screen = experiments_screen((blocked(code, facts),))
     assert screen.status(0) == text
     assert screen.action(0) == ""  # the card is the way in: one click opens its page
 
@@ -564,8 +581,8 @@ def test_only_the_first_blocker_is_said(experiments_screen: Make) -> None:
     many = offer(
         "Many",
         blockers=(
-            Blocker("not-connected", ("gate", "smu1")),
-            Blocker("no-limits", ("gate",)),
+            Problem("not-connected", {"role": "gate", "instrument": "smu1"}),
+            Problem("no-limits", {"role": "gate"}),
         ),
     )
     screen = experiments_screen((many,))
@@ -576,7 +593,12 @@ def test_the_status_tone_follows_what_stops_the_experiment(
     experiments_screen: Make,
 ) -> None:
     screen = experiments_screen(
-        (TRANSFER, RESISTANCE, blocked("not-safe", "gate", "smu1:a"), BROKEN)
+        (
+            TRANSFER,
+            RESISTANCE,
+            blocked("not-safe", {"role": "gate", "channel": "smu1:a"}),
+            BROKEN,
+        )
     )
     tones = [str(screen.part(i, "statusLine").property("status")) for i in range(4)]
     assert tones == ["ok", "warn", "bad", "bad"]
@@ -586,7 +608,7 @@ def test_a_refusal_of_the_bridge_is_said_on_the_screen(
     experiments_screen: Make,
 ) -> None:
     screen = experiments_screen(LISTED)
-    screen.experiments.prepareFailed.emit("plug", "uv-missing", "")
+    screen.experiments.prepareFailed.emit("plug", build_refused("uv-missing"))
     screen.wait(
         lambda: (
             screen.visible("messageBar").property("text")
@@ -594,19 +616,23 @@ def test_a_refusal_of_the_bridge_is_said_on_the_screen(
         ),
         "the refusal",
     )
-    screen.experiments.prepareFailed.emit("plug", "build-failed", "no network")
+    screen.experiments.prepareFailed.emit(
+        "plug", build_refused("build-failed", "no network")
+    )
     screen.wait(
         lambda: (
             screen.visible("messageBar").property("text")
-            == "The plugin “plug” could not be prepared. Its environment could not be built. uv says: “no network”"
+            == "The plugin “plug” could not be prepared. The plugin’s environment could not be built. uv says: “no network”"
         ),
         "the second refusal",
     )
-    screen.experiments.refused.emit("open", "not-found", "x")
+    screen.experiments.refusedProblem.emit(
+        "open", said(Problem("unknown-experiment", {"experiment": "x"}))
+    )
     screen.wait(
         lambda: (
             screen.visible("messageBar").property("text")
-            == "That experiment is not there any more: refresh"
+            == "This experiment is not there any more"
         ),
         "the third",
     )
@@ -615,14 +641,19 @@ def test_a_refusal_of_the_bridge_is_said_on_the_screen(
 # Geometry.
 
 LONG = "Transfer curve of a field effect transistor measured at low temperature"[:60]
-LONG_PROBLEM = (
-    "The manifest is not valid: line 14, expected a comma or a closing brace after the "
-    "value of the entry called experiments. This plugin cannot be opened until it is fixed."
+LONG_PROBLEM = Problem(
+    "manifest",
+    {
+        "detail": "line 14, expected a comma or a closing brace after the value of the entry "
+        "called experiments. This plugin cannot be opened until it is fixed."
+    },
 )
 LONG_BLOCK = blocked(
     "not-connected",
-    "a very long role name",
-    "SIM::instrument-with-a-long-address",
+    {
+        "role": "a very long role name",
+        "instrument": "SIM::instrument-with-a-long-address",
+    },
     name=LONG + "!",
 )
 
@@ -806,14 +837,16 @@ def test_the_empty_state_says_plainly_when_no_folder_is_known(
 def test_a_refusal_is_worded_again_when_the_language_changes(
     experiments_screen: Make,
 ) -> None:
-    """The message keeps the refusal's code and detail, not a sentence in the language of the day."""
+    """The message keeps the refusal's words in every language, not one sentence."""
     screen = experiments_screen(LISTED)
     language = screen.shown.bridges.language
-    screen.experiments.prepareFailed.emit("plug", "build-failed", "no network")
+    screen.experiments.prepareFailed.emit(
+        "plug", build_refused("build-failed", "no network")
+    )
     screen.wait(
         lambda: (
             screen.visible("messageBar").property("text")
-            == "The plugin “plug” could not be prepared. Its environment could not be built. uv says: “no network”"
+            == "The plugin “plug” could not be prepared. The plugin’s environment could not be built. uv says: “no network”"
         ),
         "the refusal in English",
     )
@@ -821,7 +854,7 @@ def test_a_refusal_is_worded_again_when_the_language_changes(
     screen.wait(
         lambda: (
             screen.visible("messageBar").property("text")
-            == "Il plugin “plug” non si è potuto preparare. Non si è potuto costruire il suo ambiente. uv riporta: “no network”"
+            == "Il plugin “plug” non si è potuto preparare. Non si è potuto costruire l’ambiente del plugin. uv riporta: “no network”"
         ),
         "the refusal in Italian",
     )
@@ -837,19 +870,19 @@ def test_a_refusal_is_worded_again_when_the_language_changes(
 def test_the_lock_file_has_one_name_in_italian(experiments_screen: Make) -> None:
     screen = experiments_screen(LISTED)
     screen.shown.bridges.language.setLanguage("it")
-    screen.experiments.prepareFailed.emit("plug", "lock-outdated", "")
+    screen.experiments.prepareFailed.emit("plug", build_refused("lock-outdated"))
     screen.wait(
         lambda: (
             screen.visible("messageBar").property("text")
-            == "Il plugin “plug” non si è potuto preparare. Il file di blocco non è aggiornato. Eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo."
+            == "Il plugin “plug” non si è potuto preparare. Il file di blocco del plugin non è aggiornato. Chiederne uno nuovo al suo autore, oppure eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo."
         ),
         "the outdated lock",
     )
-    screen.experiments.prepareFailed.emit("plug", "lock-missing", "")
+    screen.experiments.prepareFailed.emit("plug", build_refused("lock-missing"))
     screen.wait(
         lambda: (
             screen.visible("messageBar").property("text")
-            == "Il plugin “plug” non si è potuto preparare. Manca il file di blocco. Eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo."
+            == "Il plugin “plug” non si è potuto preparare. Il plugin non ha un file di blocco. Chiederlo al suo autore, oppure eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo."
         ),
         "the missing lock",
     )
@@ -864,7 +897,8 @@ def test_the_header_reads_every_cause_whole_at_both_sizes(
         "elsewhere",
         roles=(),
         problem=Problem(
-            "x", "wrong-system", plugin="elsewhere", system="win32", systems=["linux"]
+            "wrong-system",
+            {"plugin": "elsewhere", "system": "win32", "systems": ["linux"]},
         ),
     )
     screen = experiments_screen((*_bad_plugins(12), BROKEN, other), size=size)

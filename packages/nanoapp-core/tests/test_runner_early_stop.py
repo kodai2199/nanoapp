@@ -15,7 +15,8 @@ from nanoapp_core.runstate import RunState, StopRequested, WorkerUp
 from nanoapp_core.runner import SaveTo
 from nanoapp_core.errors import Refused
 from nanoapp_core.worker import WorkerProcess
-from nanoapp_sdk.transport.protocol import RemoteError
+from nanoapp_sdk.problem import Problem
+from nanoapp_sdk.wire import RemoteError
 
 from core_support import filemeter
 from core_support.crashes import ZERO
@@ -30,6 +31,10 @@ from core_support.early_stop import (
     two,
     wait_for_voltage,
     watch,
+)
+
+NO_ANSWER = Problem(
+    "call-timeout", {"name": "experiment", "method": "start", "seconds": 30}
 )
 
 
@@ -277,7 +282,7 @@ def test_a_refusal_by_the_second_instrument_is_not_a_failure_to_be_safe(make, tm
             raise RemoteError("Refused", "not today")
 
     calls = watch(rig.runner, before=refuse)
-    with pytest.raises(Refused, match="Instrument n refused the run"):
+    with pytest.raises(Refused, match="n refused the run: not today"):
         rig.runner.start(exp("sweep"))
     assert calls == [
         ("m", "run.begin"),
@@ -371,13 +376,11 @@ def test_a_start_that_times_out_ends_safe_not_with_run_end_alone(
                     "args": [0.0],
                 },
             )
-            raise runner_module.WorkerTimeout(
-                "no answer to start"
-            )  # ... we never heard
+            raise runner_module.WorkerTimeout(NO_ANSWER)  # ... we never heard
         return real(self, method, **params)
 
     monkeypatch.setattr(WorkerProcess, "request", request)
-    with pytest.raises(Refused, match="no answer to start"):
+    with pytest.raises(Refused, match="did not answer “start”"):
         rig.runner.start(exp("sweep"), {"stop": 20, "step": 1})
     assert calls == [("m", "run.begin"), ("m", "safe"), ("m", "run.end")]
     assert filemeter.last(tmp_path / "m") in (ZERO, None)

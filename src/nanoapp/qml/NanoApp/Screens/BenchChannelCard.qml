@@ -85,7 +85,7 @@ AppChannelCard {
         if (setField.text.trim() === "")
             return
         Bench.setValue(root.entry.name, setField.text)
-        if (root.entry.setError === "")
+        if (!Messages.has(root.entry.setError))
             emptySet()
     }
 
@@ -132,8 +132,8 @@ AppChannelCard {
 
     AppLabel {
         id: missingLine
-        visible: root.entry.missingCode !== ""
-        text: BenchWords.missingText(root.entry)
+        visible: Messages.has(root.entry.missing)
+        text: Messages.said(root.entry.missing)
         color: Theme.warning
         wrap: true
         Layout.fillWidth: true
@@ -311,17 +311,17 @@ AppChannelCard {
                 Layout.preferredWidth: Theme.compactFieldWidth - Theme.space3
                 placeholderText: qsTr("Set to")
                 unit: root.entry.output.unit
-                errorText: BenchWords.fieldError(root.entry.setError, root.entry.setError !== "" ? Bench.errorDetail(root.entry.name, "") : "")
+                errorText: Messages.said(root.entry.setError)
                 enabled: root.entry.canSet && !root.locked
                 // The text when the edit started (focus came, or the last value went through): Esc brings it back.
                 property string before: ""
                 property string saved: root.entry.setText
-                Accessible.description: root.entry.canSet ? "" : BenchWords.cannotSet(root.entry)
+                Accessible.description: root.entry.canSet ? "" : Messages.said(root.entry.cannotSet)
                 onSavedChanged: if (saved !== "" && text !== saved) text = saved
                 onAccepted: root.apply()
                 field.onActiveFocusChanged: if (field.activeFocus) before = text
                 Keys.onEscapePressed: event => {
-                    const refused = root.entry.setError !== ""
+                    const refused = Messages.has(root.entry.setError)
                     event.accepted = text !== before || refused
                     if (!event.accepted)
                         return
@@ -333,7 +333,7 @@ AppChannelCard {
                     id: setHover
                 }
                 AppToolTip {
-                    text: BenchWords.cannotSet(root.entry)
+                    text: Messages.said(root.entry.cannotSet)
                     visible: setHover.hovered && !root.entry.canSet && root.entry.cannotSetWhy !== ""
                 }
             }
@@ -346,7 +346,7 @@ AppChannelCard {
                 Layout.fillWidth: false
                 Layout.alignment: Qt.AlignTop
                 Layout.topMargin: Theme.space1 / 2
-                Accessible.description: root.entry.canSet || root.entry.walking ? "" : BenchWords.cannotSet(root.entry)
+                Accessible.description: root.entry.canSet || root.entry.walking ? "" : Messages.said(root.entry.cannotSet)
                 onClicked: root.entry.walking ? root.stopWalk() : root.apply()
             }
         }

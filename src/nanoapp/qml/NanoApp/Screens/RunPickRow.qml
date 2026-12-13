@@ -39,7 +39,7 @@ FocusScope {
         const found = root.problems[root.field]
         if (found !== undefined && !(root.listed && found.code === "not-on-bench"))
             return found
-        return root.onBench ? undefined : { code: "not-on-bench", detail: [root.channel] } // lint-ok: a code, not shown
+        return root.onBench ? undefined : { code: "not-on-bench" } // lint-ok: a code, not shown; the bridge said nothing for this pick, the row words it
     }
     readonly property var channelModel: {
         const items = root.role.shape === "optional" ? [{ value: "", text: ExperimentWords.noPick() }] : []
@@ -163,7 +163,7 @@ FocusScope {
                         held: root.pick ? root.pick.settings[setting.modelData.name] : undefined
                         problem: {
                             const found = root.problems[root.field + "." + setting.modelData.name]
-                            return found !== undefined ? ExperimentWords.roleProblem(found, root.role) : ""
+                            return found !== undefined ? Messages.said(found) : ""
                         }
                         locked: root.locked
                         property string settingName: setting.modelData.name
@@ -206,7 +206,7 @@ FocusScope {
             AppLabel {
                 id: problemLine
                 visible: root.problem !== undefined
-                text: root.problem !== undefined ? ExperimentWords.roleProblem(root.problem, root.role) : ""
+                text: root.problem === undefined ? "" : root.problem.words !== undefined ? Messages.said(root.problem) : ExperimentWords.notOnBench(root.channel)
                 role: "small"
                 color: Theme.danger
                 wrap: true

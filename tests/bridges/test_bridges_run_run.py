@@ -9,11 +9,19 @@ from nanoapp.bridges import run as run_module
 from nanoapp.bridges.run import lines as log_module
 from nanoapp.bridges.run import view as view_module
 from nanoapp.plot import PlotFeed
+from nanoapp_core.problems import sentence
 from nanoapp_core.runcontrol import Request
 
 from tests.bridges_support import settle, until
-from tests.run_support import RunSet, collect_pairs, project_folder, open_project
+from tests.run_support import (
+    collect_refusals,
+    RunSet,
+    collect_pairs,
+    project_folder,
+    open_project,
+)
 from tools.fakes.run import FakeControl, make_offer, make_view
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 
@@ -189,16 +197,18 @@ def test_the_ending_gives_the_result_and_asks_runs_and_experiments_to_read_again
 def test_a_run_that_failed_with_a_code_gives_it_beside_the_sentence(
     run_set: RunSet,
 ) -> None:
-    from nanoapp_core.plugins import Coded
 
     control = ready(run_set)
     going(control, run_set)
-    lost = Coded(
-        "Instrument smu stopped answering: it ended",
+    cause = Problem("died-waiting", {"method": "call", "exit_code": 3, "tail": ""})
+    lost = Problem(
         "stopped-answering",
-        name="smu",
-        reasonCode="died-waiting",
-        reasonFacts={"method": "call", "exit_code": 3, "tail": ""},
+        {
+            "name": "smu",
+            "reason": sentence(cause),
+            "reasonCode": cause.code,
+            "reasonFacts": dict(cause.facts),
+        },
     )
     control.show(
         state="failed",
@@ -212,9 +222,11 @@ def test_a_run_that_failed_with_a_code_gives_it_beside_the_sentence(
     )
     run = run_set.run
     until(lambda: run.result.get("state") == "failed", what="failed")
-    assert run.result["error"] == "Instrument smu stopped answering: it ended"
-    assert run.result["reasonCode"] == "stopped-answering"
-    assert run.result["reasonFacts"]["reasonFacts"]["exit_code"] == 3
+    reason = run.result["reason"]
+    assert reason["code"] == "stopped-answering"
+    assert reason["facts"]["reasonFacts"]["exit_code"] == 3
+    assert run.result["error"] == f"smu stopped answering: {sentence(cause)}"
+    assert reason["words"]["en"] == run.result["error"]
     control.show(
         state="failed",
         busy=False,
@@ -226,7 +238,7 @@ def test_a_run_that_failed_with_a_code_gives_it_beside_the_sentence(
         safe=True,
     )
     until(lambda: run.result.get("error") == "It broke.", what="a plain error")
-    assert "reasonCode" not in run.result  # nothing to word: the sentence stands
+    assert "reason" not in run.result  # nothing to word: the sentence stands
 
 
 def test_elapsed_ticks_from_the_bridges_own_clock_and_stops_at_the_ending(
@@ -384,8 +396,10 @@ def test_log_lines_arrive_in_batches_per_turn_and_clear_at_the_next_start(
         "text",
         "key",
         "args",
+        "said",
     }
     assert log.data(first, log.KEY) == "" and log.data(first, log.ARGS) == {}
+    assert log.data(first, log.SAID) == {}
     assert log.data(log.index(299, 0), log.TEXT) == "line 299"
     going(control, run_set, started=200.0, run="r2")
     assert log.rowCount() == 0
@@ -447,10 +461,10 @@ def test_show_folder_goes_through_the_file_manager_wrapper(
         lambda folder: folder_opened.append(Path(folder)) or True,
     )
     control = ready(run_set)
-    seen = collect_pairs(run_set.run.refused, 3)
+    seen = collect_refusals(run_set.run.refusedProblem)
     done = collect_pairs(run_set.run.done)
     run_set.run.showFolder()
-    assert seen == [("showFolder", "no-run", "")]
+    assert seen == [("showFolder", "no-run", {})]
     inside = project_folder(run_set) / "r1"
     inside.mkdir()
     going(control, run_set, folder=inside)
@@ -458,22 +472,22 @@ def test_show_folder_goes_through_the_file_manager_wrapper(
     assert folder_opened == [inside] and done == [("showFolder", str(inside))]
     going(control, run_set, folder=Path("/elsewhere/r1"), started=200.0)
     run_set.run.showFolder()
-    assert seen[-1] == ("showFolder", "not-found", native("/elsewhere/r1"))
+    assert seen[-1] == ("showFolder", "not-found", {"name": native("/elsewhere/r1")})
 
 
 def test_export_and_copy_details(
     run_set: RunSet, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     control = ready(run_set)
-    seen = collect_pairs(run_set.run.refused, 3)
+    seen = collect_refusals(run_set.run.refusedProblem)
     done = collect_pairs(run_set.run.done)
     run_set.run.export("csv")
     run_set.run.export("zip")
     run_set.run.copyDetails()
     assert seen == [
-        ("export", "no-run", ""),
-        ("export", "invalid", "zip"),
-        ("copyDetails", "no-run", ""),
+        ("export", "no-run", {}),
+        ("export", "unknown-format", {"format": "zip"}),
+        ("copyDetails", "no-run", {}),
     ]
     written = []
     monkeypatch.setattr(
@@ -485,7 +499,7 @@ def test_export_and_copy_details(
     )
     going(control, run_set)
     run_set.run.export("csv")
-    assert seen[-1] == ("export", "in-run", native("/data/u/g/r1"))
+    assert seen[-1] == ("export", "in-run", {"name": native("/data/u/g/r1")})
     control.show(
         state="failed",
         busy=False,

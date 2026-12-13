@@ -5,6 +5,7 @@ from nanoapp_core import plugins
 from nanoapp_core.experiments import Offer
 from nanoapp_core.formcheck import Pick
 from nanoapp_core.runcontrol import Request
+from nanoapp_sdk.problem import Problem
 from core_support.queue_rig import FakeControl
 
 TESTS = Path(__file__).resolve().parents[1]
@@ -76,3 +77,15 @@ def picks(*uses):
 
 def request(*uses, **values):
     return Request(REF, values, "n", "s", "notes", picks(*uses))
+
+
+def hold(blockers=(), problems=None, code="held-refused", **facts):
+    """The `held` problem of a start the check at its turn refused."""
+    return Problem(
+        code,
+        {
+            "blockers": [b.to_json() for b in blockers],
+            "problems": {n: p.to_json() for n, p in (problems or {}).items()},
+            **facts,
+        },
+    )

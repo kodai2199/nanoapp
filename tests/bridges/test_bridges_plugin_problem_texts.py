@@ -10,15 +10,16 @@ from typing import Any
 import pytest
 from tools.fakes import bench as bench_fake
 from nanoapp_core.environments import EnvironmentProblem
-from nanoapp_core.plugins import Coded, Problem, environment_problem
+from nanoapp_core.plugins import environment_problem
 from nanoapp_core.search import Searched
 
-from nanoapp.bridges.base import environment_refusal
+from nanoapp.bridges.base import said
 
 from tests.harness.bench import BenchScreen, Make, open_add, ready
 from tests.bridges_support import until
 from tests.screens.test_core_texts_app import open_plugins, switch, why
 from tests.screens.test_settings_pages import Pages, row
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -43,7 +44,6 @@ def language(screen: BenchScreen, code: str) -> None:
 
 def test_an_environment_problem_carries_its_cause_and_uvs_words() -> None:
     problem = failed_build("lock-outdated")
-    assert str(problem) == "English of the core."
     assert (problem.code, dict(problem.facts)) == (
         "environment",
         {"plugin": "d-plug", "cause": "lock-outdated", "detail": ""},
@@ -53,14 +53,12 @@ def test_an_environment_problem_carries_its_cause_and_uvs_words() -> None:
     assert dict(slow.facts)["detail"] == "downloading"
 
 
-def test_the_tools_lines_reach_the_app_apart_and_stripped() -> None:
-    """uv's lines are not glued with spaces by the bridge: the screen joins them in its one line."""
+def test_the_tools_lines_are_said_stripped_and_joined_in_one_line() -> None:
     error = EnvironmentProblem(
         "p", "build-failed", "English.", "  × No solution:\n  ╰─▶ Because x\n\n"
     )
-    assert environment_refusal(error) == (
-        "build-failed",
-        "× No solution:\n╰─▶ Because x",
+    assert said(environment_problem(error))["words"]["en"].endswith(
+        "uv says: “× No solution: / ╰─▶ Because x”"
     )
 
 
@@ -69,13 +67,13 @@ def test_the_tools_lines_reach_the_app_apart_and_stripped() -> None:
 CAUSES = {
     "lock-outdated": (
         "",
-        "Not reachable: Its lock file is out of date. Run “uv lock” in its folder, then prepare it again.",
-        "Non raggiungibile: Il file di blocco non è aggiornato. Eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo.",
+        "Not reachable: The plugin’s lock file is out of date. Ask its author for a new one, or run “uv lock” in its folder, then prepare it again.",
+        "Non raggiungibile: Il file di blocco del plugin non è aggiornato. Chiederne uno nuovo al suo autore, oppure eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo.",
     ),
     "lock-missing": (
         "",
-        "Not reachable: It has no lock file. Run “uv lock” in its folder, then prepare it again.",
-        "Non raggiungibile: Manca il file di blocco. Eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo.",
+        "Not reachable: The plugin has no lock file. Ask its author for one, or run “uv lock” in its folder, then prepare it again.",
+        "Non raggiungibile: Il plugin non ha un file di blocco. Chiederlo al suo autore, oppure eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo.",
     ),
     "uv-missing": (
         "",
@@ -84,13 +82,13 @@ CAUSES = {
     ),
     "build-failed": (
         "Using CPython 3.14\nCreating virtual environment\nerror: no luck\nsecond line",
-        "Not reachable: Its environment could not be built. uv says: “error: no luck / second line”",
-        "Non raggiungibile: Non si è potuto costruire il suo ambiente. uv riporta: “error: no luck / second line”",
+        "Not reachable: The plugin’s environment could not be built. uv says: “error: no luck / second line”",
+        "Non raggiungibile: Non si è potuto costruire l’ambiente del plugin. uv riporta: “error: no luck / second line”",
     ),
     "build-timeout": (
         "downloading",
-        "Not reachable: Building its environment took too long and was stopped. uv says: “downloading”",
-        "Non raggiungibile: La costruzione dell’ambiente è durata troppo ed è stata interrotta. uv riporta: “downloading”",
+        "Not reachable: Building the plugin’s environment took too long and was stopped. uv says: “downloading”",
+        "Non raggiungibile: La costruzione dell’ambiente del plugin è durata troppo ed è stata interrotta. uv riporta: “downloading”",
     ),
 }
 
@@ -121,7 +119,9 @@ def test_a_reason_without_a_code_shows_as_the_core_wrote_it(
     bench_screen: Make,
 ) -> None:
     instrument = bench_fake.instrument(
-        state="not reachable", reason="nothing answers at SIM::7", in_use=False
+        state="not reachable",
+        reason=Problem("error", {"detail": "nothing answers at SIM::7"}),
+        in_use=False,
     )
     screen = ready(
         bench_screen, replace(bench_fake.add_view(), instruments=(instrument,))
@@ -166,26 +166,22 @@ def test_a_driver_that_could_not_be_prepared_is_worded_on_the_sheet(
     screen = ready(bench_screen, view)
     open_add(screen)
     assert searched_lines(screen) == [
-        "d-fail: Its environment could not be built. uv says: “error: boom”",
-        "d-lockbad: Its lock file is out of date. Run “uv lock” in its folder, then prepare it again.",
+        "d-fail: The plugin’s environment could not be built. uv says: “error: boom”",
+        "d-lockbad: The plugin’s lock file is out of date. Ask its author for a new one, or run “uv lock” in its folder, then prepare it again.",
     ]
     language(screen, "it")
     assert searched_lines(screen) == [
-        "d-fail: Non si è potuto costruire il suo ambiente. uv riporta: “error: boom”",
-        "d-lockbad: Il file di blocco non è aggiornato. Eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo.",
+        "d-fail: Non si è potuto costruire l’ambiente del plugin. uv riporta: “error: boom”",
+        "d-lockbad: Il file di blocco del plugin non è aggiornato. Chiederne uno nuovo al suo autore, oppure eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo.",
     ]
 
 
 def test_a_problem_the_model_list_already_says_is_not_said_again(
     bench_screen: Make,
 ) -> None:
-    manifest = Problem("English.", "manifest", detail="entries must be a list")
+    manifest = Problem("manifest", {"detail": "entries must be a list"})
     wrong = Problem(
-        "ghost is not for linux; it is for windows.",
-        "wrong-system",
-        plugin="ghost",
-        system="linux",
-        systems=["windows"],
+        "wrong-system", {"plugin": "ghost", "system": "linux", "systems": ["windows"]}
     )
     view = sheet_view(
         Searched("broken", "broken", "failed", manifest),
@@ -222,23 +218,21 @@ def test_a_search_that_ran_out_of_time_or_could_not_start_is_worded_on_the_sheet
             "d-slow",
             "d-slow",
             "failed",
-            Coded("no answer in 8 s", "search-timeout", seconds=8),
+            Problem("search-timeout", {"seconds": 8}),
         ),
         Searched(
             "d-stuck",
             "d-stuck",
             "failed",
-            Coded("no start in 20 s", "start-timeout", seconds=20),
+            Problem("start-timeout", {"seconds": 20}),
         ),
         Searched(
             "d-dead",
             "d-dead",
             "failed",
-            Coded(
-                "ended",
+            Problem(
                 "exited-early",
-                exit_code=1,
-                tail="ImportError: no module named visa",
+                {"exit_code": 1, "tail": ["ImportError: no module named visa"]},
             ),
         ),
     )
@@ -260,15 +254,12 @@ def test_a_search_that_ran_out_of_time_or_could_not_start_is_worded_on_the_sheet
 # F5 and F6: the Plugins row's state says the cause, its why the detail
 
 
-def set_problem(
-    app: Any, code: str, facts: dict[str, Any], text: str = "English."
-) -> None:
+def set_problem(app: Any, problem: dict[str, Any]) -> None:
     plugins = app.bridges.plugins
     items: list[Any] = [dict(i) for i in plugins.items]
     for item in items:
         if item["name"] == "broken":
-            item["problemCode"], item["problemFacts"] = code, facts
-            item["problem"] = text
+            item["problem"] = problem
     plugins.items = items
 
 
@@ -307,7 +298,11 @@ STATES = {
 def test_each_cause_has_its_own_state(pages: Pages, code: str) -> None:
     facts, english, italian = STATES[code]
     app = open_plugins(pages)
-    set_problem(app, code, facts)
+    if code == "from-the-future":  # a code this version has no words for
+        said_it = {"code": code, "facts": {}, "words": {"en": "English."}, "short": {}}
+    else:
+        said_it = said(Problem(code, facts))
+    set_problem(app, said_it)
     switch(app, "en")
     assert state_of(app, "Broken") == english
     assert why(app, "Broken") != ""
@@ -324,12 +319,7 @@ def set_note(app: Any, languages: list[str]) -> None:
     for item in items:
         if item["name"] == "fresh":
             item["notes"] = [
-                {
-                    "code": "language",
-                    "languages": languages,
-                    "app": ["en", "it"],
-                    "text": "English.",
-                }
+                said(Problem("language", {"languages": languages, "app": ["en", "it"]}))
             ]
     plugins.items = items
 

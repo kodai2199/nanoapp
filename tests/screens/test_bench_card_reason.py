@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 from tools.fakes import bench as bench_fake
-from nanoapp_core.plugins import Problem
+from nanoapp_sdk.problem import Problem
 from PySide6.QtCore import Qt
 
 from tests.harness.screen import TEXT_SLACK
@@ -19,12 +19,10 @@ from tests.bridges.test_bridges_plugin_problem_texts import failed_build, langua
 
 pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
-LOCK = (
-    "Its lock file is out of date. Run “uv lock” in its folder, then prepare it again."
-)
-LOCK_IT = "Il file di blocco non è aggiornato. Eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo."
-NO_LOCK = "It has no lock file. Run “uv lock” in its folder, then prepare it again."
-NO_LOCK_IT = "Manca il file di blocco. Eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo."
+LOCK = "The plugin’s lock file is out of date. Ask its author for a new one, or run “uv lock” in its folder, then prepare it again."
+LOCK_IT = "Il file di blocco del plugin non è aggiornato. Chiederne uno nuovo al suo autore, oppure eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo."
+NO_LOCK = "The plugin has no lock file. Ask its author for one, or run “uv lock” in its folder, then prepare it again."
+NO_LOCK_IT = "Il plugin non ha un file di blocco. Chiederlo al suo autore, oppure eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo."
 UV = "uv is not installed, and NanoApp needs it to prepare a plugin."
 UV_IT = "uv non è installato, e NanoApp ne ha bisogno per preparare un plugin."
 SHORT = "no answer within 5 s"
@@ -47,23 +45,11 @@ def _kinds() -> list[Kind]:
     def lost(why: Any) -> dict[str, Any]:
         return {"state": "not reachable", "reason": why, "in_use": False}
 
-    ghost = Problem(
-        "There is no plugin named “ghost-plugin”.",
-        "no-plugin",
-        plugin="ghost-plugin",
-        found=["a", "b"],
-    )
-    late = Problem(
-        "The plugin “late-broken” cannot be used.",
-        "plugin-unusable",
-        plugin="late-broken",
-    )
+    ghost = Problem("no-plugin", {"plugin": "ghost-plugin", "found": ["a", "b"]})
+    late = Problem("plugin-unusable", {"plugin": "late-broken"})
     other = Problem(
-        "wrong-os is not for linux.",
         "wrong-system",
-        plugin="wrong-os",
-        system="linux",
-        systems=["windows"],
+        {"plugin": "wrong-os", "system": "linux", "systems": ["windows"]},
     )
     return [
         Kind(
@@ -88,8 +74,8 @@ def _kinds() -> list[Kind]:
             "build-failed",
             lost(failed_build("build-failed", "error: no luck\nsecond line")),
             (
-                "Not reachable: Its environment could not be built. uv says: “error: no luck / second line”",
-                "Non raggiungibile: Non si è potuto costruire il suo ambiente. uv riporta: “error: no luck / second line”",
+                "Not reachable: The plugin’s environment could not be built. uv says: “error: no luck / second line”",
+                "Non raggiungibile: Non si è potuto costruire l’ambiente del plugin. uv riporta: “error: no luck / second line”",
             ),
             (
                 "Not reachable: Environment not built",
@@ -100,8 +86,8 @@ def _kinds() -> list[Kind]:
             "timeout",
             lost(failed_build("build-failed", "downloading", 30.0)),
             (
-                "Not reachable: Building its environment took too long and was stopped. uv says: “downloading”",
-                "Non raggiungibile: La costruzione dell’ambiente è durata troppo ed è stata interrotta. uv riporta: “downloading”",
+                "Not reachable: Building the plugin’s environment took too long and was stopped. uv says: “downloading”",
+                "Non raggiungibile: La costruzione dell’ambiente del plugin è durata troppo ed è stata interrotta. uv riporta: “downloading”",
             ),
             (
                 "Not reachable: Build took too long",
@@ -158,20 +144,24 @@ def _kinds() -> list[Kind]:
         ),
         Kind(
             "refusal",
-            lost(SHORT),
+            lost(Problem("error", {"detail": SHORT})),
             (f"Not reachable: {SHORT}", f"Non raggiungibile: {SHORT}"),
             None,
         ),
         Kind(
             "refusal-long",
-            lost(LONG),
+            lost(Problem("error", {"detail": LONG})),
             (f"Not reachable: {LONG}", f"Non raggiungibile: {LONG}"),
             None,
             elided=True,
         ),
         Kind(
             "silent-refusal",
-            {"state": "not responding", "reason": LONG, "in_use": False},
+            {
+                "state": "not responding",
+                "reason": Problem("error", {"detail": LONG}),
+                "in_use": False,
+            },
             (f"Not responding: {LONG}", f"Non risponde: {LONG}"),
             None,
             elided=True,

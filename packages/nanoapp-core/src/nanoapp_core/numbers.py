@@ -10,7 +10,6 @@ language, so none of it is translated.
 from __future__ import annotations
 
 import math
-import re
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -215,33 +214,6 @@ def clock(stamp: object) -> str:
     text = str(stamp or "")
     when = local_time(text)
     return text if when is None else when.strftime("%H:%M:%S")
-
-
-# --- a number as it is typed -------------------------------------------------------------------------
-
-_TYPED = re.compile(r"[+-]?(?:[0-9]+(?:[.,][0-9]*)?|[.,][0-9]+)(?:[eE][+-]?[0-9]+)?")
-
-
-def parse_number(text: str) -> float | None:
-    """The number `text` holds, or None if it is not one (or not text).
-
-    The one rule, the live bench's and the experiments': an optional sign, ASCII digits with at most
-    one decimal separator ("." or ","; the comma is never a thousands separator, so "1,000" is 1.0),
-    an optional exponent, surrounding spaces allowed; nothing else ("1_0", "1 000", "1,0,0", other
-    scripts' digits, "inf", "nan" and anything that does not fit in a float are refused).
-    """
-    if not isinstance(text, str):
-        return None
-    cleaned = text.strip()
-    if not _TYPED.fullmatch(cleaned):
-        return None
-    try:
-        value = float(cleaned.replace(",", "."))
-    except ValueError:
-        return None
-    if not math.isfinite(value):
-        return None
-    return value + 0.0  # -0 becomes 0
 
 
 # --- a short number in a legend ----------------------------------------------------------------------

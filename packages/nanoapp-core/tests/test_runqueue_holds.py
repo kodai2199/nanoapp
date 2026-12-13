@@ -12,6 +12,7 @@ from nanoapp_core.runqueue import QueueView
 from nanoapp_core.runstate import RunState
 
 from core_support.queue_rig import sweep
+from nanoapp_sdk.problem import Problem
 
 
 def kinds(queue):
@@ -170,7 +171,7 @@ def test_the_queue_holds_as_point_when_it_reaches_a_hold_and_keeps_it_first(fake
     assert fake.started == [a.request]
     fake.end()
     view = queue.view()
-    assert view.held == ("point", ()) and not view.on
+    assert view.held == Problem("held-point") and not view.on
     assert (view.position, view.total) == (None, None)
     assert [e.id for e in view.entries] == [hold.id, b.id] and view.waiting == 1
     assert fake.started == [a.request]
@@ -219,7 +220,7 @@ def test_proceed_after_a_failure_with_a_hold_at_the_top_removes_it_too(fake, mad
     queue.add(sweep(vds="0.3"))
     queue.run()
     fake.end(RunState.FAILED, "broke")
-    assert queue.view().held == ("failed", ("broke",))
+    assert queue.view().held == Problem("held-failed", {"error": "broke"})
     queue.add_hold(b.id)
     assert kinds(queue) == ["hold", "run", "run"]
     queue.proceed()
@@ -260,7 +261,7 @@ def test_hold_after_puts_a_hold_at_the_top_and_off_removes_it(fake, made):
     queue.hold_after(True)
     fake.end()
     view = queue.view()
-    assert view.held == ("point", ()) and not view.hold_after
+    assert view.held == Problem("held-point") and not view.hold_after
 
 
 def test_hold_after_with_nothing_waiting_does_nothing(fake, made):
@@ -331,14 +332,14 @@ def test_a_held_point_releases_the_pc(fake, made):
     assert awake.taken.wait(10)  # taken on the hold's own lane
     assert len(awake.holds) == 1 and awake.holds[0].released == 0
     fake.end()
-    assert queue.view().held == ("point", ())
+    assert queue.view().held == Problem("held-point")
     assert awake.holds[0].done.wait(10) and awake.holds[0].released == 1  # on its lane
 
 
 def test_the_code_asked_no_longer_exists():
     assert '"asked"' not in Path(runqueue.__file__).read_text()
     assert "asked" not in QueueView.__doc__.replace("stop_asked", "")
-    assert '"point"' in QueueView.__doc__
+    assert "`held-point`" in QueueView.__doc__
 
 
 def test_run_while_on_with_a_hold_at_the_top_changes_nothing(fake, made):

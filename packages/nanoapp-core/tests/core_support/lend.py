@@ -4,9 +4,9 @@ import time
 
 import pytest
 
-from nanoapp_core.errors import BenchRefused
 from core_support import live as support
 from core_support.live import FULL, WAIT, instrument, project
+from nanoapp_core.errors import Refused
 
 BOTH = ["gate", "drain"]
 
@@ -31,16 +31,16 @@ def connected(rig, *names):
 
 def refusal(call, *args, **kwargs):
     """The code `call` is refused with."""
-    with pytest.raises(BenchRefused) as caught:
+    with pytest.raises(Refused) as caught:
         call(*args, **kwargs)
-    return caught.value.code
+    return caught.value.problem.code
 
 
 def refused(call, *args):
-    """The code and the detail `call` is refused with."""
-    with pytest.raises(BenchRefused) as caught:
+    """The problem `call` is refused with."""
+    with pytest.raises(Refused) as caught:
         call(*args)
-    return caught.value.code, caught.value.detail
+    return caught.value.problem
 
 
 def bench_rig(make_rig, tmp_path, *, names=("m",), roles=None, used=None, **kwargs):

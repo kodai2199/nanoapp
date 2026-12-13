@@ -8,6 +8,7 @@ from collections.abc import Callable
 from types import SimpleNamespace
 from typing import Any
 
+from nanoapp_sdk.spec import ParamSpec
 import pytest
 
 from tests.runs_support import runs_module
@@ -25,12 +26,7 @@ REGIME = {
     "auto": {"en": "Auto", "it": "Automatico"},
     "linear": {"en": "Linear", "it": "Lineare"},
 }
-SPEC = {
-    "name": "regime",
-    "type": "str",
-    "choices": ["auto", "linear"],
-    "choice_labels": REGIME,
-}
+SPEC = ParamSpec("regime", "str", choices=("auto", "linear"), choice_labels=REGIME)
 
 
 def with_regime(value: str) -> list[dict[str, Any]]:

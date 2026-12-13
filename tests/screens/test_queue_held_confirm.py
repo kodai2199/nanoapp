@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from nanoapp_sdk.problem import Problem
 
 from tests.harness.experiments import Make
 from tests.screens.test_experiment_page_queue import (
@@ -24,8 +25,11 @@ pytest_plugins = (
 )
 
 
-def held_for(code: str, detail: tuple) -> tuple:
-    return ("refused", ((), {"": (code, detail)}))
+def held_for(code: str, facts: dict) -> Problem:
+    problem = Problem(code, facts)
+    return Problem(
+        "held-refused", {"blockers": [], "problems": {"": problem.to_json()}}
+    )
 
 
 def lines_of(page: Any) -> list[str]:
@@ -34,30 +38,30 @@ def lines_of(page: Any) -> list[str]:
 
 
 @pytest.mark.parametrize(
-    ("code", "detail", "words"),
+    ("code", "facts", "words"),
     [
         (
             "confirm-failed",
-            ("it broke",),
+            {"detail": "it broke"},
             "Cannot start: The summary could not be made: it broke",
         ),
         (
             "confirm-error",
-            ("ValueError", "bad value"),
+            {"kind": "ValueError", "text": "bad value"},
             "Cannot start: The summary stopped with an error: bad value",
         ),
         (
             "confirm-problem",
-            ("too hot",),
+            {"lines": ["too hot"]},
             "Cannot start: The summary was refused: too hot",
         ),
     ],
 )
 def test_a_hold_for_its_summary_is_worded_from_its_code_not_the_sentence(
-    experiments_screen: Make, code: str, detail: tuple, words: str
+    experiments_screen: Make, code: str, facts: dict, words: str
 ) -> None:
     page = form_page(experiments_screen, "queue")
-    core_says(page, held=held_for(code, detail))
+    core_says(page, held=held_for(code, facts))
     assert text_of(page, "queueHeldText") == words
     assert lines_of(page) == []
 
@@ -68,7 +72,7 @@ def test_a_summary_that_changed_says_so_and_lists_what_differs(
     page = form_page(experiments_screen, "queue")
     old = ("Drain 0.2 V", "81 points", "Outputs on")
     new = ("Drain 0.2 V", "161 points", "Outputs on", "A new line")
-    core_says(page, held=held_for("confirm-changed", (old, new)))
+    core_says(page, held=held_for("confirm-changed", {"shown": old, "now": new}))
     assert (
         text_of(page, "queueHeldText")
         == "What it would run changed since it was queued"
@@ -83,7 +87,7 @@ def test_the_lines_that_differ_are_six_at_most_then_how_many_more(
     page = form_page(experiments_screen, "queue")
     old = tuple(f"old {i}" for i in range(5))
     new = tuple(f"new {i}" for i in range(5))
-    core_says(page, held=held_for("confirm-changed", (old, new)))
+    core_says(page, held=held_for("confirm-changed", {"shown": old, "now": new}))
     shown = lines_of(page)
     assert shown[:6] == [
         "Was: old 0",
@@ -98,7 +102,12 @@ def test_the_lines_that_differ_are_six_at_most_then_how_many_more(
 
 def test_the_raw_lists_are_never_shown(experiments_screen: Make) -> None:
     page = form_page(experiments_screen, "queue")
-    core_says(page, held=held_for("confirm-changed", (("only old",), ("only new",))))
+    core_says(
+        page,
+        held=held_for(
+            "confirm-changed", {"shown": ("only old",), "now": ("only new",)}
+        ),
+    )
     shown = text_of(page, "queueHeldText") + " ".join(lines_of(page))
     assert "[" not in shown and "('" not in shown and "{" not in shown
 
@@ -106,13 +115,15 @@ def test_the_raw_lists_are_never_shown(experiments_screen: Make) -> None:
 def test_a_hold_for_its_summary_with_a_blocker_still_says_the_blocker(
     experiments_screen: Make,
 ) -> None:
-    from tools.fakes import run as run_fake
-
     page = form_page(experiments_screen, "queue")
-    blocker = run_fake.Blocker("no-limits", ("gate",))
+    blocker = Problem("no-limits", {"role": "gate"})
+    changed = Problem("confirm-changed", {"shown": ["a"], "now": ["b"]})
     core_says(
         page,
-        held=("refused", ((blocker,), {"": ("confirm-changed", (("a",), ("b",)))})),
+        held=Problem(
+            "held-refused",
+            {"blockers": [blocker.to_json()], "problems": {"": changed.to_json()}},
+        ),
     )
     assert text_of(page, "queueHeldText") == "Cannot start: gate has no limits"
 
@@ -124,7 +135,9 @@ def test_a_summary_that_changed_is_told_in_full_outside_the_window(
 
     page = form_page(experiments_screen, "queue")
     sent = listen(page)
-    core_says(page, held=held_for("confirm-changed", (("a", "b"), ("a", "c"))))
+    core_says(
+        page, held=held_for("confirm-changed", {"shown": ("a", "b"), "now": ("a", "c")})
+    )
     settle(page)
     assert sent == [
         (
@@ -141,7 +154,7 @@ def test_the_changed_summary_is_worded_in_italian_with_lines_translated_by_the_b
     page.screen.shown.bridges.language.setLanguage("it")
     old = ({"en": "81 points", "it": "81 punti"},)
     new = ({"en": "161 points", "it": "161 punti"},)
-    core_says(page, held=held_for("confirm-changed", (old, new)))
+    core_says(page, held=held_for("confirm-changed", {"shown": old, "now": new}))
     assert (
         text_of(page, "queueHeldText")
         == "Quello che verrebbe eseguito è cambiato da quando è in coda"

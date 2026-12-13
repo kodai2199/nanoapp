@@ -21,12 +21,13 @@ FocusScope {
     readonly property var parameters: pageInfo.parameters
     readonly property string ref: pageInfo.ref
     readonly property bool going: pageInfo.going
-    // What was refused last, as `{queue, action, code, detail}`; null when nothing is. Kept as facts, not as
-    // words, so the message is said again in the app's language when it is switched.
+    // What was refused last: `{queue: false, action, problem}` (the problem as the bridge says it, with its
+    // words in every language) or, from the queue, `{queue: true, action, problem}`; null when nothing is.
+    // Kept apart from the message, so the message is said again in the app's language when it is switched.
     property var refused: null
     readonly property string message: root.refused === null ? "" : root.refused.queue
-        ? ExperimentWords.queueRefusal(root.refused.action, root.refused.code, root.refused.detail, root.parameters)
-        : ExperimentWords.pageRefusal(root.refused.action, root.refused.code, root.refused.detail, root.parameters)
+        ? ExperimentWords.queueRefusal(root.refused.action, root.refused.problem)
+        : ExperimentWords.pageRefusal(root.refused.action, root.refused.problem)
     // The red message says what the line under Start already says (the same cause, as the line has it): once is enough.
     // The line stays: it has the way out ("Go to the bench"), and it goes when the cause does.
     readonly property bool saysItTwice: root.refused !== null && !root.refused.queue && pageInfo.noteShown
@@ -223,7 +224,7 @@ FocusScope {
         } else if (action === "prepare") {
             Experiments.prepare(root.experiment.ref)
         } else if (action === "run") {
-            const name = pageInfo.blocker.detail[0]
+            const name = pageInfo.blocker.facts.experiment
             Experiments.open(Experiments.offers.find(item => item.name === name)?.ref ?? (Run.runRef !== "" ? Run.runRef : root.experiment.ref))
         }
     }
@@ -276,9 +277,9 @@ FocusScope {
 
     Connections {
         target: Run
-        function onRefused(action, code, detail) {
-            if (ExperimentWords.pageRefusal(action, code, detail, root.parameters) !== "")
-                root.refused = { queue: false, action: action, code: code, detail: detail }
+        function onRefusedProblem(action, problem) {
+            if (ExperimentWords.pageRefusal(action, problem) !== "")
+                root.refused = { queue: false, action: action, problem: problem }
         }
         // a refusal is about the form it was said of: an edit takes it back
         function onValuesChanged() { root.refused = null }
@@ -297,9 +298,8 @@ FocusScope {
             if (action === "edit")
                 Qt.callLater(root.focusMain)
         }
-        function onRefused(action, code, detail) {
-            // the detail is JSON text, but under `internal`, where it is the sentence
-            root.refused = { queue: true, action: action, code: code, detail: code === "internal" ? detail : JSON.parse(detail) }
+        function onRefusedProblem(action, problem) {
+            root.refused = { queue: true, action: action, problem: problem }
         }
     }
 

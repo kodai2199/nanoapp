@@ -9,7 +9,6 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from nanoapp_core.plugins import Coded
 from PySide6.QtCore import Qt
 
 from tests.harness.bench import Make, ready
@@ -23,24 +22,19 @@ from tests.screens.test_bench_card_reason import (
 )
 from tests.screens.test_bench_screen_instruments import menu_texts, open_menu
 from tests.bridges.test_bridges_plugin_problem_texts import language
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.harness.bench", "tests.screens.test_bench_card_reason")
 
 
-def lost(why: Coded, state: str = "not reachable") -> dict:
+def lost(why: Problem, state: str = "not reachable") -> dict:
     return {"state": state, "reason": why, "in_use": False}
 
 
 KINDS = [
     Kind(
         "driver-said",
-        lost(
-            Coded(
-                "nothing answers at SIM::0",
-                "driver-said",
-                detail="nothing answers at SIM::0",
-            )
-        ),
+        lost(Problem("driver-said", {"detail": "nothing answers at SIM::0"})),
         (
             "Not reachable: The plugin says: “nothing answers at SIM::0”",
             "Non raggiungibile: Il plugin riporta: “nothing answers at SIM::0”",
@@ -50,10 +44,10 @@ KINDS = [
     ),
     Kind(
         "connect-timeout",
-        lost(Coded("no answer within 5 s", "connect-timeout", seconds=5)),
+        lost(Problem("connect-timeout", {"seconds": 5})),
         (
-            "Not reachable: Nothing answered within 5 s.",
-            "Non raggiungibile: Nessuna risposta entro 5 s.",
+            "Not reachable: The instrument did not answer within 5 s.",
+            "Non raggiungibile: Lo strumento non ha risposto entro 5 s.",
         ),
         (
             "Not reachable: No answer in time",
@@ -63,7 +57,7 @@ KINDS = [
     Kind(
         "process-ended",
         lost(
-            Coded("ended", "process-ended", exit_code=1, last="boom"),
+            Problem("process-ended", {"exit_code": 1, "last": "boom"}),
             "not responding",
         ),
         (
@@ -76,33 +70,32 @@ KINDS = [
     Kind(
         "died-with-a-traceback",
         lost(
-            Coded(
-                "ended",
+            Problem(
                 "died-waiting",
-                method="call",
-                exit_code=3,
-                tail=[
-                    "Traceback (most recent call last):",
-                    '  File "x.py", line 3',
-                    "RuntimeError: boom",
-                ],
+                {
+                    "name": "sim",
+                    "method": "call",
+                    "exit_code": 3,
+                    "tail": [
+                        "Traceback (most recent call last):",
+                        '  File "x.py", line 3',
+                        "RuntimeError: boom",
+                    ],
+                },
             )
         ),
         (
-            'Not reachable: The plugin’s process ended while it was asked “call” (exit code 3). The process says: “Traceback (most recent call last): / File "x.py", line 3 / RuntimeError: boom”',
-            'Non raggiungibile: Il processo del plugin è terminato mentre gli si chiedeva “call” (codice di uscita 3). Il processo riporta: “Traceback (most recent call last): / File "x.py", line 3 / RuntimeError: boom”',
+            'Not reachable: The plugin’s process (sim) ended while it was asked “call” (exit code 3). The process says: “Traceback (most recent call last): / File "x.py", line 3 / RuntimeError: boom”',
+            'Non raggiungibile: Il processo del plugin (sim) è terminato mentre gli si chiedeva “call” (codice di uscita 3). Il processo riporta: “Traceback (most recent call last): / File "x.py", line 3 / RuntimeError: boom”',
         ),
         ("Not reachable: Process ended", "Non raggiungibile: Processo terminato"),
     ),
     Kind(
         "manifest-differs",
         lost(
-            Coded(
-                "differs",
+            Problem(
                 "manifest-differs",
-                name="sim",
-                fields=["roles"],
-                folder="/p/sim",
+                {"name": "sim", "fields": ["roles"], "folder": "/p/sim"},
             )
         ),
         (
@@ -179,7 +172,7 @@ def test_a_long_tooltip_does_not_hold_back_the_next_card_s(
     trace = "\n".join(f'  File "/a/b/c{i}.py", line {i}, in main' for i in range(12))
     crash = Kind(
         "crash",
-        lost(Coded("ended", "process-ended", exit_code=1, last=trace)),
+        lost(Problem("process-ended", {"exit_code": 1, "last": trace})),
         ("", ""),
         None,
     )
@@ -205,16 +198,17 @@ def _core_codes() -> list[str]:
     found = {
         "call-timeout",
         "call-quiet",
-    }  # worded in `worker.request`, not by `Coded(...)`
+    }  # worded in `worker.request`, not by a `Problem(...)`
     for name in ("worker.py", "instruments.py"):
         for node in ast.walk(ast.parse((core / name).read_text(encoding="utf-8"))):
             if (
                 isinstance(node, ast.Call)
-                and getattr(node.func, "id", getattr(node.func, "attr", "")) == "Coded"
-                and len(node.args) > 1
-                and isinstance(node.args[1], ast.Constant)
+                and getattr(node.func, "id", getattr(node.func, "attr", ""))
+                == "Problem"
+                and node.args
+                and isinstance(node.args[0], ast.Constant)
             ):
-                found.add(node.args[1].value)
+                found.add(node.args[0].value)
     return sorted(found)
 
 
@@ -225,7 +219,7 @@ def test_every_reason_has_a_whole_text_in_the_tooltip_and_the_menu(
     codes = _core_codes()
     assert len(codes) >= 18
     kinds = [
-        Kind(f"c{i}", lost(Coded(f"english {code}", code)), ("", ""), None)
+        Kind(f"c{i}", lost(Problem(code)), ("", ""), None)
         for i, code in enumerate(codes)
     ]
     screen = ready(bench_screen, bench_of(kinds))

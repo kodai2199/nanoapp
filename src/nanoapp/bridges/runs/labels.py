@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from nanoapp_core.plugins import ParamSpec
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.runs.wording import (
     _analysis_labels,
@@ -21,7 +22,7 @@ class Labels:
         self._context = context
         self._changed: Callable[[], None] | None = None
         self._experiments: Any = None  # declared labels, once wired
-        self._offered_specs: list[tuple[Any, list[Mapping[str, Any]]]] = []
+        self._offered_specs: list[tuple[Any, list[ParamSpec]]] = []
 
     @property
     def language(self) -> str:
@@ -44,7 +45,7 @@ class Labels:
         self._experiments = self._changed = None
         self._offered_specs = []
 
-    def offered_specs(self, specs: list[tuple[Any, list[Mapping[str, Any]]]]) -> None:
+    def offered_specs(self, specs: list[tuple[Any, list[ParamSpec]]]) -> None:
         """The analyses a list read found offered."""
         self._offered_specs = specs
 

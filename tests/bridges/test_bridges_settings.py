@@ -97,8 +97,8 @@ def test_a_relative_path_is_invalid(bridges: Set, tmp_path: Path) -> None:
     failures = collect(bridges.settings)
     assert not bridges.settings.setDataFolder("relative/data")
     assert not bridges.settings.setDataFolder("")
-    assert [code for code, _ in failures] == ["invalid", "invalid"]
-    assert failures[0][1] == "relative/data"
+    assert [code for code, _ in failures] == ["invalid-value", "invalid-value"]
+    assert failures[0][1] == {"value": "relative/data"}
     assert bridges.settings.isDefault
     assert not (bridges.context.folders.settings / "settings.json").exists()
 
@@ -115,7 +115,7 @@ def test_a_path_that_is_a_file_is_refused_with_the_reason(
     assert not bridges.settings.setDataFolder(str(afile))
     assert not bridges.settings.setDataFolder(str(afile / "inside"))
     assert [code for code, _ in failures] == ["not-writable", "not-writable"]
-    assert all(detail for _, detail in failures)
+    assert all(facts["reason"] for _, facts in failures)
     assert afile.read_text(encoding="utf-8") == "x"
     assert (bridges.context.data_folder.path, bridges.shell.dataFolder) == before
     assert bridges.shell.user == "a"
@@ -138,7 +138,7 @@ def test_a_read_only_folder_is_refused_with_the_reason(
         failures = collect(bridges.settings)
         assert not bridges.settings.setDataFolder(str(target))
         assert [code for code, _ in failures] == ["not-writable"]
-        assert failures[0][1]
+        assert failures[0][1]["reason"]
         assert bridges.shell.user == "a"
         assert bridges.context.settings.data_folder is None
         assert list(target.iterdir()) == []
@@ -213,7 +213,7 @@ def test_a_windows_url_becomes_a_local_path(bridges: Set, url: str, path: str) -
 def test_a_url_that_is_not_a_local_file_is_invalid(bridges: Set, url: str) -> None:
     failures = collect(bridges.settings)
     assert bridges.settings.pathFromUrl(url) == ""
-    assert failures == [("invalid", url)]
+    assert failures == [("invalid-value", {"value": url})]
 
 
 def test_open_data_folder_goes_through_the_module_function(
@@ -234,14 +234,16 @@ def test_open_data_folder_reports_a_desktop_that_refuses(
     monkeypatch.setattr(settings_module, "open_folder", lambda path: False)
     failures = collect(bridges.settings)
     bridges.settings.openDataFolder()
-    assert failures == [("os-error", str(bridges.context.data_folder.path))]
+    assert failures == [
+        ("cannot-open", {"path": str(bridges.context.data_folder.path)})
+    ]
 
 
 @pytest.mark.parametrize("path", ["/tmp/a\0b", "\0", "/" + "x" * 5000])
 def test_a_hostile_path_is_refused_not_raised(bridges: Set, path: str) -> None:
     failures = collect(bridges.settings)
     assert not bridges.settings.setDataFolder(path)
-    assert len(failures) == 1 and failures[0][0] in ("invalid", "not-writable")
+    assert len(failures) == 1 and failures[0][0] in ("invalid-value", "not-writable")
     assert bridges.settings.isDefault
 
 

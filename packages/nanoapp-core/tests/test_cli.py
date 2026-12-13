@@ -135,7 +135,7 @@ def test_plugins_notes_a_suggested_analysis_whose_plugin_is_not_installed(
     assert "experiment: Transfer curve" in lines[0]
     assert "problem:" not in out
     notes = [line for line in lines if line.startswith("note:")]
-    assert len(notes) == 1 and "'fet-analyses'" in notes[0]  # one per missing plugin
+    assert len(notes) == 1 and "“fet-analyses”" in notes[0]  # one per missing plugin
     assert "not installed" in notes[0]
     assert "threshold_voltage" in notes[0]
 
@@ -196,7 +196,7 @@ def test_bench_shows_an_instrument_that_never_answers_and_the_other_connected(
     assert list(by_name) == ["m", "h"]  # the order of the bench
     assert " connected " in by_name["m"] + " "
     assert "not reachable" in by_name["h"]
-    assert "no answer within 0.5 s" in by_name["h"]
+    assert "did not answer within 0.5 s" in by_name["h"]
 
 
 def test_bench_without_instruments_says_so(env, tmp_path):
@@ -540,7 +540,7 @@ def test_the_third_ctrl_c_gives_up_and_the_drivers_zero_their_own_outputs(
 FAILED_START = """
 import os, sys
 from nanoapp_core import cli, environments, errors, runner
-from nanoapp_sdk.transport.protocol import RemoteError
+from nanoapp_sdk.wire import RemoteError
 
 def ensure(name, *args, **kwargs):
     raise errors.Refused("the environment could not be built")
@@ -949,7 +949,7 @@ def test_run_with_data_and_no_files_says_the_bench_lacks_the_role(env, tmp_path)
         *save_args(tmp_path),
     )
     assert code == 1
-    assert err.startswith("error: ") and "bench" in err
+    assert err.startswith("error: ") and "gate needs a channel" in err
     assert len(err.splitlines()) == 1
 
 

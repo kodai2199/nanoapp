@@ -13,7 +13,8 @@ from PySide6.QtCore import Property, QObject, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 
 from nanoapp_core.settings import write_settings
-from nanoapp.bridges.base import Bridge, action, reason, refusal, refuse
+from nanoapp_core.problems import Problem
+from nanoapp.bridges.base import Bridge, action, problem_of, reason, refuse, said
 from nanoapp.bridges.context import AppContext, no_writer
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import Users
@@ -96,8 +97,8 @@ class Settings(Bridge):
         self._exports_shown = self._exports()
         self.changed.connect(self._follow)
         context.write_setting = self.write
-        # Where a refusal the Bench can show goes: (action, code, detail); the Bench sets it.
-        self.report: Callable[[str, str, str], None] | None = None
+        # Where a refusal the Bench can show goes: (action, problem); the Bench sets it.
+        self.report: Callable[[str, Problem], None] | None = None
 
     def release(self) -> None:
         """Cut the context's hold on this bridge (the app closing)."""
@@ -230,9 +231,13 @@ class Settings(Bridge):
             self.write("app", "simulated", value)
         except OSError as error:
             if self.report is not None:
-                self.report("setShowSimulated", "os-error", reason(error))
+                self.report(
+                    "setShowSimulated", Problem("os-error", {"reason": reason(error)})
+                )
             else:
-                self.refused.emit("setShowSimulated", *refusal(error))
+                self.refusedProblem.emit(
+                    "setShowSimulated", said(problem_of(error, (), "setShowSimulated"))
+                )
 
     @action("refreshProblem")
     def refreshProblem(self) -> None:
@@ -248,7 +253,7 @@ class Settings(Bridge):
         try:
             _prove_writable(folder)
         except OSError as error:
-            refuse("not-writable", reason(error))
+            refuse("not-writable", reason=reason(error))
         if not same and self._shell.gated(lambda: self._switch(folder, chosen)):
             return True  # the open bench closes first
         self.write("app", "data_folder", chosen)
@@ -267,7 +272,7 @@ class Settings(Bridge):
         """Keep the data in ``path`` (absolute; made if missing; it must be writable)."""
         folder = Path(path)
         if not path or not folder.is_absolute():
-            refuse("invalid", path)
+            refuse("invalid-value", value=path)
         return self._switch(folder, folder)
 
     @action("resetDataFolder", result=bool, nothing=False)
@@ -285,7 +290,7 @@ class Settings(Bridge):
                 len("//localhost") :
             ]  # Qt keeps the host as if it were a server
         if not local:
-            refuse("invalid", url)
+            refuse("invalid-value", value=url)
         return str(Path(local))
 
     @action("openDataFolder")
@@ -294,4 +299,4 @@ class Settings(Bridge):
         folder = self._context.data_folder.path
         folder.mkdir(parents=True, exist_ok=True)
         if not open_folder(folder):
-            refuse("os-error", str(folder))
+            refuse("cannot-open", path=str(folder))

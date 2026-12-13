@@ -132,7 +132,7 @@ def _label_key(kind: str, name: str) -> str:
 
 def _entry_specs(
     folders: Sequence[Path],
-) -> list[tuple[str, Any, list[Mapping[str, Any]]]]:
+) -> list[tuple[str, Any, list[core_plugins.ParamSpec]]]:
     """The experiments and analyses plugins offer, each (kind, name as declared, declared
     parameters): what words the parameters of a run or an analysis result."""
     return [
@@ -144,14 +144,14 @@ def _entry_specs(
 
 
 def _analysis_labels(
-    specs: Collection[tuple[str, Any, Sequence[Mapping[str, Any]]]], language: str
+    specs: Collection[tuple[str, Any, Sequence[core_plugins.ParamSpec]]], language: str
 ) -> dict[str, dict[str, str]]:
     """`_declared_labels` for the analyses of `specs` (`_entry_specs`), in `language`."""
     return {
         _label_key("analysis", in_language(name, language)): {
-            str(item["name"]): in_language(item.get("label"), language)
+            item.name: in_language(item.label, language)
             for item in parameters
-            if item.get("name") and item.get("label")
+            if item.label
         }
         for kind, name, parameters in specs
         if kind == "analysis"
@@ -164,14 +164,14 @@ Choices = Mapping[str, Mapping[str, Mapping[str, object]]]
 
 
 def _choice_words(
-    specs: Collection[tuple[str, Any, Sequence[Mapping[str, Any]]]], language: str
+    specs: Collection[tuple[str, Any, Sequence[core_plugins.ParamSpec]]], language: str
 ) -> dict[str, dict[str, Mapping[str, object]]]:
     """The declared labels of the values of choice parameters, of each entry of `specs`."""
     return {
         _label_key(kind, in_language(name, language)): {
-            str(item["name"]): item["choice_labels"]
+            item.name: item.choice_labels
             for item in parameters
-            if item.get("name") and isinstance(item.get("choice_labels"), Mapping)
+            if isinstance(item.choice_labels, Mapping)
         }
         for kind, name, parameters in specs
     }

@@ -1,4 +1,4 @@
-"""What a job writes (an export, notes, the trash) and the code an error maps to."""
+"""What a job writes (an export, notes, the trash) and the problem an error says."""
 
 from __future__ import annotations
 
@@ -13,9 +13,11 @@ from nanoapp_core.datafolder import (
 from nanoapp_core.record import (
     RecordFormatError,
 )
+from nanoapp_core.problems import Problem
 from nanoapp_core.table import open_run
 
 from nanoapp.bridges import trash as system_trash
+from nanoapp.bridges.base import one_line
 
 
 def _write_export(folder: Path, kind: str) -> list[str]:
@@ -59,9 +61,10 @@ def _write_code(error: BaseException) -> str:
     return "invalid" if isinstance(error, ValueError) else "internal"
 
 
-def _code_of(error: BaseException) -> str:
+def _read_problem(error: BaseException) -> Problem:
+    """What a run that could not be read says in the catalog."""
     if isinstance(error, RecordFormatError):
-        return "other-format"
+        return Problem("record-format", {"found": error.found})
     if isinstance(error, FileNotFoundError):
-        return "not-found"
-    return "unreadable"
+        return Problem("not-found", {"what": "thing"})
+    return Problem("unreadable", {"reason": one_line(error)})

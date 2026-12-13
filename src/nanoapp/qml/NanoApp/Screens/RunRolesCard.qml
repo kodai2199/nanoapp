@@ -135,7 +135,7 @@ AppCard {
                 id: listProblemLabel
                 objectName: "listProblem"
                 visible: block.problem !== undefined && block.problem.code !== "not-on-bench"
-                text: block.problem !== undefined ? ExperimentWords.roleProblem(block.problem, block.role) : ""
+                text: block.problem !== undefined ? Messages.said(block.problem) : ""
                 role: "small"
                 color: Theme.danger
                 wrap: true

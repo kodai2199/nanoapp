@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 from PySide6.QtCore import QMetaObject, Qt, QUrl
+from nanoapp_sdk.problem import Problem
 
 from tools.fakes import run as run_fake
 from tests.bridges_support import until
@@ -487,29 +488,38 @@ def test_read_again_by_keys(experiments_screen: Make, tmp_path: Path) -> None:
     until(lambda: page.run.files["table"]["changed"] is False, what="read again")
 
 
+# by the name each case goes under: the code, its facts and the sentence under the field
 FILE_PROBLEMS = {
-    "missing-file": ((), "choose a file"),
-    "bad-name": (("CON",), "the file name cannot be used"),
-    "wrong-suffix": ((".csv", ".txt"), "must be a .csv or .txt file"),
-    "bad-suffix": ((".csv",), "must be a .csv file"),
-    "too-large": ((64,), "larger than 64 kB"),
-    "too-big": ((1,), "larger than 1 kB"),
-    "unreadable": (("No such file",), "cannot be read: No such file"),
-    "not-local": (("http://x/y.csv",), "not a file on this computer"),
-    "changed": ((), "changed on disk: read it again"),
+    "missing-file": ("missing-file", {}, "choose a file"),
+    "bad-file-name": ("bad-file-name", {"name": "CON"}, "the file name cannot be used"),
+    "wrong-suffix": (
+        "wrong-suffix",
+        {"suffixes": [".csv", ".txt"]},
+        "must be a .csv or .txt file",
+    ),
+    "one-suffix": ("wrong-suffix", {"suffixes": [".csv"]}, "must be a .csv file"),
+    "too-large": ("too-large", {"max_kb": 64}, "larger than 64 kB"),
+    "too-large-1": ("too-large", {"max_kb": 1}, "larger than 1 kB"),
+    "file-unreadable": (
+        "file-unreadable",
+        {"reason": "No such file"},
+        "cannot be read: No such file",
+    ),
+    "not-local": ("not-local", {}, "not a file on this computer"),
+    "changed": ("changed", {}, "changed on disk: read it again"),
 }
 
 
-@pytest.mark.parametrize("code", sorted(FILE_PROBLEMS))
+@pytest.mark.parametrize("case", sorted(FILE_PROBLEMS))
 def test_every_file_problem_has_its_sentence_under_the_field(
-    experiments_screen: Make, monkeypatch: pytest.MonkeyPatch, code: str
+    experiments_screen: Make, monkeypatch: pytest.MonkeyPatch, case: str
 ) -> None:
-    detail, sentence = FILE_PROBLEMS[code]
+    code, facts, sentence = FILE_PROBLEMS[case]
     original = run_fake.StillControl.check
 
     def check(self: Any, request: Any) -> Any:
         values, problems, blockers = original(self, request)
-        return values, {**problems, "table": (code, detail)}, blockers
+        return values, {**problems, "table": Problem(code, facts)}, blockers
 
     monkeypatch.setattr(run_fake.StillControl, "check", check)
     screen, page = file_page(experiments_screen)
@@ -524,8 +534,8 @@ def test_every_file_problem_has_its_sentence_under_the_field(
 @pytest.mark.parametrize(
     ("name", "code", "sentence"),
     [
-        ("notes.txt", "bad-suffix", "must be a .csv file"),
-        ("gone.csv", "unreadable", "cannot be read:"),
+        ("notes.txt", "wrong-suffix", "must be a .csv file"),
+        ("gone.csv", "file-unreadable", "cannot be read:"),
     ],
 )
 def test_a_refused_pick_shows_its_reason_and_the_field_asks_again(
@@ -535,7 +545,7 @@ def test_a_refused_pick_shows_its_reason_and_the_field_asks_again(
     page.run.chooseFile("table", str(csv(tmp_path)))
     until(lambda: "table" in page.run.files, what="the file")
     bad = tmp_path / name
-    if code == "bad-suffix":
+    if code == "wrong-suffix":
         bad.write_text("x")
     page.run.chooseFile("table", str(bad))
     until(

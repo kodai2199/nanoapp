@@ -84,9 +84,9 @@ ColumnLayout {
 
     AppMessage {
         objectName: "doctorMessage"
-        visible: root.notice === "" && (Doctor.message.code ?? "") !== ""
+        visible: root.notice === "" && Messages.has(Doctor.message)
         tone: "error"
-        text: SettingsWords.doctorMessage(Doctor.message)
+        text: Messages.said(Doctor.message)
         Layout.fillWidth: true
     }
 

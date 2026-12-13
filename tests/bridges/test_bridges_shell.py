@@ -65,7 +65,7 @@ def test_choosing_an_unknown_user_changes_nothing(bridges: Set) -> None:
     for folder in ("nobody", "", "../a", "a/b"):
         assert not bridges.shell.chooseUser(folder)
     assert [code for code, _ in failures] == ["not-found"] * 4
-    assert failures[0][1] == "nobody"
+    assert failures[0][1] == {"what": "folder", "name": "nobody"}
     assert bridges.shell.user == "a" and chosen == []
     assert bridges.context.settings.last_user == "a"
 
@@ -162,7 +162,7 @@ def test_an_unknown_scheme_is_invalid(bridges: Set, value: str) -> None:
     bridges.shell.chooseUser(folder)
     failures = collect(bridges.shell)
     assert not bridges.shell.setScheme(value)
-    assert failures == [("invalid", value)]
+    assert failures == [("invalid-value", {"value": value})]
     assert bridges.shell.scheme == "system"
     assert settings_of(bridges, folder).theme == "system"
 
@@ -316,7 +316,7 @@ def test_set_font_applies_at_once_and_is_saved(bridges: Set, keep_app_font) -> N
 def test_set_font_refuses_anything_else(bridges: Set, value: str) -> None:
     failures = collect(bridges.shell)
     assert not bridges.shell.setFont(value)
-    assert failures == [("invalid", value)]
+    assert failures == [("invalid-value", {"value": value})]
     assert bridges.shell.font == "inter"
     assert not (bridges.context.folders.settings / "settings.json").exists()
 

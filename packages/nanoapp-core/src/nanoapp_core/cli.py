@@ -12,13 +12,13 @@ from datetime import datetime
 from pathlib import Path
 
 from nanoapp_sdk.tooling.cli import (
-    _MIN_WIDTH,
-    _cell,
-    _CliError,
-    _convert,
-    _one_line,
-    _params,
-    _Parser,
+    MIN_WIDTH,
+    cell_text,
+    CliError,
+    convert_text,
+    one_line,
+    params_from,
+    Parser,
 )
 
 from nanoapp_core import analyses
@@ -38,6 +38,7 @@ from nanoapp_core.export import after_run, export, export_run_list
 from nanoapp_core.instruments import State
 from nanoapp_core.names import folder_name, plain_text, system_folders
 from nanoapp_core.plugins import PluginNotFound, find, resolve
+from nanoapp_core.problems import reason_text, sentence
 from nanoapp_core.record import BenchSnapshot, Inputs, RecordFormatError, read_record
 from nanoapp_core.runcontrol import Guard
 from nanoapp_core.runner import Event, Pick, Runner, SaveTo, _channel_text, _offered
@@ -47,7 +48,7 @@ from nanoapp_core.settings import instruments_path
 from nanoapp_core.table import StoredRun, open_run
 
 
-class _Usage(_CliError):
+class _Usage(CliError):
     """The command line asks for something it did not give: exit 2."""
 
 
@@ -135,16 +136,16 @@ def main(argv=None) -> int:
         )
     except SystemExit as stop:  # --help
         return stop.code if isinstance(stop.code, int) else 0
-    except (_CliError, BenchError, Refused) as error:
-        print(f"error: {_one_line(error)}", file=sys.stderr)
+    except (CliError, BenchError, Refused) as error:
+        print(f"error: {one_line(error)}", file=sys.stderr)
         return _EXIT_USAGE if isinstance(error, _Usage) else 1
     except KeyboardInterrupt:
         return _EXIT_STOPPED
 
 
-def _parser() -> _Parser:
-    parser = _Parser(prog=PROGRAM, description="Work with NanoApp plugins and benches.")
-    common = _Parser(add_help=False)
+def _parser() -> Parser:
+    parser = Parser(prog=PROGRAM, description="Work with NanoApp plugins and benches.")
+    common = Parser(add_help=False)
     common.add_argument(
         "--plugins",
         action="append",
@@ -311,7 +312,7 @@ def _plugins(folders) -> int:
             f"{plugin.name.ljust(width)}  {(plugin.version or '-').ljust(versions)}  "
         )
         if plugin.problem is not None:
-            lines = [f"problem: {_one_line(plugin.problem)}"]
+            lines = [f"problem: {one_line(sentence(plugin.problem))}"]
         else:
             lines = _entry_lines(plugin)
         # a plugin with several entries goes on: one entry per line, under the first
@@ -319,9 +320,9 @@ def _plugins(folders) -> int:
             prefix = head if number == 0 else " " * len(head)
             print((prefix + text).rstrip())
         for text in plugin.warnings:
-            print(f"warning: {_one_line(text)}", file=sys.stderr)
+            print(f"warning: {one_line(sentence(text))}", file=sys.stderr)
         for text in plugin.notes:
-            print(f"note: {_one_line(text)}")
+            print(f"note: {one_line(sentence(text))}")
     return 0
 
 
@@ -363,7 +364,7 @@ def _compose(datafolder, found, project, settings) -> Composed:
         try:
             path = datafolder.bench_path(found, project)
         except ValueError as error:
-            raise _CliError(str(error)) from None
+            raise CliError(str(error)) from None
         bench_project = load_project(path)
     return compose(instruments, bench_project)
 
@@ -372,7 +373,7 @@ def _bench_command(folders, path, data, user, project, settings) -> int:
     if path is not None:
         return _bench(folders, _load_bench(path), path)
     if data is None:
-        raise _CliError("give BENCH.toml, or --data with --user and --project")
+        raise CliError("give BENCH.toml, or --data with --user and --project")
     if not user or not project:
         raise _Usage("--data needs --user and --project, say which")
     datafolder = DataFolder(Path(data))
@@ -404,14 +405,14 @@ def _bench(folders, bench, label) -> int:
                 if status.state is State.CONNECTED:
                     rest = status.identity or ""
                 else:
-                    rest = status.reason or ""
+                    rest = reason_text(status.reason or "")
                 rows.append(
                     (
                         name,
                         instrument.driver,
                         instrument.address,
                         status.state.value,
-                        _one_line(rest),
+                        one_line(rest),
                     )
                 )
             widths = [max(len(row[i]) for row in rows) for i in range(4)]
@@ -447,7 +448,7 @@ class _Printer:
             f"{c['name']} ({c['unit']})" if c.get("unit") else c["name"]
             for c in columns
         ]
-        self.widths = [max(len(header), _MIN_WIDTH) for header in headers]
+        self.widths = [max(len(header), MIN_WIDTH) for header in headers]
         self.header = self._line(headers)
 
     def _line(self, cells) -> str:
@@ -468,13 +469,13 @@ class _Printer:
         elif event.kind == "points":
             self.show_header()
             for point in data["points"]:
-                cells = [_cell(point.get(name, "")) for name in self.names]
+                cells = [cell_text(point.get(name, "")) for name in self.names]
                 print(self._line(cells), flush=True)
                 self.rows += 1
         elif event.kind == "log":
             print(f"log: {data['source']}: {data['text']}", file=sys.stderr, flush=True)
         elif event.kind == "warning":
-            print(f"warning: {_one_line(data['text'])}", file=sys.stderr, flush=True)
+            print(f"warning: {one_line(data['text'])}", file=sys.stderr, flush=True)
         elif event.kind == "progress" and self.progress:
             print(f"[{data['done']}/{data['total']}]", file=sys.stderr, flush=True)
         elif event.kind == "run":
@@ -483,7 +484,7 @@ class _Printer:
 
 def _files(spec, assignments) -> tuple[dict, list]:
     """`(file parameters, the other assignments)`: `--set NAME=@PATH` reads a file."""
-    kinds = {p["name"]: p["type"] for p in spec.parameters}
+    kinds = {p.name: p.type for p in spec.parameters}
     files, rest = {}, []
     for item in assignments:
         name, equals, text = item.partition("=")
@@ -491,12 +492,12 @@ def _files(spec, assignments) -> tuple[dict, list]:
             rest.append(item)
             continue
         if not (equals and text.startswith("@") and len(text) > 1):
-            raise _CliError(f"parameter '{name}' is a file: use --set {name}=@PATH")
+            raise CliError(f"parameter '{name}' is a file: use --set {name}=@PATH")
         path = Path(text[1:])
         try:
             data = path.read_bytes()
         except OSError as error:
-            raise _CliError(f"cannot read {path}: {error.strerror or error}") from None
+            raise CliError(f"cannot read {path}: {error.strerror or error}") from None
         files[name] = {
             "name": path.name,
             "data": data,
@@ -511,7 +512,7 @@ _WHERE = re.compile(r"(\w+)(?:\[(\d+)\])?")
 def _place(text: str, what: str) -> tuple[str, int | None]:
     found = _WHERE.fullmatch(text)
     if found is None:
-        raise _CliError(f"{what}: '{text}' is not role or role[i]")
+        raise CliError(f"{what}: '{text}' is not role or role[i]")
     return found[1], None if found[2] is None else int(found[2])
 
 
@@ -527,9 +528,9 @@ def _roles_of(entry, bench, picks, role_settings, at_ends):
     for item in picks:
         name, equals, text = item.partition("=")
         if not equals:
-            raise _CliError(f"--pick needs role=instrument:channel; got '{item}'")
+            raise CliError(f"--pick needs role=instrument:channel; got '{item}'")
         if name not in decls:
-            raise _CliError(
+            raise CliError(
                 f"unknown role '{name}'; roles are: {', '.join(decls) or 'none'}"
             )
         channels.setdefault(name, []).extend(c for c in text.split(",") if c)
@@ -539,37 +540,37 @@ def _roles_of(entry, bench, picks, role_settings, at_ends):
         left, equals, text = item.partition("=")
         where, dot, setting = left.partition(".")
         if not (equals and dot and setting):
-            raise _CliError(f"--setting needs role[i].name=value; got '{item}'")
+            raise CliError(f"--setting needs role[i].name=value; got '{item}'")
         name, index = _place(where, "--setting")
         role = decls.get(name)
         if role is None:
-            raise _CliError(
+            raise CliError(
                 f"unknown role '{name}'; roles are: {', '.join(decls) or 'none'}"
             )
         if role.shape == "list" and index is None:
-            raise _CliError(
+            raise CliError(
                 f"--setting: '{name}' takes several channels; give an index: {name}[0]"
             )
-        spec = next((s for s in role.settings if s["name"] == setting), None)
+        spec = next((s for s in role.settings if s.name == setting), None)
         if spec is None:
-            known = ", ".join(s["name"] for s in role.settings) or "none"
-            raise _CliError(
+            known = ", ".join(s.name for s in role.settings) or "none"
+            raise CliError(
                 f"'{name}' has no setting '{setting}'; its settings: {known}"
             )
         slot = extra.setdefault(name, {}).setdefault(index or 0, {})
-        slot.setdefault("settings", {})[setting] = _convert(spec, text)
+        slot.setdefault("settings", {})[setting] = convert_text(spec, text)
         channels.setdefault(name, [])
     for item in at_ends:
         where, equals, text = item.partition("=")
         name, index = _place(where, "--at-end")
         if not (equals and text in ("zero", "keep")):
-            raise _CliError(f"--at-end needs role[i]=zero|keep; got '{item}'")
+            raise CliError(f"--at-end needs role[i]=zero|keep; got '{item}'")
         if name not in decls:
-            raise _CliError(
+            raise CliError(
                 f"unknown role '{name}'; roles are: {', '.join(decls) or 'none'}"
             )
         if decls[name].shape == "list" and index is None:
-            raise _CliError(
+            raise CliError(
                 f"--at-end: '{name}' takes several channels; give an index: {name}[0]"
             )
         extra.setdefault(name, {}).setdefault(index or 0, {})["at_end"] = text
@@ -579,11 +580,9 @@ def _roles_of(entry, bench, picks, role_settings, at_ends):
         role = decls[name]
         if not chosen and name in asked:  # `--pick role=`: left empty
             if name in extra:
-                raise _CliError(
-                    f"'{name}' is left empty; it takes no setting or at_end"
-                )
+                raise CliError(f"'{name}' is left empty; it takes no setting or at_end")
             if role.shape == "one":
-                raise _CliError(
+                raise CliError(
                     f"--pick {name}= leaves '{name}' empty; it needs a channel"
                 )
             roles[name] = () if role.shape == "list" else None
@@ -592,7 +591,7 @@ def _roles_of(entry, bench, picks, role_settings, at_ends):
             chosen = [_channel_text(*target) for target in _offered(role, bench)]
         for index in extra.get(name, {}):
             if index >= len(chosen):
-                raise _CliError(
+                raise CliError(
                     f"'{name}[{index}]': only {len(chosen)} channel(s) picked for '{name}'"
                 )
         made = tuple(
@@ -606,7 +605,7 @@ def _roles_of(entry, bench, picks, role_settings, at_ends):
         if role.shape == "list":
             roles[name] = made
         elif len(made) != 1:
-            raise _CliError(f"role '{name}' takes one channel; got {len(made)}")
+            raise CliError(f"role '{name}' takes one channel; got {len(made)}")
         else:
             roles[name] = made[0]
     return roles
@@ -666,7 +665,7 @@ def _run(
     if bench_path is not None:
         bench = _load_bench(bench_path)
     elif datafolder is None:
-        raise _CliError("--bench required unless --data given")
+        raise CliError("--bench required unless --data given")
     else:
         composed = _compose(datafolder, found, project, settings)
         bench = composed.bench
@@ -683,7 +682,7 @@ def _run(
                 )
     spec = entry.spec
     files, assignments = _files(spec, assignments)
-    params = {**_params(spec, assignments), **files}
+    params = {**params_from(spec, assignments), **files}
     roles = _roles_of(entry, bench, picks, role_settings, at_ends)
     _refuse_absent(entry, bench, roles)
     save = None
@@ -694,7 +693,7 @@ def _run(
         try:
             folder = datafolder.project_folder(found, project)
         except ValueError as error:
-            raise _CliError(str(error)) from None
+            raise CliError(str(error)) from None
         save = SaveTo(
             folder,
             {"folder": found.folder.name, "name": found.settings.name},
@@ -837,7 +836,11 @@ def _start_refused(error: Refused) -> int:
     if isinstance(error, StoppedBeforeStart):
         print("stopped before the run started", file=sys.stderr, flush=True)
         return _EXIT_STOPPED
-    print(f"error: {_one_line(error)}", file=sys.stderr, flush=True)
+    said = "; ".join(
+        f"{item['field'] or 'request'}: {item['message']}" for item in error.problems
+    )
+    text = f"{error}: {said}" if said else str(error)
+    print(f"error: {one_line(text)}", file=sys.stderr, flush=True)
     result = error.run_result
     if error.not_safe_unknown:
         print("NOT SAFE: the state of the instruments is not known", file=sys.stderr)
@@ -847,7 +850,7 @@ def _start_refused(error: Refused) -> int:
     if result.safe and not result.not_safe:
         print("the instruments are at their safe state", file=sys.stderr, flush=True)
         return 1
-    why = "; ".join(_one_line(item) for item in result.not_safe)
+    why = "; ".join(one_line(item) for item in result.not_safe)
     print(f"NOT SAFE: {why or 'the instruments were not made safe'}", file=sys.stderr)
     return _EXIT_NOT_SAFE
 
@@ -888,10 +891,10 @@ def _report(result: RunResult, rows: int) -> int:
         if safe:
             text += "; the instruments are at their safe state"
     else:
-        text = f"failed: {_one_line(result.error or 'no reason given')}"
+        text = f"failed: {one_line(result.error or 'no reason given')}"
     print(text, file=sys.stderr, flush=True)
     if not safe:
-        why = "; ".join(_one_line(item) for item in result.not_safe)
+        why = "; ".join(one_line(item) for item in result.not_safe)
         print(
             f"NOT SAFE: {why or 'the instruments were not made safe'}", file=sys.stderr
         )
@@ -911,12 +914,12 @@ def _analyse(folders, analysis, run_folders, assignments, maps, name) -> int:
         raise Refused(str(error)) from None
     spec = entry.spec
     files, assignments = _files(spec, assignments)
-    params = {**_params(spec, assignments), **files}
+    params = {**params_from(spec, assignments), **files}
     mapping = {}
     for item in maps:
         column, equals, source = item.partition("=")
         if not (equals and column and source):
-            raise _CliError(f"--map needs input=column; got '{item}'")
+            raise CliError(f"--map needs input=column; got '{item}'")
         mapping[column] = source
     printer = _Printer([c.to_data() for c in entry.spec.columns])
     runner = Runner(folders, Bench({}, {}), on_event=printer.event)
@@ -933,7 +936,7 @@ def _analyse(folders, analysis, run_folders, assignments, maps, name) -> int:
                         name=name,
                     )
                 except (OSError, ValueError) as error:  # a folder that is no run
-                    raise _CliError(str(error)) from None
+                    raise CliError(str(error)) from None
                 except Refused as error:
                     return _start_refused(error)
             except KeyboardInterrupt:
@@ -970,7 +973,7 @@ def _local(stamp, seconds=False) -> str:
 
 def _runs(data, user, project, to, out) -> int:
     if to is not None and not out:
-        raise _CliError("--to needs --out, the file to write")
+        raise CliError("--to needs --out, the file to write")
     data = Path(data)
     datafolder = DataFolder(data)
     bases = [data]
@@ -978,12 +981,12 @@ def _runs(data, user, project, to, out) -> int:
         try:
             bases = [datafolder.user(user).folder]
         except LookupError as error:
-            raise _CliError(str(error)) from None
+            raise CliError(str(error)) from None
     if project is not None:
         if user is None:
             bases = [u.folder for u in datafolder.users()]
         if "/" in project or "\\" in project:
-            raise _CliError(
+            raise CliError(
                 f"{project!r} is not a project name: a project cannot hold another project."
             )
         bases = [base / folder_name(project) for base in bases]
@@ -1017,7 +1020,7 @@ def _open(folder) -> StoredRun:
     try:
         return open_run(Path(folder))
     except (FileNotFoundError, RecordFormatError, ValueError) as error:
-        raise _CliError(str(error)) from None
+        raise CliError(str(error)) from None
 
 
 def _show(folder) -> int:
@@ -1042,7 +1045,7 @@ def _show(folder) -> int:
     line("project", record.get("project") or "")
     for label in ("name", "sample", "notes"):
         if record.get(label):
-            line(label, _one_line(record[label]))
+            line(label, one_line(record[label]))
     line("parameters", "")
     for item in record.get("parameters") or ():
         unit = f" {item['unit']}" if item.get("unit") else ""
@@ -1062,7 +1065,7 @@ def _show(folder) -> int:
         identity = item.get("identity") or "identity not read"
         out.append(
             f"  {item['name']}: {item['plugin']} {item.get('version') or ''}, "
-            f"{item.get('address')}, {_one_line(identity)}".replace(" ,", ",")
+            f"{item.get('address')}, {one_line(identity)}".replace(" ,", ",")
         )
     line("started", _local(record.get("started"), seconds=True))
     line("ended", _local(record.get("ended"), seconds=True))
@@ -1073,18 +1076,20 @@ def _show(folder) -> int:
     if safe is True:
         line("safe", "yes: the instruments were left at their safe state")
     elif safe is False:
-        why = "; ".join(_one_line(x) for x in bench.not_safe)
+        why = "; ".join(one_line(x) for x in bench.not_safe)
         line("safe", f"NO: {why or 'the instruments were not made safe'}")
     else:
         line("safe", "not known")
     if record.get("error"):
-        line("error", _one_line(record["error"]))
+        line("error", one_line(record["error"]))
     table = run.table()
     line("points", table.num_rows)
     printer = _Printer(record["columns"])
     out.append(printer.header)
     for point in table.slice(0, 5).to_pylist():
-        cells = ["" if point.get(n) is None else _cell(point[n]) for n in printer.names]
+        cells = [
+            "" if point.get(n) is None else cell_text(point[n]) for n in printer.names
+        ]
         out.append(printer._line(cells))
     log = run.log()
     if log:
@@ -1092,7 +1097,7 @@ def _show(folder) -> int:
         for entry in log[-10:]:
             out.append(
                 f"  {entry.get('time')} {entry.get('level')} {entry.get('source')}: "
-                f"{_one_line(entry.get('message'))}"
+                f"{one_line(entry.get('message'))}"
             )
     print("\n".join(out))
     return 0
@@ -1103,7 +1108,7 @@ def _export(folder, kinds, out) -> int:
     try:
         written = export(run, kinds, Path(out) if out else None)
     except ValueError as error:
-        raise _CliError(str(error)) from None
+        raise CliError(str(error)) from None
     for path in written:
         print(path)
     return 0

@@ -65,7 +65,7 @@ def test_the_scope_is_the_project_until_told_and_refuses_another_word(rig) -> No
     assert project.runs.scope == "project"
     project.runs.scope = "everything"
     assert project.runs.scope == "project" and changes == []
-    assert refused == [("scope", "invalid", "everything")]
+    assert refused == [("scope", "invalid-value", {"value": "everything"})]
     project.runs.scope = "project"  # no change, no signal
     project.runs.scope = "all"
     assert project.runs.scope == "all" and changes == ["all"]
@@ -286,7 +286,7 @@ def test_editing_the_notes_alone_keeps_the_folder(rig) -> None:
 
 @pytest.mark.parametrize(
     ("name", "code"),
-    [("x" * 81, "invalid"), ("two\nlines", "invalid")],
+    [("x" * 81, "bad-details"), ("two\nlines", "bad-details")],
 )
 def test_details_the_core_refuses_say_why_and_change_nothing(
     rig, name: str, code: str
@@ -393,7 +393,7 @@ def test_a_move_the_core_refuses_says_why_and_moves_nothing(rig, tmp_path) -> No
         ("move", "not-a-project"),
         ("move", "not-a-project"),
         ("move", "not-found"),
-        ("move", "invalid"),
+        ("move", "not-found"),
     ]
     assert done == [] and a.is_dir() and b.is_dir() and project.runs.total == 3
 
@@ -414,7 +414,9 @@ def test_a_move_that_fails_half_way_reads_the_list_again(
     refused, done = signals(project.runs)
     project.runs.move([str(a), str(b)], "wafer-b")
     assert done == [] and len(refused) == 1
-    assert refused[0][:2] == ("move", "os-error") and "1 of 2" in refused[0][2]
+    assert (
+        refused[0][:2] == ("move", "os-error") and "1 of 2" in refused[0][2]["reason"]
+    )
     project.settle()
     assert names_of(project) == ["b"] and (elsewhere / "a").is_dir() and b.is_dir()
 
@@ -439,7 +441,7 @@ def test_move_to_new_makes_the_project_and_moves_into_it(rig) -> None:
         ("a\\b", "separator"),
         ("WAFER-B", "exists"),
         ("G", "exists"),
-        ("..", "invalid"),
+        ("..", "invalid-value"),
     ],
 )
 def test_move_to_new_refuses_a_bad_name_and_makes_no_project(
@@ -510,6 +512,7 @@ def test_trash_many_with_no_trash_says_so(rig, refusing_trash) -> None:
     project.runs.trashMany([str(a)])
     until(lambda: refused or done, what="the trash")
     assert [item[:2] for item in refused] == [("trash", "no-trash")] and done == []
+    assert "moved" not in refused[0][2]  # nothing went, so no count of runs gone
     assert a.exists()
 
 
@@ -790,10 +793,10 @@ def test_a_run_being_written_cannot_be_edited_moved_or_trashed(
     project.runs.moveToNew([str(a)], "fresh")
     project.runs.trashMany([str(a)])
     assert [item[:2] for item in refused] == [
-        ("edit", "busy"),
-        ("move", "busy"),
-        ("move", "busy"),
-        ("trash", "busy"),
+        ("edit", "being-written"),
+        ("move", "being-written"),
+        ("move", "being-written"),
+        ("trash", "being-written"),
     ]
     assert done == [] and a.is_dir() and not (user / "fresh").exists()
     assert not (elsewhere / "a").exists()
@@ -861,7 +864,10 @@ def test_trash_many_that_fails_part_way_says_how_many_went(
     refused, done = signals(project.runs)
     project.runs.trashMany([str(a), str(b)])
     until(lambda: refused or done, what="the trash")
-    assert refused == [("trash", "no-trash", "1\tno trash here")] and done == []
+    assert done == []
+    assert refused == [
+        ("trash", "trash-partial", {"moved": 1, "left": 1, "reason": "no trash here"})
+    ]
     until(lambda: project.runs.total == 1 and not project.runs.loading, what="list")
 
 

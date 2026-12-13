@@ -9,11 +9,12 @@ from typing import Any
 
 from tools.fakes import run as run_fake
 from nanoapp_core.experiments import Offer
-from nanoapp_core.errors import Blocker
+
 from tests.bridges_support import until
 from tests.harness.experiments import ExperimentsScreen, Make, offer
 from tests.harness.items import Handle, address_of, position
 from tests.harness.screen import Screen
+from nanoapp_sdk.problem import Problem
 
 __all__ = [
     "FORM",
@@ -42,14 +43,14 @@ NAMES = tuple(p["name"] for p in PARAMETERS)
 
 def form_offer(
     name: str = "Transfer curve",
-    blockers: tuple[Blocker, ...] = (),
+    blockers: tuple[Problem, ...] = (),
     parameters: tuple[dict[str, Any], ...] = PARAMETERS,
     **more: Any,
 ) -> Offer:
     """An offer whose form has a number, an integer, a choice, a switch and a text."""
     base = offer(name, blockers=blockers)
     return replace(
-        base, parameters=parameters, columns={"vg": "V", "ids": "A"}, plots=(("vg", "ids"),),
+        base, parameters=run_fake.specs(parameters), columns={"vg": "V", "ids": "A"}, plots=(("vg", "ids"),),
         in_name=("vds",), **more,
     )  # fmt: skip
 
@@ -249,7 +250,7 @@ def ready_other(found: PageScreen) -> None:
     """While a run goes, the other experiment has a channel for each role: only the run is in its way
     (`Resistance over time` is otherwise blocked by a role without a channel)."""
     control = found.screen.seams.controls[-1]
-    running = (Blocker("run-active", ("Transfer curve",)),)
+    running = (Problem("run-active", {"experiment": "Transfer curve"}),)
     offers = tuple(
         replace(o, blockers=running) if o.ref == run_fake.RESISTANCE else o
         for o in control.scene.offers

@@ -15,7 +15,8 @@ from nanoapp_sdk import (
     experiment,
     kinds,
 )
-from nanoapp_sdk.declare.experiment import ExperimentSpec, LayoutError
+from nanoapp_sdk.declare.experiment import DeclaredExperiment, LayoutError
+from nanoapp_sdk.spec import ParamSpec
 
 
 @experiment(
@@ -38,34 +39,38 @@ def test_the_function_is_returned_unchanged_and_carries_its_declaration():
     assert transfer_curve.__name__ == "transfer_curve"
     assert transfer_curve(None, None, None) == "called"
     spec = transfer_curve.__nanoapp__
-    assert isinstance(spec, ExperimentSpec)
-    assert spec.kind == "experiment"
-    assert spec.name == "Transfer curve"
+    assert isinstance(spec, DeclaredExperiment)
+    assert spec.spec.kind == "experiment"
+    assert spec.spec.name == "Transfer curve"
     assert spec.func is transfer_curve
-    assert [(r.name, r.kind) for r in spec.roles] == [
+    assert [(r.name, spec.kinds[r.name]) for r in spec.spec.roles] == [
         ("gate", kinds.SourceMeter),
         ("drain", kinds.SourceMeter),
     ]
-    assert spec.columns == {"vg": "V", "vds": "V", "ids": "A"}
-    assert list(spec.columns) == ["vg", "vds", "ids"]
-    assert spec.plots == (("vg", "ids"),)
-    assert [p["name"] for p in spec.parameters] == ["vds", "step", "repeats"]
-    assert spec.parameters[0] == {
-        "name": "vds",
-        "type": "float",
-        "unit": "V",
-        "default": 0.1,
-        "min": -1.0,
-        "max": 1.0,
-        "label": "Vds",
-    }
-    assert spec.parameters[2] == {
-        "name": "repeats",
-        "type": "int",
-        "default": 1,
-        "min": 1,
-        "label": "Repeats",
-    }
+    assert spec.spec.units == {"vg": "V", "vds": "V", "ids": "A"}
+    assert list(spec.spec.units) == ["vg", "vds", "ids"]
+    assert spec.spec.plots == (["vg", "ids"],)
+    assert [p.name for p in spec.spec.parameters] == ["vds", "step", "repeats"]
+    assert spec.spec.parameters[0] == ParamSpec.from_data(
+        {
+            "name": "vds",
+            "type": "float",
+            "unit": "V",
+            "default": 0.1,
+            "min": -1.0,
+            "max": 1.0,
+            "label": "Vds",
+        }
+    )
+    assert spec.spec.parameters[2] == ParamSpec.from_data(
+        {
+            "name": "repeats",
+            "type": "int",
+            "default": 1,
+            "min": 1,
+            "label": "Repeats",
+        }
+    )
 
 
 def test_an_experiment_needs_neither_instruments_nor_parameters_nor_plots():
@@ -74,7 +79,8 @@ def test_an_experiment_needs_neither_instruments_nor_parameters_nor_plots():
         pass
 
     spec = count.__nanoapp__
-    assert spec.roles == () and spec.parameters == () and spec.plots == ()
+    desc = spec.spec
+    assert desc.roles == () and desc.parameters == () and desc.plots == ()
 
 
 def test_a_kind_written_outside_the_sdk_is_accepted():
@@ -85,7 +91,8 @@ def test_a_kind_written_outside_the_sdk_is_accepted():
     def warm_up(run, stage: Thermometer):
         pass
 
-    assert [(r.name, r.kind) for r in warm_up.__nanoapp__.roles] == [
+    decl = warm_up.__nanoapp__
+    assert [(r.name, decl.kinds[r.name]) for r in decl.spec.roles] == [
         ("stage", Thermometer)
     ]
 
@@ -196,9 +203,11 @@ def test_annotations_written_as_text_are_understood():
         namespace,
     )
     spec = namespace["late"].__nanoapp__
-    assert [(r.name, r.kind) for r in spec.roles] == [("gate", kinds.SourceMeter)]
-    assert spec.parameters == (
-        {"name": "n", "type": "int", "default": 2, "label": "N"},
+    assert [(r.name, spec.kinds[r.name]) for r in spec.spec.roles] == [
+        ("gate", kinds.SourceMeter)
+    ]
+    assert spec.spec.parameters == (
+        ParamSpec.from_data({"name": "n", "type": "int", "default": 2, "label": "N"}),
     )
 
 
@@ -209,8 +218,8 @@ def test_in_name_is_stored_as_a_tuple_and_is_empty_by_default():
     ):
         pass
 
-    assert named.__nanoapp__.in_name == ("vds", "step")
-    assert transfer_curve.__nanoapp__.in_name == ()
+    assert named.__nanoapp__.spec.in_name == ("vds", "step")
+    assert transfer_curve.__nanoapp__.spec.in_name == ()
 
 
 def test_the_reserved_column_elapsed_is_refused_with_a_reason():
@@ -289,7 +298,7 @@ def test_a_layout_leaves_columns_and_plots_empty():
         pass
 
     spec = laid.__nanoapp__
-    assert (spec.columns, spec.column_labels, spec.plots) == ({}, {}, ())
+    assert (spec.spec.columns, spec.spec.plots) == ((), ())
     assert spec.log_columns == frozenset()
 
 
@@ -349,8 +358,10 @@ def test_a_plot_may_have_several_curves_or_a_family():
     assert repr(Plot("x", "y")) == "Plot(x='x', y='y', log_x=False, log_y=False)"
     assert "by='g'" in repr(family)
     spec = make(plots=[several, family, ("x", "y"), Plot("x", "y", log_y=True)])
-    assert spec.plots[0] == several and spec.plots[1] == family
-    assert spec.plots[2] == ("x", "y")
+    assert spec.spec.plots[0] == {"x": "x", "y": ["y", "z"]}
+    assert spec.spec.plots[1] == {"x": "x", "y": "y", "by": "g"}
+    assert spec.spec.plots[2] == ["x", "y"]
+    assert spec.spec.plots[3] == {"x": "x", "y": "y", "log_y": True}
     assert spec.log_columns == frozenset({"y"})
     with pytest.raises(TypeError):
         Plot("x", "y", "g")
@@ -379,7 +390,19 @@ def test_a_map_is_declared_with_three_columns_and_a_grid():
     grid = Map("x", "y", "z", xs=[0, 1, 2], ys=(0.5, 1.5), scale="log", label="R")
     assert (grid.xs, grid.ys) == ((0, 1, 2), (0.5, 1.5))
     spec = make(plots=[grid, Map("x", "y", "z")])
-    assert spec.plots == (grid, Map("x", "y", "z"))
+    assert spec.spec.plots == (
+        {
+            "map": True,
+            "x": "x",
+            "y": "y",
+            "z": "z",
+            "scale": "log",
+            "xs": [0, 1, 2],
+            "ys": [0.5, 1.5],
+            "label": "R",
+        },
+        {"map": True, "x": "x", "y": "y", "z": "z"},
+    )
     assert Map("x", "y", "z").scale == "linear"
     assert dataclasses.is_dataclass(grid)
     with pytest.raises(TypeError):

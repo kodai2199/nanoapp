@@ -1060,6 +1060,7 @@ def _fake_settings(bridges: Any, work: Path) -> None:
 
     from nanoapp_core import doctor as core_doctor
     from nanoapp_core import sources
+    from nanoapp_core.problems import Problem
     from nanoapp_core.sources import Source
 
     settings = work / "cfg"
@@ -1106,7 +1107,9 @@ def _fake_settings(bridges: Any, work: Path) -> None:
     plugins = bridges.plugins
     where = {folder.name: str(folder) for folder, _ in made}
     plugins._updates[where["sr830"]] = "v0.3.0"
-    plugins._failed[where["my-sweep"]] = ("lock-outdated", "")
+    plugins._failed[where["my-sweep"]] = Problem(
+        "environment", {"plugin": "my-sweep", "cause": "lock-outdated", "detail": ""}
+    )
     plugins._preparing.add(where["old-rig"])
     plugins._reload()
     plugins.git = "nanoapp-shots-no-git"  # a button that asks Git finds none: no network, no clone

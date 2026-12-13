@@ -17,7 +17,7 @@ from types import SimpleNamespace
 import pytest
 
 from nanoapp_core import runcontrol
-from nanoapp_core.errors import BenchRefused, RunRefused, StoppedBeforeStart
+from nanoapp_core.errors import Refused, RunRefused, StoppedBeforeStart
 from nanoapp_core.runcontrol import Request
 from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.runstate import RunState, RunResult
@@ -30,6 +30,7 @@ from core_support.queue_rig import FakeControl, sweep
 from core_support import live as support
 from core_support.runcontrol_rig import endless, tagged
 from core_support.runner import exp
+from nanoapp_sdk.problem import Problem
 
 HERE = Path(__file__).resolve().parent
 
@@ -106,7 +107,7 @@ def test_a_start_refused_before_the_loan_is_followed_by_a_listener_call(control)
     def lend(roles, **kwargs):
         inside.set()
         assert release.wait(WAIT)
-        raise BenchRefused("busy", "x")
+        raise Refused(Problem("busy", {"name": "x"}))
 
     b.spy.lend = lend
     b.rc.on_ended(told.append)
@@ -170,10 +171,10 @@ def test_a_stop_arriving_while_the_start_answers_busy_holds_stopped():
     c.trigger = RunState.STOPPED
     q.run()
     view = q.view()
-    assert view.held == ("stopped", ()) and not view.on
+    assert view.held == Problem("held-stopped") and not view.on
     assert len(view.entries) == 1
     c.end(RunState.DONE)  # a later ending of any run feeds nothing
-    assert len(c.started) == 1 and q.view().held == ("stopped", ())
+    assert len(c.started) == 1 and q.view().held == Problem("held-stopped")
 
 
 def test_a_done_arriving_while_the_start_answers_busy_goes_on():
@@ -199,8 +200,9 @@ def test_whatever_leaves_start_the_queue_is_not_starting_and_holds_refused(error
     view = q.view()
     assert q.starting is False and not view.on
     assert [e.id for e in view.entries][0] == first.id and len(view.entries) == 2
-    assert view.held[0] == "refused"
-    assert type(error).__name__ in view.held[1][1][""][1][0]
+    assert view.held.code == "held-refused"
+    unexpected = view.held.facts["problems"][""]
+    assert type(error).__name__ in unexpected["facts"]["detail"]
     assert view.position is None
     c.raises = None
     q.proceed()
@@ -215,7 +217,9 @@ def test_a_stop_during_starting_holds_stopped_not_refused():
     c.raises = StoppedBeforeStart("Stopped before the run started.")
     q.run()
     view = q.view()
-    assert view.held == ("stopped", ()) and not view.on and len(view.entries) == 2
+    assert (
+        view.held == Problem("held-stopped") and not view.on and len(view.entries) == 2
+    )
     assert view.position is None
 
 
@@ -276,7 +280,7 @@ def test_a_second_run_call_in_the_gap_after_a_stop_starts_nothing(control):
     assert len(b.spy.loans) == 1 and len(queue.view().entries) == 1
     release.set()
     until(lambda: queue.view().held is not None, "the hold")
-    assert queue.view().held == ("stopped", ()) and not queue.view().on
+    assert queue.view().held == Problem("held-stopped") and not queue.view().on
     assert len(b.spy.loans) == 1
 
 
@@ -289,7 +293,7 @@ def test_a_run_call_while_a_start_that_fails_before_the_loan_is_in_flight_is_not
     def lend(roles, **kwargs):
         inside.set()
         assert release.wait(WAIT)
-        raise BenchRefused("busy", "x")
+        raise Refused(Problem("busy", {"name": "x"}))
 
     b.spy.lend = lend
     queue = RunQueue(b.rc, keep_awake=NOAWAKE)
@@ -304,7 +308,7 @@ def test_a_run_call_while_a_start_that_fails_before_the_loan_is_in_flight_is_not
     release.set()
     thread.join(WAIT)
     until(lambda: queue.view().held is not None, "the queue to hold, not to hang on")
-    assert not queue.view().on and queue.view().held[0] == "failed"
+    assert not queue.view().on and queue.view().held.code == "held-failed"
     assert len(queue.view().entries) == 1
 
 
@@ -316,7 +320,7 @@ def test_a_bench_lent_to_someone_else_holds_the_queue_refused(control):
         queue.add(tagged())
         queue.run()
         view = queue.view()
-        assert not view.on and view.held[0] == "refused"
+        assert not view.on and view.held.code == "held-refused"
         assert len(view.entries) == 1
     finally:
         foreign.give_back(None)
@@ -479,7 +483,7 @@ def test_abandon_calls_the_ending_listeners_and_a_queue_on_holds_not_safe(
     assert told[0].safe is False and told[0].state is RunState.FAILED
     assert told[0].not_safe
     view = queue.view()
-    assert view.held is not None and view.held[0] == "not-safe" and not view.on
+    assert view.held is not None and view.held.code == "held-not-safe" and not view.on
     assert len(view.entries) == 1
     release.set()
     b.rc.close(WAIT)

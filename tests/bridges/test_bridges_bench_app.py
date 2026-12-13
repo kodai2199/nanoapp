@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from nanoapp_core.names import SystemFolders
+from nanoapp_sdk.problem import Problem
 from nanoapp_core.settings import AppSettings
 
 from nanoapp.bridges import AppContext, register
@@ -119,10 +120,10 @@ def test_the_bench_singleton_is_found_in_two_engines_of_one_process(
         "call.qml",
     )
     seen: list[tuple[Any, ...]] = []
-    second.bench.refused.connect(lambda *a: seen.append(a))
+    second.bench.refusedProblem.connect(lambda *a: seen.append(a))
     made = check.create()
     assert made is not None, check.errorString()
-    assert seen == [("zero", "closed", "")]
+    assert [(a, p["code"]) for a, p in seen] == [("zero", "closed")]
 
 
 def test_the_bench_is_described_in_the_generated_types() -> None:
@@ -133,7 +134,7 @@ def test_the_bench_is_described_in_the_generated_types() -> None:
     for member in (
         'name: "leave"',
         'name: "setLimit"',
-        'name: "refused"',
+        'name: "refusedProblem"',
         'name: "ready"',
     ):
         assert member in text
@@ -182,7 +183,9 @@ def test_a_window_close_with_channels_not_safe_stays_open_until_leave_anyway(
     context = context_for(tmp_path, fake)
     shown = start_app(context=context)
     bridges = in_project(shown, context)
-    fake.live.zero_not_safe = (NotSafe("gate", "smu1:a", "did not answer"),)
+    fake.live.zero_not_safe = (
+        NotSafe("gate", "smu1:a", Problem("driver-said", {"detail": "did not answer"})),
+    )
     stuck: list[tuple] = []
     bridges.bench.leaveStuck.connect(lambda: stuck.append(()))
     window = shown.running.window
@@ -208,14 +211,18 @@ def test_a_window_close_zeroes_then_closes_and_shows_a_failed_close_nowhere(
     context = context_for(tmp_path, fake)
     shown = start_app(context=context)
     bridges = in_project(shown, context)
-    fake.live.not_safe = (NotSafe("gate", "smu1:a", "did not answer"),)
+    fake.live.not_safe = (
+        NotSafe("gate", "smu1:a", Problem("driver-said", {"detail": "did not answer"})),
+    )
     told: list[tuple] = []
-    bridges.bench.refused.connect(lambda *args: told.append(args))
+    bridges.bench.refusedProblem.connect(
+        lambda action, problem: told.append((action, problem["code"], problem["facts"]))
+    )
     window = shown.running.window
     window.close()
     until(lambda: not window.isVisible(), what="the window to close")
     assert fake.live.calls[-2:] == [("zero",), ("close",)]
-    assert told == [("leave", "close-failed", "gate smu1:a")]
+    assert told == [("leave", "close-unconfirmed", {"channels": ["gate smu1:a"]})]
 
 
 def test_a_window_close_during_the_open_does_not_wait_for_it(

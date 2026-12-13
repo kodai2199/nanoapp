@@ -6,11 +6,11 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from nanoapp_sdk.tooling.manifest import KindSpec
+from nanoapp_sdk.spec import KindSpec
 
 from nanoapp_core import bench
 from nanoapp_core.bench import BenchError, ProjectRole
-from nanoapp_core.errors import BenchRefused
+from nanoapp_core.errors import Refused
 from nanoapp_core.instruments import State
 from nanoapp_core.live.limits import (
     _below_output,
@@ -19,11 +19,9 @@ from nanoapp_core.live.limits import (
     _parse_limit,
 )
 from nanoapp_core.live.records import _RoleInfo, _Target
-from nanoapp_core.live.views import (
-    Problem,
-)
 from nanoapp_core.live.walk import _Agent
 from nanoapp_core.names import plain_text
+from nanoapp_sdk.problem import Problem
 
 if TYPE_CHECKING:
     from nanoapp_core.live.connections import Connections
@@ -131,14 +129,21 @@ class Channels:
                 )
         self._expand_roles()
         for name, kinds in conflicts.items():
-            self._registry.add_problem(Problem("role-kind-conflict", (name, *kinds)))
+            self._registry.add_problem(
+                Problem("role-kind-conflict", {"role": name, "kinds": list(kinds)})
+            )
         for name, (low, high) in shapes.items():
             if high is not None and low > high:
                 self._registry.add_problem(
-                    Problem("list-shape-conflict", (name, str(low), str(high)))
+                    Problem(
+                        "list-shape-conflict",
+                        {"role": name, "low": low, "high": high},
+                    )
                 )
             if name in single:
-                self._registry.add_problem(Problem("role-shape-conflict", (name,)))
+                self._registry.add_problem(
+                    Problem("role-shape-conflict", {"role": name})
+                )
 
     def _expand_roles(self) -> None:
         """The shown roles, from the declared ones and the project's: a list role with
@@ -202,7 +207,7 @@ class Channels:
             info = next((i for i in self.roles if i.name == role), None)
             kind = info.kind if info is not None else name
             if info is None and name is None:
-                raise BenchRefused("not-found", role)
+                raise Refused(Problem("not-found", {"name": role}))
             target = self.target(role) if info is not None else None
             if target is not None and target.instrument in self._registry.file:
                 item = self._registry.file[target.instrument]
@@ -236,7 +241,7 @@ class Channels:
         for info in self.roles:
             if info.name == role:
                 return info
-        raise BenchRefused("not-found", role)
+        raise Refused(Problem("not-found", {"name": role}))
 
     def bound(self) -> dict[str, _Target]:
         """Role to target, for every shown role bound to an instrument of this PC."""
@@ -327,7 +332,7 @@ class Channels:
             bench.save_project(self.bench_path, bench.ProjectBench(self.project))
         except (BenchError, OSError) as error:
             self.project = before
-            raise BenchRefused("not-saved", str(error)) from None
+            raise Refused(Problem("not-saved", {"detail": str(error)})) from None
 
     @staticmethod
     def moved_channel(item, known: set[str], text: str):
@@ -341,7 +346,7 @@ class Channels:
         """The role's kind ends only by "keep": it is always in that state, as Raw is."""
         try:
             ends = self.kind_for(role).at_end
-        except BenchRefused:
+        except Refused:
             return False
         return bool(ends) and "zero" not in ends
 
@@ -351,11 +356,14 @@ class Channels:
         roles = [role for name in names for role in self.roles_on(name)]
         for role in roles:
             if self._walks.walking(role):
-                raise BenchRefused("busy", role)
+                raise Refused(Problem("busy", {"name": role}))
         for role in roles:
             if self._levels.away(role):
-                raise BenchRefused(
-                    "output-not-zero", (role, self._levels.away_value(role))
+                raise Refused(
+                    Problem(
+                        "output-not-zero",
+                        {"role": role, "value": self._levels.away_value(role)},
+                    )
                 )
 
     def bind(self, role: str, channel: str | None) -> None:
@@ -370,7 +378,7 @@ class Channels:
             info = self.role_info(role)
             self._loans.check_lent_role(role)
             if info.index is not None:
-                raise BenchRefused("not-found", role)
+                raise Refused(Problem("not-found", {"name": role}))
             self._check_not_placeholder(info)
             text = name = None
             if channel is not None:
@@ -383,8 +391,11 @@ class Channels:
                 return
             self._walks.check_still(role)
             if self._levels.away(role):
-                raise BenchRefused(
-                    "output-not-zero", (role, self._levels.away_value(role))
+                raise Refused(
+                    Problem(
+                        "output-not-zero",
+                        {"role": role, "value": self._levels.away_value(role)},
+                    )
                 )
             previous = self.target(role)
             before = dict(self.project)
@@ -407,7 +418,7 @@ class Channels:
     def _check_not_placeholder(self, info: _RoleInfo) -> None:
         """Refuse "not-found" the one entry of a list role that has no channel yet."""
         if info.index is None and info.name in self.shapes:
-            raise BenchRefused("not-found", info.name)
+            raise Refused(Problem("not-found", {"name": info.name}))
 
     def _resolve_channel(
         self, kind: KindSpec, kind_name: str, channel: object, besides: str | None
@@ -416,29 +427,29 @@ class Channels:
         for a role of this kind; refused "unknown-channel", "wrong-kind", "in-run", or
         "taken" (by a role other than `besides`). Caller holds the lock."""
         if not isinstance(channel, str):
-            raise BenchRefused("unknown-channel", channel)
+            raise Refused(Problem("no-such-channel", {"channel": channel}))
         written, colon, rest = channel.strip().partition(":")
         name = self._registry.names().get(written.casefold())
         item = self._registry.file.get(name) if name else None
         if item is None or self._registry.hidden(item):
-            raise BenchRefused("unknown-channel", channel)
+            raise Refused(Problem("no-such-channel", {"channel": channel}))
         entry, _, _ = self._registry.lookup(item.driver)
         if entry is None:
-            raise BenchRefused("unknown-channel", channel)
+            raise Refused(Problem("no-such-channel", {"channel": channel}))
         if kind.whole_instrument:
             if colon:
-                raise BenchRefused("unknown-channel", channel)
+                raise Refused(Problem("no-such-channel", {"channel": channel}))
             rest = None
         else:
             offer = self._registry.declares(entry)
             if offer is None or not colon or offer.channel_kinds(rest) is None:
-                raise BenchRefused("unknown-channel", channel)
+                raise Refused(Problem("no-such-channel", {"channel": channel}))
         offer = self._registry.declares(entry)
         if offer is None or (
             offer.plays(None if kind.whole_instrument else rest, kind_name, ())
             is not None
         ):
-            raise BenchRefused("wrong-kind", name)
+            raise Refused(Problem("not-this-kind", {"instrument": name}))
         self._loans.check_lent(name)
         for other, target in self.bound().items():
             if (
@@ -446,7 +457,7 @@ class Channels:
                 and target.instrument == name
                 and target.channel == rest
             ):
-                raise BenchRefused("taken", other)
+                raise Refused(Problem("taken", {"role": other}))
         return name, rest
 
     def _store_limits(self, info: _RoleInfo, limits: dict[str, float]) -> None:
@@ -467,7 +478,7 @@ class Channels:
         if found is None or (
             role not in self.shapes and not (held is not None and held.channels)
         ):
-            raise BenchRefused("not-found", role)
+            raise Refused(Problem("not-found", {"name": role}))
         return role, found[0]
 
     def list_names(self, role: str) -> list[str]:
@@ -479,12 +490,12 @@ class Channels:
         while zeroing or while one walks."""
         loan = self._loans.loan
         if loan is not None and any(r.startswith(f"{role}[") for r in loan.roles):
-            raise BenchRefused("in-run", role)
+            raise Refused(Problem("in-run", {"name": role}))
         if self._zeroing.running:
-            raise BenchRefused("busy", "zeroing")
+            raise Refused(Problem("zeroing"))
         for name in self.list_names(role):
             if self._walks.walking(name):
-                raise BenchRefused("busy", name)
+                raise Refused(Problem("busy", {"name": name}))
 
     def add_channel(self, role: str, channel: str) -> None:
         """Append `channel` ("instrument:channel") to a list role, saved at once.
@@ -529,17 +540,30 @@ class Channels:
             role, _ = self._list_role(role)
             names = self.list_names(role)
             if type(index) is not int or not 0 <= index < len(names):
-                raise BenchRefused("not-found", f"{role}[{index}]")
+                raise Refused(Problem("not-found", {"name": f"{role}[{index}]"}))
             self._check_list_free(role)
             self._check_list_settled(role, names)
             gone = names[index]
             found = self._levels.kept_for(gone)
             if found is not None and found.blocking:
                 target = self.target(gone)
-                raise BenchRefused("kept", (gone, target.text, found.value, found.unit))
+                raise Refused(
+                    Problem(
+                        "kept",
+                        {
+                            "role": gone,
+                            "channel": target.text,
+                            "value": found.value,
+                            "unit": found.unit,
+                        },
+                    )
+                )
             if self._levels.away(gone):
-                raise BenchRefused(
-                    "output-not-zero", (gone, self._levels.away_value(gone))
+                raise Refused(
+                    Problem(
+                        "output-not-zero",
+                        {"role": gone, "value": self._levels.away_value(gone)},
+                    )
                 )
             held = self.project[role]
             items = held.channels[:index] + held.channels[index + 1 :]
@@ -560,7 +584,7 @@ class Channels:
             names = self.list_names(role)
             for number in (source, target):
                 if type(number) is not int or not 0 <= number < len(names):
-                    raise BenchRefused("not-found", f"{role}[{number}]")
+                    raise Refused(Problem("not-found", {"name": f"{role}[{number}]"}))
             if source == target:
                 return
             self._check_list_free(role)
@@ -580,7 +604,11 @@ class Channels:
         "output-not-zero" while any channel of the list is one."""
         for entry in self._zeroing.not_safe_entries():
             if entry.role in names:
-                raise BenchRefused("output-not-zero", (entry.role, entry.value))
+                raise Refused(
+                    Problem(
+                        "output-not-zero", {"role": entry.role, "value": entry.value}
+                    )
+                )
 
     def _set_list(
         self,
@@ -622,23 +650,23 @@ class Channels:
             self._check_not_placeholder(info)
             names = [name for name, _ in self.kind_for(info.name).limit_pairs]
             if limit not in names:
-                raise BenchRefused("not-found", limit)
+                raise Refused(Problem("not-found", {"name": limit}))
             value = None
             if text is not None and not isinstance(text, str):
-                raise BenchRefused("invalid", "not-a-number")
+                raise Refused(Problem("invalid", {"reason": "not-a-number"}))
             if text is not None and text.strip():
                 try:
                     value = _parse_limit(limit, text)
                 except _Invalid as error:
-                    raise BenchRefused(
-                        "invalid",
-                        error.args[0] if len(error.args) == 1 else error.args,
-                    ) from None
+                    raise Refused(error.problem) from None
             self._walks.check_still(role)
             out = self._levels.out_of(role)
             if value is None and self._levels.away(role):
-                raise BenchRefused(
-                    "output-not-zero", (role, self._levels.away_value(role))
+                raise Refused(
+                    Problem(
+                        "output-not-zero",
+                        {"role": role, "value": self._levels.away_value(role)},
+                    )
                 )
             if _below_output(self.kind_for(info.name), limit, value, out) or (
                 out is None  # lost, level not known: no bound can be checked against it
@@ -646,7 +674,7 @@ class Channels:
                 and limit == self.kind_for(info.name).bound
                 and value is not None
             ):
-                raise BenchRefused("below-output", out)
+                raise Refused(Problem("below-output", {"value": out}))
             limits = dict((self.entry(role) or ProjectRole()).limits)
             if value is None:
                 limits.pop(limit, None)

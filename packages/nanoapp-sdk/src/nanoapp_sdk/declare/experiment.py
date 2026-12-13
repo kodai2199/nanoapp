@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import copy
 import math
 import re
 import types
 import typing
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from nanoapp_sdk import kinds as _kinds
@@ -19,16 +21,16 @@ from nanoapp_sdk.declare._signature import (
     where_of,
 )
 from nanoapp_sdk.declare.params import Param, Settings, _check_folding, _check_when
+from nanoapp_sdk.spec import ColumnSpec, ExperimentSpec, RoleSpec
 
 __all__ = [
     "Column",
-    "ExperimentSpec",
+    "DeclaredExperiment",
     "Layout",
     "LayoutError",
     "Map",
     "Plot",
     "Role",
-    "RoleSpec",
     "Roles",
     "experiment",
 ]
@@ -91,8 +93,8 @@ class Plot:
     ... )
     ... def gate_sweep(run):
     ...     pass
-    >>> gate_sweep.__nanoapp__.plots[1]
-    Plot(x='vg', y='ids', log_x=False, log_y=True)
+    >>> gate_sweep.__nanoapp__.spec.plots[1]
+    {'x': 'vg', 'y': 'ids', 'log_y': True}
     >>> Plot("vg", ["X", "Y"]), Plot("bias", "I", by="gate")
     (Plot(x='vg', y=('X', 'Y'), log_x=False, log_y=False), Plot(x='bias', y='I', log_x=False, log_y=False, by='gate'))
     """
@@ -140,7 +142,7 @@ class Map:
     ... )
     ... def demo(run):
     ...     pass
-    >>> demo.__nanoapp__.plots[0].scale
+    >>> demo.__nanoapp__.spec.plots[0]["scale"]
     'log'
     """
 
@@ -187,7 +189,7 @@ class Role(_Options):
     >>> @experiment(name="Gate", columns={"v": "V"})
     ... def gate(run, out: kinds.SourceMeter | None = Role(at_end=("keep",))):
     ...     pass
-    >>> role = gate.__nanoapp__.roles[0]
+    >>> role = gate.__nanoapp__.spec.roles[0]
     >>> role.shape, role.at_end
     ('optional', ('keep',))
     """
@@ -210,7 +212,7 @@ class Roles(_Options):
     >>> @experiment(name="Many", columns={"v": "V"})
     ... def many(run, outs: list[kinds.SourceMeter] = Roles(min=1, max=4)):
     ...     pass
-    >>> role = many.__nanoapp__.roles[0]
+    >>> role = many.__nanoapp__.spec.roles[0]
     >>> role.shape, role.min, role.max
     ('list', 1, 4)
     """
@@ -223,38 +225,6 @@ class Roles(_Options):
 
     def __repr__(self):
         return f"Roles(min={self.min!r}, max={self.max!r})"
-
-
-@dataclass(frozen=True, eq=False)
-class RoleSpec:
-    """One instrument argument of an experiment, as ``@experiment`` read it.
-
-    ``shape`` is ``"one"`` (required, one channel), ``"optional"`` or ``"list"``; ``min``
-    and ``max`` bound a list (a list's ``max`` is ``None`` for no bound, and they stay
-    ``0`` and ``None`` for the other shapes). ``settings`` holds the plain-data
-    parameters of ``each`` (``()`` for none), ``at_end`` the values the run may give
-    (never empty).
-    """
-
-    name: str
-    kind: type
-    shape: str = "one"
-    min: int = 0
-    max: int | None = None
-    settings: tuple = ()
-    at_end: tuple = ()
-    label: str | dict | None = None
-    help: str | dict | None = None
-
-    def __eq__(self, other):
-        if isinstance(other, RoleSpec):
-            return all(
-                getattr(self, f) == getattr(other, f) for f in self.__dataclass_fields__
-            )
-        return NotImplemented
-
-    def __hash__(self):
-        return hash((self.name, self.kind))
 
 
 @dataclass(frozen=True)
@@ -279,10 +249,10 @@ class Column:
         ... )
         ... def gate_sweep(run):
         ...     pass
-        >>> gate_sweep.__nanoapp__.columns
+        >>> gate_sweep.__nanoapp__.spec.units
         {'vg': 'V', 'ids': 'A'}
-        >>> gate_sweep.__nanoapp__.column_labels
-        {'vg': 'Vg', 'ids': {'en': 'Ids', 'it': 'Ids'}}
+        >>> [column.label for column in gate_sweep.__nanoapp__.spec.columns]
+        ['Vg', {'en': 'Ids', 'it': 'Ids'}]
     """
 
     unit: str
@@ -293,31 +263,27 @@ class Column:
 
 
 @dataclass(frozen=True)
-class ExperimentSpec:
-    """What ``@experiment`` learned from a function. Stored as ``function.__nanoapp__``."""
+class DeclaredExperiment:
+    """What ``@experiment`` made of a function, stored as ``function.__nanoapp__``.
 
-    name: str | dict  # a text, or one text per language
+    ``spec`` is the description (what the manifest holds and the core reads); the rest is
+    what only the process that runs the function has: the function, the author's three
+    callables, the kind class of each role, and the columns that draw on a log axis.
+    """
+
+    spec: ExperimentSpec
     func: object
-    roles: (
-        tuple  # a RoleSpec for each instrument argument, in the order of the arguments
-    )
-    columns: dict  # column name -> unit, in the declared order (empty with a layout)
-    plots: tuple  # (x, y) pairs; a Plot or a Map where it asks for more
-    parameters: tuple  # plain-data parameters (see nanoapp_sdk.declare.params), in argument order
-    in_name: tuple = ()  # names of the parameters that go into the run folder's name
-    kind: str = "experiment"
-    column_labels: dict = field(
-        default_factory=dict
-    )  # column name -> label (readable name if not given)
+    kinds: Mapping[str, type]  # role name -> its kind class
     check: object = None  # check(form), if given
-    layout: object = None  # layout(form), if given: it returns the columns and plots
+    layout: object = None  # layout(form), if given: returns columns and plots
     confirm: object = None  # confirm(form), if given
-    analyses: tuple = ()  # ids of the analyses this experiment suggests
+    log_columns: frozenset = frozenset()
 
-    @property
-    def log_columns(self) -> frozenset:
-        """Names of the columns a plot draws on a log axis (see ``log_columns_of``)."""
-        return log_columns_of(self.plots)
+    def at_end_of(self, role: RoleSpec) -> tuple:
+        """The at_end values a run may give ``role``: its own, else its kind's."""
+        if role.at_end is not None:
+            return role.at_end
+        return tuple(self.kinds[role.name].at_end)
 
 
 def log_columns_of(plots) -> frozenset:
@@ -337,6 +303,47 @@ def log_columns_of(plots) -> frozenset:
         elif isinstance(plot, Map) and plot.scale == "log":
             names.add(plot.z)
     return frozenset(name for name in names if isinstance(name, str))
+
+
+def _column_specs(units: dict, labels: dict) -> tuple[ColumnSpec, ...]:
+    """The columns as declared: name, unit and the label people read (``labels``)."""
+    return tuple(
+        ColumnSpec(name, unit, copy.deepcopy(labels.get(name)))
+        for name, unit in units.items()
+    )
+
+
+def _plot_blocks(plots) -> tuple:
+    """The plots as the manifest holds them: a pair ``[x, y]``, or a table of options."""
+    return tuple(_plot_block(plot) for plot in plots)
+
+
+def _plot_block(plot) -> list | dict:
+    if isinstance(plot, Map):
+        block = {"map": True, "x": plot.x, "y": plot.y, "z": plot.z}
+        if plot.scale != "linear":
+            block["scale"] = plot.scale
+        for key in ("xs", "ys"):
+            if getattr(plot, key) is not None:
+                block[key] = list(getattr(plot, key))
+        if plot.label is not None:
+            block["label"] = copy.deepcopy(plot.label)
+        return block
+    if isinstance(plot, Plot):
+        block = {
+            "x": plot.x,
+            "y": list(plot.y) if isinstance(plot.y, tuple) else plot.y,
+        }
+        if plot.by is not None:
+            block["by"] = plot.by
+        if plot.log_x:
+            block["log_x"] = True
+        if plot.log_y:
+            block["log_y"] = True
+        if plot.directions:
+            block["directions"] = True
+        return block
+    return [plot[0], plot[1]]
 
 
 @dataclass(frozen=True)
@@ -461,7 +468,7 @@ def experiment(
     ...     run.log(f"swept {way} to {top} V")
     ...     for done in range(1, settle + 1):
     ...         run.progress(done, settle)
-    >>> gate_sweep.__nanoapp__.name
+    >>> gate_sweep.__nanoapp__.spec.name
     'Gate sweep'
     >>> result = testing.start(gate_sweep).wait()
     >>> [point["vg"] for point in result.points]
@@ -503,7 +510,7 @@ def experiment(
             units, labels = _check_columns(columns, refuse)
             plot_list = _check_plots(plots, units, refuse)
 
-        roles, parameters = [], []
+        roles, kinds, parameters = [], {}, []
         for arg in arguments_after_run(func, refuse, "parameter or instrument"):
             arg_name, annotation, default = arg.name, arg.annotation, arg.default
             if isinstance(default, Param):
@@ -520,7 +527,8 @@ def experiment(
                     f"'{arg_name}': write an instrument as '{arg_name}: kinds.SourceMeter' "
                     f"or a parameter as '{arg_name}: float = Param(0.5, unit=\"V\")'"
                 )
-            roles.append(role)
+            roles.append(role[0])
+            kinds[role[0].name] = role[1]
 
         try:
             parameters = _check_when(parameters, where.rstrip(":"))
@@ -537,19 +545,26 @@ def experiment(
             refuse(str(error).removeprefix(where.rstrip(":") + ": "))
         listed = _check_in_name(in_name, parameters, refuse)
         listed_analyses = _check_analyses(analyses, refuse)
-        func.__nanoapp__ = ExperimentSpec(
-            name=text,
+        func.__nanoapp__ = DeclaredExperiment(
+            spec=ExperimentSpec(
+                entry=f"{func.__module__}:{func.__name__}",
+                name=text,
+                roles=tuple(roles),
+                columns=_column_specs(units, labels),
+                plots=_plot_blocks(plot_list),
+                parameters=tuple(parameters),
+                layout=layout is not None,
+                check=check is not None,
+                confirm=confirm is not None,
+                in_name=tuple(listed),
+                analyses=tuple(listed_analyses),
+            ),
             func=func,
-            roles=tuple(roles),
-            columns=units,
-            column_labels=labels,
-            plots=tuple(plot_list),
-            parameters=tuple(parameters),
-            in_name=tuple(listed),
+            kinds=kinds,
             check=check,
             layout=layout,
             confirm=confirm,
-            analyses=tuple(listed_analyses),
+            log_columns=log_columns_of(plot_list),
         )
         return func
 
@@ -563,7 +578,7 @@ def _check_in_name(in_name, parameters, refuse) -> list:
             f'in_name must be a tuple of parameter names such as ("vds",); got {in_name!r}'
         )
     listed = []
-    types_of = {p["name"]: p["type"] for p in parameters}
+    types_of = {p.name: p.type for p in parameters}
     for item in in_name:
         names = list(types_of)
         if item not in types_of:
@@ -790,17 +805,17 @@ def _check_map(plot, columns, refuse):
 
 def _check_when_values(parameters, refuse):
     """Each ``when`` value must be one of the choices of the parameter it names."""
-    by_name = {p["name"]: p for p in parameters}
+    by_name = {p.name: p for p in parameters}
     for spec in parameters:
-        when = spec.get("when")
+        when = spec.when
         if when is None:
             continue
-        choices = by_name[when["name"]].get("choices")
-        for value in when["values"]:
+        choices = by_name[when.name].choices
+        for value in when.values:
             if choices is not None and value not in choices:
                 refuse(
-                    f"argument '{spec['name']}': when value {value!r} is not one of "
-                    f"the choices of '{when['name']}' ({', '.join(map(repr, choices))})"
+                    f"argument '{spec.name}': when value {value!r} is not one of "
+                    f"the choices of '{when.name}' ({', '.join(map(repr, choices))})"
                 )
 
 
@@ -814,7 +829,7 @@ def _usable(kind) -> bool:
 
 
 def _role(name, annotation, default, empty, refuse, namespace=None):
-    """The ``RoleSpec`` of an instrument argument, or None when it is not one."""
+    """``(RoleSpec, kind class)`` of an instrument argument, or None when it is not one."""
 
     def refuse_role(message):
         refuse(f"'{name}': {message}")
@@ -962,14 +977,16 @@ def _role(name, annotation, default, empty, refuse, namespace=None):
                 f"(at_end of the kind: {own!r}); choose from those"
             )
         ends = tuple(ends)
-    return RoleSpec(
+    role = RoleSpec(
         name=name,
-        kind=kind,
+        kind=shown,
+        methods=tuple(kind.methods),
         shape=shape,
         min=low,
         max=high,
+        at_end=None if ends == own else ends,
         settings=settings,
-        at_end=ends,
         label=label,
         help=help_,
     )
+    return role, kind

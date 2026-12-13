@@ -12,10 +12,12 @@ import os
 import pytest
 
 from nanoapp_core import bench, errors
+from nanoapp_core.problems import reason_text
+from nanoapp_sdk.problem import Problem
 from nanoapp_core.runstate import RunResult, RunState
 from nanoapp_core.runner import Runner, RunSettings
 from nanoapp_core.errors import Refused
-from nanoapp_sdk.transport.protocol import RemoteError
+from nanoapp_sdk.wire import RemoteError
 
 from core_support.live import WAIT
 from core_support import filemeter
@@ -213,12 +215,12 @@ def test_a_driver_that_cannot_be_made_safe_is_listed_by_the_bench_until_zero(
     result = runner.wait(WAIT)
     monkeypatch.undo()
     assert result.safe is False and result.not_safe
-    assert any("n" in text for text in result.not_safe)
+    assert any("n" in reason_text(text) for text in result.not_safe)
     loan.give_back(result)
     view = rig.view()
     assert not view.lent
     assert [(e.role, e.reason, e.value) for e in view.zero.not_safe] == [
-        ("drain", "lost", 0.1)
+        ("drain", Problem("lost"), 0.1)
     ]  # only the driver that failed: the other was made safe
     assert "not-safe" in [r.code for r in view.waiting] and not view.ready
     assert rig.role("drain").output == 0.1  # the last value known

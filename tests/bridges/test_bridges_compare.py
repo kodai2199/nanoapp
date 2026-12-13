@@ -31,7 +31,11 @@ def compare(rig: Callable[..., Rig]) -> Iterator[tuple[Compare, Rig]]:  # noqa: 
 def signals(bridge: Compare) -> tuple[list[tuple], list[tuple]]:
     refused: list[tuple] = []
     done: list[tuple] = []
-    bridge.refused.connect(lambda *a: refused.append(a))
+    bridge.refusedProblem.connect(
+        lambda action, problem: refused.append(
+            (action, problem["code"], problem["facts"])
+        )
+    )
     bridge.done.connect(lambda *a: done.append(a))
     return refused, done
 
@@ -175,7 +179,7 @@ def test_show_opens_where_the_last_export_went(compare, shown_folders) -> None: 
 def test_fewer_than_two_runs_is_refused(compare) -> None:
     bridge, one = compare
     refused, _ = opened(bridge, compare_run(one.project / "a", "A"))
-    assert refused == [("compare", "invalid", "fewer than two runs")]
+    assert refused == [("compare", "fewer-than-two", {})]
 
 
 def test_a_folder_that_is_no_run_of_the_user_is_refused(compare, tmp_path) -> None:
@@ -183,7 +187,7 @@ def test_a_folder_that_is_no_run_of_the_user_is_refused(compare, tmp_path) -> No
     a = compare_run(one.project / "a", "A")
     stray = compare_run(tmp_path / "elsewhere" / "x", "X")
     refused, _ = opened(bridge, a, stray)
-    assert refused == [("compare", "not-found", str(stray))]
+    assert refused == [("compare", "not-found", {"what": "thing"})]
     assert bridge.count == 0
 
 
@@ -192,7 +196,7 @@ def test_runs_that_share_no_plot_say_so(compare) -> None:
     a = compare_run(one.project / "a", "A", plots=(("vg", "i"),))
     b = compare_run(one.project / "b", "B", plots=(("vg", "ig"),))
     refused, _ = opened(bridge, a, b)
-    assert refused == [("compare", "nothing-shared", "")]
+    assert refused == [("compare", "nothing-shared", {})]
     assert bridge.shared == 0 and bridge.count == 2
 
 
@@ -203,7 +207,7 @@ def test_close_forgets_the_comparison(compare) -> None:
     assert bridge.plots == [] and bridge.runs == [] and bridge.count == 0
     refused, _ = signals(bridge)
     bridge.exportPng("")
-    assert refused == [("exportPng", "invalid", "nothing compared")]
+    assert refused == [("exportPng", "nothing-compared", {})]
 
 
 def test_a_second_open_replaces_the_first(compare) -> None:
@@ -339,4 +343,4 @@ def test_a_run_still_recording_is_refused_with_the_core_code_and_the_run(
     record["state"] = "running"
     path.write_text(json.dumps(record), encoding="utf-8")
     refused, _ = opened(bridge, live, compare_run(one.project / "b", "B"))
-    assert refused == [("compare", "still-recording", "Live")]
+    assert refused == [("compare", "still-recording", {"run": "Live"})]

@@ -13,6 +13,8 @@ from nanoapp_core import bench
 from nanoapp_core.runstate import RunState
 from nanoapp_core.runner import Event, Runner, RunSettings
 from nanoapp_core.errors import Refused
+from nanoapp_core.problems import sentence
+from nanoapp_sdk.problem import Problem
 from nanoapp_sdk import testing
 
 from core_support import filemeter
@@ -206,10 +208,12 @@ def test_stop_while_paused(make, tmp_path):
 
 def test_pause_and_resume_when_not_running_are_refused(make):
     rig = make()
-    with pytest.raises(Refused, match="no run"):
+    with pytest.raises(Refused) as caught:
         rig.runner.pause()
-    with pytest.raises(Refused, match="no run"):
+    assert caught.value.problem == Problem("no-run", {"action": "pause"})
+    with pytest.raises(Refused) as caught:
         rig.runner.resume()
+    assert caught.value.problem == Problem("no-run", {"action": "resume"})
 
 
 def test_pause_twice_is_refused(make, tmp_path):
@@ -217,8 +221,10 @@ def test_pause_twice_is_refused(make, tmp_path):
     rig.runner.start(exp("sweep"), PAUSE_PARAMS)
     rig.wait_for(lambda events: rig.count_points() >= 1)
     rig.runner.pause()
-    with pytest.raises(Refused, match="paused"):
+    with pytest.raises(Refused) as caught:
         rig.runner.pause()
+    assert caught.value.problem.code == "wrong-state"
+    assert caught.value.problem.facts["state"] == "paused"
     rig.runner.stop()
     rig.finish()
 
@@ -255,7 +261,8 @@ def test_a_killed_experiment_fails_the_run_and_the_next_one_works(make, tmp_path
     os.kill(pid, signal.SIGKILL)
     result = rig.finish()
     assert result.state is RunState.FAILED and result.safe
-    assert "exit code" in result.error
+    assert result.error.code == "worker-exited"
+    assert result.error.facts["exit_code"] == str(-signal.SIGKILL)
     assert filemeter.last(tmp_path / "m") == {"a": 0.0, "b": 0.0}
     assert steps_within(filemeter.voltages(tmp_path / "m"), SLOW["max_step"])
     again = rig.run(exp("sweep"), {"stop": 1, "step": 0.5})
@@ -268,8 +275,9 @@ def test_a_killed_experiment_fails_the_run_and_the_next_one_works(make, tmp_path
 def test_a_second_start_is_refused_and_the_first_run_goes_on(make, tmp_path):
     rig = slow_rig(make, tmp_path)
     first = rig.runner.start(exp("sweep"), {"stop": 2, "step": 1})
-    with pytest.raises(Refused, match="already active"):
+    with pytest.raises(Refused) as caught:
         rig.runner.start(exp("sweep"))
+    assert caught.value.problem == Problem("run-active")
     result = rig.finish()
     assert result.run == first and result.state is RunState.DONE
     assert len(rig.points()) == 3
@@ -303,33 +311,47 @@ def nothing_left(rig):
 
 def test_an_unknown_experiment_is_refused(make):
     rig = make()
-    with pytest.raises(Refused, match="no-such-plugin"):
+    with pytest.raises(Refused) as caught:
         rig.runner.start("no-such-plugin")
-    with pytest.raises(Refused, match="nope"):
+    assert caught.value.problem.code == "no-plugin"
+    assert caught.value.problem.facts["plugin"] == "no-such-plugin"
+    with pytest.raises(Refused) as caught:
         rig.runner.start("scenarios:scenarios:nope")
+    assert caught.value.problem.code == "no-entry"
+    assert caught.value.problem.facts["entry"] == "scenarios:nope"
     nothing_left(rig)
 
 
 def test_a_parameter_out_of_bounds_is_refused(make):
     rig = make()
-    with pytest.raises(Refused, match="drain_v"):
+    with pytest.raises(Refused) as caught:
         rig.runner.start(exp("sweep"), {"drain_v": 5})
-    with pytest.raises(Refused, match="bogus"):
+    assert caught.value.problem.code == "parameter"
+    assert "drain_v" in caught.value.problem.facts["detail"]
+    with pytest.raises(Refused) as caught:
         rig.runner.start(exp("sweep"), {"bogus": 1})
+    assert "bogus" in sentence(caught.value.problem)
     nothing_left(rig)
 
 
 def test_a_role_not_in_the_bench_is_refused(make, tmp_path):
     rig = make(bench_data(tmp_path, roles={"gate": "m:a"}))
-    with pytest.raises(Refused, match="drain"):
+    with pytest.raises(Refused) as caught:
         rig.runner.start(exp("sweep"))
+    assert caught.value.problem == Problem(
+        "missing-role", {"role": "drain", "kind": "SourceMeter"}
+    )
     nothing_left(rig)
 
 
 def test_a_channel_the_driver_does_not_have_is_refused(make, tmp_path):
     rig = make(bench_data(tmp_path, roles={"gate": "m:z", "drain": "m:b"}))
-    with pytest.raises(Refused, match="gate.*'z'.*a, b"):
+    with pytest.raises(Refused) as caught:
         rig.runner.start(exp("sweep"))
+    assert caught.value.problem == Problem(
+        "unknown-channel",
+        {"role": "gate", "channel": "z", "instrument": "m", "channels": ["a", "b"]},
+    )
     nothing_left(rig)
 
 
@@ -337,15 +359,18 @@ def test_an_instrument_whose_driver_is_missing_is_refused(make, tmp_path):
     data = bench_data(tmp_path)
     data["instruments"]["m"]["plugin"] = "no-such-driver"
     rig = make(data)
-    with pytest.raises(Refused, match="no-such-driver"):
+    with pytest.raises(Refused) as caught:
         rig.runner.start(exp("sweep"))
+    assert caught.value.problem.code == "role-driver"
+    assert caught.value.problem.facts["cause"]["facts"]["plugin"] == "no-such-driver"
     nothing_left(rig)
 
 
 def test_no_limits_needs_the_user_to_accept(make, tmp_path):
     rig = make(bench_data(tmp_path, limits={}))
-    with pytest.raises(Refused, match="m:a.*m:b.*accept"):
+    with pytest.raises(Refused) as caught:
         rig.runner.start(exp("sweep"))
+    assert caught.value.problem == Problem("no-limits", {"role": "m:a, m:b"})
     nothing_left(rig)
     result = rig.run(exp("sweep"), accept_no_limits=True)
     assert result.state is RunState.DONE
@@ -361,15 +386,25 @@ def test_an_unreachable_instrument_is_refused(make, tmp_path):
     rig = make(bench_data(tmp_path, connect_timeout=0.3))
     (tmp_path / "m").mkdir()
     filemeter.set_flags(tmp_path / "m", hang=["connect"])
-    with pytest.raises(Refused, match=r"Instrument m.*no answer"):
+    with pytest.raises(Refused) as caught:
         rig.runner.start(exp("sweep"))
+    assert caught.value.problem == Problem(
+        "instrument-not-connected",
+        {
+            "instrument": "m",
+            "state": "not reachable",
+            "reason": Problem("connect-timeout", {"seconds": 0.3}).to_json(),
+        },
+    )
     nothing_left(rig)
 
 
 def test_a_limit_the_driver_refuses_ends_the_start_cleanly(make, tmp_path):
     rig = make(bench_data(tmp_path, limits={"max_voltage": 10, "bogus": 1}))
-    with pytest.raises(Refused, match="bogus"):
+    with pytest.raises(Refused) as caught:
         rig.runner.start(exp("sweep"))
+    assert caught.value.problem.code == "instrument-refused-run"
+    assert "bogus" in caught.value.problem.facts["said"]
     nothing_left(rig)
     rig.wait_for(lambda events: rig.states()[-1:] == ["failed"])
     assert rig.states() == ["starting", "making safe", "failed"]
@@ -515,7 +550,8 @@ def test_a_lost_instrument_fails_the_run(make, tmp_path):
     os.kill(pid, signal.SIGKILL)
     result = rig.finish()
     assert result.state is RunState.FAILED
-    assert "Instrument m" in result.error
+    assert result.error.code == "stopped-answering"
+    assert result.error.facts["name"] == "m"
     assert result.safe is False
     assert any(text.startswith("m:") for text in result.not_safe)
 

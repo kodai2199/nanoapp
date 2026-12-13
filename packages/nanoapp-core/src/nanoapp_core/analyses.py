@@ -20,16 +20,17 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from nanoapp_sdk.tooling.manifest import AnalysisSpec
+from nanoapp_sdk.spec import AnalysisSpec
 
 from nanoapp_core import names, samples, table
 from nanoapp_core.datafolder import RunSummary, _subfolders, _summary, is_run
-from nanoapp_core.errors import Refused
-from nanoapp_core.plugins import Coded, Plugin, PluginNotFound, resolve, suggested_refs
+from nanoapp_core.errors import ProblemError, ProblemValueError, Refused
+from nanoapp_core.plugins import Plugin, PluginNotFound, resolve, suggested_refs
 from nanoapp_core.record import RUN_FILE, Input, Inputs, RecordFormatError, read_record
 from nanoapp_core.store import read_json
 from nanoapp_core.runner import Runner, SaveTo
 from nanoapp_core.table import StoredRun
+from nanoapp_sdk.problem import Problem
 
 __all__ = [
     "InputColumn",
@@ -138,9 +139,9 @@ class _Fit:
 # --- what a run is --------------------------------------------------------------------
 
 
-def _error(text: str, code: str, **facts: object) -> ValueError:
-    """A ValueError whose message is a `Coded` sentence: `_refusal` keeps its code and facts."""
-    return ValueError(Coded(text, code, **facts))
+def _error(code: str, **facts: object) -> ProblemValueError:
+    """A ValueError that says why in a `Problem`: `_refusal` keeps it."""
+    return ProblemValueError(Problem(code, {**facts}))
 
 
 def _refusal(error: BaseException) -> Refused:
@@ -148,14 +149,13 @@ def _refusal(error: BaseException) -> Refused:
     facts) the app words: a coded error keeps its own, an `OSError` is ``os-error``
     (`reason`), a record in another format ``record-format`` (`found`), anything else
     ``unreadable`` (`reason`: what the reader said)."""
-    first = error.args[0] if error.args else ""
-    if isinstance(first, Coded):
-        return Refused(str(first), first.code, dict(first.facts))
+    if isinstance(error, ProblemError):
+        return Refused(error.problem)
     if isinstance(error, OSError):
-        return Refused(str(error), "os-error", {"reason": error.strerror or str(error)})
+        return Refused(Problem("os-error", {"reason": error.strerror or str(error)}))
     if isinstance(error, RecordFormatError):
-        return Refused(str(error), "record-format", {"found": error.found})
-    return Refused(str(error), "unreadable", {"reason": str(error)})
+        return Refused(Problem("record-format", {"found": error.found}))
+    return Refused(Problem("unreadable", {"reason": str(error)}))
 
 
 def _record(run: object) -> Mapping:
@@ -169,7 +169,6 @@ def _record(run: object) -> Mapping:
         return read_record(folder).raw
     except FileNotFoundError:
         raise _error(
-            f"{folder} is not a run: it has no {RUN_FILE}.",
             "not-a-run",
             folder=str(folder),
         ) from None
@@ -207,14 +206,10 @@ def _columns(record: Mapping) -> dict[str, str]:
     }
 
 
-def _going(record: Mapping, folder: object = None) -> Coded:
-    """The sentence that refuses a run still being recorded: it is read once it has ended."""
+def _going(record: Mapping, folder: object = None) -> Problem:
+    """The problem of a run still being recorded: it is read once it has ended."""
     label = record.get("name") or record.get("run") or folder or "a run"
-    return Coded(
-        f"Run '{label}' is still being recorded; analyse it once it has finished.",
-        "still-recording",
-        run=str(label),
-    )
+    return Problem("still-recording", {"run": str(label)})
 
 
 def _fit(
@@ -224,7 +219,7 @@ def _fit(
 ) -> _Fit:
     for record in records:
         if record.get("state") == "running":
-            raise _refusal(ValueError(_going(record)))
+            raise Refused(_going(record))
     common: dict[str, str] | None = None
     for record in records:
         units = {name: _split(unit)[1] for name, unit in _columns(record).items()}
@@ -275,34 +270,22 @@ def _pick(wanted: str, candidates: tuple[str, ...], last: str | None) -> str | N
     return last if last in candidates else None
 
 
-def _match(decl: AnalysisSpec, fit: _Fit, ref: str) -> tuple[InputColumn, ...] | Coded:
+def _match(
+    decl: AnalysisSpec, fit: _Fit, ref: str
+) -> tuple[InputColumn, ...] | Problem:
     """The input columns of `decl` for these runs, or why it does not fit (a sentence)."""
     runs = decl.runs
     if fit.count < runs.min:
-        return Coded(
-            f"needs at least {runs.min} run{'' if runs.min == 1 else 's'}",
-            "few-runs",
-            count=runs.min,
-        )
+        return Problem("few-runs", {"count": runs.min})
     if runs.max is not None and fit.count > runs.max:
-        return Coded(
-            f"takes at most {runs.max} run{'' if runs.max == 1 else 's'}",
-            "many-runs",
-            count=runs.max,
-        )
+        return Problem("many-runs", {"count": runs.max})
     last = fit.used.get(ref, {})
     found = []
     for name, unit in runs.columns.items():
         candidates = fit.by_base.get(_split(unit)[1], ())
         optional = name in runs.optional
         if not candidates and not optional:
-            where = f"in {unit}" if unit else "without a unit"
-            return Coded(
-                f"needs a column '{name}' {where} in every run",
-                "column",
-                column=name,
-                unit=unit,
-            )
+            return Problem("column", {"column": name, "unit": unit})
         pick = _pick(name, candidates, last.get(name))
         if pick is None and candidates and not optional:
             pick = candidates[0]
@@ -310,10 +293,10 @@ def _match(decl: AnalysisSpec, fit: _Fit, ref: str) -> tuple[InputColumn, ...] |
     return tuple(found)
 
 
-def _offer(plugin: Plugin, decl: AnalysisSpec, fit: _Fit) -> Offer | Coded:
+def _offer(plugin: Plugin, decl: AnalysisSpec, fit: _Fit) -> Offer | Problem:
     ref = f"{plugin.name}:{decl.entry}"
     columns = _match(decl, fit, ref)
-    if isinstance(columns, Coded):
+    if isinstance(columns, Problem):
         return columns
     return Offer(ref, decl.name, plugin.name, decl, columns)
 
@@ -347,7 +330,7 @@ def offers(
             continue
         for decl in plugin.analyses:
             offer = _offer(plugin, decl, fit)
-            if not isinstance(offer, str):
+            if not isinstance(offer, Problem):
                 found.append(offer)
     return _ordered(found, fit)
 
@@ -359,20 +342,19 @@ class Unfit:
     ref: str
     name: str | Mapping[str, str]
     plugin: str
-    code: str  # "few-runs", "many-runs" or "column"
-    detail: tuple  # (the count,) or (the input column, its unit)
+    problem: Problem  # `few-runs`, `many-runs` (`count`) or `column` (`column`, `unit`)
 
 
-def _lack(decl: AnalysisSpec, fit: _Fit) -> tuple[str, tuple] | None:
-    """Why `decl` does not fit (the code and detail of `Unfit`), None when it does."""
+def _lack(decl: AnalysisSpec, fit: _Fit) -> Problem | None:
+    """Why `decl` does not fit (the `problem` of `Unfit`), None when it does."""
     runs = decl.runs
     if fit.count < runs.min:
-        return "few-runs", (runs.min,)
+        return Problem("few-runs", {"count": runs.min})
     if runs.max is not None and fit.count > runs.max:
-        return "many-runs", (runs.max,)
+        return Problem("many-runs", {"count": runs.max})
     for name, unit in runs.columns.items():
         if name not in runs.optional and not fit.by_base.get(_split(unit)[1]):
-            return "column", (name, unit)
+            return Problem("column", {"column": name, "unit": unit})
     return None
 
 
@@ -396,7 +378,7 @@ def unfit(
             lack = _lack(decl, fit)
             if lack is not None:
                 found.append(
-                    Unfit(f"{plugin.name}:{decl.entry}", decl.name, plugin.name, *lack)
+                    Unfit(f"{plugin.name}:{decl.entry}", decl.name, plugin.name, lack)
                 )
     found.sort(key=lambda u: (names.plain_text(u.name).casefold(), u.ref))
     return found
@@ -438,21 +420,22 @@ def offer_for(
     try:
         entry = resolve(plugins, ref, "analysis")
     except PluginNotFound as exc:
-        raise Refused(str(exc), exc.code, dict(exc.facts)) from None
+        raise Refused(exc.problem) from None
     plugin = next(p for p in plugins if p.name == entry.plugin)
     decl = entry.spec
     if not runs:
-        raise Refused("No runs were given to analyse.", "no-runs", {})
+        raise Refused(Problem("no-runs"))
     found = _offer(plugin, decl, _fit(plugins, [_record(r) for r in runs], user_folder))
-    if isinstance(found, Coded):
+    if isinstance(found, Problem):
         raise Refused(
-            f"{names.plain_text(decl.name)} {found}.",
-            found.code,
-            {
-                **found.facts,
-                "ref": f"{plugin.name}:{decl.entry}",
-                "name": decl.name or decl.entry,
-            },
+            Problem(
+                found.code,
+                {
+                    **found.facts,
+                    "ref": f"{plugin.name}:{decl.entry}",
+                    "name": decl.name or decl.entry,
+                },
+            )
         )
     return found
 
@@ -466,8 +449,6 @@ def _chosen(offer: Offer, mapping: Mapping[str, str] | None) -> dict[str, str]:
     for name in mapping or {}:
         if name not in known:
             raise _error(
-                f"The analysis has no input column '{name}'; "
-                f"its columns are: {', '.join(known)}.",
                 "no-input-column",
                 column=name,
                 columns=list(known),
@@ -476,7 +457,6 @@ def _chosen(offer: Offer, mapping: Mapping[str, str] | None) -> dict[str, str]:
     for column in offer.columns:
         if column.name not in chosen and not column.optional:
             raise _error(
-                f"No column was chosen for '{column.name}'.",
                 "no-column-chosen",
                 column=column.name,
             )
@@ -489,8 +469,6 @@ def _numbers(
     """The values of `column` as floats in the unit `wanted` (they are in `unit`)."""
     if not same_unit(unit, wanted):
         raise _error(
-            f"Run '{label}': column '{column}' is in {unit or 'no unit'}, "
-            f"but the analysis needs {wanted or 'no unit'}.",
             "unit-differs",
             run=label,
             column=column,
@@ -500,19 +478,15 @@ def _numbers(
     try:
         return table.numbers(data, column, scale(unit, wanted))
     except ValueError as error:
-        first = error.args[0] if error.args else ""
-        if isinstance(first, Coded):
-            raise _error(
-                f"Run '{label}': {first}.", first.code, run=label, **first.facts
-            ) from None
-        raise _error(
-            f"Run '{label}': {error}.", "unreadable", reason=str(error)
-        ) from None
+        if isinstance(error, ProblemError):
+            problem = error.problem
+            raise _error(problem.code, run=label, **problem.facts) from None
+        raise _error("unreadable", reason=str(error)) from None
 
 
 def sample_fields(decl: AnalysisSpec) -> list[str]:
     """The names of the analysis's ``remember="sample"`` parameters, in declared order."""
-    return [str(p["name"]) for p in decl.parameters if p.get("remember") == "sample"]
+    return [p.name for p in decl.parameters if p.remember == "sample"]
 
 
 def _read(
@@ -533,12 +507,11 @@ def _read(
             head = read_json(folder / RUN_FILE)
         except FileNotFoundError:
             raise _error(
-                f"{folder} is not a run: it has no {RUN_FILE}.",
                 "not-a-run",
                 folder=str(folder),
             ) from None
         if head.get("state") == "running":
-            raise ValueError(_going(head, folder.name))
+            raise ProblemValueError(_going(head, folder.name))
         stored = table.open_run(folder)
         record = stored.record
         label = str(record.get("name") or folder.name)
@@ -555,7 +528,6 @@ def _read(
                 if column.optional:
                     continue
                 raise _error(
-                    f"Run '{label}' has no column '{source}'.",
                     "no-run-column",
                     run=label,
                     column=source,

@@ -6,15 +6,16 @@ import threading
 
 import pytest
 from nanoapp_core import bench
-from nanoapp_core.errors import BenchRefused
 from nanoapp_core.live.channels import Channels
 from nanoapp_core.live.registry import Registry
-from nanoapp_core.live.views import NotSafe, Reason, RoleView
+from nanoapp_core.live.views import NotSafe, RoleView
+from nanoapp_sdk.problem import Problem
 
 from core_support import live
 from core_support.lend import until
 from core_support.live_kept import finish, keep_third, lock_rig
 from core_support.roles import LIMITS, lockin, lockin_plugins
+from nanoapp_core.errors import Refused
 
 
 def names(rig):
@@ -32,9 +33,9 @@ def saved(rig):
 
 
 def refused_with(code, call, *args):
-    with pytest.raises(BenchRefused) as caught:
+    with pytest.raises(Refused) as caught:
         call(*args)
-    assert caught.value.code == code, caught.value
+    assert caught.value.problem.code == code, caught.value
     return caught.value
 
 
@@ -64,13 +65,13 @@ def test_a_channel_is_added_to_the_list_and_saved(make_rig):
 @pytest.mark.parametrize(
     "role, channel, code",
     [
-        ("sources", "lockin1:nope", "unknown-channel"),
-        ("sources", "nowhere:aux4", "unknown-channel"),
-        ("sources", "lockin1", "unknown-channel"),
-        ("sources", None, "unknown-channel"),
-        ("sources", "lockin1:in1", "wrong-kind"),  # a Voltmeter, not a DCSource
+        ("sources", "lockin1:nope", "no-such-channel"),
+        ("sources", "nowhere:aux4", "no-such-channel"),
+        ("sources", "lockin1", "no-such-channel"),
+        ("sources", None, "no-such-channel"),
+        ("sources", "lockin1:in1", "not-this-kind"),  # a Voltmeter, not a DCSource
         ("sources", "lockin1:aux1", "taken"),  # a role has it already
-        ("sources", "lockin1:ref", "wrong-kind"),
+        ("sources", "lockin1:ref", "not-this-kind"),
         ("lockin", "lockin1:aux4", "not-found"),  # not a list role
         ("sources[0]", "lockin1:aux4", "not-found"),
         ("nobody", "lockin1:aux4", "not-found"),
@@ -151,7 +152,7 @@ def test_a_channel_away_from_zero_is_not_removed_and_the_others_keep_their_outpu
     until(lambda: rig.role("sources[1]").output == 0.3, "the set")
     until(lambda: rig.role("sources[1]").walk is None, "the walk to end")
     error = refused_with("output-not-zero", rig.live.remove_channel, "sources", 1)
-    assert error.detail[0] == "sources[1]"
+    assert error.problem.facts["role"] == "sources[1]"
     rig.live.remove_channel("sources", 0)  # the output follows its channel
     assert rig.role("sources[0]").channel == "lockin1:aux2"
     assert rig.role("sources[0]").output == 0.3
@@ -163,7 +164,7 @@ def test_a_kept_channel_is_not_removed_and_its_kept_value_follows_it(make_rig):
     rig = lock_rig(make_rig)
     keep_third(rig)
     error = refused_with("kept", rig.live.remove_channel, "sources", 2)
-    assert error.detail[0] == "sources[2]"
+    assert error.problem.facts["role"] == "sources[2]"
     rig.live.remove_channel("sources", 0)
     assert rig.role("sources[1]").kept == (0.7, "V")
     assert rig.role("sources[1]").channel == "lockin1:aux3"
@@ -335,7 +336,7 @@ def test_b1_removing_the_single_channel_is_checked_like_any_list_removal(make_ri
     until(lambda: rig.role("sources[0]").output == 0.3, "the set")
     until(lambda: rig.role("sources[0]").walk is None, "the walk to end")
     error = refused_with("output-not-zero", rig.live.remove_channel, "sources", 0)
-    assert error.detail[0] == "sources[0]"
+    assert error.problem.facts["role"] == "sources[0]"
     # still the file as it was: nothing was saved
     assert bench.load_project(rig.bench_path).roles["sources"].channel == "lockin1:aux1"
 
@@ -368,7 +369,7 @@ def test_b3_a_minimum_above_another_experiments_maximum_is_a_problem(make_rig):
         plugins_=variant(min=8, max=None),
     ).open()
     (found,) = problems(rig, "list-shape-conflict")
-    assert found.detail == ("sources", "8", "6")
+    assert found.facts == {"role": "sources", "low": 8, "high": 6}
 
 
 def test_b3_shapes_that_agree_are_no_problem(make_rig):
@@ -391,7 +392,7 @@ def test_b3_a_role_asked_as_one_channel_and_as_a_list_is_a_problem(make_rig):
         plugins_=variant(**changes),
     ).open()
     (found,) = problems(rig, "role-shape-conflict")
-    assert found.detail == ("sources",)
+    assert found.facts == {"role": "sources"}
 
 
 def test_b1_a_single_channel_stays_single_while_an_experiment_asks_it_so(make_rig):
@@ -408,7 +409,7 @@ def test_b1_a_single_channel_stays_single_while_an_experiment_asks_it_so(make_ri
         plugins_=variant(shape="one"),
     ).open()
     (found,) = problems(rig, "role-shape-conflict")
-    assert found.detail == ("sources",)
+    assert found.facts == {"role": "sources"}
     kept = rig.live._channels.project["sources"]
     assert kept.channel == "lockin1:aux1" and not kept.is_list
 
@@ -510,8 +511,10 @@ def test_b5_a_not_safe_channel_carries_the_unit_of_its_kind(make_rig):
         shown = rig.live._zeroing.not_safe()
     (one,) = shown
     assert (one.role, one.value, one.unit) == ("sources[1]", 0.3, "V")
-    assert one == NotSafe("sources[1]", one.channel, "lost", 0.3)  # the unit is no key
-    assert NotSafe("a", "b", "lost").unit == ""
+    assert one == NotSafe(
+        "sources[1]", one.channel, Problem("lost"), 0.3
+    )  # the unit is no key
+    assert NotSafe("a", "b", Problem("lost")).unit == ""
 
 
 def test_a_role_view_carries_the_at_ends_its_kind_declares(make_rig):
@@ -531,9 +534,9 @@ def test_c8_a_list_below_its_minimum_is_a_reason_the_bench_is_not_ready(
     rig.live.remove_channel("sources", 1)
     view = rig.view()
     assert not view.ready
-    assert Reason("short", "sources") in view.waiting
+    assert Problem("short", {"role": "sources"}) in view.waiting
     rig.live.remove_channel("sources", 0)  # none at all is below it too
-    assert Reason("short", "sources") in rig.view().waiting
+    assert Problem("short", {"role": "sources"}) in rig.view().waiting
 
 
 def test_c8_a_list_at_its_minimum_is_no_reason(make_rig, monkeypatch):

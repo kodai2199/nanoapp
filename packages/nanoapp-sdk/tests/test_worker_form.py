@@ -16,7 +16,7 @@ import pytest
 from nanoapp_sdk import kinds
 
 from nanoapp_sdk.transport import driver_dispatch
-from nanoapp_sdk.transport.protocol import Channel, RemoteError, decode
+from nanoapp_sdk.wire import Channel, RemoteError, decode
 
 WAIT = 5
 

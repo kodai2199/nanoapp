@@ -6,7 +6,8 @@ from __future__ import annotations
 from dataclasses import replace
 
 import pytest
-from nanoapp_core.live.views import Reason
+from nanoapp.bridges.base import said
+from nanoapp_sdk.problem import Problem
 from PySide6.QtCore import Qt
 
 from tests.bridges_support import until
@@ -117,7 +118,7 @@ def test_the_bench_names_a_run_that_goes_in_its_words(experiments_screen: Make) 
     page = open_run(experiments_screen, "running")
     screen = page.screen
     live = screen.fake.live
-    live.current = replace(live.current, ready=False, waiting=(Reason("in-run"),))
+    live.current = replace(live.current, ready=False, waiting=(Problem("in-run"),))
     live.fire()
     to(screen, "bench")
     until(
@@ -127,7 +128,9 @@ def test_the_bench_names_a_run_that_goes_in_its_words(experiments_screen: Make) 
         ),
         what="the reason",
     )
-    screen.shown.bridges.bench.refused.emit("setValue", "in-run", "gate")
+    screen.shown.bridges.bench.refusedProblem.emit(
+        "setValue", said(Problem("in-run", {"name": "gate"}))
+    )
     until(
         lambda: screen.present("shell.bench.banners.messageBanner") != [],
         what="the refusal",
@@ -143,10 +146,10 @@ def test_the_bench_words_a_reload_refused_in_run_like_its_other_refusals(
     page = open_run(experiments_screen, "running")
     screen = page.screen
     to(screen, "bench")
-    screen.shown.bridges.bench.refused.emit("reload", "in-run", "")
+    screen.shown.bridges.bench.refusedProblem.emit("reload", said(Problem("in-run")))
     until(
         lambda: screen.present("shell.bench.banners.messageBanner") != [],
         what="the refusal",
     )
     text = str(screen.visible("shell.bench.banners.messageBanner").property("text"))
-    assert text == "A run goes: wait for it to end."
+    assert text == "A run is going: wait for it to end."

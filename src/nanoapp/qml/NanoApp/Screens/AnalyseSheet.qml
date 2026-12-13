@@ -14,7 +14,7 @@ AppDialog {
     // The run folders analysed, and what `Analyses.offer` says of them.
     property var runIds: []
     property var offers: []
-    // What the last refusal or failure said, as data (null: nothing): the words are made of it in the language of the day.
+    // What the last refusal (a said problem) said (null: nothing): the words are made of it in the language of the day.
     property var said: null
     readonly property string error: AnalyseWords.say(root.said)
     // Typed words (case and accents ignored); the plugins whose folded items are shown; whether the unfit ones are listed.
@@ -161,9 +161,9 @@ AppDialog {
 
     Connections {
         target: Analyses
-        function onRefused(action, code, detail) {
+        function onRefusedProblem(action, problem) {
             if (action === "offer" && (root.opened || root.asking))
-                root.said = { kind: "refusal", action: action, code: code, detail: detail }
+                root.said = problem
         }
     }
 

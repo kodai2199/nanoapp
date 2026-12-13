@@ -223,7 +223,7 @@ def test_lend_is_refused_when_a_walk_or_a_zero_goes_on_or_an_output_is_up(
     rig.waits.hold(rig.waits.steps + 1)
     rig.live.zero()
     rig.waits.wait_for_steps(rig.waits.steps + 1)
-    assert refusal(rig.live.lend, BOTH) == "busy"
+    assert refusal(rig.live.lend, BOTH) == "zeroing"
     rig.waits.release()
     rig.wait_until(lambda v: v.zero.state == "idle", what="the zero end")
     assert not rig.view().lent and not rig.view().paused
@@ -233,7 +233,7 @@ def test_lend_is_refused_when_a_walk_or_a_zero_goes_on_or_an_output_is_up(
 def test_lend_is_refused_while_the_bench_is_paused(make_rig, tmp_path):
     rig = bench_rig(make_rig, tmp_path)
     assert rig.live.pause_live().wait(WAIT)
-    assert refusal(rig.live.lend, BOTH) == "busy"
+    assert refusal(rig.live.lend, BOTH) == "paused"
     rig.live.resume_live()
 
 

@@ -1,13 +1,14 @@
 """While a run goes, another experiment's form is free: the next measurement is set up there,
 and goes to the queue to follow the run (Start itself waits for the run's end)."""
 
-from nanoapp_core.errors import Blocker, RunRefused
+from nanoapp_core.errors import RunRefused
 from tests.bridges_support import settle, until
 from tests.queue_support import QueueSet, ready
-from tests.run_support import collect_pairs
+from tests.run_support import collect_refusals
 from tools.fakes.run import FakeControl, make_offer
 from tests.bridges.test_bridges_run_belongs import OTHER, show
 from tests.bridges.test_bridges_run_run import REF, going
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")
 
@@ -23,7 +24,7 @@ def running(qs: QueueSet) -> FakeControl:
     going(control, qs.rs)
     show(qs.rs, OTHER)
     until(lambda: qs.rs.run.folderName, what="the other form's check")
-    control.blockers = (Blocker("run-active", ("Transfer curve",)),)
+    control.blockers = (Problem("run-active", {"experiment": "Transfer curve"}),)
     qs.rs.run.setSample("")  # a check that sees the bench busy
     until(lambda: qs.rs.run.blocker.get("code") == "run-active", what="the blocker")
     return control
@@ -34,7 +35,7 @@ def test_the_form_of_another_experiment_takes_edits_and_checks_them(
 ) -> None:
     control = running(queue_set)
     run = queue_set.rs.run
-    seen = collect_pairs(run.refused, 3)
+    seen = collect_refusals(run.refusedProblem)
     run.setValue("vds", "0.7")
     run.setName("next")
     run.setSample("S2")
@@ -46,10 +47,10 @@ def test_the_form_of_another_experiment_takes_edits_and_checks_them(
         "for later",
     )
     until(lambda: control.called("check")[-1][0].values["vds"] == "0.7", what="check")
-    control.problems = {"vds": ("out-of-range", (-1.0, 1.0))}
+    control.problems = {"vds": Problem("below-min", {"min": -1.0, "unit": "V"})}
     run.setValue("vds", "9")
     until(lambda: run.problems.get("vds"), what="the problem")
-    assert run.problems["vds"]["code"] == "out-of-range"
+    assert run.problems["vds"]["code"] == "below-min"
     run.defaults()
     assert run.values["vds"] != "9" and run.name == "next"
     assert seen == []
@@ -70,9 +71,9 @@ def test_the_start_of_another_experiment_is_refused_while_a_run_goes(
     control = running(queue_set)
     run = queue_set.rs.run
     control.refuse["start"] = RunRefused(
-        "busy", (Blocker("run-active", ("Transfer curve",)),)
+        "busy", (Problem("run-active", {"experiment": "Transfer curve"}),)
     )
-    seen = collect_pairs(run.refused, 3)
+    seen = collect_refusals(run.refusedProblem)
     assert not run.canStart and run.blocker["code"] == "run-active"
     run.start()
     until(lambda: control.called("start"), what="the start")

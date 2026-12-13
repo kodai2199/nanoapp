@@ -72,7 +72,7 @@ def manifest_labels(
 
 def declared_parameters(
     made_by: Mapping[str, Any], folders: Sequence[Path]
-) -> list[Mapping[str, Any]]:
+) -> list[plugins_module.ParamSpec]:
     """The parameters the entry that made a run declares (its manifest's), or none when the
     plugin or the entry is gone."""
     kind = made_by.get("kind")
@@ -94,7 +94,7 @@ def parameter_labels(
 ) -> dict[str, str]:
     """`{parameter name: label in language}` for what `declared_parameters` finds."""
     return {
-        str(item["name"]): in_language(item.get("label"), language)
+        item.name: in_language(item.label, language)
         for item in declared_parameters(made_by, folders)
-        if item.get("name") and in_language(item.get("label"), language)
+        if in_language(item.label, language)
     }

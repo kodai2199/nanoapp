@@ -2,7 +2,7 @@ import math
 
 import pytest
 from nanoapp_sdk import Param, experiment, testing
-from nanoapp_sdk.tooling import manifest
+from nanoapp_sdk.manifest import read_table
 from nanoapp_sdk.errors import ParameterError
 from sim_lock_in import DCSource, FrequencySource, LockIn, SimLockIn, Voltmeter
 
@@ -60,7 +60,7 @@ def test_the_manifest_matches_the_code():
 
 
 def test_the_manifest_declares_the_kinds_and_the_channels():
-    declared = manifest._read(".")["declared"][0]
+    declared = read_table(".")["declared"][0]
     assert [k["name"] for k in declared["kinds"]] == [
         "LockIn",
         "FrequencySource",

@@ -60,7 +60,7 @@ def test_every_bridge_is_described_with_its_members() -> None:
     ):
         assert member in text
     assert text.count('name: "openFolder"') == 2  # Users and Projects
-    assert 'name: "refused"' in text  # the signal every bridge has from its base
+    assert 'name: "refusedProblem"' in text  # the signal every bridge has from its base
     assert 'name: "failed"' not in text
     assert (
         (QML_DIR / "NanoApp" / "Bridge" / "qmldir")

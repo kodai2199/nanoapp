@@ -28,7 +28,7 @@ from types import SimpleNamespace
 import pytest
 from nanoapp_core import bench, environments
 from nanoapp_core import runner as runner_module
-from nanoapp_core.errors import BenchRefused, Refused
+from nanoapp_core.errors import Refused
 from nanoapp_core.instruments import InstrumentLost
 from nanoapp_core.live.views import Loan
 from nanoapp_core.runcontrol import Request, RunControl
@@ -50,7 +50,7 @@ from nanoapp_core.runstate import (
     transition,
 )
 from nanoapp_core.worker import WorkerDied, WorkerRefused, WorkerTimeout
-from nanoapp_sdk.transport.protocol import RemoteError
+from nanoapp_sdk.wire import RemoteError
 
 from core_support.runner import ENV, PLUGINS, SLOW, bench_data
 from core_support.stress import (
@@ -60,6 +60,7 @@ from core_support.stress import (
     FakeWorkerProcess,
     Script,
 )
+from nanoapp_sdk.problem import Problem
 
 BASE_SEED = 20261209
 WATCHDOG = 10.0
@@ -170,7 +171,7 @@ class FakeLive:
         with self._lock:
             if self.out:
                 self.problems.append("lend while a loan was out")
-                raise BenchRefused("lent")
+                raise Refused(Problem("lent"))
             self.lent += 1
             mine = self.lent
             self.out.append(mine)

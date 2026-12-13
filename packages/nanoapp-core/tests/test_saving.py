@@ -13,6 +13,7 @@ from nanoapp_core import table
 from nanoapp_core.record import RECORD_FORMAT, RecordError, RecordWriter
 from nanoapp_core.runstate import RunState
 from nanoapp_core.errors import Refused
+from nanoapp_core.problems import sentence
 
 from core_support import filemeter
 from core_support.crashes import (
@@ -203,8 +204,9 @@ def test_a_killed_experiment_is_saved_as_a_crash(make, tmp_path):
     assert result.state is RunState.FAILED and result.safe
     run = saved(rig, result)
     assert "exit code" in run.record["error"]
+    assert run.record["error"] == sentence(result.error)
     (error,) = [line for line in run.log() if line["level"] == "error"]
-    assert error["source"] == "core" and error["message"] == result.error
+    assert error["source"] == "core" and error["message"] == sentence(result.error)
     assert run.table().to_pylist() == emitted(rig)
     assert filemeter.last(tmp_path / "m") == ZERO
 
@@ -260,8 +262,10 @@ def test_a_meter_that_cannot_be_zeroed_is_saved_as_not_safe_on_every_system(
     assert len(result.not_safe) >= 1
     run = saved(rig, result)  # its record says the state the run ended in
     assert run.record["source"]["bench"]["safe"] is False
-    assert run.record["source"]["bench"]["not_safe"] == list(result.not_safe)
-    assert result.not_safe[0].startswith("gate (m:a): ")
+    assert run.record["source"]["bench"]["not_safe"] == [
+        sentence(item) for item in result.not_safe
+    ]
+    assert sentence(result.not_safe[0]).startswith("gate (m:a): ")
 
 
 def test_a_paused_and_resumed_run_is_one_table(make, tmp_path):
@@ -314,13 +318,15 @@ def test_a_start_that_fails_after_the_folder_is_made_leaves_a_failed_record(
     rig = make(bench_data(tmp_path, connect_timeout=0.3))
     (tmp_path / "m").mkdir()
     filemeter.set_flags(tmp_path / "m", hang=["connect"])
-    with pytest.raises(Refused, match=r"Instrument m.*no answer"):
+    with pytest.raises(Refused) as caught:
         rig.runner.start(exp("sweep"), save=target(tmp_path))
+    assert caught.value.problem.code == "instrument-not-connected"
     folder = rig.runner.run_folder()
     assert folder is not None and rig.runner.worker_pids() == []
     run = table.open_run(folder)
     assert not run.interrupted_now
-    assert run.record["state"] == "failed" and "no answer" in run.record["error"]
+    assert run.record["state"] == "failed"
+    assert "not connected" in run.record["error"]
     assert run.record["ended"] and run.record["points"] == 0
     assert run.table().num_rows == 0
     assert "State: failed" in lines(run)
@@ -328,8 +334,9 @@ def test_a_start_that_fails_after_the_folder_is_made_leaves_a_failed_record(
 
 def test_a_limit_the_driver_refuses_leaves_a_failed_record(make, tmp_path):
     rig = make(bench_data(tmp_path, limits={"max_voltage": 10, "bogus": 1}))
-    with pytest.raises(Refused, match="bogus"):
+    with pytest.raises(Refused) as caught:
         rig.runner.start(exp("sweep"), save=target(tmp_path))
+    assert caught.value.problem.code == "instrument-refused-run"
     run = table.open_run(rig.runner.run_folder())
     assert run.record["state"] == "failed" and "bogus" in run.record["error"]
     assert run.record["source"]["bench"]["safe"] is True
@@ -343,8 +350,8 @@ def test_a_refused_start_records_its_code_and_facts_with_its_sentence(make, tmp_
         rig.runner.start(exp("sweep"), save=target(tmp_path))
     run = table.open_run(rig.runner.run_folder())
     assert run.record["error_code"] == "instrument-refused-run"
-    assert run.record["error_facts"]["detail"][0] == "m"
-    assert "bogus" in run.record["error_facts"]["detail"][1]
+    assert run.record["error_facts"]["instrument"] == "m"
+    assert "bogus" in run.record["error_facts"]["said"]
     assert "bogus" in run.record["error"]  # the sentence stays for the CLI and the logs
     # the log line is worded by the app from the same code and facts
     (line,) = [x for x in run.log() if x["level"] == "error"]
@@ -363,7 +370,7 @@ def test_a_start_that_never_began_records_its_code_too(make, tmp_path):
         rig.runner.start(exp("sweep"), save=target(tmp_path))
     run = table.open_run(rig.runner.run_folder())
     assert run.record["error_code"] == "instrument-not-connected"
-    assert run.record["error_facts"]["detail"][0] == "m"
+    assert run.record["error_facts"]["instrument"] == "m"
     (line,) = [x for x in run.log() if x["level"] == "error"]
     assert (
         line["key"] == "run-error"

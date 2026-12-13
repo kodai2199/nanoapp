@@ -8,11 +8,12 @@ import threading
 from dataclasses import replace
 
 from tools.fakes import run as run_fake
-from nanoapp_core.errors import Blocker
+
 from tests.bridges_support import until
 from tests.harness.page import open_run, PageScreen, ready_other
 from tests.harness.experiments import ExperimentsScreen, Make
 from tests.screens.test_experiment_page_belongs import other_page
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -130,7 +131,7 @@ def test_the_list_follows_the_page_when_a_read_was_out_as_the_core_let_go(
     experiments = screen.shown.bridges.experiments
     until(lambda: codes(other) == ["run-active"], what="the offers end")
     # the outputs were away from zero while the run made them safe
-    away = Blocker("output-not-zero", ("probe", 0.4))
+    away = Problem("output-not-zero", {"role": "probe", "value": 0.4})
     control.scene = replace(
         control.scene,
         offers=tuple(

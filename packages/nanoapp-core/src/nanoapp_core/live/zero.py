@@ -5,12 +5,13 @@ from typing import TYPE_CHECKING
 
 from nanoapp_sdk.kinds import usable_level
 
-from nanoapp_core.errors import BenchRefused
+from nanoapp_core.errors import Refused
 from nanoapp_core.live.views import (
     NotSafe,
 )
 from nanoapp_core.live.walk import _Agent, _Walk, _why
-from nanoapp_core.plugins import Coded
+from nanoapp_sdk.problem import Problem
+from nanoapp_sdk.wire import Safe
 
 if TYPE_CHECKING:
     from nanoapp_core.live.channels import Channels
@@ -62,7 +63,7 @@ class Zeroing:
             self._life.check_open()
             self._loans.check_lent(None)
             if self._loans.paused:
-                raise BenchRefused("busy", "paused")
+                raise Refused(Problem("paused"))
             if self._state == "running":
                 return
             self.start()
@@ -131,11 +132,10 @@ class Zeroing:
         failed = self._walks.zero_ended(a)
         if a.bindings and a.run_id is not None:
             try:
-                reply = self._connections.instruments.request(
+                reply = self._connections.instruments.ask(
                     a.iname,
-                    "safe",
+                    Safe(run=a.run_id),
                     quiet=self._call_timeout(a),
-                    run=a.run_id,
                 )
                 results = reply.get("results") if isinstance(reply, dict) else None
                 for role, message in (results or {}).items():
@@ -143,7 +143,7 @@ class Zeroing:
                     if message:
                         failed.setdefault(
                             role,
-                            Coded(str(message), "driver-said", detail=str(message)),
+                            Problem("driver-said", {"detail": str(message)}),
                         )
                     elif binding is not None:
                         if self._channels.kind_for(role, binding["kind"]).zeroable:
@@ -170,7 +170,7 @@ class Zeroing:
                     failed.setdefault(role, text)
         else:
             for role in self._channels.bindings(a.name):
-                failed.setdefault(role, "no run could be begun on the instrument")
+                failed.setdefault(role, Problem("no-run-begun"))
         report = [
             NotSafe(
                 role,
@@ -210,7 +210,7 @@ class Zeroing:
         with self._lock:
             try:
                 kind = self._channels.kind_for(role)
-            except BenchRefused:
+            except Refused:
                 return ""
         return kind.setting[1] if kind.setting else ""
 
@@ -234,7 +234,7 @@ class Zeroing:
             if role in failed:
                 reason = failed[role]
             elif self._levels.off(role, values[role]):
-                reason = "lost"
+                reason = Problem("lost")
             else:
                 continue
             report.append(
@@ -260,7 +260,7 @@ class Zeroing:
 
     def check_idle(self) -> None:
         if self._state == "running":
-            raise BenchRefused("busy", "zeroing")
+            raise Refused(Problem("zeroing"))
 
     def not_safe(self) -> list[NotSafe]:
         """Every channel not known to be at zero: the zero's failures, then the lost."""
@@ -276,7 +276,7 @@ class Zeroing:
                 NotSafe(
                     role,
                     text,
-                    (self._levels.lost_reason(role) or "lost"),
+                    self._levels.lost_reason(role) or Problem("lost"),
                     value,
                     self.unit_of(role),
                 )

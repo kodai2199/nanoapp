@@ -22,7 +22,7 @@ pytest_plugins = (
 )
 
 SENTENCE = "Instrument smu1 is not on this bench."
-FACTS = {"detail": ["smu1"]}
+FACTS = {"instrument": "smu1"}
 ENGLISH = "smu1 is not on this bench"
 ITALIAN = "smu1 non è su questo banco di misura"
 CRASH = "The experiment's process ended unexpectedly (exit code 3)."
@@ -62,7 +62,12 @@ def written(project: Path) -> None:
         state="failed",
         error="The role 'gate' needs SourceMeter set_level; plays SourceMeter without: level.",
         error_code="wrong-kind",
-        error_facts={"detail": ["gate", "SourceMeter", "SourceMeter", ["level"]]},
+        error_facts={
+            "role": "gate",
+            "kind": "SourceMeter",
+            "bound": "SourceMeter",
+            "lacking": ["level"],
+        },
         name="Wk",
         log=(),
     )
@@ -72,7 +77,7 @@ def written(project: Path) -> None:
         state="failed",
         error=CRASH,
         error_code="worker-exited",
-        error_facts={"detail": ["3", ""]},
+        error_facts={"exit_code": "3", "last": "", "noun": "experiment"},
         name="Cr",
         log=(),
     )
@@ -221,7 +226,7 @@ def test_a_crashed_analysis_is_worded_from_its_code(runs_screen: Make) -> None:
             state="failed",
             error=sentence,
             error_code="worker-exited",
-            error_facts={"detail": ["3", "", "analysis"]},
+            error_facts={"exit_code": "3", "last": "", "noun": "analysis"},
             log=(("error", "core", sentence),),
         )
         edit_record(

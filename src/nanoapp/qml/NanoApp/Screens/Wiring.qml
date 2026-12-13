@@ -23,12 +23,12 @@ Item {
                 root.win.changed()
             }
         }
-        function onRefused(action, code, detail) { root.win.fail(code, detail, "shell") }  // lint-ok: a code or a format, not shown
+        function onRefusedProblem(action, problem) { root.win.fail(problem, "shell") }  // lint-ok: the name of a bridge, not shown
     }
     Connections {
         target: Users
         function onUsersChanged() { Qt.callLater(root.win.settle) }
-        function onRefused(action, code, detail) { root.win.fail(code, detail, "users") }  // lint-ok: a code or a format, not shown
+        function onRefusedProblem(action, problem) { root.win.fail(problem, "users") }  // lint-ok: the name of a bridge, not shown
     }
     Connections {
         target: Projects
@@ -39,7 +39,7 @@ Item {
                 root.win.say(qsTr("Renamed %1 to %2").arg(root.win.leaf(names[0])).arg(root.win.leaf(names[1])))
             }
         }
-        function onRefused(action, code, detail) { root.win.fail(code, detail, "projects") }  // lint-ok: a code or a format, not shown
+        function onRefusedProblem(action, problem) { root.win.fail(problem, "projects") }  // lint-ok: the name of a bridge, not shown
     }
     Connections {
         target: Runs
@@ -67,30 +67,30 @@ Item {
         function onRolesChanged() { Qt.callLater(root.win.settle) }
         function onDriversChanged() { Qt.callLater(root.win.settle) }
         // A refusal of the switch in Settings shows on the sheet; the others on the bench screen.
-        function onRefused(action, code, detail) {
+        function onRefusedProblem(action, problem) {
             if (action === "setShowSimulated")
-                root.win.overlays.settings.message = Messages.bench(code, detail)
+                root.win.overlays.settings.message = Messages.said(problem)
             else if (action === "leave")  // the bench is left already: the message is for the screen that follows
-                root.win.message = Messages.bench(code, detail)
+                root.win.message = Messages.said(problem)
         }
     }
     Connections {
         target: Settings
-        function onRefused(action, code, detail) { root.win.fail(code, detail, "settings") }  // lint-ok: a code or a format, not shown
+        function onRefusedProblem(action, problem) { root.win.fail(problem, "settings") }  // lint-ok: the name of a bridge, not shown
     }
     Connections {
         target: Finder
-        function onRefused(action, code, detail) { root.win.fail(code, detail, "finder") }  // lint-ok: a code or a format, not shown
+        function onRefusedProblem(action, problem) { root.win.fail(problem, "finder") }  // lint-ok: the name of a bridge, not shown
     }
     Connections {
         target: Language
-        function onRefused(action, code, detail) { root.win.fail(code, detail, "language") }  // lint-ok: a code or a format, not shown
+        function onRefusedProblem(action, problem) { root.win.fail(problem, "language") }  // lint-ok: the name of a bridge, not shown
         function onLanguageChanged() { root.win.commands.register() }
         function onLanguagesChanged() { root.win.commands.register() }
     }
 
     Connections {
         target: Navigator
-        function onRefused(action, code, detail) { root.win.fail(code, detail, "navigator") } // lint-ok: a code or a format, not shown
+        function onRefusedProblem(action, problem) { root.win.fail(problem, "navigator") }  // lint-ok: the name of a bridge, not shown
     }
 }

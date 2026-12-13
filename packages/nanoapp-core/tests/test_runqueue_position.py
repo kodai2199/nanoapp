@@ -8,6 +8,7 @@ import pytest
 from nanoapp_core.runstate import RunState
 
 from core_support.queue_rig import FakeControl, sweep
+from nanoapp_sdk.problem import Problem
 
 
 class Watching(FakeControl):
@@ -62,7 +63,9 @@ def test_stopping_the_last_run_does_not_hold_an_empty_queue(fake, made):
     q.run()
     fake.end(RunState.STOPPED)
     view = q.view()
-    assert view.held == ("stopped", ()) and view.waiting == 1 and view.on is False
+    assert (
+        view.held == Problem("held-stopped") and view.waiting == 1 and view.on is False
+    )
     q.proceed()
     fake.end(RunState.STOPPED)
     view = q.view()

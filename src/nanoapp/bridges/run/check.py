@@ -7,12 +7,13 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from nanoapp_core.formcheck import FormResult
+from nanoapp_core.problems import LANGUAGES, Problem
 from nanoapp_core.runcontrol import Request
 from PySide6.QtCore import QObject, QTimer
 
 from nanoapp.bridges._text import in_language
-from nanoapp.bridges.base import one_line
-from nanoapp.bridges.experiments import _plain, blocker_detail
+from nanoapp.bridges.base import one_line, said
+from nanoapp.bridges.experiments import blocker_said
 from nanoapp.bridges.run.fields import _flaws, _Form
 from nanoapp.bridges.run.parts import Face, cut, drop_callbacks
 
@@ -212,43 +213,51 @@ class RunCheck:
         self._hub.idle()  # a plugin folder change may have waited on the check
 
     def unavailable_blocker(self) -> dict[str, Any]:
-        return {"code": "unavailable", "detail": [self._unavailable()]}
+        return said(Problem("unavailable", {"detail": self._unavailable()}))
 
     def _problem_map(
         self, found: Sequence[Mapping[str, Any]], form: _Form
     ) -> dict[str, dict[str, Any]]:
-        """The check's problems by field: the core's as `{code, detail}` (their detail as the
-        core gives it), the plugin's own as `{code: "plugin", detail: [message in the language]}`;
-        the first on a field says it. Then the channels a request put back named and the bench has
-        not."""
-        language = self._language()
+        """The check's problems by field, each as `said` gives it: the core's own with its code and
+        facts (a role's flaws and a parameter's alike), the plugin's own words as `plugin-said`;
+        the first on a field says it. Channels the request put back are named and the bench has
+        not any more (`not-on-bench`)."""
         mine: dict[str, dict[str, Any]] = {}
         for item in found:
-            name = str(item.get("field", ""))
-            code = str(item.get("code") or "plugin")
-            if code == "plugin":
-                detail: Any = [in_language(item.get("message"), language)]
+            code = item.get("code")
+            if not code:
+                problem = Problem("plugin-said", {"message": item.get("message")})
             else:
-                detail = _plain(item.get("detail", []))
-            mine.setdefault(name, {"code": code, "detail": detail})
-        # picked, and gone from the bench
+                problem = Problem(code, dict(item.get("facts") or {}))
+            mine.setdefault(str(item.get("field", "")), said(problem))
+        # what the request picked, and is gone from the bench
         for role, channels in self._off_bench(form).items():
-            mine[role] = {"code": "not-on-bench", "detail": list(channels)}
+            mine[role] = said(Problem("not-on-bench", {"channels": list(channels)}))
         for role, channels in form.dropped.items():
-            mine.setdefault(role, {"code": "not-on-bench", "detail": list(channels)})
-        # a refused file: its own words, and Start waits
+            mine.setdefault(
+                role, said(Problem("not-on-bench", {"channels": list(channels)}))
+            )
+        # a file refused: its own words, and Start waits
         mine.update(form.file_problems)
         return mine
+
+    def field_blocker(self, name: str, code: str) -> dict[str, Any]:
+        """The blocker for the first wrong field: the parameter is named by its label (a role by
+        its name); a field with no channel chosen says it needs one."""
+        offer = self._offer()
+        labels = {p.name: p.label for p in (offer.parameters if offer else ())}
+        label = {
+            language: in_language(labels.get(name), language) or name
+            for language in LANGUAGES
+        }
+        return said(Problem("field", {"field": name, "problem": code, "label": label}))
 
     def show(self, outcome: Any, error: BaseException | None) -> None:
         if error is not None:
             log.error("The form was not checked: %s", error)
             self.form_ok = False
-            self._set(
-                problems={},
-                blocker={"code": "internal", "detail": [one_line(error)]},
-                ownBlocker={"code": "internal", "detail": [one_line(error)]},
-            )
+            broken = said(Problem("internal", {"detail": one_line(error)}))
+            self._set(problems={}, blocker=broken, ownBlocker=broken)
             return
         if self._unavailable():
             return
@@ -259,21 +268,13 @@ class RunCheck:
         if result.request is not None and result.request != self._request():
             return  # the form went on while the answer came: the check after it is the one to show
         mine = self._problem_map(result.problems, form)
-        order = [
-            str(s["name"]) for s in (self._offer().parameters if self._offer() else ())
-        ]
+        order = [s.name for s in (self._offer().parameters if self._offer() else ())]
         first = next((n for n in order if n in mine), next(iter(mine), None))
+        labels = self._offer().kind_labels if self._offer() else None
         if first is not None:
-            blocker: dict[str, Any] = {"code": "field", "detail": [first]}
+            blocker: dict[str, Any] = self.field_blocker(first, mine[first]["code"])
         elif blockers:
-            blocker = {
-                "code": blockers[0].code,
-                "detail": blocker_detail(
-                    blockers[0],
-                    self._language(),
-                    self._offer().kind_labels if self._offer() else None,
-                ),
-            }
+            blocker = blocker_said(blockers[0], labels)
         else:
             blocker = {}
         if not self._busy() and not any(b.code == "run-active" for b in blockers):
@@ -289,18 +290,7 @@ class RunCheck:
         )
         if blocker.get("code") in _PASSING:
             own = next(
-                (
-                    {
-                        "code": b.code,
-                        "detail": blocker_detail(
-                            b,
-                            self._language(),
-                            self._offer().kind_labels if self._offer() else None,
-                        ),
-                    }
-                    for b in blockers
-                    if b.code not in passing
-                ),
+                (blocker_said(b, labels) for b in blockers if b.code not in passing),
                 {},
             )
         error = result.error

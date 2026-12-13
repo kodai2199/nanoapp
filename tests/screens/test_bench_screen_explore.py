@@ -12,8 +12,8 @@ import threading
 from typing import Any
 
 import pytest
-from nanoapp_core.errors import BenchRefused
-from nanoapp_core.live.views import LimitView, NotSafe, Reason, ZeroView
+from nanoapp_core.errors import Refused
+from nanoapp_core.live.views import LimitView, NotSafe, ZeroView
 from PySide6.QtCore import Qt
 
 from tools.fakes import bench as bench_fake
@@ -29,6 +29,7 @@ from tests.screens.test_bench_screen_leave import (
     sheet,
     stuck,
 )
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
@@ -221,7 +222,9 @@ def test_the_add_sheet_says_in_place_that_the_address_is_taken(
 ) -> None:
     screen = ready(bench_screen, bench_fake.add_view())
     open_add(screen)
-    screen.live.refuse["add_instrument"] = BenchRefused("address-in-use", "smu1")
+    screen.live.refuse["add_instrument"] = Refused(
+        Problem("address-in-use", {"instrument": "smu1"})
+    )
     screen.type_into(screen.visible("popups.addSheet.addressField"), "SIM::1")
     screen.key(Qt.Key.Key_Return)
     until(
@@ -249,7 +252,9 @@ def test_the_change_address_dialog_says_in_place_that_the_address_is_taken(
     open_menu(screen, "smu1")
     pick(screen, 2)
     dialog = screen.open_at("popups.dialogs.address")
-    screen.live.refuse["set_address"] = BenchRefused("address-in-use", "smu2")
+    screen.live.refuse["set_address"] = Refused(
+        Problem("address-in-use", {"instrument": "smu2"})
+    )
     screen.type_into(dialog.part("field"), "SIM::2", replace=True)
     screen.key(Qt.Key.Key_Return)
     until(lambda: dialog.property("error") != "", what="the refusal")
@@ -327,12 +332,16 @@ REASON = "the worker process exited with code 1 while it read the gate channel"
 def test_a_silent_instrument_is_not_responding_everywhere_with_its_reason_whole(
     bench_screen: Make,
 ) -> None:
-    lost = bench_fake.instrument(state="not responding", reason=REASON, channels=())
+    lost = bench_fake.instrument(
+        state="not responding",
+        reason=Problem("error", {"detail": REASON}),
+        channels=(),
+    )
     view = bench_fake.view(
         instruments=(lost,),
         ready=False,
         next="connect",
-        waiting=(Reason("not-connected", "smu1"),),
+        waiting=(Problem("not-connected", {"instrument": "smu1"}),),
     )
     screen = ready(bench_screen, view)
     assert "not responding" in screen.handle("header.status").property("text")
@@ -363,7 +372,7 @@ def test_an_unreachable_instrument_is_not_reachable_everywhere(
 
 
 def refuse_connect(screen: BenchScreen) -> None:
-    screen.live.refuse["connect"] = BenchRefused("not-found", "smu1")
+    screen.live.refuse["connect"] = Refused(Problem("not-found", {"name": "smu1"}))
     screen.bench.connectInstrument("smu1")
     until(lambda: banner(screen), what="the banner")
     screen.shown.settle()
@@ -396,17 +405,17 @@ def test_the_banner_goes_when_the_same_action_later_works_and_the_focus_stays(
 
 
 @pytest.mark.parametrize(
-    ("code", "detail", "start", "end"),
+    ("code", "facts", "start", "end"),
     [
-        ("busy", "gate", bench_fake.walking_view, bench_fake.view),
-        ("output-not-zero", None, bench_fake.away_view, bench_fake.view),
+        ("busy", {"name": "gate"}, bench_fake.walking_view, bench_fake.view),
+        ("output-not-zero", {}, bench_fake.away_view, bench_fake.view),
     ],
 )
 def test_the_banner_goes_when_the_thing_it_waits_for_is_over(
-    bench_screen: Make, code: str, detail: Any, start: Any, end: Any
+    bench_screen: Make, code: str, facts: dict[str, Any], start: Any, end: Any
 ) -> None:
     screen = ready(bench_screen, start())
-    screen.live.refuse["disconnect"] = BenchRefused(code, detail)
+    screen.live.refuse["disconnect"] = Refused(Problem(code, facts))
     screen.bench.disconnectInstrument("smu1")
     until(lambda: banner(screen), what="the banner")
     screen.show(end())
@@ -416,11 +425,17 @@ def test_the_banner_goes_when_the_thing_it_waits_for_is_over(
 def test_the_banner_goes_when_the_instrument_it_names_is_connected(
     bench_screen: Make,
 ) -> None:
-    down = bench_fake.instrument(state="not reachable", reason="no answer", channels=())
+    down = bench_fake.instrument(
+        state="not reachable",
+        reason=Problem("error", {"detail": "no answer"}),
+        channels=(),
+    )
     screen = ready(
         bench_screen, bench_fake.view(instruments=(down,), ready=False, next="connect")
     )
-    screen.live.refuse["bind"] = BenchRefused("not-connected", "smu1")
+    screen.live.refuse["bind"] = Refused(
+        Problem("not-connected", {"instrument": "smu1"})
+    )
     screen.bench.bind("gate", "smu1:a")
     until(lambda: banner(screen), what="the banner")
     screen.show(bench_fake.view())
@@ -486,7 +501,7 @@ def test_the_set_field_is_empty_after_outputs_to_zero(bench_screen: Make) -> Non
 
 def test_a_refused_set_keeps_its_text_with_the_reason(bench_screen: Make) -> None:
     screen = ready(bench_screen)
-    screen.live.refuse["set"] = BenchRefused("beyond-limit", 25.0)
+    screen.live.refuse["set"] = Refused(Problem("beyond-limit", {"value": 25.0}))
     screen.type_into(set_field(screen), "30")
     screen.key(Qt.Key.Key_Return)
     until(lambda: set_field(screen).property("errorText") != "", what="the refusal")
@@ -500,7 +515,9 @@ def test_esc_in_a_limit_field_with_a_refused_edit_restores_the_saved_value(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen)
-    screen.live.refuse["set_limit"] = BenchRefused("invalid", "negative")
+    screen.live.refuse["set_limit"] = Refused(
+        Problem("invalid", {"reason": "negative"})
+    )
     field = screen.limits("gate")[0]
     screen.type_into(field, "-1")
     screen.key(Qt.Key.Key_Return)
@@ -531,7 +548,7 @@ def too_large_view() -> Any:
             bench_fake.role("drain", "smu1:b"),
         ),
         ready=False,
-        waiting=(Reason("limits-incomplete", "gate"),),
+        waiting=(Problem("limits-incomplete", {"role": "gate"}),),
     )  # fmt: skip
 
 
@@ -542,7 +559,9 @@ def test_a_delay_over_the_bound_is_said_in_words_and_esc_shows_the_file_again(
     delay = screen.limits("gate")[2]
     assert delay.property("text") == "90"
     assert delay.property("errorText") == "At most 60 s."  # the file's value, refused
-    screen.live.refuse["set_limit"] = BenchRefused("invalid", ("too-large", 60.0))
+    screen.live.refuse["set_limit"] = Refused(
+        Problem("invalid", {"reason": "too-large", "max": 60.0})
+    )
     screen.type_into(delay, "120")
     screen.key(Qt.Key.Key_Return)
     until(
@@ -686,15 +705,15 @@ def test_turning_simulated_instruments_off_closes_an_instrument_dialog_first(
 @pytest.mark.parametrize(
     ("reason", "words"),
     [
-        ("close-still-running", "The bench was still closing"),
-        ("close-failed", "The bench did not close cleanly: check the instruments"),
+        ("close-still-running", "The bench was still closing. Check the instruments."),
+        ("close-failed", "The bench did not close cleanly: check the instruments."),
     ],
 )
 def test_a_zero_that_could_not_end_says_which_close_reason_in_words(
     bench_screen: Make, reason: str, words: str
 ) -> None:
     screen, gate = gated(bench_screen, stuck=True)
-    screen.live.zero_not_safe = (NotSafe("", "", reason),)
+    screen.live.zero_not_safe = (NotSafe("", "", Problem(reason)),)
     stuck(screen, gate)
     assert rows(screen) == [words]
     assert screen.shown.warnings == []
@@ -711,7 +730,7 @@ def test_a_close_that_failed_says_which_reason_in_words_on_the_next_screen(
     bench_screen: Make, reason: str, words: str
 ) -> None:
     screen, gate = gated(bench_screen)
-    screen.live.not_safe = (NotSafe("", "", reason),)
+    screen.live.not_safe = (NotSafe("", "", Problem(reason)),)
     gate.set()
     screen.to_overview()
     screen.key(Qt.Key.Key_Escape)

@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from nanoapp_core import doctor as core_doctor
 from nanoapp_core import plugins as core_plugins
+from nanoapp_core.problems import Problem
 
 from nanoapp.bridges import doctor as doctor_module
 from nanoapp.bridges import run as run_module
@@ -46,8 +47,10 @@ def doctor(plugins_set: PluginsSet, monkeypatch: pytest.MonkeyPatch) -> Any:
     bridge = Doctor(plugins_set.rs.base.context, plugins_set.plugins)
     bridge.checker = Checker()
     bridge.find_uv = lambda: "/fake/uv"
-    seen: list[tuple[str, str]] = []
-    bridge.refused.connect(lambda _a, code, detail: seen.append((code, detail)))
+    seen: list[tuple[str, dict]] = []
+    bridge.refusedProblem.connect(
+        lambda _a, problem: seen.append((problem["code"], problem["facts"]))
+    )
     bridge.seen = seen  # type: ignore[attr-defined]
     yield bridge
     bridge.shutdown()
@@ -80,8 +83,15 @@ def test_the_checks_run_off_the_gui_thread_and_are_listed(doctor: Doctor) -> Non
             "state": "ok",
             "code": "uv-found",
             "details": ["0.9.1", "/fake/uv"],
+            "problem": {},
         },
-        {"id": "git", "state": "missing", "code": "git-missing", "details": []},
+        {
+            "id": "git",
+            "state": "missing",
+            "code": "git-missing",
+            "details": [],
+            "problem": {},
+        },
     ]
 
 
@@ -142,7 +152,10 @@ def test_a_failed_environment_and_a_broken_plugin(
     folder = make_plugin(ps.shipped / "broken", "broken")
     (folder / "pyproject.toml").write_text("not toml [", encoding="utf-8")
     ps.plugins.refresh()
-    ps.plugins._failed[ps.item("alpha")["path"]] = ("build-timeout", "uv said no")
+    ps.plugins._failed[ps.item("alpha")["path"]] = Problem(
+        "environment",
+        {"plugin": "alpha", "cause": "build-timeout", "detail": "uv said no"},
+    )
     ps.plugins.refresh()
     doctor.checkAgain()
     until(lambda: doctor.checks, what="the checks")
@@ -158,12 +171,12 @@ def test_a_check_that_fails_is_a_message_not_a_crash(doctor: Doctor) -> None:
     doctor.checker.error = RuntimeError("boom\nline two")  # type: ignore[attr-defined]
     doctor.checkAgain()
     until(lambda: not doctor.busy and doctor.message, what="the failure")
-    assert doctor.message == {
-        "action": "checkAgain",
-        "code": "internal",
-        "detail": "boom line two",
-    }
-    assert doctor.seen == [("internal", "boom line two")]  # type: ignore[attr-defined]
+    assert (doctor.message["action"], doctor.message["code"]) == (
+        "checkAgain",
+        "internal",
+    )
+    assert doctor.message["facts"] == {"detail": "boom line two"}
+    assert doctor.seen == [("internal", {"detail": "boom line two"})]  # type: ignore[attr-defined]
     doctor.checker.error = None  # type: ignore[attr-defined]
     doctor.checkAgain()
     assert doctor.message == {}  # cleared by the next ask
@@ -256,12 +269,11 @@ def test_a_zip_install_makes_no_icons_and_says_why(doctor: Doctor) -> None:
     threads = _icons(doctor, [])
     doctor.icons_refusal = lambda: "a zip install makes no icons"
     doctor.makeShortcuts()
-    assert doctor.seen == [("zip-install", "")] and threads == []  # type: ignore[attr-defined]
-    assert doctor.message == {
-        "action": "makeShortcuts",
-        "code": "zip-install",
-        "detail": "",
-    }
+    assert doctor.seen == [("zip-install", {})] and threads == []  # type: ignore[attr-defined]
+    assert (doctor.message["action"], doctor.message["code"]) == (
+        "makeShortcuts",
+        "zip-install",
+    )
     assert doctor.busy is False
 
 
@@ -269,11 +281,11 @@ def test_icons_that_cannot_be_written_are_a_message(doctor: Doctor) -> None:
     _icons(doctor, OSError("no room"))
     doctor.makeShortcuts()
     until(lambda: doctor.message, what="the failure")
-    assert doctor.message == {
-        "action": "makeShortcuts",
-        "code": "os-error",
-        "detail": "no room",
-    }
+    assert (doctor.message["action"], doctor.message["code"]) == (
+        "makeShortcuts",
+        "os-error",
+    )
+    assert doctor.message["facts"] == {"reason": "no room"}
     assert doctor.busy is False
 
 
@@ -283,10 +295,13 @@ def test_the_icons_wait_while_the_checks_run(doctor: Doctor) -> None:
     threads = _icons(doctor, [])
     doctor.checkAgain()
     doctor.makeShortcuts()
-    assert doctor.seen == [("busy", "")] and threads == []  # type: ignore[attr-defined]
+    assert doctor.seen == [("checks-running", {})] and threads == []  # type: ignore[attr-defined]
     checker.gate.set()
     until(lambda: not doctor.busy and doctor.checks, what="the checks")
-    assert doctor.message == {"action": "makeShortcuts", "code": "busy", "detail": ""}
+    assert (doctor.message["action"], doctor.message["code"]) == (
+        "makeShortcuts",
+        "checks-running",
+    )
 
 
 def test_the_real_icons_are_made_with_the_default_folders_of_this_system(

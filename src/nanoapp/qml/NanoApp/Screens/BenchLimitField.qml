@@ -12,8 +12,8 @@ AppNumberField {
     property string role
     property string limit
     property string saved
-    property string code
-    property string detail
+    // The refusal the field shows, as the bridge said it (an empty map: none).
+    property var error: ({})
     // What the core holds, which Esc brings back (the bridge says it: a refused text is not it).
     property string good
     // The error belongs to a value the file holds, not to what was typed: Esc has nothing to undo.
@@ -23,7 +23,7 @@ AppNumberField {
 
     placeholderText: "–"
     description: BenchWords.limitDescription(limit)
-    errorText: BenchWords.fieldError(code, detail)
+    errorText: Messages.said(error)
     onSavedChanged: {
         if (text !== saved)
             text = saved
@@ -32,7 +32,7 @@ AppNumberField {
     onAccepted: send()
     onEdited: send()
     Keys.onEscapePressed: event => {
-        const refused = code !== "" && !fromFile
+        const refused = Messages.has(error) && !fromFile
         event.accepted = text !== good || refused
         if (!event.accepted)
             return
@@ -42,7 +42,7 @@ AppNumberField {
     }
 
     function send(): void {
-        if (text !== saved || code !== "")
+        if (text !== saved || Messages.has(error))
             Bench.setLimit(role, limit, text)
     }
 }

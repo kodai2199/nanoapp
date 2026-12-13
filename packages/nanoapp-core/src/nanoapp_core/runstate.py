@@ -20,6 +20,10 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
+from nanoapp_sdk.problem import Problem
+
+from nanoapp_core.problems import reason_text
+
 
 class RunState(enum.Enum):
     STARTING = "starting"
@@ -49,23 +53,23 @@ class Change:
     run: str
     old: RunState | None
     new: RunState
-    error: str | None = (
+    error: Problem | str | None = (
         None  # on the change to MAKING_SAFE and on the final one, if the body failed
     )
     safe: bool | None = None  # None until the final change
     not_safe: tuple[
-        str, ...
-    ] = ()  # on the final change: one text per instrument left unsafe
+        Problem | str, ...
+    ] = ()  # on the final change: one reason per instrument left unsafe
 
 
 @dataclass(frozen=True)
 class RunResult:
     run: str
     state: RunState
-    error: str | None
+    error: Problem | str | None
     error_detail: Mapping | None
     safe: bool
-    not_safe: tuple[str, ...]
+    not_safe: tuple[Problem | str, ...]
     folder: Path | None = None  # the run folder, when the run was saved
     # binding -> {"value", "unit"}: channels the run left on (its `safe` reply's `kept`)
     kept: Mapping[str, Mapping] = field(default_factory=dict)
@@ -121,7 +125,7 @@ class Claim:
     """Who ended the body, and how: the one claim a run has."""
 
     outcome: str  # "done", "stopped", "failed" or "crashed"
-    error: str | None = None
+    error: Problem | str | None = None
     detail: Mapping | None = None
     abandon: bool = (
         False  # the experiment is killed before the instruments are made safe
@@ -151,15 +155,15 @@ class RunStatus:
     grace_armed: bool = False
     claim: Claim | None = None
     outcome: RunState | None = None  # the final state, once the body ended
-    error: str | None = None
+    error: Problem | str | None = None
     overdue: bool = False  # the experiment ignored Stop and was killed
-    lost: str | None = (
+    lost: Problem | str | None = (
         None  # an instrument was lost (the first one's text, kept as given)
     )
     routed: frozenset[str] = frozenset()  # instruments an instrument call was sent to
     never_started: bool = False
     safe: bool | None = None
-    not_safe: tuple[str, ...] = ()
+    not_safe: tuple[Problem | str, ...] = ()
     result: RunResult | None = None
     view: ViewFacts = ViewFacts()
 
@@ -192,8 +196,8 @@ class Shown:
     total: int | None = None
     remaining: float | None = None
     safe: bool | None = None
-    not_safe: tuple[str, ...] = ()
-    error: str | None = None
+    not_safe: tuple[Problem | str, ...] = ()
+    error: Problem | str | None = None
     error_detail: Mapping | None = None
     layout: Mapping | None = None
     awake: str | None = None  # None: held awake, else why not
@@ -249,7 +253,7 @@ class QueueState:
     items: tuple[Item, ...] = ()
     ids_next: int = 1
     on: bool = False
-    held: tuple[str, tuple] | None = None  # (reason, detail): why it does not go on
+    held: Problem | None = None  # why it does not go on (a `held-…` problem)
     started: int = 0
     feeding: Item | None = None  # popped, its start not answered
     stop_asked: bool = False  # a Stop came while `feeding`
@@ -433,7 +437,7 @@ class Wait(Event):
 class WorkerReportedEnd(Event):
     run: str
     state: str  # what the experiment said: "done", "stopped" or "failed"
-    error: str | None = None
+    error: Problem | str | None = None
     detail: Mapping | None = None
     started: bool = True
 
@@ -442,7 +446,7 @@ class WorkerReportedEnd(Event):
 class WorkerExited(Event):
     run: str
     code: int | None
-    text: str  # what to say about it
+    text: Problem | str  # what to say about it
 
 
 @dataclass(frozen=True)
@@ -453,7 +457,7 @@ class GraceOver(Event):
 @dataclass(frozen=True)
 class InstrumentLost(Event):
     run: str
-    why: str  # a `plugins.Coded` from the runner: its code and facts reach the ending
+    why: Problem | str  # from the runner: a problem's code and facts reach the ending
 
 
 @dataclass(frozen=True)
@@ -472,14 +476,14 @@ class Observed(Event):
 class BodyEnded(Event):
     run: str
     outcome: str  # "done", "stopped", "failed" or "crashed"
-    error: str | None = None
+    error: Problem | str | None = None
     ticket: object = None
 
 
 @dataclass(frozen=True)
 class MadeSafe(Event):
     run: str
-    not_safe: tuple[str, ...] = ()
+    not_safe: tuple[Problem | str, ...] = ()
     ticket: object = None
     failed: str | None = None  # the ending's own verdict: the run failed, this is why
 
@@ -618,8 +622,8 @@ class QFreed(Event):
 
 @dataclass(frozen=True)
 class EntryOutcome(Event):
-    """What came of starting the entry in hand: kind "started", "busy", "dropped", "stopped", "refused"
-    (`detail` is `(blockers, problems)`) or "held" (`detail` is `(reason, detail)`)."""
+    """What came of starting the entry in hand: kind "started", "busy", "dropped", "stopped" or
+    "held" (`detail` is the `held-…` problem)."""
 
     id: int
     kind: str
@@ -634,8 +638,7 @@ class EntryOutcome(Event):
 class Denied:
     """A refusal as plain data: the answer's value; `ask` turns it into `errors.Refused`."""
 
-    code: str
-    text: str
+    problem: Problem
 
 
 @dataclass(frozen=True)
@@ -782,16 +785,18 @@ def _answer(event: Event, value: object) -> tuple[Effect, ...]:
     return () if ticket is None else (Reply(ticket, value),)
 
 
-def _deny(machine: Machine, event: Event, code: str, text: str) -> Out:
-    return machine, _answer(event, Denied(code, text))
+def _deny(machine: Machine, event: Event, problem: Problem) -> Out:
+    return machine, _answer(event, Denied(problem))
 
 
 def _quiet(machine: Machine, event: Event, value: object = None) -> Out:
     return machine, _answer(event, value)
 
 
-def _cannot(run: RunStatus, action: str) -> str:
-    return f"{run.id}: cannot {action} while {run.state.value}"
+def _cannot(run: RunStatus, action: str) -> Problem:
+    return Problem(
+        "wrong-state", {"run": run.id, "action": action, "state": run.state.value}
+    )
 
 
 def _change(run: RunStatus, new: RunState, **fields) -> Notify:
@@ -838,14 +843,9 @@ def _close_if_free(machine: Machine) -> Out:
 def _start_requested(machine: Machine, event: StartRequested) -> Out:
     slot = machine.slot
     if slot.closing or slot.closed:
-        return _deny(machine, event, "closed", "The runner is closed.")
+        return _deny(machine, event, Problem("project-closing"))
     if slot.phase is Phase.MAKING_SAFE:
-        return _deny(
-            _put(machine, contended=True),
-            event,
-            "ending",
-            "The previous run is still being brought to its safe state; one run at a time.",
-        )
+        return _deny(_put(machine, contended=True), event, Problem("ending"))
     free = slot.phase is Phase.IDLE and not slot.starting
     if free or (slot.phase is Phase.RELEASING and event.by_listener):
         new = _put(
@@ -861,9 +861,7 @@ def _start_requested(machine: Machine, event: StartRequested) -> Out:
         )
         return new, _answer(event, True)
     busy = _put(machine, contended=True)  # owed a `Freed` whatever the phase
-    return _deny(
-        busy, event, "run-active", "A run is already active; one run at a time."
-    )
+    return _deny(busy, event, Problem("run-active"))
 
 
 @_handles(StartEntered, IGNORE, CHECKING=ROW)
@@ -888,7 +886,7 @@ def _end_body(
     machine: Machine,
     run: RunStatus,
     outcome: str,
-    error: str | None,
+    error: Problem | str | None,
     claim: Claim | None,
     event: Event,
     **facts,
@@ -1005,7 +1003,7 @@ def _worker_up(machine: Machine, event: WorkerUp) -> Out:
             effects.append(ArmGrace(run.id))
         new = _put(machine, run=moved)
         return new, tuple(effects) + _answer(event, True)
-    return _deny(machine, event, "wrong-state", _cannot(run, "start"))
+    return _deny(machine, event, _cannot(run, "start"))
 
 
 @_handles(StopRequested, ROW)
@@ -1031,8 +1029,8 @@ def _toggle(event: type[Event], action: str, source: Phase, target: Phase, metho
             effects = (_change(run, moved.state), Signal(run.id, method))
             return _put(machine, phase=target, run=moved), effects + _answer(ev, True)
         if slot.phase in (Phase.IDLE, Phase.CHECKING, Phase.RELEASING):
-            return _deny(machine, ev, "no-run", f"Cannot {action}: no run is active.")
-        return _deny(machine, ev, "wrong-state", _cannot(run, action))
+            return _deny(machine, ev, Problem("no-run", {"action": action}))
+        return _deny(machine, ev, _cannot(run, action))
 
     return handler
 
@@ -1053,7 +1051,9 @@ def _call_routed(machine: Machine, event: CallRouted) -> Out:
     run = _current(machine, event)
     if run is None or machine.slot.phase not in _LIVE_PHASES:
         why = "ending" if machine.slot.phase is Phase.MAKING_SAFE else "not active"
-        return _deny(machine, event, "stale-run", f"run {event.run!r} is {why}")
+        return _deny(
+            machine, event, Problem("stale-run", {"run": event.run, "why": why})
+        )
     if event.instrument in run.routed:
         return _quiet(machine, event, True)
     moved = replace(run, routed=run.routed | {event.instrument})
@@ -1097,7 +1097,11 @@ def _worker_exited(machine: Machine, event: WorkerExited) -> Out:
         return _quiet(
             machine, event
         )  # a start that did not get so far reports its own error
-    detail = {"type": "WorkerDied", "message": event.text, "exit_code": event.code}
+    detail = {
+        "type": "WorkerDied",
+        "message": reason_text(event.text),
+        "exit_code": event.code,
+    }
     claim = Claim("crashed", event.text, detail)
     return _end_body(machine, run, "crashed", event.text, claim, event)
 
@@ -1186,8 +1190,8 @@ def _body_ended(machine: Machine, event: BodyEnded) -> Out:
 def _deny_ending(machine: Machine, event: Event, action: str) -> Out:
     run = machine.slot.run
     if run is None:
-        return _deny(machine, event, "no-run", f"Cannot {action}: no run is active.")
-    return _deny(machine, event, "wrong-state", _cannot(run, action))
+        return _deny(machine, event, Problem("no-run", {"action": action}))
+    return _deny(machine, event, _cannot(run, action))
 
 
 @_handles(MadeSafe, REFUSE, MAKING_SAFE=ROW)
@@ -1405,18 +1409,22 @@ def _tidy(items: Sequence[Item]) -> tuple[Item, ...]:
     return tuple(kept)
 
 
-def _hold_for(result: RunResult | None) -> tuple[str, tuple] | None:
+def _hold_for(result: RunResult | None) -> Problem | None:
     """The hold a run's ending asks for; None after "done". A run that could not be made safe
     holds the queue as not safe whatever its state."""
     if result is None:
-        return "failed", ("The run did not begin.",)
+        return Problem("held-failed", {"error": "The run did not begin."})
     if result.safe is False:
-        return "not-safe", tuple(result.not_safe)
+        return Problem(
+            "held-not-safe", {"names": [reason_text(item) for item in result.not_safe]}
+        )
     if result.state is RunState.DONE:
         return None
     if result.state is RunState.STOPPED:
-        return "stopped", ()
-    return "failed", (str(result.error or "The run failed."),)
+        return Problem("held-stopped")
+    return Problem(
+        "held-failed", {"error": reason_text(result.error or "The run failed.")}
+    )
 
 
 def _q_sync(queue: QueueState) -> tuple[QueueState, tuple[Effect, ...]]:
@@ -1438,10 +1446,10 @@ def _q_settle(
         return (queue if ended is None else replace(queue, late_end=ended)), ()
     if ended is not None:
         held = _hold_for(ended[0])
-        if held is not None and held[0] == "stopped" and not queue.items:
+        if held is not None and held.code == "held-stopped" and not queue.items:
             held = None  # the last run was stopped: nothing waits, nothing is held
         if held is None and queue.items and queue.items[0].kind == "hold":
-            held = ("point", ())  # the hold stays first, shown
+            held = Problem("held-point")  # the hold stays first, shown
         if held is not None:
             return _q_sync(replace(queue, held=held, on=False))
     if queue.items and queue.items[0].kind == "hold":
@@ -1475,7 +1483,7 @@ def _q_index(queue: QueueState, entry_id: int) -> int | None:
 
 
 def _unknown(machine: Machine, event: Event, entry_id: int) -> Out:
-    return _deny(machine, event, "unknown-entry", str(entry_id))
+    return _deny(machine, event, Problem("unknown-entry", {"entry": str(entry_id)}))
 
 
 def _q_answer(machine: Machine, effects, event: Event, *, stop: bool = False) -> Out:
@@ -1658,7 +1666,7 @@ def _q_stop(machine: Machine, event: QStop) -> Out:
     elif not queue.items:  # the last run just ended: nothing waits, so nothing is held
         return _quiet(machine, event, True)
     else:
-        queue = replace(queue, held=("stopped", ()), on=False)
+        queue = replace(queue, held=Problem("held-stopped"), on=False)
     return _q_done(machine, queue, event=event, value=True)
 
 
@@ -1670,7 +1678,10 @@ def _q_close(machine: Machine, event: QClose) -> Out:
     return _q_done(machine, queue, event=event)
 
 
-_HELD_KINDS = {"stopped": ("stopped", ()), "dropped": ("stopped", ())}
+_HELD_KINDS = {
+    "stopped": Problem("held-stopped"),
+    "dropped": Problem("held-stopped"),
+}
 
 
 @_handles(EntryOutcome, ROW)
@@ -1690,7 +1701,7 @@ def _entry_outcome(machine: Machine, event: EntryOutcome) -> Out:
         kind = "stopped"
     if not closed and dropped and kind != "started":
         if queue.items:  # added since: they wait for a Continue
-            queue = replace(queue, held=("stopped", ()), on=False)
+            queue = replace(queue, held=Problem("held-stopped"), on=False)
         else:
             queue = replace(queue, on=False)
         queue = replace(queue, started=0)
@@ -1705,9 +1716,7 @@ def _entry_outcome(machine: Machine, event: EntryOutcome) -> Out:
             ended = late
             queue = replace(queue, busy=late is None and not freed)
         else:
-            held = _HELD_KINDS.get(kind) or (
-                detail if kind == "held" else (kind, detail)
-            )
+            held = _HELD_KINDS.get(kind) or detail
             queue = replace(queue, held=held, on=False)
     elif kind == "started":
         ended = None if closed else late

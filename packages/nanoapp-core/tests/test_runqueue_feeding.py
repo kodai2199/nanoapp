@@ -12,11 +12,14 @@ import pytest
 
 from nanoapp_core import runcontrol
 from nanoapp_core import runner as runner_module
-from nanoapp_core.errors import Blocker
+
 from nanoapp_core.runcontrol import Request
 from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.actor import LaneEffectors, Ticket
+from nanoapp_core.problems import reason_text
 from nanoapp_core.runstate import Reply, RunState
+from core_support.queue_requests import hold
+from nanoapp_sdk.problem import Problem
 from nanoapp_core.runner import Runner
 
 from core_support import filemeter
@@ -113,7 +116,9 @@ class QueueOverControlRig:
         self.q.proceed()
 
     def held(self, reason):
-        view = self.wait(lambda v: v.held and v.held[0] == reason, f"hold {reason}")
+        view = self.wait(
+            lambda v: v.held and v.held.code == f"held-{reason}", f"hold {reason}"
+        )
         assert not view.on and view.position is None and view.total is None
         self.effects_done()
         return view
@@ -218,7 +223,7 @@ def test_a_run_that_was_stopped_holds_the_queue_and_continue_goes_on(rig):
     assert (r.q.view().position, r.q.view().total) == (1, 2)
     assert r.b.rc.stop()
     view = r.held("stopped")
-    assert view.held == ("stopped", ())
+    assert view.held == Problem("held-stopped")
     assert [e.id for e in view.entries] == [waiting.id]
     r.b.rc.wait(WAIT)
     assert len(r.b.spy.loans) == 1
@@ -238,7 +243,7 @@ def test_a_run_that_failed_holds_the_queue_with_its_sentence(rig):
     view = r.held("failed")
     result = r.b.rc.wait(WAIT)
     assert result.state is RunState.FAILED and result.error
-    assert view.held == ("failed", (result.error,))
+    assert view.held == Problem("held-failed", {"error": reason_text(result.error)})
     assert [e.id for e in view.entries] == [waiting.id]
     assert len(r.b.spy.loans) == 1
     r.proceed()
@@ -269,10 +274,11 @@ def test_an_entry_the_core_refuses_at_its_turn_holds_the_queue_and_stays_first(
     view = r.held("refused")
     assert [e.id for e in view.entries] == [second.id]
     assert view.entries[0].request == second.request
-    blockers, problems = view.held[1]
-    assert blockers and all(isinstance(b, Blocker) for b in blockers)
-    assert any(b.code in ("limits-incomplete", "no-limits") for b in blockers)
-    assert any(drain in b.detail for b in blockers) and not problems
+    blockers = [Problem.from_json(b) for b in view.held.facts["blockers"]]
+    assert blockers
+    assert any(b.code in ("no-limits", "limits-incomplete") for b in blockers)
+    assert any(drain in b.facts.values() for b in blockers)
+    assert not view.held.facts["problems"]
     assert len(r.b.spy.loans) == 1
     # still refused: the same hold again, the entry still first
     r.proceed()
@@ -305,16 +311,18 @@ def test_a_bench_that_is_not_safe_holds_the_queue_and_nothing_starts(
     result = r.b.rc.wait(WAIT)
     assert result.safe is False and result.not_safe
     view = r.held("not-safe")
-    assert view.held == ("not-safe", tuple(result.not_safe))
+    assert view.held == Problem(
+        "held-not-safe", {"names": [reason_text(n) for n in result.not_safe]}
+    )
     assert [e.id for e in view.entries] == [second.id]
     monkeypatch.setattr(Runner, "_ask_safe", real)
     until(lambda: bool(bench.view().zero.not_safe), "the bench to know it")
     # the bench still lists the output: Continue tests it and holds again, starting nothing
     r.proceed()
     view = r.held("not-safe")
-    blockers, problems = view.held[1]
-    assert "not-safe" in [b.code for b in blockers] and not problems
-    assert any("drain" in b.detail for b in blockers if b.code == "not-safe")
+    assert view.held.code == "held-not-safe" and not view.held.facts["problems"]
+    blockers = [Problem.from_json(b) for b in view.held.facts["blockers"]]
+    assert any("drain" in b.facts.values() for b in blockers if b.code == "not-safe")
     assert [e.id for e in view.entries] == [second.id] and len(r.b.spy.loans) == 1
     # outputs brought to zero and confirmed: Continue goes on
     until(lambda: not bench.view().lent, "the bench to be free")
@@ -338,7 +346,7 @@ def test_a_hold_after_this_run_asks_for_it_and_continue_goes_on(rig):
     r.q.hold_after(True)  # a hold point at the top, while the first run goes
     assert r.q.view().hold_after
     view = r.held("point")
-    assert view.held == ("point", ()) and [e.kind for e in view.entries] == [
+    assert view.held == Problem("held-point") and [e.kind for e in view.entries] == [
         "hold",
         "run",
         "run",
@@ -428,7 +436,9 @@ def test_a_start_that_raises_is_a_refused_hold_not_an_exception(rig, monkeypatch
     monkeypatch.setattr(r.b.rc, "start", start)
     r.q.run()
     view = r.held("refused")
-    assert view.held == ("refused", ((), {"": ("error", ("RuntimeError: boom",))}))
+    assert view.held == hold(
+        problems={"": Problem("error", {"detail": "RuntimeError: boom"})}
+    )
     assert [e.id for e in view.entries] == [second.id]
     monkeypatch.setattr(r.b.rc, "start", real)
     r.proceed()

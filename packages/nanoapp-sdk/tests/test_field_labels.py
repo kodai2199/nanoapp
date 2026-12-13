@@ -78,40 +78,54 @@ def test_manifest_kind_block_carries_field_labels():
 
 
 def test_choice_labels_after_choices():
-    spec = Param(
-        "a",
-        choices=["a", "b"],
-        choice_labels={"a": "Alpha", "b": {"en": "Beta", "it": "Beta it"}},
-    ).describe("use", str)
+    spec = (
+        Param(
+            "a",
+            choices=["a", "b"],
+            choice_labels={"a": "Alpha", "b": {"en": "Beta", "it": "Beta it"}},
+        )
+        .describe("use", str)
+        .to_data()
+    )
     assert spec["choice_labels"] == {"a": "Alpha", "b": {"en": "Beta", "it": "Beta it"}}
     keys = list(spec)
     assert keys.index("choice_labels") == keys.index("choices") + 1
 
 
 def test_choice_labels_keys_are_text_form_of_choices():
-    spec = Param(
-        1.0, choices=[1, 2.5], choice_labels={1: "One", 2.5: "Two and a half"}
-    ).describe("g", float)
+    spec = (
+        Param(1.0, choices=[1, 2.5], choice_labels={1: "One", 2.5: "Two and a half"})
+        .describe("g", float)
+        .to_data()
+    )
     assert spec["choice_labels"] == {"1.0": "One", "2.5": "Two and a half"}
-    spec = Param(
-        True, choices=[True, False], choice_labels={True: "On", False: "Off"}
-    ).describe("g", bool)
+    spec = (
+        Param(True, choices=[True, False], choice_labels={True: "On", False: "Off"})
+        .describe("g", bool)
+        .to_data()
+    )
     assert spec["choice_labels"] == {"true": "On", "false": "Off"}
-    spec = Param(2, choices=[1, 2], choice_labels={1: "Un", 2: "Due"}).describe(
-        "g", int
+    spec = (
+        Param(2, choices=[1, 2], choice_labels={1: "Un", 2: "Due"})
+        .describe("g", int)
+        .to_data()
     )
     assert spec["choice_labels"] == {"1": "Un", "2": "Due"}
 
 
 def test_choice_labels_may_miss_a_choice():
-    spec = Param("a", choices=["a", "b"], choice_labels={"a": "Alpha"}).describe(
-        "use", str
+    spec = (
+        Param("a", choices=["a", "b"], choice_labels={"a": "Alpha"})
+        .describe("use", str)
+        .to_data()
     )
     assert spec["choice_labels"] == {"a": "Alpha"}
 
 
 def test_no_choice_labels_no_key():
-    assert "choice_labels" not in Param("a", choices=["a"]).describe("use", str)
+    assert (
+        "choice_labels" not in Param("a", choices=["a"]).describe("use", str).to_data()
+    )
 
 
 @pytest.mark.parametrize(
@@ -126,7 +140,7 @@ def test_no_choice_labels_no_key():
 )
 def test_choice_labels_refused(param):
     with pytest.raises(DeclarationError, match="argument 'use'.*choice_labels"):
-        param.describe("use", str)
+        param.describe("use", str).to_data()
 
 
 def test_choice_labels_in_role_settings():
@@ -135,4 +149,4 @@ def test_choice_labels_in_role_settings():
             "fixed", choices=("fixed", "inner"), choice_labels={"fixed": "Fixed"}
         )
 
-    assert Source.describe()[0]["choice_labels"] == {"fixed": "Fixed"}
+    assert Source.describe()[0].choice_labels == {"fixed": "Fixed"}

@@ -55,6 +55,7 @@ def test_an_opened_run_tells_what_the_record_and_the_table_hold(rig) -> None:
         "safe": True,
         "notSafe": [],
         "notSafeWhy": [],
+        "reason": {},
         "error": "",
         "errorDetail": "",
         "parameters": [
@@ -218,10 +219,10 @@ def test_a_not_safe_text_has_the_code_and_facts_its_log_line_kept(rig) -> None:
             ),
         ),
     )
-    assert project.runs.opened["notSafeWhy"] == [
-        {"code": "driver-said", "facts": said},
-        {"code": "", "facts": {}},
-    ]
+    (driver, plain) = project.runs.opened["notSafeWhy"]
+    assert (driver["code"], driver["facts"]) == ("driver-said", said)
+    assert driver["words"]["en"] == "gate (m:a): The plugin says: “stuck”"
+    assert plain == {}
 
 
 def test_simulated_and_no_limits_show_in_the_tags_and_the_roles(rig) -> None:
@@ -296,10 +297,7 @@ def test_a_record_of_another_format_is_refused_as_such(rig) -> None:
     refused, _ = signals(project.runs)
     project.runs.open(str(folder))
     until(lambda: refused, what="the refusal")
-    assert (
-        refused[0][:2] == ("open", "other-format")
-        and "another development version" in refused[0][2]
-    )
+    assert refused[0][:2] == ("open", "record-format")
 
 
 def test_a_damaged_log_line_in_the_middle_is_refused_and_a_torn_last_one_is_not(
@@ -381,7 +379,7 @@ def test_notes_of_the_run_that_is_going_are_refused(rig) -> None:
     assert project.open(folder) == []
     refused, done = signals(project.runs)
     project.runs.setNotes("changed")
-    assert refused == [("setNotes", "in-run", str(folder))] and done == []
+    assert refused == [("setNotes", "in-run", {})] and done == []
     assert read_json(folder / "run.json")["notes"] == "mine"
 
 
@@ -389,7 +387,7 @@ def test_notes_with_no_opened_run_are_refused(rig) -> None:
     project = rig()
     refused, _ = signals(project.runs)
     project.runs.setNotes("x")
-    assert refused == [("setNotes", "not-found", "")]
+    assert refused == [("setNotes", "not-found", {"what": "thing"})]
 
 
 # exports
@@ -445,7 +443,7 @@ def test_an_export_that_cannot_be_made_is_refused(rig) -> None:
     project.runs.export("pdf")
     assert [item[:2] for item in refused] == [
         ("export", "not-found"),
-        ("export", "invalid"),
+        ("export", "unknown-format"),
     ]
     assert done == []
 
@@ -492,7 +490,7 @@ def test_a_list_export_with_a_wrong_kind_is_refused(rig) -> None:
     project = rig()
     refused, _ = signals(project.runs)
     project.runs.exportList("png")
-    assert refused == [("exportList", "invalid", "png")]
+    assert refused == [("exportList", "unknown-format", {})]
 
 
 # the file manager, the trash, the form
@@ -550,7 +548,7 @@ def test_trash_of_the_run_that_is_going_is_refused(rig, trashed) -> None:
     project.reload()
     refused, done = signals(project.runs)
     project.runs.trash(str(folder))
-    assert refused == [("trash", "in-run", str(folder))] and done == []
+    assert refused == [("trash", "in-run", {})] and done == []
     assert trashed == [] and folder.exists()
 
 
@@ -559,7 +557,9 @@ def test_a_refusing_trash_says_why_and_changes_nothing(rig, refusing_trash) -> N
     refused, done = signals(project.runs)
     project.runs.trash(str(folder))
     until(lambda: refused or done, what="the trash")
-    assert refused == [("trash", "no-trash", "no trash here")] and done == []
+    assert (
+        refused == [("trash", "no-trash", {"reason": "no trash here"})] and done == []
+    )
     assert folder.exists() and project.runs.opened["folder"] == str(folder)
     project.runs.trash("")
     assert refused[-1][:2] == ("trash", "not-found")

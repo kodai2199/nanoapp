@@ -6,13 +6,8 @@ import pytest
 
 from nanoapp_sdk import kinds
 
-from nanoapp_sdk.tooling import manifest
-from nanoapp_sdk.tooling.manifest_model import (
-    DriverSpec,
-    KindSpec,
-    ManifestError,
-    spec_from_data,
-)
+from nanoapp_sdk.manifest import Manifest, read_table
+from nanoapp_sdk.spec import DriverSpec, KindSpec, ManifestError, spec_from_data
 
 ROOT = Path(__file__).resolve().parents[3]
 PLUGINS = sorted(
@@ -25,8 +20,8 @@ PLUGINS = sorted(
 
 @pytest.mark.parametrize("folder", PLUGINS, ids=lambda folder: folder.name)
 def test_a_generated_manifest_reads_into_specs_that_write_it_back(folder):
-    written = manifest._read(folder)["declared"]
-    found = manifest.Manifest.read(folder)
+    written = read_table(folder)["declared"]
+    found = Manifest.read(folder)
     assert [spec.to_data() for spec in found.specs] == written
     assert [spec_from_data(spec.to_data()) for spec in found.specs] == list(found.specs)
 
@@ -60,7 +55,7 @@ def test_a_driver_says_which_channel_plays_which_kind():
     assert driver.plays("a", "Meter", ["read"]) is None
     assert driver.plays("a", "Other", ()).code == "wrong-kind"
     assert driver.plays("z", "Meter", ()).code == "unknown-channel"
-    assert driver.plays("a", "Meter", ["read", "zap"]).detail == ("zap",)
+    assert driver.plays("a", "Meter", ["read", "zap"]).facts["lacking"] == ["zap"]
 
 
 @pytest.mark.parametrize(

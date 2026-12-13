@@ -2,17 +2,32 @@
 
 from __future__ import annotations
 
+import re
+from collections.abc import Callable
 from typing import Any
 
 from nanoapp_core.live.views import BenchView, RoleView
 
-from nanoapp.bridges.base import coded
 from nanoapp_core.numbers import reading_parts
+from nanoapp_core.problems import LANGUAGES, Problem
+from nanoapp.bridges._text import in_language
+from nanoapp.bridges.base import said
 
-_ROLE_WAITS = ("no-limits", "limits-incomplete", "missing", "not-safe", "short")
-
-
-_INSTRUMENT_WAITS = ("not-connected", "connecting")
+# a reason the bench is not ready, said as a few words for the header: the entry of each code
+_WAITING = {
+    "no-instrument": "waiting-no-instrument",
+    "no-channel": "waiting-no-channel",
+    "not-connected": "waiting-not-connected",
+    "connecting": "waiting-connecting",
+    "missing": "waiting-missing",
+    "no-limits": "waiting-no-limits",
+    "limits-incomplete": "waiting-limits-incomplete",
+    "not-safe": "waiting-not-safe",
+    "short": "waiting-short",
+    "zeroing": "waiting-zeroing",
+    "paused": "waiting-paused",
+    "in-run": "waiting-in-run",
+}
 
 
 def _owner(role: RoleView) -> str:
@@ -103,13 +118,57 @@ def _todo(view: BenchView) -> dict[str, str]:
     return {"code": "experiments" if view.ready else "", "name": ""}
 
 
-def _waiting(item: Any) -> dict[str, str]:
-    """One reason the bench is not ready: the role and the instrument it is about, if any."""
-    role = item.detail if item.code in _ROLE_WAITS else ""
-    instrument = item.instrument or (
-        item.detail if item.code in _INSTRUMENT_WAITS else ""
-    )
-    return {"code": item.code, "role": role, "instrument": instrument}
+def _role_names(view: BenchView | None) -> Callable[[str], dict[str, str]]:
+    """What the screen calls a role, in every language: its label ("Gate"), with the place of a
+    list's channel ("Sources 2"); a list's own label; else the role's name, a place made readable."""
+    roles = {r.name: r for r in view.roles} if view is not None else {}
+    lists = {item.role: item for item in view.lists} if view is not None else {}
+
+    def named(role: str) -> dict[str, str]:
+        names = {}
+        for language in LANGUAGES:
+            if role in roles:
+                found = roles[role]
+                label = in_language(found.label, language) or found.role or found.name
+                names[language] = (
+                    label if found.index is None else f"{label} {found.index + 1}"
+                )
+            elif role in lists:
+                names[language] = in_language(lists[role].label, language) or role
+            elif place := re.fullmatch(r"(.+)\[(\d+)\]", role):
+                base = place[1][:1].upper() + place[1][1:]
+                names[language] = f"{base} {int(place[2]) + 1}"
+            else:
+                names[language] = role
+        return names
+
+    return named
+
+
+def _waiting(item: Problem, view: BenchView | None) -> dict[str, Any]:
+    """One reason the bench is not ready, said for the header; its code and facts stay the
+    core's, for the logic of the header."""
+    named = _role_names(view)
+    shown: dict[str, Any] = {}
+    if "role" in item.facts:
+        shown["role"] = named(item.facts["role"])
+    if item.code == "missing":
+        role = next(
+            (r for r in view.roles if r.name == item.facts["role"]) if view else (),
+            None,
+        )
+        kind, instrument = (
+            role.missing
+            if role is not None and role.missing
+            else ("not-on-this-pc", item.facts["instrument"])
+        )
+        shown["why"] = Problem(kind, {"instrument": instrument}).to_json()
+    if item.code == "short" and view is not None:
+        shown["min"] = next(
+            (one.min for one in view.lists if one.role == item.facts["role"]), 1
+        )
+    spoken = said(Problem(_WAITING[item.code], item.facts), **shown)
+    return spoken | {"code": item.code}
 
 
 def _back(role: str, view: BenchView | None) -> bool:
@@ -122,18 +181,43 @@ def _back(role: str, view: BenchView | None) -> bool:
     )
 
 
-def _reason(text: object) -> dict[str, Any]:
-    """`reason`, and its `reasonCode` and `reasonFacts` when the core coded it (a worker's)."""
-    said = coded(text, "reason")
-    return said if said["reasonCode"] else {"reason": said["reason"]}
+def _unsafe(item: Any, view: BenchView | None) -> Problem:
+    """Why a channel could not be made safe, as the screen says it: with the channel's role
+    and, for a lost instrument, where it was left."""
+    reason = (
+        item.reason
+        if isinstance(item.reason, Problem)
+        else Problem("error", {"detail": str(item.reason)})
+    )
+    if not item.role:
+        return reason
+    if reason.code == "lost":
+        value, unit = (
+            ("", "") if item.value is None else reading_parts(item.value, item.unit)
+        )
+        return Problem(
+            "lost-at",
+            {
+                "instrument": item.channel.split(":")[0],
+                "role": item.role,
+                "value": value,
+                "unit": unit,
+            },
+        )
+    if reason.code == "zero-late":
+        return Problem("zero-late", {"role": item.role})
+    return Problem(
+        "not-brought-to-zero", {"role": item.role, "reason": reason.to_json()}
+    )
 
 
 def _not_safe(items: Any, view: BenchView | None = None) -> list[dict[str, Any]]:
-    """A channel that could not be made safe; `value` is what it was left at, when known.
+    """A channel could not be made safe; `value` is what it was left at, when known.
 
-    `back`: its instrument is connected again (the view says), so a zero can clear it. An
+    `back`: the instrument is connected again (the view says), so a zero will clear it. An
     entry with no role ("close-still-running", "close-failed") is about the whole bench.
     """
+    named = _role_names(view)
     found = []
     for n in items:
         value, unit = ("", "") if n.value is None else reading_parts(n.value, n.unit)
@@ -141,47 +225,47 @@ def _not_safe(items: Any, view: BenchView | None = None) -> list[dict[str, Any]]
             {
                 "role": n.role,
                 "channel": n.channel,
-                **_reason(n.reason),
+                "problem": said(
+                    _unsafe(n, view), **({"role": named(n.role)} if n.role else {})
+                ),
                 "value": value,
                 "unit": unit,
-                "detail": "",
                 "back": _back(n.role, view),
             }
         )
     return found
 
 
-def _problem(code: str, detail: Any) -> dict[str, Any]:
-    """A problem of the bench: its `code` and `detail` words; the last of them may carry a code
-    of its own (`reasonCode`, `reasonFacts`: a worker's), for the screen to word."""
-    detail = list(detail)
-    found: dict[str, Any] = {"code": code, "detail": detail}
-    said = _reason(detail[-1] if detail else "")
-    found.update({k: v for k, v in said.items() if k != "reason"})
-    return found
+def _told(problem: Problem, view: BenchView | None) -> dict[str, Any]:
+    """A refusal of the core as the bench screen says it: a role in the screen's words, and
+    "bring outputs to zero first" without the value (the field beside it has that)."""
+    shown: dict[str, Any] = {}
+    if isinstance(problem.facts.get("role"), str):
+        shown["role"] = _role_names(view)(problem.facts["role"])
+    if problem.code == "output-not-zero":
+        shown["value"] = None
+    return said(problem, **shown)
 
 
-def _failed_entry(text: str, reason: str = "close-failed") -> dict[str, Any]:
+def _failed_entry(problem: Problem) -> dict[str, Any]:
     """The `notSafe` entry of a zero or close that raised or did not finish: nothing is known."""
     return {
         "role": "",
         "channel": "",
-        **_reason(reason),
+        "problem": said(problem),
         "value": "",
         "unit": "",
-        "detail": text,
         "back": False,
     }
 
 
-def _channels_text(entries: list[dict[str, Any]]) -> str:
-    """The channels (or, when none is known, the failure) of `notSafe` entries, as one text."""
-    parts = []
-    for entry in entries:
-        if entry["role"]:
-            parts.append(f"{entry['role']} {entry['channel']}".strip())
-        elif entry["detail"]:
-            parts.append(entry["detail"])
-        else:
-            parts.append(entry["reason"])  # "close-still-running": the screen words it
-    return ", ".join(parts)
+def _leave_said(entries: list[dict[str, Any]]) -> dict[str, Any]:
+    """What a leave that left channels unsafe tells: the channels, or, with none known, why."""
+    channels = [
+        f"{entry['role']} {entry['channel']}".strip()
+        for entry in entries
+        if entry["role"]
+    ]
+    if channels:
+        return said(Problem("close-unconfirmed", {"channels": channels}))
+    return entries[0]["problem"]

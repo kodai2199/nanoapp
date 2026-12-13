@@ -122,7 +122,7 @@ def offer(shown: ShownApp, name: str = "Transfer curve") -> Any:
 
 
 def names(found: Any) -> list[str]:
-    return [p["name"] for p in found.parameters]
+    return [p.name for p in found.parameters]
 
 
 def test_an_author_changes_an_experiment_and_sees_it_after_a_reload(
@@ -166,11 +166,9 @@ def test_an_author_changes_an_experiment_and_sees_it_after_a_reload(
     )
     now = offer(shown)
     assert now is not None and len(now.plots) == 4
-    by_name = {p["name"]: p for p in now.parameters}
-    assert (
-        by_name["offset"]["label"] == "Gate offset" and by_name["offset"]["unit"] == "V"
-    )
-    assert by_name["vds"]["default"] == 0.2 and by_name["vds"]["max"] == 0.5
+    by_name = {p.name: p for p in now.parameters}
+    assert by_name["offset"].label == "Gate offset" and by_name["offset"].unit == "V"
+    assert by_name["vds"].default == 0.2 and by_name["vds"].max == 0.5
 
     # The page: the new field with its label, the new default, the limit, four plots.
     flow.open_transfer_curve()

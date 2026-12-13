@@ -122,12 +122,12 @@ FocusScope {
     // The roles with their limits worded as the bench words them (never the record's keys).
     readonly property var roles: (root.run.roles ?? []).map(item => Object.assign({}, item, { role: BenchWords.roleNameOf(Bench.roles, item.role), limits: BenchWords.limitsLine(item.limitItems ?? []) }))
     // What the result line says: how it ended, and the points, the time and whether it was safe.
-    // Why it failed, in the app's language (the record's code and facts), else as the record says it.
-    readonly property string reason: RunWords.reasonText(run.reasonCode, run.reasonFacts, run.error ?? "")
+    // Why it failed, in the app's language (the problem the bridge said), else as the record says it.
+    readonly property string reason: RunWords.saidOr(run.reason, run.error)
     // The text behind "Details": the reason first, then where it came from and the last log lines. A record with a
     // code leaves its sentence out of `errorDetail` (the reason above is that sentence, worded); one without opens
     // with it already.
-    readonly property string detailsText: (run.reasonCode ?? "") !== ""
+    readonly property string detailsText: Messages.has(run.reason)
         ? [root.reason, root.run.errorDetail ?? ""].filter(part => part !== "").join("\n")
         : (root.run.errorDetail ?? "")
     // An analysis that raised says it as the plugin's own text, quoted apart (the core's own reasons stay as the record says them).
@@ -189,7 +189,7 @@ FocusScope {
             id: notSafeBanner
             objectName: "runNotSafe"
             visible: root.notSafe
-            text: (root.run.notSafe ?? []).length > 0 ? qsTr("NOT safe · %1").arg(root.run.notSafe.map((text, i) => RunWords.notSafeText(root.run.notSafeWhy?.[i]?.code, root.run.notSafeWhy?.[i]?.facts, text)).join("; ")) : qsTr("NOT safe")
+            text: (root.run.notSafe ?? []).length > 0 ? qsTr("NOT safe · %1").arg(root.run.notSafe.map((text, i) => RunWords.saidOr(root.run.notSafeWhy?.[i], text)).join("; ")) : qsTr("NOT safe")
             Layout.fillWidth: true
             Layout.bottomMargin: Theme.space4
         }
@@ -392,7 +392,7 @@ FocusScope {
                     RunLogCard {
                         id: logCard
                         tabTarget: root.nextItem
-                        lines: Runs.log.map(line => ({ time: Format.clock(line.time, Language.language), level: line.level, source: line.source, text: RunWords.logText(line.key, line.args, line.text) }))
+                        lines: Runs.log.map(line => ({ time: Format.clock(line.time, Language.language), level: line.level, source: line.source, text: RunWords.logText(line.key, line.args, line.text, line.said) }))
                         onCopied: text => root.copyText(text)
                     }
                 }

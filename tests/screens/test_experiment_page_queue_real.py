@@ -256,7 +256,7 @@ def test_a_series_that_waits_for_me_holds_between_its_runs_and_goes_on_by_keys(
         tab_to(keys, "queueCard.runQueueButton")
         keys.key(Qt.Key.Key_Return)
         # run 1 goes, then the queue holds at the point
-        keys.wait(lambda: queue.held.get("code") == "point", "the queue holds")
+        keys.wait(lambda: queue.held.get("code") == "held-point", "the queue holds")
         keys.wait(lambda: not run.busy, "run 1 over")
         assert run.state == "done" and run.points == POINTS[0]
         assert page_of(keys).says("queueCard.heldText") == "Held here, as you asked"

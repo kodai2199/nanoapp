@@ -4,6 +4,7 @@ import threading
 from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING
 
+from nanoapp_sdk.problem import Problem
 from nanoapp_core.bench import Instrument
 from nanoapp_core.instruments import State
 from nanoapp_core.live.limits import (
@@ -16,9 +17,7 @@ from nanoapp_core.live.views import (
     InstrumentView,
     LimitView,
     ListView,
-    Problem,
     ReadingView,
-    Reason,
     RoleView,
     SearchView,
     SettingView,
@@ -101,41 +100,45 @@ class Viewing:
         roles = tuple(
             self._role_view(info, owners, shown) for info in self._channels.roles
         )
-        waiting: list[Reason] = []
+        waiting: list[Problem] = []
         if not shown:
-            waiting.append(Reason("no-instrument"))
+            waiting.append(Problem("no-instrument"))
         if not bound:
-            waiting.append(Reason("no-channel"))
+            waiting.append(Problem("no-channel"))
         states = {}
         for item in shown:
             if item.name in used:
                 states[item.name] = self._connections.state_of(item.name)
                 if states[item.name] in (State.CONNECTING, State.PREPARING):
-                    waiting.append(Reason("connecting", item.name))
+                    waiting.append(Problem("connecting", {"instrument": item.name}))
                 elif states[item.name] is not State.CONNECTED:
-                    waiting.append(Reason("not-connected", item.name))
+                    waiting.append(Problem("not-connected", {"instrument": item.name}))
         for view in roles:
             if view.missing is not None:
-                waiting.append(Reason("missing", view.name, view.missing[1]))
+                waiting.append(
+                    Problem(
+                        "missing", {"role": view.name, "instrument": view.missing[1]}
+                    )
+                )
             if view.channel is None or view.accepted:
                 continue
             if view.limits_state == "none":
-                waiting.append(Reason("no-limits", view.name))
+                waiting.append(Problem("no-limits", {"role": view.name}))
             elif view.limits_state == "incomplete":
-                waiting.append(Reason("limits-incomplete", view.name))
+                waiting.append(Problem("limits-incomplete", {"role": view.name}))
         lists = self._list_views()
         for item in lists:
             if item.count < item.min:
-                waiting.append(Reason("short", item.role))
+                waiting.append(Problem("short", {"role": item.role}))
         not_safe = self._zeroing.not_safe()
         for entry in not_safe:
-            waiting.append(Reason("not-safe", entry.role))
+            waiting.append(Problem("not-safe", {"role": entry.role}))
         if self._zeroing.running:
-            waiting.append(Reason("zeroing"))
+            waiting.append(Problem("zeroing"))
         if self._loans.loan is not None:
-            waiting.append(Reason("in-run"))
+            waiting.append(Problem("in-run"))
         elif self._loans.paused:
-            waiting.append(Reason("paused"))
+            waiting.append(Problem("paused"))
         if not shown:
             following = "add-instrument"
         elif not bound:
@@ -223,11 +226,20 @@ class Viewing:
         found = []
         for name, agent in self._walks.agents.items():
             if agent.broken is not None:
-                found.append(Problem("thread-failed", (name, agent.broken)))
+                found.append(
+                    Problem(
+                        "thread-failed", {"instrument": name, "detail": agent.broken}
+                    )
+                )
             if agent.run_error is not None:
-                found.append(Problem("run-refused", (name, agent.run_error[1])))
+                found.append(
+                    Problem(
+                        "instrument-refused-run",
+                        {"instrument": name, "said": agent.run_error[1]},
+                    )
+                )
             for role, text in agent.walk_errors.items():
-                found.append(Problem("set-failed", (role, text)))
+                found.append(Problem("set-failed", {"role": role, "detail": text}))
         return found
 
     def _instrument_view(self, item: Instrument, in_use: bool) -> InstrumentView:
@@ -387,7 +399,7 @@ class Viewing:
                 SettingView(kind.setting[0], kind.setting[1]) if kind.setting else None
             ),
             can_set=why is None,
-            cannot_set_why=why[0] if why else None,
+            cannot_set_why=why.code if why else None,
             walk=walk,
             output=self._levels.out_of(info.name) if channel is not None else None,
             kind_methods=self._channels.bound_methods(info, target)

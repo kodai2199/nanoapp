@@ -28,6 +28,7 @@ from nanoapp_core.plotmodel import (
     plot_spec,
 )
 from nanoapp_core.table import StoredRun
+from nanoapp_sdk.problem import Problem
 
 log = logging.getLogger("nanoapp.core.compare")
 
@@ -298,11 +299,7 @@ def compare(
     for run in runs:
         if run.record.get("state") == "running":
             label = run.record.get("name") or run.record.get("run") or "a run"
-            raise Refused(
-                f"Run '{label}' is still being recorded; compare it once it has finished.",
-                "still-recording",
-                {"run": str(label)},
-            )
+            raise Refused(Problem("still-recording", {"run": str(label)}))
     labels = legend(runs, parameter_labels, shown, run_names)
     tables = [run.table() for run in runs]
     plots = []

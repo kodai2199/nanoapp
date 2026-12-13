@@ -10,27 +10,18 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from nanoapp_core.experiments import (
-    _FILE_CEILING_KB,
-    _FILE_KB,
-)
+from nanoapp_core.errors import Refused
 from PySide6.QtCore import (
     QUrl,
 )
+from nanoapp_core.plugins import ParamSpec, file_limit_kb
+from nanoapp_core.problems import Problem
 
 log = logging.getLogger("nanoapp.run")
 
-FILE_CODES = ("bad-suffix", "too-big", "unreadable", "not-local")
+FILE_CODES = ("wrong-suffix", "too-large", "file-unreadable", "not-local")
 _URL = re.compile(r"[A-Za-z][A-Za-z0-9+.-]+://")  # a scheme, not a drive letter
 WATCH_EVERY = 2000  # ms between looks at the files a form holds (see `RunFiles.watch`)
-
-
-class _FileRefused(Exception):
-    """A picked file the form will not take: `code` is one of `FILE_CODES`."""
-
-    def __init__(self, code: str, detail: list[Any]) -> None:
-        super().__init__(code)
-        self.code, self.detail = code, detail
 
 
 def _is_file(value: object) -> bool:
@@ -61,25 +52,26 @@ def _local_path(text: str) -> str:
     return "" if _URL.match(text) else text
 
 
-def _read_file(path: str, spec: Mapping[str, Any]) -> dict[str, Any]:
+def _read_file(path: str, spec: ParamSpec) -> dict[str, Any]:
     """Read `path` for the file parameter `spec`, off the window's thread: `{"value": {name, data,
-    sha256, path}, "disk": (mtime_ns, size)}`, or `_FileRefused` (bad-suffix: [suffixes],
-    too-big: [kB], unreadable: [why])."""
+    sha256, path}, "disk": (mtime_ns, size)}`, or a `Refused` (`wrong-suffix`, `too-large`, `file-unreadable`)."""
     name = Path(path).name
-    suffixes = [str(s) for s in spec.get("suffixes") or ()]
+    suffixes = list(spec.suffixes or ())
     if suffixes and not name.lower().endswith(tuple(s.lower() for s in suffixes)):
-        raise _FileRefused("bad-suffix", suffixes)
-    limit = min(int(spec.get("max_kb") or _FILE_KB), _FILE_CEILING_KB)
+        raise Refused(Problem("wrong-suffix", {"suffixes": suffixes}))
+    limit = file_limit_kb(spec)
     try:
         with open(path, "rb") as handle:
             found = os.fstat(handle.fileno())
             if found.st_size > limit * 1024:
-                raise _FileRefused("too-big", [limit])
+                raise Refused(Problem("too-large", {"max_kb": limit}))
             data = handle.read(limit * 1024 + 1)
     except OSError as error:
-        raise _FileRefused("unreadable", [error.strerror or str(error)]) from error
+        raise Refused(
+            Problem("file-unreadable", {"reason": error.strerror or str(error)})
+        ) from error
     if len(data) > limit * 1024:
-        raise _FileRefused("too-big", [limit])
+        raise Refused(Problem("too-large", {"max_kb": limit}))
     value = {
         "name": name,
         "data": data,

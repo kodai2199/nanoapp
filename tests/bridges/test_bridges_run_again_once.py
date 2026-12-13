@@ -8,7 +8,7 @@ from typing import Any
 from tools.fakes import run as run_fake
 
 from tests.bridges_support import until
-from tests.run_support import RunSet, open_lockin, project_folder
+from tests.run_support import RunSet, collect_refusals, open_lockin, project_folder
 from tests.runs_support import quick_run
 
 pytest_plugins = ("tests.bridges_support", "tests.runs_support", "tests.run_support")
@@ -51,9 +51,10 @@ def test_one_use_values_fills_the_form_once(run_set: RunSet) -> None:
 def test_a_refusal_of_use_values_fires_once(run_set: RunSet) -> None:
     open_lockin(run_set)
     folder = _record(run_set, "r2", "nobody:nothing:here", "S8")
-    seen: list[tuple[str, str, str]] = []
-    run_set.run.refused.connect(lambda *a: seen.append(a))
+    seen = collect_refusals(run_set.run.refusedProblem)
     run_set.runs.useParameters(str(folder))
     until(lambda: seen, what="the refusal")
     until(lambda: run_set.run.experiment.get("ref"), what="the form still there")
-    assert seen == [("useParameters", "not-found", "nobody:nothing:here")]
+    assert seen == [
+        ("useParameters", "unknown-experiment", {"experiment": "nobody:nothing:here"})
+    ]

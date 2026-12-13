@@ -288,10 +288,11 @@ def test_a_channel_the_bench_no_longer_has_is_dropped_and_shown(
     until(lambda: run_set.run.sample == "S2", what="the values")
     assert [p["channel"] for p in run_set.run.picks["sources"]] == ["smu1:a"]
     until(lambda: "sources" in run_set.run.problems, what="the problem")
-    assert run_set.run.problems["sources"] == {
-        "code": "not-on-bench",
-        "detail": ["gone:ch"],
-    }
+    problem = run_set.run.problems["sources"]
+    assert (problem["code"], problem["facts"]) == (
+        "not-on-bench",
+        {"channels": ["gone:ch"]},
+    )
 
 
 def test_empty_roles_leave_the_picks_alone(run_set: RunSet) -> None:

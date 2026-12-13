@@ -96,7 +96,7 @@ def test_a_mapping_to_a_column_of_another_unit_is_refused(tmp_path, project):
     run = make_run(project, "r1", support.sweep(), FET)
     offer = offer_of(tmp_path, {"vg": "V", "ids": "A"}, [run])
     with pytest.raises(
-        ValueError, match=r"column 'elapsed' is in s, but the analysis needs A"
+        ValueError, match=r"the column “elapsed” is in s, but the analysis needs A"
     ):
         analyses.prepare(offer, [run], {"ids": "elapsed"})
 
@@ -106,9 +106,9 @@ def test_a_mapping_to_a_missing_column_or_an_unknown_input_is_refused(
 ):
     run = make_run(project, "r1", support.sweep(), FET)
     offer = offer_of(tmp_path, {"vg": "V"}, [run])
-    with pytest.raises(ValueError, match="no column 'nope'"):
+    with pytest.raises(ValueError, match="has no column “nope”"):
         analyses.prepare(offer, [run], {"vg": "nope"})
-    with pytest.raises(ValueError, match="no input column 'zz'"):
+    with pytest.raises(ValueError, match="has no input “zz”"):
         analyses.prepare(offer, [run], {"zz": "vg"})
 
 
@@ -148,7 +148,7 @@ def test_a_needed_column_missing_from_the_mapping_is_refused(tmp_path, project):
     bare = dataclasses.replace(
         offer, columns=tuple(dataclasses.replace(c, pick=None) for c in offer.columns)
     )
-    with pytest.raises(ValueError, match="No column was chosen for 'vg'"):
+    with pytest.raises(ValueError, match="No column was chosen for “vg”"):
         analyses.prepare(bare, [run])
 
 

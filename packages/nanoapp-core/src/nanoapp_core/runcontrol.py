@@ -21,7 +21,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from nanoapp_sdk.tooling.manifest import ExperimentSpec
+from nanoapp_sdk.spec import ExperimentSpec
 
 from nanoapp_core import (
     awake,
@@ -33,13 +33,7 @@ from nanoapp_core import (
     plugins,
 )
 from nanoapp_core.actor import Actor, Lane
-from nanoapp_core.errors import (
-    BenchRefused,
-    Blocker,
-    Refused,
-    RunRefused,
-    StoppedBeforeStart,
-)
+from nanoapp_core.errors import Refused, RunRefused, StoppedBeforeStart
 from nanoapp_core.experiments import Offer
 from nanoapp_core.formcheck import ConfirmResult, FormCheck, FormResult, check_roles
 from nanoapp_core.live.views import Loan
@@ -72,6 +66,7 @@ from nanoapp_core.runstate import (
     Unshown,
     holds,
 )
+from nanoapp_sdk.problem import Problem
 
 _logger = logging.getLogger("nanoapp.core.runcontrol")
 
@@ -498,7 +493,7 @@ class RunControl:
 
     def check(
         self, request: Request
-    ) -> tuple[Mapping[str, object], Mapping[str, tuple], tuple[Blocker, ...]]:
+    ) -> tuple[Mapping[str, object], Mapping[str, Problem], tuple[Problem, ...]]:
         """`(converted values, parameter problems, blockers)`: the one check, the same
         `start` makes (and the form and, later, the queue)."""
         running = self._running_name()
@@ -535,7 +530,7 @@ class RunControl:
         converted, _ = experiments.check_parameters(entry, request.values)
         values = {**request.values, **converted}
         spec = entry.spec
-        units = {p["name"]: p.get("unit", "") for p in spec.parameters}
+        units = {p.name: p.unit or "" for p in spec.parameters}
         return names.run_folder_name(
             None,
             names.plain_text(entry.name) or entry.ref,
@@ -613,13 +608,14 @@ class RunControl:
             try:
                 self._actor.ask(StartRequested(self._own_ending(), key=key))
             except Refused as error:
-                if error.code == "closed":
+                if error.problem == Problem("closed"):
                     raise RunRefused(
-                        "The run control closed.", (Blocker("closed", ()),)
+                        "The run control closed.", (Problem("project-closing"),)
                     ) from None
                 name = self._running_name() or ""
                 raise RunRefused(
-                    "A run is already going.", (Blocker("run-active", (name,)),)
+                    "A run is already going.",
+                    (Problem("run-active", {"experiment": name}),),
                 ) from None
             self._hold_go(
                 go
@@ -675,18 +671,12 @@ class RunControl:
         go.title = names.plain_text(entry.name) or entry.ref
         try:
             loan = self._live.lend(self._lend_names(entry, request))
-        except BenchRefused as error:
-            code = {"lent": "bench-busy", "busy": "bench-busy"}.get(
-                error.code, error.code
-            )
-            if code == "bench-busy" or error.detail in (None, ""):
-                detail = ()
-            elif isinstance(error.detail, (tuple, list)):
-                # kept (role, channel, value, unit), output-not-zero (role, value)
-                detail = tuple(error.detail)
-            else:
-                detail = (error.detail,)
-            blocker = Blocker(code, detail)
+        except Refused as error:
+            if error.problem is None:
+                raise
+            blocker = error.problem
+            if blocker.code in ("lent", "busy", "paused"):
+                blocker = Problem("bench-busy")
             raise RunRefused(
                 f"The bench cannot lend the instruments: {error}", (blocker,)
             ) from None
@@ -1127,7 +1117,7 @@ class RunControl:
         go = self._go
         runner = None if go is None else go.runner
         if runner is None or go.over.is_set():  # type: ignore[union-attr]
-            raise Refused(f"Cannot {action}: no run active.", "no-run")
+            raise Refused(Problem("no-run", {"action": action}))
         return runner
 
     def set_notes(self, notes: str) -> None:
@@ -1786,7 +1776,11 @@ class RunControl:
     def _check(self, request: Request, running: str | None):
         found = self._find(request.experiment)
         if found is None:
-            return {}, {}, (Blocker("unknown-experiment", (request.experiment,)),)
+            return (
+                {},
+                {},
+                (Problem("unknown-experiment", {"experiment": request.experiment}),),
+            )
         plugin, entry = found
         converted, problems = experiments.check_parameters(entry, request.values)
         if request.roles is not None:
@@ -1798,7 +1792,8 @@ class RunControl:
             )
             for item in found:
                 problems.setdefault(
-                    item["field"] or "roles", ("bad-pick", (item["message"],))
+                    item["field"] or "roles",
+                    Problem(item["code"], dict(item["facts"])),
                 )
         blockers = experiments.blockers(
             entry,
@@ -1815,21 +1810,21 @@ class RunControl:
                 for b in blockers
                 if not (
                     b.code in ("list-too-short", "list-too-long")
-                    and b.detail[0] in request.roles
+                    and b.facts["role"] in request.roles
                 )
             )
         if running is None and any(b.code == "run-active" for b in blockers):
             # a loan this control did not make: no ending of ours will follow, so it is
             # never "a run going" (a caller told that waits for an ending that never comes)
             kept = [b for b in blockers if b.code not in ("run-active", "bench-busy")]
-            kept.append(Blocker("bench-busy"))
+            kept.append(Problem("bench-busy"))
             blockers = tuple(
                 sorted(kept, key=lambda item: experiments._ORDER.index(item.code))
             )
         return converted, problems, blockers
 
 
-def _sentence(blockers: Iterable[Blocker], problems: Mapping[str, tuple]) -> str:
+def _sentence(blockers: Iterable[Problem], problems: Mapping[str, Problem]) -> str:
     found = [item.code for item in blockers]
-    found += [f"{name}: {problem[0]}" for name, problem in problems.items()]
+    found += [f"{name}: {problem.code}" for name, problem in problems.items()]
     return "The run cannot start: " + "; ".join(found) + "."

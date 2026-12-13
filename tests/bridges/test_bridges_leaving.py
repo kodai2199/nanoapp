@@ -8,7 +8,6 @@ way out to the bench once nothing is busy. Fakes record the order of calls.
 
 from __future__ import annotations
 
-import json
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -16,6 +15,7 @@ from typing import Any
 
 import pytest
 from nanoapp_core.live.views import NotSafe
+from nanoapp_sdk.problem import Problem
 from nanoapp_core.runcontrol import LeftBehind
 from PySide6.QtCore import QObject
 from PySide6.QtGui import QCloseEvent
@@ -24,7 +24,7 @@ from nanoapp import app
 from tests.bridges_support import make_project, settle, until
 from tests.queue_support import QueueSet, ready
 from tools.fakes.run import FakeQueue, make_entry
-from tests.run_support import collect_pairs
+from tests.run_support import collect_codes, collect_refusals, collect_pairs
 from tools.fakes.run import FakeControl
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")
@@ -305,8 +305,8 @@ def test_a_second_way_out_while_stopping_replaces_the_first(leave: Leave) -> Non
 def test_nothing_starts_or_is_added_while_leaving(leave: Leave, stage: str) -> None:
     leave.going()
     leave.waiting()
-    run_refused = collect_pairs(leave.run.refused, 2)
-    queue_refused = collect_pairs(leave.qs.queue.refused, 2)
+    run_refused = collect_codes(leave.run.refusedProblem)
+    queue_refused = collect_codes(leave.qs.queue.refusedProblem)
     _shell(leave).leaveProject()
     if stage == "stopping":
         leave.run.leaveConfirm()
@@ -326,7 +326,7 @@ def test_nothing_starts_or_is_added_while_leaving(leave: Leave, stage: str) -> N
 
 
 def test_wrong_calls_are_refused_with_a_code(leave: Leave) -> None:
-    refused = collect_pairs(leave.run.refused, 2)
+    refused = collect_codes(leave.run.refusedProblem)
     leave.run.leaveStay()
     leave.run.leaveConfirm()
     leave.run.leaveAnyway()
@@ -378,7 +378,7 @@ def stopping(leave: Leave) -> list[float]:
 
 def test_leave_anyway_is_offered_after_ten_seconds(leave: Leave) -> None:
     now = stopping(leave)
-    refused = collect_pairs(leave.run.refused, 2)
+    refused = collect_codes(leave.run.refusedProblem)
     forced = collect_pairs(leave.run.leaveCanForceChanged, 0)
     assert leave.run._leave.timer.isActive()
     now[0] += 9.9
@@ -443,21 +443,17 @@ def test_an_abandon_that_fails_is_stuck_and_a_second_leave_anyway_goes_through(
     now = stopping(leave)
     now[0] += 10
     leave.run._leave.tick()
-    refused = collect_pairs(leave.run.refused, 3)
+    refused = collect_refusals(leave.run.refusedProblem)
     leave.run.leaveAnyway()
     until(lambda: leave.run.leaving == "stuck", what="stuck")
-    assert leave.run.leaveReason == "abandon-failed"
+    assert leave.run.leaveReason["code"] == "abandon-failed"
     assert leave.run.leaveCanForce  # "Leave anyway" stays possible
     assert _shell(leave).project == "g" and not leave.live.called("close")
     leave.run.leaveAnyway()  # the second time: through the bench's own "Leave anyway"
     until(lambda: _shell(leave).project == "", what="the project left regardless")
-    ((action, code, detail),) = refused
-    assert (action, code, json.loads(detail)) == (
-        "leaveAnyway",
-        "abandoned",
-        WHAT_WAS_LEFT,
-    )
-    assert leave.run.leaving == "" and leave.run.leaveReason == ""
+    ((action, code, facts),) = refused
+    assert (action, code, facts) == ("leaveAnyway", "abandoned", WHAT_WAS_LEFT)
+    assert leave.run.leaving == "" and leave.run.leaveReason == {}
     assert leave.live.closed.is_set()
     # the second one forces it, off the window's thread, and the bench's close waits for nothing
     assert leave.control.called("abandon") == [(app_reason(),), (app_reason(), "force")]
@@ -475,14 +471,14 @@ def test_the_project_going_away_ends_the_question_for_good(leave: Leave) -> None
     until(lambda: leave.run.leaving == "stuck", what="stuck")
     leave.run._project_moved()
     assert leave.run.leaving == "" and leave.run.leaveFacts == {}
-    assert leave.run.leaveReason == "" and not leave.run.leaveCanForce
+    assert leave.run.leaveReason == {} and not leave.run.leaveCanForce
 
 
 # The project may stay: a cancel at M5's zero sheet leaves the control working (M6 step 8 fix X1).
 
 
 def stuck_zero(leave: Leave) -> None:
-    leave.live.zero_not_safe = (NotSafe("gate", "smu1:a", "lost", 2.0),)
+    leave.live.zero_not_safe = (NotSafe("gate", "smu1:a", Problem("lost"), 2.0),)
 
 
 def leave_and_cancel(leave: Leave, *, run: bool = True) -> None:
@@ -503,7 +499,7 @@ def leave_and_cancel(leave: Leave, *, run: bool = True) -> None:
 
 
 def a_run_starts_and_ends(leave: Leave, name: str) -> None:
-    refused = collect_pairs(leave.run.refused, 2)
+    refused = collect_codes(leave.run.refusedProblem)
     ended: list[str] = []
     leave.run.ended.connect(ended.append)
     starts = len(leave.control.called("start"))
@@ -540,7 +536,7 @@ def test_cancel_at_the_zero_sheet_after_stop_and_leave_keeps_the_project_usable(
     assert leave.fake.called("close") == [] and not leave.live.called("close")
     a_run_starts_and_ends(leave, "r2")
     # the queue works at once on the same control too
-    queue_refused = collect_pairs(leave.qs.queue.refused, 2)
+    queue_refused = collect_codes(leave.qs.queue.refusedProblem)
     leave.qs.queue.add()
     leave.qs.queue.run()
     until(lambda: leave.fake.called("run"), what="the queue run")
@@ -622,7 +618,7 @@ def test_cancel_at_the_zero_sheet_after_leave_anyway_gives_a_fresh_control_and_q
     # Start and the queue work again, on the new ones, without leaving the project.
     until(lambda: new.called("offers"), what="the offers")
     until(lambda: leave.run.folderName, what="the form checked")
-    refused = collect_pairs(leave.run.refused, 2)
+    refused = collect_codes(leave.run.refusedProblem)
     leave.run.start()
     until(lambda: len(new.called("start")) == 1, what="the start")
     new.show(busy=True, state="running", title=TITLE, started=2.0, run="r2")
@@ -672,8 +668,8 @@ def test_the_question_goes_on_by_itself_when_the_queue_goes_off(leave: Leave) ->
 def test_nothing_starts_once_the_bench_is_closing(leave: Leave) -> None:
     gate = threading.Event()
     leave.live.zero_gate = gate  # the zero waits: the bench is closing meanwhile
-    run_refused = collect_pairs(leave.run.refused, 2)
-    queue_refused = collect_pairs(leave.qs.queue.refused, 2)
+    run_refused = collect_codes(leave.run.refusedProblem)
+    queue_refused = collect_codes(leave.qs.queue.refusedProblem)
     _shell(
         leave
     ).leaveProject()  # nothing going, nothing waiting: straight to the bench
@@ -751,7 +747,7 @@ def test_reload_is_refused_in_run_while_a_run_goes_or_the_queue_is_on(
     leave: Leave, scene: str
 ) -> None:
     bench = leave.qs.rs.base.bench
-    refused = collect_pairs(bench.refused, 2)
+    refused = collect_codes(bench.refusedProblem)
     if scene == "gap":
         leave.fake.show(entries=(), on=True, position=1, total=2)
     else:
@@ -766,7 +762,7 @@ def test_reload_is_refused_in_run_while_a_run_goes_or_the_queue_is_on(
 
 def test_reload_goes_through_when_nothing_goes(leave: Leave) -> None:
     bench = leave.qs.rs.base.bench
-    refused = collect_pairs(bench.refused, 2)
+    refused = collect_codes(bench.refusedProblem)
     bench.reload()
     until(lambda: len(leave.qs.rs.live.made) == 2, what="a second bench")
     assert ("reload", "in-run") not in refused

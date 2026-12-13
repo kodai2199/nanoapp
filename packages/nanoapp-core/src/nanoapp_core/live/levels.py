@@ -5,7 +5,7 @@ import threading
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
-from nanoapp_core.errors import BenchRefused
+from nanoapp_core.errors import Refused
 from nanoapp_core.live.limits import (
     _MAX_STEP_DELAY,
 )
@@ -13,6 +13,7 @@ from nanoapp_core.live.records import _Kept
 from nanoapp_core.live.views import (
     KeptChannel,
 )
+from nanoapp_sdk.problem import Problem
 
 if TYPE_CHECKING:
     from nanoapp_core.live.channels import Channels
@@ -35,7 +36,7 @@ class Levels:
         self._lost: dict[
             str, float | None
         ] = {}  # role -> its value when the instrument was lost (None: not known)
-        self._lost_why: dict[str, str] = {}  # role -> why, when not just "lost"
+        self._lost_why: dict[str, Problem] = {}  # role -> why, when not just "lost"
         # (instrument, channel) -> what a run left on there (M6.4 D6)
         self._kept: dict[tuple[str, str | None], _Kept] = {}
         self._accepted: set[str] = set()
@@ -89,7 +90,7 @@ class Levels:
     def lost_roles(self) -> list[str]:
         return list(self._lost)
 
-    def lost_reason(self, role: str) -> str | None:
+    def lost_reason(self, role: str) -> Problem | None:
         """Why a role is lost, when it is not just "lost"."""
         return self._lost_why.get(role)
 
@@ -119,13 +120,13 @@ class Levels:
         return self._warned.get(role)
 
     # what the others change
-    def lose(self, role: str, why: str | None = None) -> None:
+    def lose(self, role: str, why: Problem | None = None) -> None:
         """The role's channel is not known to be at zero (it was `out`, if the bench set it)."""
         self._lost[role] = self._out.get(role)
         if why is not None:
             self._lost_why[role] = why
 
-    def lose_unknown(self, role: str, reason: str) -> None:
+    def lose_unknown(self, role: str, reason: Problem) -> None:
         """A set raised: the level is not known, so it is not believed where it was."""
         self._lost[role] = None
         self._lost_why[role] = reason
@@ -282,9 +283,13 @@ class Levels:
             limits, state = self._viewing.limits_state(info)
             for limit in limits:
                 if limit.error:  # no way round a value the bench refuses
-                    raise BenchRefused("invalid", (limit.error, _MAX_STEP_DELAY))
+                    raise Refused(
+                        Problem(
+                            "invalid", {"reason": limit.error, "max": _MAX_STEP_DELAY}
+                        )
+                    )
             if state in ("set", "not-needed"):
-                raise BenchRefused("limits-set", role)
+                raise Refused(Problem("limits-set", {"role": role}))
             if role in self._accepted:
                 return  # accepted already: nothing to count down
             self._warned[role] = self._walks.clock()
@@ -299,13 +304,13 @@ class Levels:
             self._walks.check_still(role)
             started = self._warned.get(role)
             if started is None:
-                raise BenchRefused("not-warned", role)
+                raise Refused(Problem("not-warned", {"role": role}))
             if self._viewing.limits_state(info)[1] in ("set", "not-needed"):
                 self._warned.pop(role, None)
-                raise BenchRefused("limits-set", role)
+                raise Refused(Problem("limits-set", {"role": role}))
             left = self._warning_seconds - (self._walks.clock() - started)
             if left > 0:
-                raise BenchRefused("too-early", left)
+                raise Refused(Problem("too-early", {"seconds": left}))
             del self._warned[role]
             self._accepted.add(role)
         self._notify.mark("roles", "ready")

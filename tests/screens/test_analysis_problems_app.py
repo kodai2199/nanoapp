@@ -1,15 +1,15 @@
-"""Why an analysis cannot run, in the app's language: the core gives a code and facts, the QML words
-them (en and it), re-worded on a language switch while the form is open; a code nobody worded shows
-the core's sentence; what the plugin's analysis said is quoted apart as the plugin's own words."""
+"""Why an analysis cannot run, in the app's language: the bridge says the problem with its words in
+both languages, the QML shows the one of the language of the day, re-worded on a language switch while
+the form is open; what the plugin's analysis said is quoted apart as the plugin's own words."""
 
 from __future__ import annotations
 
-import json
 from typing import Any
 
 import pytest
 
-from nanoapp.bridges.analyses import NOT_FIT
+from nanoapp.bridges.base import said
+from nanoapp_core.problems import Problem
 from tests.harness.runs import Make
 from tests.screens.test_analyse_form_language import open_use_form
 from tests.screens.test_runs_analysis_parameters import card, read_two
@@ -23,30 +23,27 @@ pytest_plugins = (
 
 
 def told(code: str, **facts: object) -> dict[str, Any]:
-    return {
-        "kind": "refusal",
-        "action": "start",
-        "code": "not-fit" if code in NOT_FIT else code,
-        "detail": json.dumps({"code": code, **facts} if code in NOT_FIT else facts),
-    }
+    """The problem as the bridge says it; a role's `name` is shown in both languages."""
+    shown = {"name": facts.pop("name")} if isinstance(facts.get("name"), dict) else {}
+    return said(Problem(code, facts), **shown)
 
 
 # code -> (facts, english, italian)
 CODED = {
     "still-recording": (
         {"run": "Live"},
-        "“Live” is still being recorded; analyse it once it has finished.",
-        "“Live” è ancora in registrazione: analizzarla a registrazione conclusa.",
+        "“Live” is still being recorded; it can be used once it has ended.",
+        "“Live” è ancora in registrazione: si può usare quando è finita.",
     ),
     "few-runs": (
-        {"name": {"en": "Mean", "it": "Media"}, "count": 2},
-        "“Mean” needs at least 2 runs.",
-        "“Media” richiede almeno 2 misure.",
+        {"count": 2},
+        "This analysis needs at least 2 runs.",
+        "Questa analisi richiede almeno 2 misure.",
     ),
     "column": (
-        {"name": "Mean", "column": "vg", "unit": "V"},
-        "“Mean” needs a column in V for “vg” in every run.",
-        "“Mean” richiede una colonna in V per “vg” in ogni misura.",
+        {"column": "vg", "unit": "V"},
+        "No run has a column “vg” in V.",
+        "Nessuna misura ha una colonna “vg” in V.",
     ),
     "no-run-column": (
         {"run": "R1", "column": "nope"},
@@ -65,14 +62,14 @@ CODED = {
     ),
     "unreadable": (
         {"reason": "bad magic"},
-        "A run could not be read. The reader says: “bad magic”",
-        "Non si è potuta leggere una misura. Il lettore riporta: “bad magic”",
+        "The record cannot be read: bad magic",
+        "Il registro non si può leggere: bad magic",
     ),
 }
 
 
-def say(form: Any, said: object) -> str:
-    form.setProperty("said", said)
+def say(form: Any, problem: object) -> str:
+    form.setProperty("said", problem)
     return str(form.property("error"))
 
 
@@ -89,22 +86,14 @@ def test_every_analysis_code_is_worded_in_both_languages(
     screen.wait(lambda: form.property("error") == italian, "the Italian words")
 
 
-def test_a_code_nobody_worded_shows_the_cores_sentence(runs_screen: Make) -> None:
-    screen = card(runs_screen(read_two))
-    form = open_use_form(screen)
-    said = {"kind": "refusal", "action": "start", "code": "from-the-future",
-            "detail": "The core says it in English."}  # fmt: skip
-    assert say(form, said) == "The core says it in English."
-
-
 def test_what_the_plugin_said_is_quoted_apart_in_the_language_of_the_day(
     runs_screen: Make,
 ) -> None:
     screen = card(runs_screen(read_two))
     assert screen.shown.bridges.language.setLanguage("en")
     form = open_use_form(screen)
-    said = {"kind": "failure", "error": "ValueError: the fit did not converge"}
-    assert say(form, said) == (
+    failure = said(Problem("error", {"detail": "ValueError: the fit did not converge"}))
+    assert say(form, {"kind": "failure", "error": failure}) == (
         "The analysis failed. The plugin says: “ValueError: the fit did not converge”"
     )
     assert screen.shown.bridges.language.setLanguage("it")

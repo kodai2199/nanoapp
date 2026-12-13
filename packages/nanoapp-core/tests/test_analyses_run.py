@@ -10,6 +10,7 @@ from nanoapp_core.datafolder import DataFolder
 from nanoapp_core.record import RECORD_FORMAT, Inputs, read_record
 from nanoapp_core.runner import RunSettings
 from nanoapp_core.errors import Refused
+from nanoapp_core.problems import reason_text
 from nanoapp_core.runstate import RunState
 from nanoapp_core.worker import WorkerProcess
 
@@ -204,7 +205,8 @@ def test_an_analysis_whose_process_dies_ends_failed_and_leaves_no_worker(rig, ru
     r = rig()
     result = run_to_the_end(r, "means:means:crashes", list(runs))
     assert result.state is RunState.FAILED
-    assert "ended unexpectedly" in result.error and "exit code 3" in result.error
+    assert "ended unexpectedly" in reason_text(result.error)
+    assert "exit code 3" in reason_text(result.error)
     assert read_record(result.folder).raw["state"] == "failed"
     # the fixture checks that no worker process is left
 
@@ -235,8 +237,9 @@ def test_a_second_analysis_while_one_runs_is_refused(rig, runs):
     r = rig()
     analyses.run_analysis(r.runner, "means:means:slow", list(runs))
     assert r.wait_for(lambda events: any(e.kind == "points" for e in events))
-    with pytest.raises(Refused, match="one run at a time"):
+    with pytest.raises(Refused) as refused:
         analyses.run_analysis(r.runner, MEAN, list(runs))
+    assert refused.value.problem.code == "run-active"
     r.runner.stop()
     r.finish()
 
@@ -246,9 +249,7 @@ def test_an_analysis_that_does_not_fit_the_runs_is_refused_and_writes_nothing(
 ):
     a = make_run(project, "run-a", [{"x": 1.0}], {"x": "ohm"}, run="a")
     r = rig()
-    with pytest.raises(
-        Refused, match="Mean current needs a column 'vg' in V in every run"
-    ):
+    with pytest.raises(Refused, match="No run has a column “vg” in V"):
         analyses.run_analysis(r.runner, MEAN, [a])
     assert sorted(p.name for p in project.iterdir()) == ["run-a"]
     assert r.pids == []  # no worker was started
@@ -256,9 +257,9 @@ def test_an_analysis_that_does_not_fit_the_runs_is_refused_and_writes_nothing(
 
 def test_an_unknown_analysis_is_refused_with_the_ones_there_are(rig, runs):
     r = rig()
-    with pytest.raises(Refused, match="no analysis entry .nothing."):
+    with pytest.raises(Refused, match="has no analysis entry"):
         analyses.run_analysis(r.runner, "means:nothing", list(runs))
-    with pytest.raises(Refused, match="no plugin named nope"):
+    with pytest.raises(Refused, match="no plugin named “nope”"):
         analyses.run_analysis(r.runner, "nope", list(runs))
 
 
@@ -271,10 +272,10 @@ def test_a_bad_form_value_is_refused_before_a_worker_starts(rig, runs):
 
 def test_a_bad_mapping_is_refused(rig, runs):
     r = rig()
-    with pytest.raises(Refused, match="no input column 'zz'"):
+    with pytest.raises(Refused, match="has no input “zz”"):
         analyses.run_analysis(r.runner, MEAN, list(runs), mapping={"zz": "vg"})
     with pytest.raises(
-        Refused, match="column 'elapsed' is in s, but the analysis needs A"
+        Refused, match="the column “elapsed” is in s, but the analysis needs A"
     ):
         analyses.run_analysis(r.runner, MEAN, list(runs), mapping={"ids": "elapsed"})
 
@@ -495,5 +496,5 @@ def test_a_failed_analysis_names_its_file_and_line_without_the_path(rig, runs):
 def test_a_crashed_analysis_says_analysis_not_experiment(rig, runs):
     r = rig()
     result = run_to_the_end(r, "means:means:crashes", list(runs))
-    assert "The analysis's process ended unexpectedly" in result.error
-    assert "experiment" not in result.error
+    assert "The analysis’s process ended unexpectedly" in reason_text(result.error)
+    assert "experiment" not in reason_text(result.error)

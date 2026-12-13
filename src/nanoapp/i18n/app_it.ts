@@ -157,151 +157,11 @@
 <context>
     <name>AnalyseWords</name>
     <message numerus="yes">
-        <source>needs at least %n run(s)</source>
-        <translation>
-            <numerusform>richiede almeno %n&#xa0;misura</numerusform>
-            <numerusform>richiede almeno %n&#xa0;misure</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>takes at most %n run(s)</source>
-        <translation>
-            <numerusform>accetta al massimo %n&#xa0;misura</numerusform>
-            <numerusform>accetta al massimo %n&#xa0;misure</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>needs a column in %1 for “%2”</source>
-        <translation>richiede una colonna in %1 per «%2»</translation>
-    </message>
-    <message>
-        <source>needs a column without unit for “%1”</source>
-        <translation>richiede una colonna senza unità per «%1»</translation>
-    </message>
-    <message>
-        <source>does not fit these runs</source>
-        <translation>non si adatta a queste misure</translation>
-    </message>
-    <message numerus="yes">
         <source>%n more need columns these runs lack</source>
         <translation>
             <numerusform>%n&#xa0;altra richiede colonne che queste misure non hanno</numerusform>
             <numerusform>%n&#xa0;altre richiedono colonne che queste misure non hanno</numerusform>
         </translation>
-    </message>
-    <message>
-        <source>“%1” is still being recorded; analyse it once it has finished.</source>
-        <translation>“%1” è ancora in registrazione: analizzarla a registrazione conclusa.</translation>
-    </message>
-    <message>
-        <source>No run was given to analyse.</source>
-        <translation>Nessuna misura da analizzare.</translation>
-    </message>
-    <message numerus="yes">
-        <source>“%1” needs at least %n run(s).</source>
-        <translation>
-            <numerusform>“%1” richiede almeno %n&#xa0;misura.</numerusform>
-            <numerusform>“%1” richiede almeno %n&#xa0;misure.</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>“%1” takes at most %n run(s).</source>
-        <translation>
-            <numerusform>“%1” accetta al massimo %n&#xa0;misura.</numerusform>
-            <numerusform>“%1” accetta al massimo %n&#xa0;misure.</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>“%1” needs a column in %2 for “%3” in every run.</source>
-        <translation>“%1” richiede una colonna in %2 per “%3” in ogni misura.</translation>
-    </message>
-    <message>
-        <source>“%1” needs a column without unit for “%2” in every run.</source>
-        <translation>“%1” richiede una colonna senza unità per “%2” in ogni misura.</translation>
-    </message>
-    <message>
-        <source>The analysis has no input “%1”; its inputs are: %2.</source>
-        <translation>L’analisi non ha l’ingresso “%1”: gli ingressi sono %2.</translation>
-    </message>
-    <message>
-        <source>No column was chosen for “%1”.</source>
-        <translation>Non è stata scelta nessuna colonna per “%1”.</translation>
-    </message>
-    <message>
-        <source>In “%1” the column “%2” is in %3, but the analysis needs %4.</source>
-        <translation>In “%1” la colonna “%2” è in %3, ma l’analisi richiede %4.</translation>
-    </message>
-    <message>
-        <source>no unit</source>
-        <translation>senza unità</translation>
-    </message>
-    <message>
-        <source>“%1” has no column “%2”.</source>
-        <translation>“%1” non ha la colonna “%2”.</translation>
-    </message>
-    <message>
-        <source>In “%1” the column “%2” holds text, not numbers.</source>
-        <translation>In “%1” la colonna “%2” contiene testo, non numeri.</translation>
-    </message>
-    <message>
-        <source>The column “%1” is not in the table.</source>
-        <translation>La colonna “%1” non è nella tabella.</translation>
-    </message>
-    <message>
-        <source>A run was written by a version of NanoApp that this one cannot read.</source>
-        <translation>Una misura è stata scritta da una versione di NanoApp che questa non sa leggere.</translation>
-    </message>
-    <message>
-        <source>A run could not be read.</source>
-        <translation>Non si è potuta leggere una misura.</translation>
-    </message>
-    <message>
-        <source>The reader</source>
-        <translation>Il lettore</translation>
-    </message>
-    <message>
-        <source>One of the runs is not there any more.</source>
-        <translation>Una delle misure non c’è più.</translation>
-    </message>
-    <message>
-        <source>“%1” is not there any more.</source>
-        <translation>“%1” non c’è più.</translation>
-    </message>
-    <message>
-        <source>This analysis does not fit these runs.</source>
-        <translation>Questa analisi non si adatta a queste misure.</translation>
-    </message>
-    <message>
-        <source>A field of the form is not right.</source>
-        <translation>Un campo del modulo non è corretto.</translation>
-    </message>
-    <message>
-        <source>An analysis is running: wait for it to end.</source>
-        <translation>Un’analisi è in corso: attendere che finisca.</translation>
-    </message>
-    <message>
-        <source>The analysis could not start.</source>
-        <translation>L’analisi non è potuta partire.</translation>
-    </message>
-    <message>
-        <source>The analysis was stopped before it began.</source>
-        <translation>L’analisi è stata fermata prima di iniziare.</translation>
-    </message>
-    <message>
-        <source>The project folder cannot be written to.</source>
-        <translation>Non si può scrivere nella cartella del progetto.</translation>
-    </message>
-    <message>
-        <source>The system said: %1</source>
-        <translation>Il sistema ha risposto: %1</translation>
-    </message>
-    <message>
-        <source>The system refused.</source>
-        <translation>Il sistema ha rifiutato.</translation>
-    </message>
-    <message>
-        <source>Something went wrong inside NanoApp.</source>
-        <translation>Qualcosa è andato storto dentro NanoApp.</translation>
     </message>
     <message>
         <source>The analysis failed.</source>
@@ -310,14 +170,6 @@
     <message>
         <source>The plugin</source>
         <translation>Il plugin</translation>
-    </message>
-    <message>
-        <source>choose a column</source>
-        <translation>scegliere una colonna</translation>
-    </message>
-    <message>
-        <source>not a column of these runs</source>
-        <translation>non è una colonna di queste misure</translation>
     </message>
 </context>
 <context>
@@ -892,10 +744,6 @@
         <translation>%1 (%2)</translation>
     </message>
     <message>
-        <source>%1 is not on this PC</source>
-        <translation>%1 non è su questo PC</translation>
-    </message>
-    <message>
         <source>Connecting</source>
         <translation>Connessione in corso</translation>
     </message>
@@ -928,10 +776,6 @@
         <translation>Richiede %1</translation>
     </message>
     <message>
-        <source>no instrument</source>
-        <translation>nessuno strumento</translation>
-    </message>
-    <message>
         <source>no channel chosen</source>
         <translation>nessun canale scelto</translation>
     </message>
@@ -942,10 +786,6 @@
     <message>
         <source>%1 connecting</source>
         <translation>%1: connessione in corso</translation>
-    </message>
-    <message>
-        <source>%1 has no limits</source>
-        <translation>%1 non ha limiti</translation>
     </message>
     <message>
         <source>%1 %2</source>
@@ -1032,18 +872,6 @@
         <translation>Pronto</translation>
     </message>
     <message>
-        <source>%1 has nothing to set</source>
-        <translation>%1 non ha nulla da impostare</translation>
-    </message>
-    <message>
-        <source>wait for the bench to finish</source>
-        <translation>attendere che il banco di misura finisca</translation>
-    </message>
-    <message>
-        <source>%1 is not connected</source>
-        <translation>Nessuna connessione con %1</translation>
-    </message>
-    <message>
         <source>Next: add an instrument.</source>
         <translation>Prossimo passo: aggiungere uno strumento.</translation>
     </message>
@@ -1103,30 +931,6 @@
         <source>Preparing (first time only) · %1</source>
         <translation>Preparazione (solo la prima volta) · %1</translation>
     </message>
-    <message>
-        <source>%1: limits incomplete</source>
-        <translation>%1: limiti incompleti</translation>
-    </message>
-    <message>
-        <source>%1 is not at zero</source>
-        <translation>%1 non è a zero</translation>
-    </message>
-    <message>
-        <source>%1 needs at least %2</source>
-        <translation>%1 richiede almeno %2</translation>
-    </message>
-    <message>
-        <source>bringing outputs to zero</source>
-        <translation>uscite a zero in corso</translation>
-    </message>
-    <message>
-        <source>paused for a run</source>
-        <translation>in pausa per una misura</translation>
-    </message>
-    <message>
-        <source>a run goes</source>
-        <translation>una misura è in corso</translation>
-    </message>
     <message numerus="yes">
         <source>%n instrument(s) not responding</source>
         <translation>
@@ -1140,118 +944,6 @@
             <numerusform>%n&#xa0;strumento non raggiungibile</numerusform>
             <numerusform>%n&#xa0;strumenti non raggiungibili</numerusform>
         </translation>
-    </message>
-    <message>
-        <source>Not below zero.</source>
-        <translation>Zero o più.</translation>
-    </message>
-    <message>
-        <source>Above zero.</source>
-        <translation>Maggiore di zero.</translation>
-    </message>
-    <message>
-        <source>A finite number.</source>
-        <translation>Serve un numero finito.</translation>
-    </message>
-    <message>
-        <source>At most %1 s.</source>
-        <translation>Al massimo %1 s.</translation>
-    </message>
-    <message>
-        <source>A number, please.</source>
-        <translation>Serve un numero.</translation>
-    </message>
-    <message>
-        <source>Below what the channel is at now (%1).</source>
-        <translation>Sotto il valore attuale del canale (%1).</translation>
-    </message>
-    <message>
-        <source>Bring outputs to zero first.</source>
-        <translation>Portare prima le uscite a zero.</translation>
-    </message>
-    <message>
-        <source>Wait for the channel to arrive.</source>
-        <translation>Attendere che il canale raggiunga il valore.</translation>
-    </message>
-    <message>
-        <source>Beyond the safety limit (%1).</source>
-        <translation>Oltre il limite di sicurezza (%1).</translation>
-    </message>
-    <message>
-        <source>The list of instruments could not be read. A copy is kept in %1.</source>
-        <translation>Non è stato possibile leggere l’elenco degli strumenti. Una copia è conservata in %1.</translation>
-    </message>
-    <message>
-        <source>Experiments disagree on how many channels %1 takes (%2 to %3). Change one of them.</source>
-        <translation>Gli esperimenti non concordano su quanti canali prende %1 (da %2 a %3). Cambiare uno dei due.</translation>
-    </message>
-    <message>
-        <source>%1 is one channel in one experiment and a list in another. Change one of them.</source>
-        <translation>%1 è un canale in un esperimento e un elenco in un altro. Cambiare uno dei due.</translation>
-    </message>
-    <message>
-        <source>%1 is declared as two different kinds: %2.</source>
-        <translation>Per %1 sono dichiarati due tipi diversi: %2.</translation>
-    </message>
-    <message>
-        <source>The bench could not be opened: %1</source>
-        <translation>Non è stato possibile aprire il banco di misura: %1</translation>
-    </message>
-    <message>
-        <source>%1 refused to start: %2</source>
-        <translation>Avvio di %1 non riuscito: %2</translation>
-    </message>
-    <message>
-        <source>%1 could not be set: %2</source>
-        <translation>Non è stato possibile impostare %1: %2</translation>
-    </message>
-    <message>
-        <source>%1 stopped answering: %2</source>
-        <translation>%1 ha smesso di rispondere: %2</translation>
-    </message>
-    <message>
-        <source>Something went wrong: %1</source>
-        <translation>Si è verificato un errore: %1</translation>
-    </message>
-    <message>
-        <source>%1 was lost with %2 at %3 %4: check the instrument</source>
-        <translation>Contatto con %1 perso: %2 era a %3 %4. Controllare lo strumento</translation>
-    </message>
-    <message>
-        <source>The bench was still closing</source>
-        <translation>Il banco di misura si stava ancora chiudendo</translation>
-    </message>
-    <message>
-        <source>The bench did not close: %1</source>
-        <translation>Il banco di misura non si è chiuso: %1</translation>
-    </message>
-    <message>
-        <source>The bench did not close</source>
-        <translation>Il banco di misura non si è chiuso</translation>
-    </message>
-    <message>
-        <source>The bench did not close cleanly: check the instruments</source>
-        <translation>Il banco di misura non si è chiuso bene: controllare gli strumenti</translation>
-    </message>
-    <message>
-        <source>The outputs could not be brought to zero: %1</source>
-        <translation>Non è stato possibile portare le uscite a zero: %1</translation>
-    </message>
-    <message>
-        <source>The outputs could not be brought to zero</source>
-        <translation>Non è stato possibile portare le uscite a zero</translation>
-    </message>
-    <message>
-        <source>%1 did not reach zero in time</source>
-        <translation>%1 non ha raggiunto lo zero in tempo</translation>
-    </message>
-    <message>
-        <source>%1 could not be brought to zero</source>
-        <translation>Non è stato possibile portare %1 a zero</translation>
-    </message>
-    <message>
-        <source>%1 could not be brought to zero: %2</source>
-        <translation>Non è stato possibile portare %1 a zero: %2</translation>
     </message>
     <message>
         <source>%1 connected</source>
@@ -1279,14 +971,6 @@
     <message>
         <source>%1: %2</source>
         <translation>%1: %2</translation>
-    </message>
-    <message>
-        <source>%1 is simulated, turned off in Settings</source>
-        <translation>%1 è uno strumento simulato: gli strumenti simulati sono disattivati nelle Impostazioni</translation>
-    </message>
-    <message>
-        <source>The bench file of this project could not be read. A copy is kept in %1.</source>
-        <translation>Non è stato possibile leggere il file del banco di misura di questo progetto. Una copia è conservata in %1.</translation>
     </message>
     <message>
         <source>%1 not responding</source>
@@ -1682,6 +1366,10 @@
         <translation>Non serve nessuno strumento</translation>
     </message>
     <message>
+        <source>%1: the queue cannot change</source>
+        <translation>%1: la coda non può essere modificata</translation>
+    </message>
+    <message>
         <source>%1: %2</source>
         <translation>%1: %2</translation>
     </message>
@@ -1720,194 +1408,6 @@
         <translation>La cartella dei plugin non esiste ancora</translation>
     </message>
     <message>
-        <source>A run is going: %1</source>
-        <translation>Una misura è in corso: %1</translation>
-    </message>
-    <message>
-        <source>Finishing the last run: %1</source>
-        <translation>Si sta concludendo l’ultima misura: %1</translation>
-    </message>
-    <message>
-        <source>NOT safe: %1 may still be live</source>
-        <translation>NON in sicurezza: %1 potrebbe essere ancora sotto tensione</translation>
-    </message>
-    <message>
-        <source>Plugin not prepared yet (first time only)</source>
-        <translation>Plugin non ancora preparato (solo la prima volta)</translation>
-    </message>
-    <message>
-        <source>%1 needs this kind of instrument: %2 (not %3)</source>
-        <translation>%1 richiede questo tipo di strumento: %2 (non %3)</translation>
-    </message>
-    <message>
-        <source>%1 is not connected</source>
-        <translation>Nessuna connessione con %1</translation>
-    </message>
-    <message>
-        <source>%1 has incomplete limits</source>
-        <translation>%1 ha limiti incompleti</translation>
-    </message>
-    <message>
-        <source>%1 has no limits</source>
-        <translation>%1 non ha limiti</translation>
-    </message>
-    <message>
-        <source>%1 is at %2 V: bring outputs to zero first</source>
-        <translation>%1 è a %2 V: portare prima le uscite a zero</translation>
-    </message>
-    <message>
-        <source>The bench is busy</source>
-        <translation>Il banco di misura è occupato</translation>
-    </message>
-    <message>
-        <source>The analysis&apos;s process ended unexpectedly (exit code %1).</source>
-        <translation>Il processo dell’analisi si è interrotto all’improvviso (codice di uscita %1).</translation>
-    </message>
-    <message>
-        <source>The experiment&apos;s process ended unexpectedly (exit code %1).</source>
-        <translation>Il processo dell’esperimento si è interrotto all’improvviso (codice di uscita %1).</translation>
-    </message>
-    <message>
-        <source>Its last lines: %1</source>
-        <translation>Le sue ultime righe: %1</translation>
-    </message>
-    <message>
-        <source>The experiment did not stop within %1 s and its process was killed.</source>
-        <translation>L’esperimento non si è fermato entro %1 s e il suo processo è stato terminato.</translation>
-    </message>
-    <message>
-        <source>This experiment is not there any more</source>
-        <translation>Questo esperimento non c’è più</translation>
-    </message>
-    <message>
-        <source>The project is closing</source>
-        <translation>Il progetto si sta chiudendo</translation>
-    </message>
-    <message>
-        <source>%1 is being changed in Settings; try again when it is done</source>
-        <translation>%1 è in modifica nelle Impostazioni; riprovare quando ha finito</translation>
-    </message>
-    <message>
-        <source>Runs are not available</source>
-        <translation>Le misure non sono disponibili</translation>
-    </message>
-    <message>
-        <source>%1 is a list of channels in this experiment; the bench gives it one</source>
-        <translation>%1 è un elenco di canali in questo esperimento; il banco di misura ne dà uno solo</translation>
-    </message>
-    <message>
-        <source>%1 is one channel in this experiment; the bench gives it a list</source>
-        <translation>%1 è un solo canale in questo esperimento; il banco di misura ne dà un elenco</translation>
-    </message>
-    <message>
-        <source>%1 needs at least %2 channels; the bench gives %3</source>
-        <translation>%1 richiede almeno %2 canali; il banco di misura ne dà %3</translation>
-    </message>
-    <message>
-        <source>%1 takes at most %2 channels; the bench gives %3</source>
-        <translation>%1 accetta al massimo %2 canali; il banco di misura ne dà %3</translation>
-    </message>
-    <message>
-        <source>%1 points at channel “%2” of %3, which has: %4</source>
-        <translation>%1 indica il canale “%2” di %3, che ha: %4</translation>
-    </message>
-    <message>
-        <source>%1 points at channel “%2” of %3, which has none</source>
-        <translation>%1 indica il canale “%2” di %3, che non ne ha</translation>
-    </message>
-    <message>
-        <source>%1 points at %2, whose driver cannot be used: %3</source>
-        <translation>%1 indica %2, il cui driver non si può usare: %3</translation>
-    </message>
-    <message>
-        <source>The instruments are on loan from the bench: connect them there</source>
-        <translation>Gli strumenti sono prestati dal banco di misura: si collegano da lì</translation>
-    </message>
-    <message>
-        <source>%1 is in use by the run that is going</source>
-        <translation>%1 è in uso nella misura in corso</translation>
-    </message>
-    <message>
-        <source>%1 is not on this bench</source>
-        <translation>%1 non è su questo banco di misura</translation>
-    </message>
-    <message>
-        <source>%1 is bound to %2, which this PC does not have</source>
-        <translation>%1 indica %2, che questo computer non ha</translation>
-    </message>
-    <message>
-        <source>%1 refused the run.</source>
-        <translation>%1 ha rifiutato la misura.</translation>
-    </message>
-    <message>
-        <source>The instrument</source>
-        <translation>Lo strumento</translation>
-    </message>
-    <message>
-        <source>A value is not valid.</source>
-        <translation>Un valore non è valido.</translation>
-    </message>
-    <message>
-        <source>The check</source>
-        <translation>Il controllo</translation>
-    </message>
-    <message>
-        <source>The channels chosen do not fit: see the form</source>
-        <translation>I canali scelti non vanno bene: si veda il modulo</translation>
-    </message>
-    <message>
-        <source>Interrupted again and again while the run was being ended: the instruments may NOT be at their safe state</source>
-        <translation>Interrotta più volte mentre la misura veniva conclusa: gli strumenti potrebbero NON essere allo stato sicuro</translation>
-    </message>
-    <message>
-        <source>The run is still being brought to its safe state and the instruments may NOT be safe</source>
-        <translation>La misura viene ancora portata allo stato sicuro e gli strumenti potrebbero NON essere sicuri</translation>
-    </message>
-    <message>
-        <source>The experiment refused to start.</source>
-        <translation>L’esperimento ha rifiutato di partire.</translation>
-    </message>
-    <message>
-        <source>The experiment</source>
-        <translation>L’esperimento</translation>
-    </message>
-    <message>
-        <source>The run cannot be saved: no folder could be made in “%1”.</source>
-        <translation>La misura non si può salvare: non si è potuta creare una cartella in “%1”.</translation>
-    </message>
-    <message>
-        <source>The system</source>
-        <translation>Il sistema</translation>
-    </message>
-    <message>
-        <source>The run cannot be saved.</source>
-        <translation>La misura non si può salvare.</translation>
-    </message>
-    <message>
-        <source>The record</source>
-        <translation>Il registro</translation>
-    </message>
-    <message>
-        <source>The run cannot be saved: the input files could not be written in “%1”.</source>
-        <translation>La misura non si può salvare: non si sono potuti scrivere i file di ingresso in “%1”.</translation>
-    </message>
-    <message>
-        <source>The run is not saved, or its record is already closed</source>
-        <translation>La misura non è salvata, oppure il suo registro è già chiuso</translation>
-    </message>
-    <message>
-        <source>The notes could not be written: the record is closed</source>
-        <translation>Non si sono potute scrivere le note: il registro è chiuso</translation>
-    </message>
-    <message>
-        <source>No run is going</source>
-        <translation>Nessuna misura in corso</translation>
-    </message>
-    <message>
-        <source>Cannot start</source>
-        <translation>Non si può avviare</translation>
-    </message>
-    <message>
         <source>Go to the bench</source>
         <translation>Vai al banco di misura</translation>
     </message>
@@ -1938,18 +1438,6 @@
     <message>
         <source>Ready</source>
         <translation>Pronto</translation>
-    </message>
-    <message>
-        <source>That plugin is being changed in Settings; try again when it is done</source>
-        <translation>Quel plugin è in modifica nelle Impostazioni; riprovare quando ha finito</translation>
-    </message>
-    <message>
-        <source>Something went wrong: %1</source>
-        <translation>Qualcosa è andato storto: %1</translation>
-    </message>
-    <message>
-        <source>Something went wrong</source>
-        <translation>Qualcosa è andato storto</translation>
     </message>
     <message>
         <source>enter a value</source>
@@ -2072,104 +1560,8 @@
         <translation>%1 non è sul banco</translation>
     </message>
     <message>
-        <source>not on the bench</source>
-        <translation>non è sul banco</translation>
-    </message>
-    <message>
-        <source>this channel is already used</source>
-        <translation>questo canale è già usato</translation>
-    </message>
-    <message>
-        <source>pick at least %1</source>
-        <translation>sceglierne almeno %1</translation>
-    </message>
-    <message>
-        <source>pick at most %1</source>
-        <translation>sceglierne al massimo %1</translation>
-    </message>
-    <message>
-        <source>this channel cannot end that way</source>
-        <translation>questo canale non può finire così</translation>
-    </message>
-    <message>
-        <source>choose a channel</source>
-        <translation>scegliere un canale</translation>
-    </message>
-    <message>
-        <source>That instrument has its channel already</source>
-        <translation>Quello strumento ha già il suo canale</translation>
-    </message>
-    <message>
-        <source>That instrument cannot be left out</source>
-        <translation>Quello strumento non può essere escluso</translation>
-    </message>
-    <message>
-        <source>That channel cannot end that way</source>
-        <translation>Quel canale non può finire così</translation>
-    </message>
-    <message>
-        <source>%1 is not valid</source>
-        <translation>%1: valore non valido</translation>
-    </message>
-    <message>
-        <source>No experiment is open</source>
-        <translation>Nessun esperimento è aperto</translation>
-    </message>
-    <message>
-        <source>The bench is not open</source>
-        <translation>Il banco di misura non è aperto</translation>
-    </message>
-    <message>
-        <source>The summary could not be made: %1</source>
-        <translation>Non è stato possibile preparare il riepilogo: %1</translation>
-    </message>
-    <message>
-        <source>The summary stopped with an error: %1</source>
-        <translation>Il riepilogo si è fermato con un errore: %1</translation>
-    </message>
-    <message>
-        <source>The summary was refused: %1</source>
-        <translation>Il riepilogo è stato rifiutato: %1</translation>
-    </message>
-    <message>
-        <source>What it would run changed since it was queued</source>
-        <translation>Quello che verrebbe eseguito è cambiato da quando è in coda</translation>
-    </message>
-    <message>
-        <source>A summary is already waiting for your answer</source>
-        <translation>Un riepilogo aspetta già una risposta</translation>
-    </message>
-    <message>
-        <source>The form changed while the summary was made: start again</source>
-        <translation>Il modulo è cambiato mentre si preparava il riepilogo: ricominciare</translation>
-    </message>
-    <message>
-        <source>There is no summary to confirm</source>
-        <translation>Non c’è nessun riepilogo da confermare</translation>
-    </message>
-    <message>
-        <source>Could not start: a run is going</source>
-        <translation>Non è stato possibile avviare: una misura è in corso</translation>
-    </message>
-    <message>
-        <source>Could not start: something went wrong inside NanoApp</source>
-        <translation>Non è stato possibile avviare: qualcosa è andato storto dentro NanoApp</translation>
-    </message>
-    <message>
         <source>Could not start: %1</source>
         <translation>Non è stato possibile avviare: %1</translation>
-    </message>
-    <message>
-        <source>The form cannot be changed while a run goes</source>
-        <translation>Il modulo non si può cambiare mentre una misura è in corso</translation>
-    </message>
-    <message>
-        <source>%1 kept on at %2: zero it on the bench</source>
-        <translation>Il canale %1 è lasciato acceso a %2: azzerarlo dal banco</translation>
-    </message>
-    <message>
-        <source>%1 is kept on: zero it on the bench</source>
-        <translation>Il canale %1 è lasciato acceso: azzerarlo dal banco</translation>
     </message>
     <message>
         <source>Keep on</source>
@@ -2184,64 +1576,12 @@
         <translation>lasciato acceso a %1</translation>
     </message>
     <message>
-        <source>Something went wrong inside NanoApp</source>
-        <translation>Qualcosa è andato storto dentro NanoApp</translation>
-    </message>
-    <message>
         <source>%1 = %2</source>
         <translation>%1 = %2</translation>
     </message>
     <message>
-        <source>Type a list (0.1, 0.2, 0.5) or a range (0.1:0.5:0.1)</source>
-        <translation>Scrivere un elenco (0.1, 0.2, 0.5) o un intervallo (0.1:0.5:0.1)</translation>
-    </message>
-    <message>
-        <source>“%1” is not a number</source>
-        <translation>“%1” non è un numero</translation>
-    </message>
-    <message>
-        <source>A range is three numbers, from:to:step, for example 0.1:0.5:0.1</source>
-        <translation>Un intervallo è fatto di tre numeri, da:a:passo, per esempio 0.1:0.5:0.1</translation>
-    </message>
-    <message>
-        <source>The step cannot be zero</source>
-        <translation>Il passo non può essere zero</translation>
-    </message>
-    <message>
-        <source>The step goes away from the end of the range</source>
-        <translation>Il passo si allontana dalla fine dell’intervallo</translation>
-    </message>
-    <message>
-        <source>That makes %1 runs: too many for one series</source>
-        <translation>Sono %1 misure: troppe per una sola serie</translation>
-    </message>
-    <message>
-        <source>%1 is not a whole number</source>
-        <translation>%1 non è un numero intero</translation>
-    </message>
-    <message>
-        <source>%1 is below the lowest value, %2</source>
-        <translation>%1 è sotto il valore minimo, %2</translation>
-    </message>
-    <message>
-        <source>%1 is above the highest value, %2</source>
-        <translation>%1 è sopra il valore massimo, %2</translation>
-    </message>
-    <message>
-        <source>%1 is not one of: %2</source>
-        <translation>%1 non è tra i valori ammessi: %2</translation>
-    </message>
-    <message>
-        <source>%1 is not a number parameter</source>
-        <translation>%1 non è un parametro numerico</translation>
-    </message>
-    <message>
-        <source>%1 is not a parameter of this experiment</source>
-        <translation>%1 non è un parametro di questo esperimento</translation>
-    </message>
-    <message>
-        <source>Not a valid series</source>
-        <translation>Serie non valida</translation>
+        <source>Could not %1: %2</source>
+        <translation>Non è stato possibile %1: %2</translation>
     </message>
     <message>
         <source>%1, …</source>
@@ -2258,18 +1598,6 @@
     <message>
         <source>Could not add the series: %1</source>
         <translation>Non è stato possibile aggiungere la serie: %1</translation>
-    </message>
-    <message>
-        <source>Could not add to the queue: the project is being left</source>
-        <translation>Non è stato possibile aggiungere alla coda: si sta lasciando il progetto</translation>
-    </message>
-    <message>
-        <source>The project is being left: the queue cannot change</source>
-        <translation>Si sta lasciando il progetto: la coda non può cambiare</translation>
-    </message>
-    <message>
-        <source>Held here, as you asked</source>
-        <translation>In attesa qui, come richiesto</translation>
     </message>
     <message numerus="yes">
         <source>%n channel(s) are kept on by a run. Leaving brings them to zero.</source>
@@ -2289,14 +1617,6 @@
     <message>
         <source>Leave anyway closes the project without waiting; the program and the instruments may be left as they are.</source>
         <translation>Con “Esci comunque” il progetto si chiude senza aspettare; il programma e gli strumenti possono restare come sono.</translation>
-    </message>
-    <message>
-        <source>The project was closed and the run %1 was abandoned.</source>
-        <translation>Il progetto è stato chiuso e la misura %1 è stata abbandonata.</translation>
-    </message>
-    <message>
-        <source>Could not add to the queue: something went wrong inside NanoApp</source>
-        <translation>Non è stato possibile aggiungere alla coda: qualcosa è andato storto dentro NanoApp</translation>
     </message>
     <message>
         <source>a %1</source>
@@ -2336,28 +1656,12 @@
         <translation>I plugin si cercano in</translation>
     </message>
     <message>
-        <source>This experiment cannot be opened: its plugin is damaged</source>
-        <translation>Questo esperimento non si può aprire: il suo plugin è danneggiato</translation>
-    </message>
-    <message>
-        <source>%1 needs a channel</source>
-        <translation>Per %1 serve un canale</translation>
-    </message>
-    <message>
-        <source>The instrument for %1 lacks what the experiment needs: %2</source>
-        <translation>Allo strumento per %1 manca quanto serve all’esperimento: %2</translation>
-    </message>
-    <message>
         <source>Last run</source>
         <translation>Ultima misura</translation>
     </message>
     <message>
         <source>All outputs to 0 V</source>
         <translation>Tutte le uscite a 0 V</translation>
-    </message>
-    <message>
-        <source>That experiment is not there any more: refresh</source>
-        <translation>Quell&apos;esperimento non c&apos;è più: aggiornare</translation>
     </message>
     <message>
         <source>The plugin “%1” could not be prepared. %2</source>
@@ -2372,18 +1676,6 @@
         <translation>Non è stato possibile aggiungere alla coda: %1</translation>
     </message>
     <message>
-        <source>That entry is not in the queue any more</source>
-        <translation>Quella voce non è più nella coda</translation>
-    </message>
-    <message>
-        <source>Cannot edit while a run goes: the form is locked</source>
-        <translation>Non si può modificare durante una misura: il modulo è bloccato</translation>
-    </message>
-    <message>
-        <source>The entry could not be put back into the queue and is lost</source>
-        <translation>La voce non si è potuta rimettere nella coda ed è andata persa</translation>
-    </message>
-    <message>
         <source>Could not run the queue: %1</source>
         <translation>Non è stato possibile eseguire la coda: %1</translation>
     </message>
@@ -2394,14 +1686,6 @@
     <message>
         <source>Run %1 of %2</source>
         <translation>Misura %1 di %2</translation>
-    </message>
-    <message>
-        <source>Stopped by you</source>
-        <translation>Fermata a mano</translation>
-    </message>
-    <message>
-        <source>Failed: %1</source>
-        <translation>Fallita: %1</translation>
     </message>
     <message>
         <source>Cannot start: %1</source>
@@ -2460,10 +1744,6 @@
     <message>
         <source>Quit anyway</source>
         <translation>Esci comunque</translation>
-    </message>
-    <message>
-        <source>The run&apos;s program would not end.</source>
-        <translation>Il programma della misura non si è fermato.</translation>
     </message>
     <message numerus="yes">
         <source>%n program(s) of the run may still be alive.</source>
@@ -2899,176 +2179,8 @@
 <context>
     <name>Messages</name>
     <message>
-        <source>Type a name first.</source>
-        <translation>Scrivere prima un nome.</translation>
-    </message>
-    <message>
-        <source>A name can use letters, digits, - and _ (40 at most).</source>
-        <translation>Un nome può usare lettere, cifre, - e _ (al massimo 40).</translation>
-    </message>
-    <message>
-        <source>There is already an instrument called “%1”. Choose another name.</source>
-        <translation>Esiste già uno strumento chiamato “%1”. Scegliere un altro nome.</translation>
-    </message>
-    <message>
-        <source>“%1” is not there any more.</source>
-        <translation>“%1” non c’è più.</translation>
-    </message>
-    <message>
-        <source>Type an address first.</source>
-        <translation>Scrivere prima un indirizzo.</translation>
-    </message>
-    <message>
-        <source>Outputs are going to zero. Try again in a moment.</source>
-        <translation>Le uscite stanno andando a zero. Riprovare tra un momento.</translation>
-    </message>
-    <message>
-        <source>The bench is paused for a run.</source>
-        <translation>Il banco di misura è in pausa per una misura.</translation>
-    </message>
-    <message>
-        <source>Wait for the channel to arrive.</source>
-        <translation>Attendere che il canale raggiunga il valore.</translation>
-    </message>
-    <message>
-        <source>A run is using %1: wait for it to end.</source>
-        <translation>Una misura sta usando %1: attendere che finisca.</translation>
-    </message>
-    <message>
-        <source>A run goes: wait for it to end.</source>
-        <translation>Una misura è in corso: attendere che finisca.</translation>
-    </message>
-    <message>
-        <source>%1 is already at this address.</source>
-        <translation>%1 ha già questo indirizzo.</translation>
-    </message>
-    <message>
-        <source>The bench was still closing. Check the instruments.</source>
-        <translation>Il banco di misura si stava ancora chiudendo. Controllare gli strumenti.</translation>
-    </message>
-    <message>
-        <source>The bench did not close cleanly: check the instruments.</source>
-        <translation>Il banco di misura non si è chiuso bene: controllare gli strumenti.</translation>
-    </message>
-    <message>
-        <source>NanoApp could not confirm these channels at zero: %1. Check the instruments.</source>
-        <translation>NanoApp non ha potuto confermare che questi canali siano a zero: %1. Controllare gli strumenti.</translation>
-    </message>
-    <message>
-        <source>NanoApp could not confirm that the channels are at zero. Check the instruments.</source>
-        <translation>NanoApp non ha potuto confermare che i canali siano a zero. Controllare gli strumenti.</translation>
-    </message>
-    <message>
-        <source>%1 is kept on at %2: zero it on the bench first.</source>
-        <translation>Il canale %1 è lasciato acceso a %2: azzerarlo prima dal banco.</translation>
-    </message>
-    <message>
-        <source>%1 is kept on: zero it on the bench first.</source>
-        <translation>Il canale %1 è lasciato acceso: azzerarlo prima dal banco.</translation>
-    </message>
-    <message>
-        <source>Bring outputs to zero first.</source>
-        <translation>Portare prima le uscite a zero.</translation>
-    </message>
-    <message>
-        <source>Below what the channel is at now (%1).</source>
-        <translation>Sotto il valore attuale del canale (%1).</translation>
-    </message>
-    <message>
-        <source>There is no such channel (%1).</source>
-        <translation>Il canale (%1) non esiste.</translation>
-    </message>
-    <message>
-        <source>That instrument cannot do this role.</source>
-        <translation>Quello strumento non può svolgere questo ruolo.</translation>
-    </message>
-    <message>
-        <source>That channel is used by %1.</source>
-        <translation>Quel canale è usato da %1.</translation>
-    </message>
-    <message>
-        <source>%1 has limits already.</source>
-        <translation>%1 ha già dei limiti.</translation>
-    </message>
-    <message>
-        <source>Read the warning first.</source>
-        <translation>Leggere prima l’avviso.</translation>
-    </message>
-    <message>
-        <source>Not yet: wait for the countdown.</source>
-        <translation>Non ancora: attendere il conto alla rovescia.</translation>
-    </message>
-    <message>
-        <source>Choose a channel for %1 first.</source>
-        <translation>Scegliere prima un canale per %1.</translation>
-    </message>
-    <message>
-        <source>%1 is not connected.</source>
-        <translation>Nessuna connessione con %1.</translation>
-    </message>
-    <message>
-        <source>Set the limits of %1 first.</source>
-        <translation>Impostare prima i limiti di %1.</translation>
-    </message>
-    <message>
-        <source>%1 has nothing to set.</source>
-        <translation>%1 non ha nulla da impostare.</translation>
-    </message>
-    <message>
-        <source>Beyond the safety limit (%1).</source>
-        <translation>Oltre il limite di sicurezza (%1).</translation>
-    </message>
-    <message>
-        <source>Nothing was changed: the file could not be written (%1).</source>
-        <translation>Non è stato modificato nulla: non è stato possibile scrivere il file (%1).</translation>
-    </message>
-    <message>
-        <source>The bench is not open.</source>
-        <translation>Il banco di misura non è aperto.</translation>
-    </message>
-    <message>
-        <source>The system reported a problem: %1. Nothing was changed.</source>
-        <translation>Il sistema ha segnalato un problema: %1. Non è stato modificato nulla.</translation>
-    </message>
-    <message>
-        <source>“%1” already exists here. Choose another name.</source>
-        <translation>“%1” esiste già qui. Scegliere un altro nome.</translation>
-    </message>
-    <message>
-        <source>“%1” is not there any more. It was moved or removed outside NanoApp. The list is up to date now.</source>
-        <translation>“%1” non c’è più. È stato spostato o rimosso fuori da NanoApp. Ora l’elenco è aggiornato.</translation>
-    </message>
-    <message>
-        <source>That is not there any more. It was moved or removed outside NanoApp. The list is up to date now.</source>
-        <translation>Questo elemento non c’è più. È stato spostato o rimosso fuori da NanoApp. Ora l’elenco è aggiornato.</translation>
-    </message>
-    <message>
-        <source>NanoApp may not write there (%1). Choose another folder, or change the folder’s permissions.</source>
-        <translation>NanoApp non può scrivere lì (%1). Scegliere un’altra cartella o cambiare i permessi di quella cartella.</translation>
-    </message>
-    <message>
-        <source>This project is open. Leave it first, then rename it.</source>
-        <translation>Questo progetto è aperto. Uscire prima dal progetto, poi rinominarlo.</translation>
-    </message>
-    <message>
-        <source>A run is writing in this project. Wait for it to end, then rename it.</source>
-        <translation>Una misura sta scrivendo in questo progetto. Attendere che finisca, poi rinominarlo.</translation>
-    </message>
-    <message>
-        <source>A name cannot contain a slash or a backslash.</source>
-        <translation>Un nome non può contenere una barra o una barra rovesciata.</translation>
-    </message>
-    <message>
-        <source>The system reported a problem: %1. Nothing was changed. Try again, or check the folder.</source>
-        <translation>Il sistema ha segnalato un problema: %1. Non è stato modificato nulla. Riprovare o controllare la cartella.</translation>
-    </message>
-    <message>
         <source>The settings file could not be read, so NanoApp started with the default settings. A copy of the file is kept in %1.</source>
         <translation>Non è stato possibile leggere il file delle impostazioni, quindi NanoApp è partito con le impostazioni predefinite. Una copia del file è conservata in %1.</translation>
-    </message>
-    <message>
-        <source>This system has no trash to move it to (%1), so nothing was removed. NanoApp never deletes outright.</source>
-        <translation>Questo sistema non ha un cestino dove spostarlo (%1), quindi non è stato rimosso nulla. NanoApp non elimina mai in modo definitivo.</translation>
     </message>
     <message>
         <source>NanoApp cannot use the data folder. Choose another folder in Settings, or change the folder’s permissions.</source>
@@ -3083,24 +2195,8 @@
         <translation>Progetto: %1</translation>
     </message>
     <message>
-        <source>Choose a model first.</source>
-        <translation>Scegliere prima un modello.</translation>
-    </message>
-    <message>
-        <source>The number of runs changed while you were deciding (now %1). Nothing was removed; look again and confirm once more.</source>
-        <translation>Il numero di misure è cambiato mentre si decideva (ora %1). Non è stato rimosso nulla: controllare di nuovo e confermare ancora.</translation>
-    </message>
-    <message>
-        <source>“%1” cannot be used here. A name needs at least one letter or digit, and a folder must be given with its full path.</source>
-        <translation>“%1” non può essere usato qui. Un nome richiede almeno una lettera o una cifra e una cartella va indicata con il percorso completo.</translation>
-    </message>
-    <message>
-        <source>Something went wrong: %1</source>
-        <translation>Si è verificato un errore: %1</translation>
-    </message>
-    <message>
-        <source>Something went wrong. Nothing was changed.</source>
-        <translation>Si è verificato un errore. Non è stato modificato nulla.</translation>
+        <source>Could not %1: %2</source>
+        <translation>Non è stato possibile %1: %2</translation>
     </message>
 </context>
 <context>
@@ -4366,14 +3462,6 @@
         <translation>canale %1 lasciato acceso</translation>
     </message>
     <message>
-        <source>%1 (%2): %3</source>
-        <translation>%1 (%2): %3</translation>
-    </message>
-    <message>
-        <source>%1: %2</source>
-        <translation>%1: %2</translation>
-    </message>
-    <message>
         <source>State: %1</source>
         <translation>Stato: %1</translation>
     </message>
@@ -4392,10 +3480,6 @@
     <message>
         <source>%1: could not be brought to its safe state: %2</source>
         <translation>Strumento %1 non portato in sicurezza: %2</translation>
-    </message>
-    <message>
-        <source>%1 stopped answering: %2</source>
-        <translation>Strumento %1 non risponde più: %2</translation>
     </message>
     <message>
         <source>The user accepted a run without limits and takes responsibility for any damage.</source>
@@ -5166,240 +4250,8 @@
         <translation>Pronto</translation>
     </message>
     <message>
-        <source>“%1”</source>
-        <translation>“%1”</translation>
-    </message>
-    <message>
-        <source>The plugin “%1” is not installed (the nearest is “%2”). Suggestions left out: %3, in %4.</source>
-        <translation>Il plugin “%1” non è installato (il più simile è “%2”). Suggerimenti tralasciati: %3, in %4.</translation>
-    </message>
-    <message>
-        <source>The plugin “%1” is not installed. Suggestions left out: %2, in %3.</source>
-        <translation>Il plugin “%1” non è installato. Suggerimenti tralasciati: %2, in %3.</translation>
-    </message>
-    <message>
-        <source>The plugin “%1” has no analysis “%2” (the nearest is “%3”). Suggestion left out: %4, in %5.</source>
-        <translation>Il plugin “%1” non ha l’analisi “%2” (la più simile è “%3”). Suggerimento tralasciato: %4, in %5.</translation>
-    </message>
-    <message>
-        <source>The plugin “%1” has no analysis “%2”. Suggestion left out: %3, in %4.</source>
-        <translation>Il plugin “%1” non ha l’analisi “%2”. Suggerimento tralasciato: %3, in %4.</translation>
-    </message>
-    <message>
         <source>%1 says: “%2”</source>
         <translation>%1 riporta: “%2”</translation>
-    </message>
-    <message>
-        <source>(exit code %1)</source>
-        <translation>(codice di uscita %1)</translation>
-    </message>
-    <message>
-        <source>Its manifest cannot be read.</source>
-        <translation>Il manifesto non si può leggere.</translation>
-    </message>
-    <message>
-        <source>The manifest reader</source>
-        <translation>Il lettore del manifesto</translation>
-    </message>
-    <message>
-        <source>%1 is not in the generated part of its manifest. Run “python -m nanoapp_sdk sync” in %2.</source>
-        <translation>%1 non è nella parte generata del manifesto. Eseguire “python -m nanoapp_sdk sync” in %2.</translation>
-    </message>
-    <message>
-        <source>%1 is already provided by %2; this folder is ignored.</source>
-        <translation>%1 è già fornito da %2: questa cartella viene ignorata.</translation>
-    </message>
-    <message>
-        <source>%1 is not made for %2; it is made for %3.</source>
-        <translation>%1 non è fatto per %2, ma per %3.</translation>
-    </message>
-    <message>
-        <source>no system</source>
-        <translation>nessun sistema</translation>
-    </message>
-    <message>
-        <source>The system</source>
-        <translation>Il sistema</translation>
-    </message>
-    <message>
-        <source>The plugin’s environment was built with an older SDK (it speaks protocol %1, this app speaks %2). Prepare the plugin again to rebuild it.</source>
-        <translation>L’ambiente del plugin è stato costruito con un SDK più vecchio (parla il protocollo %1, quest’app il %2). Il plugin va preparato di nuovo per ricostruirlo.</translation>
-    </message>
-    <message>
-        <source>The reader</source>
-        <translation>Il lettore</translation>
-    </message>
-    <message>
-        <source>The manifest of “%1” no longer matches its code (differs in: %2). Run “python -m nanoapp_sdk sync” in %3.</source>
-        <translation>Il manifesto di “%1” non corrisponde più al suo codice (differisce in: %2). Va eseguito “python -m nanoapp_sdk sync” in %3.</translation>
-    </message>
-    <message>
-        <source>Its last line: “%1”</source>
-        <translation>Ultima riga: “%1”</translation>
-    </message>
-    <message>
-        <source>Nothing answered within %1 s.</source>
-        <translation>Nessuna risposta entro %1 s.</translation>
-    </message>
-    <message>
-        <source>It did not answer its check within %1 s.</source>
-        <translation>Non ha risposto al controllo entro %1 s.</translation>
-    </message>
-    <message>
-        <source>Its check failed.</source>
-        <translation>Il controllo non è riuscito.</translation>
-    </message>
-    <message>
-        <source>The instruments are being closed.</source>
-        <translation>Gli strumenti si stanno chiudendo.</translation>
-    </message>
-    <message>
-        <source>The search was cancelled.</source>
-        <translation>La ricerca è stata annullata.</translation>
-    </message>
-    <message>
-        <source>An unexpected error (%1).</source>
-        <translation>Errore imprevisto (%1).</translation>
-    </message>
-    <message>
-        <source>The app</source>
-        <translation>L’app</translation>
-    </message>
-    <message>
-        <source>The plugin “%1” is not declared for %2; it may not work here.</source>
-        <translation>Il plugin “%1” non è dichiarato per %2: qui potrebbe non funzionare.</translation>
-    </message>
-    <message>
-        <source>The plugin “%1” cannot be used; Settings, Plugins says why.</source>
-        <translation>Il plugin “%1” non si può usare: Impostazioni, Plugin ne spiega il motivo.</translation>
-    </message>
-    <message>
-        <source>There is no plugin named “%1”. Plugins found: %2.</source>
-        <translation>Non esiste nessun plugin chiamato “%1”. Plugin trovati: %2.</translation>
-    </message>
-    <message>
-        <source>none</source>
-        <translation>nessuno</translation>
-    </message>
-    <message>
-        <source>The plugin “%1” has several %2 entries; name one as “%1:module:object”. They are: %3.</source>
-        <translation>Il plugin “%1” ha più voci di tipo %2: indicarne una come “%1:modulo:oggetto”. Sono: %3.</translation>
-    </message>
-    <message>
-        <source>Manifest cannot be read</source>
-        <translation>Manifesto illeggibile</translation>
-    </message>
-    <message>
-        <source>Manifest not synced</source>
-        <translation>Manifesto non sincronizzato</translation>
-    </message>
-    <message>
-        <source>Duplicate plugin</source>
-        <translation>Plugin duplicato</translation>
-    </message>
-    <message>
-        <source>Not started</source>
-        <translation>Non avviato</translation>
-    </message>
-    <message>
-        <source>Environment has an old SDK</source>
-        <translation>SDK dell’ambiente vecchio</translation>
-    </message>
-    <message>
-        <source>Manifest out of date</source>
-        <translation>Manifesto non aggiornato</translation>
-    </message>
-    <message>
-        <source>No answer in time</source>
-        <translation>Nessuna risposta in tempo</translation>
-    </message>
-    <message>
-        <source>No answer to its check</source>
-        <translation>Nessuna risposta al controllo</translation>
-    </message>
-    <message>
-        <source>Its check failed</source>
-        <translation>Controllo non riuscito</translation>
-    </message>
-    <message>
-        <source>Being closed</source>
-        <translation>In chiusura</translation>
-    </message>
-    <message>
-        <source>Cancelled</source>
-        <translation>Annullata</translation>
-    </message>
-    <message>
-        <source>Unexpected error</source>
-        <translation>Errore imprevisto</translation>
-    </message>
-    <message>
-        <source>Not declared for %1</source>
-        <translation>Non dichiarato per %1</translation>
-    </message>
-    <message>
-        <source>Plugin not usable</source>
-        <translation>Plugin non utilizzabile</translation>
-    </message>
-    <message>
-        <source>Plugin “%1” is missing</source>
-        <translation>Plugin “%1” assente</translation>
-    </message>
-    <message>
-        <source>No %1 entry</source>
-        <translation>Nessuna voce di tipo %1</translation>
-    </message>
-    <message>
-        <source>Several %1 entries</source>
-        <translation>Più voci di tipo %1</translation>
-    </message>
-    <message>
-        <source>uv is not installed</source>
-        <translation>uv non è installato</translation>
-    </message>
-    <message>
-        <source>Lock file out of date</source>
-        <translation>File di blocco non aggiornato</translation>
-    </message>
-    <message>
-        <source>No lock file</source>
-        <translation>Manca il file di blocco</translation>
-    </message>
-    <message>
-        <source>Build took too long</source>
-        <translation>Costruzione troppo lunga</translation>
-    </message>
-    <message>
-        <source>Environment not built</source>
-        <translation>Ambiente non costruito</translation>
-    </message>
-    <message>
-        <source>driver</source>
-        <translation>driver</translation>
-    </message>
-    <message>
-        <source>analysis</source>
-        <translation>analisi</translation>
-    </message>
-    <message>
-        <source>experiment</source>
-        <translation>esperimento</translation>
-    </message>
-    <message>
-        <source>uv is not installed, and NanoApp needs it to prepare a plugin.</source>
-        <translation>uv non è installato, e NanoApp ne ha bisogno per preparare un plugin.</translation>
-    </message>
-    <message>
-        <source>Its lock file is out of date. Run “uv lock” in its folder, then prepare it again.</source>
-        <translation>Il file di blocco non è aggiornato. Eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo.</translation>
-    </message>
-    <message>
-        <source>It has no lock file. Run “uv lock” in its folder, then prepare it again.</source>
-        <translation>Manca il file di blocco. Eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo.</translation>
-    </message>
-    <message>
-        <source>Building its environment took too long and was stopped.</source>
-        <translation>La costruzione dell’ambiente è durata troppo ed è stata interrotta.</translation>
     </message>
     <message>
         <source>Show folder</source>
@@ -5477,86 +4329,6 @@
         <translation>Alcuni plugin non si sono potuti preparare. Il perché è nelle loro righe.</translation>
     </message>
     <message>
-        <source>That folder holds no NanoApp plugin: its pyproject.toml has no [tool.nanoapp] table.</source>
-        <translation>Quella cartella non contiene un plugin di NanoApp: il suo pyproject.toml non ha la tabella [tool.nanoapp].</translation>
-    </message>
-    <message>
-        <source>That plugin is in the list already.</source>
-        <translation>Quel plugin è già nell’elenco.</translation>
-    </message>
-    <message>
-        <source>That plugin is not in the list any more. Look for it again.</source>
-        <translation>Quel plugin non è più nell’elenco. Cercarlo di nuovo.</translation>
-    </message>
-    <message>
-        <source>Git is not installed. Install it (the Doctor page says how), then try again.</source>
-        <translation>Git non è installato. Installarlo (la pagina Diagnostica spiega come), poi riprovare.</translation>
-    </message>
-    <message>
-        <source>Git could not do it: %1</source>
-        <translation>Git non ci è riuscito: %1</translation>
-    </message>
-    <message>
-        <source>This plugin did not come from Git, so it has nothing to update.</source>
-        <translation>Questo plugin non viene da Git, quindi non c’è nulla da aggiornare.</translation>
-    </message>
-    <message>
-        <source>This plugin was not added from a folder, so it cannot be forgotten.</source>
-        <translation>Questo plugin non è stato aggiunto da una cartella, quindi non si può dimenticare.</translation>
-    </message>
-    <message>
-        <source>Its folder could not be moved to the trash, so it stays: %1</source>
-        <translation>Non si è potuta spostare la sua cartella nel cestino, quindi resta: %1</translation>
-    </message>
-    <message>
-        <source>A plugin that comes with NanoApp cannot be removed. Hide it instead.</source>
-        <translation>Un plugin incluso in NanoApp non si può rimuovere. Nasconderlo.</translation>
-    </message>
-    <message>
-        <source>uv is not installed, and NanoApp needs it to prepare a plugin. The Doctor page says how to install it.</source>
-        <translation>uv non è installato e NanoApp ne ha bisogno per preparare un plugin. La pagina Diagnostica spiega come installarlo.</translation>
-    </message>
-    <message>
-        <source>The plugin’s lock file is out of date. Ask its author for a new one, or run “uv lock” in its folder, then prepare it again.</source>
-        <translation>Il file di blocco del plugin non è aggiornato. Chiederne uno nuovo al suo autore, oppure eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo.</translation>
-    </message>
-    <message>
-        <source>The plugin has no lock file. Ask its author for one, or run “uv lock” in its folder, then prepare it again.</source>
-        <translation>Il plugin non ha un file di blocco. Chiederlo al suo autore, oppure eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo.</translation>
-    </message>
-    <message>
-        <source>Preparing was stopped.</source>
-        <translation>La preparazione è stata interrotta.</translation>
-    </message>
-    <message>
-        <source>Something else is still being done. Try again when it ends.</source>
-        <translation>Si sta ancora facendo altro. Riprovare quando finisce.</translation>
-    </message>
-    <message>
-        <source>A run or the queue is using this plugin. Try again when it ends.</source>
-        <translation>Una misura o la coda sta usando questo plugin. Riprovare quando finisce.</translation>
-    </message>
-    <message>
-        <source>Type an address first.</source>
-        <translation>Scrivere prima un indirizzo.</translation>
-    </message>
-    <message>
-        <source>That address or folder cannot be used.</source>
-        <translation>Quell’indirizzo o quella cartella non si può usare.</translation>
-    </message>
-    <message>
-        <source>NanoApp cannot write in its settings folder: %1</source>
-        <translation>NanoApp non può scrivere nella sua cartella delle impostazioni: %1</translation>
-    </message>
-    <message>
-        <source>The system refused: %1</source>
-        <translation>Il sistema ha rifiutato: %1</translation>
-    </message>
-    <message>
-        <source>Something went wrong: %1</source>
-        <translation>Qualcosa è andato storto: %1</translation>
-    </message>
-    <message>
         <source>Fine</source>
         <translation>Va bene</translation>
     </message>
@@ -5605,10 +4377,6 @@
         <translation>Il suo ambiente non è ancora preparato. Aprire la pagina Plugin e prepararlo.</translation>
     </message>
     <message>
-        <source>Its environment could not be built.</source>
-        <translation>Non si è potuto costruire il suo ambiente.</translation>
-    </message>
-    <message>
         <source>Not generated</source>
         <translation>Non generato</translation>
     </message>
@@ -5619,110 +4387,6 @@
     <message>
         <source>Cannot be used</source>
         <translation>Non utilizzabile</translation>
-    </message>
-    <message>
-        <source>Some texts are in %1, a language the app does not have (it has %2). Those texts are never shown.</source>
-        <translation>Alcuni testi sono in %1, una lingua che l’app non ha (ha %2). Quei testi non vengono mai mostrati.</translation>
-    </message>
-    <message>
-        <source>Some texts are in %1, languages the app does not have (it has %2). Those texts are never shown.</source>
-        <translation>Alcuni testi sono in %1, lingue che l’app non ha (ha %2). Quei testi non vengono mai mostrati.</translation>
-    </message>
-    <message>
-        <source>The plugin’s process was ended before it started.</source>
-        <translation>Il processo del plugin è stato terminato prima di partire.</translation>
-    </message>
-    <message>
-        <source>The plugin’s process could not be started.</source>
-        <translation>Il processo del plugin non si è potuto avviare.</translation>
-    </message>
-    <message>
-        <source>The plugin’s process ended before it was ready%1.</source>
-        <translation>Il processo del plugin è terminato prima di essere pronto%1.</translation>
-    </message>
-    <message>
-        <source>The process</source>
-        <translation>Il processo</translation>
-    </message>
-    <message>
-        <source>The plugin’s process did not answer within %1 s of starting and was stopped.</source>
-        <translation>Il processo del plugin non ha risposto entro %1 s dall’avvio ed è stato fermato.</translation>
-    </message>
-    <message>
-        <source>The plugin’s process did not start within %1 s.</source>
-        <translation>Il processo del plugin non è partito entro %1 s.</translation>
-    </message>
-    <message>
-        <source>The first message of the plugin’s process could not be read.</source>
-        <translation>Il primo messaggio del processo del plugin non si è potuto leggere.</translation>
-    </message>
-    <message>
-        <source>The plugin’s process is not running%1.</source>
-        <translation>Il processo del plugin non è in esecuzione%1.</translation>
-    </message>
-    <message>
-        <source>The plugin’s process did not answer “%1” within %2 s.</source>
-        <translation>Il processo del plugin non ha risposto a “%1” entro %2 s.</translation>
-    </message>
-    <message>
-        <source>The plugin’s process said nothing for %1 s while it was asked “%2”.</source>
-        <translation>Il processo del plugin non ha detto nulla per %1 s mentre gli si chiedeva “%2”.</translation>
-    </message>
-    <message>
-        <source>The plugin’s process ended while it was asked “%1”%2.</source>
-        <translation>Il processo del plugin è terminato mentre gli si chiedeva “%1”%2.</translation>
-    </message>
-    <message>
-        <source>The plugin’s process ended%1.</source>
-        <translation>Il processo del plugin è terminato%1.</translation>
-    </message>
-    <message>
-        <source>The plugin</source>
-        <translation>Il plugin</translation>
-    </message>
-    <message>
-        <source>The plugin says: “%1”</source>
-        <translation>Il plugin riporta: “%1”</translation>
-    </message>
-    <message>
-        <source>The plugin “%1” has no %2 entry “%3”. Its entries: %4.</source>
-        <translation>Il plugin “%1” non ha voci di tipo %2 “%3”. Voci presenti: %4.</translation>
-    </message>
-    <message>
-        <source>The plugin “%1” has no %2 entry. Its entries: %3.</source>
-        <translation>Il plugin “%1” non ha voci di tipo %2. Voci presenti: %3.</translation>
-    </message>
-    <message>
-        <source>Process could not start</source>
-        <translation>Processo non avviabile</translation>
-    </message>
-    <message>
-        <source>Process ended</source>
-        <translation>Processo terminato</translation>
-    </message>
-    <message>
-        <source>Process did not start</source>
-        <translation>Processo non partito</translation>
-    </message>
-    <message>
-        <source>Process not understood</source>
-        <translation>Processo non compreso</translation>
-    </message>
-    <message>
-        <source>Process not running</source>
-        <translation>Processo non attivo</translation>
-    </message>
-    <message>
-        <source>The plugin’s manifest cannot be read.</source>
-        <translation>Il manifesto del plugin non si può leggere.</translation>
-    </message>
-    <message>
-        <source>The plugin’s environment could not be built.</source>
-        <translation>Non si è potuto costruire l’ambiente del plugin.</translation>
-    </message>
-    <message>
-        <source>Building the plugin’s environment took too long and was stopped.</source>
-        <translation>La costruzione dell’ambiente del plugin è durata troppo ed è stata interrotta.</translation>
     </message>
     <message>
         <source>Its environment cannot be told from here.</source>
@@ -5783,38 +4447,6 @@
     <message>
         <source>The report is copied.</source>
         <translation>Il resoconto è stato copiato.</translation>
-    </message>
-    <message>
-        <source>This copy of NanoApp runs from where you unpacked it, so it makes no icons. Start it from there.</source>
-        <translation>Questa copia di NanoApp parte da dove è stata estratta, quindi non crea icone. Avviarla da lì.</translation>
-    </message>
-    <message>
-        <source>The checks are still running. Try again when they end.</source>
-        <translation>I controlli sono ancora in corso. Riprovare quando finiscono.</translation>
-    </message>
-    <message>
-        <source>The icons could not be made: %1</source>
-        <translation>Non si sono potute creare le icone: %1</translation>
-    </message>
-    <message>
-        <source>A run or the queue is going. Update when it ends.</source>
-        <translation>Una misura o la coda è in corso. Aggiornare quando finisce.</translation>
-    </message>
-    <message>
-        <source>There is no new version to update to.</source>
-        <translation>Non c’è una nuova versione a cui aggiornare.</translation>
-    </message>
-    <message>
-        <source>NanoApp cannot update itself here. Use the command or the page shown.</source>
-        <translation>NanoApp qui non può aggiornarsi da solo. Usare il comando o la pagina indicati.</translation>
-    </message>
-    <message>
-        <source>No update was ready to start. Try Update again.</source>
-        <translation>Nessun aggiornamento era pronto a partire. Riprovare ad aggiornare.</translation>
-    </message>
-    <message>
-        <source>NanoApp could not get what it needs to update safely: %1</source>
-        <translation>NanoApp non ha potuto ottenere ciò che serve per aggiornarsi in sicurezza: %1</translation>
     </message>
 </context>
 <context>
@@ -5976,38 +4608,6 @@
     <message>
         <source>The update to %1 failed: %2.</source>
         <translation>L’aggiornamento alla %1 non è riuscito: %2.</translation>
-    </message>
-    <message>
-        <source>Not now: an update is being prepared, or a run or a queue is going. Try again when it is done.</source>
-        <translation>Non ora: un aggiornamento è in preparazione, oppure una misura o una coda è in corso. Riprovare quando ha finito.</translation>
-    </message>
-    <message>
-        <source>There is no update to install.</source>
-        <translation>Non c’è nessun aggiornamento da installare.</translation>
-    </message>
-    <message>
-        <source>This install is updated another way. Use the page or the command shown.</source>
-        <translation>Questa installazione si aggiorna in un altro modo. Usare la pagina o il comando indicato.</translation>
-    </message>
-    <message>
-        <source>No update was ready to start. Press Update again.</source>
-        <translation>Nessun aggiornamento era pronto. Premere di nuovo Aggiorna.</translation>
-    </message>
-    <message>
-        <source>This version is not a release, so an update could not be undone. Nothing was changed.</source>
-        <translation>Questa versione non è una release, quindi un aggiornamento non si potrebbe annullare. Non è stato cambiato nulla.</translation>
-    </message>
-    <message>
-        <source>The list of parts of the release could not be fetched. Nothing was changed; check the connection and try again.</source>
-        <translation>L’elenco delle parti della release non è stato scaricato. Non è stato cambiato nulla; controllare la connessione e riprovare.</translation>
-    </message>
-    <message>
-        <source>The choice could not be saved: %1. The line stays.</source>
-        <translation>La scelta non può essere salvata: %1. L’avviso resta.</translation>
-    </message>
-    <message>
-        <source>Something went wrong: %1. Nothing was changed.</source>
-        <translation>Qualcosa è andato storto: %1. Non è stato cambiato nulla.</translation>
     </message>
     <message>
         <source>Close</source>

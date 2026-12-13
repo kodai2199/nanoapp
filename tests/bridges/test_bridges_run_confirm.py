@@ -4,7 +4,6 @@ very lines the person confirmed. Fake control; no real instrument."""
 
 from __future__ import annotations
 
-import json
 import threading
 from typing import Any
 
@@ -12,7 +11,13 @@ from tools.fakes import run as run_fake
 from nanoapp_core.formcheck import ConfirmResult
 from nanoapp_core.runcontrol import Request
 from tests.bridges_support import until
-from tests.run_support import RunSet, collect_pairs, open_lockin, open_project
+from tests.run_support import (
+    collect_pairs,
+    collect_refusals,
+    RunSet,
+    open_lockin,
+    open_project,
+)
 from tools.fakes.run import make_offer
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
@@ -35,7 +40,7 @@ def asked(rs: RunSet, control: Any) -> None:
 
 
 def refusals(rs: RunSet) -> list[tuple[Any, ...]]:
-    return collect_pairs(rs.run.refused, 3)
+    return collect_refusals(rs.run.refusedProblem)
 
 
 def test_the_experiment_says_whether_it_confirms(run_set: RunSet) -> None:
@@ -190,7 +195,7 @@ def test_a_failed_confirm_refuses_with_the_codes_the_queue_uses(
     control.confirm_hook = boom
     run_set.run.start()
     until(lambda: seen, what="the refusal")
-    assert seen == [("start", "confirm-failed", '["worker gone"]')]
+    assert seen == [("start", "confirm-failed", {"detail": "worker gone"})]
     assert run_set.run.confirming is False and run_set.run.confirmation == []
 
     seen.clear()
@@ -200,7 +205,7 @@ def test_a_failed_confirm_refuses_with_the_codes_the_queue_uses(
     until(lambda: run_set.run.canStart, what="the form")
     run_set.run.start()
     until(lambda: seen, what="the refusal")
-    assert seen == [("start", "confirm-error", '["ValueError", "bad step"]')]
+    assert seen == [("start", "confirm-error", {"text": "bad step"})]
 
     seen.clear()
     control.confirm_hook = lambda request: ConfirmResult(
@@ -212,18 +217,16 @@ def test_a_failed_confirm_refuses_with_the_codes_the_queue_uses(
         request=request,
     )
     run_set.base.context.language = "it"
+    told = collect_pairs(run_set.run.refusedProblem)
     until(lambda: run_set.run.canStart, what="the form")
     run_set.run.start()
     until(lambda: seen, what="the refusal")
-    ((action, code, detail),) = seen
-    assert (action, code, json.loads(detail)) == (
-        "start",
-        "confirm-problem",
-        [
-            {"field": "harmonic", "messages": ["troppo alto"]},
-            {"field": "", "messages": ["no"]},
-        ],
-    )
+    ((action, code, facts),) = seen
+    assert (action, code) == ("start", "confirm-problem")
+    assert facts == {"lines": ["harmonic", ""]}
+    said = told[0][1]["words"]
+    assert said["it"] == "Il riepilogo è stato rifiutato: Armonica: troppo alto; no"
+    assert said["en"] == "The summary was refused: Harmonic: too high; no"
     assert run_set.run.confirming is False
     assert control.called("start") == []
     run_set.base.context.language = "en"

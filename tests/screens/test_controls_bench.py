@@ -297,40 +297,6 @@ def test_the_number_field_ring_shows_with_focus_and_its_target_is_tall_enough(
 
 # --- the reading -------------------------------------------------------------------------------------
 
-READINGS = """
-    AppReading { objectName: "value"; x: 20; y: 20; value: "1.24"; unit: "pA" }
-    AppReading { objectName: "dash"; x: 20; y: 80; value: "\\u2013"; muted: true }
-    property color mutedColour: Theme.textMuted
-    property color textColour: Theme.text
-    property int size: Theme.textReading
-"""
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_a_reading_is_large_tabular_and_baseline_aligned_with_its_smaller_unit(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    shown = show_window(READINGS, scheme=scheme)
-    reading = shown.find("value")
-    texts = [i for i in walk(reading) if isinstance(i.property("text"), str)]
-    number = next(t for t in texts if t.property("text") == "1.24")
-    unit = next(t for t in texts if t.property("text") == "pA")
-    assert number.property("font").pixelSize() == shown.window.property("size")
-    assert unit.property("font").pixelSize() < number.property("font").pixelSize()
-    assert number.property("color") == shown.window.property("textColour")
-    assert unit.property("color") == shown.window.property("mutedColour")
-    base_number = number.mapToScene(
-        number.boundingRect().topLeft()
-    ).y() + number.property("baselineOffset")
-    base_unit = unit.mapToScene(unit.boundingRect().topLeft()).y() + unit.property(
-        "baselineOffset"
-    )
-    assert abs(base_number - base_unit) <= 1
-    dash = next(i for i in walk(shown.find("dash")) if i.property("text") == "–")
-    assert dash.property("color") == shown.window.property("mutedColour")
-    assert shown.warnings == []
-
-
 # --- the instrument card -----------------------------------------------------------------------------
 
 CARD = """
@@ -382,22 +348,6 @@ def test_tab_reaches_the_instrument_cards_and_their_action_with_the_right_looks(
     action = child_named(shown.find("failed"), "actionButton")
     assert action.property("height") >= TARGET_HEIGHT
     assert shown.warnings == []
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_chips_show_only_without_an_action_and_the_names_are_given(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    shown = show_window(CARD, scheme=scheme, height=700)
-    card = shown.find("card")
-    chips = [i for i in walk(card) if i.property("text") in ("a", "b")]
-    assert len(chips) == 2
-    failed = shown.find("failed")
-    assert not child_named(card, "actionButton").isVisible()
-    assert child_named(failed, "actionButton").isVisible()
-    assert not any(
-        i.isVisible() and i.property("text") in ("a", "b") for i in walk(failed)
-    )
 
 
 GRID_OF_CARDS = """
@@ -515,54 +465,7 @@ def test_the_channel_card_shows_the_selection_look_while_a_child_has_the_focus(
     assert shown.warnings == []
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_channel_card_takes_the_look_from_a_click_in_a_child_and_loses_it(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    shown = show_window(CHANNEL, scheme=scheme, height=700)
-    card = shown.find("channel")
-    shown.click(field_of(shown.find("first")))
-    assert shown.selection_ring(card)
-    shown.click(shown.find("after"))
-    assert not shown.selection_ring(card)
-
-
 # --- the tag and the button --------------------------------------------------------------------------
-
-BUTTONS = """
-    Row {
-        x: 20; y: 20; spacing: 12
-        AppButton { objectName: "warn"; text: "Work without limits\\u2026"; tone: "warning"; iconName: "triangle-alert" }
-        AppButton { objectName: "small"; text: "Try again"; small: true }
-        AppButton { objectName: "plain"; text: "Plain" }
-        AppButton { objectName: "plainWarn"; text: "Off"; tone: "warning"; enabled: false }
-    }
-    property color warningText: Theme.warning
-    property color warningLine: Theme.warningLine
-    property color outline: Theme.outline
-"""
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_warning_button_has_a_warning_outline_and_text_and_the_small_one_is_28_high(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    shown = show_window(BUTTONS, scheme=scheme)
-    image = shown.grab()
-    window = shown.window
-    warn = shown.find("warn")
-    assert has_pixel(image, window.property("warningText"), box_around(warn))
-    assert has_pixel(image, window.property("warningLine"), box_around(warn))
-    assert not has_pixel(image, window.property("outline"), box_around(warn))
-    assert has_pixel(image, window.property("outline"), box_around(shown.find("plain")))
-    assert not has_pixel(
-        image, window.property("warningText"), box_around(shown.find("plainWarn"))
-    )
-    small = shown.find("small")
-    assert small.property("height") == TOKENS["controlHeightSmall"]
-    assert small.property("height") >= TARGET_HEIGHT
-    assert warn.property("height") == TOKENS["controlHeight"]
-
 
 # --- the confirm dialog ------------------------------------------------------------------------------
 

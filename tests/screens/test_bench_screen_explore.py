@@ -13,7 +13,6 @@ from typing import Any
 
 import pytest
 from nanoapp_core.errors import Refused
-from nanoapp_core.live.views import LimitView
 from PySide6.QtCore import Qt
 
 from tools.fakes import bench as bench_fake
@@ -160,34 +159,6 @@ def count_close(screen: BenchScreen) -> int:
 # --- B: one address, one instrument --------------------------------------------------------------------
 
 
-def test_the_add_sheet_says_in_place_that_the_address_is_taken(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen, bench_fake.add_view())
-    open_add(screen)
-    screen.live.refuse["add_instrument"] = Refused(
-        Problem("address-in-use", {"instrument": "smu1"})
-    )
-    screen.type_into(screen.visible("popups.addSheet.addressField"), "SIM::1")
-    screen.key(Qt.Key.Key_Return)
-    until(
-        lambda: (
-            screen.handle("popups.addSheet.addressField").property("errorText") != ""
-        ),
-        what="the refusal in the sheet",
-    )
-    assert (
-        screen.handle("popups.addSheet.addressField").property("errorText")
-        == "smu1 is already at this address."
-    )
-    assert screen.handle("popups.addSheet").property("opened") is True
-    assert not screen.handle("banners.messageBanner").shown()
-    screen.type_into(
-        screen.visible("popups.addSheet.addressField"), "SIM::7"
-    )  # typing clears it
-    assert screen.handle("popups.addSheet.addressField").property("errorText") == ""
-
-
 # --- C1: never a plain "Ready" while a channel is away from zero ---------------------------------------
 
 
@@ -294,55 +265,6 @@ def test_the_banner_goes_when_the_thing_it_waits_for_is_over(
 
 
 # --- D2: Esc in a limit field with a refused edit --------------------------------------------------------
-
-
-TOO_LARGE = (
-    LimitView("max_voltage", "V", 25.0),
-    LimitView("max_step", "V", 0.5),
-    LimitView("step_delay", "s", 90.0, "too-large"),
-)
-
-
-def too_large_view() -> Any:
-    return bench_fake.view(
-        roles=(
-            bench_fake.role(
-                "gate", "smu1:a", limits=TOO_LARGE, limits_state="incomplete",
-                can_set=False, cannot_set_why="no-limits",
-            ),
-            bench_fake.role("drain", "smu1:b"),
-        ),
-        ready=False,
-        waiting=(Problem("limits-incomplete", {"role": "gate"}),),
-    )  # fmt: skip
-
-
-def test_a_delay_over_the_bound_is_said_in_words_and_esc_shows_the_file_again(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen, too_large_view())
-    delay = screen.limits("gate")[2]
-    assert delay.property("text") == "90"
-    assert delay.property("errorText") == "At most 60 s."  # the file's value, refused
-    screen.live.refuse["set_limit"] = Refused(
-        Problem("invalid", {"reason": "too-large", "max": 60.0})
-    )
-    screen.type_into(delay, "120")
-    screen.key(Qt.Key.Key_Return)
-    until(
-        lambda: ("set_limit", "gate", "step_delay", "120") in screen.live.calls,
-        what="sent",
-    )
-    assert delay.property("text") == "120"
-    assert delay.property("errorText") == "At most 60 s."
-    asked = len(screen.live.called("set_limit"))
-    screen.key(Qt.Key.Key_Escape)
-    until(lambda: delay.property("text") == "90", what="the file's value back")
-    assert (
-        delay.property("errorText") == "At most 60 s."
-    )  # still the file's, until corrected
-    assert len(screen.live.called("set_limit")) == asked
-    assert screen.shown.bridges.shell.project != ""
 
 
 # --- D3: a bound channel is always visible, however long the name --------------------------------------

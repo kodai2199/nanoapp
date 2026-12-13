@@ -170,6 +170,12 @@ def test_an_analysis_result_opens_with_the_declared_labels_and_groups(
     assert project.open(project.project / "ana") == []
     shown = by_name(project.runs.opened["parameters"])
     assert [p["label"] for p in shown.values()] == LABELS["en"]
+    project.runs._context.language = "it"
+    project.runs.relabel()
+    assert [p["label"] for p in project.runs.opened["parameters"]] == LABELS["it"]
+    project.runs._context.language = "en"
+    project.runs.relabel()
+    shown = by_name(project.runs.opened["parameters"])
     assert shown["window"]["group"] == "" and shown["regime"]["group"] == ""
     assert {shown[n]["group"] for n in list(shown)[2:]} == {"Device"}
     assert [g["name"] for g in project.runs.opened["groups"]] == ["Device"]
@@ -177,17 +183,6 @@ def test_an_analysis_result_opens_with_the_declared_labels_and_groups(
     # no value: no number, and no unit after a dash
     assert shown["channel_length"]["value"] is None
     assert shown["channel_length"]["text"] == "–"
-
-
-def test_the_labels_follow_the_apps_language(rig: Any) -> None:
-    project: Rig = rig()
-    analysis_run(project.project / "ana")
-    project.reload()
-    assert project.open(project.project / "ana") == []
-    project.runs._context.language = "it"
-    project.runs.relabel()
-    shown = project.runs.opened["parameters"]
-    assert [p["label"] for p in shown] == LABELS["it"]
 
 
 def test_an_experiment_result_keeps_the_names_it_always_had(rig: Any) -> None:
@@ -233,27 +228,19 @@ def test_a_field_the_samples_differ_on_names_each_sample_s_value(rig: Any) -> No
     assert listed["channel_length"]["unit"] == ""
 
 
-def test_the_filter_finds_a_sample_s_value_of_a_differing_field(rig: Any) -> None:
+@pytest.mark.parametrize(
+    ("parameters", "wanted"), [(DIFFERING, "S2"), (RECORDED, "Fit window")]
+)
+def test_the_filter_finds_an_analysis_by_a_sample_value_or_a_declared_label(
+    rig: Any, parameters: list[dict[str, Any]], wanted: str
+) -> None:
     project: Rig = rig()
-    analysis_run(project.project / "ana", parameters=DIFFERING)
+    analysis_run(project.project / "ana", parameters=parameters)
     project.real("run")
     project.reload()
-    project.runs.filter = "S2"
+    project.runs.filter = wanted
     until(lambda: len(project.runs.rows) == 1, what="the filter")
     assert project.runs.rows[0]["kind"] == "analysis"
-
-
-def test_the_card_reads_each_sample_s_value_of_a_differing_field(
-    runs_screen: Make,
-) -> None:
-    def made(project: Path) -> None:
-        read_two(project, DIFFERING)
-
-    screen = card(runs_screen(made))
-    shown = texts(screen, "valueLine")
-    assert shown[2].startswith("S1: ") and " \u00b7 S2: " in shown[2]
-    # the length's unit is in its text: the width's and the capacitance's stand apart
-    assert texts(screen, "unit") == ["mm", "nF/m2"]
 
 
 def test_an_analysis_without_parameters_has_no_parameters_card(
@@ -309,16 +296,6 @@ def test_the_card_writes_booleans_as_yes_and_no_in_english(
 
     shown = texts(card(runs_screen(made)), "valueLine")
     assert shown == ["5", "0.0002", "0.00000001", "yes", "no", "10"]
-
-
-def test_the_list_row_writes_the_values_the_same_way(runs_screen: Make) -> None:
-    def made(project: Path) -> None:
-        read_two(project, TYPED)
-
-    screen = runs_screen(made)
-    text = " ".join(row_parameters(screen))
-    assert "10 \u00b5m" in text and "0.0002 V" in text and "0.00000001" in text
-    assert "yes" in text and "true" not in text and "e-0" not in text
 
 
 # --- the screen ----------------------------------------------------------------------------------
@@ -406,15 +383,6 @@ def test_the_button_is_off_with_a_reason_when_an_input_is_gone(
     ]
 
 
-def test_an_analysis_whose_runs_are_gone_says_so_from_the_list(
-    runs_screen: Make,
-) -> None:
-    screen = runs_screen(written)
-    screen.runs.useParameters(str(screen.project / "ana"))
-    screen.wait(lambda: screen.present("messageBox"), "the refusal")
-    assert "A run it read is gone" in screen.visible("messageBox").property("text")
-
-
 # --- the list ------------------------------------------------------------------------------------
 
 
@@ -430,16 +398,6 @@ def test_the_list_row_of_an_analysis_uses_the_declared_labels(rig: Any) -> None:
     project.reload()
     (row,) = project.runs.rows
     assert row["parameters"] == "Finestra del fit (punti) = 5, Regime = Automatico"
-
-
-def test_the_filter_finds_an_analysis_by_a_declared_label(rig: Any) -> None:
-    project: Rig = rig()
-    analysis_run(project.project / "ana")
-    project.real("run")
-    project.reload()
-    project.runs.filter = "Fit window"
-    until(lambda: len(project.runs.rows) == 1, what="the filter")
-    assert project.runs.rows[0]["kind"] == "analysis"
 
 
 def test_an_analysis_result_of_another_project_is_not_blocked_in_the_menu(

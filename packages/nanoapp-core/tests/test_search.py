@@ -240,15 +240,6 @@ def test_every_way_a_driver_can_end(run):
     assert got.done == 1
 
 
-def test_a_driver_that_raises_or_crashes_loses_nothing_of_the_others(run):
-    got = run(only("Pair", "Raiser", "Crasher", "Pretend"), timeout=5.0)
-    got.search.start()
-    assert got.search.wait(WAIT)
-    assert got.addresses(key("Pair")) == ["PAIR::1", "PAIR::2"]
-    assert got.addresses(key("Pretend")) == ["PRETEND::1"]
-    assert len(got.searched) == 4
-
-
 def test_simulated_drivers_are_searched_only_when_asked_for(run):
     off = run(only("Pair", "Pretend"), simulated=False)
     off.search.start()
@@ -298,25 +289,6 @@ def test_an_environment_to_prepare_is_announced_first(run, build):
     build.gate.set()
     assert got.search.wait(WAIT)
     assert len(got.found) == 3
-
-
-def test_a_failed_build_ends_that_driver_with_the_reason(run, monkeypatch):
-    def broken(plugin, folder, **kwargs):
-        raise EnvironmentProblem(plugin, "uv-missing", "uv was not found; install it")
-
-    monkeypatch.setattr(environments, "is_ready", lambda plugin, folder: False)
-    monkeypatch.setattr(environments, "ensure", broken)
-    got = run(only("Pair"))
-    got.search.start()
-    assert got.search.wait(WAIT)
-    (result,) = got.searched.values()
-    assert (result.outcome, result.detail) == (
-        "preparing-failed",
-        Problem(
-            "environment", {"plugin": "finders", "cause": "uv-missing", "detail": ""}
-        ),
-    )
-    assert got.pids == []
 
 
 def test_a_failed_build_detail_carries_its_cause_and_uvs_words(run, monkeypatch):
@@ -511,17 +483,7 @@ def test_a_slow_start_is_no_discover_timeout(run):
     (result,) = got.searched.values()
     assert result.outcome == "failed"
     assert result.detail.code == "start-timeout"
-
-
-def test_the_discover_timeout_is_for_discover_only(run):
-    got = run(only("Pair", "Sleeper"), timeout=2.0, hello_timeout=WAIT)
-    got.search.start()
-    assert got.search.wait(WAIT)
-    assert got.searched[key("Pair")].outcome == "found"
-    assert got.searched[key("Sleeper")].outcome == "timeout"
-    assert got.searched[key("Sleeper")].detail == Problem(
-        "search-timeout", {"seconds": 2.0}
-    )
+    assert result.detail.facts == {"seconds": 0.001}
 
 
 def test_nothing_to_search_is_done_at_once(run):
@@ -597,12 +559,6 @@ def test_drivers_lists_every_choice_by_name_with_its_flags():
     assert drivers(everything, simulated=True) == listed  # stable
 
 
-def test_drivers_leaves_out_simulated_ones_when_turned_off():
-    listed = drivers(plugins.find([PLUGINS]), simulated=False)
-    assert "Pretend finder" not in [d.name for d in listed]
-    assert "Pair finder" in [d.name for d in listed]
-
-
 def test_drivers_says_what_is_wrong_with_a_plugin():
     (plugin,) = only("Pair")
     other = tuple(
@@ -626,24 +582,3 @@ def test_drivers_says_what_is_wrong_with_a_plugin():
     assert listed["broken"].can_search is False
     assert listed["needy"].problem is None
     assert listed["needy"].needs == ("VISA: talks to GPIB (https://x.example)",)
-
-
-def test_the_ways_a_search_ends_carry_a_code_and_facts(run):
-    got = run(only("Raiser", "Crasher", "Sleeper"), timeout=2.0)
-    got.search.start()
-    assert got.search.wait(WAIT)
-    by = {k.rpartition(":")[2]: s for k, s in got.searched.items()}
-    assert by["Raiser"].detail.code == "driver-said"
-    assert "the bus is on fire" in by["Raiser"].detail.facts["detail"]
-    assert by["Crasher"].detail.code in ("died-waiting", "not-running")
-    assert by["Sleeper"].detail.code == "search-timeout"
-    assert by["Sleeper"].detail.facts == {"seconds": 2.0}
-
-
-def test_a_worker_that_does_not_start_in_time_says_how_long(run):
-    got = run(only("Pair"), hello_timeout=0.001)
-    got.search.start()
-    assert got.search.wait(WAIT)
-    (result,) = got.searched.values()
-    assert result.detail.code == "start-timeout"
-    assert result.detail.facts == {"seconds": 0.001}

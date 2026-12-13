@@ -13,7 +13,7 @@ from PySide6.QtCore import (
     QTimer,
 )
 
-from nanoapp.bridges.base import told_line
+from nanoapp.bridges.base import line_problem, said
 from nanoapp_core.numbers import clock
 from nanoapp.bridges.run.parts import cut
 
@@ -24,7 +24,7 @@ OLDER_LINES = "Older lines are in the log file only."
 class LogModel(QAbstractListModel):
     """The run's log lines: roles `time`, `level`, `source`, `text` (the core's English words) and
     `key`, `args` (the line's code and facts, "" and {} for a line that has none) and `said` (the
-    problem the line carries, said as `base.told` does, {} for none). Appended in batches; at `LOG_CAP` the oldest go and the first line says so (key
+    problem the line carries, said as `base.said` does, {} for none). Appended in batches; at `LOG_CAP` the oldest go and the first line says so (key
     `older-lines`)."""
 
     TIME, LEVEL, SOURCE, TEXT, KEY, ARGS, SAID = (
@@ -144,7 +144,7 @@ class RunLog(QObject):
                 "time": clock(line.get("time", "")),  # the core's stamp, local HH:MM:SS
                 "key": key,
                 "args": args,
-                "said": told_line(key, args),
+                "said": said(line_problem(key, args)),
             }
         )
         if not self._timer.isActive():

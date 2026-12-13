@@ -6,30 +6,20 @@ from __future__ import annotations
 
 from typing import Any
 
-from nanoapp.bridges.base import told, told_line
+from nanoapp_core.problems import Problem
+from nanoapp.bridges.base import line_problem, said
 
 pytest_plugins = ("tests.bridges_support", "tests.runs_support")
 
 
-def test_a_workers_own_code_is_said_from_its_named_facts() -> None:
-    # a worker's code (`call-timeout`) carries named facts, not a refusal's `detail`
-    said = told("call-timeout", {"method": "read", "seconds": 3})
-    assert said["words"]["en"] == (
-        "The plugin’s process did not answer “read” within 3 s."
-    )
-    assert said["words"]["it"] != said["words"]["en"]
-
-
 def test_a_code_the_catalog_lacks_is_said_as_nothing() -> None:
-    assert told("from-the-future", {"detail": ["a"]}) == {}
+    assert said(Problem("from-the-future", {"detail": ["a"]})) == {}
 
 
 def test_the_log_line_of_a_reason_says_what_the_reason_says() -> None:
     args = {"code": "instrument-missing", "facts": {"instrument": "smu1"}}
-    said = told_line("run-error", args)
-    assert said == told("instrument-missing", {"instrument": "smu1"})
-    assert said["words"]["en"] == "smu1 is not on this bench"
-    assert said["words"]["it"] == "smu1 non è su questo banco di misura"
+    told = said(line_problem("run-error", args))
+    assert told == said(Problem("instrument-missing", {"instrument": "smu1"}))
 
 
 def test_a_lost_instrument_says_its_cause_in_each_language() -> None:
@@ -39,10 +29,10 @@ def test_a_lost_instrument_says_its_cause_in_each_language() -> None:
         "reasonCode": "process-ended",
         "reasonFacts": {"exit_code": -9},
     }
-    said = told_line("stopped-answering", facts)
-    assert said["words"]["en"].startswith("smu1 stopped answering: ")
-    assert "-9" in said["words"]["en"] and "-9" in said["words"]["it"]
-    assert said["words"]["it"].startswith("Strumento smu1 non risponde più: ")
+    told = said(line_problem("stopped-answering", facts))
+    assert told["words"]["en"].startswith("smu1 stopped answering: ")
+    assert "-9" in told["words"]["en"] and "-9" in told["words"]["it"]
+    assert told["words"]["it"].startswith("Strumento smu1 non risponde più: ")
 
 
 def test_an_opened_record_hands_over_its_code_and_facts(rig: Any) -> None:

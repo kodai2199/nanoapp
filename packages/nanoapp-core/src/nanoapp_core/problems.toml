@@ -354,7 +354,7 @@ it = "Non si può avviare"
 en = "Stopped by you"
 it = "Fermata a mano"
 
-[series-hidden]
+[series-invalid]
 en = "Not a valid series"
 it = "Serie non valida"
 
@@ -695,10 +695,6 @@ short_it = "Manifesto non sincronizzato"
 en = "{parameter} is not a number parameter"
 it = "{parameter} non è un parametro numerico"
 
-[series-not-picked]
-en = "Not a valid series"
-it = "Serie non valida"
-
 [not-running]
 by = "tail"
 
@@ -752,10 +748,6 @@ some = "{role} is at {value:.3f} V: bring outputs to zero first"
 [output-not-zero.it]
 none = "Portare prima le uscite a zero."
 some = "{role} è a {value:.3f} V: portare prima le uscite a zero"
-
-[parameter]
-en = "{detail}"
-it = "{detail}"
 
 [paused]
 en = "The bench is paused for a run."
@@ -1031,10 +1023,6 @@ it = "Questo esperimento non c’è più"
 en = "not a parameter of this experiment"
 it = "non è un parametro di questo esperimento"
 
-[series-unknown-setting]
-en = "Not a valid series"
-it = "Serie non valida"
-
 [unreadable]
 by = "reason"
 
@@ -1125,29 +1113,13 @@ it = "“{value}” non può essere usato qui. Un nome richiede almeno una lette
 
 # The bench's screens.
 
-[waiting-no-instrument]
-en = "no instrument"
-it = "nessuno strumento"
-
-[waiting-no-channel]
-en = "no channel chosen"
-it = "nessun canale scelto"
-
 [waiting-not-connected]
 en = "{instrument} not connected"
 it = "Nessuna connessione con {instrument}"
 
-[waiting-connecting]
-en = "{instrument} connecting"
-it = "{instrument}: connessione in corso"
-
 [waiting-missing]
 en = "{role}: {why}"
 it = "{role}: {why}"
-
-[waiting-no-limits]
-en = "{role} has no limits"
-it = "{role} non ha limiti"
 
 [waiting-limits-incomplete]
 en = "{role}: limits incomplete"
@@ -1181,25 +1153,9 @@ it = "{instrument} non è su questo PC"
 en = "{instrument} is simulated, turned off in Settings"
 it = "{instrument} è uno strumento simulato: gli strumenti simulati sono disattivati nelle Impostazioni"
 
-[cannot-set-no-setting]
-en = "{role} has nothing to set"
-it = "{role} non ha nulla da impostare"
-
-[cannot-set-not-bound]
-en = "no channel chosen"
-it = "nessun canale scelto"
-
 [cannot-set-busy]
 en = "wait for the bench to finish"
 it = "attendere che il banco di misura finisca"
-
-[cannot-set-not-connected]
-en = "{instrument} is not connected"
-it = "Nessuna connessione con {instrument}"
-
-[cannot-set-no-limits]
-en = "{role} has no limits"
-it = "{role} non ha limiti"
 
 [close-still-running]
 en = "The bench was still closing. Check the instruments."
@@ -1340,15 +1296,7 @@ it = "Si sta lasciando il progetto"
 en = "The queue is on"
 it = "La coda è attiva"
 
-[not-asking]
-en = "Something went wrong inside NanoApp"
-it = "Qualcosa è andato storto dentro NanoApp"
-
-[not-leaving]
-en = "Something went wrong inside NanoApp"
-it = "Qualcosa è andato storto dentro NanoApp"
-
-[no-file]
+[impossible-state]
 en = "Something went wrong inside NanoApp"
 it = "Qualcosa è andato storto dentro NanoApp"
 
@@ -1372,12 +1320,10 @@ by = "problem"
 
 [field.en]
 "not-picked" = "{label} needs a channel"
-"no-bench-channel" = "{label} needs a channel"
 other = "{label} is not valid"
 
 [field.it]
 "not-picked" = "Per {label} serve un canale"
-"no-bench-channel" = "Per {label} serve un canale"
 other = "{label}: valore non valido"
 
 [not-on-bench]
@@ -1390,12 +1336,6 @@ some = "{channels:channels} is not on the bench"
 [not-on-bench.it]
 none = "non è sul banco"
 some = "{channels:channels} non è sul banco"
-
-[not-a-file]
-en = "Something went wrong inside NanoApp"
-it = "Qualcosa è andato storto dentro NanoApp"
-
-# what a form's roles can get wrong (the core's check of the picks); said under the role or its pick
 
 [unknown-role]
 by = "roles"
@@ -1433,10 +1373,6 @@ en = "this takes one instrument, not a list"
 it = "serve uno strumento solo, non un elenco"
 
 [not-picked]
-en = "choose a channel"
-it = "scegliere un canale"
-
-[no-bench-channel]
 en = "choose a channel"
 it = "scegliere un canale"
 
@@ -1586,10 +1522,6 @@ it = "Nessun aggiornamento era pronto. Premere di nuovo Aggiorna."
 [update-busy]
 en = "A run or the queue is going. Update when it ends."
 it = "Una misura o la coda è in corso. Aggiornare quando finisce."
-
-[no-previous]
-en = "NanoApp could not get what it needs to update safely: {detail}"
-it = "NanoApp non ha potuto ottenere ciò che serve per aggiornarsi in sicurezza: {detail}"
 
 [no-constraints]
 en = "NanoApp could not get what it needs to update safely: {detail}"

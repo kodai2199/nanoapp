@@ -142,7 +142,7 @@ class RunFiles:
         if spec is None:
             raise Refused(Problem("not-found", {"name": name}))
         if _kind(spec) != "file":
-            raise Refused(Problem("not-a-file", {"name": name}))
+            raise Refused(Problem("impossible-state", {"name": name}))
         self._not_locked()
         return form, offer, spec
 
@@ -185,7 +185,7 @@ class RunFiles:
         form, offer, spec = self._found(name)
         value = form.values.get(name)
         if not _is_file(value) or not value.get("path"):
-            raise Refused(Problem("no-file", {"name": name}))
+            raise Refused(Problem("impossible-state", {"name": name}))
         self._read(offer, spec, str(value["path"]), again=True)
 
     def _done(

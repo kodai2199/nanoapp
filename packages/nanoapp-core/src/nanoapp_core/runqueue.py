@@ -220,7 +220,7 @@ class RunQueue:
             if spec is None:
                 return (), Problem("series-unknown-parameter", {"parameter": parameter})
             if _hidden(found[1], request.values, parameter):
-                return (), Problem("series-hidden", {"parameter": parameter})
+                return (), Problem("series-invalid", {"parameter": parameter})
         kind = spec.type
         if kind not in ("int", "float"):
             return (), Problem("not-numeric", {"parameter": parameter})
@@ -346,8 +346,9 @@ class RunQueue:
     def _setting_spec(
         self, request: Request, target: str
     ) -> tuple[Mapping | None, Problem | None]:
-        """`(spec, problem)` of a pick's setting named `role[i].setting`: series-unknown-setting,
-        series-not-picked, series-hidden (its `when` does not hold in the request as it stands)."""
+        """`(spec, problem)` of a pick's setting named `role[i].setting`: series-invalid when the
+        setting is unknown, the pick is not made, or its `when` does not hold in the request as
+        it stands."""
         role, index, setting = _SETTING.match(target).groups()
         look = getattr(self._control, "spec", lambda ref: None)
         found = look(request.experiment)
@@ -358,18 +359,16 @@ class RunQueue:
         if decl is not None and (decl.shape == "list") == (index is not None):
             spec = next((s for s in decl.settings if s.name == setting), None)
         if spec is None:
-            return None, Problem("series-unknown-setting", {"target": target})
+            return None, Problem("series-invalid", {"target": target})
         pick = _pick_of(request, role, index)
         if pick is None:
-            return None, Problem(
-                "series-not-picked", {"target": target.partition(".")[0]}
-            )
+            return None, Problem("series-invalid", {"target": target.partition(".")[0]})
         try:
             shown = shown_values(decl.settings, dict(pick.settings), form=False)
         except Exception:
             shown = {setting: None}
         if setting not in shown:
-            return None, Problem("series-hidden", {"parameter": target})
+            return None, Problem("series-invalid", {"parameter": target})
         return spec, None
 
     def add_hold(self, before: int) -> QueueEntry:

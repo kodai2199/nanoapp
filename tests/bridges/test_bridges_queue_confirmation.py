@@ -496,7 +496,7 @@ def test_a_series_problem_on_a_setting_target_reaches_qml(
     queue_set: QueueSet,
 ) -> None:
     ready(queue_set)
-    hidden = Problem("series-hidden", {"parameter": "sources[0].value"})
+    hidden = Problem("series-invalid", {"parameter": "sources[0].value"})
     queue_set.fake.series = ((), hidden)
     preview = queue_set.queue.seriesPreview("sources[0].value", "1:2:1")
     assert preview["problem"] == said(hidden)
@@ -506,7 +506,7 @@ def test_a_series_problem_on_a_setting_target_reaches_qml(
     seen = refusals(queue_set.queue)
     queue_set.queue.addSeries("sources[0].value", "1:2:1", False)
     until(lambda: seen, what="the refusal")
-    assert seen == [("addSeries", "series-hidden", {"parameter": "sources[0].value"})]
+    assert seen == [("addSeries", "series-invalid", {"parameter": "sources[0].value"})]
 
 
 # Edit.

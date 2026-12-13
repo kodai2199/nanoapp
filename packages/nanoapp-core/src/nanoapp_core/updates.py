@@ -264,17 +264,17 @@ def prepare(
     ``current``. Returns the path of ``constraints.txt``; ``requirements.txt`` is beside it
     (``install_command`` reads both).
 
-    Raises ``UpdateError`` ``no-previous`` when the running version cannot be put back, and
-    ``no-constraints`` when a file of the new release cannot be had (or its requirements
-    lack a wheel of ``nanoapp``, ``nanoapp-core`` or ``nanoapp-sdk``).
+    Raises ``UpdateError`` ``no-constraints`` when the running version cannot be put back, or a
+    file of the new release cannot be had (or its requirements lack a wheel of ``nanoapp``,
+    ``nanoapp-core`` or ``nanoapp-sdk``).
     """
     if parse_version(current) is None:
         raise UpdateError(
-            "no-previous", f"the running version {current!r} is not a release"
+            "no-constraints", f"the running version {current!r} is not a release"
         )
     previous_tag = "v" + current.strip().removeprefix("v")
     for tag, prefix, code in (
-        (previous_tag, "previous-", "no-previous"),
+        (previous_tag, "previous-", "no-constraints"),
         (release.tag, "", "no-constraints"),
     ):
         _download(

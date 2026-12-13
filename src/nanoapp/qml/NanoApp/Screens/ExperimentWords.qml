@@ -149,47 +149,6 @@ QtObject {
         return plugin !== undefined ? qsTr("The plugin “%1” could not be prepared. %2").arg(plugin).arg(said) : said
     }
 
-    // Why a field's value is wrong, under the field; `problem` {code, detail: [..]} from `Run.problems`.
-    function problem(problem) {
-        const detail = problem.detail ?? []
-        switch (problem.code) {
-        case "empty":
-            return qsTr("enter a value")
-        case "not-a-number":
-            return qsTr("not a number")
-        case "not-an-integer":
-            return qsTr("a whole number")
-        case "below-min":
-            return qsTr("at least %1").arg(Format.quantity(detail[0], detail[1] ?? ""))
-        case "above-max":
-            return qsTr("at most %1").arg(Format.quantity(detail[0], detail[1] ?? ""))
-        case "not-a-choice":
-            return qsTr("choose one of the list")
-        case "unknown-parameter":
-            return qsTr("not a parameter of this experiment")
-        case "missing-file":
-            return qsTr("choose a file")
-        case "bad-name":
-            return qsTr("the file name cannot be used")
-        case "wrong-suffix":
-        case "bad-suffix":
-            return qsTr("must be a %1 file").arg(Array.from(detail).join(qsTr(" or ")))
-        case "too-large":
-        case "too-big":
-            return qsTr("larger than %1 kB").arg(String(detail[0]))
-        case "unreadable":
-            return qsTr("cannot be read: %1").arg(String(detail[0] ?? ""))
-        case "not-local":
-            return qsTr("not a file on this computer")
-        case "changed":
-            return qsTr("changed on disk: read it again")
-        case "confirm-problem":  // a field the plugin's summary refused: its own words
-            return Array.from(detail).join(", ")
-        default:
-            return qsTr("not a valid value")
-        }
-    }
-
     // A chosen file's size, beside its name: "8 bytes", "2.5 kB", "1.2 MB".
     function fileSize(bytes) {
         if (bytes < 1024)
@@ -287,11 +246,6 @@ QtObject {
         return qsTr("Could not start: %1").arg(cause)
     }
 
-    // A refused action of the run, with what it was: "Could not export the run: <the problem>".
-    function couldNot(action, problem) {
-        return qsTr("Could not %1: %2").arg(RunWords.verb(action)).arg(Messages.said(problem))
-    }
-
     // A refusal of the page, as one sentence; `action` is the slot refused, `problem` what the bridge said.
     function pageRefusal(action, problem) {
         // a Stop, Pause or Resume that finds the run over (it ended as the key was pressed): nothing to say
@@ -301,7 +255,7 @@ QtObject {
         if (action === "start" || action === "confirmStart")
             return couldNotStart(said)
         if (["export", "showFolder", "copyDetails"].includes(action) && problem.code !== "locked") // lint-ok: actions, not shown
-            return couldNot(action, problem)
+            return Messages.refusal(action, problem)
         return said
     }
 
@@ -321,7 +275,7 @@ QtObject {
     readonly property var seriesCodes: [
         "series-empty", "series-not-a-number", "bad-range", "step-zero", "step-away", "series-too-many", // lint-ok: codes, not shown
         "series-not-an-integer", "series-below-min", "series-above-max", "series-not-a-choice", "not-numeric", // lint-ok: codes, not shown
-        "series-unknown-parameter", "series-hidden", "series-unknown-setting", "series-not-picked" // lint-ok: codes, not shown
+        "series-unknown-parameter", "series-invalid" // lint-ok: codes, not shown
     ]
 
     // The line under the values of the series dialog: the problem, or "That makes 5 runs: 0.1, 0.2, ...";

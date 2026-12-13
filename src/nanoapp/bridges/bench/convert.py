@@ -80,11 +80,11 @@ def _missing(role: RoleView) -> dict[str, Any]:
 
 
 _CANNOT_SET = {
-    "no-setting": "cannot-set-no-setting",
-    "not-bound": "cannot-set-not-bound",
+    "no-setting": "no-setting",
+    "not-bound": "no-channel",
     "busy": "cannot-set-busy",
-    "not-connected": "cannot-set-not-connected",
-    "no-limits": "cannot-set-no-limits",
+    "not-connected": "not-connected",
+    "no-limits": "no-limits",
 }
 
 
@@ -99,11 +99,6 @@ def _cannot_set(role: RoleView, view: BenchView) -> dict[str, Any]:
         return said(Problem("error", {"detail": why}))
     facts = {"role": role.name, "instrument": (role.channel or "").split(":")[0]}
     return said(Problem(_CANNOT_SET[why], facts), role=_role_names(view)(role.name))
-
-
-def _said_or_none(problem: Problem | None) -> dict[str, Any]:
-    """A problem said; none: an empty map."""
-    return said(problem) if problem is not None else {}
 
 
 def _output(role: RoleView, unit: str) -> dict[str, str]:
@@ -260,12 +255,12 @@ def convert(
             "simulated": i.simulated,
             "status": _LOOK.get(i.state, "idle"),
             "state": i.state,
-            "reason": _said_or_none(i.reason),
+            "reason": said(i.reason),
             "identity": i.identity or "",
             "channels": list(i.channels),
             "channelKinds": _channel_kinds(i, language),
             "inUse": i.in_use,
-            "problem": _said_or_none(i.problem),
+            "problem": said(i.problem),
             "needs": _needs(i.needs),
         }
         for i in view.instruments
@@ -321,7 +316,7 @@ def convert(
             {
                 "driverName": in_language(s.driver_name, language),
                 "outcome": s.outcome,
-                "problem": _said_or_none(s.detail),
+                "problem": said(s.detail),
             }
             for s in sorted(
                 view.search.searched,
@@ -337,7 +332,7 @@ def convert(
                 "name": in_language(d.name, language),
                 "simulated": d.simulated,
                 "canSearch": d.can_search,
-                "problem": _said_or_none(d.problem),
+                "problem": said(d.problem),
                 "needs": _needs(d.needs),
             }
             for d in view.drivers

@@ -13,14 +13,11 @@ from nanoapp_core.problems import LANGUAGES, Problem
 from nanoapp.bridges._text import in_language
 from nanoapp.bridges.base import said
 
-# a reason the bench is not ready, said as a few words for the header: the entry of each code
+# a reason the bench is not ready, said as a few words for the header: the entry of a code the header
+# says otherwise than the code's own (the others are said as they are)
 _WAITING = {
-    "no-instrument": "waiting-no-instrument",
-    "no-channel": "waiting-no-channel",
     "not-connected": "waiting-not-connected",
-    "connecting": "waiting-connecting",
     "missing": "waiting-missing",
-    "no-limits": "waiting-no-limits",
     "limits-incomplete": "waiting-limits-incomplete",
     "not-safe": "waiting-not-safe",
     "short": "waiting-short",
@@ -167,7 +164,7 @@ def _waiting(item: Problem, view: BenchView | None) -> dict[str, Any]:
         shown["min"] = next(
             (one.min for one in view.lists if one.role == item.facts["role"]), 1
         )
-    spoken = said(Problem(_WAITING[item.code], item.facts), **shown)
+    spoken = said(Problem(_WAITING.get(item.code, item.code), item.facts), **shown)
     return spoken | {"code": item.code}
 
 

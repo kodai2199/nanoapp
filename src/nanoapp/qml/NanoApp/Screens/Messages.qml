@@ -26,9 +26,10 @@ QtObject {
     }
 
     // A problem (`{code, facts, words, short}` as a bridge says it) in the app's language: its
-    // sentence, or "" for none (an empty map). QML never builds a sentence from the facts.
-    function said(problem) {
-        return problem?.words?.[Language.language] ?? problem?.words?.en ?? ""
+    // sentence, or `fallback` ("" if none) for none (an empty map): the sentence a record or a plugin keeps
+    // for a failure nobody coded. QML never builds a sentence from the facts.
+    function said(problem, fallback) {
+        return problem?.words?.[Language.language] ?? problem?.words?.en ?? fallback ?? ""
     }
 
     // The problem in a few words, for a card of two lines.

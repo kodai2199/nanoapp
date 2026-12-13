@@ -824,17 +824,17 @@ def test_a_series_over_a_setting_checks_its_bounds_like_a_parameter(queue):
         (
             ("fixed",),
             "sources[0].start",
-            "series-hidden",
+            "series-invalid",
         ),  # start shows for inner and outer only
-        (("inner",), "sources[0].value", "series-hidden"),
-        (("fixed",), "sources[0].nothing", "series-unknown-setting"),
-        (("fixed",), "nothing[0].value", "series-unknown-setting"),
+        (("inner",), "sources[0].value", "series-invalid"),
+        (("fixed",), "sources[0].nothing", "series-invalid"),
+        (("fixed",), "nothing[0].value", "series-invalid"),
         (
             ("fixed",),
             "sources.value",
-            "series-unknown-setting",
+            "series-invalid",
         ),  # a list role needs its index
-        (("fixed",), "sources[3].value", "series-not-picked"),
+        (("fixed",), "sources[3].value", "series-invalid"),
         (("fixed",), "sources[0].use", "not-numeric"),
     ],
 )
@@ -851,7 +851,7 @@ def test_a_role_nobody_picked_is_not_a_target(queue):
     given = Request(REF, {})
     with pytest.raises(RunRefused) as caught:
         queue.add_series(given, "sources[0].value", "0,1")
-    assert caught.value.problems["sources[0].value"].code == "series-not-picked"
+    assert caught.value.problems["sources[0].value"].code == "series-invalid"
 
 
 def test_a_parameter_its_when_hides_is_refused_and_a_shown_one_is_not():

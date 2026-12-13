@@ -331,18 +331,21 @@ def test_wrong_calls_are_refused_with_a_code(leave: Leave) -> None:
     leave.run.leaveConfirm()
     leave.run.leaveAnyway()
     assert refused == [
-        ("leaveStay", "not-asking"),
-        ("leaveConfirm", "not-asking"),
-        ("leaveAnyway", "not-leaving"),
+        ("leaveStay", "impossible-state"),
+        ("leaveConfirm", "impossible-state"),
+        ("leaveAnyway", "impossible-state"),
     ]
     leave.going()
     _shell(leave).leaveProject()
     leave.run.leaveAnyway()  # still asking: nothing to force yet
-    assert refused[-1] == ("leaveAnyway", "not-leaving")
+    assert refused[-1] == ("leaveAnyway", "impossible-state")
     leave.run.leaveConfirm()
     leave.run.leaveStay()  # too late: the run is being stopped
     leave.run.leaveConfirm()
-    assert refused[-2:] == [("leaveStay", "not-asking"), ("leaveConfirm", "not-asking")]
+    assert refused[-2:] == [
+        ("leaveStay", "impossible-state"),
+        ("leaveConfirm", "impossible-state"),
+    ]
     assert leave.run.leaving == "stopping"
 
 

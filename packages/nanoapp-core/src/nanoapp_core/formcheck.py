@@ -114,7 +114,7 @@ def check_roles(
     `{"field", "message", "code"}`, each on the field the SDK names; `chosen` is every pick
     that fits. A role's `code`: `unknown-role`, `not-a-pick`, `not-on-bench`, `used-twice`,
     `bad-at-end`, `too-few`, `too-many`, `not-a-list`, `not-one`, `not-picked`,
-    `no-bench-channel`; a setting's: `bad-settings` (not an object), `no-settings`,
+    `not-picked`; a setting's: `bad-settings` (not an object), `no-settings`,
     `unknown-setting`, and the parameter code of the fault (`not-a-number`, `below-min`, ...).
     """
     chosen: list[Chosen] = []
@@ -252,7 +252,7 @@ def check_roles(
                             role.name,
                             f"instrument '{role.name}' has no bench channel; "
                             f"pick a channel for it",
-                            "no-bench-channel",
+                            "not-picked",
                             role=role.name,
                         )
                     )

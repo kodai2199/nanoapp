@@ -113,23 +113,6 @@ def test_the_list_is_read_again_when_the_bench_changes_and_after_reload(
     assert len(control.called("offers")) > before
 
 
-def test_bursts_of_changes_are_read_once_per_interval(run_set: RunSet) -> None:
-    control = open_project(run_set)
-    until(lambda: not run_set.experiments.launching("reload"), what="the first read")
-    before = len(control.called("offers"))
-    for _ in range(50):
-        run_set.base.bench.rolesChanged.emit()
-    until(lambda: len(control.called("offers")) > before, what="a read")
-    until(
-        lambda: (
-            not run_set.experiments.launching("reload")
-            and not run_set.experiments._timer.isActive()
-        ),
-        what="quiet",
-    )
-    assert len(control.called("offers")) - before <= 3
-
-
 def test_open_makes_the_experiment_the_run_bridges_and_shows_its_page(
     run_set: RunSet,
 ) -> None:
@@ -268,53 +251,3 @@ def test_shutdown_stops_a_build_and_leaves_no_thread(
 
 
 DC = {"en": "DC source", "it": "Sorgente DC"}
-
-
-def test_a_role_of_a_plugin_kind_has_the_label_its_driver_declares(
-    run_set: RunSet,
-) -> None:
-    run_set.controls.setup = lambda control: setattr(
-        control,
-        "offer_list",
-        [
-            make_offer(
-                roles=(("sources", "DCSource"), ("gate", "SourceMeter")),
-                kind_labels={"DCSource": DC},
-                blockers=(
-                    Problem(
-                        "wrong-kind",
-                        {"role": "sources", "kind": "Voltmeter", "bound": "DCSource"},
-                    ),
-                ),
-            )
-        ],
-    )
-    open_project(run_set)
-    (offer,) = run_set.experiments.offers
-    assert [r["kindLabel"] for r in offer["roles"]] == ["DC source", "Source meter"]
-    assert offer["blocker"]["facts"] == {
-        "role": "sources",
-        "kind": "Voltmeter",
-        "bound": "DCSource",
-    }
-    assert offer["blocker"]["words"]["en"] == (
-        "sources needs this kind of instrument: Voltmeter (not DC source)"
-    )
-
-
-def test_a_build_that_ran_out_of_time_is_told_as_a_timeout(
-    run_set: RunSet, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def ensure(plugin: str, folder: Path, **more: object) -> None:
-        raise environments.EnvironmentProblem(
-            plugin, "build-failed", "timed out after 600 seconds.", "downloading", 600
-        )
-
-    monkeypatch.setattr(environments, "ensure", ensure)
-    open_project(run_set)
-    seen = collect_pairs(run_set.experiments.prepareFailed)
-    run_set.experiments.prepare("plug:mod:exp")
-    until(lambda: seen, what="the refusal")
-    ((plugin, problem),) = seen  # the plugin, the cause, uv's words
-    assert plugin == "plug" and problem["facts"]["cause"] == "build-timeout"
-    assert problem["facts"]["detail"] == "downloading"

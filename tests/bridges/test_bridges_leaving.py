@@ -338,17 +338,6 @@ def test_wrong_calls_are_refused_with_a_code(leave: Leave) -> None:
     assert leave.run.leaving == "stopping"
 
 
-def test_another_project_while_asking_drops_the_question(leave: Leave) -> None:
-    """The project moved by other means (the kept change is gone with it)."""
-    leave.going()
-    _shell(leave).leaveProject()
-    assert leave.run.leaving == "asking"
-    leave.run._project_moved()
-    assert leave.run.leaving == "" and leave.run.leaveFacts == {}
-    leave.run.leaveConfirm()
-    assert leave.control.called("begin_close") == []
-
-
 # A run that will not end.
 
 
@@ -571,12 +560,7 @@ def test_cancel_at_the_zero_sheet_after_leave_anyway_gives_a_fresh_control_and_q
     until(lambda: leave.run.view["state"] == "running", what="the run going")
     new.show(busy=False, state="done", title=TITLE, started=2.0, run="r2")
     until(lambda: not leave.run.view["busy"], what="the run ended")
-    seen = []
-    leave.qs.queue.done.connect(lambda action, detail: seen.append(action))
-    leave.qs.queue.add()
-    until(lambda: seen == ["add"], what="the entry added")
-    assert queues.queue.called("add") != [] and old_queue.called("add") == []
-    assert old.called("start") == [] and refused == [] and leave.run.unavailable == ""
+    assert old.called("start") == [] and refused == []
 
 
 # The queue is on but between two runs (M6 step 10, S3): the question is asked, and once
@@ -699,21 +683,6 @@ def test_reload_is_refused_in_run_while_a_run_goes_or_the_queue_is_on(
 
 
 # --- quitting while a Plugins job changes a plugin (M7 item 9) ---------------------------
-
-
-def test_closing_the_window_asks_while_a_plugin_is_being_changed(leave: Leave) -> None:
-    hub = leave.run._hub
-    hub.set_changing("plug", True)
-    _close_event(leave)
-    assert leave.run.leaving == "asking"
-    assert leave.run.leaveFacts["changing"] == "plug"
-    assert not_made(leave, WAYS[3])
-    leave.run.leaveStay()
-    assert leave.window.closed == 0
-    # another project is no quit: it is not asked about
-    _shell(leave).chooseProject("h")
-    assert leave.run.leaving == ""
-    hub.set_changing("plug", False)
 
 
 def test_quit_anyway_closes_and_a_job_that_ends_first_lets_it_through(

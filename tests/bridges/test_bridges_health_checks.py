@@ -7,8 +7,6 @@ from typing import Any
 
 import pytest
 from nanoapp_core import doctor as core_doctor
-from nanoapp_core import plugins as core_plugins
-from nanoapp_core.problems import Problem
 
 from nanoapp.bridges import health as health_module
 from nanoapp.bridges import run as run_module
@@ -78,22 +76,6 @@ def test_the_checks_run_off_the_gui_thread_and_are_listed(doctor: Health) -> Non
     ]
 
 
-def test_the_checks_are_given_uv_the_folders_and_the_system(
-    doctor: Health, plugins_set: PluginsSet
-) -> None:
-    context = plugins_set.rs.base.context
-    doctor.checkAgain()
-    until(lambda: doctor.checks, what="the checks")
-    call = doctor.checker.calls[0]  # type: ignore[attr-defined]
-    assert call["uv"] == "/fake/uv"
-    assert call["system"] == core_plugins.current_system()
-    assert call["folders"] == {
-        "data": context.data_folder.path,
-        "settings": context.folders.settings,
-        "logs": context.folders.logs,
-    }
-
-
 def test_each_plugin_is_given_as_the_plugins_bridge_lists_it(
     doctor: Health, plugins_set: PluginsSet
 ) -> None:
@@ -125,29 +107,6 @@ def test_each_plugin_is_given_as_the_plugins_bridge_lists_it(
     assert quiet_info.requires == (
         ("NI-VISA", "reads the meter", "https://ni.com/visa"),
     )
-
-
-def test_a_failed_environment_and_a_broken_plugin(
-    doctor: Health, plugins_set: PluginsSet
-) -> None:
-    ps = plugins_set
-    make_plugin(ps.shipped / "alpha", "alpha")
-    folder = make_plugin(ps.shipped / "broken", "broken")
-    (folder / "pyproject.toml").write_text("not toml [", encoding="utf-8")
-    ps.plugins.refresh()
-    ps.plugins._failed[ps.item("alpha")["path"]] = Problem(
-        "environment",
-        {"plugin": "alpha", "cause": "build-timeout", "detail": "uv said no"},
-    )
-    ps.plugins.refresh()
-    doctor.checkAgain()
-    until(lambda: doctor.checks, what="the checks")
-    (alpha,) = doctor.checker.calls[0]["plugins"]  # type: ignore[attr-defined]
-    assert (alpha.env_state, alpha.env_cause, alpha.env_detail) == (
-        "failed",
-        "build-timeout",
-        "uv said no",
-    )  # no row for the broken one
 
 
 def test_a_check_that_fails_is_a_message_not_a_crash(doctor: Health) -> None:

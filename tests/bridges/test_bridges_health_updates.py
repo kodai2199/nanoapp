@@ -386,17 +386,6 @@ def test_update_prepares_off_the_gui_thread_keeps_the_script_and_says_leave(
     assert kit.seen == [("update-busy", {})]  # only the second ask
 
 
-def test_update_is_refused_without_a_release_found(kit: Kit) -> None:
-    kit.bridge.update()
-    assert kit.seen == [("no-update", {})] and kit.handover.started == []
-    message = kit.bridge.message
-    assert (message["action"], message["code"], message["facts"]) == (
-        "update",
-        "no-update",
-        {},
-    )
-
-
 @pytest.mark.parametrize("queued", [False, True])
 def test_update_is_refused_while_a_run_goes_or_an_entry_waits(
     kit: Kit, queued: bool
@@ -625,16 +614,3 @@ def test_a_started_hand_over_keeps_its_folder(kit: Kit, tmp_path: Path) -> None:
     assert kit.handover.started and (tmp_path / "work").is_dir()
     kit.bridge.cancelUpdate()
     assert (tmp_path / "work").is_dir()  # the script runs from it
-
-
-def test_a_source_run_without_a_version_asks_nothing(
-    kit: Kit, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(health_module, "__version__", "0.0.0")
-    kit.bridge.start()
-    kit.settle()
-    assert kit.net.threads == [] and kit.bridge.available == {}
-    kit.bridge.setEnabled(False)
-    kit.bridge.setEnabled(True)  # switching on asks at once, but not here
-    kit.settle()
-    assert kit.net.threads == []

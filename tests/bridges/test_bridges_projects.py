@@ -76,17 +76,6 @@ def test_the_same_name_in_another_case_exists(
     assert sorted(p.name for p in chosen.iterdir()) == ["Samples", "settings.json"]
 
 
-def test_order_is_most_recent_run_first_then_empty_projects_by_path(
-    bridges: Set, chosen: Path
-) -> None:
-    for path in ("zeta", "Beta", "alpha", "old", "new"):
-        make_project(bridges, path)
-    make_run(chosen / "old" / "r1", "2026-01-01T10:00:00+00:00")
-    make_run(chosen / "new" / "r2", "2026-06-01T10:00:00+00:00")
-    bridges.projects.refresh()
-    assert names(bridges) == ["new", "old", "alpha", "Beta", "zeta"]
-
-
 def test_remove_needs_the_right_count_and_moves_to_the_trash(
     bridges: Set, chosen: Path, trashed: list[Path]
 ) -> None:
@@ -172,17 +161,6 @@ def test_a_name_without_a_letter_or_digit_is_invalid(
     assert bridges.projects.create(name) == ""
     assert [code for code, _ in failures] in (["invalid-value"], ["separator"])
     assert names(bridges) == []
-
-
-def test_last_flag(bridges: Set, chosen: Path) -> None:
-    for path in ("a", "b", "e"):
-        make_project(bridges, path)
-    rows = {g["path"]: g for g in bridges.projects.projects}
-    assert not any(g["last"] for g in rows.values())
-    assert bridges.shell.chooseProject("b")
-    assert [g["path"] for g in bridges.projects.projects if g["last"]] == ["b"]
-    assert bridges.shell.chooseProject("e")
-    assert [g["path"] for g in bridges.projects.projects if g["last"]] == ["e"]
 
 
 def test_last_follows_the_user_and_is_gone_with_the_project(

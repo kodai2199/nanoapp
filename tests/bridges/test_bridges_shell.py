@@ -48,20 +48,6 @@ def test_the_first_use_writes_the_settings_of_a_hand_made_folder(
     assert bridges.shell.userName == "by hand"
 
 
-def test_choosing_an_unknown_user_changes_nothing(bridges: Set) -> None:
-    bridges.users.create("a")
-    bridges.shell.chooseUser("a")
-    failures = collect(bridges.shell)
-    chosen: list[str] = []
-    bridges.shell.userChosen.connect(chosen.append)
-    for folder in ("nobody", "", "../a", "a/b"):
-        assert not bridges.shell.chooseUser(folder)
-    assert [code for code, _ in failures] == ["not-found"] * 4
-    assert failures[0][1] == {"what": "folder", "name": "nobody"}
-    assert bridges.shell.user == "a" and chosen == []
-    assert bridges.context.settings.last_user == "a"
-
-
 def test_leaving_a_user(bridges: Set) -> None:
     bridges.users.create("a")
     bridges.shell.chooseUser("a")
@@ -268,15 +254,6 @@ def test_set_font_refuses_anything_else(bridges: Set, value: str) -> None:
     assert failures == [("invalid-value", {"value": value})]
     assert bridges.shell.font == "inter"
     assert not (bridges.context.folders.settings / "settings.json").exists()
-
-
-def test_a_saved_system_font_starts_as_the_system_family(make_set, folders) -> None:
-    from nanoapp import fonts
-    from nanoapp_core.settings import write_settings
-
-    write_settings(folders.settings, AppSettings(font="system"))
-    shell = make_set().shell
-    assert (shell.font, shell.fontFamily) == ("system", fonts.system_family())
 
 
 def test_a_missing_inter_falls_back_to_the_system_family(

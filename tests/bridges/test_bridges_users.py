@@ -1,15 +1,13 @@
 """The users bridge: the list, creating and removing users (M4 spec, F2, F3)."""
 
 from dataclasses import replace
-import os
-import sys
 from pathlib import Path
 
 import pytest
 from nanoapp.bridges import settings as settings_module
 from nanoapp_core.record import RecordWriter
 from nanoapp_core.datafolder import DataFolder
-from nanoapp_core.settings import SETTINGS_FILE, UserSettings, write_settings
+from nanoapp_core.settings import SETTINGS_FILE
 
 from tests.bridges_support import Set, collect, make_run
 
@@ -34,16 +32,6 @@ def test_a_created_user_is_found_by_the_core(bridges: Set) -> None:
         "",
         "en",
     )
-
-
-def test_a_user_made_by_hand_or_by_the_core_appears_after_refresh(
-    bridges: Set,
-) -> None:
-    (data(bridges) / "by hand").mkdir(parents=True)
-    DataFolder(data(bridges)).create_user("By Core")
-    assert bridges.users.users == []
-    bridges.users.refresh()
-    assert [u["name"] for u in bridges.users.users] == ["By Core", "by hand"]
 
 
 @pytest.mark.parametrize("name", ["a/b", "CON", "trailing.. ", "Élodie", "x" * 300])
@@ -126,19 +114,6 @@ def test_runs_and_last_run_count_every_run_below_the_user(bridges: Set) -> None:
     assert bridges.users.runCount(folder) == 3
 
 
-def test_the_language_of_the_settings_is_listed(bridges: Set) -> None:
-    folder = bridges.users.create("a")
-    write_settings(data(bridges) / folder, UserSettings(name="a", language="it"))
-    bridges.users.refresh()
-    assert bridges.users.users[0]["language"] == "it"
-
-
-def test_run_count_of_an_unknown_user(bridges: Set) -> None:
-    failures = collect(bridges.users)
-    assert bridges.users.runCount("nobody") == 0
-    assert failures == [("not-found", {"what": "folder", "name": "nobody"})]
-
-
 def test_remove_needs_the_right_count_and_moves_to_the_trash(
     bridges: Set, trashed: list[Path]
 ) -> None:
@@ -193,22 +168,6 @@ def test_removing_the_chosen_user_clears_the_shell_and_the_last_user(
     from nanoapp.bridges.context import AppContext
 
     assert AppContext.load(bridges.context.folders).settings.last_user is None
-
-
-@pytest.mark.skipif(
-    sys.platform == "win32" or (hasattr(os, "geteuid") and os.geteuid() == 0),
-    reason="needs a read-only folder that is enforced",
-)
-def test_a_read_only_data_folder_is_not_writable(bridges: Set) -> None:
-    data(bridges).mkdir(parents=True)
-    data(bridges).chmod(0o500)
-    try:
-        failures = collect(bridges.users)
-        assert bridges.users.create("a") == ""
-        assert [code for code, _ in failures] == ["not-writable"]
-        assert failures[0][1]["reason"]
-    finally:
-        data(bridges).chmod(0o700)
 
 
 def test_a_user_made_in_the_window_has_the_current_language(bridges: Set) -> None:

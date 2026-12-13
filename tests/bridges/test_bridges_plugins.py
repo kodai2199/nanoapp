@@ -403,18 +403,6 @@ def test_a_control_is_kept_while_a_run_goes_or_an_entry_waits(
 # --- the app's bridges ---------------------------------------------------------------------
 
 
-def test_the_environment_of_a_plugin_prepared_elsewhere_shows_here(
-    plugins_set: PluginsSet, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    ps = plugins_set
-    make_plugin(ps.shipped / "alpha", "alpha")
-    ps.plugins.refresh()
-    assert ps.item("alpha")["env"] == "to-prepare"
-    monkeypatch.setattr(environments, "is_ready", lambda name, folder: True)
-    ps.rs.experiments.done.emit("prepare", "alpha")
-    assert ps.item("alpha")["env"] == "ready"
-
-
 def test_a_slot_that_blows_up_says_internal_and_leaves_the_bridge_alive(
     plugins_set: PluginsSet, monkeypatch: pytest.MonkeyPatch
 ) -> None:

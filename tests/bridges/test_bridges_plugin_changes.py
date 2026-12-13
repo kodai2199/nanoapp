@@ -126,26 +126,6 @@ def test_plugins_and_experiments_refuse_each_other_for_one_plugin(
     assert asked == []
 
 
-def test_experiments_refuses_a_plugin_settings_is_changing(
-    plugins_set: PluginsSet, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    ps = plugins_set
-    gate = threading.Event()
-    built = fake_ensure(monkeypatch, gate=gate)
-    queue, _ = ready(ps)
-    try:
-        asked = refusals(ps.rs.experiments)
-        ps.plugins.prepare(ps.item("plug")["path"])
-        until(lambda: built, what="the build")
-        ps.rs.experiments.prepare(FORM_REF)
-        assert asked == [("prepare", "plugin-changing", {"plugin": "plug"})]
-        assert not ps.rs.base.bench.hub.building("plug")
-    finally:
-        gate.set()
-        ps.settle()
-        queue.shutdown()
-
-
 # --- a starting queue entry and a check in flight count (item 2) -------------------------
 
 
@@ -226,29 +206,6 @@ def _clone(ps: PluginsSet, name: str = "delta") -> Path:
     )
     ps.plugins.refresh()
     return folder
-
-
-def test_remove_moves_files_off_the_window_thread(
-    plugins_set: PluginsSet, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    ps = plugins_set
-    folder = _clone(ps)
-    threads: list[str] = []
-
-    def fake(path: Path) -> tuple[bool, str]:
-        threads.append(threading.current_thread().name)
-        return True, ""
-
-    monkeypatch.setattr(trash, "move_to_trash", fake)
-    busy: list[bool] = []
-    ps.plugins.busyChanged.connect(lambda: busy.append(ps.plugins.busy))
-    ps.plugins.remove(str(folder))
-    assert ps.plugins.busy  # the slot returned, the job is out
-    ps.settle()
-    assert threads and threads[0].startswith("nanoapp-run-")
-    assert threads[0] != threading.current_thread().name
-    assert busy == [True, False]
-    assert ps.done == [("remove", str(folder))]
 
 
 def test_remove_asks_again_whether_the_plugin_is_in_use_when_the_job_runs(

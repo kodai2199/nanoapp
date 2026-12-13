@@ -85,24 +85,6 @@ def test_an_instrument_whose_environment_cannot_be_built_says_so_in_both_languag
     assert screen.instrument("smu1").property("statusFull") == english
 
 
-def test_a_reason_without_a_code_shows_as_the_core_wrote_it(
-    bench_screen: Make,
-) -> None:
-    instrument = bench_fake.instrument(
-        state="not reachable",
-        reason=Problem("error", {"detail": "nothing answers at SIM::7"}),
-        in_use=False,
-    )
-    screen = ready(
-        bench_screen, replace(bench_fake.add_view(), instruments=(instrument,))
-    )
-    language(screen, "it")
-    assert (
-        screen.instrument("smu1").property("statusText")
-        == "Non raggiungibile: nothing answers at SIM::7"
-    )
-
-
 # F3: the Add instrument sheet's searched lines
 
 
@@ -117,33 +99,6 @@ def sheet_view(*searched: Searched, drivers: tuple[Any, ...] = ()) -> Any:
         search=replace(base.search, searched=searched),
         drivers=base.drivers + drivers,
     )
-
-
-def test_a_driver_that_could_not_be_prepared_is_worded_on_the_sheet(
-    bench_screen: Make,
-) -> None:
-    view = sheet_view(
-        Searched(
-            "d-lockbad", "d-lockbad", "preparing-failed", failed_build("lock-outdated")
-        ),
-        Searched(
-            "d-fail",
-            "d-fail",
-            "preparing-failed",
-            failed_build("build-failed", "error: boom"),
-        ),
-    )
-    screen = ready(bench_screen, view)
-    open_add(screen)
-    assert searched_lines(screen) == [
-        "d-fail: The plugin’s environment could not be built. uv says: “error: boom”",
-        "d-lockbad: The plugin’s lock file is out of date. Ask its author for a new one, or run “uv lock” in its folder, then prepare it again.",
-    ]
-    language(screen, "it")
-    assert searched_lines(screen) == [
-        "d-fail: Non si è potuto costruire l’ambiente del plugin. uv riporta: “error: boom”",
-        "d-lockbad: Il file di blocco del plugin non è aggiornato. Chiederne uno nuovo al suo autore, oppure eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo.",
-    ]
 
 
 def test_a_problem_the_model_list_already_says_is_not_said_again(

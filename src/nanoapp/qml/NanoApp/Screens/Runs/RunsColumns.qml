@@ -21,7 +21,7 @@ RowLayout {
 
     component Head: AppLabel {
         id: head
-        required property string column
+        property real share: -1
         // The word as it is drawn, whatever width the layout gives it.
         readonly property real wanted: Math.ceil(metrics.advanceWidth)
         objectName: "columnHead"
@@ -30,7 +30,7 @@ RowLayout {
         Layout.fillWidth: true
         Layout.preferredWidth: 0
         Layout.minimumWidth: wanted
-        Layout.horizontalStretchFactor: Theme.runColumns[column]
+        Layout.horizontalStretchFactor: share
         TextMetrics {
             id: metrics
             font: head.font
@@ -40,45 +40,45 @@ RowLayout {
 
     Head {
         id: whenHead
-        column: "when"
+        share: Theme.runColumns.when
         text: qsTr("When")
     }
     Head {
         id: experimentHead
-        column: "experiment"
+        share: Theme.runColumns.experiment
         text: qsTr("Experiment")
     }
     Head {
         id: projectHead
-        column: "project"
+        share: Theme.runColumns.project
         visible: root.all
         text: qsTr("Project")
     }
     Head {
         id: nameHead
-        column: "name"
+        share: Theme.runColumns.name
         text: qsTr("Name")
     }
     Head {
         id: sampleHead
-        column: "sample"
+        share: Theme.runColumns.sample
         text: qsTr("Sample")
     }
     Head {
         id: parametersHead
-        column: "parameters"
+        share: Theme.runColumns.parameters
         visible: root.roomy
         text: qsTr("Parameters")
     }
     Head {
         id: pointsHead
-        column: "points"
+        share: Theme.runColumns.points
         text: qsTr("Points")
         horizontalAlignment: Text.AlignRight
     }
     Head {
         id: durationHead
-        column: "duration"
+        share: Theme.runColumns.duration
         text: qsTr("Time")
         horizontalAlignment: Text.AlignRight
     }

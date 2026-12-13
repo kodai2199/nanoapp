@@ -81,15 +81,16 @@ AppRow {
     // A text of one column: its share of the row, cut with "…" and told whole by the tooltip.
     component Cell: AppLabel {
         id: cell
-        // Which column it is: a key of `Theme.runColumns` (and of `minimums`).
-        required property string column
+        // Its share of the row (a value of `Theme.runColumns`) and its least width (one of `minimums`).
+        property real share: -1
+        property var least
         // The tooltip's text: the text itself unless the caller knows a longer way to say it.
         property string full: text
         elide: Text.ElideRight
         Layout.fillWidth: true
         Layout.preferredWidth: 0
-        Layout.minimumWidth: root.minimums[column] ?? 0
-        Layout.horizontalStretchFactor: Theme.runColumns[column]
+        Layout.minimumWidth: least ?? 0
+        Layout.horizontalStretchFactor: share
         readonly property alias hover: hover
         readonly property alias tip: tip
         HoverHandler {
@@ -106,7 +107,8 @@ AppRow {
         spacing: Theme.space2
         Cell {
             objectName: "when"
-            column: "when"
+            share: Theme.runColumns.when
+            least: root.minimums.when
             text: root.when
             full: root.whenLong !== "" ? root.whenLong : root.when
             color: Theme.textSecondary
@@ -128,13 +130,13 @@ AppRow {
             }
             Cell {
                 objectName: "experiment"
-                column: "experiment"
                 text: root.experiment
             }
         }
         Cell {
             objectName: "project"
-            column: "project"
+            share: Theme.runColumns.project
+            least: root.minimums.project
             visible: root.showProject
             text: root.projectName
             color: Theme.textSecondary
@@ -142,14 +144,16 @@ AppRow {
         Cell {
             id: nameLabel
             objectName: "runName"
-            column: "name"
+            share: Theme.runColumns.name
+            least: root.minimums.name
             text: root.runName
             font.weight: Theme.weightBold
         }
         Cell {
             id: sampleLabel
             objectName: "sample"
-            column: "sample"
+            share: Theme.runColumns.sample
+            least: root.minimums.sample
             text: root.sample
             color: Theme.textSecondary
         }
@@ -157,7 +161,8 @@ AppRow {
             id: parametersText
             objectName: "parameters"
             visible: root.roomy
-            column: "parameters"
+            share: Theme.runColumns.parameters
+            least: root.minimums.parameters
             text: root.parameters
             role: "detail"
             color: Theme.textSecondary
@@ -166,7 +171,8 @@ AppRow {
         Cell {
             id: pointsLabel
             objectName: "points"
-            column: "points"
+            share: Theme.runColumns.points
+            least: root.minimums.points
             text: root.points
             horizontalAlignment: Text.AlignRight
             font.features: Theme.tabularDigits
@@ -174,7 +180,8 @@ AppRow {
         Cell {
             id: durationLabel
             objectName: "duration"
-            column: "duration"
+            share: Theme.runColumns.duration
+            least: root.minimums.duration
             text: root.duration
             horizontalAlignment: Text.AlignRight
             color: Theme.textSecondary

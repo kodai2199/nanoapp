@@ -14,7 +14,7 @@ from PySide6.QtCore import QObject, QTimer
 from nanoapp.bridges._text import in_language
 from nanoapp.bridges.base import one_line, said
 from nanoapp.bridges.experiments import blocker_said
-from nanoapp.bridges.run.fields import _flaws, _Form
+from nanoapp.bridges.run.fields import _Form
 from nanoapp.bridges.run.parts import Face, cut, drop_callbacks
 
 log = logging.getLogger("nanoapp.run")
@@ -352,7 +352,5 @@ def _check_form(control: Any, request: Request) -> tuple[FormResult, tuple, str]
     """The control's check (the blockers) and its form (the problems, the layout, the plugin's
     own answer), and the folder's name: files are read and the plugin asked here, off the
     window's thread."""
-    _converted, problems, blockers = control.check(request)
-    form = getattr(control, "form", None)
-    result = form(request) if form is not None else _flaws(problems, request)
-    return result, blockers, control.folder_name(request)
+    _converted, _problems, blockers = control.check(request)
+    return control.form(request), blockers, control.folder_name(request)

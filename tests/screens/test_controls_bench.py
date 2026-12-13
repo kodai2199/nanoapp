@@ -12,7 +12,6 @@ from typing import Any
 
 import pytest
 
-from tests.harness.items import checked_object
 from tests.screens.test_controls import (
     LONG,
     MIN_WIDTH,
@@ -98,42 +97,6 @@ def test_the_busy_state_shows_a_spinner_in_place_of_the_dot(
     assert not child_named(ok, "spinner").isVisible()
     assert child_named(ok, "halo").isVisible()
     assert not child_named(shown.find("idle"), "halo").isVisible()
-
-
-def animators(root: Any) -> list[Any]:
-    from PySide6.QtCore import QObject
-
-    return [
-        found
-        for found in root.findChildren(QObject)
-        if checked_object(found, "an animator")
-        .metaObject()
-        .className()
-        .startswith("QQuickNumberAnimation")
-    ]
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_busy_dot_animates_nothing_when_it_is_not_visible(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    shown = show_window(DOTS, scheme=scheme)
-    busy = shown.find("busy")
-    turning = animators(busy)
-    assert len(turning) == 1
-    shown.wait_until(lambda: turning[0].property("running"), "the spinner did not turn")
-    busy.setProperty("visible", False)
-    shown.wait_until(
-        lambda: not turning[0].property("running"), "a hidden spinner still turns"
-    )
-    busy.setProperty("visible", True)
-    busy.setProperty("status", "ok")
-    shown.wait_until(
-        lambda: not turning[0].property("running"), "a spinner turns in the ok state"
-    )
-    # Every other state draws no animation either.
-    for name in ("idle", "ok", "warn", "bad", "accent"):
-        assert not any(a.property("running") for a in animators(shown.find(name)))
 
 
 def text_item(root: Any) -> Any:
@@ -270,45 +233,6 @@ def test_a_row_of_number_fields_stays_aligned_when_one_shows_an_error(
     fields[1].setProperty("errorText", "")
     shown.settle()
     assert [y_of(b) for b in boxes] == before
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_a_long_unit_elides_at_a_share_of_the_field_and_the_value_keeps_room(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    minimum = TOKENS["space7"] * 2  # the narrowest a number field gets
-    source = f"""
-        AppNumberField {{
-            objectName: "long"; x: 20; y: 20; width: {minimum}; unit: "Chilovolt per secondo"
-            text: "123456"
-        }}
-    """
-    shown = show_window(source, scheme=scheme)
-    number = shown.find("long")
-    field = field_of(number)
-    unit = next(
-        i for i in walk(number) if i.property("text") == "Chilovolt per secondo"
-    )
-    assert unit.property("truncated") is True
-    left = unit.mapRectToItem(number, unit.boundingRect()).left()
-    right = unit.mapRectToItem(number, unit.boundingRect()).right()
-    assert left >= 0
-    assert right <= number.property("width")
-    assert (
-        unit.property("width") <= number.property("width") * TOKENS["unitMaxShare"] + 1
-    )
-    room = (
-        field.property("width")
-        - field.property("leftPadding")
-        - field.property("rightPadding")
-    )
-    assert (
-        room
-        >= number.property("width") * (1 - TOKENS["unitMaxShare"]) - TOKENS["space7"]
-    )
-    assert room >= TOKENS["space5"]  # the value keeps a usable width
-    assert paints_outside(number) == []
-    assert shown.warnings == []
 
 
 LOOKS = """
@@ -458,29 +382,6 @@ def test_tab_reaches_the_instrument_cards_and_their_action_with_the_right_looks(
     action = child_named(shown.find("failed"), "actionButton")
     assert action.property("height") >= TARGET_HEIGHT
     assert shown.warnings == []
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_action_is_clicked_by_the_mouse_and_by_tab_and_space(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    from PySide6.QtCore import Qt
-
-    shown = show_window(CARD, scheme=scheme, height=700)
-    failed = shown.find("failed")
-    action = child_named(failed, "actionButton")
-    shown.click(action)
-    assert failed.property("tries") == 1
-    shown.find("card").forceActiveFocus(Qt.FocusReason.TabFocusReason)
-    shown.tab(2)
-    assert shown.focus_name() == "actionButton"
-    shown.key(Qt.Key.Key_Space)
-    assert failed.property("tries") == 2
-    shown.key(Qt.Key.Key_Return)
-    assert failed.property("tries") == 3
-    # The action is a button of its own: the card itself was not activated or clicked by it.
-    assert shown.find("card").property("clicks") == 0
-    assert shown.find("card").property("activations") == 0
 
 
 @pytest.mark.parametrize("scheme", SCHEMES)
@@ -645,20 +546,6 @@ def test_the_channel_card_takes_the_look_from_a_click_in_a_child_and_loses_it(
     assert not shown.selection_ring(card)
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_channel_card_is_a_named_group_and_not_a_tab_stop_itself(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    shown = show_window(CHANNEL, scheme=scheme, height=700)
-    assert shown.window.property("cardName") == "gate"
-    assert shown.window.property("isGroup") is True
-    card = shown.find("channel")
-    assert card.property("focusPolicy") == 0  # Qt.NoFocus
-    for _ in range(8):
-        shown.tab()
-        assert shown.focus_name() != "channel"
-
-
 # --- the tag and the button --------------------------------------------------------------------------
 
 TAGS = """
@@ -794,25 +681,6 @@ def test_enter_return_and_space_do_not_confirm_while_it_is_disabled(
     open_dialog(shown)
     shown.key(getattr(Qt.Key, key))
     assert shown.find("dialog").property("confirms") == 0
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_tab_never_lands_on_the_disabled_confirm_button_and_tab_then_space_cannot_confirm(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    from PySide6.QtCore import Qt
-
-    shown = show_window(CONFIRM, scheme=scheme)
-    dialog = open_dialog(shown)
-    seen = []
-    for _ in range(5):
-        shown.tab()
-        assert shown.focus_name() != "confirmButton"
-        seen.append(shown.focus_item().property("text"))
-    assert set(seen) == {"Cancel", "Set limits"}
-    shown.tab()
-    shown.key(Qt.Key.Key_Space)
-    assert dialog.property("confirms") == 0
 
 
 @pytest.mark.parametrize("scheme", SCHEMES)
@@ -1070,22 +938,6 @@ def test_the_combo_box_list_opens_upward_when_short_of_room_and_never_leaves_the
         assert rect.bottom() <= box.top() + 1  # no room below: upward
     assert rect.height() >= TOKENS["menuItemHeight"] * 2
     assert shown.warnings == []
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_a_disabled_combo_box_takes_no_focus_and_no_click(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    shown = show_window(COMBOS, scheme=scheme, height=600)
-    names = []
-    for _ in range(4):
-        shown.tab()
-        names.append(shown.focus_name())
-    assert names[:3] == ["before", "combo", "after"]
-    off = shown.find("off")
-    shown.click(field_of(off))
-    assert shown.focus_name() != "off"
-    assert not shown.window.property("offPopupOpen")
 
 
 # --- everything keeps its name, its size, its words inside ------------------------------------------

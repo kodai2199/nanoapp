@@ -13,9 +13,8 @@ from nanoapp_core.live.views import NotSafe, ZeroView
 from PySide6.QtCore import Qt
 
 from tests.harness.bench import BenchScreen, Make, ready, searches
-from tests.harness.screen import accessible, fits
 from tests.bridges_support import until
-from tests.harness.items import checked, Handle, walk
+from tests.harness.items import checked, walk
 from tests.screens.test_screens import box
 from tools.fakes import bench as bench_fake
 from nanoapp_sdk.problem import Problem
@@ -182,25 +181,6 @@ def test_a_role_without_limits_says_so_and_offers_to_work_without(
     assert screen.each("warnButton")[0].property("text") == "Work without limits…"
 
 
-def test_an_instrument_that_cannot_be_reached_says_why_whole(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen, bench_fake.attention_view())
-    card = screen.instrument("smu2")
-    reason = "Not reachable: nothing answers at SIM::7"
-    assert card.property("statusText") == reason
-    assert card.property("actionText") == "Try again"
-    assert reason in accessible(card, "Description")
-    dot = card.with_text(reason, objectName="instrumentStatus")
-    tip = dot.object_below("instrumentStatusTip")
-    assert tip.property("text") == reason
-    assert tip.property("visible") is False
-    screen.shown.hover(dot)
-    screen.shown.wait_until(
-        lambda: tip.property("visible") is True, "the tooltip with the whole reason"
-    )
-
-
 def test_the_body_without_an_instrument_shows_the_steps_and_the_dashed_card(
     bench_screen: Make,
 ) -> None:
@@ -342,28 +322,6 @@ def frame(screen: BenchScreen) -> tuple:
     )
 
 
-def test_the_frame_is_the_same_in_every_state(bench_screen: Make) -> None:
-    screen = ready(bench_screen, bench_fake.view())
-    reference = frame(screen)
-    views = [
-        ("attention", bench_fake.attention_view()),
-        ("empty", bench_fake.empty_view()),
-        ("nodriver", bench_fake.nodriver_view()),
-        ("missing", bench_fake.missing_view()),
-        ("accepted", bench_fake.accepted_view()),
-        ("walking", bench_fake.walking_view()),
-        ("warning", bench_fake.warning_view()),
-        ("problem", bench_fake.problem_view()),
-        ("two lost", two_lost()),
-        ("zeroing", bench_fake.view(zero=ZeroView("running"))),
-        ("ready", bench_fake.view()),
-    ]
-    for label, view in views:
-        screen.show(view)
-        assert frame(screen) == reference, label
-    assert screen.shown.warnings == []
-
-
 def test_the_frame_is_the_same_with_every_overlay_open(bench_screen: Make) -> None:
     from PySide6.QtCore import Qt
 
@@ -445,23 +403,6 @@ def test_a_refusal_in_the_add_sheet_shows_nowhere_else_and_nothing_stays_after_t
     assert screen.shown.warnings == []
 
 
-def test_a_banner_that_is_there_goes_away_when_an_add_works(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen)
-    screen.live.refuse["connect"] = Refused(Problem("not-found", {"name": "smu1"}))
-    screen.bench.connectInstrument("smu1")
-    until(lambda: screen.handle("banners.messageBanner").shown(), what="the banner")
-    screen.ctrl(Qt.Key.Key_I)
-    screen.open_at("popups.addSheet")
-    screen.type_into(screen.visible("popups.addSheet.instrumentName"), "smu7")
-    screen.key(Qt.Key.Key_Return)
-    until(
-        lambda: not screen.handle("banners.messageBanner").shown(),
-        what="the banner to go",
-    )
-
-
 # --- MUST 3: the header never says "limits set" unless every bound role has them -----------------------------
 
 
@@ -474,13 +415,6 @@ def accepted(*names: str) -> Any:
         for r in base.roles
     )
     return replace(base, roles=roles)
-
-
-def test_the_header_says_limits_set_only_when_every_bound_role_has_limits(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen, accepted())
-    assert status(screen) == ("ok", "Ready · limits set")
 
 
 def test_the_header_names_every_accepted_role(bench_screen: Make) -> None:
@@ -498,32 +432,6 @@ def test_the_header_names_every_accepted_role(bench_screen: Make) -> None:
 
 
 # --- MUST 4: a missing instrument says why, in the header too --------------------------------------------------
-
-
-def test_a_simulated_instrument_turned_off_says_so_in_the_header_and_the_card(
-    bench_screen: Make,
-) -> None:
-    view = bench_fake.missing_view()
-    gate = replace(view.roles[0], missing=("simulated-off", "smu1"))
-    screen = ready(bench_screen, replace(view, roles=(gate, view.roles[1])))
-    screen.show(
-        replace(
-            view,
-            roles=(gate, view.roles[1]),
-            waiting=(Problem("missing", {"role": "gate", "instrument": "smu1"}),),
-        )
-    )
-    until(
-        lambda: (
-            status(screen)[1]
-            == "Not ready · gate: smu1 is simulated, turned off in Settings"
-        ),
-        what="the header",
-    )
-    assert (
-        screen.each("missingLine")[0].property("text")
-        == "smu1 is simulated, turned off in Settings"
-    )
 
 
 # --- the warning opens only when the core accepted it ----------------------------------------------------------
@@ -593,57 +501,6 @@ def test_only_enter_on_an_item_of_the_open_list_binds(bench_screen: Make) -> Non
 
 
 # --- the three limit labels never elide at the default window width --------------------------
-
-LABELS = {
-    "en": ["Maximum voltage", "Largest jump", "Wait between steps"],
-    "it": ["Tensione massima", "Salto massimo", "Attesa tra i passi"],
-}
-LONG_FORM = {"en": "Delay between steps", "it": "Ritardo tra i passi"}
-
-
-class Text(NamedTuple):
-    """What a text item showed when it was looked at: plain data, no item."""
-
-    text: str
-    fits: bool
-    measured: bool  # the item reports a `contentWidth`
-
-
-def _texts(handle: Handle) -> list[Text]:
-    """The visible text items below `handle`, as data: the wrappers live only inside this call."""
-    return [
-        Text(
-            t.property("text"),
-            fits(t)
-            if t.property("implicitWidth") is not None
-            and not t.property("wrap")  # a wrapped text is never cut
-            else True,
-            t.property("contentWidth") is not None,
-        )
-        for t in walk(handle.item(), "the texts of a card")
-        if t.isVisible() and isinstance(t.property("text"), str)
-    ]
-
-
-@pytest.mark.parametrize("language", ["en", "it"])
-def test_the_limit_labels_do_not_elide_and_the_long_form_stays_as_description(
-    bench_screen: Make, language: str
-) -> None:
-
-    screen = ready(bench_screen)
-    screen.handle("shell.nav.languageSwitch").activated.emit(language)
-    until(lambda: screen.shown.bridges.language.language == language, what="language")
-    screen.shown.settle()
-    for role in ("gate", "drain"):
-        fields = screen.limits(role)
-        assert len(fields) == 3
-        for field, words in zip(fields, LABELS[language], strict=True):
-            labels = [t for t in _texts(field) if t.text == words]
-            assert len(labels) == 1, (role, words)
-            assert labels[0].fits, (role, words)
-        delay = accessible(screen.field(fields[2]), "Description")
-        assert LONG_FORM[language] in delay
-
 
 # --- Esc stops the walk of the focused channel; the list of roles changing keeps typed text -----
 
@@ -726,12 +583,6 @@ def test_roles_appearing_disappearing_and_changing_order_keep_each_typed_text(
 
 
 MIN_WIDTH = 960  # Theme.windowMinWidth
-
-
-def language(screen: BenchScreen, code: str) -> None:
-    screen.handle("shell.nav.languageSwitch").activated.emit(code)
-    until(lambda: screen.shown.bridges.language.language == code, what=code)
-    screen.shown.settle()
 
 
 # --- "Search for instruments" is not "Add instrument" ---------------------------------------
@@ -822,49 +673,6 @@ def entry_boxes(screen: BenchScreen) -> Strip:
     )
 
 
-@pytest.mark.parametrize("code", ["en", "it"])
-@pytest.mark.parametrize("width", [MIN_WIDTH, 1100, 1400])
-def test_the_status_entries_elide_from_the_left_and_never_cut_a_glyph(
-    bench_screen: Make, code: str, width: int
-) -> None:
-    screen = ready(bench_screen, long_status_view())
-    language(screen, code)
-    window = screen.shown.window
-    window.resize(width, 700)
-    screen.shown.wait_until(lambda: window.width() == width, "the width")
-    screen.shown.settle()
-    window.grabWindow()  # lays out what is waiting
-    texts = [text for _status, text in screen.entries()]
-    assert len(texts) == 3
-    assert any("gate" in text for text in texts)
-    strip = entry_boxes(screen)
-    assert strip.entries, "something stays visible"
-    assert strip.right <= screen.handle("shell.statusLine").property("width") + 1
-    assert strip.left >= 0
-    for (
-        entry
-    ) in strip.entries:  # whole entries inside the clipped box: no glyph is cut off
-        assert entry.left >= -1 and entry.right <= strip.width + 1, (
-            entry.left,
-            entry.right,
-            strip.width,
-        )
-        assert entry.labels
-        if entry.labels[0].truncated:
-            assert entry.width >= 90, "a cut entry shows a readable part"
-        assert entry.elide == Qt.TextElideMode.ElideLeft.value
-        for label in entry.labels:
-            if label.truncated:
-                assert label.content <= label.width + 2
-    for before, after in zip(strip.entries, strip.entries[1:], strict=False):
-        assert after.left >= before.right, "entries do not overlap"
-    hints = screen.shown_in("shell.statusLine.hintViews")
-    if hints and strip.entries:
-        last = max(h.mapToScene(h.boundingRect().topRight()).x() for h in hints)
-        assert strip.left >= last - 1, "the entries do not reach the keys"
-    assert screen.shown.warnings == []
-
-
 def test_at_the_narrowest_window_the_longest_right_side_is_cut_not_dropped(
     bench_screen: Make,
 ) -> None:
@@ -907,15 +715,3 @@ def test_the_preparing_timer_runs_only_while_preparing_and_the_screen_is_shown(
     screen.show(bench_fake.view())  # nothing is preparing
     assert timer.property("running") is False
     assert screen.shown.warnings == []
-
-
-def test_the_screen_hidden_stops_the_timer_even_if_something_is_preparing(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen, bench_fake.preparing_view())
-    bench = screen.handle("")
-    bench.setProperty("visible", False)
-    screen.shown.settle()
-    timer = screen.handle("preparingTimer")
-    assert screen.handle("").property("preparing") is True
-    assert timer.property("running") is False

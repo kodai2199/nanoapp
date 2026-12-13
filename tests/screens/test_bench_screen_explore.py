@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 from nanoapp_core.errors import Refused
-from nanoapp_core.live.views import LimitView, NotSafe, Reason, ZeroView
+from nanoapp_core.live.views import LimitView, NotSafe, ZeroView
 from PySide6.QtCore import Qt
 
 from tools.fakes import bench as bench_fake
@@ -222,7 +222,9 @@ def test_the_add_sheet_says_in_place_that_the_address_is_taken(
 ) -> None:
     screen = ready(bench_screen, bench_fake.add_view())
     open_add(screen)
-    screen.live.refuse["add_instrument"] = Refused(Problem("address-in-use", {"instrument": "smu1"}))
+    screen.live.refuse["add_instrument"] = Refused(
+        Problem("address-in-use", {"instrument": "smu1"})
+    )
     screen.type_into(screen.visible("popups.addSheet.addressField"), "SIM::1")
     screen.key(Qt.Key.Key_Return)
     until(
@@ -250,7 +252,9 @@ def test_the_change_address_dialog_says_in_place_that_the_address_is_taken(
     open_menu(screen, "smu1")
     pick(screen, 2)
     dialog = screen.open_at("popups.dialogs.address")
-    screen.live.refuse["set_address"] = Refused(Problem("address-in-use", {"instrument": "smu2"}))
+    screen.live.refuse["set_address"] = Refused(
+        Problem("address-in-use", {"instrument": "smu2"})
+    )
     screen.type_into(dialog.part("field"), "SIM::2", replace=True)
     screen.key(Qt.Key.Key_Return)
     until(lambda: dialog.property("error") != "", what="the refusal")
@@ -333,7 +337,7 @@ def test_a_silent_instrument_is_not_responding_everywhere_with_its_reason_whole(
         instruments=(lost,),
         ready=False,
         next="connect",
-        waiting=(Reason("not-connected", "smu1"),),
+        waiting=(Problem("not-connected", {"instrument": "smu1"}),),
     )
     screen = ready(bench_screen, view)
     assert "not responding" in screen.handle("header.status").property("text")
@@ -501,7 +505,9 @@ def test_esc_in_a_limit_field_with_a_refused_edit_restores_the_saved_value(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen)
-    screen.live.refuse["set_limit"] = Refused(Problem("invalid", {"detail": "negative"}))
+    screen.live.refuse["set_limit"] = Refused(
+        Problem("invalid", {"detail": "negative"})
+    )
     field = screen.limits("gate")[0]
     screen.type_into(field, "-1")
     screen.key(Qt.Key.Key_Return)
@@ -532,7 +538,7 @@ def too_large_view() -> Any:
             bench_fake.role("drain", "smu1:b"),
         ),
         ready=False,
-        waiting=(Reason("limits-incomplete", "gate"),),
+        waiting=(Problem("limits-incomplete", {"role": "gate"}),),
     )  # fmt: skip
 
 

@@ -11,16 +11,17 @@ import pytest
 from nanoapp_core.errors import Refused
 from nanoapp_core.live.views import LimitView, NotSafe, WalkView, ZeroView
 
+from nanoapp.bridges.base import said
 from nanoapp.bridges.bench.convert import convert
 from tests.bridges_support import FakeFactory, Set, enter_project, settle, until
 from tools.fakes.bench import FakeLive, blank_view
-from tests.bridges.test_bridges_bench_actions import SLOTS
+from tests.bridges.test_bridges_bench_actions import SLOTS, seen_problems
 from tests.bridges.test_bridges_bench_view import instrument, role
 from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support",)
 
-LOST = NotSafe("gate", "smu1 channel a", "lost", 2.0, "V")
+LOST = NotSafe("gate", "smu1 channel a", Problem("lost"), 2.0, "V")
 
 
 def seen(signal: Any) -> list[tuple[Any, ...]]:
@@ -204,23 +205,31 @@ def test_a_limit_from_the_file_carries_its_error_apart_from_an_edit() -> None:
     bad = role(limits=(TOO_LARGE, LimitView("max_step", "V", 0.5)), walk=None)
     (one,) = convert(blank_view(roles=(bad,)), {}, {})["roles"]
     held, fine = one["limits"]
-    assert (held["text"], held["error"], held["fromFile"]) == ("90", "invalid", True)
-    assert (fine["error"], fine["fromFile"]) == ("", False)
-    typed = {("gate", "step_delay"): ("abc", "invalid")}
+    assert (held["text"], held["error"]["code"], held["fromFile"]) == (
+        "90",
+        "invalid",
+        True,
+    )
+    assert (fine["error"], fine["fromFile"]) == ({}, False)
+    typed = {("gate", "step_delay"): ("abc", Problem("invalid", {"reason": "other"}))}
     (one,) = convert(blank_view(roles=(bad,)), typed, {})["roles"]
     held = one["limits"][0]
-    assert (held["text"], held["error"], held["fromFile"]) == ("abc", "invalid", False)
+    assert (held["text"], held["error"]["code"], held["fromFile"]) == (
+        "abc",
+        "invalid",
+        False,
+    )
     assert held["good"] == "90"
 
 
-def test_the_detail_of_a_file_limit_is_the_reason_and_the_bound(
+def test_the_problem_of_a_file_limit_has_the_reason_and_the_bound(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
     started(bench_set, fake_live, roles=(role(limits=(TOO_LARGE,), walk=None),))
     bench = bench_set.bench
-    assert bench.errorDetail("gate", "step_delay") == "too-large 60"
-    assert bench.errorDetail("gate", "max_step") == ""
-    assert bench.errorDetail("drain", "step_delay") == ""
+    limits = gate_role(bench_set)["limits"]
+    assert limits[0]["error"]["facts"] == {"reason": "too-large", "max": 60.0}
+    assert limits[0]["error"]["words"]["en"] == "At most 60 s."
 
 
 def test_a_refused_edit_of_it_shows_in_place_and_discarding_shows_the_file_again(
@@ -228,12 +237,18 @@ def test_a_refused_edit_of_it_shows_in_place_and_discarding_shows_the_file_again
 ) -> None:
     live = started(bench_set, fake_live, roles=(role(limits=(TOO_LARGE,), walk=None),))
     bench = bench_set.bench
-    live.refuse["set_limit"] = BenchRefused("invalid", ("too-large", 60.0))
-    refused = seen(bench.refused)
+    live.refuse["set_limit"] = Refused(
+        Problem("invalid", {"reason": "too-large", "max": 60.0})
+    )
+    refused = seen_problems(bench.refusedProblem)
     bench.setLimit("gate", "step_delay", "120")
     held = gate_role(bench_set)["limits"][0]
-    assert (held["text"], held["error"], held["fromFile"]) == ("120", "invalid", False)
-    assert bench.errorDetail("gate", "step_delay") == "too-large 60"
+    assert (held["text"], held["error"]["code"], held["fromFile"]) == (
+        "120",
+        "invalid",
+        False,
+    )
+    assert held["error"]["facts"] == {"reason": "too-large", "max": 60.0}
     assert refused == []  # a field shows it in place
     bench.discardLimit("gate", "step_delay")
     held = gate_role(bench_set)["limits"][0]
@@ -248,17 +263,19 @@ def test_discarding_a_limit_forgets_its_edit_and_asks_the_core_nothing(
 ) -> None:
     live = started(bench_set, fake_live)
     bench = bench_set.bench
-    told, finished = seen(bench.refused), seen(bench.done)
-    live.refuse["set_limit"] = Refused(Problem("invalid", {"detail": "negative"}))
+    told, finished = seen_problems(bench.refusedProblem), seen(bench.done)
+    live.refuse["set_limit"] = Refused(Problem("invalid", {"reason": "negative"}))
     bench.setLimit("gate", "max_voltage", "-1")
     bench.setLimit("gate", "max_step", "abc")
     calls, changes = list(live.calls), seen(bench.rolesChanged)
     bench.discardLimit("gate", "max_voltage")
     voltage, step = gate_role(bench_set)["limits"]
-    assert (voltage["text"], voltage["error"]) == ("25", "")  # the saved value again
-    assert (step["text"], step["error"]) == ("abc", "invalid")  # another limit stays
-    assert bench.errorDetail("gate", "max_voltage") == ""
-    assert bench.errorDetail("gate", "max_step") == "negative"
+    assert (voltage["text"], voltage["error"]) == ("25", {})  # the saved value again
+    assert (step["text"], step["error"]["code"]) == (
+        "abc",
+        "invalid",
+    )  # another limit stays
+    assert step["error"]["facts"] == {"reason": "negative"}
     assert live.calls == calls and changes  # nothing asked; the field is told
     assert finished == [] and told == []
     bench.discardLimit("gate", "max_voltage")  # nothing to forget: harmless
@@ -284,7 +301,7 @@ def test_done_says_which_action_the_core_accepted_and_never_with_refused(
 ) -> None:
     live = started(bench_set, fake_live)
     bench = bench_set.bench
-    finished, told = seen(bench.done), seen(bench.refused)
+    finished, told = seen(bench.done), seen_problems(bench.refusedProblem)
     getattr(bench, slot)(*args)
     assert finished == [(slot,)] and told == []
     finished.clear()
@@ -294,7 +311,7 @@ def test_done_says_which_action_the_core_accepted_and_never_with_refused(
     if slot in ("setLimit", "setValue"):
         assert told == []  # shown in the field
     else:
-        assert told == [(slot, "busy", "gate")]
+        assert told == [(slot, "busy", {"name": "gate"})]
 
 
 def test_done_is_not_said_for_a_slot_that_asks_the_core_nothing(
@@ -441,7 +458,7 @@ def test_a_zero_that_fails_while_the_person_cancels_stays_on_the_bench(
     settle()
     settle()
     assert stuck == [] and not bench.stuck and not bench.closing and bench.active
-    assert [e["reason"] for e in bench.notSafe] == ["lost"]  # the core's own word
+    assert [e["problem"]["code"] for e in bench.notSafe] == ["lost-at"]
     assert live.called("close") == []
 
 
@@ -519,10 +536,20 @@ def test_a_lost_channel_is_back_when_its_instrument_is_connected_again(
     assert one == {
         "role": "gate",
         "channel": "smu1 channel a",
-        "reason": "lost",
+        "problem": said(
+            Problem(
+                "lost-at",
+                {
+                    "instrument": "smu1 channel a",
+                    "role": "gate",
+                    "value": "2.000",
+                    "unit": "V",
+                },
+            ),
+            role={"en": "gate", "it": "gate"},
+        ),
         "value": "2.000",
         "unit": "V",
-        "detail": "",
         "back": back,
     }
 
@@ -534,10 +561,10 @@ def test_back_is_false_for_a_role_the_view_does_not_know() -> None:
 
 @pytest.mark.parametrize("reason", ["close-still-running", "close-failed"])
 def test_a_close_reason_keeps_an_empty_role_and_says_the_reason(reason: str) -> None:
-    view = blank_view(zero=ZeroView("failed", (NotSafe("", "", reason),)))
+    view = blank_view(zero=ZeroView("failed", (NotSafe("", "", Problem(reason)),)))
     (one,) = convert(view, {}, {})["notSafe"]
-    assert (one["role"], one["channel"], one["reason"]) == ("", "", reason)
-    assert (one["detail"], one["back"]) == ("", False)
+    assert (one["role"], one["channel"], one["problem"]["code"]) == ("", "", reason)
+    assert one["back"] is False
 
 
 def test_a_stuck_bench_tells_when_the_instrument_comes_back(
@@ -568,13 +595,13 @@ def test_a_stuck_bench_tells_when_the_instrument_comes_back(
 def test_a_close_that_says_a_reason_is_told_once_with_it(
     bench_set: Set, fake_live: FakeFactory, reason: str
 ) -> None:
-    live = started(bench_set, fake_live, not_safe=(NotSafe("", "", reason),))
+    live = started(bench_set, fake_live, not_safe=(NotSafe("", "", Problem(reason)),))
     bench = bench_set.bench
-    told = seen(bench.refused)
+    told = seen_problems(bench.refusedProblem)
     bench.leave()
     until(lambda: told, what="the message")
     settle()
-    assert told == [("leave", "close-failed", reason)]
+    assert told == [("leave", reason, {})]
     assert bench_set.shell.project == "" and live.called("close") == [()]
 
 
@@ -582,13 +609,13 @@ def test_a_close_that_says_a_reason_is_told_once_with_it(
 def test_a_zero_that_leaves_a_close_reason_is_stuck_with_it(
     bench_set: Set, fake_live: FakeFactory, reason: str
 ) -> None:
-    started(bench_set, fake_live, zero_not_safe=(NotSafe("", "", reason),))
+    started(bench_set, fake_live, zero_not_safe=(NotSafe("", "", Problem(reason)),))
     bench = bench_set.bench
     stuck = seen(bench.leaveStuck)
     bench.leave()
     until(lambda: stuck, what="stuck")
     (one,) = bench.notSafe
-    assert (one["role"], one["reason"], one["back"]) == ("", reason, False)
+    assert (one["role"], one["problem"]["code"], one["back"]) == ("", reason, False)
 
 
 # One address, one instrument.
@@ -606,10 +633,10 @@ def test_an_address_in_use_is_refused_with_the_other_instruments_name(
 ) -> None:
     live = started(bench_set, fake_live)
     bench = bench_set.bench
-    told, finished = seen(bench.refused), seen(bench.done)
+    told, finished = seen_problems(bench.refusedProblem), seen(bench.done)
     live.refuse[method] = Refused(Problem("address-in-use", {"instrument": "smu1"}))
     getattr(bench, slot)(*args)
-    assert told == [(slot, "address-in-use", "smu1")] and finished == []
+    assert told == [(slot, "address-in-use", {"instrument": "smu1"})] and finished == []
     assert live.called(method) == [args]
 
 

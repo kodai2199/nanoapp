@@ -22,9 +22,7 @@ from nanoapp_core.live.views import (
     LimitView,
     ListView,
     NotSafe,
-    Problem,
     ReadingView,
-    Reason,
     RoleView,
     SearchView,
     SettingView,
@@ -64,7 +62,7 @@ def blank_view(**changes: Any) -> BenchView:
         roles=(),
         ready=False,
         next="add-instrument",
-        waiting=(Reason("no-instrument"),),
+        waiting=(Problem("no-instrument"),),
         search=SearchView(False),
         drivers=(),
         zero=ZeroView("idle"),
@@ -214,7 +212,7 @@ class StillLive(FakeLive):
                 zero=ZeroView("running", remaining_seconds=self.zero_seconds),
                 ready=False,
                 next="",
-                waiting=(Reason("zeroing"),),
+                waiting=(Problem("zeroing"),),
             )
         # What a zero could not bring to zero comes first, then what was lost (as the core does).
         notes = list(zeroed)
@@ -225,7 +223,7 @@ class StillLive(FakeLive):
         if not notes:
             return replace(self.current, zero=ZeroView("idle"))
         kept = tuple(r for r in self.current.waiting if r.code != "not-safe")
-        added = tuple(Reason("not-safe", e.role) for e in notes)
+        added = tuple(Problem("not-safe", {"role": e.role}) for e in notes)
         return replace(
             self.current,
             zero=ZeroView("failed", tuple(notes)),
@@ -352,7 +350,7 @@ def attention_view() -> BenchView:
         name="smu2",
         address="SIM::7",
         state="not reachable",
-        reason="nothing answers at SIM::7",
+        reason=Problem("error", {"detail": "nothing answers at SIM::7"}),
         channels=(),
         in_use=True,
     )
@@ -380,7 +378,10 @@ def attention_view() -> BenchView:
         ),
         ready=False,
         next="connect",
-        waiting=(Reason("not-connected", "smu2"), Reason("no-limits", "gate")),
+        waiting=(
+            Problem("not-connected", {"instrument": "smu2"}),
+            Problem("no-limits", {"role": "gate"}),
+        ),
     )
 
 
@@ -390,7 +391,7 @@ def empty_view() -> BenchView:
         roles=(),
         ready=False,
         next="add-instrument",
-        waiting=(Reason("no-instrument"), Reason("no-channel")),
+        waiting=(Problem("no-instrument"), Problem("no-channel")),
     )
 
 
@@ -413,7 +414,7 @@ def add_view() -> BenchView:
         roles=(),
         ready=False,
         next="choose-channels",
-        waiting=(Reason("no-channel"),),
+        waiting=(Problem("no-channel"),),
         search=SearchView(False, found, searched),
         drivers=(
             driver(),
@@ -451,7 +452,7 @@ def warning_view(seconds: float = 7.0) -> BenchView:
             ),
             role("drain", "smu1:b"),
         ),
-        waiting=(Reason("no-limits", "gate"),),
+        waiting=(Problem("no-limits", {"role": "gate"}),),
         next="",
     )
 
@@ -480,23 +481,23 @@ def missing_view() -> BenchView:
         ready=False,
         next="add-instrument",
         waiting=(
-            Reason("no-instrument"),
-            Reason("no-channel"),
-            Reason("missing", "gate", "smu9"),
+            Problem("no-instrument"),
+            Problem("no-channel"),
+            Problem("missing", {"role": "gate", "instrument": "smu9"}),
         ),
     )  # fmt: skip
 
 
 def stuck_notes() -> tuple[NotSafe, ...]:
     return (
-        NotSafe("gate", "smu1:a", "lost", 2.0, "V"),
-        NotSafe("drain", "smu1:b", "failed"),
+        NotSafe("gate", "smu1:a", Problem("lost"), 2.0, "V"),
+        NotSafe("drain", "smu1:b", Problem("error", {"detail": "failed"})),
     )
 
 
 def problem_view() -> BenchView:
     return view(
-        problems=(Problem(("/data/Anna/bench.toml.damaged",)),)
+        problems=(Problem("damaged-bench", {"moved": "/data/Anna/bench.toml.damaged"}),)
     )
 
 
@@ -526,7 +527,7 @@ def incomplete_view() -> BenchView:
             role("drain", "smu1:b"),
         ),
         ready=False,
-        waiting=(Reason("limits-incomplete", "gate"),),
+        waiting=(Problem("limits-incomplete", {"role": "gate"}),),
     )  # fmt: skip
 
 
@@ -543,7 +544,7 @@ def preparing_view() -> BenchView:
         ),
         ready=False,
         next="",
-        waiting=(Reason("connecting", "smu1"),),
+        waiting=(Problem("connecting", {"instrument": "smu1"}),),
     )  # fmt: skip
 
 
@@ -559,7 +560,7 @@ def needs_view() -> BenchView:
         address="GPIB0::7::INSTR",
         simulated=False,
         state="not reachable",
-        reason="NI-VISA is not installed",
+        reason=Problem("error", {"detail": "NI-VISA is not installed"}),
         channels=(),
         needs=NEEDS,
     )
@@ -577,7 +578,7 @@ def needs_view() -> BenchView:
         ),
         ready=False,
         next="connect",
-        waiting=(Reason("not-connected", "smu2"),),
+        waiting=(Problem("not-connected", {"instrument": "smu2"}),),
         drivers=(raw, driver()),
     )  # fmt: skip
 
@@ -595,9 +596,9 @@ def sim_off_view() -> BenchView:
         ready=False,
         next="add-instrument",
         waiting=(
-            Reason("no-instrument"),
-            Reason("no-channel"),
-            Reason("missing", "gate", "smu1"),
+            Problem("no-instrument"),
+            Problem("no-channel"),
+            Problem("missing", {"role": "gate", "instrument": "smu1"}),
         ),
     )  # fmt: skip
 
@@ -619,8 +620,8 @@ def not_safe_view() -> BenchView:
         ),
         ready=False,
         next="connect",
-        waiting=(Reason("not-connected", "smu1"), Reason("not-safe", "gate")),
-        zero=ZeroView("failed", (NotSafe("gate", "smu1:a", "lost", 2.0, "V"),)),
+        waiting=(Problem("not-connected", {"instrument": "smu1"}), Problem("not-safe", {"role": "gate"})),
+        zero=ZeroView("failed", (NotSafe("gate", "smu1:a", Problem("lost"), 2.0, "V"),)),
     )  # fmt: skip
 
 
@@ -632,8 +633,10 @@ def back_view() -> BenchView:
             role("drain", "smu1:b"),
         ),
         ready=False,
-        waiting=(Reason("not-safe", "gate"),),
-        zero=ZeroView("failed", (NotSafe("gate", "smu1:a", "lost", 2.0, "V"),)),
+        waiting=(Problem("not-safe", {"role": "gate"}),),
+        zero=ZeroView(
+            "failed", (NotSafe("gate", "smu1:a", Problem("lost"), 2.0, "V"),)
+        ),
     )
 
 
@@ -859,7 +862,7 @@ def lists_empty_view() -> BenchView:
     return replace(
         lists_view(),
         ready=False,
-        waiting=(Reason("short", "sources"),),
+        waiting=(Problem("short", {"role": "sources"}),),
         roles=(lockin_ref(), empty),
         lists=(
             ListView(

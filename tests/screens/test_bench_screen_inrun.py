@@ -7,8 +7,8 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any
 
-from nanoapp_core.live.views import Reason
 
+from nanoapp_sdk.problem import Problem
 from tools.fakes import bench as bench_fake
 from tests.harness.bench import BenchScreen, Make, ready
 from tests.bridges_support import until
@@ -29,7 +29,7 @@ CONTROLS = (
 
 def running(view: Any) -> Any:
     """The same bench while a run has its instruments, as the core says it."""
-    return replace(view, lent=True, ready=False, waiting=(Reason("in-run"),))
+    return replace(view, lent=True, ready=False, waiting=(Problem("in-run"),))
 
 
 def controls(screen: BenchScreen, name: str) -> list[Any]:

@@ -20,6 +20,7 @@ from nanoapp_core.live.views import (
     SettingView,
 )
 from nanoapp_core.search import DriverInfo
+from nanoapp_sdk.problem import Problem
 from PySide6.QtCore import QTimer
 
 from nanoapp.bridges.bench.convert import convert
@@ -293,7 +294,9 @@ def test_reload_does_nothing_while_stuck(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
     live = shown(bench_set, fake_live)
-    live.zero_not_safe = (NotSafe("gate", "smu1:a", "failed"),)
+    live.zero_not_safe = (
+        NotSafe("gate", "smu1:a", Problem("driver-said", {"detail": "failed"})),
+    )
     bench = bench_set.bench
     stuck: list[int] = []
     bench.leaveStuck.connect(lambda: stuck.append(1))

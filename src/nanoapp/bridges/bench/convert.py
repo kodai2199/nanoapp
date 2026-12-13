@@ -7,12 +7,14 @@ import time
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from nanoapp_core.live.limits import _MAX_STEP_DELAY as STEP_DELAY_MAX
 from nanoapp_core.live.views import BenchView, KeptChannel, RoleView
+from nanoapp_core.problems import Problem
 
 from nanoapp.bridges._text import in_language
-from nanoapp.bridges.base import coded
+from nanoapp.bridges.base import said
 from nanoapp.bridges.bench.readiness import (
-    _problem,
+    _role_names,
     _can_zero,
     _needed,
     _not_safe,
@@ -56,6 +58,53 @@ def _empty() -> dict[str, Any]:
     }
 
 
+def _field_error(problem: Problem | None) -> dict[str, Any]:
+    """The problem a limit or value field shows under it; none: an empty map."""
+    return said(problem) if problem is not None else {}
+
+
+def _file_error(limit: Any) -> Problem | None:
+    """Why the core refuses a limit the FILE holds (`fromFile`), as it would a typed one."""
+    if not limit.error:
+        return None
+    return Problem("invalid", {"reason": limit.error, "max": STEP_DELAY_MAX})
+
+
+def _missing(role: RoleView) -> dict[str, Any]:
+    """Why a bound channel is not usable, said; none: an empty map."""
+    if not role.missing:
+        return {}
+    code, instrument = role.missing
+    return said(Problem(code, {"instrument": instrument}))
+
+
+_CANNOT_SET = {
+    "no-setting": "cannot-set-no-setting",
+    "not-bound": "cannot-set-not-bound",
+    "busy": "cannot-set-busy",
+    "not-connected": "cannot-set-not-connected",
+    "no-limits": "cannot-set-no-limits",
+}
+
+
+def _cannot_set(role: RoleView, view: BenchView) -> dict[str, Any]:
+    """Why a channel cannot be set now, said as a few words; none: an empty map."""
+    why = role.cannot_set_why
+    if not why:
+        return {}
+    if why == "not-bound" and role.missing:
+        return _missing(role)
+    if why not in _CANNOT_SET:
+        return said(Problem("error", {"detail": why}))
+    facts = {"role": role.name, "instrument": (role.channel or "").split(":")[0]}
+    return said(Problem(_CANNOT_SET[why], facts), role=_role_names(view)(role.name))
+
+
+def _said_or_none(problem: Problem | None) -> dict[str, Any]:
+    """A problem said; none: an empty map."""
+    return said(problem) if problem is not None else {}
+
+
 def _output(role: RoleView, unit: str) -> dict[str, str]:
     """What the bench last set by hand on the channel, shown like a reading; the unit is
     the declaration's (none shown for a kind that declares none)."""
@@ -84,8 +133,8 @@ def _kept(found: tuple[float | None, str] | None) -> dict[str, str] | None:
 
 def _role(
     role: RoleView,
-    typed_limits: Mapping[tuple[str, str], tuple[str, str]],
-    typed_set: tuple[str, str] | None,
+    typed_limits: Mapping[tuple[str, str], tuple[str, Problem]],
+    typed_set: tuple[str, Problem] | None,
     simulated: frozenset[str] = frozenset(),
     language: str = "en",
     lent: bool = False,
@@ -132,7 +181,7 @@ def _role(
                 "unit": limit.unit,
                 "label": _field_label(role, limit.name, language),
                 "text": typed[0] if typed else short_number(limit.value),
-                "error": typed[1] if typed else ("invalid" if limit.error else ""),
+                "error": _field_error(typed[1] if typed else _file_error(limit)),
                 # what the core holds, which Esc brings back; a value the FILE holds that
                 # the core refuses (`error` "invalid", `errorDetail` says why) is shown with
                 # its error, and is not what was typed
@@ -160,8 +209,7 @@ def _role(
             }
             for c in role.choices
         ],
-        "missingCode": role.missing[0] if role.missing else "",
-        "missingInstrument": role.missing[1] if role.missing else "",
+        "missing": _missing(role),
         "limits": limits,
         "limitsState": role.limits_state,
         "accepted": role.accepted,
@@ -174,7 +222,7 @@ def _role(
         "canSet": role.can_set,
         "cannotSetWhy": role.cannot_set_why or "",
         "setText": typed_set[0] if typed_set else "",
-        "setError": typed_set[1] if typed_set else "",
+        "setError": _field_error(typed_set[1] if typed_set else None),
         "walking": role.walk is not None,
         "walkRemaining": _seconds_left(
             role.walk.remaining_seconds if role.walk else None
@@ -194,8 +242,8 @@ def _role(
 
 def convert(
     view: BenchView,
-    typed_limits: Mapping[tuple[str, str], tuple[str, str]],
-    typed_sets: Mapping[str, tuple[str, str]],
+    typed_limits: Mapping[tuple[str, str], tuple[str, Problem]],
+    typed_sets: Mapping[str, tuple[str, Problem]],
     language: str = "en",
     kept: Sequence[KeptChannel] = (),
 ) -> dict[str, Any]:
@@ -211,12 +259,12 @@ def convert(
             "simulated": i.simulated,
             "status": _LOOK.get(i.state, "idle"),
             "state": i.state,
-            **coded(i.reason, "reason"),
+            "reason": _said_or_none(i.reason),
             "identity": i.identity or "",
             "channels": list(i.channels),
             "channelKinds": _channel_kinds(i, language),
             "inUse": i.in_use,
-            **coded(i.problem),
+            "problem": _said_or_none(i.problem),
             "needs": _needs(i.needs),
         }
         for i in view.instruments
@@ -227,14 +275,17 @@ def convert(
         "ready": view.ready,
         "todo": _todo(view),
         "steps": _steps(view),
-        "waiting": [_waiting(w) for w in view.waiting],
-        "problems": [_problem(p.code, p.detail) for p in view.problems],
+        "waiting": [_waiting(w, view) for w in view.waiting],
+        "problems": [said(p) for p in view.problems],
         "instruments": instruments,
         "roles": [
             _role(
                 r, typed_limits, typed_sets.get(r.name), simulated, language, view.lent
             )
-            | {"onlyFor": list(r.needed_by) if r in optional else []}
+            | {
+                "onlyFor": list(r.needed_by) if r in optional else [],
+                "cannotSet": _cannot_set(r, view),
+            }
             for r in view.roles
         ],
         "statusItems": [
@@ -269,7 +320,7 @@ def convert(
             {
                 "driverName": in_language(s.driver_name, language),
                 "outcome": s.outcome,
-                **coded(s.detail, "detail"),
+                "problem": _said_or_none(s.detail),
             }
             for s in sorted(
                 view.search.searched,
@@ -285,7 +336,7 @@ def convert(
                 "name": in_language(d.name, language),
                 "simulated": d.simulated,
                 "canSearch": d.can_search,
-                **coded(d.problem),
+                "problem": _said_or_none(d.problem),
                 "needs": _needs(d.needs),
             }
             for d in view.drivers

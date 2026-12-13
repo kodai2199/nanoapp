@@ -88,7 +88,7 @@ def test_the_simulated_meter_from_nothing_to_a_walk_and_a_clean_leave(
         "unit": "V",
         "label": "",
         "text": "10",
-        "error": "",
+        "error": {},
         "good": "10",
         "fromFile": False,
     }
@@ -100,9 +100,9 @@ def test_the_simulated_meter_from_nothing_to_a_walk_and_a_clean_leave(
     until(lambda: reading(bridge, "gate")["value"] == "2.000", what="the walk to 2 V")
     until(lambda: not role(bridge, "gate")["walking"], what="the walk end")
     bridge.setValue("gate", "30")  # beyond the limit
-    assert role(bridge, "gate")["setError"] == "beyond-limit"
+    assert role(bridge, "gate")["setError"]["code"] == "beyond-limit"
     bridge.setValue("gate", "abc")
-    assert role(bridge, "gate")["setError"] == "invalid"
+    assert role(bridge, "gate")["setError"]["code"] == "invalid"
     pids = live_pids(bench_set)
     assert pids  # a worker is running for the simulated meter
     bridge.leave()
@@ -184,7 +184,7 @@ def test_a_first_zero_that_fails_keeps_the_bench_and_the_second_one_leaves(
     until(lambda: stuck, what="stuck")
     assert bench_set.shell.project == "g" and bridge.active and bridge.stuck
     assert [e["role"] for e in bridge.notSafe] == ["gate"]
-    assert "told to fail" in bridge.notSafe[0]["reason"]
+    assert "told to fail" in bridge.notSafe[0]["problem"]["words"]["en"]
     assert filemeter.last(folder)["a"] == 2.0
     assert not gone(pids, timeout=0.5)  # still connected: the workers are there
     assert bridge.instruments[0]["state"] == "connected"
@@ -209,7 +209,9 @@ def test_a_zero_that_keeps_failing_then_leave_anyway_lets_the_instrument_go(
     told: list[tuple] = []
     bridge.leaveStuck.connect(lambda: stuck.append(1))
     bridge.left.connect(lambda: left.append(1))
-    bridge.refused.connect(lambda *args: told.append(args))
+    bridge.refusedProblem.connect(
+        lambda action, problem: told.append((action, problem))
+    )
     filemeter.set_flags(folder, fail=["set_voltage"])
     bridge.leave()
     until(lambda: stuck, what="stuck")
@@ -217,8 +219,8 @@ def test_a_zero_that_keeps_failing_then_leave_anyway_lets_the_instrument_go(
     until(lambda: left, what="left")
     assert bench_set.shell.project == "" and gone(pids)
     until(lambda: told, what="the message about the close")
-    assert told[0][:2] == ("leave", "close-failed")
-    assert "gate" in told[0][2]
+    assert told[0][0] == "leave"
+    assert "gate" in told[0][1]["words"]["en"]
 
 
 class _Engine:

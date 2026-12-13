@@ -9,11 +9,13 @@ from typing import Any
 
 import pytest
 from nanoapp_core.live.views import NotSafe
+from nanoapp_sdk.problem import Problem
 from nanoapp_core.settings import instruments_path
 
 from nanoapp.bridges.bench import instruments as bench_bridge
 from nanoapp.bridges.context import AppContext
 from tests.bridges.test_bridges_bench_driver_states import instrument, role, show, shown
+from tests.bridges.test_bridges_bench_actions import seen_problems
 from tests.bridges_support import FakeFactory, Set, enter_project, settle, until
 from tools.fakes.bench import blank_view
 
@@ -133,24 +135,31 @@ def test_a_bench_that_could_not_be_made_safe_keeps_the_project(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
     fake_live.setup = lambda live: setattr(
-        live, "zero_not_safe", (NotSafe("gate", "smu1:a", "did not answer"),)
+        live,
+        "zero_not_safe",
+        (
+            NotSafe(
+                "gate", "smu1:a", Problem("driver-said", {"detail": "did not answer"})
+            ),
+        ),
     )
     live = opened(bench_set, fake_live)
     bench, shell = bench_set.bench, bench_set.shell
     stuck, left = seen(bench.leaveStuck), seen(bench.left)
     bench.leave()
     until(lambda: stuck, what="leaveStuck")
-    assert bench.notSafe == [
-        {
-            "role": "gate",
-            "channel": "smu1:a",
-            "reason": "did not answer",
-            "value": "",
-            "unit": "",
-            "detail": "",
-            "back": False,
-        }
-    ]
+    (entry,) = bench.notSafe
+    assert (entry["role"], entry["channel"], entry["value"], entry["back"]) == (
+        "gate",
+        "smu1:a",
+        "",
+        False,
+    )
+    assert entry["problem"]["code"] == "not-brought-to-zero"
+    assert (
+        entry["problem"]["words"]["en"]
+        == "gate could not be brought to zero: did not answer"
+    )
     assert shell.project == "g" and not left and not bench.closing
     assert bench.active and bench.stuck and live.called("close") == []
     settle()
@@ -213,12 +222,14 @@ def test_a_bench_that_fails_to_open_says_so_and_is_not_retried(
 ) -> None:
     fake_live.setup = lambda live: setattr(live, "open_error", RuntimeError("boom"))
     bench = bench_set.bench
-    refused = seen(bench.refused)
+    refused = seen_problems(bench.refusedProblem)
     enter_project(bench_set)
     until(lambda: refused, what="refused")
-    assert refused == [("open", "internal", "boom")]
+    assert refused == [("open", "internal", {"detail": "boom"})]
     assert not bench.active and not bench.opening
-    assert bench.problems == [{"code": "open-failed", "detail": ["boom"]}]
+    assert [(p["code"], p["facts"]) for p in bench.problems] == [
+        ("open-failed", {"detail": "boom"})
+    ]
     settle()
     assert len(fake_live.made) == 1
     assert fake_live.made[0].called("close") == [()]  # it was closed, not abandoned

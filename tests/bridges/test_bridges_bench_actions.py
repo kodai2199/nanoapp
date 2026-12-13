@@ -6,7 +6,8 @@ from typing import Any
 
 import pytest
 from nanoapp_core.errors import Refused
-from nanoapp_core.live.views import LimitView, Reason
+from nanoapp_core.live.views import LimitView
+from nanoapp_core.problems import words
 from nanoapp_core.search import DriverInfo
 
 from nanoapp.bridges.bench import feed as bench_module
@@ -38,23 +39,39 @@ SLOTS = [
     ("zero", (), "zero", ()),
 ]  # fmt: skip
 
-# every refusal code of the core, with a detail of each kind it gives
-CODES = [
-    ("empty-name", None), ("bad-name", "a b"), ("exists", "smu1"), ("not-found", "smu1"),
-    ("unknown-driver", "x"), ("empty-address", None), ("busy", "zeroing"), ("busy", "gate"),
-    ("unknown-channel", "smu9:a"), ("wrong-kind", "dmm"), ("taken", "drain"),
-    ("invalid", "not-a-number"), ("invalid", "negative"), ("invalid", "zero-step"),
-    ("invalid", "not-finite"), ("limits-set", "gate"), ("not-warned", "gate"),
-    ("too-early", 3.5), ("not-bound", "gate"), ("not-connected", "smu1"),
-    ("no-limits", "gate"), ("no-setting", "gate"), ("beyond-limit", 25.0),
-    ("not-saved", "disk full"), ("closed", None), ("below-output", 2.0),
-    ("output-not-zero", ("gate", 2.0)), ("busy", "gate"),
+# every refusal of the core the bench bridge tells, with the facts it gives
+PROBLEMS = [
+    Problem("empty-name"), Problem("bad-name", {"name": "a b"}),
+    Problem("exists", {"name": "smu1", "what": "instrument"}), Problem("not-found", {"name": "smu1"}),
+    Problem("unknown-driver", {"driver": "x"}), Problem("empty-address"), Problem("zeroing"),
+    Problem("busy", {"name": "gate"}), Problem("in-run", {"name": "smu1"}), Problem("in-run"),
+    Problem("no-such-channel", {"channel": "smu9:a"}), Problem("not-this-kind", {"instrument": "dmm"}),
+    Problem("taken", {"role": "drain"}), Problem("invalid", {"reason": "not-a-number"}),
+    Problem("invalid", {"reason": "negative"}), Problem("invalid", {"reason": "zero-step"}),
+    Problem("invalid", {"reason": "not-finite"}), Problem("limits-set", {"role": "gate"}),
+    Problem("not-warned", {"role": "gate"}), Problem("too-early", {"seconds": 3.5}),
+    Problem("not-bound", {"role": "gate"}), Problem("not-connected", {"instrument": "smu1"}),
+    Problem("no-limits", {"role": "gate"}), Problem("no-setting", {"role": "gate"}),
+    Problem("beyond-limit", {"value": 25.0}), Problem("not-saved", {"detail": "disk full"}),
+    Problem("closed"), Problem("below-output", {"value": 2.0}),
+    Problem("output-not-zero", {"role": "gate", "value": 2.0}),
 ]  # fmt: skip
 
 
 def seen(signal: Any) -> list[tuple[Any, ...]]:
     found: list[tuple[Any, ...]] = []
     signal.connect(lambda *args: found.append(args))
+    return found
+
+
+def seen_problems(signal: Any) -> list[tuple[str, str, dict]]:
+    """What a refusal signal tells: (action, code, facts) of each problem."""
+    found: list[tuple[str, str, dict]] = []
+    signal.connect(
+        lambda action, problem: found.append(
+            (action, problem["code"], problem["facts"])
+        )
+    )
     return found
 
 
@@ -83,7 +100,7 @@ def test_a_slot_calls_the_core_with_its_arguments(
     expected: tuple,
 ) -> None:
     live = with_view(bench_set, fake_live)
-    refused = seen(bench_set.bench.refused)
+    refused = seen_problems(bench_set.bench.refusedProblem)
     getattr(bench_set.bench, slot)(*args)
     assert live.called(method) == [expected]
     assert refused == []
@@ -107,21 +124,33 @@ def test_every_refusal_of_the_core_reaches_refused_with_its_action(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
     live = with_view(bench_set, fake_live)
-    refused = seen(bench_set.bench.refused)
+    refused = seen_problems(bench_set.bench.refusedProblem)
     for slot, args, method, _ in SLOTS:
-        for code, detail in CODES:
+        for problem in PROBLEMS:
             refused.clear()
-            live.refuse[method] = BenchRefused(code, detail)
+            live.refuse[method] = Refused(problem)
             getattr(bench_set.bench, slot)(*args)
-            shown = {
-                None: "",
-                3.5: "3.5",
-                25.0: "25",
-                2.0: "2",
-                ("gate", 2.0): "gate 2",
-            }.get(detail, detail)
-            assert refused == [(slot, code, shown)], (slot, code)
-        del live.refuse[method]
+            assert refused == [(slot, problem.code, dict(problem.facts))], (
+                slot,
+                problem,
+            )
+            del live.refuse[method]
+
+
+def test_a_refusal_says_its_words_in_both_languages_with_the_roles_as_the_screen_names_them(
+    bench_set: Set, fake_live: FakeFactory
+) -> None:
+    live = with_view(bench_set, fake_live)
+    told: list[dict] = []
+    bench_set.bench.refusedProblem.connect(
+        lambda _action, problem: told.append(problem)
+    )
+    live.refuse["zero"] = Refused(Problem("taken", {"role": "gate"}))
+    bench_set.bench.zero()
+    assert told[-1]["words"] == words(
+        Problem("taken", {"role": {"en": "gate", "it": "gate"}})
+    )
+    assert told[-1]["facts"] == {"role": "gate"}
 
 
 def test_a_refused_limit_shows_in_the_field_and_keeps_the_typed_text(
@@ -129,15 +158,15 @@ def test_a_refused_limit_shows_in_the_field_and_keeps_the_typed_text(
 ) -> None:
     live = with_view(bench_set, fake_live)
     bench = bench_set.bench
-    refused = seen(bench.refused)
+    refused = seen(bench.refusedProblem)
     changes = seen(bench.rolesChanged)
-    for code, detail in CODES:
-        live.refuse["set_limit"] = BenchRefused(code, detail)
+    for problem in PROBLEMS:
+        live.refuse["set_limit"] = Refused(problem)
         bench.setLimit("gate", "max_step", "abc")
         field = bench.roles[0]["limits"][1]
-        assert (field["text"], field["error"]) == ("abc", code)
+        assert (field["text"], field["error"]["code"]) == ("abc", problem.code)
         assert (
-            bench.roles[0]["limits"][0]["error"] == ""
+            bench.roles[0]["limits"][0]["error"] == {}
         )  # the other limit is untouched
     assert refused == [] and changes
     # a refresh of the view (the core says something changed) keeps the typed text
@@ -161,7 +190,7 @@ def test_a_refused_limit_shows_in_the_field_and_keeps_the_typed_text(
     )
     bench.setLimit("gate", "max_step", "0.5")
     field = bench.roles[0]["limits"][1]
-    assert (field["text"], field["error"]) == ("0.5", "")
+    assert (field["text"], field["error"]) == ("0.5", {})
 
 
 def test_clearing_a_field_is_a_valid_value(
@@ -171,7 +200,7 @@ def test_clearing_a_field_is_a_valid_value(
     bench = bench_set.bench
     live.refuse["set_limit"] = Refused(Problem("invalid", {"detail": "not-a-number"}))
     bench.setLimit("gate", "max_step", "x")
-    assert bench.roles[0]["limits"][1]["error"] == "invalid"
+    assert bench.roles[0]["limits"][1]["error"]["code"] == "invalid"
     del live.refuse["set_limit"]
     bench.setLimit("gate", "max_step", "")
     assert bench.roles[0]["limits"][1] == {
@@ -179,7 +208,7 @@ def test_clearing_a_field_is_a_valid_value(
         "unit": "V",
         "label": "",
         "text": "",
-        "error": "",
+        "error": {},
         "good": "",
         "fromFile": False,
     }
@@ -190,15 +219,18 @@ def test_a_refused_value_shows_in_the_field(
 ) -> None:
     live = with_view(bench_set, fake_live)
     bench = bench_set.bench
-    refused = seen(bench.refused)
-    for code, detail in CODES:
-        live.refuse["set"] = BenchRefused(code, detail)
+    refused = seen(bench.refusedProblem)
+    for problem in PROBLEMS:
+        live.refuse["set"] = Refused(problem)
         bench.setValue("gate", "30")
-        assert (bench.roles[0]["setText"], bench.roles[0]["setError"]) == ("30", code)
+        assert (bench.roles[0]["setText"], bench.roles[0]["setError"]["code"]) == (
+            "30",
+            problem.code,
+        )
     assert refused == []
     del live.refuse["set"]
     bench.setValue("gate", "2")
-    assert (bench.roles[0]["setText"], bench.roles[0]["setError"]) == ("", "")
+    assert (bench.roles[0]["setText"], bench.roles[0]["setError"]) == ("", {})
     assert live.called("set")[-1] == ("gate", "2")
 
 
@@ -218,29 +250,29 @@ def test_an_os_error_and_a_crash_are_refusals_and_are_logged(
     bench_set: Set, fake_live: FakeFactory, caplog: pytest.LogCaptureFixture
 ) -> None:
     live = with_view(bench_set, fake_live)
-    refused = seen(bench_set.bench.refused)
+    refused = seen_problems(bench_set.bench.refusedProblem)
     live.refuse["bind"] = PermissionError(13, "Permission denied")
     live.refuse["zero"] = KeyError("boom")
     with caplog.at_level(logging.WARNING, logger="nanoapp.app"):
         bench_set.bench.bind("gate", "smu1:a")
         bench_set.bench.zero()
     assert refused == [
-        ("bind", "os-error", "Permission denied"),
-        ("zero", "internal", "KeyError: 'boom'"),
+        ("bind", "os-error", {"reason": "Permission denied"}),
+        ("zero", "internal", {"detail": "KeyError: 'boom'"}),
     ]
     assert "Bench zero failed" in caplog.text and "Bench bind failed" in caplog.text
     live.refuse["set_limit"] = OSError(28, "No space left")
     bench_set.bench.setLimit("gate", "max_step", "1")
-    assert bench_set.bench.roles[0]["limits"][1]["error"] == "os-error"
+    assert bench_set.bench.roles[0]["limits"][1]["error"]["code"] == "os-error"
 
 
 def test_a_slot_without_a_bench_is_refused_as_closed(bench_set: Set) -> None:
     bench = bench_set.bench
-    refused = seen(bench.refused)
+    refused = seen_problems(bench.refusedProblem)
     bench.zero()
     bench.bind("gate", "x")
     bench.setValue("gate", "1")
-    assert refused == [("zero", "closed", ""), ("bind", "closed", "")]
+    assert refused == [("zero", "closed", {}), ("bind", "closed", {})]
     assert bench.suggestName("sim-source-meter") == "instrument1"
 
 
@@ -274,7 +306,7 @@ def warned_view(state: dict, clock: list[float]) -> Any:
         return blank_view(
             instruments=(instrument(),),
             roles=(role(walk=None, warning_remaining=remaining),),
-            waiting=(Reason("no-limits", "gate"),),
+            waiting=(Problem("no-limits", {"role": "gate"}),),
         )
 
     return view
@@ -291,7 +323,7 @@ def test_the_countdown_follows_the_cores_clock_and_the_bridge_decides_nothing(
     bench = bench_set.bench
     live = fake_live.live
     live.refuse["accept"] = Refused(Problem("too-early", {"seconds": 3.5}))
-    refused = seen(bench.refused)
+    refused = seen_problems(bench.refusedProblem)
     assert bench.roles[0]["warningRemaining"] == -1
     state["at"] = clock[0]  # the core opens the warning ...
     bench.warn("gate")  # ... when the window asks
@@ -302,7 +334,7 @@ def test_the_countdown_follows_the_cores_clock_and_the_bridge_decides_nothing(
             lambda: bench.roles[0]["warningRemaining"] == left, what=f"{left} seconds"
         )
     bench.acceptNoLimits("gate")
-    assert refused == [("acceptNoLimits", "too-early", "3.5")]
+    assert refused == [("acceptNoLimits", "too-early", {"seconds": 3.5})]
     assert live.called("accept") == [("gate",)]  # only the window's own call
     assert live.called("set") == [] and live.called("set_limit") == []
     del live.refuse["accept"]
@@ -333,9 +365,11 @@ def test_the_countdown_runs_only_while_a_warning_is_open(
 
 
 def refused_value(bench_set: Set, live: FakeLive) -> Any:
-    live.refuse["set"] = Refused(Problem("output-not-zero", {"role": "gate", "value": 2.0}))
+    live.refuse["set"] = Refused(
+        Problem("output-not-zero", {"role": "gate", "value": 2.0})
+    )
     bench_set.bench.setValue("gate", "5")
-    assert bench_set.bench.roles[0]["setError"] == "output-not-zero"
+    assert bench_set.bench.roles[0]["setError"]["code"] == "output-not-zero"
     del live.refuse["set"]
     return bench_set.bench
 
@@ -355,8 +389,7 @@ def test_a_stale_set_error_goes_when_the_role_moves_on(
     live = with_view(bench_set, fake_live)
     bench = refused_value(bench_set, live)
     act(bench)
-    assert (bench.roles[0]["setText"], bench.roles[0]["setError"]) == ("", "")
-    assert bench.errorDetail("gate", "") == ""
+    assert (bench.roles[0]["setText"], bench.roles[0]["setError"]) == ("", {})
 
 
 def test_a_refused_bind_keeps_the_set_error(
@@ -366,7 +399,7 @@ def test_a_refused_bind_keeps_the_set_error(
     bench = refused_value(bench_set, live)
     live.refuse["bind"] = Refused(Problem("busy", {"name": "gate"}))
     bench.bind("gate", "smu1:b")
-    assert bench.roles[0]["setError"] == "output-not-zero"
+    assert bench.roles[0]["setError"]["code"] == "output-not-zero"
 
 
 def test_an_unexpected_crash_of_the_core_is_also_a_problem(
@@ -375,6 +408,6 @@ def test_an_unexpected_crash_of_the_core_is_also_a_problem(
     live = with_view(bench_set, fake_live)
     live.refuse["zero"] = KeyError("boom")
     bench_set.bench.zero()
-    assert bench_set.bench.problems == [
-        {"code": "internal", "detail": ["KeyError: 'boom'"]}
+    assert [(p["code"], p["facts"]) for p in bench_set.bench.problems] == [
+        ("internal", {"detail": "KeyError: 'boom'"})
     ]

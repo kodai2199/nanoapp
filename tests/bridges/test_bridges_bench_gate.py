@@ -9,11 +9,13 @@ from typing import Any
 
 import pytest
 from nanoapp_core import bench
+from nanoapp_sdk.problem import Problem
 from nanoapp_core.live.views import NotSafe
 from nanoapp_core.settings import instruments_path
 
 from nanoapp.bridges.bench import feed as feed_module, life as life_module
 from nanoapp.bridges import settings as settings_module
+from tests.bridges.test_bridges_bench_actions import seen_problems
 from tests.bridges_support import (
     FakeFactory,
     Set,
@@ -184,7 +186,7 @@ def test_a_stuck_zero_keeps_the_bench_open_and_the_change_pending(
     bench_set: Set, fake_live: FakeFactory, trashed: Any, tmp_path: Path, way: Way
 ) -> None:
     live = prepared(bench_set, fake_live)
-    live.zero_not_safe = (NotSafe("gate", "smu1:a", "lost", 2.0, "V"),)
+    live.zero_not_safe = (NotSafe("gate", "smu1:a", Problem("lost"), 2.0, "V"),)
     where = (bench_set.shell.user, bench_set.shell.project)
     bench_ = bench_set.bench
     stuck, left = seen(bench_.leaveStuck), seen(bench_.left)
@@ -193,7 +195,7 @@ def test_a_stuck_zero_keeps_the_bench_open_and_the_change_pending(
     settle()
     assert (bench_set.shell.user, bench_set.shell.project) == where
     assert not way.made(bench_set, tmp_path) and not left
-    assert [e["reason"] for e in bench_.notSafe] == ["lost"]
+    assert [e["problem"]["code"] for e in bench_.notSafe] == ["lost-at"]
     assert bench_.notSafe[0]["value"] == "2.000"
     # Open and connected: nothing was closed, released or opened again.
     assert bench_.active and bench_.stuck and not bench_.closing
@@ -222,8 +224,8 @@ def test_a_zero_that_raises_is_stuck_too(
     until(lambda: stuck, what="leaveStuck")
     assert not way.made(bench_set, tmp_path) and bench_.active
     (entry,) = bench_.notSafe
-    assert entry["reason"] == "zero-failed"
-    assert entry["detail"] == "RuntimeError: the driver died"
+    assert entry["problem"]["code"] == "zero-failed"
+    assert entry["problem"]["facts"] == {"detail": "RuntimeError: the driver died"}
     assert live.called("close") == []
     bench_.leaveAnyway()
     until(lambda: way.made(bench_set, tmp_path), what="the way out")
@@ -233,7 +235,9 @@ def test_try_again_really_zeroes_again_and_leaves_when_it_works(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
     live = opened(bench_set, fake_live)
-    live.zero_not_safe = (NotSafe("gate", "smu1:a", "did not answer"),)
+    live.zero_not_safe = (
+        NotSafe("gate", "smu1:a", Problem("driver-said", {"detail": "did not answer"})),
+    )
     bench_ = bench_set.bench
     stuck, left = seen(bench_.leaveStuck), seen(bench_.left)
     bench_.leave()
@@ -254,7 +258,9 @@ def test_asking_for_another_way_while_stuck_tries_the_zero_with_that_change(
 ) -> None:
     live = opened(bench_set, fake_live)
     make_project(bench_set, "h")
-    live.zero_not_safe = (NotSafe("gate", "smu1:a", "did not answer"),)
+    live.zero_not_safe = (
+        NotSafe("gate", "smu1:a", Problem("driver-said", {"detail": "did not answer"})),
+    )
     bench_ = bench_set.bench
     stuck = seen(bench_.leaveStuck)
     bench_set.shell.leaveProject()
@@ -270,7 +276,9 @@ def test_leave_while_stuck_tries_again_for_the_change_that_is_pending(
 ) -> None:
     live = opened(bench_set, fake_live)
     make_project(bench_set, "h")
-    live.zero_not_safe = (NotSafe("gate", "smu1:a", "did not answer"),)
+    live.zero_not_safe = (
+        NotSafe("gate", "smu1:a", Problem("driver-said", {"detail": "did not answer"})),
+    )
     bench_ = bench_set.bench
     stuck = seen(bench_.leaveStuck)
     bench_set.shell.chooseProject("h")
@@ -285,7 +293,7 @@ def test_stay_drops_the_change_and_goes_back_to_the_open_bench(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
     live = opened(bench_set, fake_live)
-    live.zero_not_safe = (NotSafe("gate", "smu1:a", "lost", 2.0, "V"),)
+    live.zero_not_safe = (NotSafe("gate", "smu1:a", Problem("lost"), 2.0, "V"),)
     bench_ = bench_set.bench
     stuck, left = seen(bench_.leaveStuck), seen(bench_.left)
     changes = seen(bench_.activeChanged)
@@ -294,7 +302,9 @@ def test_stay_drops_the_change_and_goes_back_to_the_open_bench(
     bench_.cancelLeave()
     settle()
     # The same bench, connected: not reopened, not closed, nothing lost.
-    assert [e["reason"] for e in bench_.notSafe] == ["lost"]  # the bench's own truth
+    assert [e["problem"]["code"] for e in bench_.notSafe] == [
+        "lost-at"
+    ]  # the bench's own truth
     assert bench_.active and not bench_.stuck and not bench_.closing
     assert bench_set.shell.project == "g" and not left and not changes
     assert len(fake_live.made) == 1 and live.called("close") == []
@@ -315,19 +325,23 @@ def test_a_close_that_fails_after_a_clean_zero_is_said_once_after_the_change(
 ) -> None:
     live = opened(bench_set, fake_live)
     live.not_safe = (
-        NotSafe("gate", "smu1:a", "did not answer"),
-        NotSafe("drain", "smu1:b", "did not answer"),
+        NotSafe("gate", "smu1:a", Problem("driver-said", {"detail": "did not answer"})),
+        NotSafe(
+            "drain", "smu1:b", Problem("driver-said", {"detail": "did not answer"})
+        ),
     )
     bench_ = bench_set.bench
-    told, left = seen(bench_.refused), seen(bench_.left)
+    told, left = seen_problems(bench_.refusedProblem), seen(bench_.left)
     order: list[str] = []
     bench_.left.connect(lambda: order.append("left"))
-    bench_.refused.connect(lambda *args: order.append("refused"))
+    bench_.refusedProblem.connect(lambda *args: order.append("refused"))
     bench_.leave()
     until(lambda: told, what="the message")
     settle()
     assert bench_set.shell.project == "" and len(left) == 1  # carried out anyway
-    assert told == [("leave", "close-failed", "gate smu1:a, drain smu1:b")]
+    assert told == [
+        ("leave", "close-unconfirmed", {"channels": ["gate smu1:a", "drain smu1:b"]})
+    ]
     assert order == ["left", "refused"] and not bench_.stuck and not bench_.active
     assert bench_.notSafe == [] and len(fake_live.made) == 1
 
@@ -338,12 +352,14 @@ def test_a_close_that_raises_is_said_once_after_the_change(
     live = opened(bench_set, fake_live)
     live.close_error = RuntimeError("the driver died")
     bench_ = bench_set.bench
-    told = seen(bench_.refused)
+    told = seen_problems(bench_.refusedProblem)
     bench_.leave()
     until(lambda: told, what="the message")
     settle()
     assert bench_set.shell.project == ""
-    assert told == [("leave", "close-failed", "RuntimeError: the driver died")]
+    assert told == [
+        ("leave", "close-failed", {"detail": "RuntimeError: the driver died"})
+    ]
 
 
 @pytest.mark.parametrize("way", WAYS, ids=repr)
@@ -351,15 +367,17 @@ def test_a_close_that_fails_is_said_once_for_every_way_out(
     bench_set: Set, fake_live: FakeFactory, trashed: Any, tmp_path: Path, way: Way
 ) -> None:
     live = prepared(bench_set, fake_live)
-    live.not_safe = (NotSafe("gate", "smu1:a", "did not answer"),)
+    live.not_safe = (
+        NotSafe("gate", "smu1:a", Problem("driver-said", {"detail": "did not answer"})),
+    )
     bench_ = bench_set.bench
-    told = seen(bench_.refused)
+    told = seen_problems(bench_.refusedProblem)
     way.ask(bench_set, tmp_path)
     until(lambda: way.made(bench_set, tmp_path), what="the way out")
     until(lambda: any(t[0] == "leave" for t in told), what="the message")
     settle()
     assert [t for t in told if t[0] == "leave"] == [
-        ("leave", "close-failed", "gate smu1:a")
+        ("leave", "close-unconfirmed", {"channels": ["gate smu1:a"]})
     ]
     assert not bench_.stuck and bench_.notSafe == []
 
@@ -368,10 +386,10 @@ def test_leave_anyway_with_a_close_that_fails_says_it_once(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
     live = opened(bench_set, fake_live)
-    live.zero_not_safe = (NotSafe("gate", "smu1:a", "lost", 2.0, "V"),)
-    live.not_safe = (NotSafe("gate", "smu1:a", "lost", 2.0, "V"),)
+    live.zero_not_safe = (NotSafe("gate", "smu1:a", Problem("lost"), 2.0, "V"),)
+    live.not_safe = (NotSafe("gate", "smu1:a", Problem("lost"), 2.0, "V"),)
     bench_ = bench_set.bench
-    stuck, told = seen(bench_.leaveStuck), seen(bench_.refused)
+    stuck, told = seen(bench_.leaveStuck), seen_problems(bench_.refusedProblem)
     bench_.leave()
     until(lambda: stuck)
     assert told == []  # stuck says it on the sheet, not as a message
@@ -379,7 +397,7 @@ def test_leave_anyway_with_a_close_that_fails_says_it_once(
     until(lambda: told, what="the message")
     settle()
     assert bench_set.shell.project == "" and len(told) == 1
-    assert told[0] == ("leave", "close-failed", "gate smu1:a")
+    assert told[0] == ("leave", "close-unconfirmed", {"channels": ["gate smu1:a"]})
 
 
 def test_the_last_request_wins_and_there_is_one_close(
@@ -411,8 +429,10 @@ def test_a_zero_that_never_ends_is_stuck_after_the_wait_and_can_be_tried_again(
     stuck, left = seen(bench_.leaveStuck), seen(bench_.left)
     bench_.leave()
     until(lambda: stuck, what="the wait to end")
-    assert bench_.notSafe[0]["reason"] == "zero-failed"
-    assert bench_.notSafe[0]["detail"] == "did not finish in time"
+    assert bench_.notSafe[0]["problem"]["code"] == "zero-failed"
+    assert bench_.notSafe[0]["problem"]["facts"] == {
+        "detail": Problem("late").to_json()
+    }
     assert bench_set.shell.project == "g" and bench_.active and not bench_.closing
     assert live.called("close") == []
     gate.set()  # the zero ends meanwhile
@@ -429,10 +449,10 @@ def test_a_close_that_never_ends_leaves_after_the_wait_and_says_so(
     fake_live.setup = lambda live: setattr(live, "close_gate", gate)
     live = opened(bench_set, fake_live)
     bench_ = bench_set.bench
-    told, left = seen(bench_.refused), seen(bench_.left)
+    told, left = seen_problems(bench_.refusedProblem), seen(bench_.left)
     bench_.leave()
     until(lambda: told, what="the wait to end")
-    assert told == [("leave", "close-failed", "did not finish in time")]
+    assert told == [("leave", "close-failed", {"detail": Problem("late").to_json()})]
     assert bench_set.shell.project == "" and left and not bench_.closing
     gate.set()  # the thread's close ends; nothing comes of it
     until(lambda: live.closed.is_set())
@@ -552,7 +572,9 @@ def test_a_conversion_that_fails_keeps_the_last_good_data_and_says_so(
     problems = seen(bench_.problemsChanged)
     live.fire("instruments")
     until(lambda: problems, what="the problem")
-    assert bench_.problems == [{"code": "internal", "detail": ["OverflowError: boom"]}]
+    assert [(p["code"], p["facts"]) for p in bench_.problems] == [
+        ("internal", {"detail": "OverflowError: boom"})
+    ]
     assert len(bench_.instruments) == 1  # the last good ones
     monkeypatch.setattr(feed_module, "convert", real)
     live.fire("instruments")
@@ -564,7 +586,7 @@ def test_a_slot_that_fails_inside_is_logged_and_refused(
 ) -> None:
     opened(bench_set, fake_live)
     bench_ = bench_set.bench
-    refused = seen(bench_.refused)
+    refused = seen_problems(bench_.refusedProblem)
     bench_._instruments._known_names = None  # type: ignore[assignment]  (a bug, as a test)
     assert bench_.suggestName("x") == ""
     assert [(a, c) for a, c, _ in refused] == [("suggestName", "internal")]
@@ -604,7 +626,7 @@ def test_a_simulated_switch_that_cannot_be_saved_changes_nothing(
 ) -> None:
     opened(bench_set, fake_live)
     bench_ = bench_set.bench
-    refused = seen(bench_.refused)
+    refused = seen_problems(bench_.refusedProblem)
     changed = seen(bench_set.settings.showSimulatedChanged)
 
     def broken(*args: Any) -> None:
@@ -613,7 +635,7 @@ def test_a_simulated_switch_that_cannot_be_saved_changes_nothing(
     monkeypatch.setattr(settings_module, "write_settings", broken)
     bench_set.settings.setShowSimulated(True)
     until(lambda: refused, what="the refusal")
-    assert refused == [("setShowSimulated", "os-error", "read-only")]
+    assert refused == [("setShowSimulated", "os-error", {"reason": "read-only"})]
     assert bench_set.settings.showSimulated is False and not changed
     assert bench_set.context.settings.simulated is False
     until(
@@ -625,14 +647,14 @@ def test_a_simulated_switch_that_cannot_be_saved_changes_nothing(
 def test_a_simulated_switch_that_cannot_be_saved_with_no_bench(
     bench_set: Set, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    refused = seen(bench_set.bench.refused)
+    refused = seen_problems(bench_set.bench.refusedProblem)
 
     def broken(*args: Any) -> None:
         raise OSError(28, "no space")
 
     monkeypatch.setattr(settings_module, "write_settings", broken)
     bench_set.settings.setShowSimulated(True)
-    assert refused == [("setShowSimulated", "os-error", "no space")]
+    assert refused == [("setShowSimulated", "os-error", {"reason": "no space"})]
     assert bench_set.context.settings.simulated is False
 
 

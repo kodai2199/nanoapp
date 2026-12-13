@@ -25,23 +25,6 @@ def short_number(value: float | None) -> str:
     return text[:-2] if text.endswith(".0") else text
 
 
-def _detail(detail: object) -> str:
-    if detail is None:
-        return ""
-    if isinstance(detail, float):
-        return short_number(detail) or str(detail)
-    if isinstance(detail, (tuple, list)):
-        return " ".join(_detail(part) for part in detail)
-    return str(detail)
-
-
-def _kept_parts(detail: object) -> list[Any]:
-    """The detail of the refusal `kept` as `[role, channel, value, unit]`: the screen words it."""
-    role, channel, value, unit = (list(detail) + [None] * 4)[:4]  # type: ignore[call-overload]
-    number = float(value) if finite(value) else None
-    return [str(role or ""), str(channel or ""), number, str(unit or "")]
-
-
 def _needs(texts: Any) -> list[dict[str, str]]:
     """What a plugin says must be installed, as `{name, why, url}` maps.
 

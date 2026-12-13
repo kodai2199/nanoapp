@@ -9,7 +9,7 @@ from typing import Any, NamedTuple
 
 import pytest
 from nanoapp_core.errors import Refused
-from nanoapp_core.live.views import NotSafe, Reason, ZeroView
+from nanoapp_core.live.views import NotSafe, ZeroView
 from PySide6.QtCore import Qt
 
 from tests.harness.bench import BenchScreen, Make, ready, searches
@@ -33,7 +33,7 @@ def two_lost() -> object:
     return replace(
         base,
         instruments=base.instruments + (third,),
-        waiting=(Reason("not-connected", "smu2"), Reason("not-connected", "smu3")),
+        waiting=(Problem("not-connected", {"instrument": "smu2"}), Problem("not-connected", {"instrument": "smu3"})),
     )
 
 
@@ -357,7 +357,10 @@ def test_a_zero_that_failed_lists_the_channels_with_try_again(
         == "All outputs to 0 V"
     )
     # nothing lost, only a zero that failed: the plain "Try again"
-    both = (NotSafe("gate", "smu1:a", "failed"), NotSafe("drain", "smu1:b", "failed"))
+    both = (
+        NotSafe("gate", "smu1:a", Problem("driver-said", {"detail": "failed"})),
+        NotSafe("drain", "smu1:b", Problem("driver-said", {"detail": "failed"})),
+    )
     screen.show(bench_fake.view(zero=ZeroView("failed", both)))
     message = screen.handle("banners.notSafeMessage").property("text")
     assert "gate" in message and "drain" in message and "is back" not in message
@@ -566,7 +569,7 @@ def test_a_simulated_instrument_turned_off_says_so_in_the_header_and_the_card(
         replace(
             view,
             roles=(gate, view.roles[1]),
-            waiting=(Reason("missing", "gate", "smu1"),),
+            waiting=(Problem("missing", {"role": "gate", "instrument": "smu1"}),),
         )
     )
     until(

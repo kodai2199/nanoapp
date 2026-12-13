@@ -21,6 +21,7 @@ from nanoapp_core.live.views import (
 from tools.fakes import bench as fake
 from nanoapp.bridges.bench.convert import convert
 from nanoapp.formatting import DASH
+from tests.bridges.test_bridges_bench_actions import seen_problems
 from tests.bridges_support import FakeFactory, Set, enter_project, until
 from tools.fakes.bench import FakeLive, blank_view
 from tests.bridges.test_bridges_bench_view import instrument, role
@@ -147,17 +148,21 @@ def test_what_could_not_be_made_safe_is_shown_in_the_unit_core_names() -> None:
     hertz = role(setting=SettingView("frequency", "Hz"))
     view = blank_view(
         roles=(hertz,),
-        zero=ZeroView("failed", (NotSafe("gate", "smu1:a", "lost", 1500.0, "Hz"),)),
+        zero=ZeroView(
+            "failed", (NotSafe("gate", "smu1:a", Problem("lost"), 1500.0, "Hz"),)
+        ),
     )
     (entry,) = convert(view, {}, {})["notSafe"]
     assert (entry["value"], entry["unit"]) == ("1.50", "kHz")
-    gone = NotSafe("gone", "x:a", "lost", 0.5, "V")  # a role the view no longer has
+    gone = NotSafe(
+        "gone", "x:a", Problem("lost"), 0.5, "V"
+    )  # a role the view no longer has
     view = blank_view(zero=ZeroView("failed", (gone,)))
     (entry,) = convert(view, {}, {})["notSafe"]
     assert (entry["value"], entry["unit"]) == ("0.500", "V")
     bare = blank_view(
         roles=(role(setting=None),),
-        zero=ZeroView("failed", (NotSafe("gate", "smu1:a", "lost", 2.0),)),
+        zero=ZeroView("failed", (NotSafe("gate", "smu1:a", Problem("lost"), 2.0),)),
     )
     (entry,) = convert(bare, {}, {})["notSafe"]
     assert entry["unit"] == ""  # a kind that declares no unit: none
@@ -271,7 +276,7 @@ def test_the_list_slots_call_the_core(
     expected: tuple,
 ) -> None:
     live = live_with(bench_set, fake_live)
-    refused = seen(bench_set.bench.refused)
+    refused = seen_problems(bench_set.bench.refusedProblem)
     done = seen(bench_set.bench.done)
     getattr(bench_set.bench, slot)(*args)
     assert live.called(method) == [expected]
@@ -287,21 +292,17 @@ def test_the_list_slots_call_the_core(
     ],
 )
 @pytest.mark.parametrize(
-    ("code", "detail", "shown"),
+    "problem",
     [
-        ("not-found", "sources[7]", "sources[7]"),
-        ("unknown-channel", "lockin1:zz", "lockin1:zz"),
-        ("wrong-kind", "lockin1", "lockin1"),
-        ("taken", "sources[0]", "sources[0]"),
-        ("in-run", "sources", "sources"),
-        ("busy", "zeroing", "zeroing"),
-        (
-            "kept",
-            ("sources[0]", "lockin1:aux1", 0.5, "V"),
-            '["sources[0]", "lockin1:aux1", 0.5, "V"]',  # JSON text
-        ),
-        ("output-not-zero", ("sources[0]", 0.5), "sources[0] 0.5"),
-        ("not-saved", "disk full", "disk full"),
+        Problem("not-found", {"name": "sources[7]"}),
+        Problem("no-such-channel", {"channel": "lockin1:zz"}),
+        Problem("not-this-kind", {"instrument": "lockin1"}),
+        Problem("taken", {"role": "sources[0]"}),
+        Problem("in-run", {"name": "sources"}),
+        Problem("busy", {"name": "zeroing"}),
+        Problem("kept", {"role": "sources[0]", "value": 0.5, "unit": "V"}),
+        Problem("output-not-zero", {"role": "sources[0]", "value": 0.5}),
+        Problem("not-saved", {"detail": "disk full"}),
     ],
 )
 def test_a_refused_list_change_reaches_refused_with_its_action(
@@ -310,15 +311,13 @@ def test_a_refused_list_change_reaches_refused_with_its_action(
     slot: str,
     args: tuple,
     method: str,
-    code: str,
-    detail: object,
-    shown: str,
+    problem: Problem,
 ) -> None:
     live = live_with(bench_set, fake_live)
-    refused = seen(bench_set.bench.refused)
-    live.refuse[method] = BenchRefused(code, detail)
+    refused = seen_problems(bench_set.bench.refusedProblem)
+    live.refuse[method] = Refused(problem)
     getattr(bench_set.bench, slot)(*args)
-    assert refused == [(slot, code, shown)]
+    assert refused == [(slot, problem.code, dict(problem.facts))]
 
 
 def test_a_changed_list_forgets_the_text_typed_in_its_fields(
@@ -339,7 +338,7 @@ def test_a_changed_list_forgets_the_text_typed_in_its_fields(
 
 
 def test_the_list_slots_say_closed_when_there_is_no_bench(bench_set: Set) -> None:
-    refused = seen(bench_set.bench.refused)
+    refused = seen_problems(bench_set.bench.refusedProblem)
     bench_set.bench.addChannel("sources", "lockin1:aux3")
     bench_set.bench.removeChannel("sources", 0)
     bench_set.bench.moveChannel("sources", 0, 1)
@@ -399,7 +398,7 @@ def test_a_zero_still_works_on_a_kept_role(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
     live = live_with(bench_set, fake_live)
-    refused = seen(bench_set.bench.refused)
+    refused = seen_problems(bench_set.bench.refusedProblem)
     bench_set.bench.zero()
     assert live.called("zero") == [()] and refused == []
     assert convert(fake.lists_view(), {}, {})["canZero"] is True
@@ -450,10 +449,10 @@ def test_a_list_of_a_whole_instrument_kind_offers_the_instruments_themselves() -
 
 
 def test_a_not_safe_value_uses_the_unit_core_gives_it() -> None:
-    gone = (NotSafe("freq", "smu1:a", "lost", 1000.0, "Hz"),)
+    gone = (NotSafe("freq", "smu1:a", Problem("lost"), 1000.0, "Hz"),)
     (one,) = convert(blank_view(zero=ZeroView("failed", gone)), {}, {})["notSafe"]
     assert one["unit"].endswith("Hz") and "V" not in one["unit"]
-    unknown = (NotSafe("freq", "smu1:a", "lost", 3.0),)
+    unknown = (NotSafe("freq", "smu1:a", Problem("lost"), 3.0),)
     (blank,) = convert(blank_view(zero=ZeroView("failed", unknown)), {}, {})["notSafe"]
     assert blank["unit"] == ""
 
@@ -470,8 +469,8 @@ def test_the_found_instruments_and_the_searches_are_sorted_for_the_sheet() -> No
                 Found("a", "a", "Alpha", "ADDR::1", None, False),
             ),
             (
-                Searched("b", "beta", "found", ""),
-                Searched("a", "Alpha", "found", ""),
+                Searched("b", "beta", "found", None),
+                Searched("a", "Alpha", "found", None),
             ),
         )
     )
@@ -485,17 +484,16 @@ def test_the_found_instruments_and_the_searches_are_sorted_for_the_sheet() -> No
 
 
 def test_the_shape_conflicts_pass_as_problems_with_their_details() -> None:
-    from nanoapp_core.live.views import Problem
-
     view = blank_view(
         problems=(
-            Problem("list-shape-conflict", ("sources", "8", "6")),
-            Problem("role-shape-conflict", ("sources",)),
+            Problem("list-shape-conflict", {"role": "sources", "low": 8, "high": 6}),
+            Problem("role-shape-conflict", {"role": "sources"}),
         )
     )
-    assert convert(view, {}, {})["problems"] == [
-        {"code": "list-shape-conflict", "detail": ["sources", "8", "6"]},
-        {"code": "role-shape-conflict", "detail": ["sources"]},
+    shown = convert(view, {}, {})["problems"]
+    assert [(p["code"], p["facts"]) for p in shown] == [
+        ("list-shape-conflict", {"role": "sources", "low": 8, "high": 6}),
+        ("role-shape-conflict", {"role": "sources"}),
     ]
 
 
@@ -513,9 +511,9 @@ def test_c9_the_lists_carry_their_place_in_declaration_order() -> None:
 
 def test_c8_a_short_list_waits_with_its_role_name() -> None:
     view = fake.lists_empty_view()
-    assert convert(view, {}, {})["waiting"] == [
-        {"code": "short", "role": "sources", "instrument": ""}
-    ]
+    (waiting,) = convert(view, {}, {})["waiting"]
+    assert (waiting["code"], waiting["facts"]) == ("short", {"role": "sources"})
+    assert waiting["words"]["en"] == "Sources needs at least 1"
 
 
 def test_readings_and_limits_carry_the_kinds_field_label_in_the_apps_language() -> None:

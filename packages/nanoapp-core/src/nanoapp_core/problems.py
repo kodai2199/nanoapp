@@ -14,6 +14,7 @@ facts as `{name}` placeholders (`str.format` rules). Two things go beyond that:
   between ("none" for an empty one).
 - `{kind:kind}` says an entry's kind ("experiment" as "esperimento").
 - `{value:short}` says a number in the fewest digits (25.0 as “25”).
+- `{choices:shorts}` says a list of numbers so, with a comma between.
 - `{lines:lines}` says a list of lines on one line, stripped, with " / " between them.
 - `{lines:joined}` says a list of lines (each text, or the author's own words in each language) on
   one line, stripped, "; " between them.
@@ -115,6 +116,8 @@ class _Said(string.Formatter):
             return ", ".join(_SYSTEMS.get(str(one), str(one)) for one in value)
         if format_spec == "short":
             return _short_number(value)
+        if format_spec == "shorts":
+            return ", ".join(_short_number(one) for one in value)
         if format_spec == "lines":
             return " / ".join(
                 line for line in (str(one).strip() for one in value) if line

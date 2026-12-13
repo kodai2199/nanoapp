@@ -13,12 +13,13 @@ import logging
 import threading
 import time
 import weakref
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any, NoReturn
 
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.errors import ProblemError, Refused
 from nanoapp_core.plugins import environment_problem
+from nanoapp_core.problems import CODES as CATALOG
 from nanoapp_core.problems import Problem, short, words
 from nanoapp_core.sources import SourceError
 from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
@@ -103,6 +104,32 @@ def source_problem(error: SourceError) -> Problem:
     if error.code in ("exists", "not-found"):
         return Problem(error.code, {"what": "plugin"})
     return Problem(error.code, {"detail": one_line(error.detail)})
+
+
+def told(code: str, facts: Mapping[str, Any]) -> dict[str, Any]:
+    """A problem a record or a log line kept as `code` and `facts`, said as `said` does; `{}` for a
+    code the catalog lacks (a record of another version), so the screen shows the sentence the
+    record keeps beside it. A lost instrument's cause is kept as `reasonCode` and `reasonFacts`
+    and said inside its sentence, in the language of the screen."""
+    if code not in CATALOG:
+        return {}
+    facts = dict(facts)
+    if code == "stopped-answering" and facts.get("reasonCode") in CATALOG:
+        facts["reason"] = Problem(
+            facts["reasonCode"], facts.get("reasonFacts") or {}
+        ).to_json()
+    return said(Problem(code, facts))
+
+
+def told_line(key: str, args: Mapping[str, Any]) -> dict[str, Any]:
+    """The problem a log line carries, said (`told`): `{}` for a line that tells none."""
+    if key == "run-error":
+        return told(str(args.get("code") or ""), args.get("facts") or {})
+    if key == "stopped-answering":
+        return told(key, args)
+    if key == "not-safe":
+        return told(str(args.get("problemCode") or ""), args.get("problemFacts") or {})
+    return {}
 
 
 def problem_of(error: BaseException, args: tuple = (), action: str = "") -> Problem:

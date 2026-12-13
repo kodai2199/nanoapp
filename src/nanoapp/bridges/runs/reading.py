@@ -18,6 +18,7 @@ from nanoapp_core.store import read_json
 from nanoapp_core.table import StoredRun, open_run
 
 from nanoapp_core.plotmodel import MapSpec, plot_spec
+from nanoapp.bridges.base import told, told_line
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.labels import (
     column_labels,
@@ -216,21 +217,35 @@ def _exports_of(folder: Path) -> list[dict[str, str]]:
     ]
 
 
+def _log_line(line: dict) -> dict[str, Any]:
+    """One log line of the record as the window reads it: its words, its code and facts (`key`,
+    `args`) and the problem it carries, said."""
+    key = str(line.get("key") or "")
+    args = line.get("args")
+    args = dict(args) if isinstance(args, dict) else {}
+    return {
+        "time": str(line.get("time") or ""),
+        "level": str(line.get("level") or "info"),
+        "source": str(line.get("source") or ""),
+        "text": str(line.get("message") or ""),
+        "key": key,
+        "args": args,
+        "said": told_line(key, args),
+    }
+
+
 def _not_safe_why(not_safe: list, lines: list[dict]) -> list[dict]:
-    """For each `notSafe` text the code and facts the run's log kept for it (`not-safe` lines),
-    so the page can word the driver's own words as the plugin's: `{code, facts}`, empty for a
-    plain sentence and for a record written before the lines had them."""
+    """For each `notSafe` text the problem the run's log kept for it (`not-safe` lines), said, so
+    the page words the driver's own words as the plugin's: `{}` for a plain sentence, and for a
+    record written before the lines had them."""
     kept: dict[str, dict] = {}
     for line in lines:
         args = line.get("args")
         if line.get("key") == "not-safe" and isinstance(args, dict):
-            facts = args.get("problemFacts")
-            if args.get("problemCode") and isinstance(facts, dict):
-                kept[str(args.get("problem"))] = {
-                    "code": str(args["problemCode"]),
-                    "facts": dict(facts),
-                }
-    return [kept.get(str(text), {"code": "", "facts": {}}) for text in not_safe]
+            said_line = told_line("not-safe", args)
+            if said_line:
+                kept[str(args.get("problem"))] = said_line
+    return [kept.get(str(text), {}) for text in not_safe]
 
 
 # the log lines that tell the run's reason (a lost instrument's own, or the coded error of any run)
@@ -385,23 +400,15 @@ def _read_opened(
             }
         )
     error = _first_line(str(record.get("error") or ""))
-    # why it failed in code and facts: the screen words them (a record without them shows `error`)
-    reason = str(record.get("error_code") or "")
+    # why it failed, said from the catalog (a record without a code, or with one the catalog lacks,
+    # shows `error`)
     facts = record.get("error_facts")
-    facts = dict(facts) if isinstance(facts, dict) else {}
+    reason = told(
+        str(record.get("error_code") or ""), facts if isinstance(facts, dict) else {}
+    )
     not_safe = list(found.not_safe)
     safe = found.safe
-    shown = [
-        {
-            "time": str(line.get("time") or ""),
-            "level": str(line.get("level") or "info"),
-            "source": str(line.get("source") or ""),
-            "text": str(line.get("message") or ""),
-            "key": str(line.get("key") or ""),
-            "args": dict(args) if isinstance(args := line.get("args"), dict) else {},
-        }
-        for line in lines
-    ]
+    shown = [_log_line(line) for line in lines]
     opened = {
         "folder": str(folder),
         "folderName": folder.name,
@@ -429,7 +436,7 @@ def _read_opened(
         )
         if error
         else "",
-        **({"reasonCode": reason, "reasonFacts": facts} if reason else {}),
+        "reason": reason,
         # the error is the plugin's own text (its log line says so), not the core's: set only then
         **(
             {"errorByPlugin": True}

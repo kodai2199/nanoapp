@@ -32,6 +32,8 @@ def fields_of(template: str) -> list[tuple[str, str]]:
 def dummy(spec: str) -> object:
     if spec.endswith("f") or spec == "short":
         return 1.5
+    if spec == "shorts":
+        return [1.5, 2.5]
     return ["a", "b"] if spec in ("list", "lines", "systems") else "x"
 
 

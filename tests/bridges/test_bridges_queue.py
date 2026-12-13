@@ -174,10 +174,14 @@ def test_each_hold_reads_as_a_said_map(queue_set: QueueSet) -> None:
     ]
     for held, code, more in cases:
         queue_set.fake.show(held=held)
-        until(lambda code=code: q.held.get("code") == code, what=f"the hold {code}")
+        until(
+            lambda code=code, more=more: (
+                q.held.get("code") == code
+                and all(q.held.get(name) == value for name, value in more.items())
+            ),
+            what=f"the hold {code}",
+        )
         assert q.held["words"] == said(held)["words"]
-        for name, value in more.items():
-            assert q.held[name] == value
     queue_set.fake.show(held=None)
     until(lambda: q.held == {}, what="no hold")
 
@@ -401,9 +405,9 @@ def test_move_remove_clear_with_no_project_are_refused(queue_set: QueueSet) -> N
     queue_set.queue.remove(1)
     queue_set.queue.clear()
     assert [r[:2] for r in seen] == [
-        ("move", "no-bench"),
-        ("remove", "no-bench"),
-        ("clear", "no-bench"),
+        ("move", "closed"),
+        ("remove", "closed"),
+        ("clear", "closed"),
     ]
 
 

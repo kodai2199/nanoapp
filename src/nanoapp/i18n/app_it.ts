@@ -3462,14 +3462,6 @@
         <translation>canale %1 lasciato acceso</translation>
     </message>
     <message>
-        <source>%1 (%2): %3</source>
-        <translation>%1 (%2): %3</translation>
-    </message>
-    <message>
-        <source>%1: %2</source>
-        <translation>%1: %2</translation>
-    </message>
-    <message>
         <source>State: %1</source>
         <translation>Stato: %1</translation>
     </message>
@@ -3488,10 +3480,6 @@
     <message>
         <source>%1: could not be brought to its safe state: %2</source>
         <translation>Strumento %1 non portato in sicurezza: %2</translation>
-    </message>
-    <message>
-        <source>%1 stopped answering: %2</source>
-        <translation>Strumento %1 non risponde più: %2</translation>
     </message>
     <message>
         <source>The user accepted a run without limits and takes responsibility for any damage.</source>

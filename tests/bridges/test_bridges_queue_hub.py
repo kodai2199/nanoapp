@@ -206,8 +206,8 @@ def test_the_real_queue_holds_not_safe_with_the_instruments_left(
     queue.run()
     until(lambda: control.called("start"), what="the start")
     control.end(ended(RunState.DONE, safe=False, not_safe=("drain",)))
-    until(lambda: queue.held.get("code") == "not-safe", what="the hold")
-    assert queue.held["notSafe"] == ["drain"]
+    until(lambda: queue.held.get("code") == "held-not-safe", what="the hold")
+    assert queue.held["facts"]["names"] == ["drain"]
 
 
 def test_a_series_through_the_real_queue_previews_and_adds(
@@ -221,9 +221,9 @@ def test_a_series_through_the_real_queue_previews_and_adds(
         "problem": {},
     }
     over = queue.seriesPreview("vds", "0:2:1")
-    assert (over["count"], over["problem"]["code"]) == (3, "above-max")
+    assert (over["count"], over["problem"]["code"]) == (3, "series-above-max")
     assert queue.seriesPreview("vds", "1:2:0")["problem"]["code"] == "step-zero"
-    assert queue.seriesPreview("n", "1.5")["problem"]["code"] == "not-an-integer"
+    assert queue.seriesPreview("n", "1.5")["problem"]["code"] == "series-not-an-integer"
     seen = dones(queue)
     refused = refusals(queue)
     queue.addSeries("vds", "0.1:0.3:0.1")
@@ -233,7 +233,7 @@ def test_a_series_through_the_real_queue_previews_and_adds(
     assert [e["differs"][0]["text"] for e in queue.entries] == ["0.1", "0.2", "0.3"]
     queue.addSeries("vds", "0:2:1")
     until(lambda: refused, what="the refusal")
-    assert refused[0][:2] == ("addSeries", "above-max")
+    assert refused[0][:2] == ("addSeries", "series-above-max")
     assert queue.waiting == 3
 
 

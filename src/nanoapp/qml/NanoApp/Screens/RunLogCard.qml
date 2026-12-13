@@ -44,7 +44,7 @@ AppCard {
     }
     AppLogView {
         id: log
-        wording: root.source !== null ? (line => RunWords.logText(line.key, line.args, line.text)) : null
+        wording: root.source !== null ? (line => RunWords.logText(line.key, line.args, line.text, line.said)) : null
         objectName: "runLog"
         title: qsTr("Log")
         minLines: 6

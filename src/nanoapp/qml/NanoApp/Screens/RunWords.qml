@@ -346,38 +346,15 @@ QtObject {
         return (mid ? qsTr("%1 kept on", "in the middle of a line") : qsTr("%1 kept on")).arg(name)
     }
 
-    // An instrument that stopped answering, in the app's language: its name and why (the cause's own code and facts).
-    function lostText(facts) {
-        return qsTr("%1 stopped answering: %2").arg(facts.name).arg(SettingsWords.problemText({ problem: facts.reason, problemCode: facts.reasonCode, problemFacts: facts.reasonFacts }))
+    // A problem the bridge said (a run's reason, a record's, a log line's, a not-safe item) in the app's language,
+    // else the sentence the run or the record keeps for it (a failure nobody coded: a plugin's own words).
+    function saidOr(problem, sentence) {
+        return Messages.has(problem) ? Messages.said(problem) : (sentence ?? "")
     }
 
-    // What a run did not bring to its safe state, one item: a driver's own words (`driver-said`, with the
-    // `role`, the `where` and the `detail` they came with) are labelled as the plugin's; any other is its sentence.
-    function notSafeText(code, facts, sentence) {
-        if (code !== "driver-said" || (facts?.detail ?? "") === "")
-            return sentence ?? ""
-        const said = SettingsWords.problemText({ problem: sentence, problemCode: code, problemFacts: facts })
-        return (facts.role ?? "") !== "" ? qsTr("%1 (%2): %3").arg(facts.role).arg(facts.where ?? "").arg(said) : qsTr("%1: %2").arg(facts.where ?? "").arg(said)
-    }
-
-    // Why a run failed or was refused, in the app's language: the words of the run's or record's `code` and `facts`
-    // (a lost instrument; a worker's own code; `facts.detail` is what a refusal of the core knows), else `sentence`,
-    // as the core or the record says it (a record from before the code, or a code nobody worded).
-    function reasonText(code, facts, sentence) {
-        if ((code ?? "") === "")
-            return sentence ?? ""
-        if (code === "stopped-answering" && facts?.name !== undefined && facts?.reason !== undefined)
-            return lostText(facts)
-        // `facts.detail` comes through the bridge as a Qt list inside a Qt map: array-like, but `Array.isArray` says no
-        if (typeof facts?.detail?.length !== "number")
-            return SettingsWords.problemText({ problem: sentence ?? "", problemCode: code, problemFacts: facts ?? {} })
-        const detail = Array.from(facts.detail)
-        return ExperimentWords.blocker({ code: code, detail: detail.concat([sentence ?? ""]) }, false)
-    }
-
-    // A core log line in the app's language: the words of its `key` and `args` (the line's facts), else `text`, the
-    // line as written (a line without a key, a key nobody worded, facts that do not fit).
-    function logText(key, args, text) {
+    // A core log line in the app's language: the words of its `key` and `args` (the line's facts), or of `said`, the problem it
+    // carries as the bridge said it; else `text`, the line as written (a line without a key, a key nobody worded).
+    function logText(key, args, text, said) {
         const facts = args ?? {}
         switch (key ?? "") {
         case "state": {
@@ -395,11 +372,11 @@ QtObject {
         case "safe":
             return facts.name !== undefined ? qsTr("%1 is at its safe state").arg(facts.name) : text
         case "not-safe":
-            return facts.name !== undefined && facts.problem !== undefined ? qsTr("%1: could not be brought to its safe state: %2").arg(facts.name).arg(notSafeText(facts.problemCode, facts.problemFacts, facts.problem)) : text
+            return facts.name !== undefined && facts.problem !== undefined ? qsTr("%1: could not be brought to its safe state: %2").arg(facts.name).arg(saidOr(said, facts.problem)) : text
         case "stopped-answering":
-            return facts.name !== undefined && facts.reason !== undefined ? lostText(facts) : text
+            return saidOr(said, text)
         case "run-error":
-            return reasonText(facts.code, facts.facts, text)
+            return saidOr(said, text)
         case "not-declared": // a plugin's warning, before the run exists
             return facts.plugin !== undefined ? SettingsWords.problemText({ problem: text, problemCode: key, problemFacts: facts }) : text
         case "no-limits":

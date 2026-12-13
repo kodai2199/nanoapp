@@ -123,7 +123,7 @@ def unreadable_offer() -> Offer:
     return Offer(
         "old-tools", "old-tools", "old-tools", "", Path("/plugins/old-tools"),
         (), (), {}, (), (), (),
-        'The manifest is not valid: line 14, expected "," or "}". This plugin cannot be opened.',
+        Problem("manifest", {"detail": 'line 14, expected "," or "}"'}),
     )  # fmt: skip
 
 

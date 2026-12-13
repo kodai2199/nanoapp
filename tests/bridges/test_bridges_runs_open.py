@@ -55,6 +55,7 @@ def test_an_opened_run_tells_what_the_record_and_the_table_hold(rig) -> None:
         "safe": True,
         "notSafe": [],
         "notSafeWhy": [],
+        "reason": {},
         "error": "",
         "errorDetail": "",
         "parameters": [
@@ -218,10 +219,10 @@ def test_a_not_safe_text_has_the_code_and_facts_its_log_line_kept(rig) -> None:
             ),
         ),
     )
-    assert project.runs.opened["notSafeWhy"] == [
-        {"code": "driver-said", "facts": said},
-        {"code": "", "facts": {}},
-    ]
+    (driver, plain) = project.runs.opened["notSafeWhy"]
+    assert (driver["code"], driver["facts"]) == ("driver-said", said)
+    assert driver["words"]["en"] == "gate (m:a): The plugin says: “stuck”"
+    assert plain == {}
 
 
 def test_simulated_and_no_limits_show_in_the_tags_and_the_roles(rig) -> None:

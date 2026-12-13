@@ -11,7 +11,7 @@ from nanoapp_core.experiments import (
     Offer,
     check_parameter_specs,
 )
-from nanoapp_core.formcheck import FormResult, Pick
+from nanoapp_core.formcheck import Pick
 from nanoapp_core.plugins import ExperimentSpec, ParamSpec, RoleSpec, When
 from nanoapp_core.problems import Problem
 
@@ -340,17 +340,6 @@ def _native(decl: RoleSpec, pick: _Pick) -> Pick:
         if name in pick.settings:
             settings[name] = pick.settings[name]
     return Pick(pick.channel, settings, pick.at_end or None)
-
-
-def _flaws(problems: Mapping[str, tuple], request: object) -> FormResult:
-    """A `FormResult` of the `check`'s parameter problems (a control without `form`)."""
-    return FormResult(
-        tuple(
-            {"field": name, "message": code, "code": code, "detail": detail}
-            for name, (code, detail) in problems.items()
-        ),
-        request=request,
-    )
 
 
 def _picks_asked(roles: Mapping[str, Any]) -> dict[str, tuple[Pick, ...]]:

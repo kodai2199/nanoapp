@@ -1052,9 +1052,9 @@ def _flaw(field: str, problem: Problem) -> dict[str, Any]:
     }
 
 
-def _problem(spec: Mapping[str, Any], value: object) -> Problem | None:
+def _problem(spec: ParamSpec | None, value: object) -> Problem | None:
     """What the core says of a number typed in a field (a number's range, nothing else)."""
-    if spec.get("type") not in ("float", "int"):
+    if spec is None or spec.type not in ("float", "int"):
         return None
     try:
         number = float(str(value).replace(",", "."))
@@ -1062,8 +1062,8 @@ def _problem(spec: Mapping[str, Any], value: object) -> Problem | None:
         return Problem("not-a-number")
     if not math.isfinite(number):
         return Problem("not-a-number")
-    unit = spec.get("unit") or ""
-    low, high = spec.get("min"), spec.get("max")
+    unit = spec.unit or ""
+    low, high = spec.min, spec.max
     if low is not None and number < low:
         return Problem("below-min", {"min": low, "unit": unit})
     if high is not None and number > high:
@@ -1258,10 +1258,10 @@ class StillControl(FakeControl):
         found = self._find(request.experiment)
         if found is None:
             return dict(request.values), {}, (Problem("unknown-experiment"),)
-        specs = {str(s["name"]): s for s in found.parameters}
+        specs = {s.name: s for s in found.parameters}
         problems = {}
         for name, value in request.values.items():
-            problem = _problem(specs.get(name, {}), value)
+            problem = _problem(specs.get(name), value)
             if problem is not None:
                 problems[name] = problem
         return dict(request.values), problems, tuple(found.blockers)
@@ -1288,9 +1288,9 @@ class StillControl(FakeControl):
                 if pick is None:
                     continue
                 field = f"{role.name}[{index}]" if role.shape == "list" else role.name
-                specs = {str(s["name"]): s for s in role.settings}
+                specs = {s.name: s for s in role.settings}
                 for name, value in pick.settings.items():
-                    problem = _problem(specs.get(name, {}), value)
+                    problem = _problem(specs.get(name), value)
                     if problem is not None:
                         found[f"{field}.{name}"] = problem
         return found
@@ -1304,7 +1304,7 @@ class StillControl(FakeControl):
         found = self._find(request.experiment)
         if found is None:
             return ""
-        units = {str(s["name"]): s.get("unit", "") for s in found.parameters}
+        units = {s.name: s.unit or "" for s in found.parameters}
         return names.run_folder_name(
             datetime(2026, 5, 21, 14, 2, 13),
             names.plain_text(found.name),

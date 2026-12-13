@@ -188,7 +188,7 @@ def test_the_bridges_say_what_the_state_promises(
     qs.rs.base.context.queue_factory = seams.queue_factory
     refusals: list[tuple[Any, ...]] = []
     for bridge in (qs.rs.experiments, qs.rs.run, qs.queue):
-        collect(bridge.refused, refusals)
+        collect(bridge.refusedProblem, refusals)
     open_project(qs, seams)
     seams.replay()
     run, queue, experiments = qs.rs.run, qs.queue, qs.rs.experiments
@@ -535,7 +535,7 @@ def test_the_still_queue_reads_a_series_from_its_text_like_the_core() -> None:
 
 def test_the_fake_transfer_curve_carries_the_real_plugins_labels() -> None:
     offer = run_fake.transfer_offer()
-    labels = {p["name"]: p["label"] for p in offer.parameters}
+    labels = {p.name: p.label for p in offer.parameters}
     assert labels["vg_start"] == {"en": "Gate from", "it": "Gate da"}
     assert labels["settle"]["it"] == "Tempo di assestamento"
     assert offer.name["it"] == "Curva di trasferimento"

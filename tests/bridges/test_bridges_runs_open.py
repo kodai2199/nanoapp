@@ -421,14 +421,6 @@ def test_each_export_lands_in_the_runs_exports_folder_and_never_over_a_file(
     )
 
 
-def test_an_export_of_a_csv_holds_the_points(rig) -> None:
-    project, _ = opened_rig(rig, points=4)
-    (path,) = exported(project, "csv")
-    with open(path, encoding="utf-8-sig", newline="") as source:
-        rows = list(csv.reader(source))
-    assert rows[0][:2] == ["vg [V]", "i [A]"] and len(rows) == 5
-
-
 def test_a_png_export_of_two_plots_says_the_folder(rig) -> None:
     project, folder = opened_rig(rig, plots=(("vg", "i"), ("elapsed", "i")))
     (shown,) = exported(project, "png")

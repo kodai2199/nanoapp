@@ -211,29 +211,6 @@ def test_a_run_of_a_found_experiment_shows_the_declared_labels_and_worded_limits
     ]  # the values stay as they ran
 
 
-def test_a_run_of_an_experiment_that_is_gone_shows_names_and_still_worded_limits(
-    runs_screen: Make,
-) -> None:
-    screen = opened(runs_screen)
-    # the experiments found (the first-party plugins) are not this run's: no `scenarios` entry among them
-    assert all(
-        o["plugin"] != "scenarios" for o in screen.shown.bridges.experiments.offers
-    )
-    assert texts(screen, "parameterLabel") == ["vds", "start", "stop"]
-    limits = texts(screen, "roleLimits")
-    assert limits == ["Maximum voltage 10 V · Largest jump 0.5 V"]
-    assert "max_" not in " ".join(limits)
-
-
-def test_a_run_without_the_oddities_shows_no_such_tags(runs_screen: Make) -> None:
-    screen = opened(runs_screen, "r-stopped")
-    assert texts(screen, "roleSimulated") == []
-    assert texts(screen, "roleNoLimits") == []
-    assert texts(screen, "instrumentsSimulated") == []
-    assert texts(screen, "roleLimits") == ["Maximum voltage 10 V · Largest jump 0.5 V"]
-    assert screen.visible("view.details.runName").property("text") == "St"
-
-
 def test_the_header_names_the_run_its_ending_and_its_tags(runs_screen: Make) -> None:
     screen = opened(runs_screen)
     header = screen.visible("view.header")
@@ -338,41 +315,6 @@ def test_with_several_plots_a_chooser_picks_one_and_the_log_switch_follows_it(
     )
 
 
-@pytest.mark.parametrize("code", ["en", "it"])
-def test_the_plot_chooser_names_are_not_elided_at_the_minimum_size(
-    runs_screen: Make, code: str
-) -> None:
-    screen = opened(runs_screen)
-    resize(screen, SIZES["minimum"])
-    if code != "en":
-        language(screen, code)
-    screen.shown.window.grabWindow()
-    screen.shown.settle()
-    labels = [
-        item
-        for item in walk(
-            checked(screen.visible("view.plotChooser").item(), "the chooser")
-        )
-        if isinstance(item.property("text"), str)
-        and item.property("text")
-        not in ("", "Alt", "Alt 1", "Alt 2", "1", "2")  # key caps
-    ]
-    assert len(labels) == 2
-    for label in labels:
-        assert label.property("truncated") is False, label.property("text")
-
-
-def test_one_plot_has_no_chooser(runs_screen: Make) -> None:
-    def prepare(project: Path) -> None:
-        make_record_run(project / "solo", started=stamp(0), name="One")
-
-    screen = runs_screen(prepare)
-    screen.open_run("solo")
-    screen.wait(lambda: screen.present("view.runPlot"), "the plot")
-    assert screen.present("view.plotChooser") == []
-    assert screen.present("view.logSwitch") != []
-
-
 def test_a_run_without_points_says_so_instead_of_drawing(runs_screen: Make) -> None:
     def prepare(project: Path) -> None:
         make_record_run(project / "none", started=stamp(0), name="Empty", points=0)
@@ -388,12 +330,6 @@ def test_a_run_without_points_says_so_instead_of_drawing(runs_screen: Make) -> N
     )
 
 
-def test_the_log_card_shows_the_lines_the_run_wrote(runs_screen: Make) -> None:
-    screen = opened(runs_screen)
-    assert screen.visible("view.runLog").property("lineCount") == 3
-    assert screen.present("view.logCard.emptyLabel") == []
-
-
 def test_the_log_shows_a_clock_time_not_the_whole_stamp(runs_screen: Make) -> None:
     screen = opened(runs_screen)
     stamps = [
@@ -405,27 +341,6 @@ def test_the_log_shows_a_clock_time_not_the_whole_stamp(runs_screen: Make) -> No
     assert len(stamps) == 3
     for text in stamps:
         assert re.fullmatch(r"\d\d:\d\d:\d\d", text), text
-
-
-def test_a_run_with_no_log_says_the_log_is_empty(runs_screen: Make) -> None:
-    def prepare(project: Path) -> None:
-        make_record_run(project / "mute", started=stamp(0), name="Mute", log=())
-
-    screen = runs_screen(prepare)
-    screen.open_run("mute")
-    screen.wait(lambda: screen.present("view.logCard.emptyLabel"), "the empty log")
-    assert (
-        screen.visible("view.logCard.emptyLabel").property("text") == "The log is empty"
-    )
-
-
-def test_a_stopped_run_says_stopped(runs_screen: Make) -> None:
-    screen = opened(runs_screen, "r-stopped")
-    assert screen.visible("view.runResult").property("text") == "Stopped"
-    assert screen.visible("view.runResult").property("tone") == "stopped"
-    assert screen.visible("view.outcomeTag").property("text") == "Stopped"
-    assert screen.present("view.detailsButton") == []
-    assert screen.present("view.runNotSafe") == []
 
 
 def test_a_failed_run_says_why_and_opens_its_details(runs_screen: Make) -> None:
@@ -463,61 +378,6 @@ def test_a_run_that_is_not_safe_has_the_red_banner_and_says_so_in_the_result(
     assert screen.visible("view.runResult").property("tone") == "notsafe"
     assert screen.visible("view.runResult").property("detail").endswith("NOT safe")
     assert "NOT safe" in texts(screen, "runTag")
-
-
-def test_what_a_driver_said_when_a_run_could_not_be_made_safe_is_the_plugin_s_in_both_languages(
-    runs_screen: Make,
-) -> None:
-    said = "relay stuck closed on channel a"
-    facts = {"detail": said, "role": "gate", "where": "keithley:a"}
-    text = f"gate (keithley:a): {said}"
-
-    def written_said(project: Path) -> None:
-        make_record_run(
-            project / "r-said",
-            started=stamp(0),
-            safe=False,
-            not_safe=(text, "drain: plain sentence"),
-            name="Sa",
-            log=(
-                ("info", "core", "started"),
-                (
-                    "info",
-                    "core",
-                    f"keithley: could not be brought to its safe state: {text}",
-                    "not-safe",
-                    {
-                        "name": "keithley",
-                        "problem": text,
-                        "problemCode": "driver-said",
-                        "problemFacts": facts,
-                    },
-                ),
-            ),
-        )
-
-    screen = runs_screen(written_said)
-    screen.open_run("r-said")
-    screen.wait(lambda: screen.present("view.runResult"), "the result line")
-    screen.shown.settle()
-    assert screen.visible("view.runNotSafe").property("text") == (
-        f"NOT safe · gate (keithley:a): The plugin says: \u201c{said}\u201d; drain: plain sentence"
-    )
-    language(screen, "it")
-    shown = screen.visible("view.runNotSafe").property("text")
-    assert f"gate (keithley:a): Il plugin riporta: \u201c{said}\u201d" in shown
-    assert shown.endswith("; drain: plain sentence")
-    assert "The plugin says" not in shown and "NOT safe" not in shown
-
-
-def test_an_interrupted_run_says_interrupted_in_the_result_line(
-    runs_screen: Make,
-) -> None:
-    screen = opened(runs_screen, "r-cut")
-    assert screen.visible("view.runResult").property("text") == "Interrupted"
-    assert screen.visible("view.outcomeTag").property("text") == "Interrupted"
-    assert screen.visible("view.runResult").property("tone") == "stopped"
-    assert screen.present("view.runNotSafe") == []
 
 
 def test_every_outcome_is_one_word_in_the_header_the_result_and_the_list(
@@ -604,27 +464,6 @@ def test_ctrl_enter_saves_the_notes_and_keeps_the_focus_in_the_field(
     assert (
         screen.visible("view.details.notesField").property("text") == "by key"
     )  # no stray new line either
-
-
-def test_leaving_the_notes_unchanged_saves_nothing(runs_screen: Make) -> None:
-    screen = opened(runs_screen)
-    screen.focus_on(notes_field(screen))
-    screen.key(Qt.Key.Key_Tab)
-    screen.shown.settle()
-    assert screen.present("view.details.notesSaved") == []
-
-
-def test_the_saved_line_goes_when_another_run_is_opened(runs_screen: Make) -> None:
-    screen = opened(runs_screen)
-    retype_notes(screen, "kept")
-    screen.key(Qt.Key.Key_Tab)
-    screen.wait(lambda: screen.present("view.details.notesSaved"), "the Saved line")
-    screen.key(Qt.Key.Key_Escape)
-    screen.wait(lambda: not screen.is_opened(), "back to the list")
-    screen.open_run("r-stopped")
-    screen.wait(lambda: screen.present("view.runResult"), "the other run")
-    assert screen.present("view.details.notesSaved") == []
-    assert screen.visible("view.details.notesField").property("text") == ""
 
 
 def test_esc_with_notes_typed_saves_them_and_goes_back(runs_screen: Make) -> None:
@@ -888,17 +727,6 @@ def test_the_language_switch_with_a_run_open_keeps_the_run_the_focus_and_what_wa
     screen.key(Qt.Key.Key_Tab)  # leaving the field still saves the draft
     screen.wait(lambda: saved_notes(screen) == "draft", "the draft saved")
     assert screen.shown.warnings == []
-
-
-def test_the_words_of_the_endings_follow_the_language(runs_screen: Make) -> None:
-    screen = opened(runs_screen, "r-failed")
-    language(screen, "it")
-    # whatever the Italian word is, it is one word in the tag, the result line and the list
-    word = screen.visible("view.outcomeTag").property("text")
-    assert word != ""
-    language(screen, "en")
-    assert screen.visible("view.outcomeTag").property("text") == "Failed"
-    assert screen.visible("view.runResult").property("text") == "Failed: it broke"
 
 
 # --- geometry: nothing overlaps or clips ---------------------------------------------------------

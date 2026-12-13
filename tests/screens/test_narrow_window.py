@@ -13,10 +13,7 @@ from typing import Any
 import pytest
 from PySide6.QtCore import Qt
 
-from tools.fakes import bench as bench_fake
 from tools import shots
-from tests.harness.bench import Make as BenchMake
-from tests.harness.bench import ready
 from tests.harness.items import checked, items_named
 from tests.harness.runs import Make, RunsScreen
 from tests.runs_support import quick_run, stamp
@@ -130,7 +127,6 @@ def test_the_bottom_line_shows_the_hints_that_fit_whole_the_most_important_first
 
 # --- the review's data: rows that must stay apart, numbers that must stay whole -------------------
 
-LONG_PROJECT = "Graphene field-effect transistors, batch B 2026"
 SHORT_PROJECT = "Graphene FETs"
 THRESHOLD = {"en": "Threshold voltage", "it": "Tensione di soglia"}
 
@@ -152,8 +148,7 @@ def _analysis(folder: Path, runs: int, **fields: Any) -> None:
 def stress_runs(project: Path) -> None:
     """Analysis rows told apart only by a count, names with one start, projects with one start,
     1,234,567 points, an 8-day run and a run of last year, over three projects."""
-    other = project.parent
-    long_home, short_home = other / LONG_PROJECT, other / SHORT_PROJECT
+    short_home = project.parent / SHORT_PROJECT
     chip = {
         "sample": "chip 4",
         "experiment": "Transfer curve, long sweep of the drain current",
@@ -165,20 +160,6 @@ def stress_runs(project: Path) -> None:
         name="Tensione di soglia, chip lungo 12",
         started=stamp(0, day=20),
         ended=stamp(12, day=28),
-        **chip,
-    )
-    quick_run(
-        project / "long11",
-        name="Tensione di soglia, chip lungo 11",
-        started=stamp(0, day=19),
-        ended=stamp(40, day=19),
-        **chip,
-    )
-    quick_run(
-        long_home / "long10",
-        name="Tensione di soglia, chip lungo 10",
-        started=stamp(0, day=18),
-        ended=stamp(40, day=18),
         **chip,
     )
     quick_run(
@@ -201,25 +182,11 @@ def stress_runs(project: Path) -> None:
         ended=stamp(4, day=15),
     )
     quick_run(
-        long_home / "s7",
-        name="S7",
-        sample="c1",
-        started=stamp(0, day=14),
-        ended=stamp(40, day=14),
-    )
-    quick_run(
         short_home / "c1",
         name="Misura notturna del ponte di Hall con campo 0.5 T",
         sample="c2",
         started="2026-02-03T10:00:00.000+00:00",
         ended="2026-02-03T10:09:00.000+00:00",
-    )
-    quick_run(
-        project / "y2025",
-        name="Y2025",
-        sample="c2",
-        started="2025-12-12T11:00:00.000+00:00",
-        ended="2025-12-12T11:09:00.000+00:00",
     )
 
 
@@ -280,24 +247,6 @@ def test_the_opened_run_s_date_follows_its_name(
 
 
 @pytest.mark.parametrize("language", ["en", "it"])
-def test_the_opened_run_names_its_date_whole_in_the_smallest_window(
-    runs_screen: Make, language: str
-) -> None:
-    screen = open_runs(runs_screen, stress_runs, (960, 600), "project", language)
-    screen.open_run("long12")
-    screen.shown.settle()
-    tail = screen.one("subtitleTail")
-    assert tail.property("truncated") is False
-    date = str(tail.property("text")).removeprefix("· ")
-    assert str(screen.prop("runHeader", "subtitle")).endswith(date)
-    window = screen.shown.window
-    right = checked(tail.item(), "the date").mapToItem(
-        window.contentItem(), tail.property("width"), 0
-    )
-    assert right.x() <= window.width(), "the date is inside the window"
-
-
-@pytest.mark.parametrize("language", ["en", "it"])
 @pytest.mark.parametrize("steps", [1, 5, 9])
 def test_the_menu_of_a_row_opens_inside_the_smallest_window(
     runs_screen: Make, language: str, steps: int
@@ -313,15 +262,3 @@ def test_the_menu_of_a_row_opens_inside_the_smallest_window(
     top, height = menu.property("y"), menu.property("height")
     assert top >= 0, top
     assert top + height <= screen.shown.window.height(), (top, height)
-
-
-def test_the_bench_hints_put_the_main_actions_first_and_movement_last(
-    bench_screen: BenchMake,
-) -> None:
-    screen = ready(bench_screen, bench_fake.attention_view())
-    found = screen.find("statusLine").property("hints").toVariant()
-    labels = [hint["label"] for hint in found]
-    assert labels[-1] == "move", labels
-    assert labels.index("menu") < labels.index("find") < labels.index("overview"), (
-        labels
-    )

@@ -83,8 +83,9 @@ QtObject {
     }
 
     // Run the first action that `event` is the key of (those naming Shift first); false when none is on.
-    // An action naming Shift that is off still takes its key (unless another that is on has it), so it does
-    // not fall to the same key without Shift.
+    // An action naming Shift, or one whose hint shows, that is off still takes its key (unless another that is
+    // on has it): the Shift one does not fall to the same key without Shift, and a key the footer tells is not
+    // typed into the window's finder.
     function handle(event: var): bool {
         if (!root.enabled)
             return false
@@ -94,7 +95,7 @@ QtObject {
         for (const shifted of [true, false]) {
             let absorbed = false
             for (const entry of root.actions) {
-                if (entry.global || !entry.key || (!shifted && !root._on(entry)))
+                if (entry.global || !entry.key || (!shifted && !root._told(entry)))
                     continue
                 const want = root.parse(entry.key)
                 if (!!(want.modifiers & Qt.ShiftModifier) !== shifted)

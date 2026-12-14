@@ -40,7 +40,6 @@ TOKENS = {
     "space1": 4, "space2": 8, "space3": 12, "space4": 16, "space5": 24, "space6": 32, "space7": 48,
     "radiusSmall": 6, "radiusFull": 999,
     "borderWidth": 1, "focusWidth": 2,
-    "textDisplay": 28,
     "weightRegular": 400, "weightMedium": 500, "weightBold": 600,
     "controlHeightSmall": 28, "rowHeight": 52, "iconSmall": 16, "icon": 20,
     "durationFast": 100, "durationNormal": 180,

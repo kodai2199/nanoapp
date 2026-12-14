@@ -26,7 +26,6 @@ MEMBERS: dict[str, str] = {
     "PlotFeed.count": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.drawn": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.pending": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
-    "PlotFeed.worstMs": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.dropped": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.xRange": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.yRange": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
@@ -42,13 +41,11 @@ MEMBERS: dict[str, str] = {
     "PlotFeed.logY": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.logX": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.clear": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
-    "PlotFeed.autoXRange": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.flush": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.append": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.attach": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.setWidth": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.setPixelRatio": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
-    "PlotFeed.setXRange": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.reading": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.nearestIndex": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
 }
@@ -57,10 +54,6 @@ for _member in "analysesOf inputsOf".split():
     MEMBERS[f"Analyses.{_member}"] = (
         "the links of an analysis record and the runs it read: the run view's cards read them (M8 step 7b)"
     )
-
-MEMBERS["Shell.dataFolder"] = (
-    "the start screen no longer shows the path (Settings does, through Settings.dataFolder); the bridge tests read it"
-)
 
 for _member in ("unavailable runTitle noLimits simulated ended useParameters").split():
     MEMBERS[f"Run.{_member}"] = (

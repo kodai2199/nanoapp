@@ -187,9 +187,6 @@ class Shell(Bridge):
         """The guide's file when one ships, else ``""``."""
         return str(GUIDE_FILE) if GUIDE_FILE.is_file() else ""
 
-    def _get_data_folder(self) -> str:
-        return str(self._context.data_folder.path)
-
     user = Property(str, _get_user, notify=userChanged)
     userName = Property(str, _get_user_name, notify=userNameChanged)
     project = Property(str, _get_project, notify=projectChanged)
@@ -201,7 +198,6 @@ class Shell(Bridge):
     fontFamily = Property(str, _get_font_family, notify=fontFamilyChanged)
     windowWidth = Property(int, _get_width, notify=windowSizeChanged)
     windowHeight = Property(int, _get_height, notify=windowSizeChanged)
-    dataFolder = Property(str, _get_data_folder, notify=dataFolderChanged)
     guideFile = Property(str, lambda self: self._get_guide_file(), constant=True)
     version = Property(str, lambda self: __version__, constant=True)
     settingsProblem = Property(

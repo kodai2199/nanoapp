@@ -322,8 +322,7 @@ def _show_update(bridge: Any, state: str, work: Path) -> None:
             {"version": found.version, "tag": found.tag, "url": found.url}
         )
     if "outcome" in want:
-        bridge._outcome = want["outcome"]
-        bridge.outcomeChanged.emit()
+        bridge.outcome = want["outcome"]
 
 
 def _run_views() -> dict[str, AppView]:

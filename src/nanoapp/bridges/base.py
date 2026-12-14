@@ -50,18 +50,6 @@ def one_line(text: object) -> str:
     return " ".join(str(text).split())
 
 
-def coded(text: object, key: str = "problem") -> dict[str, Any]:
-    """`{key, keyCode, keyFacts}` for a core sentence that may carry a stable code and its facts
-    (`plugins.Coded`): the sentence stays for what reads text, the QML words the code in its own
-    language and falls back to the sentence for a text without one."""
-    facts = getattr(text, "facts", None)
-    return {
-        key: str(text or ""),
-        f"{key}Code": getattr(text, "code", "") or "",
-        f"{key}Facts": dict(facts) if isinstance(facts, dict) else {},
-    }
-
-
 def reason(error: OSError) -> str:
     """The system's reason for ``error``."""
     return error.strerror or str(error)

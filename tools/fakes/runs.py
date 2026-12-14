@@ -18,7 +18,6 @@ from typing import Any
 from nanoapp_core import table
 from nanoapp_core.record import RecordWriter
 
-KINDS = ("list", "empty", "loading", "refused", "all", "selected", "all-selected")
 OTHER_PROJECTS = (
     "fake-b",
     "fake-c",

@@ -125,15 +125,6 @@ def test_a_loop_keeps_its_two_passes_apart_for_the_reading(qapp: Any) -> None:
     assert first_down in (9, 10, 11)
 
 
-def test_a_fixed_x_range_is_kept_until_it_is_released(qapp: Any) -> None:
-    feed = make()
-    feed.append([1.0, 2.0], [0.0, 1.0])
-    feed.setXRange(0.0, 10.0)
-    assert feed.xRange == [0.0, 10.0]
-    feed.autoXRange()
-    assert feed.xRange == [1.0, 2.0]
-
-
 # --- F11 -------------------------------------------------------------------------------------------
 
 BATCHES = 100

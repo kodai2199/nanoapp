@@ -40,9 +40,6 @@ BENCH_RUNNING = (
     "connecting",
     "preparing",
 )  # an instrument's worker is there
-OVER_GRACE = (
-    10.0  # what `RunControl.close` and `abandon` may add to the wait they are given
-)
 
 
 def _sentence(error: BaseException) -> str:
@@ -537,8 +534,8 @@ class RunHub:
         """The app is quitting: end the going run, giving it `timeout` seconds. The window's own
         close went through the gate (asking, stopping), so by now nothing is normally going; this
         is the forced path (`--check`, a signal, tests). A run that does not end in `timeout` is
-        abandoned by force (a few seconds more, bounded by the core); one that ended may take up
-        to `OVER_GRACE` more for its exports. False when it had to be abandoned."""
+        abandoned by force (a few seconds more, bounded by the core). False when it had to be
+        abandoned."""
         self._shut = True
         control = self._control
         if control is None:

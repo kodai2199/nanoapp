@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 
 from core_support import filemeter
+from core_support.runner import alive
 from nanoapp_core import bench, plugins
 from nanoapp_core.live import LiveBench
 
@@ -163,27 +164,6 @@ def _descendants():
                 grew = True
     mine.discard(os.getpid())
     return sorted(pid for pid in mine if alive(pid))
-
-
-def alive(pid):
-    if sys.platform == "win32":
-        import ctypes
-
-        kernel = ctypes.windll.kernel32
-        handle = kernel.OpenProcess(0x1000, False, pid)  # query limited information
-        if not handle:
-            return False
-        code = ctypes.c_ulong()
-        kernel.GetExitCodeProcess(handle, ctypes.byref(code))
-        kernel.CloseHandle(handle)
-        return code.value == 259  # STILL_ACTIVE
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
 
 
 def kill(pid):

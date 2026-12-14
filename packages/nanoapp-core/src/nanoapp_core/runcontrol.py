@@ -1642,14 +1642,7 @@ class RunControl:
         return names
 
     def _find(self, ref: str):
-        """`(plugin, entry)` of an experiment reference, or None."""
-        for plugin in plugins.find(self._folders):
-            if plugin.problem is not None:
-                continue
-            for entry in plugin.entries:
-                if entry.kind == "experiment" and f"{plugin.name}:{entry.ref}" == ref:
-                    return plugin, entry
-        return None
+        return plugins.find_experiment(self._folders, ref)
 
     def _check(self, request: Request, running: str | None):
         found = self._find(request.experiment)

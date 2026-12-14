@@ -8,9 +8,8 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core import tidy
-from tests.runs_support import runs_module
+from tests.runs_support import Offers, runs_module
 from nanoapp_core.store import read_json
-from PySide6.QtCore import QObject, Signal
 
 from tests.bridges_support import make_project, until
 from tests.runs_support import make_record_run, quick_run, signals, stamp
@@ -18,16 +17,6 @@ from tests.runs_support import make_record_run, quick_run, signals, stamp
 pytest_plugins = ("tests.bridges_support", "tests.runs_support")
 
 REF = "scenarios:scenarios:tagged"
-
-
-class _Offers(QObject):
-    """What `Runs` reads of the `Experiments` bridge: `offers` and `offersChanged`."""
-
-    offersChanged = Signal()
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.offers: list[dict] = []
 
 
 def other_project(project, name: str) -> Path:
@@ -118,7 +107,7 @@ def test_every_filter_word_must_start_a_word_of_the_run(rig) -> None:
 
 def test_the_filter_also_reads_parameters_values_and_the_project(rig) -> None:
     project = rig()
-    offers = _Offers()
+    offers = Offers()
     project.runs.declared_from(offers)
     elsewhere = other_project(project, "wafer-b")
     project.run("a", parameters=(("vds", 0.1, "V"), ("n", 3, None)))
@@ -475,7 +464,7 @@ def test_use_values_of_a_run_of_another_project_needs_the_experiment_offered_her
     elsewhere = other_project(project, "wafer-b")
     there = quick_run(elsewhere / "b", sample="chip 7")
     here = project.run("a", sample="chip 1")
-    offers = _Offers()
+    offers = Offers()
     project.runs.declared_from(offers)
     settled(project, scope="all")
     refused, _ = signals(project.runs)

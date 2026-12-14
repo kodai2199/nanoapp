@@ -16,12 +16,23 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from PySide6.QtCore import QObject, Signal
 from nanoapp_core import table
 from nanoapp_core.record import RECORD_FORMAT, RecordWriter
 from nanoapp_core.store import Store
 from nanoapp.bridges.runs import Runs
 
 from tests.bridges_support import Set, make_project, until
+
+
+class Offers(QObject):
+    """What `Runs` reads of the `Experiments` bridge: `offers` and `offersChanged`."""
+
+    offersChanged = Signal()
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.offers: list[dict] = []
 
 
 class _RunsModules:

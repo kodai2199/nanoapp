@@ -14,28 +14,38 @@ AppFormDialog {
     // The declared parameters of the open experiment (name, label, kind).
     property var parameters: []
     readonly property var numeric: root.parameters.filter(item => item.kind === "number" || item.kind === "integer")
-    readonly property var choices: root.numeric.map(item => ({ value: item.name, text: item.label }))
+    // The waiting runs a series repeats (ids), empty for the open experiment's own form: the targets are then
+    // the ones every one of them has (`Queue.sharedTargets`), and the dialog says how many runs that makes.
+    property var ids: []
+    readonly property bool repeating: root.ids.length > 0
+    readonly property var choices: root.repeating ? Queue.sharedTargets(root.ids).map(item => ({ value: item.target, text: item.label })) : root.numeric.map(item => ({ value: item.name, text: item.label }))
     property string parameter: ""
     readonly property alias parameterBox: parameterBox
     readonly property alias valuesField: valuesField
     readonly property alias waitSwitch: waitSwitch
     readonly property alias previewLine: previewLine
     readonly property alias holdingLine: holdingLine
-    readonly property var preview: Queue.seriesPreview(root.parameter, valuesField.text)
+    readonly property alias noteLine: noteLine
+    readonly property var preview: root.repeating ? Queue.repeatPreview(root.ids, root.parameter, valuesField.text) : Queue.seriesPreview(root.parameter, valuesField.text)
     readonly property bool good: root.parameter !== "" && root.preview.problem !== undefined
         && root.preview.problem.code === undefined && root.preview.count > 0
     // ask the queue to hold between the runs of the series (off each time the sheet opens)
     property bool waitBetween: false
     // Add was chosen on a good series.
     signal added(string parameter, string text, bool waitBetween)
+    // Add was chosen on a good series over the waiting runs `ids`.
+    signal repeated(var ids, string parameter, string text, bool waitBetween)
 
     ready: root.good
     onSubmitted: {
-        root.added(root.parameter, valuesField.text, root.waitBetween)
+        if (root.repeating)
+            root.repeated(root.ids, root.parameter, valuesField.text, root.waitBetween)
+        else
+            root.added(root.parameter, valuesField.text, root.waitBetween)
         root.close()
     }
 
-    title: qsTr("Add a series")
+    title: root.repeating ? qsTr("Repeat as a series") : qsTr("Add a series")
     cancelText: qsTr("Cancel")
     cancelName: "seriesCancel"
     submitText: qsTr("Add")
@@ -65,7 +75,7 @@ AppFormDialog {
     AppSwitch {
         id: waitSwitch
         objectName: "seriesWaitBetween"
-        label: qsTr("Wait for me between runs")
+        label: root.ids.length > 1 ? qsTr("Wait for me between steps") : qsTr("Wait for me between runs")
         checked: root.waitBetween
         onToggled: root.waitBetween = checked
         Layout.fillWidth: true
@@ -74,6 +84,16 @@ AppFormDialog {
         id: previewLine
         text: ExperimentWords.seriesText(root.preview)
         color: root.good ? Theme.textSecondary : valuesField.text === "" ? Theme.textMuted : Theme.danger
+        wrap: true
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+    }
+    // a said problem of the series that does not stop it (`preview.note`)
+    AppLabel {
+        id: noteLine
+        visible: Messages.has(root.preview.note)
+        text: Messages.said(root.preview.note)
+        color: Theme.warning
         wrap: true
         Layout.fillWidth: true
         Layout.minimumWidth: 0

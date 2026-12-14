@@ -303,6 +303,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>select</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>series</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Edit</source>
         <translation type="unfinished"></translation>
     </message>
@@ -320,6 +328,21 @@
     </message>
     <message>
         <source>Move down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Repeat as a series…</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>AppQueueSeries</name>
+    <message>
+        <source>More series</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -865,6 +888,14 @@
     </message>
     <message>
         <source>Wait between steps</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Maximum temperature</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Maximum rate</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1597,6 +1628,10 @@
     </message>
     <message>
         <source>Take off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>That makes %1 runs in %2 steps: %3</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2581,6 +2616,10 @@
         </translation>
     </message>
     <message>
+        <source>Series %1 · step %2 of %3, %4</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Continue</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3093,6 +3132,10 @@
         </translation>
     </message>
     <message>
+        <source>Series, step %1 of %2, %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1, %2</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3581,6 +3624,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Repeat as a series</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Parameter</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3594,6 +3641,10 @@
     </message>
     <message>
         <source>Wait for me between runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wait for me between steps</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
@@ -3857,6 +3908,37 @@
     </message>
 </context>
 <context>
+    <name>SettingsIndexDialog</name>
+    <message>
+        <source>Browse plugins</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Working</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Community</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>First party</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Its code runs on this computer with your rights. Install it only if you trust its author.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Install</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>SettingsPlugins</name>
     <message numerus="yes">
         <source>%n plugin</source>
@@ -3875,6 +3957,10 @@
     </message>
     <message>
         <source>Add from Git…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Browse…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4017,6 +4103,30 @@
     </message>
     <message>
         <source>Show folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>List from %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>List from %1, offline</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>List that came with this version, offline</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Installed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Built in</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Needs NanoApp %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

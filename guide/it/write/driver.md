@@ -15,7 +15,7 @@ test. Qui però la voce indica una classe, come in `entries = ["sim_source_meter
 
 ## Tipi e canali {#kind}
 
-Un **tipo** elenca ciò che un esperimento può chiedere a uno strumento. L’SDK ne definisce due:
+Un **tipo** elenca ciò che un esperimento può chiedere a uno strumento. L’SDK ne definisce tre:
 
 - `kinds.SourceMeter`: un canale che imposta una tensione e legge tensione e corrente (`set_voltage`,
   `measure_voltage`, `measure_current`). A questo tipo appartengono i limiti di sicurezza (tensione massima, salto
@@ -24,6 +24,10 @@ Un **tipo** elenca ciò che un esperimento può chiedere a uno strumento. L’SD
   `query(command)`. In questo caso non si controlla nulla, quindi i comandi grezzi scavalcano i limiti e non esiste
   uno stato sicuro. Ogni chiamata viene annotata nel registro della misura come `raw write: <comando>` o
   `raw query: <comando>`.
+- `kinds.TemperatureController`: un canale che imposta una temperatura e la rilegge (`set_temperature(kelvin)`,
+  `read_temperature()`). I suoi limiti sono la temperatura massima (`max_temperature`, in K) e la velocità massima (`max_rate`, in K/min):
+  un valore impostato oltre il primo viene rifiutato, il secondo lo fa percorrere a passi. Non ha uno stato sicuro: a fine misura il
+  controllore resta dov’è. Il suo driver simulato è `testing.SimCryostat`.
 
 Un plugin può dichiarare altri tipi (un lock-in, un voltmetro), come spiegato in
 [Dichiarare un tipo nuovo](#own-kind).

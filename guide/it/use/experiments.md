@@ -214,4 +214,66 @@ partire, come spiegato in [quando la coda aspetta](run.md#hold).
 Per dare un nome alla misura c’è **Dettagli (facoltativi)**{.ui}, sotto il modulo, descritto in
 [Dare un nome alla misura](run.md#details).
 
+## Gli esperimenti che arrivano con NanoApp {#shipped}
+
+NanoApp porta con sé [la curva di trasferimento e la curva di uscita](bench.md#roles), le analisi FET ([Analizzare una misura](analyse.md)) e
+altre tre cose, descritte qui: una mappa della corrente di drain, un esperimento che aspetta una temperatura e un criostato simulato.
+
+### Mappa gate–drain {#map}
+
+**Mappa gate–drain** misura la corrente di drain su una griglia: il gate assume ogni valore da **Gate da** a **Gate a** e, per
+ogni valore del gate, il drain viene fatto variare da **Drain da** a **Drain a**. Usa i ruoli `gate` e `drain`, entrambi source meter.
+
+| Campo | Significato |
+|---|---|
+| **Gate da**, **Gate a**, **Passo del gate** | I valori del gate, uno per ogni linea della mappa. |
+| **Drain da**, **Drain a**, **Passo del drain** | I valori del drain su ogni linea. |
+| **Linee** | **Raster**: il drain viene percorso nello stesso verso su ogni linea e riportato all’inizio tra una linea e l’altra, alla velocità dei suoi limiti (mai con un salto solo). **Serpentina**: il drain viene percorso avanti e poi indietro, linea dopo linea, e non viene mai riportato all’inizio. |
+| **Tempo di assestamento** | L’attesa dopo aver impostato ogni punto, prima di leggerlo. |
+| **Tempo di assestamento per linea** | L’attesa dopo che il gate si è mosso, prima che la linea cominci. |
+
+Una mappa ha al massimo **4 000 000 punti** (valori del gate per valori del drain). Se il modulo ne chiede di più, sotto **Passo del drain** compare
+quanti sarebbero: «La mappa avrebbe 4040000 punti (2020 linee da 2000); il massimo è 4000000», e **Avvia**{.ui} resta spento. Altrimenti **Avvia**{.ui} apre
+**Prima di questa misura**{.ui} ([Confermare prima della misura](#before-run)) con il numero di punti e di linee e il «Tempo stimato», calcolato dai tempi
+di assestamento.
+
+![La mappa che si riempie mentre la misura va](../assets/pictures/run-map.png)
+
+Il grafico è fatto di due mappe, la corrente di drain e quella di gate, con una scala dei colori simmetrica (la corrente cambia segno attorno a
+tensione di drain zero), e della corrente di drain in funzione della tensione di drain, con una curva per ogni valore del gate (si veda
+[Una famiglia di curve](run.md#families)). La mappa si riempie punto per punto man mano che arrivano, anche a 2000 × 2000 celle, e la finestra resta
+utilizzabile; le curve mostrano le ultime 20 linee mentre la misura va, e tutte quando finisce. Nella scheda della misura e nel confronto la
+famiglia segue la regola solita.
+
+**Ferma**{.ui} funziona a ogni punto, non solo tra una linea e l’altra: la misura termina entro un punto e ogni canale va dove dice la sua opzione
+**Alla fine**, **Azzera**{.ui} o **Lascia acceso**{.ui} (si veda [Un canale lasciato acceso](bench.md#kept)).
+
+### Imposta la temperatura {#set-temperature}
+
+**Imposta la temperatura** imposta un controllore di temperatura e aspetta che la temperatura si sia stabilizzata. Usa un solo ruolo,
+`controller`, un canale del tipo **Controllore di temperatura**, e si comporta come ogni esperimento: si può mettere in coda e una
+[serie](run.md#series) può farne variare i valori.
+
+| Campo | Significato |
+|---|---|
+| **Temperatura da raggiungere** | La temperatura da raggiungere, in K (300 di base). |
+| **Tolleranza** | Quanto ci si può allontanare dal valore da raggiungere e contare ancora come arrivati, in K (0,1). |
+| **Tempo di permanenza** | Per quanto la temperatura deve restare entro la tolleranza, in s (60). Se ne esce, il conteggio ricomincia. |
+| **Tempo massimo** | Quanto aspettare in tutto, in s (1800, cioè 30 minuti). |
+
+Il grafico mostra la temperatura nel tempo, letta una volta al secondo. La misura finisce quando la temperatura è rimasta entro la tolleranza per tutto il
+tempo di permanenza. Se al tempo massimo non è successo, la misura fallisce con una frase che dice a che punto era arrivata: «79,2 K, non entro 0,1 K da
+80 K dopo 30 min». La coda si ferma su una misura fallita (si veda [quando la coda aspetta](run.md#hold)).
+
+Alla fine il controllore resta acceso, sul valore da raggiungere, sia che la misura finisca bene sia che fallisca: la temperatura resta per le misure
+successive. Lascia quel valore solo quando un’altra misura lo cambia o quando lo si porta a zero dal banco (si veda [Un canale lasciato acceso](bench.md#kept)).
+
+### Il criostato simulato {#cryostat}
+
+Come il source meter simulato, il **Criostato simulato** permette di provare **Imposta la temperatura** senza strumenti reali e compare con
+**Strumenti simulati**{.ui} su **Attivo**{.ui} (si veda [Provare con strumenti simulati](bench.md#simulated)). Il suo unico canale, `sample`, parte da 300 K e segue
+il valore impostato con un ritardo e un po’ di rumore: `CRYO::5` ritarda di 5 s e `CRYO::1` di 1 s. I suoi limiti sono quelli di ogni controllore di temperatura:
+**Max temperature**, in K, che nessun valore impostato può superare, e **Max rate**, in K/min, alla quale il valore impostato viene portato verso un
+obiettivo lontano.
+
 Prossima pagina: [eseguire una misura](run.md).

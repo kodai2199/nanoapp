@@ -16,11 +16,13 @@ import re
 import shutil
 import stat
 import threading
+from datetime import date
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from nanoapp_core import environments, plugins, sources
+from nanoapp_core import environments, plugins, sources, updates
+from nanoapp_core import index as plugin_index
 from nanoapp_core.settings import plugin_folders
 from nanoapp_core.errors import Refused
 from nanoapp_core.plugins import environment_problem
@@ -28,7 +30,8 @@ from nanoapp_core.problems import Problem
 from nanoapp_core.sources import Source, SourceError, git_command
 from PySide6.QtCore import QObject, Signal
 
-from nanoapp._shipped import shipped_plugins
+from nanoapp import __version__
+from nanoapp._shipped import shipped_index, shipped_plugins
 from nanoapp.bridges import trash
 from nanoapp.bridges.base import (
     Bridge,
@@ -45,6 +48,7 @@ from nanoapp.bridges.experiments import Experiments
 log = logging.getLogger("nanoapp.plugins")
 
 JOIN_WAIT = 5.0  # seconds closing the app waits for a job
+INDEX_CACHE = "plugins-index.json"  # in the settings folder
 GIT_TIMEOUT = 120.0  # seconds one Git command may take (the core's own limit)
 
 
@@ -109,6 +113,10 @@ class Plugins(Bridge):
     `checkUpdates` fills it). `busy` is true while a job runs (Git, an environment); `message` is
     the last refusal or failure, said, with the `action` that failed (an empty map for none).
 
+    `index` is the plugin index once `browse()` read it: `source` ("web", "cache" or "release"), `day` and
+    `entries` (id, name and description in each language, git, firstParty, minApp and `state`: "install",
+    "installed", "builtin" or "needs"); `install(id)` adds an entry through `addGit`.
+
     Slots: `addFolder(path)`, `addGit(url, ref)`, `update(path)`, `remove(path)` (a Git plugin, to
     the trash), `forget(path)` (a folder plugin; the folder is never touched), `hide(path, hidden)`,
     `prepare(path)`, `showFolder(path)`, `refresh()` and `checkUpdates()`. A slot that did what it
@@ -120,6 +128,7 @@ class Plugins(Bridge):
     items = state("QVariantList", [])
     busy = state(bool, False)
     message = state("QVariantMap", {})
+    index = state("QVariantMap", {})
     done = Signal(str, str)  # action, detail
 
     def __init__(
@@ -140,6 +149,9 @@ class Plugins(Bridge):
         self._stop = threading.Event()
         self._shut = False
         self.git = "git"  # the program Git runs through; tests replace it
+        self.fetch_index: Callable[[str], str] = updates.fetch_text
+        self.today: Callable[[], date] = date.today
+        self._listing: plugin_index.Listing | None = None
         self.refusedProblem.connect(self._remember)
         clear_incoming(context.folders.settings)  # an add that was cut short by a quit
         if experiments is not None:
@@ -224,10 +236,42 @@ class Plugins(Bridge):
         again too (and the run control made for the new folders when they differ)."""
         items = self._read()
         self.items = items
+        if self._listing is not None:
+            self.index = self._index_map(self._listing, items)
         if changed:
             self._hub.reread_plugins()
             if self._experiments is not None:
                 self._experiments.reload()
+
+    @staticmethod
+    def _index_map(
+        listing: plugin_index.Listing, items: list[dict[str, Any]]
+    ) -> dict[str, Any]:
+        """The index list: each entry with its state, "builtin" or "installed" (a plugin of that
+        name is found), "needs" (a newer app) or "install"; the words stay in both languages."""
+        found = {item["name"]: item for item in items}
+        entries = []
+        for entry in listing.entries:
+            item = found.get(entry.id)
+            if item is not None:
+                shipped = item["sourceKind"] in ("shipped", "checkout")
+                kind = "builtin" if shipped else "installed"
+            elif entry.needs_newer_app(__version__):
+                kind = "needs"
+            else:
+                kind = "install"
+            entries.append(
+                {
+                    "id": entry.id,
+                    "name": dict(entry.name),
+                    "description": dict(entry.description),
+                    "git": entry.git,
+                    "firstParty": entry.first_party,
+                    "minApp": entry.min_app,
+                    "state": kind,
+                }
+            )
+        return {"source": listing.source, "day": listing.day, "entries": entries}
 
     @action("refresh")
     def refresh(self) -> None:
@@ -374,6 +418,42 @@ class Plugins(Bridge):
             self._changed("addGit", str(source.path))
 
         self._start("addGit", "", work, done)
+
+    @action("browse")
+    def browse(self) -> None:
+        """Read the plugin index (GitHub at most once a day, else the cached copy, else the
+        release's), in a job; `index` holds it, saying where it came from."""
+        self.message = {}
+        self._free()
+        cache = self._context.folders.settings / INDEX_CACHE
+        fetch, today = self.fetch_index, self.today()
+
+        def work() -> Any:
+            return plugin_index.load(cache, shipped_index(), today=today, fetch=fetch)
+
+        def done(listing: plugin_index.Listing) -> None:
+            self._listing = listing
+            self._reload()
+
+        self._start("browse", "", work, done)
+
+    @action("install", str)
+    def install(self, entry: str) -> None:
+        """Add the index's entry `entry` from its Git address, newest tag: `addGit`'s own job.
+        An entry the list does not offer to install (installed, built in, needing a newer app)
+        is `not-found`."""
+        offered = next(
+            (
+                one
+                for one in self.index.get("entries", [])
+                if one["id"] == entry and one["state"] == "install"
+            ),
+            None,
+        )
+        if offered is None:
+            self.message = {}
+            refuse("not-found", what="plugin")
+        self.addGit(offered["git"], "")
 
     @action("update", str)
     def update(self, path: str) -> None:
@@ -533,6 +613,7 @@ class Plugins(Bridge):
                 pass  # already gone
         self._experiments = None
         self.items = []
+        self.index = {}
 
 
 def _newer_tags(settings: Path, git: str) -> tuple[dict[str, str], list[Problem]]:

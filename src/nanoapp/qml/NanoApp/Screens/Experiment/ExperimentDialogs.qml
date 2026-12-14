@@ -15,6 +15,13 @@ Item {
     readonly property alias beforeRunDialog: beforeRunDialog
     readonly property bool overlayOpen: exportMenu.opened || seriesDialog.opened || beforeRunDialog.opened
     signal seriesAdded(string parameter, string text, bool waitBetween)
+    signal seriesRepeated(var ids, string parameter, string text, bool waitBetween)
+
+    // The series dialog: for the waiting runs `ids`, or (empty) for the open experiment's form.
+    function askSeries(ids) {
+        seriesDialog.ids = ids
+        seriesDialog.open()
+    }
 
     function copyText(text) {
         clipboard.text = text
@@ -46,5 +53,6 @@ Item {
         id: seriesDialog
         parameters: root.parameters
         onAdded: (parameter, text, waitBetween) => root.seriesAdded(parameter, text, waitBetween)
+        onRepeated: (ids, parameter, text, waitBetween) => root.seriesRepeated(ids, parameter, text, waitBetween)
     }
 }

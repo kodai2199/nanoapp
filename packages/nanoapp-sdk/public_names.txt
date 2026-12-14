@@ -1,5 +1,6 @@
 # The public names of nanoapp_sdk. Changing this list is deliberate: see tests/test_public_names.py.
 error.file
+error.it
 error.line
 error.message
 error.traceback
@@ -39,6 +40,7 @@ nanoapp_sdk.kinds
 nanoapp_sdk.kinds.Kind
 nanoapp_sdk.kinds.Raw
 nanoapp_sdk.kinds.SourceMeter
+nanoapp_sdk.kinds.TemperatureController
 nanoapp_sdk.kinds.by_name
 nanoapp_sdk.kinds.from_data
 nanoapp_sdk.manifest.Manifest
@@ -57,6 +59,7 @@ nanoapp_sdk.spec.Spec
 nanoapp_sdk.spec.When
 nanoapp_sdk.spec.spec_from_data
 nanoapp_sdk.testing.FormError
+nanoapp_sdk.testing.SimCryostat
 nanoapp_sdk.testing.SimSourceMeter
 nanoapp_sdk.testing.check
 nanoapp_sdk.testing.check_plugin

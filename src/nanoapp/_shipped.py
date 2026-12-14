@@ -28,6 +28,12 @@ def shipped_plugins() -> Path | None:
     return folder if folder.is_dir() else None
 
 
+def shipped_index() -> Path:
+    """The copy of `plugins-index.toml` the release carries (the repository's own in a checkout)."""
+    root = checkout_folder() or Path(__file__).resolve().parent
+    return root / "plugins-index.toml"
+
+
 def zip_root() -> Path | None:
     """The unzipped folder of a zip install (the one holding `install.toml`), None for any other install.
     An AppImage is the Linux zip mounted read-only: its mount is that folder (specs/tech_stack.html, "AppImage")."""

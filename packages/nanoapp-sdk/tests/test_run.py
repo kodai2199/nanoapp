@@ -1,5 +1,7 @@
 """F3, F4, F17: the run object and the dev mode, on experiments that only compute."""
 
+from dataclasses import asdict
+
 import pytest
 
 from nanoapp_sdk import Param, experiment, testing
@@ -106,6 +108,27 @@ def test_an_error_in_a_helper_of_the_author_points_at_the_helper():
     result = testing.start(helped).wait()
     assert result.error.message == "no signal"
     assert result.error.line == line_of(helper, "raise RuntimeError")
+
+
+def test_an_error_that_has_italian_words_carries_them_with_the_failure():
+    class Sorry(Exception):
+        it = "mi dispiace"
+
+    @experiment(name="Sorry", columns={"y": ""})
+    def sorry(run):
+        raise Sorry("sorry")
+
+    result = testing.start(sorry).wait()
+    assert (result.error.message, result.error.it) == ("sorry", "mi dispiace")
+    assert asdict(result.error)["it"] == "mi dispiace"
+
+
+def test_an_error_without_italian_words_has_none():
+    @experiment(name="Plain", columns={"y": ""})
+    def plain(run):
+        raise ValueError("plain")
+
+    assert testing.start(plain).wait().error.it == ""
 
 
 @pytest.mark.parametrize(

@@ -93,6 +93,8 @@ class RunSummary:
     by_sample: Mapping[str, Mapping[str, object]] = field(default_factory=dict)
     # an analysis result's name as parts ({} for any other name): see `analyses._title`
     name_parts: Mapping[str, object] = field(default_factory=dict)
+    # the series block the run was made in (id, step, of, value), None for a single run
+    series: Mapping[str, object] | None = None
 
     def row(self, relative_to: Path | None = None) -> dict:
         """One flat row for a table: the folder (posix, relative to ``relative_to`` when
@@ -163,6 +165,7 @@ def _summary(folder: Path, record: object) -> RunSummary:
         points = int(record.get("points") or 0)
     except (TypeError, ValueError) as error:
         raise ValueError("points is not a number") from error
+    series = record.get("series")
     return RunSummary(
         folder=folder,
         run=str(record.get("run") or ""),
@@ -187,6 +190,7 @@ def _summary(folder: Path, record: object) -> RunSummary:
         kind=found.kind,
         by_sample=by_sample,
         name_parts=name_parts_of(record),
+        series=series if isinstance(series, Mapping) else None,
     )
 
 

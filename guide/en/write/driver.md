@@ -15,7 +15,7 @@ The entry names a class, for example `entries = ["sim_source_meter:SimSourceMete
 
 ## Kind and channels {#kind}
 
-A **kind** lists what an experiment can ask of an instrument. The SDK has two:
+A **kind** lists what an experiment can ask of an instrument. The SDK has three:
 
 - `kinds.SourceMeter`: one channel sets a voltage and reads voltage and current
   (`set_voltage`, `measure_voltage`, `measure_current`). The safety limits (largest voltage, largest
@@ -23,6 +23,10 @@ A **kind** lists what an experiment can ask of an instrument. The SDK has two:
 - `kinds.Raw`: a whole instrument spoken to in its own commands, `write(command)` and `query(command)`.
   Nothing is checked, so raw commands bypass the limits, and there is no safe state. Each call is
   written to the run log as `raw write: <command>` or `raw query: <command>`.
+- `kinds.TemperatureController`: one channel sets a temperature and reads it back (`set_temperature(kelvin)`,
+  `read_temperature()`). Its limits are the largest temperature (`max_temperature`, in K) and the largest rate (`max_rate`, in K/min);
+  a set point beyond the first is refused, and the second walks it in steps. It has no safe state: at the end of a run the controller
+  is kept where it is. `testing.SimCryostat` is its simulated driver.
 
 A plugin can declare more kinds (lock-in, voltmeter): see [A kind of your own](#own-kind).
 

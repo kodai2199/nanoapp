@@ -225,6 +225,10 @@ def test_instruments_file_refusals(tmp_path, body, words):
             ("roles.gate.limits.max_step",),
         ),
         (
+            "format = 2\n[roles.gate.limits]\nmax_rate = 0\n",
+            ("roles.gate.limits.max_rate",),
+        ),
+        (
             "format = 2\n[roles.gate.limits]\nmax_voltage = inf\n",
             ("roles.gate.limits.max_voltage",),
         ),

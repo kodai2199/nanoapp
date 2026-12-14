@@ -17,6 +17,7 @@ import threading
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -108,6 +109,13 @@ VIEWS: dict[str, AppView] = {
         "full",
         ("ctrl+,", "section:plugins"),
         "settingsSheet",
+        height=800,
+        settings="plugins",
+    ),
+    "settings-browse": AppView(
+        "full",
+        ("ctrl+,", "section:plugins", "press:browseIndex"),
+        "indexDialog",
         height=800,
         settings="plugins",
     ),
@@ -1022,6 +1030,43 @@ def _draw_steps(
         QGuiApplication.processEvents()
 
 
+# The plugin index of the Browse picture: one entry for each way the dialog shows one.
+_SHOT_INDEX = """version = 1
+
+[[plugin]]
+id = "keithley"
+name = {en = "Keithley source meters", it = "Source meter Keithley"}
+description = {en = "2400, 2420, 2612 and 6430.", it = "2400, 2420, 2612 e 6430."}
+git = "https://github.com/lab/keithley"
+first_party = true
+min_app = "0.2.0"
+
+[[plugin]]
+id = "sr830"
+name = {en = "SR830 lock-in", it = "Lock-in SR830"}
+description = {en = "Stanford SR830 over GPIB.", it = "Stanford SR830 via GPIB."}
+git = "https://github.com/lab/sr830"
+first_party = false
+min_app = "0.2.0"
+
+[[plugin]]
+id = "noise-lab"
+name = {en = "Noise spectra", it = "Spettri di rumore"}
+description = {en = "Low-noise spectra.", it = "Spettri a basso rumore."}
+git = "https://github.com/lab/noise-lab"
+first_party = false
+min_app = "0.2.0"
+
+[[plugin]]
+id = "hall-bars"
+name = {en = "Hall bars", it = "Barre di Hall"}
+description = {en = "Hall bar analyses.", it = "Analisi di barre di Hall."}
+git = "https://github.com/lab/hall-bars"
+first_party = false
+min_app = "99.1.0"
+"""
+
+
 _SHOT_PLUGIN = """[project]
 name = "{name}"
 version = "{version}"
@@ -1106,6 +1151,10 @@ def _fake_settings(bridges: Any, work: Path) -> None:
     plugins._preparing.add(where["old-rig"])
     plugins._reload()
     plugins.git = "nanoapp-shots-no-git"  # a button that asks Git finds none: no network, no clone
+    plugins.today = lambda: date(
+        2026, 12, 14
+    )  # the list "from 14 Dec", read the same day
+    plugins.fetch_index = lambda url: _SHOT_INDEX
     health = bridges.health
     health.icons_refusal = lambda: None  # "Make the icons" must not touch the real menu
     health.make_icons = lambda: []

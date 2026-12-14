@@ -54,6 +54,17 @@ def divides(run, gate: kinds.SourceMeter, drain: kinds.SourceMeter):
     run.emit(vg=1 / 0)
 
 
+class Sorry(Exception):
+    """An error with its Italian words, as plugins give them."""
+
+    it = "mi dispiace"
+
+
+@experiment(name="Says sorry", columns={"vg": "V"})
+def says_sorry(run):
+    raise Sorry("sorry")
+
+
 @experiment(name="Beyond", columns={"vg": "V"})
 def beyond(run, gate: kinds.SourceMeter, drain: kinds.SourceMeter):
     gate.set_voltage(1000)

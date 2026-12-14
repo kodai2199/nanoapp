@@ -112,6 +112,7 @@ def test_long_text_stays_inside(
     widen_font(spacing)
     shown = show_window(LONG_ITEMS[kind], width=MIN_WIDTH, height=300)
     shown.tab()
+    shown.grab()  # one frame: the keys line of a focused row wraps in it
     shown.settle()
     shown.wait_images()
     assert paints_outside(shown.find("subject")) == []

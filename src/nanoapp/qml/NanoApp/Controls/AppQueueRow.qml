@@ -17,6 +17,8 @@ AppRow {
     // first line shows, "Show more" opens the others.
     property var confirmation: []
     property bool summaryOpen: false
+    // In a choice of several runs (the card keeps it): a bar in the well colour, as a run in Runs.
+    property bool marked: false
     // a hold point sits right above this run: H and the menu take it away instead of putting one
     property bool holdAbove: false
     readonly property alias experimentLabel: experimentLabel
@@ -32,6 +34,7 @@ AppRow {
     signal removeRequested
     signal editRequested
     signal holdRequested
+    signal seriesRequested
 
     implicitHeight: body.implicitHeight + Theme.space2 * 2
     leftPadding: Theme.space3
@@ -65,14 +68,26 @@ AppRow {
             if (!event.isAutoRepeat)
                 holdRequested()
             event.accepted = true
+        } else if (event.key === Qt.Key_S && event.modifiers === Qt.NoModifier) {
+            if (!event.isAutoRepeat)
+                seriesRequested()
+            event.accepted = true
         }
     }
 
     background: Rectangle {
         radius: Theme.radiusMedium
-        color: root.down ? Theme.surfacePressed : root.hot || root.focusShown ? Theme.surfaceHover : Theme.clear
+        color: root.marked ? Theme.surfaceSelected : root.down ? Theme.surfacePressed : root.hot || root.focusShown ? Theme.surfaceHover : Theme.clear
         border.width: Theme.borderWidth
         border.color: root.focusShown ? Theme.focus : Theme.divider
+
+        Rectangle {
+            visible: root.marked
+            width: Theme.focusWidth
+            height: parent.height
+            radius: Theme.radiusMedium
+            color: Theme.accent
+        }
 
         FocusRing {
             visible: root.focusShown
@@ -216,6 +231,28 @@ AppRow {
                 role: "detail"
             }
         }
+        RowLayout {
+            spacing: Theme.space1
+            AppKeys {
+                keys: [KeyLabels.shift, "↑", "↓"]
+                small: true
+            }
+            AppLabel {
+                text: qsTr("select")
+                role: "detail"
+            }
+        }
+        RowLayout {
+            spacing: Theme.space1
+            AppKeys {
+                keys: [KeyLabels.s]
+                small: true
+            }
+            AppLabel {
+                text: qsTr("series")
+                role: "detail"
+            }
+        }
         AppLabel {
             id: editLink
             objectName: "editLink"
@@ -241,7 +278,9 @@ AppRow {
             { id: "up", text: qsTr("Move up"), keys: [KeyLabels.alt, "↑"] }, // lint-ok: the id of a menu entry, not shown
             { id: "down", text: qsTr("Move down"), keys: [KeyLabels.alt, "↓"] }, // lint-ok: the id of a menu entry, not shown
             { separator: true },
-            { id: "remove", text: qsTr("Remove"), keys: [KeyLabels.del], danger: true, iconName: "trash-2" } // lint-ok: the id of a menu entry, not shown
+            { id: "remove", text: qsTr("Remove"), keys: [KeyLabels.del], danger: true, iconName: "trash-2" }, // lint-ok: the id of a menu entry, not shown
+            { separator: true },
+            { id: "series", text: qsTr("Repeat as a series…"), keys: [KeyLabels.s] } // lint-ok: the id of a menu entry, not shown
         ]
         onTriggered: itemId => {
             if (itemId === "summary")
@@ -256,6 +295,8 @@ AppRow {
                 root.moveRequested(1)
             else if (itemId === "remove")
                 root.removeRequested()
+            if (itemId === "series")
+                root.seriesRequested()
         }
     }
 }

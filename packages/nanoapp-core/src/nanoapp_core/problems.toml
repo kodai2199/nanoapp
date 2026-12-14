@@ -973,6 +973,14 @@ it = "Non ancora: attendere il conto alla rovescia."
 en = "larger than {max_kb} kB"
 it = "più grande di {max_kb} kB"
 
+[temperature-plugin-missing]
+en = "A series over the temperature needs the Temperature plugin, which is not installed"
+it = "Una serie sulla temperatura richiede il plugin Temperature, che non è installato"
+
+[temperature-first-controller]
+en = "The bench has several temperature controllers: the series uses {channel}"
+it = "Il banco ha più controllori di temperatura: la serie usa {channel}"
+
 [series-too-many]
 en = "That makes {count} runs: too many for one series"
 it = "Sono {count} misure: troppe per una sola serie"

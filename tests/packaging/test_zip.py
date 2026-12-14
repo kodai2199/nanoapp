@@ -25,9 +25,12 @@ REPO = Path(__file__).resolve().parent.parent.parent
 WINDOWS = sys.platform == "win32"
 SHIPPED = [
     "fet-analyses",
+    "gate-drain-map",
     "output-curve",
+    "sim-cryostat",
     "sim-lock-in",
     "sim-source-meter",
+    "temperature",
     "transfer-curve",
 ]
 needs_zip = pytest.mark.skipif(

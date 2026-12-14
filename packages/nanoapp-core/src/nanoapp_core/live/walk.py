@@ -9,7 +9,7 @@ import traceback
 from collections.abc import Callable, Mapping, Sequence
 
 from nanoapp_sdk.errors import LimitError
-from nanoapp_sdk.kinds import Stepper, usable_level
+from nanoapp_sdk.kinds import Stepper, pace, paced_by, usable_level
 from nanoapp_sdk.spec import KindSpec
 from nanoapp_sdk.wire import Call, RunBegin, RunEnd
 
@@ -560,7 +560,7 @@ class Walks(Part):
         if walk.target == start:
             return 0
         try:
-            return Stepper(start, walk.target, walk.limits.get("max_step") or None).left
+            return Stepper(start, walk.target, pace(walk.limits)[0]).left
         except LimitError:  # refused when it starts; one counts meanwhile
             return 1
 
@@ -570,7 +570,7 @@ class Walks(Part):
         left = self.steps_left(a, role, walk)
         if left == 0:
             return 0.0
-        delay = float(walk.limits.get("step_delay") or 0.0)
+        delay = pace(walk.limits)[1]
         return max(0.0, a.due.get(role, 0.0) - now) + (left - 1) * delay
 
     def _walk_round(self, a: _Agent) -> float | None:
@@ -664,7 +664,8 @@ class Walks(Part):
                 walk.plan = Stepper(
                     start,
                     walk.target,
-                    limits.get("max_step") or None,
+                    pace(limits)[0],
+                    limit=paced_by(limits),
                     unit=kind.setting[1],
                 )
             except LimitError as error:  # never shortened into a jump
@@ -688,7 +689,7 @@ class Walks(Part):
             raise
         plan.advance()
         a.last_set[role] = value
-        a.due[role] = self.clock() + float(limits.get("step_delay") or 0.0)
+        a.due[role] = self.clock() + pace(limits)[1]
         self._channels.set_out(role, value)
         if walk.takes_over or (
             not plan.left and walk.target == self._channels.zero_of(role)

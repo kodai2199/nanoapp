@@ -17,6 +17,7 @@ from typing import Any
 
 from nanoapp_core.errors import RunRefused
 from nanoapp_core.problems import LANGUAGES, Problem
+from nanoapp_core.runqueue import MAX_SERIES, TEMPERATURE
 from PySide6.QtCore import Property, QObject, Qt, Signal
 
 from nanoapp.bridges._text import in_language, keep_units
@@ -32,6 +33,10 @@ from nanoapp.bridges.shell import Shell
 log = logging.getLogger("nanoapp.run")
 
 JOIN_WAIT = 5.0
+TEMPERATURE_LABEL = {
+    "en": "Temperature",
+    "it": "Temperatura",
+}  # the bench's, in a series
 PREVIEW_VALUES = 5  # how many values of a series the preview shows
 # a row of `differs` that names a pick's setting or at_end: `role.name`, `role[i].name`
 _PICKED = re.compile(r"^([A-Za-z_]\w*)(?:\[(\d+)\])?\.([A-Za-z_]\w*)$")
@@ -95,7 +100,13 @@ def _confirm_problem(problems: Mapping[str, Problem]) -> Problem | None:
     return Problem("confirm-problem", {"lines": lines})
 
 
-_FEEDING = ("add", "addSeries", "run", "proceed")  # jobs leaving refuses
+_FEEDING = (
+    "add",
+    "addSeries",
+    "repeatSeries",
+    "run",
+    "proceed",
+)  # jobs leaving refuses
 
 
 def _row(
@@ -346,6 +357,7 @@ class Queue(Bridge):
                 keep_units(in_language(line, language))
                 for line in entry.confirmation or ()
             ],
+            "series": dict(entry.request.series or {}),
             "next": first,
         }
 
@@ -524,11 +536,132 @@ class Queue(Bridge):
             code = "no-experiment" if request is None else "closed"
             return {"count": 0, "values": [], "problem": said(Problem(code))}
         values, problem = queue.series_values(request, target, text)
-        return {
-            "count": len(values),
-            "values": [_text(v) for v in values[:PREVIEW_VALUES]],
-            "problem": {} if problem is None else self._series_said(problem),
+        return self._noted(
+            queue,
+            target,
+            {
+                "count": len(values),
+                "values": [_text(v) for v in values[:PREVIEW_VALUES]],
+                "problem": {} if problem is None else self._series_said(problem),
+            },
+        )
+
+    @staticmethod
+    def _noted(queue: Any, target: str, preview: dict[str, Any]) -> dict[str, Any]:
+        """`preview` with a `note` (a coded problem, said) when the series has one to tell:
+        which controller a series over the temperature uses among several."""
+        note = queue.series_note(target)
+        return preview if note is None else {**preview, "note": said(note)}
+
+    def _selected(self, ids: list[Any]) -> list[Any]:
+        """The waiting runs `ids` as the last view shows them; KeyError for one that does not."""
+        queue = self._hub.queue
+        shown = (
+            {e.id: e for e in queue.view().entries if e.kind == "run"} if queue else {}
+        )
+        return [shown[int(i)] for i in ids]
+
+    @action("sharedTargets", "QVariantList", result="QVariantList", nothing=[])
+    def sharedTargets(self, ids: list[Any]) -> list[dict[str, Any]]:
+        """`[{target, label, unit}]`: the numeric parameters every run `ids` has (a series
+        over the selection steps one of them); [] when none, or the selection is stale."""
+        queue = self._hub.queue
+        chosen = self._selected(ids) if queue is not None and ids else []
+        if not chosen:
+            return []
+        language = self._context.language
+        offer = self._experiments.offer(chosen[0].request.experiment)
+        names = queue.shared_targets([int(i) for i in ids])
+        found = {
+            p["name"]: p
+            for p in (
+                _parameter(s, language) for s in (offer.parameters if offer else ())
+            )
         }
+        return [self._target(name, found, language) for name in names]
+
+    @staticmethod
+    def _target(name: str, found: dict[str, Any], language: str) -> dict[str, Any]:
+        """`{target, label, unit}` of one shared target: the bench's temperature (a series
+        starts each step by setting it) has its own label and kelvin, unless the runs have a
+        parameter of that name."""
+        if name == TEMPERATURE and name not in found:
+            return {
+                "target": name,
+                "label": in_language(TEMPERATURE_LABEL, language),
+                "unit": "K",
+            }
+        return {
+            "target": name,
+            "label": found.get(name, {}).get("label", name),
+            "unit": found.get(name, {}).get("unit", ""),
+        }
+
+    @action(
+        "repeatPreview",
+        "QVariantList",
+        str,
+        str,
+        result="QVariantMap",
+        nothing={
+            "count": 0,
+            "runs": 0,
+            "values": [],
+            "problem": said(Problem("internal")),
+        },
+    )
+    def repeatPreview(self, ids: list[Any], target: str, text: str) -> dict[str, Any]:
+        """`{count, runs, values, problem}` of a series over the runs `ids` as it is typed:
+        `count` values, `runs` in all (at most 200), the first few values as text."""
+        queue = self._hub.queue
+        try:
+            chosen = self._selected(ids) if queue is not None else []
+        except KeyError:
+            chosen = []
+        if not chosen:
+            code = "unknown-entry" if queue is not None else "closed"
+            return {"count": 0, "runs": 0, "values": [], "problem": said(Problem(code))}
+        values: tuple = ()
+        for entry in chosen:  # each run's own bounds
+            values, problem = queue.series_values(entry.request, target, text)
+            if problem is not None:
+                break
+        runs = queue.series_runs([e.request for e in chosen], target, len(values))
+        if problem is None and runs > MAX_SERIES:
+            problem = Problem("series-too-many", {"count": runs})
+        return self._noted(
+            queue,
+            target,
+            {
+                "count": len(values),
+                "runs": runs,
+                "values": [_text(v) for v in values[:PREVIEW_VALUES]],
+                "problem": {} if problem is None else self._series_said(problem),
+            },
+        )
+
+    @action("repeatSeries", "QVariantList", str, str, bool)
+    def repeatSeries(
+        self, ids: list[Any], target: str, text: str, waitBetween: bool = False
+    ) -> None:
+        """The waiting runs `ids` replaced by one block per value of `target`; `waitBetween`,
+        a hold point sits between two blocks. All or none."""
+        queue = self._ready("repeatSeries")
+        if queue is None:
+            return
+        chosen = [int(i) for i in ids]
+        self._submit(
+            "repeatSeries",
+            target,
+            lambda: queue.repeat_series(
+                chosen, target, text, wait_between=bool(waitBetween)
+            ),
+        )
+
+    @action("removeSeries", str)
+    def removeSeries(self, series: str) -> None:
+        """Take away the runs of series `series` that still wait, and its holds."""
+        self._direct("removeSeries", series, lambda queue: queue.remove_series(series))
 
     @action("move", int, int)
     def move(self, entry_id: int, by: int) -> None:
@@ -643,7 +776,9 @@ class Queue(Bridge):
         if queue is not None and not self._changing("proceed"):
             self._submit("proceed", None, queue.proceed)
 
-    def _direct(self, action: str, entry_id: int, call: Callable[[Any], None]) -> None:
+    def _direct(
+        self, action: str, entry_id: int | str, call: Callable[[Any], None]
+    ) -> None:
         queue = self._hub.queue
         if queue is None:
             self._refuse(action, "closed")
@@ -708,13 +843,15 @@ class Queue(Bridge):
         if error is None:
             if action == "add":
                 self.done.emit(action, outcome.id)
-            elif action == "addSeries":
+            elif action in ("addSeries", "repeatSeries"):
                 self.done.emit(action, len(outcome))
             else:
                 self.done.emit(action, "")
             self._on_changed()
         elif isinstance(error, RunRefused):
             self._refused_by_core(action, key, error)
+        elif isinstance(error, KeyError):  # a selected run left the queue meanwhile
+            self._refuse(action, "unknown-entry", entry=error.args[0])
         else:
             log.error("Queue.%s failed: %s", action, error, exc_info=error)
             self._refuse(action, "internal", detail=one_line(error))
@@ -725,7 +862,7 @@ class Queue(Bridge):
         confirm = _confirm_problem(error.problems)
         if confirm is not None:
             told = said(confirm)
-        elif action == "addSeries" and parameter in error.problems:
+        elif action in ("addSeries", "repeatSeries") and parameter in error.problems:
             told = self._series_said(error.problems[parameter])
         else:
             told = self._run.refusal(error)

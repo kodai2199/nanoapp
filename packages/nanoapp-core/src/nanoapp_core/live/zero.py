@@ -2,7 +2,7 @@
 
 import threading
 
-from nanoapp_sdk.kinds import usable_level
+from nanoapp_sdk.kinds import pace, usable_level
 
 from nanoapp_core.errors import Refused
 from nanoapp_core.live.parts import Part
@@ -118,9 +118,7 @@ class Zeroing(Part):
                             self._channels.clear_kept(
                                 role
                             )  # the run's keep is over either way
-                        self._walks.set_due_in(
-                            a, role, float(binding["limits"].get("step_delay") or 0.0)
-                        )
+                        self._walks.set_due_in(a, role, pace(binding["limits"])[1])
                 said = {r for r, m in (results or {}).items() if m}
                 for role in (a.beyond & failed.keys()) - said:
                     if self._zero_read_back(a, role):
@@ -268,7 +266,7 @@ class Zeroing(Part):
                     binding["limits"],
                     True,
                 )
-                delay = float(binding["limits"].get("step_delay") or 0.0)
+                delay = pace(binding["limits"])[1]
                 wait = max(0.0, a.due.get(role, 0.0) - now)
                 left = self._walks.steps_left(a, role, walk)
                 longest = max(longest, wait + left * delay)

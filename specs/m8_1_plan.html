@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en" data-theme="luxury">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · M8.1 plan</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-10">
+
+<header class="space-y-4">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M8.1 plan</span><span class="badge badge-info">Version 1.0</span><span class="badge badge-outline">14 Dec 2026</span></div>
+  <h1 class="text-4xl font-bold">M8.1 · Plan</h1>
+  <p class="text-lg max-w-3xl">How the agreed spec (<a href="m8_1_maps_sequences_index.html">m8_1_maps_sequences_index</a>, version 0.3, R1 to R12) is built: six parts, each with its own branch, its failing tests first, then the code. Branch <code class="p">m8-1-maps-series-index</code>, one pull request.</p>
+</header>
+
+<section class="space-y-3"><h2 class="text-2xl font-bold">What the code says today</h2>
+<ul class="list-disc pl-6 space-y-1 max-w-4xl">
+  <li><b>Map.</b> The SDK's <code class="p">Map(x, y, z, scale="symmetric")</code> exists. The live map (<code class="p">mapfeed.py</code>) keeps cells in a dict and skips a grid with no declared axes beyond <code class="p">MAX_CELLS</code> = 160 000; a 2000 × 2000 map would be skipped. No form point cap exists anywhere. Families (<code class="p">Plot(by=)</code>) fold past 24 curves into one grey "others".</li>
+  <li><b>Series.</b> <code class="p">runqueue.add_series</code> repeats one form over values of one numeric field, at most 200 runs, with a hold between runs on request. The queue has no multi-selection, no band per series; the run record carries nothing about a series.</li>
+  <li><b>Kinds.</b> A kind is an SDK class; the core and the app need no registration, and the bench shows a kind's readings, setting and limits generically. Walking is <code class="p">max_step</code> and <code class="p">step_delay</code> through <code class="p">Stepper</code>. Kept channels (<code class="p">at_end="keep"</code>) outlive a run in memory.</li>
+  <li><b>Index.</b> <code class="p">updates.py</code> talks to GitHub with an injected fetcher and a once-a-day state; <code class="p">sources.add_git</code> installs the newest tag; Settings › Plugins lists plugins and marks shipped ones. Nothing in the release copies a repo file such as an index.</li>
+</ul></section>
+
+<section class="space-y-3"><h2 class="text-2xl font-bold">Decisions this plan takes</h2>
+<ul class="list-disc pl-6 space-y-1 max-w-4xl">
+  <li><b>P1.</b> The map's live cells live in flat arrays (stdlib <code class="p">array</code>), not a dict, so 4 000 000 cells fit in about 100 MB; <code class="p">MAX_CELLS</code> becomes 4 000 000, the same number as the form's cap. No new dependency.</li>
+  <li><b>P2.</b> While a run goes, a family with more curves than it can draw shows the latest 20 curves (rolling) instead of folding the newest into "others". Once the run ends, and in Compare, the family follows today's rules.</li>
+  <li><b>P3.</b> The 4 000 000 cap and the preview (points and time) are the plugin's own form check, through the SDK's existing check mechanism; if that mechanism cannot show a non-blocking note, it gains one (one field, used by any experiment).</li>
+  <li><b>P4.</b> A temperature controller's set point is walked at <code class="p">max_rate</code> as steps of <code class="p">max_rate/60</code> K every second, through the same <code class="p">Stepper</code>; <code class="p">max_temperature</code> is its bound.</li>
+  <li><b>P5.</b> A series over a temperature queues, at each step, an ordinary <i>Set temperature</i> run (the <code class="p">temperature</code> plugin) on the bench's temperature-controller role, then the step's runs. The core knows that plugin by its manifest name only.</li>
+  <li><b>P6.</b> The index check runs in the lint job on every push: the schema offline, always; the Git tags only when <code class="p">plugins-index.toml</code> differs from <code class="p">master</code>. No new action.</li>
+</ul></section>
+
+<section class="space-y-3"><h2 class="text-2xl font-bold">Parts</h2>
+<div class="overflow-x-auto"><table class="table table-sm">
+<thead><tr><th>Part</th><th>Builds</th><th>Proves</th><th>Owns</th><th>Wave</th></tr></thead>
+<tbody>
+<tr><td>A · Map plugin</td><td><code class="p">plugins/gate-drain-map</code> as the spec's F1; the 4 000 000 cap and preview (P3); shipped like output-curve</td><td>R1, R2, R3, R4 (form)</td><td>the plugin, the SDK check note if needed, ship lists</td><td>1</td></tr>
+<tr><td>B · Temperature</td><td>SDK <code class="p">TemperatureController</code> (P4), <code class="p">testing.SimCryostat</code>, <code class="p">plugins/sim-cryostat</code>, <code class="p">plugins/temperature</code> (Set temperature)</td><td>R7, R8</td><td>SDK kinds and testing, the two plugins, ship lists</td><td>1</td></tr>
+<tr><td>C · Series, core and bridge</td><td>Repeat selected queued runs as a series; the series block on each request and in <code class="p">run.json</code>; queue entries carry their series; removing a series removes its waiting rows; the bridge slots</td><td>R5, R9 (record)</td><td><code class="p">runqueue</code>, <code class="p">queuestate</code>, record, <code class="p">bridges/queue.py</code></td><td>1</td></tr>
+<tr><td>D · Index</td><td><code class="p">plugins-index.toml</code>, its reader and cache in the core through the update code, the release copy, the Browse dialog, the CI check (P6)</td><td>R10, R11</td><td>core <code class="p">index</code>, <code class="p">updates</code>, <code class="p">bridges/plugins.py</code>, Settings › Plugins, <code class="p">build_zip</code>, <code class="p">ci.yml</code></td><td>1</td></tr>
+<tr><td>E · Live map at scale</td><td>P1 and P2 in the app</td><td>R4 (app)</td><td><code class="p">mapfeed</code>, <code class="p">mapitem</code>, <code class="p">plot.py</code></td><td>2</td></tr>
+<tr><td>F · Series over temperature</td><td>P5 in the core and the series dialog's Temperature value</td><td>R6</td><td><code class="p">runqueue</code></td><td>2, after B and C</td></tr>
+<tr><td>G · Series on screen</td><td>Queue multi-selection, <i>Repeat as a series…</i>, the dialog's shared values, band and heading rows; the Runs screen lists a series together; Compare colours it by value</td><td>R5 (screen), R9 (screen), R12</td><td>QML of the queue, series dialog, Runs, Compare</td><td>2, after C</td></tr>
+<tr><td>H · Guide</td><td>Pages and pictures for the map, series and index, English and Italian</td><td>R12, the guide's own checks</td><td><code class="p">guide/</code>, <code class="p">tools/shots.py</code></td><td>3</td></tr>
+</tbody></table></div>
+</section>
+
+<section class="space-y-3"><h2 class="text-2xl font-bold">Rules for every part</h2>
+<ul class="list-disc pl-6 space-y-1 max-w-4xl">
+  <li>The failing tests of its requirements first, at the lowest layer that proves each fact; then the code until they pass.</li>
+  <li>No second mechanism where one exists (the spec's rule): the queue's series, the update fetcher, add from Git, the bench's generic kinds.</li>
+  <li>Every new text in English and Italian; new dialogs get keys and Hints as the others do.</li>
+  <li>The size budgets rise once, on purpose, at the end, by what the parts measured; nothing else grows.</li>
+</ul></section>
+
+<section class="space-y-2"><h2 class="text-2xl font-bold">Versions</h2>
+<p>1.0 · 14 Dec 2026 · First plan, from the agreed spec 0.3 and a survey of today's code.</p></section>
+
+</main>
+</body>
+</html>

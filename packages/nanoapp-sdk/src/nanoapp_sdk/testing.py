@@ -27,6 +27,7 @@ from nanoapp_sdk.values import fill_values
 
 __all__ = [
     "FormError",
+    "SimCryostat",
     "SimSourceMeter",
     "check",
     "check_plugin",
@@ -564,3 +565,69 @@ class SimSourceMeter(_kinds.SourceMeter):
         if command == "*IDN?":
             return self.identify()
         raise ValueError(f"the simulated source meter does not know {command!r}")
+
+
+@driver(name="Simulated cryostat", channels=("sample",))
+class SimCryostat(_kinds.TemperatureController):
+    """A one-channel cryostat whose temperature follows the set point with a lag.
+
+    Channel ``sample`` starts at 300 K. After ``set_temperature`` the temperature moves
+    to the set point as a first-order lag with ``time_constant`` seconds (0: at once),
+    from where it was, plus Gaussian noise of ``noise`` kelvin (0: none, ``seed`` makes
+    it repeatable). ``history`` holds every ``(channel, kelvin)`` asked for, in order.
+    ``clock`` is the time source, ``time.monotonic``; a test may give its own.
+
+    Example:
+
+        >>> from nanoapp_sdk import testing
+        >>> cryostat = testing.SimCryostat(noise=0, time_constant=0)
+        >>> cryostat.read_temperature("sample")
+        300.0
+        >>> cryostat.set_temperature("sample", 80.0)
+        >>> cryostat.read_temperature("sample"), cryostat.history
+        (80.0, [('sample', 80.0)])
+    """
+
+    def __init__(self, seed=0, noise=0.01, time_constant=5.0, clock=time.monotonic):
+        self.history = []
+        self.time_constant = time_constant
+        self._noise = noise
+        self._random = random.Random(seed)
+        self._clock = clock
+        self._setpoint = self._from = 300.0
+        self._since = clock()
+
+    def connect(self, address=None):
+        pass
+
+    def identify(self):
+        from nanoapp_sdk import __version__
+
+        return f"NanoApp,SimCryostat,0,{__version__}"
+
+    def _channel(self, channel):
+        if channel != "sample":
+            raise ValueError(
+                f"the simulated cryostat has no channel {channel!r}; "
+                "its channel is: sample"
+            )
+
+    def _temperature(self):
+        if self.time_constant <= 0:
+            return self._setpoint
+        lag = math.exp(-(self._clock() - self._since) / self.time_constant)
+        return self._setpoint + (self._from - self._setpoint) * lag
+
+    def set_temperature(self, channel, kelvin):
+        self._channel(channel)
+        kelvin = float(kelvin)
+        self._from, self._since = self._temperature(), self._clock()
+        self._setpoint = kelvin
+        self.history.append((channel, kelvin))
+
+    def read_temperature(self, channel):
+        self._channel(channel)
+        reading = self._temperature()
+        if self._noise:
+            reading += self._random.gauss(0.0, self._noise)
+        return float(reading)

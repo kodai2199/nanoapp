@@ -19,9 +19,12 @@ pytestmark = pytest.mark.xdist_group("packaging")
 REPO = Path(__file__).resolve().parent.parent.parent
 SHIPPED = [
     "fet-analyses",
+    "gate-drain-map",
     "output-curve",
+    "sim-cryostat",
     "sim-lock-in",
     "sim-source-meter",
+    "temperature",
     "transfer-curve",
 ]
 # What a plugin needs next to its sources to run, and what must stay behind.
@@ -108,6 +111,13 @@ def test_the_wheel_holds_only_the_shipped_plugins(wheel: zipfile.ZipFile):
         if n.startswith("nanoapp/plugins/") and n.count("/") > 2
     }
     assert folders == set(SHIPPED)
+
+
+def test_the_wheel_carries_the_plugin_index_the_app_falls_back_to(
+    wheel: zipfile.ZipFile,
+):
+    shipped = wheel.read("nanoapp/plugins-index.toml").decode("utf-8")
+    assert shipped == (REPO / "plugins-index.toml").read_text(encoding="utf-8")
 
 
 def test_the_licence_is_in_the_dist_info_and_the_metadata(wheel: zipfile.ZipFile):

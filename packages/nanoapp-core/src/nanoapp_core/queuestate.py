@@ -45,6 +45,12 @@ class Item:
     request: object = field(
         default=None, compare=False, repr=False
     )  # the caller's, as given
+    series: str = (
+        ""  # the id of the series a run, or a hold between its steps, belongs to
+    )
+    retry: bool = (
+        False  # a run that does not end "done" goes back first: Continue retries
+    )
 
 
 @dataclass(frozen=True)
@@ -65,6 +71,7 @@ class QueueState:
     held: Problem | None = None  # why it does not go on (a `held-…` problem)
     started: int = 0
     feeding: Item | None = None  # popped, its start not answered
+    going: Item | None = None  # the entry whose run started and has not ended
     stop_asked: bool = False  # a Stop came while `feeding`
     dropped: bool = False  # a clear came while `feeding`
     late_end: tuple[RunResult | None] | None = (
@@ -86,11 +93,24 @@ class QAdd(Event):
 @dataclass(frozen=True)
 class QAddMany(Event):
     """Several entries in a row, none between them (a series): `entries` are `(ref, request)`;
-    with `wait_between` a hold point sits between two runs. Answered with every new `Item`."""
+    with `wait_between` a hold point sits between two steps of `per` runs each. `series` marks
+    them all (`QRemoveSeries`). `replace` are waiting runs that leave, the entries taking the
+    place of the first of them (a run that is not waiting refuses the event). Answered with
+    every new `Item`."""
 
     entries: tuple[tuple[str, object], ...] = ()
     wait_between: bool = False
+    per: int = 1
+    replace: tuple[int, ...] = ()
+    series: str = ""
+    retry: tuple[str, ...] = ()  # refs of the entries that are `Item.retry`
     ticket: object = None
+
+
+@dataclass(frozen=True)
+class QRemoveSeries(Event):
+    series: str
+    ticket: object = None  # answered with the number of runs that left
 
 
 @dataclass(frozen=True)
@@ -293,6 +313,11 @@ def _q_settle(
         return (queue if ended is None else replace(queue, late_end=ended)), ()
     if ended is not None:
         held = _hold_for(ended[0])
+        going, queue = queue.going, replace(queue, going=None)
+        if held is not None and going is not None and going.retry:
+            queue = replace(
+                queue, items=(going,) + queue.items, started=queue.started - 1
+            )
         if held is not None and held.code == "held-stopped" and not queue.items:
             held = None  # the last run was stopped: nothing waits, nothing is held
         if held is None and queue.items and queue.items[0].kind == "hold":
@@ -329,7 +354,7 @@ def _q_index(queue: QueueState, entry_id: int) -> int | None:
     return next((i for i, item in enumerate(queue.items) if item.id == entry_id), None)
 
 
-def _unknown(queue: QueueState, event: Event, entry_id: int) -> Out:
+def _unknown(queue: QueueState, event: Event, entry_id: int | str) -> Out:
     return deny(queue, event, Problem("unknown-entry", {"entry": str(entry_id)}))
 
 
@@ -363,16 +388,37 @@ def _q_add(queue: QueueState, event: QAdd) -> Out:
 
 @_handles(QAddMany)
 def _q_add_many(queue: QueueState, event: QAddMany) -> Out:
+    gone = {i: _q_index(queue, i) for i in event.replace}
+    for entry_id, index in gone.items():
+        if index is None or queue.items[index].kind != "run":
+            return _unknown(queue, event, entry_id)
     found: list[Item] = []
     ids = queue.ids_next
-    for ref, request in event.entries:
-        if event.wait_between and found:
-            found.append(Item(ids, "", "hold"))
+    for n, (ref, request) in enumerate(event.entries):
+        if event.wait_between and n and n % event.per == 0:
+            found.append(Item(ids, "", "hold", series=event.series))
             ids += 1
-        found.append(Item(ids, ref, "run", request))
+        found.append(Item(ids, ref, "run", request, event.series, ref in event.retry))
         ids += 1
-    queue = replace(queue, items=_tidy(queue.items + tuple(found)), ids_next=ids)
+    items = list(queue.items)
+    at = len(items)
+    if gone:
+        at = min(gone.values())  # nothing before it leaves
+        items = [item for i, item in enumerate(items) if i not in gone.values()]
+    items[at:at] = found
+    queue = replace(queue, items=_tidy(items), ids_next=ids)
     return _q_done(queue, event=event, value=tuple(found))
+
+
+@_handles(QRemoveSeries)
+def _q_remove_series(queue: QueueState, event: QRemoveSeries) -> Out:
+    mine = [i for i in queue.items if i.series == event.series != ""]
+    if not any(i.kind == "run" for i in mine):
+        return _unknown(queue, event, event.series)
+    items = [i for i in queue.items if i not in mine]
+    queue = replace(queue, items=_tidy(items))
+    runs = sum(1 for i in mine if i.kind == "run")
+    return _q_done(queue, event=event, value=runs)
 
 
 @_handles(QAddHold)
@@ -424,7 +470,7 @@ def _q_take(queue: QueueState, event: QTake) -> Out:
 
 @_handles(QClear)
 def _q_clear(queue: QueueState, event: QClear) -> Out:
-    queue = replace(queue, items=())
+    queue = replace(queue, items=(), going=None)
     if queue.feeding is not None:
         queue = replace(queue, dropped=True)
     if queue.held is not None:
@@ -508,7 +554,9 @@ def _q_stop(queue: QueueState, event: QStop) -> Out:
 
 @_handles(QClose)
 def _q_close(queue: QueueState, event: QClose) -> Out:
-    queue = replace(queue, closed=True, on=False, held=None, items=(), started=0)
+    queue = replace(
+        queue, closed=True, on=False, held=None, items=(), going=None, started=0
+    )
     return _q_done(queue, event=event)
 
 
@@ -553,6 +601,7 @@ def _entry_outcome(queue: QueueState, event: EntryOutcome) -> Out:
             queue = replace(queue, held=held, on=False)
     elif kind == "started":
         ended = None if closed else late
+        queue = replace(queue, going=None if dropped else item)
     effects: tuple[Effect, ...] = ()
     # a Stop that came after its last look: the run has just started, stopped
     stop = (stopped or dropped) and kind == "started" and not closed

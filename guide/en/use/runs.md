@@ -11,7 +11,8 @@ One row per run, with the columns **When**{.ui}, **Experiment**{.ui}, **Name**{.
 **Points**{.ui}, **Time**{.ui} and **Outcome**{.ui}. The outcome is **Done**{.ui}, **Stopped**{.ui}, **Failed**{.ui} or
 **Interrupted**{.ui} (the program closed while the run went). A run that is still measuring has an empty **Outcome**{.ui}
 column and a **Running**{.ui} tag. Other tags may follow: **NOT safe**{.ui} (an output may have stayed
-live), **Simulated**{.ui} (simulated instruments) or **No limits**{.ui} (a role worked without safety limits). A line under
+live), **Simulated**{.ui} (simulated instruments), **No limits**{.ui} (a role worked without safety limits) or, for a run made by a
+[series](run.md#series-repeat), its place in it ("Series, step 3 of 30, 80 K"). A line under
 the title counts the runs and says when the last one was made.
 
 The list also holds the results of [analyses](analyse.md), marked with an icon.

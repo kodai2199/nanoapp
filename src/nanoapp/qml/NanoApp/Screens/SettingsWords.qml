@@ -90,6 +90,34 @@ QtObject {
         return item.env === "failed" ? Messages.said(item.envProblem) : ""
     }
 
+    // Where the plugin index came from, in one line: "List from 9 Dec, offline".
+    function indexSource(index, language) {
+        switch (index.source) {
+        case "web":
+            return qsTr("List from %1").arg(Format.day(index.day, false, language))
+        case "cache":
+            return qsTr("List from %1, offline").arg(Format.day(index.day, false, language))
+        case "release":
+            return qsTr("List that came with this version, offline")
+        default:
+            return ""
+        }
+    }
+
+    // The state of an index entry that has no Install button.
+    function indexState(entry) {
+        switch (entry.state) {
+        case "installed":
+            return qsTr("Installed")
+        case "builtin":
+            return qsTr("Built in")
+        case "needs":
+            return qsTr("Needs NanoApp %1").arg(entry.minApp)
+        default:
+            return ""
+        }
+    }
+
     // The ⋯ menu of a plugin.
     function menuFor(item) {
         const entries = [{ id: "folder", text: qsTr("Show folder"), iconName: "folder-open" }] // lint-ok: folder, the id of a menu entry, not shown

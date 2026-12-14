@@ -303,6 +303,14 @@
         <translation>attendi prima</translation>
     </message>
     <message>
+        <source>select</source>
+        <translation>seleziona</translation>
+    </message>
+    <message>
+        <source>series</source>
+        <translation>serie</translation>
+    </message>
+    <message>
         <source>Edit</source>
         <translation>Modifica</translation>
     </message>
@@ -321,6 +329,21 @@
     <message>
         <source>Move down</source>
         <translation>Sposta giù</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Rimuovi</translation>
+    </message>
+    <message>
+        <source>Repeat as a series…</source>
+        <translation>Ripeti come serie…</translation>
+    </message>
+</context>
+<context>
+    <name>AppQueueSeries</name>
+    <message>
+        <source>More series</source>
+        <translation>Altre azioni per questa serie</translation>
     </message>
     <message>
         <source>Remove</source>
@@ -866,6 +889,14 @@
     <message>
         <source>Wait between steps</source>
         <translation>Attesa tra i passi</translation>
+    </message>
+    <message>
+        <source>Maximum temperature</source>
+        <translation>Temperatura massima</translation>
+    </message>
+    <message>
+        <source>Maximum rate</source>
+        <translation>Velocità massima</translation>
     </message>
     <message>
         <source>Ready</source>
@@ -1598,6 +1629,10 @@
     <message>
         <source>Take off</source>
         <translation>Togli</translation>
+    </message>
+    <message>
+        <source>That makes %1 runs in %2 steps: %3</source>
+        <translation>Sono %1 misure in %2 passi: %3</translation>
     </message>
     <message>
         <source>Could not add to the queue: %1</source>
@@ -2581,6 +2616,10 @@
         </translation>
     </message>
     <message>
+        <source>Series %1 · step %2 of %3, %4</source>
+        <translation>Serie %1 · passo %2 di %3, %4</translation>
+    </message>
+    <message>
         <source>Continue</source>
         <translation>Continua</translation>
     </message>
@@ -3093,6 +3132,10 @@
         </translation>
     </message>
     <message>
+        <source>Series, step %1 of %2, %3</source>
+        <translation>Serie, passo %1 di %2, %3</translation>
+    </message>
+    <message>
         <source>%1, %2</source>
         <translation>%1, %2</translation>
     </message>
@@ -3581,6 +3624,10 @@
         <translation>Aggiungi una serie</translation>
     </message>
     <message>
+        <source>Repeat as a series</source>
+        <translation>Ripeti come serie</translation>
+    </message>
+    <message>
         <source>Parameter</source>
         <translation>Parametro</translation>
     </message>
@@ -3595,6 +3642,10 @@
     <message>
         <source>Wait for me between runs</source>
         <translation>Attesa tra una misura e l’altra</translation>
+    </message>
+    <message>
+        <source>Wait for me between steps</source>
+        <translation>Attesa tra un passo e l’altro</translation>
     </message>
     <message numerus="yes">
         <source>%n runs, holding between them</source>
@@ -3857,6 +3908,37 @@
     </message>
 </context>
 <context>
+    <name>SettingsIndexDialog</name>
+    <message>
+        <source>Browse plugins</source>
+        <translation>Sfoglia i plugin</translation>
+    </message>
+    <message>
+        <source>Working</source>
+        <translation>In corso</translation>
+    </message>
+    <message>
+        <source>Community</source>
+        <translation>Comunità</translation>
+    </message>
+    <message>
+        <source>First party</source>
+        <translation>Ufficiale</translation>
+    </message>
+    <message>
+        <source>Its code runs on this computer with your rights. Install it only if you trust its author.</source>
+        <translation>Il suo codice viene eseguito su questo computer con i permessi di chi lo usa. Installarlo solo se ci si fida del suo autore.</translation>
+    </message>
+    <message>
+        <source>Install</source>
+        <translation>Installa</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+</context>
+<context>
     <name>SettingsPlugins</name>
     <message numerus="yes">
         <source>%n plugin</source>
@@ -3876,6 +3958,10 @@
     <message>
         <source>Add from Git…</source>
         <translation>Aggiungi da Git…</translation>
+    </message>
+    <message>
+        <source>Browse…</source>
+        <translation>Sfoglia…</translation>
     </message>
     <message>
         <source>Look for updates</source>
@@ -4018,6 +4104,30 @@
     <message>
         <source>Show folder</source>
         <translation>Mostra cartella</translation>
+    </message>
+    <message>
+        <source>List from %1</source>
+        <translation>Elenco del %1</translation>
+    </message>
+    <message>
+        <source>List from %1, offline</source>
+        <translation>Elenco del %1, senza connessione</translation>
+    </message>
+    <message>
+        <source>List that came with this version, offline</source>
+        <translation>Elenco fornito con questa versione, senza connessione</translation>
+    </message>
+    <message>
+        <source>Installed</source>
+        <translation>Installato</translation>
+    </message>
+    <message>
+        <source>Built in</source>
+        <translation>Integrato</translation>
+    </message>
+    <message>
+        <source>Needs NanoApp %1</source>
+        <translation>Richiede NanoApp %1</translation>
     </message>
     <message>
         <source>Update</source>

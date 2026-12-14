@@ -20,7 +20,7 @@ import itertools
 import math
 import threading
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
@@ -1332,6 +1332,8 @@ class FakeQueue:
         self.refuse: dict[str, Exception] = {}
         self.current = make_queue_view()
         self.series: tuple[tuple, tuple | None] = ((1.0, 2.0, 3.0), None)
+        self.shared: tuple[str, ...] = ("vds",)  # what `shared_targets` answers
+        self.note: Problem | None = None  # what `series_note` answers
         self.order: list[str] = []
         self.gate: threading.Event | None = None  # `add` and `run` wait for it when set
         self._ids = itertools.count(1)
@@ -1401,6 +1403,60 @@ class FakeQueue:
         self._put([*self._entries(), *mixed])
         self._changed()
         return entries
+
+    def shared_targets(self, ids: Sequence[int]) -> tuple[str, ...]:
+        self._do("shared_targets", tuple(ids))
+        return self.shared
+
+    def series_runs(
+        self, requests: Sequence[Request], parameter: str, steps: int
+    ) -> int:
+        """Runs in all: a series over the temperature adds one to each step."""
+        return steps * (len(requests) + (parameter == "temperature"))
+
+    def series_note(self, parameter: str) -> Problem | None:
+        self._do("series_note", parameter)
+        return self.note
+
+    def repeat_series(
+        self,
+        ids: Sequence[int],
+        parameter: str,
+        text: str,
+        *,
+        wait_between: bool = False,
+    ) -> tuple[QueueEntry, ...]:
+        """The runs `ids` become one block per value of `series`, at the first one's place."""
+        self._do("repeat_series", tuple(ids), parameter, text, wait_between)
+        chosen = [e for e in self._entries() if e.id in ids]
+        entries = tuple(
+            make_entry(next(self._ids), value, e.request.experiment)
+            for value in self.series[0]
+            for e in chosen
+        )
+        mixed: list[QueueEntry] = []
+        for n, entry in enumerate(entries):
+            if wait_between and n and n % len(chosen) == 0:
+                mixed.append(make_hold(next(self._ids)))
+            mixed.append(entry)
+        rest = [e for e in self._entries() if e.id not in ids]
+        at = min(i for i, e in enumerate(self._entries()) if e.id in ids)
+        self._put([*rest[:at], *mixed, *rest[at:]])
+        self._changed()
+        return entries
+
+    def remove_series(self, series: str) -> int:
+        self._do("remove_series", series)
+        mine = [
+            e
+            for e in self._entries()
+            if e.kind == "run" and (e.request.series or {}).get("id") == series
+        ]
+        if not mine:
+            raise KeyError(series)
+        self._put([e for e in self._entries() if e not in mine])
+        self._changed()
+        return len(mine)
 
     def add_hold(self, before: int) -> QueueEntry:
         self._do("add_hold", before)
@@ -1498,8 +1554,11 @@ class StillQueue:
         on_change: Callable[[], None] | None = None,
     ) -> None:
         self.scene, self.control, self.on_change = scene, control, on_change
+        self._control = control
         self.calls: list[tuple[Any, ...]] = []
         self.begun = False
+        self.shared: tuple[str, ...] = ("vds",)  # `shared_targets` answers
+        self.note: Problem | None = None  # `series_note` answers
 
     def view(self) -> QueueView:
         return self.scene.queue if self.begun else make_queue_view()
@@ -1513,6 +1572,15 @@ class StillQueue:
         needs the experiment's parameters (`_spec_of`, here from the scene's offers)."""
         self.calls.append(("series_values", request, parameter, text))
         return RunQueue.series_values(self, request, parameter, text)  # type: ignore[arg-type]
+
+    # the pure series functions are the core's own (they read the experiment's parameters
+    # through `_spec_of`, the bench's controllers through `_control`)
+    _series_spec = RunQueue._series_spec
+    _setting_spec = RunQueue._setting_spec
+    _over_temperature = RunQueue._over_temperature
+    _set_temperature = RunQueue._set_temperature
+    controllers = RunQueue.controllers
+    series_runs = RunQueue.series_runs
 
     def _spec_of(self, ref: str) -> tuple[str, Any, Any] | None:
         offer = next(
@@ -1529,6 +1597,28 @@ class StillQueue:
     ) -> tuple:
         self.calls.append(("add_series", request, parameter, text, wait_between))
         return ()
+
+    def shared_targets(self, ids: Sequence[int]) -> tuple[str, ...]:
+        self._record("shared_targets", tuple(ids))
+        return self.shared
+
+    def series_note(self, parameter: str) -> Problem | None:
+        return self.note
+
+    def repeat_series(
+        self,
+        ids: Sequence[int],
+        parameter: str,
+        text: str,
+        *,
+        wait_between: bool = False,
+    ) -> tuple:
+        self._record("repeat_series", tuple(ids), parameter, text, wait_between)
+        return ()
+
+    def remove_series(self, series: str) -> int:
+        self._record("remove_series", series)
+        return 0
 
     def add_hold(self, before: int) -> QueueEntry:
         self._record("add_hold", before)

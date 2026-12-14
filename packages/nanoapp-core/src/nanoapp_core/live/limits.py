@@ -44,7 +44,7 @@ def _parse_limit(name: str, text: str) -> float:
     value = _typed(text)
     if value < 0:
         raise _Invalid("negative")
-    if name == "max_step" and value == 0:
+    if name in ("max_step", "max_rate") and value == 0:
         raise _Invalid("zero-step")
     if name == "step_delay" and value > _MAX_STEP_DELAY:
         raise _Invalid("too-large", max=_MAX_STEP_DELAY)

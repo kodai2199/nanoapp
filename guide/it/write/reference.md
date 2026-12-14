@@ -44,6 +44,7 @@ I tipi si importano con `from nanoapp_sdk import kinds`. Un tipo fa da interfacc
 |---|---|
 | `kinds.SourceMeter` | Un canale che imposta una tensione e misura tensione e corrente: `set_voltage(volts)`, `measure_voltage()`, `measure_current()`. I suoi limiti sono `max_voltage`, `max_step` e `step_delay`. A fine misura il canale torna a 0 V. |
 | `kinds.Raw` | Un intero strumento, pilotato con i suoi comandi: `write(command)` e `query(command)`. Non c’è alcun controllo né uno stato sicuro, e ogni chiamata finisce nel registro della misura. |
+| `kinds.TemperatureController` | Un canale che imposta una temperatura e la rilegge: `set_temperature(kelvin)`, `read_temperature()`. Limiti: `max_temperature` (K), `max_rate` (K/min). A fine misura il controllore resta dov’è. |
 | `kinds.Kind` | La base da cui costruire un tipo nuovo. Si veda [Dichiarare un tipo nuovo](driver.md#own-kind). |
 | `kinds.from_data(data)`, `kinds.by_name(name)` | Il primo ricostruisce un tipo dai dati di `Kind.describe()`, il secondo cerca un tipo per nome (se non lo trova, il `LookupError` elenca quelli noti). Li usano l’app e il worker. |
 
@@ -72,6 +73,7 @@ spiegata in [Test](testing.md).
 | `testing.start(experiment, *, params, roles, limits, stop_after, at_end, runs)` | Esegue la misura in un altro thread e restituisce un oggetto con `wait(timeout=None)`, che dà il `Result` (`None` se non è finita in tempo), `pause()`, `resume()`, `stop()` e `points`. A un’analisi si passano le misure in ingresso con `runs=[...]`. |
 | `testing.Result` | Ha i campi `state`, `points`, `times`, `log`, `error`, `progress`, `kept`, `layout`, `problems`, `started`. |
 | `testing.SimSourceMeter(seed=0, noise=1e-9)` | Un source meter simulato a tre canali: un transistor su `a` (gate) e `b` (drain), un diodo su `c`. È la base da cui partire per costruire uno strumento finto. |
+| `testing.SimCryostat(seed=0, noise=0.01, time_constant=5.0)` | Un controllore di temperatura simulato a un canale: `sample` parte da 300 K e segue il valore impostato con un ritardo di `time_constant` secondi. Si passa in `roles=`, oppure ci si basa su di esso per fare un finto. |
 | `testing.check`, `testing.layout`, `testing.confirm` | Chiamano le funzioni del modulo senza avviare una misura; se una di queste restituisce qualcosa di inutilizzabile, viene sollevato `testing.FormError`. |
 | `testing.check_plugin(folder=None)` | Il test di una riga che ogni plugin contiene: fallisce se il manifest non è aggiornato. |
 

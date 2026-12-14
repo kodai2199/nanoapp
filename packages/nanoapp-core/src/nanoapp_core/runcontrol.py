@@ -116,6 +116,8 @@ class Request:
     confirmation: tuple[
         str, ...
     ] = ()  # the lines the user confirmed (F9), for the record
+    # which series this run is part of: {"id", "step", "of", "value": {"name", "unit", "set"}}
+    series: Mapping[str, object] | None = None
 
 
 @dataclass(frozen=True)
@@ -470,6 +472,16 @@ class RunControl:
         found = self._find(ref)
         return None if found is None else found[1].spec
 
+    def channels_of(self, kind: str) -> tuple[str, ...]:
+        """The usable bench channels ("instrument:channel", in bench order) of the roles of
+        `kind`: a series over the temperature takes the first."""
+        view = self._live.view()
+        return tuple(
+            r.channel
+            for r in (view.roles if view is not None else ())
+            if r.kind == kind and r.channel is not None and r.missing is None
+        )
+
     def folder_name(self, request: Request) -> str:
         """The name the run folder would get, its date and time left as `names.START_STAMP`
         (they are the start's; "" for an unknown experiment)."""
@@ -672,6 +684,7 @@ class RunControl:
             kept=loan.kept,
             roles=request.roles,
             confirmation=request.confirmation,
+            series=request.series,
         )
         # From here the run exists: only the runner's own ending ends it. A Stop that
         # came meanwhile is the model's: latched in the checks, or in force.

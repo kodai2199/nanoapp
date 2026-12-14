@@ -40,6 +40,8 @@ ColumnLayout {
     signal startRequested
     signal addToQueueRequested
     signal seriesRequested
+    // "Repeat as a series…" on the waiting runs `ids`.
+    signal repeatRequested(var ids)
 
     spacing: Theme.gridGap
 
@@ -174,6 +176,7 @@ ColumnLayout {
     QueueCard {
         id: queueCard
         parameters: root.parameters
+        onSeriesRequested: ids => root.repeatRequested(ids)
         onEmptied: addToQueueButton.forceActiveFocus(Qt.TabFocusReason)
     }
 }

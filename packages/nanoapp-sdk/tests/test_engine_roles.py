@@ -1,12 +1,9 @@
 """M6.4 F3, F4, F7, F8: how the engine runs optional and list roles, settings, files, layouts."""
 
-import pytest
-
 from nanoapp_sdk import (
     File,
     Layout,
     Param,
-    ParameterError,
     Plot,
     Roles,
     Settings,
@@ -17,13 +14,7 @@ from nanoapp_sdk import (
 )
 from nanoapp_sdk.runtime.control import Control
 from nanoapp_sdk.runtime.engine import bind, execute
-
-
-class DC(kinds.Kind):
-    methods = ("set_level", "level")
-    setting = ("level", "V", "set_level")
-    level = "level"
-    at_end = ("zero", "keep")
+from sdk_support import DC, refused_parameter as refused
 
 
 class Volt(kinds.Kind):
@@ -65,12 +56,6 @@ class LockIn(Volt, DC):
 
     def level(self, channel):
         return 0.0
-
-
-def refused(build):
-    with pytest.raises(ParameterError) as caught:
-        build()
-    return str(caught.value)
 
 
 # --- the shapes ----------------------------------------------------------------------------

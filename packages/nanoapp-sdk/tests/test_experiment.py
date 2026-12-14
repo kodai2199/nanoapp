@@ -17,6 +17,7 @@ from nanoapp_sdk import (
 )
 from nanoapp_sdk.declare.experiment import DeclaredExperiment, LayoutError
 from nanoapp_sdk.spec import ParamSpec
+from sdk_support import refused
 
 
 @experiment(
@@ -61,12 +62,6 @@ def test_the_function_is_returned_unchanged_and_carries_its_declaration():
             "label": "Vds",
         }
     )
-
-
-def refused(build):
-    with pytest.raises(DeclarationError) as caught:
-        build()
-    return str(caught.value)
 
 
 def noop(form):

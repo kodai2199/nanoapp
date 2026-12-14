@@ -28,13 +28,7 @@ from nanoapp_sdk.declare.form import (
 )
 from nanoapp_sdk.runtime.control import Control
 from nanoapp_sdk.runtime.engine import execute
-
-
-class DC(kinds.Kind):
-    methods = ("set_level", "level")
-    setting = ("level", "V", "set_level")
-    level = "level"
-    at_end = ("zero", "keep")
+from sdk_support import DC, refused_parameter as refused
 
 
 class Source(Settings):
@@ -107,12 +101,6 @@ def test_an_unknown_attribute_says_what_the_form_has():
     with pytest.raises(AttributeError) as caught:
         form.nothing
     assert "nothing" in str(caught.value) and "top" in str(caught.value)
-
-
-def refused(build):
-    with pytest.raises(ParameterError) as caught:
-        build()
-    return str(caught.value)
 
 
 def test_a_required_role_must_be_picked():

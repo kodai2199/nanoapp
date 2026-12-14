@@ -2,10 +2,8 @@
 
 import typing
 
-import pytest
 
 from nanoapp_sdk import (
-    DeclarationError,
     Layout,
     Map,
     Plot,
@@ -13,12 +11,7 @@ from nanoapp_sdk import (
     experiment,
     kinds,
 )
-
-
-def refused(build):
-    with pytest.raises(DeclarationError) as caught:
-        build()
-    return str(caught.value)
+from sdk_support import refused
 
 
 def make(**options):

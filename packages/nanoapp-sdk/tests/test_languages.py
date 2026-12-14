@@ -2,10 +2,11 @@
 
 import pytest
 
-from nanoapp_sdk import Column, DeclarationError, Param, driver, experiment, kinds
+from nanoapp_sdk import Column, Param, driver, experiment, kinds
 from nanoapp_sdk.manifest import read_table
 from nanoapp_sdk.tooling import manifest
 from nanoapp_sdk._text import plain
+from sdk_support import refused
 
 PYPROJECT = """\
 [project]
@@ -37,12 +38,6 @@ class Meter(kinds.SourceMeter):
     def set_current(self, channel, amps): ...
     def output(self, channel, on): ...
 """
-
-
-def refused(build):
-    with pytest.raises(DeclarationError) as caught:
-        build()
-    return str(caught.value)
 
 
 def test_a_text_or_a_mapping_with_english_is_accepted_and_kept_as_written():

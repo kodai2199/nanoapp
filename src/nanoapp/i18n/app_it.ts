@@ -303,6 +303,14 @@
         <translation>attendi prima</translation>
     </message>
     <message>
+        <source>select</source>
+        <translation>seleziona</translation>
+    </message>
+    <message>
+        <source>series</source>
+        <translation>serie</translation>
+    </message>
+    <message>
         <source>Edit</source>
         <translation>Modifica</translation>
     </message>
@@ -321,6 +329,21 @@
     <message>
         <source>Move down</source>
         <translation>Sposta giù</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Rimuovi</translation>
+    </message>
+    <message>
+        <source>Repeat as a series…</source>
+        <translation>Ripeti come serie…</translation>
+    </message>
+</context>
+<context>
+    <name>AppQueueSeries</name>
+    <message>
+        <source>More series</source>
+        <translation>Altre azioni per questa serie</translation>
     </message>
     <message>
         <source>Remove</source>
@@ -1608,6 +1631,10 @@
         <translation>Togli</translation>
     </message>
     <message>
+        <source>That makes %1 runs in %2 steps: %3</source>
+        <translation>Sono %1 misure in %2 passi: %3</translation>
+    </message>
+    <message>
         <source>Could not add to the queue: %1</source>
         <translation>Non è stato possibile aggiungere alla coda: %1</translation>
     </message>
@@ -2589,6 +2616,10 @@
         </translation>
     </message>
     <message>
+        <source>Series %1 · step %2 of %3, %4</source>
+        <translation>Serie %1 · passo %2 di %3, %4</translation>
+    </message>
+    <message>
         <source>Continue</source>
         <translation>Continua</translation>
     </message>
@@ -3101,6 +3132,10 @@
         </translation>
     </message>
     <message>
+        <source>Series, step %1 of %2, %3</source>
+        <translation>Serie, passo %1 di %2, %3</translation>
+    </message>
+    <message>
         <source>%1, %2</source>
         <translation>%1, %2</translation>
     </message>
@@ -3589,6 +3624,10 @@
         <translation>Aggiungi una serie</translation>
     </message>
     <message>
+        <source>Repeat as a series</source>
+        <translation>Ripeti come serie</translation>
+    </message>
+    <message>
         <source>Parameter</source>
         <translation>Parametro</translation>
     </message>
@@ -3603,6 +3642,10 @@
     <message>
         <source>Wait for me between runs</source>
         <translation>Attesa tra una misura e l’altra</translation>
+    </message>
+    <message>
+        <source>Wait for me between steps</source>
+        <translation>Attesa tra un passo e l’altro</translation>
     </message>
     <message numerus="yes">
         <source>%n runs, holding between them</source>

@@ -285,6 +285,8 @@ QtObject {
             return Messages.said(preview.problem)
         const values = listOf(preview.values).join(", ")
         const more = preview.count > listOf(preview.values).length ? qsTr("%1, …").arg(values) : values
+        if (preview.runs !== undefined && preview.runs !== preview.count)
+            return qsTr("That makes %1 runs in %2 steps: %3").arg(preview.runs).arg(preview.count).arg(more)
         return preview.count === 1 ? qsTr("That makes one run: %1").arg(more) : qsTr("That makes %1 runs: %2").arg(preview.count).arg(more)
     }
 
@@ -296,9 +298,9 @@ QtObject {
     // The refusal of a queue action, one sentence; `problem` is what `Queue.refusedProblem` said.
     function queueRefusal(action, problem) {
         const said = Messages.said(problem)
-        if (action === "addSeries" && seriesCodes.includes(problem.code))
+        if ((action === "addSeries" || action === "repeatSeries") && seriesCodes.includes(problem.code))
             return qsTr("Could not add the series: %1").arg(said)
-        if (action === "add" || action === "addSeries")
+        if (action === "add" || action === "addSeries" || action === "repeatSeries")
             return qsTr("Could not add to the queue: %1").arg(said)
         if (problem.code === "leaving")
             return qsTr("%1: the queue cannot change").arg(said)

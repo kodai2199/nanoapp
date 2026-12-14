@@ -195,6 +195,38 @@ def test_compare_series_and_colours(tmp_path: Path) -> None:
     ]
 
 
+def test_compare_of_a_series_names_and_colours_each_step_by_its_value(
+    tmp_path: Path,
+) -> None:
+    def step(name: str, value: float, series: str = "s1") -> StoredRun:
+        run = make(tmp_path / name, name=name)
+        run.record["series"] = {
+            "id": series,
+            "step": 1,
+            "of": 3,
+            "value": {"name": "temperature", "unit": "K", "set": value},
+        }
+        return run
+
+    # given out of order: the colour follows the value, the legend says it, whatever the runs' names
+    result = compare([step("a", 300.0), step("b", 80.0), step("c", 150.0)])
+    assert result.legend == [
+        "temperature 300 K",
+        "temperature 80 K",
+        "temperature 150 K",
+    ]
+    assert [s.colour for s in result.plots[0].series] == [
+        palette.curve_colour(slot) for slot in (2, 0, 1)
+    ]
+    # runs of two series are not one family: the usual legend and colours
+    mixed = compare([step("d", 80.0), step("e", 150.0, series="s2")])
+    assert mixed.legend == ["d", "e"]
+    assert [s.colour for s in mixed.plots[0].series] == [
+        palette.curve_colour(0),
+        palette.curve_colour(1),
+    ]
+
+
 def test_compare_directions_split_there_and_back_by_cycle(tmp_path: Path) -> None:
     plots = [{"x": "vg", "y": "ids", "directions": True}]
     runs = [

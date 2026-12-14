@@ -20,7 +20,6 @@ AppRow {
     // a hold point sits right above this run: H and the menu take it away instead of putting one
     property bool holdAbove: false
     readonly property alias experimentLabel: experimentLabel
-    readonly property alias parametersLabel: parametersText
     readonly property alias tagLabel: tag
     readonly property alias summary: summaryBlock
     readonly property alias summaryLines: summaryLines

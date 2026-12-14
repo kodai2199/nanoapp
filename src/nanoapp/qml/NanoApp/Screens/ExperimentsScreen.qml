@@ -29,7 +29,6 @@ FocusScope {
     readonly property alias nothingFoundState: nothingFoundState
     readonly property alias clearButton: clearButton
     readonly property alias pluginsLine: pluginsLine
-    readonly property alias foldersLine: folderLine
     readonly property alias foldersText: foldersText
     readonly property alias folderLinks: folderLinks
     readonly property alias refreshButton: refreshButton

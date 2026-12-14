@@ -38,7 +38,6 @@ ColumnLayout {
     readonly property alias memberPlace: memberPlace
     readonly property alias memberLimits: summary
     readonly property alias memberReading: memberReading
-    readonly property alias moveDown: downButton
     readonly property alias editLimits: editButton
     readonly property alias confirmLimits: confirmLimits
     readonly property alias warnButton: warnButton

@@ -7,13 +7,12 @@ import pytest
 
 from nanoapp_core.errors import RunRefused
 from nanoapp_core.experiments import Offer, check_parameters
-from nanoapp_core.runcontrol import Request
 from nanoapp_core.runstate import RunState
 from nanoapp_core.formcheck import Pick
 from nanoapp_sdk.problem import Problem
 from nanoapp_sdk.spec import ParamSpec
 
-from core_support.queue_rig import FakeControl, offer, sweep
+from core_support.queue_rig import FakeControl, sweep
 from tests.harness.entries import experiment_entry
 
 HEAT = "temperature:set_temperature"
@@ -139,8 +138,16 @@ def test_a_repeat_over_temperature_keeps_the_runs_of_a_step_after_its_set_temper
 def test_with_several_controllers_the_first_is_used(heat, queue):
     heat.channels = ("cryo:sample", "other:sample")
     assert queue.controllers() == ("cryo:sample", "other:sample")
+    assert queue.series_note("temperature") == Problem(
+        "temperature-first-controller", {"channel": "cryo:sample"}
+    )
+    assert queue.series_note("vds") is None
     entries = queue.add_series(sweep(), "temperature", "100")
     assert entries[0].request.roles == {"controller": Pick("cryo:sample")}
+
+
+def test_with_one_controller_there_is_nothing_to_say(queue):
+    assert queue.series_note("temperature") is None
 
 
 def test_without_the_temperature_plugin_the_series_is_refused(heat, queue):

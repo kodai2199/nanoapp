@@ -143,3 +143,56 @@ def test_remove_series_drops_the_waiting_rows_of_one_series(
     until(lambda: queue_set.queue.waiting == 1, what="the series gone")
     queue_set.queue.removeSeries(BLOCK["id"])
     assert [r[:2] for r in refused] == [("removeSeries", "unknown-entry")]
+
+
+def test_the_bench_temperature_is_offered_with_its_label_in_the_apps_language(
+    queue_set: QueueSet,
+) -> None:
+    two_waiting(queue_set)
+    queue_set.fake.shared = ("vds", "temperature")
+    assert queue_set.queue.sharedTargets([1, 2])[1] == {
+        "target": "temperature",
+        "label": "Temperature",
+        "unit": "K",
+    }
+    queue_set.rs.base.context.language = "it"
+    assert queue_set.queue.sharedTargets([1, 2])[1]["label"] == "Temperatura"
+
+
+def test_a_series_over_temperature_counts_the_set_temperature_runs_and_names_the_controller(
+    queue_set: QueueSet,
+) -> None:
+    two_waiting(queue_set)
+    queue_set.fake.series = ((80.0, 120.0), None)
+    shown = queue_set.queue.repeatPreview([1, 2], "temperature", "80, 120")
+    assert (shown["count"], shown["runs"], shown["problem"]) == (2, 6, {})
+    assert "note" not in shown
+    queue_set.fake.note = Problem("temperature-first-controller", {"channel": "c:1"})
+    shown = queue_set.queue.repeatPreview([1, 2], "temperature", "80, 120")
+    assert shown["note"]["code"] == "temperature-first-controller"
+    assert shown["note"]["facts"] == {"channel": "c:1"}
+    assert "c:1" in shown["note"]["words"]["en"]  # worded in both languages
+    assert "c:1" in shown["note"]["words"]["it"]
+    queue_set.fake.series = (tuple(float(i) for i in range(1, 101)), None)
+    assert queue_set.queue.repeatPreview([1], "temperature", "1:100:1")["runs"] == 200
+    shown = queue_set.queue.repeatPreview([1, 2], "temperature", "1:100:1")
+    assert shown["problem"]["code"] == "series-too-many"
+    assert shown["problem"]["facts"] == {"count": 300}
+
+
+def test_a_series_over_temperature_without_the_plugin_is_refused_in_both_languages(
+    queue_set: QueueSet,
+) -> None:
+    two_waiting(queue_set)
+    queue_set.fake.series = ((), Problem("temperature-plugin-missing"))
+    shown = queue_set.queue.repeatPreview([1, 2], "temperature", "80")
+    assert shown["problem"]["code"] == "temperature-plugin-missing"
+    assert "Temperature plugin" in shown["problem"]["words"]["en"]
+    assert "plugin Temperature" in shown["problem"]["words"]["it"]
+    queue_set.fake.refuse["repeat_series"] = RunRefused(
+        "no", problems={"temperature": Problem("temperature-plugin-missing")}
+    )
+    seen = refusals(queue_set.queue)
+    queue_set.queue.repeatSeries([1, 2], "temperature", "80", False)
+    until(lambda: seen, what="the refusal")
+    assert seen == [("repeatSeries", "temperature-plugin-missing", {})]

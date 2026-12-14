@@ -316,6 +316,14 @@ class RunQueue:
         look = getattr(self._control, "channels_of", None)
         return tuple(look(_CONTROLLER)) if look is not None else ()
 
+    def series_note(self, parameter: str) -> Problem | None:
+        """What a series over `parameter` tells the user besides its values: over the
+        temperature with several controllers, which one it uses (the first)."""
+        channels = self.controllers()
+        if parameter != TEMPERATURE or len(channels) < 2:
+            return None
+        return Problem("temperature-first-controller", {"channel": channels[0]})
+
     def series_runs(
         self, requests: Sequence[Request], parameter: str, steps: int
     ) -> int:

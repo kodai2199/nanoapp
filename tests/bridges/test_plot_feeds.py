@@ -257,10 +257,13 @@ def test_the_range_follows_a_cell_that_is_overwritten(qapp: Any) -> None:
     assert feed.zRange == [1.0, 3.0]
 
 
-def test_a_grid_that_is_not_declared_is_skipped_past_the_cell_cap(qapp: Any) -> None:
+def test_a_grid_that_is_not_declared_is_skipped_past_the_cell_cap(
+    qapp: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("nanoapp.mapfeed.MAX_CELLS", 400 * 400)  # the real cap is 4 000 000
     feed = MapFeed()
     nx, ny = 401, 400
-    assert nx * ny > MAX_CELLS
+    assert nx * ny > 400 * 400
     fill(feed, [(float(i), float(i % ny), 1.0) for i in range(nx)])
     assert feed.skipped and feed.filled == 0 and feed.columns == 0
     fill(feed, [(0.0, 0.0, 1.0)])  # nothing is kept after

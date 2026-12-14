@@ -238,6 +238,14 @@ def message(wire: str):
     return register
 
 
+def parse(method: str, params: Any) -> Message:
+    """The message ``method`` carries; ``LookupError`` when it names no kind."""
+    kind = MESSAGES.get(method)
+    if kind is None:
+        raise LookupError(f"no method {method!r}")
+    return kind.from_json(params)
+
+
 # The worker says what it is; the core refuses a worker whose ``protocol`` is another
 # (its environment must be rebuilt with the current SDK).
 

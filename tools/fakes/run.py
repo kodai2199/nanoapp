@@ -721,6 +721,27 @@ TRANSFER_LINES_LONG = (
 )  # fmt: skip
 
 
+def _series_entries() -> tuple[QueueEntry, ...]:
+    """Three waiting runs, the steps 2 to 4 of a series over the temperature."""
+    return tuple(
+        replace(
+            one,
+            request=replace(
+                one.request,
+                series={
+                    "id": "s1",
+                    "step": step,
+                    "of": 4,
+                    "value": {"name": "temperature", "unit": "K", "set": kelvin},
+                },
+            ),
+        )
+        for one, step, kelvin in zip(
+            entries(0.2, 0.2, 0.2), (2, 3, 4), (150.0, 200.0, 250.0)
+        )
+    )
+
+
 def _confirmed() -> Scene:
     """Waiting runs with the summary each was added with (Q4): a series of two, each value confirmed on its own, then a third run."""
     first, second, third = entries(0.2, 0.5, 1.0)
@@ -988,6 +1009,7 @@ STATES: dict[str, Callable[[], Scene]] = {
         ),
         hold_after=True,
     ),
+    "queue-series": lambda: _queued(_going(), entries=_series_entries()),
     "leaving-run": lambda: replace(_going(), leaving="asking"),
     # the bench holds a channel a run left (`tools.fakes.bench`'s lists state): leaving brings it to zero
     "leaving-kept": lambda: replace(

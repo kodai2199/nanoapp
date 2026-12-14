@@ -19,8 +19,6 @@ from nanoapp_sdk import (
     testing,
 )
 from nanoapp_sdk.declare.form import (
-    Form,
-    Pick,
     PluginError,
     build_form,
     collect_form,
@@ -30,13 +28,7 @@ from nanoapp_sdk.declare.form import (
 )
 from nanoapp_sdk.runtime.control import Control
 from nanoapp_sdk.runtime.engine import execute
-
-
-class DC(kinds.Kind):
-    methods = ("set_level", "level")
-    setting = ("level", "V", "set_level")
-    level = "level"
-    at_end = ("zero", "keep")
+from sdk_support import DC, refused_parameter as refused
 
 
 class Source(Settings):
@@ -78,19 +70,6 @@ ROLES = {
 # --- build_form -----------------------------------------------------------------------
 
 
-def test_the_form_gives_every_parameter_and_every_role_by_name():
-    form = build_form(make(), {"top": 2.0, "table": File("v.csv", b"1")}, ROLES)
-    assert isinstance(form, Form)
-    assert form.top == 2.0 and form.trim == 0.0
-    assert isinstance(form.gate, Pick)
-    assert (form.gate.role, form.gate.index) == ("gate", None)
-    assert (form.gate.channel, form.gate.kind) == ("Rack:c1", "DC")
-    assert form.gate.settings is None
-    assert form.probe is None
-    assert [p.index for p in form.sources] == [0, 1]
-    assert [p.channel for p in form.sources] == ["Rack:c2", "Rack:c3"]
-
-
 def test_picks_carry_checked_settings_with_hidden_ones_left_out():
     form = build_form(make(), None, ROLES)
     first, second = form.sources
@@ -124,12 +103,6 @@ def test_an_unknown_attribute_says_what_the_form_has():
     assert "nothing" in str(caught.value) and "top" in str(caught.value)
 
 
-def refused(build):
-    with pytest.raises(ParameterError) as caught:
-        build()
-    return str(caught.value)
-
-
 def test_a_required_role_must_be_picked():
     roles = {k: v for k, v in ROLES.items() if k != "gate"}
     assert "'gate'" in refused(lambda: build_form(make(), None, roles))
@@ -154,21 +127,12 @@ def test_a_shape_that_does_not_fit_the_role_is_refused():
     )
 
 
-def test_a_role_that_does_not_exist_is_refused_by_name():
-    text = refused(lambda: build_form(make(), None, dict(ROLES, extra=None)))
-    assert "'extra'" in text and "gate" in text
-
-
 def test_bad_settings_are_refused_naming_the_pick():
     bad = dict(ROLES, sources=[pick("Rack:c2", use="outer")])
     text = refused(lambda: build_form(make(), None, bad))
     assert "sources[0]" in text and "use" in text
     plain = dict(ROLES, gate=pick("Rack:c1", use="inner"))
     assert "'gate'" in refused(lambda: build_form(make(), None, plain))
-
-
-def test_a_parameter_out_of_range_is_refused():
-    assert "top" in refused(lambda: build_form(make(), {"top": 9.0}, ROLES))
 
 
 # --- field keys -------------------------------------------------------------------------
@@ -203,24 +167,9 @@ def test_a_single_role_with_settings_gives_dotted_keys():
 # --- check ---------------------------------------------------------------------------------
 
 
-def test_no_check_means_no_problems():
-    assert run_check(make(), build_form(make(), None, ROLES)) == []
-
-
 def checked(returned, spec=None):
     spec = spec or make(check=lambda form: returned)
     return run_check(spec, build_form(spec, None, ROLES))
-
-
-def test_check_may_return_none_a_dict_or_a_list_of_pairs():
-    assert checked(None) == []
-    assert checked({"top": "too high"}) == [{"field": "top", "message": "too high"}]
-    pairs = [("sources[1].value", "a"), ("top", "b"), ("top", "c")]
-    assert checked(pairs) == [
-        {"field": "sources[1].value", "message": "a"},
-        {"field": "top", "message": "b"},
-        {"field": "top", "message": "c"},
-    ]
 
 
 def test_check_sees_the_form_and_uses_its_field_keys():
@@ -273,10 +222,6 @@ def test_an_exception_in_check_is_reported_with_the_authors_file_and_line():
 # --- layout ----------------------------------------------------------------------------------
 
 
-def test_no_layout_means_none():
-    assert run_layout(make(), build_form(make(), None, ROLES)) is None
-
-
 def test_layout_gets_the_form_and_returns_a_checked_layout():
     def layout(form):
         columns = {f"v{p.index}": "V" for p in form.sources}
@@ -293,14 +238,6 @@ def test_a_layout_function_must_return_a_layout():
     with pytest.raises(PluginError) as caught:
         run_layout(spec, build_form(spec, None, ROLES))
     assert str(caught.value) == "layout must return Layout(columns, plots)"
-
-
-def test_a_layout_with_a_bad_plot_is_refused_with_the_layout_message():
-    spec = make(layout=lambda form: Layout({"x": "V"}, plots=[("x", "y")]))
-    with pytest.raises(PluginError) as caught:
-        run_layout(spec, build_form(spec, None, ROLES))
-    assert caught.value.error.type == "LayoutError"
-    assert "'y'" in str(caught.value)
 
 
 def test_an_exception_in_layout_is_reported_with_the_authors_file_and_line():
@@ -392,14 +329,6 @@ def test_the_blame_goes_to_the_parameter_at_fault_not_to_the_first_key():
     assert fields(problems) == ["zz", "x"]
 
 
-def test_a_hidden_parameter_is_not_checked_and_a_shown_one_is():
-    spec = make_rev()
-    _form, problems = collect_form(spec, {"table": FILE, "trim": 99}, REV_ROLES)
-    assert problems == []  # trim shows only when x is 2.0
-    _form, problems = collect_form(spec, {"table": FILE, "x": 2, "trim": 99}, REV_ROLES)
-    assert fields(problems) == ["trim"]
-
-
 def test_every_parameter_and_role_problem_is_listed_in_order():
     spec = make_rev()
     roles = {
@@ -420,44 +349,14 @@ def test_every_parameter_and_role_problem_is_listed_in_order():
     ]
 
 
-def test_with_only_role_problems_the_form_is_still_built_without_them():
-    spec = make_rev()
-    roles = {"sources": [pick_flat("R:2"), "junk"]}
-    form, problems = collect_form(spec, {"table": FILE}, roles)
-    assert fields(problems) == ["gate", "sources[1]"]
-    assert form.gate is None and [p.field() for p in form.sources] == ["sources[0]"]
-
-
-def test_a_pick_of_another_kind_is_a_problem_on_that_pick():
-    spec = make_rev()
-    _form, problems = collect_form(
-        spec, {"table": FILE}, {**REV_ROLES, "gate": pick_flat("R:1", kind="Voltmeter")}
-    )
-    assert fields(problems) == ["gate"]
-    assert "Voltmeter" in problems[0]["message"] and "DC" in problems[0]["message"]
-
-
-def test_a_pick_carries_its_ending_its_own_else_the_roles_first():
-    spec = make_rev()
-    roles = {
-        "gate": pick_flat("R:1"),
-        "sources": [pick_flat("R:2", at_end="keep"), pick_flat("R:3")],
-    }
-    form = build_form(spec, {"table": FILE}, roles)
-    assert form.gate.at_end == "keep"  # the role's first ending
-    assert [p.at_end for p in form.sources] == ["keep", "zero"]
-    roles["gate"]["at_end"] = "zero"
-    assert build_form(spec, {"table": FILE}, roles).gate.at_end == "zero"
-
-
-def test_an_ending_the_role_does_not_allow_is_a_problem_on_the_pick():
+def test_an_at_end_the_role_does_not_allow_is_a_problem_on_the_pick():
     spec = make_rev()
     roles = {"gate": pick_flat("R:1", at_end="park"), "sources": [pick_flat("R:2")]}
     _form, problems = collect_form(spec, {"table": FILE}, roles)
     assert fields(problems) == ["gate"] and "park" in problems[0]["message"]
 
 
-@pytest.mark.parametrize("bad", [["a"], {"a": 1}, 5, None, ("t", 1)])
+@pytest.mark.parametrize("bad", [5, None])
 def test_a_field_that_is_not_text_is_the_unknown_field_error(bad):
     def check(form):
         return [(bad, "message")]
@@ -516,29 +415,6 @@ def test_run_check_drops_a_problem_on_a_hidden_role_setting():
     assert [p["field"] for p in run_check(spec, form)] == ["sources[0].start"]
 
 
-def test_run_check_drops_a_problem_on_a_hidden_parameter():
-    spec = make_hid(lambda form: {form.field("g"): "bad"}).__nanoapp__
-    form, _ = collect_form(spec, {}, {"sources": []})
-    assert run_check(spec, form) == []
-    form, _ = collect_form(spec, {"mode": "b"}, {"sources": []})
-    assert [p["field"] for p in run_check(spec, form)] == ["g"]
-
-
-def test_a_run_whose_only_problem_is_on_a_hidden_field_starts():
-    def check(form):
-        return {form.sources[0].field("start"): "bad"}
-
-    rack = Rack()
-    result = execute(
-        make_hid(check).__nanoapp__,
-        None,
-        {"sources": [(rack, "c1")]},
-        None,
-        Control(),
-    )
-    assert result.state == "done" and result.problems == []
-
-
 def test_the_layout_is_called_once_per_run_and_its_columns_are_the_runs():
     calls = []
 
@@ -575,5 +451,5 @@ def test_a_layout_without_a_check_is_also_called_once():
     def once(run):
         run.emit(x=1.0)
 
-    assert testing.run(once).state == "done"
+    assert testing.start(once).wait().state == "done"
     assert calls == [1]

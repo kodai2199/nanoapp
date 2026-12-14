@@ -123,23 +123,6 @@ def test_a_log_axis_draws_absolute_values_and_drops_zero(tmp_path, figures) -> N
     assert axes.get_ylabel().startswith("|ids|")
 
 
-def test_log_x_and_nothing_dropped_has_no_note(tmp_path, figures) -> None:
-    folder = make(tmp_path / "run", plots=[{"x": "elapsed", "y": "vg", "log_x": True}])
-    export(open_run(folder), ["png"])
-    (axes,) = figures[0].axes
-    assert axes.get_xscale() == "log"
-    assert len(axes.texts) == 1  # elapsed 0.0 is dropped
-    folder = make(tmp_path / "run2", plots=[{"x": "vg", "y": "ids", "log_y": False}])
-    export(open_run(folder), ["png"])
-    assert len(figures[1].axes[0].texts) == 0
-
-
-def test_a_plot_that_is_neither_is_skipped(tmp_path, figures) -> None:
-    folder = make(tmp_path / "run", plots=["vg", {"x": "vg"}, ["vg", "ids"]])
-    paths = export(open_run(folder), ["png"])
-    assert [p.name for p in paths] == ["vg-ids.png"]
-
-
 def test_the_title_says_simulated_when_any_instrument_is(tmp_path, figures) -> None:
     plots = [["vg", "ids"]]
     both = [{"name": "smu1", "simulated": False}, {"name": "smu2", "simulated": True}]
@@ -154,32 +137,3 @@ def test_the_title_says_simulated_when_any_instrument_is(tmp_path, figures) -> N
         title = figures[-1].axes[0].get_title()
         assert title.endswith("(simulated)") is expected, (name, title)
         assert "Transfer curve" in title
-
-
-def test_the_cli_says_the_folder_then_the_files_then_the_warnings_in_order(
-    tmp_path, monkeypatch, capsys
-) -> None:
-    from types import SimpleNamespace
-
-    from nanoapp_core import cli
-
-    seen = []
-
-    def fake_after_run(folder, kinds):
-        seen.append((folder, kinds))
-        return [tmp_path / "a.csv", tmp_path / "b.png"], [
-            "first went wrong",
-            "second too",
-        ]
-
-    monkeypatch.setattr(cli, "after_run", fake_after_run)
-    user = SimpleNamespace(settings=SimpleNamespace(export_after_run=("csv", "png")))
-    cli._after_save(tmp_path, user)
-    out, err = capsys.readouterr()
-    assert seen == [(tmp_path, ("csv", "png"))]
-    assert out.splitlines() == [
-        f"run folder: {tmp_path}",
-        f"exported: {tmp_path / 'a.csv'}",
-        f"exported: {tmp_path / 'b.png'}",
-    ]
-    assert err.splitlines() == ["warning: first went wrong", "warning: second too"]

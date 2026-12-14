@@ -23,8 +23,9 @@ from nanoapp_core.record import (
     read_journal,
     read_log,
 )
-from nanoapp_core.jsonio import read_json, write_json
-from nanoapp_core.plugins import Coded
+from nanoapp_core.errors import ProblemValueError
+from nanoapp_core.store import Store, read_json
+from nanoapp_sdk.problem import Problem
 
 POINTS = "points.parquet"
 _RECORD_KEY = b"nanoapp.run"
@@ -94,16 +95,8 @@ def _seal(folder: Path, record: Mapping) -> tuple[list[str], int]:
     table, warnings = build_table(points, record)
     if torn:
         warnings.insert(0, _TORN)
-    temp = folder / f".{POINTS}.{os.getpid()}.tmp"
-    try:
-        with open(temp, "wb") as f:
-            pq.write_table(table, f)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(temp, folder / POINTS)
-    except BaseException:
-        temp.unlink(missing_ok=True)
-        raise
+    with Store(folder / POINTS, None).writing() as part:
+        pq.write_table(table, part)
     (folder / JOURNAL).unlink(missing_ok=True)
     return warnings, table.num_rows
 
@@ -134,16 +127,10 @@ def numbers(data: pa.Table, column: str, power: int = 0) -> list[float | None]:
     ValueError when the column is missing or does not hold numbers.
     """
     if column not in data.column_names:
-        raise ValueError(Coded(f"no column '{column}'", "no-column", column=column))
+        raise ProblemValueError(Problem("no-column", {"column": column}))
     array = data.column(column)
     if not (pa.types.is_floating(array.type) or pa.types.is_integer(array.type)):
-        raise ValueError(
-            Coded(
-                f"column '{column}' holds text, not numbers",
-                "text-column",
-                column=column,
-            )
-        )
+        raise ProblemValueError(Problem("text-column", {"column": column}))
     values = pc.cast(array, pa.float64())
     if power > 0:
         values = pc.multiply(values, float(10**power))
@@ -237,7 +224,7 @@ def open_run(folder: Path, *, active: Container[str] = ()) -> StoredRun:
     what happened and rewrites run.json. A finished run whose journal was never sealed is
     sealed, keeping its state. An active run is returned as is. Raises FileNotFoundError
     for a folder without run.json and RecordFormatError for a record that is not in
-    format 3 (it is from another development version).
+    format 4 (it is from another development version).
     """
     folder = Path(folder)
     path = folder / RUN_FILE
@@ -255,7 +242,7 @@ def open_run(folder: Path, *, active: Container[str] = ()) -> StoredRun:
         warnings, rows = _seal(folder, record)
         record.update(state="interrupted", ended=ended, points=rows)
         append_log(folder, [(_INTERRUPTED, "interrupted", {}), *warnings])
-        write_json(path, record)
+        Store(path, None).write(record)
         return StoredRun(folder, record, True)
     if (folder / JOURNAL).exists() and not (folder / POINTS).exists():
         warnings, _ = _seal(folder, record)

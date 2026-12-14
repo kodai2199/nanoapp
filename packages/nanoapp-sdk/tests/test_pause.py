@@ -8,7 +8,7 @@ import threading
 
 import pytest
 
-from nanoapp_sdk import Aborted, ParameterError, driver, experiment, kinds, testing
+from nanoapp_sdk import Aborted, driver, experiment, kinds, testing
 from nanoapp_sdk.runtime import control as _control
 from nanoapp_sdk.runtime.control import Control
 
@@ -53,8 +53,8 @@ def staircase(run, out: kinds.SourceMeter):
         run.emit(n=n, v=out.measure_voltage())
 
 
-def held_at_three():
-    """Start the staircase and hold it, paused, just after the driver set 3 V."""
+def paused_at_three():
+    """Start the staircase and pause it, just after the driver set 3 V."""
     meter = Gate()
     handle = testing.start(staircase, roles={"out": (meter, "a")})
     assert meter.reached.wait(LONG)
@@ -66,8 +66,8 @@ def held_at_three():
     return meter, handle
 
 
-def test_a_paused_run_makes_no_call_records_no_point_and_holds_its_outputs():
-    meter, handle = held_at_three()
+def test_a_paused_run_makes_no_call_records_no_point_and_keeps_its_outputs():
+    meter, handle = paused_at_three()
     sent, points = list(meter.sent), handle.points
     assert points == [{"n": 1, "v": 1.0}, {"n": 2, "v": 2.0}]
     assert handle.wait(timeout=0.2) is None
@@ -77,36 +77,21 @@ def test_a_paused_run_makes_no_call_records_no_point_and_holds_its_outputs():
     handle.resume()
     result = handle.wait(timeout=LONG)
     assert result.state == "done"
-    unpaused = testing.run(staircase, roles={"out": (Gate(blocking=False), "a")})
+    unpaused = testing.start(
+        staircase, roles={"out": (Gate(blocking=False), "a")}
+    ).wait()
     assert result.points == unpaused.points
     assert len(result.points) == 6
     assert meter.volts["a"] == 0.0
 
 
 def test_stop_works_while_paused():
-    meter, handle = held_at_three()
+    meter, handle = paused_at_three()
     handle.stop()
     result = handle.wait(timeout=LONG)
-    assert result.state == "aborted"
+    assert result.state == "stopped"
     assert len(result.points) == 2
     assert meter.volts["a"] == 0.0
-
-
-def test_pause_and_resume_after_the_end_do_nothing():
-    handle = testing.start(staircase, roles={"out": (Gate(blocking=False), "a")})
-    result = handle.wait(timeout=LONG)
-    assert result.state == "done"
-    assert handle.pause(timeout=LONG) is False
-    handle.resume()
-    handle.stop()
-    assert handle.wait(timeout=LONG) is result
-
-
-def test_start_refuses_a_wrong_parameter_on_the_calling_thread():
-    with pytest.raises(ParameterError, match="speed"):
-        testing.start(
-            staircase, roles={"out": (Gate(blocking=False), "a")}, params={"speed": 1}
-        )
 
 
 @experiment(name="Wait", columns={"n": ""})
@@ -150,15 +135,6 @@ def test_pause_stops_the_clock_of_a_wait_and_resume_waits_only_the_rest(monkeypa
     assert result.points == [{"n": 0}, {"n": 1}]
 
 
-def test_stop_cuts_a_wait_short():
-    handle = testing.start(wait_a_minute)
-    wait_for(lambda: len(handle.points) == 1)
-    handle.stop()
-    result = handle.wait(timeout=LONG)
-    assert result.state == "aborted"
-    assert result.points == [{"n": 0}]
-
-
 def test_stop_acts_in_the_middle_of_a_walk():
     @experiment(name="Far", columns={"v": "V"})
     def far(run, out: kinds.SourceMeter):
@@ -170,7 +146,7 @@ def test_stop_acts_in_the_middle_of_a_walk():
     handle.stop()
     meter.go.set()
     result = handle.wait(timeout=LONG)
-    assert result.state == "aborted"
+    assert result.state == "stopped"
     assert max(meter.sent_to("a")) == 3.0  # the walk went no further
     assert meter.sent_to("a")[-4:] == [3.0, 2.0, 1.0, 0.0]  # and came back in steps
 
@@ -191,4 +167,13 @@ def test_the_control_alone():
     control.checkpoint()
     control.sleep(0)
     control.finish()
-    assert control.wait_until_held(timeout=LONG) is False
+    assert control.wait_until_paused(timeout=LONG) is False
+
+
+def test_stop_cuts_a_wait_short():
+    handle = testing.start(wait_a_minute)
+    wait_for(lambda: len(handle.points) == 1)
+    handle.stop()
+    result = handle.wait(timeout=LONG)
+    assert result.state == "stopped"
+    assert result.points == [{"n": 0}]

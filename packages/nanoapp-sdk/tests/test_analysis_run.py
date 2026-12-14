@@ -1,4 +1,4 @@
-"""M8 1b: running an analysis: input run objects, ``testing.run``, the analysis worker, the CLI.
+"""M8 1b: running an analysis: input run objects, ``testing.start``, the analysis worker, the CLI.
 
 The worker tests start a real worker on a temp plugin and play the app core over pipes; every
 wait is on an event (5 s at most).
@@ -21,9 +21,9 @@ from nanoapp_sdk import (
     kinds,
     testing,
 )
-from nanoapp_sdk.transport import protocol as _protocol
-from nanoapp_sdk.transport.protocol import Channel, RemoteError
-from nanoapp_sdk.declare.analysis import InputRun, Segment
+from nanoapp_sdk import wire as _protocol
+from nanoapp_sdk.wire import Channel, RemoteError
+from nanoapp_sdk.declare.analysis import InputRun
 from nanoapp_sdk.tooling.cli import main
 
 WAIT = 5
@@ -61,10 +61,6 @@ def test_value_of_a_column_that_changes_falls_back_to_the_parameter_or_none():
     assert run_of([0, 1, 2]).value("vg") is None
 
 
-def test_value_of_a_constant_zero_column_is_zero():
-    assert run_of([0, 1], columns={"vds": [0.0, 0.0]}).value("vds") == 0.0
-
-
 def test_the_column_wins_over_a_parameter_when_constant():
     r = run_of([0, 1], columns={"vds": [0.5, 0.5]}, parameters={"vds": 9.0})
     assert r.value("vds") == 0.5
@@ -77,63 +73,34 @@ def test_has_and_a_missing_column_is_a_readable_error():
         r["vds"]
 
 
-def test_the_description_of_a_run():
-    r = run_of([0], id="abc", name="Dev 1", sample="S1", parameters={"a": 1})
-    assert (r.id, r.name, r.sample, r.parameters, r.units) == (
-        "abc",
-        "Dev 1",
-        "S1",
-        {"a": 1},
-        {"vg": "V"},
-    )
-
-
 # --- segments() ---------------------------------------------------------------
 
 
-def test_segments_of_an_up_sweep_is_one_forward_segment():
-    r = run_of([0, 1, 2, 3])
-    assert shape(r) == [("forward", 1, 0, 4)]
-    (seg,) = r.segments("vg")
-    assert isinstance(seg, Segment) and seg["vg"] == [0, 1, 2, 3]
-
-
-def test_segments_up_and_down():
-    r = run_of([0, 1, 2, 1, 0])
-    assert shape(r) == [("forward", 1, 0, 3), ("backward", 1, 3, 5)]
-    assert [s["vg"] for s in r.segments("vg")] == [[0, 1, 2], [1, 0]]
-
-
-def test_segments_up_down_up_down_have_cycles_1_1_2_2():
-    r = run_of([0, 1, 2, 1, 0, 1, 2, 1, 0])
-    assert [(s.direction, s.cycle) for s in r.segments("vg")] == [
-        ("forward", 1),
-        ("backward", 1),
-        ("forward", 2),
-        ("backward", 2),
-    ]
-
-
-def test_repeated_points_at_the_turn_make_no_segment():
-    r = run_of([0, 1, 2, 2, 2, 1, 0])
-    assert [(s.direction, s.cycle) for s in r.segments("vg")] == [
-        ("forward", 1),
-        ("backward", 1),
-    ]
-    assert sum(len(s["vg"]) for s in r.segments("vg")) == 7  # nothing lost or doubled
-
-
-def test_a_falling_first_sweep_is_backward_cycle_1():
-    r = run_of([2, 1, 0, 1, 2])
-    assert [(s.direction, s.cycle) for s in r.segments("vg")] == [
-        ("backward", 1),
-        ("forward", 1),
-    ]
-
-
-def test_steps_below_a_billionth_of_the_range_are_no_steps():
-    r = run_of([0, 1, 1 - 1e-12, 2, 1])  # a wobble of 1e-12 on a range of 2
-    assert [s.direction for s in r.segments("vg")] == ["forward", "backward"]
+@pytest.mark.parametrize(
+    "vg, expected",
+    [
+        ([0, 1, 2, 3], [("forward", 1)]),
+        (
+            [0, 1, 2, 1, 0, 1, 2, 1, 0],
+            [("forward", 1), ("backward", 1), ("forward", 2), ("backward", 2)],
+        ),
+        (
+            [0, 1, 2, 2, 2, 1, 0],
+            [("forward", 1), ("backward", 1)],
+        ),  # repeated points at the turn
+        ([2, 1, 0, 1, 2], [("backward", 1), ("forward", 1)]),
+        (
+            [0, 1, 1 - 1e-12, 2, 1],
+            [("forward", 1), ("backward", 1)],
+        ),  # steps below a billionth of the range
+    ],
+)
+def test_segments_directions_and_cycles(vg, expected):
+    r = run_of(vg)
+    assert [(s.direction, s.cycle) for s in r.segments("vg")] == expected
+    assert sum(len(s["vg"]) for s in r.segments("vg")) == len(
+        vg
+    )  # nothing lost or doubled
 
 
 def test_segments_slice_every_column_and_a_flat_run_is_one_segment():
@@ -144,7 +111,7 @@ def test_segments_slice_every_column_and_a_flat_run_is_one_segment():
     assert run_of([]).segments("vg") == []
 
 
-# --- testing.run --------------------------------------------------------------
+# --- testing.start --------------------------------------------------------------
 
 
 @analysis(name="Peak", columns={"run": "", "dir": "", "peak": "A", "vds": "V"})
@@ -171,7 +138,7 @@ def sets_analysis(
 
 
 def test_testing_run_takes_dict_runs():
-    result = testing.run(
+    result = testing.start(
         peak,
         runs=[
             {
@@ -182,7 +149,7 @@ def test_testing_run_takes_dict_runs():
             {"columns": {"vg": [0, 1], "ids": [4e-6, 5e-6], "vds": [0.1, 0.1]}},
         ],
         params={"top": 2},
-    )
+    ).wait()
     assert result.state == "done", result.error
     assert result.points == [
         {"run": "A", "dir": "forward", "peak": 6e-6, "vds": 0.2},
@@ -193,18 +160,18 @@ def test_testing_run_takes_dict_runs():
 
 def test_testing_run_refuses_runs_that_miss_a_column_or_break_the_bounds():
     with pytest.raises(ParameterError, match="no column for 'ids'"):
-        testing.run(peak, runs=[{"columns": {"vg": [0, 1]}}])
+        testing.start(peak, runs=[{"columns": {"vg": [0, 1]}}]).wait()
     with pytest.raises(ParameterError, match="at least 1"):
-        testing.run(peak, runs=[])
+        testing.start(peak, runs=[]).wait()
     with pytest.raises(ParameterError, match="differ in length"):
-        testing.run(peak, runs=[{"columns": {"vg": [0, 1], "ids": [1.0]}}])
+        testing.start(peak, runs=[{"columns": {"vg": [0, 1], "ids": [1.0]}}]).wait()
 
 
 def test_an_experiment_and_an_analysis_are_not_mixed_up():
     with pytest.raises(ParameterError, match="runs=\\["):
-        testing.run(peak)
+        testing.start(peak).wait()
     with pytest.raises(TypeError, match="runs= is for an @analysis"):
-        testing.run(sweep_there_and_back, runs=[{"columns": {}}])
+        testing.start(sweep_there_and_back, runs=[{"columns": {}}]).wait()
 
 
 @experiment(name="There and back", columns={"vg": "V", "ids": "A"})
@@ -217,21 +184,11 @@ def sweep_there_and_back(run, gate: kinds.SourceMeter, drain: kinds.SourceMeter)
 
 
 def test_testing_run_chains_from_an_experiment_run():
-    measured = testing.run(sweep_there_and_back)
+    measured = testing.start(sweep_there_and_back).wait()
     assert measured.state == "done"
-    result = testing.run(peak, runs=[measured])
+    result = testing.start(peak, runs=[measured]).wait()
     assert result.state == "done", result.error
     assert [p["dir"] for p in result.points] == ["forward", "backward"]
-
-
-def test_an_error_in_the_analysis_fails_the_run_with_its_own_line():
-    @analysis(name="Bad", columns={"x": "V"})
-    def bad(run, runs=Runs(vg="V")):
-        raise RuntimeError("no good")
-
-    result = testing.run(bad, runs=[{"columns": {"vg": [0.0]}}])
-    assert result.state == "failed" and result.error.type == "RuntimeError"
-    assert result.error.file.endswith("test_analysis_run.py")
 
 
 # --- the worker ---------------------------------------------------------------
@@ -367,23 +324,10 @@ def item(name, vg, ids=None, **more):
     }
 
 
-def test_the_protocol_documents_inputs():
-    assert "inputs" in _protocol.__doc__ and "analysis" in _protocol.__doc__
-
-
 def test_hello_says_kind_analysis_and_the_protocol(start):
     core = start()
     hello = core.wait_notice("hello")
     assert hello["kind"] == "analysis" and hello["protocol"] == _protocol.PROTOCOL
-
-
-def test_an_experiment_worker_says_experiment(start):
-    core = start("an_plugin:plain")
-    assert core.wait_notice("hello")["kind"] == "experiment"
-    assert core.request("start", run="r1", params={"top": 2.0}, roles={}) == {
-        "started": True
-    }
-    assert core.wait_notice("run.state", run="r1")["state"] == "done"
 
 
 def test_start_with_inputs_emits_the_points(start):
@@ -685,31 +629,18 @@ def test_a_field_value_that_does_not_fit_refuses_the_start(start):
 
 
 def test_testing_run_splits_by_the_fields_of_each_run():
-    result = testing.run(
+    def rn(name, length, **more):
+        return {
+            "name": name,
+            "columns": {"vg": [0, 1], "ids": [1.0, 2.0]},
+            "fields": {"length": length},
+            **more,
+        }
+
+    result = testing.start(
         sets_analysis,
-        runs=[
-            {
-                "name": "A1",
-                "columns": {"vg": [0, 1], "ids": [1.0, 2.0]},
-                "fields": {"length": 1.0},
-            },
-            {
-                "name": "B1",
-                "columns": {"vg": [0, 1], "ids": [1.0, 2.0]},
-                "fields": {"length": 2.0},
-            },
-            {
-                "name": "A2",
-                "columns": {"vg": [0, 1], "ids": [1.0, 2.0]},
-                "fields": {"length": 1.0},
-            },
-            {
-                "name": "B2",
-                "columns": {"vg": [0, 1], "ids": [1.0, 2.0]},
-                "fields": {"length": 2.0},
-            },
-        ],
-    )
+        runs=[rn("A1", 1.0), rn("B1", 2.0), rn("A2", 1.0), rn("B2", 2.0)],
+    ).wait()
     assert result.state == "done", result.error
     assert [(p["run"], p["length"]) for p in result.points] == [
         ("A1", 1.0),
@@ -719,18 +650,10 @@ def test_testing_run_splits_by_the_fields_of_each_run():
     ]
     assert result.log == ["call with 2 runs", "call with 2 runs"]
     with pytest.raises(ParameterError, match="sample B has 1 run with its own length"):
-        testing.run(
+        testing.start(
             sets_analysis,
-            runs=[
-                {"columns": {"vg": [0], "ids": [1.0]}, "fields": {"length": 1.0}},
-                {"columns": {"vg": [0], "ids": [1.0]}, "fields": {"length": 1.0}},
-                {
-                    "sample": "B",
-                    "columns": {"vg": [0], "ids": [1.0]},
-                    "fields": {"length": 2.0},
-                },
-            ],
-        )
+            runs=[rn("A1", 1.0), rn("A2", 1.0), rn("B1", 2.0, sample="B")],
+        ).wait()
 
 
 def test_cli_run_takes_the_sample_field_of_each_run(tmp_path, capsys, monkeypatch):

@@ -21,12 +21,13 @@ FocusScope {
     readonly property var parameters: pageInfo.parameters
     readonly property string ref: pageInfo.ref
     readonly property bool going: pageInfo.going
-    // What was refused last, as `{queue, action, code, detail}`; null when nothing is. Kept as facts, not as
-    // words, so the message is said again in the app's language when it is switched.
+    // What was refused last: `{queue: false, action, problem}` (the problem as the bridge says it, with its
+    // words in every language) or, from the queue, `{queue: true, action, problem}`; null when nothing is.
+    // Kept apart from the message, so the message is said again in the app's language when it is switched.
     property var refused: null
     readonly property string message: root.refused === null ? "" : root.refused.queue
-        ? ExperimentWords.queueRefusal(root.refused.action, root.refused.code, root.refused.detail, root.parameters)
-        : ExperimentWords.pageRefusal(root.refused.action, root.refused.code, root.refused.detail, root.parameters)
+        ? ExperimentWords.queueRefusal(root.refused.action, root.refused.problem)
+        : ExperimentWords.pageRefusal(root.refused.action, root.refused.problem)
     // The red message says what the line under Start already says (the same cause, as the line has it): once is enough.
     // The line stays: it has the way out ("Go to the bench"), and it goes when the cause does.
     readonly property bool saysItTwice: root.refused !== null && !root.refused.queue && pageInfo.noteShown
@@ -74,8 +75,8 @@ FocusScope {
     // The window's keys, to name them in `keys`.
     property var windowActions
 
-    // Where outputs held run stay: roles it uses, first reading number.
-    readonly property var heldRoles: roles.held
+    // Where the outputs of a paused run stay: roles it uses, first reading number.
+    readonly property var pausedRoles: roles.pausedRoles
     signal back
     signal goTo(string section)
     signal enterSidebar
@@ -129,7 +130,7 @@ FocusScope {
     }
 
     function pauseOrResume() {
-        if (Run.state === "paused")
+        if (Run.view.state === "paused")
             Run.resume()
         else if (pageInfo.canPause)
             Run.pause()
@@ -184,7 +185,7 @@ FocusScope {
 
     // this run's page in Runs: the record is read there
     function openInRuns() {
-        Runs.open(Run.folder)
+        Runs.open(Run.view.folder)
         root.goTo("runs") // lint-ok: code, not shown
     }
 
@@ -223,7 +224,7 @@ FocusScope {
         } else if (action === "prepare") {
             Experiments.prepare(root.experiment.ref)
         } else if (action === "run") {
-            const name = pageInfo.blocker.detail[0]
+            const name = pageInfo.blocker.facts.experiment
             Experiments.open(Experiments.offers.find(item => item.name === name)?.ref ?? (Run.runRef !== "" ? Run.runRef : root.experiment.ref))
         }
     }
@@ -276,9 +277,9 @@ FocusScope {
 
     Connections {
         target: Run
-        function onRefused(action, code, detail) {
-            if (ExperimentWords.pageRefusal(action, code, detail, root.parameters) !== "")
-                root.refused = { queue: false, action: action, code: code, detail: detail }
+        function onRefusedProblem(action, problem) {
+            if (ExperimentWords.pageRefusal(action, problem) !== "")
+                root.refused = { queue: false, action: action, problem: problem }
         }
         // a refusal is about the form it was said of: an edit takes it back
         function onValuesChanged() { root.refused = null }
@@ -297,9 +298,8 @@ FocusScope {
             if (action === "edit")
                 Qt.callLater(root.focusMain)
         }
-        function onRefused(action, code, detail) {
-            // the detail is JSON text, but under `internal`, where it is the sentence
-            root.refused = { queue: true, action: action, code: code, detail: code === "internal" ? detail : JSON.parse(detail) }
+        function onRefusedProblem(action, problem) {
+            root.refused = { queue: true, action: action, problem: problem }
         }
     }
 
@@ -317,7 +317,7 @@ FocusScope {
             { id: "start", key: "Ctrl+Return", label: qsTr("start"), run: () => root.start() }, // lint-ok: keys and ids, not shown: Ctrl+Return, start
             { id: "export", key: "Ctrl+E", label: qsTr("export"), enabled: pageInfo.afterRun, run: () => dialogs.exportMenu.openAt(side.exportButton, Qt.point(0, side.exportButton.height)) }, // lint-ok: keys and ids, not shown: Ctrl+E, export
             { id: "stop", key: "Ctrl+.", label: qsTr("stop"), enabled: root.going, run: () => Run.stop() }, // lint-ok: keys and ids, not shown: Ctrl+., stop
-            { id: "pause", key: "Space", label: Run.state === "paused" ? qsTr("resume") : qsTr("pause"), enabled: root.going && !root.inField, shown: root.going, run: () => root.pauseOrResume() }, // lint-ok: keys and ids, not shown: Space, pause
+            { id: "pause", key: "Space", label: Run.view.state === "paused" ? qsTr("resume") : qsTr("pause"), enabled: root.going && !root.inField, shown: root.going, run: () => root.pauseOrResume() }, // lint-ok: keys and ids, not shown: Space, pause
             { id: "hold", key: "Ctrl+H", label: pageInfo.holdAfterShown ? qsTr("hold after") : qsTr("undo hold"), global: true, enabled: root.visible && (pageInfo.holdAfterShown || pageInfo.holdsAfterShown), run: () => Queue.setHoldAfter(pageInfo.holdAfterShown) } // lint-ok: keys and ids, not shown: Ctrl+H, hold
         ].concat(Array.from({ length: 9 }, (_, index) => ({
             id: "plot-" + (index + 1), key: "Alt+" + (index + 1), silent: true, global: true, // lint-ok: an action id and a key, not shown
@@ -367,7 +367,7 @@ FocusScope {
             info: pageInfo
             experiment: root.experiment
             showGoing: root.showGoing
-            heldRoles: root.heldRoles
+            pausedRoles: root.pausedRoles
             projectName: root.projectName
             pageWidth: root.width
             Layout.fillWidth: true
@@ -392,8 +392,8 @@ FocusScope {
         AppLabel {
             id: awakeLine
             objectName: "awakeLine"
-            visible: pageInfo.mine && Run.awakeProblem !== ""
-            text: Run.awakeProblem
+            visible: pageInfo.mine && !!Run.view.awake
+            text: Run.view.awake ?? ""
             role: "detail"
             color: Theme.textSecondary
             wrap: true
@@ -403,7 +403,6 @@ FocusScope {
         }
         AppScroller {
             id: body
-            objectName: "experimentBody"
             contentHeight: column.height + column.y * 2
             Layout.fillWidth: true
             Layout.fillHeight: true

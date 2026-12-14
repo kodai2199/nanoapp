@@ -41,7 +41,7 @@ does: **Open**{.ui} or **Prepare**{.ui}, with the experiment's name. A card that
     | **gate has no limits** or **gate has incomplete limits** | The channel of the role has no safety limits, or not all three. | Set the three limits on the bench, or accept working without limits. |
     | **gate is at 2.000 V: bring outputs to zero first** | The channel is not at zero, and it is not a kept channel that the run would take over. | **Go to the bench**{.ui} and bring the channel to zero. On the experiment's page, under **Start**{.ui}, **All outputs to 0 V**{.ui} does it for every channel. |
     | **Sources 1 kept on at 0.500 V: zero it on the bench** | An earlier run left that channel on, and this experiment does not use it. A channel the experiment uses is taken over: the run starts from the value it has. | Press **Zero**{.ui} on the channel's row on the bench (see [A channel kept on](bench.md#kept)), or use that channel in the run. |
-    | **A run is going: Transfer curve** | Another run holds the bench. | Wait, or press **Go to the run**{.ui}. |
+    | **A run is going: Transfer curve** | The bench is lent to another run. | Wait, or press **Go to the run**{.ui}. |
     | **NOT safe: smu1 may still be live** | An output could not be confirmed at zero. The card is red. | Look at the instrument and bring it to zero from the bench (see [When something goes wrong](problems.md#not-at-zero)). |
     | **Plugin not prepared yet (first time only)** | The plugin's environment has not been built yet. | Press **Prepare**{.ui}; see [below](#prepare). |
     | **The bench is busy** | The bench is moving outputs: **All outputs to 0 V**{.ui} is running, a channel is being stepped to its value, or a ramp is paused. | Wait until it has finished, or resume the paused one on the bench; **Go to the bench**{.ui} shows it. |
@@ -105,7 +105,7 @@ A wrong value is explained under its field, and **Start**{.ui} stays off with a 
     | **changed on disk: read it again** | The file changed after it was read. | Press **Read again**{.ui}. |
     | **choose a channel**, **this channel is already used** | A role has no channel, or the same channel is chosen twice. | Choose a different channel for it. |
     | **pick at least 2** / **pick at most 4** | A list role holds fewer or more channels than the experiment accepts. | Add or remove blocks. |
-    | **smu1 · ch1 is not on the bench**, **this channel cannot end that way** | A channel chosen earlier is no longer on the bench; or the experiment does not allow the ending chosen. | Choose the channel again, or another ending. |
+    | **smu1 · ch1 is not on the bench**, **this channel cannot end that way** | A channel chosen earlier is no longer on the bench; or the experiment does not allow the At end choice made. | Choose the channel again, or another At end choice. |
 
     The line under **Start**{.ui} names the first wrong field ("Vds is not valid"); the reason is under the field itself.
 

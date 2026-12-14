@@ -9,7 +9,7 @@ from PySide6.QtCore import Qt
 
 from tests.harness.runs import Make
 from tests.runs_support import quick_run, stamp
-from tests.screens.test_runs_screen_scope_and_moves import SHIFT, click_row
+from tests.screens.test_runs_screen_scope_and_moves import click_row
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -24,35 +24,18 @@ def world(project: Path) -> None:
         quick_run(project / f"r{n}", started=stamp(n * 5), name=f"S{n + 1}")
 
 
-def test_c_opens_the_comparison_of_the_selected_runs_and_esc_leaves_it(
-    runs_screen: Make,
-) -> None:
-    screen = runs_screen(world)
-    click_row(screen, 0)
-    screen.key(Qt.Key.Key_Down, SHIFT)
-    screen.wait(lambda: screen.focus_name() == "runTable", "the focus on the list")
-    chosen = list(screen.runs.selection)
-    assert len(chosen) == 2
-    screen.key(Qt.Key.Key_C)
-    screen.wait(
-        lambda: bool(screen.handle("compareView").property("visible")), "the comparison"
-    )
-    assert [
-        str(i) for i in screen.handle("compareView").property("runIds").toVariant()
-    ] == chosen
-    assert not screen.handle("listPage").property("visible")
-    screen.key(Qt.Key.Key_Escape)
-    screen.wait(
-        lambda: not screen.handle("compareView").property("visible"), "the list again"
-    )
-    assert screen.handle("listPage").property("visible")
-    screen.wait(lambda: screen.focus_name() == "runTable", "the focus on the list")
-
-
 def test_c_with_one_run_selected_does_nothing(runs_screen: Make) -> None:
     screen = runs_screen(world)
     click_row(screen, 0)
+    section, chosen, focus = (
+        screen.section(),
+        list(screen.runs.selection),
+        screen.focus_id(),
+    )
     screen.key(Qt.Key.Key_C)
     screen.shown.settle()
+    assert screen.section() == section
+    assert list(screen.runs.selection) == chosen
+    assert screen.focus_id() == focus
     assert not screen.handle("compareView").property("visible")
     assert screen.handle("listPage").property("visible")

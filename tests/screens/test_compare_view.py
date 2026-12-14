@@ -166,20 +166,9 @@ def test_runs_with_no_plot_in_common_say_so_and_cannot_be_exported(view) -> None
     assert "no plot in common" in one.text("noteLine")
 
 
-def test_what_the_core_left_out_shows_as_a_muted_line(view) -> None:
-    one = view()
-    assert not one.handle("notesLine").shown()
-    one.bridge._comparison.notes = [
-        "The plot Ig against Vg was left out: its units differ."
-    ]
-    one.bridge.runsChanged.emit()
-    one.shown.settle()
-    one.visible("notesLine")
-    assert "left out" in one.text("notesLine")
-
-
 def test_a_left_out_plot_is_said_in_the_window_s_words_from_the_facts(view) -> None:
     one = view()
+    assert not one.handle("notesLine").shown()
     one.bridge._comparison.notes = ["core sentence"]
     one.bridge._comparison.clashes = [("vg", "ig", [("ig", "A", "")])]
     one.bridge.runsChanged.emit()

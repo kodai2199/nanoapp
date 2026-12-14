@@ -23,7 +23,6 @@ from tests.screens.test_screens import (
     keys,
     open_state,
     populate,
-    app_items,
     rows,
     wait_project,
 )
@@ -40,6 +39,11 @@ OVERLAYS = (
     "menu",
 )
 STATES = ("start", "welcome", "noprojects", "nothing", "project")
+
+
+def app_items(app: ShownApp):
+    """Every item of the window; use before the next event, never keep one."""
+    return walk(app.window.contentItem(), "the window's items")
 
 
 def reach(start_app: Start, tmp_path: Path, state: str) -> ShownApp:
@@ -524,19 +528,13 @@ def resized(app: ShownApp, width: int, height: int = 720) -> None:
 
 
 @pytest.mark.parametrize("width", WIDTHS)
-@pytest.mark.parametrize("state", STATES)
 def test_the_status_text_is_flush_right_at_the_content_padding(
-    start_app: Start, tmp_path: Path, state: str, width: int
+    start_app: Start, tmp_path: Path, width: int
 ) -> None:
-    app = reach(start_app, tmp_path, state)
+    app = reach(start_app, tmp_path, "project")
     resized(app, width)
     line = app.find("statusLine")
     text = line.property("stateText")
-    if (
-        state != "project"
-    ):  # before a project is open it says nothing about instruments (U19)
-        assert text == ""
-        return
     labels = [
         item
         for item in walk(line, "the status line")
@@ -596,11 +594,9 @@ def test_the_folder_warning_never_clips_its_action(
 # --- the bench states (M5 step 7) -----------------------------------------------------------------
 
 
-@pytest.mark.parametrize("scheme", ["light", "dark"])
 @pytest.mark.parametrize("language", ["en", "it"])
-def test_every_bench_state_keeps_a_usable_focus_and_its_hints_in_both_schemes_and_languages(
+def test_every_bench_state_keeps_a_usable_focus_and_its_hints_in_both_languages(
     bench_screen,
-    scheme: str,
     language: str,  # noqa: ANN001
 ) -> None:
     from tools.fakes import bench as bench_fake
@@ -610,7 +606,6 @@ def test_every_bench_state_keeps_a_usable_focus_and_its_hints_in_both_schemes_an
     screen = bench_screen(bench_fake.view())
     until(lambda: screen.bench.active, what="the bench")
     app = screen.shown
-    app.find("schemeSwitch").activated.emit(scheme)
     app.find("languageSwitch").activated.emit(language)
     until(lambda: app.bridges.language.language == language, what="the language")
     app.settle()

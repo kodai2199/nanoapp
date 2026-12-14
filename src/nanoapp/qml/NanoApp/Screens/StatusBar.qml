@@ -80,7 +80,6 @@ AppStatusLine {
 
             AppStateDot {
                 id: entry
-                objectName: "statusEntry"
                 dangerText: true
 
                 required property var modelData
@@ -132,11 +131,11 @@ AppStatusLine {
         objectName: "statusRun"
         visible: statusLine.win.inProject && text !== ""
         text: {
-            const run = Run.busy ? RunWords.statusText(Run.state, Run.elapsed) : ""
+            const run = Run.view.busy ? RunWords.statusText(Run.view.state, Run.view.elapsed) : ""
             return Queue.on && Queue.position > 0 ? ExperimentWords.queueStatus(Queue.position, Queue.total, run) : run
         }
         role: "detail"
-        color: Run.state === "running" || Run.state === "starting" ? Theme.textSecondary : Theme.warning
+        color: Run.view.state === "running" || Run.view.state === "starting" ? Theme.textSecondary : Theme.warning
         elide: Text.ElideRight
         Layout.alignment: Qt.AlignVCenter
         Layout.maximumWidth: statusLine.width * 0.3
@@ -144,9 +143,8 @@ AppStatusLine {
     // The PC may sleep during the run: said quietly here and on the page.
     AppLabel {
         id: awakeLabel
-        objectName: "statusAwake"
-        visible: statusLine.win.inProject && Run.awakeProblem !== ""
-        text: Run.awakeProblem
+        visible: statusLine.win.inProject && !!Run.view.awake
+        text: Run.view.awake ?? ""
         role: "detail"
         color: Theme.warning
         elide: Text.ElideRight

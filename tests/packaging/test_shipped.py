@@ -130,7 +130,7 @@ def _zip_install(
         "[project]\nname = 'output-curve'\n", encoding="utf-8"
     )
     monkeypatch.setattr("sys.prefix", str(root / "python"))
-    environments.reset_outside()
+    monkeypatch.setattr(environments, "_outside", [])  # undone with the test
     environments.keep_outside(shipped, root / "envs")
     env = environments.env_path(folder)
     env.mkdir(parents=True)
@@ -142,13 +142,9 @@ def _zip_install(
 def test_a_zip_install_points_the_prepared_environments_at_its_python(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
-    from nanoapp_core import environments
 
     shipped, root, cfg = _zip_install(tmp_path, monkeypatch)
-    try:
-        _shipped.repair_zip_envs(shipped)
-    finally:
-        environments.reset_outside()
+    _shipped.repair_zip_envs(shipped)
     home = root / "python" if sys.platform == "win32" else root / "python" / "bin"
     assert cfg.read_text(encoding="utf-8") == f"home = {home}\n"
 
@@ -156,15 +152,11 @@ def test_a_zip_install_points_the_prepared_environments_at_its_python(
 def test_outside_a_zip_install_the_environments_are_left_alone(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
-    from nanoapp_core import environments
 
     shipped, root, cfg = _zip_install(tmp_path, monkeypatch)
     (root / "install.toml").unlink()
     before = cfg.read_text(encoding="utf-8")
-    try:
-        _shipped.repair_zip_envs(shipped)
-    finally:
-        environments.reset_outside()
+    _shipped.repair_zip_envs(shipped)
     assert cfg.read_text(encoding="utf-8") == before
 
 

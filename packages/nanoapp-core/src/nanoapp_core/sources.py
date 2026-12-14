@@ -22,6 +22,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from nanoapp_core import plugins
+from nanoapp_core.store import Store
 
 __all__ = [
     "SourceError",
@@ -540,12 +541,10 @@ def _load(settings: Path) -> tuple[list[Source], bool]:
 
 
 def _write(settings: Path, sources: list[Source]) -> None:
-    """Write the record whole, through a temporary file; a damaged one is kept as ``.damaged``."""
-    path = record_path(settings)
+    """Write the record whole or not at all; a damaged one is kept as ``.damaged``."""
+    store = Store(record_path(settings), None, "toml")
     if _load(settings)[1]:
-        keep = path.with_name(RECORD_FILE + ".damaged")
-        if not keep.exists():
-            shutil.copyfile(path, keep)
+        store.set_aside()
     blocks = []
     for source in sources:
         lines = [
@@ -557,18 +556,8 @@ def _write(settings: Path, sources: list[Source]) -> None:
             lines += [f"url = {_quote(source.url)}", f"ref = {_quote(source.ref)}"]
         lines.append(f"hidden = {'true' if source.hidden else 'false'}")
         blocks.append("\n".join(lines))
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, name = tempfile.mkstemp(dir=path.parent, prefix=".plugins-", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
-            handle.write("\n\n".join(blocks) + ("\n" if blocks else ""))
-        os.replace(name, path)
-    except BaseException:
-        try:
-            os.unlink(name)
-        except OSError:
-            pass
-        raise
+    store.path.parent.mkdir(parents=True, exist_ok=True)
+    store.write_text("\n\n".join(blocks) + ("\n" if blocks else ""))
 
 
 _ESCAPES = {

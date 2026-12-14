@@ -13,7 +13,7 @@ FocusScope {
     objectName: "runView"
 
     readonly property var run: Runs.opened
-    readonly property bool failed: run.ending === "failed"
+    readonly property bool failed: run.outcome === "failed"
     readonly property bool notSafe: (run.tags ?? []).includes("not-safe")
     // Notes were saved: said quietly until they change again.
     property bool saved: false
@@ -39,7 +39,7 @@ FocusScope {
     readonly property bool inputsGone: root.analysis && ((root.run.inputs ?? []).length === 0 || (root.run.inputs ?? []).some(item => item.state !== "found"))
     readonly property bool useOff: root.analysis ? root.inputsGone : root.elsewhere && root.offer === null
     // A run that is going is not changed (the bridge says so as well).
-    readonly property bool going: root.run.ending === "running"
+    readonly property bool going: root.run.outcome === "running"
     readonly property bool overlayOpen: exportMenu.opened
     readonly property alias body: body
     readonly property alias header: header
@@ -50,7 +50,7 @@ FocusScope {
     readonly property alias instrumentsCard: sourceCard.instruments
     readonly property alias inputsCard: sourceCard.inputsCard
     readonly property alias runNotSafe: notSafeBanner
-    readonly property alias endingTag: endingTag
+    readonly property alias outcomeTag: outcomeTag
     readonly property alias tagList: tagList
     readonly property alias useReason: useReason
     readonly property alias useButton: useButton
@@ -122,16 +122,16 @@ FocusScope {
     // The roles with their limits worded as the bench words them (never the record's keys).
     readonly property var roles: (root.run.roles ?? []).map(item => Object.assign({}, item, { role: BenchWords.roleNameOf(Bench.roles, item.role), limits: BenchWords.limitsLine(item.limitItems ?? []) }))
     // What the result line says: how it ended, and the points, the time and whether it was safe.
-    // Why it failed, in the app's language (the record's code and facts), else as the record says it.
-    readonly property string reason: RunWords.reasonText(run.reasonCode, run.reasonFacts, run.error ?? "")
+    // Why it failed, in the app's language (the problem the bridge said), else as the record says it.
+    readonly property string reason: Messages.said(run.reason, run.error)
     // The text behind "Details": the reason first, then where it came from and the last log lines. A record with a
     // code leaves its sentence out of `errorDetail` (the reason above is that sentence, worded); one without opens
     // with it already.
-    readonly property string detailsText: (run.reasonCode ?? "") !== ""
+    readonly property string detailsText: Messages.has(run.reason)
         ? [root.reason, root.run.errorDetail ?? ""].filter(part => part !== "").join("\n")
         : (root.run.errorDetail ?? "")
     // An analysis that raised says it as the plugin's own text, quoted apart (the core's own reasons stay as the record says them).
-    readonly property string resultText: failed ? (root.analysis && root.run.errorByPlugin === true ? AnalyseWords.failure(run.error ?? "") : qsTr("Failed: %1").arg(root.reason)) : RunWords.ending(run.ending)
+    readonly property string resultText: failed ? (root.analysis && root.run.errorByPlugin === true ? AnalyseWords.failure(run.error ?? "") : qsTr("Failed: %1").arg(root.reason)) : RunWords.outcomeText(run.outcome)
     readonly property string resultDetail: {
         const parts = [RunWords.pointsText(run.points ?? 0)]
         if ((run.duration ?? "") !== "")
@@ -189,7 +189,7 @@ FocusScope {
             id: notSafeBanner
             objectName: "runNotSafe"
             visible: root.notSafe
-            text: (root.run.notSafe ?? []).length > 0 ? qsTr("NOT safe · %1").arg(root.run.notSafe.map((text, i) => RunWords.notSafeText(root.run.notSafeWhy?.[i]?.code, root.run.notSafeWhy?.[i]?.facts, text)).join("; ")) : qsTr("NOT safe")
+            text: (root.run.notSafe ?? []).length > 0 ? qsTr("NOT safe · %1").arg(root.run.notSafe.map((text, i) => Messages.said(root.run.notSafeWhy?.[i], text)).join("; ")) : qsTr("NOT safe")
             Layout.fillWidth: true
             Layout.bottomMargin: Theme.space4
         }
@@ -213,14 +213,14 @@ FocusScope {
                 width: parent ? parent.width : 0
 
                 AppTag {
-                    id: endingTag
-                    objectName: "endingTag"
-                    text: RunWords.ending(root.run.ending ?? "")
-                    tone: RunWords.endingTone(root.run.ending ?? "")
+                    id: outcomeTag
+                    objectName: "outcomeTag"
+                    text: RunWords.outcomeText(root.run.outcome ?? "")
+                    tone: RunWords.outcomeTone(root.run.outcome ?? "")
                 }
                 Repeater {
                     id: tagList
-                    model: RunWords.tags(root.run.tags ? root.run : { tags: [], ending: "" }, Run.state)
+                    model: RunWords.tags(root.run.tags ? root.run : { tags: [], outcome: "" }, Run.view.state)
 
                     AppTag {
                         required property var modelData
@@ -327,7 +327,7 @@ FocusScope {
                     RunPlotCard {
                         id: plotCard
                         plots: Runs.plots
-                        resultTone: root.notSafe ? "notsafe" : RunWords.resultTone(root.run.ending ?? "")  // lint-ok: a code or a format, not shown
+                        resultTone: root.notSafe ? "notsafe" : RunWords.resultTone(root.run.outcome ?? "")  // lint-ok: a code or a format, not shown
                         resultText: root.resultText
                         resultDetail: root.resultDetail
                         details: root.failed ? root.detailsText : ""
@@ -392,7 +392,7 @@ FocusScope {
                     RunLogCard {
                         id: logCard
                         tabTarget: root.nextItem
-                        lines: Runs.log.map(line => ({ time: Format.clock(line.time, Language.language), level: line.level, source: line.source, text: RunWords.logText(line.key, line.args, line.text) }))
+                        lines: Runs.log.map(line => ({ time: Format.clock(line.time, Language.language), level: line.level, source: line.source, text: RunWords.logText(line.key, line.args, line.text, line.said) }))
                         onCopied: text => root.copyText(text)
                     }
                 }

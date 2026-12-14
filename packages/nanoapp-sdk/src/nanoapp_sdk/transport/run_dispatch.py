@@ -28,14 +28,27 @@ from nanoapp_sdk.declare.form import (
 )
 from nanoapp_sdk._text import plain
 from nanoapp_sdk.declare.analysis import input_sets
-from nanoapp_sdk.transport.protocol import (
+from nanoapp_sdk.wire import (
+    Confirm,
     Deferred,
+    Form,
+    KindCall,
     RemoteError,
+    RunLayout,
+    RunLog,
+    RunPause,
+    RunPaused,
+    RunPoints,
+    RunProgress,
+    RunResume,
+    RunState,
+    RunStop,
+    Start,
 )
 from nanoapp_sdk.errors import Aborted, LimitError, ParameterError
-from nanoapp_sdk.tooling.manifest import _plot
-from nanoapp_sdk.declare.params import check_values
-from nanoapp_sdk.transport.supervision import Busy, _need, _remote, _Watcher, _Worker
+from nanoapp_sdk.declare.experiment import _plot_block
+from nanoapp_sdk.values import fill_values
+from nanoapp_sdk.transport.supervision import Busy, _remote, _Watcher, _Worker
 
 _POINTS_EVERY = 0.05  # how often waiting points are sent
 CHECK_LIMIT = 5.0  # seconds the author's check, layout or confirm may take
@@ -158,7 +171,7 @@ def _raise_again(error: RemoteError, control):
     """Raise in the experiment the exception that the other side answered with."""
     name, message = error.type, error.message
     if name == "Aborted":
-        control.request_stop()  # the run ends as "aborted"
+        control.request_stop()  # the run ends as "stopped"
         raise Aborted() from None
     known = {"LimitError": LimitError, "ParameterError": ParameterError}
     kind = known.get(name) or getattr(builtins, name, None)
@@ -176,7 +189,7 @@ def _raise_again(error: RemoteError, control):
     raise kind(message) from None
 
 
-def _plan(spec, roles: dict, form) -> list:
+def _plan(decl, roles: dict, form) -> list:
     """``[(role, kind, binding name, pick)]`` in experiment order, for the ports of a run.
 
     The binding name is what the core routes ``kind.call`` by: the item's ``"binding"`` if it
@@ -184,7 +197,7 @@ def _plan(spec, roles: dict, form) -> list:
     """
     plan = []
     used: dict = {}  # binding name -> who has it
-    for role in spec.roles:
+    for role in decl.spec.roles:
         picks = getattr(form, role.name)
         if picks is None:
             continue
@@ -202,7 +215,7 @@ def _plan(spec, roles: dict, form) -> list:
                     "each instrument needs its own binding name"
                 )
             used[name] = label
-            plan.append((role.name, role.kind, name, pick))
+            plan.append((role.name, decl.kinds[role.name], name, pick))
     return plan
 
 
@@ -215,7 +228,7 @@ def _layout_payload(layout) -> dict:
         if name in labels:
             block["label"] = labels[name]
         columns.append(block)
-    return {"columns": columns, "plots": [_plot(plot) for plot in plots]}
+    return {"columns": columns, "plots": [_plot_block(plot) for plot in plots]}
 
 
 class _ExperimentWorker(_Worker):
@@ -227,61 +240,61 @@ class _ExperimentWorker(_Worker):
         self._control: Control | None = None
         self._started = False
         self._checks = _Checks()
-        self._handlers["start"] = self._start
-        self._handlers["form"] = self._form
-        self._handlers["confirm"] = self._confirm
+        self._handlers[Start] = self._start
+        self._handlers[Form] = self._form
+        self._handlers[Confirm] = self._confirm
         self._notices.update(
             {
-                "run.stop": lambda p: self._control_of(p, "request_stop"),
-                "run.pause": lambda p: self._control_of(p, "request_pause"),
-                "run.resume": lambda p: self._control_of(p, "request_resume"),
+                RunStop: lambda m: self._control_of(m, "request_stop"),
+                RunPause: lambda m: self._control_of(m, "request_pause"),
+                RunResume: lambda m: self._control_of(m, "request_resume"),
             }
         )
 
-    def _start(self, params):
-        run = _need(params, "run")
+    def _start(self, message):
+        run = message.run
         if self._started:
             raise Busy("this worker serves one run, and it has started")
-        spec = self._obj.__nanoapp__
-        values, form, plan = self._arrange(spec, params)
-        layout = self._vet(spec, form)
+        decl = self._obj.__nanoapp__
+        values, form, plan = self._arrange(decl, message)
+        layout = self._vet(decl, form)
         self._started = True
         self._run_id = run
         self._control = Control()
         thread = threading.Thread(
             target=self._work,
-            args=(run, spec, values, form, layout, plan, self._control),
+            args=(run, decl, values, form, layout, plan, self._control),
             daemon=True,
         )
         self._writer.after_reply(thread.start)  # nothing is sent before the reply
         return {"started": True}
 
-    def _arrange(self, spec, params) -> tuple:
+    def _arrange(self, decl, message) -> tuple:
         """``(values, form, plan)`` of a ``start``; ``plan`` is what ``_ports`` turns to ports."""
-        values = check_values(spec.parameters, params.get("params"))
-        roles = params.get("roles")
+        values = fill_values(decl.spec.parameters, message.params)
+        roles = message.roles
         if not isinstance(roles, dict):
             raise ParameterError("'roles' must be an object")
-        form = build_form(spec, values, roles)
-        return values, form, _plan(spec, roles, form)
+        form = build_form(decl, values, roles)
+        return values, form, _plan(decl, roles, form)
 
-    def _vet(self, spec, form):
+    def _vet(self, decl, form):
         """Run ``check`` and ``layout`` as the form does, before any instrument is touched.
 
         A problem, the author's error or an overrun refuses the start: ``RemoteError`` whose
         ``data`` lists the problems (and the error, when there is one). Returns the checked
         ``Layout`` (None without one), which the run uses: the author's layout runs once.
         """
-        if spec.check is None and spec.layout is None:
+        if decl.check is None and decl.layout is None:
             return None
         outcome: list = []
         finished = threading.Event()
 
         def job():
-            self._checks.doing("check", spec.check)
-            problems = run_check(spec, form)
-            self._checks.doing("layout", spec.layout)
-            return problems, run_layout(spec, form)
+            self._checks.doing("check", decl.check)
+            problems = run_check(decl, form)
+            self._checks.doing("layout", decl.layout)
+            return problems, run_layout(decl, form)
 
         def finish(value, error):
             outcome.append((value, error))
@@ -327,8 +340,8 @@ class _ExperimentWorker(_Worker):
             "line": one.line,
         }
 
-    def _later(self, job, params, empty: dict):
-        """Answer ``job(params)`` from the check thread, so other requests are served meanwhile.
+    def _later(self, job, message, empty: dict):
+        """Answer ``job(message)`` from the check thread, so other requests are served meanwhile.
 
         ``empty`` is the reply shape with nothing in it: the plugin's error (author's code
         failing, or taking longer than ``CHECK_LIMIT``, or a check still running) is added
@@ -345,12 +358,12 @@ class _ExperimentWorker(_Worker):
                 later.fail(_remote(error))
 
         try:
-            self._checks.submit(lambda: job(params), finish)
+            self._checks.submit(lambda: job(message), finish)
         except PluginError as error:
             return {**empty, "error": self._plugin_error(error)}
         return later
 
-    def _form(self, params):
+    def _form(self, message):
         """What the form shows: check's problems and the layout, for any values and picks.
 
         Every parameter or pick that does not fit is a problem on its field; ``check`` runs
@@ -358,22 +371,22 @@ class _ExperimentWorker(_Worker):
         parameters are at fault it cannot: ``null``). The author's own code failing, or
         overrunning the time limit, comes back as ``error`` (and nothing else is known).
         """
-        return self._later(self._form_job, params, {"problems": [], "layout": None})
+        return self._later(self._form_job, message, {"problems": [], "layout": None})
 
-    def _form_job(self, params):
-        spec = self._obj.__nanoapp__
-        form, problems = collect_form(spec, params.get("params"), params.get("roles"))
+    def _form_job(self, message):
+        decl = self._obj.__nanoapp__
+        form, problems = collect_form(decl, message.params, message.roles)
         layout = None
         try:
             if not problems:
-                self._checks.doing("check", spec.check)
-                problems = run_check(spec, form)
-                self._checks.doing("layout", spec.layout)
-                layout = run_layout(spec, form)
+                self._checks.doing("check", decl.check)
+                problems = run_check(decl, form)
+                self._checks.doing("layout", decl.layout)
+                layout = run_layout(decl, form)
             elif form is not None:
-                self._checks.doing("layout", spec.layout)
+                self._checks.doing("layout", decl.layout)
                 try:
-                    layout = run_layout(spec, form)
+                    layout = run_layout(decl, form)
                 except PluginError:
                     pass  # it failed for the very problems listed
         except PluginError as error:
@@ -381,61 +394,57 @@ class _ExperimentWorker(_Worker):
         shown = None if layout is None else _layout_payload(layout)
         return {"problems": problems, "layout": shown}
 
-    def _confirm(self, params):
+    def _confirm(self, message):
         """The lines to show before a run starts; problems on fields, or the author's error."""
-        return self._later(self._confirm_job, params, {"lines": []})
+        return self._later(self._confirm_job, message, {"lines": []})
 
-    def _confirm_job(self, params):
-        spec = self._obj.__nanoapp__
-        form, problems = collect_form(spec, params.get("params"), params.get("roles"))
+    def _confirm_job(self, message):
+        decl = self._obj.__nanoapp__
+        form, problems = collect_form(decl, message.params, message.roles)
         if problems:
             return {"lines": [], "problems": problems}
-        self._checks.doing("confirm", spec.confirm)
+        self._checks.doing("confirm", decl.confirm)
         try:
-            return {"lines": run_confirm(spec, form)}
+            return {"lines": run_confirm(decl, form)}
         except PluginError as error:
             return {"lines": [], "error": self._plugin_error(error)}
 
-    def _work(self, run, spec, values, form, layout, plan, control) -> None:
-        points = _Points(lambda batch: self.notify("run.points", run=run, points=batch))
+    def _work(self, run, decl, values, form, layout, plan, control) -> None:
+        points = _Points(lambda batch: self.send(RunPoints(run=run, points=batch)))
 
         def on_event(kind, payload):
             if kind == "point":
                 points.add(payload)
             elif kind == "progress":
-                self.notify("run.progress", run=run, done=payload[0], total=payload[1])
+                self.send(RunProgress(run=run, done=payload[0], total=payload[1]))
             elif kind == "log":
-                self.notify("run.log", run=run, text=payload)
+                self.send(RunLog(run=run, text=payload))
             elif kind == "layout":
-                self.notify("run.layout", run=run, **_layout_payload(payload))
+                self.send(RunLayout(run=run, **_layout_payload(payload)))
 
         watcher = _Watcher(
-            control, lambda held: self.notify("run.held", run=run, held=held)
+            control, lambda paused: self.send(RunPaused(run=run, paused=paused))
         )
         result = Result()
         sink = _StreamSink(result, on_event)
         points.start()
         watcher.start()
         try:
-            self._play(spec, values, form, layout, plan, run, control, sink, result)
+            self._play(decl, values, form, layout, plan, run, control, sink, result)
         except BaseException as exc:  # a fault of the SDK itself, not of the author
             result.state, result.error = "failed", _run_error(exc)
         watcher.end()
         points.close()
         error = dataclasses.asdict(result.error) if result.error else None
-        self.notify(
-            "run.state",
-            run=run,
-            state=result.state,
-            error=error,
-            started=result.started,
+        self.send(
+            RunState(run=run, state=result.state, error=error, started=result.started)
         )
 
-    def _play(self, spec, values, form, layout, plan, run, control, sink, result):
+    def _play(self, decl, values, form, layout, plan, run, control, sink, result):
         play(
-            spec,
+            decl,
             values,
-            self._ports(run, spec, plan, control),
+            self._ports(run, decl, plan, control),
             control,
             sink,
             result,
@@ -443,7 +452,7 @@ class _ExperimentWorker(_Worker):
             layout=layout,
         )
 
-    def _ports(self, run, spec, plan, control) -> dict:
+    def _ports(self, run, decl, plan, control) -> dict:
         """What the function gets by name besides ``run`` and the parameters."""
         by_role = {}
         for role, kind, argument, pick in plan:
@@ -458,13 +467,13 @@ class _ExperimentWorker(_Worker):
                     at_end=pick.at_end,
                 )
             )
-        return arrange(spec, by_role)
+        return arrange(decl, by_role)
 
     def _carrier(self, run, argument, control):
         def carry(method, args):
             try:
-                reply = self._channel.request(
-                    "kind.call", run=run, name=argument, method=method, args=list(args)
+                reply = self._channel.ask(
+                    KindCall(run=run, name=argument, method=method, args=list(args))
                 )
             except RemoteError as error:
                 _raise_again(error, control)
@@ -472,9 +481,9 @@ class _ExperimentWorker(_Worker):
 
         return carry
 
-    def _control_of(self, params, action) -> None:
+    def _control_of(self, message, action) -> None:
         control = self._control
-        if control is not None and self._run_id == params.get("run"):
+        if control is not None and self._run_id == message.run:
             self._act(getattr(control, action))
 
 
@@ -490,22 +499,24 @@ class _AnalysisWorker(_ExperimentWorker):
 
     def __init__(self, entry, obj, out, source):
         super().__init__(entry, obj, out, source)
-        del self._handlers["confirm"]
+        del self._handlers[Confirm]
 
-    def _arrange(self, spec, params) -> tuple:
-        given = params.get("params")
+    def _arrange(self, decl, message) -> tuple:
+        given = message.params
         if given is not None and not isinstance(given, dict):
             raise ParameterError("'params' must be an object")
         values, forms, plan = [], [], []
-        for fields, runs in input_sets(spec.runs, params.get("inputs")):
-            values.append(check_values(spec.parameters, {**(given or {}), **fields}))
-            forms.append(build_form(spec, values[-1], {}))
+        for fields, runs in input_sets(decl.spec.runs, message.inputs):
+            values.append(
+                fill_values(decl.spec.parameters, {**(given or {}), **fields})
+            )
+            forms.append(build_form(decl, values[-1], {}))
             plan.append(runs)
         return values, forms, plan
 
-    def _vet(self, spec, form):
-        return [super(_AnalysisWorker, self)._vet(spec, each) for each in form]
+    def _vet(self, decl, form):
+        return [super(_AnalysisWorker, self)._vet(decl, each) for each in form]
 
-    def _play(self, spec, values, form, layout, plan, run, control, sink, result):
+    def _play(self, decl, values, form, layout, plan, run, control, sink, result):
         sets = list(zip(values, form, layout, plan))
-        play_sets(spec, sets, control, sink, result)
+        play_sets(decl, sets, control, sink, result)

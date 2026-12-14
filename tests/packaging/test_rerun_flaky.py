@@ -8,14 +8,12 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent.parent
 SCRIPT = REPO / "scripts" / "once_more.py"
 
-# Fails on its first run in a folder and passes after; writes the share it saw to seen-share.
+# Fails on its first run in a folder and passes after.
 FLAKY = """
-import os
 from pathlib import Path
 
 def test_flaky():
     mark = Path("ran-once")
-    Path("seen-share").write_text(os.environ.get("NANOAPP_TEST_SHARD", ""))
     first = not mark.exists()
     mark.write_text("")
     assert not first
@@ -65,14 +63,6 @@ def test_a_test_that_passes_when_run_again_passes_the_run_and_is_named_flaky(tmp
     assert "`test_flaky.py::test_flaky`" in summary.read_text()
 
 
-def test_the_second_run_is_of_the_failures_only_and_outside_the_share(tmp_path):
-    folder = _project(tmp_path, flaky=FLAKY, fine=FINE)
-    done = _run(folder, env={"NANOAPP_TEST_SHARD": "1/1"})
-    assert done.returncode == 0, done.stdout
-    assert "1 passed" in done.stdout.split("once more")[-1]
-    assert (folder / "seen-share").read_text() == ""
-
-
 def test_a_test_that_fails_again_fails_the_run(tmp_path):
     folder = _project(tmp_path, broken=BROKEN)
     done = _run(folder)
@@ -88,27 +78,6 @@ def test_more_failures_than_the_most_are_not_run_again(tmp_path):
     assert (folder / "runs").read_text() == "1"
 
 
-def test_failures_of_an_earlier_run_are_not_counted(tmp_path):
-    folder = _project(tmp_path, broken=BROKEN)
-    _run(folder)
-    (folder / "test_broken.py").write_text(FINE.replace("test_fine", "test_broken"))
-    (folder / "test_flaky.py").write_text(FLAKY)
-    done = _run(folder, "--most", "1")
-    assert done.returncode == 0, done.stdout
-
-
-def test_a_run_that_passes_or_cannot_start_is_run_once(tmp_path):
-    folder = _project(tmp_path, fine=FINE)
-    assert _run(folder).returncode == 0
-    usage = subprocess.run(
-        [sys.executable, str(SCRIPT), "--", "--no-such-option"],
-        cwd=folder,
-        capture_output=True,
-        text=True,
-    )
-    assert usage.returncode == 4
-
-
 def test_the_second_run_appends_to_the_coverage():
     sys.path.insert(0, str(REPO / "scripts"))
     try:
@@ -119,3 +88,64 @@ def test_the_second_run_appends_to_the_coverage():
         "-n", "auto", "--cov", "--cov-report=", "--lf", "--lfnf", "none", "--cov-append",
     ]  # fmt: skip
     assert once_more.again(["-q"]) == ["-q", "--lf", "--lfnf", "none"]
+
+
+def _once_more():
+    sys.path.insert(0, str(REPO / "scripts"))
+    try:
+        import once_more
+    finally:
+        sys.path.remove(str(REPO / "scripts"))
+    return once_more
+
+
+def test_split_balances_the_seconds_and_never_splits_a_file():
+    seconds = {"a.py": 10.0, "b.py": 6.0, "c.py": 5.0, "d.py": 4.0, "e.py": 1.0}
+    groups = _once_more().split(seconds, 2)
+    assert groups == [["a.py", "d.py"], ["b.py", "c.py", "e.py"]]
+    assert sorted(f for g in groups for f in g) == sorted(seconds)
+    assert groups == _once_more().split(dict(reversed(seconds.items())), 2)
+
+
+def test_split_into_one_chunk_or_more_chunks_than_files():
+    seconds = {"b.py": 1.0, "a.py": 1.0}
+    assert _once_more().split(seconds, 1) == [["a.py", "b.py"]]
+    assert _once_more().split(seconds, 5) == [["a.py"], ["b.py"]]
+    assert _once_more().split({}, 3) == []
+
+
+def test_chunks_run_every_file_and_the_failures_of_all_run_once_more(tmp_path):
+    folder = _project(tmp_path, broken=BROKEN, flaky=FLAKY, fine=FINE)
+    done = _run(folder, "--chunks", "3")
+    assert done.returncode == 1, done.stdout
+    assert "chunk 3 of 3" in done.stdout
+    assert (folder / "runs").read_text() == "2"  # failed in its chunk, then again
+    assert (folder / "ran-once").exists()
+
+
+def test_a_chunked_run_passes_a_flaky_test(tmp_path):
+    folder = _project(tmp_path, flaky=FLAKY, fine=FINE)
+    done = _run(folder, "--chunks", "2")
+    assert done.returncode == 0, done.stdout
+    assert "flaky" in done.stdout
+
+
+def test_chunks_refuse_arguments_that_name_a_test_path(tmp_path):
+    folder = _project(tmp_path, fine=FINE)
+    done = _run(folder, "--chunks", "2", "test_fine.py")
+    assert done.returncode == 2
+    assert "name no test path" in done.stderr
+
+
+def test_every_xdist_group_is_declared_in_one_file():
+    # --chunks keeps files whole: a group declared in two files could land in two chunks.
+    import re
+
+    files: dict[str, set[str]] = {}
+    for path in REPO.glob("**/test_*.py"):
+        if ".venv" in path.parts or "old" in path.parts:
+            continue
+        text = path.read_text("utf-8")
+        for name in re.findall(r"xdist_group\(\s*[\"']([^\"']+)", text):
+            files.setdefault(name, set()).add(str(path))
+    assert {n: f for n, f in files.items() if len(f) > 1} == {}

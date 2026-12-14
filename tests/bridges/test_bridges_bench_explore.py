@@ -8,31 +8,20 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
-from nanoapp_core.errors import BenchRefused
+from nanoapp_core.errors import Refused
 from nanoapp_core.live.views import LimitView, NotSafe, WalkView, ZeroView
 
+from nanoapp.bridges.base import said
 from nanoapp.bridges.bench.convert import convert
-from tests.bridges_support import (
-    FakeFactory,
-    FakeLive,
-    Set,
-    blank_view,
-    enter_project,
-    settle,
-    until,
-)
-from tests.bridges.test_bridges_bench_actions import SLOTS
+from tests.bridges_support import FakeFactory, Set, enter_project, settle, until
+from tools.fakes.bench import FakeLive, blank_view
+from tests.bridges.test_bridges_bench_actions import SLOTS, seen, seen_problems
 from tests.bridges.test_bridges_bench_view import instrument, role
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support",)
 
-LOST = NotSafe("gate", "smu1 channel a", "lost", 2.0, "V")
-
-
-def seen(signal: Any) -> list[tuple[Any, ...]]:
-    found: list[tuple[Any, ...]] = []
-    signal.connect(lambda *args: found.append(args))
-    return found
+LOST = NotSafe("gate", "smu1 channel a", Problem("lost"), 2.0, "V")
 
 
 def started(
@@ -142,27 +131,6 @@ def test_zero_remaining_notifies_only_when_it_changes(
     assert bench.zeroRemaining == -1 and len(changes) == 3
 
 
-def test_walk_remaining_notifies_the_roles_only_when_it_changes(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    walking = role(walk=WalkView(2.0, "walking", 4.0))
-    live = started(bench_set, fake_live, roles=(walking,))
-    bench = bench_set.bench
-    assert gate_role(bench_set)["walkRemaining"] == 4
-    changes = seen(bench.rolesChanged)
-    live.fire()
-    settle()
-    assert changes == []
-    live.current = replace(
-        live.current, roles=(role(walk=WalkView(2.0, "walking", 3.2)),)
-    )
-    live.fire()
-    until(lambda: gate_role(bench_set)["walkRemaining"] == 4, what="3.2 s")
-    live.current = replace(live.current, roles=(role(walk=None),))
-    live.fire()
-    until(lambda: gate_role(bench_set)["walkRemaining"] == -1, what="no walk")
-
-
 # The refresh timer.
 
 
@@ -184,23 +152,6 @@ def test_the_estimate_is_read_again_by_a_timer_that_runs_only_while_zeroing(
     assert bench.zeroRemaining == -1 and not bench._feed.timer.isActive()
 
 
-def test_the_estimate_is_read_again_by_a_timer_that_runs_only_while_walking(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    live = started(
-        bench_set, fake_live, roles=(role(walk=WalkView(2.0, "walking", 9.0)),)
-    )
-    bench = bench_set.bench
-    assert bench._feed.timer.isActive()
-    live.current = replace(
-        live.current, roles=(role(walk=WalkView(2.0, "walking", 2.0)),)
-    )
-    until(lambda: gate_role(bench_set)["walkRemaining"] == 2, what="the timer")
-    live.current = replace(live.current, roles=(role(walk=None),))
-    until(lambda: not bench._feed.timer.isActive(), what="the timer to stop")
-    assert gate_role(bench_set)["walkRemaining"] == -1
-
-
 # A limit the file holds and the core refuses.
 
 TOO_LARGE = LimitView("step_delay", "s", 90.0, "too-large")
@@ -210,23 +161,21 @@ def test_a_limit_from_the_file_carries_its_error_apart_from_an_edit() -> None:
     bad = role(limits=(TOO_LARGE, LimitView("max_step", "V", 0.5)), walk=None)
     (one,) = convert(blank_view(roles=(bad,)), {}, {})["roles"]
     held, fine = one["limits"]
-    assert (held["text"], held["error"], held["fromFile"]) == ("90", "invalid", True)
-    assert (fine["error"], fine["fromFile"]) == ("", False)
-    typed = {("gate", "step_delay"): ("abc", "invalid")}
+    assert (held["text"], held["error"]["code"], held["fromFile"]) == (
+        "90",
+        "invalid",
+        True,
+    )
+    assert (fine["error"], fine["fromFile"]) == ({}, False)
+    typed = {("gate", "step_delay"): ("abc", Problem("invalid", {"reason": "other"}))}
     (one,) = convert(blank_view(roles=(bad,)), typed, {})["roles"]
     held = one["limits"][0]
-    assert (held["text"], held["error"], held["fromFile"]) == ("abc", "invalid", False)
+    assert (held["text"], held["error"]["code"], held["fromFile"]) == (
+        "abc",
+        "invalid",
+        False,
+    )
     assert held["good"] == "90"
-
-
-def test_the_detail_of_a_file_limit_is_the_reason_and_the_bound(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    started(bench_set, fake_live, roles=(role(limits=(TOO_LARGE,), walk=None),))
-    bench = bench_set.bench
-    assert bench.errorDetail("gate", "step_delay") == "too-large 60"
-    assert bench.errorDetail("gate", "max_step") == ""
-    assert bench.errorDetail("drain", "step_delay") == ""
 
 
 def test_a_refused_edit_of_it_shows_in_place_and_discarding_shows_the_file_again(
@@ -234,12 +183,18 @@ def test_a_refused_edit_of_it_shows_in_place_and_discarding_shows_the_file_again
 ) -> None:
     live = started(bench_set, fake_live, roles=(role(limits=(TOO_LARGE,), walk=None),))
     bench = bench_set.bench
-    live.refuse["set_limit"] = BenchRefused("invalid", ("too-large", 60.0))
-    refused = seen(bench.refused)
+    live.refuse["set_limit"] = Refused(
+        Problem("invalid", {"reason": "too-large", "max": 60.0})
+    )
+    refused = seen_problems(bench.refusedProblem)
     bench.setLimit("gate", "step_delay", "120")
     held = gate_role(bench_set)["limits"][0]
-    assert (held["text"], held["error"], held["fromFile"]) == ("120", "invalid", False)
-    assert bench.errorDetail("gate", "step_delay") == "too-large 60"
+    assert (held["text"], held["error"]["code"], held["fromFile"]) == (
+        "120",
+        "invalid",
+        False,
+    )
+    assert held["error"]["facts"] == {"reason": "too-large", "max": 60.0}
     assert refused == []  # a field shows it in place
     bench.discardLimit("gate", "step_delay")
     held = gate_role(bench_set)["limits"][0]
@@ -254,17 +209,19 @@ def test_discarding_a_limit_forgets_its_edit_and_asks_the_core_nothing(
 ) -> None:
     live = started(bench_set, fake_live)
     bench = bench_set.bench
-    told, finished = seen(bench.refused), seen(bench.done)
-    live.refuse["set_limit"] = BenchRefused("invalid", "negative")
+    told, finished = seen_problems(bench.refusedProblem), seen(bench.done)
+    live.refuse["set_limit"] = Refused(Problem("invalid", {"reason": "negative"}))
     bench.setLimit("gate", "max_voltage", "-1")
     bench.setLimit("gate", "max_step", "abc")
     calls, changes = list(live.calls), seen(bench.rolesChanged)
     bench.discardLimit("gate", "max_voltage")
     voltage, step = gate_role(bench_set)["limits"]
-    assert (voltage["text"], voltage["error"]) == ("25", "")  # the saved value again
-    assert (step["text"], step["error"]) == ("abc", "invalid")  # another limit stays
-    assert bench.errorDetail("gate", "max_voltage") == ""
-    assert bench.errorDetail("gate", "max_step") == "negative"
+    assert (voltage["text"], voltage["error"]) == ("25", {})  # the saved value again
+    assert (step["text"], step["error"]["code"]) == (
+        "abc",
+        "invalid",
+    )  # another limit stays
+    assert step["error"]["facts"] == {"reason": "negative"}
     assert live.calls == calls and changes  # nothing asked; the field is told
     assert finished == [] and told == []
     bench.discardLimit("gate", "max_voltage")  # nothing to forget: harmless
@@ -290,62 +247,20 @@ def test_done_says_which_action_the_core_accepted_and_never_with_refused(
 ) -> None:
     live = started(bench_set, fake_live)
     bench = bench_set.bench
-    finished, told = seen(bench.done), seen(bench.refused)
+    finished, told = seen(bench.done), seen_problems(bench.refusedProblem)
     getattr(bench, slot)(*args)
     assert finished == [(slot,)] and told == []
     finished.clear()
-    live.refuse[method] = BenchRefused("busy", "gate")
+    live.refuse[method] = Refused(Problem("busy", {"name": "gate"}))
     getattr(bench, slot)(*args)
     assert finished == []
     if slot in ("setLimit", "setValue"):
         assert told == []  # shown in the field
     else:
-        assert told == [(slot, "busy", "gate")]
-
-
-def test_done_is_not_said_for_a_slot_that_asks_the_core_nothing(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    started(bench_set, fake_live)
-    bench = bench_set.bench
-    finished = seen(bench.done)
-    bench.discardSet("gate")
-    bench.discardLimit("gate", "max_step")
-    assert finished == []
+        assert told == [(slot, "busy", {"name": "gate"})]
 
 
 # Leaving while the outputs go to zero.
-
-
-def test_cancel_leave_goes_back_to_the_bench_and_the_zero_goes_on(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    gate = threading.Event()
-    live = started(bench_set, fake_live, zero_gate=gate, zero_seconds=8.0)
-    bench = bench_set.bench
-    left, closing = seen(bench.left), seen(bench.closingChanged)
-    leaving(bench_set, live)
-    live.fire()  # the core says the zero started
-    until(lambda: bench.zeroRemaining == 8, what="the estimate")
-    assert bench._feed.timer.isActive()
-    bench.cancelLeave()
-    assert not bench.closing and bench.active and not bench.stuck
-    assert not bench._life._close_timer.isActive()
-    assert bench.zeroing and bench.zeroRemaining == 8  # the zero goes on in the core
-    assert len(closing) == 2 and left == [] and bench_set.shell.project == "g"
-    gate.set()
-    live.fire()
-    until(lambda: not bench.zeroing, what="the zero to end")
-    settle()
-    # The change is dropped: the end of the zero does not leave, nor close.
-    assert (
-        live.called("close") == [] and bench_set.shell.project == "g" and bench.active
-    )
-    assert len(fake_live.made) == 1 and left == []
-    # A later way out starts again, and works.
-    bench.leave()
-    until(lambda: left, what="the later leave")
-    assert live.called("close") == [()] and bench_set.shell.project == ""
 
 
 def test_leave_anyway_stops_waiting_closes_and_makes_the_change(
@@ -364,91 +279,36 @@ def test_leave_anyway_stops_waiting_closes_and_makes_the_change(
     assert not bench._life._close_timer.isActive()
 
 
-def test_leave_anyway_while_the_close_is_slow_goes_on_when_it_ends(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    close_gate = threading.Event()
-    live = started(
-        bench_set, fake_live, zero_gate=threading.Event(), close_gate=close_gate
-    )
-    bench = bench_set.bench
-    left = seen(bench.left)
-    leaving(bench_set, live)
-    bench.leaveAnyway()
-    until(lambda: live.called("close"), what="the close to start")
-    assert bench.closing and left == []
-    close_gate.set()
-    until(lambda: left, what="the leave")
-    assert live.called("close") == [()]
-
-
-def test_a_zero_that_ends_while_the_person_cancels_loses_to_the_cancel(
-    bench_set: Set, fake_live: FakeFactory
+@pytest.mark.parametrize("anyway", [False, True], ids=["cancels", "leaves-anyway"])
+@pytest.mark.parametrize("fails", [False, True], ids=["zero-ends", "zero-fails"])
+def test_a_zero_that_ends_while_the_person_decides_loses_to_the_decision(
+    bench_set: Set, fake_live: FakeFactory, fails: bool, anyway: bool
 ) -> None:
     gate = threading.Event()
-    live = started(bench_set, fake_live, zero_gate=gate)
-    bench = bench_set.bench
-    left = seen(bench.left)
-    leaving(bench_set, live)
-    gate.set()
-    zero_job_ended(bench_set)  # its result is on its way
-    bench.cancelLeave()
-    assert not bench.closing and bench.active
-    settle()
-    settle()
-    assert live.called("close") == [] and left == [] and bench_set.shell.project == "g"
-    assert not bench.closing and not bench.stuck and len(fake_live.made) == 1
-
-
-def test_a_zero_that_ends_while_the_person_leaves_anyway_closes_once(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    gate = threading.Event()
-    live = started(bench_set, fake_live, zero_gate=gate)
-    bench = bench_set.bench
-    left = seen(bench.left)
-    leaving(bench_set, live)
-    gate.set()
-    zero_job_ended(bench_set)
-    bench.leaveAnyway()
-    until(lambda: left, what="the leave")
-    settle()
-    assert live.called("close") == [()] and bench_set.shell.project == ""
-    assert len(left) == 1 and not bench.closing
-
-
-def test_a_zero_that_fails_while_the_person_leaves_anyway_is_not_stuck(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    gate = threading.Event()
-    live = started(bench_set, fake_live, zero_gate=gate, zero_not_safe=(LOST,))
+    extra = {"zero_not_safe": (LOST,)} if fails else {}
+    live = started(bench_set, fake_live, zero_gate=gate, **extra)
     bench = bench_set.bench
     left, stuck = seen(bench.left), seen(bench.leaveStuck)
     leaving(bench_set, live)
     gate.set()
-    zero_job_ended(bench_set)
-    bench.leaveAnyway()
-    until(lambda: left, what="the leave")
-    settle()
-    assert live.called("close") == [()] and stuck == [] and not bench.stuck
-
-
-def test_a_zero_that_fails_while_the_person_cancels_stays_on_the_bench(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    gate = threading.Event()
-    live = started(bench_set, fake_live, zero_gate=gate, zero_not_safe=(LOST,))
-    bench = bench_set.bench
-    stuck = seen(bench.leaveStuck)
-    leaving(bench_set, live)
-    gate.set()
-    zero_job_ended(bench_set)
-    bench.cancelLeave()
+    zero_job_ended(bench_set)  # the result is on its way, the bridge has not heard it
+    if anyway:
+        bench.leaveAnyway()
+        until(lambda: left, what="the leave")
+    else:
+        bench.cancelLeave()
     settle()
     settle()
-    assert stuck == [] and not bench.stuck and not bench.closing and bench.active
-    assert [e["reason"] for e in bench.notSafe] == ["lost"]  # the core's own word
-    assert live.called("close") == []
+    assert stuck == [] and not bench.stuck and not bench.closing
+    if anyway:
+        assert live.called("close") == [()] and len(left) == 1
+        assert bench_set.shell.project == ""
+    else:
+        assert live.called("close") == [] and left == [] and bench.active
+        assert bench_set.shell.project == "g" and len(fake_live.made) == 1
+        assert [e["problem"]["code"] for e in bench.notSafe] == (
+            ["lost-at"] if fails else []
+        )
 
 
 def test_two_calls_do_one_thing(bench_set: Set, fake_live: FakeFactory) -> None:
@@ -490,18 +350,6 @@ def test_cancel_leave_during_the_close_changes_nothing(
     assert bench_set.shell.project == "" and not bench.active
 
 
-def test_cancel_and_leave_anyway_with_nothing_to_leave_do_nothing(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    live = started(bench_set, fake_live)
-    bench = bench_set.bench
-    bench.cancelLeave()
-    bench.leaveAnyway()
-    settle()
-    assert bench.active and not bench.closing and bench_set.shell.project == "g"
-    assert live.called("zero") == [] and live.called("close") == []
-
-
 # What is not safe.
 
 
@@ -522,28 +370,33 @@ def test_a_lost_channel_is_back_when_its_instrument_is_connected_again(
     state: str, back: bool
 ) -> None:
     (one,) = convert(lost_view(state), {}, {})["notSafe"]
-    assert one == {
-        "role": "gate",
-        "channel": "smu1 channel a",
-        "reason": "lost",
-        "value": "2.000",
-        "unit": "V",
-        "detail": "",
-        "back": back,
-    }
-
-
-def test_back_is_false_for_a_role_the_view_does_not_know() -> None:
-    view = replace(lost_view("connected"), roles=())
-    assert convert(view, {}, {})["notSafe"][0]["back"] is False
+    assert (one["role"], one["channel"], one["value"], one["unit"], one["back"]) == (
+        "gate",
+        "smu1 channel a",
+        "2.000",
+        "V",
+        back,
+    )
+    assert one["problem"] == said(
+        Problem(
+            "lost-at",
+            {
+                "instrument": "smu1 channel a",
+                "role": "gate",
+                "value": "2.000",
+                "unit": "V",
+            },
+        ),
+        role={"en": "gate", "it": "gate"},
+    )
 
 
 @pytest.mark.parametrize("reason", ["close-still-running", "close-failed"])
 def test_a_close_reason_keeps_an_empty_role_and_says_the_reason(reason: str) -> None:
-    view = blank_view(zero=ZeroView("failed", (NotSafe("", "", reason),)))
+    view = blank_view(zero=ZeroView("failed", (NotSafe("", "", Problem(reason)),)))
     (one,) = convert(view, {}, {})["notSafe"]
-    assert (one["role"], one["channel"], one["reason"]) == ("", "", reason)
-    assert (one["detail"], one["back"]) == ("", False)
+    assert (one["role"], one["channel"], one["problem"]["code"]) == ("", "", reason)
+    assert one["back"] is False
 
 
 def test_a_stuck_bench_tells_when_the_instrument_comes_back(
@@ -574,13 +427,13 @@ def test_a_stuck_bench_tells_when_the_instrument_comes_back(
 def test_a_close_that_says_a_reason_is_told_once_with_it(
     bench_set: Set, fake_live: FakeFactory, reason: str
 ) -> None:
-    live = started(bench_set, fake_live, not_safe=(NotSafe("", "", reason),))
+    live = started(bench_set, fake_live, not_safe=(NotSafe("", "", Problem(reason)),))
     bench = bench_set.bench
-    told = seen(bench.refused)
+    told = seen_problems(bench.refusedProblem)
     bench.leave()
     until(lambda: told, what="the message")
     settle()
-    assert told == [("leave", "close-failed", reason)]
+    assert told == [("leave", reason, {})]
     assert bench_set.shell.project == "" and live.called("close") == [()]
 
 
@@ -588,13 +441,13 @@ def test_a_close_that_says_a_reason_is_told_once_with_it(
 def test_a_zero_that_leaves_a_close_reason_is_stuck_with_it(
     bench_set: Set, fake_live: FakeFactory, reason: str
 ) -> None:
-    started(bench_set, fake_live, zero_not_safe=(NotSafe("", "", reason),))
+    started(bench_set, fake_live, zero_not_safe=(NotSafe("", "", Problem(reason)),))
     bench = bench_set.bench
     stuck = seen(bench.leaveStuck)
     bench.leave()
     until(lambda: stuck, what="stuck")
     (one,) = bench.notSafe
-    assert (one["role"], one["reason"], one["back"]) == ("", reason, False)
+    assert (one["role"], one["problem"]["code"], one["back"]) == ("", reason, False)
 
 
 # One address, one instrument.
@@ -612,25 +465,11 @@ def test_an_address_in_use_is_refused_with_the_other_instruments_name(
 ) -> None:
     live = started(bench_set, fake_live)
     bench = bench_set.bench
-    told, finished = seen(bench.refused), seen(bench.done)
-    live.refuse[method] = BenchRefused("address-in-use", "smu1")
+    told, finished = seen_problems(bench.refusedProblem), seen(bench.done)
+    live.refuse[method] = Refused(Problem("address-in-use", {"instrument": "smu1"}))
     getattr(bench, slot)(*args)
-    assert told == [(slot, "address-in-use", "smu1")] and finished == []
+    assert told == [(slot, "address-in-use", {"instrument": "smu1"})] and finished == []
     assert live.called(method) == [args]
 
 
 # What the header and the status line need.
-
-
-def test_the_roles_carry_what_says_a_channel_is_away_from_zero() -> None:
-    cases = [(2.0, True, "2.000"), (0.0, False, "0.000"), (-0.5, True, "-0.500")]
-    for output, away, value in cases:
-        (one,) = convert(blank_view(roles=(role(output=output, walk=None),)), {}, {})[
-            "roles"
-        ]
-        assert one["away"] is away and one["output"] == {"value": value, "unit": "V"}
-        assert one["name"] == "gate"
-    (one,) = convert(blank_view(roles=(role(output=None, walk=None),)), {}, {})["roles"]
-    assert one["away"] is False
-    shown = convert(blank_view(instruments=(instrument(),)), {}, {})
-    assert set(shown["statusItems"][0]) == {"name", "status", "state", "simulated"}

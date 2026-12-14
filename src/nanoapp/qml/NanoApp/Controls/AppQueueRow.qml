@@ -19,9 +19,7 @@ AppRow {
     property bool summaryOpen: false
     // a hold point sits right above this run: H and the menu take it away instead of putting one
     property bool holdAbove: false
-    readonly property alias positionLabel: position
     readonly property alias experimentLabel: experimentLabel
-    readonly property alias parametersLabel: parametersText
     readonly property alias tagLabel: tag
     readonly property alias summary: summaryBlock
     readonly property alias summaryLines: summaryLines
@@ -101,14 +99,11 @@ AppRow {
             rowSpacing: Theme.space1
             Layout.fillWidth: true
 
-            Text {
+            AppLabel {
                 id: position
                 objectName: "position"
                 text: root.position
-                color: Theme.textMuted
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.textDetail
-                font.features: Theme.tabularDigits
+                role: "detail"
                 Layout.preferredWidth: Math.max(Theme.space3, implicitWidth)
             }
             AppLabel {
@@ -119,15 +114,13 @@ AppRow {
                 Layout.maximumWidth: Math.ceil(implicitWidth)
                 Layout.fillWidth: true
             }
-            Text {
+            AppLabel {
                 id: parametersText
                 objectName: "parameters"
                 text: root.parameters
                 elide: Text.ElideRight
                 color: Theme.textSecondary
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.textDetail
-                font.features: Theme.tabularDigits
+                role: "detail"
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
             }

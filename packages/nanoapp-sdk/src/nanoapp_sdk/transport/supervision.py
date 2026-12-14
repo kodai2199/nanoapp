@@ -1,4 +1,4 @@
-"""What every worker shares: the protocol output, signs of life, the held-run
+"""What every worker shares: the protocol output, signs of life, the pause
 watcher, the base class that says hello, answers ``describe`` and ``shutdown``."""
 
 from __future__ import annotations
@@ -15,19 +15,27 @@ from nanoapp_sdk.runtime.engine import (
     _SDK_FOLDER,
     _run_error,
 )
-from nanoapp_sdk.transport.protocol import (
+from nanoapp_sdk.wire import (
+    MESSAGES,
     PROTOCOL,
     Channel,
     ChannelClosed,
+    Describe,
+    Hello,
+    Message,
     RemoteError,
+    RunAlive,
+    Shutdown,
     decode,
 )
-from nanoapp_sdk.errors import Aborted, ParameterError
-from nanoapp_sdk.tooling.manifest import describe
+from nanoapp_sdk.errors import Aborted
+from nanoapp_sdk.tooling.manifest import block_of
 from nanoapp_sdk.tooling.strings import translated
 
 ALIVE_EVERY = 0.2  # fewest seconds between two ``run.alive`` notices
-_HELD_BEAT = 0.25  # while held, how often the watcher looks (a little over ALIVE_EVERY)
+_PAUSED_BEAT = (
+    0.25  # while paused, how often the watcher looks (a little over ALIVE_EVERY)
+)
 
 
 class Busy(Exception):
@@ -78,12 +86,6 @@ def _remote(exc: BaseException) -> RemoteError:
     return RemoteError(type(exc).__name__, message, _where(exc))
 
 
-def _need(params: dict, key: str):
-    if key not in params:
-        raise ParameterError(f"the request needs '{key}'")
-    return params[key]
-
-
 class _Writer:
     """The protocol output. Runs a callback once the next reply has been written.
 
@@ -131,12 +133,12 @@ class _Alive:
     """``run.alive``: a sign of life, never more often than once per ``ALIVE_EVERY``.
 
     Called only where the SDK's own code runs between two calls of the author's
-    driver (a checkpoint, a wait, a hold): never while a driver method is blocked, so
+    driver (a checkpoint, a wait, a pause): never while a driver method is blocked, so
     that silence means a hung driver.
     """
 
-    def __init__(self, notify, run):
-        self._notify = notify
+    def __init__(self, send, run):
+        self._send = send
         self._run = run
         self._lock = threading.Lock()
         self._last = float("-inf")
@@ -147,7 +149,7 @@ class _Alive:
             if now - self._last < ALIVE_EVERY:
                 return
             self._last = now
-        self._notify("run.alive", run=self._run)
+        self._send(RunAlive(run=self._run))
 
 
 class _Beat:
@@ -176,32 +178,34 @@ class _Beat:
 
 
 class _Watcher(threading.Thread):
-    """Tells ``on_held(True|False)`` when the run's control starts and stops holding.
+    """Tells ``on_paused(True|False)`` when the run's control starts and stops being paused.
 
-    While it holds, also calls ``alive`` repeatedly: a held run is waiting in the SDK,
-    not in a driver method. ``end`` stops it; a hold still open then is reported closed.
+    While paused, also calls ``alive`` repeatedly: a paused run is waiting in the SDK,
+    not in a driver method. ``end`` stops it; a pause still open then is reported ended.
     """
 
-    def __init__(self, control, on_held, alive=None):
-        super().__init__(daemon=True, name="held-watcher")
+    def __init__(self, control, on_paused, alive=None):
+        super().__init__(daemon=True, name="pause-watcher")
         self._control = control
-        self._on_held = on_held
+        self._on_paused = on_paused
         self._alive = alive
         self._over = threading.Event()
 
     def run(self) -> None:
-        held = False
+        paused = False
         while not self._over.is_set():
-            now = self._control.wait_held_change(held, _HELD_BEAT if held else None)
+            now = self._control.wait_paused_change(
+                paused, _PAUSED_BEAT if paused else None
+            )
             if self._over.is_set():
                 break
-            if now != held:
-                held = now
-                self._on_held(held)
-            if held and self._alive is not None:
+            if now != paused:
+                paused = now
+                self._on_paused(paused)
+            if paused and self._alive is not None:
                 self._alive()
-        if held:
-            self._on_held(False)
+        if paused:
+            self._on_paused(False)
 
     def end(self) -> None:
         self._over.set()
@@ -230,20 +234,21 @@ class _Worker:
         self._wake = threading.Event()
         self._closed = False
         self._leaving = False  # a ``shutdown`` was asked
-        self._handlers = {"describe": self._describe, "shutdown": self._shutdown}
+        self._handlers = {Describe: self._describe, Shutdown: self._shutdown}
         self._notices = {}
         self._actions: queue.Queue = queue.Queue()
         threading.Thread(target=self._act_loop, daemon=True, name="control").start()
 
     def serve(self) -> int:
         """Say hello and serve until ``shutdown`` or the end of input; the exit code."""
-        self.notify(
-            "hello",
-            protocol=PROTOCOL,
-            sdk=__version__,
-            kind=self.kind,
-            pid=os.getpid(),
-            entry=self._entry,
+        self.send(
+            Hello(
+                protocol=PROTOCOL,
+                sdk=__version__,
+                kind=self.kind,
+                pid=os.getpid(),
+                entry=self._entry,
+            )
         )
         self._channel.start()
         self._wake.wait()
@@ -252,27 +257,29 @@ class _Worker:
         self._end_of_input()
         return 0
 
-    def notify(self, method: str, **params) -> None:
+    def send(self, message: Message) -> None:
         try:
-            self._channel.notify(method, **params)
+            self._channel.send(message)
         except ChannelClosed:
             pass
 
     # -- plumbing --------------------------------------------------------------------
 
     def _on_request(self, method, params):
-        handler = self._handlers.get(method)
+        kind = MESSAGES.get(method)
+        handler = self._handlers.get(kind)
         if handler is None:
             raise LookupError(f"no method {method!r}")
         try:
-            return handler(params)
+            return handler(kind.from_json(params))
         except BaseException as exc:  # Aborted, and a driver's SystemExit, too
             raise _remote(exc) from None
 
     def _on_notice(self, method, params) -> None:
-        handler = self._notices.get(method)
+        kind = MESSAGES.get(method)
+        handler = self._notices.get(kind)
         if handler is not None:
-            handler(params)
+            handler(kind.from_json(params))
 
     def _on_close(self) -> None:
         self._closed = True
@@ -299,7 +306,7 @@ class _Worker:
 
     def _describe(self, params):
         # the worker runs in the plugin's folder, where strings.toml is
-        return translated(describe(self._entry, self._obj), os.getcwd())
+        return translated(block_of(self._entry, self._obj), os.getcwd())
 
     def _shutdown(self, params):
         self._leaving = True

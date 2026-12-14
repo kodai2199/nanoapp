@@ -3,36 +3,13 @@ can still be told run-active; it then sends a change notice, and the form is che
 
 from types import SimpleNamespace
 
-from nanoapp_core.errors import Blocker
+
 from tests.bridges_support import settle, until
 from tests.run_support import RunSet
 from tests.bridges.test_bridges_run_run import going, ready
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
-
-
-def test_the_run_blocker_clears_when_the_control_is_released_after_the_ending(
-    run_set: RunSet,
-) -> None:
-    control = ready(run_set)
-    run = run_set.run
-    until(lambda: run.canStart, what="Start live")
-    going(control, run_set, run="r1", started=100.0)
-    control.blockers = (
-        Blocker("run-active", ("Transfer curve",)),
-    )  # the core holds it
-    # the run ends: the view says Done at once, the core still holds the control
-    control.show(state="done", busy=False, run="r1", started=100.0)
-    control.end(SimpleNamespace(run="r1", state="done"))
-    until(lambda: run.state == "done" and not run.busy, what="the ending")
-    until(lambda: run.blocker.get("code") == "run-active", what="the check at the end")
-    settle()
-    control.blockers = ()  # the listeners returned: the core releases and sends a change notice
-    control.kwargs["on_change"]()
-    until(
-        lambda: run.canStart and not run.blocker,
-        what=f"the form checked again (blocker {dict(run.blocker)})",
-    )
 
 
 def test_change_notices_while_another_holder_keeps_the_control_do_not_check_each(
@@ -44,7 +21,7 @@ def test_change_notices_while_another_holder_keeps_the_control_do_not_check_each
     # the last run's parameters read after the first check still ask for a check of their own
     until(lambda: not run.launching(), what="the last read")
     # the bench lent to someone else: run-active with no run named, and no ending to wait for
-    control.blockers = (Blocker("run-active", ("",)),)
+    control.blockers = (Problem("run-active", {"experiment": ""}),)
     run._check.schedule()
     until(lambda: run.blocker.get("code") == "run-active", what="the blocker")
     until(
@@ -73,11 +50,13 @@ def test_start_stays_off_from_the_ending_until_a_fresh_check_says_yes(
     seen: list[bool] = []
     run.canStartChanged.connect(lambda: seen.append(run.canStart))
     control.blockers = (
-        Blocker("run-active", ("Transfer curve",)),
+        Problem("run-active", {"experiment": "Transfer curve"}),
     )  # the core holds it for the ending's listeners
     control.show(state="done", busy=False, run="r1", started=100.0)
     control.end(SimpleNamespace(run="r1", state="done"))
-    until(lambda: run.state == "done" and not run.busy, what="the ending")
+    until(
+        lambda: run.view["state"] == "done" and not run.view["busy"], what="the ending"
+    )
     until(lambda: run.blocker.get("code") == "run-active", what="the check at the end")
     settle()
     # the check from before the run is not taken for this one: Start never blinked on

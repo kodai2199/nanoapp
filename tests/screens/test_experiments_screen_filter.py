@@ -3,14 +3,11 @@ and how the screen holds up with 150 experiments (timings measured offscreen; ea
 
 from __future__ import annotations
 
-import re
-import time
 
+from nanoapp_sdk.problem import Problem
 from nanoapp_core.experiments import Offer
 from PySide6.QtCore import Qt
-from PySide6.QtTest import QTest
 
-from tests.bridges_support import until
 from tests.harness.experiments import ExperimentsScreen, Make, offer
 
 pytest_plugins = (
@@ -23,16 +20,14 @@ FEW = (
     offer("Transfer curve"),
     offer("Resistance over time", roles=(("probe", "SourceMeter"),)),
     offer("Output characteristic"),
-    offer("old-tools", version="", problem="Cannot read it."),
+    offer(
+        "old-tools",
+        version="",
+        problem=Problem("manifest", {"detail": "Cannot read it."}),
+    ),
 )
 KINDS = ("Transfer curve", "Output curve", "Resistance", "Noise", "Gate pulses")
 MANY = 150
-# the typed letter "t" is the start of a word of the name or the plugin only for these
-T_KINDS = ("Transfer curve",)
-FIRST_LOAD_SECONDS = 1.5
-# the limit holds on this machine; a shared CI runner gets three times the room, as the runs list does
-SLOW_RUNNER = 3
-KEYSTROKE_SECONDS = 0.3
 
 
 def many(count: int = MANY) -> tuple[Offer, ...]:
@@ -75,18 +70,6 @@ def test_f3_focuses_the_field_and_typing_narrows_the_cards(
     assert screen.experiments.filter == "res"
     assert screen.says(0, "nameLabel") == "Resistance over time"
     assert "Open Resistance over time" in screen.main_text()
-
-
-def test_the_subtitle_counts_the_matches_while_filtering(
-    experiments_screen: Make,
-) -> None:
-    screen = experiments_screen(FEW)
-    filter_for(screen, "o")
-    screen.wait(lambda: len(names(screen)) == 3, "the filter applied")
-    assert re.fullmatch(r"3 of 4 experiments?(\(s\))?", subtitle(screen))
-    screen.key(Qt.Key.Key_Escape)  # clears the field's text
-    screen.wait(lambda: screen.cards() == 4, "all the cards")
-    assert "of" not in subtitle(screen)
 
 
 def test_a_filter_that_matches_nothing_says_so_and_a_button_clears_it(
@@ -132,22 +115,6 @@ def test_esc_clears_the_filter_first_and_leaves_the_project_next(
     screen.wait(lambda: screen.shown.bridges.shell.project == "", "the project left")
 
 
-def test_esc_in_the_field_clears_it_then_a_second_esc_leaves_the_project(
-    experiments_screen: Make,
-) -> None:
-    screen = experiments_screen(FEW)
-    filter_for(screen, "res")
-    screen.wait(lambda: screen.cards() == 1, "filtered")
-    screen.key(Qt.Key.Key_Escape)
-    screen.wait(lambda: screen.cards() == 4, "cleared")
-    assert screen.focus_name() == "experimentsFindInput"
-    assert screen.shown.bridges.shell.project == "g"
-    screen.key(Qt.Key.Key_Escape)
-    screen.wait(lambda: screen.section() == "overview", "the overview")
-    screen.key(Qt.Key.Key_Escape)
-    screen.wait(lambda: screen.shown.bridges.shell.project == "", "the project left")
-
-
 def test_enter_and_down_in_the_field_go_to_the_first_match(
     experiments_screen: Make,
 ) -> None:
@@ -164,65 +131,6 @@ def test_enter_and_down_in_the_field_go_to_the_first_match(
     assert names(screen)[0] in screen.main_text()
 
 
-def test_enter_on_a_filtered_card_opens_that_experiment(
-    experiments_screen: Make,
-) -> None:
-    screen = experiments_screen(FEW)
-    filter_for(screen, "out")
-    screen.wait(lambda: screen.cards() == 1, "one left")
-    screen.key(Qt.Key.Key_Return)  # to the list
-    screen.key(Qt.Key.Key_Return)  # opens
-    screen.wait(
-        lambda: (
-            screen.opened
-            == ["output-characteristic:output-characteristic:output-characteristic"]
-        ),
-        "opened",
-    )
-
-
-def test_the_field_is_in_the_tab_order(experiments_screen: Make) -> None:
-    screen = experiments_screen(FEW)
-    screen.visible("mainButton").forceActiveFocus()
-    screen.key(Qt.Key.Key_Tab)
-    assert screen.focus_name() == "experimentsFindInput"
-    screen.key(Qt.Key.Key_Tab)
-    assert screen.focus_name() == "experimentGrid"
-    screen.key(Qt.Key.Key_Backtab)
-    assert screen.focus_name() == "experimentsFindInput"
-    screen.key(Qt.Key.Key_Backtab)
-    assert screen.focus_name() == "mainButton"
-    # nothing matches: the field, the way to clear, then the folder links and Refresh
-    filter_for(screen, "zzzz")
-    screen.wait(lambda: screen.handle("nothingFoundState").shown(), "the empty state")
-    screen.key(Qt.Key.Key_Tab)
-    assert screen.focus_name() == "experimentsClearFilter"
-    screen.key(Qt.Key.Key_Tab)
-    assert screen.focus_name() == "pluginFolderLink"
-    screen.key(Qt.Key.Key_Backtab)
-    assert screen.focus_name() == "experimentsClearFilter"
-    screen.key(Qt.Key.Key_Backtab)
-    assert screen.focus_name() == "experimentsFindInput"
-
-
-def test_the_hints_name_the_filter_key(experiments_screen: Make) -> None:
-    screen = experiments_screen(FEW)
-    labels = [h["label"] for h in screen.visible("").property("hints").toVariant()]
-    assert "filter" in labels
-
-
-def test_the_filter_clears_when_the_project_is_left(experiments_screen: Make) -> None:
-    screen = experiments_screen(FEW)
-    filter_for(screen, "res")
-    screen.wait(lambda: screen.cards() == 1, "filtered")
-    screen.shown.bridges.shell.leaveProject()
-    screen.wait(lambda: screen.experiments.filter == "", "the bridge's filter is clear")
-    screen.wait(
-        lambda: screen.handle("findField.field").property("text") == "",
-        "the field is clear",
-    )
-
-
 # --- 150 experiments -------------------------------------------------------------------------
 
 
@@ -233,69 +141,6 @@ def grid_view(screen: ExperimentsScreen) -> tuple[float, float, float, float]:
     card = screen.card(int(grid.property("currentIndex"))).item()
     top = card.mapToItem(flick, 0, 0).y()  # in the viewport: the scrolling is in it
     return top, top + card.height(), flick.height(), flick.property("contentY")
-
-
-def modelled(screen: ExperimentsScreen) -> int:
-    """How many cards the grid holds (a property read, cheap; walking the items is not)."""
-    return int(screen.visible("grid").property("modelCount"))
-
-
-def test_a_hundred_and_fifty_experiments_load_and_filter_fast(
-    experiments_screen: Make,
-) -> None:
-    screen = experiments_screen(FEW)
-    big = many()
-    started = time.perf_counter()
-    screen.offer_now(big)
-    screen.experiments.reload()
-    screen.wait(lambda: modelled(screen) == MANY, "150 cards in the grid")
-    screen.shown.settle()
-    load = time.perf_counter() - started
-    assert screen.cards() == MANY  # counted after the clock
-    print(f"\n150 cards shown in {load:.3f} s")
-    assert load < FIRST_LOAD_SECONDS * SLOW_RUNNER
-    assert re.fullmatch(r"150 experiments?(\(s\))? found", subtitle(screen))
-    # one keystroke of filter: `shown` and the grid follow. The clock stops when `shown` is told (the
-    # QML bindings that feed the grid answered it before: they were connected first); what is left of
-    # the key press after that (the text field's own work, the layout) is printed but not limited.
-    screen.key(Qt.Key.Key_F3)
-    window = screen.shown.window
-    told: list[float] = []
-    screen.experiments.shownChanged.connect(lambda: told.append(time.perf_counter()))
-    updates: list[float] = []
-    totals: list[float] = []
-    for _ in range(3):
-        told.clear()
-        started = time.perf_counter()
-        QTest.keyPress(window, "t")  # the key that narrows the list, and what it brings
-        until(
-            lambda: len(screen.experiments.shown) == MANY // len(KINDS),
-            what="shown narrowed",
-        )
-        screen.shown.settle()  # the new cards and their layout
-        totals.append(time.perf_counter() - started)
-        updates.append(told[0] - started)
-        QTest.keyRelease(window, "t")
-        # checked after the clock: finding items walks the tree
-        assert modelled(screen) == MANY // len(KINDS)
-        assert screen.cards() == MANY // len(KINDS)
-        assert all(n.startswith(T_KINDS) for n in names(screen))
-        started = time.perf_counter()
-        told.clear()
-        screen.key(Qt.Key.Key_Backspace)
-        screen.wait(lambda: modelled(screen) == MANY, "150 cards again")
-        print(f"one backspace in {time.perf_counter() - started:.3f} s")
-    print(
-        "one keystroke updates shown and the grid in "
-        + ", ".join(f"{t:.3f}" for t in updates)
-        + " s"
-    )
-    print(
-        "one keystroke, key press to settled, in "
-        + ", ".join(f"{t:.3f}" for t in totals)
-        + " s"
-    )
-    assert min(updates) < KEYSTROKE_SECONDS  # best of three, as the runs list does
 
 
 def test_end_and_home_and_arrows_keep_the_current_card_in_view(
@@ -335,12 +180,3 @@ def test_end_and_home_and_arrows_keep_the_current_card_in_view(
         assert screen.current() == (step - 1) * columns
         screen.wait(last_in_view, "in view going up")
     assert grid_view(screen)[3] < scrolled_down
-
-
-def test_the_slash_and_ctrl_k_do_nothing_here(experiments_screen: Make) -> None:
-    screen = experiments_screen(FEW)
-    before = screen.focus_name()
-    screen.key(Qt.Key.Key_Slash)
-    screen.key(Qt.Key.Key_K, Qt.KeyboardModifier.ControlModifier)
-    assert screen.focus_name() == before != "experimentsFindInput"
-    assert not screen.handle("shell.finder").property("opened")

@@ -64,7 +64,6 @@ AppRow {
                 spacing: Theme.space2
 
                 AppLabel {
-                    objectName: "pluginName"
                     text: root.title
                     role: "name"
                     elide: Text.ElideRight
@@ -80,7 +79,6 @@ AppRow {
             }
 
             AppLabel {
-                objectName: "pluginSource"
                 text: root.source
                 role: "detail"
                 elide: Text.ElideMiddle
@@ -111,7 +109,6 @@ AppRow {
         }
 
         AppStateDot {
-            objectName: "pluginState"
             status: root.status
             text: root.stateText
             Layout.preferredWidth: Math.min(naturalWidth, Theme.settingChoiceWidth)

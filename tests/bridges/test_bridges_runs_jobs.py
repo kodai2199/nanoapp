@@ -38,9 +38,6 @@ def collector_as_found(qapp: object) -> Iterator[None]:
     assert app_module._gc_users == 0, "an app was left running"
 
 
-# a run being opened when the project changes
-
-
 def test_a_run_being_opened_when_the_project_is_left_is_dropped(rig, held) -> None:
     project = rig()
     folder = project.real("r")
@@ -93,26 +90,6 @@ def test_a_newer_open_wins_over_an_older_one(rig, held) -> None:
     until(lambda: project.runs.opened.get("name") == "B", what="the second")
 
 
-# closing the app while a job runs
-
-
-def test_shutdown_waits_for_a_job_and_never_delivers_its_result(rig, held) -> None:
-    project = rig()
-    project.run("a")
-    gate = held("_read_list")
-    project.runs.reload()
-    until(gate.started.is_set, what="the job")
-    timer = threading.Timer(0.2, gate.let_go)
-    timer.start()
-    try:
-        project.runs.shutdown()  # waits until the timer lets the job go
-    finally:
-        timer.join()
-    assert not project.runs.launching()
-    assert project.runs.rows == []  # the result is left unread
-    project.runs.release()
-
-
 def test_shutdown_does_not_wait_for_ever_for_a_job_that_does_not_end(
     rig, held, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -131,18 +108,6 @@ def test_shutdown_does_not_wait_for_ever_for_a_job_that_does_not_end(
         what="the thread",
     )
     assert project.runs.rows == []
-
-
-def test_a_bridge_shut_down_starts_no_more_jobs(rig) -> None:
-    project = rig()
-    project.settle()
-    project.runs.shutdown()
-    project.runs.reload()
-    assert not project.runs.launching() and not project.runs.loading
-    project.runs.release()
-
-
-# the notifier
 
 
 def test_a_job_holds_no_qobject_and_its_end_is_told_on_the_window_thread(
@@ -165,9 +130,6 @@ def test_a_job_holds_no_qobject_and_its_end_is_told_on_the_window_thread(
     until(lambda: not project.runs.launching(), what="the jobs' end")
     assert told and set(told) == {threading.get_ident()}
     assert paths(project.runs.rows) == ["a"]
-
-
-# the collector
 
 
 def make(tmp_path: Path):

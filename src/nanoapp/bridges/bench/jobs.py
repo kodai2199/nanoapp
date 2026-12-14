@@ -132,7 +132,7 @@ def zero_work(live: Any) -> Callable[[_Task], Any]:
     """The body of the first phase of leaving: every output to zero, waited for through the view."""
 
     def work(task: _Task) -> Any:
-        live.zero()
+        live.zeroing.zero()
         while not task.abandoned:
             zero = live.view().zero
             if zero.state != "running":

@@ -19,8 +19,12 @@ Item {
     // What the finder lists now.
     property var found: []
     property var menuTarget
-    // The key each "Go to ..." command shows in the finder.
-    readonly property var sectionKeys: ({ "section-bench": KeyLabels.ctrl1, "section-experiments": KeyLabels.ctrl2, "section-runs": KeyLabels.ctrl3 }) // lint-ok: command ids, not shown
+    // The key a "Go to ..." command shows in the finder: the window's action of the same id
+    // (`WindowActions`), the one place the key is declared.
+    function sectionKey(command) {
+        const action = command.startsWith("section-") ? root.win.actions.find(command) : undefined
+        return action ? root.win.actions.caps(action.key) : undefined
+    }
 
     // A failure told in the sheet that asked, when one is open: whether it was.
     function showError(own, sentence) {
@@ -192,8 +196,11 @@ Item {
         return icons[entry.command] ?? "languages"  // lint-ok: a code or a format, not shown
     }
 
-    NewUserDialog {
+    NewNameDialog {
         id: newUser
+        stem: "newUser" // lint-ok: a name part, not shown
+        title: qsTr("New user")
+        placeholder: qsTr("For example Anna Rossi")
         onOpenedChanged: Navigator.shown("newUser", opened) // lint-ok: a name or a code, not shown
         onSubmitted: {
             const folder = Users.create(newUser.name)
@@ -220,8 +227,11 @@ Item {
         }
     }
 
-    NewProjectDialog {
+    NewNameDialog {
         id: newProject
+        stem: "newProject" // lint-ok: a name part, not shown
+        title: qsTr("New project")
+        placeholder: qsTr("For example Transfer curves")
         onOpenedChanged: Navigator.shown("newProject", opened) // lint-ok: a name or a code, not shown
         onSubmitted: {
             const path = Projects.create(newProject.name)
@@ -321,7 +331,7 @@ Item {
                 : entry.subtitle,
             trailing: entry.kind === "user" ? qsTr("user") : entry.kind === "project" ? qsTr("project")
                 : entry.kind === "run" ? qsTr("run")
-                : root.sectionKeys[entry.command] ?? qsTr("command"),
+                : root.sectionKey(entry.command) ?? qsTr("command"),
             iconName: root.finderIcon(entry),
             initials: entry.kind === "user" ? (Users.users.find(user => user.folder === entry.user)?.initials ?? "") : ""
         }))
@@ -359,7 +369,7 @@ Item {
             ready: root.win.drawn
             onFinished: {
                 if (full)
-                    Settings.markIntroSeen()
+                    Settings.set("app", "intro_seen", true) // lint-ok: a setting name, not shown
                 splashLoader.active = false
             }
         }

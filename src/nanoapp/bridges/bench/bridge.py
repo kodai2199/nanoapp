@@ -5,7 +5,7 @@ opening, closing) runs on a thread of the bridge; the core calls `on_change` on 
 threads, and that is forwarded to the GUI thread by a queued signal, where the view is read,
 converted, compared with what QML holds and only what changed is announced. Numbers are
 formatted here, by `formatting.reading_parts` and `short_number`. A refusal of the core is the
-signal `refused(action, code, detail)`, except where a field shows it in place (`setLimit`,
+signal `refusedProblem(action, problem)`, except where a field shows it in place (`setLimit`,
 `setValue`); the detail is text, or JSON for `kept`: `[role, channel, value or null, unit]`.
 
 The parts, each a plain object that owns its state: `Life` (the live bench and the ways in and
@@ -19,6 +19,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
+from nanoapp_core.problems import Problem
 from PySide6.QtCore import Property, QObject, Signal
 
 from nanoapp.bridges._hub import RunHub
@@ -28,6 +29,7 @@ from nanoapp.bridges.bench.feed import Feed
 from nanoapp.bridges.bench.instruments import Instruments
 from nanoapp.bridges.bench.life import Life, Ports
 from nanoapp.bridges.bench.problems import Problems
+from nanoapp.bridges.bench.readiness import _told
 from nanoapp.bridges.bench.relay import _Notifier, _Relay
 from nanoapp.bridges.bench.typed import Typed
 from nanoapp.bridges.context import AppContext, _no_runs
@@ -51,7 +53,7 @@ class Bench(Bridge):
     way again) tries the zero once more; `cancelLeave()` drops the change and goes back to the
     open bench; `leaveAnyway()` closes it (each driver makes its own last attempt at zero) and
     makes the change. A close that then reports channels, or raises, is said once, after the
-    change, as `refused("leave", "close-failed", detail)`.
+    change, as `refusedProblem("leave", problem)`.
     """
 
     # An action the core did; `refused` is one it did not. The screen drops a refusal's banner on it.
@@ -122,7 +124,7 @@ class Bench(Bridge):
                 join_launches=self.join_launches,
                 release_launches=self.release_launches,
                 show=self.assign,
-                refused=self.refused.emit,
+                refused=self.refusedProblem.emit,
                 left=self.left.emit,
                 leave_stuck=self.leaveStuck.emit,
                 stuck_shown=self._stuck_shown,
@@ -147,12 +149,12 @@ class Bench(Bridge):
             lambda: self._life.live,
             lambda: self._life.closing,
             self._problems.internal,
-            self.refused.emit,
+            self._refuse,
             self.done.emit,
             self._refresh,
         )
         shell.gate = self.request
-        settings.report = self.refused.emit
+        settings.report = self._refuse
         shell.projectChanged.connect(self._life.project_moved)
         shell.userChanged.connect(self._life.sync)
         settings.showSimulatedChanged.connect(self._life.sync)
@@ -201,12 +203,6 @@ class Bench(Bridge):
     def kept_now(self) -> list[dict[str, str]]:
         """The channels a run left on, as `kept` shows them ([] with no bench open)."""
         return list(self.kept)
-
-    def leaving_asks(self) -> bool:
-        """Whether leaving the project must ask first because of the bench: a channel a run
-        left on would be brought to zero (the window's leaving question reads this next
-        to a run going or a queue on)."""
-        return bool(self.kept)
 
     def way_out(self) -> bool:
         """A way out is under way: the bench zeroes or closes, or a change waits for that.
@@ -287,36 +283,40 @@ class Bench(Bridge):
 
     @action("addInstrument", str, str, str)
     def addInstrument(self, name: str, driver: str, address: str) -> None:
-        self._calls.act("addInstrument", "add_instrument", name, driver, address)
+        self._calls.act(
+            "addInstrument", "connections.add_instrument", name, driver, address
+        )
 
     @action("renameInstrument", str, str)
     def renameInstrument(self, name: str, newName: str) -> None:
-        if self._calls.act("renameInstrument", "rename_instrument", name, newName):
+        if self._calls.act(
+            "renameInstrument", "connections.rename_instrument", name, newName
+        ):
             self._instruments.renamed(name)  # it stays an alias
 
     @action("setAddress", str, str)
     def setAddress(self, name: str, address: str) -> None:
-        self._calls.act("setAddress", "set_address", name, address)
+        self._calls.act("setAddress", "connections.set_address", name, address)
 
     @action("removeInstrument", str)
     def removeInstrument(self, name: str) -> None:
-        self._calls.act("removeInstrument", "remove_instrument", name)
+        self._calls.act("removeInstrument", "connections.remove_instrument", name)
 
     @action("connectInstrument", str)
     def connectInstrument(self, name: str) -> None:
-        self._calls.act("connectInstrument", "connect", name)
+        self._calls.act("connectInstrument", "connections.connect", name)
 
     @action("disconnectInstrument", str)
     def disconnectInstrument(self, name: str) -> None:
-        self._calls.act("disconnectInstrument", "disconnect", name)
+        self._calls.act("disconnectInstrument", "connections.disconnect", name)
 
     @action("connectAll")
     def connectAll(self) -> None:
-        self._calls.act("connectAll", "connect", None)
+        self._calls.act("connectAll", "connections.connect", None)
 
     @action("disconnectAll")
     def disconnectAll(self) -> None:
-        self._calls.act("disconnectAll", "disconnect", None)
+        self._calls.act("disconnectAll", "connections.disconnect", None)
 
     @action("suggestName", str, result=str, nothing="")
     def suggestName(self, driver: str) -> str:
@@ -329,17 +329,17 @@ class Bench(Bridge):
 
     @action("search")
     def search(self) -> None:
-        self._calls.act("search", "search")
+        self._calls.act("search", "connections.search")
 
     @action("cancelSearch")
     def cancelSearch(self) -> None:
-        self._calls.act("cancelSearch", "cancel_search")
+        self._calls.act("cancelSearch", "connections.cancel_search")
 
     @action("bind", str, str)
     def bind(self, role: str, channel: str) -> None:
         self._calls.act(
             "bind",
-            "bind",
+            "channels.bind",
             role,
             channel or None,
             done=lambda: self._typed.clear_set(role),
@@ -350,7 +350,7 @@ class Bench(Bridge):
         """Add a channel ("instrument:channel") to the end of a list role."""
         self._calls.act(
             "addChannel",
-            "add_channel",
+            "channels.add_channel",
             role,
             channel,
             done=lambda: self._typed.clear_list(role),
@@ -361,7 +361,7 @@ class Bench(Bridge):
         """Remove the channel at `index` of a list role; the later ones move up."""
         self._calls.act(
             "removeChannel",
-            "remove_channel",
+            "channels.remove_channel",
             role,
             index,
             done=lambda: self._typed.clear_list(role),
@@ -372,7 +372,7 @@ class Bench(Bridge):
         """Move the channel at `source` of a list role to place `target`."""
         self._calls.act(
             "moveChannel",
-            "move_channel",
+            "channels.move_channel",
             role,
             source,
             target,
@@ -381,43 +381,39 @@ class Bench(Bridge):
 
     @action("setLimit", str, str, str)
     def setLimit(self, role: str, limit: str, text: str) -> None:
-        failure = self._calls.attempt("set_limit", role, limit, text)
+        failure = self._calls.attempt("channels.set_limit", role, limit, text)
         if failure is None:
             self._typed.discard_limit(role, limit)
             self.done.emit("setLimit")
         else:
-            self._typed.limit_refused(role, limit, text, failure[0], failure[1])
+            self._typed.limit_refused(role, limit, text, failure)
         self._refresh()
 
     @action("warn", str)
     def warn(self, role: str) -> None:
-        self._calls.act("warn", "warn", role)
+        self._calls.act("warn", "channels.warn", role)
 
     @action("acceptNoLimits", str)
     def acceptNoLimits(self, role: str) -> None:
-        self._calls.act("acceptNoLimits", "accept", role)
+        self._calls.act("acceptNoLimits", "channels.accept", role)
 
     @action("cancelWarning", str)
     def cancelWarning(self, role: str) -> None:
-        self._calls.act("cancelWarning", "cancel_warning", role)
+        self._calls.act("cancelWarning", "channels.cancel_warning", role)
 
     @action("setValue", str, str)
     def setValue(self, role: str, text: str) -> None:
-        failure = self._calls.attempt("set", role, text)
+        failure = self._calls.attempt("walks.set", role, text)
         if failure is None:
             self._typed.clear_set(role)
             self.done.emit("setValue")
         else:
-            self._typed.set_refused(role, text, failure[0], failure[1])
+            self._typed.set_refused(role, text, failure)
         self._refresh()
 
-    @action("errorDetail", str, str, result=str, nothing="")
-    def errorDetail(self, role: str, limit: str) -> str:
-        """What goes with the code of a refused limit (or, with `limit` empty, a refused
-        "Set to"): the reason of "invalid", the value of "below-output"; "" if none. For a value
-        the FILE holds and the core refuses (the limit's `fromFile`) it is the reason and the
-        bound as text: "too-large 60", for "At most 60 s." """
-        return self._typed.detail(role, limit, self._feed.view)
+    def _refuse(self, name: str, problem: Problem) -> None:
+        """A refusal of the core, told with the roles in the screen's words."""
+        self.refusedProblem.emit(name, _told(problem, self._feed.view))
 
     @action("discardLimit", str, str)
     def discardLimit(self, role: str, limit: str) -> None:
@@ -433,8 +429,10 @@ class Bench(Bridge):
 
     @action("stop", str)
     def stop(self, role: str) -> None:
-        self._calls.act("stop", "stop", role, done=lambda: self._typed.clear_set(role))
+        self._calls.act(
+            "stop", "walks.stop", role, done=lambda: self._typed.clear_set(role)
+        )
 
     @action("zero")
     def zero(self) -> None:
-        self._calls.act("zero", "zero", done=self._typed.clear_set)
+        self._calls.act("zero", "zeroing.zero", done=self._typed.clear_set)

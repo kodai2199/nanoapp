@@ -10,14 +10,14 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from nanoapp_sdk.transport.protocol import RemoteError
+from nanoapp_sdk.wire import RemoteError
+from nanoapp_sdk.wire import Discover
 
 from nanoapp_core import environments
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.names import plain_text
 from nanoapp_core.plugins import (
     Plugin,
-    Coded,
     PluginEntry,
     current_system,
     environment_problem,
@@ -31,12 +31,13 @@ from nanoapp_core.worker import (
     said,
     worker_command,
 )
+from nanoapp_sdk.problem import Problem
 
 __all__ = ["DriverInfo", "Found", "Search", "Searched", "drivers"]
 
 _STOP_GRACE = 1.0
-_CANCELLED = Coded("the search was cancelled", "cancelled")
-_CANNOT_SEARCH = "This driver cannot search; add the instrument by its address."
+_CANCELLED = Problem("cancelled")
+_CANNOT_SEARCH = Problem("cannot-search")
 
 
 @dataclass(frozen=True)
@@ -56,21 +57,21 @@ class Searched:
     """One per driver, when its search ends.
 
     `outcome` is "found", "nothing", "cannot-search", "failed", "preparing-failed",
-    "timeout" or "unsupported-system"; `detail` is the reason in plain words, or "".
+    "timeout" or "unsupported-system"; `detail` is the reason, a `Problem`, or None.
     """
 
     driver: str
     driver_name: str
     outcome: str
-    detail: str
+    detail: Problem | None
 
 
 @dataclass(frozen=True)
 class DriverInfo:
     """A driver a user can choose for an instrument, or a plugin that has none to offer.
 
-    `problem` is a plain sentence when it cannot be used (the plugin has a problem, or is
-    not for this system); `needs` lists what the plugin says must be installed.
+    `problem` says why it cannot be used (the plugin has a problem, or is not for this
+    system); `needs` lists what the plugin says must be installed.
     """
 
     plugin: str
@@ -80,7 +81,7 @@ class DriverInfo:
     kinds: tuple[str, ...]
     simulated: bool
     can_search: bool
-    problem: str | None
+    problem: Problem | None
     needs: tuple[str, ...] = ()
 
 
@@ -273,14 +274,17 @@ class Search:
         try:
             if entry is None:
                 key = name = plugin.name
-                outcome, detail = "failed", plugin.problem or "the plugin has a problem"
+                outcome, detail = "failed", plugin.problem
             else:
                 key, name = _driver_key(plugin, entry), entry.name
                 outcome, detail = self._ask(plugin, entry, key)
         except Exception as exc:  # a bug here must not leave `on_done` waiting
             key = _driver_key(plugin, entry) if entry else plugin.name
             name = entry.name if entry else plugin.name
-            outcome, detail = "failed", f"{type(exc).__name__}: {exc}"
+            outcome, detail = (
+                "failed",
+                Problem("unexpected", {"type": type(exc).__name__, "detail": str(exc)}),
+            )
         self._say(self._on_searched, Searched(key, name, outcome, detail))
         with self._lock:
             self._open -= 1
@@ -288,7 +292,9 @@ class Search:
         if last:
             self._finish()
 
-    def _ask(self, plugin: Plugin, entry: PluginEntry, key: str) -> tuple[str, str]:
+    def _ask(
+        self, plugin: Plugin, entry: PluginEntry, key: str
+    ) -> tuple[str, Problem | None]:
         """Search with `entry`; returns the outcome and its detail."""
         problem = wrong_system(plugin, self._system)
         if problem is not None:
@@ -341,7 +347,7 @@ class Search:
 
     def _discover(
         self, worker: WorkerProcess, plugin: Plugin, entry: PluginEntry, key: str
-    ) -> tuple[str, str]:
+    ) -> tuple[str, Problem | None]:
         try:
             try:
                 worker.start(self._hello_timeout)
@@ -349,26 +355,18 @@ class Search:
                 worker.kill()
                 return (
                     "failed",
-                    Coded(
-                        f"the worker did not start within {self._hello_timeout:g} s",
-                        "start-timeout",
-                        seconds=self._hello_timeout,
-                    ),
+                    Problem("start-timeout", {"seconds": self._hello_timeout}),
                 )
             if self._cancelled:
                 return "failed", _CANCELLED
-            answer = worker.request("discover", timeout=self._timeout)
+            answer = worker.ask(Discover(), timeout=self._timeout)
         except WorkerTimeout:
             worker.kill()
-            return "timeout", Coded(
-                f"no answer within {self._timeout:g} s",
-                "search-timeout",
-                seconds=self._timeout,
-            )
+            return "timeout", Problem("search-timeout", {"seconds": self._timeout})
         except RemoteError as exc:
             if exc.type == "NotSupported":
-                return "cannot-search", exc.message
-            return "failed", Coded(exc.message, "driver-said", detail=exc.message)
+                return "cannot-search", _CANNOT_SEARCH
+            return "failed", Problem("driver-said", {"detail": exc.message})
         except (WorkerDied, WorkerRefused) as exc:
             return "failed", said(exc)
         items = answer.get("found", []) if isinstance(answer, dict) else []
@@ -385,7 +383,7 @@ class Search:
                     simulated=entry.simulated,
                 ),
             )
-        return ("found", "") if items else ("nothing", "")
+        return ("found", None) if items else ("nothing", None)
 
     # telling
 

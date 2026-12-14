@@ -45,7 +45,7 @@ A list role is `list[X] = Roles(min=0, max=None, each=..., at_end=...)`, all key
 
 - `min` and `max` bound how many channels the run takes; `max=None` means no upper bound.
 - `each`: a `Settings` class, the settings every picked channel carries ([below](#settings)).
-- `at_end`: the endings the role allows ([At end](#endings)).
+- `at_end`: the at_end values the role allows ([At end](#at-end)).
 - `label` and `help`: texts of the form, as for `Param`.
 
 The function receives a list in the order the user picked, empty when none was picked and `min` is 0.
@@ -57,9 +57,9 @@ checked before the run starts, so the code never sees fewer than `min` or more t
 
 `python -m nanoapp_sdk run` wires roles on the SDK's simulated source meter, with `--role sources=a,b`
 or one `--role` per channel for a list role. That reaches source-meter roles (and `kinds.Raw`) only. A lock-in or any other kind goes through
-`testing.run(experiment, roles={...})` with a driver object, such as the simulated lock-in of
+`testing.start(experiment, roles={...}).wait()` with a driver object, such as the simulated lock-in of
 `plugins/sim-lock-in`; a list role takes a list of `(driver, channel)` pairs, a third item adding the
-settings ([Testing](testing.md)). Without `roles`, `testing.run` binds only source-meter and `Raw`
+settings ([Testing](testing.md)). Without `roles`, `testing.start` binds only source-meter and `Raw`
 roles, and refuses any other kind.
 
 ## Settings for each channel {#settings}
@@ -91,17 +91,17 @@ Settings sit on the role, not in a long list of parameters, so that adding a sou
 and removing it takes them away. The experiment's `check` reads `source.settings.use` with no matching of
 "source 3" to "start source 3".
 
-## At end: zero or keep {#endings}
+## At end: zero or keep {#at-end}
 
 When a run ends, every channel it used goes to its safe state: a DC source walks back to 0 V. A kind
-can allow another ending, **keep**, which leaves the channel at its value with the output on. A lock-in's
+can allow another value, **keep**, which leaves the channel at its value with the output on. A lock-in's
 own reference, for example, is never switched off: it can only be kept on.
 
-The driver's kind lists the endings it allows, the first being the default. A role can narrow that, and
-the form offers the endings both allow:
+The driver's kind lists the at_end values it allows, the first being the default. A role can narrow that, and
+the form offers the values both allow:
 
 ```python
---8<-- "packages/nanoapp-core/tests/plugins/keeps/keeps.py:ending"
+--8<-- "packages/nanoapp-core/tests/plugins/keeps/keeps.py:at_end"
 ```
 
 - `at_end=("keep", "zero")` on a role says the run may do either, and keeps by default.
@@ -124,10 +124,10 @@ What the user sees:
   the bench"), and the queue holds, with the reason.
 
 A lock-in measurement often needs the gate to stay on between two runs, and a refusal is safer than a
-surprise voltage. Nothing of this is written in the experiment: the SDK applies the ending when the
+surprise voltage. Nothing of this is written in the experiment: the SDK applies the at_end value when the
 function returns, fails or is stopped, and the code never sets the kept-on state itself.
 
-`testing.run(..., at_end={...})` chooses the ending in a test and `result.kept` lists the channels left
+`testing.start(..., at_end={...}).wait()` chooses the at_end value in a test and `result.kept` lists the channels left
 on ([Testing](testing.md)).
 
 Next: [the form](form.md).

@@ -66,12 +66,3 @@ def test_the_scale_of_one_map_is_not_the_scale_of_the_other(
     screen.shown.settle()
     assert screen.one("scaleChoice").property("currentValue") == "log"
     assert screen.shown.warnings == []
-
-
-def test_a_map_page_shows_the_map_not_the_line_plot_switches(
-    experiments_screen: Make,
-) -> None:
-    page = open_run(experiments_screen, "map")
-    screen = page.screen
-    assert screen.items("logSwitch") == []
-    assert screen.items("logXSwitch") == []

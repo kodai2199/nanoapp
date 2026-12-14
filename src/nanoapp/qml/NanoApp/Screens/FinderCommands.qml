@@ -10,34 +10,34 @@ QtObject {
 
     required property var win
 
-    readonly property bool runsOpened: Shell.section === "runs" && Runs.opened.folder !== undefined && Runs.opened.ending !== "running"
+    readonly property bool runsOpened: Shell.section === "runs" && Runs.opened.folder !== undefined && Runs.opened.outcome !== "running"
 
     // Commands of a run and the queue, only while they can act (the finder lists them as they are).
     readonly property var runCommands: {
         if (!root.win.inProject)
             return []
         const list = []
-        const free = !Run.busy && Run.leaving === "" && !Queue.on
+        const free = !Run.view.busy && Run.leaving === "" && !Queue.on
         for (const offer of Experiments.offers) {
             if (offer.canStart && free)
                 list.push({ id: "experiment-start:" + offer.ref, title: qsTr("Start %1").arg(offer.name) }) // lint-ok: experiment-start: is a command's id, not shown
         }
         for (const offer of Experiments.offers) {
-            if (offer.problem === "")
+            if (!Messages.has(offer.problem))
                 list.push({ id: "experiment-open:" + offer.ref, title: qsTr("Open %1").arg(offer.name) }) // lint-ok: experiment-open: is a command's id, not shown
         }
         const asking = Run.leaving !== ""
-        if (Run.busy && !asking)
+        if (Run.view.busy && !asking)
             list.push({ id: "run-stop", title: qsTr("Stop the run") }) // lint-ok: run-stop is a command's id, not shown
-        if (Run.state === "running" && !asking)
+        if (Run.view.state === "running" && !asking)
             list.push({ id: "run-pause", title: qsTr("Pause") }) // lint-ok: run-pause is a command's id, not shown
-        if (Run.state === "paused" && !asking)
+        if (Run.view.state === "paused" && !asking)
             list.push({ id: "run-resume", title: qsTr("Resume") }) // lint-ok: run-resume is a command's id, not shown
-        if (Run.experiment.ref !== undefined && !asking && (Run.canStart || Run.busy || Queue.on))
+        if (Run.experiment.ref !== undefined && !asking && (Run.canStart || Run.view.busy || Queue.on))
             list.push({ id: "queue-add", title: qsTr("Add to queue") }) // lint-ok: queue-add is a command's id, not shown
-        if (!Queue.on && !Run.busy && !asking && Queue.waiting > 0)
+        if (!Queue.on && !Run.view.busy && !asking && Queue.waiting > 0)
             list.push({ id: "queue-run", title: qsTr("Run the queue") }) // lint-ok: queue-run is a command's id, not shown
-        if ((root.runsOpened || (Shell.section !== "runs" && Run.runShown && Run.result.state !== undefined)) && !Run.busy && !asking) {
+        if ((root.runsOpened || (Shell.section !== "runs" && Run.runShown && Run.view.outcome !== "")) && !Run.view.busy && !asking) {
             list.push({ id: "export-csv", title: qsTr("Export as CSV") }, // lint-ok: export-csv is a command's id, not shown
                 { id: "export-feather", title: qsTr("Export as Feather") }, // lint-ok: export-feather is a command's id, not shown
                 { id: "export-png", title: qsTr("Export as PNG") }) // lint-ok: export-png is a command's id, not shown

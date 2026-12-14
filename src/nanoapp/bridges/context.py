@@ -11,13 +11,7 @@ from typing import Any
 
 from nanoapp_core.datafolder import DataFolder
 from nanoapp_core.names import SystemFolders, system_folders
-from nanoapp_core.settings import (
-    AppSettings,
-    is_damaged,
-    keep_damaged_copy,
-    load_settings,
-    save_settings,
-)
+from nanoapp_core.settings import AppSettings, read_settings
 
 log = logging.getLogger("nanoapp.app")
 
@@ -44,6 +38,11 @@ class AnyFolder:
         return 1
 
 
+def no_writer(scope: str, name: str, value: object) -> None:
+    """The default `AppContext.write_setting`: no Settings bridge to ask."""
+    raise RuntimeError("no Settings bridge to write the setting")
+
+
 def _no_runs() -> Collection[Path]:
     """The default `AppContext.active_runs`: no run goes."""
     return ()
@@ -55,8 +54,8 @@ class AppContext:
 
     folders: SystemFolders
     settings: AppSettings
-    # Where the damaged settings file is kept, or "" when the settings loaded without trouble.
-    settings_problem: str = ""
+    # Where the damaged app settings file was set aside, or "" when it loaded without trouble.
+    app_problem: str = ""
     # The folder whose `plugins/` the bench looks in (none: only the settings folder's).
     app_root: Path | None = field(default_factory=checkout_root)
     # Builds the live bench of a project; None is the core's `LiveBench`. Tests replace it.
@@ -73,26 +72,18 @@ class AppContext:
     active_runs: Callable[[], Collection[Path]] = _no_runs
     # The language the app shows (the Language bridge keeps it); author texts are given in it.
     language: str = field(default="en", init=False)
+    # How a setting is written: the Settings bridge sets it, and it is the one writer (others ask).
+    write_setting: Callable[[str, str, object], None] = field(
+        default=no_writer, init=False, repr=False
+    )
     _data_folder: DataFolder | None = field(default=None, init=False, repr=False)
 
     @classmethod
     def load(cls, folders: SystemFolders | None = None) -> AppContext:
         """Read the settings of ``folders`` (``system_folders()`` by default); nothing is created."""
         folders = folders or system_folders()
-        settings = load_settings(folders.settings)
-        problem = ""
-        if is_damaged(
-            folders.settings
-        ):  # the one case where loading writes: keep what was there
-            try:
-                kept = keep_damaged_copy(folders.settings)
-            except OSError as error:
-                log.warning(
-                    "Damaged settings not copied in %s: %s", folders.settings, error
-                )
-                kept = None
-            problem = str(kept) if kept is not None else ""
-        return cls(folders, settings, problem)
+        settings, kept = read_settings(AppSettings, folders.settings)
+        return cls(folders, settings, str(kept) if kept is not None else "")
 
     @property
     def data_folder(self) -> DataFolder:
@@ -102,9 +93,11 @@ class AppContext:
             self._data_folder = DataFolder(chosen)
         return self._data_folder
 
-    def save(self) -> None:
-        """Write the settings; a failure is logged, never raised."""
-        try:
-            save_settings(self.folders.settings, self.settings)
-        except OSError as error:
-            log.warning("Settings not saved in %s: %s", self.folders.settings, error)
+    @property
+    def settings_problem(self) -> str:
+        """Where an unusable settings file was set aside, the app's first, a user's after it;
+        "" when none was."""
+        if self.app_problem:
+            return self.app_problem
+        kept = self.data_folder.kept
+        return str(kept[0]) if kept else ""

@@ -11,7 +11,6 @@ the command line. Standard library and `nanoapp_sdk` only; no Qt.
 from __future__ import annotations
 
 import copy
-import dataclasses
 import itertools
 import logging
 import queue
@@ -21,7 +20,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from nanoapp_sdk.tooling.manifest import ExperimentSpec
+from nanoapp_sdk.spec import ExperimentSpec
 
 from nanoapp_core import (
     awake,
@@ -33,18 +32,13 @@ from nanoapp_core import (
     plugins,
 )
 from nanoapp_core.actor import Actor, Lane
-from nanoapp_core.errors import (
-    BenchRefused,
-    Blocker,
-    Refused,
-    RunRefused,
-    StoppedBeforeStart,
-)
+from nanoapp_core.errors import Refused, RunRefused, StoppedBeforeStart
 from nanoapp_core.experiments import Offer
 from nanoapp_core.formcheck import ConfirmResult, FormCheck, FormResult, check_roles
 from nanoapp_core.live.views import Loan
+from nanoapp_core.numbers import span_words
 from nanoapp_core.record import now_iso
-from nanoapp_core.jsonio import read_json
+from nanoapp_core.runsnapshot import RunSnapshot, snapshot
 from nanoapp_core.runner import Event, Pick, Runner, RunSettings, SaveTo, _RunEffects
 from nanoapp_core.runstate import (
     RELEASE_STEPS,
@@ -54,6 +48,7 @@ from nanoapp_core.runstate import (
     Cond,
     Contended,
     ControlBegan,
+    Ended,
     Exported,
     GaveUp,
     ListenersDone,
@@ -71,6 +66,7 @@ from nanoapp_core.runstate import (
     Unshown,
     holds,
 )
+from nanoapp_sdk.problem import Problem
 
 _logger = logging.getLogger("nanoapp.core.runcontrol")
 
@@ -80,7 +76,6 @@ __all__ = [
     "Pick",
     "Request",
     "RunControl",
-    "RunView",
 ]
 
 _SLEEP_CHECK = 1.0  # seconds between two looks at the sleep watch
@@ -108,7 +103,7 @@ class Request:
 
     `roles` are the form's picks: a role's `Pick` (a list role: a tuple of them in run order;
     an optional role: None or a `Pick`); None takes every bench channel of a list role and the
-    bench channel of any other, with default settings and endings. A file parameter's value is
+    bench channel of any other, with default settings and at_end values. A file parameter's value is
     `{"name", "data": bytes, "sha256"}` (a `path` may come with it and is ignored).
     """
 
@@ -124,49 +119,6 @@ class Request:
 
 
 @dataclass(frozen=True)
-class RunView:
-    """Everything a window shows of the run that is going, or of the last one.
-
-    `state` is "idle" (no run yet, or a start that did not begin) or a `RunState` value.
-    `done` and `total` are the progress as the experiment reported it (None when it never
-    did); `remaining` comes from the rate of the reports. `elapsed` is in seconds on the
-    injected clock and stops at the ending. `awake` is None when the PC is held awake (or
-    there is no run), else the sentence why it is not. `busy` is true from the moment
-    `start` took the loan until the loan is back, the PC released and the runner closed
-    (`state` can already say "done"); a new `start` is refused while it is true.
-    `exporting` is true from the ending until the exports the user's settings ask for
-    were written or failed (`exported` and `export_problems` are final once it is false).
-    """
-
-    state: str
-    run: str | None
-    experiment: str
-    title: str
-    request: Request | None
-    folder: Path | None
-    points: int
-    done: int | None
-    total: int | None
-    started: float | None
-    elapsed: float
-    remaining: float | None
-    safe: bool | None
-    not_safe: tuple[str, ...]
-    error: str | None
-    error_detail: Mapping | None
-    no_limits: tuple[str, ...]
-    simulated: bool
-    exported: tuple[Path, ...]
-    export_problems: tuple[str, ...]
-    awake: str | None
-    busy: bool
-    exporting: bool = False
-    layout: Mapping | None = None  # {"columns", "plots"}, once the run's layout ran
-    kept: tuple[tuple[str, str, float | None, str], ...] = ()
-    kept_zeroed: tuple[str, ...] = ()  # "keep" roles brought to zero instead
-
-
-@dataclass(frozen=True)
 class LeftBehind:
     """What an `abandon` left behind: the experiment's worker processes still alive (their
     pids), the names of the instruments that were lent, and the sentences of what is not safe."""
@@ -177,18 +129,6 @@ class LeftBehind:
 
 
 # the guard: keep awake, notice a sleep
-
-
-def _duration(seconds: float) -> str:
-    """ "7 s", "12 min", "1 h 25 min"."""
-    if seconds < 60:
-        return f"{round(seconds)} s"
-    if seconds < 3600:
-        return f"{round(seconds / 60)} min"
-    hours, minutes = int(seconds // 3600), round((seconds % 3600) / 60)
-    if minutes == 60:
-        hours, minutes = hours + 1, 0
-    return f"{hours} h {minutes} min" if minutes else f"{hours} h"
 
 
 class Guard:
@@ -321,7 +261,7 @@ class Guard:
             except Exception:
                 continue
             if slept and not self._stop.is_set():
-                self._tell(f"This PC slept for {_duration(slept)} during this run")
+                self._tell(f"This PC slept for {span_words(slept)} during this run")
 
 
 # the progress rate
@@ -403,12 +343,6 @@ class _Go:
     rate: _Rate = field(default_factory=_Rate)  # the events thread's alone
 
 
-_IDLE = RunView(
-    "idle", None, "", "", None, None, 0, None, None, None, 0.0, None, None, (), None,
-    None, (), False, (), (), None, False,
-)  # fmt: skip
-
-
 class RunControl:
     """The run screen's one object: check, start, pause, stop, view, close.
 
@@ -425,7 +359,7 @@ class RunControl:
     may still reach `on_change` and `on_log` first). See `start` for the invariant of
     `run-active` and the ending listeners.
 
-    `live` is the live bench (`view()`, `lend(roles)`, `reclaim(reason)`); `save(request)`
+    `live` is the live bench (`view()`, `loans.lend(roles)`, `loans.reclaim(reason)`); `save(request)`
     gives the `SaveTo` (who and where); `exports()` the kinds to write after a run.
 
     Leaving: `begin_close()` asks the going run to stop and returns at once; `close(timeout)`
@@ -468,7 +402,7 @@ class RunControl:
         self._forms = FormCheck(
             self._folders,
             offered=self._offered_channels,
-            endings=self._endings_of,
+            at_ends=self._at_ends_of,
             env=self._settings.env,
         )
         # `_go` is written only by the start that holds the slot (the model says which:
@@ -509,7 +443,7 @@ class RunControl:
 
     def check(
         self, request: Request
-    ) -> tuple[Mapping[str, object], Mapping[str, tuple], tuple[Blocker, ...]]:
+    ) -> tuple[Mapping[str, object], Mapping[str, Problem], tuple[Problem, ...]]:
         """`(converted values, parameter problems, blockers)`: the one check, the same
         `start` makes (and the form and, later, the queue)."""
         running = self._running_name()
@@ -546,7 +480,7 @@ class RunControl:
         converted, _ = experiments.check_parameters(entry, request.values)
         values = {**request.values, **converted}
         spec = entry.spec
-        units = {p["name"]: p.get("unit", "") for p in spec.parameters}
+        units = {p.name: p.unit or "" for p in spec.parameters}
         return names.run_folder_name(
             None,
             names.plain_text(entry.name) or entry.ref,
@@ -624,13 +558,14 @@ class RunControl:
             try:
                 self._actor.ask(StartRequested(self._own_ending(), key=key))
             except Refused as error:
-                if error.code == "closed":
+                if error.problem == Problem("closed"):
                     raise RunRefused(
-                        "The run control closed.", (Blocker("closed", ()),)
+                        "The run control closed.", (Problem("project-closing"),)
                     ) from None
                 name = self._running_name() or ""
                 raise RunRefused(
-                    "A run is already going.", (Blocker("run-active", (name,)),)
+                    "A run is already going.",
+                    (Problem("run-active", {"experiment": name}),),
                 ) from None
             self._hold_go(
                 go
@@ -685,19 +620,13 @@ class RunControl:
         plugin, entry = self._find(request.experiment)  # type: ignore[misc]
         go.title = names.plain_text(entry.name) or entry.ref
         try:
-            loan = self._live.lend(self._lend_names(entry, request))
-        except BenchRefused as error:
-            code = {"lent": "bench-busy", "busy": "bench-busy"}.get(
-                error.code, error.code
-            )
-            if code == "bench-busy" or error.detail in (None, ""):
-                detail = ()
-            elif isinstance(error.detail, (tuple, list)):
-                # kept (role, channel, value, unit), output-not-zero (role, value)
-                detail = tuple(error.detail)
-            else:
-                detail = (error.detail,)
-            blocker = Blocker(code, detail)
+            loan = self._live.loans.lend(self._lend_names(entry, request))
+        except Refused as error:
+            if error.problem is None:
+                raise
+            blocker = error.problem
+            if blocker.code in ("lent", "busy", "paused"):
+                blocker = Problem("bench-busy")
             raise RunRefused(
                 f"The bench cannot lend the instruments: {error}", (blocker,)
             ) from None
@@ -705,6 +634,8 @@ class RunControl:
         self._show(
             go,
             busy=True,
+            plugin=plugin.name,
+            lent=tuple(sorted(loan.bench.instruments)),
             started=self._wall(),
             t0=self._clock(),
             no_limits=tuple(sorted(loan.accepted)),
@@ -748,10 +679,8 @@ class RunControl:
         if runner.stop_forgotten:  # a Stop came before `runner.start` was entered
             self._quietly(runner.stop)
         go.live = True
-        self._annotate(go, {"run": None}, run=run)
         self._launch(go)
         self._quietly(self._expect, go, run)
-        self._note_folder(go)
         self._log_pending(go)
         self._changed()
         return run
@@ -824,7 +753,7 @@ class RunControl:
                 None,
                 False,
                 (reason,),
-                facts.folder,
+                self._folder(go),
             )
         folder = None if result is None else result.folder
         kinds = [] if folder is None else self._kinds()
@@ -834,21 +763,17 @@ class RunControl:
             {"ended": False},
             ended=True,
             kept=kept,
-            kept_zeroed=tuple(getattr(told, "kept_zeroed", ()) or ()),
+            keep_zeroed=tuple(getattr(told, "keep_zeroed", ()) or ()),
         )
         if not claimed and self._has(go):
             return  # the one ending was claimed already
         go.result = told
+        if told is not None:
+            self._actor.send(Ended(told.run, told))  # the model keeps it with the run
         released: bool | None = None  # the last step was sent before `over`
         listeners: tuple | None = None  # read before `over`, called after it
         try:
-            self._quietly(
-                self._apply,
-                go,
-                result if result is not None else told,
-                unknown,
-                bool(kinds),
-            )
+            self._quietly(self._apply, go, bool(kinds), unknown)
             loan = go.loan
             if loan is not None:
                 lent = (
@@ -872,12 +797,11 @@ class RunControl:
                 self._hold_release, go, RELEASE_STEPS
             )  # if the runner's did not come
             self._quietly(self._deliver_held, go)
-            self._quietly(self._count_points, go, result)
         finally:
             try:
                 if told is None and unknown is None:
                     self._unshow(go)  # nothing began: the view goes back to idle
-                self._annotate(go, busy=False)
+                self._annotate(go, busy=False, lent=())
                 self._give_back(go, LoanBack)
             finally:
                 go.freed.set()
@@ -1044,35 +968,17 @@ class RunControl:
         return self._guarded(label, call, *args, **kwargs)
 
     def _apply(
-        self,
-        go: _Go,
-        result: RunResult | None,
-        unknown: BaseException | None,
-        exporting: bool = False,
+        self, go: _Go, exporting: bool, unknown: BaseException | None = None
     ) -> None:
-        shown = self._facts(go)
+        """The ending into the facts only the control has: when it ended, and whether the
+        exports are still to be written (the run's own facts are the model's)."""
         facts: dict[str, object] = {
             "exporting": exporting  # the final state: no view says one without the other
         }
-        if shown.t_end is None:
+        if self._facts(go).t_end is None:
             facts["t_end"] = self._clock()
-        if result is not None:
-            facts.update(
-                state=result.state.value,
-                run=result.run,
-                safe=result.safe,
-                not_safe=tuple(result.not_safe),
-                error=result.error,
-                error_detail=result.error_detail,
-                folder=result.folder or shown.folder,
-            )
-        elif unknown is not None:
-            facts.update(
-                state="failed",
-                safe=False,
-                not_safe=(str(unknown),),
-                error=str(unknown),
-            )
+        if unknown is not None:  # the ending is not known: failed, not safe
+            facts["failed"] = str(unknown)
         self._annotate(go, {"abandoned": False}, **facts)
 
     def _deliver_held(self, go: _Go) -> None:
@@ -1086,17 +992,6 @@ class RunControl:
             }
             if self._on_log is not None:
                 self._guarded("on_log", self._on_log, None, line)
-
-    def _count_points(self, go: _Go, result: RunResult | None) -> None:
-        """The final `points` is what the record kept, not what the events counted."""
-        folder = self._facts(go).folder or (None if result is None else result.folder)
-        if folder is None:
-            return
-        try:
-            kept = int(read_json(folder / "run.json")["points"])
-        except OSError, ValueError, KeyError, TypeError:
-            return
-        self._annotate(go, points=kept)
 
     def _kinds(self) -> list[str]:
         try:
@@ -1138,7 +1033,7 @@ class RunControl:
         go = self._go
         runner = None if go is None else go.runner
         if runner is None or go.over.is_set():  # type: ignore[union-attr]
-            raise Refused(f"Cannot {action}: no run active.", "no-run")
+            raise Refused(Problem("no-run", {"action": action}))
         return runner
 
     def set_notes(self, notes: str) -> None:
@@ -1151,7 +1046,7 @@ class RunControl:
             raise ValueError("There is no run to add notes to.")
         runner = go.runner
         facts = self._facts(go)
-        ended, folder, previous = facts.ended, facts.folder, facts.notes
+        ended, folder, previous = facts.ended, self._folder(go), facts.notes
         if runner is not None and go.live and not ended:
             try:
                 runner.set_notes(notes)
@@ -1202,24 +1097,9 @@ class RunControl:
                 self._guarded("on_log", self._on_log, self._facts(go).run, line)
             self._changed()
 
-    def view(self) -> RunView:
-        shown = self._actor.snapshot().slot.shown
-        if shown is None:
-            return _IDLE
-        now = shown.t_end if shown.t_end is not None else self._clock()
-        request = shown.request
-        if request.notes != shown.notes:  # type: ignore[attr-defined]
-            request = dataclasses.replace(request, notes=shown.notes)  # type: ignore[type-var]
-        return RunView(
-            shown.state, shown.run, request.experiment, shown.title, request,  # type: ignore[attr-defined]
-            shown.folder, shown.points, shown.done, shown.total, shown.started,
-            max(0.0, now - shown.t0),
-            shown.remaining if shown.t_end is None else None,
-            shown.safe, shown.not_safe, shown.error, shown.error_detail,
-            shown.no_limits, shown.simulated, shown.exported, shown.export_problems,
-            shown.awake, shown.busy, shown.exporting, copy.deepcopy(shown.layout),
-            shown.kept, shown.kept_zeroed,
-        )  # fmt: skip
+    def view(self) -> RunSnapshot:
+        """What the run going, or the last one, is doing: one value, read from the model."""
+        return snapshot(self._actor.snapshot().slot, self._clock())
 
     def _facts(self, go: _Go) -> Shown:
         """What the model shows of `go` now (the defaults when it is not the run shown)."""
@@ -1227,6 +1107,10 @@ class RunControl:
         if shown is not None and shown.key == go.key:
             return shown
         return Shown(key=go.key)
+
+    def _folder(self, go: _Go) -> Path | None:
+        """The run folder of `go`'s run, once it is saved (None when `go` is not the one shown)."""
+        return self.view().folder if self._has(go) else None
 
     def _has(self, go: _Go) -> bool:
         """True while the model shows `go`."""
@@ -1309,7 +1193,7 @@ class RunControl:
                     _logger.warning(
                         "The exports of %s were still being written after %s s; they go on"
                         " in the background and are lost if the app quits.",
-                        self._facts(go).folder,
+                        self._folder(go),
                         _OVER_GRACE,
                     )
         if freed and go is not None and not on_lane and not go.over.is_set():
@@ -1399,10 +1283,10 @@ class RunControl:
         sentence = (
             f"The run of {go.title or 'an experiment'} did not end and was abandoned."
         )
-        reclaim = getattr(self._live, "reclaim", None)
-        reclaimed = go.loan is None  # nothing was lent: nothing to take back
-        if reclaim is not None:
-            reclaimed = self._guarded("reclaim", reclaim, reason or sentence) is True
+        reclaimed = (
+            self._guarded("reclaim", self._live.loans.reclaim, reason or sentence)
+            is True
+        )
         if go.guard is not None:
             self._quietly(go.guard.close)
         told = RunResult(
@@ -1412,7 +1296,7 @@ class RunControl:
             None,
             False,
             (sentence,),
-            self._facts(go).folder,
+            self._folder(go),
         )
         # the ending is told once: whoever claims it first (this abandon or the run's own
         # ending) tells it, the other tells nothing
@@ -1425,10 +1309,7 @@ class RunControl:
                 ended=True,
                 abandoned=True,
                 t_end=t_end if t_end is not None else self._clock(),
-                state="failed",
-                safe=False,
-                error=sentence,
-                not_safe=(sentence,),
+                failed=sentence,
                 busy=False,
                 exporting=False,
             )
@@ -1437,8 +1318,6 @@ class RunControl:
                 self._annotate(
                     go,
                     abandoned=True,
-                    safe=False,
-                    not_safe=(sentence,),
                     busy=False,  # the ending may find the control closed by then
                 )
         if claimed:
@@ -1548,41 +1427,29 @@ class RunControl:
         shown = self._facts(go)
         ended = shown.ended
         facts: dict[str, object] = {}
-        if shown.run is None and event.run and not ended:
-            facts["run"] = event.run
         if ended:  # the ending carries the result: later events change no view
             pass
         elif kind == "run":
             state = str(data.get("state"))
-            facts["state"] = state
             if state == "paused":
                 go.rate.pause()
             else:
                 go.rate.resume()
             facts["remaining"] = go.rate.remaining()
-            if state in ("done", "aborted", "failed"):
+            if state in ("done", "stopped", "failed"):
                 facts["t_end"] = (
                     shown.t_end if shown.t_end is not None else self._clock()
                 )
-                facts["safe"] = data.get("safe")
-                facts["not_safe"] = tuple(data.get("not_safe") or ())
-                facts["error"] = data.get("error")
-                facts["error_detail"] = data.get("error_detail")
             changed = True
         elif kind == "points":
-            facts["points"] = shown.points + len(data.get("points") or [])
             changed = soft = True
         elif kind == "layout":
             layout = {
                 "columns": list(data.get("columns") or []),
                 "plots": list(data.get("plots") or []),
             }
-            facts["layout"] = copy.deepcopy(
-                layout
-            )  # the view and the listener each own theirs
             changed = True
         elif kind == "progress":
-            facts["done"], facts["total"] = data.get("done"), data.get("total")
             go.rate.add(self._clock(), data.get("done"), data.get("total"))
             facts["remaining"] = go.rate.remaining()
             changed = soft = True
@@ -1600,8 +1467,6 @@ class RunControl:
                 log.update(key=data["key"], args=dict(data.get("args") or {}))
         if facts:  # unless the ending was claimed meanwhile: it carries the result
             self._annotate(go, {"ended": False}, **facts)
-        if not ended:
-            self._quietly(self._note_folder, go)
         if points is not None and self._on_points is not None:
             self._guarded("on_points", self._on_points, event.run, points)
         if layout is not None and self._on_layout is not None:
@@ -1634,14 +1499,6 @@ class RunControl:
                 )
             )
         return tuple(rows)
-
-    def _note_folder(self, go: _Go) -> None:
-        runner = go.runner
-        if runner is None or self._facts(go).folder is not None:
-            return
-        found = runner.run_folder()
-        if found is not None:
-            self._annotate(go, {"folder": None}, folder=found)
 
     def _core_log(self, go: _Go, text: str) -> None:
         """One warning line of the core into the run's log; held back until the run exists
@@ -1741,8 +1598,8 @@ class RunControl:
                 channels.append(item.channel)
         return found
 
-    def _endings_of(self, role, channel: str) -> tuple[str, ...]:
-        """The endings the driver bound to `channel` declares for the role's kind."""
+    def _at_ends_of(self, role, channel: str) -> tuple[str, ...]:
+        """The at_end values the driver bound to `channel` declares for the role's kind."""
         view = self._live.view()
         instrument = channel.partition(":")[0]
         try:
@@ -1757,7 +1614,7 @@ class RunControl:
         """The live bench's role names to lend: those the request's picks use (a list role's
         channels are "role[i]"), or every one the bench has for the experiment's roles.
         A list role's names come in PICK order: the run numbers its bindings in that order
-        (`check_roles`) and `LiveBench.lend` maps `role[i]` to the i-th name it is given."""
+        (`check_roles`) and `Loans.lend` maps `role[i]` to the i-th name it is given."""
         view = self._live.view()
         seen = list(view.roles) if view is not None else []
         names: list[str] = []
@@ -1785,19 +1642,16 @@ class RunControl:
         return names
 
     def _find(self, ref: str):
-        """`(plugin, entry)` of an experiment reference, or None."""
-        for plugin in plugins.find(self._folders):
-            if plugin.problem is not None:
-                continue
-            for entry in plugin.entries:
-                if entry.kind == "experiment" and f"{plugin.name}:{entry.ref}" == ref:
-                    return plugin, entry
-        return None
+        return plugins.find_experiment(self._folders, ref)
 
     def _check(self, request: Request, running: str | None):
         found = self._find(request.experiment)
         if found is None:
-            return {}, {}, (Blocker("unknown-experiment", (request.experiment,)),)
+            return (
+                {},
+                {},
+                (Problem("unknown-experiment", {"experiment": request.experiment}),),
+            )
         plugin, entry = found
         converted, problems = experiments.check_parameters(entry, request.values)
         if request.roles is not None:
@@ -1805,11 +1659,12 @@ class RunControl:
                 entry.spec.roles,
                 self._offered_channels(),
                 request.roles,
-                endings=self._endings_of,
+                at_ends=self._at_ends_of,
             )
             for item in found:
                 problems.setdefault(
-                    item["field"] or "roles", ("bad-pick", (item["message"],))
+                    item["field"] or "roles",
+                    Problem(item["code"], dict(item["facts"])),
                 )
         blockers = experiments.blockers(
             entry,
@@ -1826,21 +1681,21 @@ class RunControl:
                 for b in blockers
                 if not (
                     b.code in ("list-too-short", "list-too-long")
-                    and b.detail[0] in request.roles
+                    and b.facts["role"] in request.roles
                 )
             )
         if running is None and any(b.code == "run-active" for b in blockers):
             # a loan this control did not make: no ending of ours will follow, so it is
             # never "a run going" (a caller told that waits for an ending that never comes)
             kept = [b for b in blockers if b.code not in ("run-active", "bench-busy")]
-            kept.append(Blocker("bench-busy"))
+            kept.append(Problem("bench-busy"))
             blockers = tuple(
                 sorted(kept, key=lambda item: experiments._ORDER.index(item.code))
             )
         return converted, problems, blockers
 
 
-def _sentence(blockers: Iterable[Blocker], problems: Mapping[str, tuple]) -> str:
+def _sentence(blockers: Iterable[Problem], problems: Mapping[str, Problem]) -> str:
     found = [item.code for item in blockers]
-    found += [f"{name}: {problem[0]}" for name, problem in problems.items()]
+    found += [f"{name}: {problem.code}" for name, problem in problems.items()]
     return "The run cannot start: " + "; ".join(found) + "."

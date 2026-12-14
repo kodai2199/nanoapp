@@ -94,7 +94,6 @@ ColumnLayout {
     }
     FileDialog {
         id: dialog
-        objectName: "fileDialog"
         title: qsTr("Choose a file")
         fileMode: FileDialog.OpenFile
         nameFilters: root.suffixes.length > 0 ? [ExperimentWords.fileFilter(root.suffixes)] : []

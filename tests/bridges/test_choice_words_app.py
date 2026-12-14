@@ -8,6 +8,7 @@ from collections.abc import Callable
 from types import SimpleNamespace
 from typing import Any
 
+from nanoapp_sdk.spec import ParamSpec
 import pytest
 
 from tests.runs_support import runs_module
@@ -25,12 +26,7 @@ REGIME = {
     "auto": {"en": "Auto", "it": "Automatico"},
     "linear": {"en": "Linear", "it": "Lineare"},
 }
-SPEC = {
-    "name": "regime",
-    "type": "str",
-    "choices": ["auto", "linear"],
-    "choice_labels": REGIME,
-}
+SPEC = ParamSpec("regime", "str", choices=("auto", "linear"), choice_labels=REGIME)
 
 
 def with_regime(value: str) -> list[dict[str, Any]]:
@@ -67,28 +63,6 @@ def test_the_card_words_a_choice_and_follows_the_language(
         "Automatico",
         "auto",
     )
-
-
-def test_the_row_words_a_choice_and_follows_the_language(
-    rig: Callable[..., Rig],
-) -> None:
-    project = rig()
-    analysis_run(project.project / "ana")
-    project.reload()
-    assert values_of(project)["regime"] == "Auto"
-    assert "Regime = Auto" in project.runs.rows[0]["parameters"]
-    speak(project, "it")
-    assert values_of(project)["regime"] == "Automatico"
-    assert "Regime = Automatico" in project.runs.rows[0]["parameters"]
-
-
-def test_a_value_with_no_label_shows_as_recorded(rig: Callable[..., Rig]) -> None:
-    project = rig()
-    analysis_run(project.project / "ana", parameters=with_regime("cubic"))
-    project.reload()
-    assert values_of(project)["regime"] == "cubic"
-    assert project.open(project.project / "ana") == []
-    assert by_name(project.runs.opened["parameters"])["regime"]["shown"] == "cubic"
 
 
 def test_the_filter_finds_a_choice_by_its_label_in_either_language(

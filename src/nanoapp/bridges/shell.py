@@ -2,17 +2,19 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
-from dataclasses import replace
 from pathlib import Path
 
-from nanoapp_core.datafolder import LANDINGS, THEMES, SettingsDamaged, User
-from nanoapp_core.settings import FONTS
+from nanoapp_core.datafolder import User
+from nanoapp_core.settings import FONTS, LANDINGS, THEMES
 from PySide6.QtCore import Property, QObject, Signal
 
 from nanoapp import __version__, fonts
 from nanoapp.bridges.base import Bridge, action, refuse
 from nanoapp.bridges.context import AppContext
+
+log = logging.getLogger("nanoapp.app")
 
 DEFAULT_SIZE = (1120, 720)
 MIN_SIZE, MAX_SIZE = 200, 20000
@@ -37,6 +39,7 @@ class Shell(Bridge):
     fontChanged = Signal()
     fontFamilyChanged = Signal()
     dataFolderChanged = Signal()
+    settingsProblemChanged = Signal()  # a user's damaged settings file was set aside
     userChosen = Signal(str)
 
     def __init__(self, context: AppContext, parent: QObject | None = None) -> None:
@@ -63,24 +66,12 @@ class Shell(Bridge):
         """The chosen user as last read, or None."""
         return self._user
 
-    def update_settings(self, **changes: object) -> None:
-        """Save the chosen user's settings with ``changes``.
-
-        OSError when it cannot be written; SettingsDamaged, with the file untouched, when it
-        exists but cannot be read. Does nothing when there is no user.
-        """
-        if self._user is None:
-            return
-        settings = replace(self._user.settings, **changes)
-        before = self._get_last_project()
-        landing = self._get_landing()
-        if "last_project" in changes:
-            self.previous_project = before
-        self._user = self._context.data_folder.save_settings(self._user, settings)
-        if self._get_last_project() != before:
-            self.lastProjectChanged.emit()
-        if self._get_landing() != landing:
-            self.landingChanged.emit()
+    def _remember(self, name: str, value: object) -> None:
+        """Keep an app setting; a failure is logged, never raised (the session goes on)."""
+        try:
+            self._context.write_setting("app", name, value)
+        except OSError as error:
+            log.warning("Setting %s not saved: %s", name, error)
 
     def adopt_user(self, user: User, renamed: tuple[str, str] | None = None) -> None:
         """Take ``user`` as the chosen user's settings, saved by another bridge (nothing is written).
@@ -196,9 +187,6 @@ class Shell(Bridge):
         """The guide's file when one ships, else ``""``."""
         return str(GUIDE_FILE) if GUIDE_FILE.is_file() else ""
 
-    def _get_data_folder(self) -> str:
-        return str(self._context.data_folder.path)
-
     user = Property(str, _get_user, notify=userChanged)
     userName = Property(str, _get_user_name, notify=userNameChanged)
     project = Property(str, _get_project, notify=projectChanged)
@@ -210,11 +198,10 @@ class Shell(Bridge):
     fontFamily = Property(str, _get_font_family, notify=fontFamilyChanged)
     windowWidth = Property(int, _get_width, notify=windowSizeChanged)
     windowHeight = Property(int, _get_height, notify=windowSizeChanged)
-    dataFolder = Property(str, _get_data_folder, notify=dataFolderChanged)
     guideFile = Property(str, lambda self: self._get_guide_file(), constant=True)
     version = Property(str, lambda self: __version__, constant=True)
     settingsProblem = Property(
-        str, lambda self: self._context.settings_problem, constant=True
+        str, lambda self: self._context.settings_problem, notify=settingsProblemChanged
     )
 
     def _set_project(self, project: str) -> None:
@@ -265,10 +252,9 @@ class Shell(Bridge):
         try:
             user = data_folder.use(data_folder.user(folder))
         except LookupError:
-            refuse("not-found", folder)
-        if remember and self._context.settings.last_user != folder:
-            self._context.settings.last_user = folder
-            self._context.save()
+            refuse("not-found", what="folder", name=folder)
+        if remember:
+            self._remember("last_user", folder)
         self._user = user
         self._set_project("")
         self._set_scheme(user.settings.theme)
@@ -298,17 +284,15 @@ class Shell(Bridge):
         """Work in ``path``, one of the user's projects; remembered in the settings."""
         user = self._user
         if user is None or path not in self._context.data_folder.projects(user):
-            refuse("not-found", path)
+            refuse("not-found", what="folder", name=path)
         if (
             path != self._project
             and self._project
             and self.gated(lambda: self.chooseProject(path))
         ):
             return True
-        try:
-            self.update_settings(last_project=path)
-        except SettingsDamaged as error:  # the project still holds for the session
-            self.refused.emit("chooseProject", "damaged-user-settings", str(error.path))
+        self.previous_project = self._get_last_project()
+        self._context.write_setting("user", "last_project", path)
         self._set_project(path)
         return True
 
@@ -316,7 +300,7 @@ class Shell(Bridge):
     def setSection(self, name: str) -> bool:
         """Show ``"overview"``, ``"bench"``, ``"experiments"`` or ``"runs"`` of the open project; the live bench is untouched."""
         if name not in SECTIONS:
-            refuse("invalid", name)
+            refuse("invalid-value", value=name)
         if self._project and self._user is not None:
             self._left[self._user.folder.name] = name
         if name != self._section:
@@ -328,11 +312,8 @@ class Shell(Bridge):
     def setLanding(self, value: str) -> bool:
         """Open projects on ``value``, one of `LANDINGS`; kept in the user's settings."""
         if value not in LANDINGS:
-            refuse("invalid", value)
-        try:
-            self.update_settings(landing=value)
-        except SettingsDamaged as error:
-            self.refused.emit("setLanding", "damaged-user-settings", str(error.path))
+            refuse("invalid-value", value=value)
+        self._context.write_setting("user", "landing", value)
         return self._user is not None
 
     @action("leaveProject")
@@ -346,11 +327,8 @@ class Shell(Bridge):
     def setScheme(self, value: str) -> bool:
         """Use ``"system"``, ``"light"`` or ``"dark"``; kept in the settings when there is a user."""
         if value not in THEMES:
-            refuse("invalid", value)
-        try:
-            self.update_settings(theme=value)
-        except SettingsDamaged as error:  # the scheme still holds for the session
-            self.refused.emit("setScheme", "damaged-user-settings", str(error.path))
+            refuse("invalid-value", value=value)
+        self._context.write_setting("user", "theme", value)
         if self._user is None:
             self._session_scheme = value
         self._set_scheme(value)
@@ -360,10 +338,9 @@ class Shell(Bridge):
     def setFont(self, value: str) -> bool:
         """Use ``"inter"`` or ``"system"`` as the typeface; saved in the app settings."""
         if value not in FONTS:
-            refuse("invalid", value)
+            refuse("invalid-value", value=value)
         if value != self._context.settings.font:
-            self._context.settings.font = value
-            self._context.save()
+            self._context.write_setting("app", "font", value)
             self.fontChanged.emit()
         family = self._family_of(value)
         if family != self._font_family:
@@ -398,10 +375,10 @@ class Shell(Bridge):
         from nanoapp.bridges import settings
 
         if not self._get_guide_file():
-            refuse("not-found", str(GUIDE_FILE))
+            refuse("not-found", what="folder", name=str(GUIDE_FILE))
         target = self._guide_page(page)
         if not settings.open_folder(target):
-            refuse("os-error", str(target))
+            refuse("cannot-open", path=str(target))
 
     @action("saveWindowSize", int, int)
     def saveWindowSize(self, width: int, height: int) -> None:
@@ -410,6 +387,5 @@ class Shell(Bridge):
             return
         if self._context.settings.window == (width, height):
             return
-        self._context.settings.window = (width, height)
-        self._context.save()
+        self._remember("window", (width, height))
         self.windowSizeChanged.emit()

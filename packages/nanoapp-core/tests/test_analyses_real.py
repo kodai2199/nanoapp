@@ -3,8 +3,6 @@ source meter. Real worker processes in environments of their own, as the other r
 tests: one xdist worker, and a stack dump if one hangs."""
 
 import faulthandler
-import importlib.util
-from pathlib import Path
 
 import pytest
 
@@ -13,14 +11,10 @@ from nanoapp_core.record import Inputs, read_record
 from nanoapp_core.runner import Runner, SaveTo, RunSettings
 from nanoapp_core.runstate import RunState
 
+from core_support.analyses import REAL_PLUGINS as REAL
+
 pytestmark = pytest.mark.xdist_group("real-plugins")
 
-_spec = importlib.util.spec_from_file_location(
-    "analyses_support_real", Path(__file__).with_name("analyses_support.py")
-)
-support = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(support)
-REAL = support.REAL_PLUGINS
 SWEEP = "transfer-curve:transfer_curve:transfer_curve"
 THRESHOLD = "fet-analyses:fet_analyses:threshold_voltage"
 VTH = 2.5  # V, the simulated transistor's threshold on a rising gate sweep (FetModel)

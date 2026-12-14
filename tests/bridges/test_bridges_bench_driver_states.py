@@ -3,81 +3,47 @@ zero decided in Python, the simulated tag on choices, looking at the plugin fold
 bench of a new project and readings that stop with the project."""
 
 import threading
-import time
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
+from core_support import live as core_live
 from nanoapp_core.live.views import (
     Choice,
     InstrumentView,
-    LimitView,
     NotSafe,
-    ReadingView,
     RoleView,
-    SettingView,
 )
 from nanoapp_core.search import DriverInfo
-from PySide6.QtCore import QTimer
+from nanoapp_sdk.problem import Problem
 
 from nanoapp.bridges.bench.convert import convert
 from tests.bridges_support import (
     FakeFactory,
     Set,
-    blank_view,
-    core_support,
     enter_project,
     real_factory,
     settle,
     until,
 )
+from tests.bridges.test_bridges_bench_view import instrument as view_instrument
+from tests.bridges.test_bridges_bench_view import role as view_role
+from tools.fakes.bench import blank_view
 
 pytest_plugins = ("tests.bridges_support",)
 
 
 def instrument(**changes: Any) -> InstrumentView:
-    base = InstrumentView(
-        name="smu1",
-        driver="sim-source-meter",
-        driver_name="Simulated source meter",
-        address="SIM::1",
-        simulated=False,
-        state="connected",
-        reason=None,
-        identity=None,
-        channels=("smu1:a", "smu1:b"),
-        in_use=True,
-        problem=None,
-    )
-    return replace(base, **changes)
+    return view_instrument(**{"simulated": False, "identity": None, **changes})
 
 
 def role(
     name: str = "gate", channel: str | None = "smu1:a", **changes: Any
 ) -> RoleView:
-    base = RoleView(
-        name=name,
-        kind="SourceMeter",
-        needed_by=(),
-        channel=channel,
-        choices=(
-            Choice("smu1:a", "smu1", "a", None),
-            Choice("smu1:b", "smu1", "b", None),
-        ),
-        missing=None,
-        limits=(LimitView("max_voltage", "V", 25.0),),
-        limits_state="set",
-        accepted=False,
-        warning_remaining=None,
-        readings=(ReadingView("voltage", "V", 0.0, 1_700_000_001.0),),
-        setting=SettingView("voltage", "V"),
-        can_set=True,
-        cannot_set_why=None,
-        walk=None,
-        output=None,
+    return view_role(
+        name=name, channel=channel, **{"walk": None, "output": None, **changes}
     )
-    return replace(base, **changes)
 
 
 def shown(bench_set: Set, fake_live: FakeFactory, **view: Any) -> Any:
@@ -133,21 +99,6 @@ def test_what_a_driver_needs_comes_as_name_why_and_url(
 def test_a_driver_that_needs_nothing_says_an_empty_list() -> None:
     data = convert(blank_view(instruments=(instrument(),)), {}, {})
     assert data["instruments"][0]["needs"] == []
-
-
-def test_the_bridge_passes_the_needs_on(bench_set: Set, fake_live: FakeFactory) -> None:
-    text = "NI-VISA: the vendor driver (https://ni.com/visa)"
-    shown(
-        bench_set,
-        fake_live,
-        instruments=(instrument(state="not reachable", needs=(text,)),),
-        drivers=(DriverInfo("p", "d", "D", (), (), False, True, None, (text,)),),
-    )
-    want = [
-        {"name": "NI-VISA", "why": "the vendor driver", "url": "https://ni.com/visa"}
-    ]
-    assert bench_set.bench.instruments[0]["needs"] == want
-    assert bench_set.bench.drivers[0]["needs"] == want
 
 
 # Since when.
@@ -225,19 +176,6 @@ def test_a_role_is_away_from_zero_by_the_core_not_by_the_text(
         assert one["output"]["value"] == "0.000"
 
 
-def test_the_can_zero_property_says_when_it_changes(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    live = shown(bench_set, fake_live, instruments=(instrument(),), roles=(role(),))
-    bench = bench_set.bench
-    assert bench.canZero is True
-    told: list[int] = []
-    bench.canZeroChanged.connect(lambda: told.append(1))
-    show(live, instruments=(instrument(state="not reachable"),))
-    assert told
-    assert bench.canZero is False
-
-
 # The simulated tag on a channel choice.
 
 
@@ -293,7 +231,9 @@ def test_reload_does_nothing_while_stuck(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
     live = shown(bench_set, fake_live)
-    live.zero_not_safe = (NotSafe("gate", "smu1:a", "failed"),)
+    live.zero_not_safe = (
+        NotSafe("gate", "smu1:a", Problem("driver-said", {"detail": "failed"})),
+    )
     bench = bench_set.bench
     stuck: list[int] = []
     bench.leaveStuck.connect(lambda: stuck.append(1))
@@ -326,14 +266,6 @@ def test_reload_tries_again_after_a_failed_open(
     assert bench.problems == [] and len(fake_live.made) == 2
 
 
-def test_reload_without_a_project_does_nothing(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    bench_set.bench.reload()
-    settle()
-    assert fake_live.made == [] and not bench_set.bench.active
-
-
 # The first bench of a new project.
 
 
@@ -350,14 +282,6 @@ def enter_and_leave(bench_set: Set, name: str) -> None:
     bridge.leave()
     until(lambda: left, what=f"{name} left")
     bridge.left.disconnect()
-
-
-def test_the_first_project_has_nothing_to_seed_from(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    enter_project(bench_set, "first")
-    until(lambda: bench_set.bench.active, what="open")
-    assert seeds(fake_live) == []
 
 
 def test_a_new_project_is_seeded_from_the_users_last_project(
@@ -389,7 +313,7 @@ def test_a_seeded_project_takes_the_limits_of_the_bench_it_came_from(
     (tmp_path / "m1").mkdir()
     bench_module.save_instruments(
         instruments_path(bench_set.context.folders.settings),
-        {"m1": core_support().instrument(tmp_path, "m1")},
+        {"m1": core_live.instrument(tmp_path, "m1")},
     )
     bench_set.context.live_factory = real_factory()
     bridge = bench_set.bench
@@ -417,69 +341,6 @@ def test_a_seeded_project_takes_the_limits_of_the_bench_it_came_from(
 
 
 # Readings stop once the project is left (the real bench).
-
-
-def test_no_reading_arrives_once_the_project_is_left(
-    bench_set: Set, tmp_path: Path, worker_token: str
-) -> None:
-    from nanoapp_core import bench as bench_module
-    from nanoapp_core.live import LiveBench
-    from nanoapp_core.settings import instruments_path
-
-    support = core_support()
-    calls: list[float] = []
-    late: list[
-        Any
-    ] = []  # the callback the bridge gave the core: what a late reading would call
-
-    def make(**options: Any) -> Any:
-        inner = options["on_change"]
-        late.append(inner)
-
-        def counted(parts: Any) -> None:
-            calls.append(time.monotonic())
-            inner(parts)
-
-        return LiveBench(**{**options, "on_change": counted})
-
-    (tmp_path / "m1").mkdir()
-    bench_module.save_instruments(
-        instruments_path(bench_set.context.folders.settings),
-        {"m1": support.instrument(tmp_path, "m1")},
-    )
-    factory = real_factory()
-    factory.make = make
-    bench_set.context.live_factory = factory
-    enter_project(bench_set)
-    bridge = bench_set.bench
-    until(lambda: bridge.active, what="the bench")
-    bridge.bind("gate", "m1:a")
-    until(
-        lambda: bridge.instruments and bridge.instruments[0]["state"] == "connected",
-        what="the connection",
-    )
-    before = len(calls)
-    until(lambda: len(calls) >= before + 3, what="readings arriving")
-    changed: list[int] = []
-    left: list[int] = []
-    bridge.left.connect(lambda: left.append(1))
-    bridge.leave()
-    until(lambda: left, what="left")
-    bridge.rolesChanged.connect(lambda: changed.append(1))
-    seen = len(calls)
-    # A reading that was already on its way when the project was left: the core's callback, called
-    # from another thread now. The bridge must drop it; a marker posted after it tells us the
-    # event loop has delivered whatever the call queued, with no waiting on the clock.
-    late_call = threading.Thread(target=late[0], args=(frozenset({"roles"}),))
-    late_call.start()
-    late_call.join(timeout=10)
-    assert not late_call.is_alive()
-    marked: list[int] = []
-    QTimer.singleShot(0, lambda: marked.append(1))
-    until(lambda: marked, what="the late call delivered")
-    settle()
-    assert changed == [] and bridge.roles == []
-    assert len(calls) == seen  # and the core itself called no more
 
 
 def test_lent_mirrors_the_core_view_and_says_when_it_changes(

@@ -44,7 +44,7 @@ FocusScope {
     readonly property alias exportListButton: toolbar.exportButton
     readonly property alias compareButton: toolbar.compareButton
     readonly property alias mainButton: toolbar.mainButton
-    readonly property Item columns: runsTable.columns.heads
+    readonly property Item columns: runsTable.columns
     readonly property alias tablePage: runsTable
     readonly property alias loadingLine: loadingLine
     readonly property alias noRunsState: noRunsState
@@ -199,9 +199,9 @@ FocusScope {
     // The experiment of a run is gone: the page that would show the refusal is not there.
     Connections {
         target: Run
-        function onRefused(action, code, detail) {
+        function onRefusedProblem(action, problem) {
             if (action === "useParameters") {
-                root.message = RunWords.refusal(action, code, detail)
+                root.message = Messages.refusal(action, problem)
                 root.messageIsDone = false
             }
         }
@@ -210,12 +210,12 @@ FocusScope {
         target: Runs
         function onRowsChanged() { root.reselect() }
         function onFilterChanged() { if (toolbar.find.text !== Runs.filter) toolbar.find.text = Runs.filter }
-        function onRefused(action, code, detail) {
+        function onRefusedProblem(action, problem) {
             root.pendingExport = ""
             // the sheets of a change say their refusals themselves
             if ((action === "edit" && dialogs.editSheet.opened) || (action === "move" && dialogs.moveSheet.opened))
                 return
-            root.message = RunWords.refusal(action, code, detail)
+            root.message = Messages.refusal(action, problem)
             root.messageIsDone = false
         }
         function onDone(action, detail) {

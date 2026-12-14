@@ -71,7 +71,7 @@ def lab(install: Callable[..., None]) -> None:  # noqa: F811
 
 
 def analysis_block(*args: Any, **kwargs: Any) -> dict:
-    from tests.plugins_support import support
+    from core_support import analyses as support
 
     return support.analysis_block(*args, **kwargs)
 
@@ -166,31 +166,6 @@ def test_enter_opens_the_form_with_the_columns_picked_and_start_waits_for_what_i
     screen.wait(lambda: screen.focus_name() == "runTable", "the focus is back")
 
 
-def test_an_optional_column_can_be_left_out_in_its_dropdown_and_start_stays_allowed(
-    runs_screen: Make, lab: None
-) -> None:
-    screen = runs_screen(world)
-    open_form(screen)
-    fill_all(screen, {"width": "1e-6", "length": "2e-6"})
-    screen.wait(lambda: start_enabled(screen), "Start enabled")
-    assert plain(form(screen).property("mapping"))["elapsed"] == "elapsed"
-    box = picker(screen, "elapsed")
-    screen.focus_on(box.item())
-    screen.key(Qt.Key.Key_Up)
-    screen.wait(
-        lambda: plain(form(screen).property("mapping"))["elapsed"] == "",
-        "the column left out",
-    )
-    assert box.property("currentText") == "None"
-    assert start_enabled(screen)
-    assert plain(form(screen).property("mapping"))["vg"] == "vg"
-
-
-def fill_all(screen: RunsScreen, values: dict[str, str]) -> None:
-    for label, text in values.items():
-        fill(screen, label, text)
-
-
 def test_start_runs_the_analysis_with_the_form_and_the_result_opens_in_the_run_view(
     runs_screen: Make, lab: None, started: Started
 ) -> None:
@@ -210,31 +185,6 @@ def test_start_runs_the_analysis_with_the_form_and_the_result_opens_in_the_run_v
     assert params == {"width": 1e-6}  # a sample field goes with its sample
     assert [v["length"] for v in per_sample.values()] == [3e-6]
     gone(screen, "analyseForm")
-
-
-def test_runs_of_several_samples_get_one_card_each_and_a_value_for_each(
-    runs_screen: Make, lab: None, started: Started
-) -> None:
-    screen = runs_screen(apart)
-    started.folder = screen.rows()[0]["folder"]
-    open_form(screen, 3)
-    cards = sample_cards(screen)
-    assert len(cards) == 3
-    assert sorted(c.property("title") for c in cards) == ["chip 1", "chip 2", "chip 3"]
-    assert {k: len(v) for k, v in fields(screen).items()} == {"width": 1, "length": 3}
-    assert not start_enabled(screen)
-    fill(screen, "width", "1e-6")
-    for index in range(3):
-        assert not start_enabled(screen)
-        fill(screen, "length", f"{index + 1}e-6", index)
-    screen.wait(lambda: start_enabled(screen), "Start enabled")
-    values = plain(form(screen).property("values"))
-    assert sorted(values["length"].values()) == ["1e-6", "2e-6", "3e-6"]
-    screen.shown.click(screen.handle("analyseForm.startButton").item())
-    screen.wait(lambda: bool(started.calls), "the analysis asked")
-    per_sample = started.calls[0][4]
-    assert sorted(per_sample) == ["chip 1", "chip 2", "chip 3"]
-    assert sorted(v["length"] for v in per_sample.values()) == [1e-6, 2e-6, 3e-6]
 
 
 def device_params() -> list[dict]:

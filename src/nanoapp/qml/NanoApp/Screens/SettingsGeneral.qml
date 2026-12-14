@@ -156,7 +156,7 @@ ColumnLayout {
             objectName: "queueNotificationsSwitch"
             label: qsTr("Tell me when the queue holds or ends")
             checked: Settings.queueNotifications
-            onToggled: Settings.setQueueNotifications(checked)
+            onToggled: Settings.set("app", "queue_notifications", checked) // lint-ok: a setting name, not shown
         }
     }
 }

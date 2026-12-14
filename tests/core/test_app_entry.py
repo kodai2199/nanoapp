@@ -3,7 +3,6 @@
 import os
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 
 import pytest
@@ -35,11 +34,6 @@ def test_importing_the_app_creates_no_application() -> None:
     assert done.returncode == 0, done.stderr
 
 
-def test_the_script_entry_names_the_app_main() -> None:
-    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    assert project["project"]["scripts"]["nanoapp"] == "nanoapp.app:main"
-
-
 def test_check_loads_the_window_and_returns() -> None:
     done = run("-m", "nanoapp", "--check", env=OFFSCREEN)
     assert done.returncode == 0, done.stderr
@@ -61,31 +55,24 @@ def test_check_fails_and_names_the_qml_error(tmp_path: Path) -> None:
     assert "nonexistentProperty" in done.stderr
 
 
-def test_linux_pickers_go_through_the_desktop_portal() -> None:
-    from nanoapp.app import _system_dialogs
-
-    env: dict[str, str] = {}
-    _system_dialogs(env, "linux")
-    assert env == {"QT_QPA_PLATFORMTHEME": "xdgdesktopportal"}
-
-
 @pytest.mark.parametrize(
-    ("env", "platform"),
+    ("env", "platform", "want"),
     [
-        ({"QT_QPA_PLATFORMTHEME": "gtk3"}, "linux"),  # chosen by the user: kept
-        ({"QT_QPA_PLATFORM": "offscreen"}, "linux"),  # tests
-        ({}, "win32"),  # native pickers already
-        ({}, "darwin"),
+        ({}, "linux", {"QT_QPA_PLATFORMTHEME": "xdgdesktopportal"}),
+        ({"QT_QPA_PLATFORMTHEME": "gtk3"}, "linux", None),  # chosen by the user: kept
+        ({"QT_QPA_PLATFORM": "offscreen"}, "linux", None),  # tests
+        ({}, "win32", None),  # native pickers already
+        ({}, "darwin", None),
     ],
 )
-def test_a_chosen_theme_other_systems_and_tests_are_left_alone(
-    env: dict[str, str], platform: str
+def test_linux_pickers_go_through_the_desktop_portal_and_nothing_else_changes(
+    env: dict[str, str], platform: str, want: dict[str, str] | None
 ) -> None:
     from nanoapp.app import _system_dialogs
 
     before = dict(env)
     _system_dialogs(env, platform)
-    assert env == before
+    assert env == (want or before)
 
 
 # The real app, started as `nanoapp` is, says when its signal handlers are in; the test then

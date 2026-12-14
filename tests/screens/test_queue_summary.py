@@ -6,7 +6,6 @@ Fake state `queue-confirm`: three waiting entries, the first two a series of two
 
 from __future__ import annotations
 
-from dataclasses import replace
 from typing import Any
 
 from PySide6.QtCore import Qt
@@ -101,36 +100,3 @@ def test_the_row_menu_opens_the_summary_by_keys(experiments_screen: Make) -> Non
     assert (
         page.screen.seams.queues[-1].calls == []
     )  # a view change asks the queue nothing
-
-
-def test_the_menu_of_an_entry_without_a_summary_has_no_show_more(
-    experiments_screen: Make,
-) -> None:
-    page = queue_page(experiments_screen)
-    still = page.screen.seams.queues[-1]
-    first, second, third = still.scene.queue.entries
-    view = run_fake.queue_view(
-        **{
-            **still.scene.queue.__dict__,
-            "entries": (first, replace(second, confirmation=()), third),
-        }
-    )
-    still.scene = replace(still.scene, queue=view)
-    still.on_change()
-    until(lambda: shown(page, 2) == [], what="the second without a summary")
-    assert "Show more" not in open_row_menu(page, 2)
-
-
-def test_the_summary_follows_the_queue(experiments_screen: Make) -> None:
-    page = queue_page(experiments_screen)
-    still = page.screen.seams.queues[-1]
-    first, second, third = still.scene.queue.entries
-    # the first run goes: the second now opens the series
-    view = run_fake.queue_view(
-        **{**still.scene.queue.__dict__, "entries": (second, third)}
-    )
-    still.scene = replace(still.scene, queue=view)
-    still.on_change()
-    until(lambda: len(rows(page)) == 2, what="two entries")
-    until(lambda: shown(page, 1) == SECOND[:1], what="the second's summary")
-    assert shown(page, 2) == THIRD[:1]

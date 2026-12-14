@@ -65,7 +65,6 @@ ColumnLayout {
             readonly property alias readingLabel: reading
             readonly property alias readingTip: readingTip
             readonly property alias zeroKept: zeroKept
-            readonly property Item fitLabels: fits
             required property var modelData
             required property int index
             readonly property string value: root.instrument.name + ":" + modelData.name
@@ -196,7 +195,7 @@ ColumnLayout {
                     AppButton {
                         id: zeroKept
 
-                        visible: !!line.kept && !line.bound.keepOnly // a kind that only holds has no way back to zero
+                        visible: !!line.kept && !line.bound.keepOnly // a kind that only keeps has no way back to zero
                         text: qsTr("Zero")
                         small: true
                         enabled: !root.locked && !Bench.zeroing

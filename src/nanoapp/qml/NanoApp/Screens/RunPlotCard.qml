@@ -125,7 +125,6 @@ AppCard {
     // chooser and switch on one row (the spacer between them takes a gap too); the switch goes under the chooser when the two do not fit
     GridLayout {
         id: header
-        objectName: "plotHeader"
         // what shares the row with the chooser: the switch, or the idle note
         readonly property real sideWidth: switches.visible ? switches.implicitWidth : idleNote.visible ? idleNote.implicitWidth : 0
         readonly property bool wrapped: chooser.visible && sideWidth > 0
@@ -345,26 +344,22 @@ AppCard {
                     spacing: Theme.space3
                     AppLabel {
                         id: factNameLabel
-                        objectName: "detailFactName"
                         width: factList.labelWidth
                         text: RunWords.factLabel(fact.modelData.code)
                         role: "muted"
                     }
-                    Text {
+                    AppLabel {
                         id: factValueLabel
-                        objectName: "detailFactValue"
                         width: fact.width - factList.labelWidth - fact.spacing
                         text: RunWords.factValue(fact.modelData.code, fact.modelData.value)
-                        wrapMode: Text.Wrap
+                        wrap: true
                         color: Theme.textSecondary
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.textDetail
-                        font.features: Theme.tabularDigits
+                        role: "detail"
                     }
                 }
             }
         }
-        Text {
+        AppLabel {
             id: detailsText
             objectName: "detailsText"
             visible: !factList.visible
@@ -372,11 +367,9 @@ AppCard {
             y: Theme.space3
             width: parent.width - Theme.space3 * 2
             text: root.details
-            wrapMode: Text.Wrap
+            wrap: true
             color: Theme.textSecondary
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.textDetail
-            font.features: Theme.tabularDigits
+            role: "detail"
         }
     }
     AppPlot {

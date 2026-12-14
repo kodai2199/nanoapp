@@ -44,7 +44,7 @@ def role_readings(screen: ExperimentsScreen) -> list[str]:
     return [str(h.property("value")) for h in found if h.exists() and h.shown()]
 
 
-def test_a_held_run_says_where_the_run_left_its_outputs_not_the_last_old_reading(
+def test_a_paused_run_says_where_the_run_left_its_outputs_not_the_last_old_reading(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "paused", bench="accepted")
@@ -55,18 +55,6 @@ def test_a_held_run_says_where_the_run_left_its_outputs_not_the_last_old_reading
         page.says("header.pausedLine") == "Paused · gate at 2.792 V, drain at 0.100 V"
     )
     assert screen.readings()[0] == "set 2.792 V · measured 1.00 nA"
-
-
-def test_the_instruments_card_follows_the_outputs_while_the_run_goes(
-    experiments_screen: Make,
-) -> None:
-    page = open_run(experiments_screen, "running", bench="accepted")
-    screen = page.screen
-    screen.show(
-        lent(driven(-9.408), driven(0.1, "drain", "smu1:b")),
-        lambda: screen.readings()[0].startswith("set -9.408 V"),
-    )
-    assert screen.readings()[1].startswith("set 0.100 V")
 
 
 def test_another_experiments_card_says_a_run_is_going_and_gives_the_same_values(

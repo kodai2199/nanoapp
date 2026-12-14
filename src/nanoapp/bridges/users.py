@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from dataclasses import replace
 from pathlib import Path
 
 from nanoapp_core.datafolder import RunStats
@@ -91,6 +90,7 @@ class Users(Bridge):
             )
         rows.sort(key=lambda row: (not row["last"], row["name"].casefold()))
         self.users = rows
+        self._shell.settingsProblemChanged.emit()  # listing may set a damaged file aside
 
     @action("create", str, result=str, nothing="")
     def create(self, name: str) -> str:
@@ -99,22 +99,18 @@ class Users(Bridge):
         if not name:
             refuse("empty-name")
         if not any(char.isalnum() for char in name):
-            refuse("invalid", name)
+            refuse("invalid-value", value=name)
         data_folder = self._context.data_folder
         there = data_folder.users()
         taken = {user.folder.name.casefold() for user in there}
         taken |= {user.settings.name.casefold() for user in there}
         if name.casefold() in taken:
-            refuse("exists", name)
+            refuse("exists", name=name)
         # A folder made and left without a settings if the write fails is a valid user (M3):
         # a folder without a settings is one with the folder's name, and it can be trashed.
-        language = self._context.settings.language or "en"
+        language = self._context.settings.last_language
         try:
-            user = data_folder.create_user(name)
-            if language != "en":
-                data_folder.save_settings(
-                    user, replace(user.settings, language=language)
-                )
+            user = data_folder.create_user(name, language)
         finally:
             self.refresh()
         return user.folder.name
@@ -125,12 +121,12 @@ class Users(Bridge):
         try:
             user = self._context.data_folder.user(folder)
         except LookupError:
-            refuse("not-found", folder)
+            refuse("not-found", what="folder", name=folder)
         shown = show_folder(user.folder, self._context.data_folder.path)
         if shown is None:
-            refuse("not-found", folder)
+            refuse("not-found", what="folder", name=folder)
         if not shown:
-            refuse("os-error", str(user.folder))
+            refuse("cannot-open", path=str(user.folder))
         return True
 
     @action("runCount", str, result=int, nothing=0)
@@ -140,7 +136,7 @@ class Users(Bridge):
         try:
             user = data_folder.user(folder)
         except LookupError:
-            refuse("not-found", folder)
+            refuse("not-found", what="folder", name=folder)
         return data_folder.stats(user.folder).count
 
     @action("remove", str, int, result=bool, nothing=False)
@@ -150,21 +146,20 @@ class Users(Bridge):
         try:
             user = data_folder.user(folder)
         except LookupError:
-            refuse("not-found", folder)
+            refuse("not-found", what="folder", name=folder)
         present = data_folder.stats(user.folder).count
         if present != expectedRuns:
-            refuse("count-changed", str(present))
+            refuse("count-changed", count=present)
         if self._shell.user == folder and self._shell.gated(
             lambda: self.remove(folder, expectedRuns)
         ):
             return True  # the open bench closes first
         moved, why = trash.move_to_trash(user.folder)
         if not moved:
-            refuse("no-trash", why)
+            refuse("no-trash", reason=why)
         if self._shell.user == folder:
             self._shell.leaveUser()
         if self._context.settings.last_user == folder:
-            self._context.settings.last_user = None
-            self._context.save()
+            self._context.write_setting("app", "last_user", None)
         self.refresh()
         return True

@@ -106,8 +106,8 @@ ancora in corso un’altra operazione: in quel caso basta aspettare che l’indi
     | "Quella cartella non contiene un plugin di NanoApp: il suo pyproject.toml non ha la tabella [tool.nanoapp]." | La cartella non contiene un plugin. |
     | "Non si riesce a leggere il manifesto del plugin: %1" | Un errore nel `pyproject.toml`, di cui segue il motivo. |
     | "Quel plugin è già nell’elenco." | Il plugin è stato aggiunto due volte. |
-    | "Git non è installato. Installarlo (la pagina Diagnostica spiega come), poi riprovare." | Git non è installato. |
-    | "uv non è installato e NanoApp ne ha bisogno per preparare un plugin. La pagina Diagnostica spiega come installarlo." | uv non è installato. |
+    | "Git non è installato. Installarlo (la pagina Stato spiega come), poi riprovare." | Git non è installato. |
+    | "uv non è installato e NanoApp ne ha bisogno per preparare un plugin. La pagina Stato spiega come installarlo." | uv non è installato. |
     | "Un plugin incluso in NanoApp non si può rimuovere. Nasconderlo." | **Rimuovi**{.ui} su un plugin incluso in NanoApp. |
 
     Gli altri messaggi sono descritti in [Un plugin non si può preparare](problems.md#not-prepared) e in

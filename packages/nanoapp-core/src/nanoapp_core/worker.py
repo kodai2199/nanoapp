@@ -7,47 +7,48 @@ import sys
 import threading
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, fields
+from dataclasses import fields
 from pathlib import Path
 
-from nanoapp_sdk.transport import protocol as _protocol
-from nanoapp_sdk.transport.protocol import CallTimeout, Channel, ChannelClosed
-from nanoapp_sdk.tooling.manifest import ManifestError, Spec, spec_from_data
+from nanoapp_sdk import wire as _protocol
+from nanoapp_sdk.errors import ParameterError
+from nanoapp_sdk.wire import (
+    CallTimeout,
+    Channel,
+    ChannelClosed,
+    Describe,
+    Hello,
+    Message,
+    Shutdown,
+)
+from nanoapp_sdk.spec import ManifestError, Spec, spec_from_data
 
-from nanoapp_core.plugins import Coded
+from nanoapp_core.errors import ProblemError
 from nanoapp_core.service import Service
+from nanoapp_sdk.problem import Problem
 
 _TAIL_LINES = 20
 _DRAIN_WAIT = 2.0  # how long the watcher lets the pipes run dry after the process ended
 _REAP_WAIT = 5.0
 
 
-class WorkerDied(Exception):
-    """The process ended; the message carries the exit code and the last stderr lines."""
+class WorkerDied(ProblemError):
+    """The process ended; the facts carry the exit code and the last stderr lines."""
 
 
-class WorkerRefused(Exception):
+class WorkerRefused(ProblemError):
     """The worker cannot be used."""
 
 
-class WorkerTimeout(Exception):
+class WorkerTimeout(ProblemError):
     """No hello, or no answer, in time."""
 
 
-def said(error: BaseException) -> str:
-    """The sentence of a worker error, as a `plugins.Coded` (a `code` and `facts` for a window to
-    word) when the error has them, else its plain text."""
-    first = error.args[0] if error.args else None
-    return first if isinstance(first, Coded) else str(error)
-
-
-@dataclass(frozen=True)
-class Hello:
-    protocol: int
-    sdk: str
-    kind: str
-    pid: int
-    entry: str
+def said(error: BaseException) -> Problem:
+    """Why a worker call failed, as a `Problem`: the worker error's own, else ``unexpected``."""
+    if isinstance(error, ProblemError):
+        return error.problem
+    return Problem("unexpected", {"type": type(error).__name__, "detail": str(error)})
 
 
 def worker_command(python: Path, entry: str) -> list[str]:
@@ -159,13 +160,7 @@ class WorkerProcess:
             if self._proc is not None:
                 raise RuntimeError(f"{self.name}: already started")
             if self._refused:
-                raise WorkerDied(
-                    Coded(
-                        f"{self.name}: not started, it was ended first",
-                        "ended-first",
-                        name=self.name,
-                    )
-                )
+                raise WorkerDied(Problem("ended-first", {"name": self.name}))
             try:
                 proc = subprocess.Popen(
                     self._command,
@@ -178,12 +173,7 @@ class WorkerProcess:
                 )
             except OSError as exc:
                 raise WorkerDied(
-                    Coded(
-                        f"{self.name}: cannot start: {exc}",
-                        "cannot-start",
-                        name=self.name,
-                        detail=str(exc),
-                    )
+                    Problem("cannot-start", {"name": self.name, "detail": str(exc)})
                 ) from exc
             self._proc = proc
         assert proc.stdin is not None and proc.stdout is not None
@@ -213,25 +203,26 @@ class WorkerProcess:
                 return
             if self._exited.is_set():
                 raise WorkerDied(
-                    Coded(
-                        f"{self.name}: exited before hello (exit code {self.exit_code})"
-                        + self._tail_text(),
+                    Problem(
                         "exited-early",
-                        name=self.name,
-                        exit_code=self.exit_code,
-                        tail=self.stderr_tail(),
+                        {
+                            "name": self.name,
+                            "exit_code": self.exit_code,
+                            "tail": self.stderr_tail(),
+                        },
                     )
                 )
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 self.kill()
                 raise WorkerTimeout(
-                    Coded(
-                        f"{self.name}: no hello within {timeout} s" + self._tail_text(),
+                    Problem(
                         "no-hello",
-                        name=self.name,
-                        seconds=timeout,
-                        tail=self.stderr_tail(),
+                        {
+                            "name": self.name,
+                            "seconds": timeout,
+                            "tail": self.stderr_tail(),
+                        },
                     )
                 )
             self._wake.wait(remaining)
@@ -242,35 +233,22 @@ class WorkerProcess:
         if protocol != _protocol.PROTOCOL:
             self.kill()
             raise WorkerRefused(
-                Coded(
-                    f"{self.name}: speaks protocol {protocol} (SDK {params.get('sdk')}), "
-                    f"this app speaks protocol {_protocol.PROTOCOL}: the plugin's "
-                    "environment must be rebuilt with the current SDK "
-                    "(the app rebuilds it when it prepares the plugin again)",
+                Problem(
                     "protocol",
-                    name=self.name,
-                    found=protocol,
-                    sdk=params.get("sdk"),
-                    expected=_protocol.PROTOCOL,
+                    {
+                        "name": self.name,
+                        "found": protocol,
+                        "sdk": params.get("sdk"),
+                        "expected": _protocol.PROTOCOL,
+                    },
                 )
             )
         try:
-            self._hello = Hello(
-                protocol=protocol,
-                sdk=str(params["sdk"]),
-                kind=str(params["kind"]),
-                pid=int(params["pid"]),
-                entry=str(params["entry"]),
-            )
-        except (KeyError, TypeError, ValueError) as exc:
+            self._hello = Hello.from_json(params)
+        except ParameterError as exc:
             self.kill()
             raise WorkerRefused(
-                Coded(
-                    f"{self.name}: malformed hello ({exc!r})",
-                    "bad-hello",
-                    name=self.name,
-                    detail=repr(exc),
-                )
+                Problem("bad-hello", {"name": self.name, "detail": repr(exc)})
             ) from exc
         return self._hello
 
@@ -279,23 +257,22 @@ class WorkerProcess:
 
         On a difference the process is killed and WorkerRefused raised.
         """
-        answer = self.request("describe", timeout=timeout)
+        answer = self.ask(Describe(), timeout=timeout)
         try:
             found: object = spec_from_data(answer)
         except ManifestError:
             found = answer
         if found == expected:
             return
-        keys = ", ".join(_differing_fields(expected, found))
         self.kill()
         raise WorkerRefused(
-            Coded(
-                f"The manifest of {self.name} no longer matches its code (differs in: {keys}); "
-                f"run `python -m nanoapp_sdk sync` in {self._cwd}",
+            Problem(
                 "manifest-differs",
-                name=self.name,
-                fields=_differing_fields(expected, found),
-                folder=str(self._cwd),
+                {
+                    "name": self.name,
+                    "fields": _differing_fields(expected, found),
+                    "folder": str(self._cwd),
+                },
             )
         )
 
@@ -317,13 +294,13 @@ class WorkerProcess:
         channel = self._channel
         if channel is None or not self.alive:
             raise WorkerDied(
-                Coded(
-                    f"{self.name}: not running (exit code {self.exit_code})"
-                    + self._tail_text(),
+                Problem(
                     "not-running",
-                    name=self.name,
-                    exit_code=self.exit_code,
-                    tail=self.stderr_tail(),
+                    {
+                        "name": self.name,
+                        "exit_code": self.exit_code,
+                        "tail": self.stderr_tail(),
+                    },
                 )
             )
         try:
@@ -331,51 +308,61 @@ class WorkerProcess:
         except CallTimeout as exc:
             silent = str(exc).startswith("nothing heard")  # see Channel.request
             raise WorkerTimeout(
-                Coded(
-                    f"{self.name}: {exc}",
+                Problem(
                     "call-quiet" if silent else "call-timeout",
-                    name=self.name,
-                    method=method,
-                    seconds=quiet if silent else timeout,
+                    {
+                        "name": self.name,
+                        "method": method,
+                        "seconds": quiet if silent else timeout,
+                    },
                 )
             ) from exc
         except ChannelClosed as exc:
             self._exited.wait(_DRAIN_WAIT + 1.0)
             raise WorkerDied(
-                Coded(
-                    f"{self.name}: died while waiting for {method!r} "
-                    f"(exit code {self.exit_code})" + self._tail_text(),
+                Problem(
                     "died-waiting",
-                    name=self.name,
-                    method=method,
-                    exit_code=self.exit_code,
-                    tail=self.stderr_tail(),
+                    {
+                        "name": self.name,
+                        "method": method,
+                        "exit_code": self.exit_code,
+                        "tail": self.stderr_tail(),
+                    },
                 )
             ) from exc
+
+    def ask(
+        self,
+        message: Message,
+        timeout: float | None = 30.0,
+        quiet: float | None = None,
+    ) -> object:
+        """`request` for a message."""
+        return self.request(
+            message.wire, timeout=timeout, quiet=quiet, **message.to_json()
+        )
+
+    def send(self, message: Message) -> None:
+        """`notify` for a message."""
+        self.notify(message.wire, **message.to_json())
 
     def notify(self, method: str, /, **params: object) -> None:
         """Send a notice; raises WorkerDied if the worker is gone."""
         channel = self._channel
         if channel is None or not self.alive:
             raise WorkerDied(
-                Coded(
-                    f"{self.name}: not running (exit code {self.exit_code})",
+                Problem(
                     "not-running",
-                    name=self.name,
-                    exit_code=self.exit_code,
-                    tail=[],
+                    {"name": self.name, "exit_code": self.exit_code, "tail": []},
                 )
             )
         try:
             channel.notify(method, **params)
         except ChannelClosed as exc:
             raise WorkerDied(
-                Coded(
-                    f"{self.name}: not running ({exc})",
+                Problem(
                     "not-running",
-                    name=self.name,
-                    exit_code=self.exit_code,
-                    tail=[],
+                    {"name": self.name, "exit_code": self.exit_code, "tail": []},
                 )
             ) from exc
 
@@ -388,7 +375,7 @@ class WorkerProcess:
             return None
         if self._channel is not None and proc.poll() is None:
             try:
-                self._channel.request("shutdown", timeout=1.0)
+                self._channel.ask(Shutdown(), timeout=1.0)
             except Exception:
                 pass
             self._channel.close()  # closes the worker's stdin
@@ -430,10 +417,6 @@ class WorkerProcess:
         self._exited.wait(_DRAIN_WAIT + _REAP_WAIT)
 
     # internals
-
-    def _tail_text(self) -> str:
-        tail = self.stderr_tail()
-        return "\n" + "\n".join(tail) if tail else ""
 
     def _notice(self, method: str, params: dict) -> None:
         if method == "hello" and self._hello_params is None:

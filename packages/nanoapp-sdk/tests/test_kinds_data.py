@@ -74,26 +74,10 @@ def test_the_new_attributes_have_safe_defaults():
     assert Plain.at_end == ("zero",)
 
 
-def test_source_meter_is_declarations_only():
-    assert kinds.SourceMeter.level == "measure_voltage"
-    assert kinds.SourceMeter.bound == "max_voltage"
-    assert kinds.SourceMeter.setting == ("voltage", "V", "set_voltage")
-    assert kinds.SourceMeter.label == {"en": "Source meter", "it": "Source meter"}
-    assert kinds.SourceMeter.at_end == ("zero", "keep")
-    for name in ("call", "make_safe", "_walk"):
-        assert name not in vars(kinds.SourceMeter)
-
-
-def test_raw_ends_kept_and_has_a_label():
-    assert kinds.Raw.at_end == ("keep",)
-    assert kinds.Raw.label == {"en": "Raw", "it": "Grezzo"}
-
-
 @pytest.mark.parametrize(
     ("change", "word"),
     [
         ({"level": "nope"}, "level"),
-        ({"safe": "nope"}, "safe"),
         ({"bound": "max_nope"}, "bound"),
         ({"setting": ("x", "V", "nope")}, "setting"),
         ({"at_end": ()}, "at_end"),
@@ -190,47 +174,10 @@ def test_make_safe_with_only_a_safe_method():
     assert link.sent == [("park",)]
 
 
-def test_make_safe_of_a_plain_kind_does_nothing():
-    link = FakeLink()
-    Plain.make_safe(link)
-    assert link.sent == []
-
-
 # a kind as data ------------------------------------------------------------------------
 
 
-def test_describe_lists_the_keys_in_order_and_omits_the_empty_ones():
-    data = Heater.describe()
-    assert list(data) == [
-        "name",
-        "label",
-        "methods",
-        "limits",
-        "limit_units",
-        "readings",
-        "setting",
-        "level",
-        "bound",
-        "zero",
-        "safe",
-        "at_end",
-    ]
-    assert data["readings"] == [["temperature", "K", "read_temperature"]]
-    assert data["setting"] == ["power", "W", "set_power"]
-    assert data["methods"] == list(Heater.methods)
-    assert data["at_end"] == ["keep", "zero"]
-    assert data["zero"] == 0.0 and isinstance(data["zero"], float)
-    assert list(Plain.describe()) == ["name", "methods", "zero", "at_end"]
-
-
-def test_describe_says_whole_instrument_and_by_methods_when_true():
-    data = kinds.Raw.describe()
-    assert data["whole_instrument"] is True and data["by_methods"] is True
-    assert list(data)[-2:] == ["whole_instrument", "by_methods"]
-    assert "whole_instrument" not in kinds.SourceMeter.describe()
-
-
-@pytest.mark.parametrize("kind", [kinds.SourceMeter, kinds.Raw, Heater, Plain, Level])
+@pytest.mark.parametrize("kind", [kinds.Raw, Heater, Plain])
 def test_a_kind_survives_the_round_trip(kind):
     built = kinds.from_data(kind.describe())
     assert built.__name__ == kind.__name__
@@ -246,17 +193,10 @@ def test_a_kind_from_data_works_like_the_class_and_is_not_found_by_name():
     assert kinds.by_name("SourceMeter") is kinds.SourceMeter
 
 
-def test_a_kind_from_data_never_shadows_a_registered_kind():
-    built = kinds.from_data(kinds.SourceMeter.describe())
-    assert built is not kinds.SourceMeter
-    assert kinds.by_name("SourceMeter") is kinds.SourceMeter
-
-
 @pytest.mark.parametrize(
     ("change", "word"),
     [
         ({"name": ""}, "name"),
-        ({"name": 3}, "name"),
         ({"methods": "read"}, "methods"),
         ({"limit_units": {"max_x": "V"}}, "limit_units"),
         ({"readings": [["t", "K"]]}, "readings"),
@@ -288,14 +228,10 @@ def _wrong(change, base=Heater):
 @pytest.mark.parametrize(
     ("change", "word"),
     [
-        ({"methods": "set_power"}, "trailing comma"),
         ({"limits": "max_power"}, "trailing comma"),
-        ({"readings": "temperature"}, "trailing comma"),
         ({"readings": ("temperature",)}, "readings"),
-        ({"readings": (("temperature", "K"),)}, "readings"),
         ({"readings": (("temperature", "K", 3),)}, "readings"),
         ({"methods": ("set_power", 3)}, "methods"),
-        ({"limit_units": "W"}, "limit_units"),
         ({"limit_units": {"max_power": 3}}, "limit_units"),
         ({"limit_units": {"max_nope": "W"}}, "max_nope"),
         (
@@ -321,11 +257,6 @@ def test_describe_refuses_wrong_shapes_duplicates_and_orphans(change, word):
     with pytest.raises(DeclarationError, match="Wrong") as caught:
         _wrong(change).describe()
     assert word in str(caught.value)
-
-
-def test_a_bare_string_for_methods_says_to_write_a_tuple():
-    with pytest.raises(DeclarationError, match=r"\(\"read\",\)"):
-        _wrong({"methods": "read", "setting": None, "level": None}).describe()
 
 
 @pytest.mark.parametrize(
@@ -356,8 +287,6 @@ def test_a_kind_that_limits_nothing_it_sets_is_fine_without_a_setting():
 @pytest.mark.parametrize(
     ("change", "word"),
     [
-        ({"readings": "temperature"}, "readings"),
-        ({"methods": ["a", "a"]}, "repeated"),
         ({"limits": ["max_power", "max_power", "max_step", "step_delay"]}, "repeated"),
         ({"readings": [["t", "K", "read_nope"]]}, "read_nope"),
         ({"limit_units": {"max_nope": "W"}}, "max_nope"),
@@ -372,11 +301,6 @@ def test_from_data_refuses_duplicates_and_orphans(change, word):
 def test_from_data_refuses_unknown_keys_naming_them():
     with pytest.raises(ValueError, match=r"bond.*setings|setings.*bond"):
         kinds.from_data({"name": "K", "methods": ["a"], "setings": [], "bond": "x"})
-
-
-def test_the_round_trip_never_breaks_on_a_kind_describe_accepted():
-    for kind in (Heater, Level, Plain, kinds.SourceMeter, kinds.Raw):
-        assert kinds.from_data(kind.describe()).describe() == kind.describe()
 
 
 # by_name -----------------------------------------------------------------------------

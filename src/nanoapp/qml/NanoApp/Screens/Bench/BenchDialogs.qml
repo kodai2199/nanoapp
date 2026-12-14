@@ -45,15 +45,15 @@ Item {
 
     // A refusal shown inside a sheet or a dialog is shown only there, never behind it as well: true when one of
     // them took it.
-    function refuse(action, code, detail, sentence) {
+    function refuse(action, problem) {
         if (action === "addInstrument" && addSheet.opened) {
-            addSheet.refuse(code, detail)
+            addSheet.refuse(problem)
             return true
         }
-        if (dialogs.refuse(action, sentence))
+        if (dialogs.refuse(action, Messages.said(problem)))
             return true
-        if (action === "acceptNoLimits" && code === "too-early") {
-            warning.error = sentence
+        if (action === "acceptNoLimits" && problem.code === "too-early") {
+            warning.error = Messages.said(problem)
             // The dialog closes itself right after `confirmed`: open it again once that is done.
             Qt.callLater(warning.open)
             return true

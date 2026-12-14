@@ -1,4 +1,16 @@
-"""The app's settings file and its JSON-lines log. Standard library and ``record`` only."""
+"""The settings, the app's log and the places plugins live. Standard library and ``store`` only.
+
+One document, a scope for each owner, and every setting lives in one scope:
+
+- ``AppSettings``: this computer (``<settings folder>/settings.json``);
+- ``UserSettings``: one lab user (``<user folder>/settings.json``, in the data folder).
+
+There is no project scope: no setting sits in a project's files today (``bench.toml`` is the
+bench, not a setting).
+
+Each scope has one declaration (a frozen dataclass with its defaults and one check per field),
+one reader (``read_settings``) and one writer (``write_settings``), both through ``Store``.
+"""
 
 from __future__ import annotations
 
@@ -6,137 +18,245 @@ import json
 import logging
 import logging.handlers
 import re
-import shutil
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, fields, replace
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import ClassVar, Self
 
-from nanoapp_core.record import SETTINGS_FORMAT
-from nanoapp_core.jsonio import read_json, write_json
+from nanoapp_core.store import Store, StoreRefused
 
 SETTINGS_FILE = "settings.json"
 LOG_FILE = "nanoapp.log.jsonl"
 INSTRUMENTS_FILE = "instruments.toml"
-DAMAGED_SUFFIX = ".damaged"
+APP_FORMAT = 2  # the shape of the app scope's file: changing it raises this
+USER_FORMAT = 2  # the same, for the user scope's file
 _LANGUAGE = re.compile(r"[A-Za-z_-]{2,8}")
 FONTS = ("inter", "system")
+THEMES = ("system", "light", "dark")
+# Where a project opens: the overview, a section, or where the person left it ("last").
+LANDINGS = ("overview", "bench", "experiments", "runs", "last")
 
 log = logging.getLogger("nanoapp.core.settings")
 
 
-@dataclass
-class AppSettings:
-    """What the app remembers between launches.
+# A check takes what a file or a caller gives and returns the value to keep; ValueError, naming
+# what a good value is, when it is not one.
+def _flag(value: object) -> bool:
+    if isinstance(value, bool):
+        return value
+    raise ValueError("true or false")
 
-    ``data_folder`` is None for the default data folder (``SystemFolders.data``), which the
-    caller chooses. ``last_user`` is a user's folder name. ``window`` is the main window's
-    (width, height), None until one is saved. ``language`` is a language code of 2 to 8
-    letters, ``_`` or ``-``; None until one is chosen. ``other_language`` is the last
-    language other than English chosen (same form), for the side bar's switch. ``font`` is ``"inter"`` (the typeface
-    the app ships) or ``"system"``. ``simulated`` shows the simulated instruments.
-    ``queue_notifications`` sends a desktop notification when the queue holds or ends.
-    ``intro_seen`` is whether the opening animation has been shown once. ``update_check`` asks
-    GitHub for a newer release at start-up (M7).
+
+def _text(value: object) -> str:
+    if isinstance(value, str) and value:
+        return value
+    raise ValueError("a text")
+
+
+def _text_or_none(value: object) -> str | None:
+    if value is None or isinstance(value, str):
+        return value
+    raise ValueError("a string or null")
+
+
+def _code(value: object) -> str:
+    if isinstance(value, str) and _LANGUAGE.fullmatch(value):
+        return value
+    raise ValueError("a code of 2 to 8 letters, _ or -")
+
+
+def _code_or_none(value: object) -> str | None:
+    return None if value is None else _code(value)
+
+
+def _folder(value: object) -> Path | None:
+    if value is None:
+        return None
+    if isinstance(value, str | Path) and Path(value).is_absolute():
+        return Path(value)
+    raise ValueError("an absolute path or null")
+
+
+def _size(value: object) -> tuple[int, int] | None:
+    if value is None:
+        return None
+    if (
+        isinstance(value, list | tuple)
+        and len(value) == 2
+        and all(
+            isinstance(n, int) and not isinstance(n, bool) and 200 <= n <= 20000
+            for n in value
+        )
+    ):
+        return (value[0], value[1])
+    raise ValueError("two sizes between 200 and 20000, or null")
+
+
+def _one_of(*options: str) -> Callable[[object], str]:
+    def check(value: object) -> str:
+        if value in options:
+            return value
+        raise ValueError(" or ".join(f'"{option}"' for option in options))
+
+    return check
+
+
+def _kinds(value: object) -> tuple[str, ...]:
+    if isinstance(value, list | tuple) and all(isinstance(kind, str) for kind in value):
+        return tuple(value)
+    raise ValueError("a list of texts")
+
+
+class _Scope:
+    """What the scopes share: a check per field (``checks``), the way a field is changed
+    (``with_value``) and the file's content (``to_json``)."""
+
+    checks: ClassVar[dict[str, Callable[[object], object]]]
+    format: ClassVar[int]
+
+    def with_value(self, name: str, value: object) -> Self:
+        """A copy with ``name`` set to ``value``; ValueError when there is no such setting
+        in this scope or the value is not a good one."""
+        check = self.checks.get(name)
+        if check is None:
+            raise ValueError(f"no setting {name!r} in {type(self).__name__}")
+        try:
+            return replace(self, **{name: check(value)})
+        except ValueError as error:
+            raise ValueError(f"{name} must be {error}") from error
+
+    def to_json(self) -> dict:
+        """The file's content: every field, paths as text and tuples as lists."""
+        data: dict = {}
+        for field in fields(self):
+            value = getattr(self, field.name)
+            if isinstance(value, Path):
+                value = str(value)
+            elif isinstance(value, tuple):
+                value = list(value)
+            data[field.name] = value
+        return data
+
+
+@dataclass(frozen=True)
+class AppSettings(_Scope):
+    """What this computer remembers across launches.
+
+    ``data_folder`` is None for the default data folder (``SystemFolders.data``). ``last_user``
+    is a user's folder name. ``window`` is the main window's (width, height), None until one is
+    saved. ``last_language`` is the language last used here: the screen before any user is
+    chosen shows in it and a new user starts with it. ``font`` is ``"inter"`` (the typeface
+    the app ships) or ``"system"``. ``simulated`` shows simulated instruments.
+    ``queue_notifications`` is whether a desktop notification tells when the queue holds or ends.
+    ``intro_seen`` is whether the opening animation was shown once. ``update_check`` asks GitHub
+    for a newer release at start-up (M7).
     """
 
     data_folder: Path | None = None
     last_user: str | None = None
     window: tuple[int, int] | None = None
-    language: str | None = None
-    other_language: str | None = None
+    last_language: str = "en"
     font: str = "inter"
     simulated: bool = False
     queue_notifications: bool = True
     intro_seen: bool = False
     update_check: bool = True
 
+    format: ClassVar[int] = APP_FORMAT
+    checks: ClassVar[dict[str, Callable[[object], object]]] = {
+        "data_folder": _folder,
+        "last_user": _text_or_none,
+        "window": _size,
+        "last_language": _code,
+        "font": _one_of(*FONTS),
+        "simulated": _flag,
+        "queue_notifications": _flag,
+        "intro_seen": _flag,
+        "update_check": _flag,
+    }
 
-def load_settings(folder: Path) -> AppSettings:
-    """Read the settings in ``folder`` (``SystemFolders.settings``); never raises for a bad file.
 
-    A missing file gives the defaults without a log line. A file that cannot be read, is not
-    JSON or not an object gives the defaults; a field of the wrong type (a relative
-    ``data_folder`` is one) falls back alone. Either way one warning names the file and what
-    was wrong. Unknown keys are ignored.
+@dataclass(frozen=True)
+class UserSettings(_Scope):
+    """One lab user's choices, which follow them: ``name`` as typed (the folder's name until
+    one is typed), ``language`` and ``other_language`` (the last one other than English, for the
+    side bar's switch), ``theme`` (one of ``THEMES``), ``last_project``, ``export_after_run``
+    (the kinds written after a run) and ``landing`` (one of ``LANDINGS``)."""
+
+    name: str
+    language: str = "en"
+    other_language: str | None = None
+    theme: str = "system"
+    last_project: str | None = None
+    export_after_run: tuple[str, ...] = ("csv", "png")
+    landing: str = "overview"
+
+    format: ClassVar[int] = USER_FORMAT
+    checks: ClassVar[dict[str, Callable[[object], object]]] = {
+        "name": _text,
+        "language": _code,
+        "other_language": _code_or_none,
+        "theme": _one_of(*THEMES),
+        "last_project": _text_or_none,
+        "export_after_run": _kinds,
+        "landing": _one_of(*LANDINGS),
+    }
+
+
+def read_settings[S: _Scope](
+    scope: type[S], folder: Path, **required: object
+) -> tuple[S, Path | None]:
+    """The ``scope``'s settings in ``folder``'s settings file, and where an unusable file
+    went: ``(settings, kept)``. Never raises for a bad file.
+
+    ``required`` gives the fields without a default (a user's ``name``). A missing file gives
+    defaults silently. A damaged file, or one of another format, is set aside through ``Store``
+    (``kept`` is where it went) and the defaults are used, with one warning. A file that
+    cannot be read is not moved: defaults, a warning, ``kept`` None. A field that is not a good
+    value falls back alone, and one warning names it; unknown keys are ignored.
     """
     path = folder / SETTINGS_FILE
+    store = Store(path, scope.format)
+    settings = scope(**required)
     try:
-        data = read_json(path)
-    except FileNotFoundError:
-        return AppSettings()
-    except (
-        OSError,
-        ValueError,
-    ) as error:  # includes UnicodeDecodeError and JSONDecodeError
-        log.warning("Settings file %s is unusable, using defaults: %s", path, error)
-        return AppSettings()
-    if not isinstance(data, dict):
-        log.warning(
-            "Settings file %s is unusable, using defaults: not a JSON object", path
-        )
-        return AppSettings()
-    settings = AppSettings()
-    bad: list[str] = []
-    data_folder = data.get("data_folder")
-    if isinstance(data_folder, str) and Path(data_folder).is_absolute():
-        settings.data_folder = Path(data_folder)
-    elif data_folder is not None:
-        bad.append("data_folder (an absolute path or null)")
-    last_user = data.get("last_user")
-    if isinstance(last_user, str):
-        settings.last_user = last_user
-    elif last_user is not None:
-        bad.append("last_user (a string or null)")
-    window = data.get("window")
-    if (
-        isinstance(window, list)
-        and len(window) == 2
-        and all(
-            isinstance(n, int) and not isinstance(n, bool) and 200 <= n <= 20000
-            for n in window
-        )
-    ):
-        settings.window = (window[0], window[1])
-    elif window is not None:
-        bad.append("window (two sizes between 200 and 20000, or null)")
-    language = data.get("language")
-    if isinstance(language, str) and _LANGUAGE.fullmatch(language):
-        settings.language = language
-    elif language is not None:
-        bad.append("language (a code of 2 to 8 letters, _ or -, or null)")
-    other_language = data.get("other_language")
-    if isinstance(other_language, str) and _LANGUAGE.fullmatch(other_language):
-        settings.other_language = other_language
-    elif other_language is not None:
-        bad.append("other_language (a code of 2 to 8 letters, _ or -, or null)")
-    simulated = data.get("simulated")
-    if isinstance(simulated, bool):
-        settings.simulated = simulated
-    elif simulated is not None:
-        bad.append("simulated (true or false)")
-    queue_notifications = data.get("queue_notifications")
-    if isinstance(queue_notifications, bool):
-        settings.queue_notifications = queue_notifications
-    elif queue_notifications is not None:
-        bad.append("queue_notifications (true or false)")
-    intro_seen = data.get("intro_seen")
-    if isinstance(intro_seen, bool):
-        settings.intro_seen = intro_seen
-    elif intro_seen is not None:
-        bad.append("intro_seen (true or false)")
-    update_check = data.get("update_check")
-    if isinstance(update_check, bool):
-        settings.update_check = update_check
-    elif update_check is not None:
-        bad.append("update_check (true or false)")
-    font = data.get("font")
-    if font in FONTS:
-        settings.font = font
-    elif font is not None:
-        bad.append('font ("inter" or "system")')
+        data, kept = store.read_kept()
+    except StoreRefused:  # another format: set aside like a damaged file
+        data, kept = None, _set_aside(store)
+    except OSError as error:
+        log.warning("Settings file %s cannot be read, defaults: %s", path, error)
+        return settings, None
+    if data is None:
+        if kept is not None:
+            log.warning("Settings file %s unusable, kept as %s, defaults", path, kept)
+        return settings, kept
+    bad = []
+    for name in scope.checks:
+        if name not in data:
+            continue
+        try:
+            settings = settings.with_value(name, data[name])
+        except ValueError as error:
+            bad.append(str(error))
     if bad:
-        log.warning("Settings file %s: ignored %s", path, ", ".join(bad))
-    return settings
+        log.warning("Settings file %s: ignored %s", path, "; ".join(bad))
+    return settings, None
+
+
+def _set_aside(store: Store) -> Path | None:
+    """``store``'s file moved aside; a failure is logged, never raised."""
+    try:
+        return store.set_aside()
+    except OSError as error:
+        log.warning("Settings file %s not set aside: %s", store.path, error)
+        return None
+
+
+def write_settings(folder: Path, settings: _Scope) -> None:
+    """Write ``settings`` to ``folder``'s settings file (``folder`` made if missing), whole or
+    not at all. OSError when it cannot be done."""
+    folder.mkdir(parents=True, exist_ok=True)
+    Store(folder / SETTINGS_FILE, settings.format).write(settings.to_json())
 
 
 def instruments_path(folder: Path) -> Path:
@@ -215,60 +335,6 @@ def _without(folder: Path, hidden: set[Path]) -> list[Path]:
         and not child.name.startswith(".")
         and child.resolve() not in hidden
     ]
-
-
-def is_damaged(folder: Path) -> bool:
-    """True when ``folder``/``SETTINGS_FILE`` exists but does not load as a JSON object."""
-    path = folder / SETTINGS_FILE
-    try:
-        return not isinstance(read_json(path), dict)
-    except FileNotFoundError:
-        return False
-    except OSError, ValueError:  # UnicodeDecodeError and JSONDecodeError
-        return True
-
-
-def keep_damaged_copy(folder: Path) -> Path | None:
-    """Copy a damaged settings file to ``SETTINGS_FILE + DAMAGED_SUFFIX`` beside it, once.
-
-    Returns the copy's path (an existing copy is kept, not overwritten), or None when the file is
-    missing or not damaged. The damaged file itself stays where it is.
-    """
-    if not is_damaged(folder):
-        return None
-    kept = folder / (SETTINGS_FILE + DAMAGED_SUFFIX)
-    if not kept.exists():
-        shutil.copyfile(folder / SETTINGS_FILE, kept)
-    return kept
-
-
-def save_settings(folder: Path, settings: AppSettings) -> None:
-    """Write ``settings`` to ``folder`` (made, with parents, if missing), whole or not at all."""
-    folder.mkdir(parents=True, exist_ok=True)
-    keep_damaged_copy(folder)  # what is about to be replaced is not lost
-    data = {
-        "format": SETTINGS_FORMAT,
-        "data_folder": None
-        if settings.data_folder is None
-        else str(settings.data_folder),
-        "last_user": settings.last_user,
-        "window": None if settings.window is None else list(settings.window),
-    }
-    if settings.language is not None:  # absent until chosen
-        data["language"] = settings.language
-    if settings.other_language is not None:  # absent until one is chosen
-        data["other_language"] = settings.other_language
-    if settings.font != "inter":  # absent when it is the default
-        data["font"] = settings.font
-    if settings.simulated:  # absent when off
-        data["simulated"] = True
-    if not settings.queue_notifications:  # absent when on
-        data["queue_notifications"] = False
-    if settings.intro_seen:  # absent until seen
-        data["intro_seen"] = True
-    if not settings.update_check:  # absent when on
-        data["update_check"] = False
-    write_json(folder / SETTINGS_FILE, data)
 
 
 class _JsonLinesFormatter(logging.Formatter):

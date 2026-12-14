@@ -105,24 +105,21 @@ def test_links_that_land_pass(tmp_path: Path) -> None:
     assert guide.check_links(tiny_site(tmp_path)) == []
 
 
-def test_link_to_a_missing_file_fails(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("html", "missing"),
+    [
+        ('<a href="nowhere.html">x</a>', "nowhere.html"),
+        ('<a href="a.html#absent">x</a>', "absent"),
+        ('<img src="gone.png">', "gone.png"),
+    ],
+    ids=["file", "anchor", "picture"],
+)
+def test_link_or_picture_that_does_not_land_fails(
+    tmp_path: Path, html: str, missing: str
+) -> None:
     tiny_site(tmp_path)
-    write(tmp_path / "c.html", '<a href="nowhere.html">x</a>')
-    assert any(
-        "c.html" in p and "nowhere.html" in p for p in guide.check_links(tmp_path)
-    )
-
-
-def test_link_to_a_missing_anchor_fails(tmp_path: Path) -> None:
-    tiny_site(tmp_path)
-    write(tmp_path / "c.html", '<a href="a.html#absent">x</a>')
-    assert any("c.html" in p and "absent" in p for p in guide.check_links(tmp_path))
-
-
-def test_missing_picture_fails(tmp_path: Path) -> None:
-    tiny_site(tmp_path)
-    write(tmp_path / "c.html", '<img src="gone.png">')
-    assert any("c.html" in p and "gone.png" in p for p in guide.check_links(tmp_path))
+    write(tmp_path / "c.html", html)
+    assert any("c.html" in p and missing in p for p in guide.check_links(tmp_path))
 
 
 # G1: nothing is loaded from outside

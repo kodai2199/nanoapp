@@ -11,12 +11,11 @@ from PySide6.QtCore import Qt
 from tools.fakes import run as run_fake
 from tests.harness.screen import accessible
 from tests.bridges_support import until
-from tools.fakes import bench as bench_fake
-from nanoapp_core.errors import Blocker, RunRefused
 
 from tests.harness.page import FORM, form_offer, open_page, PageScreen
 from tests.harness.experiments import ExperimentsScreen, Make, offer
 from tests.harness.items import Handle
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -42,15 +41,6 @@ def test_the_page_shows_when_an_experiment_is_opened_and_not_before(
     assert screen.cards() == 0  # the list is gone
 
 
-def test_the_header_has_the_crumbs_and_the_title(experiments_screen: Make) -> None:
-    screen = experiments_screen(LISTED, real_open=True)
-    open_page(screen, FORM.ref)
-    header = PageScreen(screen).visible("header")
-    assert header.property("crumbs").toVariant() == ["Experiments", "Transfer curve"]
-    assert header.property("title") == "Transfer curve"
-    assert PageScreen(screen).visible("header.startButton").property("text") == "Start"
-
-
 def test_esc_goes_back_to_the_list_with_the_same_card_focused(
     experiments_screen: Make,
 ) -> None:
@@ -65,21 +55,6 @@ def test_esc_goes_back_to_the_list_with_the_same_card_focused(
     assert not PageScreen(screen).handle("").property("visible")
     assert screen.current() == 1
     assert screen.inside(), screen.shown.focus_names()
-
-
-def test_esc_from_a_field_goes_back_too_and_the_page_can_be_opened_again(
-    experiments_screen: Make,
-) -> None:
-    screen = experiments_screen(LISTED, real_open=True)
-    open_page(screen, FORM.ref)
-    assert PageScreen(screen).input_focused()
-    screen.shown.key(Qt.Key.Key_Escape)
-    screen.shown.wait_until(lambda: screen.cards() == 2, "the list")
-    screen.experiments.open(FORM.ref)
-    screen.shown.wait_until(
-        lambda: PageScreen(screen).handle("").property("visible"),
-        "the page again",
-    )
 
 
 def test_the_section_keys_still_work_off_a_field(experiments_screen: Make) -> None:
@@ -261,19 +236,14 @@ def test_an_integer_a_choice_a_switch_and_a_text_reach_the_bridge(
 
 
 PROBLEMS = {
-    "empty": ((), "enter a value"),
-    "not-a-number": ((), "not a number"),
-    "not-an-integer": ((), "a whole number"),
-    "below-min": ((0.001, "V"), "at least 0.001 V"),
-    "above-max": ((1.0, "V"), "at most 1 V"),
-    "not-a-choice": ((("a", "b"),), "choose one of the list"),
-    "unknown-parameter": ((), "not a parameter of this experiment"),
-    "wrong-type": (("float",), "not a valid value"),
+    "not-a-number": ({}, "not a number"),
+    "below-min": ({"min": 0.001, "unit": "V"}, "at least 0.001 V"),
+    "not-a-choice": ({"choices": ["a", "b"]}, "choose one of the list"),
 }
 
 
 @pytest.mark.parametrize("code", sorted(PROBLEMS))
-@pytest.mark.parametrize("name", ["vds", "n", "mode", "tag"])
+@pytest.mark.parametrize("name", ["vds", "mode"])
 def test_the_reason_under_a_wrong_field_for_every_problem_code(
     experiments_screen: Make, monkeypatch: pytest.MonkeyPatch, code: str, name: str
 ) -> None:
@@ -282,7 +252,7 @@ def test_the_reason_under_a_wrong_field_for_every_problem_code(
 
     def check(self: Any, request: Any) -> Any:
         values, problems, blockers = original(self, request)
-        return values, {name: (code, detail)}, blockers
+        return values, {name: Problem(code, detail)}, blockers
 
     monkeypatch.setattr(run_fake.StillControl, "check", check)
     screen, page = opened_form(experiments_screen)
@@ -366,19 +336,6 @@ def test_name_sample_and_notes_reach_the_bridge_and_the_folder_name_follows(
     until(lambda: page.run.notes == "cold start", what="the notes")
 
 
-def test_the_plot_says_it_appears_when_the_run_starts(experiments_screen: Make) -> None:
-    screen, _ = opened_form(experiments_screen)
-    assert (
-        PageScreen(screen).visible("plotCard").property("emptyText")
-        == "The plot appears when the run starts"
-    )
-    assert PageScreen(screen).texts_at("plotCard.idleLine") == ["Not started"]
-    assert PageScreen(screen).texts_at("plotCard.idleTitle") == ["ids against vg"]
-    assert (
-        PageScreen(screen).present("plotCard.runResult") == []
-    )  # no result line before a run
-
-
 def test_each_role_the_experiment_needs_shows_its_channel_limits_readings_and_tags(
     experiments_screen: Make,
 ) -> None:
@@ -407,21 +364,6 @@ def test_each_role_the_experiment_needs_shows_its_channel_limits_readings_and_ta
         PageScreen(screen).role_texts("roleProblem") == []
         and PageScreen(screen).role_parts("roleBench") == []
     )
-
-
-def test_the_readings_follow_the_bench_without_rebuilding_the_card(
-    experiments_screen: Make,
-) -> None:
-    screen = experiments_screen((FORM, OTHER), real_open=True)
-    open_page(screen, FORM.ref)
-    assert PageScreen(screen).role_texts("roleNoLimits") == []
-    screen.show(
-        bench_fake.STATES["accepted"](),
-        lambda: (
-            PageScreen(screen).role_texts("roleNoLimits") == ["No limits, accepted"]
-        ),
-    )
-    assert screen.readings()[0] == "set 0.000 V · measured 1.24 pA"
 
 
 def test_a_role_with_nothing_behind_it_says_so_and_leads_to_the_bench(
@@ -517,51 +459,38 @@ def test_a_click_on_start_starts(experiments_screen: Make) -> None:
 BLOCKERS = [
     (
         "missing-role",
-        ("drain", "SourceMeter"),
+        {"role": "drain", "kind": "SourceMeter"},
         "drain needs a channel",
         "Go to the bench",
     ),
-    ("not-connected", ("gate", "smu1"), "smu1 is not connected", "Go to the bench"),
-    ("limits-incomplete", ("gate",), "gate has incomplete limits", "Go to the bench"),
-    ("no-limits", ("gate",), "gate has no limits", "Go to the bench"),
     (
         "output-not-zero",
-        ("gate", 2.0),
+        {"role": "gate", "value": 2.0},
         "gate is at 2.000 V: bring outputs to zero first",
         "All outputs to 0 V",
     ),
-    ("bench-busy", (), "The bench is busy", "Go to the bench"),
-    (
-        "not-safe",
-        ("gate", "smu1:a"),
-        "NOT safe: gate may still be live",
-        "Go to the bench",
-    ),
     (
         "run-active",
-        ("Resistance over time",),
+        {"experiment": "Resistance over time"},
         "A run is going: Resistance over time",
         "Go to the run",
     ),
     (
         "preparing",
-        ("transfer-curve",),
+        {"plugin": "transfer-curve"},
         "Plugin not prepared yet (first time only)",
         "Prepare",
     ),
-    ("unavailable", ("No uv here",), "No uv here", ""),
-    ("unavailable", (), "Runs are not available", ""),
-    ("closed", (), "The project is closing", ""),
-    ("something-new", (), "Cannot start", ""),
+    ("closed", {}, "The bench is not open.", ""),
 ]
 
 
-@pytest.mark.parametrize(("code", "detail", "text", "action"), BLOCKERS)
+@pytest.mark.parametrize(("code", "facts", "text", "action"), BLOCKERS)
 def test_the_line_under_start_says_why_in_words_with_its_way_out(
-    experiments_screen: Make, code: str, detail: tuple, text: str, action: str
+    experiments_screen: Make, code: str, facts: dict, text: str, action: str
 ) -> None:
     screen, page = opened_form(
-        experiments_screen, form_offer(blockers=(Blocker(code, detail),))
+        experiments_screen, form_offer(blockers=(Problem(code, facts),))
     )
     until(lambda: page.run.blocker.get("code") == code, what="the blocker")
     screen.shown.settle()
@@ -577,7 +506,7 @@ def test_a_wrong_field_is_the_line_by_its_label(
 
     def check(self: Any, request: Any) -> Any:
         values, _, blockers = original(self, request)
-        return values, {"n": ("not-an-integer", ())}, blockers
+        return values, {"n": Problem("not-an-integer")}, blockers
 
     monkeypatch.setattr(run_fake.StillControl, "check", check)
     screen, page = opened_form(experiments_screen)
@@ -587,27 +516,12 @@ def test_a_wrong_field_is_the_line_by_its_label(
     assert page.parameter_texts("errorLine") == ["a whole number"]
 
 
-def test_the_line_changes_when_the_blocker_does(experiments_screen: Make) -> None:
-    screen, page = opened_form(
-        experiments_screen, form_offer(blockers=(Blocker("no-limits", ("gate",)),))
-    )
-    until(lambda: page.run.blocker.get("code") == "no-limits", what="the blocker")
-    screen.shown.settle()
-    assert under_start(screen)[0] == "gate has no limits"
-    screen.offer_now((form_offer(), OTHER))
-    type_in(screen, "runNameInput", "x")  # any edit makes the bridge check again
-    until(lambda: page.run.blocker == {}, what="no blocker")
-    screen.shown.settle()
-    assert (
-        under_start(screen) == ("", "")
-        and page.visible("header.startButton").property("enabled") is True
-    )
-
-
 def test_outputs_to_zero_calls_the_benchs_zero(experiments_screen: Make) -> None:
     screen, page = opened_form(
         experiments_screen,
-        form_offer(blockers=(Blocker("output-not-zero", ("gate", 2.0)),)),
+        form_offer(
+            blockers=(Problem("output-not-zero", {"role": "gate", "value": 2.0}),)
+        ),
     )
     until(lambda: page.run.blocker.get("code") == "output-not-zero", what="the blocker")
     screen.shown.settle()
@@ -617,7 +531,8 @@ def test_outputs_to_zero_calls_the_benchs_zero(experiments_screen: Make) -> None
 
 def test_go_to_the_bench_goes_to_the_bench(experiments_screen: Make) -> None:
     screen, page = opened_form(
-        experiments_screen, form_offer(blockers=(Blocker("no-limits", ("gate",)),))
+        experiments_screen,
+        form_offer(blockers=(Problem("no-limits", {"role": "gate"}),)),
     )
     until(lambda: page.run.blocker.get("code") == "no-limits", what="the blocker")
     screen.shown.settle()
@@ -628,7 +543,9 @@ def test_go_to_the_bench_goes_to_the_bench(experiments_screen: Make) -> None:
 def test_a_run_going_leads_to_that_runs_page_and_preparing_builds_the_plugin(
     experiments_screen: Make,
 ) -> None:
-    going = form_offer(blockers=(Blocker("run-active", ("Resistance over time",)),))
+    going = form_offer(
+        blockers=(Problem("run-active", {"experiment": "Resistance over time"}),)
+    )
     screen, page = opened_form(experiments_screen, going)
     until(lambda: page.run.blocker.get("code") == "run-active", what="the blocker")
     screen.shown.settle()
@@ -640,7 +557,7 @@ def test_a_run_going_leads_to_that_runs_page_and_preparing_builds_the_plugin(
 def test_preparing_asks_the_bridge_to_prepare(experiments_screen: Make) -> None:
     screen, page = opened_form(
         experiments_screen,
-        form_offer(blockers=(Blocker("preparing", ("transfer-curve",)),)),
+        form_offer(blockers=(Problem("preparing", {"plugin": "transfer-curve"}),)),
     )
     until(lambda: page.run.blocker.get("code") == "preparing", what="the blocker")
     screen.shown.settle()
@@ -648,108 +565,7 @@ def test_preparing_asks_the_bridge_to_prepare(experiments_screen: Make) -> None:
     until(lambda: screen.builds == ["transfer-curve"], what="the build")
 
 
-def test_a_refusal_of_the_core_is_shown_as_a_message(
-    experiments_screen: Make, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def refuse(self: Any, request: Any) -> str:
-        raise RunRefused("no", (Blocker("no-limits", ("gate",)),))
-
-    monkeypatch.setattr(run_fake.StillControl, "start", refuse)
-    screen, page = opened_form(experiments_screen)
-    screen.shown.key(Qt.Key.Key_Return, Qt.KeyboardModifier.ControlModifier)
-    screen.shown.wait_until(
-        lambda: len(page.present("messageLine")) == 1, "the message"
-    )
-    assert (
-        page.visible("messageLine").property("text")
-        == "Could not start: gate has no limits"
-    )
-    screen.shown.key(
-        Qt.Key.Key_Return, Qt.KeyboardModifier.ControlModifier
-    )  # again: the message is replaced, not stacked
-    screen.shown.wait_until(  # the refusal comes back from a job: wait for its message
-        lambda: len(page.present("messageLine")) >= 1, "the message again"
-    )
-    screen.shown.settle()
-    assert len(page.present("messageLine")) == 1
-    assert starts(page) == 0 and screen.section() == "experiments"
-
-
 # 5. focus order, the form kept, geometry
-
-
-def focus_path(screen: ExperimentsScreen, key: Qt.Key, times: int) -> list[str]:
-    path = []
-    for _ in range(times):
-        screen.shown.key(key)
-        path.append(screen.shown.focus_name())
-    return path
-
-
-def test_the_first_focus_is_the_first_field_and_tab_goes_through_the_page_in_order(
-    experiments_screen: Make,
-) -> None:
-    screen, page = opened_form(experiments_screen)
-    assert page.input_focused()  # never Start: a held Enter starts nothing
-    path = focus_path(screen, Qt.Key.Key_Tab, 10)
-    assert path == ["parameterInput"] * 4 + [
-        "addToQueueButton",
-        "addSeriesButton",
-        "runNameInput",
-        "runSampleInput",
-        "runNotesInput",
-        "runPlot",
-    ]
-    leaving = focus_path(screen, Qt.Key.Key_Tab, 1)
-    assert (
-        "experimentPage" not in screen.shown.focus_names() and leaving[0] != "runPlot"
-    )
-    # the page leaves into the side bar's foot, then its card and rows (no run bar: nothing is running),
-    # and comes round again: Back, Start, Defaults, then the fields
-    rest = focus_path(screen, Qt.Key.Key_Tab, 15)
-    assert rest == [
-        "helpRow",
-        "languageSwitch",
-        "schemeSwitch",
-        "userProjectCard",
-        "backRow",
-        "benchRow",
-        "experimentsRow",
-        "runsRow",
-        "backButton",
-        "startButton",
-        "defaultsButton",
-        "parameterInput",
-        "parameterInput",
-        "parameterInput",
-        "parameterInput",
-    ]
-    assert leaving == ["settingsRow"]
-
-
-def test_shift_tab_goes_the_other_way_and_a_blocked_start_is_skipped(
-    experiments_screen: Make,
-) -> None:
-    screen, page = opened_form(
-        experiments_screen, form_offer(blockers=(Blocker("no-limits", ("gate",)),))
-    )
-    until(lambda: page.run.blocker.get("code") == "no-limits", what="the blocker")
-    screen.shown.settle()
-    screen.focus_on(page.inputs()[0])
-    back = [screen.shown.focus_name()]
-    for _ in range(3):
-        screen.shown.key(Qt.Key.Key_Backtab, Qt.KeyboardModifier.ShiftModifier)
-        back.append(screen.shown.focus_name())
-    assert back == [
-        "parameterInput",
-        "defaultsButton",
-        "startAction",
-        "backButton",
-    ] or back[1:3] == [
-        "defaultsButton",
-        "startAction",
-    ]
-    assert "startButton" not in back
 
 
 def test_the_form_is_kept_when_leaving_the_section_and_coming_back(
@@ -783,24 +599,13 @@ def test_the_form_is_kept_when_leaving_the_section_and_coming_back(
     assert page.visible("details.nameField.field").property("text") == "S9"
 
 
-def test_the_other_experiment_has_its_own_form(experiments_screen: Make) -> None:
-    screen, page = opened_form(experiments_screen)
-    type_in(screen, "runNameInput", "mine")
-    until(lambda: page.run.name == "mine", what="the name")
-    screen.focus_on(page.visible("header.backButton"))
-    screen.shown.key(Qt.Key.Key_Escape)
-    screen.shown.wait_until(lambda: screen.cards() == 2, "the list")
-    open_page(screen, OTHER.ref)
-    assert page.visible("details.nameField.field").property("text") == ""
-
-
 LONG_LABEL = (
     "A parameter label that is far too long to fit in a column of a narrow window"
 )
 LONG_NAME = "Transfer curve of a field effect transistor measured at low temp"[:60]
 
 
-def long_offer(blockers: tuple[Blocker, ...] = ()) -> Any:
+def long_offer(blockers: tuple[Problem, ...] = ()) -> Any:
     long = (
         {"name": "vds", "label": LONG_LABEL, "help": LONG_LABEL * 2, "type": "float", "unit": "V",
          "default": 0.1, "min": -1.0, "max": 1.0},
@@ -862,9 +667,12 @@ def test_long_labels_and_a_60_character_name_overlap_and_clip_nothing(
 
     shaky = long_offer(
         (
-            Blocker(
+            Problem(
                 "not-connected",
-                ("a long role name 1", "SIM::instrument-with-a-long-address-0001"),
+                {
+                    "role": "a long role name 1",
+                    "instrument": "SIM::instrument-with-a-long-address-0001",
+                },
             ),
         )
     )

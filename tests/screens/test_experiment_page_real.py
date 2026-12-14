@@ -5,6 +5,7 @@ from the Experiments section on, only keys. Waits are on properties, never fixed
 
 from __future__ import annotations
 
+from dataclasses import replace
 from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
@@ -30,7 +31,7 @@ def make_context(tmp_path: Path) -> AppContext:
         SystemFolders(tmp_path / "cfg", tmp_path / "logs", tmp_path / "docs"),
         AppSettings(data_folder=tmp_path / "data"),
     )
-    made.settings.simulated = True
+    made.settings = replace(made.settings, simulated=True)
     made.live_factory = real_factory()
     made.control_factory = real_control
     return made
@@ -115,10 +116,14 @@ def test_a_real_run_by_keys_from_the_list_to_a_stop(
     # a short run (the defaults: 0 to 2 V in 0.5 V steps, five points)
     keys.ctrl(Qt.Key.Key_Return)
     keys.wait(
-        lambda: run.state == "done" and keys.said("header.stateTag") == "Done", "Done"
+        lambda: run.view["state"] == "done" and keys.said("header.stateTag") == "Done",
+        "Done",
     )
     keys.wait(lambda: keys.points() == 5, "the plot's points")
-    assert run.points == 5 and keys.said("plotCard.runResult.verdictLabel") == "Done"
+    assert (
+        run.view["points"] == 5
+        and keys.said("plotCard.runResult.verdictLabel") == "Done"
+    )
     detail = keys.said("plotCard.runResult.detailLabel")
     # The line's "· " lead shows only when the detail fits beside the verdict, and
     # the longer "Exporting…" tail (automatic export still running) can push it
@@ -127,17 +132,18 @@ def test_a_real_run_by_keys_from_the_list_to_a_stop(
         detail.removeprefix("· ").startswith("5 points")
         and "· outputs at zero" in detail
     )
-    assert not run.busy and not run.locked
-    first = run.folder
+    assert not run.view["busy"] and not run.locked
+    first = run.view["folder"]
 
     # Start again, unchanged: once the form is checked again, Tab to the button, Enter
     keys.wait(lambda: keys.reading("header.startButton", "enabled"), "Start on")
     keys.tab_to("header.startButton")
     keys.key(Qt.Key.Key_Return)
     keys.wait(
-        lambda: run.folder != first and run.state == "done", "the second run is done"
+        lambda: run.view["folder"] != first and run.view["state"] == "done",
+        "the second run is done",
     )
-    keys.wait(lambda: keys.points() == 5 and not run.busy, "its points")
+    keys.wait(lambda: keys.points() == 5 and not run.view["busy"], "its points")
     keys.wait(
         lambda: (
             keys.said("header.stateTag") == "Done"
@@ -154,21 +160,27 @@ def test_a_real_run_by_keys_from_the_list_to_a_stop(
         keys.key(Qt.Key.Key_Tab)
     keys.wait(lambda: run.canStart, "the new values checked")
     keys.ctrl(Qt.Key.Key_Return)
-    keys.wait(lambda: run.state == "running" and run.points > 0, "points")
+    keys.wait(
+        lambda: run.view["state"] == "running" and run.view["points"] > 0, "points"
+    )
     assert keys.reading("header.stopButton", "visible")
 
     # Space pauses and resumes: off a text field
     keys.tab_to("header.pauseButton")
     keys.key(Qt.Key.Key_Space)
-    keys.wait(lambda: run.state == "paused", "paused")
+    keys.wait(lambda: run.view["state"] == "paused", "paused")
     assert keys.said("header.stateTag") == "Paused"
-    held = run.points
+    held = run.view["points"]
     keys.key(Qt.Key.Key_Space)
-    keys.wait(lambda: run.state == "running" and run.points > held, "resumed")
+    keys.wait(
+        lambda: run.view["state"] == "running" and run.view["points"] > held, "resumed"
+    )
 
     # Ctrl+. stops it
     keys.ctrl(Qt.Key.Key_Period)
-    keys.wait(lambda: run.state == "aborted" and not run.busy, "Stopped")
+    keys.wait(
+        lambda: run.view["state"] == "stopped" and not run.view["busy"], "Stopped"
+    )
     keys.wait(lambda: keys.said("header.stateTag") == "Stopped", "Stopped on the page")
     detail = keys.said("plotCard.runResult.detailLabel")
     assert (

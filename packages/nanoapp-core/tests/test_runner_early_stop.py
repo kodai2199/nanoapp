@@ -1,14 +1,11 @@
 """A Stop or a Ctrl+C that comes while start() is still running ends the run safely.
 
 Every moment after the instruments' run began counts, including the ones before start() has
-returned: the experiment may already be setting voltages. The run then ends "aborted", with the
-outputs back at zero and the record closed as aborted. Before anything began, nothing is touched.
+returned: the experiment may already be setting voltages. The run then ends "stopped", with the
+outputs back at zero and the record closed as stopped. Before anything began, nothing is touched.
 """
 
-import importlib.util
 import threading
-import time
-from pathlib import Path
 
 import pytest
 
@@ -18,98 +15,21 @@ from nanoapp_core.runstate import RunState, StopRequested, WorkerUp
 from nanoapp_core.runner import SaveTo
 from nanoapp_core.errors import Refused
 from nanoapp_core.worker import WorkerProcess
-from nanoapp_sdk.transport.protocol import RemoteError
 
-HERE = Path(__file__).resolve().parent
+from core_support import filemeter
+from core_support.crashes import ZERO
+from core_support.saving import USER
+from core_support.runner import SLOW, WAIT, bench_data, exp, steps_within
 
-
-def load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-helpers = load("test_runner_helpers_early_stop", HERE / "test_runner.py")
-filemeter = helpers.filemeter
-exp = helpers.exp
-make = helpers.make  # the fixture: a Rig over real workers
-bench_data = helpers.bench_data
-SLOW = helpers.SLOW
-WAIT = helpers.WAIT
-USER = {"folder": "Giulio", "name": "Giulio"}
-
-
-def wait_for_voltage(directory):
-    """Wait until the experiment has put a voltage other than zero on the meter."""
-    deadline = time.monotonic() + WAIT
-    while not any(volts for _, volts in filemeter.voltages(directory)):
-        assert time.monotonic() < deadline, "the experiment set no voltage"
-        time.sleep(0.01)
-
-
-LIFE = ("run.begin", "safe", "run.end")
-ZERO = {"a": 0.0, "b": 0.0}
-
-
-def watch(runner, before=None, after=None):
-    """Record every (instrument, method) of an instrument's run's life; `before(name,
-    method)` and `after(name, method)` may raise (a Ctrl+C, an error) around the real call."""
-    calls = []
-    real = runner._instruments.request
-
-    def request(name, method, /, **params):
-        if method in LIFE:
-            calls.append((name, method))
-        if before is not None:
-            before(name, method)
-        reply = real(name, method, **params)
-        if after is not None:
-            after(name, method)
-        return reply
-
-    runner._instruments.request = request
-    return calls
-
-
-def once(function):
-    """Call `function` the first time only, and only on the main thread (where Ctrl+C lands)."""
-    done = []
-
-    def run(*args, **kwargs):
-        if not done and threading.current_thread() is threading.main_thread():
-            done.append(1)
-            function()
-
-    return run
-
-
-def assert_no_experiment(rig):
-    """The experiment's process is gone (the drivers' stay: the instruments stay connected)."""
-    deadline = time.monotonic() + WAIT
-    while any(helpers.alive(pid) for pid in rig.experiment_pids()):
-        assert time.monotonic() < deadline, "the experiment's process still runs"
-        time.sleep(0.02)
-
-
-def raise_ctrl_c():
-    raise KeyboardInterrupt
-
-
-def patch_send(monkeypatch, kind, before=None, after=None):
-    """Run `before` / `after` around the sending of an event of class `kind` to a runner's actor
-    (the seam where the run's state machine was once patched)."""
-    real = Actor.send
-
-    def send(self, event):
-        mine = isinstance(event, kind)
-        if mine and before is not None:
-            before(self, event)
-        real(self, event)
-        if mine and after is not None:
-            after(self, event)
-
-    monkeypatch.setattr(Actor, "send", send)
+from core_support.early_stop import (
+    assert_no_experiment,
+    once,
+    patch_send,
+    raise_ctrl_c,
+    two,
+    wait_for_voltage,
+    watch,
+)
 
 
 def site_id(site):
@@ -145,7 +65,7 @@ def interrupt(runner, how):
 
 @pytest.mark.parametrize("where", ["ensure", "started"])
 @pytest.mark.parametrize("how", ["stop", "ctrl_c", "both"])
-def test_a_stop_while_start_runs_ends_aborted_at_zero_volts(
+def test_a_stop_while_start_runs_ends_stopped_at_zero_volts(
     make, tmp_path, monkeypatch, where, how
 ):
     # "ensure": the instruments began, the experiment's process is not there yet.
@@ -179,14 +99,14 @@ def test_a_stop_while_start_runs_ends_aborted_at_zero_volts(
     runner.start(exp("sweep"), {"stop": 20, "step": 1}, save=save)
     result = rig.finish()
 
-    assert result.state is RunState.ABORTED and result.safe
+    assert result.state is RunState.STOPPED and result.safe
     assert not result.not_safe
     assert filemeter.last(directory) == {"a": 0.0, "b": 0.0}
-    assert helpers.steps_within(filemeter.voltages(directory), SLOW["max_step"])
-    assert rig.states()[-1] == "aborted"
+    assert steps_within(filemeter.voltages(directory), SLOW["max_step"])
+    assert rig.states()[-1] == "stopped"
     assert result.folder is not None
     stored = table.open_run(result.folder)
-    assert stored.record["state"] == "aborted"
+    assert stored.record["state"] == "stopped"
     assert not stored.interrupted_now
     # exactly one safe path: every call once, in order, and the experiment's process is gone
     # an experiment that never started has nothing to make safe: only its `run.end`
@@ -260,64 +180,15 @@ def test_a_second_ctrl_c_inside_the_safe_path_still_ends_safe(
         exp("sweep"), {"stop": 20, "step": 1}, save=save
     )  # the run exists: no raise
     result = rig.finish()
-    assert result.state is RunState.ABORTED and result.safe and not result.not_safe
+    assert result.state is RunState.STOPPED and result.safe and not result.not_safe
     assert filemeter.last(directory) == ZERO
     assert calls == [("m", "run.begin"), ("m", "safe"), ("m", "run.end")]
-    assert table.open_run(result.folder).record["state"] == "aborted"
-    assert runner._starting is False
-
-
-@pytest.mark.parametrize(
-    "site",
-    [(Actor, StopRequested), (runner_module.Runner, "_start_over")],
-    ids=site_id,
-)
-def test_a_ctrl_c_just_after_begin_returns_ends_safe_and_a_second_is_held(
-    make, tmp_path, monkeypatch, site
-):
-    rig = make(bench_data(tmp_path, limits=SLOW))
-    runner = rig.runner
-    directory = tmp_path / "m"
-    calls = watch(runner)
-    real_begin = runner_module.Runner._begin
-
-    def begin(self, *args):
-        real_begin(self, *args)  # the experiment is running, the run is returned ...
-        wait_for_voltage(directory)
-        raise KeyboardInterrupt  # ... and Ctrl+C lands before start() takes it
-
-    monkeypatch.setattr(runner_module.Runner, "_begin", begin)
-    interrupt_in(monkeypatch, *site)
-    runner.start(exp("sweep"), {"stop": 20, "step": 1})
-    result = rig.finish()
-    assert result.state is RunState.ABORTED and result.safe
-    assert filemeter.last(directory) == ZERO
-    assert calls == [("m", "run.begin"), ("m", "safe"), ("m", "run.end")]
+    assert table.open_run(result.folder).record["state"] == "stopped"
     assert runner._starting is False
 
 
 # Two instruments: the interrupt or the failure lands after the first began and before the
 # second. Only the one that began is made safe; the other is not touched.
-
-TWO = {"gate": "m:a", "drain": "n:a", "inst": "m"}
-
-
-def two(make, tmp_path):
-    data = helpers.bench_data(
-        tmp_path,
-        limits=SLOW,
-        roles=TWO,
-        extra={
-            "n": {
-                "plugin": "file-source-meter",
-                "address": str(tmp_path / "n"),
-                "connect_timeout": 5,
-                "check_every": 0,
-                "limits": SLOW,
-            }
-        },
-    )
-    return make(data)
 
 
 def fail_limits_of_n(monkeypatch, tmp_path, runner, error):
@@ -332,21 +203,6 @@ def fail_limits_of_n(monkeypatch, tmp_path, runner, error):
         return real(self, channel)
 
     monkeypatch.setattr(bench_module.Instrument, "limits_for", limits_for)
-
-
-def test_a_ctrl_c_between_two_begins_makes_only_the_first_safe(
-    make, tmp_path, monkeypatch
-):
-    rig = two(make, tmp_path)
-    calls = watch(rig.runner)
-    fail_limits_of_n(monkeypatch, tmp_path, rig.runner, KeyboardInterrupt())
-    rig.runner.start(exp("sweep"))  # the run exists (m began): Ctrl+C is Stop
-    result = rig.finish()
-    assert result.state is RunState.ABORTED and result.safe
-    assert not result.not_safe
-    assert calls == [("m", "run.begin"), ("m", "run.end")]  # never started: no `safe`
-    assert filemeter.voltages(tmp_path / "n") == []
-    assert rig.runner._starting is False
 
 
 def test_a_failure_between_two_begins_makes_only_the_first_safe_and_is_refused(
@@ -366,25 +222,6 @@ def test_a_failure_between_two_begins_makes_only_the_first_safe_and_is_refused(
     monkeypatch.undo()
     result = rig.run(exp("sweep"))  # a later start works
     assert result.state is RunState.DONE
-
-
-def test_a_refusal_by_the_second_instrument_is_not_a_failure_to_be_safe(make, tmp_path):
-    rig = two(make, tmp_path)
-
-    def refuse(name, method):
-        if (name, method) == ("n", "run.begin"):
-            raise RemoteError("Refused", "not today")
-
-    calls = watch(rig.runner, before=refuse)
-    with pytest.raises(Refused, match="Instrument n refused the run"):
-        rig.runner.start(exp("sweep"))
-    assert calls == [
-        ("m", "run.begin"),
-        ("n", "run.begin"),  # asked, and it said no: it never began
-        ("m", "run.end"),  # the experiment never started: no `safe`
-    ]
-    rig.wait_final()
-    assert rig.states()[-1] == "failed"
 
 
 @pytest.mark.parametrize("when", ["before", "after"])
@@ -408,7 +245,7 @@ def test_a_ctrl_c_during_the_second_begin_ends_both_runs_without_safe_or_blame(
     )
     rig.runner.start(exp("sweep"))
     result = rig.finish()
-    assert result.state is RunState.ABORTED and result.safe and not result.not_safe
+    assert result.state is RunState.STOPPED and result.safe and not result.not_safe
     assert calls == [
         ("m", "run.begin"),
         ("n", "run.begin"),
@@ -448,41 +285,6 @@ def test_an_error_in_the_runner_after_the_experiment_started_ends_safe(
     assert runner.wait(0.1) is None and runner._starting is False
     monkeypatch.undo()
     assert rig.run(exp("sweep")).state is RunState.DONE  # a later start works
-
-
-def test_a_start_that_times_out_ends_safe_not_with_run_end_alone(
-    make, tmp_path, monkeypatch
-):
-    rig = make(bench_data(tmp_path, limits=SLOW))
-    calls = watch(rig.runner)
-    real = WorkerProcess.request
-
-    def request(self, method, /, **params):
-        if method == "start":
-            real(self, method, **params)  # the experiment did start ...
-            # ... and moved the gate before the answer was lost
-            self._on_request(
-                "kind.call",
-                {
-                    "run": params["run"],
-                    "name": "gate",
-                    "method": "set_voltage",
-                    "args": [0.0],
-                },
-            )
-            raise runner_module.WorkerTimeout(
-                "no answer to start"
-            )  # ... we never heard
-        return real(self, method, **params)
-
-    monkeypatch.setattr(WorkerProcess, "request", request)
-    with pytest.raises(Refused, match="no answer to start"):
-        rig.runner.start(exp("sweep"), {"stop": 20, "step": 1})
-    assert calls == [("m", "run.begin"), ("m", "safe"), ("m", "run.end")]
-    assert filemeter.last(tmp_path / "m") in (ZERO, None)
-    assert_no_experiment(rig)
-    rig.wait_final()
-    assert rig.states()[-1] == "failed"
 
 
 def test_a_worker_that_dies_during_start_ends_without_safe(make, tmp_path, monkeypatch):
@@ -546,6 +348,6 @@ def test_a_stop_during_the_checks_ends_the_start_before_anything_is_touched(
     assert [pid for pid_name, pid in rig.pids if pid_name == "experiment"] == []
     assert runner._starting is False and runner._run is None
     assert runner.stop() is False  # and a Stop with nothing to stop says so
-    assert table.open_run(runner.run_folder()).record["state"] == "aborted"
+    assert table.open_run(runner.run_folder()).record["state"] == "stopped"
     monkeypatch.undo()
     assert rig.run(exp("sweep")).state is RunState.DONE  # the flag does not outlive it

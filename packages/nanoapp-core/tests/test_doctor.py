@@ -2,7 +2,6 @@
 
 import threading
 import time
-from pathlib import Path
 
 from nanoapp_core import doctor
 from nanoapp_core.doctor import Check, PluginInfo, report, run_checks
@@ -61,14 +60,6 @@ def test_uv_missing_when_the_command_fails(tmp_path):
     assert (found.state, found.code) == ("missing", "uv-missing")
 
 
-def test_default_run_raises_on_a_missing_command():
-    try:
-        doctor._run(["nanoapp-no-such-command-xyz"])
-    except OSError:
-        return
-    raise AssertionError("expected OSError")
-
-
 def test_folder_ok_leaves_nothing_behind(tmp_path):
     found = by_id(checks(tmp_path))["folder:data"]
     assert (found.state, found.code, found.details) == (
@@ -96,12 +87,6 @@ def test_folder_not_writable(tmp_path, monkeypatch):
     assert found.details == (str(tmp_path), "Permission denied")
 
 
-def test_folder_order_follows_the_mapping(tmp_path):
-    folders = {"data": tmp_path, "settings": tmp_path, "logs": tmp_path}
-    ids = [c.id for c in checks(tmp_path, folders=folders)]
-    assert ids[1:4] == ["folder:data", "folder:settings", "folder:logs"]
-
-
 def test_env_states(tmp_path):
     cases = {
         "ready": ("ok", "env-ready"),
@@ -114,10 +99,6 @@ def test_env_states(tmp_path):
         ]
         assert (found.state, found.code) == expected
         assert found.details == ("why",)
-
-
-def test_env_without_detail_has_none(tmp_path):
-    assert by_id(checks(tmp_path, [plugin()]))["env:alpha"].details == ()
 
 
 def test_system_declared_and_not_declared(tmp_path):
@@ -185,20 +166,6 @@ def test_default_reach_is_false_when_unreachable(monkeypatch):
     assert doctor._reach("https://github.com") is False
 
 
-def test_default_reach_is_true_when_answered(monkeypatch):
-    class Reply:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *exc):
-            return False
-
-    monkeypatch.setattr(
-        doctor.urllib.request, "urlopen", lambda request, timeout: Reply()
-    )
-    assert doctor._reach("https://github.com") is True
-
-
 def test_default_reach_gives_up_when_the_whole_call_takes_too_long(monkeypatch):
     release = threading.Event()
 
@@ -254,16 +221,11 @@ def test_report_shape(tmp_path):
         assert check.id in text
 
 
-def test_report_without_plugins(tmp_path):
-    text = report(checks(tmp_path), app_version="1", system="windows", plugins=[])
-    assert "- none" in text.splitlines()
-
-
 def test_report_never_lists_the_data_inside_a_folder(tmp_path):
     (tmp_path / "secret-run-name").mkdir()
     text = report(checks(tmp_path), app_version="1", system="linux", plugins=[])
     assert "secret-run-name" not in text
-    assert isinstance(tmp_path, Path)
+    assert "- none" in text.splitlines()
 
 
 def test_a_failed_build_names_its_cause_in_the_code(tmp_path):

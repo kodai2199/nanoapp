@@ -22,12 +22,12 @@ class Control:
     def __init__(self) -> None:
         self._cond = threading.Condition()
         self._stop = False
-        self._paused = False
-        self._held = False  # the run is waiting inside a checkpoint because of Pause
+        self._pause_requested = False  # Pause asked, not yet resumed
+        self._paused = False  # the run is waiting inside a checkpoint because of Pause
         self._disarmed = False
         self._finished = False
         self._resumes = 0  # how many times Resume was requested
-        self._noted = 0  # the last of those the held run has taken note of
+        self._noted = 0  # the last of those the paused run has taken note of
 
     def request_stop(self) -> None:
         """Ask the run to end at its next checkpoint. Also ends a pause."""
@@ -36,23 +36,23 @@ class Control:
             self._cond.notify_all()
 
     def request_pause(self) -> None:
-        """Ask the run to hold at its next checkpoint."""
+        """Ask the run to pause at its next checkpoint."""
         with self._cond:
-            self._paused = True
+            self._pause_requested = True
             self._cond.notify_all()
 
     def request_resume(self) -> None:
-        """Let a held run go on. Returns once the run has noted it, or at once if none is held.
+        """Let a paused run go on. Returns once the run has noted it, or at once if none is paused.
 
         A sleeping run has then read the clock again, so the time spent paused is
         already left out when this returns.
         """
         with self._cond:
-            self._paused = False
+            self._pause_requested = False
             self._resumes += 1
             mine = self._resumes
             self._cond.notify_all()
-            while self._held and self._noted < mine and not self._finished:
+            while self._paused and self._noted < mine and not self._finished:
                 self._cond.wait(POLL)
 
     @property
@@ -61,7 +61,7 @@ class Control:
             return self._stop
 
     def checkpoint(self) -> None:
-        """Hold while paused; raise ``Aborted`` once Stop is requested.
+        """Wait here while paused; raise ``Aborted`` once Stop is requested.
 
         After ``disarm`` it returns at once, whatever the flags.
         """
@@ -95,26 +95,26 @@ class Control:
                     return
                 self._cond.wait(min(remaining, POLL))
 
-    def wait_until_held(self, timeout: float | None = None) -> bool:
-        """Block until the run is holding at a checkpoint because of Pause.
+    def wait_until_paused(self, timeout: float | None = None) -> bool:
+        """Block until the run is paused at a checkpoint.
 
-        Returns True once it holds, False if ``timeout`` real seconds pass first or the
+        Returns True once it is paused, False if ``timeout`` real seconds pass first or the
         run is over (see ``finish``).
         """
         with self._cond:
-            self._cond.wait_for(lambda: self._held or self._finished, timeout)
-            return self._held
+            self._cond.wait_for(lambda: self._paused or self._finished, timeout)
+            return self._paused
 
-    def wait_held_change(self, was: bool, timeout: float | None = None) -> bool:
-        """Block until the run holds or stops holding differently from ``was``.
+    def wait_paused_change(self, was: bool, timeout: float | None = None) -> bool:
+        """Block until whether the run is paused differs from ``was``.
 
         Returns the state at that moment: also when ``timeout`` real seconds pass or the
         run is over (see ``finish``), so the caller compares it with ``was``. The worker
         uses it to tell the app core when Pause took effect.
         """
         with self._cond:
-            self._cond.wait_for(lambda: self._held != was or self._finished, timeout)
-            return self._held
+            self._cond.wait_for(lambda: self._paused != was or self._finished, timeout)
+            return self._paused
 
     def disarm(self) -> None:
         """From now on checkpoints pass and sleeps are plain: the safe-state phase."""
@@ -123,7 +123,7 @@ class Control:
             self._cond.notify_all()
 
     def finish(self) -> None:
-        """The run is over: wake anyone in ``wait_until_held``."""
+        """The run is over: wake anyone in ``wait_until_paused``."""
         with self._cond:
             self._finished = True
             self._cond.notify_all()
@@ -134,14 +134,14 @@ class Control:
             return now
         if self._stop:
             raise Aborted()
-        if not self._paused:
+        if not self._pause_requested:
             return now
-        self._held = True
+        self._paused = True
         self._cond.notify_all()
         resumes = self._resumes
         try:
             while (
-                self._paused
+                self._pause_requested
                 and self._resumes == resumes
                 and not self._stop
                 and not self._disarmed
@@ -150,7 +150,7 @@ class Control:
             now = monotonic()  # after seeing the flag, before saying so
         finally:
             self._noted = self._resumes
-            self._held = False
+            self._paused = False
             self._cond.notify_all()
         if self._stop and not self._disarmed:
             raise Aborted()

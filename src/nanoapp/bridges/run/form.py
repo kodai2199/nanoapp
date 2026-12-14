@@ -8,12 +8,14 @@ from pathlib import Path
 from typing import Any
 
 from nanoapp_core.datafolder import last_parameters
+from nanoapp_core.errors import Refused
 from nanoapp_core.experiments import Offer
 from nanoapp_core.plugins import ExperimentSpec
+from nanoapp_core.problems import Problem
 from nanoapp_core.runcontrol import Request
 from PySide6.QtCore import QObject
 
-from nanoapp.bridges.base import refuse
+from nanoapp.bridges.base import said
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.experiments import Experiments
 from nanoapp.bridges.run.fields import (
@@ -72,7 +74,7 @@ class RunForm:
         locked_for: Callable[[str], bool],
         record_notes: Callable[[str], None],
         problems: Callable[[], Mapping[str, Any]],
-        refused: Callable[[str, str, Any], None],
+        refused: Callable[[str, dict[str, Any]], None],
         launch: Callable[..., None],
         launching: Callable[[str], bool],
         drop_launches: Callable[..., None],
@@ -275,15 +277,15 @@ class RunForm:
         """Set a field of the form to what was typed (text, or a bool for a switch)."""
         form, offer = self.form, self.offer
         if form is None or offer is None:
-            refuse("no-experiment", name)
-        spec = next((s for s in offer.parameters if s["name"] == name), None)
+            raise Refused(Problem("no-experiment"))
+        spec = next((s for s in offer.parameters if s.name == name), None)
         if spec is None:
-            refuse("not-found", name)
+            raise Refused(Problem("not-found", {"name": name}))
         self._not_locked()
         if _kind(spec) == "file":
             # a file is chosen with `chooseFile`; here it is only cleared
             if value not in (None, ""):
-                refuse("invalid", name)
+                raise Refused(Problem("impossible-state", {"name": name}))
             self.files.drop(form, name)
             self.touch()
             self.files.moved(form)
@@ -332,7 +334,7 @@ class RunForm:
         form.values = _defaults(offer)
         form.forget_files()
         self.files.stale(
-            offer.ref, *(str(s["name"]) for s in offer.parameters if _kind(s) == "file")
+            offer.ref, *(s.name for s in offer.parameters if _kind(s) == "file")
         )
         self.touch()
         self._set(
@@ -359,7 +361,10 @@ class RunForm:
                     dict(roles) if roles else None,
                 )  # the offers are not read yet
             else:
-                self._refuse("useParameters", "not-found", ref)
+                self._refuse(
+                    "useParameters",
+                    said(Problem("unknown-experiment", {"experiment": ref})),
+                )
             return
         self.wanted = None
         self.use(offer, values, sample, roles)
@@ -375,14 +380,10 @@ class RunForm:
         form = self.forms.get(offer.ref) or _Form(_defaults(offer))
         form.read = True
         form.touched = True
-        known = {str(s["name"]): s for s in offer.parameters}
+        known = {s.name: s for s in offer.parameters}
         for name, value in values.items():
             # a past run's file comes without its bytes: keep the file the form has
-            if (
-                name in known
-                and value is not None
-                and known[name].get("type") != "file"
-            ):
+            if name in known and value is not None and known[name].type != "file":
                 form.values[name] = _typed(known[name], value)
         form.sample = sample
         self.forms[offer.ref] = form
@@ -417,7 +418,10 @@ class RunForm:
             return
         self.wanted = None
         if self._experiments.offer(wanted[0]) is None:
-            self._refuse("useParameters", "not-found", wanted[0])
+            self._refuse(
+                "useParameters",
+                said(Problem("unknown-experiment", {"experiment": wanted[0]})),
+            )
             return
         self.use_parameters(*wanted)
 
@@ -451,18 +455,18 @@ class RunForm:
             hidden=self.picks.hidden(offer, form),
         )
 
-    def fill(self, request: Request) -> str:
+    def fill(self, request: Request) -> Problem | None:
         """Give the form a request taken back from the queue and show its experiment.
-        Answers "" when done, else the code that refused (`locked`, `not-found`)."""
+        Answers None when done, else the problem that refused (`locked`, `unknown-experiment`)."""
         if self._locked_for(request.experiment):
-            return (
-                "locked"  # a run of this project goes: its form is not ours to change
-            )
+            return Problem(
+                "locked"
+            )  # a run of this project goes: its form is not ours to change
         offer = self._experiments.offer(request.experiment)
         if offer is None:
-            return "not-found"
+            return Problem("unknown-experiment", {"experiment": request.experiment})
         form = self.forms.get(offer.ref) or _Form(_defaults(offer))
-        known = {str(s["name"]): s for s in offer.parameters}
+        known = {s.name: s for s in offer.parameters}
         form.values = {
             **form.values,
             **{
@@ -471,7 +475,7 @@ class RunForm:
             },
         }
         for name, value in request.values.items():
-            if known.get(name, {}).get("type") == "file":
+            if name in known and known[name].type == "file":
                 self.files.stale(offer.ref, name)  # a read in flight is not this value
             if _is_file(value):  # taken back: read before, so not watched
                 form.disk.pop(name, None)
@@ -485,7 +489,7 @@ class RunForm:
         self.since_run = False
         self.show()
         self._shell.setSection("experiments")
-        return ""
+        return None
 
     def _last_read(self, ref: str, outcome: Any) -> None:
         form = self.forms.get(ref)
@@ -493,15 +497,11 @@ class RunForm:
             return
         values, sample = outcome
         offer = self._experiments.offer(ref) or self.offer
-        known = {str(s["name"]): s for s in (offer.parameters if offer else ())}
+        known = {s.name: s for s in (offer.parameters if offer else ())}
         if values:
             for name, value in (values.get("parameters") or {}).items():
                 # a past run's file comes without its bytes: keep the form's file
-                if (
-                    name in known
-                    and value is not None
-                    and known[name].get("type") != "file"
-                ):
+                if name in known and value is not None and known[name].type != "file":
                     form.values[name] = _typed(known[name], value)
         if sample and not form.sample:
             form.sample = sample

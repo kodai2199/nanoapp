@@ -211,10 +211,8 @@ class Running:
 def _release_bridges(bridges: Any) -> None:
     """Cut what ties the bridges to one another and to the engine, so that each is freed by reference
     counting as soon as the last name of it goes (the caller's), not by a collection on any thread."""
-    if bridges.updates is not None:
-        bridges.updates.release()
-    if bridges.doctor is not None:
-        bridges.doctor.release()
+    if bridges.health is not None:
+        bridges.health.release()
     if bridges.plugins is not None:
         bridges.plugins.release()
     bridges.bench.release()
@@ -229,6 +227,7 @@ def _release_bridges(bridges: Any) -> None:
     if bridges.notifier is not None:
         bridges.notifier.release()
     bridges.shell.gate = None
+    bridges.settings.release()
     bridges.settings.report = None
     bridges.language.engine = None
 
@@ -489,8 +488,8 @@ def _create(
     )
     if real_start and running.window is not None:
         _name_window(running.window)
-    if real_start and bridges.updates is not None:
-        bridges.updates.start()  # a job: the window is not held, an offline machine is silent
+    if real_start and bridges.health is not None:
+        bridges.health.start()  # a job: the window is not held, an offline machine is silent
     if running.window is not None:
         running._gate = _close_gate(running.window, bridges.run.gate)
     return running

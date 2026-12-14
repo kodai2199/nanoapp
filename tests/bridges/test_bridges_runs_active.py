@@ -77,5 +77,5 @@ def test_the_export_of_a_run_that_is_going_is_refused(rig) -> None:
     refused, done = signals(project.runs)
     project.runs.export("csv")
     until(lambda: refused or done, what="the answer")
-    assert refused == [("export", "in-run", str(folder))] and done == []
+    assert refused == [("export", "in-run", {})] and done == []
     assert tree(folder) == before

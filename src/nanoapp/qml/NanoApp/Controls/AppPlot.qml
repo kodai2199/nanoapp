@@ -52,9 +52,7 @@ Control {
     }
     readonly property bool readingShown: reading.index >= 0 && (hover.hovered || pinned)
     property bool pinned: false
-    // the widest y label and the rotated title (its right edge at space3 + half its height) side by side
-    readonly property real marginLeft: Math.max(Theme.space7 + Theme.space2,
-        Math.ceil(Theme.space3 + yTitle.height / 2) + Theme.space1 + yProbe.widest + Theme.space2)
+    readonly property real marginLeft: frame.leftRoom
     readonly property real marginRight: legendShown ? legend.width + Theme.space5 : Theme.space4
     readonly property real marginTop: Theme.space3
     readonly property real marginBottom: Theme.space7
@@ -304,99 +302,13 @@ Control {
             height: root.area.height
         }
 
-        TickProbe {
-            id: yProbe
-            labels: root.feed ? root.feed.yTicks : []
-        }
-
-        // grid and ticks
-        Repeater {
-            model: root.feed ? root.feed.xTicks : []
-            delegate: Item {
-                id: xTick
-                required property var modelData
-                readonly property real at: root.area.x + modelData.at * root.area.width
-                Rectangle {
-                    x: xTick.at
-                    y: root.area.y
-                    width: Theme.borderWidth
-                    height: root.area.height
-                    color: Theme.divider
-                }
-                Text {
-                    x: xTick.at - width / 2
-                    y: root.area.y + root.area.height + Theme.space1 + 2
-                    text: xTick.modelData.label
-                    color: Theme.textMuted
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.textCaps
-                    font.features: Theme.tabularDigits
-                }
-            }
-        }
-        Repeater {
-            model: root.feed ? root.feed.yTicks : []
-            delegate: Item {
-                id: yTick
-                required property var modelData
-                readonly property real at: root.area.y + (1 - modelData.at) * root.area.height
-                Rectangle {
-                    x: root.area.x
-                    y: yTick.at
-                    width: root.area.width
-                    height: Theme.borderWidth
-                    color: Theme.divider
-                }
-                Text {
-                    objectName: "yLabel"
-                    x: root.area.x - width - Theme.space2
-                    y: yTick.at - height / 2
-                    text: yTick.modelData.label
-                    color: Theme.textMuted
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.textCaps
-                    font.features: Theme.tabularDigits
-                }
-            }
-        }
-
-        // two axis lines
-        Rectangle {
-            objectName: "axisY"
-            x: root.area.x
-            y: root.area.y
-            width: Theme.borderWidth
-            height: root.area.height
-            color: Theme.dividerStrong
-        }
-        Rectangle {
-            objectName: "axisX"
-            x: root.area.x
-            y: root.area.y + root.area.height
-            width: root.area.width
-            height: Theme.borderWidth
-            color: Theme.dividerStrong
-        }
-
-        Text {
-            objectName: "xTitle"
-            x: root.area.x + (root.area.width - width) / 2
-            y: parent.height - height - Theme.space1
-            text: root.feed ? root.feed.xTitle : ""
-            color: Theme.textMuted
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.textDetail
-        }
-        Text {
-            id: yTitle
-            objectName: "yTitle"
-            x: Theme.space3 - width / 2
-            y: root.area.y + (root.area.height - height) / 2
-            rotation: -90
-            text: root.feed ? root.feed.yTitle : ""
-            color: Theme.textMuted
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.textDetail
+        AppChartFrame {
+            id: frame
+            area: root.area
+            xTicks: root.feed ? root.feed.xTicks : []
+            yTicks: root.feed ? root.feed.yTicks : []
+            xTitle: root.feed ? root.feed.xTitle : ""
+            yTitle: root.feed ? root.feed.yTitle : ""
         }
 
         // a mark on each point, while few are drawn
@@ -422,7 +334,7 @@ Control {
         }
 
         // empty state
-        Text {
+        AppLabel {
             id: emptyLabel
         objectName: "emptyText"
             visible: root.count === 0 && root.emptyText !== ""
@@ -431,15 +343,12 @@ Control {
             width: Math.min(implicitWidth, root.area.width - Theme.space5)
             horizontalAlignment: Text.AlignHCenter
             text: root.emptyText
-            wrapMode: Text.Wrap
+            wrap: true
             color: Theme.textMuted
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.textBody
         }
 
         // reading: a line down the axis, a mark on the point and a small label
         Rectangle {
-            objectName: "cursorLine"
             visible: root.readingShown
             x: root.markX
             y: root.area.y
@@ -460,7 +369,7 @@ Control {
             border.width: Theme.focusWidth
             border.color: Theme.markStroke
         }
-        Rectangle {
+        AppChartTip {
             id: tip
             objectName: "readingLabel"
             visible: root.readingShown
@@ -468,44 +377,33 @@ Control {
             x: flip ? root.markX - Theme.space3 - width : root.markX + Theme.space3
             y: Math.max(root.area.y, Math.min(root.area.y + root.area.height - height,
                 root.markY - height / 2))
-            width: tipText.implicitWidth + Theme.space3 * 2
-            height: tipText.implicitHeight + Theme.space2 * 2
-            radius: Theme.radiusMedium
-            color: Theme.surfaceCard
-            border.width: Theme.borderWidth
-            border.color: Theme.dividerStrong
-            Column {
-                id: tipText
-                x: Theme.space3
-                y: Theme.space2
-                // which curve, when the plot has several of one column (a family)
-                Text {
-                    objectName: "readingCurve"
-                    visible: root.legendShown && root.readingEntry !== null && root.readingEntry.value !== null
-                    text: root.readingEntry ? (root.readingEntry.others ? root.othersText : root.readingEntry.label) : ""
-                    color: root.readingEntry ? root.colourOf(root.readingEntry) : Theme.text
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.textCaps
-                    font.weight: Theme.weightBold
-                    font.features: Theme.tabularDigits
-                }
-                Text {
-                    objectName: "readingX"
-                    text: root.reading.xText
-                    color: Theme.textMuted
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.textCaps
-                    font.features: Theme.tabularDigits
-                }
-                Text {
-                    objectName: "readingY"
-                    text: root.reading.yText
-                    color: Theme.text
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.textDetail
-                    font.weight: Theme.weightBold
-                    font.features: Theme.tabularDigits
-                }
+            // which curve, when the plot has several of one column (a family)
+            Text {
+                objectName: "readingCurve"
+                visible: root.legendShown && root.readingEntry !== null && root.readingEntry.value !== null
+                text: root.readingEntry ? (root.readingEntry.others ? root.othersText : root.readingEntry.label) : ""
+                color: root.readingEntry ? root.colourOf(root.readingEntry) : Theme.text
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.textCaps
+                font.weight: Theme.weightBold
+                font.features: Theme.tabularDigits
+            }
+            Text {
+                objectName: "readingX"
+                text: root.reading.xText
+                color: Theme.textMuted
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.textCaps
+                font.features: Theme.tabularDigits
+            }
+            Text {
+                objectName: "readingY"
+                text: root.reading.yText
+                color: Theme.text
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.textDetail
+                font.weight: Theme.weightBold
+                font.features: Theme.tabularDigits
             }
         }
 

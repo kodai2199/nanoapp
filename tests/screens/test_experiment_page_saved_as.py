@@ -63,8 +63,12 @@ def test_saved_as_is_the_runs_folder_from_start_to_after_the_end(
     keys.wait(lambda: time.monotonic() - asked > IDLE, "the clock past two seconds")
 
     run.start()
-    keys.wait(lambda: run.state == "running" and run.points > 0, "points", SLOW)
-    folder = Path(run.folder)
+    keys.wait(
+        lambda: run.view["state"] == "running" and run.view["points"] > 0,
+        "points",
+        SLOW,
+    )
+    folder = Path(run.view["folder"])
     assert folder.is_dir() and folder.parent.parent.parent == tmp_path / "data"
     name = folder.name
     keys.wait(
@@ -77,15 +81,17 @@ def test_saved_as_is_the_runs_folder_from_start_to_after_the_end(
     seen: set[str] = set()
     began = time.monotonic()
     while time.monotonic() - began < WATCH:
-        shown.wait_until(lambda: run.points > 0, "points", 5000)
+        shown.wait_until(lambda: run.view["points"] > 0, "points", 5000)
         shown.settle()
-        assert run.state == "running", "the run outlasts the watch"
+        assert run.view["state"] == "running", "the run outlasts the watch"
         seen.add(keys.said("details.runFolder"))
         bench_moves(shown)
     assert seen == {name} and changes == []
 
     run.stop()
-    keys.wait(lambda: run.state == "aborted" and not run.busy, "Stopped", SLOW)
+    keys.wait(
+        lambda: run.view["state"] == "stopped" and not run.view["busy"], "Stopped", SLOW
+    )
     keys.wait(lambda: keys.said("header.stateTag") == "Stopped", "Stopped on page")
     shown.settle()
     assert keys.said("details.runFolder") == name and changes == []
@@ -161,8 +167,12 @@ def test_the_form_never_promises_a_time_the_start_then_does_not_keep(
 
     clock.at += timedelta(minutes=7)  # the preview is minutes old at the start
     run.start()
-    keys.wait(lambda: run.state == "running" and run.points > 0, "points", SLOW)
-    folder = Path(run.folder)
+    keys.wait(
+        lambda: run.view["state"] == "running" and run.view["points"] > 0,
+        "points",
+        SLOW,
+    )
+    folder = Path(run.view["folder"])
     assert folder.is_dir() and folder.name.startswith("2026-05-21_140913")
     keys.wait(
         lambda: keys.said("details.runFolder") == folder.name, "the run's folder drawn"
@@ -173,6 +183,8 @@ def test_the_form_never_promises_a_time_the_start_then_does_not_keep(
     assert keys.said("details.runFolder") == folder.name
 
     run.stop()
-    keys.wait(lambda: run.state == "aborted" and not run.busy, "Stopped", SLOW)
+    keys.wait(
+        lambda: run.view["state"] == "stopped" and not run.view["busy"], "Stopped", SLOW
+    )
     shown.bridges.shell.leaveProject()
     until(lambda: not bench.active, what="left")

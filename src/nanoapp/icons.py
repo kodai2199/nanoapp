@@ -24,11 +24,6 @@ log = logging.getLogger("nanoapp.app")
 _NAME = re.compile(r"[a-z0-9-]+")
 
 
-def icon_names() -> list[str]:
-    """The names of the icons that ship with the app, sorted."""
-    return sorted(path.stem for path in ICON_DIR.glob("*.svg"))
-
-
 class IconProvider(QQuickImageProvider):
     """Renders an icon in a colour at a pixel size; an unknown name gives a transparent image."""
 

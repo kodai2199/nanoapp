@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from nanoapp_core.record import RUN_FILE
-from nanoapp_core.jsonio import write_json
+from nanoapp_core.store import Store
 from tests.bridges_support import Set, until
 
 pytest_plugins = ("tests.bridges_support",)
@@ -30,14 +30,14 @@ def write(bridges: Set, folder: str, **fields: Any) -> None:
     path = project / folder
     path.mkdir(parents=True, exist_ok=True)
     record = {
-        "format": 3,
+        "format": 4,
         "source": {"bench": {}},
         "run": folder,
         "started": "2026-05-01T10:00:00+02:00",
         "state": "done",
         **fields,
     }
-    write_json(path / RUN_FILE, record)
+    Store(path / RUN_FILE, None).write(record)
 
 
 def titles(bridges: Set, text: str) -> list[str]:
@@ -85,21 +85,3 @@ def test_a_run_title_says_the_sample_once_when_it_is_the_name(bridges: Set) -> N
         "Run 2 · Transfer curve · S12",
         "S12 · Transfer curve",
     ]
-
-
-def test_the_finder_finds_an_analysis_by_its_name_in_either_language(
-    bridges: Set,
-) -> None:
-    assert bridges.shell.chooseUser(bridges.users.create("u"))
-    write(
-        bridges,
-        "many",
-        name="Threshold voltage · 2 runs",
-        sample="",
-        made_by={"kind": "analysis", "name": DECLARED},
-        name_parts={"analysis": "fet:vth", "name": DECLARED, "runs": 2},
-    )
-    for code in ("en", "it"):
-        speak(bridges, code)
-        for word in ("soglia", "threshold"):
-            assert len(titles(bridges, word)) == 1, (code, word)

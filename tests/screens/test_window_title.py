@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import pytest
 
+from nanoapp_sdk.problem import Problem
 from tests.harness.page import open_run, PageScreen
 from tests.harness.experiments import Make
 from tests.screens.test_experiment_page_queue import core_says
@@ -61,7 +62,7 @@ def test_the_title_follows_the_queue_and_goes_plain_again(
     page = open_run(experiments_screen, "queue")
     shown = page.screen.shown
     shown.wait_until(lambda: title(page) == "Run 2 of 5 · " + PLAIN, "run 2 of 5")
-    core_says(page, held=("stopped", ()))
+    core_says(page, held=Problem("held-stopped"))
     shown.wait_until(lambda: title(page) == "Held · " + PLAIN, "held")
     core_says(page, held=None, position=3)
     shown.wait_until(lambda: title(page) == "Run 3 of 5 · " + PLAIN, "run 3 of 5")

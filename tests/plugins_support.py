@@ -8,11 +8,9 @@ is faked where a test needs it to be.
 
 from __future__ import annotations
 
-import importlib.util
 import re
 import shutil
 import subprocess
-import sys
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -26,7 +24,8 @@ from nanoapp.bridges import _hub, experiments
 from nanoapp.bridges.bench import jobs as bench
 from nanoapp.bridges import plugins as plugins_module
 from nanoapp.bridges.plugins import Plugins
-from tests.queue_support import FakeQueue, FakeQueues, make_entry, make_queue_view
+from tests.queue_support import FakeQueues
+from tools.fakes.run import FakeQueue, make_entry, make_queue_view
 from tests.run_support import RunSet
 from tests.bridges_support import collect, until
 
@@ -120,7 +119,7 @@ class PluginsSet:
     rs: RunSet
     plugins: Plugins
     shipped: Path
-    seen: list[tuple[str, str]]  # `refused` (code, detail), in order
+    seen: list[tuple[str, dict]]  # `refusedProblem` (code, facts), in order
     done: list[tuple[str, str]]  # `done` (action, detail), in order
 
     def __getattr__(self, name: str) -> Any:
@@ -203,25 +202,3 @@ def use(rs: RunSet, experiment: str, *, queued: bool = False) -> None:
         rs.controls.control.show(
             busy=True, state="running", request=request, run="r1", started=1.0
         )
-
-
-# --- the core's analyses test helpers (plugins made of manifest blocks, stored runs), loaded by path ---
-
-CORE_TESTS = (
-    Path(__file__).resolve().parent.parent / "packages" / "nanoapp-core" / "tests"
-)
-
-
-def _load() -> Any:
-    name = "analyses_support"
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(
-            name, CORE_TESTS / "analyses_support.py"
-        )
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return sys.modules[name]
-
-
-support = _load()

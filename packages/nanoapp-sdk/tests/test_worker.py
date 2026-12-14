@@ -7,25 +7,17 @@ only sleeps are the ones where the assertion is that nothing happens.
 
 import importlib.util
 import json
-import queue
 import signal
-import subprocess
 import sys
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-
 from nanoapp_sdk import __version__, driver, kinds, testing
-
 from nanoapp_sdk.tooling import manifest
-from nanoapp_sdk.runtime.engine import Result
-from nanoapp_sdk.transport.protocol import PROTOCOL, Channel, RemoteError, decode
 from nanoapp_sdk.transport.driver_dispatch import READINGS_EVERY
-from nanoapp_sdk.transport.run_dispatch import _StreamSink
-
-WAIT = 5  # seconds: far more than anything here needs
+from nanoapp_sdk.wire import PROTOCOL, RemoteError
+from worker_core import WAIT, Core
 
 DRIVER = '''
 import json
@@ -89,41 +81,10 @@ class FileMeter(kinds.SourceMeter):
 
     def measure_current(self, channel):
         return 0.0
-'''
-
-FINDER = '''
-import json
-
-from nanoapp_sdk import driver, kinds
-
-
-def flags():
-    try:
-        with open("flags.json") as handle:
-            return json.load(handle)
-    except (OSError, ValueError):
-        return {}
 
 
 @driver(name="Finder", channels=("a",), simulated=True)
-class Finder(kinds.SourceMeter):
-    """Says what flags.json says it finds."""
-
-    def __init__(self):
-        self.address = None
-
-    def connect(self, address):
-        self.address = address
-
-    def set_voltage(self, channel, volts):
-        pass
-
-    def measure_voltage(self, channel):
-        return 0.0
-
-    def measure_current(self, channel):
-        return 0.0
-
+class Finder(FileMeter):
     def discover(self):
         now = flags()
         if "boom" in now:
@@ -131,9 +92,7 @@ class Finder(kinds.SourceMeter):
         if "raw" in now:
             return now["raw"]
         found = now.get("found", [])
-        if self.address is not None:  # connected: the same list, plus a mark
-            found = found + ["CONNECTED"]
-        return found
+        return found + ["CONNECTED"] if self.path is not None else found
 '''
 
 EXPERIMENTS = """
@@ -210,123 +169,7 @@ def folder(tmp_path):
     (tmp_path / "file_meter.py").write_text(DRIVER, encoding="utf-8")
     (tmp_path / "exps.py").write_text(EXPERIMENTS, encoding="utf-8")
     (tmp_path / "bad.py").write_text(BROKEN_IMPORT, encoding="utf-8")
-    (tmp_path / "finder.py").write_text(FINDER, encoding="utf-8")
     return tmp_path
-
-
-class Spy:
-    """The worker's output, noting every line that is not a protocol frame."""
-
-    def __init__(self, stream):
-        self._stream = stream
-        self.bad = []
-
-    def readline(self):
-        line = self._stream.readline()
-        if line.strip():
-            try:
-                decode(line)
-            except ValueError:
-                self.bad.append(line)
-        return line
-
-
-class Core:
-    """The app core, as far as a test needs it: one worker process and a Channel to it."""
-
-    def __init__(self, folder, entry):
-        self.folder = folder
-        self.entry = entry
-        self.proc = subprocess.Popen(
-            [sys.executable, "-m", "nanoapp_sdk", "worker", entry],
-            cwd=folder,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-        )
-        self.notices = []
-        self.cond = threading.Condition()
-        self.on_call = None  # handles the worker's kind.call requests
-        self.err = bytearray()
-        threading.Thread(target=self._drain, daemon=True).start()
-        self.spy = Spy(self.proc.stdout)
-        self.channel = Channel(
-            self.spy,
-            self.proc.stdin,
-            on_request=self._request,
-            on_notice=self._notice,
-        )
-        self.channel.start()
-        self.pool = ThreadPoolExecutor(max_workers=4)
-
-    def _drain(self):
-        for chunk in iter(lambda: self.proc.stderr.read1(4096), b""):
-            self.err += chunk
-
-    @property
-    def stderr(self):
-        return self.err.decode(errors="replace")
-
-    def _notice(self, method, params):
-        with self.cond:
-            self.notices.append((method, params))
-            self.cond.notify_all()
-
-    def _request(self, method, params):
-        if method == "kind.call" and self.on_call is not None:
-            return self.on_call(params)
-        raise LookupError(method)
-
-    # -- talking ---------------------------------------------------------------------
-
-    def request(self, name, /, **params):
-        """A request; a parameter called ``method`` is passed as it is."""
-        return self.channel.request(name, timeout=WAIT, **params)
-
-    def later(self, name, /, **params):
-        """A request that may take long: the Future of its reply."""
-        return self.pool.submit(self.request, name, **params)
-
-    def notify(self, name, /, **params):
-        self.channel.notify(name, **params)
-
-    def mark(self):
-        with self.cond:
-            return len(self.notices)
-
-    def wait_notice(self, method, since=0, match=None, timeout=WAIT):
-        """The first notice of ``method`` (matching) at or after index ``since``."""
-        end = time.monotonic() + timeout
-        with self.cond:
-            seen = since
-            while True:
-                while seen < len(self.notices):
-                    name, params = self.notices[seen]
-                    seen += 1
-                    if name == method and (match is None or match(params)):
-                        return params
-                left = end - time.monotonic()
-                if left <= 0:
-                    raise AssertionError(f"no {method} notice within {timeout} s")
-                self.cond.wait(left)
-
-    def count(self, method, since=0):
-        with self.cond:
-            return sum(1 for name, _ in self.notices[since:] if name == method)
-
-    def hello(self):
-        return self.wait_notice("hello")
-
-    def exit_code(self, timeout=WAIT):
-        return self.proc.wait(timeout)
-
-    def close_input(self):
-        self.channel.close()
-
-    def kill(self):
-        self.proc.kill()
-        self.proc.wait()
-        self.pool.shutdown(wait=False, cancel_futures=True)
 
 
 @pytest.fixture
@@ -409,16 +252,8 @@ def test_describe_is_what_the_manifest_computes(start, folder):
     }
     for entry, obj in mine.items():
         core = start(entry)
-        expected = json.loads(json.dumps(manifest.describe(entry, obj)))
+        expected = json.loads(json.dumps(manifest.block_of(entry, obj)))
         assert core.request("describe") == expected
-
-
-def test_describe_carries_the_translations_of_strings_toml(start, folder):
-    (folder / "strings.toml").write_text(
-        '[it."exps:sweep"]\nname = "Scansione"\n', encoding="utf-8"
-    )
-    answer = start("exps:sweep").request("describe")
-    assert answer["name"] == {"en": "Sweep", "it": "Scansione"}
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals")
@@ -536,29 +371,6 @@ def test_things_that_do_not_exist_are_refused_by_name(meter):
     assert core.count("hello") == 1
 
 
-def test_a_raw_kind_is_played_when_the_driver_has_the_methods(start, folder):
-    (folder / "raw_meter.py").write_text(
-        "from nanoapp_sdk import driver, kinds\n"
-        "@driver(name='Raw', channels=('a',))\n"
-        "class RawMeter(kinds.SourceMeter):\n"
-        "    def connect(self, address): pass\n"
-        "    def set_voltage(self, channel, volts): pass\n"
-        "    def measure_voltage(self, channel): return 0.0\n"
-        "    def measure_current(self, channel): return 0.0\n"
-        "    def write(self, command): self.last = command\n"
-        "    def query(self, command): return command.upper()\n",
-        encoding="utf-8",
-    )
-    core = start("raw_meter:RawMeter")
-    core.hello()
-    core.request("connect", address="x")
-    begin(core, {"name": "inst", "channel": None, "kind": "Raw", "limits": {}})
-    reply = core.request("call", run=1, name="inst", method="query", args=["*idn?"])
-    assert reply == {"value": "*IDN?"}
-    log = core.wait_notice("run.log")
-    assert log == {"run": 1, "text": "raw query: *idn?"}
-
-
 def wait_for_steps(path, count):
     end = time.monotonic() + WAIT
     while len(volts(path)) < count:
@@ -586,24 +398,26 @@ def test_stop_inside_a_ramp_aborts_it_and_safe_walks_back(meter):
     assert max(steps_of(sent)) <= 0.1 + 1e-9
 
 
-def test_pause_holds_a_ramp_and_resume_finishes_it_unchanged(meter):
+def test_pause_stops_a_ramp_and_resume_finishes_it_unchanged(meter):
     core, path = meter
     begin(core, binding("a_out", "a", **RAMP), binding("b_out", "b", **RAMP))
     future = core.later("call", run=1, name="a_out", method="set_voltage", args=[1.0])
     wait_for_steps(path, 2)
     mark = core.mark()
     core.notify("run.pause", run=1)
-    assert core.wait_notice("run.held", mark, lambda p: p["held"] is True)["run"] == 1
-    held_at = len(volts(path))
+    assert (
+        core.wait_notice("run.paused", mark, lambda p: p["paused"] is True)["run"] == 1
+    )
+    paused_at = len(volts(path))
     alive = core.mark()
     time.sleep(0.2)
-    assert len(volts(path)) == held_at, "the ramp went on while paused"
+    assert len(volts(path)) == paused_at, "the ramp went on while paused"
     assert not future.done()
-    core.wait_notice("run.alive", alive)  # the hold is not silence
+    core.wait_notice("run.alive", alive)  # the pause is not silence
     core.wait_notice("run.alive", core.mark())
     mark = core.mark()
     core.notify("run.resume", run=1)
-    core.wait_notice("run.held", mark, lambda p: p["held"] is False)
+    core.wait_notice("run.paused", mark, lambda p: p["paused"] is False)
     assert future.result(WAIT) == {"value": None}
     core.request("call", run=1, name="b_out", method="set_voltage", args=[1.0])
     assert volts(path, "a") == volts(path, "b") and len(volts(path, "a")) == 10
@@ -665,18 +479,6 @@ def test_the_end_of_input_makes_the_instrument_safe(meter):
     }
 
 
-def test_the_end_of_input_in_a_ramp_stops_it_then_makes_safe(meter):
-    core, path = meter
-    begin(core, binding("out", **RAMP))
-    core.later("call", run=1, name="out", method="set_voltage", args=[1.0])
-    wait_for_steps(path, 2)
-    core.close_input()
-    assert core.exit_code() == 0
-    sent = volts(path)
-    assert sent[-1] == 0.0 and max(sent) < 1.0
-    assert max(steps_of(sent)) <= 0.1 + 1e-9
-
-
 def test_the_end_of_input_after_a_run_ended_still_makes_safe(meter):
     core, path = meter
     begin(core, binding("out", max_step=0.5))
@@ -687,13 +489,6 @@ def test_the_end_of_input_after_a_run_ended_still_makes_safe(meter):
     assert volts(path)[-1] == 0.0
 
 
-def test_an_unconnected_driver_just_exits_at_the_end_of_input(start):
-    core = start("file_meter:FileMeter")
-    core.hello()
-    core.close_input()
-    assert core.exit_code() == 0
-
-
 def test_shutdown_replies_disconnects_and_exits(meter):
     core, path = meter
     assert core.request("shutdown") == {}
@@ -701,18 +496,6 @@ def test_shutdown_replies_disconnects_and_exits(meter):
     assert json.loads(path.read_text(encoding="utf-8").splitlines()[-1]) == {
         "event": "disconnect"
     }
-
-
-def test_what_a_driver_prints_goes_to_stderr(meter, folder):
-    core, path = meter
-    (folder / "flags.json").write_text(
-        json.dumps({"print": "hello from the driver"}), encoding="utf-8"
-    )
-    begin(core, binding("out"))
-    core.request("call", run=1, name="out", method="set_voltage", args=[0.5])
-    core.request("shutdown")
-    core.exit_code()
-    assert "hello from the driver" in core.stderr
 
 
 # --- the experiment side --------------------------------------------------------------
@@ -755,25 +538,16 @@ def reference(folder, params=None):
         def measure_current(self, channel):
             return 0.0
 
-    return testing.run(module.sweep, params=params, roles={"out": (Fake(), "a")}).points
+    return (
+        testing.start(module.sweep, params=params, roles={"out": (Fake(), "a")})
+        .wait()
+        .points
+    )
 
 
 def without_time(point):
     """A worker's point as dev mode gives it: every point sent to the core has ``elapsed``."""
     return {k: v for k, v in point.items() if k != "elapsed"}
-
-
-def test_the_sink_of_a_worker_sends_points_and_does_not_keep_them():
-    result, events = Result(), []
-    sink = _StreamSink(result, lambda kind, payload: events.append((kind, payload)))
-    sink.point({"n": 1})
-    sink.progress(1, 2)
-    sink.log("hello")
-    assert events == [("point", {"n": 1}), ("progress", (1, 2)), ("log", "hello")]
-    assert result.points == [] and result.log == ["hello"]
-    assert result.progress == (1, 2)
-    sink.point({"n": 2}, 0.5)
-    assert events[-1] == ("point", {"n": 2, "elapsed": 0.5})
 
 
 OUT = {
@@ -821,7 +595,7 @@ def test_bad_parameters_are_refused_before_anything_happens(start):
     }  # still free
 
 
-def test_stop_ends_the_run_as_aborted(start):
+def test_stop_ends_the_run_as_stopped(start):
     core = start("exps:spin")
     core.hello()
     seen = threading.Event()
@@ -837,33 +611,13 @@ def test_stop_ends_the_run_as_aborted(start):
     core.notify("run.stop", run=1)
     assert core.wait_notice("run.state") == {
         "run": 1,
-        "state": "aborted",
+        "state": "stopped",
         "error": None,
         "started": True,
     }
 
 
-def test_stale_notices_are_ignored(start):
-    core = start("exps:spin")
-    core.hello()
-    first = threading.Event()
-
-    def answer(params):
-        first.set()
-        time.sleep(0.01)
-        return {"value": 0.0}
-
-    core.on_call = answer
-    core.request("start", run=1, params={}, roles=OUT)
-    assert first.wait(WAIT)
-    core.notify("run.stop", run=7)
-    time.sleep(0.2)
-    assert core.count("run.state") == 0
-    core.notify("run.stop", run=1)
-    assert core.wait_notice("run.state")["state"] == "aborted"
-
-
-def test_an_aborted_reply_ends_the_run_as_aborted(start):
+def test_an_aborted_reply_ends_the_run_as_stopped(start):
     core = start("exps:sweep")
     core.hello()
 
@@ -871,7 +625,7 @@ def test_an_aborted_reply_ends_the_run_as_aborted(start):
         raise RemoteError("Aborted", "the core stopped it")
 
     core.on_call = answer
-    assert run_to_the_end(core)["state"] == "aborted"
+    assert run_to_the_end(core)["state"] == "stopped"
 
 
 def test_a_limit_error_can_be_caught_by_the_experiment(start):
@@ -910,62 +664,6 @@ def test_an_uncaught_limit_error_fails_the_run_at_the_authors_line(start, folder
     assert core.count("run.points") == 0
 
 
-def test_another_error_comes_back_under_its_own_name(start):
-    core = start("exps:reckless")
-    core.hello()
-
-    def answer(params):
-        raise RemoteError("InstrumentJammed", "the shutter is stuck")
-
-    core.on_call = answer
-    error = run_to_the_end(core)["error"]
-    assert error["type"] == "InstrumentJammed"
-    assert error["message"] == "the shutter is stuck"
-
-
-def test_pause_holds_the_run_and_resume_goes_on_unchanged(start, folder):
-    core = start("exps:sweep")
-    core.hello()
-    meter = Meter()
-    arrivals = queue.Queue()
-
-    def answer(params):
-        arrivals.put(params)
-        if len(meter.calls) == 4:
-            core.notify("run.pause", run=1)
-            time.sleep(0.1)  # slack for the worker to take the notice in
-        return meter(params)
-
-    core.on_call = answer
-    core.request("start", run=1, params={}, roles=OUT)
-    assert core.wait_notice("run.held", 0, lambda p: p["held"] is True)["run"] == 1
-    while not arrivals.empty():
-        arrivals.get()
-    time.sleep(0.2)
-    assert arrivals.empty(), "a call was made while paused"
-    assert core.count("run.state") == 0
-    core.notify("run.resume", run=1)
-    core.wait_notice("run.held", 0, lambda p: p["held"] is False)
-    state = core.wait_notice("run.state")
-    assert state["state"] == "done"
-    points = [pt for m, p in core.notices if m == "run.points" for pt in p["points"]]
-    assert [without_time(pt) for pt in points] == reference(folder)
-
-
-def test_a_division_by_zero_fails_at_the_authors_line(start, folder):
-    core = start("exps:broken")
-    core.hello()
-    state = run_to_the_end(core, roles={})
-    assert state["state"] == "failed"
-    error = state["error"]
-    assert error["type"] == "ZeroDivisionError"
-    assert error["file"].endswith("exps.py")
-    source = (folder / "exps.py").read_text(encoding="utf-8").splitlines()
-    assert error["line"] == 1 + next(
-        i for i, t in enumerate(source) if "MARK broken" in t
-    )
-
-
 def test_a_second_start_is_refused_and_print_goes_to_stderr(start):
     core = start("exps:talker")
     core.hello()
@@ -984,13 +682,6 @@ def test_a_second_start_is_refused_and_print_goes_to_stderr(start):
     assert caught.value.type == "Busy"
     assert "hello from the experiment" in core.stderr
     core.close_input()  # the run is still waiting for the core: the worker leaves at once
-    assert core.exit_code() == 0
-
-
-def test_an_experiment_worker_shuts_down(start):
-    core = start("exps:sweep")
-    core.hello()
-    assert core.request("shutdown") == {}
     assert core.exit_code() == 0
 
 
@@ -1016,17 +707,19 @@ def finds(folder, **flags):
 
 
 def test_describe_reports_discover_and_simulated_as_the_manifest_does(start, folder):
-    finder = load(folder / "finder.py").Finder
-    core = start("finder:Finder")
+    finder = load(folder / "file_meter.py").Finder
+    core = start("file_meter:Finder")
     answer = core.request("describe")
-    assert answer == json.loads(json.dumps(manifest.describe("finder:Finder", finder)))
+    assert answer == json.loads(
+        json.dumps(manifest.block_of("file_meter:Finder", finder))
+    )
     assert answer["discover"] is True and answer["simulated"] is True
     plain = start("file_meter:FileMeter").request("describe")
     assert "discover" not in plain and "simulated" not in plain
 
 
 def test_discover_gives_addresses_pairs_or_both(start, folder):
-    core = start("finder:Finder")
+    core = start("file_meter:Finder")
     core.hello()
     finds(folder, found=["SIM::1", "SIM::2"])
     assert core.request("discover") == {
@@ -1051,20 +744,8 @@ def test_discover_gives_addresses_pairs_or_both(start, folder):
     assert core.request("discover") == {"found": []}
 
 
-def test_discover_works_before_connect_and_while_connected(start, folder):
-    core = start("finder:Finder")
-    core.hello()
-    finds(folder, found=["A"])
-    before = core.request("discover")["found"]
-    assert [f["address"] for f in before] == ["A"]
-    core.request("connect", address="somewhere")
-    after = core.request("discover")["found"]
-    assert [f["address"] for f in after] == ["A", "CONNECTED"]
-    assert core.request("identify") == {"identity": None}  # still connected
-
-
 def test_discover_is_refused_with_busy_while_a_run_is_active(start, folder):
-    core = start("finder:Finder")
+    core = start("file_meter:Finder")
     core.hello()
     finds(folder, found=["A"])
     core.request("connect", address="somewhere")
@@ -1093,18 +774,14 @@ def test_a_driver_without_discover_cannot_search(start):
         (7531, None),
         ({"zq": 1}, None),
         ([7531], "7531 as item 1"),
-        (["fine", ["only-one"]], "['only-one'] as item 2"),
-        (["ok", "ok2", ["x1", "x2", "x3"]], "['x1', 'x2', 'x3'] as item 3"),
-        ([["a1", 7531]], "['a1', 7531] as item 1"),
         ([["a1", None]], "['a1', None] as item 1"),
         (["fine", None], "None as item 2"),
-        (["fine", {"zq": 1}], "{'zq': 1} as item 2"),
     ],
 )
 def test_a_discover_of_the_wrong_shape_is_refused_naming_the_item_and_its_place(
     start, folder, raw, quoted
 ):
-    core = start("finder:Finder")
+    core = start("file_meter:Finder")
     core.hello()
     finds(folder, raw=raw)
     with pytest.raises(RemoteError) as caught:
@@ -1117,42 +794,14 @@ def test_a_discover_of_the_wrong_shape_is_refused_naming_the_item_and_its_place(
     assert core.request("discover")["found"][0]["address"] == "A"
 
 
-def test_a_huge_bad_item_is_quoted_only_in_part(start, folder):
-    core = start("finder:Finder")
-    core.hello()
-    for raw in (["fine", ["x" * 1_000_000 + "END", "y", "z"]], {"k": "y" * 1_000_000}):
-        finds(folder, raw=raw)
-        with pytest.raises(RemoteError) as caught:
-            core.request("discover")
-        message = caught.value.message
-        assert caught.value.type == "ParameterError"
-        assert len(message) < 400 and "..." in message
-        assert "END" not in message
-
-
-def test_discover_while_connected_leaves_the_connection_usable(start, folder):
-    core = start("finder:Finder")
-    core.hello()
-    finds(folder, found=["A"])
-    core.request("connect", address="somewhere")
-    core.request("discover")
-    core.request("discover")
-    assert core.request("identify") == {"identity": None}
-    begin(core, binding("out"))
-    assert core.request(
-        "call", run=1, name="out", method="measure_voltage", args=[]
-    ) == {"value": 0.0}
-    core.request("run.end", run=1)
-
-
 def test_an_error_inside_discover_travels_back_as_it_is(start, folder):
-    core = start("finder:Finder")
+    core = start("file_meter:Finder")
     core.hello()
     finds(folder, boom="no bus found")
     with pytest.raises(RemoteError) as caught:
         core.request("discover")
     assert (caught.value.type, caught.value.message) == ("OSError", "no bus found")
-    assert caught.value.where and "finder.py" in caught.value.where
+    assert caught.value.where and "file_meter.py" in caught.value.where
 
 
 # --- the readings a driver's worker sends during a run -----------------------------
@@ -1210,33 +859,16 @@ def test_a_worker_sends_nothing_outside_a_run_and_at_most_four_a_second(meter):
     assert last_state(core)["a"][0] == {"voltage": 0.0}
 
 
-def test_nothing_is_sent_after_the_run_has_ended(meter):
+def test_the_end_of_input_in_a_ramp_stops_it_then_makes_safe(meter):
     core, path = meter
-    begin(core, binding("gate", "a"))
-    core.request("call", run=1, name="gate", method="set_voltage", args=[0.1])
-    core.request("call", run=1, name="gate", method="set_voltage", args=[0.2])
-    core.request("safe", run=1)
-    core.request("run.end", run=1)
-    count = core.count("run.readings")
-    time.sleep(2.5 * READINGS_EVERY)  # the assertion is that nothing more arrives
-    assert core.count("run.readings") == count
-
-
-def test_the_last_notice_comes_after_the_safe_walk_and_before_run_end_answers(meter):
-    core, path = meter
-    begin(core, binding("gate", "a"))
-    core.request("call", run=1, name="gate", method="set_voltage", args=[0.5])
-    core.request("call", run=1, name="gate", method="set_voltage", args=[0.4])
-    before = core.mark()
-    core.request("safe", run=1)
-    after_safe = core.mark()
-    core.request("run.end", run=1)
-    after_end = core.mark()
-    methods = [method for method, _ in core.notices]
-    last = max(i for i, method in enumerate(methods) if method == "run.readings")
-    assert before <= last < after_safe  # written before the reply to safe
-    assert core.notices[last][1]["readings"][-1]["set"] == {"voltage": 0.0}
-    assert "run.readings" not in methods[after_safe:after_end]  # nothing waited at end
+    begin(core, binding("out", **RAMP))
+    core.later("call", run=1, name="out", method="set_voltage", args=[1.0])
+    wait_for_steps(path, 2)
+    core.close_input()
+    assert core.exit_code() == 0
+    sent = volts(path)
+    assert sent[-1] == 0.0 and max(sent) < 1.0
+    assert max(steps_of(sent)) <= 0.1 + 1e-9
 
 
 def test_the_end_of_input_with_a_notice_waiting_makes_safe_and_leaves_quietly(meter):

@@ -18,7 +18,6 @@ from typing import Any
 from nanoapp_core import table
 from nanoapp_core.record import RecordWriter
 
-KINDS = ("list", "empty", "loading", "refused", "all", "selected", "all-selected")
 OTHER_PROJECTS = (
     "fake-b",
     "fake-c",
@@ -174,7 +173,7 @@ def write(project: Path, kind: str = "list") -> None:
             "log": LOG,
             "experiment": "Output curve",
         },
-        {"name": "S18", "sample": "chip 3", "n": 17, "log": LOG, "state": "aborted"},
+        {"name": "S18", "sample": "chip 3", "n": 17, "log": LOG, "state": "stopped"},
         {
             "name": "S17",
             "sample": "chip 3",

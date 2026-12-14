@@ -143,15 +143,12 @@ flowchart LR
    per commit.
 
 ??? note "Details: what CI runs"
-    `scripts/ci_plan.py` decides what a run needs.
-
-    - A pull request runs lint, the SDK, the plugins and the tests on Linux. A change that only touches specs or
-      Markdown outside the guide runs no tests.
-    - Windows and macOS run too when the change touches per-system code or packaging, or when the pull request carries
-      the label `full-ci`. They can be tested only through CI.
-    - Master, the nightly run and a tag run everything on all three systems.
-    - The SDK runs on Python 3.11 to 3.13 and the plugins on 3.11 and 3.14, each in its own environment.
-    - Lint covers ruff, qmllint, the generated translations, bridge types and logo files, and the guide check.
+    - A pull request, and a push to master, runs lint and `pytest --quick` on Linux: a few minutes.
+    - The nightly run, a tag run and a manual run (workflow "Full CI and release") run everything: the full
+      test suite on Windows, Linux and macOS, the SDK on Python 3.11 to 3.14 and the plugins on 3.11 and 3.14,
+      each in its own environment, and the packages (wheels, zip, installers, package-manager checks). A tag
+      publishes its release only after all of them pass. Windows and macOS can be tested only through this run.
+    - Lint covers ruff, qmllint, the generated translations and bridge types, and the guide check.
 
     Re-run only the current head of a branch: re-running an older run cancels the run in progress.
 

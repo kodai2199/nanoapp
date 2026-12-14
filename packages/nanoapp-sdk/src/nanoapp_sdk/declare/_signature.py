@@ -109,3 +109,10 @@ def _unreadable(func, error) -> str:
                     f"({problem}); {hint}"
                 )
     return f"the annotations cannot be read ({error}); {hint}"
+
+
+def declared_kind(obj) -> str | None:
+    """``"experiment"``, ``"analysis"`` or ``"driver"`` as ``obj.__nanoapp__`` says, else None."""
+    return getattr(
+        getattr(getattr(obj, "__nanoapp__", None), "spec", None), "kind", None
+    )

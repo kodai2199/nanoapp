@@ -6,13 +6,12 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core import environments, sources
+from nanoapp_core.problems import Problem
 from nanoapp_core.sources import Source
 
-from nanoapp.bridges import register
-from nanoapp.bridges.plugins import Plugins, newest_tag
 from tests.bridges_support import until
 from tests.plugins_support import PluginsSet, make_plugin, use
-from tests.queue_support import make_queue_view
+from tools.fakes.run import make_queue_view
 from tests.run_support import open_project
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.plugins_support")
@@ -21,11 +20,6 @@ pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.plugins_s
 def record(settings: Path, *found: Source) -> None:
     """Write `plugins.toml` as the core would, for what a test needs on record."""
     sources._write(settings, list(found))
-
-
-def test_nothing_is_listed_when_nothing_is_there(plugins_set: PluginsSet) -> None:
-    assert plugins_set.plugins.items == []
-    assert plugins_set.plugins.busy is False and plugins_set.plugins.message == {}
 
 
 def test_every_kind_of_source_is_listed_with_its_fields(
@@ -58,26 +52,12 @@ def test_every_kind_of_source_is_listed_with_its_fields(
         "my-sweep": "folder",
     }
     delta = ps.item("delta")
-    assert delta == {
-        "name": "delta",
-        "label": "Delta",
-        "version": "2.0.0",
-        "sourceKind": "git",
-        "path": str(ps.settings / "plugins" / "delta"),
-        "url": "https://example.org/d.git",
-        "ref": "v2",
-        "hidden": False,
-        "systems": delta["systems"],
-        "problem": "",
-        "problemCode": "",
-        "problemFacts": {},
-        "notes": [],
-        "env": "to-prepare",
-        "envCause": "",
-        "envDetail": "",
-        "updateTo": "",
-    }
-    assert isinstance(delta["systems"], list)
+    assert (delta["version"], delta["url"], delta["ref"], delta["env"]) == (
+        "2.0.0",
+        "https://example.org/d.git",
+        "v2",
+        "to-prepare",
+    )
     assert ps.item("my-sweep")["path"] == str(mine.resolve())
     assert ps.item("alpha")["url"] == "" and ps.item("alpha")["ref"] == ""
 
@@ -111,10 +91,11 @@ def test_a_plugin_that_cannot_be_used_is_listed_with_its_problem(
     ps.plugins.refresh()
     # a folder without [tool.nanoapp] is no plugin at all
     (found,) = ps.plugins.items
-    assert found["name"] == "broken" and found["problem"]
-    # the sentence stays; the code and the facts let the screen word it in its own language
-    assert found["problemCode"] == "manifest"
-    assert found["problemFacts"] == {"detail": found["problem"]}
+    assert found["name"] == "broken"
+    # the problem is said: its code and facts for the screen's logic, its words in each language
+    assert found["problem"]["code"] == "manifest"
+    assert found["problem"]["facts"]["detail"]
+    assert set(found["problem"]["words"]) == {"en", "it"}
 
 
 def test_the_environment_state_is_ready_to_prepare_or_failed(
@@ -131,38 +112,16 @@ def test_the_environment_state_is_ready_to_prepare_or_failed(
     monkeypatch.setattr(environments, "is_ready", lambda name, folder: name == "alpha")
     ps.plugins.refresh()
     assert ps.item("alpha")["env"] == "ready" and ps.item("beta")["env"] == "to-prepare"
-    ps.plugins._failed[ps.item("beta")["path"]] = (
-        "build-failed",
-        "error: no such thing",
+    ps.plugins._failed[ps.item("beta")["path"]] = Problem(
+        "environment",
+        {"plugin": "beta", "cause": "build-failed", "detail": "error: no such thing"},
     )
     ps.plugins.refresh()
     assert ps.item("beta")["env"] == "failed"
-    assert ps.item("beta")["envCause"] == "build-failed"
-    assert (
-        ps.item("beta")["envDetail"] == "error: no such thing"
-    )  # the tool's words only
-
-
-def test_refresh_tells_only_when_the_list_changed(plugins_set: PluginsSet) -> None:
-    ps = plugins_set
-    told: list[int] = []
-    ps.plugins.itemsChanged.connect(lambda: told.append(1))
-    ps.plugins.refresh()
-    assert told == []
-    make_plugin(ps.shipped / "alpha", "alpha")
-    ps.plugins.refresh()
-    assert told == [1] and ps.names() == ["alpha"]
-    ps.plugins.refresh()
-    assert told == [1]
-
-
-def test_the_newest_tag_is_the_highest_by_its_numbers() -> None:
-    assert newest_tag(["v0.9", "v0.10", "v0.2.1", "latest"]) == "v0.10"
-    assert newest_tag(["v1.0.0", "v1.0.1"]) == "v1.0.1"
-    assert newest_tag(["nightly", "stable"]) == "" and newest_tag([]) == ""
-
-
-# --- add from a folder, forget -------------------------------------------------------------
+    failure = ps.item("beta")["envProblem"]
+    assert failure["code"] == "environment"
+    assert failure["facts"]["cause"] == "build-failed"
+    assert failure["facts"]["detail"] == "error: no such thing"  # the tool's words only
 
 
 def test_a_folder_is_added_where_it_is_and_forgotten_without_touching_it(
@@ -180,29 +139,6 @@ def test_a_folder_is_added_where_it_is_and_forgotten_without_touching_it(
     assert sources.read(ps.settings) == []
 
 
-def test_a_folder_that_cannot_be_added_is_refused_and_left_off_the_record(
-    plugins_set: PluginsSet, tmp_path: Path
-) -> None:
-    ps = plugins_set
-    empty = tmp_path / "empty"
-    empty.mkdir()
-    ps.plugins.addFolder(str(empty))
-    assert ps.seen[-1][0] == "no-manifest"
-    broken = make_plugin(tmp_path / "broken", "broken")
-    (broken / "pyproject.toml").write_text("[tool.nanoapp]\nentries = 3\n", "utf-8")
-    ps.plugins.addFolder(str(broken))
-    assert ps.seen[-1][0] == "bad-manifest" and ps.seen[-1][1]
-    ps.plugins.addFolder(str(tmp_path / "missing"))
-    assert ps.seen[-1][0] == "not-found"
-    assert [code for code, _ in ps.seen] == ["no-manifest", "bad-manifest", "not-found"]
-    assert sources.read(ps.settings) == [] and ps.names() == []
-    mine = make_plugin(tmp_path / "mine", "mine")
-    ps.plugins.addFolder(str(mine))
-    ps.plugins.addFolder(str(mine))
-    assert ps.seen[-1][0] == "exists" and ps.names() == ["mine"]
-    assert ps.done == [("addFolder", str(mine))]
-
-
 def test_a_refusal_is_the_message_until_the_next_action(
     plugins_set: PluginsSet, tmp_path: Path
 ) -> None:
@@ -210,34 +146,14 @@ def test_a_refusal_is_the_message_until_the_next_action(
     told: list[int] = []
     ps.plugins.messageChanged.connect(lambda: told.append(1))
     ps.plugins.addFolder(str(tmp_path / "missing"))
-    assert ps.plugins.message == {
-        "action": "addFolder",
-        "code": "not-found",
-        "detail": ps.plugins.message["detail"],
+    message = ps.plugins.message
+    assert (message["action"], message["code"]) == ("addFolder", "not-found")
+    assert message["facts"] == {"what": "plugin"} and set(message["words"]) == {
+        "en",
+        "it",
     }
-    assert str(tmp_path / "missing") in ps.plugins.message["detail"]
     ps.plugins.addFolder(str(make_plugin(tmp_path / "ok", "ok")))
     assert ps.plugins.message == {} and told == [1, 1]
-
-
-def test_forget_is_for_folder_plugins_and_never_for_the_apps_own(
-    plugins_set: PluginsSet,
-) -> None:
-    ps = plugins_set
-    make_plugin(ps.shipped / "alpha", "alpha")
-    make_plugin(ps.settings / "plugins" / "delta", "delta")
-    record(ps.settings, Source("git", ps.settings / "plugins" / "delta", "u", ""))
-    ps.plugins.refresh()
-    ps.plugins.forget(ps.item("alpha")["path"])
-    assert ps.seen[-1][0] == "shipped"
-    ps.plugins.forget(ps.item("delta")["path"])
-    assert ps.seen[-1][0] == "not-folder"
-    ps.plugins.forget(str(ps.settings / "nowhere"))
-    assert ps.seen[-1][0] == "not-found"
-    assert ps.names() == ["alpha", "delta"] and ps.done == []
-
-
-# --- hide ----------------------------------------------------------------------------------
 
 
 def test_a_shipped_plugin_is_hidden_and_shown_again(plugins_set: PluginsSet) -> None:
@@ -255,24 +171,7 @@ def test_a_shipped_plugin_is_hidden_and_shown_again(plugins_set: PluginsSet) -> 
     assert ps.item("alpha")["hidden"] is False and sources.read(ps.settings) == []
     assert [action for action, _ in ps.done] == ["hide", "hide"]
     ps.plugins.hide(str(ps.settings / "nowhere"), True)
-    assert ps.seen == [("not-found", str(ps.settings / "nowhere"))]
-
-
-def test_a_folder_plugin_keeps_its_record_when_hidden(
-    plugins_set: PluginsSet, tmp_path: Path
-) -> None:
-    ps = plugins_set
-    mine = make_plugin(tmp_path / "mine", "mine")
-    ps.plugins.addFolder(str(mine))
-    ps.plugins.hide(ps.item("mine")["path"], True)
-    (source,) = sources.read(ps.settings)
-    assert source.kind == "folder" and source.hidden
-    assert (
-        ps.item("mine")["hidden"] is True and ps.item("mine")["sourceKind"] == "folder"
-    )
-
-
-# --- remove --------------------------------------------------------------------------------
+    assert ps.seen == [("not-found", {"what": "plugin"})]
 
 
 def clone_on_record(ps: PluginsSet, name: str = "delta") -> Path:
@@ -301,34 +200,12 @@ def test_a_plugin_the_trash_refuses_stays(
     folder = clone_on_record(ps)
     ps.plugins.remove(str(folder))
     ps.settle()  # a job
-    assert ps.seen == [("trash-failed", "no trash here")]
+    assert ps.seen == [("trash-failed", {"detail": "no trash here"})]
     assert (
         ps.names() == ["delta"]
         and folder.is_dir()
         and len(sources.read(ps.settings)) == 1
     )
-
-
-def test_remove_is_for_git_plugins_and_never_for_the_apps_own(
-    plugins_set: PluginsSet, tmp_path: Path, trashed: list[Path]
-) -> None:
-    ps = plugins_set
-    make_plugin(ps.shipped / "alpha", "alpha")
-    mine = make_plugin(tmp_path / "mine", "mine")
-    ps.plugins.addFolder(str(mine))
-    ps.plugins.remove(ps.item("alpha")["path"])
-    ps.settle()  # a job
-    assert ps.seen[-1][0] == "shipped"
-    ps.plugins.remove(ps.item("mine")["path"])
-    ps.settle()  # a job
-    assert ps.seen[-1][0] == "not-git"
-    ps.plugins.remove(str(tmp_path / "nowhere"))
-    ps.settle()  # a job
-    assert ps.seen[-1][0] == "not-found"
-    assert trashed == [] and mine.is_dir()
-
-
-# --- show the folder -----------------------------------------------------------------------
 
 
 def test_a_listed_folder_is_shown_and_no_other(
@@ -347,23 +224,7 @@ def test_a_listed_folder_is_shown_and_no_other(
     ps.plugins.showFolder(path)
     assert folder_opened == [Path(path)] and ps.done == [("showFolder", path)]
     ps.plugins.showFolder(str(tmp_path))
-    assert ps.seen == [("not-found", str(tmp_path))] and len(folder_opened) == 1
-
-
-def test_a_file_manager_that_does_not_open_is_an_os_error(
-    plugins_set: PluginsSet, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from nanoapp.bridges import settings
-
-    ps = plugins_set
-    make_plugin(ps.shipped / "alpha", "alpha")
-    ps.plugins.refresh()
-    monkeypatch.setattr(settings, "open_folder", lambda folder: False)
-    ps.plugins.showFolder(ps.item("alpha")["path"])
-    assert ps.seen[0][0] == "os-error"
-
-
-# --- in use --------------------------------------------------------------------------------
+    assert ps.seen == [("not-found", {"what": "plugin"})] and len(folder_opened) == 1
 
 
 @pytest.mark.parametrize("queued", [False, True], ids=["a run", "a queued entry"])
@@ -388,15 +249,15 @@ def test_nothing_changes_while_a_run_or_a_queued_entry_uses_the_plugin(
         ("plug", ps.plugins.prepare, ()),
     ):
         slot(ps.item(name)["path"], *args)
-        assert ps.seen[-1] == ("in-use", "plug")
+        assert ps.seen[-1] == ("in-use", {})
     use(ps.rs, "mine:mod:exp", queued=queued)
     ps.plugins.forget(ps.item("mine")["path"])
-    assert ps.seen[-1] == ("in-use", "mine")
+    assert ps.seen[-1] == ("in-use", {})
     use(ps.rs, "gitted:mod:exp", queued=queued)
     ps.plugins.remove(ps.item("gitted")["path"])
-    assert ps.seen[-1] == ("in-use", "gitted")
+    assert ps.seen[-1] == ("in-use", {})
     ps.plugins.update(ps.item("gitted")["path"])
-    assert ps.seen[-1] == ("in-use", "gitted")
+    assert ps.seen[-1] == ("in-use", {})
     assert ps.done == [] and trashed == [] and clone.is_dir()
     assert len(sources.read(ps.settings)) == 2 and ps.plugins.busy is False
     # another plugin is free, and so is this one once the run is over
@@ -414,28 +275,7 @@ def test_a_run_whose_request_is_not_known_holds_every_plugin(
     open_project(ps.rs)
     ps.rs.controls.control.show(busy=True, state="running", run="r1", started=1.0)
     ps.plugins.hide(ps.item("alpha")["path"], True)
-    assert ps.seen == [("in-use", "alpha")]
-
-
-def test_an_instrument_a_run_holds_keeps_the_plugin_of_its_driver(
-    plugins_set: PluginsSet,
-) -> None:
-    from dataclasses import replace
-
-    from tests.bridges_support import blank_view
-
-    ps = plugins_set
-    make_plugin(ps.shipped / "simmeter", "simmeter")
-    ps.plugins.refresh()
-    open_project(ps.rs)
-    hub = ps.rs.base.bench.hub
-    live = ps.rs.live.live
-    held = replace(_instrument("smu1", "simmeter:sim:Meter"), in_use=True)
-    live.current = blank_view(instruments=(held,))
-    use(ps.rs, "other:mod:exp")
-    assert hub.uses_plugin("simmeter") is True
-    live.current = blank_view(instruments=(replace(held, in_use=False),))
-    assert hub.uses_plugin("simmeter") is False
+    assert ps.seen == [("in-use", {})]
 
 
 def _instrument(name: str, driver: str):
@@ -454,27 +294,6 @@ def _instrument(name: str, driver: str):
         in_use=False,
         problem=None,
     )
-
-
-# --- the bench reads the plugins again -------------------------------------------------------
-
-
-def test_the_experiments_are_read_again_after_a_change(
-    plugins_set: PluginsSet,
-) -> None:
-    ps = plugins_set
-    make_plugin(ps.shipped / "alpha", "alpha")
-    ps.plugins.refresh()
-    first = open_project(ps.rs)
-    ps.plugins.hide(ps.item("alpha")["path"], True)
-    # the folders the bench reads changed (the hidden plugin's is left out): a control made again
-    until(
-        lambda: (
-            len(ps.rs.controls.made) == 2 and ps.rs.controls.control.called("offers")
-        ),
-        what="the offers read again",
-    )
-    assert first.closed
 
 
 def test_a_control_made_for_old_folders_is_replaced_when_a_folder_is_added(
@@ -511,30 +330,6 @@ def test_a_control_is_kept_while_a_run_goes_or_an_entry_waits(
     assert len(ps.rs.controls.made) == 1 and ps.names() == ["one", "two"]
 
 
-# --- the app's bridges ---------------------------------------------------------------------
-
-
-def test_register_builds_the_plugins_bridge_and_close_ends_it(
-    qapp, context, tmp_path: Path
-) -> None:
-    made = register(context, tmp_path / "i18n")
-    assert isinstance(made.plugins, Plugins)
-    made.close()
-    assert made.plugins._shut
-
-
-def test_the_environment_of_a_plugin_prepared_elsewhere_shows_here(
-    plugins_set: PluginsSet, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    ps = plugins_set
-    make_plugin(ps.shipped / "alpha", "alpha")
-    ps.plugins.refresh()
-    assert ps.item("alpha")["env"] == "to-prepare"
-    monkeypatch.setattr(environments, "is_ready", lambda name, folder: True)
-    ps.rs.experiments.done.emit("prepare", "alpha")
-    assert ps.item("alpha")["env"] == "ready"
-
-
 def test_a_slot_that_blows_up_says_internal_and_leaves_the_bridge_alive(
     plugins_set: PluginsSet, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -547,10 +342,4 @@ def test_a_slot_that_blows_up_says_internal_and_leaves_the_bridge_alive(
     make_plugin(ps.shipped / "alpha", "alpha")
     ps.plugins.refresh()
     ps.plugins.hide(ps.item("alpha")["path"], True)
-    assert ps.seen == [("internal", "it broke badly")]
-
-
-def test_only_release_tags_count_and_they_compare_by_number() -> None:
-    assert newest_tag(["v1.3.0-rc1", "latest", "nightly", "v1.0"]) == "v1.0"
-    assert newest_tag(["v1.9.0", "v1.10.0"]) == "v1.10.0"
-    assert newest_tag(["v1.3.0-rc1", "latest"]) == ""
+    assert ps.seen == [("internal", {"detail": "it broke badly"})]

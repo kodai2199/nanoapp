@@ -23,6 +23,7 @@ AppToolTip 1.0 AppToolTip.qml
 AppScroller 1.0 AppScroller.qml
 internal FocusRing FocusRing.qml
 SelectionRing 1.0 SelectionRing.qml
+internal AppChartFrame AppChartFrame.qml
 internal TickProbe TickProbe.qml
 AppScrollBar 1.0 AppScrollBar.qml
 AppShadow 1.0 AppShadow.qml
@@ -55,6 +56,7 @@ AppNumberField 1.0 AppNumberField.qml
 AppReading 1.0 AppReading.qml
 AppInstrumentCard 1.0 AppInstrumentCard.qml
 AppChannelCard 1.0 AppChannelCard.qml
+internal AppChartTip AppChartTip.qml
 AppPlot 1.0 AppPlot.qml
 AppMap 1.0 AppMap.qml
 AppLegend 1.0 AppLegend.qml

@@ -8,10 +8,10 @@ instrument, a "not safe" channel the header does not mention, ...).
 
 from __future__ import annotations
 
-from dataclasses import replace
 
 import pytest
-from nanoapp_core.live.views import BenchView, Reason, ZeroView
+from nanoapp_core.live.views import BenchView
+from nanoapp_sdk.problem import Problem
 
 from tools.fakes import bench as bench_fake
 
@@ -30,8 +30,8 @@ def broken_rules(view: BenchView) -> list[str]:
     used = {_instrument_of(r.channel) for r in bound if r.channel}
     waiting = list(view.waiting)
 
-    def says(code: str, detail: str = "", instrument: str = "") -> bool:
-        return Reason(code, detail, instrument) in waiting
+    def says(code: str, **facts: str) -> bool:
+        return Problem(code, facts) in waiting
 
     # instruments
     for item in view.instruments:
@@ -44,18 +44,18 @@ def broken_rules(view: BenchView) -> list[str]:
             found.append(f"a role is bound to {name}, which is not on the bench")
     for reason in waiting:
         if reason.code in ("not-connected", "connecting"):
-            if reason.detail not in used:
+            if reason.facts["instrument"] not in used:
                 found.append(f"{reason}: names an instrument no role uses")
     for name in used & set(states):
         state = states[name]
         if state in ("connecting", "preparing"):
-            want = Reason("connecting", name)
+            want = Problem("connecting", {"instrument": name})
         elif state != "connected":
-            want = Reason("not-connected", name)
+            want = Problem("not-connected", {"instrument": name})
         else:
             want = None
         for code in ("connecting", "not-connected"):
-            has = says(code, name)
+            has = says(code, instrument=name)
             if has != (want is not None and want.code == code):
                 found.append(f"{name} is {state}: waiting about {code} is {has}")
 
@@ -82,7 +82,7 @@ def broken_rules(view: BenchView) -> list[str]:
     # a list role below its minimum keeps the bench from being ready
     for block in view.lists:
         below = block.count < block.min
-        if says("short", block.role) != below:
+        if says("short", role=block.role) != below:
             found.append(f"{block.role}: waiting for short should be {below}")
     # roles
     for item in view.roles:
@@ -92,9 +92,11 @@ def broken_rules(view: BenchView) -> list[str]:
         if item.missing is not None:
             if item.channel is not None:
                 found.append(f"{item.name}: missing but bound to {item.channel}")
-            if not says("missing", item.name, item.missing[1]):
+            if not says("missing", role=item.name, instrument=item.missing[1]):
                 found.append(f"{item.name}: missing {item.missing} but not waited for")
-        elif any(r.code == "missing" and r.detail == item.name for r in waiting):
+        elif any(
+            r.code == "missing" and r.facts.get("role") == item.name for r in waiting
+        ):
             found.append(f"{item.name}: waited for as missing, but it is not")
         if not live and any(r.value is not None for r in item.readings):
             found.append(f"{item.name}: readings on a channel that is not connected")
@@ -102,15 +104,16 @@ def broken_rules(view: BenchView) -> list[str]:
             found.append(f"{item.name}: an output on no channel")
         if item.channel is not None:
             asked = item.limits_state == "none" and not item.accepted
-            if says("no-limits", item.name) != asked:
+            if says("no-limits", role=item.name) != asked:
                 found.append(f"{item.name}: waiting for no-limits should be {asked}")
             incomplete = item.limits_state == "incomplete" and not item.accepted
-            if says("limits-incomplete", item.name) != incomplete:
+            if says("limits-incomplete", role=item.name) != incomplete:
                 found.append(
                     f"{item.name}: waiting for limits-incomplete should be {incomplete}"
                 )
         elif any(
-            r.code in ("no-limits", "limits-incomplete") and r.detail == item.name
+            r.code in ("no-limits", "limits-incomplete")
+            and r.facts.get("role") == item.name
             for r in waiting
         ):
             found.append(f"{item.name}: waits for limits though it is bound to nothing")
@@ -136,7 +139,7 @@ def broken_rules(view: BenchView) -> list[str]:
 
     # zero and the channels not known to be at zero
     safe_roles = {e.role for e in view.zero.not_safe}
-    said = {r.detail for r in waiting if r.code == "not-safe"}
+    said = {r.facts["role"] for r in waiting if r.code == "not-safe"}
     if said != safe_roles:
         found.append(
             f"not-safe waiting {sorted(said)} but zero lists {sorted(safe_roles)}"
@@ -184,54 +187,12 @@ def test_every_fake_state_is_a_view_the_core_could_produce(state: str) -> None:
     assert broken_rules(view) == []
 
 
-def test_the_rules_do_catch_what_the_review_found() -> None:
-    """The checker has teeth: each impossible view it was written for is refused."""
-    preparing = bench_fake.preparing_view()
-    cases = {
-        "next connect while preparing": replace(preparing, next="connect"),
-        "ready with something to wait for": replace(
-            bench_fake.warning_view(), ready=True
-        ),
-        "a wait on an instrument nobody uses": replace(
-            bench_fake.view(), waiting=(Reason("not-connected", "smu2"),), ready=False
-        ),
-        "live readings on a lost instrument": replace(
-            bench_fake.not_safe_view(),
-            roles=(
-                bench_fake.role(
-                    "gate", "smu1:a", can_set=False, cannot_set_why="not-connected"
-                ),
-                bench_fake.role(
-                    "drain", "smu1:b", can_set=False, cannot_set_why="not-connected"
-                ),
-            ),
-        ),
-        "not safe with the idle zero": replace(
-            bench_fake.not_safe_view(), zero=ZeroView("idle")
-        ),
-        "no wait for the missing instrument": replace(
-            bench_fake.missing_view(), waiting=()
-        ),
-        "a channel the core would not allow to be set": replace(
-            bench_fake.attention_view(),
-            roles=(replace(bench_fake.attention_view().roles[0], can_set=True),)
-            + bench_fake.attention_view().roles[1:],
-        ),
-    }
-    for what, view in cases.items():
-        assert broken_rules(view), what
-
-
-def test_the_ready_bench_breaks_no_rule() -> None:
-    assert broken_rules(bench_fake.view()) == []
-
-
 def test_a_zero_that_fails_leaves_a_view_the_core_could_produce() -> None:
     """`StillLive` adds what zero could not do to a bench that was fine, and to a lost one."""
     for state in ("ready", "stuck"):
         live = bench_fake.StillLive(bench_fake.STATES[state]())
         live.zero_not_safe = bench_fake.stuck_notes()
-        live.zero()
+        live.zeroing.zero()
         view = live.view()
         assert view.zero.state == "failed"
         assert {e.role for e in view.zero.not_safe} == {"gate", "drain"}

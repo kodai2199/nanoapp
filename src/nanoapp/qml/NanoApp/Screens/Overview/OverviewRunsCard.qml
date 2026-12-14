@@ -33,7 +33,6 @@ OverviewCard {
     help: OverviewWords.fit("run") // lint-ok: code, not shown
 
     AppLabel {
-        objectName: "runsStep"
         visible: !root.info.hasRuns
         text: OverviewWords.stepText(3)
         wrap: true
@@ -70,7 +69,7 @@ OverviewCard {
         objectName: "runsState"
         visible: root.info.hasRuns
         status: root.info.going ? "accent" : "idle"
-        text: OverviewWords.runLine(Run.busy, Run.runName !== "" ? qsTr("%1 · %2").arg(Run.runName).arg(root.info.runExperiment) : root.info.runExperiment, Run.remaining, Queue.waiting, Run.state === "paused")
+        text: OverviewWords.runLine(Run.view.busy, Run.view.name !== "" ? qsTr("%1 · %2").arg(Run.view.name).arg(root.info.runExperiment) : root.info.runExperiment, Run.view.remaining, Queue.waiting, Run.view.state === "paused")
         Layout.fillWidth: true
     }
     AppLabel {

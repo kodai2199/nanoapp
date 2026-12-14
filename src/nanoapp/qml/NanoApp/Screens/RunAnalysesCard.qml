@@ -6,7 +6,7 @@ import NanoApp.Theme
 import NanoApp.Controls
 
 // The analyses that read an open run, newest first, a few of them: a row each, opening its record. `analyses`:
-// `{folder, title, name, when, ending}`. Nothing shows when no analysis read the run.
+// `{folder, title, name, when, outcome}`. Nothing shows when no analysis read the run.
 AppCard {
     id: root
 
@@ -28,8 +28,6 @@ AppCard {
         Flow {
             id: row
             readonly property alias analysisOpen: nameButton
-            readonly property alias analysisWhen: whenLabel
-            readonly property alias analysisEnding: endingTag
             required property var modelData
             spacing: Theme.space2
             Layout.fillWidth: true
@@ -53,10 +51,10 @@ AppCard {
                 verticalAlignment: Text.AlignVCenter
             }
             AppTag {
-                id: endingTag
-                visible: row.modelData.ending !== "done"
-                text: RunWords.ending(row.modelData.ending)
-                tone: RunWords.endingTone(row.modelData.ending)
+                id: outcomeTag
+                visible: row.modelData.outcome !== "done"
+                text: RunWords.outcomeText(row.modelData.outcome)
+                tone: RunWords.outcomeTone(row.modelData.outcome)
             }
         }
     }

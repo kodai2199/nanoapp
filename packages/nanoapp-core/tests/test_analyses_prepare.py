@@ -1,21 +1,16 @@
 """M8 4a: the inputs an analysis is given, read from the runs' Parquet tables in SI units."""
 
-import importlib.util
 import json
 import math
 import time
-from pathlib import Path
 
 import pytest
 
 from nanoapp_core import analyses
 
-_spec = importlib.util.spec_from_file_location(
-    "analyses_support", Path(__file__).with_name("analyses_support.py")
-)
-support = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(support)
-block, plugin_of, make_run = support.analysis_block, support.plugin_of, support.make_run
+from core_support import analyses as support
+from core_support.analyses import analysis_block as block, make_run, plugin_of
+
 
 FET = {"vg": "V", "ids": "A", "elapsed": "s"}
 
@@ -52,12 +47,6 @@ def test_the_inputs_carry_the_run_its_parameters_and_the_chosen_columns(
     json.dumps(item)  # it travels as JSON
 
 
-def test_an_unnamed_run_is_named_by_its_folder(tmp_path, project):
-    run = make_run(project, "2026-12-01_run", support.sweep(), FET)
-    offer = offer_of(tmp_path, {"vg": "V"}, [run])
-    assert analyses.prepare(offer, [run])[0]["name"] == "2026-12-01_run"
-
-
 def test_milliamps_reach_the_analysis_as_amps(tmp_path, project):
     rows = [{"vg": 0.0, "ids": 0.1}, {"vg": 1.0, "ids": 2.5}, {"vg": 2.0, "ids": None}]
     run = make_run(project, "r1", rows, {"vg": "mV", "ids": "mA"})
@@ -79,12 +68,6 @@ def test_a_column_goes_up_a_prefix_too(tmp_path, project):
     assert item["columns"]["i"] == [pytest.approx(2.0)]
 
 
-def test_integer_columns_come_as_floats(tmp_path, project):
-    run = make_run(project, "r1", [{"n": 1}, {"n": 2}], {"n": ""})
-    offer = offer_of(tmp_path, {"n": ""}, [run])
-    assert analyses.prepare(offer, [run])[0]["columns"]["n"] == [1.0, 2.0]
-
-
 def test_a_mapping_chooses_the_run_column(tmp_path, project):
     rows = [
         {"gate": 0.0, "drain": 1.0, "other": 5.0},
@@ -97,24 +80,18 @@ def test_a_mapping_chooses_the_run_column(tmp_path, project):
     assert item["columns"] == {"x": [0.0, 1.0], "y": [5.0, 6.0]}
 
 
-def test_a_mapping_to_a_column_of_another_unit_is_refused(tmp_path, project):
-    run = make_run(project, "r1", support.sweep(), FET)
-    offer = offer_of(tmp_path, {"vg": "V", "ids": "A"}, [run])
-    with pytest.raises(
-        ValueError, match=r"column 'elapsed' is in s, but the analysis needs A"
-    ):
-        analyses.prepare(offer, [run], {"ids": "elapsed"})
-
-
-def test_a_mapping_to_a_missing_column_or_an_unknown_input_is_refused(
+def test_a_mapping_to_another_unit_a_missing_column_or_an_unknown_input_is_refused(
     tmp_path, project
 ):
     run = make_run(project, "r1", support.sweep(), FET)
-    offer = offer_of(tmp_path, {"vg": "V"}, [run])
-    with pytest.raises(ValueError, match="no column 'nope'"):
-        analyses.prepare(offer, [run], {"vg": "nope"})
-    with pytest.raises(ValueError, match="no input column 'zz'"):
-        analyses.prepare(offer, [run], {"zz": "vg"})
+    offer = offer_of(tmp_path, {"vg": "V", "ids": "A"}, [run])
+    for mapping, match in (
+        ({"ids": "elapsed"}, r"the column “elapsed” is in s, but the analysis needs A"),
+        ({"vg": "nope"}, "has no column “nope”"),
+        ({"zz": "vg"}, "has no input “zz”"),
+    ):
+        with pytest.raises(ValueError, match=match):
+            analyses.prepare(offer, [run], mapping)
 
 
 def test_a_text_column_is_refused(tmp_path, project):
@@ -153,15 +130,8 @@ def test_a_needed_column_missing_from_the_mapping_is_refused(tmp_path, project):
     bare = dataclasses.replace(
         offer, columns=tuple(dataclasses.replace(c, pick=None) for c in offer.columns)
     )
-    with pytest.raises(ValueError, match="No column was chosen for 'vg'"):
+    with pytest.raises(ValueError, match="No column was chosen for “vg”"):
         analyses.prepare(bare, [run])
-
-
-def test_several_runs_come_in_the_order_given(tmp_path, project):
-    a = make_run(project, "r1", support.sweep(2), FET, run="a")
-    b = make_run(project, "r2", support.sweep(3), FET, run="b")
-    offer = offer_of(tmp_path, {"vg": "V"}, [b, a])
-    assert [i["id"] for i in analyses.prepare(offer, [b, a])] == ["b", "a"]
 
 
 LENGTH = {

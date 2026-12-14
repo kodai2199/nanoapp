@@ -1,5 +1,6 @@
 """The GUI loop stays responsive (M5 F4): measured on the loop itself, never a fixed wait."""
 
+from dataclasses import replace
 import threading
 import time
 from collections.abc import Callable
@@ -7,13 +8,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from core_support import filemeter, live as core_live
 
 from nanoapp_core import bench, environments
 
 from tests.bridges_support import (
     FakeFactory,
     Set,
-    core_support,
     enter_project,
     max_gap,
     real_factory,
@@ -54,36 +55,23 @@ def release_later(gate: threading.Event, seconds: float) -> None:
 def test_the_loop_ticks_while_open_blocks(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
+    """Open and close each block for a second, one after the other."""
+
     def attempt(number: int) -> tuple[float, float]:
-        gate = threading.Event()
-        fake_live.setup = lambda live: setattr(live, "open_gate", gate)
+        opening, closing = threading.Event(), threading.Event()
+        fake_live.setup = lambda live: (
+            setattr(live, "open_gate", opening),
+            setattr(live, "close_gate", closing),
+        )
         baseline = quiet_gap()
-        release_later(gate, 1.0)
+        release_later(opening, 1.0)
         enter_project(bench_set, f"g{number}")
         gap = max_gap(lambda: bench_set.bench.active)
         left: list[int] = []
         bench_set.bench.left.connect(lambda: left.append(1))
+        release_later(closing, 1.0)
         bench_set.bench.leave()
-        until(lambda: left, what="left")
-        return gap, baseline
-
-    best_of_three(attempt)
-
-
-def test_the_loop_ticks_while_close_blocks(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    def attempt(number: int) -> tuple[float, float]:
-        gate = threading.Event()
-        fake_live.setup = lambda live: setattr(live, "close_gate", gate)
-        enter_project(bench_set, f"g{number}")
-        until(lambda: bench_set.bench.active)
-        left: list[int] = []
-        bench_set.bench.left.connect(lambda: left.append(1))
-        baseline = quiet_gap()
-        release_later(gate, 1.0)
-        bench_set.bench.leave()
-        return max_gap(lambda: left), baseline
+        return max(gap, max_gap(lambda: left)), baseline
 
     best_of_three(attempt)
 
@@ -94,13 +82,12 @@ def states(bridges: Set) -> dict[str, str]:
 
 def file_meters(bridges: Set, tmp_path: Path, **keys: Any) -> list[Path]:
     """Two file source meters in this PC's instruments file; returns their folders."""
-    support = core_support()
     folders = []
     items = {}
     for name in ("m1", "m2"):
         (tmp_path / name).mkdir()
         folders.append(tmp_path / name)
-        items[name] = support.instrument(
+        items[name] = core_live.instrument(
             tmp_path, name, **(keys if name == "m1" else {})
         )
     from nanoapp_core.settings import instruments_path
@@ -112,10 +99,9 @@ def file_meters(bridges: Set, tmp_path: Path, **keys: Any) -> list[Path]:
 def test_the_loop_ticks_while_a_driver_never_answers_its_connect(
     bench_set: Set, tmp_path: Path, worker_token: str
 ) -> None:
-    support = core_support()
     bench_set.context.live_factory = real_factory()
     folders = file_meters(bench_set, tmp_path, connect_timeout=60.0)
-    support.filemeter.set_flags(folders[0], hang=["connect"])
+    filemeter.set_flags(folders[0], hang=["connect"])
     baseline = quiet_gap()
     enter_project(bench_set)
     bridge = bench_set.bench
@@ -142,21 +128,20 @@ def test_the_loop_ticks_while_a_driver_never_answers_its_connect(
 def test_the_loop_ticks_while_an_environment_builds(
     bench_set: Set, tmp_path: Path, worker_token: str, monkeypatch: Any
 ) -> None:
-    support = core_support()
     real = environments.ensure
     gate, started = threading.Event(), threading.Event()
 
     def slow(plugin: str, folder: Any, **kwargs: Any) -> Any:
         if plugin == "sim-source-meter":
             started.set()
-            assert gate.wait(support.WAIT * 2)
+            assert gate.wait(core_live.WAIT * 2)
         return real(plugin, folder, **kwargs)
 
     monkeypatch.setattr(
         environments, "is_ready", lambda plugin, folder: plugin != "sim-source-meter"
     )
     monkeypatch.setattr(environments, "ensure", slow)
-    bench_set.context.settings.simulated = True
+    bench_set.context.settings = replace(bench_set.context.settings, simulated=True)
     bench_set.context.live_factory = real_factory()
     folders = file_meters(bench_set, tmp_path)
     from nanoapp_core.settings import instruments_path
@@ -177,7 +162,7 @@ def test_the_loop_ticks_while_an_environment_builds(
         )
     )
     check(gap, baseline)
-    assert started.wait(support.WAIT)
+    assert started.wait(core_live.WAIT)
     gate.set()
     until(lambda: states(bench_set).get("sim1") == "connected", what="sim1")
     del folders

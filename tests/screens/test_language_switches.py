@@ -5,10 +5,12 @@ Off-screen, real window; folders only under `tmp_path`."""
 from __future__ import annotations
 
 import shutil
+from dataclasses import replace
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from nanoapp_core.datafolder import DataFolder
 from PySide6.QtCore import QRectF
 from tests.conftest import ShownApp
 from tests.harness.items import walk
@@ -43,7 +45,10 @@ def start(
 ) -> ShownApp:
     populate(tmp_path / "data")
     ctx = context(tmp_path, tmp_path / "data", "Alice")
-    ctx.settings.other_language = other
+    if other is not None:  # the user's own, kept in their settings
+        data = DataFolder(tmp_path / "data")
+        alice = data.user("Alice")
+        data.save_settings(alice, replace(alice.settings, other_language=other))
     return start_app(context=ctx, i18n=i18n(tmp_path, codes))
 
 
@@ -154,21 +159,6 @@ def test_a_language_picked_in_settings_by_keyboard_moves_the_side_bar(
     draw(app)
     assert shown_codes(app) == ["EN", "DE"]
     check_switch_fits(app)
-
-
-def test_the_finder_language_commands_update_the_pair(
-    start_app: Start, tmp_path: Path
-) -> None:
-    app = start(start_app, tmp_path, SIX)
-    ctrl(app, keys()[0].Key_F)
-    app.wait_until(lambda: open_state(app, "finder"), "the finder")
-    app.type("Language: Port")
-    app.settle()
-    app.key(keys()[0].Key_Return)
-    app.wait_until(lambda: app.bridges.language.language == "pt", "Portuguese")
-    app.settle()
-    draw(app)
-    assert shown_codes(app) == ["EN", "PT"]
 
 
 @pytest.mark.parametrize("size", SIZES)

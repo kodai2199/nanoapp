@@ -106,7 +106,6 @@ Rectangle {
             }
             // What the keys leave is empty: they sit together at the left, a token apart.
             Item {
-                objectName: "hintsRest"
                 Layout.fillWidth: true
                 Layout.preferredWidth: 0
                 Layout.minimumWidth: 0

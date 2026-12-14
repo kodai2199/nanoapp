@@ -6,6 +6,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from PySide6.QtCore import Property, QObject
+
 from nanoapp.bridges.compare import Compare
 from nanoapp_core import table
 from nanoapp_core.record import RecordWriter
@@ -87,6 +89,14 @@ ApplicationWindow {
 _singleton_made = False
 
 
+class English(QObject):
+    """The `Language` the view's words ask for (`Messages.said`), always English."""
+
+    @Property(str, constant=True)  # type: ignore[call-overload,untyped-decorator]
+    def language(self) -> str:
+        return "en"
+
+
 def offer_to_qml(engine: Any, bridge: Any) -> None:
     """Make `Compare` known to QML in `engine`, as the app's registration does for the other bridges (and
     as it will for this one once it is in the app's list: then that registration is used)."""
@@ -103,7 +113,7 @@ def offer_to_qml(engine: Any, bridge: Any) -> None:
         _singleton_made = True
     key = next(bridges._tokens)
     engine.setProperty(bridges.TOKEN, key)
-    bridges._by_engine[key] = {"Compare": bridge}
+    bridges._by_engine[key] = {"Compare": bridge, "Language": English()}
     QQmlEngine.setObjectOwnership(bridge, QQmlEngine.ObjectOwnership.CppOwnership)
     engine.destroyed.connect(lambda *_: bridges._by_engine.pop(key, None))
 

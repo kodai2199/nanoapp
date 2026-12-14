@@ -17,12 +17,13 @@ from typing import Any
 
 from PySide6.QtCore import Qt
 
+from core_support import live as core_live
 from nanoapp.bridges import AppContext
 from nanoapp_core import environments
 from nanoapp_core.names import plain_text
 from nanoapp_core.runcontrol import RunControl
 from nanoapp_core.runner import RunSettings
-from tests.bridges_support import core_support, gone, until, worker_token  # noqa: F401
+from tests.bridges_support import gone, until, worker_token  # noqa: F401
 from tests.conftest import ShownApp
 from tests.screens.test_bench_screen_flow import SLOW, Start, fresh_context
 from tests.screens.test_whole_flow import Whole
@@ -52,11 +53,10 @@ def author_context(root: Path) -> tuple[AppContext, Path]:
     )
     context = fresh_context(root)
     context.app_root = root / "app"
-    support = core_support()
 
     def control(live: Any, folders: Any, **kwargs: Any) -> RunControl:
         return RunControl(
-            live, folders, settings=RunSettings(env=support.ENV), **kwargs
+            live, folders, settings=RunSettings(env=core_live.ENV), **kwargs
         )
 
     context.control_factory = control
@@ -93,7 +93,7 @@ def author_changes(copy: Path) -> None:
 def sync_in_own_environment(copy: Path) -> None:
     """`python -m nanoapp_sdk sync` with the copy's own interpreter (built offline here)."""
     python = environments.ensure(
-        "transfer-curve", copy, python=core_support().ENV["python"], offline=True
+        "transfer-curve", copy, python=core_live.ENV["python"], offline=True
     )
     done = subprocess.run(
         [str(python), "-m", "nanoapp_sdk", "sync"],
@@ -107,7 +107,7 @@ def sync_in_own_environment(copy: Path) -> None:
     # sync rewrote pyproject.toml, which the environment's stamp hashes: the author's
     # next `uv run` (here, the same offline build) makes the environment current again.
     environments.ensure(
-        "transfer-curve", copy, python=core_support().ENV["python"], offline=True
+        "transfer-curve", copy, python=core_live.ENV["python"], offline=True
     )
 
 
@@ -122,7 +122,7 @@ def offer(shown: ShownApp, name: str = "Transfer curve") -> Any:
 
 
 def names(found: Any) -> list[str]:
-    return [p["name"] for p in found.parameters]
+    return [p.name for p in found.parameters]
 
 
 def test_an_author_changes_an_experiment_and_sees_it_after_a_reload(
@@ -166,11 +166,9 @@ def test_an_author_changes_an_experiment_and_sees_it_after_a_reload(
     )
     now = offer(shown)
     assert now is not None and len(now.plots) == 4
-    by_name = {p["name"]: p for p in now.parameters}
-    assert (
-        by_name["offset"]["label"] == "Gate offset" and by_name["offset"]["unit"] == "V"
-    )
-    assert by_name["vds"]["default"] == 0.2 and by_name["vds"]["max"] == 0.5
+    by_name = {p.name: p for p in now.parameters}
+    assert by_name["offset"].label == "Gate offset" and by_name["offset"].unit == "V"
+    assert by_name["vds"].default == 0.2 and by_name["vds"].max == 0.5
 
     # The page: the new field with its label, the new default, the limit, four plots.
     flow.open_transfer_curve()
@@ -231,18 +229,18 @@ def test_an_author_changes_an_experiment_and_sees_it_after_a_reload(
     flow.wait(lambda: flow.run.canStart, "the new values checked")
     assert flow.run.values["offset"] == "0.3"
     flow.ctrl(Qt.Key.Key_Return)
-    flow.wait(lambda: flow.run.state == "done", "Done", SLOW)
-    flow.wait(lambda: not flow.run.busy, "the run over")
+    flow.wait(lambda: flow.run.view["state"] == "done", "Done", SLOW)
+    flow.wait(lambda: not flow.run.view["busy"], "the run over")
     flow.track()
     record = json.loads(
-        (Path(flow.run.folder) / "run.json").read_text(encoding="utf-8")
+        (Path(flow.run.view["folder"]) / "run.json").read_text(encoding="utf-8")
     )
     recorded = {p["name"]: p for p in record["parameters"]}
     assert recorded["offset"]["value"] == 0.3 and recorded["offset"]["unit"] == "V", (
         recorded
     )
     assert recorded["vds"]["value"] == 0.2
-    assert flow.run.points == 5
+    assert flow.run.view["points"] == 5
 
     flow.leave(keys=True)
     until(lambda: not flow.bench.active, what="left")

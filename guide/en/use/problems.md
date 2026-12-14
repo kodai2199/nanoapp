@@ -71,7 +71,7 @@ limits. Nothing is changed and nothing is retried: repeat the action when the be
     | Message | What happened | What to do |
     |---|---|---|
     | "Outputs are going to zero. Try again in a moment." | A zero is under way (**All outputs to 0 V**{.ui}, or the one NanoApp makes when leaving a project), stepping the channels down to 0 V, and the action needs those channels. | Wait until **All outputs to 0 V**{.ui} no longer shows the time left, then repeat. |
-    | "A run goes: wait for it to end." / "A run is using %1: wait for it to end." | The running experiment holds the bench's instruments, or %1, and no one else may touch them until it gives them back. | Wait for the run to end, or stop it. |
+    | "A run goes: wait for it to end." / "A run is using %1: wait for it to end." | The bench's instruments, or %1, are lent to the running experiment, and no one else may touch them until it gives them back. | Wait for the run to end, or stop it. |
     | "The bench is not open." | The bench is still opening or already closing, or opening it failed ("The bench could not be opened" says why). | Wait a moment; if it does not open, fix the reason and open the project again. |
     | "Nothing was changed: the file could not be written (%1)." / "The system reported a problem: %1. Nothing was changed." | Saving the change to the instruments list or to the project's bench file failed for the reason %1, and NanoApp undid the change. | Free some space or fix the permissions of the [data folder](settings.md#data-folder), then repeat. |
 
@@ -263,12 +263,12 @@ the card and the Plugins page of Settings say why.
 ??? note "Details: the messages"
     | Message | What happened | What to do |
     |---|---|---|
-    | "The plugin cannot be prepared: uv is not installed" / "uv is not installed, and NanoApp needs it to prepare a plugin. The Doctor page says how to install it." | NanoApp found no `uv`, neither beside itself nor on the system. A plugin already prepared works without it. | Install `uv` (the **Doctor**{.ui} page says how), then **Prepare**{.ui} again. |
+    | "The plugin cannot be prepared: uv is not installed" / "uv is not installed, and NanoApp needs it to prepare a plugin. The Health page says how to install it." | NanoApp found no `uv`, neither beside itself nor on the system. A plugin already prepared works without it. | Install `uv` (the **Doctor**{.ui} page says how), then **Prepare**{.ui} again. |
     | "The plugin cannot be prepared: its lock file is out of date" | The plugin's `uv.lock` does not match the packages its `pyproject.toml` asks for, and NanoApp builds only from an exact lock. | Whoever looks after the plugin runs `uv lock` in its folder; then **Prepare**{.ui} again. |
     | "The plugin cannot be prepared: it has no lock file" | The plugin's folder has no `uv.lock`. | The same: `uv lock` in its folder. For a plugin from Git, its author adds the file to the repository. |
     | "The plugin could not be prepared. uv says: “%1”" / "The plugin’s environment could not be built. uv says: “%1”" | `uv` failed. %1 is the end of its own output, quoted as it wrote it (its lines on one line, joined with “ / ”, from its first “error” on): most often no internet, a package that cannot be found, or a Python version it cannot get. | Fix what %1 names (usually, connect to the internet), then prepare again. |
     | "The plugin could not be prepared: it took too long." / "Building the plugin’s environment took too long and was stopped." | `uv` took more than 10 minutes; what it had written by then follows, quoted. | Check the internet connection, then prepare again. |
-    | "Git is not installed. Install it (the Doctor page says how), then try again." | Adding, updating or checking a plugin from Git needs the `git` program. | Install Git, then repeat. |
+    | "Git is not installed. Install it (the Health page says how), then try again." | Adding, updating or checking a plugin from Git needs the `git` program. | Install Git, then repeat. |
     | "Git could not do it: %1" | Git ran and failed; %1 is its message, as a wrong address or no network. | Fix the address or the connection, then repeat. |
     | "Something else is still being done. Try again when it ends." | The Plugins page does one job at a time, and one is running (a download, a build, a check for updates). | Wait for it to end, then repeat. |
     | "A run or the queue is using this plugin. Try again when it ends." | A plugin cannot change while a run, a queue entry or, for a driver, an instrument connected on the bench uses it. | Let the run and the queue end; for a driver, leave the project so the bench closes. Then repeat. |

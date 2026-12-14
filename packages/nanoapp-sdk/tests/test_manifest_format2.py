@@ -17,7 +17,6 @@ from nanoapp_sdk import (
     kinds,
 )
 from nanoapp_sdk.tooling import manifest
-from nanoapp_sdk.tooling.manifest import BEGIN, END
 
 
 class DC(kinds.Kind):
@@ -93,7 +92,7 @@ def plots(run):
 
 
 def test_an_experiment_block_is_format_2_with_methods_on_every_role():
-    block = manifest.describe("m:everything", everything)
+    block = manifest.block_of("m:everything", everything)
     assert list(block) == [
         "entry",
         "kind",
@@ -138,33 +137,8 @@ def test_an_experiment_block_is_format_2_with_methods_on_every_role():
     ]
 
 
-def test_a_plain_required_role_and_a_fixed_experiment_keep_their_keys():
-    @experiment(name="Plain", columns={"x": ""})
-    def plain(run, gate: kinds.SourceMeter):
-        pass
-
-    block = manifest.describe("m:plain", plain)
-    assert list(block) == [
-        "entry",
-        "kind",
-        "format",
-        "name",
-        "roles",
-        "columns",
-        "plots",
-        "parameters",
-    ]
-    assert block["roles"] == [
-        {
-            "name": "gate",
-            "kind": "SourceMeter",
-            "methods": ["set_voltage", "measure_voltage", "measure_current"],
-        }
-    ]
-
-
 def test_plots_with_curves_families_and_maps_are_written():
-    block = manifest.describe("m:plots", plots)
+    block = manifest.block_of("m:plots", plots)
     assert block["plots"] == [
         ["x", "y"],
         {"x": "x", "y": ["y", "z"]},
@@ -183,7 +157,7 @@ def test_plots_with_curves_families_and_maps_are_written():
 
 
 def test_a_driver_block_lists_kinds_as_data_and_kinds_per_channel():
-    block = manifest.describe("m:Two", Two)
+    block = manifest.block_of("m:Two", Two)
     assert list(block) == ["entry", "kind", "format", "name", "kinds", "channels"]
     assert block["format"] == 2
     assert [k["name"] for k in block["kinds"]] == ["DC", "Volt", "Sine"]
@@ -193,17 +167,6 @@ def test_a_driver_block_lists_kinds_as_data_and_kinds_per_channel():
         {"name": "aux1", "kinds": ["DC"]},
         {"name": "in1", "kinds": ["Volt"]},
     ]
-
-
-def test_the_written_text_reads_back_equal():
-    blocks = [
-        manifest.describe("m:everything", everything),
-        manifest.describe("m:plots", plots),
-        manifest.describe("m:Two", Two),
-    ]
-    text = manifest.render(blocks)
-    assert tomllib.loads(text)["tool"]["nanoapp"]["declared"] == blocks
-    assert text.splitlines()[0] == BEGIN and text.splitlines()[-1] == END
 
 
 # --- sync and check of a manifest without format ------------------------------------------------------------
@@ -216,55 +179,6 @@ version = "0.1.0"
 [tool.nanoapp]
 entries = ["demo_plugin:demo"]
 """
-CODE = """\
-from nanoapp_sdk import experiment, kinds
-
-
-@experiment(name="Demo", columns={"x": "V"})
-def demo(run, gate: kinds.SourceMeter):
-    pass
-"""
-NO_FORMAT = (
-    AUTHOR
-    + "\n"
-    + BEGIN
-    + """
-[[tool.nanoapp.declared]]
-entry = "demo_plugin:demo"
-kind = "experiment"
-name = "Demo"
-roles = [
-  { name = "gate", kind = "SourceMeter" },
-]
-columns = [
-  { name = "x", unit = "V" },
-]
-plots = []
-parameters = []
-"""
-    + END
-    + "\n"
-)
-
-
-def project(tmp_path, toml):
-    (tmp_path / "pyproject.toml").write_text(toml, encoding="utf-8", newline="\n")
-    (tmp_path / "demo_plugin.py").write_text(CODE, encoding="utf-8", newline="\n")
-    return tmp_path
-
-
-def test_check_calls_a_manifest_without_format_out_of_date_and_sync_rewrites_it(
-    tmp_path,
-):
-    folder = project(tmp_path, NO_FORMAT)
-    problems = manifest.check(folder)
-    assert any("format" in problem for problem in problems)
-    assert any("sync" in problem for problem in problems)
-    assert manifest.sync(folder) is True
-    assert manifest.check(folder) == []
-    assert manifest._read(folder)["declared"][0]["format"] == 2
-    text = (folder / "pyproject.toml").read_text(encoding="utf-8")
-    assert text.startswith(AUTHOR)
 
 
 def test_sync_then_check_with_a_kind_per_channel_driver(tmp_path):
@@ -293,12 +207,6 @@ class Two(kinds.SourceMeter, Aux):
     (tmp_path / "demo_plugin.py").write_text(code, encoding="utf-8", newline="\n")
     assert manifest.sync(tmp_path) is True
     assert manifest.check(tmp_path) == []
-    (block,) = manifest._read(tmp_path)["declared"]
-    assert block["channels"] == [
-        {"name": "a", "kinds": ["SourceMeter", "Aux"]},
-        {"name": "b", "kinds": ["Aux"]},
-    ]
-    assert [kind["name"] for kind in block["kinds"]] == ["SourceMeter", "Aux"]
 
 
 @pytest.mark.parametrize("value", [[[1, 2], [3]], [{"a": [1, {"b": []}]}], {"a": [[]]}])

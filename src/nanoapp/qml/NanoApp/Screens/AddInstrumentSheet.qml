@@ -13,7 +13,7 @@ AppDialog {
     objectName: "addInstrumentSheet"
 
     // The refusal of the last Add, as a code (empty when it went through).
-    property string refusedCode
+    property var refused: ({})
     property string driver
     // The driver box's list is open.
     readonly property bool choosing: driverChoice.field.popup.visible
@@ -26,7 +26,6 @@ AppDialog {
     readonly property alias driverNeeds: driverNeeds
     readonly property alias addressField: addressField
     readonly property alias instrumentName: nameField
-    readonly property alias otherLine: addOtherError
     readonly property alias cancelButton: addCancel
     readonly property alias addButton: addConfirm
     property bool nameEdited: false
@@ -67,20 +66,16 @@ AppDialog {
 
     // The driver chosen: the sheet says what it needs, in the plugin's own words.
     readonly property var chosen: Bench.drivers.find(item => item.driver === driver)
-    readonly property var choosable: Bench.drivers.filter(item => item.problem === "")
+    readonly property var choosable: Bench.drivers.filter(item => !Messages.has(item.problem))
     readonly property var nameCodes: ["empty-name", "bad-name", "exists"]  // lint-ok: refusal codes, not shown
-    readonly property string nameError: nameCodes.includes(refusedCode)
-        ? Messages.bench(refusedCode, nameField.text) : ""
-    readonly property string addressError: refusedCode === "empty-address" ? Messages.bench(refusedCode, "")
-        : refusedCode === "address-in-use" ? Messages.bench(refusedCode, refusedDetail) : ""
-    readonly property string driverError: refusedCode === "unknown-driver" ? Messages.bench(refusedCode, "") : ""
-    readonly property string otherError: refusedCode !== "" && nameError === "" && addressError === "" && driverError === ""
-        ? Messages.bench(refusedCode, refusedDetail) : ""
-    property string refusedDetail
+    readonly property string nameError: nameCodes.includes(refused.code) ? Messages.said(refused) : ""
+    readonly property string addressError: ["empty-address", "address-in-use"].includes(refused.code) ? Messages.said(refused) : "" // lint-ok: refusal codes, not shown
+    readonly property string driverError: refused.code === "unknown-driver" ? Messages.said(refused) : ""
+    readonly property string otherError: Messages.has(refused) && nameError === "" && addressError === "" && driverError === ""
+        ? Messages.said(refused) : ""
 
-    function refuse(code, detail) {
-        refusedCode = code
-        refusedDetail = detail
+    function refuse(problem) {
+        refused = problem
     }
 
     function suggest() {
@@ -92,14 +87,14 @@ AppDialog {
         driver = item.driver
         addressField.text = item.address
         suggest()
-        refusedCode = ""
+        refused = ({})
     }
 
     function submit() {
-        refusedCode = ""
+        refused = ({})
         const name = nameField.text.trim()
         Bench.addInstrument(name, driver, addressField.text.trim())
-        if (refusedCode === "") {
+        if (!Messages.has(refused)) {
             root.close()
             root.added(name)
         }
@@ -121,7 +116,7 @@ AppDialog {
     Component.onCompleted: syncFound()
     onAboutToShow: {
         syncFound()
-        refusedCode = ""
+        refused = ({})
         nameEdited = false
         addressField.text = ""
         driver = root.choosable.length > 0 ? root.choosable[0].driver : ""
@@ -275,14 +270,14 @@ AppDialog {
             label: qsTr("Model")
             model: Bench.drivers.map(item => {
                 const name = item.simulated ? qsTr("%1 · Simulated").arg(item.name) : item.name
-                return { value: item.driver, text: item.problem !== "" ? qsTr("%1 · %2").arg(name).arg(SettingsWords.problemText(item)) : name }
+                return { value: item.driver, text: Messages.has(item.problem) ? qsTr("%1 · %2").arg(name).arg(Messages.said(item.problem)) : name }
             })
             currentValue: root.driver
             Accessible.name: qsTr("Model")
             onActivated: value => {
-                if (Bench.drivers.find(item => item.driver === value)?.problem === "") {
-                    if (root.refusedCode === "address-in-use")
-                        root.refusedCode = ""
+                if (Bench.drivers.find(item => item.driver === value)?.problem.code === undefined) {
+                    if (root.refused.code === "address-in-use")
+                        root.refused = ({})
                     root.driver = value
                     root.suggest()
                 }
@@ -315,7 +310,7 @@ AppDialog {
         errorText: root.addressError
         Layout.fillWidth: true
         onAccepted: root.submit()
-        onTextChanged: if (root.refusedCode === "empty-address" || root.refusedCode === "address-in-use") root.refusedCode = ""
+        onTextChanged: if (root.refused.code === "empty-address" || root.refused.code === "address-in-use") root.refused = ({})
     }
     AppTextField {
         id: nameField
@@ -326,7 +321,7 @@ AppDialog {
         errorText: root.nameError
         Layout.fillWidth: true
         onAccepted: root.submit()
-        onTextChanged: if (root.nameCodes.includes(root.refusedCode)) root.refusedCode = ""
+        onTextChanged: if (root.nameCodes.includes(root.refused.code)) root.refused = ({})
         field.onTextEdited: root.nameEdited = true
     }
     AppLabel {

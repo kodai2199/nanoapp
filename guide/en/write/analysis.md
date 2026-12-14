@@ -169,12 +169,12 @@ dashed, each cycle in a shade of the curve's colour. It works in an experiment t
 
 ## Test an analysis {#test}
 
-`testing.run(analysis, runs=[...])` runs it with no app. Each item of `runs` is a dict with `columns` as lists
-of numbers and, if needed, `name`, `parameters` and `sample`; or the result of an earlier `testing.run` of an
+`testing.start(analysis, runs=[...]).wait()` runs it with no app. Each item of `runs` is a dict with `columns` as lists
+of numbers and, if needed, `name`, `parameters` and `sample`; or the result (`.wait()`) of an earlier run of an
 experiment, whose points become the columns.
 
 ```python
-result = testing.run(
+result = testing.start(
     peak,
     runs=[
         {
@@ -183,7 +183,7 @@ result = testing.run(
             "parameters": {"vds": 0.1},
         }
     ],
-)
+).wait()
 assert result.state == "done"
 assert result.points == [{"run": "S12", "vds": 0.1, "peak": 3e-06}]
 ```

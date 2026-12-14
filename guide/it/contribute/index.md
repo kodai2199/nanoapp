@@ -152,18 +152,14 @@ flowchart LR
    corpo spiega il perché della modifica. Ogni commit riguarda una sola questione.
 
 ??? note "Dettagli: che cosa esegue la CI"
-    È `scripts/ci_plan.py` a decidere che cosa serve a ciascuna esecuzione.
-
-    - Per una pull request girano il lint, l’SDK, i plugin e i test su Linux. Se la modifica tocca soltanto le
-      specifiche o file Markdown esterni alla guida, i test non vengono eseguiti.
-    - Windows e macOS si aggiungono quando la modifica tocca codice specifico di un sistema o il packaging, oppure
-      quando la pull request ha l’etichetta `full-ci`. Su questi due sistemi si può provare il codice soltanto
-      attraverso la CI.
-    - Su master, nell’esecuzione notturna e per un tag si esegue tutto, sui tre sistemi.
-    - L’SDK viene provato su Python dalla 3.11 alla 3.13 e i plugin sulla 3.11 e sulla 3.14, ciascuno nel proprio
-      ambiente.
-    - Il lint comprende ruff, qmllint, il controllo della guida e la verifica dei file generati: traduzioni, tipi dei
-      bridge e file del logo.
+    - Per una pull request, e per un push su master, girano il lint e `pytest --quick` su Linux: pochi minuti.
+    - L’esecuzione notturna, quella per un tag e quella manuale (workflow «Full CI and release») eseguono tutto:
+      la suite completa su Windows, Linux e macOS, l’SDK su Python dalla 3.11 alla 3.14 e i plugin sulla 3.11 e
+      sulla 3.14, ciascuno nel proprio ambiente, e i pacchetti (wheel, zip, installatori, verifiche dei gestori di
+      pacchetti). Un tag pubblica la release solo dopo che tutto questo è passato. Su Windows e macOS il codice si
+      può provare soltanto attraverso questa esecuzione.
+    - Il lint comprende ruff, qmllint, il controllo della guida e la verifica dei file generati: traduzioni e tipi
+      dei bridge.
 
     Va rilanciata soltanto l’esecuzione dell’ultimo commit di un ramo, perché rilanciarne una più vecchia annulla quella
     in corso.

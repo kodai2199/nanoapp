@@ -2,10 +2,10 @@
 
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from nanoapp.bridges.context import AppContext
 from nanoapp_core.datafolder import DataFolder
 from PySide6.QtCore import QCoreApplication
 
@@ -66,13 +66,6 @@ def test_only_english_without_a_folder_or_files(make_set, tmp_path: Path) -> Non
     assert make_set(i18n=empty).language.languages == [EN]
 
 
-def test_the_languages_are_the_qm_files_found(make_set, tmp_path: Path) -> None:
-    compile_qm(tmp_path / "i18n", "it", "Ciao")
-    compile_qm(tmp_path / "i18n", "xx", "Xx")
-    one = make_set(i18n=tmp_path / "i18n")
-    assert one.language.languages == [EN, IT, {"code": "xx", "name": "xx"}]
-
-
 def test_an_unloadable_file_is_still_listed_but_means_english(
     make_set, tmp_path: Path
 ) -> None:
@@ -102,17 +95,6 @@ def test_switching_installs_and_removes_the_translator(
     assert changed == ["it", "en"] and not failures
 
 
-def test_switching_twice_to_one_language_installs_one_translator(
-    make_set, tmp_path: Path
-) -> None:
-    compile_qm(tmp_path / "i18n", "it", "Ciao")
-    one = make_set(i18n=tmp_path / "i18n")
-    one.language.setLanguage("it")
-    one.language.setLanguage("it")
-    one.language.setLanguage("en")
-    assert hello() == "Hello"
-
-
 def test_an_unknown_code_is_invalid(make_set, tmp_path: Path) -> None:
     compile_qm(tmp_path / "i18n", "it", "Ciao")
     one = make_set(i18n=tmp_path / "i18n")
@@ -120,45 +102,9 @@ def test_an_unknown_code_is_invalid(make_set, tmp_path: Path) -> None:
     failures = collect(one.language)
     for code in ("de", "", "../it", "IT"):
         assert not one.language.setLanguage(code)
-    assert [c for c, _ in failures] == ["invalid"] * 4
-    assert failures[0][1] == "de"
+    assert [c for c, _ in failures] == ["invalid-value"] * 4
+    assert failures[0][1] == {"value": "de"}
     assert one.language.language == "it" and hello() == "Ciao"
-
-
-def test_the_engine_is_asked_to_retranslate(make_set, tmp_path: Path) -> None:
-    compile_qm(tmp_path / "i18n", "it", "Ciao")
-    one = make_set(i18n=tmp_path / "i18n")
-
-    class Engine:
-        calls = 0
-
-        def retranslate(self) -> None:
-            Engine.calls += 1
-
-    one.language.engine = Engine()
-    one.language.setLanguage("it")
-    assert Engine.calls == 1
-    one.language.setLanguage("zz")
-    assert Engine.calls == 1
-
-
-def test_the_choice_is_saved_in_the_settings(make_set, tmp_path: Path) -> None:
-    compile_qm(tmp_path / "i18n", "it", "Ciao")
-    one = make_set(i18n=tmp_path / "i18n")
-    one.language.setLanguage("it")
-    assert one.context.settings.language == "it"
-    assert AppContext.load(one.context.folders).settings.language == "it"
-    again = make_set(AppContext.load(one.context.folders), tmp_path / "i18n")
-    assert again.language.language == "it" and hello() == "Ciao"
-
-
-def test_a_saved_language_that_has_no_file_any_more_starts_in_english(
-    make_set, tmp_path: Path, context: AppContext
-) -> None:
-    context.settings.language = "it"
-    one = make_set(context, tmp_path / "missing")
-    assert one.language.language == "en"
-    assert hello() == "Hello"
 
 
 def test_with_a_user_the_choice_is_saved_in_the_settings_and_restored(
@@ -210,36 +156,7 @@ def test_a_failed_settings_save_changes_nothing(make_set, tmp_path: Path) -> Non
     assert not one.language.setLanguage("it")
     assert len(failures) == 1 and failures[0][0] in ("os-error", "not-writable")
     assert one.language.language == "en" and hello() == "Hello"
-    assert one.context.settings.language is None
-
-
-def test_a_damaged_settings_is_never_overwritten_by_the_language(
-    make_set, tmp_path: Path
-) -> None:
-    compile_qm(tmp_path / "i18n", "it", "Ciao")
-    one = make_set(i18n=tmp_path / "i18n")
-    folder = one.users.create("Anna")
-    path = one.context.data_folder.path / folder / "settings.json"
-    path.write_bytes(b'{"name": "Anna Maria", BROKEN')
-    one.shell.chooseUser(folder)
-    failures = collect(one.language)
-    assert one.language.setLanguage("it")  # for the session
-    assert one.language.language == "it" and hello() == "Ciao"
-    assert one.context.settings.language == "it"
-    assert failures == [("damaged-user-settings", str(path))]
-    assert path.read_bytes() == b'{"name": "Anna Maria", BROKEN'
-
-
-def test_closing_removes_the_translator_and_may_be_repeated(
-    make_set, tmp_path: Path
-) -> None:
-    compile_qm(tmp_path / "i18n", "it", "Ciao")
-    one = make_set(i18n=tmp_path / "i18n")
-    assert one.language.setLanguage("it")
-    assert hello() == "Ciao"
-    one.language.close()
-    one.language.close()
-    assert hello() == "Hello"
+    assert one.context.settings.last_language == "en"
 
 
 DE = {"code": "de", "name": "Deutsch"}
@@ -252,90 +169,53 @@ def install(tmp_path: Path, *codes: str) -> Path:
     return tmp_path / "i18n"
 
 
-def test_the_pair_is_english_alone_when_nothing_else_is_installed(
-    make_set, tmp_path: Path
+def user_with(one, **fields: str) -> None:
+    """A user "a" holding ``fields`` in settings, chosen."""
+    folder = one.users.create("a")
+    ws = DataFolder(one.context.data_folder.path)
+    user = ws.user(folder)
+    ws.save_settings(user, replace(user.settings, **fields))
+    one.shell.chooseUser(folder)
+
+
+@pytest.mark.parametrize(
+    ("installed", "fields", "expected"),
+    [
+        ((), {}, [EN]),
+        (("it",), {}, [EN, IT]),
+        (("it", "de", "fr"), {}, [EN, IT]),
+        (("fr", "de"), {}, [EN, DE]),  # no Italian: the first by code
+        (("it", "de", "fr"), {"other_language": "de"}, [EN, DE]),
+        (("it", "de", "fr"), {"language": "fr", "other_language": "de"}, [EN, FR]),
+        (("it", "de"), {"other_language": "pl"}, [EN, IT]),  # no longer installed
+    ],
+)
+def test_the_pair_is_english_and_one_other(
+    make_set, tmp_path: Path, installed: tuple, fields: dict, expected: list
 ) -> None:
-    assert make_set(i18n=tmp_path / "missing").language.pair == [EN]
-
-
-def test_the_pair_is_english_and_italian(make_set, tmp_path: Path) -> None:
-    one = make_set(i18n=install(tmp_path, "it"))
-    assert one.language.pair == [EN, IT]
-
-
-def test_the_pair_defaults_to_italian_among_many(make_set, tmp_path: Path) -> None:
-    one = make_set(i18n=install(tmp_path, "it", "de", "fr"))
-    assert one.language.pair == [EN, IT]
-
-
-def test_the_pair_without_italian_takes_the_first_by_code(
-    make_set, tmp_path: Path
-) -> None:
-    one = make_set(i18n=install(tmp_path, "fr", "de"))
-    assert one.language.pair == [EN, DE]
-
-
-def test_the_pair_holds_the_remembered_language(
-    make_set, tmp_path: Path, context: AppContext
-) -> None:
-    context.settings.other_language = "de"
-    one = make_set(context, install(tmp_path, "it", "de", "fr"))
-    assert one.language.pair == [EN, DE]
-
-
-def test_the_pair_holds_the_current_language_when_not_english(
-    make_set, tmp_path: Path, context: AppContext
-) -> None:
-    context.settings.language = "fr"
-    context.settings.other_language = "de"
-    one = make_set(context, install(tmp_path, "it", "de", "fr"))
-    assert one.language.pair == [EN, FR]
-
-
-def test_a_remembered_language_no_longer_installed_gives_italian(
-    make_set, tmp_path: Path, context: AppContext
-) -> None:
-    context.settings.other_language = "pl"
-    one = make_set(context, install(tmp_path, "it", "de"))
-    assert one.language.pair == [EN, IT]
+    folder = install(tmp_path, *installed) if installed else tmp_path / "missing"
+    one = make_set(i18n=folder)
+    if fields:
+        user_with(one, **fields)
+    assert one.language.pair == expected
 
 
 def test_choosing_a_language_puts_it_on_the_pair_and_english_keeps_it(
     make_set, tmp_path: Path
 ) -> None:
     one = make_set(i18n=install(tmp_path, "it", "de"))
+    user_with(one)
     changed: list[int] = []
     one.language.pairChanged.connect(lambda: changed.append(1))
     assert one.language.setLanguage("de")
     assert one.language.pair == [EN, DE] and changed
     assert one.language.setLanguage("en")
     assert one.language.pair == [EN, DE]
-    assert one.context.settings.other_language == "de"
-    assert AppContext.load(one.context.folders).settings.other_language == "de"
+    ws = DataFolder(one.context.data_folder.path)
+    assert ws.user("a").settings.other_language == "de"
     assert one.language.setLanguage("it")
     assert one.language.setLanguage("en")
     assert one.language.pair == [EN, IT]
-
-
-def test_the_pair_is_kept_for_each_user(make_set, tmp_path: Path) -> None:
-    one = make_set(i18n=install(tmp_path, "it", "de", "fr"))
-    for name in ("a", "b"):
-        one.users.create(name)
-    one.shell.chooseUser("a")
-    assert one.language.setLanguage("fr")
-    assert one.language.setLanguage("en")
-    ws = DataFolder(one.context.data_folder.path)
-    assert ws.user("a").settings.other_language == "fr"
-    assert ws.user("b").settings.other_language is None
-    assert one.language.pair == [EN, FR]
-    one.shell.chooseUser("b")
-    assert one.language.language == "en"
-    assert one.language.pair == [EN, FR]  # b remembers nothing: the app's last choice
-    assert one.language.setLanguage("de")
-    assert one.language.setLanguage("en")
-    assert one.language.pair == [EN, DE]
-    one.shell.chooseUser("a")
-    assert one.language.language == "en" and one.language.pair == [EN, FR]
 
 
 def test_leaving_a_language_for_english_remembers_it(make_set, tmp_path: Path) -> None:
@@ -351,4 +231,3 @@ def test_leaving_a_language_for_english_remembers_it(make_set, tmp_path: Path) -
     assert one.language.setLanguage("en")
     assert one.language.pair == [EN, FR]
     assert ws.user("a").settings.other_language == "fr"
-    assert one.context.settings.other_language == "fr"

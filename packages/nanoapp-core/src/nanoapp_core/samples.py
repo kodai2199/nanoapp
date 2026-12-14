@@ -17,12 +17,11 @@ Standard library and ``record`` only.
 from __future__ import annotations
 
 import logging
-import os
 import threading
 from collections.abc import Mapping
 from pathlib import Path
 
-from nanoapp_core.jsonio import read_json, write_json
+from nanoapp_core.store import Store, StoreRefused
 
 __all__ = [
     "SAMPLES_FILE",
@@ -44,44 +43,40 @@ def _empty() -> dict:
     return {"format": _FORMAT, "samples": {}, "mappings": {}}
 
 
-def _load(path: Path) -> tuple[dict, bool]:
-    """`(data, damaged)`: the file's content, or an empty one when it is missing or unusable."""
+def _load(store: Store) -> tuple[dict, bool]:
+    """`(data, unusable)`: the file's content, or an empty one when it is missing or unusable.
+
+    `unusable` is True when a file is still there that cannot be used (of another format, or
+    not readable); the next write sets it aside. A damaged one is set aside by the read.
+    """
     try:
-        data = read_json(path)
-    except FileNotFoundError:
+        data = store.read()
+    except (OSError, StoreRefused) as error:
+        log.warning("%s unusable, nothing remembered from it: %s", store.path, error)
+        return _empty(), True
+    if data is None:
         return _empty(), False
-    except (OSError, ValueError) as error:
-        log.warning("%s unusable, nothing remembered from it: %s", path, error)
-        return _empty(), True
-    if not isinstance(data, dict):
-        log.warning("%s unusable, nothing remembered from it: not a JSON object", path)
-        return _empty(), True
     for key in ("samples", "mappings"):
         if not isinstance(data.get(key), dict):
             data[key] = {}
     return data, False
 
 
-def _save(path: Path, data: dict, damaged: bool) -> None:
-    if damaged:  # an earlier damaged copy stays: the next gets the next free number
-        aside = path.with_name(path.name + ".damaged")
-        number = 0
-        while aside.exists():
-            number += 1
-            aside = path.with_name(f"{path.name}.damaged.{number}")
-        os.replace(path, aside)
-    write_json(path, data)
+def _save(store: Store, data: dict, unusable: bool) -> None:
+    if unusable:  # an earlier copy stays: the next gets the next free number
+        store.set_aside()
+    store.write(data)
 
 
-def _file(user_folder: Path | str) -> Path:
-    return Path(user_folder) / SAMPLES_FILE
+def _store(user_folder: Path | str) -> Store:
+    return Store(Path(user_folder) / SAMPLES_FILE, _FORMAT)
 
 
 def remembered(user_folder: Path | str, sample: str) -> dict[str, object]:
     """The fields remembered for `sample` ({} for none, or for an empty sample name)."""
     if not sample:
         return {}
-    found = _load(_file(user_folder))[0]["samples"].get(sample)
+    found = _load(_store(user_folder))[0]["samples"].get(sample)
     return dict(found) if isinstance(found, dict) else {}
 
 
@@ -94,9 +89,9 @@ def remember(
     """
     if not sample:
         return
-    path = _file(user_folder)
+    store = _store(user_folder)
     with _lock:
-        data, damaged = _load(path)
+        data, unusable = _load(store)
         kept = data["samples"].get(sample)
         fields = dict(kept) if isinstance(kept, dict) else {}
         before = dict(fields)
@@ -105,13 +100,13 @@ def remember(
                 fields.pop(name, None)
             else:
                 fields[name] = value
-        if fields == before and not damaged and path.exists():
+        if fields == before and not unusable and store.path.exists():
             return
         if fields:
             data["samples"][sample] = fields
         else:
             data["samples"].pop(sample, None)
-        _save(path, data, damaged)
+        _save(store, data, unusable)
 
 
 def _of_experiment(data: dict, experiment: str) -> dict:
@@ -121,7 +116,7 @@ def _of_experiment(data: dict, experiment: str) -> dict:
 
 def mappings(user_folder: Path | str, experiment: str) -> dict[str, dict[str, str]]:
     """Every analysis run on `experiment` runs and its columns, the most recent first."""
-    found = _of_experiment(_load(_file(user_folder))[0], experiment)
+    found = _of_experiment(_load(_store(user_folder))[0], experiment)
     return {
         str(analysis): {str(k): str(v) for k, v in each.items() if isinstance(v, str)}
         for analysis, each in reversed(list(found.items()))
@@ -148,11 +143,11 @@ def remember_mapping(
     mapping: Mapping[str, str],
 ) -> None:
     """Keep the columns `analysis` read on `experiment` runs, and that it was the latest used."""
-    path = _file(user_folder)
+    store = _store(user_folder)
     with _lock:
-        data, damaged = _load(path)
+        data, unusable = _load(store)
         mine = _of_experiment(data, experiment)
         mine.pop(analysis, None)  # reinserted: last in order is the latest used
         mine[analysis] = {str(k): str(v) for k, v in mapping.items()}
         data["mappings"][experiment] = mine
-        _save(path, data, damaged)
+        _save(store, data, unusable)

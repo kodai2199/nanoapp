@@ -1,6 +1,6 @@
 """A test-only driver with kinds the live bench must walk by the driver's declaration.
 
-``ref`` plays a frequency source that only holds (its setter refuses zero), ``aux`` a DC
+``ref`` plays a frequency source that only keeps (its setter refuses zero), ``aux`` a DC
 source that can be zeroed, ``odd`` a source whose level and reading are named unlike its
 setting. The address is a folder: ``sets.jsonl`` lists every ``(channel, method, value)``
 sent, in order. ``odd`` starts at 1.0 V, so a walk from it must read the level first.

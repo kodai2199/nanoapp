@@ -43,7 +43,7 @@ ColumnLayout {
             required property var modelData
 
             tone: "warning"
-            text: BenchWords.problem(modelData)
+            text: Messages.said(modelData)
             Layout.fillWidth: true
         }
     }
@@ -64,7 +64,6 @@ ColumnLayout {
         tone: "error"
         text: root.notSafeBanner.text
         actionLabel: root.notSafeBanner.back ? qsTr("All outputs to 0 V") : qsTr("Try again")
-        actionButton.objectName: "notSafeAction"
         onAction: Bench.zero()
         Layout.fillWidth: true
     }

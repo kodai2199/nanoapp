@@ -26,6 +26,8 @@ package() {
   install -d "$pkgdir/opt/nanoapp" "$pkgdir/usr/bin"
   # -p keeps the executable bits and symlinks the zip was made with.
   bsdtar -xpf "nanoapp-${pkgver}.zip" -C "$pkgdir/opt/nanoapp"
+  # The release has one zip per system, saying "zip"; this package says who updates it.
+  printf 'kind = "aur"\n' > "$pkgdir/opt/nanoapp/install.toml"
   ln -s /opt/nanoapp/nanoapp "$pkgdir/usr/bin/nanoapp"
   install -Dm644 nanoapp.desktop "$pkgdir/usr/share/applications/nanoapp.desktop"
   install -Dm644 nanoapp.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/nanoapp.svg"

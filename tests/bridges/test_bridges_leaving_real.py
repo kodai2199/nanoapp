@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from tests.bridges_support import gone, until
-from tests.run_support import RunSet, collect_pairs
+from tests.run_support import collect_refusals, RunSet, collect_pairs
 from tests.bridges.test_bridges_run_real import REF, fill, rig
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
@@ -26,13 +26,17 @@ def test_leaving_during_a_run_stops_it_zeroes_and_leaves_no_worker(
         dict
     ] = []  # the project's end clears the result: read it as the run ends
     run.ended.connect(ended.append)
-    run.ended.connect(lambda _state: results.append(dict(run.result)))
-    refused = collect_pairs(run.refused, 3)
-    bench_refused = collect_pairs(bench.refused, 3)
+    run.ended.connect(lambda _state: results.append(dict(run.view)))
+    refused = collect_refusals(run.refusedProblem)
+    bench_refused = collect_refusals(bench.refusedProblem)
     left = collect_pairs(bench.left, 0)
     run.start()
-    until(lambda: run.state == "running" and run.points > 0, timeout=60, what="points")
-    folder = Path(run.folder)
+    until(
+        lambda: run.view["state"] == "running" and run.view["points"] > 0,
+        timeout=60,
+        what="points",
+    )
+    folder = Path(run.view["folder"])
     run_set.base.shell.leaveProject()
     assert run.leaving == "asking" and run.leaveFacts["running"] is True
     assert run.leaveFacts["waiting"] == 0 and run_set.base.shell.project != ""
@@ -44,11 +48,11 @@ def test_leaving_during_a_run_stops_it_zeroes_and_leaves_no_worker(
         what="the project left",
     )
     assert not refused and not bench_refused, (refused, bench_refused)
-    assert ended == ["aborted"] and run.leaving == ""
-    assert results[0]["state"] == "aborted" and results[0]["safe"] is True
+    assert ended == ["stopped"] and run.leaving == ""
+    assert results[0]["state"] == "stopped" and results[0]["safe"] is True
     assert bench.notSafe == [] and not bench.stuck and left
     record = json.loads((folder / "run.json").read_text(encoding="utf-8"))
-    assert record["state"] == "aborted"
+    assert record["state"] == "stopped"
     assert (
         record["source"]["bench"]["safe"] is True
         and not record["source"]["bench"]["not_safe"]

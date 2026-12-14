@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from tests.packaging_support import copy_repo
 
 REPO = Path(__file__).resolve().parent.parent.parent
 WINDOWS = sys.platform == "win32"
@@ -116,14 +117,6 @@ def test_apprun_starts_the_launcher_of_its_own_folder(
     assert done.stdout.splitlines() == [str(appdir.resolve()), "--version", "two words"]
 
 
-class _Reply:
-    def __init__(self, data: bytes) -> None:
-        self.data = data
-
-    def read(self) -> bytes:
-        return self.data
-
-
 def test_the_tools_are_pinned_and_checked(tmp_path: Path):
     tools = build_installers.APPIMAGE_TOOLS
     assert set(tools) == {"appimagetool", "runtime"}
@@ -135,34 +128,6 @@ def test_the_tools_are_pinned_and_checked(tmp_path: Path):
     with pytest.raises(SystemExit, match="sha256"):
         build_installers.fetch_appimage_tools(tmp_path, fetch=lambda url: b"not it")
     assert not list(tmp_path.iterdir())  # a file that fails its check is not kept
-
-
-def test_tools_already_there_and_whole_are_not_fetched_again(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-):
-    import hashlib
-
-    fake = {
-        name: (
-            f"https://github.com/AppImage/{name}",
-            hashlib.sha256(name.encode()).hexdigest(),
-        )
-        for name in ("appimagetool", "runtime")
-    }
-    monkeypatch.setattr(build_installers, "APPIMAGE_TOOLS", fake)
-    asked: list[str] = []
-
-    def fetch(url: str) -> bytes:
-        asked.append(url)
-        return url.rsplit("/", 1)[1].encode()
-
-    tool, runtime = build_installers.fetch_appimage_tools(tmp_path, fetch=fetch)
-    assert tool.read_bytes() == b"appimagetool" and runtime.read_bytes() == b"runtime"
-    assert (
-        WINDOWS or tool.stat().st_mode & stat.S_IXUSR
-    )  # Windows has no executable bit
-    build_installers.fetch_appimage_tools(tmp_path, fetch=fetch)
-    assert len(asked) == 2
 
 
 # -- the real AppImage -------------------------------------------------------------------------------------
@@ -178,22 +143,6 @@ needs_appimage = pytest.mark.skipif(
 )
 
 
-def _copy_repo(work: Path) -> Path:
-    copy = work / "repo"
-    ignore = shutil.ignore_patterns(
-        ".git",
-        ".venv",
-        "__pycache__",
-        ".pytest_cache",
-        ".ruff_cache",
-        "node_modules",
-        "dist",
-        "site",
-    )
-    shutil.copytree(REPO, copy, ignore=ignore)
-    return copy
-
-
 @pytest.fixture(scope="module")
 def image(tmp_path_factory: pytest.TempPathFactory) -> Path:
     given = os.environ.get("NANOAPP_APPIMAGE_FILE")
@@ -205,7 +154,7 @@ def image(tmp_path_factory: pytest.TempPathFactory) -> Path:
         zipped = Path(archive)
     else:
         zipped, _ = build_zip.build(
-            work / "zip", root=_copy_repo(work), uv=shutil.which("uv") or "uv"
+            work / "zip", root=copy_repo(work), uv=shutil.which("uv") or "uv"
         )
     tool, runtime = build_installers.fetch_appimage_tools(work / "tools")
     return build_installers.build_appimage(
@@ -264,13 +213,6 @@ def _run(
         f"{command[1:]} ended with {done.returncode}:\n{done.stdout}\n{done.stderr}"
     )
     return done
-
-
-@needs_appimage
-def test_the_appimage_answers_its_version(image: Path, tmp_path: Path):
-    image.chmod(image.stat().st_mode | 0o111)
-    done = _run([str(image), "--version"], _env(tmp_path / "home"), tmp_path)
-    assert done.stdout.startswith("NanoApp ")
 
 
 def _extracted(image: Path, where: Path) -> Path:

@@ -48,7 +48,7 @@ per nome:
   superiore;
 - `each` è una classe `Settings` con le impostazioni che accompagnano ogni canale scelto, descritte [più
   avanti](#settings);
-- `at_end` indica che cosa il ruolo ammette a fine misura, come spiegato in [A fine misura](#endings);
+- `at_end` indica che cosa il ruolo ammette a fine misura, come spiegato in [A fine misura](#at-end);
 - `label` e `help` sono i testi del modulo, come per `Param`.
 
 La funzione riceve un elenco con i canali nell’ordine in cui l’utente li ha scelti; se `min` è 0 e non ne è stato scelto
@@ -61,10 +61,10 @@ riceve mai meno di `min` né più di `max`.
 
 `python -m nanoapp_sdk run` collega i ruoli al source meter simulato dell’SDK; per un ruolo a elenco si scrive
 `--role sources=a,b` oppure un `--role` per ogni canale. In questo modo, però, si raggiungono solo i ruoli di tipo source
-meter (e `kinds.Raw`). Per un lock-in o per qualsiasi altro tipo si passa invece da `testing.run(experiment, roles={...})`,
+meter (e `kinds.Raw`). Per un lock-in o per qualsiasi altro tipo si passa invece da `testing.start(experiment, roles={...}).wait()`,
 fornendo un oggetto driver come il lock-in simulato di `plugins/sim-lock-in`. A un ruolo a elenco si passa un elenco di
 coppie `(driver, canale)`, a cui un terzo elemento aggiunge le impostazioni; i dettagli sono nella pagina sui
-[test](testing.md). Se `roles` manca, `testing.run` collega solo i ruoli source meter e `Raw` e rifiuta tutti gli altri
+[test](testing.md). Se `roles` manca, `testing.start` collega solo i ruoli source meter e `Raw` e rifiuta tutti gli altri
 tipi.
 
 ## Impostazioni per ogni canale {#settings}
@@ -96,7 +96,7 @@ Le impostazioni stanno sul ruolo, e non in un lungo elenco di parametri, perché
 sé le relative impostazioni e toglierla le fa sparire. Il `check` dell’esperimento legge direttamente
 `source.settings.use`, senza dover associare "sorgente 3" a "start sorgente 3".
 
-## A fine misura: azzerare o lasciare acceso {#endings}
+## A fine misura: azzerare o lasciare acceso {#at-end}
 
 Quando una misura finisce, ogni canale che ha usato torna nel suo stato sicuro: una sorgente DC, ad esempio, scende a
 passi fino a 0 V. Un tipo può però ammettere anche un’altra conclusione, **keep**, che lascia il canale al suo valore
@@ -107,7 +107,7 @@ Il tipo del driver elenca le conclusioni che ammette, e la prima è quella prede
 scelta, e il modulo propone solo le conclusioni ammesse da entrambi:
 
 ```python
---8<-- "packages/nanoapp-core/tests/plugins/keeps/keeps.py:ending"
+--8<-- "packages/nanoapp-core/tests/plugins/keeps/keeps.py:at_end"
 ```
 
 - `at_end=("keep", "zero")` su un ruolo indica che la misura può fare l’una o l’altra cosa e che, se non si sceglie
@@ -135,7 +135,7 @@ comunque più sicuro di una tensione inattesa. Nell’esperimento non va scritto
 la conclusione scelta quando la funzione termina, fallisce o viene fermata, e il codice non imposta mai da sé lo stato di
 canale lasciato acceso.
 
-In un test la conclusione si sceglie con `testing.run(..., at_end={...})`, e `result.kept` elenca i canali rimasti
+In un test la conclusione si sceglie con `testing.start(..., at_end={...}).wait()`, e `result.kept` elenca i canali rimasti
 accesi (si veda la pagina sui [test](testing.md)).
 
 Avanti: [il modulo](form.md).

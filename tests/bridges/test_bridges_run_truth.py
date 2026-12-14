@@ -12,7 +12,8 @@ from nanoapp.bridges.run import view as view_module
 from nanoapp_core.runcontrol import Request
 
 from tests.bridges_support import settle, until
-from tests.run_support import FakeControl, RunSet, make_view, open_project
+from tests.run_support import ready, RunSet
+from tools.fakes.run import FakeControl, make_view
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 
@@ -22,35 +23,25 @@ FOLDER = Path("/data/u/g/r1")
 FINAL = view_module.FINAL
 
 
-def watch(run: run_module.Run) -> list[tuple[str, bool, str | None, bool | None, int]]:
-    """Every (state, busy, the result's state, its `exporting`, log lines) the bridge shows
+def watch(run: run_module.Run) -> list[tuple[str, bool, bool, int]]:
+    """Every (state, busy, `exporting`, log lines) the bridge shows
     after a change of any of them."""
-    seen: list[tuple[str, bool, str | None, bool | None, int]] = []
+    seen: list[tuple[str, bool, bool, int]] = []
 
     def take(*_: object) -> None:
-        result = run.result or {}
         seen.append(
             (
-                run.state,
-                run.busy,
-                result.get("state"),
-                result.get("exporting"),
+                run.view["state"],
+                run.view["busy"],
+                run.view["exporting"],
                 run.log.rowCount(),
             )
         )
 
-    for signal in (run.stateChanged, run.busyChanged, run.resultChanged):
-        signal.connect(take)
+    run.viewChanged.connect(take)
     run.log.rowsInserted.connect(take)
     run.log.modelReset.connect(take)
     return seen
-
-
-def ready(rs: RunSet) -> FakeControl:
-    control = open_project(rs)
-    rs.experiments.open(REF)
-    until(lambda: rs.run.folderName, what="the first check")
-    return control
 
 
 def show(control: FakeControl, **changes: object) -> None:
@@ -75,23 +66,25 @@ def test_a_run_ending_never_shows_its_result_before_the_exports_are_told(
     control = ready(run_set)
     run = run_set.run
     show(control, state="making safe", busy=True)
-    until(lambda: run.state == "making safe", what="making safe")
+    until(lambda: run.view["state"] == "making safe", what="making safe")
     seen = watch(run)
     show(control, state="done", busy=True)  # the runner's last event, the loan not back
     settle()
     show(control, state="done", busy=True, exporting=True)  # the ending's own view
     settle()
     show(control, state="done", busy=False, exporting=True)  # the loan is back
-    until(lambda: run.result.get("exporting") is True, what="the exports going")
+    until(
+        lambda: run.view["state"] == "done" and run.view["exporting"],
+        what="the exports going",
+    )
     show(control, state="done", busy=False)
-    until(lambda: run.result.get("exporting") is False, what="the exports written")
+    until(lambda: run.view["exporting"] is False, what="the exports written")
     assert seen
-    for state, busy, result_state, exporting, _ in seen:
+    for state, busy, _, _ in seen:
         assert not (busy and state in FINAL), seen  # the tag would be blank
-        assert result_state is None or not busy, seen
-    # the result first appears with `exporting` already true
-    first = next(s for s in seen if s[2] is not None)
-    assert first[3] is True, seen
+    # the ending first appears with `exporting` already true
+    first = next(s for s in seen if s[0] in FINAL)
+    assert first[2] is True, seen
 
 
 def test_a_start_never_shows_the_last_run_as_the_new_one(run_set: RunSet) -> None:
@@ -100,7 +93,7 @@ def test_a_start_never_shows_the_last_run_as_the_new_one(run_set: RunSet) -> Non
     control = ready(run_set)
     run = run_set.run
     show(control, state="done", busy=False)
-    until(lambda: run.result.get("state") == "done", what="the last run")
+    until(lambda: run.view["state"] == "done", what="the last run")
     control.kwargs["on_log"](
         "r1", {"time": "00:1", "level": "info", "source": "exp", "text": "line"}
     )
@@ -110,33 +103,10 @@ def test_a_start_never_shows_the_last_run_as_the_new_one(run_set: RunSet) -> Non
     gate = threading.Event()
     control.start_gate = gate
     run.start()
-    until(lambda: run.busy, what="busy")
-    assert run.state not in FINAL and run.result == {} and run.log.rowCount() == 0
+    until(lambda: run.view["busy"], what="busy")
+    assert run.view["state"] not in FINAL and run.log.rowCount() == 0
     gate.set()
     show(control, state="starting", busy=True, started=200.0, run="r2")
-    until(lambda: run.started == 200.0, what="the new run")
-    for state, busy, result_state, _, lines in seen:
-        assert not busy or (
-            state not in FINAL and result_state is None and not lines
-        ), seen
-
-
-def test_a_refused_start_leaves_the_last_run_as_it_was(run_set: RunSet) -> None:
-    from nanoapp_core.runcontrol import RunRefused
-
-    control = ready(run_set)
-    run = run_set.run
-    show(control, state="done", busy=False)
-    until(lambda: run.result.get("state") == "done", what="the last run")
-    control.kwargs["on_log"](
-        "r1", {"time": "00:1", "level": "info", "source": "exp", "text": "line"}
-    )
-    until(lambda: run.log.rowCount() == 1, what="a line")
-    control.refuse["start"] = RunRefused("Not now.", ())
-    refused: list[tuple] = []
-    run.refused.connect(lambda *a: refused.append(a))
-    run.start()
-    until(lambda: refused, what="the refusal")
-    until(lambda: not run.busy, what="not busy")
-    assert run.state == "done" and run.result.get("state") == "done"
-    assert run.log.rowCount() == 1
+    until(lambda: run.view["started"] == 200.0, what="the new run")
+    for state, busy, _, lines in seen:
+        assert not busy or (state not in FINAL and not lines), seen

@@ -43,3 +43,27 @@ description = {en = "Drain current against gate voltage of a transistor.", it = 
 git = "https://github.com/kodai2199/nanoapp"
 first_party = true
 min_app = "0.2.0"
+
+[[plugin]]
+id = "gate-drain-map"
+name = {en = "Gate–drain map", it = "Mappa gate–drain"}
+description = {en = "Drain and gate current over a grid of gate and drain voltages, drawn as a map while it fills.", it = "Corrente di drain e di gate su una griglia di tensioni di gate e di drain, disegnata come mappa mentre si riempie."}
+git = "https://github.com/kodai2199/nanoapp"
+first_party = true
+min_app = "0.2.0"
+
+[[plugin]]
+id = "sim-cryostat"
+name = {en = "Simulated cryostat", it = "Criostato simulato"}
+description = {en = "A temperature controller to try a series over a temperature without hardware.", it = "Un controllore di temperatura per provare una serie su una temperatura senza hardware."}
+git = "https://github.com/kodai2199/nanoapp"
+first_party = true
+min_app = "0.2.0"
+
+[[plugin]]
+id = "temperature"
+name = {en = "Set temperature", it = "Imposta la temperatura"}
+description = {en = "Sets a temperature controller and waits until the temperature is stable.", it = "Imposta un controllore di temperatura e attende che la temperatura sia stabile."}
+git = "https://github.com/kodai2199/nanoapp"
+first_party = true
+min_app = "0.2.0"

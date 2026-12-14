@@ -27,7 +27,15 @@ def world(project: Path) -> None:
 def test_c_with_one_run_selected_does_nothing(runs_screen: Make) -> None:
     screen = runs_screen(world)
     click_row(screen, 0)
+    section, chosen, focus = (
+        screen.section(),
+        list(screen.runs.selection),
+        screen.focus_id(),
+    )
     screen.key(Qt.Key.Key_C)
     screen.shown.settle()
+    assert screen.section() == section
+    assert list(screen.runs.selection) == chosen
+    assert screen.focus_id() == focus
     assert not screen.handle("compareView").property("visible")
     assert screen.handle("listPage").property("visible")

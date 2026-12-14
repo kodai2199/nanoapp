@@ -56,6 +56,7 @@ AppNumberField 1.0 AppNumberField.qml
 AppReading 1.0 AppReading.qml
 AppInstrumentCard 1.0 AppInstrumentCard.qml
 AppChannelCard 1.0 AppChannelCard.qml
+internal AppChartTip AppChartTip.qml
 AppPlot 1.0 AppPlot.qml
 AppMap 1.0 AppMap.qml
 AppLegend 1.0 AppLegend.qml

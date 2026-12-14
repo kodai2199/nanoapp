@@ -314,7 +314,7 @@ Control {
                 border.color: Theme.text
             }
         }
-        Rectangle {
+        AppChartTip {
             id: tip
             objectName: "readingLabel"
             visible: root.readingShown
@@ -322,41 +322,30 @@ Control {
             readonly property bool flip: beside + width > root.area.x + root.area.width
             x: flip ? mark.x - Theme.space2 - width : beside
             y: Math.max(root.area.y, Math.min(root.area.y + root.area.height - height, mark.y + mark.height / 2 - height / 2))
-            width: tipText.implicitWidth + Theme.space3 * 2
-            height: tipText.implicitHeight + Theme.space2 * 2
-            radius: Theme.radiusMedium
-            color: Theme.surfaceCard
-            border.width: Theme.borderWidth
-            border.color: Theme.dividerStrong
-            Column {
-                id: tipText
-                x: Theme.space3
-                y: Theme.space2
-                Text {
-                    objectName: "readingX"
-                    text: root.reading.xText ?? ""
-                    color: Theme.textMuted
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.textCaps
-                    font.features: Theme.tabularDigits
-                }
-                Text {
-                    objectName: "readingY"
-                    text: root.reading.yText ?? ""
-                    color: Theme.textMuted
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.textCaps
-                    font.features: Theme.tabularDigits
-                }
-                Text {
-                    objectName: "readingZ"
-                    text: (root.reading.zText ?? "") !== "" ? root.reading.zText : qsTr("No value yet")
-                    color: (root.reading.zText ?? "") !== "" ? Theme.text : Theme.textMuted
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.textDetail
-                    font.weight: Theme.weightBold
-                    font.features: Theme.tabularDigits
-                }
+            Text {
+                objectName: "readingX"
+                text: root.reading.xText ?? ""
+                color: Theme.textMuted
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.textCaps
+                font.features: Theme.tabularDigits
+            }
+            Text {
+                objectName: "readingY"
+                text: root.reading.yText ?? ""
+                color: Theme.textMuted
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.textCaps
+                font.features: Theme.tabularDigits
+            }
+            Text {
+                objectName: "readingZ"
+                text: (root.reading.zText ?? "") !== "" ? root.reading.zText : qsTr("No value yet")
+                color: (root.reading.zText ?? "") !== "" ? Theme.text : Theme.textMuted
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.textDetail
+                font.weight: Theme.weightBold
+                font.features: Theme.tabularDigits
             }
         }
 

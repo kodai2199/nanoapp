@@ -52,10 +52,6 @@ class OpenedRun:
         self._plots: list[BuiltPlot] = []
 
     @property
-    def is_open(self) -> bool:
-        return bool(self.view)
-
-    @property
     def opening(self) -> Path | None:
         """The run an open job in flight reads, or None."""
         return self._opening

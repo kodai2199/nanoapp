@@ -53,14 +53,6 @@ def _write_list(rows: list[dict[str, Any]], path: Path, kind: str) -> str:
     return str(core_export.export_run_list(rows, path, kind))
 
 
-def _write_code(error: BaseException) -> str:
-    if isinstance(error, PermissionError):
-        return "not-writable"
-    if isinstance(error, OSError):
-        return "os-error"
-    return "invalid" if isinstance(error, ValueError) else "internal"
-
-
 def _read_problem(error: BaseException) -> Problem:
     """What a run that could not be read says in the catalog."""
     if isinstance(error, RecordFormatError):

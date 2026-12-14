@@ -234,8 +234,6 @@ flowchart LR
 at each value, make a series of the queued runs: they were filled in the usual way when they were added, so no second form
 opens.
 
-![A series in the queue, under its heading](../assets/pictures/queue-series.png)
-
 1. Choose the runs. Click one, then <kbd>Shift</kbd> and click another to take all those between, or <kbd>Ctrl</kbd> and click
    to add or take out one. From the keyboard, <kbd>Shift ↑</kbd> <kbd>Shift ↓</kbd> extend the choice and <kbd>Ctrl A</kbd>
    takes every waiting run. A hold point is never chosen, and a plain click goes back to one run.

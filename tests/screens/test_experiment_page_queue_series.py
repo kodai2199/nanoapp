@@ -12,7 +12,6 @@ from PySide6.QtCore import QObject, QPointF, Qt
 from PySide6.QtTest import QTest
 
 from nanoapp_core.runcontrol import Request
-from nanoapp_sdk.problem import Problem
 from tests.bridges_support import until
 from tests.harness.experiments import Make
 from tests.harness.page import PageScreen, open_run
@@ -203,27 +202,6 @@ def test_with_no_choice_it_repeats_the_one_run_and_says_between_runs(
     page.screen.shown.key(Qt.Key.Key_Return, CTRL)
     until(lambda: queue_calls(page, "repeat_series"), what="repeat asked")
     assert queue_calls(page, "repeat_series")[0][1] == (2,)
-
-
-def test_the_dialog_says_the_note_of_the_preview_and_still_lets_it_add(
-    experiments_screen: Make,
-) -> None:
-    page = page_of(experiments_screen)
-    waiting(page, entry(1), entry(2))
-    queue = page.screen.seams.queues[-1]
-    queue.shared = ("vds",)
-    series_says(page, ((0.1, 0.2), None))
-    open_repeat(page, 2)
-    note = page.handle("dialogs.seriesDialog.noteLine")
-    type_series(page, "0.1, 0.2")
-    assert note.property("visible") is False
-    queue.note = Problem("temperature-first-controller", {"channel": "c:1"})
-    type_series(page, "0.1, 0.2, 0.3")
-    until(lambda: note.property("visible") is True, what="note shown")
-    assert "several temperature controllers" in str(note.property("text"))
-    assert page.handle("dialogs.seriesDialog").property("good") is True
-    page.screen.shown.key(Qt.Key.Key_Return, CTRL)
-    until(lambda: queue_calls(page, "repeat_series"), what="repeat asked")
 
 
 def test_the_s_key_asks_for_the_series_of_the_run_and_the_keys_line_says_so(

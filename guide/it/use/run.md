@@ -260,8 +260,6 @@ consecutive: misura, attesa, misura, attesa, misura.
 per ogni valore, si fa una serie delle voci in coda: erano già state compilate nel modo consueto quando sono state aggiunte,
 quindi non si apre un secondo modulo.
 
-![Una serie in coda, sotto la sua intestazione](../assets/pictures/queue-series.png)
-
 1. Scegliere le voci. Si fa clic su una, poi <kbd>Shift</kbd> e clic su un’altra per prendere tutte quelle in mezzo, oppure
    <kbd>Ctrl</kbd> e clic per aggiungerne o toglierne una. Da tastiera, <kbd>Shift ↑</kbd> <kbd>Shift ↓</kbd> allargano la
    scelta e <kbd>Ctrl A</kbd> prende tutte le misure in attesa. Un punto di attesa non viene mai scelto, e un clic semplice

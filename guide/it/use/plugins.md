@@ -38,7 +38,7 @@ indica meno di tre, i sistemi per cui è fatto.
 
 | Origine | Significato |
 |---|---|
-| **Incluso in NanoApp**{.ui} | Fornito con l’app: la curva di trasferimento, la curva di uscita, le analisi FET, il source meter simulato e il lock-in simulato. È in sola lettura e si aggiorna insieme all’app; si può nascondere, ma non rimuovere. |
+| **Incluso in NanoApp**{.ui} | Fornito con l’app: la curva di trasferimento, la curva di uscita, la mappa gate–drain, Imposta la temperatura, le analisi FET, il source meter simulato, il lock-in simulato e il criostato simulato. È in sola lettura e si aggiorna insieme all’app; si può nascondere, ma non rimuovere. |
 | **Git**{.ui} | Aggiunto da un indirizzo Git. NanoApp ne conserva una copia nella cartella dei plugin e ne mostra il tag o il ramo. |
 | **Cartella**{.ui} | Aggiunto da una cartella e usato lì dove si trova, così chi lo scrive può modificarlo direttamente. La riga ne mostra il percorso. |
 | **Cartella dei plugin dell’utente**{.ui} | Copiato a mano nella cartella `plugins` dentro la cartella delle impostazioni di NanoApp. |
@@ -72,7 +72,30 @@ repository (ad esempio su GitHub) e, se serve, **Tag o ramo (facoltativo)**{.ui}
 tag più recente. Il repository viene copiato nella cartella dei plugin.
 
 Sul computer deve essere installato Git: se manca, NanoApp lo segnala e la [Diagnostica](settings.md#doctor) spiega dove
-trovarlo.
+trovarlo. Per scegliere da un elenco invece di scrivere un indirizzo si veda [Sfogliare](#browse).
+
+## Sfogliare l’elenco dei plugin {#browse}
+
+Premere **Sfoglia…**{.ui} per vedere i plugin che il progetto NanoApp elenca e installarne uno senza conoscerne l’indirizzo. La
+finestra **Sfoglia i plugin**{.ui} indica il nome di ciascuno, dice con una parola se è **Ufficiale**{.ui} (fatto con NanoApp) o della
+**Comunità**{.ui} (fatto da altri) e lo descrive in una riga.
+
+![La finestra Sfoglia i plugin: un plugin ufficiale da installare, uno già installato, uno della comunità con il suo avviso, uno che richiede un NanoApp più recente](../assets/pictures/settings-browse.png)
+
+| Cosa mostra la voce | Significato |
+|---|---|
+| **Installa**{.ui} | Non è ancora su questo computer. Il pulsante fa quello che fa **Aggiungi da Git…**{.ui} con l’ultimo tag, con lo stesso avanzamento e gli stessi rifiuti. |
+| **Installato**{.ui} | Un plugin con quel nome è già nell’elenco dei Plugin. |
+| **Integrato**{.ui} | Viene fornito con NanoApp. Non c’è nulla da installare; se la sua voce dice **Nascosto**{.ui}, **Mostra**{.ui} nel [menu](#menu) lo riporta. |
+| **Richiede NanoApp 0.2.0** | Richiede un NanoApp più recente di questo. Prima si aggiorna NanoApp (si veda [Aggiornamenti](settings.md#updates)); non c’è nessun pulsante. |
+
+Un plugin della **Comunità**{.ui} ha una riga sopra **Installa**{.ui}: «Il suo codice viene eseguito su questo computer con i permessi
+di chi lo usa. Installarlo solo se ci si fida del suo autore.» Un plugin è codice e gira con gli stessi permessi di chi lo usa: prima di
+premere **Installa**{.ui} conviene leggere che cosa fa, o chiederlo all’autore. Un plugin **Ufficiale**{.ui} non ha questa riga.
+
+La riga in alto dice da dove viene l’elenco. NanoApp lo legge dal progetto al massimo una volta al giorno: la prima volta che si apre
+**Sfoglia…**{.ui} in una giornata lo chiede e scrive «Elenco del 14 dic». Senza connessione mostra la copia che si era tenuta, «Elenco del 9 dic,
+senza connessione», e se non ne ha quella fornita con questa versione, «Elenco fornito con questa versione, senza connessione».
 
 ## Usare il menu di un plugin {#menu}
 

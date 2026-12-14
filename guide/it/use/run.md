@@ -117,7 +117,8 @@ aggiunge una curva per ogni nuovo valore che incontra, e la legenda le distingue
 
 ![Una caratteristica di uscita: una curva per ogni tensione di gate, disegnata mentre la misura va](../assets/pictures/run-family.png)
 
-Una famiglia mostra al massimo 24 curve: quelle in più vengono raccolte in un’unica curva grigia, **Altri**.
+Una famiglia mostra al massimo 24 curve: quelle in più vengono raccolte in un’unica curva grigia, **Altri**. Mentre la misura va, una famiglia con più di 24 valori mostra solo le ultime 20 curve, così la riga in
+corso resta in vista; a misura finita il grafico torna alla regola qui sopra, con tutte le curve misurate.
 
 ### Una mappa {#maps}
 
@@ -132,7 +133,7 @@ adatta a valori che coprono più decadi, e in questo caso le celle a zero o nega
 **Simmetrica**{.ui} mette lo zero al centro della barra, per grandezze con segno come X, Y o una fase.
 
 Una cella si legge puntandola con il mouse, oppure facendo clic sulla mappa e muovendosi con i tasti freccia. Una griglia con
-più di 160 000 celle in tutto (400 × 400) non viene disegnata ("Questa griglia ha troppe celle da disegnare"), ma i dati vengono
+più di 4 000 000 di celle in tutto (2000 × 2000) non viene disegnata ("Questa griglia ha troppe celle da disegnare"), ma i dati vengono
 salvati lo stesso. Anche una mappa si esporta con **Esporta come PNG**{.ui}, esattamente come un grafico a linee (si veda
 [Esportare](runs.md#export)).
 

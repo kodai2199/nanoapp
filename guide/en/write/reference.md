@@ -43,6 +43,7 @@ The column name `elapsed` is reserved: NanoApp adds it, in seconds since the run
 |---|---|
 | `kinds.SourceMeter` | One channel that sets a voltage and reads voltage and current: `set_voltage(volts)`, `measure_voltage()`, `measure_current()`. Limits: `max_voltage`, `max_step`, `step_delay`. At the end of a run the channel goes back to 0 V. |
 | `kinds.Raw` | A whole instrument spoken to in its own commands: `write(command)` and `query(command)`. Nothing is checked and there is no safe state; each call goes to the run log. |
+| `kinds.TemperatureController` | One channel that sets a temperature and reads it back: `set_temperature(kelvin)`, `read_temperature()`. Limits: `max_temperature` (K), `max_rate` (K/min). At the end of a run the controller is kept where it is. |
 | `kinds.Kind` | The base to build a kind of your own. See [A kind of your own](driver.md#own-kind). |
 | `kinds.from_data(data)`, `kinds.by_name(name)` | Rebuild a kind from `Kind.describe()` data; look a kind up by name (`LookupError` lists the known ones). The app and the worker use them. |
 
@@ -69,6 +70,7 @@ positional call to an instrument's methods.
 | `testing.start(experiment, *, params, roles, limits, stop_after, at_end, runs)` | Runs on another thread and returns a handle: `wait(timeout=None)` returns the `Result` (None if not over in time), `pause()`, `resume()`, `stop()`, `points`. `runs=[...]` gives an analysis its input runs. |
 | `testing.Result` | `state`, `points`, `times`, `log`, `error`, `progress`, `kept`, `layout`, `problems`, `started`. |
 | `testing.SimSourceMeter(seed=0, noise=1e-9)` | A three-channel simulated source meter: a transistor on `a` (gate) and `b` (drain), a diode on `c`. Build on it to make a fake. |
+| `testing.SimCryostat(seed=0, noise=0.01, time_constant=5.0)` | A one-channel simulated temperature controller: `sample` starts at 300 K and follows its set point with a lag of `time_constant` seconds. Pass it in `roles=`, or build on it to make a fake. |
 | `testing.check`, `testing.layout`, `testing.confirm` | Call your form functions without a run; `testing.FormError` when one returns something unusable. |
 | `testing.check_plugin(folder=None)` | The one-line test every plugin carries: fails when the manifest is out of date. |
 

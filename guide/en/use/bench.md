@@ -156,6 +156,9 @@ more. They are kept per project and **depend on the channel's kind**. A voltage 
 | **Largest jump**{.ui} | Largest single change, above zero. A bigger change is made in steps of at most this size. |
 | **Wait between steps**{.ui} | Pause between two steps, in seconds, at most 60. |
 
+A temperature controller has two, in K and K/min: **Max temperature**, the largest set point, and **Max rate**, how fast the set point
+is walked towards a far target (see [Set temperature](experiments.md#set-temperature)).
+
 A role that only reads (a meter, a lock-in input) needs none and never blocks an experiment.
 
 Type the values and press **Confirm limits**{.ui}, which sends all fields at once; <kbd>↵</kbd> or leaving a field sends

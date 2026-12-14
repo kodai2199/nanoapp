@@ -105,7 +105,8 @@ drain voltage, one curve per gate voltage. NanoApp draws a curve for each value 
 
 ![An output characteristic: one curve for each gate voltage, drawn as the run goes](../assets/pictures/run-family.png)
 
-A family shows at most 24 curves; the rest are folded into one grey curve, **Others**.
+A family shows at most 24 curves; the rest are folded into one grey curve, **Others**. While the run goes, a family with more than 24 values shows only the latest 20 curves, so that the line
+being measured stays in view; when the run ends the plot follows the rule above again, with every curve measured.
 
 ### A map {#maps}
 
@@ -116,7 +117,7 @@ cell per pair of values, coloured by the value (colour bar on the right), fillin
 
 **Colour scale**: **Linear**{.ui} divides the range evenly; **Log**{.ui} suits values over decades (cells at zero or below
 are grey and counted); **Symmetric**{.ui} puts zero mid-bar, for signed values such as X, Y or a phase. Point at a cell,
-or click the map and use the arrow keys, to read it. A grid of more than 160 000 cells in all (400 × 400) is not drawn ("This grid has too many cells to draw"), but the data is saved.
+or click the map and use the arrow keys, to read it. A grid of more than 4 000 000 cells in all (2000 × 2000) is not drawn ("This grid has too many cells to draw"), but the data is saved.
 A map goes into **Export as PNG**{.ui} like a line plot (see [Export](runs.md#export)).
 
 ### Several plots, as tabs {#tabs}

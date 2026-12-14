@@ -168,6 +168,9 @@ tre:
 | **Salto massimo**{.ui} | La variazione più ampia ammessa in un colpo solo, maggiore di zero. Le variazioni più grandi vengono eseguite a passi non più ampi di questo valore. |
 | **Attesa tra i passi**{.ui} | La pausa fra un passo e il successivo, in secondi, al massimo 60. |
 
+Un controllore di temperatura ne ha due, in K e in K/min: **Max temperature**, il valore impostato più alto, e **Max rate**, la
+velocità con cui il valore impostato viene portato verso un obiettivo lontano (si veda [Imposta la temperatura](experiments.md#set-temperature)).
+
 Un ruolo che si limita a leggere (un voltmetro, un ingresso del lock-in) non ha limiti e non impedisce mai a un esperimento di
 partire.
 

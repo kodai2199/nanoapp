@@ -497,6 +497,7 @@ _SAME = (
     1e-9  # relative: a step this small is no step (as the SDK's `InputRun.segments`)
 )
 _OTHERS = object()  # the key of that curve
+REPLAY = 10_000  # rows of a family's end made again in a turn of the event loop
 ROLLING = 20  # curves a family shows while its run goes, once it has more than MAX_CURVES values
 
 
@@ -578,6 +579,9 @@ class CurvesFeed(QObject):
         # a rolling family's rows (x, y, index into `_levels`), for `end`
         self._rows: tuple[array, array, array] = (array("d"), array("d"), array("I"))
         self._levels: dict[object, int] = {}
+        self._replay: (
+            tuple[CurvesFeed, tuple[array, array, array], list[object], int] | None
+        ) = None
         self._dirty = False  # a part appeared, or changed how it is drawn
         self._log = (log_x, log_y)
         self._label = label or (lambda name: name)
@@ -757,34 +761,56 @@ class CurvesFeed(QObject):
 
     def end(self) -> None:
         """The run ended: a family that rolled follows the rules of MAX_CURVES and "others" again,
-        from every point it took (those of the curves it dropped too)."""
+        from every point it took (those of the curves it dropped too). The curves are made again
+        in a spare family, `REPLAY` rows a turn of the event loop, and shown once they are whole."""
         if not self.rolling:
             return
         self.rolling = False
-        (xs, ys, levels), values = self._rows, list(self._levels)
+        rows, values = self._rows, list(self._levels)
         self._rows, self._levels = (array("d"), array("d"), array("I")), {}
         if not self._rolled:
             return
-        for curve in self._curves:
-            curve.feed.setParent(None)
-        self._curves, self._by, self._others, self._made, self._seen = (
-            [],
-            {},
-            None,
-            0,
-            None,
+        spare = CurvesFeed(
+            self.x, self.ys, self.by, *self._log, self._label, self._units, self,
+            directions=self.directions,
+        )  # fmt: skip
+        self._replay = (spare, rows, values, 0)
+        self._replay_step()
+
+    def _replay_step(self) -> None:
+        spare, (xs, ys, levels), values, at = self._replay  # type: ignore[misc]
+        rows = slice(at, at + REPLAY)
+        spare.append_columns(
+            {
+                self.x: xs[rows],
+                self.ys[0]: ys[rows],
+                self.by: [values[i] for i in levels[rows]],
+            }
         )
-        self._spare = self._new_feed(self.ys[0])
-        step = 100_000
-        for at in range(0, len(xs), step):
-            rows = slice(at, at + step)
-            self.append_columns(
-                {
-                    self.x: xs[rows],
-                    self.ys[0]: ys[rows],
-                    self.by: [values[i] for i in levels[rows]],
-                }
-            )
+        at += REPLAY
+        for curve in (
+            spare._curves
+        ):  # nothing is shown of the spare: its lines wait for the swap
+            curve.feed._timer.stop()
+        if at < len(xs):
+            self._replay = (spare, (xs, ys, levels), values, at)
+            QTimer.singleShot(0, self._replay_step)
+            return
+        self._replay = None
+        for curve in self._curves:
+            curve.feed.deleteLater()
+        for curve in spare._curves:
+            curve.feed.setParent(self)
+            curve.feed._family = self
+        if spare._spare is not None:
+            spare._spare.deleteLater()
+        self._curves, self._by, self._others = spare._curves, spare._by, spare._others
+        self._made, self._seen = spare._made, None
+        self._spare = None if self._curves else self._new_feed(self.ys[0])
+        spare.deleteLater()
+        for curve in self._curves:
+            curve.feed._schedule()
+        self.seriesChanged.emit()
 
     def _told(self) -> None:
         if self._dirty:

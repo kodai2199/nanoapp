@@ -165,6 +165,36 @@ def test_a_family_that_is_not_rolling_folds_at_once(qapp: Any) -> None:
     assert len(built.entry()["series"]) == 25
 
 
+def test_the_end_of_a_big_rolling_family_keeps_the_event_loop_turning(
+    qapp: Any,
+) -> None:
+    family = CurvesFeed("vd", ["id"], "vg", rolling=True)
+    n = 10_000
+    for v in range(60):
+        family.append_columns(
+            {"vd": list(map(float, range(n))), "id": [1.0] * n, "vg": [float(v)] * n}
+        )
+    shown = family.series()
+    assert len(shown) == 20
+    turns: list[float] = []
+    ticker = QTimer()
+    ticker.timeout.connect(lambda: turns.append(time.monotonic()))
+    ticker.start(5)
+    told: list[int] = []
+    family.seriesChanged.connect(lambda: told.append(1))
+    family.end()
+    assert (
+        family.series() == shown and not told
+    )  # the curves shown stay until it is whole
+    until(lambda: told, what="the family rebuilt")
+    ticker.stop()
+    series = family.series()
+    assert len(series) == 25 and series[24]["others"] and series[24]["count"] == 36
+    assert sum(s["feed"].count for s in series) == 60 * n
+    assert len(turns) > 10
+    assert max(b - a for a, b in zip(turns, turns[1:])) < 0.1
+
+
 # --- the run bridge ------------------------------------------------------------------------------------
 
 

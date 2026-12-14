@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from tests.packaging_support import copy_repo
 
 REPO = Path(__file__).resolve().parent.parent.parent
 WINDOWS = sys.platform == "win32"
@@ -142,22 +143,6 @@ needs_appimage = pytest.mark.skipif(
 )
 
 
-def _copy_repo(work: Path) -> Path:
-    copy = work / "repo"
-    ignore = shutil.ignore_patterns(
-        ".git",
-        ".venv",
-        "__pycache__",
-        ".pytest_cache",
-        ".ruff_cache",
-        "node_modules",
-        "dist",
-        "site",
-    )
-    shutil.copytree(REPO, copy, ignore=ignore)
-    return copy
-
-
 @pytest.fixture(scope="module")
 def image(tmp_path_factory: pytest.TempPathFactory) -> Path:
     given = os.environ.get("NANOAPP_APPIMAGE_FILE")
@@ -169,7 +154,7 @@ def image(tmp_path_factory: pytest.TempPathFactory) -> Path:
         zipped = Path(archive)
     else:
         zipped, _ = build_zip.build(
-            work / "zip", root=_copy_repo(work), uv=shutil.which("uv") or "uv"
+            work / "zip", root=copy_repo(work), uv=shutil.which("uv") or "uv"
         )
     tool, runtime = build_installers.fetch_appimage_tools(work / "tools")
     return build_installers.build_appimage(

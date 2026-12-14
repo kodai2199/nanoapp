@@ -142,7 +142,6 @@ def _zip_install(
 def test_a_zip_install_points_the_prepared_environments_at_its_python(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
-    from nanoapp_core import environments
 
     shipped, root, cfg = _zip_install(tmp_path, monkeypatch)
     _shipped.repair_zip_envs(shipped)
@@ -153,7 +152,6 @@ def test_a_zip_install_points_the_prepared_environments_at_its_python(
 def test_outside_a_zip_install_the_environments_are_left_alone(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
-    from nanoapp_core import environments
 
     shipped, root, cfg = _zip_install(tmp_path, monkeypatch)
     (root / "install.toml").unlink()

@@ -98,17 +98,23 @@ def _key(version: tuple[int, ...]) -> tuple[int, ...]:
 # -- release check (R8) -----------------------------------------------------------------------
 
 
-def fetch_releases(timeout: float = 5.0) -> list[dict]:
-    """The latest releases of the repository from GitHub; raises when it cannot."""
+def _get(url: str, accept: str, timeout: float) -> str:
+    """One GET as the update check makes it: the same User-Agent for every ask of GitHub."""
     request = urllib.request.Request(
-        RELEASES_URL,
-        headers={
-            "Accept": "application/vnd.github+json",
-            "User-Agent": "nanoapp-update-check",
-        },
+        url, headers={"Accept": accept, "User-Agent": "nanoapp-update-check"}
     )
     with urllib.request.urlopen(request, timeout=timeout) as reply:  # noqa: S310
-        data = json.loads(reply.read().decode("utf-8"))
+        return reply.read().decode("utf-8")
+
+
+def fetch_text(url: str, timeout: float = 5.0) -> str:
+    """The text at ``url`` (the plugin index, M8.1); raises when it cannot."""
+    return _get(url, "text/plain", timeout)
+
+
+def fetch_releases(timeout: float = 5.0) -> list[dict]:
+    """The latest releases of the repository from GitHub; raises when it cannot."""
+    data = json.loads(_get(RELEASES_URL, "application/vnd.github+json", timeout))
     if not isinstance(data, list):
         raise ValueError("GitHub's answer is not a list of releases")
     return data
@@ -133,7 +139,7 @@ def newest(releases: list[dict]) -> Release | None:
     return best[1] if best else None
 
 
-def _read_state(state_file: Path) -> dict:
+def read_state(state_file: Path) -> dict:
     try:
         data = read_json(state_file)
     except OSError, ValueError:
@@ -141,7 +147,7 @@ def _read_state(state_file: Path) -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def _write_state(state_file: Path, state: dict) -> None:
+def write_state(state_file: Path, state: dict) -> None:
     """Atomic (see ``Store.write``). A folder that cannot be written is ignored."""
     try:
         state_file.parent.mkdir(parents=True, exist_ok=True)
@@ -167,7 +173,7 @@ def check(
     Asks GitHub at most once a day (a day with an answer; a failed ask is tried again at the next
     start); any failure keeps the last answer and raises nothing.
     """
-    state = _read_state(state_file)
+    state = read_state(state_file)
     if _text(state, "day") != today.isoformat():
         try:
             found = newest(fetch())
@@ -183,7 +189,7 @@ def check(
             state["version"] = found.version if found else ""
             state["tag"] = found.tag if found else ""
             state["url"] = found.url if found else ""
-            _write_state(state_file, state)
+            write_state(state_file, state)
     version = _text(state, "version")
     latest, mine = parse_version(version), parse_version(current)
     if latest is None or mine is None or _key(latest) <= _key(mine):
@@ -196,9 +202,9 @@ def check(
 
 def dismiss(state_file: Path, version: str) -> None:
     """Hide ``version`` until a newer one is out."""
-    state = _read_state(state_file)
+    state = read_state(state_file)
     state["dismissed"] = version
-    _write_state(state_file, state)
+    write_state(state_file, state)
 
 
 # -- how this install updates (D12-D14, D16) ------------------------------------------------

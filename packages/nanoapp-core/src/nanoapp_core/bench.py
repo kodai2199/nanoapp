@@ -191,10 +191,8 @@ def _limit(name: str, value: object, where: str, source: str) -> float:
     return number
 
 
-def _role(
-    role: str, value: object, instruments: Mapping[str, Instrument], source: str
-) -> tuple[str, str | None]:
-    where = f"roles.{role}"
+def _split_ref(value: object, where: str, source: str) -> tuple[str, str | None]:
+    """Split ``"instrument"`` or ``"instrument:channel"`` into its two parts."""
     if not isinstance(value, str):
         raise BenchError(
             f'{source}: {where} must be text such as "instrument" or "instrument:channel"'
@@ -205,13 +203,21 @@ def _role(
             f'{source}: {where} is "{value}"; it must be "instrument" or '
             f'"instrument:channel", with no part empty'
         )
+    return name, (channel if colon else None)
+
+
+def _role(
+    role: str, value: object, instruments: Mapping[str, Instrument], source: str
+) -> tuple[str, str | None]:
+    where = f"roles.{role}"
+    name, channel = _split_ref(value, where, source)
     if name not in instruments:
         have = ", ".join(instruments) or "none"
         raise BenchError(
             f"{source}: {where} names the instrument {name}, which is not in "
             f"instruments. Instruments: {have}."
         )
-    return name, (channel if colon else None)
+    return name, channel
 
 
 def _number(value: object, where: str, source: str) -> float:
@@ -469,18 +475,8 @@ def _no_shared(roles: Mapping[str, ProjectRole], source: str) -> None:
 
 
 def _channel(value: object, where: str, source: str) -> str:
-    if not isinstance(value, str):
-        raise BenchError(
-            f'{source}: {where} must be text such as "instrument" or "instrument:channel"'
-        )
-    name, colon, channel = value.partition(":")
-    if not name or (colon and not channel):
-        raise BenchError(
-            f'{source}: {where} is "{value}"; it must be "instrument" or '
-            f'"instrument:channel", with no part empty'
-        )
-    _instrument_name(name, where, source)
-    return value
+    _instrument_name(_split_ref(value, where, source)[0], where, source)
+    return str(value)
 
 
 # composing

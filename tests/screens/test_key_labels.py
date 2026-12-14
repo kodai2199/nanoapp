@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 
 
-LABELS = ["ctrlF", "ctrlI", "ctrlE", "ctrlEnter", "ctrlShiftEnter", "ctrlPeriod", "ctrlN", "ctrlU",
+LABELS = ["ctrlI", "ctrlE", "ctrlEnter", "ctrlShiftEnter", "ctrlPeriod", "ctrlN", "ctrlU",
           "ctrlComma"]  # fmt: skip
 
 
@@ -28,7 +28,6 @@ def labels_on(show_window: Callable[..., Any], system: str | None) -> dict[str, 
 
 def test_on_macos_the_ctrl_keys_are_command(show_window: Callable[..., Any]) -> None:
     labels = labels_on(show_window, "osx")
-    assert labels["ctrlF"] == "⌘ F"
     assert labels["ctrlEnter"] == "⌘ ↵"
     assert labels["ctrlShiftEnter"] == "⌘ Shift ↵"
     assert all(text.startswith("⌘ ") for text in labels.values())
@@ -39,6 +38,5 @@ def test_on_the_other_systems_they_stay_ctrl(
     show_window: Callable[..., Any], system: str
 ) -> None:
     labels = labels_on(show_window, system)
-    assert labels["ctrlF"] == "Ctrl F"
     assert labels["ctrlComma"] == "Ctrl ,"
     assert all(text.startswith("Ctrl ") for text in labels.values())

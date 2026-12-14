@@ -61,8 +61,7 @@ QueueCard 1.0 QueueCard.qml
 QueueTelling 1.0 QueueTelling.qml
 SeriesDialog 1.0 SeriesDialog.qml
 BeforeRunDialog 1.0 BeforeRunDialog.qml
-NewUserDialog 1.0 NewUserDialog.qml
-NewProjectDialog 1.0 NewProjectDialog.qml
+NewNameDialog 1.0 NewNameDialog.qml
 RenameProjectSheet 1.0 RenameProjectSheet.qml
 SettingsSheet 1.0 SettingsSheet.qml
 SettingsGeneral 1.0 SettingsGeneral.qml

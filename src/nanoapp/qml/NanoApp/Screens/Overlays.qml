@@ -196,8 +196,11 @@ Item {
         return icons[entry.command] ?? "languages"  // lint-ok: a code or a format, not shown
     }
 
-    NewUserDialog {
+    NewNameDialog {
         id: newUser
+        stem: "newUser" // lint-ok: a name part, not shown
+        title: qsTr("New user")
+        placeholder: qsTr("For example Anna Rossi")
         onOpenedChanged: Navigator.shown("newUser", opened) // lint-ok: a name or a code, not shown
         onSubmitted: {
             const folder = Users.create(newUser.name)
@@ -224,8 +227,11 @@ Item {
         }
     }
 
-    NewProjectDialog {
+    NewNameDialog {
         id: newProject
+        stem: "newProject" // lint-ok: a name part, not shown
+        title: qsTr("New project")
+        placeholder: qsTr("For example Transfer curves")
         onOpenedChanged: Navigator.shown("newProject", opened) // lint-ok: a name or a code, not shown
         onSubmitted: {
             const path = Projects.create(newProject.name)

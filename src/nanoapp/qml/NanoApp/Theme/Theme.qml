@@ -94,7 +94,6 @@ QtObject {
     // Bound from outside like `scheme` (the window binds it to Shell.fontFamily, and does not
     // when that is empty, so the application font's family stays).
     property string fontFamily: Application.font.family
-    readonly property int textDisplay: 28
     readonly property int textCaps: 11
     readonly property int textDetail: 12
     readonly property int textBody: 13

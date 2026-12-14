@@ -334,7 +334,7 @@ Control {
         }
 
         // empty state
-        Text {
+        AppLabel {
             id: emptyLabel
         objectName: "emptyText"
             visible: root.count === 0 && root.emptyText !== ""
@@ -343,10 +343,8 @@ Control {
             width: Math.min(implicitWidth, root.area.width - Theme.space5)
             horizontalAlignment: Text.AlignHCenter
             text: root.emptyText
-            wrapMode: Text.Wrap
+            wrap: true
             color: Theme.textMuted
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.textBody
         }
 
         // reading: a line down the axis, a mark on the point and a small label
@@ -371,7 +369,7 @@ Control {
             border.width: Theme.focusWidth
             border.color: Theme.markStroke
         }
-        Rectangle {
+        AppChartTip {
             id: tip
             objectName: "readingLabel"
             visible: root.readingShown
@@ -379,44 +377,33 @@ Control {
             x: flip ? root.markX - Theme.space3 - width : root.markX + Theme.space3
             y: Math.max(root.area.y, Math.min(root.area.y + root.area.height - height,
                 root.markY - height / 2))
-            width: tipText.implicitWidth + Theme.space3 * 2
-            height: tipText.implicitHeight + Theme.space2 * 2
-            radius: Theme.radiusMedium
-            color: Theme.surfaceCard
-            border.width: Theme.borderWidth
-            border.color: Theme.dividerStrong
-            Column {
-                id: tipText
-                x: Theme.space3
-                y: Theme.space2
-                // which curve, when the plot has several of one column (a family)
-                Text {
-                    objectName: "readingCurve"
-                    visible: root.legendShown && root.readingEntry !== null && root.readingEntry.value !== null
-                    text: root.readingEntry ? (root.readingEntry.others ? root.othersText : root.readingEntry.label) : ""
-                    color: root.readingEntry ? root.colourOf(root.readingEntry) : Theme.text
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.textCaps
-                    font.weight: Theme.weightBold
-                    font.features: Theme.tabularDigits
-                }
-                Text {
-                    objectName: "readingX"
-                    text: root.reading.xText
-                    color: Theme.textMuted
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.textCaps
-                    font.features: Theme.tabularDigits
-                }
-                Text {
-                    objectName: "readingY"
-                    text: root.reading.yText
-                    color: Theme.text
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.textDetail
-                    font.weight: Theme.weightBold
-                    font.features: Theme.tabularDigits
-                }
+            // which curve, when the plot has several of one column (a family)
+            Text {
+                objectName: "readingCurve"
+                visible: root.legendShown && root.readingEntry !== null && root.readingEntry.value !== null
+                text: root.readingEntry ? (root.readingEntry.others ? root.othersText : root.readingEntry.label) : ""
+                color: root.readingEntry ? root.colourOf(root.readingEntry) : Theme.text
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.textCaps
+                font.weight: Theme.weightBold
+                font.features: Theme.tabularDigits
+            }
+            Text {
+                objectName: "readingX"
+                text: root.reading.xText
+                color: Theme.textMuted
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.textCaps
+                font.features: Theme.tabularDigits
+            }
+            Text {
+                objectName: "readingY"
+                text: root.reading.yText
+                color: Theme.text
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.textDetail
+                font.weight: Theme.weightBold
+                font.features: Theme.tabularDigits
             }
         }
 

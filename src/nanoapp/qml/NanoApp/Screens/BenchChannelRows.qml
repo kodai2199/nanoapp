@@ -65,7 +65,6 @@ ColumnLayout {
             readonly property alias readingLabel: reading
             readonly property alias readingTip: readingTip
             readonly property alias zeroKept: zeroKept
-            readonly property Item fitLabels: fits
             required property var modelData
             required property int index
             readonly property string value: root.instrument.name + ":" + modelData.name

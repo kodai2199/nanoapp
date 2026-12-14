@@ -27,11 +27,6 @@ class Notifier:
         """A number that grows with every change: a cached view is good while it stays."""
         return self._version
 
-    def bump(self) -> None:
-        """Count a change that names no part (a view is built again)."""
-        with self._lock:
-            self._version += 1
-
     def start(self) -> None:
         """Start the notifying thread."""
         self._thread = Service(self._loop, name="livebench-notify")

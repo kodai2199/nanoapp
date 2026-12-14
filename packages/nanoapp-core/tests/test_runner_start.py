@@ -193,12 +193,16 @@ def test_a_failed_start_that_sent_a_call_makes_that_instrument_safe(
     assert filemeter.last(tmp_path / "m")["a"] == 0.0
 
 
+def _kept_roles(bench_):
+    return {kept.role for kept in bench_.live.channels._kept.values()}
+
+
 def _keep_drain(bench_, value=0.3):
     """The drain (on meter n) kept too, by a kind that only keeps, so a start may leave it out."""
     live = bench_.live
     with live._lock:
         live.channels.keep(_Kept("drain", "n", "a", value, "V", "r0", blocking=False))
-    assert live.channels.kept_roles() == {"gate", "drain"}
+    assert _kept_roles(bench_) == {"gate", "drain"}
 
 
 def _moves_gate_then_times_out(monkeypatch):
@@ -234,7 +238,7 @@ def test_a_never_started_run_that_made_an_instrument_safe_clears_its_kept_channe
     assert safe_calls(requests, first) == ["m"]
     assert bench_.role("gate").kept is None  # m was made safe: no longer kept
     assert bench_.role("gate").output == 0.0
-    assert bench_.live.channels.kept_roles() == {"drain"}  # n: not asked
+    assert _kept_roles(bench_) == {"drain"}  # n: not asked
 
 
 def test_the_result_and_the_record_say_a_run_that_never_started_did_not_run(

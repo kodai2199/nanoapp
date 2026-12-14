@@ -418,10 +418,6 @@ class WorkerProcess:
 
     # internals
 
-    def _tail_text(self) -> str:
-        tail = self.stderr_tail()
-        return "\n" + "\n".join(tail) if tail else ""
-
     def _notice(self, method: str, params: dict) -> None:
         if method == "hello" and self._hello_params is None:
             self._hello_params = params

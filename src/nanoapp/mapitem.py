@@ -39,6 +39,7 @@ from nanoapp_core.numbers import (
 
 URI = "NanoApp.Bridge"
 REPAINT_MS = 100  # at most ten images a second
+SLICE = 40_000  # cells painted in one turn of the event loop: a bigger map is made in several
 LABELS = 5  # about this many labels on an axis
 _registered = False
 
@@ -247,6 +248,9 @@ class MapItem(QQuickPaintedItem):
         self._image: QImage | None = None
         self._buf: bytearray | None = None  # the image's pixels, kept between pictures
         self._key: tuple | None = None  # what `_buf` was made for
+        self._pass: tuple[tuple, bytearray, int] | None = (
+            None  # a picture in slices: key, buffer, next column
+        )
         self.full_renders = (
             0  # pictures made from every cell (the rest painted only changes)
         )
@@ -324,49 +328,88 @@ class MapItem(QQuickPaintedItem):
 
     @Slot()
     def render(self) -> None:
-        """Make the image from the feed now (the timer does, at most ten times a second)."""
+        """Make the image from the feed now (the timer does, at most ten times a second). A big map
+        is made a slice of columns a turn of the event loop; the picture shown stays until it is whole."""
         self._timer.stop()
         self._last = self._clock()
         self.renders += 1
-        self._image = self._make_image()
+        image = self._make_image()
+        if self._pass is not None:
+            return
+        self._image = image
         self._drawn = self._feed.filled if self._live() is not None else 0  # type: ignore[attr-defined]
         self._axes_now()
         self.update()
         self.redrawn.emit()
 
     def _make_image(self) -> QImage | None:
-        """The picture over `self._buf`, one pixel a cell. Made again from every cell only when
-        the grid, the colour scale, its range or the theme changed; else just the cells
-        written since the last picture are painted into the kept bytes."""
+        """The picture over `self._buf`, one pixel to a cell. Made again from every cell only when
+        the grid, the colour scale, the range or the theme changed; else just the cells written
+        since the last picture are painted into the kept bytes (`SLICE` of them a turn)."""
         feed: Any = self._live()
         if feed is None or feed.skipped or not feed.columns or not feed.rows:
             if feed is not None:
                 feed.drop_changes()
-            self._buf = self._key = None
+            self._buf = self._key = self._pass = None
             return None
         cols, rows = feed.columns, feed.rows
         key = (feed.epoch, feed.scale, cols, rows, tuple(feed.zRange), self._dark)
-        if self._buf is not None and key == self._key:
-            self._paint_cells(feed, feed.take_changes())
-        else:
+        if self._pass is None and self._buf is not None and key == self._key:
+            changes = feed.take_changes(SLICE)
+            self._paint_cells(self._buf, feed, changes)
+            if len(changes) == SLICE:
+                self._timer.start(0)
+            return QImage(
+                self._buf, cols, rows, cols * 4, QImage.Format.Format_RGBA8888
+            )
+        shape = (
+            key[0],
+            *key[2:4],
+            key[5],
+        )  # what the buffer is made of: not the range or scale
+        if (
+            self._pass is None
+            or (self._pass[0][0], *self._pass[0][2:4], self._pass[0][5]) != shape
+        ):
             feed.drop_changes()
             self.full_renders += 1
             empty = bytes((*empty_colour(self._dark), 255))
-            self._buf = bytearray(empty * (cols * rows))
-            self._key = key
-            self._paint_cells(feed, feed.filled_cells())
-        return QImage(self._buf, cols, rows, cols * 4, QImage.Format.Format_RGBA8888)
+            self._pass = (key, bytearray(empty * (cols * rows)), 0)
+        began, buf, column = self._pass
+        cells: list[tuple[int, int, float]] = []
+        stop, scan = column, min(cols, column + max(1, 5 * SLICE // rows))
+        while (
+            stop < scan and len(cells) < SLICE
+        ):  # a turn paints SLICE cells, or scans 5 times that
+            cells += feed.filled_cells(stop, stop + 1)
+            stop += 1
+        self._paint_cells(buf, feed, cells)
+        if stop < cols:
+            self._pass = (began, buf, stop)
+            self._timer.start(0)
+            return self._image
+        self._pass = None
+        changes = feed.take_changes(SLICE)  # written since it began
+        self._paint_cells(buf, feed, changes)
+        self._buf, self._key = buf, began
+        if len(changes) == SLICE:
+            self._timer.start(0)
+        elif key != began:  # the range moved meanwhile: once more, in a moment
+            self._timer.start(REPAINT_MS)
+        return QImage(buf, cols, rows, cols * 4, QImage.Format.Format_RGBA8888)
 
-    def _paint_cells(self, feed: Any, cells: Sequence[tuple[int, int, float]]) -> None:
+    def _paint_cells(
+        self, buf: bytearray, feed: Any, cells: Sequence[tuple[int, int, float]]
+    ) -> None:
         cols, rows = feed.columns, feed.rows
         table = _TABLES[feed.scale]
         top = STEPS - 1
         off = bytes((*off_colour(self._dark), 255))
-        buf, norm = self._buf, feed.norm
+        norm = feed.norm
         for column, row, z in cells:
             t = norm(z)
             i = ((rows - 1 - row) * cols + column) * 4
-            buf[i : i + 4] = (  # type: ignore[index]
+            buf[i : i + 4] = (
                 off if t is None else table[min(top, max(0, int(t * top + 0.5)))]
             )
 

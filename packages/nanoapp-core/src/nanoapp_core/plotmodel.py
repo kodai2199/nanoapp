@@ -29,7 +29,7 @@ from nanoapp_core.numbers import (
 
 SCALES = ("linear", "log", "symmetric")
 MAX_CURVES = 24  # a family past this many folds its other curves into one grey one
-MAX_CELLS = 400 * 400  # a map with no declared grid past this many cells is skipped
+MAX_CELLS = 4_000_000  # a map with no declared grid past this many cells is skipped
 MAX_TICKS = 10  # labels on a map axis
 
 

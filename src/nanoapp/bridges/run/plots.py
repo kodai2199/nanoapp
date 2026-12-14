@@ -60,6 +60,11 @@ class RunPlots:
         )
         self.build(offer)
 
+    def end(self) -> None:
+        """The run ended: a family that showed its latest curves follows today's rules."""
+        for built in self._built:
+            built.end()
+
     def append(self, points: list) -> None:
         self._points += len(points)
         for built in self._built:
@@ -137,7 +142,15 @@ class RunPlots:
             spec = plot_spec(plot)
             if spec is not None:
                 built.append(
-                    BuiltPlot(spec, labels, units, language, self._parent, self.grew)
+                    BuiltPlot(
+                        spec,
+                        labels,
+                        units,
+                        language,
+                        self._parent,
+                        self.grew,
+                        rolling=True,
+                    )
                 )
         self._built = built
         self._points = 0

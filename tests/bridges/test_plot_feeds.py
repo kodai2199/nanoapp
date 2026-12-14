@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 from nanoapp_core import table
-from nanoapp_core.plotmodel import MAX_CELLS, LineSpec, MapSpec, map_grid, plot_spec
+from nanoapp_core.plotmodel import LineSpec, MapSpec, map_grid, plot_spec
 from nanoapp_core.record import RecordWriter
 from PySide6.QtCore import QCoreApplication
 
@@ -260,7 +260,9 @@ def test_the_range_follows_a_cell_that_is_overwritten(qapp: Any) -> None:
 def test_a_grid_that_is_not_declared_is_skipped_past_the_cell_cap(
     qapp: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("nanoapp.mapfeed.MAX_CELLS", 400 * 400)  # the real cap is 4 000 000
+    monkeypatch.setattr(
+        "nanoapp.mapfeed.MAX_CELLS", 400 * 400
+    )  # the real cap is 4 000 000
     feed = MapFeed()
     nx, ny = 401, 400
     assert nx * ny > 400 * 400

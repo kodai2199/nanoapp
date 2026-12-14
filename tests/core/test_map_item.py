@@ -188,7 +188,12 @@ def test_repaints_come_at_most_ten_a_second(qapp: Any) -> None:
     assert item.image().width() == feed.columns
 
 
-def test_a_skipped_grid_is_the_empty_picture(qapp: Any) -> None:
+def test_a_skipped_grid_is_the_empty_picture(
+    qapp: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "nanoapp.mapfeed.MAX_CELLS", 400 * 400
+    )  # the real cap is 4 000 000
     feed = MapFeed()
     feed.append(
         [float(i) for i in range(401)],

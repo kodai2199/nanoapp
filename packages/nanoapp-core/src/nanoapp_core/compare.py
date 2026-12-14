@@ -300,7 +300,9 @@ def _steps(
     ranked = sorted({v["set"] for v in values})
     texts = []
     for n, (run, v) in enumerate(zip(runs, values)):
-        found = _quantities(run, False, parameter_labels[n] if n < len(parameter_labels) else {})
+        found = _quantities(
+            run, False, parameter_labels[n] if n < len(parameter_labels) else {}
+        )
         label = found[v["name"]][0] if v.get("name") in found else str(v.get("name"))
         texts.append(plotmodel.family_label(label, v["set"], v.get("unit") or ""))
     return texts, [ranked.index(v["set"]) for v in values]

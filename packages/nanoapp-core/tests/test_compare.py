@@ -210,7 +210,11 @@ def test_compare_of_a_series_names_and_colours_each_step_by_its_value(
 
     # given out of order: the colour follows the value, the legend says it, whatever the runs' names
     result = compare([step("a", 300.0), step("b", 80.0), step("c", 150.0)])
-    assert result.legend == ["temperature 300 K", "temperature 80 K", "temperature 150 K"]
+    assert result.legend == [
+        "temperature 300 K",
+        "temperature 80 K",
+        "temperature 150 K",
+    ]
     assert [s.colour for s in result.plots[0].series] == [
         palette.curve_colour(slot) for slot in (2, 0, 1)
     ]

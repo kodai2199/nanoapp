@@ -64,6 +64,36 @@ def press(screen: RunsScreen, key: Qt.Key, times: int = 1) -> None:
         screen.key(key)
 
 
+def test_the_runs_of_a_series_sit_together_and_say_their_step(
+    runs_screen: Make,
+) -> None:
+    def series(project: Path) -> None:
+        quick_run(project / "a", started=stamp(0), name="S1")
+        for step, at in ((1, 5), (2, 6), (3, 7)):
+            quick_run(
+                project / f"s{step}",
+                started=stamp(at),
+                name=f"T{step}",
+                series={
+                    "id": "2026-12-09T15-02-11",
+                    "step": step,
+                    "of": 3,
+                    "value": {"name": "temperature", "unit": "K", "set": 80.0 * step},
+                },
+            )
+        quick_run(project / "z", started=stamp(20), name="S9")
+
+    screen = runs_screen(series)
+    assert screen.folder_names() == ["z", "s3", "s2", "s1", "a"]
+    assert [r["tags"] for r in row_texts(screen)] == [
+        [],
+        ["Series, step 3 of 3, 240 K"],
+        ["Series, step 2 of 3, 160 K"],
+        ["Series, step 1 of 3, 80 K"],
+        [],
+    ]
+
+
 def test_the_list_shows_the_runs_newest_first_with_one_word_per_outcome(
     runs_screen: Make,
 ) -> None:

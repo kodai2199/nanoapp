@@ -88,7 +88,11 @@ def test_the_bench_temperature_is_offered_after_the_shared_parameters(heat, queu
     a, b = queue.add(sweep()), queue.add(sweep())
     assert queue.shared_targets([a.id, b.id])[-1] == "temperature"
     assert queue.shared_targets([a.id, b.id])[:-1] == (
-        "start", "stop", "step", "vds", "points"
+        "start",
+        "stop",
+        "step",
+        "vds",
+        "points",
     )
     heat.channels = ()
     assert "temperature" not in queue.shared_targets([a.id, b.id])
@@ -116,12 +120,19 @@ def test_a_repeat_over_temperature_keeps_the_runs_of_a_step_after_its_set_temper
     queue,
 ):
     a, b = queue.add(sweep(stop="1")), queue.add(sweep(stop="2"))
-    entries = queue.repeat_series([a.id, b.id], "temperature", "100, 200", wait_between=True)
+    entries = queue.repeat_series(
+        [a.id, b.id], "temperature", "100, 200", wait_between=True
+    )
     assert [e.request.experiment for e in entries].count(HEAT) == 2
     view = queue.view().entries
     assert [e.kind for e in view] == ["run"] * 3 + ["hold"] + ["run"] * 3
     assert [e.request.values.get("stop") for e in view if e.kind == "run"] == [
-        None, "1", "2", None, "1", "2",
+        None,
+        "1",
+        "2",
+        None,
+        "1",
+        "2",
     ]
 
 
@@ -138,7 +149,9 @@ def test_without_the_temperature_plugin_the_series_is_refused(heat, queue):
     assert problem == Problem("temperature-plugin-missing")
     with pytest.raises(RunRefused) as refused:
         queue.add_series(sweep(), "temperature", "100")
-    assert refused.value.problems == {"temperature": Problem("temperature-plugin-missing")}
+    assert refused.value.problems == {
+        "temperature": Problem("temperature-plugin-missing")
+    }
     assert queue.view().entries == ()
 
 
@@ -150,8 +163,13 @@ def test_without_a_controller_temperature_is_no_parameter(heat, queue):
 
 
 def test_the_values_are_checked_against_the_targets_bounds(queue):
-    assert queue.series_values(sweep(), "temperature", "-5")[1].code == "series-below-min"
-    assert queue.series_values(sweep(), "temperature", "10:30:10") == ((10, 20, 30), None)
+    assert (
+        queue.series_values(sweep(), "temperature", "-5")[1].code == "series-below-min"
+    )
+    assert queue.series_values(sweep(), "temperature", "10:30:10") == (
+        (10, 20, 30),
+        None,
+    )
 
 
 def test_the_cap_of_200_counts_the_set_temperature_runs(queue):

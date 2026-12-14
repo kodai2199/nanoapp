@@ -5,7 +5,7 @@ run waits, and the controller stays kept through all of it. Events, never fixed 
 
 import pytest
 
-from nanoapp_core import bench, plugins, runcontrol
+from nanoapp_core import bench, environments, plugins, runcontrol
 from nanoapp_core import runner as runner_module
 from nanoapp_core.runcontrol import Request
 from nanoapp_core.runqueue import RunQueue
@@ -13,7 +13,7 @@ from nanoapp_core.runstate import RunState
 
 from core_support import runcontrol_rig
 from core_support.lend import until
-from core_support.live import PLUGINS, REPO, WAIT, project
+from core_support.live import ENV, PLUGINS, REPO, WAIT, project
 from core_support.runcontrol_rig import Bundle, FakeAwake
 
 COLD = {"max_temperature": 400.0, "max_rate": 6000.0}  # a set point in one step
@@ -31,12 +31,12 @@ class Rig:
     """A control and a queue on a bench with a simulated cryostat as `controller`."""
 
     def __init__(self, make_rig, tmp_path, monkeypatch):
-        root = tmp_path / "plugins"
-        root.mkdir()
-        (root / "sim-cryostat").symlink_to(REPO / "plugins" / "sim-cryostat")
-        test_plugin = PLUGINS.parent / "temperature_plugins" / "temperature"
-        (root / "temperature").symlink_to(test_plugin)
-        monkeypatch.setattr(runcontrol_rig, "FOLDERS", [root])
+        # the test plugin first: it is `temperature`, the first-party one a duplicate
+        roots = [PLUGINS.parent / "temperature_plugins", REPO / "plugins"]
+        monkeypatch.setattr(runcontrol_rig, "FOLDERS", roots)
+        found = plugins.find(roots)
+        for plugin in found:  # built here, so no run is told "preparing"
+            environments.ensure(plugin.name, plugin.folder, **ENV)
         cryostat = bench.Instrument(
             "cryo", "sim-cryostat", "SIM::0", {}, {}, check_every=0.0
         )
@@ -44,7 +44,7 @@ class Rig:
             instruments=[cryostat],
             roles=project(controller=("cryo:sample", COLD)),
             simulated=True,
-            plugins_=plugins.find([root]),
+            plugins_=found,
         ).open()
         self.bench.connected("cryo")
         self.bench.wait_until(
@@ -80,7 +80,9 @@ class Rig:
         until(lambda: not self.bench.view().lent, "the bench to be free", RUNS_WAIT)
 
     def kept(self):
-        return self.bench.role("controller").kept
+        """The kept temperature, as the bench reads it (the simulation never lands exactly)."""
+        kept = self.bench.role("controller").kept
+        return kept and (round(kept[0]), kept[1])
 
     def ran(self):
         return [r.values.get("target", "read") for r in self.started]
@@ -100,7 +102,7 @@ def test_a_set_temperature_precedes_each_step_and_the_controller_stays_kept(rig)
     rig.over()
     assert rig.ran() == [100.0, "read", 200.0, "read"]
     assert [x.state for x in rig.control.spy.given] == [RunState.DONE] * 4
-    assert rig.kept() == (200.0, "K")  # kept through the step and after the series
+    assert rig.kept() == (200, "K")  # kept through the step and after the series
 
 
 def test_a_set_temperature_that_fails_holds_the_queue_and_the_steps_run_waits(rig):
@@ -109,7 +111,11 @@ def test_a_set_temperature_that_fails_holds_the_queue_and_the_steps_run_waits(ri
     held = rig.held()
     assert held.code == "held-failed" and "79.2 K" in held.facts["error"]
     assert rig.ran() == [100.0, "read", 400.0]  # the read of step 2 did not start
-    assert rig.kept() == (400.0, "K")  # kept through a held queue
+    # a held queue leaves the controller where it is: no safe state walks it away
+    rig.bench.wait_until(
+        lambda v: round(rig.bench.role("controller").readings[0].value) == 400,
+        what="the controller to stay at its set point",
+    )
     entries = rig.queue.view().entries
     assert entries[0].request.values == {"target": 400.0}  # it is first again
     assert entries[1].request.experiment == rig.read

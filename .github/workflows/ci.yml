@@ -61,7 +61,7 @@ jobs:
       # A step limit below the job's: a hung test fails the step and its log, with the faulthandler stacks, is kept.
       - name: Quick tests
         timeout-minutes: 25
-        run: uv run python scripts/once_more.py -- -rs --quick -n 8 --dist loadgroup --tb=short
+        run: uv run python scripts/once_more.py --chunks 4 -- -rs --quick -n 8 --dist loadgroup --tb=short
       - name: The app loads its window
         run: uv run nanoapp --check
 

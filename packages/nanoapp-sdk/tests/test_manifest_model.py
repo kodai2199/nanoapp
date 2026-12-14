@@ -50,8 +50,7 @@ def _driver_block(**keys):
 
 def test_a_driver_says_which_channel_plays_which_kind():
     driver = DriverSpec.from_data(_driver_block())
-    assert driver.offered("a") == ("Meter",)
-    assert driver.offered() == ("Meter", "Other")
+    assert driver.channel_kinds("a") == ("Meter",)
     assert driver.plays("a", "Meter", ["read"]) is None
     assert driver.plays("a", "Other", ()).code == "wrong-kind"
     assert driver.plays("z", "Meter", ()).code == "unknown-channel"

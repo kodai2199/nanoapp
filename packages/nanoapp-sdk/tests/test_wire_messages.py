@@ -3,7 +3,7 @@
 import pytest
 
 from nanoapp_sdk.errors import ParameterError
-from nanoapp_sdk.wire import RunLayout, RunProgress, RunState, parse
+from nanoapp_sdk.wire import MESSAGES, RunLayout, RunProgress, RunState
 
 FITTING = [
     ("run.progress", {"run": "r", "done": 3, "total": 10}),
@@ -36,6 +36,10 @@ MALFORMED = [
     ("run.layout", {"run": "r", "columns": [], "plots": ["xy"]}),
     ("run.readings", {"run": "r", "readings": ["x"]}),
 ]
+
+
+def parse(method, params):
+    return MESSAGES[method].from_json(params)
 
 
 @pytest.mark.parametrize(("method", "params"), FITTING)

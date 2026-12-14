@@ -53,7 +53,7 @@ jobs:
         env:
           NANOAPP_TEST_DURATIONS: durations-${{ runner.os }}-full.json
         run: >
-          uv run python scripts/once_more.py -- -rs -n auto --dist loadgroup --tb=short
+          uv run python scripts/once_more.py --chunks 6 -- -rs -n auto --dist loadgroup --tb=short
           ${{ runner.os == 'Linux' && '--cov --cov-report= --cov-fail-under=0' || '' }}
           --ignore=tests/screens/test_experiment_page_real.py
           --ignore=tests/screens/test_experiment_page_queue_real.py

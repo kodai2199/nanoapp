@@ -21,15 +21,15 @@ def test_the_manifest_matches_the_code():
 
 def test_the_time_constant_is_in_the_address():
     cryostat = SimCryostat()
-    cryostat.connect("SIM::0.25")
+    cryostat.connect("CRYO::0.25")
     assert cryostat.time_constant == 0.25
-    cryostat.connect("SIM::0")
+    cryostat.connect("CRYO::0")
     assert cryostat.time_constant == 0
 
 
 def test_the_cryostat_cools_to_its_set_point_in_a_run_in_seconds():
     cryostat = SimCryostat()
-    cryostat.connect("SIM::0.05")
+    cryostat.connect("CRYO::0.05")
     result = testing.start(cool, roles={"controller": (cryostat, "sample")}).wait()
     assert result.state == "done"
     assert result.points[0]["k"] == pytest.approx(80.0, abs=0.1)
@@ -45,18 +45,19 @@ def test_the_manifest_says_the_driver_is_simulated_and_discoverable():
 
 def test_discover_offers_two_simulated_cryostats_without_a_connection():
     assert SimCryostat().discover() == [
-        ("SIM::5", "Simulated cryostat, 5 s lag"),
-        ("SIM::1", "Simulated cryostat, 1 s lag"),
+        ("CRYO::5", "Simulated cryostat, 5 s lag"),
+        ("CRYO::1", "Simulated cryostat, 1 s lag"),
     ]
 
 
-@pytest.mark.parametrize("address", ["SIM::5", "SIM::0.1", "SIM::0", "SIM::30"])
+@pytest.mark.parametrize("address", ["CRYO::5", "CRYO::0.1", "CRYO::0", "CRYO::30"])
 def test_a_simulated_address_connects(address):
     SimCryostat().connect(address)
 
 
 @pytest.mark.parametrize(
-    "address", ["SIM::x", "SIM::-1", "SIM::nan", "SIM::inf", "SIM", "GPIB::5", ""]
+    "address",
+    ["CRYO::x", "CRYO::-1", "CRYO::nan", "CRYO::inf", "CRYO", "SIM::5", "GPIB::5", ""],
 )
 def test_any_other_address_finds_nothing(address):
     with pytest.raises(ConnectionError, match=f"nothing answers at {address}"):

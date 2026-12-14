@@ -15,7 +15,7 @@ COLD = {"max_temperature": 400.0, "max_rate": 60.0}  # 60 K/min: 1 K every secon
 @pytest.fixture
 def rig(make_rig):
     cryostat = bench.Instrument(
-        "cryo", "sim-cryostat", "SIM::0", {}, {}, check_every=0.0
+        "cryo", "sim-cryostat", "CRYO::0", {}, {}, check_every=0.0
     )
     built = make_rig(
         instruments=[cryostat],

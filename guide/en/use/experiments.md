@@ -250,7 +250,7 @@ follow. It leaves that value only when another run sets it or when you zero it o
 
 Like the simulated source meter, the **Simulated cryostat** lets you try **Set temperature** with no hardware, and appears with **Simulated instruments**{.ui}
 **On**{.ui} (see [Try it with simulated instruments](bench.md#simulated)). Its one channel, `sample`, starts at 300 K and follows the set point with a lag,
-and some noise: `SIM::5` lags by 5 s and `SIM::1` by 1 s. Its limits are those of any temperature controller: **Max temperature**, in K, which
+and some noise: `CRYO::5` lags by 5 s and `CRYO::1` by 1 s. Its limits are those of any temperature controller: **Max temperature**, in K, which
 no set point may pass, and **Max rate**, in K/min, at which the set point is walked towards a far target.
 
 Next: [make a run](run.md).

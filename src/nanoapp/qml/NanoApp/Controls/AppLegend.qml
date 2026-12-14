@@ -67,14 +67,12 @@ AppChoiceList {
         model: root.entries
         onCountChanged: root.measure()
 
-        Text {
+        AppLabel {
             required property var modelData
 
             visible: false
             text: root.nameOf(modelData)
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.textDetail
-            font.features: Theme.tabularDigits
+            role: "detail"
             onImplicitWidthChanged: root.measure()
         }
     }
@@ -131,7 +129,7 @@ AppChoiceList {
                 }
             }
 
-            Text {
+            AppLabel {
                 id: nameText
                 objectName: "legendLabel"
                 x: swatch.x + swatch.width + Theme.space2
@@ -141,9 +139,7 @@ AppChoiceList {
                 text: root.nameOf(row.entry)
                 elide: Text.ElideRight
                 color: row.off ? Theme.textFaint : Theme.textSecondary
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.textDetail
-                font.features: Theme.tabularDigits
+                role: "detail"
             }
 
             FocusRing {
@@ -161,7 +157,7 @@ AppChoiceList {
     }
 
     // Some rows do not fit: say how many.
-    Text {
+    AppLabel {
         objectName: "legendMore"
         visible: root.overflowing
         y: root.listRows * root.rowHeight
@@ -171,9 +167,6 @@ AppChoiceList {
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
         text: qsTr("+%n more", "", root.moreRows)
-        color: Theme.textMuted
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.textDetail
-        font.features: Theme.tabularDigits
+        role: "detail"
     }
 }

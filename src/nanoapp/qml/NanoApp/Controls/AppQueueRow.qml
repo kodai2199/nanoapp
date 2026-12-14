@@ -99,14 +99,11 @@ AppRow {
             rowSpacing: Theme.space1
             Layout.fillWidth: true
 
-            Text {
+            AppLabel {
                 id: position
                 objectName: "position"
                 text: root.position
-                color: Theme.textMuted
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.textDetail
-                font.features: Theme.tabularDigits
+                role: "detail"
                 Layout.preferredWidth: Math.max(Theme.space3, implicitWidth)
             }
             AppLabel {
@@ -117,15 +114,13 @@ AppRow {
                 Layout.maximumWidth: Math.ceil(implicitWidth)
                 Layout.fillWidth: true
             }
-            Text {
+            AppLabel {
                 id: parametersText
                 objectName: "parameters"
                 text: root.parameters
                 elide: Text.ElideRight
                 color: Theme.textSecondary
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.textDetail
-                font.features: Theme.tabularDigits
+                role: "detail"
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
             }

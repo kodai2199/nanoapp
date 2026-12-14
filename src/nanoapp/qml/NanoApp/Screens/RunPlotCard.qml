@@ -348,20 +348,18 @@ AppCard {
                         text: RunWords.factLabel(fact.modelData.code)
                         role: "muted"
                     }
-                    Text {
+                    AppLabel {
                         id: factValueLabel
                         width: fact.width - factList.labelWidth - fact.spacing
                         text: RunWords.factValue(fact.modelData.code, fact.modelData.value)
-                        wrapMode: Text.Wrap
+                        wrap: true
                         color: Theme.textSecondary
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.textDetail
-                        font.features: Theme.tabularDigits
+                        role: "detail"
                     }
                 }
             }
         }
-        Text {
+        AppLabel {
             id: detailsText
             objectName: "detailsText"
             visible: !factList.visible
@@ -369,11 +367,9 @@ AppCard {
             y: Theme.space3
             width: parent.width - Theme.space3 * 2
             text: root.details
-            wrapMode: Text.Wrap
+            wrap: true
             color: Theme.textSecondary
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.textDetail
-            font.features: Theme.tabularDigits
+            role: "detail"
         }
     }
     AppPlot {

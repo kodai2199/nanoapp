@@ -334,7 +334,7 @@ Control {
         }
 
         // empty state
-        Text {
+        AppLabel {
             id: emptyLabel
         objectName: "emptyText"
             visible: root.count === 0 && root.emptyText !== ""
@@ -343,10 +343,8 @@ Control {
             width: Math.min(implicitWidth, root.area.width - Theme.space5)
             horizontalAlignment: Text.AlignHCenter
             text: root.emptyText
-            wrapMode: Text.Wrap
+            wrap: true
             color: Theme.textMuted
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.textBody
         }
 
         // reading: a line down the axis, a mark on the point and a small label

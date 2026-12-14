@@ -264,7 +264,7 @@ Control {
         }
 
         // empty state, and a grid too big to keep
-        Text {
+        AppLabel {
             objectName: "emptyText"
             visible: root.filled === 0 && !skipped.visible && root.emptyText !== ""
             x: root.area.x + (root.area.width - width) / 2
@@ -272,12 +272,10 @@ Control {
             width: Math.min(implicitWidth, root.area.width - Theme.space5)
             horizontalAlignment: Text.AlignHCenter
             text: root.emptyText
-            wrapMode: Text.Wrap
+            wrap: true
             color: Theme.textMuted
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.textBody
         }
-        Text {
+        AppLabel {
             id: skipped
             objectName: "skippedText"
             visible: root.feed ? root.feed.skipped : false
@@ -286,10 +284,8 @@ Control {
             width: Math.min(implicitWidth, root.area.width - Theme.space5)
             horizontalAlignment: Text.AlignHCenter
             text: qsTr("This grid has too many cells to draw")
-            wrapMode: Text.Wrap
+            wrap: true
             color: Theme.textMuted
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.textBody
         }
 
         // the cell the reading is about

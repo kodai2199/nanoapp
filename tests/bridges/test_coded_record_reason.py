@@ -53,3 +53,24 @@ def test_a_record_before_the_code_opens_as_it_did(rig: Any) -> None:
     opened = project.runs.opened
     assert opened["reason"] == {}
     assert opened["errorDetail"].startswith("It broke.")
+
+
+def test_a_plugins_italian_words_reach_the_reason_of_an_opened_record(rig: Any) -> None:
+    project = rig()
+    both = {
+        "en": "Sorry: sorry (p.py, line 3)",
+        "it": "Sorry: mi dispiace (p.py, line 3)",
+    }
+    folder = project.real(
+        "r",
+        state="failed",
+        error=both["en"],
+        error_code="error",
+        error_facts={"detail": both},
+        log=(("error", "experiment", both["en"]),),
+    )
+    project.reload()
+    assert project.open(folder) == []
+    assert project.runs.opened["reason"]["words"] == both
+    told = said(line_problem("run-error", {"code": "error", "facts": {"detail": both}}))
+    assert told["words"] == both

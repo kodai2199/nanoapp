@@ -37,6 +37,7 @@ class RunError:
     file: str  # the innermost file of the traceback that is not part of the SDK
     line: int
     traceback: str
+    it: str = ""  # the error's Italian words, when it has an `it` attribute
 
     def __str__(self) -> str:
         return f"{self.type}: {self.message} ({self.file}, line {self.line})"
@@ -478,6 +479,7 @@ def _run_error(exc: BaseException) -> RunError:
         file=frame.filename if frame else "",
         line=frame.lineno if frame and frame.lineno else 0,
         traceback="".join(traceback.format_exception(exc)),
+        it=exc.it if isinstance(getattr(exc, "it", None), str) else "",
     )
 
 

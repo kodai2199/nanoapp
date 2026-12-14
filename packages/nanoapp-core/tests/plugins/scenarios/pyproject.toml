@@ -17,6 +17,7 @@ entries = [
   "scenarios:sweep",
   "scenarios:tagged",
   "scenarios:divides",
+  "scenarios:says_sorry",
   "scenarios:beyond",
   "scenarios:catches_limit",
   "scenarios:swallows",
@@ -81,6 +82,18 @@ roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
   { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
 ]
+columns = [
+  { name = "vg", unit = "V", label = "Vg" },
+]
+plots = []
+parameters = []
+
+[[tool.nanoapp.declared]]
+entry = "scenarios:says_sorry"
+kind = "experiment"
+format = 2
+name = "Says sorry"
+roles = []
 columns = [
   { name = "vg", unit = "V", label = "Vg" },
 ]

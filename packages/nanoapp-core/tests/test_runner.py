@@ -12,7 +12,7 @@ import pytest
 from nanoapp_core.runstate import RunState
 from nanoapp_core.runner import Event
 from nanoapp_core.errors import Refused
-from nanoapp_core.problems import sentence
+from nanoapp_core.problems import sentence, words
 from nanoapp_sdk.problem import Problem
 from nanoapp_sdk import testing
 
@@ -81,6 +81,16 @@ def test_the_same_in_one_process_and_through_workers(make, tmp_path, name):
         assert len(local.points) == 5
     if name == "beyond":
         assert local.error.type == "LimitError"
+
+
+def test_an_error_with_italian_words_is_said_in_each_language(make):
+    result = make().run(exp("says_sorry"))
+    assert result.state.value == "failed"
+    assert words(result.error) == {
+        "en": "Sorry: sorry (scenarios.py, line 65)",
+        "it": "Sorry: mi dispiace (scenarios.py, line 65)",
+    }
+    assert "it" not in result.error_detail
 
 
 # B. The real transfer curve on the simulated source meter

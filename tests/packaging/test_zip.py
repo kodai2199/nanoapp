@@ -25,6 +25,7 @@ REPO = Path(__file__).resolve().parent.parent.parent
 WINDOWS = sys.platform == "win32"
 SHIPPED = [
     "fet-analyses",
+    "gate-drain-map",
     "output-curve",
     "sim-lock-in",
     "sim-source-meter",

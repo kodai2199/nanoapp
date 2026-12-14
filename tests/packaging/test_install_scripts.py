@@ -220,8 +220,10 @@ def test_the_build_writes_three_wheel_lines_and_the_wheels_carry_plugins_and_gui
     for plugin in (
         "fet-analyses",
         "output-curve",
+        "sim-cryostat",
         "sim-lock-in",
         "sim-source-meter",
+        "temperature",
         "transfer-curve",
     ):
         assert f"nanoapp/plugins/{plugin}/pyproject.toml" in files
@@ -315,8 +317,10 @@ def test_sh_installs_the_built_wheels_and_a_second_run_repairs(
     assert found["plugins"] == [
         "fet-analyses",
         "output-curve",
+        "sim-cryostat",
         "sim-lock-in",
         "sim-source-meter",
+        "temperature",
         "transfer-curve",
     ]
     assert found["guide"]

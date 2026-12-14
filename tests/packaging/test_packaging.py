@@ -20,8 +20,10 @@ REPO = Path(__file__).resolve().parent.parent.parent
 SHIPPED = [
     "fet-analyses",
     "output-curve",
+    "sim-cryostat",
     "sim-lock-in",
     "sim-source-meter",
+    "temperature",
     "transfer-curve",
 ]
 # What a plugin needs next to its sources to run, and what must stay behind.

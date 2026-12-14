@@ -26,8 +26,10 @@ WINDOWS = sys.platform == "win32"
 SHIPPED = [
     "fet-analyses",
     "output-curve",
+    "sim-cryostat",
     "sim-lock-in",
     "sim-source-meter",
+    "temperature",
     "transfer-curve",
 ]
 needs_zip = pytest.mark.skipif(

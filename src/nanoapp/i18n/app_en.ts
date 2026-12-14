@@ -2247,48 +2247,17 @@
     </message>
 </context>
 <context>
-    <name>NewProjectDialog</name>
-    <message>
-        <source>New project</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>For example Transfer curves</source>
-        <translation type="unfinished"></translation>
-    </message>
+    <name>NewNameDialog</name>
     <message>
         <source>Cancel</source>
-        <translation>Cancel</translation>
+        <translation type="unfinished">Cancel</translation>
     </message>
     <message>
         <source>Create</source>
         <translation type="unfinished"></translation>
     </message>
-</context>
-<context>
-    <name>NewUserDialog</name>
-    <message>
-        <source>New user</source>
-        <translation type="unfinished"></translation>
-    </message>
     <message>
         <source>Name</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>For example Anna Rossi</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Cancel</translation>
-    </message>
-    <message>
-        <source>Create</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -2359,6 +2328,22 @@
     </message>
     <message>
         <source>Change user</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New user</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>For example Anna Rossi</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>For example Transfer curves</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

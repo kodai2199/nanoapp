@@ -2,20 +2,20 @@ import QtQuick
 import QtQuick.Layouts
 import NanoApp.Controls
 
-// Asks for the name of a new project and goes.
+// Asks the name of a new user or project and goes. `stem` ("newUser", "newProject") names the parts.
 AppFormDialog {
     id: root
-    objectName: "newProjectDialog"
 
-
+    required property string stem
+    property alias placeholder: nameField.placeholderText
     readonly property alias nameField: nameField
     readonly property string name: nameField.text
 
-    title: qsTr("New project")
+    objectName: root.stem + "Dialog"
     cancelText: qsTr("Cancel")
-    cancelName: "newProjectCancel"
+    cancelName: root.stem + "Cancel"
     submitText: qsTr("Create")
-    submitName: "newProjectCreate"
+    submitName: root.stem + "Create"
     initialFocus: nameField.field
     onAboutToShow: {
         nameField.text = ""
@@ -24,11 +24,9 @@ AppFormDialog {
 
     AppTextField {
         id: nameField
-        objectName: "newProjectName"
-        field.objectName: "newProjectNameInput"
+        field.objectName: root.stem + "NameInput"
         field.maximumLength: 80
         label: qsTr("Name")
-        placeholderText: qsTr("For example Transfer curves")
         errorText: root.error
         Layout.fillWidth: true
         onTextChanged: root.error = ""

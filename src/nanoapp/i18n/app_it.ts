@@ -2247,19 +2247,7 @@
     </message>
 </context>
 <context>
-    <name>NewProjectDialog</name>
-    <message>
-        <source>New project</source>
-        <translation>Nuovo progetto</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation>Nome</translation>
-    </message>
-    <message>
-        <source>For example Transfer curves</source>
-        <translation>Per esempio Curve di trasferimento</translation>
-    </message>
+    <name>NewNameDialog</name>
     <message>
         <source>Cancel</source>
         <translation>Annulla</translation>
@@ -2268,28 +2256,9 @@
         <source>Create</source>
         <translation>Crea</translation>
     </message>
-</context>
-<context>
-    <name>NewUserDialog</name>
-    <message>
-        <source>New user</source>
-        <translation>Nuovo utente</translation>
-    </message>
     <message>
         <source>Name</source>
         <translation>Nome</translation>
-    </message>
-    <message>
-        <source>For example Anna Rossi</source>
-        <translation>Per esempio Anna Rossi</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Annulla</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation>Crea</translation>
     </message>
 </context>
 <context>
@@ -2360,6 +2329,22 @@
     <message>
         <source>Change user</source>
         <translation>Cambia utente</translation>
+    </message>
+    <message>
+        <source>New user</source>
+        <translation>Nuovo utente</translation>
+    </message>
+    <message>
+        <source>For example Anna Rossi</source>
+        <translation>Per esempio Anna Rossi</translation>
+    </message>
+    <message>
+        <source>New project</source>
+        <translation>Nuovo progetto</translation>
+    </message>
+    <message>
+        <source>For example Transfer curves</source>
+        <translation>Per esempio Curve di trasferimento</translation>
     </message>
     <message>
         <source>Move %1 to the trash?</source>

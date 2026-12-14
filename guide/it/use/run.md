@@ -254,6 +254,47 @@ consecutive: misura, attesa, misura, attesa, misura.
 
 ![Una serie che aspetta](../assets/pictures/series-wait.png)
 
+### Ripetere voci in coda come serie {#series-repeat}
+
+**Aggiungi una serie…**{.ui} ripete il modulo che si ha davanti. Per ripetere ciò che è già in coda, anche con più esperimenti
+per ogni valore, si fa una serie delle voci in coda: erano già state compilate nel modo consueto quando sono state aggiunte,
+quindi non si apre un secondo modulo.
+
+1. Scegliere le voci. Si fa clic su una, poi <kbd>Shift</kbd> e clic su un’altra per prendere tutte quelle in mezzo, oppure
+   <kbd>Ctrl</kbd> e clic per aggiungerne o toglierne una. Da tastiera, <kbd>Shift ↑</kbd> <kbd>Shift ↓</kbd> allargano la
+   scelta e <kbd>Ctrl A</kbd> prende tutte le misure in attesa. Un punto di attesa non viene mai scelto, e un clic semplice
+   torna a una sola voce.
+2. Premere <kbd>S</kbd>, oppure scegliere **Ripeti come serie…**{.ui} nel menu **⋯** di una voce scelta. Senza una scelta si
+   ripete la voce su cui ci si trova.
+3. La finestra è quella di **Aggiungi una serie…**{.ui}. L’elenco **Parametro**{.ui} offre i valori che hanno tutte le voci
+   scelte (per esempio `vds` per una curva di uscita e una curva di trasferimento), e **Temperatura** quando il banco ha
+   un controllore di temperatura. **Valori**{.ui} e **Aggiungi**{.ui} funzionano come sopra.
+4. Le voci scelte vengono sostituite da un blocco per ogni valore, nel loro ordine: le voci A e B su 0.1 e 0.2 diventano A a
+   0.1, B a 0.1, A a 0.2, B a 0.2. La riga sotto il campo conta entrambi ("Sono 4 misure in 2 passi: 0.1, 0.2") e la serie
+   contiene al massimo 200 misure in tutto.
+
+**Attesa tra un passo e l’altro**{.ui} inserisce un punto di attesa tra i blocchi (si legge **Attesa tra una misura e l’altra**{.ui}
+quando ogni blocco è una sola voce). Se il banco ha più controllori di temperatura, una riga ambra avverte che la serie usa il primo; non
+impedisce di premere **Aggiungi**{.ui}.
+
+In coda le righe restano righe come le altre (si spostano, si modificano, si rimuovono, con i punti di attesa). Ogni serie ha
+una fascia accanto alle sue righe e un’intestazione sopra, "Serie 1 · passo 3 di 30, 80 K". **Rimuovi**{.ui} nel menu **⋯**
+dell’intestazione toglie le righe di quella serie che stanno ancora aspettando; una misura in corso non viene toccata.
+
+### Una serie sulla temperatura {#series-temperature}
+
+Con **Temperatura** come parametro, ogni passo comincia con una misura [Imposta la temperatura](experiments.md#set-temperature)
+che porta il controllore al valore del passo e aspetta che si sia stabilizzato; poi vengono le misure del passo. Il controllore
+resta acceso su quel valore durante le misure del passo, con la coda in attesa o fermata e dopo la serie, finché un’altra
+misura non lo cambia o non lo si azzera dal banco (si veda [Un canale lasciato acceso](bench.md#kept)).
+
+Se la temperatura non si stabilizza in tempo, quella misura **Imposta la temperatura** fallisce ("79.2 K, non entro 0.1 K da
+80 K dopo 30 min") e la coda aspetta come per ogni misura fallita (si veda [Quando la coda aspetta](#hold)); le misure del
+passo restano dietro. **Continua**{.ui} riprova la temperatura; **Rimuovi**{.ui} su quella misura la salta.
+
+In [Misure](runs.md) ogni misura di una serie indica il suo posto in un’etichetta, "Serie, passo 3 di 30, 80 K". Selezionandole
+e premendo <kbd>C</kbd> le si [confronta](analyse.md#compare): una curva per passo, colorata secondo il valore del passo.
+
 ### Quando la coda aspetta {#hold}
 
 La coda va avanti solo se la misura precedente si è conclusa con esito **Completata**. Quando arriva il turno di una voce,

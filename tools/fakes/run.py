@@ -1554,9 +1554,11 @@ class StillQueue:
         on_change: Callable[[], None] | None = None,
     ) -> None:
         self.scene, self.control, self.on_change = scene, control, on_change
+        self._control = control
         self.calls: list[tuple[Any, ...]] = []
         self.begun = False
         self.shared: tuple[str, ...] = ("vds",)  # `shared_targets` answers
+        self.note: Problem | None = None  # `series_note` answers
 
     def view(self) -> QueueView:
         return self.scene.queue if self.begun else make_queue_view()
@@ -1571,7 +1573,14 @@ class StillQueue:
         self.calls.append(("series_values", request, parameter, text))
         return RunQueue.series_values(self, request, parameter, text)  # type: ignore[arg-type]
 
+    # the pure series functions are the core's own (they read the experiment's parameters
+    # through `_spec_of`, the bench's controllers through `_control`)
     _series_spec = RunQueue._series_spec
+    _setting_spec = RunQueue._setting_spec
+    _over_temperature = RunQueue._over_temperature
+    _set_temperature = RunQueue._set_temperature
+    controllers = RunQueue.controllers
+    series_runs = RunQueue.series_runs
 
     def _spec_of(self, ref: str) -> tuple[str, Any, Any] | None:
         offer = next(
@@ -1592,6 +1601,9 @@ class StillQueue:
     def shared_targets(self, ids: Sequence[int]) -> tuple[str, ...]:
         self._record("shared_targets", tuple(ids))
         return self.shared
+
+    def series_note(self, parameter: str) -> Problem | None:
+        return self.note
 
     def repeat_series(
         self,

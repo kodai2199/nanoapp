@@ -215,6 +215,15 @@ def _in_overlay(item: QQuickItem) -> bool:
     return any(_kind(a) == "QQuickOverlay" for a in _ancestors(item))
 
 
+def _popup_of(item: QQuickItem) -> QQuickItem | None:
+    """The dialog, menu or sheet `item` lives in (the overlay's child above it), or None."""
+    for a in _ancestors(item):
+        parent = a.parentItem()
+        if parent is not None and _kind(parent) == "QQuickOverlay":
+            return a
+    return None
+
+
 def _spot(window: Any, item: QQuickItem) -> QPoint | str:
     """A point of `item` where a click reaches it; else "popup" (a dialog, menu or sheet is over it)
     or "covered" (behind something else, or out of sight)."""
@@ -241,7 +250,12 @@ def _spot(window: Any, item: QQuickItem) -> QPoint | str:
         hit = _topmost(scene_root, scene)
         if hit is not None and _inside(hit, item):
             return scene.toPoint()
-        over = over or (hit is not None and _in_overlay(hit) and not _in_overlay(item))
+        # a popup over another (the index dialog over the Settings sheet) covers it too
+        over = over or (
+            hit is not None
+            and _in_overlay(hit)
+            and _popup_of(hit) is not _popup_of(item)
+        )
     return "popup" if over else "covered"
 
 

@@ -369,6 +369,23 @@ def test_runs_reads_a_real_record(datafolder: DataFolder) -> None:
     assert summary.ended is not None
 
 
+def test_the_run_list_says_which_series_a_run_belongs_to(
+    datafolder: DataFolder,
+) -> None:
+    user = datafolder.create_user("Giulio")
+    block = {
+        "id": "2026-12-09T15-02-11",
+        "step": 3,
+        "of": 30,
+        "value": {"name": "temperature", "unit": "K", "set": 80.0},
+    }
+    _make_run(user.folder / "in", series=block)
+    _make_run(user.folder / "out", started="2026-11-28T13:02:14.000+00:00")
+    by_folder = {r.folder.name: r for r in datafolder.runs(user.folder)}
+    assert by_folder["in"].series == block
+    assert by_folder["out"].series is None
+
+
 def test_a_summary_keeps_the_experiments_name_as_recorded(
     datafolder: DataFolder,
 ) -> None:

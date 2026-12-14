@@ -399,6 +399,8 @@ class _Run:
         self.picks: dict[str, Chosen] = {}
         # the lines the user confirmed (the request's `confirmation`), as written
         self.confirmation: tuple[object, ...] = ()
+        # the request's `series` block (which series and step it is), written as given
+        self.series: Mapping[str, object] | None = None
         self.layout_seen = False  # a `run.layout` notice was taken
         self.points_seen = False  # a `run.points` notice came
         self.layout_run = False  # the columns and plots come with the worker's layout
@@ -710,6 +712,7 @@ class Runner:
         kept: Mapping[str, tuple[float | None, str]] | None = None,
         roles: Mapping[str, None | Pick | tuple[Pick, ...]] | None = None,
         confirmation: Sequence[object] = (),
+        series: Mapping[str, object] | None = None,
     ) -> str:
         """Check, connect and begin the run; returns its id once the experiment is going.
 
@@ -740,6 +743,7 @@ class Runner:
             kept,
             save,
             tuple(confirmation),
+            series=series,
         )
 
     def start_analysis(
@@ -774,7 +778,16 @@ class Runner:
             ),
         )
 
-    def _start(self, check, accept_no_limits, kept, save, confirmation, analysis=None):
+    def _start(
+        self,
+        check,
+        accept_no_limits,
+        kept,
+        save,
+        confirmation,
+        analysis=None,
+        series=None,
+    ):
         """`start`'s body; `check` says what runs, `analysis` the inputs of an analysis."""
         pending: _Run | None = None
         ctx: dict[str, bool] = {}  # over: start() is settled; again: Ctrl+C came again
@@ -793,6 +806,7 @@ class Runner:
             pending.picks = chosen
             self._remember(pending)
             pending.confirmation = confirmation
+            pending.series = series
             pending.started_kept = taken
             if analysis is not None:
                 pending.inputs, pending.sources, pending.by_sample = analysis
@@ -1423,6 +1437,8 @@ class Runner:
             record["layout"] = True
         if run.confirmation:
             record["confirmation"] = list(run.confirmation)
+        if run.series:
+            record["series"] = dict(run.series)
         if missing:
             bench["no_limits"] = {
                 "accepted": started,

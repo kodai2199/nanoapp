@@ -116,6 +116,8 @@ class Request:
     confirmation: tuple[
         str, ...
     ] = ()  # the lines the user confirmed (F9), for the record
+    # which series this run is part of: {"id", "step", "of", "value": {"name", "unit", "set"}}
+    series: Mapping[str, object] | None = None
 
 
 @dataclass(frozen=True)
@@ -672,6 +674,7 @@ class RunControl:
             kept=loan.kept,
             roles=request.roles,
             confirmation=request.confirmation,
+            series=request.series,
         )
         # From here the run exists: only the runner's own ending ends it. A Stop that
         # came meanwhile is the model's: latched in the checks, or in force.

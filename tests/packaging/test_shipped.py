@@ -65,6 +65,19 @@ def test_a_staged_folder_in_a_checkout_is_not_used(
     assert _shipped.shipped_plugins() is None
 
 
+def test_the_index_copy_is_the_repository_file_in_a_checkout():
+    root = Path(_shipped.__file__).resolve().parents[2]
+    assert _shipped.shipped_index() == root / "plugins-index.toml"
+
+
+def test_an_installed_app_reads_the_index_copy_inside_its_package(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    package = tmp_path / "site-packages" / "nanoapp"
+    _module_at(monkeypatch, package)
+    assert _shipped.shipped_index() == package.resolve() / "plugins-index.toml"
+
+
 # Where the shipped plugins' environments go (D4): the user's local app data, per system.
 HOME = Path("/h")
 

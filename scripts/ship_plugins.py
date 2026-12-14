@@ -1,5 +1,6 @@
 """Stage the first-party plugins where the wheel picks them up: `src/nanoapp/plugins/<name>/`, and the SDK
-beside them at `src/nanoapp/packages/nanoapp-sdk/`.
+beside them at `src/nanoapp/packages/nanoapp-sdk/`, with the plugin index `src/nanoapp/plugins-index.toml`
+(the copy the app falls back to offline).
 
 uv run python scripts/ship_plugins.py [--out DIR]   # default src/nanoapp/plugins/
 
@@ -60,6 +61,7 @@ def stage(
     shutil.rmtree(sdk_folder(out), ignore_errors=True)
     out.mkdir(parents=True)
     shutil.copytree(sdk, sdk_folder(out), ignore=SDK_SKIPPED)
+    shutil.copy2(plugins.parent / "plugins-index.toml", out.parent)  # the app's offline list
     names = []
     for folder in plugin_folders(plugins):
         shutil.copytree(folder, out / folder.name, ignore=SKIPPED)

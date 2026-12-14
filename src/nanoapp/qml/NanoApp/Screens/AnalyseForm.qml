@@ -23,7 +23,7 @@ AppDialog {
     property var values: ({})
     property var mapping: ({})
     property var checked: ({ ok: false, problems: ({}) })
-    // What the last refusal or failure said, as data (null: nothing): the words are made of it in the language of the day.
+    // What the last refusal (a said problem) or failure (`{kind: "failure", error}`) said (null: nothing): the words are made of it in the language of the day.
     property var said: null
     readonly property string error: AnalyseWords.say(root.said)
 
@@ -86,16 +86,16 @@ AppDialog {
             if (key.startsWith("column@"))
                 continue
             if (sample === "" && at < 0)
-                found[key] = ExperimentWords.problem(wrong[key])
+                found[key] = Messages.said(wrong[key])
             else if (sample !== "" && at >= 0 && key.slice(at + 1) === sample)
-                found[key.slice(0, at)] = ExperimentWords.problem(wrong[key])
+                found[key.slice(0, at)] = Messages.said(wrong[key])
         }
         return found
     }
 
     function columnProblem(name: string): string {
         const problem = (root.checked.problems ?? ({}))["column@" + name] // lint-ok: problem key, not shown
-        return problem ? AnalyseWords.columnProblem(problem) : ""
+        return problem ? Messages.said(problem) : ""
     }
 
     // `sample`'s own values of the sample fields.
@@ -171,14 +171,14 @@ AppDialog {
 
     Connections {
         target: Analyses
-        function onRefused(action, code, detail) {
+        function onRefusedProblem(action, problem) {
             if (action === "formFor" || action === "check" || action === "start")
-                root.said = { kind: "refusal", action: action, code: code, detail: detail }
+                root.said = problem
         }
         function onFinished(folder, state, error) {
             if (!root.opened)
                 return
-            if (folder === "" && error !== "")
+            if (folder === "" && Messages.has(error))
                 root.said = { kind: "failure", error: error }
             else
                 root.close()
@@ -285,13 +285,11 @@ AppDialog {
 
     buttons: [
         AppButton {
-            objectName: "analyseFormCancel"
             text: qsTr("Cancel")
             enabled: !Analyses.running
             onClicked: root.close()
         },
         AppButton {
-            objectName: "analyseFormStop"
             text: qsTr("Stop")
             visible: Analyses.running
             onClicked: Analyses.stop()

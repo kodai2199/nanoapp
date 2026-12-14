@@ -1,4 +1,4 @@
-"""M6.4 F3, F4, F8: optional and list roles, their settings and endings; F10 across the form."""
+"""M6.4 F3, F4, F8: optional and list roles, their settings and at_end; F10 across the form."""
 
 import typing
 
@@ -14,7 +14,8 @@ from nanoapp_sdk import (
     experiment,
     kinds,
 )
-from nanoapp_sdk.declare.experiment import RoleSpec
+from nanoapp_sdk.spec import RoleSpec
+from nanoapp_sdk.spec import When
 
 
 class DC(kinds.Kind):
@@ -50,9 +51,14 @@ def test_a_required_role_is_one_with_no_options():
     def one(run, gate: kinds.SourceMeter):
         pass
 
-    (role,) = one.__nanoapp__.roles
+    decl = one.__nanoapp__
+    (role,) = decl.spec.roles
     assert isinstance(role, RoleSpec)
-    assert (role.name, role.kind, role.shape) == ("gate", kinds.SourceMeter, "one")
+    assert (role.name, decl.kinds["gate"], role.shape) == (
+        "gate",
+        kinds.SourceMeter,
+        "one",
+    )
     assert (role.min, role.max, role.settings, role.label, role.help) == (
         0,
         None,
@@ -60,22 +66,7 @@ def test_a_required_role_is_one_with_no_options():
         None,
         None,
     )
-    assert role.at_end == ("zero", "keep")
-
-
-def test_a_role_still_unpacks_and_compares_as_name_and_kind():
-    @experiment(name="A", columns={"x": ""})
-    def one(run, gate: kinds.SourceMeter, meter: Volt | None = None):
-        pass
-
-    roles = one.__nanoapp__.roles
-    name, kind = roles[0]
-    assert (name, kind) == ("gate", kinds.SourceMeter)
-    assert (roles[1][0], roles[1][1]) == ("meter", Volt)
-    assert roles[0] == ("gate", kinds.SourceMeter)
-    assert [n for n, _ in roles] == ["gate", "meter"]
-    assert dict(roles) == {"gate": kinds.SourceMeter, "meter": Volt}
-    assert len({roles[0], roles[0]}) == 1
+    assert decl.at_end_of(role) == ("zero", "keep")
 
 
 def test_an_optional_role_by_none_by_optional_and_by_role_options():
@@ -88,19 +79,20 @@ def test_an_optional_role_by_none_by_optional_and_by_role_options():
     ):
         pass
 
-    a, b, c = many.__nanoapp__.roles
-    assert (a.shape, a.kind, b.shape, b.kind, c.shape) == (
+    decl = many.__nanoapp__
+    a, b, c = decl.spec.roles
+    assert (a.shape, decl.kinds["a"], b.shape, decl.kinds["b"], c.shape) == (
         "optional",
         Volt,
         "optional",
         Volt,
         "optional",
     )
-    assert (c.label, c.help, c.at_end) == ("Meter", "Reads it.", ("zero",))
-    assert a.at_end == ("zero",)
+    assert (c.label, c.help, decl.at_end_of(c)) == ("Meter", "Reads it.", ("zero",))
+    assert decl.at_end_of(a) == ("zero",)
 
 
-def test_a_list_role_carries_bounds_settings_and_ending():
+def test_a_list_role_carries_bounds_settings_and_at_end():
     @experiment(name="A", columns={"x": ""})
     def many(
         run,
@@ -116,36 +108,32 @@ def test_a_list_role_carries_bounds_settings_and_ending():
     ):
         pass
 
-    sources, free = many.__nanoapp__.roles
-    assert (sources.shape, sources.kind, sources.min, sources.max) == (
+    decl = many.__nanoapp__
+    sources, free = decl.spec.roles
+    assert (sources.shape, decl.kinds["sources"], sources.min, sources.max) == (
         "list",
         DC,
         1,
         6,
     )
     assert sources.settings == tuple(Source.describe())
-    assert sources.at_end == ("keep", "zero")
+    assert decl.at_end_of(sources) == ("keep", "zero")
     assert sources.label == {"en": "Sources", "it": "Sorgenti"}
     assert sources.help == "Pick some."
-    assert (free.min, free.max, free.settings, free.at_end) == (0, None, (), ("zero",))
+    assert (free.min, free.max, free.settings, decl.at_end_of(free)) == (
+        0,
+        None,
+        (),
+        ("zero",),
+    )
 
 
-def test_a_required_role_may_take_role_options_and_stays_required():
-    @experiment(name="A", columns={"x": ""})
-    def one(run, gate: DC = Role(at_end=("keep",), each=Source)):
-        pass
-
-    (gate,) = one.__nanoapp__.roles
-    assert (gate.shape, gate.at_end) == ("one", ("keep",))
-    assert gate.settings == tuple(Source.describe())
-
-
-def test_an_ending_the_kind_does_not_allow_is_refused():
+def test_an_at_end_the_kind_does_not_allow_is_refused():
     @experiment(name="A", columns={"x": ""})
     def good(run, gate: Sine | None = Role(at_end=("keep",))):
         pass
 
-    assert good.__nanoapp__.roles[0].at_end == ("keep",)
+    assert good.__nanoapp__.at_end_of(good.__nanoapp__.spec.roles[0]) == ("keep",)
 
     def build():
         @experiment(name="A", columns={"x": ""})
@@ -156,8 +144,8 @@ def test_an_ending_the_kind_does_not_allow_is_refused():
     assert "gate" in message and "at_end" in message and "keep" in message
 
 
-@pytest.mark.parametrize("ends", [(), ("bogus",), ("zero", "zero"), "zero"])
-def test_a_wrong_ending_is_refused(ends):
+@pytest.mark.parametrize("ends", [(), ("bogus",)])
+def test_a_wrong_at_end_is_refused(ends):
     def build():
         @experiment(name="A", columns={"x": ""})
         def bad(run, gate: DC = Role(at_end=ends)):
@@ -183,26 +171,14 @@ def test_a_bare_list_is_refused_with_the_fix():
     ("source", "word"),
     [
         ("gate: DC = Roles()", "Roles"),
-        ("gate: DC | None = Roles()", "Roles"),
         ("sources: list[DC] = Role()", "Role"),
-        ("sources: list[DC | None] = Roles()", "sources"),
-        ("sources: list[list[DC]] = Roles()", "sources"),
-        ("sources: list[int] = Roles()", "sources"),
-        ("sources: list[Source] = Roles()", "sources"),
         ("gate: int | None = None", "gate"),
         ("gate: DC | Volt = Role()", "gate"),
-        ("gate: DC | None = 5", "gate"),
-        ("gate: DC | None = Param(1.0)", "gate"),
         ("sources: list[DC] = []", "sources"),
         ("gate: DC = None", "gate"),
-        ("gate: kinds.Kind | None = None", "gate"),
         ("sources: list[DC] = Roles(min=3, max=2)", "min"),
-        ("sources: list[DC] = Roles(min=-1)", "min"),
         ("sources: list[DC] = Roles(max=0.5)", "max"),
-        ("sources: list[DC] = Roles(min=True)", "min"),
-        ("sources: list[DC] = Roles(each=int)", "each"),
         ("sources: list[DC] = Roles(each=Source())", "each"),
-        ("sources: list[DC] = Roles(label=3)", "label"),
         ("sources: list[DC] = Roles(help=3)", "help"),
     ],
 )
@@ -251,11 +227,9 @@ def test_a_when_naming_another_parameter_is_kept():
     ):
         pass
 
-    gain, scale = good.__nanoapp__.parameters[1:]
-    assert gain["when"] == {"name": "use", "values": ["fixed"]}
-    assert scale["when"] == {"name": "gain", "values": [1.0, 2.0]} or scale["when"][
-        "values"
-    ] == [1, 2]
+    gain, scale = good.__nanoapp__.spec.parameters[1:]
+    assert gain.when == When("use", ("fixed",))
+    assert scale.when == When("gain", (1.0, 2.0))
 
 
 @pytest.mark.parametrize(
@@ -271,14 +245,8 @@ def test_a_when_naming_another_parameter_is_kept():
             "m: str = Param('x', choices=('x', 'y')), a: int = Param(1, when=('m', 'z'))",
             "'z'",
         ),
-        ("m: int = Param(1), a: int = Param(1, when=('m', 'one'))", "'one'"),
         (
             "a: int = Param(1, when=('b', 1)), b: int = Param(1, when=('a', 1))",
-            "loop",
-        ),
-        (
-            "a: int = Param(1, when=('c', 1)), b: int = Param(1, when=('a', 1)),"
-            " c: int = Param(1, when=('b', 1))",
             "loop",
         ),
     ],

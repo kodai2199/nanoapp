@@ -29,7 +29,7 @@ from typing import Any
 
 import nanoapp_core
 import nanoapp_sdk
-import nanoapp_sdk.transport.protocol
+import nanoapp_sdk.wire
 import pytest
 from nanoapp_core import (
     bench,
@@ -43,21 +43,20 @@ from nanoapp_core import (
     samples,
     settings,
     sources,
+    store,
     table,
     updates,
 )
 from nanoapp_core.live import LiveBench, limits
-from nanoapp_sdk.tooling import manifest_model as _manifest_model
+from nanoapp_sdk import spec as _spec
 
 from nanoapp.bridges import plugins as plugins_bridge
 from nanoapp.bridges.run import leave as run_bridge
-from nanoapp.bridges import shell
 
 REPO = Path(__file__).resolve().parent.parent.parent
 SPECS = REPO / "specs"
 DOCUMENTS = ("tech_stack", "roadmap", "constitution")
-CI = REPO / ".github" / "workflows" / "ci.yml"
-THEME = REPO / "src/nanoapp/qml/NanoApp/Theme/Theme.qml"
+CI = REPO / ".github" / "workflows" / "full.yml"
 CORE = REPO / "packages" / "nanoapp-core" / "src" / "nanoapp_core"
 
 Found = list[tuple[Any, str]]  # every (value, where) a fact must equal
@@ -72,8 +71,6 @@ def _load(name: str) -> ModuleType:
     return module
 
 
-build_installers = _load("build_installers")
-build_zip = _load("build_zip")
 package_manifests = _load("package_manifests")
 
 
@@ -89,51 +86,32 @@ def _field(cls: type, name: str) -> Any:
     return {f.name: f.default for f in dataclasses.fields(cls)}[name]
 
 
-def _theme(token: str) -> Found:
-    found = re.search(
-        rf"readonly property int {token}: (\d+)\b", THEME.read_text(encoding="utf-8")
-    )
-    assert found, f"{token} is not an int token of {THEME.name}"
-    return [(int(found[1]), f"Theme.qml {token}")]
-
-
-def _theme_all(*tokens: str) -> Found:
-    return [([_theme(t)[0][0] for t in tokens], "Theme.qml " + ", ".join(tokens))]
-
-
 def _text(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
 def _ci_job(name: str) -> str:
-    """The text of one top-level job of ci.yml."""
+    """The text of one top-level job of full.yml."""
     found = re.search(
         rf"^  {re.escape(name)}:\n(.*?)(?=^  [\w-]+:\n|\Z)", _text(CI), re.M | re.S
     )
-    assert found, f"ci.yml has no job {name}"
+    assert found, f"full.yml has no job {name}"
     return found[0]
 
 
-def _ci_test_limits() -> tuple[int, int, int, int]:
-    """(timeout, macOS timeout, shards, macOS shards) of the `test-shares` job."""
-    job = _ci_job("test-shares")
-    timeout = re.search(
-        r"timeout-minutes: \$\{\{ matrix\.os == 'macos-latest' && (\d+) \|\| (\d+) \}\}",
-        job,
+def _ci_test_timeout() -> int:
+    """The `tests` job's timeout on Windows and macOS."""
+    found = re.search(
+        r"timeout-minutes: \$\{\{ matrix\.os == 'ubuntu-latest' && (\d+) \|\| (\d+) \}\}",
+        _ci_job("tests"),
     )
-    shards = re.search(
-        r"matrix\.shard \}\}/\$\{\{ matrix\.os == 'macos-latest' && (\d+) \|\| (\d+) \}\}",
-        job,
-    )
-    assert timeout and shards, (
-        "the test-shares job no longer states its timeout and shards that way"
-    )
-    return int(timeout[2]), int(timeout[1]), int(shards[2]), int(shards[1])
+    assert found, "the tests job no longer states its timeout the same way"
+    return int(found[2])
 
 
 def _ci_pythons(job: str) -> list[str]:
     found = re.search(r"python: \[([^\]]*)\]", _ci_job(job))
-    assert found, f"ci.yml job {job} has no python list"
+    assert found, f"full.yml job {job} has no python list"
     return re.findall(r"\d+\.\d+", found[1])
 
 
@@ -148,50 +126,6 @@ def _install_pythons() -> Found:
             found.append((version, script))
     assert found, "the install scripts no longer name a Python"
     return found
-
-
-def _zip_pattern() -> str:
-    """`NanoApp-<v>-<windows|macos|linux>-<arch>.zip`, from `zip_name`'s own parts."""
-    name = build_zip.zip_name("<v>")
-    system, arch = build_zip.system(), build_zip.arch()
-    assert name == f"NanoApp-<v>-{system}-{arch}.zip", name
-    systems = [*dict.fromkeys(build_zip._SYSTEMS.values()), "linux"]
-    return f"NanoApp-<v>-<{'|'.join(systems)}>-<arch>.zip"
-
-
-def _brew_tap() -> Found:
-    script = REPO / "scripts" / "ci_publish_homebrew.sh"
-    tap = re.search(r"github\.com/([\w.-]+/homebrew-[\w.-]+)\.git", _text(script))
-    assert tap, "ci_publish_homebrew.sh no longer names the tap"
-    return [
-        (tap[1], script.name),
-        (
-            f"{package_manifests.PUBLISHER}/homebrew-nanoapp",
-            "package_manifests.PUBLISHER",
-        ),
-    ]
-
-
-def _brew_install() -> Found:
-    formula = (REPO / "packaging" / "homebrew" / "nanoapp.rb").stem
-    owner, tap = _brew_tap()[0][0].split("/")
-    return [
-        (
-            f"brew install {owner}/{tap.removeprefix('homebrew-')}/{formula}",
-            "ci_publish_homebrew.sh + nanoapp.rb",
-        )
-    ]
-
-
-def _aur() -> Found:
-    pkgbuild = REPO / "packaging" / "aur" / "PKGBUILD"
-    name = re.search(r"^pkgname=(\S+)", _text(pkgbuild), re.M)
-    assert name, "PKGBUILD has no pkgname"
-    publish = _text(REPO / "scripts" / "ci_publish_aur.sh")
-    assert f"/{name[1]}.git" in publish, (
-        "ci_publish_aur.sh pushes to another repository than PKGBUILD's"
-    )
-    return [(name[1], "packaging/aur/PKGBUILD")]
 
 
 def _shipped_plugins() -> Found:
@@ -215,9 +149,6 @@ def _qt_package() -> Found:
 
 def _versions(*paths: str) -> Found:
     return [(_toml(REPO / p)["project"]["version"], p) for p in paths]
-
-
-APPIMAGE = build_installers.appimage_name("NanoApp-1.0.0-linux-x86_64.zip")
 
 
 def _fact(value: Any, where: str) -> Found:
@@ -245,15 +176,13 @@ FACTS: dict[str, Callable[[], Found]] = {
     ],
     "install-python": _install_pythons,
     "protocol": lambda: _fact(
-        nanoapp_sdk.transport.protocol.PROTOCOL,
-        "nanoapp_sdk/transport/protocol.py PROTOCOL",
+        nanoapp_sdk.wire.PROTOCOL,
+        "nanoapp_sdk/wire.py PROTOCOL",
     ),
     "record-format": lambda: _fact(
         record.RECORD_FORMAT, "nanoapp_core/record.py RECORD_FORMAT"
     ),
-    "manifest-format": lambda: _fact(
-        _manifest_model.FORMAT, "nanoapp_sdk/tooling/manifest_model.py FORMAT"
-    ),
+    "manifest-format": lambda: _fact(_spec.FORMAT, "nanoapp_sdk/spec.py FORMAT"),
     "sdk-version": lambda: [
         (nanoapp_sdk.__version__, "nanoapp_sdk/__init__.py __version__"),
         *_versions("packages/nanoapp-sdk/pyproject.toml"),
@@ -353,10 +282,9 @@ FACTS: dict[str, Callable[[], Found]] = {
     "exports-dir": lambda: _fact(
         record.EXPORTS_DIR + "/", "nanoapp_core/record.py EXPORTS_DIR"
     ),
-    "settings-file": lambda: [
-        (datafolder.SETTINGS, "nanoapp_core/datafolder.py SETTINGS"),
-        (settings.SETTINGS_FILE, "nanoapp_core/settings.py SETTINGS_FILE"),
-    ],
+    "settings-file": lambda: _fact(
+        settings.SETTINGS_FILE, "nanoapp_core/settings.py SETTINGS_FILE"
+    ),
     "instruments-file": lambda: _fact(
         settings.INSTRUMENTS_FILE, "nanoapp_core/settings.py INSTRUMENTS_FILE"
     ),
@@ -369,79 +297,33 @@ FACTS: dict[str, Callable[[], Found]] = {
     "samples-file": lambda: _fact(
         samples.SAMPLES_FILE, "nanoapp_core/samples.py SAMPLES_FILE"
     ),
-    "damaged-suffix": lambda: [
-        (settings.DAMAGED_SUFFIX, "nanoapp_core/settings.py DAMAGED_SUFFIX"),
-        (bench.DAMAGED_SUFFIX, "nanoapp_core/bench.py DAMAGED_SUFFIX"),
-    ],
-    # Install and release names.
+    "damaged-suffix": lambda: _fact(
+        store.DAMAGED_SUFFIX, "nanoapp_core/store.py DAMAGED_SUFFIX"
+    ),
     "winget-id": lambda: [
         (package_manifests.PACKAGE_ID, "scripts/package_manifests.py PACKAGE_ID"),
         (updates.WINGET_ID, "nanoapp_core/updates.py WINGET_ID"),
     ],
-    "brew-tap": _brew_tap,
-    "brew-install": _brew_install,
-    "aur-package": _aur,
-    "setup-exe": lambda: _fact(
-        build_installers.SETUP_NAME, "scripts/build_installers.py SETUP_NAME"
-    ),
-    "command-file": lambda: _fact(
-        build_installers.COMMAND_NAME, "scripts/build_installers.py COMMAND_NAME"
-    ),
-    "shell-installer": lambda: _fact(
-        build_installers.SHELL_NAME, "scripts/build_installers.py SHELL_NAME"
-    ),
-    "zip-name": lambda: _fact(_zip_pattern(), "scripts/build_zip.py zip_name"),
-    "appimage-arch": lambda: _fact(
-        APPIMAGE.removeprefix("NanoApp-1.0.0-").removesuffix(".AppImage"),
-        "scripts/build_installers.py appimage_name",
-    ),
     # CI.
     "ci-test-timeout": lambda: _fact(
-        _ci_test_limits()[0], ".github/workflows/ci.yml test-shares timeout-minutes"
-    ),
-    "ci-test-timeout-macos": lambda: _fact(
-        _ci_test_limits()[1], ".github/workflows/ci.yml test-shares timeout-minutes"
-    ),
-    "ci-shards": lambda: _fact(
-        _ci_test_limits()[2], ".github/workflows/ci.yml test-shares shards"
-    ),
-    "ci-shards-macos": lambda: _fact(
-        _ci_test_limits()[3], ".github/workflows/ci.yml test-shares shards"
+        _ci_test_timeout(), ".github/workflows/full.yml tests timeout-minutes"
     ),
     "ci-sdk-python-min": lambda: _fact(
-        min(_ci_pythons("sdk"), key=_version_key), ".github/workflows/ci.yml sdk python"
+        min(_ci_pythons("sdk"), key=_version_key),
+        ".github/workflows/full.yml sdk python",
     ),
     "ci-sdk-python-max": lambda: _fact(
-        max(_ci_pythons("sdk"), key=_version_key), ".github/workflows/ci.yml sdk python"
+        max(_ci_pythons("sdk"), key=_version_key),
+        ".github/workflows/full.yml sdk python",
     ),
     "ci-plugin-python-min": lambda: _fact(
         min(_ci_pythons("plugin"), key=_version_key),
-        ".github/workflows/ci.yml plugin python",
+        ".github/workflows/full.yml plugin python",
     ),
     "ci-plugin-python-max": lambda: _fact(
         max(_ci_pythons("plugin"), key=_version_key),
-        ".github/workflows/ci.yml plugin python",
+        ".github/workflows/full.yml plugin python",
     ),
-    # The look.
-    "theme-text-sizes": lambda: _theme_all(
-        "textDisplay", "textCardTitle", "textName", "textBody", "textDetail", "textCaps"
-    ),
-    "theme-radii": lambda: _theme_all("radiusSmall", "radiusMedium", "radiusLarge"),
-    "theme-control-height": lambda: _theme("controlHeight"),
-    "theme-grid": lambda: _theme("space1"),
-    "theme-selection-ring": lambda: _theme("selectionRingWidth"),
-    "theme-focus-ring": lambda: _theme("focusWidth"),
-    "theme-duration-fast": lambda: _theme("durationFast"),
-    "theme-duration-normal": lambda: _theme("durationNormal"),
-    "theme-target-size": lambda: _theme("controlHeightSmall"),
-    "window-width": lambda: _fact(
-        shell.DEFAULT_SIZE[0], "nanoapp/bridges/shell.py DEFAULT_SIZE"
-    ),
-    "window-height": lambda: _fact(
-        shell.DEFAULT_SIZE[1], "nanoapp/bridges/shell.py DEFAULT_SIZE"
-    ),
-    "window-min-width": lambda: _theme("windowMinWidth"),
-    "window-min-height": lambda: _theme("windowMinHeight"),
 }
 
 

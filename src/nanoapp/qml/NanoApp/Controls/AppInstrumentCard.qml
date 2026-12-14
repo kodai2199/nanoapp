@@ -206,7 +206,6 @@ AppRow {
         }
 
         Rectangle {
-            objectName: "instrumentRowsDivider"
             visible: root.fullWidth && root.rows !== null
             color: Theme.divider
             Layout.fillWidth: true
@@ -215,7 +214,6 @@ AppRow {
         }
         Loader {
             id: rowsLoader
-            objectName: "instrumentRows"
             active: root.fullWidth && root.rows !== null
             visible: active
             sourceComponent: root.rows

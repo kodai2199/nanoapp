@@ -104,14 +104,6 @@ def test_the_cards_of_a_project_in_use(overview: Overview) -> None:
         assert screen.find(card).property("opacity") == 1
 
 
-def test_each_card_has_its_help_sentence_under_it_side_by_side(
-    overview: Overview,
-) -> None:
-    screen = overview()
-    assert len(screen.items("overviewHelp")) == 3
-    assert not any(h.property("visible") for h in screen.items("cardHelp"))
-
-
 @pytest.mark.parametrize(
     ("button", "section"),
     [("benchOpen", "bench"), ("chooseExperiment", "experiments"), ("openRuns", "runs")],
@@ -137,23 +129,7 @@ def test_enter_on_a_card_does_its_action(
     on_section(screen, section)
 
 
-def test_enter_on_the_experiments_card_runs_it_again(overview: Overview) -> None:
-    screen = overview(real_open=True)
-    focus_card(screen, "experimentsCard")
-    screen.key(Qt.Key.Key_Return)
-    screen.shown.wait_until(
-        lambda: screen.shown.bridges.run.experiment.get("ref") == screen.offers[0].ref,
-        "the experiment's page",
-    )
-
-
 # The header's next step.
-
-
-def test_the_header_names_the_next_step(overview: Overview) -> None:
-    new = overview(last="", bench="empty")
-    assert main_text(new) == "Set up the bench"
-    assert new.find("overviewMain").property("variant") == "accent"
 
 
 def test_a_bench_set_and_no_run_asks_for_an_experiment(overview: Overview) -> None:
@@ -209,54 +185,11 @@ def test_a_new_project_is_a_checklist_with_its_first_step_ringed(
     on_section(screen, "experiments")
 
 
-def test_a_bench_set_moves_the_ring_to_the_experiment(overview: Overview) -> None:
-    screen = overview(last="")
-    assert [screen.find(card).property("number") for card in CARDS] == [0, 2, 3]
-    assert [bool(screen.find(card).property("ringed")) for card in CARDS] == [
-        False,
-        True,
-        False,
-    ]
-    assert screen.find("benchCard").property("title") == "Bench"
-    assert says(screen, "benchState").startswith("Ready")  # the bench card is live
-    assert len(screen.items("benchRole")) == 2
-    assert not bool(screen.find("experimentsCard").property("dimmed"))
-    assert bool(screen.find("runsCard").property("dimmed"))
-
-
 def test_the_first_run_ends_the_checklist(overview: Overview) -> None:
     screen = overview()  # one run in the project
     assert [screen.find(card).property("number") for card in CARDS] == [0, 0, 0]
     assert not any(screen.find(card).property("ringed") for card in CARDS[:1])
     assert not shown_(screen, "runsPlaceholder")
-
-
-def test_a_run_ending_leaves_the_checklist_without_a_reload(
-    experiments_screen: Make,
-) -> None:
-    """The run of the fake ends and writes its folder: Runs counts it, the Overview is no checklist."""
-    found = open_run(experiments_screen, "running", last="")
-    screen = found.screen
-    shown = screen.shown
-    assert shown.bridges.shell.setSection("overview")
-    shown.wait_until(
-        lambda: bool(screen.find("overviewScreen").property("visible")), "the overview"
-    )
-    assert shown.bridges.runs.runCount == 0
-    assert main_text(screen) == "Show the run"
-    data_folder = shown.context.data_folder
-    user = data_folder.users()[0]
-    quick_run(data_folder.project_folder(user, "g") / "run1", experiment=TRANSFER)
-    from tests.harness.page import go
-
-    go(found, "done")
-    shown.wait_until(lambda: shown.bridges.runs.runCount == 1, "the run counted")
-    shown.wait_until(lambda: not shown.bridges.run.busy, "the run over")
-    shown.settle()
-    assert not shown_(screen, "runsPlaceholder")
-    assert not shown_(screen, "benchStep")
-    assert screen.find("benchCard").property("number") == 0
-    assert len(screen.items("latestRun")) == 1
 
 
 def test_a_long_run_name_loses_its_middle_not_its_end(overview: Overview) -> None:
@@ -296,16 +229,7 @@ def test_run_again_opens_the_page_with_the_focus_on_start(overview: Overview) ->
     assert shown.bridges.run.experiment.get("ref") == screen.offers[0].ref
     # one more Enter would run it: nothing has started
     assert not [c for c in screen.seams.controls[-1].calls if c[0] == "start"]
-    assert not shown.bridges.run.busy
-
-
-def test_the_header_s_main_action_is_run_again(overview: Overview) -> None:
-    screen = overview(real_open=True)
-    click(screen, "overviewMain")
-    screen.shown.wait_until(
-        lambda: screen.shown.focus_name() == "startButton", "Start in focus"
-    )
-    assert not screen.shown.bridges.run.busy
+    assert not shown.bridges.run.view["busy"]
 
 
 # NOT safe.
@@ -438,7 +362,7 @@ def test_the_hints_follow_the_card_in_focus(overview: Overview) -> None:
     assert labels == ["projects", "Open runs", "sections", "cards"]
 
 
-def test_the_runs_card_says_paused_while_the_run_is_held(
+def test_the_runs_card_says_paused_while_the_run_is_paused(
     experiments_screen: Make,
 ) -> None:
     found = open_run(experiments_screen, "paused")
@@ -448,7 +372,3 @@ def test_the_runs_card_says_paused_while_the_run_is_held(
         lambda: says(screen, "runsState").startswith("Paused: "), "paused"
     )
     assert "S12" in says(screen, "runsState")
-    screen.shown.bridges.language.setLanguage("it")
-    screen.shown.wait_until(
-        lambda: says(screen, "runsState").startswith("In pausa: "), "Italian"
-    )

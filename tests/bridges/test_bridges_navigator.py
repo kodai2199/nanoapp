@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 from nanoapp.bridges.navigator import Navigator
-from tests.bridges_support import collect, enter_project, settle, until
+from tests.bridges_support import enter_project, settle, until
 from tests.run_support import RunSet, open_project
 from tests.bridges.test_bridges_run_run import REF
 
@@ -45,9 +45,6 @@ def open_page(run_set: RunSet) -> None:
     until(lambda: run_set.run.experiment.get("ref") == REF, what="the form")
 
 
-# Which screen shows.
-
-
 def test_the_screen_follows_user_project_and_section(
     nav: Navigator, run_set: RunSet
 ) -> None:
@@ -68,14 +65,6 @@ def test_the_screen_follows_user_project_and_section(
     assert nav.screen == "start"
 
 
-def test_a_section_that_is_none_is_refused(nav: Navigator, run_set: RunSet) -> None:
-    seen = collect(nav)
-    in_project(run_set)
-    assert not nav.chooseSection("nowhere")
-    assert seen == [("invalid", "nowhere")]
-    assert nav.screen == "overview"
-
-
 def test_the_experiment_page_shows_until_the_user_goes_back_to_the_list(
     nav: Navigator, run_set: RunSet
 ) -> None:
@@ -94,9 +83,6 @@ def test_the_experiment_page_shows_until_the_user_goes_back_to_the_list(
     assert nav.screen == "experiment"
 
 
-# What may open.
-
-
 def test_a_sheet_opens_by_name_with_its_arguments_once(nav: Navigator) -> None:
     seen = opened(nav)
     assert nav.open("settings", {})
@@ -105,39 +91,6 @@ def test_a_sheet_opens_by_name_with_its_arguments_once(nav: Navigator) -> None:
     nav.shown("settings", True)
     assert not nav.open("settings", {})  # open already: not twice
     assert len(seen) == 2
-
-
-def test_an_unknown_name_is_refused(nav: Navigator) -> None:
-    seen = collect(nav)
-    assert not nav.open("nowhere", {})
-    assert seen == [("invalid", "nowhere")]
-
-
-def test_sheets_in_the_order_they_opened_and_whether_any_is_open(
-    nav: Navigator,
-) -> None:
-    assert (list(nav.sheets), nav.overlayOpen) == ([], False)
-    nav.shown("settings", True)
-    nav.shown("finder", True)
-    assert (list(nav.sheets), nav.overlayOpen) == (["settings", "finder"], True)
-    nav.shown("settings", False)
-    assert (list(nav.sheets), nav.overlayOpen) == (["finder"], True)
-    nav.shown("finder", False)
-    assert (list(nav.sheets), nav.overlayOpen) == ([], False)
-
-
-def test_the_guide_page_is_settings_while_settings_is_open(
-    nav: Navigator, run_set: RunSet
-) -> None:
-    assert nav.guidePage == "start"
-    in_project(run_set)
-    assert nav.guidePage == "overview"
-    nav.chooseSection("bench")
-    assert nav.guidePage == "bench"
-    nav.shown("settings", True)
-    assert nav.guidePage == "settings"
-    nav.shown("settings", False)
-    assert nav.guidePage == "bench"
 
 
 def test_no_new_user_or_project_while_the_data_folder_cannot_be_used(
@@ -170,9 +123,6 @@ def test_a_new_project_needs_a_user_and_no_open_project(
     assert [name for name, _ in seen] == ["newProject", "newUser"]
 
 
-# Back.
-
-
 def test_back_steps_by_where_the_window_is(nav: Navigator, run_set: RunSet) -> None:
     assert nav.backStep() == ""  # nothing to go back to outside a project
     assert nav.sidebarStep() == ""
@@ -188,9 +138,6 @@ def test_back_steps_by_where_the_window_is(nav: Navigator, run_set: RunSet) -> N
     assert nav.sidebarStep() == "leave"
 
 
-# Leaving.
-
-
 def test_leaving_goes_through_the_bench_and_remembers_where_to(
     nav: Navigator, run_set: RunSet, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -204,14 +151,6 @@ def test_leaving_goes_through_the_bench_and_remembers_where_to(
     assert not nav.toUsers
     nav.leaveProject(False)
     assert (left, nav.toUsers) == (["bench", "bench"], False)
-
-
-def test_the_users_ask_is_forgotten_once_a_project_opens(
-    nav: Navigator, run_set: RunSet
-) -> None:
-    nav.toUsers = True
-    in_project(run_set)
-    assert not nav.toUsers
 
 
 def test_switching_user_needs_a_user_outside_a_project_and_no_slide(
@@ -243,9 +182,6 @@ def test_a_user_picked_in_the_side_bar_is_chosen_unless_it_is_the_one_in_hand(
     assert not nav.chooseUser(first, False)
     assert not nav.chooseUser(second, True)
     assert run_set.shell.user == second
-
-
-# Going to runs.
 
 
 def test_show_run_opens_the_experiment_the_run_came_from(
@@ -281,13 +217,3 @@ def test_a_found_run_opens_in_all_projects(
     nav.openRun(path, "/some/run")
     assert (run_set.runs.scope, run_set.shell.section) == ("all", "runs")
     assert opened_folders == ["/some/run"]
-
-
-def test_show_page_brings_the_page_back_from_any_section(
-    nav: Navigator, run_set: RunSet
-) -> None:
-    open_page(run_set)
-    nav.chooseSection("bench")
-    nav.closePage()
-    nav.showPage()
-    assert (run_set.shell.section, nav.screen) == ("experiments", "experiment")

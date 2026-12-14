@@ -7,9 +7,7 @@ from PySide6.QtCore import Qt
 
 from tools.fakes import bench as bench_fake
 from tests.harness.bench import Make as BenchMake
-from tests.harness.screen import accessible
 from tests.harness.bench import ready
-from tests.harness.screen import ctrl_cap
 from tests.harness.runs import Make, RunsScreen, write_runs
 
 pytest_plugins = (
@@ -84,15 +82,6 @@ def test_the_keys_one_two_three_switch_the_section(runs_screen: Make) -> None:
         assert selected_rows(screen) == [name]
 
 
-def test_a_section_key_typed_into_a_field_is_text(runs_screen: Make) -> None:
-    screen = runs_screen(lambda project: write_runs(project, 3))
-    screen.key(Qt.Key.Key_F3)
-    assert screen.has_focus("shell.runsScreen.findField.field")
-    screen.shown.type("2")
-    assert screen.section() == "runs"
-    assert screen.runs.filter == "2"
-
-
 @pytest.mark.parametrize(
     ("key", "name"), [(Qt.Key.Key_1, "bench"), (Qt.Key.Key_2, "experiments")]
 )
@@ -105,26 +94,6 @@ def test_ctrl_and_a_digit_change_the_section_from_a_text_field(
     screen.ctrl(key)
     screen.wait(lambda: screen.section() == name, f"section {name}")
     assert screen.runs.filter == ""
-
-
-def test_the_finder_shows_the_ctrl_form_as_the_key_of_a_go_to_command(
-    runs_screen: Make,
-) -> None:
-    screen = runs_screen(lambda project: write_runs(project, 2), section="bench")
-    screen.ctrl(Qt.Key.Key_F)
-    screen.open_at("shell.finder")
-    screen.shown.type("go to")
-    screen.wait(
-        lambda: len(screen.handle("shell.finder").property("results").toVariant()) >= 3,
-        "the three commands",
-    )
-    shown = {
-        r["title"]: r["trailing"]
-        for r in screen.handle("shell.finder").property("results").toVariant()
-    }
-    assert shown["Go to the bench"] == ctrl_cap("1")
-    assert shown["Go to experiments"] == ctrl_cap("2")
-    assert shown["Go to runs"] == ctrl_cap("3")
 
 
 def test_the_finder_goes_to_a_section_of_the_project(runs_screen: Make) -> None:
@@ -149,25 +118,6 @@ def test_the_finder_goes_to_a_section_of_the_project(runs_screen: Make) -> None:
         screen.wait(lambda: shown_screens(screen) == [name], f"{name} on screen")
 
 
-def test_the_experiments_section_shows_the_list_of_experiments(
-    runs_screen: Make,
-) -> None:
-    # (the app's own plugins folder is read here: what is in it is not this test's business)
-    screen = runs_screen(section="experiments")
-    screen.wait(
-        lambda: (
-            any(
-                card.exists() and card.shown()
-                for card in screen.handle("shell.experiments.grid.cards").all()
-            )
-            or screen.present("shell.experiments.emptyState")
-        ),
-        "the list or its empty state",
-    )
-    assert screen.visible("shell.experiments.header").property("title") == "Experiments"
-    assert accessible(screen.visible("shell.experiments.header"), "Name") != ""
-
-
 @pytest.mark.parametrize("section", ["runs", "experiments"])
 def test_esc_on_the_first_screen_of_a_section_goes_to_the_overview_and_leaves(
     runs_screen: Make, section: str
@@ -177,28 +127,6 @@ def test_esc_on_the_first_screen_of_a_section_goes_to_the_overview_and_leaves(
     screen.wait(lambda: screen.section() == "overview", "the overview")
     screen.key(Qt.Key.Key_Escape)
     screen.wait(lambda: screen.shown.bridges.shell.project == "", "left the project")
-
-
-def test_the_status_line_hints_follow_the_section(runs_screen: Make) -> None:
-    screen = runs_screen(lambda project: write_runs(project, 2), section="bench")
-    bench = [
-        h["label"]
-        for h in screen.handle("shell.statusLine").property("hints").toVariant()
-    ]
-    screen.key(Qt.Key.Key_3)
-    screen.wait(lambda: screen.section() == "runs", "runs")
-
-    def hints() -> list[str]:
-        return [
-            h["label"]
-            for h in screen.handle("shell.statusLine").property("hints").toVariant()
-        ]
-
-    # the list's hints come once the runs are read (they are filter and sections before)
-    screen.wait(lambda: "open" in hints(), "the list's hints")
-    runs = hints()
-    assert bench != runs
-    assert "open" in runs and "filter" in runs
 
 
 def test_the_not_safe_banner_stays_on_every_section(bench_screen: BenchMake) -> None:

@@ -23,7 +23,7 @@ from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
-from nanoapp_core.jsonio import read_json, write_json
+from nanoapp_core.store import Store, read_json
 
 REPO = "kodai2199/nanoapp"
 WINGET_ID = "kodai2199.NanoApp"  # scripts/package_manifests.py PACKAGE_ID; tests/packaging/test_packages.py checks they agree
@@ -142,10 +142,10 @@ def _read_state(state_file: Path) -> dict:
 
 
 def _write_state(state_file: Path, state: dict) -> None:
-    """Atomic (see ``write_json``). A folder that cannot be written is ignored."""
+    """Atomic (see ``Store.write``). A folder that cannot be written is ignored."""
     try:
         state_file.parent.mkdir(parents=True, exist_ok=True)
-        write_json(state_file, state)
+        Store(state_file, None).write(state)
     except OSError:
         pass
 
@@ -204,8 +204,18 @@ def dismiss(state_file: Path, version: str) -> None:
 # -- how this install updates (D12-D14, D16) ------------------------------------------------
 
 
+def _in_winget_packages(folder: Path) -> bool:
+    """winget unpacks a portable zip into ``...\\WinGet\\Packages\\<id>_<source>`` and cannot edit
+    the zip's ``install.toml``: the folder's place is how a winget install is told from a plain zip."""
+    names = [part.lower() for part in folder.parts]
+    return any(pair == ("winget", "packages") for pair in zip(names, names[1:]))
+
+
 def read_install(prefix: Path) -> Install:
-    """Read ``install.toml`` in ``prefix`` or its parent; none, broken or unknown means ``tool``."""
+    """Read ``install.toml`` in ``prefix`` or its parent; none, broken or unknown means ``tool``.
+
+    The release has one zip per system, saying ``zip``. Homebrew and the AUR package rewrite the
+    file when they install it; a ``zip`` that sits in winget's package folder is a ``winget``."""
     for folder in (prefix, prefix.parent):
         try:
             data = tomllib.loads((folder / "install.toml").read_text(encoding="utf-8"))
@@ -215,6 +225,8 @@ def read_install(prefix: Path) -> Install:
         if not isinstance(kind, str):
             section = data.get("install")
             kind = section.get("kind") if isinstance(section, dict) else None
+        if kind == "zip" and _in_winget_packages(folder):
+            kind = "winget"
         return Install(kind if kind in _KINDS else "tool")
     return Install("tool")
 
@@ -252,17 +264,17 @@ def prepare(
     ``current``. Returns the path of ``constraints.txt``; ``requirements.txt`` is beside it
     (``install_command`` reads both).
 
-    Raises ``UpdateError`` ``no-previous`` when the running version cannot be put back, and
-    ``no-constraints`` when a file of the new release cannot be had (or its requirements
-    lack a wheel of ``nanoapp``, ``nanoapp-core`` or ``nanoapp-sdk``).
+    Raises ``UpdateError`` ``no-constraints`` when the running version cannot be put back, or a
+    file of the new release cannot be had (or its requirements lack a wheel of ``nanoapp``,
+    ``nanoapp-core`` or ``nanoapp-sdk``).
     """
     if parse_version(current) is None:
         raise UpdateError(
-            "no-previous", f"the running version {current!r} is not a release"
+            "no-constraints", f"the running version {current!r} is not a release"
         )
     previous_tag = "v" + current.strip().removeprefix("v")
     for tag, prefix, code in (
-        (previous_tag, "previous-", "no-previous"),
+        (previous_tag, "previous-", "no-constraints"),
         (release.tag, "", "no-constraints"),
     ):
         _download(

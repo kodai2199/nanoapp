@@ -2,14 +2,12 @@
 
 The view comes from the queue on core threads, through the hub's weak pipe, and is read on the
 window's thread. What reads plugin files (adding, starting the feed) runs in a launch, one at a
-time and in order; the rest is quick and runs in the slot. A refusal is `refused(action, code,
-detail)`; the detail is JSON text of a list or a value (never a sentence to parse), except under
-`internal`, where it is the plain sentence the kit gives.
+time and in order; the rest is quick and runs in the slot. A refusal is `refusedProblem(action,
+problem)`, the problem as `said` (code, facts and its words in every language).
 """
 
 from __future__ import annotations
 
-import json
 import logging
 import re
 import weakref
@@ -18,14 +16,15 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from nanoapp_core.errors import RunRefused
+from nanoapp_core.problems import LANGUAGES, Problem
 from PySide6.QtCore import Property, QObject, Qt, Signal
 
 from nanoapp.bridges._text import in_language, keep_units
 from nanoapp.bridges._hub import Feed
-from nanoapp.bridges.base import Bridge, action, one_line, state
+from nanoapp.bridges.base import Bridge, action, one_line, said, state
 from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext
-from nanoapp.bridges.experiments import Experiments, _plain
+from nanoapp.bridges.experiments import Experiments, blocker_said
 from nanoapp.bridges.run import Run
 from nanoapp.bridges.run.fields import _decls, _parameter, _role_map, _text
 from nanoapp.bridges.shell import Shell
@@ -34,7 +33,7 @@ log = logging.getLogger("nanoapp.run")
 
 JOIN_WAIT = 5.0
 PREVIEW_VALUES = 5  # how many values of a series the preview shows
-# a row of `differs` that names a pick's setting or ending: `role.name`, `role[i].name`
+# a row of `differs` that names a pick's setting or at_end: `role.name`, `role[i].name`
 _PICKED = re.compile(r"^([A-Za-z_]\w*)(?:\[(\d+)\])?\.([A-Za-z_]\w*)$")
 NUMERIC = ("number", "integer")  # the run bridge's field kinds a series can step
 UNEXPECTED = ""  # the key under which the core puts an error it did not expect
@@ -44,62 +43,37 @@ def _no() -> bool:
     return False
 
 
-def _held(held: tuple[str, tuple] | None, language: str = "en") -> dict[str, Any]:
-    """The queue's hold as the screen reads it: `{}` or `{code, sentence, blockers, problems,
-    notSafe}` (only what the hold has; `point` has nothing but its code); the lines of a
-    `confirm-changed` are in `language`."""
+def _held(held: Problem | None, language: str = "en") -> dict[str, Any]:
+    """The queue's hold as the screen reads it: `{}` or the hold said (`said`). A hold of a check
+    at the turn also has `blockers` (each said), `problems` (field -> said) and `refusal` (what
+    has no field: the summary refused, the runner's own refusal, an unexpected error, said);
+    a `confirm-changed` refusal also has `changed`, `[old lines, new lines]` in `language`."""
     if held is None:
         return {}
-    code, detail = held
-    found: dict[str, Any] = {"code": code}
-    if code == "failed":
-        found["sentence"] = str(detail[0]) if detail else ""
-    elif code in ("refused", "not-safe"):
-        found.update(_checked(code, detail, language))
-    return found
-
-
-def _checked(code: str, detail: tuple, language: str = "en") -> dict[str, Any]:
-    """The detail of a hold from a check at the turn (blockers, problems) or from a run that
-    ended not safe (the names left)."""
-    if len(detail) == 2 and isinstance(detail[1], dict):
-        blockers = [{"code": b.code, "detail": _plain(b.detail)} for b in detail[0]]
-        problems = {}
-        found: dict[str, Any] = {}
-        for name, (problem, more) in detail[1].items():
-            if name == UNEXPECTED and str(problem).startswith("confirm-"):
-                # the summary at the turn: `confirm-changed` (old lines, new lines) or why it
-                # could not be made; QML words it from the code, `sentence` stays for old readers
-                found["confirm"] = {
-                    "code": str(problem),
-                    "detail": _lines_in(more, language)
-                    if problem == "confirm-changed"
-                    else _plain(more),
-                }
-                found["sentence"] = str(more[0]) if more else ""
-            elif name == UNEXPECTED and problem == "start-refused":
-                # the runner's own refusal at the turn: its code, facts and sentence
-                refused_code, facts, sentence = more
-                found["refusal"] = {
-                    "code": str(refused_code),
-                    "detail": [*_plain(facts), str(sentence)],
-                }
-                found["sentence"] = str(sentence)
-            elif name == UNEXPECTED:
-                found["sentence"] = str(more[0]) if more else ""
-            else:
-                problems[str(name)] = {"code": problem, "detail": _plain(more)}
-        found["blockers"] = blockers
-        found["problems"] = problems
-        if code == "not-safe":
-            found["notSafe"] = [
-                name
-                for b in detail[0]
-                if b.code == "not-safe"
-                for name in _plain(b.detail)
-            ]
+    found = said(held)
+    if "blockers" not in held.facts:
         return found
-    return {"notSafe": [str(name) for name in detail]} if code == "not-safe" else {}
+    found["facts"] = {
+        name: value
+        for name, value in found["facts"].items()
+        if name not in ("blockers", "problems")
+    }
+    found["blockers"] = [
+        blocker_said(Problem.from_json(blocker)) for blocker in held.facts["blockers"]
+    ]
+    found["problems"] = {
+        name: said(Problem.from_json(problem))
+        for name, problem in held.facts["problems"].items()
+        if name != UNEXPECTED
+    }
+    refusal = held.facts["problems"].get(UNEXPECTED)
+    if refusal is not None:
+        found["refusal"] = said(Problem.from_json(refusal))
+        if refusal["code"] == "confirm-changed":
+            found["changed"] = _lines_in(
+                [refusal["facts"]["shown"], refusal["facts"]["now"]], language
+            )
+    return found
 
 
 def _lines_in(pair: Any, language: str) -> list[list[str]]:
@@ -109,20 +83,16 @@ def _lines_in(pair: Any, language: str) -> list[list[str]]:
     ]
 
 
-def _confirm_refusal(error: RunRefused) -> tuple[str, Any] | None:
-    """`(code, detail)` of a refusal by the plugin's summary (`confirm-failed`: [message],
-    `confirm-error`: [type, message], `confirm-problem`: [{field, messages}]), or None."""
-    if not error.problems:
+def _confirm_problem(problems: Mapping[str, Problem]) -> Problem | None:
+    """The refusal of the plugin's summary among a refusal's problems (`confirm-failed`,
+    `confirm-error`, or `confirm-problem` with the lines of every field), or None."""
+    first = next(iter(problems.values()), None)
+    if first is None or not first.code.startswith("confirm-"):
         return None
-    code = next(iter(error.problems.values()))[0]
-    if not str(code).startswith("confirm-"):
-        return None
-    if code != "confirm-problem":
-        return code, _plain(next(iter(error.problems.values()))[1])
-    return code, [
-        {"field": str(field), "messages": [str(m) for m in detail]}
-        for field, (_, detail) in error.problems.items()
-    ]
+    if first.code != "confirm-problem":
+        return first
+    lines = [line for problem in problems.values() for line in problem.facts["lines"]]
+    return Problem("confirm-problem", {"lines": lines})
 
 
 _FEEDING = ("add", "addSeries", "run", "proceed")  # jobs leaving refuses
@@ -139,7 +109,7 @@ def _row(
     choices: Mapping[str, Mapping[str, str]] | None = None,
 ) -> dict[str, Any]:
     """One `differs` row as QML takes it: a parameter, a role (its channels), a role's
-    setting or its ending. The roles' labels come from the entry's own declaration,
+    setting or its at_end. The roles' labels come from the entry's own declaration,
     whichever form is open (the core's differs does not carry them)."""
     name = str(name)
     text = None
@@ -186,7 +156,7 @@ def _row(
     row["text"] = dict(
         zip(spec.get("choices") or (), spec.get("choiceLabels") or (), strict=False)
     ).get(row["text"], row["text"])
-    row["kind"] = "ending" if setting == "at_end" else "setting"
+    row["kind"] = "atEnd" if setting == "at_end" else "setting"
     row["label"] = in_language(spec.get("label"), language) or setting
     return row
 
@@ -198,23 +168,23 @@ class Queue(Bridge):
     run; `confirmation` is the lines the user confirmed, in the app's language (a series is
     confirmed per value: each of its entries has its own); a `differs` row's
     `kind` is "parameter", "role" (`value` a list of channel texts, or null for "the bench's"
-    channels), "setting" or "ending" (these three also carry `role`, `roleLabel`, `index` (null
+    channels), "setting" or "atEnd" (these three also carry `role`, `roleLabel`, `index` (null
     for a role of one channel) and, but for "role", `setting`)), `waiting` (runs only), `on`,
     `position`, `total` (0 when off, but for a `point` hold: the run that reached it is still the
-    one the queue stands at, so they keep what the queue said while it went), `held` (`{}` or `{code, sentence, confirm: {code, detail}, blockers, problems,
-    notSafe}`; `code` is `stopped`, `point`, `failed`, `refused` or `not-safe`; `confirm`
-    of a `confirm-changed` has `detail` [old lines, new lines], as text in the app's language), `holdAfter`,
+    one the queue stands at, so they keep what the queue said while it went), `held` (`{}` or the
+    hold said (`code`: `held-stopped`, `held-point`, `held-failed`, `held-refused`, `held-not-safe`),
+    and for a check at the turn also `blockers`, `problems` (field -> problem) and `refusal` (what
+    has no field), each said, and `changed` of a `confirm-changed`: [old lines, new lines], as text in
+    the app's language), `holdAfter`,
     `busy` (an add, a series, a run or a proceed is going or waits its turn). `seriesTargets()`
     lists the numeric fields of the open form a series can step: `[{target, label, unit, role,
     roleLabel, index}]`, hidden fields left out; `target` is a parameter name or
     `role[i].setting`.
 
-    `refused(action, code, detail)`: `no-bench`, `no-experiment`, `leaving`, `not-found` (a stale
-    id: detail the id; experiment gone: the ref), a blocker's code (detail a list), `field`
-    (detail [name]), `hold` (`edit` of a hold point), a series problem's code (`not-numeric`,
-    `step-zero`, `too-many`, `hidden`, ...; detail a list), the summary's `confirm-failed`
-    (detail [message]), `confirm-error` (detail [type, message]) and `confirm-problem` (detail
-    [{field, messages}]), `refused` (the core's sentence), `internal`. `done(action, detail)`.
+    `refusedProblem(action, problem)`: why an action was refused, said from the catalog: `closed`,
+    `no-experiment`, `leaving`, `unknown-entry`, `unknown-experiment`, `entry-lost`, a blocker, `field`,
+    a series problem, a refused summary (`confirm-*`), `error` (the core's sentence), `internal`.
+    `done(action, detail)`.
     """
 
     seriesTargetsChanged = Signal()
@@ -303,7 +273,7 @@ class Queue(Bridge):
         position, total = view.position or 0, view.total or 0
         if view.on:
             self._place = (position, total)
-        elif view.held is not None and view.held[0] == "point":
+        elif view.held is not None and view.held.code == "held-point":
             position, total = (
                 self._place
             )  # held after run n of m: the tag is not one run less
@@ -335,10 +305,7 @@ class Queue(Bridge):
         language = self._context.language
         offer = self._experiments.offer(entry.request.experiment)
         labels = (
-            {
-                str(s["name"]): in_language(s.get("label"), language) or str(s["name"])
-                for s in offer.parameters
-            }
+            {s.name: in_language(s.label, language) or s.name for s in offer.parameters}
             if offer
             else {}
         )
@@ -439,11 +406,9 @@ class Queue(Bridge):
 
     # Slots.
 
-    def _refuse(self, action: str, code: str, detail: Any = "") -> None:
-        """Say `action` was refused: the detail as JSON, but an `internal` one as its sentence."""
-        self.refused.emit(
-            action, code, detail if code == "internal" else json.dumps(detail)
-        )
+    def _refuse(self, action: str, code: str, **facts: Any) -> None:
+        """Say `action` was refused, as the problem `code` with `facts` (see `said`)."""
+        self.refusedProblem.emit(action, said(Problem(code, facts)))
 
     def _ready(self, action: str) -> Any:
         """The project's queue, or None after saying why not."""
@@ -454,9 +419,9 @@ class Queue(Bridge):
         if queue is None:
             unavailable = self._hub.unavailable
             if unavailable:
-                self._refuse(action, "unavailable", [unavailable])
+                self._refuse(action, "unavailable", detail=unavailable)
             else:
-                self._refuse(action, "no-bench")
+                self._refuse(action, "closed")
         return queue
 
     def _request(self, action: str) -> Any:
@@ -465,14 +430,13 @@ class Queue(Bridge):
             self._refuse(action, "no-experiment")
             return None
         own = self._run.ownBlocker
-        if own.get(
-            "code"
-        ):  # a form that cannot run is not lined up to wait for a bench it will not get
-            self._refuse(action, str(own["code"]), list(own.get("detail") or ()))
+        # a form that cannot run is not lined up to wait for a bench it does not get
+        if own.get("code"):
+            self.refusedProblem.emit(action, own)
             return None
         changing = self._hub.changing_for(request)
         if changing:
-            self._refuse(action, "plugin-changing", [changing])
+            self._refuse(action, "plugin-changing", plugin=changing)
             return None
         return request
 
@@ -480,13 +444,27 @@ class Queue(Bridge):
         """True (and refused) while a plugin an entry of the queue uses is being changed."""
         name = self._hub.queue_changing()
         if name:
-            self._refuse(action, "plugin-changing", [name])
+            self._refuse(action, "plugin-changing", plugin=name)
         return bool(name)
+
+    def _series_said(self, problem: Problem) -> dict[str, Any]:
+        """A problem of a series, said; `not-numeric` names the parameter by its label."""
+        if problem.code != "not-numeric":
+            return said(problem)
+        name = str(problem.facts["parameter"])
+        request = self._run.present_request()
+        offer = self._experiments.offer(request.experiment) if request else None
+        labels = {p.name: p.label for p in offer.parameters} if offer else {}
+        label = {
+            language: in_language(labels.get(name), language) or name
+            for language in LANGUAGES
+        }
+        return said(problem, parameter=label)
 
     def _follows(self) -> bool:
         """The form is another experiment's than the run that goes: Start waits for the run's
         end, so what is lined up from here goes on after it."""
-        return self._run.busy and not self._run.runShown
+        return self._run.view["busy"] and not self._run.runShown
 
     @staticmethod
     def _then_run(queue: Any, follow: bool, added: Any) -> Any:
@@ -535,7 +513,7 @@ class Queue(Bridge):
         nothing={
             "count": 0,
             "values": [],
-            "problem": {"code": "internal", "detail": []},
+            "problem": said(Problem("internal")),
         },
     )
     def seriesPreview(self, target: str, text: str) -> dict[str, Any]:
@@ -543,15 +521,13 @@ class Queue(Bridge):
         queue = self._hub.queue
         request = self._run.present_request()
         if request is None or queue is None:
-            code = "no-experiment" if request is None else "no-bench"
-            return {"count": 0, "values": [], "problem": {"code": code, "detail": []}}
+            code = "no-experiment" if request is None else "closed"
+            return {"count": 0, "values": [], "problem": said(Problem(code))}
         values, problem = queue.series_values(request, target, text)
         return {
             "count": len(values),
             "values": [_text(v) for v in values[:PREVIEW_VALUES]],
-            "problem": {}
-            if problem is None
-            else {"code": problem[0], "detail": _plain(problem[1])},
+            "problem": {} if problem is None else self._series_said(problem),
         }
 
     @action("move", int, int)
@@ -594,29 +570,29 @@ class Queue(Bridge):
         entries = list(queue.view().entries)
         entry = next((e for e in entries if e.id == entry_id), None)
         if entry is None:
-            self._refuse("edit", "not-found", entry_id)
+            self._refuse("edit", "unknown-entry", entry=entry_id)
             return
         if entry.kind == "hold":
-            self._refuse("edit", "hold")
+            self._refuse("edit", "internal", detail="a hold point has nothing to edit")
             return
         ref = entry.request.experiment
         if self._experiments.offer(ref) is None:
-            self._refuse("edit", "unknown-experiment", [ref])
+            self._refuse("edit", "unknown-experiment", experiment=ref)
             return
         try:
             request = queue.take(entry_id)
         except KeyError:
-            self._refuse("edit", "not-found", entry_id)
+            self._refuse("edit", "unknown-entry", entry=entry_id)
             return
         place = next(i for i, e in enumerate(entries) if e.id == entry_id)
         try:
-            code = self._run.fill_form(request)
+            problem = self._run.fill_form(request)
         except BaseException:  # the entry goes back; the action tells why
             self._put_back(queue, request, place, entry_id)
             raise
-        if code:
+        if problem is not None:
             self._put_back(queue, request, place, entry_id)
-            self._refuse("edit", code, [ref])
+            self.refusedProblem.emit("edit", said(problem))
             return
         self.done.emit("edit", ref)
 
@@ -639,7 +615,7 @@ class Queue(Bridge):
     def clear(self) -> None:
         queue = self._hub.queue
         if queue is None:
-            self._refuse("clear", "no-bench")
+            self._refuse("clear", "closed")
             return
         queue.clear()
         self.done.emit("clear", "")
@@ -655,7 +631,7 @@ class Queue(Bridge):
     def setHoldAfter(self, on: bool) -> None:
         queue = self._hub.queue
         if queue is None:
-            self._refuse("setHoldAfter", "no-bench")
+            self._refuse("setHoldAfter", "closed")
             return
         queue.hold_after(bool(on))
         self.done.emit("setHoldAfter", bool(on))
@@ -670,12 +646,12 @@ class Queue(Bridge):
     def _direct(self, action: str, entry_id: int, call: Callable[[Any], None]) -> None:
         queue = self._hub.queue
         if queue is None:
-            self._refuse(action, "no-bench")
+            self._refuse(action, "closed")
             return
         try:
             call(queue)
         except KeyError:
-            self._refuse(action, "not-found", entry_id)
+            self._refuse(action, "unknown-entry", entry=entry_id)
             return
         self.done.emit(action, entry_id)
 
@@ -726,7 +702,7 @@ class Queue(Bridge):
         if action == "putBack":  # `edit` already told the refusal
             if error is not None:
                 log.error("A taken entry was not put back: %s", error, exc_info=error)
-                self._refuse("edit", "entry-lost", key)
+                self._refuse("edit", "entry-lost")
             self._on_changed()
             return
         if error is None:
@@ -741,24 +717,19 @@ class Queue(Bridge):
             self._refused_by_core(action, key, error)
         else:
             log.error("Queue.%s failed: %s", action, error, exc_info=error)
-            self._refuse(action, "internal", one_line(error))
+            self._refuse(action, "internal", detail=one_line(error))
 
     def _refused_by_core(self, action: str, parameter: Any, error: RunRefused) -> None:
-        confirm = _confirm_refusal(error)
+        """Say a refusal of the core: the summary's problem, the series' own, or what the run
+        bridge says of a refused start."""
+        confirm = _confirm_problem(error.problems)
         if confirm is not None:
-            self._refuse(action, *confirm)
-            return
-        if action == "addSeries" and parameter in error.problems:
-            code, detail = error.problems[parameter]
-            self._refuse(action, code, _plain(detail))
-            return
-        blocker = error.blockers[0] if error.blockers else None
-        if blocker is not None:
-            self._refuse(action, blocker.code, _plain(blocker.detail))
-        elif error.problems:
-            self._refuse(action, "field", [next(iter(error.problems))])
+            told = said(confirm)
+        elif action == "addSeries" and parameter in error.problems:
+            told = self._series_said(error.problems[parameter])
         else:
-            self._refuse(action, "refused", one_line(error))
+            told = self._run.refusal(error)
+        self.refusedProblem.emit(action, told)
 
     # End.
 

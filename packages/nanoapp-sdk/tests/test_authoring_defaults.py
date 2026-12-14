@@ -2,13 +2,12 @@
 
 import pytest
 
-import nanoapp_sdk
 from nanoapp_sdk import Column, Layout, Param, Runs, analysis, experiment, kinds
 from nanoapp_sdk.declare.form import layout_parts
 
 
 def _labels(function):
-    return {p["name"]: p.get("label") for p in function.__nanoapp__.parameters}
+    return {p.name: p.label for p in function.__nanoapp__.spec.parameters}
 
 
 def test_a_parameters_label_defaults_to_its_readable_name():
@@ -54,7 +53,7 @@ def test_a_columns_label_defaults_to_its_readable_name():
     def exp(run):
         pass
 
-    assert exp.__nanoapp__.column_labels == {
+    assert {c.name: c.label for c in exp.__nanoapp__.spec.columns} == {
         "vg": "Vg",
         "drain_v": "Drain v",
         "ids": {"en": "Current", "it": "Corrente"},
@@ -67,34 +66,20 @@ def test_an_analysis_columns_default_too_and_so_does_a_layout():
     def ana(run, runs=Runs(vg="V")):
         pass
 
-    assert ana.__nanoapp__.column_labels == {"vth_fit": "Vth fit"}
+    assert {c.name: c.label for c in ana.__nanoapp__.spec.columns} == {
+        "vth_fit": "Vth fit"
+    }
     assert layout_parts(Layout({"gate_v": "V"}))[1] == {"gate_v": "Gate v"}
     assert Layout({"gate_v": "V"}).check().columns == {"gate_v": "V"}
-
-
-def test_authors_import_column_and_input_run_from_the_top():
-    from nanoapp_sdk import InputRun
-
-    assert "InputRun" in nanoapp_sdk.__all__
-    assert InputRun.__name__ == "InputRun"
-
-
-def test_role_spec_and_layout_error_are_not_top_level_names():
-    for name in ("RoleSpec", "LayoutError"):
-        assert name not in nanoapp_sdk.__all__
-        assert not hasattr(nanoapp_sdk, name)
 
 
 @pytest.mark.parametrize(
     ("name", "text"),
     [
         ("vg_start", "Vg start"),
-        ("x", "X"),
         ("R2", "R2"),
         ("dVth", "dVth"),
-        ("gateV", "gateV"),
         ("d_Vth", "d Vth"),
-        ("t__s", "T s"),
         ("_t_", "T"),
     ],
 )

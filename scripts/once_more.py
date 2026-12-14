@@ -8,9 +8,8 @@ other than "tests failed" fails the run, as plain pytest would.
 
     python scripts/once_more.py [--most N] -- PYTEST_ARGS...
 
-The second run leaves out the CI share (``NANOAPP_TEST_SHARD``: the failures are this share's
-already) and the durations file (the first run's is the one kept), and appends to the coverage
-data instead of starting it again.
+The second run leaves out the durations file (the first run's is the one kept), and appends to
+the coverage data instead of starting it again.
 """
 
 from __future__ import annotations
@@ -83,11 +82,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         return code
     print(f"once_more: running {len(failed)} failed test(s) once more")
-    env = {
-        k: v
-        for k, v in os.environ.items()
-        if k not in ("NANOAPP_TEST_SHARD", "NANOAPP_TEST_DURATIONS")
-    }
+    env = {k: v for k, v in os.environ.items() if k != "NANOAPP_TEST_DURATIONS"}
     code = _pytest(again(args), env)
     if code == 0:
         _report(failed)

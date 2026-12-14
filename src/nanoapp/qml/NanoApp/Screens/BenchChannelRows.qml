@@ -196,7 +196,7 @@ ColumnLayout {
                     AppButton {
                         id: zeroKept
 
-                        visible: !!line.kept && !line.bound.keepOnly // a kind that only holds has no way back to zero
+                        visible: !!line.kept && !line.bound.keepOnly // a kind that only keeps has no way back to zero
                         text: qsTr("Zero")
                         small: true
                         enabled: !root.locked && !Bench.zeroing

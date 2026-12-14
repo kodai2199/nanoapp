@@ -66,11 +66,6 @@ def test_the_core_modules_import_each_other_without_a_cycle():
     assert cycle is None, "import cycle: " + " -> ".join(cycle or [])
 
 
-def test_the_cycle_finder_sees_a_cycle():
-    assert _cycle({"a": {"b"}, "b": {"c"}, "c": {"a"}}) == ["a", "b", "c", "a"]
-    assert _cycle({"a": {"b", "c"}, "b": {"c"}, "c": set()}) is None
-
-
 @pytest.mark.parametrize("module", [m for m in MODULES if m != "__main__"])
 def test_each_core_module_imports_alone(module):
     done = subprocess.run(

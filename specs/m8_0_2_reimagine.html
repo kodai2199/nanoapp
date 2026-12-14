@@ -13,7 +13,7 @@
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
 
 <header class="space-y-5">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M8.0.2</span><span class="badge badge-info">Version 1.1</span><span class="badge badge-outline">Spec and plan</span><span class="badge badge-outline">Before M8.1</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M8.0.2</span><span class="badge badge-info">Version 1.3</span><span class="badge badge-outline">Spec and plan</span><span class="badge badge-outline">Before M8.1</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M8.0.2 · Reimagine</h1>
   <p class="text-xl opacity-90 max-w-3xl">One shape, one name and one home for each concept, from the plugin author's declaration to the pixel on screen. Each fact is proven once, at the lowest layer that can prove it. The app becomes more robust and more consistent, and as a result much smaller.</p>
   <div class="alert alert-warning max-w-4xl"><span>Asked on 12 December. M8.0.1 was meant to shrink the code by about 30%. Instead the <code class="p">*.py</code> and <code class="p">*.qml</code> lines grew 14%, from 214,806 to 245,105, with the same features. The owner estimates about 50k lines is right for what the app does, as an estimate and not a budget. In order, the app must be readable, complete, fast and safe. Squeezing the same logic into fewer, denser lines is not a reduction.</span></div>
@@ -62,7 +62,7 @@
       <tr><td>R2</td><td><b>A problem</b> (refusal, blocker, form problem, worker error)</td><td>About 15 shapes. Detail is a tuple in the core, becomes a JSON string in the bridge and is parsed by QML five times. There are 41 core codes, 49 bridge codes and 281 QML <code class="p">case</code> codes.</td><td>One frozen <code class="p">Problem(code, facts)</code> from the SDK's error reply to the QML message. One catalog turns a code into a sentence in both languages. A test checks that every code raised anywhere has an entry in both.</td><td>QML 1.5k, bridge 0.6k, core 0.5k, tests 3–5k</td></tr>
       <tr><td>R3</td><td><b>A declaration</b> (experiment, driver, analysis, parameter, role, kind)</td><td>Three models: the SDK's spec classes, the <code class="p">manifest_model</code> twins, and dict builders in <code class="p">manifest.py</code>. The core reads parameters as raw dicts and keeps its own copy of the <code class="p">when</code> and convert logic. <code class="p">when</code> and conversion are written three times. The core imports private SDK names. The protocol's 22 message kinds are untyped dicts described in a docstring.</td><td>The author's API builds frozen specs once, and the manifest is their serialisation. Parameters are <code class="p">ParamSpec</code> objects everywhere. One <code class="p">check_values</code> is public in the SDK and used by the SDK, the core, the CLI and the bridge. Protocol messages are small frozen dataclasses shared by the SDK and the core. The author-facing API does not change.</td><td>SDK 1.5–2k, core 0.5k, bridge 0.3k, tests 2–4k</td></tr>
       <tr><td>R4</td><td><b>State on screen</b></td><td>Five mechanisms: snapshot+notice, one-shot jobs, plain state, streaming feeds, and QTimers re-reading. In numbers: 18 bridges, 121 state properties, 169 actions, 53 signals, about 12 "it worked or not" signals and 21 hand-written <code class="p">release()</code> methods.</td><td>Each domain has one <code class="p">snapshot</code> (a versioned map, diffed in Python), one <code class="p">act(name, args)</code> and one <code class="p">events</code> signal that merges <code class="p">done</code> and <code class="p">refused</code>. Streaming feeds for points and readings stay separate for speed. A bridge's parts reach the bridge directly instead of through lambdas, so most of the release wiring goes.</td><td>bridge 3–4k, QML wiring 1–2k, tests 8–12k</td></tr>
-      <tr><td>R5</td><td><b>A form</b></td><td>The Run bridge's 4.3k lines hold the form, checks, picks, files, confirm and leaving. The core has <code class="p">formcheck</code>, <code class="p">experiments</code> and <code class="p">Request</code>. Roles and picks are checked in three places (CLI, run control, runner).</td><td>A <code class="p">FormModel</code> in the core turns values and picks into a <code class="p">FormState</code>: visible fields, problems, layout, confirm lines, endings and whether the run can start. The app, the queue and the CLI share it, and the bridge only forwards edits. Latest-wins for the author's check is kept.</td><td>bridge 1.5–2k, core 0.8k, tests 3–5k</td></tr>
+      <tr><td>R5</td><td><b>A form</b></td><td>The Run bridge's 4.3k lines hold the form, checks, picks, files, confirm and leaving. The core has <code class="p">formcheck</code>, <code class="p">experiments</code> and <code class="p">Request</code>. Roles and picks are checked in three places (CLI, run control, runner).</td><td>A <code class="p">FormModel</code> in the core turns values and picks into a <code class="p">FormState</code>: visible fields, problems, layout, confirm lines, at_end values and whether the run can start. The app, the queue and the CLI share it, and the bridge only forwards edits. Latest-wins for the author's check is kept.</td><td>bridge 1.5–2k, core 0.8k, tests 3–5k</td></tr>
       <tr><td>R6</td><td><b>Words</b></td><td>Six wording mechanisms: Qt <code class="p">.ts</code>, the logic in the QML <code class="p">*Words</code> files, Python wording in bridges, core sentences with codes, plugin <code class="p">strings.toml</code>, and inline <code class="p">{en, it}</code> maps. 88 Python call sites translate, and 9 bridges re-word themselves when the language changes.</td><td>Two routes. Static labels stay in QML with <code class="p">qsTr</code>. Every sentence built from facts (problems, states, counts, units) comes from the R2 catalog. For plugins, the author's <code class="p">{en, it}</code> map reaches QML as is and QML picks the language, so the bridges stop re-wording. <code class="p">strings.toml</code> also covers kind labels, and is the plugins' single route. The Italian register guard stays.</td><td>QML 1–2k, bridge 0.5–0.7k, tests 2–3k</td></tr>
       <tr><td>R7</td><td><b>A plot and a number</b></td><td><code class="p">export.py</code> repeats the app's plot-spec parser, ticks, SI prefix and number text. There are three duration helpers, three number-text helpers and two axis-prefix helpers across the core, the bridge and QML. <code class="p">AppMap</code> and <code class="p">AppPlot</code> each draw their own chart frame.</td><td>The core owns a pure <code class="p">PlotModel</code>: curves, families, map grid, ticks and labels as data. The Qt item and the PNG exporter only paint it. One <code class="p">formatting</code> module serves everything, and the QML has one chart frame.</td><td>core/app 0.8–1.2k, QML 0.1k, tests 1–2k</td></tr>
       <tr><td>R8</td><td><b>A file we keep</b></td><td>7 atomic writers and 5 routines that set a damaged file aside. There are two settings stores, and both hold <code class="p">language</code>. Five bridges write settings.</td><td>One <code class="p">Store(path, version)</code> does the atomic write, the set-aside and the version refusal. Settings become one document with app, user and project scopes, and one bridge writes them.</td><td>core 0.6–1k, bridge 0.5k, tests 1–2k</td></tr>
@@ -135,7 +135,7 @@
           <li>The <code class="p">RoleSpec</code> tuple shim.</li>
           <li>A dead branch in <code class="p">engine.py</code>.</li>
           <li>The copy inside <code class="p">python -m nanoapp_sdk run</code>. The command stays: it is how a plugin author runs an experiment from the terminal without the app. Today it carries its own thread, Ctrl+C handling and table printing. It would use <code class="p">testing.start</code> instead, the helper the plugin tests already use to run an experiment. The author sees no change.</li>
-          <li><code class="p">engine.bind</code>, the in-process twin of the worker path, together with <code class="p">testing.run</code>, the blocking helper built on it. <code class="p">testing.start</code> becomes the one way to run an experiment or an analysis in a test, through the real protocol. The guide (en/it), its tutorial code and the reference move to it. The SDK's minor version goes up, because this changes the author API.</li>
+          <li><code class="p">testing.run</code>. <code class="p">testing.start</code> becomes the one way to run an experiment or an analysis in a test. It stays in-process, as today, and its handle gives the same <code class="p">Result</code> through a blocking <code class="p">result()</code>. The guide (en/it), its tutorial code and the reference move to it. The SDK's minor version goes up, because this changes the author API. <code class="p">engine.bind</code> stays: the driver workers use it too.</li>
         </ul></td></tr>
       <tr><td>App Python</td><td>
         <ul class="list-disc pl-4">
@@ -223,36 +223,37 @@
 <section class="space-y-4" id="numbers"><h2 class="text-2xl font-bold">The numbers stage M checks</h2>
   <p class="max-w-4xl">The shapes and mechanisms are the targets. Lines follow from them, so lines are reported but not set as a budget.</p>
   <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
-    <thead><tr><th>Measure</th><th>12 Dec</th><th>Target</th></tr></thead>
+    <thead><tr><th>Measure</th><th>12 Dec</th><th>Target</th><th>Measured 13 Dec</th></tr></thead>
     <tbody>
-      <tr><td>Shapes of a run, between the core and QML</td><td>10+</td><td>1</td></tr>
-      <tr><td>Shapes of a problem</td><td>~15</td><td>1</td></tr>
-      <tr><td>Models of a declaration</td><td>3</td><td>1</td></tr>
-      <tr><td>Wording mechanisms</td><td>6</td><td>2</td></tr>
-      <tr><td>Ways state reaches QML</td><td>5</td><td>2 (snapshot, stream)</td></tr>
-      <tr><td>Atomic writers / damaged-file routines / settings stores</td><td>7 / 5 / 2</td><td>1 / 1 / 1</td></tr>
-      <tr><td>Plot-spec parsers / number-text and duration helpers</td><td>2 / 3+3</td><td>1 / 1+1</td></tr>
-      <tr><td>Words per concept (at_end, outcome, paused, held, lent, stopped)</td><td>up to 4</td><td>1</td></tr>
-      <tr><td>Test files with their own loader</td><td>28</td><td>0</td></tr>
-      <tr><td><code class="p">except Exception</code> outside the bridge kit / hand-written <code class="p">xChanged</code></td><td>33 / 39</td><td>0 / 0</td></tr>
-      <tr><td>Full suite locally, 8 workers / <code class="p">--quick</code></td><td>~8 min / ~2 min</td><td>&lt; 4 min / &lt; 1 min</td></tr>
-      <tr><td>Master CI / a Linux pull request</td><td>50–60 min / 13–18 min</td><td>&lt; 25 min / &lt; 10 min</td></tr>
-      <tr><td>Lines, <code class="p">*.py</code> + <code class="p">*.qml</code>, by area</td><td>245,105</td><td>reported. The estimate below is not a budget.</td></tr>
+      <tr><td>Shapes of a run, between the core and QML</td><td>10+</td><td>1</td><td>One <code class="p">RunSnapshot</code> from the core; the bridge hands QML one <code class="p">Run.view</code>. The machine's own types stay inside the core. QML state comparisons 55 → 45.</td></tr>
+      <tr><td>Shapes of a problem</td><td>~15</td><td>1</td><td>1 (<code class="p">Problem</code>, 266 catalog codes). Left: 30 <code class="p">Problem | str</code> sites and the picks' field maps.</td></tr>
+      <tr><td>Models of a declaration</td><td>3</td><td>1</td><td>1 (<code class="p">nanoapp_sdk.spec</code>)</td></tr>
+      <tr><td>Wording mechanisms</td><td>6</td><td>2</td><td>6, all smaller: <code class="p">qsTr</code> 1935 → 1149, the QML Words files 2699 → 1666 lines.</td></tr>
+      <tr><td>Ways state reaches QML</td><td>5</td><td>2 (snapshot, stream)</td><td>5 (Z parked, see 1.3)</td></tr>
+      <tr><td>Atomic writers / damaged-file routines / settings stores</td><td>7 / 5 / 2</td><td>1 / 1 / 1</td><td>1 / 1 / 1 (<code class="p">Store</code>; one settings module with two scopes)</td></tr>
+      <tr><td>Plot-spec parsers / number-text and duration helpers</td><td>2 / 3+3</td><td>1 / 1+1</td><td>1 / 4 + 1 (one <code class="p">numbers</code> module, four of its helpers still separate)</td></tr>
+      <tr><td>Words per concept (at_end, outcome, paused, held, lent, stopped)</td><td>up to 4</td><td>1</td><td>Fewer: <code class="p">aborted</code> 60 → 21, <code class="p">ending</code> 397 → 160; <code class="p">interrupted</code> and <code class="p">cancelled</code> remain.</td></tr>
+      <tr><td>Test files with their own loader</td><td>28</td><td>0</td><td>4 plugin or fake loaders, plus 8 script loaders (the 28 did not reproduce)</td></tr>
+      <tr><td><code class="p">except Exception</code> outside the bridge kit / hand-written <code class="p">xChanged</code></td><td>33 / 39</td><td>0 / 0</td><td>42 / 40 (master 42 / 39; the 33 did not reproduce)</td></tr>
+      <tr><td>Full suite locally, 8 workers / <code class="p">--quick</code></td><td>~8 min / ~2 min</td><td>&lt; 4 min / &lt; 1 min</td><td>13.6 min / 2.9 min on a loaded machine (13,397 and 11,326 passed)</td></tr>
+      <tr><td>Master CI / a Linux pull request</td><td>50–60 min / 13–18 min</td><td>&lt; 25 min / &lt; 10 min</td><td>pull requests run Lint and Linux tests only; the full matrix runs nightly (F8)</td></tr>
+      <tr><td>Lines, <code class="p">*.py</code> + <code class="p">*.qml</code>, by area</td><td>245,105</td><td>reported. The estimate below is not a budget.</td><td>240,301 (−4,805, −2.0%)</td></tr>
     </tbody>
   </table></div>
   <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
-    <thead><tr><th>Area</th><th>12 Dec</th><th>Low-level deletions</th><th>With R1–R10</th><th>With F1–F10 as decided</th></tr></thead>
+    <thead><tr><th>Area</th><th>12 Dec</th><th>Low-level deletions</th><th>With R1–R10</th><th>With F1–F10 as decided</th><th>Measured 13 Dec</th></tr></thead>
     <tbody>
-      <tr><td>Core</td><td>25.5k</td><td>~24k</td><td>~20–22k</td><td>~17–19k</td></tr>
-      <tr><td>SDK</td><td>10.5k</td><td>~9.5k</td><td>~7.5–8k</td><td>~7.5–8k</td></tr>
-      <tr><td>App Python</td><td>21.3k</td><td>~19k</td><td>~12–14k</td><td>~11–13k</td></tr>
-      <tr><td>QML</td><td>29.0k</td><td>~27k</td><td>~21–23k</td><td>~18–20k</td></tr>
-      <tr><td>Plugins, tools, scripts</td><td>9.8k</td><td>~8k</td><td>~7k</td><td>~6k</td></tr>
-      <tr><td>Tests</td><td>~150k</td><td>~125k</td><td>~80–90k</td><td>~75–85k</td></tr>
-      <tr><td><b>Total</b></td><td><b>245k</b></td><td><b>~212k</b></td><td><b>~146–162k</b></td><td><b>~137–152k</b></td></tr>
+      <tr><td>Core</td><td>25.5k</td><td>~24k</td><td>~20–22k</td><td>~17–19k</td><td>25.5k</td></tr>
+      <tr><td>SDK</td><td>10.5k</td><td>~9.5k</td><td>~7.5–8k</td><td>~7.5–8k</td><td>11.0k</td></tr>
+      <tr><td>App Python</td><td>21.3k</td><td>~19k</td><td>~12–14k</td><td>~11–13k</td><td>20.7k</td></tr>
+      <tr><td>QML</td><td>29.0k</td><td>~27k</td><td>~21–23k</td><td>~18–20k</td><td>25.9k</td></tr>
+      <tr><td>Plugins, tools, scripts</td><td>9.8k</td><td>~8k</td><td>~7k</td><td>~6k</td><td>8.6k (plugin tests counted as tests)</td></tr>
+      <tr><td>Tests</td><td>~150k</td><td>~125k</td><td>~80–90k</td><td>~75–85k</td><td>148.6k</td></tr>
+      <tr><td><b>Total</b></td><td><b>245k</b></td><td><b>~212k</b></td><td><b>~146–162k</b></td><td><b>~137–152k</b></td><td><b>240.3k</b></td></tr>
     </tbody>
   </table></div>
-  <p class="max-w-4xl"><b>Honest reading:</b> this milestone brings the total down by about 38–44%, with every feature kept. That still sits well above the owner's estimate of ~50k. The gap is mostly tests (still about half the lines), together with the breadth of features:
+  <p class="max-w-4xl"><b>Measured reading (13 Dec):</b> the milestone brought the total down by 2.0%, not 38–44%. The shapes moved to one each where the table says so, but each new shape replaced the old code with about as much new code: the catalog (1.5k lines) took the QML switches and most of the <code class="p">.ts</code> text, the typed protocol and the spec model grew the SDK, and the tests were rewritten one for one. Passes that looked for duplicates (prove-once over the tests, one export path, compare on the analyses, one Health page, one role check) found little: most code and most tests state one fact each. The estimates below assumed duplication that was not there. Tests are 62% of the lines; where the rest sit is in the stage M report.</p>
+  <p class="max-w-4xl"><b>Estimate of 12 Dec, kept for the record:</b> this milestone brings the total down by about 38–44%, with every feature kept. That still sits well above the owner's estimate of ~50k. The gap is mostly tests (still about half the lines), together with the breadth of features:
     <ul class="list-disc pl-6">
       <li>a declared-form engine;</li>
       <li>a live bench with limits;</li>
@@ -284,6 +285,8 @@
     </ul></p>
   <p>1.0 · 12 Dec 2026 · F1 yes, F9 plain layout. The ending steps keep every guard (rule 5). The SDK's <code class="p">run</code> command and <code class="p">testing.run</code> stay for authors; only their copied internals go.</p>
   <p>1.1 · 12 Dec 2026 · The owner removes <code class="p">testing.run</code>: <code class="p">testing.start</code> is the one way to run in a test (SDK minor version up, guide moved).</p>
+  <p>1.3 · 13 Dec 2026 · Measured (stage M). Z (one snapshot per domain) is parked on <code class="p">m802-z-settings</code>: three domains on the kit measured bridges flat, QML −156 and tests +300, so finishing it would add a second mechanism for no gain. W stops after W1 (one role check); W2 would only move the bridge's form logic into the core. Y found and fixed a stall: a zero of a lost instrument waited behind queued connections, so closing reported outputs late.</p>
+  <p>1.2 · 12 Dec 2026 · <code class="p">testing.start</code> stays in-process. Running it through the real protocol would need a second, in-process core, and would change <code class="p">stop_after</code>, the layout and the author's file and line, so <code class="p">engine.bind</code> stays.</p>
 </section>
 
 </main>

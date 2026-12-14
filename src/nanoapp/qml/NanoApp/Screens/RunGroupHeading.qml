@@ -14,7 +14,6 @@ ColumnLayout {
 
     signal foldAsked
 
-    objectName: "groupHeader"
     spacing: Theme.space2
     Layout.fillWidth: true
     Layout.minimumWidth: 0

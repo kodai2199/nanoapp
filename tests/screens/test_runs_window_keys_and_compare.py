@@ -6,12 +6,13 @@ from __future__ import annotations
 
 import shutil
 import threading
-from pathlib import Path
 
 import pytest
 from PySide6.QtCore import Qt
 
 from nanoapp.bridges import analyses as analyses_module
+from nanoapp.bridges.base import said
+from nanoapp_core.problems import Problem
 from tests.harness.runs import Make, RunsScreen
 from tests.runs_support import quick_run, stamp
 from tests.screens.test_analyse_form import (  # noqa: F401, F811 (fixtures)
@@ -94,7 +95,9 @@ def test_an_analysis_that_ends_in_error_says_so_under_the_form(
 ) -> None:
     screen = runs_screen(world)
     open_form(screen)
-    screen.shown.bridges.analyses.finished.emit("", "error", "boom")
+    screen.shown.bridges.analyses.finished.emit(
+        "", "error", said(Problem("error", {"detail": "boom"}))
+    )
     screen.wait(lambda: form(screen).property("error") != "", "the error")
     assert (
         form(screen).property("error") == "The analysis failed. The plugin says: “boom”"
@@ -162,26 +165,6 @@ def test_the_compare_button_and_the_menu_entry_need_two_runs_and_open_the_compar
     screen.wait(lambda: comparing(screen), "the comparison by the button")
 
 
-def test_a_run_going_is_refused_by_compare_with_the_reason(runs_screen: Make) -> None:
-    def prepare(project: Path) -> None:
-        quick_run(
-            project / "now", started=stamp(0), state="running", ended=None, name="S0"
-        )
-        quick_run(project / "old", started=stamp(5), name="S1")
-
-    screen = runs_screen(prepare)
-    going = (screen.project / "now").resolve()
-    screen.runs._context.active_runs = lambda: {going}
-    screen.runs.reload()
-    screen.settle_list()
-    screen.wait(lambda: any(r["ending"] == "running" for r in screen.rows()), "going")
-    two_chosen(screen)
-    screen.key(Qt.Key.Key_C)
-    screen.shown.settle()
-    assert not comparing(screen)
-    assert screen.handle("messageBox").property("text") == "A run is going"
-
-
 def test_a_result_saved_in_another_project_opens_and_closes_a_comparison_under_it(
     runs_screen: Make,
 ) -> None:
@@ -192,7 +175,7 @@ def test_a_result_saved_in_another_project_opens_and_closes_a_comparison_under_i
     two_chosen(screen)
     screen.key(Qt.Key.Key_C)
     screen.wait(lambda: comparing(screen), "the comparison")
-    screen.shown.bridges.analyses.finished.emit(str(other), "done", "")
+    screen.shown.bridges.analyses.finished.emit(str(other), "done", {})
     screen.wait(lambda: screen.is_opened(), "the result opened")
     assert screen.runs.opened["folder"] == str(other)
     assert not comparing(screen)

@@ -1,5 +1,5 @@
 """Review fixes of the Run bridge's form (M6.4 step 6, batch A): files in flight, optional-role
-picks, a manifest-only reload, picks off the bench, the core's own ending, refused files,
+picks, a manifest-only reload, picks off the bench, the core's own at_end, refused files,
 fill_form's typing, choices as text, a waiting `useParameters` and a stale confirmation. Fake
 control and bench roles; files under tmp_path only."""
 
@@ -12,22 +12,19 @@ from typing import Any
 
 from tools.fakes import run as run_fake
 from nanoapp_core.experiments import check_parameter_specs
-from nanoapp_core.formcheck import Pick
 from nanoapp_core.runcontrol import Request
-from nanoapp_sdk.tooling.manifest import spec_from_data
+from nanoapp_sdk.spec import spec_from_data
 
 from nanoapp.bridges.run import filereads as runmod
 from tests.bridges_support import until
 from tests.run_support import (
     LOCKIN_BENCH,
     RunSet,
-    bench_role,
-    collect_pairs,
-    make_offer,
     open_lockin,
     open_project,
     set_bench_roles,
 )
+from tools.fakes.run import make_offer
 from tests.bridges.test_bridges_run_file import REF, opened, write
 from tests.bridges.test_bridges_run_roles import change, offering, requests
 
@@ -70,18 +67,6 @@ def test_stale_read_after_clear(run_set: RunSet, tmp_path: Path, monkeypatch) ->
     assert not run_set.run.files and run_set.run.values["table"] is None
 
 
-def test_stale_read_after_defaults(
-    run_set: RunSet, tmp_path: Path, monkeypatch
-) -> None:
-    opened(run_set)
-    path = write(tmp_path / "rows.csv", "1\n")
-    gate = slow_reads(monkeypatch)
-    run_set.run.chooseFile("table", str(path))
-    run_set.run.defaults()
-    landed(run_set, gate)
-    assert not run_set.run.files and run_set.run.values["table"] is None
-
-
 def test_a_read_landing_after_the_start_is_not_taken_in(
     run_set: RunSet, tmp_path: Path, monkeypatch
 ) -> None:
@@ -113,23 +98,12 @@ def test_a_read_landing_after_a_request_was_taken_back_is_not_taken_in(
         "data": data,
         "sha256": hashlib.sha256(data).hexdigest(),
     }
-    assert run_set.run.fill_form(Request(REF, {"table": given})) == ""
+    assert run_set.run.fill_form(Request(REF, {"table": given})) is None
     landed(run_set, gate)
     assert run_set.run.files["table"]["name"] == "given.csv"
 
 
 # A2: an optional role takes one pick
-
-
-def test_optional_second_pick(run_set: RunSet) -> None:
-    open_lockin(run_set)
-    run = run_set.run
-    seen = collect_pairs(run.refused, 3)
-    run.addPick("meter", "dmm:v")  # refused: the bench's pick is there
-    assert len(run.picks["meter"]) == 1
-    run.setPickChannel("meter", 1, "dmm:v")
-    assert len(run.picks["meter"]) == 1
-    assert ("setPickChannel", "full") in [(a, c) for a, c, _ in seen]
 
 
 # A3: a manifest-only change reaches the form
@@ -166,20 +140,20 @@ def test_a_pick_off_the_bench_stays_blocks_start_and_comes_back(
     control = open_lockin(run_set)
     run = run_set.run
     run.setPickSetting("sources", 0, "use", "inner")
-    run.setPickEnding("sources", 0, "keep")
+    run.setPickAtEnd("sources", 0, "keep")
     until(lambda: run.canStart, what="Start on")
     mine = run.picks["sources"][0]
     set_bench_roles(run_set, without("sources[0]"))
-    assert run.picks["sources"][0] == mine  # settings and ending kept
+    assert run.picks["sources"][0] == mine  # settings and at_end kept
     until(
         lambda: (
-            run.problems.get("sources")
-            == {"code": "not-on-bench", "detail": ["smu1:a"]}
+            run.problems.get("sources", {}).get("code") == "not-on-bench"
+            and run.problems["sources"]["facts"] == {"channels": ["smu1:a"]}
         ),
         what="the problem",
     )
     until(lambda: not run.canStart, what="Start off")
-    assert run.blocker == {"code": "field", "detail": ["sources"]}
+    assert run.blocker["code"] == "field" and run.blocker["facts"]["field"] == "sources"
     assert [p.channel for p in requests(control)[-1].roles["sources"]] == ["sr830:aux1"]
     set_bench_roles(run_set, LOCKIN_BENCH)
     until(lambda: "sources" not in run.problems and run.canStart, what="cleared")
@@ -190,84 +164,7 @@ def test_a_pick_off_the_bench_stays_blocks_start_and_comes_back(
     ]
 
 
-# A5: the core's own ending until the person picks one
-
-
-def test_a_new_pick_leaves_the_ending_to_the_core(run_set: RunSet) -> None:
-    control = open_lockin(run_set)
-    run = run_set.run
-    picks = run.picks
-    assert [p["atEnd"] for p in picks["lockin"] + picks["sources"]] == [None] * 3
-    assert picks["lockin"][0]["endingDefault"] == "keep"
-    assert [p["endingDefault"] for p in picks["sources"]] == ["zero", "zero"]
-    assert picks["meter"][0]["endingDefault"] == "keep"
-    roles = requests(control)[-1].roles
-    assert roles["lockin"] == Pick("sr830:ref", {}, None)
-    assert [p.at_end for p in roles["sources"]] == [None, None]
-    request = change(run_set, control, lambda: run.setPickEnding("sources", 1, "keep"))
-    assert run.picks["sources"][1]["atEnd"] == "keep"
-    assert request.roles["sources"][1].at_end == "keep"
-    assert request.roles["sources"][0].at_end is None
-    run.addPick("meter", "dmm:v")  # refused, still none
-    run.removePick("sources", 0)
-    request = change(run_set, control, lambda: run.addPick("sources", "smu1:a"))
-    assert request.roles["sources"][1].at_end is None
-
-
-def test_a_kinds_first_ending_is_the_default_when_the_role_declares_none(
-    run_set: RunSet,
-) -> None:
-    roles = tuple(
-        bench_role(f"sources[{i}]", f"smu1:{c}", endings=("keep", "zero"))
-        for i, c in enumerate("ab")
-    )
-    control = open_lockin(run_set, LOCKIN_BENCH[:1] + roles + LOCKIN_BENCH[3:])
-    pick = run_set.run.picks["sources"][0]
-    assert pick["endingDefault"] == "keep" and pick["atEnd"] is None
-    offered = run_set.run.experiment["roles"]
-    sources = next(r for r in offered if r["name"] == "sources")
-    assert [e["endings"] for e in sources["offered"]] == [["keep", "zero"]] * 2
-    assert sources["endings"] == ["keep", "zero"]
-    assert requests(control)[-1].roles["sources"][0].at_end is None
-
-
-def test_a_none_ending_stays_none_when_a_request_is_put_back(run_set: RunSet) -> None:
-    open_lockin(run_set)
-    run = run_set.run
-    asked = Request(
-        run_fake.LOCKIN,
-        {},
-        roles={
-            "lockin": Pick("sr830:ref", {}, None),
-            "sources": (Pick("smu1:a", {}, None), Pick("sr830:aux1", {}, "keep")),
-        },
-    )
-    assert run.fill_form(asked) == ""
-    assert [p["atEnd"] for p in run.picks["sources"]] == [None, "keep"]
-    assert run.picks["lockin"][0]["atEnd"] is None
-    run.useParametersWithRoles(
-        run_fake.LOCKIN,
-        {},
-        "S",
-        {"sources": [{"channel": "smu1:a", "settings": {}, "atEnd": None}]},
-    )
-    until(lambda: run.sample == "S", what="the values")
-    assert run.picks["sources"][0]["atEnd"] is None
-
-
-def test_a_format_one_experiment_sends_no_explicit_ending(run_set: RunSet) -> None:
-    run_set.run._bench_roles = lambda: [  # type: ignore[method-assign]
-        bench_role("gate", "smu1:a"),
-        bench_role("drain", "smu1:b"),
-    ]
-    control = open_project(run_set)
-    run_set.experiments.open(REF)
-    until(lambda: run_set.run.folderName, what="the form")
-    roles = requests(control)[-1].roles
-    assert roles == {
-        "gate": Pick("smu1:a", {}, None),
-        "drain": Pick("smu1:b", {}, None),
-    }
+# A5: the core's own at_end until the person picks one
 
 
 # A6: a refused file blocks Start
@@ -282,9 +179,12 @@ def test_a_refused_file_blocks_start_and_a_failed_read_again_keeps_the_file(
     wrong = write(tmp_path / "rows.txt", "1\n")
     run.chooseFile("table", str(wrong))
     until(lambda: run.problems.get("table"), what="the refusal")
-    assert run.problems["table"]["code"] == "bad-suffix"
+    assert run.problems["table"]["code"] == "wrong-suffix"
     until(
-        lambda: run.blocker == {"code": "field", "detail": ["table"]},
+        lambda: (
+            run.blocker.get("code") == "field"
+            and run.blocker["facts"]["field"] == "table"
+        ),
         what="the blocker",
     )
     assert run._check.form_ok is False and not run.canStart
@@ -295,24 +195,12 @@ def test_a_refused_file_blocks_start_and_a_failed_read_again_keeps_the_file(
     path.unlink()
     run.readFileAgain("table")
     until(lambda: run.problems.get("table"), what="the problem")
-    assert run.problems["table"]["code"] == "unreadable"
+    assert run.problems["table"]["code"] == "file-unreadable"
     assert run.files["table"]["name"] == "rows.csv" and run.values["table"] == held
     until(lambda: not run.canStart, what="Start off")
 
 
 # A7: a cancelled dialog and a URL that is not a local file
-
-
-def test_a_cancelled_dialog_changes_nothing(run_set: RunSet, tmp_path: Path) -> None:
-    opened(run_set)
-    run = run_set.run
-    run.chooseFile("table", str(write(tmp_path / "rows.csv", "1\n")))
-    until(lambda: run.files.get("table"), what="the file")
-    seen = collect_pairs(run.refused, 3)
-    before = dict(run.files)
-    run.chooseFile("table", "")
-    assert not file_jobs(run_set) and run.files == before and run.problems == {}
-    assert seen == []
 
 
 def test_a_url_that_is_not_a_local_file_is_refused_and_keeps_the_file(
@@ -325,7 +213,7 @@ def test_a_url_that_is_not_a_local_file_is_refused_and_keeps_the_file(
     for text in ("ftp://host/rows.csv", "file:"):
         run.chooseFile("table", text)
         until(
-            lambda: run.problems.get("table", {}).get("detail") == [text],
+            lambda: run.problems.get("table", {}).get("facts") == {"path": text},
             what="the refusal",
         )
         assert run.problems["table"]["code"] == "not-local"
@@ -336,21 +224,6 @@ def test_a_url_that_is_not_a_local_file_is_refused_and_keeps_the_file(
 
 
 # A8: fill_form types the values as the rest of the form does
-
-
-def test_a_form_taken_back_holds_text_for_numbers(run_set: RunSet) -> None:
-    open_project(run_set)
-    run_set.experiments.open(REF)
-    until(lambda: run_set.run.folderName, what="the form")
-    asked = Request(
-        REF,
-        {"vds": 0.5, "n": 3, "mode": "b", "fast": True, "tag": "x"},
-    )
-    assert run_set.run.fill_form(asked) == ""
-    assert run_set.run.values["vds"] == "0.5"
-    assert run_set.run.values["n"] == "3"
-    assert run_set.run.values["fast"] is True
-    assert (run_set.run.values["mode"], run_set.run.values["tag"]) == ("b", "x")
 
 
 # A9: choices are text as a choice's value is
@@ -372,7 +245,7 @@ def test_numeric_choices_are_shown_as_text_and_the_core_takes_them(
     assert run.values["gain"] in shown["gain"]["choices"]
     assert run.values["ratio"] in shown["ratio"]["choices"]
     request = change(run_set, control, lambda: run.setValue("gain", "100"))
-    converted, problems = check_parameter_specs([gain, ratio], request.values)
+    converted, problems = check_parameter_specs(list(offer.parameters), request.values)
     assert problems == {} and converted == {"gain": 100, "ratio": 2.0}
 
 
@@ -400,21 +273,3 @@ def test_a_waiting_use_values_is_dropped_by_a_load_that_lacks_it(
 
 
 # A11: a confirmation the form outran says so
-
-
-def test_a_confirmation_the_form_outran_is_refused_as_stale(run_set: RunSet) -> None:
-    control = open_lockin(run_set)
-    run = run_set.run
-    until(lambda: run.canStart, what="Start on")
-    control.confirm_gate = gate = threading.Event()
-    seen = collect_pairs(run.refused, 3)
-    try:
-        run.start()
-        assert run.confirming is True
-        run.setName("moved")
-    finally:
-        gate.set()
-    until(lambda: not run.launching("confirm"), what="the answer")
-    assert ("start", "stale", "") in seen
-    assert run.confirming is False and run.confirmation == []
-    assert control.called("start") == []

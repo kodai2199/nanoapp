@@ -2,10 +2,11 @@
 
 import threading
 from collections.abc import Mapping, Sequence
-from typing import TYPE_CHECKING
 
+from nanoapp_sdk.problem import Problem
 from nanoapp_core.bench import Instrument
 from nanoapp_core.instruments import State
+from nanoapp_core.live.parts import Part
 from nanoapp_core.live.limits import (
     _limit_error,
 )
@@ -16,9 +17,7 @@ from nanoapp_core.live.views import (
     InstrumentView,
     LimitView,
     ListView,
-    Problem,
     ReadingView,
-    Reason,
     RoleView,
     SearchView,
     SettingView,
@@ -26,18 +25,8 @@ from nanoapp_core.live.views import (
     ZeroView,
 )
 
-if TYPE_CHECKING:
-    from nanoapp_core.live.channels import Channels
-    from nanoapp_core.live.connections import Connections
-    from nanoapp_core.live.levels import Levels
-    from nanoapp_core.live.loans import Loans
-    from nanoapp_core.live.notify import Notifier
-    from nanoapp_core.live.registry import Registry
-    from nanoapp_core.live.walk import Walks
-    from nanoapp_core.live.zero import Zeroing
 
-
-class Viewing:
+class Viewing(Part):
     """The picture of the bench. It owns the cached picture and the version it was built at; everything else it reads from the other parts."""
 
     def __init__(self, lock: threading.RLock):
@@ -45,35 +34,13 @@ class Viewing:
         self.cache: BenchView | None = None
         self.cache_version = -1
 
-    def wire(
-        self,
-        *,
-        channels: "Channels",
-        connections: "Connections",
-        levels: "Levels",
-        loans: "Loans",
-        notify: "Notifier",
-        registry: "Registry",
-        walks: "Walks",
-        zeroing: "Zeroing",
-    ) -> None:
-        """The parts this one calls: set once, before `open`."""
-        self._channels = channels
-        self._connections = connections
-        self._levels = levels
-        self._loans = loans
-        self._notify = notify
-        self._registry = registry
-        self._walks = walks
-        self._zeroing = zeroing
-
     def view(self) -> BenchView:
         """An immutable picture of the whole bench; cheap, from any thread."""
         with self._lock:
             if (
                 self.cache is None
                 or self.cache_version != self._notify.version
-                or self._levels.has_warnings()
+                or self._channels.has_warnings()
                 or self._timed()
             ):
                 self.cache = self._build()
@@ -94,48 +61,52 @@ class Viewing:
             owners[(target.instrument, target.channel)] = role
         shown = [
             item
-            for item in self._registry.file.values()
-            if not self._registry.hidden(item)
+            for item in self._connections.file.values()
+            if not self._connections.hidden(item)
         ]
         instruments = tuple(self._instrument_view(i, i.name in used) for i in shown)
         roles = tuple(
             self._role_view(info, owners, shown) for info in self._channels.roles
         )
-        waiting: list[Reason] = []
+        waiting: list[Problem] = []
         if not shown:
-            waiting.append(Reason("no-instrument"))
+            waiting.append(Problem("no-instrument"))
         if not bound:
-            waiting.append(Reason("no-channel"))
+            waiting.append(Problem("no-channel"))
         states = {}
         for item in shown:
             if item.name in used:
                 states[item.name] = self._connections.state_of(item.name)
                 if states[item.name] in (State.CONNECTING, State.PREPARING):
-                    waiting.append(Reason("connecting", item.name))
+                    waiting.append(Problem("connecting", {"instrument": item.name}))
                 elif states[item.name] is not State.CONNECTED:
-                    waiting.append(Reason("not-connected", item.name))
+                    waiting.append(Problem("not-connected", {"instrument": item.name}))
         for view in roles:
             if view.missing is not None:
-                waiting.append(Reason("missing", view.name, view.missing[1]))
+                waiting.append(
+                    Problem(
+                        "missing", {"role": view.name, "instrument": view.missing[1]}
+                    )
+                )
             if view.channel is None or view.accepted:
                 continue
             if view.limits_state == "none":
-                waiting.append(Reason("no-limits", view.name))
+                waiting.append(Problem("no-limits", {"role": view.name}))
             elif view.limits_state == "incomplete":
-                waiting.append(Reason("limits-incomplete", view.name))
+                waiting.append(Problem("limits-incomplete", {"role": view.name}))
         lists = self._list_views()
         for item in lists:
             if item.count < item.min:
-                waiting.append(Reason("short", item.role))
+                waiting.append(Problem("short", {"role": item.role}))
         not_safe = self._zeroing.not_safe()
         for entry in not_safe:
-            waiting.append(Reason("not-safe", entry.role))
+            waiting.append(Problem("not-safe", {"role": entry.role}))
         if self._zeroing.running:
-            waiting.append(Reason("zeroing"))
+            waiting.append(Problem("zeroing"))
         if self._loans.loan is not None:
-            waiting.append(Reason("in-run"))
+            waiting.append(Problem("in-run"))
         elif self._loans.paused:
-            waiting.append(Reason("paused"))
+            waiting.append(Problem("paused"))
         if not shown:
             following = "add-instrument"
         elif not bound:
@@ -164,7 +135,7 @@ class Viewing:
             ),
             drivers=self._connections.drivers,
             zero=ZeroView(zero_state, tuple(not_safe), self._zeroing.zero_left()),
-            problems=tuple(self._registry.problems) + tuple(self._live_problems()),
+            problems=tuple(self._connections.problems) + tuple(self._live_problems()),
             paused=self._loans.paused and self._loans.loan is None,
             lent=self._loans.loan is not None,
             lists=lists,
@@ -185,10 +156,10 @@ class Viewing:
         ).whole_instrument:
             return ()
         found = []
-        for item in self._registry.file.values():
-            offer = self._registry.declares(self._registry.lookup(item.driver)[0])
+        for item in self._connections.file.values():
+            offer = self._connections.declares(self._connections.lookup(item.driver)[0])
             if (
-                not self._registry.hidden(item)
+                not self._connections.hidden(item)
                 and offer is not None
                 and offer.plays(None, kind, ()) is None
             ):
@@ -223,15 +194,24 @@ class Viewing:
         found = []
         for name, agent in self._walks.agents.items():
             if agent.broken is not None:
-                found.append(Problem("thread-failed", (name, agent.broken)))
+                found.append(
+                    Problem(
+                        "thread-failed", {"instrument": name, "detail": agent.broken}
+                    )
+                )
             if agent.run_error is not None:
-                found.append(Problem("run-refused", (name, agent.run_error[1])))
+                found.append(
+                    Problem(
+                        "instrument-refused-run",
+                        {"instrument": name, "said": agent.run_error[1]},
+                    )
+                )
             for role, text in agent.walk_errors.items():
-                found.append(Problem("set-failed", (role, text)))
+                found.append(Problem("set-failed", {"role": role, "detail": text}))
         return found
 
     def _instrument_view(self, item: Instrument, in_use: bool) -> InstrumentView:
-        entry, plugin, problem = self._registry.lookup(item.driver)
+        entry, plugin, problem = self._connections.lookup(item.driver)
         status = self._connections.status.get(item.name)
         needs: tuple[str, ...] = ()
         if plugin is not None:
@@ -249,7 +229,7 @@ class Viewing:
         agent = self._walks.agents.get(item.name)
         if agent is not None and agent.broken is not None:
             reason = agent.broken
-        offer = self._registry.declares(entry)
+        offer = self._connections.declares(entry)
         return InstrumentView(
             name=item.name,
             driver=item.driver,
@@ -280,8 +260,8 @@ class Viewing:
         kind = self._channels.kind_for(info.name)
         found = []
         for item in shown:
-            entry, _, _ = self._registry.lookup(item.driver)
-            offer = self._registry.declares(entry)
+            entry, _, _ = self._connections.lookup(item.driver)
+            offer = self._connections.declares(entry)
             if offer is None or offer.plays(None, info.kind, ()) is not None:
                 continue
             channels = (
@@ -339,23 +319,23 @@ class Viewing:
             else:
                 channel = target.text
         limits, state = self.limits_state(info)
-        warned = self._levels.warned_at(info.name)
+        warned = self._channels.warned_at(info.name)
         remaining = None
         if warned is not None:
             remaining = max(
-                0.0, self._levels.warning_seconds - (self._walks.clock() - warned)
+                0.0, self._channels.warning_seconds - (self._walks.clock() - warned)
             )
         live = (
             channel is not None
             and self._connections.state_of(target.instrument) is State.CONNECTED
         )
-        values = (self._levels.readings_of(info.name) or {}) if live else {}
+        values = (self._channels.readings_of(info.name) or {}) if live else {}
         readings = tuple(
             ReadingView(name, unit, *values.get(name, (None, None)))
             for name, unit, _ in kind.readings
         )
         why = self._walks.why_not_set(info)
-        kept = self._levels.kept_for(info.name) if channel is not None else None
+        kept = self._channels.kept_for(info.name) if channel is not None else None
         walk = None
         agent = (
             self._walks.agents.get(target.instrument) if channel is not None else None
@@ -380,16 +360,16 @@ class Viewing:
             missing=missing,
             limits=limits,
             limits_state=state,
-            accepted=self._levels.is_accepted(info.name),
+            accepted=self._channels.is_accepted(info.name),
             warning_remaining=remaining,
             readings=readings,
             setting=(
                 SettingView(kind.setting[0], kind.setting[1]) if kind.setting else None
             ),
             can_set=why is None,
-            cannot_set_why=why[0] if why else None,
+            cannot_set_why=why.code if why else None,
             walk=walk,
-            output=self._levels.out_of(info.name) if channel is not None else None,
+            output=self._channels.out_of(info.name) if channel is not None else None,
             kind_methods=self._channels.bound_methods(info, target)
             if channel
             else None,
@@ -399,7 +379,7 @@ class Viewing:
             keep_only=self._channels.keep_only(info.name),
             zero=kind.zero,
             kind_label=kind.label,
-            endings=tuple(kind.at_end or ()),
+            at_ends=tuple(kind.at_end or ()),
             field_labels=dict(kind.field_labels),
             label=self._channels.labels.get(info.role or info.name),
         )

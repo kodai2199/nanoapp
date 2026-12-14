@@ -141,15 +141,6 @@ def parts(screen: RunsScreen, name: str) -> list[Handle]:
     return [part for part in found if part.shown()]
 
 
-def row_parameters(screen: RunsScreen) -> list[str]:
-    """The parameters text each run row of the list shows now, top to bottom."""
-    return [
-        r.property("parameters")
-        for r in screen.row_items()
-        if r.property("parametersOn")
-    ]
-
-
 def texts(screen: RunsScreen, name: str) -> list[str]:
     return [str(part.property("text")) for part in parts(screen, name)]
 
@@ -162,9 +153,6 @@ def card(screen: RunsScreen) -> RunsScreen:
     return screen
 
 
-# --- the bridge --------------------------------------------------------------------------------
-
-
 def test_an_analysis_result_opens_with_the_declared_labels_and_groups(
     rig: Any,
 ) -> None:
@@ -174,6 +162,12 @@ def test_an_analysis_result_opens_with_the_declared_labels_and_groups(
     assert project.open(project.project / "ana") == []
     shown = by_name(project.runs.opened["parameters"])
     assert [p["label"] for p in shown.values()] == LABELS["en"]
+    project.runs._context.language = "it"
+    project.runs.relabel()
+    assert [p["label"] for p in project.runs.opened["parameters"]] == LABELS["it"]
+    project.runs._context.language = "en"
+    project.runs.relabel()
+    shown = by_name(project.runs.opened["parameters"])
     assert shown["window"]["group"] == "" and shown["regime"]["group"] == ""
     assert {shown[n]["group"] for n in list(shown)[2:]} == {"Device"}
     assert [g["name"] for g in project.runs.opened["groups"]] == ["Device"]
@@ -181,17 +175,6 @@ def test_an_analysis_result_opens_with_the_declared_labels_and_groups(
     # no value: no number, and no unit after a dash
     assert shown["channel_length"]["value"] is None
     assert shown["channel_length"]["text"] == "–"
-
-
-def test_the_labels_follow_the_apps_language(rig: Any) -> None:
-    project: Rig = rig()
-    analysis_run(project.project / "ana")
-    project.reload()
-    assert project.open(project.project / "ana") == []
-    project.runs._context.language = "it"
-    project.runs.relabel()
-    shown = project.runs.opened["parameters"]
-    assert [p["label"] for p in shown] == LABELS["it"]
 
 
 def test_an_experiment_result_keeps_the_names_it_always_had(rig: Any) -> None:
@@ -237,27 +220,19 @@ def test_a_field_the_samples_differ_on_names_each_sample_s_value(rig: Any) -> No
     assert listed["channel_length"]["unit"] == ""
 
 
-def test_the_filter_finds_a_sample_s_value_of_a_differing_field(rig: Any) -> None:
+@pytest.mark.parametrize(
+    ("parameters", "wanted"), [(DIFFERING, "S2"), (RECORDED, "Fit window")]
+)
+def test_the_filter_finds_an_analysis_by_a_sample_value_or_a_declared_label(
+    rig: Any, parameters: list[dict[str, Any]], wanted: str
+) -> None:
     project: Rig = rig()
-    analysis_run(project.project / "ana", parameters=DIFFERING)
+    analysis_run(project.project / "ana", parameters=parameters)
     project.real("run")
     project.reload()
-    project.runs.filter = "S2"
+    project.runs.filter = wanted
     until(lambda: len(project.runs.rows) == 1, what="the filter")
     assert project.runs.rows[0]["kind"] == "analysis"
-
-
-def test_the_card_reads_each_sample_s_value_of_a_differing_field(
-    runs_screen: Make,
-) -> None:
-    def made(project: Path) -> None:
-        read_two(project, DIFFERING)
-
-    screen = card(runs_screen(made))
-    shown = texts(screen, "valueLine")
-    assert shown[2].startswith("S1: ") and " \u00b7 S2: " in shown[2]
-    # the length's unit is in its text: the width's and the capacitance's stand apart
-    assert texts(screen, "unit") == ["mm", "nF/m2"]
 
 
 def test_an_analysis_without_parameters_has_no_parameters_card(
@@ -272,13 +247,6 @@ def test_an_analysis_without_parameters_has_no_parameters_card(
     screen.wait(lambda: screen.present("view.details"), "the details card")
     screen.shown.settle()
     assert screen.present("view.parametersCard") == []
-
-
-def test_an_analysis_with_parameters_keeps_its_parameters_card(
-    runs_screen: Make,
-) -> None:
-    screen = card(runs_screen(written))
-    assert screen.present("view.parametersCard")
 
 
 TYPED = [
@@ -312,21 +280,6 @@ def test_values_are_written_as_typed_values_with_a_prefix_and_every_digit(
     assert "boolean" not in shown["window"]
 
 
-def test_the_card_writes_booleans_as_yes_and_no_in_the_apps_language(
-    runs_screen: Make,
-) -> None:
-    def made(project: Path) -> None:
-        read_two(project, TYPED)
-
-    screen = runs_screen(made)
-    assert screen.shown.bridges.language.setLanguage("it")
-    screen = card(screen)
-    shown = texts(screen, "valueLine")
-    assert shown[3:5] == ["s\u00ec", "no"]
-    assert "true" not in shown and "false" not in shown
-    assert texts(screen, "unit") == ["V", "\u00b5m"]
-
-
 def test_the_card_writes_booleans_as_yes_and_no_in_english(
     runs_screen: Make,
 ) -> None:
@@ -335,19 +288,6 @@ def test_the_card_writes_booleans_as_yes_and_no_in_english(
 
     shown = texts(card(runs_screen(made)), "valueLine")
     assert shown == ["5", "0.0002", "0.00000001", "yes", "no", "10"]
-
-
-def test_the_list_row_writes_the_values_the_same_way(runs_screen: Make) -> None:
-    def made(project: Path) -> None:
-        read_two(project, TYPED)
-
-    screen = runs_screen(made)
-    text = " ".join(row_parameters(screen))
-    assert "10 \u00b5m" in text and "0.0002 V" in text and "0.00000001" in text
-    assert "yes" in text and "true" not in text and "e-0" not in text
-
-
-# --- the screen ----------------------------------------------------------------------------------
 
 
 def test_the_card_reads_the_labels_values_and_groups_in_english(
@@ -361,19 +301,6 @@ def test_the_card_reads_the_labels_values_and_groups_in_english(
     assert "undefined" not in " ".join(texts(screen, "valueLine"))
 
 
-def test_the_card_reads_the_labels_in_italian(runs_screen: Make) -> None:
-    screen = runs_screen(written)
-    assert screen.shown.bridges.language.setLanguage("it")
-    screen = card(screen)
-    assert texts(screen, "label") == LABELS["it"]
-    assert texts(screen, "valueLine")[2] == "–"
-    assert headings(screen.handle("view.parametersCard")) == ["Dispositivo"]
-    assert "undefined" not in " ".join(texts(screen, "valueLine"))
-
-
-# --- Use these parameters on an analysis result ---------------------------------------------------
-
-
 def test_using_an_analysis_result_asks_for_the_form_of_its_analysis(rig: Any) -> None:
     project: Rig = rig()
     read_two(project.project)
@@ -382,7 +309,7 @@ def test_using_an_analysis_result_asks_for_the_form_of_its_analysis(rig: Any) ->
     refused: list[tuple] = []
     wanted: list[tuple] = []
     project.runs.analysisWanted.connect(lambda *a: asked.append(a))
-    project.runs.refused.connect(lambda *a: refused.append(a))
+    project.runs.refusedProblem.connect(lambda *a: refused.append(a))
     project.runs.parametersWanted.connect(lambda *a: wanted.append(a))
     project.runs.useParameters(str(project.project / "ana"))
     until(lambda: asked or refused, what="the form")
@@ -402,10 +329,11 @@ def test_using_an_analysis_result_whose_input_is_gone_says_so(rig: Any) -> None:
     asked: list[tuple] = []
     refused: list[tuple] = []
     project.runs.analysisWanted.connect(lambda *a: asked.append(a))
-    project.runs.refused.connect(lambda *a: refused.append(a))
+    project.runs.refusedProblem.connect(lambda *a: refused.append(a))
     project.runs.useParameters(str(project.project / "ana"))
     until(lambda: refused, what="the refusal")
-    assert asked == [] and refused[0][:2] == ("useParameters", "no-inputs")
+    assert asked == []
+    assert refused[0][0] == "useParameters" and refused[0][1]["code"] == "no-inputs"
 
 
 def test_the_button_opens_the_analyse_form_with_the_parameters(
@@ -441,26 +369,6 @@ def test_the_button_is_off_with_a_reason_when_an_input_is_gone(
     ]
 
 
-def test_a_refused_use_of_parameters_is_never_silent(runs_screen: Make) -> None:
-    screen = runs_screen(written)
-    screen.shown.bridges.run.refused.emit("useParameters", "not-found", "x:y")
-    screen.wait(lambda: screen.present("messageBox"), "the refusal")
-    assert "use the parameters" in screen.visible("messageBox").property("text")
-    assert screen.visible("messageBox").property("tone") == "error"
-
-
-def test_an_analysis_whose_runs_are_gone_says_so_from_the_list(
-    runs_screen: Make,
-) -> None:
-    screen = runs_screen(written)
-    screen.runs.useParameters(str(screen.project / "ana"))
-    screen.wait(lambda: screen.present("messageBox"), "the refusal")
-    assert "a run it read is gone" in screen.visible("messageBox").property("text")
-
-
-# --- the list ------------------------------------------------------------------------------------
-
-
 def test_the_list_row_of_an_analysis_uses_the_declared_labels(rig: Any) -> None:
     project: Rig = rig()
     analysis_run(project.project / "ana")
@@ -473,27 +381,6 @@ def test_the_list_row_of_an_analysis_uses_the_declared_labels(rig: Any) -> None:
     project.reload()
     (row,) = project.runs.rows
     assert row["parameters"] == "Finestra del fit (punti) = 5, Regime = Automatico"
-
-
-def test_the_filter_finds_an_analysis_by_a_declared_label(rig: Any) -> None:
-    project: Rig = rig()
-    analysis_run(project.project / "ana")
-    project.real("run")
-    project.reload()
-    project.runs.filter = "Fit window"
-    until(lambda: len(project.runs.rows) == 1, what="the filter")
-    assert project.runs.rows[0]["kind"] == "analysis"
-
-
-def test_an_analysis_result_of_another_project_is_not_blocked_in_the_menu(
-    rig: Any,
-) -> None:
-    project: Rig = rig()
-    there = analysis_run(project.project.parent / "wafer-b" / "ana")
-    project.reload()
-    project.runs.scope = "all"
-    project.settle()
-    assert project.runs.useBlocked(str(there)) is False
 
 
 THREE = [

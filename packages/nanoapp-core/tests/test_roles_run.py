@@ -1,42 +1,11 @@
 """The live bench with list and optional roles, and the kind each role's driver declares."""
 
 import copy
-import importlib.util
-import sys
-from pathlib import Path
 
-from nanoapp_core import bench, plugins
+from nanoapp_core import bench
 from nanoapp_sdk.tooling import manifest
 
-HERE = Path(__file__).resolve().parent
-REAL_PLUGINS = HERE.parents[2] / "plugins"
-
-
-def _load():
-    if "live_support" not in sys.modules:
-        spec = importlib.util.spec_from_file_location(
-            "live_support", HERE / "live_support.py"
-        )
-        module = importlib.util.module_from_spec(spec)
-        sys.modules["live_support"] = module
-        spec.loader.exec_module(module)
-    return sys.modules["live_support"]
-
-
-support = _load()
-make_rig = support.make_rig
-token = support.token
-
-LIMITS = {"max_level": 5.0, "max_step": 0.5, "step_delay": 0.0}
-
-
-def lockin(**keys):
-    keys = {"check_every": 0.0, "connect_timeout": 5.0, **keys}
-    return bench.Instrument("lockin1", "sim-lock-in", "SIM830::1", {}, {}, **keys)
-
-
-def found(*folders, only=None):
-    return [p for p in plugins.find(list(folders)) if only is None or p.name in only]
+from core_support.roles import LIMITS, REAL_PLUGINS, TEST_PLUGINS, found, lockin
 
 
 def test_a_list_role_is_one_view_per_channel_and_an_optional_one_is_not_missing(
@@ -58,7 +27,7 @@ def test_a_list_role_is_one_view_per_channel_and_an_optional_one_is_not_missing(
         roles=roles,
         simulated=True,
         plugins_=found(
-            HERE / "plugins", REAL_PLUGINS, only=("lockin-sweep", "sim-lock-in")
+            TEST_PLUGINS, REAL_PLUGINS, only=("lockin-sweep", "sim-lock-in")
         ),
     ).open()
     views = {r.name: r for r in rig.view().roles}
@@ -76,7 +45,7 @@ def test_a_list_role_is_one_view_per_channel_and_an_optional_one_is_not_missing(
 def _offers(view):
     from nanoapp_core.experiments import offers
 
-    return offers([HERE / "plugins", REAL_PLUGINS], view, prepared=lambda _: True)
+    return offers([TEST_PLUGINS, REAL_PLUGINS], view, prepared=lambda _: True)
 
 
 def two_drivers(tmp_path):
@@ -111,7 +80,7 @@ def test_the_kind_of_a_role_comes_from_the_driver_it_is_bound_to(make_rig, tmp_p
             {"sources": bench.ProjectRole(channels=(bench.ProjectChannel("x:aux1"),))}
         ),
         simulated=True,
-        plugins_=found(root, HERE / "plugins", only=("drv-a", "drv-b", "lockin-sweep")),
+        plugins_=found(root, TEST_PLUGINS, only=("drv-a", "drv-b", "lockin-sweep")),
     ).open()
     (view,) = [r for r in rig.view().roles if r.name == "sources[0]"]
     assert view.setting.unit == "mV"

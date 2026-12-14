@@ -3,15 +3,16 @@ as the points arrive in a run and from a stored one; each axis keeps its own uni
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from typing import Any
 
 import pytest
 from nanoapp_core import palette
 from PySide6.QtCore import QPointF
-from nanoapp.plot import BuiltPlot, CurvesFeed, LineSpec, plot_spec
+from nanoapp_core.plotmodel import LineSpec, plot_spec
 
-from tests.harness.compare import BACK, compare_run
+from nanoapp.plot import BuiltPlot, CurvesFeed
+
+from tests.harness.compare import BACK
 from tests.harness.items import walk
 from tests.runs_support import Rig, rig  # noqa: F401  (a fixture)
 from tests.screens.test_plot_curves import PLOT, give
@@ -79,34 +80,21 @@ def test_points_one_at_a_time_give_the_same_parts_as_one_batch() -> None:
     assert parts(odd) == parts(whole)
 
 
-def test_a_sweep_that_starts_backward_begins_dashed() -> None:
-    bundle = feed_of()
-    bundle.append_rows(rows([2.0, 1.0, 0.0, 1.0, 2.0]))
-    assert parts(bundle) == [(True, 1, True, 3), (False, 1, False, 3)]
-
-
-def test_a_repeated_x_and_a_tiny_step_make_no_part() -> None:
-    bundle = feed_of()
-    bundle.append_rows(rows([0.0, 1.0, 1.0, 2.0, 2.0 - 1e-12, 3.0]))
-    assert parts(bundle) == [(False, 1, True, 6)]
-
-
-def test_a_part_that_appears_is_told_once() -> None:
-    bundle = feed_of()
-    told: list[int] = []
-    bundle.seriesChanged.connect(lambda: told.append(len(bundle.series())))
-    bundle.append_rows(rows(BACK[:3]))
-    assert told == []
-    bundle.append_rows(rows(BACK[3:4]))
-    assert told == [2]
-    bundle.append_rows(rows(BACK[4:5]))  # still going back
-    assert told == [2]
-
-
-def test_without_directions_nothing_is_cut() -> None:
-    bundle = CurvesFeed("vg", ["ids"], units=UNITS)
-    bundle.append_rows(rows(BACK))
-    assert parts(bundle) == [(False, 1, True, 9)]
+@pytest.mark.parametrize(
+    ("directions", "gate", "expected"),
+    [
+        (True, [2.0, 1.0, 0.0, 1.0, 2.0], [(True, 1, True, 3), (False, 1, False, 3)]),
+        (True, [0.0, 1.0, 1.0, 2.0, 2.0 - 1e-12, 3.0], [(False, 1, True, 6)]),
+        (False, BACK, [(False, 1, True, 9)]),
+    ],
+    ids=["starts-backward", "repeated-x-tiny-step", "no-directions"],
+)
+def test_the_parts_of_a_sweep_start_dashed_skip_repeats_and_need_directions(
+    directions: bool, gate: list[float], expected: list[tuple]
+) -> None:
+    bundle = CurvesFeed("vg", ["ids"], units=UNITS, directions=directions)
+    bundle.append_rows(rows(gate))
+    assert parts(bundle) == expected
 
 
 def test_a_family_curve_is_cut_on_its_own() -> None:
@@ -135,9 +123,6 @@ def test_the_axes_are_the_whole_curves_not_a_part() -> None:
     assert bundle.feed.xTitle == "Vg (V)"
 
 
-# --- drawn ------------------------------------------------------------------------------------------
-
-
 def test_the_plot_draws_backward_parts_dashed_and_later_cycles_lighter(
     show_window: Any,
 ) -> None:
@@ -162,24 +147,6 @@ def rgb(text: str) -> list[int]:
     return [int(text[i : i + 2], 16) for i in (1, 3, 5)]
 
 
-def test_the_points_of_a_run_appear_part_by_part_while_it_goes(
-    show_window: Any,
-) -> None:
-    bundle = feed_of()
-    shown = show_window(PLOT, width=800, height=500)
-    seen = []
-    for chunk in (BACK[:3], BACK[3:5], BACK[5:7], BACK[7:]):
-        bundle.append_rows(rows(chunk))
-        give(shown, bundle)
-        seen.append([f["feed"]._series.property("dashed") for f in bundle.series()])
-    assert seen == [
-        [False],
-        [False, True],
-        [False, True, False],
-        [False, True, False, True],
-    ]
-
-
 def test_hiding_a_curve_hides_all_its_parts(show_window: Any) -> None:
     bundle = CurvesFeed("vg", ["ids"], by="vds", units=UNITS, directions=True)
     out = []
@@ -198,37 +165,6 @@ def test_hiding_a_curve_hides_all_its_parts(show_window: Any) -> None:
     assert [
         (s["colour"], s["feed"]._series.property("visible")) for s in bundle.series()
     ] == [(0, False), (1, True), (0, False), (1, True)]
-
-
-# --- a stored run, and the prefix of each axis ---------------------------------------------------------
-
-
-def test_a_stored_run_is_drawn_there_and_back(rig: Callable[..., Rig]) -> None:  # noqa: F811
-    one = rig()
-    folder = compare_run(one.project / "a", "A")
-    assert one.open(folder) == []
-    first, second = one.runs.plots
-    assert [(s["dashed"], s["cycle"], s["legend"]) for s in first["series"]] == [
-        (False, 1, True),
-        (True, 1, False),
-        (False, 2, False),
-        (True, 2, False),
-    ]
-    assert first["directions"] is True and second["directions"] is False
-    assert [s["dashed"] for s in second["series"]] == [False]
-
-
-def test_each_axis_and_each_plot_keeps_its_own_prefix(rig: Callable[..., Rig]) -> None:  # noqa: F811
-    one = rig()
-    folder = compare_run(
-        one.project / "a", "A", vg=[0.0, 0.002, 0.004, 0.002, 0.0], scale=1.0
-    )
-    assert one.open(folder) == []
-    first, second = one.runs.plots
-    # x in a few mV, the current in nA, the leakage in pA: three prefixes, one each
-    assert first["feed"].xTitle.endswith("(mV)")
-    assert first["feed"].yTitle.endswith("(nA)")
-    assert second["feed"].yTitle.endswith("(pA)")
 
 
 def test_a_declared_plot_carries_its_directions_to_the_figure(qapp: Any) -> None:

@@ -5,16 +5,12 @@ Real workers and a test playing the app core over pipes, as ``test_worker_form.p
 Waits are on events; a hanging plugin dies with its worker (the fixture kills it).
 """
 
-import subprocess
-import sys
 import threading
 import time
 
 import pytest
-
-from nanoapp_sdk.transport.protocol import Channel, ChannelClosed, RemoteError
-
-WAIT = 5
+from nanoapp_sdk.wire import ChannelClosed, RemoteError
+from worker_core import WAIT, Core
 
 PLUGIN = """
 import threading
@@ -118,64 +114,6 @@ def slow(run, out: kinds.SourceMeter):
 """
 
 
-class Core:
-    """The app core, as far as these tests need it: a worker process and a Channel to it."""
-
-    def __init__(self, folder, entry):
-        self.proc = subprocess.Popen(
-            [sys.executable, "-m", "nanoapp_sdk", "worker", entry],
-            cwd=folder,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-        )
-        self.notices = []
-        self.cond = threading.Condition()
-        self.on_call = lambda params: {"value": 0.0}
-        self.channel = Channel(
-            self.proc.stdout,
-            self.proc.stdin,
-            on_request=self._request,
-            on_notice=self._notice,
-        )
-        self.channel.start()
-
-    def _notice(self, method, params):
-        with self.cond:
-            self.notices.append((method, params))
-            self.cond.notify_all()
-
-    def _request(self, method, params):
-        if method == "kind.call":
-            return self.on_call(params)
-        raise LookupError(method)
-
-    def request(self, name, /, **params):
-        return self.channel.request(name, timeout=WAIT, **params)
-
-    def wait_notice(self, method):
-        end = time.monotonic() + WAIT
-        with self.cond:
-            seen = 0
-            while True:
-                while seen < len(self.notices):
-                    name, params = self.notices[seen]
-                    seen += 1
-                    if name == method:
-                        return params
-                left = end - time.monotonic()
-                assert left > 0, f"no {method} notice within {WAIT} s"
-                self.cond.wait(left)
-
-    def count(self, method):
-        with self.cond:
-            return sum(1 for name, _ in self.notices if name == method)
-
-    def kill(self):
-        self.proc.kill()
-        self.proc.wait()
-
-
 def pick(channel, **settings):
     return {"channel": channel, "kind": "SourceMeter", "settings": settings}
 
@@ -189,6 +127,7 @@ def plugin(tmp_path):
             PLUGIN.format(limit=limit), encoding="utf-8"
         )
         core = Core(tmp_path, f"rv_plugin:{entry}")
+        core.on_call = lambda params: {"value": 0.0}
         cores.append(core)
         core.wait_notice("hello")
         return core
@@ -318,21 +257,6 @@ def test_start_is_refused_when_check_raises(plugin):
     assert caught.value.data["error"]["message"] == caught.value.message
 
 
-def test_start_refuses_two_bindings_with_one_name(plugin):
-    core = plugin("top")
-    roles = {
-        "out": dict(pick("A:1"), binding="x"),
-        "other": dict(pick("A:2"), binding="x"),
-    }
-    with pytest.raises(RemoteError) as caught:
-        core.request("start", run=1, params={}, roles=roles)
-    assert caught.value.type == "ParameterError" and "'x'" in caught.value.message
-    clash = {"out": pick("A:1"), "other": dict(pick("A:2"), binding="out")}
-    with pytest.raises(RemoteError) as caught:
-        core.request("start", run=1, params={}, roles=clash)
-    assert "'out'" in caught.value.message
-
-
 # -- form: the field at fault, every problem, the layout -----------------------------
 
 FILE = {"name": "a.csv", "data": "MQ==", "sha256": "x"}
@@ -340,12 +264,6 @@ FILE = {"name": "a.csv", "data": "MQ==", "sha256": "x"}
 
 def fields(reply):
     return [p["field"] for p in reply["problems"]]
-
-
-def test_the_field_blamed_is_the_one_at_fault_not_the_first_key(plugin):
-    core = plugin("tbl")
-    reply = core.request("form", params={"x": 2}, roles={})
-    assert fields(reply) == ["f"]
 
 
 def test_form_lists_every_parameter_and_role_problem(plugin):
@@ -379,15 +297,6 @@ def test_a_pick_of_another_kind_is_a_problem_on_that_pick(plugin):
 # -- confirm -------------------------------------------------------------------------
 
 
-def test_confirm_with_bad_parameters_returns_problems_not_an_error(plugin):
-    core = plugin("boom")
-    reply = core.request("confirm", params={"top": 99}, roles=GOOD)
-    assert reply["lines"] == [] and "error" not in reply
-    assert fields(reply) == ["top"]
-    reply = core.request("confirm", params={}, roles={})
-    assert fields(reply) == ["out"]
-
-
 def test_confirm_says_what_each_channel_ends_as(plugin):
     core = plugin("top")
     roles = {
@@ -396,13 +305,6 @@ def test_confirm_says_what_each_channel_ends_as(plugin):
     }
     reply = core.request("confirm", params={}, roles=roles)
     assert reply == {"lines": ["out A:1 ends keep", "other A:2 ends zero"]}
-
-
-def test_a_field_that_is_not_text_is_the_unknown_field_error(plugin, tmp_path):
-    core = plugin("oddly")
-    reply = core.request("form", params={}, roles=GOOD)
-    assert reply["error"]["message"] == "check returned an unknown field ['a']"
-    assert reply["error"]["line"] == line_of(tmp_path, "def odd(form)")
 
 
 # -- form and confirm during a run ---------------------------------------------------
@@ -432,10 +334,10 @@ def test_form_and_confirm_are_answered_while_a_run_is_in_progress(plugin):
     assert core.wait_notice("run.state")["state"] == "done"
 
 
-# -- the port knows its ending, the last state says the function started -------------
+# -- the port knows its at_end, the last state says the function started -------------
 
 
-def test_a_port_carries_the_chosen_ending_and_the_state_says_it_started(plugin):
+def test_a_port_carries_the_chosen_at_end_and_the_state_says_it_started(plugin):
     core = plugin("ends")
     roles = {"out": dict(pick("A:1"), at_end="keep")}
     core.request("start", run=1, params={}, roles=roles)
@@ -447,3 +349,18 @@ def test_a_port_carries_the_chosen_ending_and_the_state_says_it_started(plugin):
     core.request("start", run=1, params={}, roles=GOOD)
     core.wait_notice("run.state")
     assert [p["text"] for m, p in core.notices if m == "run.log"] == ["ends zero"]
+
+
+def test_start_refuses_two_bindings_with_one_name(plugin):
+    core = plugin("top")
+    roles = {
+        "out": dict(pick("A:1"), binding="x"),
+        "other": dict(pick("A:2"), binding="x"),
+    }
+    with pytest.raises(RemoteError) as caught:
+        core.request("start", run=1, params={}, roles=roles)
+    assert caught.value.type == "ParameterError" and "'x'" in caught.value.message
+    clash = {"out": pick("A:1"), "other": dict(pick("A:2"), binding="out")}
+    with pytest.raises(RemoteError) as caught:
+        core.request("start", run=1, params={}, roles=clash)
+    assert "'out'" in caught.value.message

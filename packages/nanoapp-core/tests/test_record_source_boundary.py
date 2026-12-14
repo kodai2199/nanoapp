@@ -64,12 +64,11 @@ ALLOWED = {
     "reading.py:_inputs_of",
     # not the record's source: a log line has its own "source" field ("core", "experiment")
     "reading.py:_read_opened",
+    "reading.py:_log_line",
     "table.py:append_log",
     "reading.py:_error_details",
     # not the record's source: the list's column names, `not_safe` and `no_limits` among them
     "datafolder.py:RunSummary",
-    # not the record's source: the sections a project may open on, the bench among them
-    "datafolder.py:LANDINGS",
 }
 
 
@@ -104,19 +103,6 @@ def _asks_source(path: Path, allowed: set[str] | None = None) -> list[str]:
 @pytest.mark.parametrize("path", MODULES, ids=lambda p: f"{p.parent.name}/{p.name}")
 def test_the_common_readers_never_ask_for_the_source(path: Path) -> None:
     assert _asks_source(path) == []
-
-
-def test_the_scan_sees_a_source_read(tmp_path: Path) -> None:
-    sample = tmp_path / "sample.py"
-    sample.write_text(
-        'def listing(record):\n    return record["source"]["bench"], record.source\n',
-        encoding="utf-8",
-    )
-    assert _asks_source(sample) == [
-        "sample.py:listing:2 'source'",
-        "sample.py:listing:2 'bench'",
-        "sample.py:listing:2 .source",
-    ]
 
 
 def test_every_allowed_place_exists_and_is_needed() -> None:

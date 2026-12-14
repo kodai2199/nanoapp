@@ -97,7 +97,6 @@ Item {
                         visible: root.win.inProject && Shell.section !== "bench" && bench.notSafe.length > 0
                         text: bench.notSafeBanner.text
                         actionLabel: bench.notSafeBanner.back ? qsTr("All outputs to 0 V") : qsTr("Try again")
-                        actionButton.objectName: "notSafeBannerAction"
                         onAction: Bench.zero()
                         Layout.fillWidth: true
                     }
@@ -233,7 +232,6 @@ Item {
     // bar included) and the resize handles (above both). The dialogs and the splash are in the
     // overlay layer, over all of it.
     Rectangle {
-        objectName: "windowBorder"
         anchors.fill: parent
         visible: root.win.ownFrame && root.win.visibility === Window.Windowed
         color: Theme.clear

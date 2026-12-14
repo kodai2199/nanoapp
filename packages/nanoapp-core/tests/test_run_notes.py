@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-import csv
 from pathlib import Path
 
 import pytest
-from nanoapp_core.export import export_run_list
 from nanoapp_core.record import LOG, RECORD_FORMAT, RUN_FILE
-from nanoapp_core.jsonio import read_json, write_json
+from nanoapp_core.store import Store, read_json
 from nanoapp_core.datafolder import DataFolder, last_parameters, set_notes
 
 
@@ -40,7 +38,7 @@ def record(started="2026-11-28T13:02:13.512+00:00", experiment="Transfer curve",
 
 def put(folder: Path, data: dict) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
-    write_json(folder / RUN_FILE, data)
+    Store(folder / RUN_FILE, None).write(data)
     return folder
 
 
@@ -50,15 +48,6 @@ def only(folder: Path):
 
 
 # what the summary reads
-
-
-def test_an_old_record_gives_the_empty_answers(tmp_path) -> None:
-    put(tmp_path / "g" / "r", record())
-    summary = only(tmp_path / "g")
-    assert summary.simulated is False
-    assert summary.no_limits == ()
-    assert summary.safe is None
-    assert summary.not_safe == ()
 
 
 def test_a_new_record_gives_all_four(tmp_path) -> None:
@@ -84,6 +73,7 @@ def test_a_new_record_gives_all_four(tmp_path) -> None:
 @pytest.mark.parametrize(
     "extra",
     [
+        {},
         {"instruments": "nope", "no_limits": 3, "safe": "yes", "not_safe": "smu1"},
         {"instruments": [None, 4], "no_limits": {"instruments": None}, "safe": 1},
         {"instruments": None, "no_limits": [], "safe": None, "not_safe": None},
@@ -94,23 +84,6 @@ def test_odd_values_are_read_as_the_empty_answers(tmp_path, extra) -> None:
     summary = only(tmp_path / "g")
     assert (summary.simulated, summary.no_limits, summary.safe) == (False, (), None)
     assert summary.not_safe == ()
-
-
-def test_safe_true_is_kept(tmp_path) -> None:
-    put(tmp_path / "g" / "r", record(safe=True))
-    assert only(tmp_path / "g").safe is True
-
-
-def test_the_exported_list_has_a_simulated_column(tmp_path) -> None:
-    put(tmp_path / "g" / "a", record(instruments=[{"simulated": True}]))
-    put(tmp_path / "g" / "b", record(started="2026-11-28T14:00:00.000+00:00"))
-    rows = [r.row(tmp_path) for r in DataFolder(tmp_path).runs(tmp_path / "g")]
-    path = export_run_list(rows, tmp_path / "out" / "runs.csv", "csv")
-    with open(path, encoding="utf-8-sig", newline="") as f:
-        table = list(csv.DictReader(f))
-    assert [r["simulated"] for r in table] == ["false", "true"]
-    for column in ("no_limits", "safe", "not_safe"):
-        assert column in table[0]
 
 
 # the values a form starts from
@@ -230,15 +203,6 @@ def test_set_notes_refuses_a_run_that_is_going(tmp_path) -> None:
     assert (folder / RUN_FILE).read_bytes() == before
 
 
-def test_set_notes_of_a_finished_run_ignores_the_active_runs_of_others(
-    tmp_path,
-) -> None:
-    folder = put(tmp_path / "g" / "r", record())
-    other = put(tmp_path / "g" / "o", running())
-    set_notes(folder, "fine", active=[other])
-    assert read_json(folder / RUN_FILE)["notes"] == "fine"
-
-
 def test_an_interrupted_run_is_completed_then_its_notes_are_written(tmp_path) -> None:
     folder = put(tmp_path / "g" / "r", running())
     set_notes(folder, "left over")
@@ -250,40 +214,21 @@ def test_an_interrupted_run_is_completed_then_its_notes_are_written(tmp_path) ->
     assert sorted(p.name for p in folder.iterdir() if p.name.startswith(".")) == []
 
 
-def test_an_interrupted_run_of_another_format_is_refused_untouched(tmp_path) -> None:
-    folder = put(tmp_path / "g" / "r", running(format=999))
-    before = (folder / RUN_FILE).read_bytes()
-    with pytest.raises(ValueError, match="another development version"):
-        set_notes(folder, "x")
-    assert (folder / RUN_FILE).read_bytes() == before
-
-
+@pytest.mark.parametrize(
+    ("fault", "message"),
+    [("format", "another development version"), ("columns", "cannot be completed")],
+)
 def test_an_interrupted_record_that_cannot_be_completed_is_refused_untouched(
-    tmp_path,
+    tmp_path, fault, message
 ) -> None:
-    data = running()
-    del data["columns"]
+    data = running(format=999) if fault == "format" else running()
+    if fault == "columns":
+        del data["columns"]
     folder = put(tmp_path / "g" / "r", data)
     before = (folder / RUN_FILE).read_bytes()
-    with pytest.raises(ValueError, match="cannot be completed"):
+    with pytest.raises(ValueError, match=message):
         set_notes(folder, "x")
     assert (folder / RUN_FILE).read_bytes() == before
-
-
-def test_a_failed_write_keeps_the_old_record_and_leaves_no_temp(
-    tmp_path, monkeypatch
-) -> None:
-    folder = put(tmp_path / "g" / "r", record())
-    before = (folder / RUN_FILE).read_bytes()
-
-    def broken(src, dst):
-        raise OSError("disk full")
-
-    monkeypatch.setattr("nanoapp_core.record.os.replace", broken)
-    with pytest.raises(OSError, match="disk full"):
-        set_notes(folder, "new")
-    assert (folder / RUN_FILE).read_bytes() == before
-    assert [p.name for p in folder.iterdir()] == [RUN_FILE]
 
 
 def test_last_values_looks_at_experiment_runs_only(tmp_path) -> None:

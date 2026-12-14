@@ -56,7 +56,7 @@ AppDialog {
     // Stay: back to the bench, and an update that waited for the leave is forgotten.
     function stay() {
         Bench.cancelLeave()
-        Updates.cancelUpdate()
+        Health.cancelUpdate()
     }
 
     // The sheet closed from outside while a leave still waits on it (not by the leave going through):
@@ -65,7 +65,7 @@ AppDialog {
         target: root
         function onAboutToHide() {
             if (root.needed)
-                Updates.cancelUpdate()
+                Health.cancelUpdate()
         }
     }
 
@@ -110,7 +110,7 @@ AppDialog {
 
             AppStateDot {
                 status: root.stuck ? "bad" : "busy"
-                text: root.stuck ? BenchWords.notSafe(row.modelData, Bench.roles) : BenchWords.roleName(row.modelData)
+                text: root.stuck ? Messages.said(row.modelData.problem) : BenchWords.roleName(row.modelData)
                 Layout.fillWidth: true
             }
             AppLabel {

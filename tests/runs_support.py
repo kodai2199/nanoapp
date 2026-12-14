@@ -18,7 +18,7 @@ from typing import Any
 import pytest
 from nanoapp_core import table
 from nanoapp_core.record import RECORD_FORMAT, RecordWriter
-from nanoapp_core.jsonio import write_json
+from nanoapp_core.store import Store
 from nanoapp.bridges.runs import Runs
 
 from tests.bridges_support import Set, make_project, until
@@ -177,9 +177,8 @@ def record_of(
 def quick_run(folder: Path, **fields: Any) -> Path:
     """Only `run.json`: what the list reads."""
     folder.mkdir(parents=True, exist_ok=True)
-    write_json(
-        folder / "run.json",
-        {"format": RECORD_FORMAT, "points": 0, **record_of(**fields)},
+    Store(folder / "run.json", None).write(
+        {"format": RECORD_FORMAT, "points": 0, **record_of(**fields)}
     )
     return folder
 
@@ -249,10 +248,14 @@ class Rig:
     def real(self, folder: str, /, **fields: Any) -> Path:
         return make_record_run(self.project / folder, **fields)
 
-    def open(self, folder: Path) -> list[tuple[str, str, str]]:
-        """Open the run; return the `refused` signals seen (empty on success)."""
-        seen: list[tuple[str, str, str]] = []
-        self.runs.refused.connect(lambda *a: seen.append(a))
+    def open(self, folder: Path) -> list[tuple[str, str, dict]]:
+        """Open the run; return the `refusedProblem` signals seen (empty on success)."""
+        seen: list[tuple[str, str, dict]] = []
+        self.runs.refusedProblem.connect(
+            lambda action, problem: seen.append(
+                (action, problem["code"], problem["facts"])
+            )
+        )
         done: list[str] = []
         self.runs.done.connect(lambda action, detail: done.append(action))
         self.runs.open(str(folder))
@@ -261,10 +264,15 @@ class Rig:
 
 
 def signals(runs: Runs) -> tuple[list[tuple], list[tuple]]:
-    """The `(refused, done)` signals the bridge emits from now on."""
+    """The `(refused, done)` signals the bridge emits from now on: `(action, code, facts)` of each
+    problem it refuses with, `(action, detail)` of each thing it did."""
     refused: list[tuple] = []
     done: list[tuple] = []
-    runs.refused.connect(lambda *a: refused.append(a))
+    runs.refusedProblem.connect(
+        lambda action, problem: refused.append(
+            (action, problem["code"], problem["facts"])
+        )
+    )
     runs.done.connect(lambda *a: done.append(a))
     return refused, done
 

@@ -29,7 +29,7 @@ le chiamate a uno strumento. Un’attesa lunga lo è per tutta la sua durata: `r
 preme Ferma, e il tempo passato in pausa non viene conteggiato. Per questo si usa sempre `run.sleep` e mai
 `time.sleep`.
 
-- **Pausa** sospende l’esperimento al punto di controllo successivo e lo tiene lì finché non si preme
+- **Pausa** sospende l’esperimento al punto di controllo successivo finché non si preme
   **Riprendi**{.ui}.
 - **Ferma** solleva `Aborted` al punto di controllo successivo, e il canale torna a 0 V. `Aborted` non è un errore
   come gli altri: `except Exception` non lo cattura, e non va catturato. Le operazioni di pulizia vanno in un blocco

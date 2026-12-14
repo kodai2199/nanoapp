@@ -1,12 +1,9 @@
 """``python -m nanoapp_core analyse``: an analysis on stored runs, started from the command line."""
 
-import importlib.util
 import os
 import signal
 import subprocess
 import sys
-import time
-import uuid
 from pathlib import Path
 
 import pytest
@@ -14,40 +11,13 @@ import pytest
 from nanoapp_core.record import Inputs, read_record
 from nanoapp_core.runstate import RunResult  # noqa: F401  (the CLI's own exit codes are asserted)
 
-
-def load(name, filename):
-    spec = importlib.util.spec_from_file_location(
-        name, Path(__file__).with_name(filename)
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+from core_support import analyses as support
+from core_support.analyses import make_run, sweep
 
 
-support = load("analyses_support_cli", "analyses_support.py")
-live = load("live_support_cli_analyse", "live_support.py")
-make_run, sweep = support.make_run, support.sweep
 FET = {"vg": "V", "ids": "A", "elapsed": "s"}
 WAIT = 120.0
 MEAN = "means:means:mean"
-
-
-@pytest.fixture
-def token():
-    """Marks the processes of one test so none is left behind."""
-    value = f"NANOAPP_CLI_TEST_{uuid.uuid4().hex}"
-    yield value
-    deadline = time.monotonic() + 10
-    left = live.processes_with(value)
-    while left and time.monotonic() < deadline:
-        time.sleep(0.1)
-        left = live.processes_with(value)
-    assert not left, f"processes left running: {left}"
-
-
-@pytest.fixture
-def env(token):
-    return {**os.environ, "UV_OFFLINE": "1", token: "1"}
 
 
 def _sigint_default():
@@ -153,32 +123,19 @@ def test_show_lists_the_runs_an_analysis_read(env, runs):
     )
 
 
-def test_an_unknown_analysis_is_one_plain_error(env, runs):
-    code, out, err = analyse(env, "nope", *runs)
-    assert code == 1 and out == ""
-    assert err.startswith("error: ") and "no plugin named nope" in err
-    assert "Traceback" not in err
-
-
-def test_an_analysis_that_does_not_fit_the_runs_says_why(env, project):
+def test_a_refused_analysis_is_one_plain_error(env, runs, project, tmp_path):
     odd = make_run(project, "run-x", [{"x": 1.0}], {"x": "ohm"}, run="x")
-    code, _, err = analyse(env, MEAN, odd)
-    assert code == 1
-    assert "Mean current needs a column 'vg' in V in every run" in err
-
-
-def test_a_folder_that_is_not_a_run_is_refused(env, tmp_path):
-    code, _, err = analyse(env, MEAN, tmp_path)
-    assert code == 1 and "is not a run" in err and "Traceback" not in err
-
-
-def test_a_bad_map_or_form_value_is_one_plain_error(env, runs):
-    code, _, err = analyse(env, MEAN, *runs, "--map", "ids")
-    assert code == 1 and "--map needs input=column" in err
-    code, _, err = analyse(env, MEAN, *runs, "--map", "zz=vg")
-    assert code == 1 and "no input column 'zz'" in err
-    code, _, err = analyse(env, MEAN, *runs, "--set", "scale=-1")
-    assert code == 1 and "scale" in err
+    for ref, folders, extra, said in [
+        ("nope", runs, (), "no plugin named “nope”"),
+        (MEAN, [odd], (), "No run has a column “vg” in V"),
+        (MEAN, [tmp_path], (), "is not a run"),
+        (MEAN, runs, ("--map", "ids"), "--map needs input=column"),
+        (MEAN, runs, ("--map", "zz=vg"), "no input “zz”"),
+        (MEAN, runs, ("--set", "scale=-1"), "scale"),
+    ]:
+        code, out, err = analyse(env, ref, *folders, *extra)
+        assert code == 1 and out == "" and err.startswith("error: ") and said in err
+        assert "Traceback" not in err
 
 
 def test_a_failing_analysis_exits_1_and_says_what_broke(env, runs):
@@ -202,4 +159,4 @@ def test_ctrl_c_stops_a_slow_analysis(env, runs):
         proc.communicate()
     assert proc.returncode == 130, err
     assert "stopped:" in err
-    assert read_record(result_folder(out)).raw["state"] == "aborted"
+    assert read_record(result_folder(out)).raw["state"] == "stopped"

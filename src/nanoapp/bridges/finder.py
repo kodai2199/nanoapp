@@ -53,6 +53,11 @@ def fold(text: str) -> str:
     return "".join(char for char in plain if not unicodedata.combining(char))
 
 
+def fold_words(text: str, split: re.Pattern[str] = _WORDS) -> list[str]:
+    """The words of `text`, folded (case and accents ignored), cut where `split` matches."""
+    return [word for word in split.split(fold(text)) if word]
+
+
 @dataclass(slots=True)
 class Entry:
     """One thing the finder can find; ``name`` and ``path`` are already folded."""
@@ -84,7 +89,7 @@ class Entry:
 
 def _entry(kind: str, title: str, **fields: Any) -> Entry:
     name = fold(title)
-    words = tuple(word for word in _WORDS.split(name) if word)
+    words = tuple(fold_words(title))
     fields.setdefault("subtitle", "")
     fields.setdefault("user", "")
     fields.setdefault("project", "")
@@ -93,7 +98,7 @@ def _entry(kind: str, title: str, **fields: Any) -> Entry:
     fields.setdefault("last_run", "")
     fields.setdefault("folder", "")
     extra = fields.pop("extra_words", ())
-    words += tuple(word for text in extra for word in _WORDS.split(fold(text)) if word)
+    words += tuple(word for text in extra for word in fold_words(text))
     return Entry(kind, title, name=name, words=words, of_user=fields["user"], **fields)
 
 
@@ -259,7 +264,7 @@ class Finder(Bridge):
                 or not isinstance(item.get("title"), str)
                 or not item["id"]
             ):
-                refuse("invalid", str(item)[:80])
+                refuse("invalid-value", value=str(item)[:80])
             found.append(_entry("command", item["title"], command=item["id"]))
         self._commands = found
 
@@ -314,18 +319,18 @@ class Finder(Bridge):
         if kind in ("command", "run"):
             return False
         if kind not in ("user", "project") or not isinstance(folder, str):
-            refuse("invalid", str(kind))
+            refuse("invalid-value", value=str(kind))
         if kind == "project" and not isinstance(path, str):
-            refuse("invalid", str(path))
+            refuse("invalid-value", value=str(path))
         data_folder = self._context.data_folder
         try:
             user = data_folder.user(folder)
         except LookupError:
-            refuse("not-found", folder)
+            refuse("not-found", what="folder", name=folder)
         if kind == "user":
             return self._shell.chooseUser(folder)
         if path not in data_folder.projects(user):
-            refuse("not-found", path)
+            refuse("not-found", what="folder", name=path)
         if (self._shell.user != folder or self._shell.project != path) and (
             self._shell.project and self._shell.gated(lambda: self.go(result))
         ):

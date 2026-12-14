@@ -26,10 +26,12 @@ from tools.fakes import run as run_fake
 from nanoapp.bridges import experiments as experiments_module
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.experiments import Offer
-from nanoapp_core.errors import Blocker
+from nanoapp_sdk.problem import Problem
+
 from nanoapp_core.datafolder import DataFolder
 from tests.harness.bench import BenchScreen, enter, make_context
-from tests.bridges_support import FakeFactory, FakeLive, until
+from tests.bridges_support import FakeFactory, until
+from tools.fakes.bench import FakeLive
 from tests.conftest import ShownApp
 from tests.harness.items import Handle
 from tests.runs_support import quick_run
@@ -47,12 +49,12 @@ def offer(
     *,
     plugin: str | None = None,
     version: str = "0.3.1",
-    blockers: tuple[Blocker, ...] = (),
+    blockers: tuple[Problem, ...] = (),
     roles: tuple[tuple[str, str], ...] = (
         ("gate", "SourceMeter"),
         ("drain", "SourceMeter"),
     ),
-    problem: str | None = None,
+    problem: Problem | None = None,
 ) -> Offer:
     """An offer the control could make: the plugin's name is `name`'s slug."""
     slug = plugin or name.lower().replace(" ", "-")
@@ -72,9 +74,11 @@ def offer(
     )
 
 
-def blocked(code: str, *detail: Any, name: str | None = None) -> Offer:
-    """An offer whose only blocker is `code` with `detail`."""
-    return offer(name or f"Blocked by {code}", blockers=(Blocker(code, detail),))
+def blocked(
+    code: str, facts: dict[str, Any] | None = None, *, name: str | None = None
+) -> Offer:
+    """An offer whose only blocker is the problem `code` with `facts`."""
+    return offer(name or f"Blocked by {code}", blockers=(Problem(code, facts or {}),))
 
 
 class ExperimentsScreen(BenchScreen):

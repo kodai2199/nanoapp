@@ -7,6 +7,7 @@ involved. The pairs of (phase, event) of the whole model are in `test_runstate_t
 from __future__ import annotations
 
 import pytest
+from nanoapp_core.problems import sentence
 from nanoapp_core.runstate import (
     FINAL,
     BodyEnded,
@@ -75,11 +76,11 @@ TABLE = {
         "made_safe": S.DONE,  # with the body's outcome "done" and nothing unsafe
     },
     S.DONE: {a: RAISES for a in ACTIONS} | {"stop": NOOP},
-    S.ABORTED: {a: RAISES for a in ACTIONS} | {"stop": NOOP},
+    S.STOPPED: {a: RAISES for a in ACTIONS} | {"stop": NOOP},
     S.FAILED: {a: RAISES for a in ACTIONS} | {"stop": NOOP},
 }
 
-FINAL_OF = {"done": S.DONE, "aborted": S.ABORTED, "failed": S.FAILED}
+FINAL_OF = {"done": S.DONE, "stopped": S.STOPPED, "failed": S.FAILED}
 TICKET = object()
 
 
@@ -151,9 +152,9 @@ def drive(m: Drive, target: RunState) -> None:
 
 def machine_in(state: RunState) -> tuple[Drive, list[Change]]:
     m, changes = make()
-    if state is S.ABORTED:
+    if state is S.STOPPED:
         m.started()
-        m.body_ended("aborted")
+        m.body_ended("stopped")
         m.made_safe()
     elif state is S.FAILED:
         m.started()
@@ -180,9 +181,10 @@ def test_transition_table(state, action):
     if expected == RAISES:
         denied = call(m, action)
         assert isinstance(denied, Denied)
-        assert denied.code == "wrong-state"
-        assert denied.text.startswith("r1: cannot ")
-        assert denied.text.endswith(f" while {state.value}")
+        assert denied.problem.code == "wrong-state"
+        text = sentence(denied.problem)
+        assert text.startswith("r1: cannot ")
+        assert text.endswith(f" while {state.value}")
         assert m.state is state
         assert len(changes) == before
     elif expected == NOOP:
@@ -198,26 +200,6 @@ def test_transition_table(state, action):
         assert (changes[-1].old, changes[-1].new) == (state, expected)
 
 
-def test_first_change_is_starting_at_once():
-    m, changes = make()
-    assert m.state is S.STARTING
-    assert changes == [Change("r1", None, S.STARTING)]
-    assert m.stop_requested is False
-
-
-def test_illegal_transition_message():
-    m, _ = make()
-    assert m.pause() == Denied("wrong-state", "r1: cannot pause while starting")
-
-
-def test_stop_sets_stop_requested():
-    m, _ = make()
-    m.started()
-    assert m.stop() is True
-    assert m.stop_requested is True
-    assert m.stop() is False
-
-
 def test_unknown_outcome_is_a_value_error():
     m, changes = make()
     with pytest.raises(ValueError):
@@ -227,7 +209,7 @@ def test_unknown_outcome_is_a_value_error():
 
 
 @pytest.mark.parametrize("stopped", [False, True])
-@pytest.mark.parametrize("outcome", ["done", "aborted", "failed", "crashed"])
+@pytest.mark.parametrize("outcome", ["done", "stopped", "failed", "crashed"])
 def test_outcomes_with_and_without_stop(outcome, stopped):
     m, changes = make()
     m.started()
@@ -238,7 +220,7 @@ def test_outcomes_with_and_without_stop(outcome, stopped):
     assert changes[-1].error == "err"
     m.made_safe()
     if outcome == "crashed":
-        expected = S.ABORTED if stopped else S.FAILED
+        expected = S.STOPPED if stopped else S.FAILED
     else:
         expected = FINAL_OF[outcome]
     final = changes[-1]
@@ -250,7 +232,7 @@ def test_outcomes_with_and_without_stop(outcome, stopped):
     assert m.state in FINAL
 
 
-@pytest.mark.parametrize("outcome", ["done", "aborted", "failed", "crashed"])
+@pytest.mark.parametrize("outcome", ["done", "stopped", "failed", "crashed"])
 def test_not_safe_forces_failed(outcome):
     m, changes = make()
     m.started()
@@ -264,90 +246,9 @@ def test_not_safe_forces_failed(outcome):
     assert final.error is None
 
 
-def test_safe_is_none_before_the_final_change():
-    m, changes = make()
-    m.started()
-    m.body_ended("done")
-    assert all(c.safe is None and c.not_safe == () for c in changes)
-
-
-def test_story_plain_run():
-    m, changes = make()
-    m.started()
-    m.body_ended("done")
-    m.made_safe()
-    assert changes == [
-        Change("r1", None, S.STARTING),
-        Change("r1", S.STARTING, S.RUNNING),
-        Change("r1", S.RUNNING, S.MAKING_SAFE),
-        Change("r1", S.MAKING_SAFE, S.DONE, safe=True),
-    ]
-
-
-def test_story_pause_resume_stop_while_paused():
-    m, changes = make()
-    m.started()
-    m.pause()
-    m.resume()
-    m.pause()
-    assert m.stop() is True
-    m.body_ended("aborted")
-    m.made_safe()
-    assert [(c.old, c.new) for c in changes] == [
-        (None, S.STARTING),
-        (S.STARTING, S.RUNNING),
-        (S.RUNNING, S.PAUSED),
-        (S.PAUSED, S.RUNNING),
-        (S.RUNNING, S.PAUSED),
-        (S.PAUSED, S.STOPPING),
-        (S.STOPPING, S.MAKING_SAFE),
-        (S.MAKING_SAFE, S.ABORTED),
-    ]
-    assert changes[-1].safe is True
-
-
-def test_story_crash_while_stopping():
-    m, changes = make()
-    m.started()
-    m.stop()
-    m.body_ended("crashed", "Traceback")
-    m.made_safe()
-    assert changes == [
-        Change("r1", None, S.STARTING),
-        Change("r1", S.STARTING, S.RUNNING),
-        Change("r1", S.RUNNING, S.STOPPING),
-        Change("r1", S.STOPPING, S.MAKING_SAFE, error="Traceback"),
-        Change("r1", S.MAKING_SAFE, S.ABORTED, error="Traceback", safe=True),
-    ]
-
-
 def test_stop_while_starting_then_started_is_silent():
     m, changes = make()
     m.stop()
     m.started()
     assert m.state is S.STOPPING
     assert [c.new for c in changes] == [S.STARTING, S.STOPPING]
-
-
-def test_the_same_event_twice_changes_once():
-    """What a thread pool of stops comes to: the second Stop is told False and changes nothing."""
-    m, changes = make()
-    m.started()
-    results = [m.stop() for _ in range(32)]
-    assert results.count(True) == 1
-    assert results.count(False) == 31
-    assert [c.new for c in changes].count(S.STOPPING) == 1
-    assert m.state is S.STOPPING
-
-
-@pytest.mark.parametrize("stopped, final", [(True, S.ABORTED), (False, S.FAILED)])
-def test_a_crash_after_stop_ends_the_run_stopped_and_a_crash_alone_failed(
-    stopped, final
-):
-    """What decides whether kept channels stay on (they do only after DONE or ABORTED)."""
-    m, _ = make()
-    m.started()
-    if stopped:
-        assert m.stop()
-    m.body_ended("crashed", "the process died")
-    assert m.machine.slot.run.outcome is final

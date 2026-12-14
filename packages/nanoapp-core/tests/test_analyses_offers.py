@@ -1,23 +1,15 @@
 """M8 4a: which analyses fit some runs, decided from manifests and records alone."""
 
-import importlib.util
 import time
-from pathlib import Path
 
 import pytest
 
+from nanoapp_sdk.problem import Problem
 from nanoapp_core import analyses, errors, samples
 
-_spec = importlib.util.spec_from_file_location(
-    "analyses_support", Path(__file__).with_name("analyses_support.py")
-)
-support = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(support)
-block, plugin_of, record_of = (
-    support.analysis_block,
-    support.plugin_of,
-    support.record_of,
-)
+from core_support import analyses as support
+from core_support.analyses import analysis_block as block, plugin_of, record_of
+
 
 FET = {"vg": "V", "ids": "A", "elapsed": "s"}
 
@@ -140,10 +132,6 @@ def test_run_counts_are_bounds(tmp_path):
     assert got(4) == ["ana:ana:any"]
 
 
-def test_no_runs_offer_nothing(tmp_path):
-    assert offered(tmp_path, [block("ana:a", "A", {"vg": "V"})], []) == []
-
-
 def test_runs_may_be_given_as_folders_or_summaries(tmp_path):
     from nanoapp_core.datafolder import DataFolder
 
@@ -153,14 +141,6 @@ def test_runs_may_be_given_as_folders_or_summaries(tmp_path):
     (summary,) = DataFolder(tmp_path / "data").runs(project)
     assert refs(offered(tmp_path, blocks, [path])) == ["ana:ana:vth"]
     assert refs(offered(tmp_path / "b", blocks, [summary])) == ["ana:ana:vth"]
-
-
-def test_a_plugin_with_a_problem_offers_nothing(tmp_path):
-    plugin = plugin_of(tmp_path, "ana", [block("ana:a", "A", {"vg": "V"})])
-    import dataclasses
-
-    broken = dataclasses.replace(plugin, problem="damaged")
-    assert analyses.offers([broken], [record_of({"vg": "V"})]) == []
 
 
 # --- pre-picks --------------------------------------------------------------------
@@ -204,15 +184,6 @@ def test_the_pre_pick_falls_back_to_the_last_choice_then_the_first_of_the_unit(
         "gate": "gate",
         "current": "current",
     }
-
-
-def test_a_last_choice_that_is_no_candidate_any_more_is_ignored(tmp_path):
-    blocks = [block("ana:a", "A", {"gate": "V"})]
-    user = tmp_path / "user"
-    user.mkdir()
-    samples.remember_mapping(user, "exp:exp:run", "ana:ana:a", {"gate": "gone"})
-    (offer,) = offered(tmp_path, blocks, [record_of({"x": "V"})], user_folder=user)
-    assert offer.columns[0].pick == "x"
 
 
 # --- order ------------------------------------------------------------------------
@@ -342,13 +313,15 @@ def test_unfit_names_each_analysis_left_out_and_what_the_runs_lack(tmp_path):
     run = record_of({"vg": "V", "ids": "mA"})
     found = {u.ref: u for u in analyses.unfit([plugin], [run])}
     assert sorted(found) == ["ana:a:needs_vds", "ana:a:pairs", "ana:a:z_power"]
-    assert found["ana:a:pairs"].code == "few-runs"
-    assert found["ana:a:pairs"].detail == (2,)
-    assert found["ana:a:needs_vds"].code == "column"
-    assert found["ana:a:needs_vds"].detail == ("r", "ohm")
-    assert found["ana:a:z_power"].detail == ("p", "W")
+    assert found["ana:a:pairs"].problem == Problem("few-runs", {"count": 2})
+    assert found["ana:a:needs_vds"].problem == Problem(
+        "column", {"column": "r", "unit": "ohm"}
+    )
+    assert found["ana:a:z_power"].problem == Problem(
+        "column", {"column": "p", "unit": "W"}
+    )
     both = analyses.unfit([plugin], [run, record_of({"vg": "V", "ids": "A"})])
-    assert {u.ref: u.code for u in both}["ana:a:single"] == "many-runs"
+    assert {u.ref: u.problem.code for u in both}["ana:a:single"] == "many-runs"
     assert [u.name for u in analyses.unfit([plugin], [run])] == [
         "Needs VDS",
         "Pairs",

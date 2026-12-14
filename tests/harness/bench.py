@@ -3,6 +3,7 @@ and status line found by handle. The mechanics are `tests/harness/screen.py`'s."
 
 from __future__ import annotations
 
+from dataclasses import replace
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -14,7 +15,8 @@ from tools.fakes import bench as bench_fake
 from nanoapp.bridges import AppContext
 from nanoapp_core.names import SystemFolders
 from nanoapp_core.settings import AppSettings
-from tests.bridges_support import FakeFactory, FakeLive, until
+from tests.bridges_support import FakeFactory, until
+from tools.fakes.bench import FakeLive
 from tests.conftest import ShownApp
 from tests.harness.items import Handle, position
 from tests.harness.screen import Screen
@@ -27,7 +29,7 @@ def make_context(
 ) -> AppContext:
     folders = SystemFolders(tmp_path / "cfg", tmp_path / "logs", tmp_path / "docs")
     settings = AppSettings(data_folder=tmp_path / "data")
-    settings.simulated = simulated
+    settings = replace(settings, simulated=simulated)
     context = AppContext(folders, settings, app_root=None, live_factory=fake)
     if clock is not None:
         context.clock = clock
@@ -171,7 +173,7 @@ class BenchScreen(Screen):
         return self._reading_lines(self.rows(), "readingLabel", kept)
 
     def member_readings(self, kept: bool) -> list[Handle]:
-        """The same for each list member's reading."""
+        """The same for a list member's reading."""
         members = [h for h in self._holders() if h.part("memberReading").exists()]
         return self._reading_lines(members, "memberReading", kept)
 

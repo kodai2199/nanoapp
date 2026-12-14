@@ -23,7 +23,7 @@ ColumnLayout {
     readonly property var problemTexts: {
         const found = {}
         for (const name of Object.keys(Run.problems))
-            found[name] = ExperimentWords.problem(Run.problems[name])
+            found[name] = Messages.said(Run.problems[name])
         return found
     }
     readonly property alias rolesCard: rolesCard
@@ -56,7 +56,7 @@ ColumnLayout {
         onMoveRequested: (role, from, to) => Run.movePick(role, from, to)
         onChannelChosen: (role, index, channel) => Run.setPickChannel(role, index, channel)
         onSettingEdited: (role, index, name, value) => Run.setPickSetting(role, index, name, value)
-        onEndingChosen: (role, index, ending) => Run.setPickEnding(role, index, ending)
+        onAtEndChosen: (role, index, atEnd) => Run.setPickAtEnd(role, index, atEnd)
     }
     RunParametersCard {
         id: paramsCard

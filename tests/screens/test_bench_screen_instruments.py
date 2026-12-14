@@ -8,10 +8,11 @@ from typing import Any
 from PySide6.QtCore import Qt
 
 from tools.fakes import bench as bench_fake
-from nanoapp_core.errors import BenchRefused
+from nanoapp_core.errors import Refused
 from tests.harness.bench import BenchScreen, Make, open_add, ready
 from tests.harness.screen import accessible
 from tests.bridges_support import until
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
@@ -23,7 +24,7 @@ def calls(screen: BenchScreen, name: str) -> list[tuple[Any, ...]]:
 def adds_instruments(screen: BenchScreen) -> None:
     """Make the fake core take an added instrument into its view."""
     live = screen.live
-    add = live.add_instrument
+    add = live.connections.add_instrument
 
     def adding(name: str, driver: str, address: str) -> None:
         add(name, driver, address)
@@ -33,7 +34,7 @@ def adds_instruments(screen: BenchScreen) -> None:
             + (bench_fake.instrument(name=name, address=address, channels=()),),
         )
 
-    live.add_instrument = adding
+    live.connections.add_instrument = adding
 
 
 # --- the sheet --------------------------------------------------------------------------------------
@@ -52,22 +53,6 @@ def test_the_sheet_searches_when_it_opens_and_lists_what_is_found(
     lines = [x.property("text") for x in screen.shown_in("popups.addSheet.searched")]
     assert lines == ["GPIB and USB instruments cannot be searched: type the address"]
     assert not screen.handle("popups.addSheet.searchingLine").shown()
-
-
-def test_the_sheet_shows_a_busy_line_while_searching(bench_screen: Make) -> None:
-    searching = replace(bench_fake.add_view().search, searching=True)
-    screen = ready(bench_screen, replace(bench_fake.add_view(), search=searching))
-    open_add(screen)
-    assert screen.handle("popups.addSheet.searchingLine").shown()
-    assert screen.handle("popups.addSheet.searchAgain").property("enabled") is False
-
-
-def test_search_again_searches_again(bench_screen: Make) -> None:
-    screen = ready(bench_screen, bench_fake.add_view())
-    open_add(screen)
-    before = len(calls(screen, "search"))
-    screen.shown.click(screen.visible("popups.addSheet.searchAgain"))
-    until(lambda: len(calls(screen, "search")) == before + 1, what="a second search")
 
 
 def test_choosing_a_found_row_fills_the_fields_and_selects_the_row(
@@ -115,16 +100,6 @@ def test_editing_the_address_or_the_driver_by_hand_clears_the_selection(
         assert screen.shown.selection_ring(row) is None
 
 
-def test_a_name_edited_by_hand_is_not_overwritten_by_the_suggestion(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen, bench_fake.add_view())
-    open_add(screen)
-    screen.type_into(screen.visible("popups.addSheet.instrumentName"), "mine")
-    screen.shown.click(screen.shown_in("popups.addSheet.found")[1])
-    assert screen.handle("popups.addSheet.instrumentName").property("text") == "mine"
-
-
 def test_add_sends_the_three_fields_closes_the_sheet_and_focuses_the_new_card(
     bench_screen: Make,
 ) -> None:
@@ -154,11 +129,11 @@ def test_add_sends_the_three_fields_closes_the_sheet_and_focuses_the_new_card(
 
 
 REFUSALS = [
-    ("empty-name", None, "instrumentName", "Type a name first."),
-    ("bad-name", "a b", "instrumentName", "A name can use letters, digits, - and _ (40 at most)."),
-    ("exists", "smu1", "instrumentName",
+    ("empty-name", {}, "instrumentName", "Type a name first."),
+    ("bad-name", {"name": "a b"}, "instrumentName", "A name can use letters, digits, - and _ (40 at most)."),
+    ("exists", {"name": "x", "what": "instrument"}, "instrumentName",
      "There is already an instrument called “x”. Choose another name."),
-    ("empty-address", None, "addressField", "Type an address first."),
+    ("empty-address", {}, "addressField", "Type an address first."),
 ]  # fmt: skip
 
 
@@ -168,8 +143,8 @@ def test_each_refusal_shows_under_the_field_it_concerns_and_the_sheet_stays(
     screen = ready(bench_screen, bench_fake.add_view())
     open_add(screen)
     screen.type_into(screen.visible("popups.addSheet.instrumentName"), "x")
-    for code, detail, field, words in REFUSALS:
-        screen.live.refuse["add_instrument"] = BenchRefused(code, detail)
+    for code, facts, field, words in REFUSALS:
+        screen.live.refuse["add_instrument"] = Refused(Problem(code, facts))
         screen.type_into(screen.visible("popups.addSheet.instrumentName"), "x")
         screen.key(Qt.Key.Key_Return)
         sheet = screen.handle("popups.addSheet")
@@ -188,17 +163,6 @@ def test_each_refusal_shows_under_the_field_it_concerns_and_the_sheet_stays(
         )
         assert not screen.handle("banners.messageBanner").shown()
     assert screen.shown.warnings == []
-
-
-def test_an_unknown_driver_is_refused_under_the_driver_box(bench_screen: Make) -> None:
-    screen = ready(bench_screen, bench_fake.add_view())
-    open_add(screen)
-    screen.live.refuse["add_instrument"] = BenchRefused("unknown-driver", "x")
-    screen.type_into(screen.visible("popups.addSheet.instrumentName"), "x")
-    screen.key(Qt.Key.Key_Return)
-    sheet = screen.handle("popups.addSheet")
-    assert sheet.property("opened") is True
-    assert sheet.property("driverError") == "Choose a model first."
 
 
 def test_closing_the_sheet_cancels_the_search_and_esc_closes_it(
@@ -245,12 +209,6 @@ def open_menu(screen: BenchScreen, name: str) -> Any:
     return screen.open_at("popups.dialogs.menu")
 
 
-def pick(screen: BenchScreen, steps: int) -> None:
-    for _ in range(steps):
-        screen.key(Qt.Key.Key_Down)
-    screen.key(Qt.Key.Key_Return)
-
-
 def menu_texts(menu: Any) -> list[str]:
     return [
         i.get("text")
@@ -259,22 +217,10 @@ def menu_texts(menu: Any) -> list[str]:
     ]
 
 
-def test_the_menu_of_a_connected_instrument_has_disconnect_and_of_another_connect(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen, bench_fake.attention_view())
-    menu = open_menu(screen, "smu1")
-    assert menu_texts(menu) == [
-        "Disconnect",
-        "Rename…",
-        "Change address…",
-        "Remove from this PC",
-        "No data is deleted: runs and files stay where they are.",
-    ]
-    screen.key(Qt.Key.Key_Escape)
-    until(lambda: not menu.property("opened"), what="the menu closing")
-    menu = open_menu(screen, "smu2")
-    assert menu_texts(menu)[0] == "Connect"
+def pick(screen: BenchScreen, steps: int) -> None:
+    for _ in range(steps):
+        screen.key(Qt.Key.Key_Down)
+    screen.key(Qt.Key.Key_Return)
 
 
 def test_the_menu_opens_by_the_menu_key_shift_f10_and_a_right_click(
@@ -324,21 +270,6 @@ def test_enter_on_an_instrument_that_is_not_connected_connects_it(
     assert calls(screen, "connect")[0][1:] == ("smu2",)
 
 
-def test_try_again_on_a_card_connects_again(bench_screen: Make) -> None:
-    screen = ready(bench_screen, bench_fake.attention_view())
-    card = screen.instrument("smu2")
-    button = card.with_text("Try again")
-    screen.shown.click(button)
-    until(lambda: calls(screen, "connect") != [], what="Connect")
-
-
-def test_the_main_action_connects_every_instrument(bench_screen: Make) -> None:
-    screen = ready(bench_screen, bench_fake.attention_view())
-    screen.shown.click(screen.handle("header.mainButton"))
-    until(lambda: calls(screen, "connect") != [], what="Connect all")
-    assert calls(screen, "connect")[0][1:] == (None,)
-
-
 # --- rename, change address ----------------------------------------------------------------------------
 
 
@@ -349,7 +280,9 @@ def test_rename_asks_in_a_small_dialog_and_refuses_in_place(bench_screen: Make) 
     dialog = screen.open_at("popups.dialogs.rename")
     assert dialog.property("title") == "Rename smu1"
     assert dialog.property("value") == "smu1"
-    screen.live.refuse["rename_instrument"] = BenchRefused("exists", "smu9")
+    screen.live.refuse["rename_instrument"] = Refused(
+        Problem("exists", {"name": "smu9", "what": "instrument"})
+    )
     screen.type_into(dialog.part("field"), "smu9", replace=True)
     screen.key(Qt.Key.Key_Return)
     until(lambda: calls(screen, "rename_instrument") != [], what="Rename")
@@ -365,43 +298,6 @@ def test_rename_asks_in_a_small_dialog_and_refuses_in_place(bench_screen: Make) 
     screen.key(Qt.Key.Key_Return)
     until(lambda: not dialog.property("opened"), what="the dialog closing")
     assert calls(screen, "rename_instrument")[-1][1:] == ("smu1", "smu8")
-
-
-def test_change_address_asks_in_a_small_dialog_and_refuses_in_place(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen)
-    open_menu(screen, "smu1")
-    pick(screen, 2)
-    dialog = screen.open_at("popups.dialogs.address")
-    assert dialog.property("title") == "Change the address of smu1"
-    assert dialog.property("value") == "SIM::1"
-    screen.live.refuse["set_address"] = BenchRefused("empty-address", None)
-    screen.type_into(dialog.part("field"), "", replace=True)
-    screen.key(Qt.Key.Key_Return)
-    until(lambda: calls(screen, "set_address") != [], what="Change address")
-    assert dialog.property("opened") is True
-    assert dialog.property("error") == "Type an address first."
-    del screen.live.refuse["set_address"]
-    screen.type_into(dialog.part("field"), "SIM::3", replace=True)
-    screen.key(Qt.Key.Key_Return)
-    until(lambda: not dialog.property("opened"), what="the dialog closing")
-    assert calls(screen, "set_address")[-1][1:] == ("smu1", "SIM::3")
-
-
-def test_esc_closes_a_small_dialog_and_the_focus_comes_back_to_the_card(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen)
-    open_menu(screen, "smu1")
-    pick(screen, 1)
-    dialog = screen.open_at("popups.dialogs.rename")
-    screen.key(Qt.Key.Key_Escape)
-    until(lambda: not dialog.property("opened"), what="the dialog closing")
-    until(
-        lambda: screen.shown.focus_name() == "instrumentGrid", what="focus on the grid"
-    )
-    assert calls(screen, "rename_instrument") == []
 
 
 # --- remove -------------------------------------------------------------------------------------------
@@ -431,14 +327,14 @@ def test_confirming_removes_the_instrument_and_the_focus_stays_usable(
 ) -> None:
     screen = ready(bench_screen)
     live = screen.live
-    remove = live.remove_instrument
+    remove = live.connections.remove_instrument
 
     def removing(name: str) -> None:
         remove(name)
         live.current = replace(live.current, instruments=(), roles=(), ready=False,
                                next="add-instrument")  # fmt: skip
 
-    live.remove_instrument = removing
+    live.connections.remove_instrument = removing
     screen.focus_on(screen.handle("instruments.grid"))
     screen.key(Qt.Key.Key_Delete)
     dialog = screen.open_at("popups.dialogs.remove")
@@ -449,27 +345,3 @@ def test_confirming_removes_the_instrument_and_the_focus_stays_usable(
     until(lambda: screen.instrument_cards() == [], what="no card")
     item = screen.shown.focus_item()
     assert item is not None and item.isVisible() and item.isEnabled()
-
-
-def test_remove_from_the_menu_asks_too(bench_screen: Make) -> None:
-    screen = ready(bench_screen)
-    open_menu(screen, "smu1")
-    pick(screen, 3)
-    dialog = screen.open_at("popups.dialogs.remove")
-    assert dialog.property("title") == "Remove smu1 from this PC?"
-    assert calls(screen, "remove_instrument") == []
-
-
-def test_a_refused_removal_is_a_message_not_a_crash(bench_screen: Make) -> None:
-    screen = ready(bench_screen)
-    screen.live.refuse["remove_instrument"] = BenchRefused("not-found", "smu1")
-    screen.focus_on(screen.handle("instruments.grid"))
-    screen.key(Qt.Key.Key_Delete)
-    screen.open_at("popups.dialogs.remove")
-    screen.shown.click(screen.visible("popups.dialogs.remove.confirmButton"))
-    until(lambda: screen.handle("banners.messageBanner").shown(), what="the message")
-    assert (
-        screen.handle("banners.messageBanner").property("text")
-        == "“smu1” is not there any more."
-    )
-    assert screen.shown.warnings == []

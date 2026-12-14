@@ -14,7 +14,6 @@ import math
 from nanoapp_sdk import File, Param, Plot, experiment, kinds
 
 _MAX_VOLTS = 200.0  # V: a row beyond it is refused, whatever the instrument's own limit
-_SHOWN = 3  # problems named in the message; the rest are counted
 
 
 def read_column(text):

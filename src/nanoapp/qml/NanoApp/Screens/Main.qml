@@ -47,7 +47,7 @@ ApplicationWindow {
     // Whether the Experiments section shows the experiment's page instead of its list.
     readonly property bool showsExperimentPage: Navigator.showsExperimentPage
     // A run goes or the queue is on: the run bar shows then, on every screen but the run's own page.
-    readonly property bool runGoing: Run.busy || Queue.on
+    readonly property bool runGoing: Run.view.busy || Queue.on
     readonly property bool onRunPage: win.inProject && Shell.section === "experiments" && win.showsExperimentPage && Run.runShown
 
     // The screen of the section the project shows.
@@ -59,12 +59,12 @@ ApplicationWindow {
     readonly property string guidePage: Navigator.guidePage
 
     // Where a failure shows: the sheet that asked, else the screen.
-    function fail(code, detail, own) {
-        const sentence = Messages.text(code, detail)
+    function fail(problem, own) {
+        const sentence = Messages.said(problem)
         if (!overlays.showError(own, sentence))
             win.message = sentence
         // What names gone: show the lists now.
-        if (code === "not-found")
+        if (problem.code === "not-found")
             win.readAgain()
     }
 
@@ -248,7 +248,7 @@ ApplicationWindow {
         : Qt.Window | Qt.ExpandedClientAreaHint | Qt.NoTitleBarBackgroundHint
     visible: true
     color: Theme.surfaceCanvas
-    title: RunWords.titlePrefix(Queue.held, Run.state, Run.busy, Queue.on, Queue.position, Queue.total)
+    title: RunWords.titlePrefix(Queue.held, Run.view.state, Run.view.busy, Queue.on, Queue.position, Queue.total)
            + (win.inProject ? qsTr("NanoApp - %1").arg(Shell.project) : qsTr("NanoApp"))
 
     Component.onCompleted: {

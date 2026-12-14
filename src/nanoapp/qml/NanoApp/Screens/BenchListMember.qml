@@ -16,7 +16,7 @@ ColumnLayout {
     // The instruments are on loan to a run: the core would refuse "in-run".
     property bool locked: false
     readonly property var entry: Bench.roles.find(item => item.role === root.listRole && item.index === root.place) ?? blank
-    readonly property var blank: ({ name: "", role: "", index: -1, label: "", channel: "", limits: [], limitsState: "", missingCode: "", accepted: false, kept: null, readings: [], readingsSi: [], readAt: "" })
+    readonly property var blank: ({ name: "", role: "", index: -1, label: "", channel: "", limits: [], limitsState: "", missing: ({}), accepted: false, kept: null, readings: [], readingsSi: [], readAt: "" })
     readonly property bool member: root.entry.name !== ""
     readonly property bool holdsKept: !!root.entry.kept
     readonly property int count: Bench.lists[root.listRole]?.count ?? 0
@@ -26,7 +26,7 @@ ColumnLayout {
     // channel, so it follows a move and is not handed on to the one that slides up after a take-off.
     property var openChannels: ({})
     readonly property bool needsLimits: root.member && !root.entry.accepted
-        && (root.entry.limitsState === "none" || root.entry.limitsState === "incomplete" || root.entry.limits.some(item => item.error !== ""))
+        && (root.entry.limitsState === "none" || root.entry.limitsState === "incomplete" || root.entry.limits.some(item => Messages.has(item.error)))
     readonly property bool open: root.entry.channel !== "" && root.openChannels[root.entry.channel] === true
     readonly property bool hot: hover.hovered || root.activeFocus || root.within
     readonly property bool within: Window.window !== null && holdsFocus(Window.window.activeFocusItem)
@@ -38,7 +38,6 @@ ColumnLayout {
     readonly property alias memberPlace: memberPlace
     readonly property alias memberLimits: summary
     readonly property alias memberReading: memberReading
-    readonly property alias moveUp: upButton
     readonly property alias moveDown: downButton
     readonly property alias editLimits: editButton
     readonly property alias confirmLimits: confirmLimits
@@ -72,8 +71,7 @@ ColumnLayout {
     // The controls, in Tab order.
     function stops(): var {
         const found = []
-        for (let i = 0; i < limitRow.count; i++)
-            found.push((limitRow.itemAt(i) as BenchLimitField).field)
+        found.push(...limitRow.stops())
         found.push(warnButton, zeroButton, upButton, downButton, editButton, removeButton)
         return found
     }
@@ -82,15 +80,6 @@ ColumnLayout {
     function focusFirst(): void {
         const first = root.open && limitRow.count > 0 ? (limitRow.itemAt(0) as BenchLimitField).field : editButton
         first.forceActiveFocus(Qt.TabFocusReason)
-    }
-
-    // A limit typed and not yet handed to the bench: the Confirm limits button shows.
-    readonly property bool limitsPending: {
-        for (let i = 0; i < limitRow.count; i++) {
-            if ((limitRow.itemAt(i) as BenchLimitField)?.pending)
-                return true
-        }
-        return false
     }
 
     spacing: 0
@@ -176,7 +165,7 @@ ColumnLayout {
             AppButton {
                 id: zeroButton
 
-                visible: !!root.entry.kept && !root.entry.keepOnly // a kind that only holds has no way back to zero
+                visible: !!root.entry.kept && !root.entry.keepOnly // a kind that only keeps has no way back to zero
                 text: qsTr("Zero")
                 small: true
                 enabled: !root.locked && !Bench.zeroing
@@ -238,64 +227,22 @@ ColumnLayout {
         Layout.leftMargin: Theme.space5 + Theme.space3
         Layout.bottomMargin: Theme.space3
 
-        Repeater {
+        BenchLimitFields {
             id: limitRow
-
-            model: root.open ? root.entry.limits.length : 0
-
-            BenchLimitField {
-                id: field
-
-                required property int index
-                // The delegate reads the row once: the binding below reads this.
-                readonly property var shown: root.entry.limits[index] ?? BenchWords.blankLimit
-
-                objectName: "limitField"
-                enabled: !root.locked
-                // A third each; a label that does not fit elides.
-                Layout.preferredWidth: 1
-                Layout.minimumWidth: 0
-                role: root.entry.name
-                limit: field.shown.name
-                label: BenchWords.limitLabel(field.shown.name, field.shown.label)
-                unit: field.shown.unit
-                saved: field.shown.text
-                good: field.shown.good
-                fromFile: field.shown.fromFile
-                code: field.shown.error
-                detail: field.shown.error !== "" ? Bench.errorDetail(root.entry.name, field.shown.name) : ""
-                warn: field.shown.text === "" && !root.entry.accepted
-            }
+            entry: root.entry
+            locked: root.locked
+            open: root.open
         }
-        AppButton {
+        BenchConfirmLimits {
             id: confirmLimits
-            objectName: "confirmLimits"
-            // Leaving a field or Enter confirms it too; the button says so to a mouse. It takes no focus, so the
-            // field keeps it and is sent once, by the click.
-            focusPolicy: Qt.NoFocus
-            visible: root.limitsPending
-            enabled: !root.locked
-            text: qsTr("Confirm limits")
-            variant: "accent"
-            small: true
-            Layout.fillWidth: false
-            onClicked: {
-                for (let i = 0; i < limitRow.count; i++)
-                    (limitRow.itemAt(i) as BenchLimitField).send()
-            }
+            fields: limitRow
+            locked: root.locked
         }
-        AppButton {
+        BenchWarnButton {
             id: warnButton
-
-            objectName: "warnButton"
-            visible: root.entry.missingCode === "" && !root.entry.accepted
-                && (root.entry.limitsState === "none" || root.entry.limitsState === "incomplete")
-            enabled: !root.locked
-            text: qsTr("Work without limits…")
-            tone: "warning"
-            small: true
-            Layout.fillWidth: false
-            onClicked: root.warnRequested(root.entry.name)
+            entry: root.entry
+            locked: root.locked
+            onWarnRequested: role => root.warnRequested(role)
         }
     }
 }

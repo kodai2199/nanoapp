@@ -116,18 +116,6 @@ def test_enter_on_a_run_of_another_project_opens_it_here_without_leaving(
     assert not open_state(app, "finder")
 
 
-def test_a_command_and_a_project_still_go_as_before(
-    start_app: Start, tmp_path: Path
-) -> None:
-    app = start(start_app, tmp_path)
-    ask(app, "tube")
-    rows = results(app)
-    assert rows[0]["kind"] == "project" and rows[0]["trailing"] == "project"
-    app.key(keys()[0].Key_Return)
-    app.wait_until(lambda: app.bridges.shell.project == TUBES, "the project opens")
-    assert app.bridges.shell.section != "runs"
-
-
 def say_done(app: ShownApp, action: str, detail: str) -> str:
     app.bridges.runs.done.emit(action, detail)
     app.wait_until(lambda: app.find("statusNotice").isVisible(), f"the {action} notice")

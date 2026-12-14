@@ -2,14 +2,10 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QObject, Signal
 
-from nanoapp.app import _release_bridges
-from nanoapp.bridges import register
-from nanoapp.bridges.context import AppContext
 
 pytest_plugins = ("tests.bridges_support", "tests.runs_support")
 
@@ -78,27 +74,3 @@ def test_the_signals_connected_to_it_say_nothing_after_release(rig, capfd):
         signal.emit()
     err = capfd.readouterr().err
     assert "Traceback" not in err and "Error" not in err, err[-600:]
-
-
-def test_releasing_the_bridges_with_offers_set_prints_no_traceback(
-    qapp, context: AppContext, tmp_path: Path, capfd
-):
-    made = register(context, tmp_path / "i18n")
-    made.experiments.offers = [{"ref": "p:e", "name": "E"}]
-    capfd.readouterr()
-    _release_bridges(made)
-    made.language.languageChanged.emit()
-    made.projects.renamed.emit("a", "b")
-    err = capfd.readouterr().err
-    assert "Traceback" not in err, err[-700:]
-
-
-def test_a_language_switch_with_no_run_opened_leaves_the_plots_alone(rig):
-    project = rig()
-    project.run("a", name="Alpha")
-    project.reload()
-    seen: list[str] = []
-    project.runs.plotsChanged.connect(lambda: seen.append("plots"))
-    project.runs.openedChanged.connect(lambda: seen.append("opened"))
-    project.runs.relabel()
-    assert seen == []

@@ -3,6 +3,7 @@ says it changed, and told to the bridge's values, plots, log and endings."""
 
 from __future__ import annotations
 
+import json
 import logging
 import threading
 from collections.abc import Callable, Mapping
@@ -12,25 +13,13 @@ from typing import Any
 
 from PySide6.QtCore import QObject, QTimer
 
-from nanoapp.bridges.base import coded
 from nanoapp.bridges.run.check import RunCheck
 from nanoapp.bridges.run.leave import RunLeave
 from nanoapp.bridges.run.lines import RunLog
-from nanoapp.bridges.run.parts import Face, drop_callbacks
+from nanoapp.bridges.run.parts import FINAL, IDLE, Face, drop_callbacks
 from nanoapp.bridges.run.plots import RunPlots
 
 log = logging.getLogger("nanoapp.run")
-
-FINAL = ("done", "aborted", "failed")
-
-
-def _reason_code(error: object) -> dict[str, Any]:
-    """`reasonCode` and `reasonFacts` of a run's error that has a code (a lost instrument's), for
-    the screen to word in its language; nothing for a plain sentence."""
-    said = coded(error, "reason")
-    return (
-        {k: v for k, v in said.items() if k != "reason"} if said["reasonCode"] else {}
-    )
 
 
 def _detail_text(detail: object) -> str:
@@ -159,22 +148,7 @@ class RunView:
             unavailable="",
             folderName="",
             locked=False,
-            state="idle",
-            busy=False,
-            runTitle="",
-            runName="",
-            points=0,
-            doneCount=0,
-            total=0,
-            progress=-1.0,
-            elapsed=-1.0,
-            remaining=-1.0,
-            started=0.0,
-            folder="",
-            result={},
-            awakeProblem="",
-            noLimits=[],
-            simulated=False,
+            view=IDLE,
             usedRoles=[],
             plot=0,
         )
@@ -183,10 +157,11 @@ class RunView:
         self.tick_timer.stop()
 
     def exported(self, paths: list[str], view: Any) -> None:
-        """Exports were written after the run: the result lists them too."""
+        """Exports were written after the run: the view lists them too."""
         self.shown.extra.extend(Path(p) for p in paths)
         if view is not None and view.state in FINAL:
-            self._publish(result=self._result(view))
+            now = self._get("view")
+            self._publish(view=self._shape(view, now["state"], now["busy"]))
 
     def release(self) -> None:
         self.tick_timer.stop()
@@ -203,11 +178,11 @@ class RunView:
         drop_callbacks(self)
 
     def new_run(self, view: Any) -> None:
-        """A run began: the last one left cleared (plots, log, result)."""
+        """A run began: the last one left cleared (plots, log); `apply` shows the new one."""
         shown = self.shown
         shown.started, shown.run, shown.ended, shown.extra = view.started, "", False, []
         shown.ran = False
-        self._publish(result={}, plot=0)
+        self._publish(plot=0)
         self._own_run(view.experiment or self._get("runRef"))
         self._plots.clear()
         self._log.clear()
@@ -245,7 +220,7 @@ class RunView:
         self._tell_ends()
         self._leave.check()
         self._leave.refresh()
-        if not self._get("busy") and self._experiments.says_run_active():
+        if not self._get("view")["busy"] and self._experiments.says_run_active():
             # the core lets control go after the ending's listeners: the other offers read it again
             self._experiments.refresh()
         self._hub.idle()
@@ -256,11 +231,10 @@ class RunView:
         on. A `run-active` with no run named (the bench lent to someone else) is not waiting
         for this run's ending: no notice of ours ends it."""
         blocker = self._get("blocker")
-        detail = blocker.get("detail") or [""]
         return (
             blocker.get("code") == "run-active"
-            and bool(detail[0])
-            and not self._get("busy")
+            and bool(blocker["facts"].get("experiment"))
+            and not self._get("view")["busy"]
         )
 
     def apply(self, view: Any, exporting: bool | None = None) -> None:
@@ -270,7 +244,7 @@ class RunView:
         if view.state == "idle" and view.started is None and shown.started is None:
             busy = self._starting()
             self._let_go(busy)
-            self._publish(busy=busy, locked=busy)
+            self._publish(view={**self._get("view"), "busy": busy}, locked=busy)
             return
         now = self._clock()
         final = view.state in FINAL
@@ -281,46 +255,22 @@ class RunView:
         shown.run = view.run or shown.run
         shown.base, shown.at = view.elapsed, now
         shown.remaining = view.remaining
-        request = view.request
-        done = view.done or 0
-        total = view.total or 0
         busy = bool(view.busy) or self._starting()
-        if (
-            self._get("busy")
-            and not busy
-            and view.exporting
-            and view.started is not None
-        ):
+        before = self._get("view")
+        if before["busy"] and not busy and view.exporting and view.started is not None:
             # the core let the run go and its exports go on: the record is whole (they write in
             # the run's own `exports` folder and change no row), so the lists read it now, not
             # when the exports are over: a row is never left on what it was before
             self._runs.reload()
         self._let_go(busy)
+        state = (
+            before["state"] if ending and before["state"] not in FINAL else view.state
+        )
         self._publish(
-            state=self._get("state")
-            if ending and self._get("state") not in FINAL
-            else view.state,
-            busy=busy,
+            view=self._shape(view, state, busy, exporting),
             locked=busy,
-            runTitle=view.title or "",
-            runName=request.name if request is not None else "",
-            points=view.points,
-            doneCount=done,
-            total=total,
-            progress=(min(done / total, 1.0) if total else -1.0),
-            started=float(view.started or 0.0),
-            folder=str(view.folder) if view.folder is not None else "",
-            awakeProblem=view.awake or "",
-            noLimits=list(view.no_limits),
-            simulated=bool(view.simulated),
             usedRoles=self._used_roles(),
         )
-        self._publish(
-            elapsed=float(view.elapsed),
-            remaining=-1.0 if view.remaining is None else float(view.remaining),
-        )
-        if final and not ending:
-            self._publish(result=self._result(view, exporting))
         running = busy and not final
         if running != self.tick_timer.isActive():
             self.tick_timer.start() if running else self.tick_timer.stop()
@@ -347,45 +297,45 @@ class RunView:
         """A run (or a start) is over: the check from before it is stale, and the core can
         still hold the control for the ending's listeners. Start waits for a fresh check
         rather than coming on for a moment and being refused `run-active`."""
-        if self._get("busy") and not busy:
+        if self._get("view")["busy"] and not busy:
             self._check.run_ended()
 
-    def _result(self, view: Any, exporting: bool | None = None) -> dict[str, Any]:
+    def _shape(
+        self, view: Any, state: str, busy: bool, exporting: bool | None = None
+    ) -> dict[str, Any]:
+        """The snapshot as the screen reads it: its JSON, with the exports written after the run
+        among the exported, and the failure's detail as text and as facts."""
         paths = [Path(p) for p in view.exported]
-        for extra in self.shown.extra:
-            if extra not in paths:
-                paths.append(extra)
-        return {
-            "state": view.state,
-            "points": view.points,
-            "duration": float(view.elapsed),
-            "safe": view.safe,
-            "notSafe": list(view.not_safe),
-            "error": view.error or "",
-            **_reason_code(view.error),
-            "errorDetail": _detail_text(view.error_detail),
-            "errorFacts": _detail_facts(view.error_detail),
-            "exported": [
+        paths += [p for p in self.shown.extra if p not in paths]
+        request = view.request
+        shape = json.loads(view.to_json())
+        shape.update(
+            state=state,
+            busy=busy,
+            outcome=state if state in FINAL else "",
+            name=request.name if request is not None else "",
+            errorDetail=_detail_text(view.error_detail),
+            errorFacts=_detail_facts(view.error_detail),
+            exported=[
                 {"kind": p.suffix.lstrip("."), "name": p.name, "path": str(p)}
                 for p in paths
             ],
-            "exportProblems": list(view.export_problems),
-            "kept": [
+            kept=[
                 {"role": str(r), "channel": str(c), "value": v, "unit": str(u)}
-                for r, c, v, u in getattr(view, "kept", ())
+                for r, c, v, u in view.kept
             ],
-            # roles that end "keep" the channel on, brought to zero by the safe state instead
-            "keptZeroed": [str(r) for r in getattr(view, "kept_zeroed", ())],
-            "exporting": bool(view.exporting) if exporting is None else exporting,
-        }
+            exporting=bool(view.exporting) if exporting is None else exporting,
+        )
+        return shape
 
     def tick(self) -> None:
         """Once a second while a run goes: elapsed and remaining from the bridge's own clock."""
         shown = self.shown
         gone = self._clock() - shown.at
-        self._publish(elapsed=shown.base + gone)
+        ticked = {"elapsed": shown.base + gone}
         if shown.remaining is not None:
-            self._publish(remaining=max(shown.remaining - gone, 0.0))
+            ticked["remaining"] = max(shown.remaining - gone, 0.0)
+        self._publish(view={**self._get("view"), **ticked})
 
     def _listen(self, now: Any) -> None:
         """Hear the endings of the control's runs (from the core), not only the view's: a queue
@@ -451,6 +401,6 @@ class RunView:
         self._last_view(before)
         self.tick_timer.stop()
         self._check.fail()
-        self._publish(busy=False, locked=False)
-        if self._get("state") not in ("idle", "done", "aborted", "failed"):
-            self._publish(state="idle")
+        now = self._get("view")
+        state = now["state"] if now["state"] in ("idle", *FINAL) else "idle"
+        self._publish(view={**now, "busy": False, "state": state}, locked=False)

@@ -102,40 +102,28 @@ class Pipe:
             self._feeds = [weakref.ref(feed) for feed in alive]
         return alive
 
-    def changed(self) -> None:
+    def _emit(self, signal: str, *args: Any) -> None:
+        """Emit `signal` on every feed; a feed whose bridge is gone is skipped."""
         for feed in self._each():
             try:
-                feed.changed.emit()
-            except RuntimeError:  # the bridge is gone
-                pass
-
-    def queue_changed(self) -> None:
-        for feed in self._each():
-            try:
-                feed.queue.emit()
+                getattr(feed, signal).emit(*args)
             except RuntimeError:  # bridge gone
                 pass
 
+    def changed(self) -> None:
+        self._emit("changed")
+
+    def queue_changed(self) -> None:
+        self._emit("queue")
+
     def points(self, run: str | None, points: list) -> None:
-        for feed in self._each():
-            try:
-                feed.points.emit(run or "", points)
-            except RuntimeError:
-                pass
+        self._emit("points", run or "", points)
 
     def log(self, run: str | None, line: dict) -> None:
-        for feed in self._each():
-            try:
-                feed.lines.emit(run or "", line)
-            except RuntimeError:
-                pass
+        self._emit("lines", run or "", line)
 
     def layout(self, run: str | None, layout: Mapping) -> None:
-        for feed in self._each():
-            try:
-                feed.layout.emit(run or "", layout)
-            except RuntimeError:
-                pass
+        self._emit("layout", run or "", layout)
 
 
 def _request_uses(request: Any, name: str, drivers: Mapping[str, str]) -> bool:
@@ -297,11 +285,11 @@ class RunHub:
     def uses_plugin(self, name: str) -> bool:
         """True while a run going (or ending), an entry waiting in the queue or being started,
         or a form check in flight uses the plugin `name`: its experiment, or the driver of an
-        instrument it picked or holds. A run whose request is not known counts as using every
+        instrument it picked or has lent. A run whose request is not known counts as using every
         plugin."""
         instruments = self._instruments()
         drivers = {i.name: str(i.driver).partition(":")[0] for i in instruments}
-        held = [i.name for i in instruments if i.in_use]
+        lent = [i.name for i in instruments if i.in_use]
         for control in [self._control, *self._ending]:
             if control is None:
                 continue
@@ -313,7 +301,7 @@ class RunHub:
                 continue
             if view.request is None or _request_uses(view.request, name, drivers):
                 return True
-            if any(drivers.get(one) == name for one in held):
+            if any(drivers.get(one) == name for one in lent):
                 return True
         if self.checking is not None and _request_uses(self.checking, name, drivers):
             return True

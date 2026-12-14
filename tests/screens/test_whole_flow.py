@@ -88,9 +88,9 @@ def check_csv(path: Path) -> None:
     assert {row[rows[0].index("vds [V]")] for row in rows[1:]} == {"0.2"}
 
 
-def drive(start_app: Start, tmp_path: Path, again: bool) -> None:
-    """The flow to a finished run and its exports; then, with `again`, Ctrl+E for a second CSV
-    (and nothing more), else section Runs. Always leaves the project by keys."""
+def drive(start_app: Start, tmp_path: Path) -> None:
+    """The flow to a finished run and its exports, Ctrl+E for a second CSV, then section Runs.
+    Always leaves the project by keys."""
     seen: set[int] = set()
     shown: ShownApp = start_app(context=fresh_context(tmp_path))
     flow = Whole(shown, seen)
@@ -130,13 +130,15 @@ def drive(start_app: Start, tmp_path: Path, again: bool) -> None:
         assert flow.run.values["vds"] == "0.2"
         flow.ctrl(Qt.Key.Key_Return)
         flow.wait(
-            lambda: flow.run.state == "done" and flow.text("stateTag") == "Done",
+            lambda: (
+                flow.run.view["state"] == "done" and flow.text("stateTag") == "Done"
+            ),
             "Done",
             SLOW,
         )
-        flow.wait(lambda: not flow.run.busy, "the run over")
-        assert flow.run.points == POINTS and flow.text("verdict") == "Done"
-        folder = Path(flow.run.folder)
+        flow.wait(lambda: not flow.run.view["busy"], "the run over")
+        assert flow.run.view["points"] == POINTS and flow.text("verdict") == "Done"
+        folder = Path(flow.run.view["folder"])
         flow.track()
 
         # The user's defaults (CSV and PNG after a run) have written the files already; the page
@@ -155,26 +157,26 @@ def drive(start_app: Start, tmp_path: Path, again: bool) -> None:
         ]
         check_csv(exports / "points.csv")
 
-        if again:
-            # Ctrl+E opens the menu, its first entry is CSV: a second file.
-            flow.ctrl(Qt.Key.Key_E)
-            flow.wait(
-                lambda: shown.find("pageExportMenu").property("opened"),
-                "the export menu",
-            )
-            flow.key(Qt.Key.Key_Return)
-            flow.wait(
-                lambda: (exports / "points (2).csv").exists(),
-                "the second CSV file",
-                20_000,
-            )
-            check_csv(exports / "points (2).csv")
-        else:
-            # Section Runs: the run is there, with its experiment.
-            flow.key(Qt.Key.Key_3)
-            flow.wait(lambda: shown.bridges.shell.section == "runs", "the Runs section")
-            flow.wait(lambda: len(flow.named("runRow")) == 1, "the run in Runs")
-            assert "Transfer curve" in flow.text("experiment")
+        # Ctrl+E opens the menu, its first entry is CSV: a second file.
+        flow.ctrl(Qt.Key.Key_E)
+        flow.wait(
+            lambda: shown.find("pageExportMenu").property("opened"),
+            "the export menu",
+        )
+        flow.key(Qt.Key.Key_Return)
+        flow.wait(
+            lambda: (exports / "points (2).csv").exists(),
+            "the second CSV file",
+            20_000,
+        )
+        check_csv(exports / "points (2).csv")
+
+        # Section Runs: the run is there, with its experiment.
+        flow.key(Qt.Key.Key_3)
+        flow.wait(lambda: shown.bridges.shell.section == "runs", "the Runs section")
+        flow.wait(lambda: len(flow.named("runRow")) == 1, "the run in Runs")
+        assert "Transfer curve" in flow.text("experiment")
+
     finally:
         if shown.bridges.shell.project:
             flow.leave(keys=True)
@@ -190,12 +192,4 @@ def test_the_whole_flow_by_keys_on_the_simulated_source_meter(
     tmp_path: Path,
     worker_token: str,  # noqa: F811
 ) -> None:
-    drive(start_app, tmp_path, again=False)
-
-
-def test_the_page_export_by_key_writes_a_second_csv(
-    start_app: Start,
-    tmp_path: Path,
-    worker_token: str,  # noqa: F811
-) -> None:
-    drive(start_app, tmp_path, again=True)
+    drive(start_app, tmp_path)

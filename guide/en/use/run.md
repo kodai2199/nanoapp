@@ -133,7 +133,7 @@ end, <kbd>Ctrl C</kbd> copies the selected lines.
 
 ??? note "Details: state lines in the log"
     NanoApp's state lines are in English: "State: starting", "State: running", "State: paused", "State: stopping", "State: making
-    safe", then "State: done", "State: aborted" or "State: failed". A run that is stopped logs "State: aborted" while its tag
+    safe", then "State: done", "State: stopped" or "State: failed". A run that is stopped logs "State: stopped", as its tag
     says **Stopped**{.ui}.
 
 ## A run that fails {#failed}

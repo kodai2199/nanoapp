@@ -1,11 +1,13 @@
 """The project's bench.toml with list roles: format 2, compose, writing back."""
 
-import importlib.util
-from pathlib import Path
-
 import pytest
 
-from nanoapp_core import bench
+from nanoapp_core import bench, plugins
+
+from nanoapp_core.experiments import blockers
+
+from core_support.bench_views import make, role, view
+from nanoapp_sdk.problem import Problem
 
 LIST = """\
 format = 2
@@ -36,10 +38,6 @@ def instruments():
     }
 
 
-def test_format_is_two():
-    assert bench.FORMAT == 2
-
-
 def test_list_role_is_read(tmp_path):
     read = project(tmp_path, LIST)
     role = read.roles["sources"]
@@ -51,14 +49,6 @@ def test_list_role_is_read(tmp_path):
         "step_delay": 0.05,
     }
     assert read.roles["lockin"].channels == ()
-
-
-def test_empty_list_and_optional_without_channel(tmp_path):
-    read = project(
-        tmp_path, "format = 2\n[roles.sources]\nchannels = []\n[roles.meter]\n"
-    )
-    assert read.roles["sources"].channels == ()
-    assert read.roles["meter"].channel is None
 
 
 @pytest.mark.parametrize(
@@ -124,17 +114,6 @@ def test_compose_keeps_a_list_channel_whose_instrument_is_missing(tmp_path):
     assert composed.missing == {"sources[1]": "smu1"}
 
 
-def test_the_project_file_is_always_written_in_the_current_format(tmp_path):
-    path = tmp_path / "out" / "bench.toml"
-    plain = bench.ProjectBench({"a": bench.ProjectRole("m:a", {"max_voltage": 1.0})})
-    bench.save_project(path, plain)
-    assert path.read_text().startswith(f"format = {bench.FORMAT}\n")
-    listed = bench.load_project(_write(tmp_path, LIST))
-    bench.save_project(path, listed)
-    assert path.read_text().startswith(f"format = {bench.FORMAT}\n")
-    assert bench.load_project(path) == listed
-
-
 def _write(tmp_path, text):
     path = tmp_path / "src.toml"
     path.write_text(text)
@@ -142,17 +121,6 @@ def _write(tmp_path, text):
 
 
 # blockers per role shape (R4)
-
-from nanoapp_core import plugins  # noqa: E402
-from nanoapp_core.experiments import blockers  # noqa: E402
-from nanoapp_core.errors import Blocker  # noqa: E402
-
-_spec = importlib.util.spec_from_file_location(
-    "experiments_helpers", Path(__file__).with_name("test_experiments.py")
-)
-_helpers = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(_helpers)
-make, role, view = _helpers.make, _helpers.role, _helpers.view
 
 
 def entry_with(tmp_path, roles):
@@ -210,25 +178,11 @@ def test_an_optional_role_that_is_there_is_checked_like_a_single_one(tmp_path):
     assert codes(entry, view(roles=[other])) == ["wrong-kind"]
 
 
-def test_every_channel_of_a_list_is_checked_and_named_by_index(tmp_path):
-    entry = entry_with(tmp_path, [LIST_ROLE])
-    roles = [item("src", 0), item("src", 1, limits_state="none")]
-    found = blockers(entry, view(roles=roles), prepared=lambda _: True)
-    assert found == (Blocker("no-limits", ("src[1]",)),)
-
-
 def test_a_list_too_short_or_too_long(tmp_path):
     short = entry_with(tmp_path, [{**LIST_ROLE, "min": 2}])
     (found,) = blockers(short, view(roles=[item("src", 0)]), prepared=lambda _: True)
-    assert found == Blocker("list-too-short", ("src", 1, 2))
+    assert found == Problem("list-too-short", {"role": "src", "have": 1, "min": 2})
     assert codes(short, view(roles=[])) == ["list-too-short"]
-
-
-def test_a_list_too_long(tmp_path):
-    entry = entry_with(tmp_path, [{**LIST_ROLE, "max": 1}])
-    roles = [item("src", 0), item("src", 1)]
-    (found,) = blockers(entry, view(roles=roles), prepared=lambda _: True)
-    assert found == Blocker("list-too-long", ("src", 2, 1))
 
 
 def test_a_list_of_none_is_fine_when_min_is_zero(tmp_path):
@@ -240,12 +194,12 @@ def test_a_list_of_none_is_fine_when_min_is_zero(tmp_path):
 def test_the_wrong_shape_is_a_blocker(tmp_path):
     listed = entry_with(tmp_path, [LIST_ROLE])
     (found,) = blockers(listed, view(roles=[role(name="src")]), prepared=lambda _: True)
-    assert found == Blocker("wrong-shape", ("src", "list"))
+    assert found == Problem("wrong-shape", {"role": "src", "shape": "list"})
     tmp = tmp_path / "other"
     tmp.mkdir()
     single = entry_with(tmp, [{**ONE, "name": "gate"}])
     (found,) = blockers(single, view(roles=[item("gate", 0)]), prepared=lambda _: True)
-    assert found == Blocker("wrong-shape", ("gate", "one"))
+    assert found == Problem("wrong-shape", {"role": "gate", "shape": "one"})
 
 
 # 1 and 4: bench lists

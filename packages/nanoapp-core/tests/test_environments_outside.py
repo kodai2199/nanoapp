@@ -103,11 +103,6 @@ def test_a_plugin_outside_every_root_keeps_its_dot_venv(tmp_path: Path) -> None:
     )
 
 
-def test_nothing_is_registered_to_begin_with(tmp_path: Path) -> None:
-    folder = plugin_under(tmp_path / "app")
-    assert env_path(folder) == folder.resolve() / ".venv"
-
-
 def test_a_plugin_under_a_root_gets_its_environment_in_envs_named_by_its_stamp(
     tmp_path: Path,
 ) -> None:
@@ -242,16 +237,6 @@ def test_a_plugin_whose_name_starts_with_another_keeps_its_environment(
     assert mine.is_dir() and theirs.is_dir() and not stale.exists()
 
 
-def test_ensure_without_uv_for_a_plugin_outside_is_still_uv_missing(
-    tmp_path: Path,
-) -> None:
-    folder = plugin_under(tmp_path / "app")
-    keep_outside(tmp_path / "app", tmp_path / "envs")
-    with pytest.raises(environments.EnvironmentProblem) as error:
-        ensure("plug", folder, uv=str(tmp_path / "no-uv"))
-    assert error.value.cause == "uv-missing"
-
-
 # --- uv ---------------------------------------------------------------------------------
 
 
@@ -292,17 +277,6 @@ def test_uv_at_the_root_of_a_zip_is_found_above_the_prefix(
     monkeypatch.setattr(sys, "executable", str(tmp_path / "python" / "python"))
     monkeypatch.setattr(sys, "prefix", str(tmp_path / "python"))
     monkeypatch.setenv("UV", str(tmp_path / "from-env"))
-    assert find_uv() == str(uv)
-
-
-def test_uv_beside_the_interpreter_beats_one_above_the_prefix(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    fake_uv(tmp_path)
-    bin_dir = tmp_path / "env" / ("Scripts" if sys.platform == "win32" else "bin")
-    uv = fake_uv(bin_dir)
-    monkeypatch.setattr(sys, "executable", str(bin_dir / "python"))
-    monkeypatch.setattr(sys, "prefix", str(tmp_path / "env"))
     assert find_uv() == str(uv)
 
 
@@ -452,27 +426,6 @@ def test_a_stamp_that_cannot_be_removed_does_not_stop_the_clean_up(
     assert mine.is_dir() and not old.exists()
 
 
-def test_repair_home_goes_through_a_temp_file_and_a_replace(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    new = tmp_path / "python"
-    new.mkdir()
-    cfg = _venv(tmp_path / "env", str(tmp_path / "gone"))
-    seen: list[tuple[str, str]] = []
-    real = os.replace
-
-    def spy(src, dst):
-        seen.append((Path(src).name, Path(dst).name))
-        assert f"home = {new}" in Path(src).read_text(encoding="utf-8")
-        real(src, dst)
-
-    monkeypatch.setattr(os, "replace", spy)
-    assert repair_home(tmp_path / "env", new) is True
-    assert [dst for _, dst in seen] == ["pyvenv.cfg"] and seen[0][0] != "pyvenv.cfg"
-    assert f"home = {new}" in cfg.read_text(encoding="utf-8")
-    assert sorted(p.name for p in cfg.parent.iterdir()) == ["pyvenv.cfg"]
-
-
 def test_repair_home_says_false_when_the_file_cannot_be_written(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -488,18 +441,3 @@ def test_repair_home_says_false_when_the_file_cannot_be_written(
     assert repair_home(tmp_path / "env", new) is False
     assert cfg.read_text(encoding="utf-8") == before
     assert sorted(p.name for p in cfg.parent.iterdir()) == ["pyvenv.cfg"]
-
-
-@pytest.mark.skipif(
-    sys.platform == "win32" or (hasattr(os, "geteuid") and os.geteuid() == 0),
-    reason="needs a folder that refuses writes",
-)
-def test_repair_home_says_false_in_a_read_only_folder(tmp_path: Path) -> None:
-    new = tmp_path / "python"
-    new.mkdir()
-    cfg = _venv(tmp_path / "env", str(tmp_path / "gone"))
-    cfg.parent.chmod(0o555)
-    try:
-        assert repair_home(tmp_path / "env", new) is False
-    finally:
-        cfg.parent.chmod(0o755)

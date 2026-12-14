@@ -20,6 +20,10 @@ MODULES = [
     "nanoapp_sdk",
     "nanoapp_sdk.tooling.manifest",
     "nanoapp_sdk.declare.params",
+    "nanoapp_sdk.manifest",
+    "nanoapp_sdk.spec",
+    "nanoapp_sdk.values",
+    "nanoapp_sdk.file",
     "nanoapp_sdk.kinds",
     "nanoapp_sdk.testing",
 ]

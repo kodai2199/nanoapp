@@ -2,8 +2,9 @@
 
 import threading
 
-from nanoapp_core.errors import BenchRefused
+from nanoapp_core.errors import Refused
 from nanoapp_core.live.views import NotSafe
+from nanoapp_sdk.problem import Problem
 
 
 class Lifecycle:
@@ -16,10 +17,10 @@ class Lifecycle:
     def __init__(self, lock: threading.RLock):
         self._lock = lock
         self._opened = False
-        self._open_done = threading.Event()
+        self.open_done = threading.Event()
         self._closing = False
         self._closed = False
-        self._closed_event = threading.Event()
+        self.closed_event = threading.Event()
         self._result: tuple[NotSafe, ...] | None = None
         self._close_error: BaseException | None = None
 
@@ -40,23 +41,15 @@ class Lifecycle:
                 raise RuntimeError("the bench is open or closed already")
             self._opened = True
 
-    def end_open(self) -> None:
-        """The opening is over (actions are allowed from here)."""
-        self._open_done.set()
-
-    def wait_open(self, seconds: float) -> None:
-        """Wait for the opening to end."""
-        self._open_done.wait(seconds)
-
     def check_open(self) -> None:
         """Refuse "closed" unless the bench is open and not closing."""
         if (
             self._closing
             or self._closed
             or not self._opened
-            or not self._open_done.is_set()
+            or not self.open_done.is_set()
         ):
-            raise BenchRefused("closed")
+            raise Refused(Problem("closed"))
 
     def claim_close(self, *, in_run: bool) -> str:
         """Take the closing: "done" (it has an answer), "waiting" (another is closing) or
@@ -65,14 +58,10 @@ class Lifecycle:
             if self._result is not None:
                 return "done"
             if in_run and not self._closing:
-                raise BenchRefused("in-run")  # the caller ends the run first
+                raise Refused(Problem("in-run"))  # the caller ends the run first
             waiter = self._closing
             self._closing = True
         return "waiting" if waiter else "claimed"
-
-    def wait_closed(self, seconds: float) -> None:
-        """Wait for the closing in progress to end."""
-        self._closed_event.wait(seconds)
 
     def finish(
         self, report: tuple[NotSafe, ...], error: Exception | None = None
@@ -82,7 +71,7 @@ class Lifecycle:
             self._close_error = error
         self._result = report
         self._closed = True
-        self._closed_event.set()
+        self.closed_event.set()
         return report
 
     def answer(self) -> tuple[NotSafe, ...]:

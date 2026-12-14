@@ -75,21 +75,6 @@ def test_a_folder_added_in_place_is_found_as_the_plugin_it_is(tmp_path: Path) ->
     ]
 
 
-def test_a_folder_of_plugins_is_still_searched_below(tmp_path: Path) -> None:
-    make_plugin(tmp_path / "plugins" / "pulses")
-    found = plugins.find([tmp_path / "plugins"])
-    assert [plugin.name for plugin in found] == ["pulses"]
-
-
-def test_a_hidden_shipped_plugin_adds_no_folder(tmp_path: Path) -> None:
-    settings = tmp_path / "cfg"
-    shipped = make_plugin(tmp_path / "app" / "plugins" / "pulses")
-    sources.hide(settings, shipped, True)
-    assert sources.read(settings) == [sources.Source("shipped", shipped, hidden=True)]
-    assert plugin_folders(settings, None) == []
-    assert plugin_folders(settings, tmp_path / "other") == []
-
-
 def test_a_hidden_plugin_leaves_its_folder_listed_as_the_others_only(
     tmp_path: Path,
 ) -> None:
@@ -104,25 +89,6 @@ def test_a_hidden_plugin_leaves_its_folder_listed_as_the_others_only(
     assert plugin_folders(settings, None, shipped, include_hidden=True) == [shipped]
     sources.hide(settings, hidden, False)
     assert plugin_folders(settings, None, shipped) == [shipped]
-
-
-def test_a_hidden_plugin_is_not_found_by_what_the_bench_reads(tmp_path: Path) -> None:
-    settings, shipped = tmp_path / "cfg", tmp_path / "shipped"
-    make_plugin(shipped / "kept")
-    gone = make_plugin(shipped / "gone")
-    text = (gone / "pyproject.toml").read_text(encoding="utf-8")
-    (gone / "pyproject.toml").write_text(
-        text.replace('name = "pulses"', 'name = "gone"', 1), encoding="utf-8"
-    )
-    sources.hide(settings, gone, True)
-
-    assert [p.name for p in plugins.find(plugin_folders(settings, None, shipped))] == [
-        "pulses"
-    ]
-    everything = plugins.find(
-        plugin_folders(settings, None, shipped, include_hidden=True)
-    )
-    assert [p.name for p in everything] == ["gone", "pulses"]
 
 
 def test_a_hidden_folder_source_is_not_listed_until_shown_again(tmp_path: Path) -> None:

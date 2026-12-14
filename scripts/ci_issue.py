@@ -1,6 +1,6 @@
 """One GitHub issue per failing CI job, opened or updated by a failed master or nightly run.
 
-python scripts/ci_issue.py        (in the last job of ci.yml, on failure)
+python scripts/ci_issue.py        (in the last job of ci.yml and full.yml, on failure)
 
 Reads NEEDS_JSON (`toJSON(needs)`), GH_TOKEN, GITHUB_REPOSITORY, GITHUB_RUN_ID and GITHUB_SERVER_URL. For each
 job whose result is "failure" it looks for an open issue titled `CI failed: <job>`: found, it gets a comment with

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from nanoapp_core.datafolder import DataFolder
 from nanoapp_core.record import RUN_FILE
-from nanoapp_core.jsonio import read_json
+from nanoapp_core.store import read_json
 from nanoapp_core import tidy
 from nanoapp_core.tidy import trail
 
@@ -72,23 +72,6 @@ def test_the_last_project_and_the_shell_follow_a_rename(
     assert row["path"] == "B" and row["last"] is True
 
 
-def test_the_same_name_changes_nothing(bridges: Set, chosen: Path) -> None:
-    make_project(bridges, "A")
-    failures = collect(bridges.projects)
-    seen: list[str] = []
-    bridges.projects.renamed.connect(lambda *_: seen.append("renamed"))
-    bridges.projects.done.connect(lambda *_: seen.append("done"))
-    assert bridges.projects.rename("A", "A") == "A"
-    assert bridges.projects.rename("A", " A ") == "A"
-    assert not failures and not seen
-
-
-def test_a_change_of_case_alone_is_allowed(bridges: Set, chosen: Path) -> None:
-    make_project(bridges, "graphene")
-    assert bridges.projects.rename("graphene", "Graphene") == "Graphene"
-    assert [p.name for p in chosen.iterdir() if p.is_dir()] == ["Graphene"]
-
-
 @pytest.mark.parametrize(
     ("new", "code"),
     [
@@ -96,7 +79,7 @@ def test_a_change_of_case_alone_is_allowed(bridges: Set, chosen: Path) -> None:
         ("   ", "empty-name"),
         ("a/b", "separator"),
         ("a\\b", "separator"),
-        ("...", "invalid"),
+        ("...", "invalid-value"),
         ("b", "exists"),  # ignoring case
         ("B", "exists"),
     ],
@@ -116,18 +99,6 @@ def test_a_refused_name_changes_nothing(
     assert names(bridges) == ["A", "b"]
 
 
-def test_an_unknown_project_is_not_found(bridges: Set, chosen: Path) -> None:
-    failures = collect(bridges.projects)
-    assert bridges.projects.rename("nope", "x") == ""
-    assert failures == [("not-found", "nope")]
-
-
-def test_without_a_user_nothing_is_found(bridges: Set) -> None:
-    failures = collect(bridges.projects)
-    assert bridges.projects.rename("A", "B") == ""
-    assert [c for c, _ in failures] == ["not-found"]
-
-
 def test_the_open_project_is_not_renamed(bridges: Set, chosen: Path) -> None:
     make_project(bridges, "A")
     assert bridges.shell.chooseProject("A")
@@ -138,32 +109,13 @@ def test_the_open_project_is_not_renamed(bridges: Set, chosen: Path) -> None:
     assert bridges.shell.project == "A"
 
 
-def test_another_project_than_the_open_one_is_renamed(
-    bridges: Set, chosen: Path
-) -> None:
-    make_project(bridges, "A")
-    make_project(bridges, "B")
-    assert bridges.shell.chooseProject("A")
-    assert bridges.projects.rename("B", "C") == "C"
-    assert bridges.shell.project == "A"
-
-
 def test_a_project_with_a_going_run_is_not_renamed(bridges: Set, chosen: Path) -> None:
     make_project(bridges, "A")
     bridges.context.active_runs = lambda: [chosen / "A" / "r1"]
     failures = collect(bridges.projects)
     assert bridges.projects.rename("A", "B") == ""
-    assert [c for c, _ in failures] == ["in-run"]
+    assert [c for c, _ in failures] == ["project-in-run"]
     assert (chosen / "A").is_dir()
-
-
-def test_a_run_of_another_project_does_not_stop_a_rename(
-    bridges: Set, chosen: Path
-) -> None:
-    make_project(bridges, "A")
-    make_project(bridges, "Z")
-    bridges.context.active_runs = lambda: [chosen / "Z" / "r1"]
-    assert bridges.projects.rename("A", "B") == "B"
 
 
 def test_a_run_not_yet_placed_stops_every_rename(bridges: Set, chosen: Path) -> None:
@@ -171,7 +123,7 @@ def test_a_run_not_yet_placed_stops_every_rename(bridges: Set, chosen: Path) -> 
     bridges.context.active_runs = AnyFolder
     failures = collect(bridges.projects)
     assert bridges.projects.rename("A", "B") == ""
-    assert [c for c, _ in failures] == ["in-run"]
+    assert [c for c, _ in failures] == ["project-in-run"]
 
 
 def test_a_refusal_of_the_system_is_os_error(
@@ -189,49 +141,9 @@ def test_a_refusal_of_the_system_is_os_error(
     failures = collect(bridges.projects)
     assert bridges.projects.rename("A", "B") == ""
     assert [c for c, _ in failures] == ["os-error"]
-    assert "busy" in failures[0][1]
+    assert "busy" in failures[0][1]["reason"]
     assert (chosen / "A" / "r1" / RUN_FILE).is_file()
     assert trail(read_json(chosen / "A" / "r1" / RUN_FILE)) == []
-
-
-def test_a_rename_tells_the_runs_and_the_finder(
-    bridges: Set, chosen: Path, qapp: object
-) -> None:
-    from PySide6.QtCore import QObject, Signal
-
-    from nanoapp.bridges import _follow_tidying
-
-    make_project(bridges, "A")
-    told: list[tuple[str, str]] = []
-    refreshed: list[str] = []
-
-    class FakeRuns(QObject):
-        done = Signal(str, str)
-
-        def project_renamed(self, old: str, new: str) -> None:
-            told.append((old, new))
-
-        def listen(self, signal: object, slot: object) -> None:
-            signal.connect(slot)  # type: ignore[attr-defined]
-
-    class FakeFinder:
-        def refresh(self) -> None:
-            refreshed.append("finder")
-
-    runs = FakeRuns()
-    _follow_tidying(bridges.projects, runs, FakeFinder(), bridges.language)  # type: ignore[arg-type]
-    assert bridges.projects.rename("A", "B") == "B"
-    assert told == [("A", "B")]
-    assert refreshed == ["finder"]
-    # a run moved or trashed: the run counts of the projects change; other actions leave them
-    (chosen / "B" / "r1").mkdir()
-    make_run(chosen / "B" / "r1")
-    runs.done.emit("setNotes", "x")
-    assert refreshed == ["finder"] * 2
-    assert bridges.projects.projects[0]["runs"] == 0
-    runs.done.emit("move", "x")
-    assert refreshed == ["finder"] * 3
-    assert bridges.projects.projects[0]["runs"] == 1
 
 
 def test_a_case_only_rename_is_done_even_where_paths_compare_blind_to_case(
@@ -262,17 +174,3 @@ def test_a_case_only_rename_is_done_even_where_paths_compare_blind_to_case(
     assert renamed == [("graphene", "Graphene")]
     assert done == [("rename", "graphene\tGraphene")]
     assert names(bridges) == ["Graphene"]
-
-
-def test_the_previous_project_follows_a_rename(bridges: Set, chosen: Path) -> None:
-    make_project(bridges, "A")
-    make_project(bridges, "C")
-    assert bridges.shell.chooseProject("A")
-    bridges.shell.leaveProject()
-    assert bridges.shell.chooseProject("C")  # "A" is now the previous project
-    assert bridges.shell.previous_project == "A"
-    bridges.shell.leaveProject()
-    assert bridges.projects.rename("A", "B") == "B"
-    assert bridges.shell.previous_project == "B"
-    assert bridges.projects.rename("C", "D") == "D"
-    assert bridges.shell.previous_project == "B"

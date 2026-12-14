@@ -1,4 +1,4 @@
-"""What the runs modules share: the endings, the codes, the kinds an export takes."""
+"""What the runs modules share: the outcomes, the codes."""
 
 from __future__ import annotations
 
@@ -17,20 +17,13 @@ def _nothing(*args: Any, **fields: Any) -> None:
     """What a released part calls in place of the bridge."""
 
 
-# How a record's state shows in the list; a state not named here counts as failed.
-ENDINGS = {
-    "done": "done",
-    "aborted": "stopped",
-    "failed": "failed",
-    "interrupted": "interrupted",
-    "running": "running",
-}
+# The states a record shows in the list as they are; any other counts as failed.
+_OUTCOMES = ("done", "stopped", "failed", "interrupted", "running")
 
 
-EXPORT_KINDS = ("csv", "feather", "png")
-
-
-LIST_KINDS = ("csv", "feather")
+def outcome_of(state: str | None) -> str:
+    """How a record's state shows in the list: its own word, or "failed" for one not known."""
+    return state if state in _OUTCOMES else "failed"
 
 
 JOIN_WAIT = 5.0  # seconds a closing app waits for a job
@@ -47,16 +40,6 @@ LATEST = 3  # the runs the Overview shows
 
 # Words of the filter's haystack: split on spaces and on these.
 _WORD = re.compile(r"[\s=,;:()\[\]]+")
-
-
-# How the core's refusals of a change (`tidy.Refused.code`) are told here; any other code is kept.
-_CODES = {
-    "in-run": "in-run",
-    "not-a-run": "not-found",
-    "unreadable": "unreadable",
-    "invalid-name": "invalid",
-    "os": "os-error",
-}
 
 
 def _resolved(folder: Path) -> Path:

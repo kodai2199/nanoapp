@@ -6,7 +6,6 @@ import QtQuick.Layouts
 // analysis the runs it read (`kind` "analysis"); everything else in the view is the same for both.
 ColumnLayout {
     id: root
-    objectName: "runSourceCard"
 
     property string kind
     property var roles: []

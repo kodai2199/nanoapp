@@ -5,6 +5,8 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from nanoapp_sdk.problem import Problem
+
 from nanoapp_core import bench, search
 from nanoapp_core.instruments import Instruments
 
@@ -12,33 +14,13 @@ from nanoapp_core.instruments import Instruments
 
 
 @dataclass(frozen=True)
-class Reason:
-    """One thing the bench still waits for: a code and the instrument or role it is about.
-
-    "missing" names the role in `detail` and the instrument it lacks in `instrument`.
-    """
-
-    code: str
-    detail: str = ""
-    instrument: str = ""
-
-
-@dataclass(frozen=True)
-class Problem:
-    """Something the user should know: a damaged file, two kinds for one role, ..."""
-
-    code: str
-    detail: tuple[str, ...] = ()
-
-
-@dataclass(frozen=True)
 class NotSafe:
-    """A channel that is not known to be at zero. `reason` "lost" means its instrument
+    """A channel that is not known to be at zero. `reason` is why, a `Problem`: ``lost`` means its instrument
     was lost while the channel was not at zero; `value` is the last voltage set."""
 
     role: str
     channel: str
-    reason: str
+    reason: Problem
     value: float | None = None
     # the unit of the role's kind setting ("" when unknown); not part of the comparison
     unit: str = field(default="", compare=False)
@@ -74,11 +56,11 @@ class InstrumentView:
     address: str
     simulated: bool
     state: str  # the text of the instrument's State
-    reason: str | None
+    reason: Problem | None
     identity: str | None
     channels: tuple[str, ...]
     in_use: bool
-    problem: str | None
+    problem: Problem | None
     needs: tuple[str, ...] = ()
     # channel -> the driver's kind names for it, in channel order
     channel_kinds: tuple[tuple[str, tuple[str, ...]], ...] = ()
@@ -168,8 +150,8 @@ class RoleView:
     keep_only: bool = False
     zero: float = 0.0  # the value the kind's declaration calls zero
     kind_label: str | dict | None = None  # the label the bound driver gives the kind
-    # the endings its kind declares, in order (empty: not known)
-    endings: tuple[str, ...] = ()
+    # the at_end values its kind declares, in order (empty: not known)
+    at_ends: tuple[str, ...] = ()
     label: str | dict | None = None  # the label an experiment gives the role
     # the kind's labels for its readings, limits and setting: name -> text or per language
     field_labels: Mapping[str, Any] = field(default_factory=dict)
@@ -214,7 +196,7 @@ class BenchView:
     roles: tuple[RoleView, ...]
     ready: bool
     next: str  # "add-instrument" | "choose-channels" | "connect" | ""
-    waiting: tuple[Reason, ...]
+    waiting: tuple[Problem, ...]
     search: SearchView
     drivers: tuple[search.DriverInfo, ...]
     zero: ZeroView

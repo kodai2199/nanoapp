@@ -9,14 +9,15 @@ from typing import Any
 
 import pytest
 from PySide6.QtCore import QCoreApplication, QRectF, QTranslator
-from tests.harness.items import checked, walk
+from tests.harness.items import checked, elided_texts, walk
 from tests.screens.test_app_map import lockin
 from tests.screens.test_controls import QML_DIR
-from tests.screens.test_controls_frame import child_named, elided_texts
+from tests.screens.test_controls_frame import child_named
 from tests.screens.test_plot_curves import curves_of, family_rows, give
 
 from nanoapp.mapfeed import MapFeed
 from nanoapp.plot import CurvesFeed
+
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -75,9 +76,6 @@ def wide_feed(z_name: str = "R", z_unit: str = "V") -> MapFeed:
     return feed
 
 
-# --- D3: the scale choice fits its words, in Italian too -----------------------------------------
-
-
 @pytest.mark.parametrize("code", ["en", "it"])
 def test_the_scale_choice_shows_every_word_at_a_900_px_windows_card_width(
     qapp: Any, show_window: Callable[..., Any], code: str
@@ -90,9 +88,6 @@ def test_the_scale_choice_shows_every_word_at_a_900_px_windows_card_width(
         assert elided_texts(choice) == []
         assert scene_rect(choice).right() <= shown.find("map").width()
     assert shown.warnings == []
-
-
-# --- D4: the colour bar's title is never cut ----------------------------------------------------
 
 
 @pytest.mark.parametrize("width", [366, 560, 760])
@@ -112,9 +107,6 @@ def test_the_colour_bars_title_is_whole_and_inside_the_map(
     if box.top() < choice.bottom():  # on the row of the scale choice: beside it
         assert box.left() >= choice.right()
     assert shown.warnings == []
-
-
-# --- D5: the y labels are measured --------------------------------------------------------------
 
 
 def test_wide_y_labels_of_a_map_stay_clear_of_the_rotated_title(
@@ -149,9 +141,6 @@ def test_wide_y_labels_of_a_plot_stay_clear_of_the_rotated_title(
     assert shown.warnings == []
 
 
-# --- D10: a click gives focus ----------------------------------------------------------------
-
-
 def test_a_click_on_the_map_focuses_it(
     qapp: Any, show_window: Callable[..., Any]
 ) -> None:
@@ -174,9 +163,6 @@ def test_a_click_on_the_plot_focuses_it(
     shown.press(pad)
     shown.release(pad)
     assert checked(shown.find("plot")).property("activeFocus") is True
-
-
-# --- D9: a legend that hides rows says so ----------------------------------------------------
 
 
 LEGEND = """
@@ -206,8 +192,6 @@ def test_a_legend_with_hidden_rows_says_how_many(
     assert not child_named(legend, "legendMore").isVisible()
     assert shown.warnings == []
 
-
-# --- D6, D11: the plot card's header ----------------------------------------------------------
 
 CARD = """
     property var plots: []

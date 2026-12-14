@@ -3,25 +3,20 @@ and what a refused one puts back."""
 
 from __future__ import annotations
 
-import json
 import logging
 from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
 
 from nanoapp_core.errors import Refused, RunRefused
+from nanoapp_core.problems import Problem
 from nanoapp_core.runcontrol import Request
 
-from nanoapp.bridges.base import one_line, refuse
-from nanoapp.bridges.experiments import blocker_detail, start_refusal
-from nanoapp.bridges.run.parts import Face, drop_callbacks
+from nanoapp.bridges.base import problem_of, said
+from nanoapp.bridges.experiments import blocker_said
+from nanoapp.bridges.run.parts import IDLE, Face, drop_callbacks
 
 log = logging.getLogger("nanoapp.run")
-
-
-def _listed(*items: str) -> str:
-    """A blocker's detail: the JSON text of a list."""
-    return json.dumps(list(items))
 
 
 class RunStart:
@@ -44,7 +39,7 @@ class RunStart:
         offer: Callable[[], Any],
         view: Callable[[], Any],
         launch: Callable[..., None],
-        refused: Callable[[str, str, Any], None],
+        refused: Callable[[str, dict[str, Any]], None],
         is_leaving: Callable[[], bool],
         queue_on: Callable[[], bool],
         sync_can_start: Callable[[], None],
@@ -96,20 +91,22 @@ class RunStart:
         request = self._request()
         control = self._hub.control
         if request is None:
-            refuse("no-experiment")
+            raise Refused(Problem("no-experiment"))
         if control is None:
             if self._get("unavailable"):
-                refuse("unavailable", _listed(self._get("unavailable")))
-            refuse("no-bench")
+                raise Refused(
+                    Problem("unavailable", {"detail": self._get("unavailable")})
+                )
+            raise Refused(Problem("closed"))
         if self._is_leaving():
-            refuse("leaving")
+            raise Refused(Problem("leaving"))
         if self._queue_on():
-            refuse("queue-on")
+            raise Refused(Problem("queue-on"))
         if self.going:
-            refuse("run-active", _listed(""))
+            raise Refused(Problem("run-active"))
         changing = self._hub.changing_for(request)
         if changing:
-            refuse("plugin-changing", _listed(changing))
+            raise Refused(Problem("plugin-changing", {"plugin": changing}))
         return request, control
 
     def start(self) -> None:
@@ -118,7 +115,7 @@ class RunStart:
         `confirmation` holds the lines (`confirmReady` once they are in, even if there are none),
         and `confirmStart()` starts the run."""
         if self._get("confirming"):
-            refuse("confirming")
+            raise Refused(Problem("confirming"))
         request, control = self.preflight()
         spec = self._spec()
         if spec and spec.confirm and getattr(control, "confirm", None):
@@ -130,7 +127,7 @@ class RunStart:
         """Start the run with the lines on show (Ctrl+Enter, or the button). The form must be
         the confirmed one: `stale` otherwise, and the dialog goes."""
         if not self._get("confirming") or not self._confirm.ready:
-            refuse("no-confirmation")
+            raise Refused(Problem("no-confirmation"))
         lines = self._confirm.accept()
         request, control = self.preflight()
         self.begin(control, replace(request, confirmation=lines))
@@ -147,14 +144,13 @@ class RunStart:
         # this start is refused (`_start_ended`)
         self._before = (
             self._shown_started(),
-            self._get("state"),
-            self._get("result"),
+            self._get("view"),
             self._log.keep(),
         )
         self._log.clear()
         self._own_run(request.experiment)
         self._ran()
-        self._publish(busy=True, locked=True, state="starting", result={})
+        self._publish(view={**IDLE, "busy": True, "state": "starting"}, locked=True)
         self._launch(
             "start",
             lambda: control.start(request),
@@ -170,38 +166,24 @@ class RunStart:
         if error is None:
             return
         if before is not None and self._shown_started() == before[0]:  # no run began
-            self._log.restore(before[3])
-            if not self._get("busy"):
-                self._publish(state=before[1], result=before[2])
+            self._log.restore(before[2])
+            if not self._get("view")["busy"]:
+                self._publish(view=before[1])
         # no run of ours began: the last one, or the one that goes (it refused us), stays the
         # page's it was
         view = self._view()
         going = view.experiment if view is not None and view.busy else ""
         self._own_run(going or self._ran_before)
-        if isinstance(error, RunRefused):
-            blocker = error.blockers[0] if error.blockers else None
-            if blocker is not None:
-                self._refused(
-                    "start",
-                    blocker.code,
-                    blocker_detail(
-                        blocker,
-                        self._language(),
-                        self._offer().kind_labels if self._offer() else None,
-                    ),
-                )
-            elif error.problems:
-                self._refused("start", "field", [next(iter(error.problems))])
-            else:
-                self._refused("start", "refused", one_line(error))
-        elif isinstance(error, Refused):
-            code, detail = start_refusal(
-                error,
-                self._language(),
-                self._offer().kind_labels if self._offer() else None,
-            )
-            self._refused("start", code, detail)
-        else:
-            log.error("The run did not start: %s", error, exc_info=error)
-            self._refused("start", "internal", one_line(error))
+        self._refused("start", self.refusal(error))
         self._check.schedule()
+
+    def refusal(self, error: BaseException) -> dict[str, Any]:
+        """A refused start as the page says it (`said`): the first blocker, else the first wrong
+        field, else the refusal as it came (a sentence, or `internal`)."""
+        if isinstance(error, RunRefused) and error.blockers:
+            labels = self._offer().kind_labels if self._offer() else None
+            return blocker_said(error.blockers[0], labels)
+        if isinstance(error, RunRefused) and error.problems:
+            field = next(iter(error.problems))
+            return self._check.field_blocker(field, error.problems[field].code)
+        return said(problem_of(error, (), "start"))

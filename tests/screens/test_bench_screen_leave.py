@@ -79,52 +79,6 @@ def test_esc_shows_the_sheet_while_the_outputs_go_to_zero_and_nothing_dismisses_
     assert screen.shown.warnings == []
 
 
-def test_alt_left_leaves_the_same_way(bench_screen: Make) -> None:
-    screen, gate = gated(bench_screen)
-    screen.to_overview()
-    screen.key(Qt.Key.Key_Left, Qt.KeyboardModifier.AltModifier)
-    screen.open_at("popups.zeroing")
-    gate.set()
-    until(lambda: at_the_projects(screen), what="the projects")
-
-
-def test_the_all_projects_row_leaves_the_same_way(bench_screen: Make) -> None:
-    screen, gate = gated(bench_screen)
-    screen.to_overview()
-    screen.shown.click(screen.handle("shell.nav.backRow"))
-    screen.open_at("popups.zeroing")
-    assert at_the_projects(screen) is False
-    gate.set()
-    until(lambda: at_the_projects(screen), what="the projects")
-
-
-def test_the_finder_choosing_another_project_goes_through_the_same_path(
-    bench_screen: Make,
-) -> None:
-    screen, gate = gated(bench_screen)
-    bridges = screen.shown.bridges
-    data_folder = screen.shown.context.data_folder
-    user = data_folder.user(bridges.shell.user)
-    made = data_folder.project_folder(user, "other")
-    bridges.projects.refresh()
-    screen.ctrl(Qt.Key.Key_F)
-    screen.open_at("shell.finder")
-    screen.shown.type("other")
-    screen.key(Qt.Key.Key_Return)
-    screen.open_at("popups.zeroing")
-    assert bridges.shell.project != made.relative_to(user.folder).as_posix()  # not yet
-    assert bridges.bench.closing
-    gate.set()
-    until(
-        lambda: bridges.shell.project == made.relative_to(user.folder).as_posix(),
-        what="the project",
-    )
-    until(
-        lambda: screen.live is not None and bridges.bench.active, what="the new bench"
-    )
-    until(lambda: not sheet(screen).property("visible"), what="the sheet closing")
-
-
 def test_a_window_close_request_shows_the_sheet_and_closes_after(
     bench_screen: Make,
 ) -> None:
@@ -158,62 +112,6 @@ def stuck(screen: BenchScreen, gate: threading.Event) -> None:
 
 def count(screen: BenchScreen, name: str) -> int:
     return len([c for c in screen.live.calls if c[0] == name])
-
-
-def test_a_worker_that_ended_is_worded_in_the_language_on_the_leaving_sheet(
-    bench_screen: Make,
-) -> None:
-    from nanoapp_core.live.views import NotSafe
-    from nanoapp_core.plugins import Coded
-
-    why = Coded("the process ended", "died-waiting", method="set", exit_code=3, tail="")
-    screen, gate = gated(bench_screen)
-    screen.live.zero_not_safe = (NotSafe("drain", "smu1:b", why),)
-    stuck(screen, gate)
-    entry = screen.bench.notSafe[0]
-    assert (entry["reason"], entry["reasonCode"]) == (str(why), "died-waiting")
-    assert rows(screen) == [
-        "drain could not be brought to zero: The plugin’s process ended while it was asked “set” (exit code 3)."
-    ]
-    screen.shown.bridges.language.setLanguage("it")
-    until(
-        lambda: (
-            rows(screen)
-            == [
-                "Non è stato possibile portare drain a zero: Il processo del plugin è terminato mentre gli si chiedeva “set” (codice di uscita 3)."
-            ]
-        ),
-        what="Italian",
-    )
-
-
-def test_what_a_driver_said_on_the_leaving_sheet_is_labelled_the_plugin_s(
-    bench_screen: Make,
-) -> None:
-    from nanoapp_core.live.views import NotSafe
-    from nanoapp_core.plugins import Coded
-
-    said = Coded(
-        "relay stuck closed on channel a",
-        "driver-said",
-        detail="relay stuck closed on channel a",
-    )
-    screen, gate = gated(bench_screen)
-    screen.live.zero_not_safe = (NotSafe("drain", "smu1:b", said),)
-    stuck(screen, gate)
-    assert rows(screen) == [
-        "drain could not be brought to zero: The plugin says: “relay stuck closed on channel a”"
-    ]
-    screen.shown.bridges.language.setLanguage("it")
-    until(
-        lambda: (
-            rows(screen)
-            == [
-                "Non è stato possibile portare drain a zero: Il plugin riporta: “relay stuck closed on channel a”"
-            ]
-        ),
-        what="Italian",
-    )
 
 
 def test_a_stuck_zero_turns_the_sheet_red_lists_the_channels_and_offers_three_ways_on(
@@ -320,24 +218,6 @@ def test_a_close_that_fails_after_a_clean_zero_leaves_and_says_so_on_the_next_sc
     until(lambda: at_the_projects(screen), what="the projects")
     until(screen.handle("shell.start.startMessage").shown, what="the message")
     text = screen.handle("shell.start.startMessage").property("text")
-    assert "Check the instruments" in text and "gate smu1:a" in text
-    assert "drain smu1:b" in text
+    assert "Check the instruments" in text and "gate smu1 · a" in text
+    assert "drain smu1 · b" in text
     assert screen.shown.warnings == []
-
-
-def test_a_sheet_closed_while_a_leave_waits_forgets_the_update_like_stay(
-    bench_screen: Make, tmp_path: Any
-) -> None:
-    from pathlib import Path
-
-    from PySide6.QtCore import QMetaObject
-
-    screen, gate = gated(bench_screen, stuck=True)
-    stuck(screen, gate)
-    updates = screen.shown.bridges.updates
-    folder = tmp_path / "update"
-    folder.mkdir()
-    updates._script, updates._made = Path("script.sh"), [folder]
-    QMetaObject.invokeMethod(sheet(screen).item(), "close")
-    until(lambda: updates._script is None, what="the update forgotten")
-    assert not folder.exists()

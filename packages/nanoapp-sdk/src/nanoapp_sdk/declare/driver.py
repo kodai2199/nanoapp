@@ -4,23 +4,26 @@ from __future__ import annotations
 
 import inspect
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from nanoapp_sdk import kinds as _kinds
 from nanoapp_sdk.declare._signature import checked_name, refuser
+from nanoapp_sdk.errors import DeclarationError
+from nanoapp_sdk.spec import ChannelSpec, DriverSpec
 
 
 @dataclass(frozen=True)
-class DriverSpec:
-    """What ``@driver`` learned from a class. Stored as ``cls.__nanoapp__``."""
+class DeclaredDriver:
+    """What ``@driver`` made of a class, stored as ``cls.__nanoapp__``.
 
-    name: str | dict  # a text, or one text per language
+    ``spec`` is the description (what the manifest holds and the core reads); the rest is
+    what only the process that runs the class has: the class and the kind classes it plays
+    (``Raw`` included when it can write and query).
+    """
+
+    spec: DriverSpec
     cls: type
-    kinds: tuple  # the kind classes it plays, Raw included when it has write and query
-    channels: tuple  # channel names, as text
-    channel_kinds: dict = field(default_factory=dict)  # channel name -> kinds it plays
-    kind: str = "driver"
-    simulated: bool = False  # the driver only pretends: the window tags it as such
+    kinds: tuple
 
 
 def driver(*, name: str, channels, simulated: bool = False):
@@ -74,11 +77,11 @@ def driver(*, name: str, channels, simulated: bool = False):
         ...         return 0.0
         ...     def measure_current(self, channel):
         ...         return 0.0
-        >>> Toy.__nanoapp__.channels
-        ('a',)
+        >>> [c.name for c in Toy.__nanoapp__.spec.channels]
+        ['a']
         >>> Toy.__nanoapp__.kinds == (kinds.SourceMeter,)
         True
-        >>> Toy.__nanoapp__.simulated
+        >>> Toy.__nanoapp__.spec.simulated
         False
 
     One instrument with several kinds, each channel playing its own:
@@ -95,11 +98,9 @@ def driver(*, name: str, channels, simulated: bool = False):
         ...         pass
         ...     def read_level(self, channel):
         ...         return 0.0
-        >>> spec = TwoKinds.__nanoapp__
-        >>> spec.channels
-        ('out', 'in')
-        >>> [(c, [k.__name__ for k in ks]) for c, ks in spec.channel_kinds.items()]
-        [('out', ['ToySource']), ('in', ['ToyMeter'])]
+        >>> spec = TwoKinds.__nanoapp__.spec
+        >>> [(c.name, c.kinds) for c in spec.channels]
+        [('out', ('ToySource',)), ('in', ('ToyMeter',))]
 
     Letting NanoApp find your instrument:
 
@@ -114,7 +115,7 @@ def driver(*, name: str, channels, simulated: bool = False):
         ...         return [("SIM::1", "Toy meter 1"), "SIM::2"]
         >>> Finder().discover()
         [('SIM::1', 'Toy meter 1'), 'SIM::2']
-        >>> Finder.__nanoapp__.simulated
+        >>> Finder.__nanoapp__.spec.simulated
         True
 
     What ``connect`` may do. NanoApp connects an instrument as soon as a project opens,
@@ -180,7 +181,7 @@ def driver(*, name: str, channels, simulated: bool = False):
           ...
         ConnectionError: nothing answers at PRETEND::9
 
-    To try a driver in an experiment, see ``testing.run``: there your object is used as
+    To try a driver in an experiment, see ``testing.start``: there your object is used as
     you give it, so call ``connect`` yourself first.
     """
 
@@ -264,13 +265,28 @@ def driver(*, name: str, channels, simulated: bool = False):
         else:
             channel_kinds = {channel: played for channel in channels}
 
-        cls.__nanoapp__ = DriverSpec(
-            name=text,
+        specs = []
+        for kind in played:
+            try:
+                specs.append(kind.spec())
+            except DeclarationError as error:
+                refuse(str(error))
+        cls.__nanoapp__ = DeclaredDriver(
+            spec=DriverSpec(
+                entry=f"{cls.__module__}:{cls.__name__}",
+                name=text,
+                kinds=tuple(specs),
+                channels=tuple(
+                    ChannelSpec(
+                        channel, tuple(k.__name__ for k in channel_kinds[channel])
+                    )
+                    for channel in channels
+                ),
+                simulated=simulated,
+                discover=callable(getattr(cls, "discover", None)),
+            ),
             cls=cls,
             kinds=played,
-            channels=tuple(channels),
-            channel_kinds=channel_kinds,
-            simulated=simulated,
         )
         return cls
 

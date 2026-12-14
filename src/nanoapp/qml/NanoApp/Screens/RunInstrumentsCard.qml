@@ -17,7 +17,6 @@ AppCard {
     actions: [
         AppLabel {
             id: inRunLabel
-            objectName: "instrumentsInRun"
             visible: root.inRun
             text: qsTr("in a run")
             role: "muted"
@@ -84,7 +83,6 @@ AppCard {
 
                 required property var modelData
 
-                objectName: "runRole"
                 spacing: Theme.space1
                 Layout.fillWidth: true
                 Layout.preferredWidth: root.roleMinWidth

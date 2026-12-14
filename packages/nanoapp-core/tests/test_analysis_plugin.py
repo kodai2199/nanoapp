@@ -4,12 +4,13 @@ import sys
 import threading
 
 from nanoapp_core import experiments, plugins, search
+from nanoapp_sdk.spec import FORMAT
 from nanoapp_sdk.tooling import manifest
 
 BLOCK = {
     "entry": "ana:fit",
     "kind": "analysis",
-    "format": manifest.FORMAT,
+    "format": FORMAT,
     "name": {"en": "Fit", "it": "Adattamento"},
     "runs": {
         "argument": "runs",
@@ -46,7 +47,7 @@ def test_an_analysis_only_plugin_is_usable_and_lists_its_analyses(tmp_path):
     assert decl.runs.optional == ("vds",)
     assert [(c.name, c.unit) for c in decl.columns] == [("run", ""), ("vth", "V")]
     assert len(decl.plots) == 2
-    assert [p["name"] for p in decl.parameters] == ["window"]
+    assert [p.name for p in decl.parameters] == ["window"]
 
 
 def test_an_analysis_only_plugin_is_not_a_driver_and_is_never_searched(tmp_path):
@@ -87,4 +88,6 @@ def test_a_malformed_analysis_block_makes_the_plugin_unusable(tmp_path):
         f'entries = ["ana:fit"]\n\n{manifest.render([bad])}'
     )
     (plugin,) = plugins.find([tmp_path])
-    assert plugin.problem is not None and "runs columns" in plugin.problem
+    assert (
+        plugin.problem is not None and "runs columns" in plugin.problem.facts["detail"]
+    )

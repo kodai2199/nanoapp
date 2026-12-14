@@ -5,7 +5,7 @@
 
 The `.ts` files keep their translations between runs (lupdate merges), drop obsolete messages and
 carry no line numbers (`-locations none`), so a run changes them only when a text changed. The
-`.qm` files are compiled with no option, as `tests/qml_rules.stale_qm` does. Standard library and the core's
+`.qm` files are compiled with no option. Standard library and the core's
 `APP_LANGUAGES` only; the Qt tools are looked for next to the running Python, then on PATH.
 """
 

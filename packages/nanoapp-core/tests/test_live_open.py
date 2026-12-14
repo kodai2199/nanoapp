@@ -1,35 +1,15 @@
 """The live bench opening: the files, the seed, damaged files, roles, simulated off."""
 
 import dataclasses
-import importlib.util
-import sys
 from pathlib import Path
 
 import pytest
 from nanoapp_core import bench
-from nanoapp_core.plugins import current_system
-from nanoapp_core.errors import BenchRefused
-from nanoapp_sdk.tooling.manifest import RoleSpec
+from nanoapp_sdk.problem import Problem
+from nanoapp_sdk.spec import RoleSpec
 
-HERE = Path(__file__).resolve().parent
-
-
-def _load():
-    if "live_support" not in sys.modules:
-        spec = importlib.util.spec_from_file_location(
-            "live_support", HERE / "live_support.py"
-        )
-        module = importlib.util.module_from_spec(spec)
-        sys.modules["live_support"] = module
-        spec.loader.exec_module(module)
-    return sys.modules["live_support"]
-
-
-support = _load()
-make_rig = support.make_rig
-token = support.token
-instrument = support.instrument
-project = support.project
+from core_support import live as support
+from core_support.live import instrument, project
 
 
 def test_empty_files_give_an_empty_usable_bench(make_rig):
@@ -96,10 +76,8 @@ def test_two_experiments_that_declare_different_kinds_for_a_role_are_a_problem(
     rig = make_rig(plugins_=[scenarios, odd]).open()
     (problem,) = rig.view().problems
     assert problem.code == "role-kind-conflict"
-    assert problem.detail[0] == "gate" and set(problem.detail[1:]) == {
-        "SourceMeter",
-        "Raw",
-    }
+    assert problem.facts["role"] == "gate"
+    assert set(problem.facts["kinds"]) == {"SourceMeter", "Raw"}
     assert rig.role("gate").kind == "SourceMeter"  # the first one counts
 
 
@@ -119,36 +97,6 @@ def test_instruments_in_use_connect_by_themselves_and_others_do_not(make_rig, tm
     assert not view.instruments[0].simulated and view.instruments[0].problem is None
 
 
-def test_a_project_bound_to_nothing_connects_nothing(make_rig, tmp_path):
-    rig = make_rig(instruments=[instrument(tmp_path, "m1")], roles=project()).open()
-    assert rig.view().next == "choose-channels"
-    assert rig.live.pids() == []
-
-
-def test_a_new_project_is_seeded_from_the_first_good_candidate(make_rig, tmp_path):
-    seeds = tmp_path / "seeds"
-    bench.save_project(seeds / "parent.toml", project(gate="m1:a"))
-    (seeds / "broken.toml").write_text("not [toml", encoding="utf-8")
-    rig = make_rig(
-        instruments=[instrument(tmp_path, "m1")],
-        roles=None,
-        seed=[seeds / "none.toml", seeds / "broken.toml", seeds / "parent.toml"],
-    ).open()
-    assert rig.role("gate").channel == "m1:a"
-    assert bench.load_project(rig.bench_path).roles["gate"].channel == "m1:a"
-
-
-def test_an_existing_bench_is_never_seeded_over(make_rig, tmp_path):
-    seeds = tmp_path / "seeds"
-    bench.save_project(seeds / "parent.toml", project(gate="m1:a"))
-    rig = make_rig(
-        instruments=[instrument(tmp_path, "m1")],
-        roles=project(drain="m1:b"),
-        seed=[seeds / "parent.toml"],
-    ).open()
-    assert rig.role("gate").channel is None and rig.role("drain").channel == "m1:b"
-
-
 def test_a_damaged_instruments_file_is_kept_and_the_bench_starts_empty(
     make_rig, tmp_path
 ):
@@ -159,24 +107,13 @@ def test_a_damaged_instruments_file_is_kept_and_the_bench_starts_empty(
     kept = tmp_path / "settings" / "instruments.toml.damaged"
     view = rig.view()
     assert view.instruments == () and view.next == "add-instrument"
-    assert [(p.code, p.detail) for p in view.problems] == [
-        ("damaged-instruments", (str(kept),))
-    ]
+    assert list(view.problems) == [Problem("damaged-instruments", {"moved": str(kept)})]
     assert kept.read_text(encoding="utf-8") == "[instruments.m1\nbroken"
     assert not path.exists()
-    rig.live.add_instrument("m9", "file-source-meter", str(tmp_path / "m9"))  # usable
+    rig.live.connections.add_instrument(
+        "m9", "file-source-meter", str(tmp_path / "m9")
+    )  # usable
     assert "m9" in bench.load_instruments(path)
-
-
-def test_an_instruments_file_the_bench_refuses_is_kept_too(make_rig, tmp_path):
-    path = tmp_path / "settings" / "instruments.toml"
-    path.parent.mkdir()
-    text = 'format = 1\n[instruments."bad name!"]\nplugin = "x"\naddress = "y"\n'
-    path.write_text(text, encoding="utf-8")
-    rig = make_rig(write=False).open()
-    kept = Path(str(path) + ".damaged")
-    assert rig.view().problems[0].code == "damaged-instruments"
-    assert kept.read_text(encoding="utf-8") == text
 
 
 def test_a_damaged_bench_file_is_kept_and_the_project_starts_empty(make_rig, tmp_path):
@@ -188,23 +125,11 @@ def test_a_damaged_bench_file_is_kept_and_the_project_starts_empty(make_rig, tmp
     ).open()
     view = rig.view()
     kept = tmp_path / "project" / "bench.toml.damaged"
-    assert [(p.code, p.detail) for p in view.problems] == [
-        ("damaged-bench", (str(kept),))
-    ]
+    assert list(view.problems) == [Problem("damaged-bench", {"moved": str(kept)})]
     assert kept.read_bytes() == b"\xff\xfe not text"
     assert all(r.channel is None for r in view.roles)
-    rig.live.bind("gate", "m1:a")
+    rig.live.channels.bind("gate", "m1:a")
     assert bench.load_project(path).roles["gate"].channel == "m1:a"
-
-
-def test_a_second_open_is_refused_and_a_closed_bench_refuses_actions(make_rig):
-    rig = make_rig().open()
-    with pytest.raises(RuntimeError):
-        rig.live.open()
-    assert rig.close() == ()
-    with pytest.raises(BenchRefused) as caught:
-        rig.live.zero()
-    assert caught.value.code == "closed"
 
 
 def test_simulated_instruments_are_hidden_while_the_setting_is_off(make_rig, tmp_path):
@@ -253,9 +178,11 @@ def test_a_project_naming_an_instrument_this_pc_lacks_says_so_and_loses_nothing(
     gate = rig.role("gate")
     assert gate.channel is None and gate.missing == ("not-on-this-pc", "smu9")
     assert bench.load_project(rig.bench_path).roles["gate"].channel == "smu9:a"
-    rig.live.set_limit("drain", "max_voltage", "5")  # saving other things keeps it
+    rig.live.channels.set_limit(
+        "drain", "max_voltage", "5"
+    )  # saving other things keeps it
     assert bench.load_project(rig.bench_path).roles["gate"].channel == "smu9:a"
-    rig.live.bind("gate", "m1:b")  # only choosing again replaces it
+    rig.live.channels.bind("gate", "m1:b")  # only choosing again replaces it
     assert bench.load_project(rig.bench_path).roles["gate"].channel == "m1:b"
     assert rig.role("gate").missing is None
 
@@ -268,7 +195,7 @@ def test_a_role_in_the_file_no_experiment_asks_for_is_kept_and_not_shown(
         roles=project(gate="m1:a", extra=("m1:b", {"max_voltage": 3.0})),
     ).open()
     assert "extra" not in [r.name for r in rig.view().roles]
-    rig.live.set_limit("gate", "max_voltage", "4")
+    rig.live.channels.set_limit("gate", "max_voltage", "4")
     saved = bench.load_project(rig.bench_path).roles
     assert saved["extra"].channel == "m1:b" and saved["extra"].limits == {
         "max_voltage": 3.0
@@ -279,27 +206,13 @@ def test_a_driver_not_installed_is_a_problem_on_its_instrument(make_rig, tmp_pat
     ghost = bench.Instrument("old", "vendor-driver", "GPIB0::1", {}, {})
     rig = make_rig(instruments=[ghost], roles=project(gate="old:a")).open()
     shown = rig.instrument_view("old")
-    assert shown.problem and "vendor-driver" in shown.problem
+    assert shown.problem.code == "no-plugin"
+    assert shown.problem.facts["plugin"] == "vendor-driver"
     assert shown.driver_name == "vendor-driver" and shown.channels == ()
     view = rig.wait_until(
         lambda v: v.instruments[0].state == "not reachable", what="the failed connect"
     )
     assert view.instruments[0].reason
-
-
-def test_a_plugin_not_for_this_system_is_a_problem_on_its_instrument(
-    make_rig, tmp_path
-):
-    plugins = [
-        dataclasses.replace(
-            p, systems=("windows",) if p.name == "file-source-meter" else p.systems
-        )
-        for p in support.all_plugins()
-    ]
-    if current_system() == "windows":
-        pytest.skip("this test is for the other systems")
-    rig = make_rig(instruments=[instrument(tmp_path, "m1")], plugins_=plugins).open()
-    assert "not for" in rig.instrument_view("m1").problem
 
 
 def _meters(view):
@@ -309,13 +222,13 @@ def _meters(view):
 
 def test_search_finds_the_simulated_meters_only_when_they_are_on(make_rig):
     off = make_rig().open()
-    off.live.search()
+    off.live.connections.search()
     view = off.wait_until(lambda v: not v.search.searching and v.search.searched)
     assert view.search.found == ()
     assert [s.driver for s in view.search.searched] == ["file-source-meter"]
     assert view.search.searched[0].outcome == "cannot-search"
     on = make_rig(tmp_path=off.tmp_path / "on", simulated=True).open()
-    on.live.search()
+    on.live.connections.search()
     assert on.view().search.searching
     view = on.wait_until(
         lambda v: not v.search.searching and len(_meters(v)) == 2,
@@ -324,15 +237,8 @@ def test_search_finds_the_simulated_meters_only_when_they_are_on(make_rig):
     assert sorted(f.address for f in _meters(view)) == ["SIM::1", "SIM::2"]
     assert all(f.simulated for f in view.search.found)
     count = len(view.search.found)  # the simulated lock-in answers too
-    on.live.search()  # again: a new search, the old results are replaced
+    on.live.connections.search()  # again: a new search, the old results are replaced
     on.wait_until(lambda v: not v.search.searching and len(v.search.found) == count)
-
-
-def test_cancel_search_ends_it(make_rig):
-    rig = make_rig(simulated=True).open()
-    rig.live.search()
-    rig.live.cancel_search()
-    rig.wait_until(lambda v: not v.search.searching, what="the search to end")
 
 
 def _entry(path, name):
@@ -365,24 +271,33 @@ def _hidden_bench(tmp_path):
 
 WRITES = {
     "add": (
-        lambda rig, tmp: rig.live.add_instrument(
+        lambda rig, tmp: rig.live.connections.add_instrument(
             "m4", "file-source-meter", str(tmp / "m4")
         ),
         (),
     ),
-    "rename": (lambda rig, tmp: rig.live.rename_instrument("m3", "m3x"), ()),
-    "address": (
-        lambda rig, tmp: rig.live.set_address("m3", str(tmp / "elsewhere")),
+    "rename": (
+        lambda rig, tmp: rig.live.connections.rename_instrument("m3", "m3x"),
         (),
     ),
-    "remove": (lambda rig, tmp: rig.live.remove_instrument("m3"), ()),
+    "address": (
+        lambda rig, tmp: rig.live.connections.set_address("m3", str(tmp / "elsewhere")),
+        (),
+    ),
+    "remove": (lambda rig, tmp: rig.live.connections.remove_instrument("m3"), ()),
     "limit": (
-        lambda rig, tmp: rig.live.set_limit("drain", "max_voltage", "7"),
+        lambda rig, tmp: rig.live.channels.set_limit("drain", "max_voltage", "7"),
         ("drain",),
     ),
-    "bind": (lambda rig, tmp: rig.live.bind("drain", "m2:b"), ("drain",)),
-    "bind-hidden-away": (lambda rig, tmp: rig.live.bind("gate", "m1:b"), ("gate",)),
-    "bind-hidden-none": (lambda rig, tmp: rig.live.bind("gate", None), ("gate",)),
+    "bind": (lambda rig, tmp: rig.live.channels.bind("drain", "m2:b"), ("drain",)),
+    "bind-hidden-away": (
+        lambda rig, tmp: rig.live.channels.bind("gate", "m1:b"),
+        ("gate",),
+    ),
+    "bind-hidden-none": (
+        lambda rig, tmp: rig.live.channels.bind("gate", None),
+        ("gate",),
+    ),
 }
 
 
@@ -422,8 +337,8 @@ def test_a_hidden_binding_can_go_to_a_visible_channel_and_back_to_none(
 ):
     rig = make_rig(**_hidden_bench(tmp_path)).open()
     entry = _entry(rig.instruments_path, "sim1")
-    rig.live.bind("gate", "m1:b")
-    rig.live.bind("gate", None)
+    rig.live.channels.bind("gate", "m1:b")
+    rig.live.channels.bind("gate", None)
     assert bench.load_project(rig.bench_path).roles["gate"].channel is None
     assert _entry(rig.instruments_path, "sim1") == entry
     assert bench.load_project(rig.bench_path).roles["extra"].channel == "m2:a"

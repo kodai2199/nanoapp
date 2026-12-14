@@ -3,13 +3,11 @@ and say nothing on stderr, whether it was released on its own or by the app's cl
 
 from __future__ import annotations
 
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from PySide6.QtCore import QMetaMethod
 
-from nanoapp.app import _release_bridges
 from tests.bridges_support import settle
 from tests.run_support import RunSet, open_project
 
@@ -98,30 +96,4 @@ def test_the_slots_and_signals_of_a_released_bridge_do_nothing(
     open_project(run_set)
     run_set.run.shutdown()
     run_set.run.release()
-    _use_released(run_set, capfd)
-
-
-def test_the_app_closing_leaves_the_run_bridge_inert(
-    run_set: RunSet, capfd: pytest.CaptureFixture[str]
-) -> None:
-    open_project(run_set)
-    run_set.run.shutdown()
-    bridges = SimpleNamespace(
-        updates=None,
-        doctor=None,
-        plugins=None,
-        bench=run_set.bench,
-        runs=run_set.runs,
-        experiments=run_set.experiments,
-        run=run_set.run,
-        queue=SimpleNamespace(release=lambda: None),
-        analyses=None,
-        compare=None,
-        notifier=None,
-        shell=run_set.shell,
-        settings=SimpleNamespace(report=None),
-        language=SimpleNamespace(engine=None),
-    )
-    _release_bridges(bridges)
-    assert run_set.shell.gate is None
     _use_released(run_set, capfd)

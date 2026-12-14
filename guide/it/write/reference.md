@@ -69,8 +69,7 @@ spiegata in [Test](testing.md).
 
 | Nome | Che cos’è |
 |---|---|
-| `testing.run(experiment, *, params, roles, limits, stop_after, at_end, runs)` | Esegue l’esperimento fino alla fine nel thread chiamante e restituisce un `Result`. A un’analisi si passano le misure in ingresso con `runs=[...]`. |
-| `testing.start(experiment, ...)` | Come `testing.run`, ma in un altro thread; restituisce un oggetto con `pause()`, `resume()`, `stop()`, `wait()` e `points`. |
+| `testing.start(experiment, *, params, roles, limits, stop_after, at_end, runs)` | Esegue la misura in un altro thread e restituisce un oggetto con `wait(timeout=None)`, che dà il `Result` (`None` se non è finita in tempo), `pause()`, `resume()`, `stop()` e `points`. A un’analisi si passano le misure in ingresso con `runs=[...]`. |
 | `testing.Result` | Ha i campi `state`, `points`, `times`, `log`, `error`, `progress`, `kept`, `layout`, `problems`, `started`. |
 | `testing.SimSourceMeter(seed=0, noise=1e-9)` | Un source meter simulato a tre canali: un transistor su `a` (gate) e `b` (drain), un diodo su `c`. È la base da cui partire per costruire uno strumento finto. |
 | `testing.check`, `testing.layout`, `testing.confirm` | Chiamano le funzioni del modulo senza avviare una misura; se una di queste restituisce qualcosa di inutilizzabile, viene sollevato `testing.FormError`. |

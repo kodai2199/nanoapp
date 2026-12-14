@@ -24,8 +24,6 @@ AppFormDialog {
 
     AppTextField {
         id: input
-        objectName: "instrumentFieldInput"
-        field.objectName: "instrumentFieldText"
         field.maximumLength: 120
         label: root.label
         errorText: root.error

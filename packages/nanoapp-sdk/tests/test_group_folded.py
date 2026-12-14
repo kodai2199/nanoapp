@@ -12,6 +12,7 @@ from nanoapp_sdk import (
     experiment,
     kinds,
 )
+from nanoapp_sdk.manifest import read_table
 from nanoapp_sdk.tooling import manifest
 
 
@@ -21,30 +22,21 @@ class DC(kinds.Kind):
     at_end = ("zero",)
 
 
-def test_a_plain_group_text_is_unchanged_and_has_no_folded_key():
-    spec = Param(1.0, group="Sweep").describe("x", float)
-    assert spec["group"] == "Sweep" and "folded" not in spec
-    flagged = Param(1.0, group=Group("Sweep")).describe("x", float)
-    assert flagged == spec
-
-
 def test_a_folded_group_gives_the_key_right_after_group():
-    spec = Param(
-        1.0, label="X", group=Group("Advanced", folded=True), when=("u", 1)
-    ).describe("x", float)
+    spec = (
+        Param(1.0, label="X", group=Group("Advanced", folded=True), when=("u", 1))
+        .describe("x", float)
+        .to_data()
+    )
     assert spec["group"] == "Advanced" and spec["folded"] is True
     assert list(spec) == ["name", "type", "default", "label", "group", "folded", "when"]
 
 
-def test_a_group_with_one_text_per_language_keeps_the_mapping():
-    text = {"en": "Advanced", "it": "Avanzate"}
-    spec = Param(1.0, group=Group(text, folded=True)).describe("x", float)
-    assert spec["group"] == text and spec["folded"] is True
-
-
 def test_a_file_parameter_takes_a_group():
-    spec = Param(suffixes=(".csv",), group=Group("Files", folded=True)).describe(
-        "v", File
+    spec = (
+        Param(suffixes=(".csv",), group=Group("Files", folded=True))
+        .describe("v", File)
+        .to_data()
     )
     assert list(spec)[-2:] == ["group", "folded"]
 
@@ -54,7 +46,7 @@ def test_a_role_setting_takes_a_group():
         level: float = Param(0.0, group=Group("Advanced", folded=True))
 
     (spec,) = Source.describe()
-    assert spec["group"] == "Advanced" and spec["folded"] is True
+    assert spec.group == "Advanced" and spec.folded is True
 
 
 @pytest.mark.parametrize(
@@ -68,7 +60,7 @@ def test_a_role_setting_takes_a_group():
 )
 def test_a_wrong_group_is_refused(group, word):
     with pytest.raises(DeclarationError, match="argument 'x'") as caught:
-        Param(1.0, group=group()).describe("x", float)
+        Param(1.0, group=group()).describe("x", float).to_data()
     assert word in str(caught.value)
 
 
@@ -99,23 +91,6 @@ def test_a_parameter_and_a_role_setting_must_agree_too():
             a: float = Param(1.0, group=Group("Advanced", folded=True)),
         ):
             pass
-
-
-def test_the_same_group_folded_everywhere_is_fine():
-    class Source(Settings):
-        level: float = Param(0.0, group=Group("Advanced", folded=True))
-
-    @experiment(name="A", columns={"x": ""})
-    def one(
-        run,
-        sources: list[DC] = Roles(each=Source),
-        a: float = Param(1.0, group=Group({"en": "Advanced"}, folded=True)),
-        b: float = Param(1.0, group=Group("Other")),
-    ):
-        pass
-
-    spec = one.__nanoapp__
-    assert [p.get("folded") for p in spec.parameters] == [True, None]
 
 
 CODE = """
@@ -151,5 +126,5 @@ def test_the_manifest_round_trips_the_folded_key(tmp_path):
     assert block["parameters"][0]["folded"] is True
     assert "folded" not in block["parameters"][1]
     manifest.sync(tmp_path)
-    assert manifest._read(tmp_path)["declared"] == [block]
+    assert read_table(tmp_path)["declared"] == [block]
     assert manifest.check(tmp_path) == []

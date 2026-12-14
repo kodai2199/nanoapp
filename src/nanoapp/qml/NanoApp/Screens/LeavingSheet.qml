@@ -19,8 +19,10 @@ AppDialog {
     property string mode: ""
     // The question as it was last asked (`Run.leaveFacts` is empty again once it is answered).
     property var facts: ({})
-    // What the forced way out left behind: `{title, workers, instruments, notSafe}`.
+    // What the forced way out left behind: the `abandoned` problem as the bridge says it, its facts
+    // `{title, workers, instruments, notSafe}`.
     property var behind: ({})
+    readonly property var behindFacts: root.behind.facts ?? ({})
     property bool behindOpen: false
     readonly property bool asking: root.mode === "asking"
     readonly property bool stopping: root.mode === "stopping"
@@ -75,10 +77,10 @@ readonly property string changing: root.facts.changing ?? ""
             if (Run.leaving !== "")
                 root.facts = Run.leaveFacts
         }
-        function onRefused(action, code, detail) {
-            if (action !== "leaveAnyway" || code !== "abandoned")
+        function onRefusedProblem(action, problem) {
+            if (action !== "leaveAnyway" || problem.code !== "abandoned")
                 return
-            root.behind = JSON.parse(detail)
+            root.behind = problem
             root.mode = "left"  // lint-ok: a code of the sheet's mode, not shown
             root.behindOpen = true
             root.show()
@@ -88,7 +90,7 @@ readonly property string changing: root.facts.changing ?? ""
     // Stay: the project stays as it is, and so does an update that waited for the answer.
     function stay() {
         Run.leaveStay()
-        Updates.cancelUpdate()
+        Health.cancelUpdate()
     }
 
     // Esc closes the sheet while it asks: that is Stay.
@@ -136,7 +138,6 @@ readonly property string changing: root.facts.changing ?? ""
         Layout.fillWidth: true
     }
     AppLabel {
-        objectName: "leavingChanging"
         visible: root.asking && root.changing !== ""
         text: ExperimentWords.leaveChanging(root.changing)
         wrap: true
@@ -165,14 +166,14 @@ readonly property string changing: root.facts.changing ?? ""
     AppLabel {
         objectName: "leavingState"
         visible: root.stopping
-        text: RunWords.going(Run.state)
+        text: RunWords.going(Run.view.state)
         color: Theme.textSecondary
         Layout.fillWidth: true
     }
     AppLabel {
         objectName: "leavingReason"
         visible: root.stuck
-        text: ExperimentWords.leaveReason(Run.leaveReason)
+        text: Messages.said(Run.leaveReason)
         color: Theme.danger
         wrap: true
         Layout.fillWidth: true
@@ -210,28 +211,28 @@ readonly property string changing: root.facts.changing ?? ""
     AppLabel {
         objectName: "leftRun"
         visible: root.left
-        text: ExperimentWords.leftRun(root.behind.title ?? "")
+        text: Messages.said(root.behind)
         wrap: true
         Layout.fillWidth: true
     }
     AppLabel {
         objectName: "leftWorkers"
-        visible: root.left && (root.behind.workers ?? []).length > 0
-        text: ExperimentWords.leftWorkers((root.behind.workers ?? []).length)
+        visible: root.left && (root.behindFacts.workers ?? []).length > 0
+        text: ExperimentWords.leftWorkers((root.behindFacts.workers ?? []).length)
         wrap: true
         color: Theme.textSecondary
         Layout.fillWidth: true
     }
     AppLabel {
         objectName: "leftInstruments"
-        visible: root.left && (root.behind.instruments ?? []).length > 0
-        text: ExperimentWords.leftInstruments(root.behind.instruments ?? [])
+        visible: root.left && (root.behindFacts.instruments ?? []).length > 0
+        text: ExperimentWords.leftInstruments(root.behindFacts.instruments ?? [])
         wrap: true
         color: Theme.textSecondary
         Layout.fillWidth: true
     }
     Repeater {
-        model: root.left ? (root.behind.notSafe ?? []) : []
+        model: root.left ? (root.behindFacts.notSafe ?? []) : []
         AppLabel {
             required property string modelData
             objectName: "leftNotSafe"

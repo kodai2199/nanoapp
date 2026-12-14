@@ -248,7 +248,6 @@ FocusScope {
             Layout.bottomMargin: visible ? Theme.space3 : 0
         }
         AppMessage {
-            objectName: "settingsWarning"
             visible: Shell.settingsProblem !== "" && !root.settingsWarningClosed
             tone: "warning"
             text: Messages.damagedSettings(Shell.settingsProblem)

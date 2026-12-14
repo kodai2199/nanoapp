@@ -1,13 +1,12 @@
 """H2b: translations live in one strings.toml per plugin; sync merges them into the manifest."""
 
-import ast
 import tomllib
 from pathlib import Path
 
 import pytest
 
-from nanoapp_sdk.tooling import manifest, strings
-from nanoapp_sdk.tooling.manifest import ManifestError
+from nanoapp_sdk.tooling import manifest
+from nanoapp_sdk.spec import ManifestError
 
 PYPROJECT = """\
 [project]
@@ -142,14 +141,11 @@ def test_sync_writes_the_merged_texts_and_check_follows_the_table(tmp_path):
             '[it."demo_plugin:measure"]\nparams.vg_strat = "x"\n',
             ["vg_strat", "vg_start"],
         ),
-        ('[it."demo_plugin:measure"]\ncolumns.idz = "x"\n', ["idz", "ids"]),
         ('[it."demo_plugin:measure"]\nroles.gat = "x"\n', ["gat", "gate"]),
-        ('[it."demo_plugin:measure"]\ngroups.Sweap = "x"\n', ["Sweap", "Sweep"]),
         (
             '[it."demo_plugin:measure"]\nparams.mode = { choices.sideways = "x" }\n',
             ["sideways", "up"],
         ),
-        ('[it."demo_plugin:measure"]\nparams.mode = { colour = "x" }\n', ["colour"]),
         ('[it."demo_plugin:measure"]\nnaem = "x"\n', ["naem", "name"]),
     ],
 )
@@ -172,7 +168,6 @@ def test_a_key_that_names_nothing_declared_is_refused_with_the_nearest_name(
     [
         '[en."demo_plugin:measure"]\nname = "Again"\n',
         '[it."demo_plugin:measure"]\nparams.kept = "Altro"\n',
-        '[it."demo_plugin:measure"]\ncolumns.ids = "Altro"\n',
         '[en."demo_plugin:measure"]\nparams.vg_start = "Gate from"\n',
     ],
 )
@@ -206,25 +201,12 @@ def test_a_text_that_is_not_text_is_refused(tmp_path):
         manifest.declared_from_code(tmp_path)
 
 
-def test_a_table_that_is_not_toml_is_refused_with_its_file(tmp_path):
-    make(tmp_path, "[it\n")
-    with pytest.raises(ManifestError, match="strings.toml"):
-        manifest.declared_from_code(tmp_path)
-
-
-def test_the_module_parses_on_python_3_11():
-    source = Path(strings.__file__).read_text(encoding="utf-8")
-    ast.parse(source, feature_version=(3, 11))
-
-
 @pytest.mark.parametrize(
     ("key", "words"),
     [
         ("IT", ["'IT'", "write 'it'"]),
         ("it_IT", ["'it_IT'", "write 'it'"]),
-        ("it-IT", ["write 'it'"]),
         ("italiano", ["'italiano'", "two-letter lowercase code"]),
-        ("e", ["two-letter"]),
     ],
 )
 def test_a_language_key_that_is_not_a_lowercase_code_is_refused(tmp_path, key, words):

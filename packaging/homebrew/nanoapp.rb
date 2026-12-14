@@ -14,6 +14,9 @@ class Nanoapp < Formula
 
   def install
     libexec.install Dir["*"]
+    # The release has one zip per system, saying "zip"; this formula says who updates it.
+    (libexec/"install.toml").unlink
+    (libexec/"install.toml").write "kind = \"brew\"\n"
     # The launcher finds its own folder through symlinks.
     bin.install_symlink libexec/"NanoApp.command" => "nanoapp"
   end

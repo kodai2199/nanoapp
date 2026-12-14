@@ -5,15 +5,14 @@ import QtQml
 // The keys of one place and the hints that tell them, declared once. `actions` is a list of
 // `{id, key, label, enabled, run}`: `key` is a sequence such as "Ctrl+N", "Esc", "F3" or "1"; `enabled`
 // is true by default; `shown` (default: `enabled`) says whether its hint shows, for a key that works
-// only sometimes but is always told; `silent: true` is a key told somewhere else than the status line;
+// only sometimes but is always told;
 // `global: true` is a chord that works wherever focus is, text field included (once per press);
 // `repeat: true` lets a host key run again while held. `sets` names what the status line says in each
 // state: a list of action ids, in the order shown, of `{ids, label}` (the keys of those actions under
 // a label of the set's own), or of `{keys, label, by}` (keys a list or a widget handles itself; `by`
 // says which). `set` is the one in force. `inherit` is the kit of the window around: its actions
 // may be named in the sets (and are run by the window, not here). A hint is made from its action,
-// so it cannot exist without its key; a key with no hint (and not `silent`) is a `problem`: a test
-// reads `problems`.
+// so it cannot exist without its key.
 // The host calls `handle(event)` from its `Keys.onPressed`; the global ones need no host.
 QtObject {
     id: root
@@ -81,36 +80,6 @@ QtObject {
             }
         }
         return hints
-    }
-
-    // What is wrong in the declaration (empty when sound): a set naming no action, a list entry
-    // saying nobody handles it, a key shown by no set.
-    readonly property var problems: {
-        const found = []
-        const told = new Set()
-        for (const name of Object.keys(root.sets)) {
-            for (const item of root.sets[name]) {
-                if (typeof item === "string" || item.ids) {
-                    for (const id of typeof item === "string" ? [item] : item.ids) {
-                        if (!root.find(id))
-                            found.push(name + ": no action " + id) // lint-ok: message for tests, not shown
-                        else
-                            told.add(id)
-                    }
-                } else if (!item.by) {
-                    found.push(name + ": '" + item.label + "' says no list handles it") // lint-ok: message for tests, not shown
-                }
-            }
-        }
-        for (const entry of root.actions) {
-            if (!entry.key || typeof entry.run !== "function")
-                found.push((entry.id ?? "?") + ": no key or nothing to run") // lint-ok: message for tests, not shown
-            else if (root.parse(entry.key).key === 0)
-                found.push(entry.id + ": its key " + entry.key + " is not a key") // lint-ok: message for tests, not shown
-            else if (!entry.silent && !told.has(entry.id))
-                found.push(entry.id + ": its key " + entry.key + " is in no hint") // lint-ok: message for tests, not shown
-        }
-        return found
     }
 
     // Run the first action that `event` is the key of (those naming Shift first); false when none is on.

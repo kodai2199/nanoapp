@@ -27,9 +27,15 @@ from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter
 from PySide6.QtQml import qmlRegisterType
 from PySide6.QtQuick import QQuickPaintedItem
 
-from nanoapp.formatting import DASH, fixed, prefixed, reading_parts, significant
-from nanoapp.mapfeed import SCALES
-from nanoapp.plotmath import axis_prefix, log_ticks
+from nanoapp_core.plotmodel import SCALES, log_ticks
+from nanoapp_core.numbers import (
+    DASH,
+    axis_scale,
+    axis_title,
+    fixed,
+    reading_parts,
+    significant,
+)
 
 URI = "NanoApp.Bridge"
 REPAINT_MS = 100  # at most ten images a second
@@ -119,25 +125,6 @@ def _text(value: float, decimals: int) -> str:
     return fixed(value, decimals)
 
 
-def _plain_title(name: str, unit: str) -> str:
-    return f"{name} ({unit})" if unit else name
-
-
-def axis_title(name: str, unit: str, lo: float, hi: float) -> str:
-    """ "Vg (mV)": the name and the unit, with the prefix the whole axis shares."""
-    if not unit:
-        return name
-    if prefixed(unit):
-        return f"{name} ({unit})"
-    return f"{name} ({axis_prefix(lo, hi)[0]}{unit})"
-
-
-def _factor(lo: float, hi: float, unit: str) -> float:
-    """What an axis or the colour bar divides by: the prefix its labels share (a unit that has one
-    already, or none, keeps its numbers)."""
-    return 1.0 if not unit or prefixed(unit) else axis_prefix(lo, hi)[1]
-
-
 def _picks(n: int) -> list[int]:
     """Which of `n` cells carry a label: the first and the last, and between them an even stride
     (every sixth cell) when one divides the axis, about `LABELS` in all."""
@@ -172,7 +159,7 @@ def axis_ticks(values: Sequence[float], unit: str) -> list[dict[str, Any]]:
     if n == 0:
         return []
     picks = _picks(n)
-    factor = _factor(min(values), max(values), unit)
+    factor = axis_scale(unit, min(values), max(values))[1]
     shown = [values[i] / factor for i in picks]
     decimals = _decimals(shown)
     return [
@@ -187,7 +174,7 @@ def bar_ticks(lo: float, hi: float, scale: str, unit: str) -> list[dict[str, Any
     if not lo <= hi:
         return []
     if hi == lo:
-        return [{"at": 0.0, "label": _sig(lo / _factor(lo, hi, unit))}]
+        return [{"at": 0.0, "label": _sig(lo / axis_scale(unit, lo, hi)[1])}]
     log = scale == "log"
     span = math.log10(hi / lo) if log else hi - lo
 
@@ -206,7 +193,7 @@ def bar_ticks(lo: float, hi: float, scale: str, unit: str) -> list[dict[str, Any
             out.append({"at": at, "value": v})
     # the unit goes in the title (with the prefix every label shares), but a log scale's labels
     # are decades far apart: each takes its own prefix
-    factor = 1.0 if log else _factor(lo, hi, unit)
+    factor = 1.0 if log else axis_scale(unit, lo, hi)[1]
     ends = sorted(out, key=lambda o: o["at"])
     places = max(
         _places(o["value"] / factor) for o in ends
@@ -418,10 +405,14 @@ class MapItem(QQuickPaintedItem):
             found["zRange"] = span
             if span:
                 found["zTicks"] = bar_ticks(span[0], span[1], feed.scale, unit["z"])
-                found["zTitle"] = (  # a log scale's labels carry their prefixes
-                    _plain_title(feed.zName, unit["z"])
-                    if feed.scale == "log"
-                    else axis_title(feed.zName, unit["z"], span[0], span[1])
+                found["zTitle"] = (
+                    axis_title(  # a log scale's labels carry their prefixes
+                        feed.zName,
+                        unit["z"],
+                        span[0],
+                        span[1],
+                        prefix=feed.scale != "log",
+                    )
                 )
             else:
                 found["zTitle"] = feed.zName

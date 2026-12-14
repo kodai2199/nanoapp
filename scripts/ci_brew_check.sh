@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Moved out of ci.yml unchanged: runs from the repository root.
 set -eo pipefail
-zip="$PWD/$(ls kind-zips/*.zip)"
+zip="$PWD/$(ls zips/*.zip)"
 uv run --no-project python scripts/package_manifests.py brew --zip "$zip" --url "file://$zip" --out brew-files
 cat brew-files/nanoapp.rb
 brew tap-new --no-git local/nanoapp

@@ -14,7 +14,8 @@ from nanoapp.bridges.bench.bridge import RUN_WAIT
 from nanoapp_core.names import SystemFolders
 from nanoapp_core.settings import AppSettings
 from tests.bridges_support import FakeFactory, until
-from tests.queue_support import FakeQueues, make_entry
+from tests.queue_support import FakeQueues
+from tools.fakes.run import make_entry
 from tests.run_support import FakeControls
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")
@@ -62,7 +63,7 @@ def opened(start_app: Any, tmp_path: Path) -> tuple[Any, FakeControls, Any]:
         busy=True, state="running", title="Transfer curve", started=1.0, run="r1"
     )
     queues.queue.show(entries=(make_entry(1), make_entry(2)), on=True)
-    until(lambda: bridges.run.busy, what="the run going")
+    until(lambda: bridges.run.view["busy"], what="the run going")
     return shown, controls, fake
 
 
@@ -84,7 +85,7 @@ def test_the_windows_close_with_a_run_going_asks_and_then_closes(
     run.leaveConfirm()
     assert run.leaving == "stopping" and window.isVisible()
     controls.control.show(
-        busy=False, state="aborted", title="Transfer curve", started=1.0
+        busy=False, state="stopped", title="Transfer curve", started=1.0
     )
     until(lambda: not window.isVisible(), what="the window closed")
     order = controls.order

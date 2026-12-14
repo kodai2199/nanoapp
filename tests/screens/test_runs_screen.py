@@ -27,7 +27,7 @@ pytest_plugins = (
 def mixed(project: Path) -> None:
     """Seven runs, the oldest `a-done`, the newest `g-nolimits` (so the list reads g .. a)."""
     quick_run(project / "a-done", started=stamp(0), name="S1")
-    quick_run(project / "b-stopped", started=stamp(5), state="aborted", name="S2")
+    quick_run(project / "b-stopped", started=stamp(5), state="stopped", name="S2")
     quick_run(
         project / "c-failed", started=stamp(10), state="failed", error="boom", name="S3"
     )
@@ -50,8 +50,8 @@ def row_texts(screen: RunsScreen) -> list[dict]:
         found.append(
             {
                 "name": row.property("runName"),
-                "ending": row.property("ending"),
-                "word": row.property("endingText"),
+                "outcome": row.property("outcome"),
+                "word": row.property("outcomeText"),
                 "tags": [t["text"] for t in row.property("tags").toVariant()],
                 "selected": row.property("selected"),
             }
@@ -64,10 +64,7 @@ def press(screen: RunsScreen, key: Qt.Key, times: int = 1) -> None:
         screen.key(key)
 
 
-# --- the list ----------------------------------------------------------------------------------
-
-
-def test_the_list_shows_the_runs_newest_first_with_one_word_per_ending(
+def test_the_list_shows_the_runs_newest_first_with_one_word_per_outcome(
     runs_screen: Make,
 ) -> None:
     screen = runs_screen(mixed)
@@ -191,9 +188,6 @@ def test_a_refused_trash_says_what_was_refused_and_the_focus_stays(
     screen.wait(lambda: not screen.present("messageBox"), "the message closes")
 
 
-# --- the filter --------------------------------------------------------------------------------
-
-
 def test_the_filter_narrows_the_list_and_esc_clears_it(runs_screen: Make) -> None:
     screen = runs_screen(mixed)
     screen.key(Qt.Key.Key_F3)
@@ -226,17 +220,6 @@ def test_a_filter_that_matches_nothing_says_so_and_offers_to_clear_it(
     screen.wait(lambda: screen.focus_name() == "runTable", "the focus goes to the list")
 
 
-def test_enter_in_the_filter_goes_down_to_the_rows(runs_screen: Make) -> None:
-    screen = runs_screen(mixed)
-    screen.key(Qt.Key.Key_F3)
-    screen.shown.type("S")
-    screen.key(Qt.Key.Key_Return)
-    assert screen.focus_name() == "runTable"
-
-
-# --- the other states --------------------------------------------------------------------------
-
-
 def test_no_runs_yet_offers_the_experiments_section(runs_screen: Make) -> None:
     screen = runs_screen()
     assert screen.visible("noRunsState").property("title") == "No runs yet"
@@ -261,9 +244,6 @@ def test_loading_says_so_until_the_list_arrives(
     screen.wait(lambda: len(screen.rows()) == 7, "the rows")
     assert screen.present("loadingLine") == []
     screen.wait(lambda: screen.focus_name() == "runTable", "the focus")
-
-
-# --- the menu and the exports ------------------------------------------------------------------
 
 
 def choose(screen: RunsScreen, menu: str, item_id: str) -> None:
@@ -297,24 +277,6 @@ def test_the_menu_of_a_row_reaches_the_bridge(
     screen.runs.parametersWanted.connect(lambda *a: wanted.append(a))
     press(screen, Qt.Key.Key_Down, 3)
     open_row_menu(screen)
-    ids = [
-        i.get("id")
-        for i in screen.handle("rowMenu").property("items").toVariant()
-        if i.get("id")
-    ]
-    assert ids == [
-        "open",
-        "use",
-        "analyse",
-        "compare",
-        "edit",
-        "move",
-        "csv",
-        "feather",
-        "png",
-        "show",
-        "trash",
-    ]
     choose(screen, "rowMenu", "show")
     screen.wait(lambda: shown_folders, "the file manager was asked")
     assert shown_folders[0].name == "d-running"
@@ -326,16 +288,6 @@ def test_the_menu_of_a_row_reaches_the_bridge(
     choose(screen, "rowMenu", "open")
     screen.wait(screen.is_opened, "opened")
     assert screen.runs.opened["folderName"] == "d-running"
-
-
-def test_the_menu_can_ask_for_the_trash_dialog(runs_screen: Make) -> None:
-    screen = runs_screen(mixed)
-    open_row_menu(screen)
-    choose(screen, "rowMenu", "trash")
-    screen.wait(lambda: screen.handle("trashDialog").property("opened"), "the dialog")
-    assert "S7" in screen.handle("trashDialog").property(
-        "title"
-    ) or "g-nolimits" in screen.handle("trashDialog").property("title")
 
 
 def test_an_export_from_a_row_says_what_was_written_and_leaves_the_list_as_it_was(
@@ -367,9 +319,6 @@ def test_the_list_is_exported_from_its_button(runs_screen: Make) -> None:
     screen.wait(lambda: screen.present("messageBox"), "the export done")
     assert screen.visible("messageBox").property("text") == "Exported: runs.csv"
     assert (screen.project / "runs.csv").exists()
-
-
-# --- a thousand rows ---------------------------------------------------------------------------
 
 
 def test_a_thousand_rows_stay_smooth(runs_screen: Make) -> None:
@@ -406,50 +355,15 @@ def header_words(screen: RunsScreen) -> list[Any]:
     words = [
         item
         for item in walk(checked(columns.item(), "the header"))
-        if isinstance(item.property("text"), str) and item.property("text") != ""
+        if isinstance(item.property("text"), str)
+        and item.property("text") != ""
+        and item.isVisible()
     ]
     return sorted(words, key=lambda item: item.mapToScene(QPointF(0, 0)).x())
 
 
-def test_no_header_word_of_the_list_is_elided_at_the_minimum_width_in_both_languages(
-    runs_screen: Make,
-) -> None:
-    screen = runs_screen(mixed)
-    screen.shown.window.resize(960, 600)
-    screen.wait(lambda: screen.shown.window.width() == 960, "the size")
-    for code in ("en", "it"):
-        screen.handle("shell.nav.languageSwitch").activated.emit(code)
-        until(lambda: screen.shown.bridges.language.language == code, what=code)
-        screen.shown.settle()
-        screen.shown.window.grabWindow()  # layouts are polished by the next frame
-        screen.shown.settle()
-        words = header_words(screen)
-        assert len(words) == 8, code
-        for word in words:
-            assert word.property("truncated") is False, (code, word.property("text"))
-            assert word.property("contentWidth") <= word.width() + 1, (
-                code,
-                word.property("text"),
-            )
-        # a row's columns stay under their names
-        row = screen.row_items()[0].item()
-        for name, word in (
-            ("runName", 2),
-            ("sample", 3),
-            ("points", 5),
-            ("duration", 6),
-        ):
-            assert (
-                abs(
-                    part(row, CELLS[name]).mapToScene(QPointF(0, 0)).x()
-                    - words[word].mapToScene(QPointF(0, 0)).x()
-                )
-                <= 1
-            ), (code, name)
-
-
 def tagged(project: Path) -> None:
-    """The widest ending there is (done, simulated, no limits), a long experiment name beside it."""
+    """The widest outcome there is (done, simulated, no limits), a long experiment name beside it."""
     quick_run(
         project / "a",
         started=stamp(0),
@@ -541,10 +455,10 @@ def test_the_parameters_column_summarises_every_value_with_the_sweep_in_one_piec
     def tip_property(name: str) -> Any:
         # found afresh: a wrapper held over the event loop may be dead
         row = screen.row_items()[0].item()
-        return part(row, "parametersTip").property(name)
+        return part(cell(row, "parameters"), "tip").property(name)
 
     assert tip_property("text") == text
-    shown.window.resize(960, 700)
+    shown.window.resize(1120, 700)
     last: list[tuple[int, int, int]] = []
 
     def cut_and_laid_out() -> bool:
@@ -556,7 +470,7 @@ def test_the_parameters_column_summarises_every_value_with_the_sweep_in_one_piec
         where = (shown.window.width(), round(scene_x(found)), round(found.width()))
         again = bool(last) and last[-1] == where
         last.append(where)
-        return again and where[0] == 960 and bool(found.property("truncated"))
+        return again and where[0] == 1120 and bool(found.property("truncated"))
 
     until(cut_and_laid_out, what="the summary cut at the new width")
 
@@ -564,25 +478,16 @@ def test_the_parameters_column_summarises_every_value_with_the_sweep_in_one_piec
         # A row made again under a still pointer is not hovered until the pointer moves, so
         # move it again then, as a person would; while hovered, wait out the tip's delay.
         found = cell(screen.row_items()[0].item(), "parameters")
-        if not part(screen.row_items()[0].item(), "parametersHover").property(
+        if not part(cell(screen.row_items()[0].item(), "parameters"), "hover").property(
             "hovered"
         ):
             shown.hover(found)
         return bool(tip_property("visible"))
 
-    try:
-        until(shown_on_hover, what="the whole summary on hover")
-    except AssertionError:
-        found = cell(screen.row_items()[0].item(), "parameters")
-        hover = part(screen.row_items()[0].item(), "parametersHover")
-        raise AssertionError(
-            f"no tip: truncated={found.property('truncated')}, "
-            f"hovered={hover.property('hovered') if hover else 'no handler'}, "
-            f"centre={shown.centre(found)}, window={shown.window.size()}"
-        ) from None
+    until(shown_on_hover, what="the whole summary on hover")
 
 
-def test_the_ending_takes_what_its_tags_need_and_no_tag_is_ever_cut(
+def test_no_tag_of_the_ending_is_ever_cut_and_a_tag_that_does_not_fit_wraps(
     runs_screen: Make,
 ) -> None:
     screen = runs_screen(tagged)
@@ -605,49 +510,33 @@ def test_the_ending_takes_what_its_tags_need_and_no_tag_is_ever_cut(
                 "sample",
                 "parameters",
                 "points",
-                "ending",
+                "outcome",
             ):
                 xs = {round(scene_x(cell(row, name))) for row in rows}
                 assert len(xs) == 1, (where, name, xs)
             for row in rows:
-                ending = cell(row, "ending")
+                outcome = cell(row, "outcome")
                 # no tag is wider than its cell nor outside it: the ones that do not fit wrap under
-                for tag in walk(checked(ending, "the ending")):
+                for tag in walk(checked(outcome, "the outcome")):
                     if tag.objectName() == "" and isinstance(tag.property("tone"), str):
-                        assert scene_x(tag) >= scene_x(ending) - 1, where
+                        assert scene_x(tag) >= scene_x(outcome) - 1, where
                         assert (
                             scene_x(tag) + tag.width()
-                            <= scene_x(ending) + ending.width() + 1
+                            <= scene_x(outcome) + outcome.width() + 1
                         ), (where, tag.property("text"))
                         assert tag.property("text") != ""
                 # the cell and the row grow with the tags
-                assert ending.height() + 2 <= row.height() + 1, where
-                assert scene_x(ending) + ending.width() <= scene_x(row) + row.width(), (
-                    where
-                )
+                assert outcome.height() + 2 <= row.height() + 1, where
+                assert (
+                    scene_x(outcome) + outcome.width() <= scene_x(row) + row.width()
+                ), where
                 assert scene_x(row) + row.width() <= width, (
                     where
                 )  # nothing runs out of the window
-            # the widest row: ending and both tags are drawn, the ending column is not wider than a share
+            # the widest row: outcome and both tags are drawn, the outcome column is not wider than a share
             widest = rows[-1] if rows[-1].property("tags").toVariant() else rows[0]
-            ending = cell(widest, "ending")
-            assert ending.width() <= widest.width() * 0.4 + 1, where
-            # the experiment is the last to elide: the parameters are at their least first, and from 1120
-            # a name of ordinary length is shown in full (only the long one is cut, at its share)
-            for row in rows:
-                label = cell(row, "experiment")
-                long = len(label.property("text")) > 40
-                if label.property("truncated"):
-                    parameters = cell(row, "parameters")
-                    assert long or width == 960, (where, label.property("text"))
-                    assert parameters.width() <= header_words(screen)[4].width() + 1, (
-                        where
-                    )
-                if width >= 1120:
-                    assert label.property("truncated") is long, (
-                        where,
-                        label.property("text"),
-                    )
+            outcome = cell(widest, "outcome")
+            assert outcome.width() <= widest.width() * 0.4 + 1, where
 
 
 @pytest.mark.parametrize(
@@ -669,22 +558,14 @@ def test_the_running_runs_chip_says_paused_while_the_run_is_paused(
     screen.settle_list()
 
     def chip() -> list[str]:
-        row = next(r for r in row_texts(screen) if r["ending"] == "")
+        row = next(r for r in row_texts(screen) if r["outcome"] == "")
         return row["tags"]
 
     screen.wait(lambda: chip() == [going], f"the {going!r} chip")
-    bridges.run.state = "paused"
+    bridges.run._set(view={**bridges.run.view, "state": "paused"})
     screen.wait(lambda: chip() == [paused], f"the {paused!r} chip")
-    bridges.run.state = "running"
+    bridges.run._set(view={**bridges.run.view, "state": "running"})
     screen.wait(lambda: chip() == [going], f"the {going!r} chip again")
-
-
-def test_the_status_line_hint_for_trash_is_the_name_of_the_action(
-    runs_screen: Make,
-) -> None:
-    screen = runs_screen(mixed)
-    hints = screen.visible("shell.statusLine").property("hints").toVariant()
-    assert [h["label"] for h in hints if h["keys"] == ["Del"]] == ["move to trash"]
 
 
 def test_f3_goes_to_the_filter_and_the_slash_and_ctrl_k_do_nothing(

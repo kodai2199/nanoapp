@@ -3,8 +3,8 @@
 ## Impostazioni {#settings}
 
 !!! abstract "In breve"
-    **Impostazioni**{.ui} (<kbd>Ctrl ,</kbd>) apre un pannello diviso in cinque sezioni: **Generale**{.ui},
-    **Cartella dei dati**{.ui}, **Plugin**{.ui}, **Diagnostica**{.ui} e **Aggiornamenti**{.ui}. Ogni scelta ha effetto subito,
+    **Impostazioni**{.ui} (<kbd>Ctrl ,</kbd>) apre un pannello diviso in quattro sezioni: **Generale**{.ui},
+    **Cartella dei dati**{.ui}, **Plugin**{.ui} e **Stato**{.ui}. Ogni scelta ha effetto subito,
     senza bisogno di salvare. Alcune impostazioni valgono solo per l’utente che le ha scelte, altre per tutto il computer.
 
 Il pannello si apre dalla voce **Impostazioni**{.ui} della barra laterale o con <kbd>Ctrl ,</kbd>, e si chiude con
@@ -67,13 +67,17 @@ chiede se **Resta**{.ui}, **Riprova**{.ui} o **Esci comunque**{.ui}, e il cambio
 In **Plugin**{.ui} si trovano tutti i plugin che NanoApp conosce, con la loro origine e il loro stato, e da qui si aggiungono,
 si aggiornano, si nascondono e si rimuovono. La sezione è descritta in [I plugin nelle Impostazioni](plugins.md).
 
-### Diagnostica {#doctor}
+### Stato {#health}
 
-**Diagnostica**{.ui} controlla, una riga alla volta, ciò che serve sul computer a NanoApp e ai plugin, e per ogni controllo dice
-che cosa fare. I controlli partono quando si apre la sezione e si ripetono con **Controlla di nuovo**{.ui}. La prima riga riporta
-la versione e il sistema, ad esempio **NanoApp 0.7.0 · Windows**.
+**Stato**{.ui} riunisce tre parti sotto la versione e il sistema, ad esempio **NanoApp 0.7.0 · Windows**: la Diagnostica,
+le icone e gli aggiornamenti.
 
-![La sezione Diagnostica](../assets/pictures/settings-doctor.png)
+![La sezione Stato](../assets/pictures/settings-health.png)
+
+#### Diagnostica {#doctor}
+
+La **Diagnostica**{.ui} controlla, una riga alla volta, ciò che serve sul computer a NanoApp e ai plugin, e per ogni controllo dice
+che cosa fare. I controlli partono quando si apre la sezione e si ripetono con **Controlla di nuovo**{.ui}.
 
 Ogni riga ha un simbolo, una parola e una frase. La parola è sempre scritta, così il significato non dipende dal colore del
 simbolo.
@@ -112,9 +116,9 @@ icone sono state create." (si veda [Le icone](install.md#icons)). Una copia che 
 un AppImage estratto e non avviato dal suo file `.AppImage`) non crea icone e lo segnala: "Questa copia di NanoApp parte da dove
 è stata estratta, quindi non crea icone. Avviarla da lì."
 
-### Aggiornamenti {#updates}
+#### Aggiornamenti {#updates}
 
-**Aggiornamenti**{.ui} mostra la versione installata (ad esempio **NanoApp 0.7.0**) e l’interruttore
+La parte **Aggiornamenti**{.ui} mostra l’interruttore
 **Cercare una nuova versione una volta al giorno**{.ui}, che all’inizio è attivo. NanoApp interroga GitHub all’avvio e quando si
 attiva l’interruttore, al massimo una volta al giorno (a programma aperto non c’è alcun timer, e una versione di sviluppo non
 cerca mai). Se GitHub non risponde non segnala nulla, e non installa mai niente senza un clic. Sotto l’interruttore, una riga
@@ -145,8 +149,8 @@ NanoApp e questa guida sono disponibili in inglese e in italiano. **Lingua**{.ui
 tutte le lingue dell’app, ciascuna con il proprio nome nella propria lingua, e quando se ne sceglie una l’intera finestra cambia
 subito. La scelta vale per il singolo utente.
 
-L’interruttore in fondo alla barra laterale mostra due lingue: **EN**{.ui} e l’ultima altra lingua scelta. Finché non si è scelto
-nulla, la seconda è **IT**{.ui} oppure, se l’app non avesse l’italiano, la prima altra lingua disponibile. Una lingua scelta
+L’interruttore in fondo alla barra laterale mostra due lingue: **EN** e l’ultima altra lingua scelta. Finché non si è scelto
+nulla, la seconda è **IT** oppure, se l’app non avesse l’italiano, la prima altra lingua disponibile. Una lingua scelta
 nelle Impostazioni o dal campo di ricerca (<kbd>Ctrl F</kbd>, poi **Lingua: Italiano**) finisce sull’interruttore. Anche con tre
 o più lingue l’interruttore ne mostra solo due, e le altre si scelgono nelle Impostazioni.
 

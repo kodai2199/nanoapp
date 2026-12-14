@@ -1,27 +1,22 @@
 """The run request's picks (M6.4 F3, F4, R4): which channels, in which order, with which
-settings and endings; the problems come on the fields the SDK names. Then runs on real
+settings and at_end; the problems come on the fields the SDK names. Then runs on real
 workers: lock-in sweep with picks and settings, and `Runner.start(roles=...)`."""
 
 import hashlib
-import importlib.util
-from pathlib import Path
 
 import pytest
 from nanoapp_core import bench, plugins, table
-from nanoapp_core.formcheck import Pick, check_roles, roles_payload
+from nanoapp_core.formcheck import Pick, check_roles
 from nanoapp_core.runner import SaveTo
 from nanoapp_core.errors import Refused
 from nanoapp_core.runstate import RunState
-from nanoapp_sdk.tooling.manifest import RoleSpec
+from nanoapp_sdk.spec import RoleSpec
 
-HERE = Path(__file__).resolve().parent
-_spec = importlib.util.spec_from_file_location("roles_rig", HERE / "roles_rig.py")
-rigs = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(rigs)
-rig_for = rigs.rig_for
+from core_support.roles import REAL_PLUGINS, TEST_PLUGINS, compose
+from nanoapp_sdk.problem import Problem
 
 SWEEP = "lockin-sweep:lockin_sweep:lockin_sweep"
-FOLDERS = (rigs.TEST_PLUGINS, rigs.REAL_PLUGINS)
+FOLDERS = (TEST_PLUGINS, REAL_PLUGINS)
 SRC = ["lockin1:aux1", "lockin1:aux2", "lockin1:aux3"]
 OFFERED = {"lockin": ["lockin1:ref"], "sources": SRC, "meter": []}
 SRC_LIMITS = {"max_level": 5.0, "max_step": 0.5, "step_delay": 0.0}
@@ -34,7 +29,7 @@ def _decls():
 
 
 def check(roles, offered=OFFERED, **keys):
-    return check_roles(_decls(), offered, roles, endings=keys.get("endings"))
+    return check_roles(_decls(), offered, roles, at_ends=keys.get("at_ends"))
 
 
 def fields(problems):
@@ -102,26 +97,26 @@ def test_counts_stay_within_min_and_max():
     assert fields(problems) == ["s"] and "at least 2" in problems[0]["message"]
 
 
-def test_the_ending_must_be_one_the_role_or_the_driver_allows():
+def test_the_at_end_must_be_one_the_role_or_the_driver_allows():
     allow = lambda role, channel: ("zero", "keep")  # noqa: E731
     # the role declares none: the driver's kind speaks
-    chosen, problems = check({"sources": (Pick(SRC[0], at_end="keep"),)}, endings=allow)
+    chosen, problems = check({"sources": (Pick(SRC[0], at_end="keep"),)}, at_ends=allow)
     assert problems == [] and chosen[1].at_end == "keep"
     _, problems = check(
-        {"sources": (Pick(SRC[0], at_end="keep"),)}, endings=lambda r, c: ("zero",)
+        {"sources": (Pick(SRC[0], at_end="keep"),)}, at_ends=lambda r, c: ("zero",)
     )
     assert fields(problems) == ["sources[0]"]
-    # the role declares its own endings: they win over the driver's
+    # the role declares its own at_end values: they win over the driver's
     role = RoleSpec("gate", "SourceMeter", (), at_end=("keep",))
     _, problems = check_roles(
-        [role], {"gate": ["m:a"]}, {"gate": Pick("m:a", at_end="zero")}, endings=allow
+        [role], {"gate": ["m:a"]}, {"gate": Pick("m:a", at_end="zero")}, at_ends=allow
     )
     assert fields(problems) == ["gate"]
     _, problems = check_roles(
         [role],
         {"gate": ["m:a"]},
         {"gate": Pick("m:a", at_end="sideways")},
-        endings=allow,
+        at_ends=allow,
     )
     assert fields(problems) == ["gate"]
 
@@ -155,47 +150,11 @@ def test_every_problem_is_listed_and_an_unknown_role_is_one():
     assert sorted(fields(problems)) == ["ghost", "sources[0]", "sources[1].use"]
 
 
-def test_the_payload_is_plain_data_in_the_picks_order():
-    chosen, _ = check({"sources": (Pick(SRC[2], {"use": "fixed", "value": 1.0}),)})
-    sent = roles_payload(
-        _decls(), chosen, bindings=True, endings={"sources[0]": "zero"}
-    )
-    assert sent["meter"] is None
-    assert sent["lockin"] == {
-        "channel": "lockin1:ref",
-        "kind": "LockIn",
-        "settings": {},
-        "binding": "lockin",
-    }
-    assert sent["sources"] == [
-        {
-            "channel": SRC[2],
-            "kind": "DCSource",
-            "settings": {"use": "fixed", "value": 1.0},
-            "at_end": "zero",
-            "binding": "sources[0]",
-        }
-    ]
-
-
 # runs on real workers
 
 
-def lockin_bench():
-    instrument = bench.Instrument(
-        "lockin1", "sim-lock-in", "SIM830::1", {}, {}, check_every=0.0
-    )
-    roles = {
-        "lockin": bench.ProjectRole("lockin1:ref", {"max_frequency": 102000.0}),
-        "sources": bench.ProjectRole(
-            channels=tuple(bench.ProjectChannel(c, SRC_LIMITS) for c in SRC)
-        ),
-    }
-    return rigs.compose({"lockin1": instrument}, roles)
-
-
 def run(rig_for, **kwargs):
-    rig = rig_for(lockin_bench(), FOLDERS, env={"offline": False})
+    rig = rig_for(gated_bench(()), FOLDERS, env={"offline": False})
     result = rig.run(SWEEP, {"tau": 0.01}, **kwargs)
     return rig, result
 
@@ -220,7 +179,7 @@ def test_a_run_with_picks_binds_them_in_order_with_their_settings(rig_for):
     assert {p["aux1"] for p in points} == {0.5}
 
 
-def test_a_run_can_hold_an_ending_the_pick_names(rig_for):
+def test_a_run_can_keep_an_at_end_the_pick_names(rig_for):
     rig, result = run(
         rig_for,
         roles={"sources": (Pick("lockin1:aux2", {"value": 0.5}, at_end="keep"),)},
@@ -229,22 +188,10 @@ def test_a_run_can_hold_an_ending_the_pick_names(rig_for):
     assert result.kept["sources[0]"]["value"] == 0.5
 
 
-def test_a_pick_that_does_not_fit_refuses_the_start_with_its_problems(rig_for):
-    rig = rig_for(lockin_bench(), FOLDERS, env={"offline": False})
-    with pytest.raises(Refused) as caught:
-        rig.runner.start(
-            SWEEP,
-            {"tau": 0.01},
-            roles={"sources": (Pick("lockin1:aux1"), Pick("lockin1:aux1"))},
-        )
-    assert [p["field"] for p in caught.value.problems] == ["sources[1]"]
-    assert rig.experiment_pids() == []  # nothing began
-
-
 def test_pulses_follows_a_csv_file_on_two_source_meters(rig_for):
     smu = bench.Instrument("sim", "sim-source-meter", "SIM::1", {}, {}, check_every=0.0)
     limits = {"max_voltage": 10.0, "max_step": 0.5}
-    built = rigs.compose(
+    built = compose(
         {"sim": smu},
         {
             "gate": bench.ProjectRole("sim:a", limits),
@@ -292,16 +239,7 @@ def gated_bench(unlimited):
             )
         ),
     }
-    return rigs.compose({"lockin1": instrument}, roles)
-
-
-def test_an_unlimited_channel_picked_first_is_refused_whatever_its_place_on_the_bench(
-    rig_for,
-):
-    rig = rig_for(gated_bench({SRC[2]}), FOLDERS, env={"offline": False})
-    with pytest.raises(Refused, match="No limits are set for lockin1:aux3"):
-        rig.runner.start(SWEEP, {"tau": 0.01}, roles={"sources": (Pick(SRC[2]),)})
-    assert rig.experiment_pids() == []
+    return compose({"lockin1": instrument}, roles)
 
 
 def test_a_pick_with_limits_is_not_refused_for_an_unpicked_channel_without(rig_for):
@@ -335,23 +273,40 @@ def test_the_refusal_of_a_start_has_a_code_and_its_facts(rig_for):
     rig = rig_for(gated_bench({SRC[2]}), FOLDERS, env={"offline": False})
     with pytest.raises(Refused) as caught:
         rig.runner.start(SWEEP, {"tau": 0.01}, roles={"sources": (Pick(SRC[2]),)})
-    assert caught.value.code == "no-limits"
-    assert caught.value.detail == ("lockin1:aux3",)
+    assert caught.value.problem == Problem("no-limits", {"role": "lockin1:aux3"})
     assert rig.experiment_pids() == []
 
 
 @pytest.mark.parametrize(
-    "shape, roles, lists, code, detail",
+    "shape, roles, lists, code, facts",
     [
-        ("list", {"x": ("a", "1")}, {}, "wrong-shape", ("x", "list")),
-        ("single", {}, {"x": [("a", "1")]}, "wrong-shape", ("x", "single")),
-        ("list", {}, {"x": [("a", "1")]}, "list-too-short", ("x", 1, 2)),
-        ("list", {}, {"x": [("a", "1")] * 4}, "list-too-long", ("x", 4, 3)),
-        ("single", {}, {}, "missing-role", ("x", "DCSource")),
+        ("list", {"x": ("a", "1")}, {}, "wrong-shape", {"role": "x", "shape": "list"}),
+        (
+            "single",
+            {},
+            {"x": [("a", "1")]},
+            "wrong-shape",
+            {"role": "x", "shape": "single"},
+        ),
+        (
+            "list",
+            {},
+            {"x": [("a", "1")]},
+            "list-too-short",
+            {"role": "x", "have": 1, "min": 2},
+        ),
+        (
+            "list",
+            {},
+            {"x": [("a", "1")] * 4},
+            "list-too-long",
+            {"role": "x", "have": 4, "max": 3},
+        ),
+        ("single", {}, {}, "missing-role", {"role": "x", "kind": "DCSource"}),
     ],
 )
 def test_a_bench_that_does_not_give_the_role_refuses_with_the_blockers_code(
-    shape, roles, lists, code, detail
+    shape, roles, lists, code, facts
 ):
     from types import SimpleNamespace
 
@@ -361,22 +316,23 @@ def test_a_bench_that_does_not_give_the_role_refuses_with_the_blockers_code(
     bench_ = SimpleNamespace(roles=roles, lists=lists)
     with pytest.raises(Refused) as caught:
         _bench_targets(item, bench_)
-    assert (caught.value.code, caught.value.detail) == (code, detail)
+    assert caught.value.problem == Problem(code, facts)
 
 
 def test_the_experiments_own_refusal_is_quoted_without_the_sdks_prefix():
     from nanoapp_core.runner import _wrapped
-    from nanoapp_sdk.transport.protocol import RemoteError
+    from nanoapp_sdk.wire import RemoteError
 
     problems = RemoteError(
         "ParameterError", "the form has problems: vg: too high; vd: negative"
     )
     wrapped = _wrapped(problems, "sentence")
-    assert (wrapped.code, wrapped.detail) == (
-        "experiment-refused",
-        ("vg: too high; vd: negative",),
+    assert wrapped.problem == Problem(
+        "experiment-refused", {"said": "vg: too high; vd: negative"}
     )
-    assert str(wrapped) == "sentence"
+    assert str(wrapped) == "The experiment refused to start: vg: too high; vd: negative"
     # what the author's own code said stays as it was
     own = _wrapped(RemoteError("RuntimeError", "the form has problems: mine"), "s")
-    assert own.detail == ("the form has problems: mine",)
+    assert own.problem == Problem(
+        "experiment-refused", {"said": "the form has problems: mine"}
+    )

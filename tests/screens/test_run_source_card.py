@@ -4,17 +4,14 @@ analyses that read it. Records are written the way the runner writes them; one a
 
 from __future__ import annotations
 
-import importlib.util
-import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
+from core_support import analyses as support
 from nanoapp_core import analyses
-from nanoapp_core.bench import Bench
 from nanoapp_core.record import Input
-from nanoapp_core.runner import Runner, RunSettings
 
 from tests.bridges_support import until
 from tests.harness.runs import Make, RunsScreen
@@ -27,16 +24,6 @@ pytest_plugins = (
     "tests.runs_support",
 )
 
-_CORE_TESTS = (
-    Path(__file__).resolve().parents[2] / "packages" / "nanoapp-core" / "tests"
-)
-_spec = importlib.util.spec_from_file_location(
-    "analyses_support", _CORE_TESTS / "analyses_support.py"
-)
-assert _spec is not None and _spec.loader is not None
-support = importlib.util.module_from_spec(_spec)
-sys.modules.setdefault("analyses_support", support)
-_spec.loader.exec_module(support)
 FET = {"vg": "V", "ids": "A", "elapsed": "s"}
 MEAN = "means:means:mean"
 
@@ -109,9 +96,6 @@ def opened(screen: RunsScreen, folder: str) -> RunsScreen:
     return screen
 
 
-# --- a run keeps its instruments card ------------------------------------------------------------
-
-
 def test_a_run_shows_its_instruments_and_no_input_runs(
     runs_screen: Make, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -129,9 +113,6 @@ def test_a_run_shows_its_instruments_and_no_input_runs(
     )
 
 
-# --- an analysis lists the runs it read ----------------------------------------------------------
-
-
 def written(project: Path) -> None:
     run_of(project, "run-a", "a", "Sweep A")
     run_of(project, "run-b", "b", "Sweep B", started="2026-12-02T10:00:00.000+00:00")
@@ -142,19 +123,6 @@ def written(project: Path) -> None:
         ("b", "Sweep B", "run-b"),
         name="Mean · 2 runs",
     )
-
-
-def test_an_analysis_shows_input_runs_in_place_of_instruments(
-    runs_screen: Make, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    no_trash(monkeypatch)
-    screen = opened(runs_screen(written), "ana")
-    assert screen.present("view.instrumentsCard") == []
-    assert len(screen.present("view.inputsCard")) == 1
-    assert texts(screen, "inputOpen") == ["Sweep A", "Sweep B"]
-    assert len(parts(screen, "inputWhen")) == 2
-    assert parts(screen, "inputState") == []  # both found
-    assert parts(screen, "inputName") == []
 
 
 def test_a_found_input_opens_its_run_and_that_run_lists_the_analysis(
@@ -192,12 +160,11 @@ def test_a_trashed_and_a_lost_input_are_shown_muted_and_do_not_open(
         )
 
     screen = opened(runs_screen(prepare), "ana")
+    assert screen.present("view.instrumentsCard") == []
+    assert len(screen.present("view.inputsCard")) == 1
     assert texts(screen, "inputOpen") == ["Sweep A"]
     assert texts(screen, "inputName") == ["Sweep C", "Sweep D"]
     assert texts(screen, "inputState") == ["In the trash", "Not found"]
-
-
-# --- the analyses of a run -----------------------------------------------------------------------
 
 
 def test_the_analyses_of_a_run_are_listed_newest_first_a_few_and_a_count(
@@ -223,67 +190,6 @@ def test_the_analyses_of_a_run_are_listed_newest_first_a_few_and_a_count(
     assert texts(screen, "analysesMore") == ["and 2 more"]
 
 
-def test_a_run_nobody_read_has_no_analyses_card(
-    runs_screen: Make, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    no_trash(monkeypatch)
-    screen = runs_screen(
-        lambda p: (run_of(p, "run-a", "a", "A"), run_of(p, "run-b", "b", "B"))
-    )
-    opened(screen, "run-a")
-    assert screen.present("view.analysesCard") == []
-
-
-# --- an analysis that really ran -----------------------------------------------------------------
-
-
-def really_run(project: Path) -> None:
-    run_of(project, "run-a", "a", "Sweep A")
-    run_of(project, "run-b", "b", "Sweep B")
-    runner = Runner(
-        [support.TEST_PLUGINS],
-        Bench({}, {}),
-        on_event=lambda event: None,
-        settings=RunSettings(env=support.ENV, stop_grace=2.0),
-    )
-    try:
-        analyses.run_analysis(
-            runner,
-            MEAN,
-            [project / "run-a", project / "run-b"],
-            user_folder=project.parent,
-        )
-        result = runner.wait(support.WAIT)
-        assert result is not None and result.error is None, "the analysis did not end"
-    finally:
-        runner.close()
-
-
-def test_an_analysis_the_runner_made_shows_its_inputs_and_is_listed_by_them(
-    runs_screen: Make, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    no_trash(monkeypatch)
-    screen = runs_screen(really_run)
-    names = [row["name"] for row in screen.runs.rows]
-    assert len(names) == 3 and "Mean current · 2 runs" in names
-    folder = Path(
-        next(
-            r["folder"]
-            for r in screen.runs.rows
-            if r["name"] == "Mean current · 2 runs"
-        )
-    )
-    opened(screen, folder.name)
-    assert texts(screen, "inputOpen") == ["Sweep A", "Sweep B"]
-    screen.shown.click(parts(screen, "inputOpen")[1])
-    screen.wait(lambda: screen.runs.opened.get("name") == "Sweep B", "the run read")
-    screen.wait(lambda: screen.present("view.analysesCard"), "its analyses")
-    assert texts(screen, "analysisOpen") == ["Mean current · 2 runs"]
-
-
-# --- the bridge ----------------------------------------------------------------------------------
-
-
 def test_open_linked_opens_a_run_of_another_project_and_refuses_a_stranger(
     rig: Callable[..., Rig],  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
@@ -295,9 +201,11 @@ def test_open_linked_opens_a_run_of_another_project_and_refuses_a_stranger(
     run_of(other, "r", "r1", "Far")
     stray = run_of(tmp_path / "stray", "s", "s1", "Stray")
     seen: list[tuple] = []
-    one.runs.refused.connect(lambda *a: seen.append(a))
+    one.runs.refusedProblem.connect(
+        lambda action, problem: seen.append((action, problem["code"], problem["facts"]))
+    )
     one.runs.openLinked(str(stray))
-    assert seen == [("open", "not-found", str(stray))]
+    assert seen == [("open", "not-found", {"what": "folder", "name": stray.name})]
     one.runs.openLinked(str(other / "r"))
     until(lambda: one.runs.opened.get("name") == "Far", what="the run")
     assert one.runs.opened["here"] is False

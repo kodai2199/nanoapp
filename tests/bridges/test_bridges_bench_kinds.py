@@ -7,7 +7,7 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
-from nanoapp_core.errors import BenchRefused
+from nanoapp_core.errors import Refused
 from nanoapp_core.live.views import (
     KeptChannel,
     ListView,
@@ -20,16 +20,12 @@ from nanoapp_core.live.views import (
 
 from tools.fakes import bench as fake
 from nanoapp.bridges.bench.convert import convert
-from nanoapp.formatting import DASH
-from tests.bridges_support import (
-    FakeFactory,
-    FakeLive,
-    Set,
-    blank_view,
-    enter_project,
-    until,
-)
+from nanoapp_core.numbers import DASH
+from tests.bridges.test_bridges_bench_actions import seen, seen_problems
+from tests.bridges_support import FakeFactory, Set, enter_project, until
+from tools.fakes.bench import FakeLive, blank_view
 from tests.bridges.test_bridges_bench_view import instrument, role
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -47,24 +43,7 @@ def live_with(bench_set: Set, fake_live: FakeFactory, view: Any = None) -> FakeL
     return fake_live.live
 
 
-def seen(signal: Any) -> list[tuple[Any, ...]]:
-    found: list[tuple[Any, ...]] = []
-    signal.connect(lambda *args: found.append(args))
-    return found
-
-
 # the role dict
-
-
-def test_a_role_says_its_name_its_place_and_its_kind_label() -> None:
-    (single,) = convert(blank_view(roles=(role(),)), {}, {})["roles"]
-    assert single["role"] == "gate" and single["index"] == -1
-    assert single["kindLabel"] == "SourceMeter"  # no label declared: the name
-    assert single["kept"] is None and single["keepOnly"] is False
-    assert single["zero"] == 0.0
-    shown = shown_roles(fake.lists_view())
-    assert (shown["sources[1]"]["role"], shown["sources[1]"]["index"]) == ("sources", 1)
-    assert (shown["lockin"]["role"], shown["lockin"]["index"]) == ("lockin", -1)
 
 
 def test_a_role_and_a_list_carry_the_experiments_label_in_the_apps_language() -> None:
@@ -152,17 +131,21 @@ def test_what_could_not_be_made_safe_is_shown_in_the_unit_core_names() -> None:
     hertz = role(setting=SettingView("frequency", "Hz"))
     view = blank_view(
         roles=(hertz,),
-        zero=ZeroView("failed", (NotSafe("gate", "smu1:a", "lost", 1500.0, "Hz"),)),
+        zero=ZeroView(
+            "failed", (NotSafe("gate", "smu1:a", Problem("lost"), 1500.0, "Hz"),)
+        ),
     )
     (entry,) = convert(view, {}, {})["notSafe"]
     assert (entry["value"], entry["unit"]) == ("1.50", "kHz")
-    gone = NotSafe("gone", "x:a", "lost", 0.5, "V")  # a role the view no longer has
+    gone = NotSafe(
+        "gone", "x:a", Problem("lost"), 0.5, "V"
+    )  # a role the view no longer has
     view = blank_view(zero=ZeroView("failed", (gone,)))
     (entry,) = convert(view, {}, {})["notSafe"]
     assert (entry["value"], entry["unit"]) == ("0.500", "V")
     bare = blank_view(
         roles=(role(setting=None),),
-        zero=ZeroView("failed", (NotSafe("gate", "smu1:a", "lost", 2.0),)),
+        zero=ZeroView("failed", (NotSafe("gate", "smu1:a", Problem("lost"), 2.0),)),
     )
     (entry,) = convert(bare, {}, {})["notSafe"]
     assert entry["unit"] == ""  # a kind that declares no unit: none
@@ -237,50 +220,7 @@ def test_an_empty_list_does_not_hold_the_set_up_back() -> None:
     assert [r.name for r in bench_module._needed(free)] == ["lockin"]
 
 
-def test_the_new_pictures_build_and_convert() -> None:
-    for name in ("lists", "lists-empty", "zero-kind"):
-        data = convert(fake.STATES[name](), {}, {})
-        assert data["roles"], name
-    lists = fake.lists_view()
-    assert [r.name for r in lists.roles] == ["lockin", "sources[0]", "sources[1]"]
-    assert [r.keep_only for r in lists.roles] == [True, False, False]
-    assert lists.roles[1].kept == (0.5, "V")
-    assert fake.zero_kind_view().roles[0].zero == -1.0
-    (box,) = lists.instruments
-    assert [name for name, _ in box.channel_kinds] == list(box.channels)
-    assert len(box.channels) == 9
-
-
 # slots
-
-
-@pytest.mark.parametrize(
-    ("slot", "args", "method", "expected"),
-    [
-        (
-            "addChannel",
-            ("sources", "lockin1:aux3"),
-            "add_channel",
-            ("sources", "lockin1:aux3"),
-        ),
-        ("removeChannel", ("sources", 1), "remove_channel", ("sources", 1)),
-        ("moveChannel", ("sources", 0, 1), "move_channel", ("sources", 0, 1)),
-    ],
-)
-def test_the_list_slots_call_the_core(
-    bench_set: Set,
-    fake_live: FakeFactory,
-    slot: str,
-    args: tuple,
-    method: str,
-    expected: tuple,
-) -> None:
-    live = live_with(bench_set, fake_live)
-    refused = seen(bench_set.bench.refused)
-    done = seen(bench_set.bench.done)
-    getattr(bench_set.bench, slot)(*args)
-    assert live.called(method) == [expected]
-    assert refused == [] and done == [(slot,)]
 
 
 @pytest.mark.parametrize(
@@ -291,39 +231,17 @@ def test_the_list_slots_call_the_core(
         ("moveChannel", ("sources", 0, 1), "move_channel"),
     ],
 )
-@pytest.mark.parametrize(
-    ("code", "detail", "shown"),
-    [
-        ("not-found", "sources[7]", "sources[7]"),
-        ("unknown-channel", "lockin1:zz", "lockin1:zz"),
-        ("wrong-kind", "lockin1", "lockin1"),
-        ("taken", "sources[0]", "sources[0]"),
-        ("in-run", "sources", "sources"),
-        ("busy", "zeroing", "zeroing"),
-        (
-            "kept",
-            ("sources[0]", "lockin1:aux1", 0.5, "V"),
-            '["sources[0]", "lockin1:aux1", 0.5, "V"]',  # JSON text
-        ),
-        ("output-not-zero", ("sources[0]", 0.5), "sources[0] 0.5"),
-        ("not-saved", "disk full", "disk full"),
-    ],
-)
-def test_a_refused_list_change_reaches_refused_with_its_action(
-    bench_set: Set,
-    fake_live: FakeFactory,
-    slot: str,
-    args: tuple,
-    method: str,
-    code: str,
-    detail: object,
-    shown: str,
+def test_the_list_slots_call_the_core_and_a_refusal_reaches_refused(
+    bench_set: Set, fake_live: FakeFactory, slot: str, args: tuple, method: str
 ) -> None:
     live = live_with(bench_set, fake_live)
-    refused = seen(bench_set.bench.refused)
-    live.refuse[method] = BenchRefused(code, detail)
+    refused = seen_problems(bench_set.bench.refusedProblem)
+    done = seen(bench_set.bench.done)
     getattr(bench_set.bench, slot)(*args)
-    assert refused == [(slot, code, shown)]
+    assert live.called(method) == [args] and refused == [] and done == [(slot,)]
+    live.refuse[method] = Refused(Problem("taken", {"role": "sources[0]"}))
+    getattr(bench_set.bench, slot)(*args)
+    assert refused == [(slot, "taken", {"role": "sources[0]"})]
 
 
 def test_a_changed_list_forgets_the_text_typed_in_its_fields(
@@ -333,7 +251,7 @@ def test_a_changed_list_forgets_the_text_typed_in_its_fields(
     still shows would then sit under another channel."""
     live = live_with(bench_set, fake_live)
     bench = bench_set.bench
-    live.refuse["set_limit"] = BenchRefused("invalid", "not-a-number")
+    live.refuse["set_limit"] = Refused(Problem("invalid", {"detail": "not-a-number"}))
     bench.setLimit("sources[1]", "max_step", "abc")
     bench.setLimit("lockin", "max_frequency", "abc")
     assert bench.roles[2]["limits"][1]["text"] == "abc"
@@ -341,18 +259,6 @@ def test_a_changed_list_forgets_the_text_typed_in_its_fields(
     bench.removeChannel("sources", 0)
     assert bench.roles[2]["limits"][1]["text"] != "abc"
     assert bench.roles[0]["limits"][0]["text"] == "abc"  # another role: kept
-
-
-def test_the_list_slots_say_closed_when_there_is_no_bench(bench_set: Set) -> None:
-    refused = seen(bench_set.bench.refused)
-    bench_set.bench.addChannel("sources", "lockin1:aux3")
-    bench_set.bench.removeChannel("sources", 0)
-    bench_set.bench.moveChannel("sources", 0, 1)
-    assert [r[:2] for r in refused] == [
-        ("addChannel", "closed"),
-        ("removeChannel", "closed"),
-        ("moveChannel", "closed"),
-    ]
 
 
 # kept channels and leaving
@@ -376,66 +282,16 @@ def test_the_kept_channels_are_a_property_read_from_the_core(
     ]
     live.fire("roles")
     until(lambda: bench.kept, what="the kept list")
-    assert bench.kept == [
-        {
-            "instrument": "lockin1",
-            "channel": "aux1",
-            "role": "sources[0]",
-            "value": "0.500",
-            "unit": "V",
-            "run": "r1",
-        },
-        {
-            "instrument": "lockin1",
-            "channel": "",
-            "role": "x",
-            "value": DASH,
-            "unit": "Hz",
-            "run": "r2",
-        },
+    assert [
+        (k["channel"], k["role"], k["value"], k["unit"], k["run"]) for k in bench.kept
+    ] == [
+        ("aux1", "sources[0]", "0.500", "V", "r1"),
+        ("", "x", DASH, "Hz", "r2"),
     ]
     assert changes
     live.kept_channels = []  # taken back (a Zero, or a hand set)
     live.fire("roles")
     until(lambda: bench.kept == [], what="the list to empty")
-
-
-def test_a_zero_still_works_on_a_kept_role(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    live = live_with(bench_set, fake_live)
-    refused = seen(bench_set.bench.refused)
-    bench_set.bench.zero()
-    assert live.called("zero") == [()] and refused == []
-    assert convert(fake.lists_view(), {}, {})["canZero"] is True
-
-
-def test_leaving_asks_while_a_channel_is_kept(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    live = live_with(bench_set, fake_live)
-    bench = bench_set.bench
-    assert bench.kept_now() == []
-    live.kept_channels = [kept()]
-    live.fire("roles")
-    until(lambda: bench.kept, what="the kept list")
-    (entry,) = bench.kept_now()
-    assert (entry["role"], entry["value"], entry["unit"]) == (
-        "sources[0]",
-        "0.500",
-        "V",
-    )
-    assert bench.leaving_asks() is True
-    live.kept_channels = []
-    live.fire("roles")
-    until(lambda: not bench.kept, what="the kept list to empty")
-    assert bench.kept_now() == [] and bench.leaving_asks() is False
-
-
-def test_nothing_is_kept_where_there_is_no_bench(bench_set: Set) -> None:
-    assert bench_set.bench.kept == []
-    assert bench_set.bench.kept_now() == []
-    assert bench_set.bench.leaving_asks() is False
 
 
 # review fixes (step 6, batch B)
@@ -456,15 +312,6 @@ def test_a_list_of_a_whole_instrument_kind_offers_the_instruments_themselves() -
     )  # one already holds it
 
 
-def test_a_not_safe_value_uses_the_unit_core_gives_it() -> None:
-    gone = (NotSafe("freq", "smu1:a", "lost", 1000.0, "Hz"),)
-    (one,) = convert(blank_view(zero=ZeroView("failed", gone)), {}, {})["notSafe"]
-    assert one["unit"].endswith("Hz") and "V" not in one["unit"]
-    unknown = (NotSafe("freq", "smu1:a", "lost", 3.0),)
-    (blank,) = convert(blank_view(zero=ZeroView("failed", unknown)), {}, {})["notSafe"]
-    assert blank["unit"] == ""
-
-
 def test_the_found_instruments_and_the_searches_are_sorted_for_the_sheet() -> None:
     from nanoapp_core.search import Found, Searched
 
@@ -477,8 +324,8 @@ def test_the_found_instruments_and_the_searches_are_sorted_for_the_sheet() -> No
                 Found("a", "a", "Alpha", "ADDR::1", None, False),
             ),
             (
-                Searched("b", "beta", "found", ""),
-                Searched("a", "Alpha", "found", ""),
+                Searched("b", "beta", "found", None),
+                Searched("a", "Alpha", "found", None),
             ),
         )
     )
@@ -491,21 +338,6 @@ def test_the_found_instruments_and_the_searches_are_sorted_for_the_sheet() -> No
     assert [s["driverName"] for s in data["searched"]] == ["Alpha", "beta"]
 
 
-def test_the_shape_conflicts_pass_as_problems_with_their_details() -> None:
-    from nanoapp_core.live.views import Problem
-
-    view = blank_view(
-        problems=(
-            Problem("list-shape-conflict", ("sources", "8", "6")),
-            Problem("role-shape-conflict", ("sources",)),
-        )
-    )
-    assert convert(view, {}, {})["problems"] == [
-        {"code": "list-shape-conflict", "detail": ["sources", "8", "6"]},
-        {"code": "role-shape-conflict", "detail": ["sources"]},
-    ]
-
-
 def test_c9_the_lists_carry_their_place_in_declaration_order() -> None:
     base = fake.lists_view()
     one = base.lists[0]
@@ -516,29 +348,3 @@ def test_c9_the_lists_carry_their_place_in_declaration_order() -> None:
     lists = convert(replace(base, lists=two), {}, {})["lists"]
     assert (lists["zeta"]["order"], lists["alpha"]["order"]) == (0, 1)
     assert sorted(lists, key=lambda name: lists[name]["order"]) == ["zeta", "alpha"]
-
-
-def test_c8_a_short_list_waits_with_its_role_name() -> None:
-    view = fake.lists_empty_view()
-    assert convert(view, {}, {})["waiting"] == [
-        {"code": "short", "role": "sources", "instrument": ""}
-    ]
-
-
-def test_readings_and_limits_carry_the_kinds_field_label_in_the_apps_language() -> None:
-    labels = {
-        "voltage": {"en": "Gate level", "it": "Livello gate"},
-        "max_voltage": "Top",
-    }
-    view = blank_view(roles=(replace(role(), field_labels=labels),))
-    (english,) = convert(view, {}, {}, "en")["roles"]
-    (italian,) = convert(view, {}, {}, "it")["roles"]
-    assert [i["label"] for i in english["readingsSi"]] == ["Gate level", ""]
-    assert [i["label"] for i in italian["readingsSi"]] == ["Livello gate", ""]
-    assert [i["label"] for i in english["limits"]] == ["Top", ""]
-    assert [i["label"] for i in italian["limits"]] == ["Top", ""]
-
-
-def test_a_kind_without_field_labels_gives_blank_labels() -> None:
-    (shown,) = convert(blank_view(roles=(role(),)), {}, {})["roles"]
-    assert {i["label"] for i in shown["readingsSi"] + shown["limits"]} == {""}

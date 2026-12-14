@@ -62,13 +62,13 @@ QtObject {
 
     // What the Runs card says of the run going and the queue: "Running: S12 · Transfer curve · 0:42 left",
     // "2 more in the queue", or that nothing goes. `left` is seconds (-1: not known), `waiting` the entries after it,
-    // `paused` a run that is held ("Paused: S12 · Transfer curve").
+    // `paused` a run that is paused ("Paused: S12 · Transfer curve").
     function runLine(going, title, left, waiting, paused) {
         const parts = []
         if (going && paused)
             parts.push(qsTr("Paused: %1").arg(title))
         else if (going)
-            parts.push(left >= 0 ? qsTr("Running: %1 · %2 left").arg(title).arg(Format.elapsed(left)) : qsTr("Running: %1").arg(title))
+            parts.push(left !== null ? qsTr("Running: %1 · %2 left").arg(title).arg(Format.elapsed(left)) : qsTr("Running: %1").arg(title))
         if (waiting > 0)
             parts.push(qsTr("%n more in the queue", "", waiting))
         return parts.length > 0 ? parts.join(" · ") : qsTr("Nothing running · queue empty")

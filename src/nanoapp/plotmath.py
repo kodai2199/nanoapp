@@ -1,15 +1,13 @@
-"""The arithmetic of the plot: thinning a curve to its pixels, ticks, the nearest point.
+"""The arithmetic of the plot: thinning a curve to its pixels and the nearest point.
 
 Pure Python, no Qt. The curve is drawn by Qt Quick Shapes from the thinned points only; everything the
-eye reads (ticks, labels, the reading under the cursor) comes from here.
+eye reads (the reading under the cursor) comes from here; its ticks and labels are `nanoapp_core.plotmodel`.
 """
 
 from __future__ import annotations
 
 import math
 from bisect import bisect_left
-
-from nanoapp.formatting import PREFIXES, fixed
 
 _BIG = 1_000_000  # more points than this are never scanned one by one for a hover
 
@@ -150,124 +148,6 @@ class Thinner:
                 extra.add(run.first)
             found.extend(sorted(extra))
         return [p[1] for p in found], [p[2] for p in found]
-
-
-def thin(
-    xs: list[float],
-    ys: list[float],
-    columns: int,
-    lo: float | None = None,
-    hi: float | None = None,
-) -> tuple[list[float], list[float]]:
-    """The smallest and the largest y of each pixel column, in order; about 2 points a column.
-
-    The range defaults to that of the finite x. Few points come back as they are.
-    """
-    if lo is None or hi is None:
-        finite = [x for x in xs if math.isfinite(x)]
-        if not finite:
-            return [], []
-        lo, hi = min(finite), max(finite)
-    if len(xs) <= 2 * columns:
-        keep = [(x, y) for x, y in zip(xs, ys) if math.isfinite(x) and math.isfinite(y)]
-        if len(keep) == len(xs):
-            return list(xs), list(ys)
-        return [p[0] for p in keep], [p[1] for p in keep]
-    thinner = Thinner(lo, hi, columns)
-    thinner.extend(xs, ys)
-    return thinner.points()
-
-
-# --- ticks -----------------------------------------------------------------------------------------
-
-
-def _clean(value: float) -> float:
-    """A multiple of a step without the float noise (0.30000000000000004 -> 0.3)."""
-    return float(f"{value:.12g}") + 0.0
-
-
-def _step(span: float, about: int) -> float:
-    raw = span / max(1, about)
-    power = 10.0 ** math.floor(math.log10(raw))
-    for factor in (1, 2, 5, 10):
-        if raw <= factor * power * 1.0000001:
-            return factor * power
-    return 10 * power  # pragma: no cover
-
-
-def nice_ticks(lo: float, hi: float, about: int = 5) -> list[float]:
-    """Ticks inside `lo`..`hi` stepping by 1, 2 or 5 times a power of ten; `about` of them."""
-    if not (math.isfinite(lo) and math.isfinite(hi)):
-        return []
-    lo, hi = min(lo, hi), max(lo, hi)
-    if lo == hi:
-        return [lo]
-    step = _step(hi - lo, about)
-    first = math.ceil(lo / step - 1e-9)
-    last = math.floor(hi / step + 1e-9)
-    return [_clean(i * step) for i in range(first, last + 1)]
-
-
-def nice_bounds(lo: float, hi: float, about: int = 5) -> tuple[float, float]:
-    """The range widened to the ticks around it; a single value gets room on both sides."""
-    lo, hi = min(lo, hi), max(lo, hi)
-    if lo == hi:
-        pad = abs(lo) * 0.1 or 1.0
-        lo, hi = lo - pad, hi + pad
-    step = _step(hi - lo, about)
-    return (
-        _clean(math.floor(lo / step + 1e-9) * step),
-        _clean(math.ceil(hi / step - 1e-9) * step),
-    )
-
-
-def tick_text(value: float, step: float) -> str:
-    """A tick label with only the digits the step needs ("0.5", "2", "1500", never "-0")."""
-    if step > 0 and math.isfinite(step):
-        decimals = max(0, min(12, -math.floor(math.log10(step) + 1e-9)))
-    else:
-        decimals = 0
-    return fixed(value, decimals)
-
-
-def _decade(value: float) -> float:
-    exponent = math.log10(value)
-    rounded = round(exponent)
-    return float(rounded) if abs(exponent - rounded) < 1e-9 else exponent
-
-
-def log_ticks(lo: float, hi: float) -> list[float]:
-    """Ticks at the decades in `lo`..`hi` (positive); with 2 and 5 too when there are few decades."""
-    if not (math.isfinite(lo) and math.isfinite(hi)) or lo <= 0 or hi <= 0:
-        return []
-    lo, hi = min(lo, hi), max(lo, hi)
-    first, last = math.floor(_decade(lo)), math.ceil(_decade(hi))
-    multipliers = (1, 2, 5) if last - first <= 3 else (1,)
-    found = []
-    for exponent in range(first, last + 1):
-        for factor in multipliers:
-            value = float(f"{factor}e{exponent}")
-            if lo * (1 - 1e-9) <= value <= hi * (1 + 1e-9):
-                found.append(value)
-    return found
-
-
-def axis_prefix(lo: float, hi: float) -> tuple[str, float]:
-    """One SI prefix and its factor for a whole axis ("µ", 1e-6), chosen from the larger end.
-
-    A value of 500 or more of the next smaller prefix moves up (0.9 A is "0.9 A", not "900 mA").
-    """
-    biggest = max(
-        (abs(v) for v in (lo, hi) if math.isfinite(v)),
-        default=0.0,
-    )
-    if biggest == 0:
-        return "", 1.0
-    group = math.floor(math.log10(biggest) / 3) * 3
-    if biggest / 10.0**group >= 500 and group < 9:
-        group += 3
-    group = max(-15, min(9, group))
-    return PREFIXES[group], 10.0**group
 
 
 # --- the nearest point -----------------------------------------------------------------------------

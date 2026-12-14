@@ -30,9 +30,7 @@ Control {
     readonly property bool logOn: feed ? feed.canLog : false
     readonly property real labelWidth: zProbe.widest
     readonly property real barWidth: Theme.space4
-    // the widest y label and the rotated title (its right edge is at space3 + half its height) side by side
-    readonly property real marginLeft: Math.max(Theme.space7 + Theme.space2,
-        Math.ceil(Theme.space3 + yTitle.height / 2) + Theme.space1 + yProbe.widest + Theme.space2)
+    readonly property real marginLeft: frame.leftRoom
     // the title of the colour bar goes on a line of its own when it does not fit the row of the scale choice
     readonly property real titleX: Math.max(Theme.space3,
         Math.min(marginLeft + Math.max(1, width - marginLeft - marginRight) + Theme.space4,
@@ -122,10 +120,6 @@ Control {
             id: zProbe
             labels: cells.zTicks
         }
-        TickProbe {
-            id: yProbe
-            labels: cells.yTicks
-        }
         // the widest word of the scale choice, as its segments draw it
         Repeater {
             id: scaleProbes
@@ -198,86 +192,14 @@ Control {
             dark: Theme.dark
         }
 
-        Rectangle {
-            objectName: "mapFrame"
-            x: cells.x - Theme.borderWidth
-            y: cells.y - Theme.borderWidth
-            width: cells.width + Theme.borderWidth * 2
-            height: cells.height + Theme.borderWidth * 2
-            color: Theme.clear
-            border.width: Theme.borderWidth
-            border.color: Theme.dividerStrong
-        }
-
-        // axes: a label under the centre of a cell, with a small tick
-        Repeater {
-            model: cells.xTicks
-            delegate: Item {
-                id: xTick
-                required property var modelData
-                readonly property real at: root.area.x + modelData.at * root.area.width
-                Rectangle {
-                    x: xTick.at
-                    y: root.area.y + root.area.height + Theme.borderWidth
-                    width: Theme.borderWidth
-                    height: Theme.space1
-                    color: Theme.dividerStrong
-                }
-                Text {
-                    x: xTick.at - width / 2
-                    y: root.area.y + root.area.height + Theme.space1 + Theme.space1
-                    text: xTick.modelData.label
-                    color: Theme.textMuted
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.textCaps
-                    font.features: Theme.tabularDigits
-                }
-            }
-        }
-        Repeater {
-            model: cells.yTicks
-            delegate: Item {
-                id: yTick
-                required property var modelData
-                readonly property real at: root.area.y + (1 - modelData.at) * root.area.height
-                Rectangle {
-                    x: root.area.x - Theme.space1 - Theme.borderWidth
-                    y: yTick.at
-                    width: Theme.space1
-                    height: Theme.borderWidth
-                    color: Theme.dividerStrong
-                }
-                Text {
-                    objectName: "yLabel"
-                    x: root.area.x - width - Theme.space2
-                    y: yTick.at - height / 2
-                    text: yTick.modelData.label
-                    color: Theme.textMuted
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.textCaps
-                    font.features: Theme.tabularDigits
-                }
-            }
-        }
-        Text {
-            objectName: "xTitle"
-            x: root.area.x + (root.area.width - width) / 2
-            y: parent.height - height - Theme.space1
-            text: cells.xTitle
-            color: Theme.textMuted
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.textDetail
-        }
-        Text {
-            id: yTitle
-            objectName: "yTitle"
-            x: Theme.space3 - width / 2
-            y: root.area.y + (root.area.height - height) / 2
-            rotation: -90
-            text: cells.yTitle
-            color: Theme.textMuted
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.textDetail
+        AppChartFrame {
+            id: frame
+            framed: true
+            area: root.area
+            xTicks: cells.xTicks
+            yTicks: cells.yTicks
+            xTitle: cells.xTitle
+            yTitle: cells.yTitle
         }
 
         // colour bar: the gradient, and the labels of the range

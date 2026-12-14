@@ -6,7 +6,7 @@ import time
 from nanoapp_sdk import Layout, Param, Plot, Role, experiment, kinds
 
 
-# --8<-- [start:ending]
+# --8<-- [start:at_end]
 @experiment(name="Keeps the gate on", columns={"vg": "V"})
 def keeps_gate(
     run,
@@ -19,11 +19,11 @@ def keeps_gate(
     run.emit(vg=level)
 
 
-# --8<-- [end:ending]
+# --8<-- [end:at_end]
 
 
 @experiment(name="Keeps the gate, then waits", columns={"vg": "V"})
-def keeps_then_holds(
+def keeps_then_waits(
     run,
     gate: kinds.SourceMeter = Role(at_end=("keep", "zero")),
     drain: kinds.SourceMeter = Role(),
@@ -84,7 +84,7 @@ def keeps_then_calls(
 
 
 @experiment(name="Keeps both channels, waits", columns={"vg": "V"})
-def keeps_both_then_holds(
+def keeps_both_then_waits(
     run,
     gate: kinds.SourceMeter = Role(at_end=("keep", "zero")),
     drain: kinds.SourceMeter = Role(at_end=("keep", "zero")),

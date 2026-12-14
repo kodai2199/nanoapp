@@ -1,29 +1,20 @@
 """Bringing every output to zero: the `zero` action and what it does on each instrument's thread."""
 
 import threading
-from typing import TYPE_CHECKING
 
 from nanoapp_sdk.kinds import usable_level
 
-from nanoapp_core.errors import BenchRefused
+from nanoapp_core.errors import Refused
+from nanoapp_core.live.parts import Part
 from nanoapp_core.live.views import (
     NotSafe,
 )
 from nanoapp_core.live.walk import _Agent, _Walk, _why
-from nanoapp_core.plugins import Coded
-
-if TYPE_CHECKING:
-    from nanoapp_core.live.channels import Channels
-    from nanoapp_core.live.connections import Connections
-    from nanoapp_core.live.levels import Levels
-    from nanoapp_core.live.life import Lifecycle
-    from nanoapp_core.live.loans import Loans
-    from nanoapp_core.live.notify import Notifier
-    from nanoapp_core.live.registry import Registry
-    from nanoapp_core.live.walk import Walks
+from nanoapp_sdk.problem import Problem
+from nanoapp_sdk.wire import Safe
 
 
-class Zeroing:
+class Zeroing(Part):
     """The zero sequence: its state (idle, running, done), the instruments still to finish and what is not safe. It owns that state; the instrument threads call `begin`/`end` as they take their part, and `zero()` starts it."""
 
     def __init__(self, lock: threading.RLock):
@@ -31,30 +22,8 @@ class Zeroing:
         self._state = "idle"
         self._unsafe: list[NotSafe] = []
         self._open: set[str] = set()
-        self._event = threading.Event()
-        self._event.set()
-
-    def wire(
-        self,
-        *,
-        channels: "Channels",
-        connections: "Connections",
-        levels: "Levels",
-        life: "Lifecycle",
-        loans: "Loans",
-        notify: "Notifier",
-        registry: "Registry",
-        walks: "Walks",
-    ) -> None:
-        """The parts this one calls: set once, before `open`."""
-        self._channels = channels
-        self._connections = connections
-        self._levels = levels
-        self._life = life
-        self._loans = loans
-        self._notify = notify
-        self._registry = registry
-        self._walks = walks
+        self.idle = threading.Event()  # set while no zero is in progress
+        self.idle.set()
 
     def zero(self) -> None:
         """Stop every walk and bring every bound, connected channel to zero."""
@@ -62,7 +31,7 @@ class Zeroing:
             self._life.check_open()
             self._loans.check_lent(None)
             if self._loans.paused:
-                raise BenchRefused("busy", "paused")
+                raise Refused(Problem("paused"))
             if self._state == "running":
                 return
             self.start()
@@ -76,10 +45,6 @@ class Zeroing:
     def running(self) -> bool:
         """A zero is in progress."""
         return self._state == "running"
-
-    def wait(self, seconds: float) -> bool:
-        """Wait for a zero in progress to end; True when none is."""
-        return self._event.wait(seconds)
 
     def pending(self) -> list[str]:
         """The instruments that have not finished the zero in progress."""
@@ -99,10 +64,10 @@ class Zeroing:
             self._state = "running"
             self._unsafe = []
             self._open = {a.name for a in agents}
-            self._event.clear()
+            self.idle.clear()
             if not agents:
                 self._state = "idle"
-                self._event.set()
+                self.idle.set()
             for agent in agents:
                 self._walks.request_zero(agent)
         for agent in agents:
@@ -131,11 +96,10 @@ class Zeroing:
         failed = self._walks.zero_ended(a)
         if a.bindings and a.run_id is not None:
             try:
-                reply = self._connections.instruments.request(
+                reply = self._connections.instruments.ask(
                     a.iname,
-                    "safe",
+                    Safe(run=a.run_id),
                     quiet=self._call_timeout(a),
-                    run=a.run_id,
                 )
                 results = reply.get("results") if isinstance(reply, dict) else None
                 for role, message in (results or {}).items():
@@ -143,17 +107,17 @@ class Zeroing:
                     if message:
                         failed.setdefault(
                             role,
-                            Coded(str(message), "driver-said", detail=str(message)),
+                            Problem("driver-said", {"detail": str(message)}),
                         )
                     elif binding is not None:
                         if self._channels.kind_for(role, binding["kind"]).zeroable:
                             if role not in failed:  # a failed walk stays flagged
                                 zero = self._channels.zero_of(role, binding["kind"])
                                 self._walks.level_known(a, role, zero)
-                                self._levels.set_out(role, zero)
-                            self._levels.clear_kept(
+                                self._channels.set_out(role, zero)
+                            self._channels.clear_kept(
                                 role
-                            )  # the run's hold is over either way
+                            )  # the run's keep is over either way
                         self._walks.set_due_in(
                             a, role, float(binding["limits"].get("step_delay") or 0.0)
                         )
@@ -170,13 +134,13 @@ class Zeroing:
                     failed.setdefault(role, text)
         else:
             for role in self._channels.bindings(a.name):
-                failed.setdefault(role, "no run could be begun on the instrument")
+                failed.setdefault(role, Problem("no-run-begun"))
         report = [
             NotSafe(
                 role,
                 self._channel_text(role, a),
                 reason,
-                self._levels.out_of(role),
+                self._channels.out_of(role),
                 self.unit_of(role),
             )
             for role, reason in failed.items()
@@ -196,13 +160,13 @@ class Zeroing:
         if level != zero:
             return False
         self._walks.level_known(a, role, zero)
-        self._levels.set_out(role, zero)  # clears it from the lost
-        self._levels.clear_kept(role)
+        self._channels.set_out(role, zero)  # clears it from the lost
+        self._channels.clear_kept(role)
         return True
 
     def _call_timeout(self, a: _Agent) -> float:
         with self._lock:
-            item = self._registry.file.get(a.name)
+            item = self._connections.file.get(a.name)
         return item.call_timeout if item is not None else 30.0
 
     def unit_of(self, role: str) -> str:
@@ -210,7 +174,7 @@ class Zeroing:
         with self._lock:
             try:
                 kind = self._channels.kind_for(role)
-            except BenchRefused:
+            except Refused:
                 return ""
         return kind.setting[1] if kind.setting else ""
 
@@ -228,13 +192,13 @@ class Zeroing:
         self._walks.zero_inactive(a)
         with self._lock:
             roles = self._channels.roles_on(a.name)
-            values = {role: self._levels.out_of(role) for role in roles}
+            values = {role: self._channels.out_of(role) for role in roles}
         report = []
         for role in roles:
             if role in failed:
                 reason = failed[role]
-            elif self._levels.off(role, values[role]):
-                reason = "lost"
+            elif self._channels.off(role, values[role]):
+                reason = Problem("lost")
             else:
                 continue
             report.append(
@@ -255,19 +219,19 @@ class Zeroing:
             if self._open:
                 return
             self._state = "idle"  # `not_safe` tells a failed one, in the view
-            self._event.set()
+            self.idle.set()
         self._notify.mark("zero", "roles", "ready")
 
     def check_idle(self) -> None:
         if self._state == "running":
-            raise BenchRefused("busy", "zeroing")
+            raise Refused(Problem("zeroing"))
 
     def not_safe(self) -> list[NotSafe]:
         """Every channel not known to be at zero: the zero's failures, then the lost."""
         found = list(self._unsafe)
         seen = {entry.role for entry in found}
-        for role in self._levels.lost_roles():
-            value = self._levels.lost_value(role)
+        for role in self._channels.lost_roles():
+            value = self._channels.lost_value(role)
             if role in seen:
                 continue
             target = self._channels.target(role)
@@ -276,7 +240,7 @@ class Zeroing:
                 NotSafe(
                     role,
                     text,
-                    (self._levels.lost_reason(role) or "lost"),
+                    self._channels.lost_reason(role) or Problem("lost"),
                     value,
                     self.unit_of(role),
                 )

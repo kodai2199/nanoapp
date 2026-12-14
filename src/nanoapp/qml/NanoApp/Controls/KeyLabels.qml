@@ -29,9 +29,6 @@ QtObject {
     readonly property string tab: qsTr("Tab")
     readonly property string ctrlN: ctrl + " N"  // lint-ok: a key cap, not words
     readonly property string ctrlU: ctrl + " U"  // lint-ok: a key cap, not words
-    readonly property string ctrl1: ctrl + " 1"
-    readonly property string ctrl2: ctrl + " 2"
-    readonly property string ctrl3: ctrl + " 3"
     readonly property string ctrlComma: ctrl + " ,"
     readonly property var arrows: ["←", "→", "↑", "↓"]
     readonly property var vertical: ["↑", "↓"]

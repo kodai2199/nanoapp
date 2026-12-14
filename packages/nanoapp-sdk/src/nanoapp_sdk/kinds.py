@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from nanoapp_sdk.tooling.manifest_model import KindSpec
+from nanoapp_sdk.spec import KindSpec
 from ._text import check_text
 from .errors import DeclarationError, LimitError
 
@@ -42,6 +42,47 @@ def usable_level(value, largest=None, *, who="", unit="", name="", bound=""):
             f"overload?) before setting the {name}"
         )
     return float(value)
+
+
+class Stepper:
+    """The steps of one walk from ``start`` to ``target``, none longer than ``largest``
+    (``None``: one step), the last landing on ``target`` exactly. A walk longer than
+    ``MAX_STEPS`` steps is refused (``LimitError``), never shortened into a jump. The one
+    stepping for ``Kind``'s blocking walk and the core's, which sends one step a round.
+    ``who`` and ``unit`` only word the error."""
+
+    def __init__(self, start, target, largest=None, *, who="", unit=""):
+        self.start = start
+        self.target = target
+        self.delta = target - start
+        self.done = 0
+        self.steps = 1
+        if largest is not None:
+            ratio = abs(self.delta) / largest - 1e-9
+            if not ratio <= MAX_STEPS:
+                count = math.ceil(ratio) if math.isfinite(ratio) else "too many"
+                raise _TooManySteps(
+                    f"{who}going from {start} to {target} {unit} with max_step "
+                    f"{largest} {unit} takes {count} steps, more than the {MAX_STEPS} "
+                    "allowed; raise max_step, or check the instrument's present level"
+                )
+            self.steps = max(1, math.ceil(ratio))
+
+    @property
+    def left(self) -> int:
+        """Steps still to send."""
+        return self.steps - self.done
+
+    @property
+    def next_level(self) -> float:
+        """The level of the next step (nothing is counted until ``advance``)."""
+        if self.done + 1 == self.steps:
+            return self.target
+        return self.start + self.delta * (self.done + 1) / self.steps
+
+    def advance(self) -> None:
+        """The next step was sent."""
+        self.done += 1
 
 
 class Kind:
@@ -85,7 +126,7 @@ class Kind:
         A driver method (one of ``methods``) called to make the channel safe, after
         the walk to ``zero``.
     ``at_end``
-        The endings a run may give the channel, the first the default: ``"zero"``
+        The values a run may give the channel, the first the default: ``"zero"``
         (walk to ``zero`` and call ``safe``) or ``"keep"`` (leave it). Never empty.
 
     ``call`` and ``make_safe`` receive a *link*, the SDK's line to one bound channel:
@@ -112,7 +153,7 @@ class Kind:
         >>> @experiment(name="Cold", columns={"t": "K"})
         ... def cold(run, stage: Thermometer):
         ...     run.emit(t=stage.read_temperature())
-        >>> testing.run(cold, roles={"stage": Toy()}).points
+        >>> testing.start(cold, roles={"stage": Toy()}).wait().points
         [{'t': 4.2}]
     """
 
@@ -248,28 +289,19 @@ class Kind:
         start = link.state.get(name)
         if start is None:
             start = cls._read_back(link, bounded)
-        delta = value - start
-        biggest = link.limits.get("max_step")
-        steps = 1
-        if biggest is not None:
-            ratio = abs(delta) / biggest - 1e-9
-            if not ratio <= MAX_STEPS:
-                count = math.ceil(ratio) if math.isfinite(ratio) else "too many"
-                raise _TooManySteps(
-                    f"{link.name}: going from {start} to {value} {unit} with max_step "
-                    f"{biggest} {unit} takes {count} steps, more than the {MAX_STEPS} "
-                    "allowed; raise max_step, or check the instrument's present level"
-                )
-            steps = max(1, math.ceil(ratio))
+        steps = Stepper(
+            start, value, link.limits.get("max_step"), who=f"{link.name}: ", unit=unit
+        )
         delay = link.limits.get("step_delay", 0)
-        for i in range(1, steps + 1):
-            if i > 1:
+        while steps.left:
+            if steps.done:
                 link.checkpoint()
                 if delay > 0:
                     link.sleep(delay)
-            step = value if i == steps else start + delta * i / steps
-            link.send(setter, step)
-            link.state[name] = step
+            level = steps.next_level
+            link.send(setter, level)
+            link.state[name] = level
+            steps.advance()
 
     @classmethod
     def _check_shapes(cls, refuse):
@@ -456,11 +488,11 @@ class Kind:
             refuse("zero", f"must be a finite number; got {zero!r}")
         ends = cls.at_end
         if not isinstance(ends, (tuple, list)) or not ends:
-            refuse("at_end", 'must list the endings, for example ("zero", "keep")')
+            refuse("at_end", 'must list the values, for example ("zero", "keep")')
         if any(end not in ("zero", "keep") for end in ends):
             refuse("at_end", f'may only list "zero" and "keep"; got {tuple(ends)!r}')
         if len(set(ends)) != len(ends):
-            refuse("at_end", f"has a repeated ending; got {tuple(ends)!r}")
+            refuse("at_end", f"has a repeated value; got {tuple(ends)!r}")
 
         for field in ("whole_instrument", "by_methods"):
             if not isinstance(getattr(cls, field), bool):
@@ -507,7 +539,7 @@ class SourceMeter(Kind):
         ... def up(run, out: kinds.SourceMeter):
         ...     out.set_voltage(2.0)
         >>> meter = testing.SimSourceMeter(noise=0)
-        >>> result = testing.run(up, roles={"out": (meter, "a")}, limits={"max_step": 1.0})
+        >>> result = testing.start(up, roles={"out": (meter, "a")}, limits={"max_step": 1.0}).wait()
         >>> meter.history
         [('a', 1.0), ('a', 2.0), ('a', 1.0), ('a', 0.0)]
     """
@@ -540,7 +572,7 @@ class Raw(Kind):
         >>> @experiment(name="Who", columns={"idn": ""})
         ... def who(run, inst: kinds.Raw):
         ...     run.emit(idn=inst.query("*IDN?"))
-        >>> result = testing.run(who)
+        >>> result = testing.start(who).wait()
         >>> result.points[0]["idn"].split(",")[:2]
         ['NanoApp', 'SimSourceMeter']
         >>> result.log
@@ -699,7 +731,7 @@ def from_data(data: dict) -> type[Kind]:
         or not ends
         or any(end not in ("zero", "keep") for end in ends)
     ):
-        bad("at_end", 'must list the endings, "zero" or "keep"', ends)
+        bad("at_end", 'must list the values, "zero" or "keep"', ends)
     space["at_end"] = tuple(ends)
     if "label" in data:
         space["label"] = data["label"]

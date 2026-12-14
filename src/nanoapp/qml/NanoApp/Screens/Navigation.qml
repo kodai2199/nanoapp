@@ -251,7 +251,7 @@ AppSidebar {
         hasMenu: true
         menuLabel: qsTr("Section menu")
         onMenuRequested: where => root.sectionMenu("experiments", title, keys, experimentsRow, where) // lint-ok: code or format, not shown
-        running: Run.busy
+        running: Run.view.busy
         onClicked: root.sectionChosen("experiments")  // lint-ok: a code or a format, not shown
         onActivated: root.sectionChosen("experiments")  // lint-ok: a code or a format, not shown
     }

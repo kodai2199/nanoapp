@@ -11,7 +11,6 @@ import NanoApp.Controls
 // `Run` gives (`roles`, `picks`, `hidden`, `problems`) and says what the person did through signals.
 AppCard {
     id: root
-    objectName: "runRolesCard"
     readonly property alias blocks: blocks
 
     spacing: Theme.space4
@@ -40,7 +39,7 @@ AppCard {
     signal moveRequested(string role, int from, int to)
     signal channelChosen(string role, int index, string channel)
     signal settingEdited(string role, int index, string name, var value)
-    signal endingChosen(string role, int index, string ending)
+    signal atEndChosen(string role, int index, string atEnd)
 
     // the picks of `role`
     function picksOf(role) {
@@ -89,14 +88,12 @@ AppCard {
             // ... and "Add" works while a channel is free; none free, it stays and says why
             readonly property bool room: block.below && root.freeChannel(block.role) !== ""
 
-            objectName: "roleBlock"
             spacing: Theme.space2
             Layout.fillWidth: true
             Layout.minimumWidth: 0
 
             AppLabel {
                 id: headingLabel
-                objectName: "roleHeading"
                 visible: block.listed
                 text: ExperimentWords.listHeading(block.role)
                 role: "strong"
@@ -131,14 +128,14 @@ AppCard {
                         Qt.callLater(block.focusRow, at + by)
                     }
                     onSettingEdited: (name, value) => root.settingEdited(block.role.name, row.index, name, value)
-                    onEndingChosen: ending => root.endingChosen(block.role.name, row.index, ending)
+                    onAtEndChosen: atEnd => root.atEndChosen(block.role.name, row.index, atEnd)
                 }
             }
             AppLabel {
                 id: listProblemLabel
                 objectName: "listProblem"
                 visible: block.problem !== undefined && block.problem.code !== "not-on-bench"
-                text: block.problem !== undefined ? ExperimentWords.roleProblem(block.problem, block.role) : ""
+                text: block.problem !== undefined ? Messages.said(block.problem) : ""
                 role: "small"
                 color: Theme.danger
                 wrap: true
@@ -148,7 +145,6 @@ AppCard {
             }
             AppDashedCard {
                 id: add
-                objectName: "pickAdd"
                 visible: block.below
                 enabled: !root.locked && block.room
                 text: ExperimentWords.addPick(block.role)
@@ -163,7 +159,6 @@ AppCard {
             }
             AppLabel {
                 id: addReason
-                objectName: "pickAddReason"
                 visible: block.below && !block.room && !root.locked
                 text: ExperimentWords.noFreeChannel()
                 role: "detail"

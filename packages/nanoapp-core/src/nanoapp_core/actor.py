@@ -9,6 +9,7 @@ All the threads of the machinery are named `nanoapp-*` and `threads()` lists the
 
 from __future__ import annotations
 
+import enum
 import logging
 import queue
 import threading
@@ -18,17 +19,16 @@ from dataclasses import replace
 
 from nanoapp_core.errors import Refused
 from nanoapp_core.runstate import (
-    Cond,
     Denied,
     Effect,
     Event,
-    Machine,
     Park,
     Reply,
     Wait,
     holds,
     transition,
 )
+from nanoapp_sdk.problem import Problem
 
 __all__ = ["Actor", "Effectors", "Lane", "LaneEffectors", "Ticket"]
 
@@ -205,23 +205,25 @@ class _Cancel:
         self.ticket = ticket
 
 
-class Actor:
-    """One machine, one thread. `effectors` carries out what each transition asks."""
+class Actor[S]:
+    """One machine (the run's or the queue's), one thread. `effectors` carries out what each transition asks."""
 
     def __init__(
         self,
-        machine: Machine,
+        machine: S,
         effectors: Effectors | None = None,
         name: str = "actor",
         *,
-        step: Callable = transition,  # a seam for tests: what applies an event
+        step: Callable = transition,  # what applies an event: the run's, or the queue's
+        holds: Callable = holds,  # what says a `Wait` is met, of the same machine
     ) -> None:
         self._state = machine
         self._effectors = effectors if effectors is not None else Effectors()
         self._step = step
+        self._holds = holds
         self._inbox: queue.SimpleQueue[Event | _Cancel | None] = queue.SimpleQueue()
         self._waiting: list[
-            tuple[Cond, Ticket]
+            tuple[enum.Enum, Ticket]
         ] = []  # only the actor thread touches it
         self._closed = False
         self._thread = threading.Thread(
@@ -243,7 +245,7 @@ class Actor:
         raised once the answer is in."""
         self._not_inside()
         if self._closed:
-            raise Refused("The runner is closed.", "closed")
+            raise Refused(Problem("closed"))
         ticket = Ticket()
         self.send(replace(event, ticket=ticket))  # type: ignore[type-var]
         interrupted: KeyboardInterrupt | None = None
@@ -255,11 +257,11 @@ class Actor:
                 interrupted = exc
         if not answered:
             if not self._thread.is_alive():  # closed after the event reached the inbox
-                raise Refused("The runner is closed.", "closed")
+                raise Refused(Problem("closed"))
             raise TimeoutError(f"no answer to {type(event).__name__}")
         value = ticket.value
         if isinstance(value, Denied):  # a refusal is raised first: an interrupt that
-            raise Refused(value.text, value.code)  # follows means the event was applied
+            raise Refused(value.problem)  # follows means the event was applied
         if isinstance(value, BaseException):
             raise value
         if interrupted is not None:
@@ -271,11 +273,11 @@ class Actor:
         """What carries out the effects: whoever shares the actor hands it its own runs."""
         return self._effectors
 
-    def snapshot(self) -> Machine:
+    def snapshot(self) -> S:
         """The state now: a value that is never changed afterwards."""
         return self._state
 
-    def wait(self, cond: Cond, timeout: float | None = None) -> bool:
+    def wait(self, cond: enum.Enum, timeout: float | None = None) -> bool:
         """True once `holds(cond)`; False if `timeout` ran out or the actor closed first."""
         self._not_inside()
         ticket = Ticket()
@@ -328,7 +330,7 @@ class Actor:
             if isinstance(effect, Reply) and effect.ticket is marker:  # type: ignore[attr-defined]
                 value = effect.value  # type: ignore[attr-defined]
                 if isinstance(value, Denied):
-                    raise Refused(value.text, value.code)
+                    raise Refused(value.problem)
                 return value
         return None
 
@@ -380,7 +382,7 @@ class Actor:
                 _log.exception("effect %s was not handed over", type(effect).__name__)
         still = []
         for cond, ticket in self._waiting:
-            if holds(cond, state):
+            if self._holds(cond, state):
                 ticket.set(True)
             else:
                 still.append((cond, ticket))

@@ -19,7 +19,6 @@ AppCard {
 
 
     AppLabel {
-        objectName: "noInputs"
         visible: root.inputs.length === 0
         text: qsTr("No input run is recorded")
         role: "muted"

@@ -4,7 +4,7 @@ import NanoApp.Bridge
 import NanoApp.Screens
 
 // The instruments an experiment uses, as rows of its Instruments card, and the readings that stay on while
-// a run is held. Not drawn: the page reads `rows` and `held`. Rows are kept while equal: a reading that did
+// a run is paused. Not drawn: the page reads `rows` and `pausedRoles`. Rows are kept while equal: a reading that did
 // not change never rebuilds the card, so a focused "Go to bench" stays.
 Item {
     id: root
@@ -13,8 +13,8 @@ Item {
     required property bool mine
     property var rows: []
 
-    // Where the outputs of a held run stay: each role it uses, with its first reading that has a number.
-    readonly property var held: root.usedEntries().map(name => {
+    // Where the outputs of a paused run stay: each role it uses, with its first reading that has a number.
+    readonly property var pausedRoles: root.usedEntries().map(name => {
         const entry = Bench.roles.find(item => item.name === name)
         const reading = entry ? entry.readings.find(item => !isNaN(parseFloat(item.value))) : undefined
         return reading ? { role: BenchWords.roleNameOf(Bench.roles, name), value: reading.value, unit: reading.unit } : null
@@ -50,7 +50,7 @@ Item {
         const entry = Bench.roles.find(item => item.name === name)
         if (!entry || entry.channel === "")
             return { role: BenchWords.roleNameOf(Bench.roles, name), instrument: "", channel: "", limits: "", simulated: false, noLimits: false,
-                readings: "", readingsRich: "", problem: entry && entry.missingCode !== "" ? BenchWords.missingText(entry) : qsTr("no channel chosen") }
+                readings: "", readingsRich: "", problem: Messages.said(entry?.missing, qsTr("no channel chosen")) }
         const choice = entry.choices.find(item => item.value === entry.channel)
         const limits = entry.limitsState === "set" ? BenchWords.limitsLine(entry.limits) : ""
         return { role: BenchWords.roleNameOf(Bench.roles, name), instrument: choice ? choice.instrument : entry.channel.split(":")[0],
@@ -58,13 +58,6 @@ Item {
             noLimits: entry.accepted, problem: "",
             readings: root.readingsOf(entry, false), readingsRich: root.readingsOf(entry, true) }
     }
-
-    // Where the outputs of a held run stay: each role it uses, with its first reading that has a number.
-    readonly property var heldRoles: root.usedEntries().map(name => {
-        const entry = Bench.roles.find(item => item.name === name)
-        const reading = entry ? entry.readings.find(item => !isNaN(parseFloat(item.value))) : undefined
-        return reading ? { role: BenchWords.roleNameOf(Bench.roles, name), value: reading.value, unit: reading.unit } : null
-    }).filter(item => item !== null)
 
     function sync() {
         const next = root.usedEntries().map(name => root.roleRow(name))

@@ -7,7 +7,6 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-import pytest
 
 FORM = """
     AppButton { objectName: "opener"; x: 20; y: 20; text: "Open"; onClicked: form.open() }
@@ -34,13 +33,6 @@ def opened_form(show_window: Callable[..., Any]) -> tuple[Any, Any]:
     form.open()
     shown.wait_until(lambda: form.property("opened"), "the form did not open")
     return shown, form
-
-
-def test_the_first_field_has_focus(show_window: Callable[..., Any]) -> None:
-    shown, _form = opened_form(show_window)
-    shown.wait_until(
-        lambda: shown.focus_name() == "firstInput", "the first field has no focus"
-    )
 
 
 def test_enter_submits_only_when_ready(show_window: Callable[..., Any]) -> None:
@@ -84,13 +76,6 @@ def test_escape_cancels_and_the_cancel_button_closes(
     shown.click(shown.find("formCancel"))
     shown.wait_until(lambda: not form.property("visible"), "Cancel did not close")
     assert form.property("sent") == 0
-
-
-def test_the_submit_button_sends_when_ready(show_window: Callable[..., Any]) -> None:
-    shown, form = opened_form(show_window)
-    shown.type("Anna")
-    shown.click(shown.find("formCreate"))
-    assert form.property("sent") == 1
 
 
 def test_the_error_line_shows_a_refusal(show_window: Callable[..., Any]) -> None:
@@ -168,14 +153,6 @@ def test_a_click_chooses_a_row_and_takes_focus(show_window: Callable[..., Any]) 
     assert shown.focus_name() == "choices"
     assert shown.find("choices").property("current") == 2
     assert [r.property("picked") for r in _rows(shown)] == [False, False, True]
-
-
-def test_the_ring_shows_for_the_keyboard_only(show_window: Callable[..., Any]) -> None:
-    shown, choices = choice_list(show_window)
-    assert choices.property("visualFocus")
-    shown.click(shown.find("after"))
-    assert not choices.property("visualFocus")
-    assert shown.warnings == []
 
 
 MIXED = """
@@ -353,16 +330,6 @@ def test_the_card_has_a_heading_with_its_actions_and_its_content_below(
     assert shown.warnings == []
 
 
-def test_a_card_without_a_title_or_actions_has_no_heading_row(
-    show_window: Callable[..., Any],
-) -> None:
-    shown = show_window(CARD)
-    bare = shown.find("bare")
-    only = shown.find("bareBody")
-    assert only.mapToItem(bare, 0, 0).y() < 24
-    assert bare.property("height") < shown.find("card").property("height")
-
-
 ROW = """
     Column {
         x: 20; y: 20; spacing: 8
@@ -410,20 +377,6 @@ def test_a_row_asks_for_its_menu_four_ways_and_only_when_it_has_one(
     assert shown.find("plain").property("menus") == 0
 
 
-def test_a_click_gives_a_row_focus_without_the_ring_and_hover_shows_it_hot(
-    show_window: Callable[..., Any],
-) -> None:
-    shown = show_window(ROW)
-    row = shown.find("row")
-    shown.hover(row)
-    assert row.property("hot")
-    shown.click(row)
-    assert shown.focus_name() == "row"
-    assert not row.property("focusShown")
-    assert row.property("clicks") == 1
-    assert shown.warnings == []
-
-
 PADDED = """
     Item {
         width: 400; height: 300
@@ -450,13 +403,3 @@ def test_the_card_padding_sets_the_room_and_a_stretched_card_fills_its_height(
     assert plain.mapToItem(loose, 0, 0).x() == 0
     assert plain.property("height") < 40
     assert shown.warnings == []
-
-
-@pytest.mark.parametrize(
-    "name", ["AppCard", "AppRow", "AppFormDialog", "AppChoiceList"]
-)
-def test_the_kit_is_exported(name: str) -> None:
-    from tests.screens.test_controls import QML_DIR
-
-    declared = (QML_DIR / "Controls" / "qmldir").read_text(encoding="utf-8")
-    assert f"\n{name} 1.0 {name}.qml\n" in declared

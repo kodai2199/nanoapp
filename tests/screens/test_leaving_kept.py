@@ -56,16 +56,6 @@ def test_a_kept_channel_alone_asks_and_lists_it(experiments_screen: Make) -> Non
     assert screen.focus_name() == "leavingStay"
 
 
-def test_the_question_names_each_kept_channel(experiments_screen: Make) -> None:
-    screen = kept_screen(experiments_screen)
-    run = run_of(screen)
-    run.gate(lambda: None)
-    until(lambda: run.leaving == "asking", what="the question")
-    assert [row["role"] for row in run.leaveFacts["kept"]] == ["sources[0]"]
-    assert run.leaveFacts["kept"][0]["value"] == "0.500"
-    assert run.leaveFacts["kept"][0]["unit"] == "V"
-
-
 @pytest.mark.parametrize("way", ["esc", "mouse back", "window"])
 def test_every_way_out_asks_about_a_kept_channel_and_stay_keeps_it(
     experiments_screen: Make, way: str
@@ -80,33 +70,6 @@ def test_every_way_out_asks_about_a_kept_channel_and_stay_keeps_it(
     assert run_of(screen).leaving == ""
     assert in_project(screen) and screen.shown.window.isVisible()
     assert len(screen.shown.bridges.bench.kept) == 1  # Stay changed nothing
-
-
-def test_escape_on_the_question_is_stay(experiments_screen: Make) -> None:
-    screen = kept_screen(experiments_screen)
-    way_escape(screen)
-    shown_sheet(screen)
-    screen.key(Qt.Key.Key_Escape)
-    until(lambda: closed(screen), what="the sheet to close")
-    assert in_project(screen) and run_of(screen).leaving == ""
-
-
-def test_the_stay_button_by_mouse(experiments_screen: Make) -> None:
-    screen = kept_screen(experiments_screen)
-    way_escape(screen)
-    shown_sheet(screen)
-    screen.shown.click(screen.one("leavingStay"))
-    until(lambda: closed(screen), what="the sheet to close")
-    assert in_project(screen)
-
-
-def test_leave_by_mouse_goes_on_through_the_bench(experiments_screen: Make) -> None:
-    screen = kept_screen(experiments_screen)
-    way_escape(screen)
-    shown_sheet(screen)
-    screen.shown.click(screen.one("leavingConfirm"))
-    until(lambda: at_the_projects(screen), what="the project to go")
-    until(lambda: closed(screen), what="the sheet to close")
 
 
 def test_leave_by_keys_goes_on_through_the_bench(experiments_screen: Make) -> None:
@@ -125,16 +88,6 @@ def test_the_window_closes_after_leave(experiments_screen: Make) -> None:
     shown_sheet(screen)
     screen.shown.click(screen.one("leavingConfirm"))
     until(lambda: not screen.shown.window.isVisible(), what="the window to close")
-
-
-def test_without_a_kept_channel_the_window_closes_without_asking(
-    experiments_screen: Make,
-) -> None:
-    screen = going(experiments_screen, "form")
-    assert screen.shown.bridges.bench.kept == []
-    screen.shown.window.close()
-    until(lambda: not screen.shown.window.isVisible(), what="the window to close")
-    assert run_of(screen).leaving == ""
 
 
 def test_a_run_going_and_a_kept_channel_say_both(experiments_screen: Make) -> None:

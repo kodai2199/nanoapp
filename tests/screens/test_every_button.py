@@ -254,7 +254,7 @@ def _spot(window: Any, item: QQuickItem) -> QPoint | str:
         over = over or (
             hit is not None
             and _in_overlay(hit)
-            and _popup_of(hit) is not _popup_of(item)
+            and (not _in_overlay(item) or _popup_of(hit) is not _popup_of(item))
         )
     return "popup" if over else "covered"
 

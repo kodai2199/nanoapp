@@ -133,6 +133,7 @@ COMPONENTS: dict[str, str] = {
         'stateText: "Ready"; updateText: "Update"; hidden: true; hiddenText: "Hidden" }'
     ),
     "AppQueueHold": "AppQueueHold { width: 360 }",
+    "AppQueueSeries": 'AppQueueSeries { width: 360; text: "Series 1 · step 3 of 5 · 30, 80 K" }',
     "AppExperimentCard": (
         'AppExperimentCard { width: 320; name: "Transfer curve"; details: "transfer-curve 0.3.1"; '
         'rolesText: "Needs gate, drain: source meters"; statusText: "Ready"; status: "ready" }'

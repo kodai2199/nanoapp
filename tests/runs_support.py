@@ -118,6 +118,7 @@ def record_of(
     no_limits: tuple = (),
     plots: tuple = (("vg", "i"),),
     entry: str = "scenarios:scenarios:tagged",
+    series: dict | None = None,
 ) -> dict[str, Any]:
     """A record with the fields the runner writes (what the core's tests and its writer know)."""
     record = {
@@ -168,6 +169,7 @@ def record_of(
         "no_limits": {"instruments": list(no_limits), "text": "x"}
         if no_limits
         else None,
+        **({"series": series} if series else {}),
     }
     bench = {
         key: record.pop(key)

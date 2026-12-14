@@ -69,6 +69,22 @@ def test_a_row_has_every_field(rig) -> None:
     assert row["notes"] == "first line" and row["notesAll"] == "first line\nsecond line"
 
 
+def test_a_row_carries_the_series_its_run_was_made_in(rig) -> None:
+    project = rig()
+    block = {
+        "id": "2026-12-09T15-02-11",
+        "step": 3,
+        "of": 30,
+        "value": {"name": "temperature", "unit": "K", "set": 80.0},
+    }
+    project.run("a", started=stamp(0), series=block)
+    project.run("b", started=stamp(5))
+    project.reload()
+    by = {Path(row["folder"]).name: row for row in project.runs.rows}
+    assert by["a"]["series"] == block
+    assert by["b"]["series"] == {}
+
+
 def test_a_long_run_shows_hours_and_an_unknown_end_shows_nothing(rig) -> None:
     project = rig()
     project.run("long", started=stamp(0), ended="2026-05-01T12:03:09.000+00:00")

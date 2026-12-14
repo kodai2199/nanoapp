@@ -91,6 +91,7 @@ def _row(
             summary.safe, summary.not_safe, summary.simulated, summary.no_limits
         ),
         "notes": _first_line(summary.notes),
+        "series": dict(summary.series or {}),  # the series the run was made in, {} for a single run
         "notesAll": summary.notes,  # whole of them, for Edit details from the list
     }
 

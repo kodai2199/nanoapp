@@ -213,6 +213,8 @@ def legend(
     names = list(run_names) if run_names else [_name(run) for run in runs]
     if len(runs) < 2:
         return names
+    if steps := _steps(runs, parameter_labels):
+        return steps[0]
     # a column is only a constant of a run that has several points
     with_columns = all(
         (run.record.get("points") or run.table().num_rows) > 1 for run in runs
@@ -281,6 +283,29 @@ def _unit_note(x: str, y: str, found: list[tuple[str, str, str]]) -> str:
     )
 
 
+def _steps(
+    runs: Sequence[StoredRun], parameter_labels: Sequence[Mapping[str, str]]
+) -> tuple[list[str], list[int]] | None:
+    """The runs of one series (two or more, one value each): the legend of each step, ``Gate
+    1.2 V`` as a plot's family has it, and its colour slot, the rank of its value. None otherwise."""
+    blocks = [run.record.get("series") for run in runs]
+    if len(runs) < 2 or not all(isinstance(block, Mapping) for block in blocks):
+        return None
+    values = [block.get("value") for block in blocks]
+    if len({block.get("id") for block in blocks}) != 1 or not all(
+        isinstance(v, Mapping) and isinstance(v.get("set"), (int, float))
+        for v in values
+    ):
+        return None
+    ranked = sorted({v["set"] for v in values})
+    texts = []
+    for n, (run, v) in enumerate(zip(runs, values)):
+        found = _quantities(run, False, parameter_labels[n] if n < len(parameter_labels) else {})
+        label = found[v["name"]][0] if v.get("name") in found else str(v.get("name"))
+        texts.append(plotmodel.family_label(label, v["set"], v.get("unit") or ""))
+    return texts, [ranked.index(v["set"]) for v in values]
+
+
 def compare(
     runs: Sequence[StoredRun],
     parameter_labels: Sequence[Mapping[str, str]] = (),
@@ -299,6 +324,7 @@ def compare(
         if run.record.get("state") == "running":
             raise Refused(going(run.record))
     labels = legend(runs, parameter_labels, shown, run_names)
+    steps = _steps(runs, parameter_labels)
     tables = [run.table() for run in runs]
     plots = []
     notes = []
@@ -334,7 +360,7 @@ def compare(
                 Series(
                     _name(run),
                     labels[n],
-                    palette.curve_colour(n),
+                    palette.curve_colour(steps[1][n] if steps else n),
                     xs,
                     ys,
                     _segments(spec, xs, by_values) if xs else [],

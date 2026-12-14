@@ -18,7 +18,7 @@ from nanoapp.bridges.run import Run
 from nanoapp.bridges.runs import Runs
 
 from tests.bridges_support import FakeFactory, Set
-from tools.fakes.run import FakeControl
+from tools.fakes.run import FakeControl, make_offer
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -114,6 +114,24 @@ def open_project(rs: RunSet, name: str = "g") -> FakeControl:
         what="the offers",
     )
     return rs.controls.control
+
+
+def ready(rs: RunSet) -> FakeControl:
+    """Open a project and its experiment `plug:mod:exp`; wait for the first check."""
+    from tests.bridges_support import until
+
+    control = open_project(rs)
+    rs.experiments.open("plug:mod:exp")
+    until(lambda: rs.run.folderName, what="the first check")
+    return control
+
+
+def ready_with_plot(rs: RunSet) -> FakeControl:
+    """`ready`, with an experiment that declares one plot, vg against ids."""
+    rs.controls.setup = lambda control: setattr(
+        control, "offer_list", [make_offer(plots=(["vg", "ids"],))]
+    )
+    return ready(rs)
 
 
 def project_folder(rs: RunSet) -> Path:

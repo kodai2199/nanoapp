@@ -12,11 +12,11 @@ from nanoapp_core.runcontrol import Request
 
 from tests.bridges_support import settle, until
 from tests.run_support import (
+    ready,
     collect_refusals,
     RunSet,
     collect_pairs,
     project_folder,
-    open_project,
 )
 from tools.fakes.run import FakeControl, make_offer, make_view
 
@@ -29,13 +29,6 @@ REQUEST = Request(REF, {"vds": "0.1"}, "my run", "S", "")
 def native(path: str) -> str:
     """A path as the app shows it and gives it to the file manager: with the system's separators."""
     return str(Path(path))
-
-
-def ready(rs: RunSet) -> FakeControl:
-    control = open_project(rs)
-    rs.experiments.open(REF)
-    until(lambda: rs.run.folderName, what="the first check")
-    return control
 
 
 def going(control: FakeControl, rs: RunSet, **changes: object) -> None:

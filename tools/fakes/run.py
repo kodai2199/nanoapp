@@ -1559,6 +1559,8 @@ class StillQueue:
         self.calls.append(("series_values", request, parameter, text))
         return RunQueue.series_values(self, request, parameter, text)  # type: ignore[arg-type]
 
+    _series_spec = RunQueue._series_spec
+
     def _spec_of(self, ref: str) -> tuple[str, Any, Any] | None:
         offer = next(
             (o for o in self.scene.offers if o.ref == ref and o.problem is None), None

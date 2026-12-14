@@ -12,22 +12,22 @@ from nanoapp_sdk import driver, testing
 
 @driver(name="Simulated cryostat", channels=("sample",), simulated=True)
 class SimCryostat(testing.SimCryostat):
-    """The SDK's simulated cryostat; the address ``SIM::<seconds>`` is its time constant.
+    """The SDK's simulated cryostat; the address ``CRYO::<seconds>`` is its time constant.
 
-    ``SIM::5`` lags 5 s behind its set point; ``SIM::0`` follows at once. Any other
+    ``CRYO::5`` lags 5 s behind its set point; ``CRYO::0`` follows at once. Any other
     address finds nothing.
     """
 
     def discover(self):
         return [
-            ("SIM::5", "Simulated cryostat, 5 s lag"),
-            ("SIM::1", "Simulated cryostat, 1 s lag"),
+            ("CRYO::5", "Simulated cryostat, 5 s lag"),
+            ("CRYO::1", "Simulated cryostat, 1 s lag"),
         ]
 
     def connect(self, address=None):
         seconds = math.nan
         head, _, tail = str(address).partition("::")
-        if head == "SIM":
+        if head == "CRYO":
             try:
                 seconds = float(tail)
             except ValueError:

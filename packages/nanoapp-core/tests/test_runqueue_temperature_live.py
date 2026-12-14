@@ -38,7 +38,7 @@ class Rig:
         for plugin in found:  # built here, so no run is told "preparing"
             environments.ensure(plugin.name, plugin.folder, **ENV)
         cryostat = bench.Instrument(
-            "cryo", "sim-cryostat", "SIM::0", {}, {}, check_every=0.0
+            "cryo", "sim-cryostat", "CRYO::0", {}, {}, check_every=0.0
         )
         self.bench = make_rig(
             instruments=[cryostat],

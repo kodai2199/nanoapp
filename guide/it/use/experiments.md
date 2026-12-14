@@ -272,7 +272,7 @@ successive. Lascia quel valore solo quando un’altra misura lo cambia o quando 
 
 Come il source meter simulato, il **Criostato simulato** permette di provare **Imposta la temperatura** senza strumenti reali e compare con
 **Strumenti simulati**{.ui} su **Attivo**{.ui} (si veda [Provare con strumenti simulati](bench.md#simulated)). Il suo unico canale, `sample`, parte da 300 K e segue
-il valore impostato con un ritardo e un po’ di rumore: `SIM::5` ritarda di 5 s e `SIM::1` di 1 s. I suoi limiti sono quelli di ogni controllore di temperatura:
+il valore impostato con un ritardo e un po’ di rumore: `CRYO::5` ritarda di 5 s e `CRYO::1` di 1 s. I suoi limiti sono quelli di ogni controllore di temperatura:
 **Max temperature**, in K, che nessun valore impostato può superare, e **Max rate**, in K/min, alla quale il valore impostato viene portato verso un
 obiettivo lontano.
 

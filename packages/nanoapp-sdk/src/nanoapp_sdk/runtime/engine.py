@@ -216,9 +216,9 @@ def _check_limit(argument, name, value):
         raise ParameterError(
             f"limit '{name}' for '{argument}' cannot be negative; got {value!r}"
         )
-    if name == "max_step" and value == 0:
+    if name in ("max_step", "max_rate") and value == 0:
         raise ParameterError(
-            f"limit 'max_step' for '{argument}' cannot be zero: no change would be allowed"
+            f"limit '{name}' for '{argument}' cannot be zero: no change would be allowed"
         )
     return float(value)
 

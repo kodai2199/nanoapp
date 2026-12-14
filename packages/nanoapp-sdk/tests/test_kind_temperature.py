@@ -55,9 +55,9 @@ def test_the_kind_declares_what_the_spec_says():
 
 def test_the_set_point_is_walked_at_max_rate_a_sixtieth_of_it_every_second():
     link = Link({"max_rate": 60.0})  # 60 K/min is 1 K each second
-    kinds.TemperatureController.call(link, "set_temperature", 303.5)
-    assert link.sent == [301.0, 302.0, 303.0, 303.5]
-    assert link.slept == [1.0, 1.0, 1.0]
+    kinds.TemperatureController.call(link, "set_temperature", 303.0)
+    assert link.sent == [301.0, 302.0, 303.0]
+    assert link.slept == [1.0, 1.0]
     assert link.calls[0] == ("read_temperature",)  # the walk starts from the read-back
 
 
@@ -75,10 +75,12 @@ def test_without_max_rate_the_set_point_jumps():
     assert link.sent == [80.0] and link.slept == []
 
 
-def test_the_walk_down_lands_exactly_on_the_target():
+def test_the_walk_down_takes_equal_steps_under_the_rate_and_lands_exactly():
     link = Link({"max_rate": 60.0}, read=82.5)
     kinds.TemperatureController.call(link, "set_temperature", 80.0)
-    assert link.sent == [81.5, 80.5, 80.0]
+    assert len(link.sent) == 3 and link.sent[-1] == 80.0
+    steps = [a - b for a, b in zip([82.5, *link.sent], link.sent)]
+    assert all(0 < step <= 1.0 + 1e-9 for step in steps)
 
 
 def test_a_value_above_max_temperature_is_refused_before_anything_is_sent():

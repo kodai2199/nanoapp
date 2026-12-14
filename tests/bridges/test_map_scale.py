@@ -107,7 +107,13 @@ def test_a_family_past_the_cap_shows_the_latest_twenty_curves_while_it_runs(
     assert len(family.series()) == MAX_CURVES  # at the cap, all of them
     told: list[int] = []
     family.seriesChanged.connect(lambda: told.append(1))
-    family.append_rows(family_rows(30)[MAX_CURVES * 3 :])
+    family.append_rows(
+        [
+            {"vd": float(s), "id": 1.0, "vg": float(v)}
+            for v in range(MAX_CURVES, 30)
+            for s in range(3)
+        ]
+    )
     series = family.series()
     assert [s["value"] for s in series] == [float(v) for v in range(10, 30)]
     assert not any(s["others"] for s in series) and told

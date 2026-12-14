@@ -3857,6 +3857,37 @@
     </message>
 </context>
 <context>
+    <name>SettingsIndexDialog</name>
+    <message>
+        <source>Browse plugins</source>
+        <translation>Sfoglia i plugin</translation>
+    </message>
+    <message>
+        <source>Working</source>
+        <translation>In corso</translation>
+    </message>
+    <message>
+        <source>Community</source>
+        <translation>Comunità</translation>
+    </message>
+    <message>
+        <source>First party</source>
+        <translation>Ufficiale</translation>
+    </message>
+    <message>
+        <source>Its code runs on this computer with your rights. Install it only if you trust its author.</source>
+        <translation>Il suo codice viene eseguito su questo computer con i permessi di chi lo usa. Installarlo solo se ci si fida del suo autore.</translation>
+    </message>
+    <message>
+        <source>Install</source>
+        <translation>Installa</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+</context>
+<context>
     <name>SettingsPlugins</name>
     <message numerus="yes">
         <source>%n plugin</source>
@@ -3876,6 +3907,10 @@
     <message>
         <source>Add from Git…</source>
         <translation>Aggiungi da Git…</translation>
+    </message>
+    <message>
+        <source>Browse…</source>
+        <translation>Sfoglia…</translation>
     </message>
     <message>
         <source>Look for updates</source>
@@ -4018,6 +4053,30 @@
     <message>
         <source>Show folder</source>
         <translation>Mostra cartella</translation>
+    </message>
+    <message>
+        <source>List from %1</source>
+        <translation>Elenco del %1</translation>
+    </message>
+    <message>
+        <source>List from %1, offline</source>
+        <translation>Elenco del %1, senza connessione</translation>
+    </message>
+    <message>
+        <source>List that came with this version, offline</source>
+        <translation>Elenco fornito con questa versione, senza connessione</translation>
+    </message>
+    <message>
+        <source>Installed</source>
+        <translation>Installato</translation>
+    </message>
+    <message>
+        <source>Built in</source>
+        <translation>Integrato</translation>
+    </message>
+    <message>
+        <source>Needs NanoApp %1</source>
+        <translation>Richiede NanoApp %1</translation>
     </message>
     <message>
         <source>Update</source>

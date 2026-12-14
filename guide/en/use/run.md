@@ -228,6 +228,49 @@ flowchart LR
 
 ![A series that waits for you](../assets/pictures/series-wait.png)
 
+### Repeat queued runs as a series {#series-repeat}
+
+**Add a series…**{.ui} repeats the form in front of you. To repeat what is already in the queue, even several experiments
+at each value, make a series of the queued runs: they were filled in the usual way when they were added, so no second form
+opens.
+
+![A series in the queue, under its heading](../assets/pictures/queue-series.png)
+
+1. Choose the runs. Click one, then <kbd>Shift</kbd> and click another to take all those between, or <kbd>Ctrl</kbd> and click
+   to add or take out one. From the keyboard, <kbd>Shift ↑</kbd> <kbd>Shift ↓</kbd> extend the choice and <kbd>Ctrl A</kbd>
+   takes every waiting run. A hold point is never chosen, and a plain click goes back to one run.
+2. Press <kbd>S</kbd>, or choose **Repeat as a series…**{.ui} in the **⋯** menu of a chosen run. With no choice, it repeats
+   the run you are on.
+3. The dialog is the one of **Add a series…**{.ui}. The **Parameter**{.ui} list offers the values every chosen run has (for
+   example `vds` for an output curve and a transfer curve), and **Temperature** when the bench has a temperature
+   controller. **Values**{.ui} and **Add**{.ui} work as above.
+4. The chosen runs are replaced by one block of them for each value, in their order: runs A and B over 0.1 and 0.2 become A at
+   0.1, B at 0.1, A at 0.2, B at 0.2. The line under the field counts both ("That makes 4 runs in 2 steps: 0.1, 0.2"), and
+   the series holds at most 200 runs in all.
+
+**Wait for me between steps**{.ui} puts a hold point between the blocks (it reads **Wait for me between runs**{.ui} when each
+block is one run).
+When the bench has several temperature controllers, an amber line says that the series uses the first; it does not stop the
+**Add**{.ui}.
+
+In the queue the rows stay ordinary rows (move, edit, remove, hold points). Each series has a band beside its rows and a
+heading above them, "Series 1 · step 3 of 30, 80 K". **Remove**{.ui} in the **⋯** menu of the heading removes the rows of
+that series that are still waiting; a run that is going is not touched.
+
+### A series over the temperature {#series-temperature}
+
+With **Temperature** as the parameter, each step begins with a [Set temperature](experiments.md#set-temperature) run
+that sets the controller to the step's value and waits until it has settled; then come the step's runs. The controller
+stays on at that value through the step's runs, through a held or stopped queue and after the series, until another run sets
+it or you zero it on the bench (see [A channel kept on](bench.md#kept)).
+
+If the temperature does not settle in time, that **Set temperature** run fails ("79.2 K, not within 0.1 K of 80 K after 30
+min") and the queue waits as for any failed run (see [When the queue waits](#hold)); the runs of the step stay behind it.
+**Continue**{.ui} tries the temperature again; **Remove**{.ui} on that run skips it.
+
+In [Runs](runs.md) each run of a series says its place in a tag, "Series, step 3 of 30, 80 K". Select them and
+press <kbd>C</kbd> to [compare](analyse.md#compare) them: one curve per step, coloured by the value of the step.
+
 ### When the queue waits {#hold}
 
 The queue goes on only after a run that ended **Done**. At each entry's turn it checks that the bench is ready, that the form is

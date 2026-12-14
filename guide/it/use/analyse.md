@@ -90,6 +90,7 @@ riporta su un’unica figura ogni grafico che tutte dichiarano, con una scheda p
   **Queste misure non hanno nessun grafico in comune.**
 - La legenda indica ciò che distingue le misure: i parametri che hanno valori diversi (`Vds = 5 V`); in mancanza di questi,
   le colonne che hanno un solo valore per misura, e in ultima istanza i nomi delle misure.
+- Le misure di una [serie](run.md#series-repeat) sono disegnate con una curva per passo, colorata secondo il valore del passo.
 - Ogni scheda ha **Lineare**{.ui} e **Log**{.ui} per l’asse y. Con l’asse logaritmico viene disegnato il valore assoluto, che
   è il modo in cui si legge una curva di trasferimento.
 

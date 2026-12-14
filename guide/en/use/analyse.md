@@ -79,6 +79,7 @@ per plot, a colour per run.
   so; with nothing in common the page reads **These runs have no plot in common.**
 - The legend names what makes the runs differ: the parameters with different values (`Vds = 5 V`), else the columns holding one
   value per run, else the run names.
+- The runs of a [series](run.md#series-repeat) are drawn one curve per step, coloured by the value of the step.
 - Each card has **Linear**{.ui} and **Log**{.ui} for the y axis; a log axis draws the absolute value, as a transfer curve is read.
 
 **Export PNG**{.ui} writes one image per plot (`compare-<x>-<y>.png`) and **Export CSV**{.ui} writes `compare.csv`, a series per

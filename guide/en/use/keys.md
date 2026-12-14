@@ -107,6 +107,8 @@ In the list of channels of a role it is the same.
 | <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> | On a map, move the reading from cell to cell. <kbd>Home</kbd> and <kbd>End</kbd> go to the first and last column, <kbd>Esc</kbd> lets go. |
 | <kbd>Space</kbd> <kbd>↵</kbd> | On the legend, hide or show the curve (<kbd>↑</kbd> <kbd>↓</kbd> choose it). |
 | <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> | In the queue, move the entry. <kbd>Del</kbd> removes it, <kbd>↵</kbd> takes it back into the form. |
+| <kbd>Shift</kbd> click, <kbd>Ctrl</kbd> click | In the queue, choose several runs. <kbd>Shift ↑</kbd> <kbd>Shift ↓</kbd> extend the choice, <kbd>Ctrl A</kbd> takes every waiting run. |
+| <kbd>S</kbd> | On an entry of the queue, **Repeat as a series…**{.ui} (the chosen runs, or this one). See [Repeat queued runs as a series](run.md#series-repeat). |
 | <kbd>H</kbd> | On an entry of the queue, hold before it: put a hold point just above, or take it away. |
 | <kbd>Ctrl H</kbd> | While a queue runs, **Hold after this run**{.ui}; when it is set, **Undo**{.ui}. |
 | <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> <kbd>Del</kbd> | On a hold point, move it up or down, or remove it. |

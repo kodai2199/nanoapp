@@ -1,4 +1,4 @@
-"""The logo in QML: the mark, the busy indicator and the startup screen (logo spec: AppMark, AppBusy, AppSplash).
+"""The logo in QML: the mark, the busy indicator and the startup screen (AppMark, AppBusy, AppSplash).
 
 Nothing here waits on the splash's own timings (R7): the full opening is cut short with `skip()` or a click, and
 the loop of the busy indicator is read through its formulas, which take the phase as an argument.
@@ -11,12 +11,12 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 
-from nanoapp import logo
-
-SPEC = logo.load()
-SCAN = logo.dots(SPEC)
-FLAT = logo.dots(SPEC, "flat")
-BOX = SPEC.geometry["box"]
+# The lattices and the box the mark is drawn from, read from `LogoSpec` itself.
+SPEC = """
+property var scanDots: LogoSpec.dots
+property var flatDots: LogoSpec.flatDots
+property real box: LogoSpec.box
+"""
 
 # Every child of an item that is a dot, as the QML reads it (a rectangle with a radius, no children of its own).
 DOTS = """
@@ -31,33 +31,43 @@ def seen_of(shown: Any) -> list[dict[str, float]]:
     return shown.window.property("seen").toVariant()
 
 
+def spec_of(shown: Any, name: str) -> list[dict[str, float]]:
+    return shown.window.property(name).toVariant()
+
+
 def test_the_mark_draws_the_scan_from_48_px_up(show_window: Callable[..., Any]) -> None:
     shown = show_window(
         'AppMark { objectName: "mark"; size: 96 }\n'
+        + SPEC
         + DOTS
         + 'property var seen: dots(contentItem.children.find(c => c.objectName === "mark"))'
     )
     seen = seen_of(shown)
+    scan = spec_of(shown, "scanDots")
     assert shown.warnings == []
-    assert len(seen) == len(SCAN) == 25
-    unit = 96 / BOX
-    for dot, want in zip(seen, SCAN, strict=True):
-        assert dot["x"] == pytest.approx(want.x * unit)
-        assert dot["r"] == pytest.approx(want.r * unit, abs=1e-2)
-        assert dot["opacity"] == pytest.approx(want.opacity, abs=1e-3)
+    assert len(seen) == len(scan) == 25
+    unit = 96 / shown.window.property("box")
+    for dot, want in zip(seen, scan, strict=True):
+        assert dot["x"] == pytest.approx(want["x"] * unit)
+        assert dot["r"] == pytest.approx(want["r"] * unit, abs=1e-2)
+        assert dot["opacity"] == pytest.approx(want["opacity"], abs=1e-3)
 
 
 def test_the_mark_draws_flat_dots_below_48_px(show_window: Callable[..., Any]) -> None:
     shown = show_window(
         'AppMark { objectName: "mark"; size: 24 }\n'
+        + SPEC
         + DOTS
         + 'property var seen: dots(contentItem.children.find(c => c.objectName === "mark"))'
     )
     seen = seen_of(shown)
+    flat = spec_of(shown, "flatDots")
     assert [round(dot["opacity"], 2) for dot in seen] == [
-        round(dot.opacity, 2) for dot in FLAT
+        round(dot["opacity"], 2) for dot in flat
     ]
-    assert seen_of(shown)[0]["x"] == pytest.approx(FLAT[0].x * 24 / BOX)
+    assert seen[0]["x"] == pytest.approx(
+        flat[0]["x"] * 24 / shown.window.property("box")
+    )
 
 
 def probe(size: int) -> str:

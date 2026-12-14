@@ -1,5 +1,4 @@
 pragma Singleton
-// Generated from src/nanoapp/logo.json by scripts/logo.py on the branch logo-generator. Do not edit.
 import QtQuick
 
 QtObject {

@@ -1,4 +1,4 @@
-"""The startup screen in the real window (logo spec, "The startup"): only `create(splash=True)` shows it.
+"""The startup screen in the real window: only `create(splash=True)` shows it.
 
 Nothing waits on the splash's timings (R7): the full opening is cut short with a key.
 """

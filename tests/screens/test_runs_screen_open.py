@@ -23,6 +23,7 @@ from tests.harness.items import address_of, checked, walk
 from tests.harness.runs import Make, RunsScreen
 from tools.fakes.run import make_offer
 from tests.runs_support import make_record_run, stamp
+from tests.screens.test_runs_screen import choose
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -457,18 +458,6 @@ def test_a_refused_save_says_what_was_refused_and_the_focus_stays(
     assert screen.present("view.details.notesSaved") == []
     assert screen.focus_name() != ""
     assert screen.shown.focus_names().count("runView") == 1
-
-
-def choose(screen: RunsScreen, menu: str, item_id: str) -> None:
-    items = screen.handle(menu).property("items").toVariant()
-    for _ in range(len(items) + 1):
-        index = screen.handle(menu).property("currentIndex")
-        if 0 <= index < len(items) and items[index].get("id") == item_id:
-            break
-        screen.key(Qt.Key.Key_Down)
-    else:
-        raise AssertionError(f"{item_id} not reached")
-    screen.key(Qt.Key.Key_Return)
 
 
 def test_use_these_values_asks_for_the_values_of_the_run(runs_screen: Make) -> None:

@@ -58,6 +58,11 @@ from nanoapp_sdk.problem import Problem
 __all__ = ["QueueEntry", "QueueView", "RunQueue"]
 
 MAX_SERIES = 200
+# a series over the bench's temperature: each step starts with a run of the plugin of this
+# manifest name (by name only), on the first bench channel of this kind
+TEMPERATURE = "temperature"
+_HEAT_PLUGIN = "temperature"
+_CONTROLLER = "TemperatureController"
 _LAND = 1e-9  # a range lands on its end within this, relative
 _SHUT_WAIT = 5.0  # seconds a closing queue waits for its threads
 _AWAKE_WHY = "NanoApp is running a queue of experiments"
@@ -229,6 +234,11 @@ class RunQueue:
             return None, Problem(
                 "unknown-experiment", {"experiment": request.experiment}
             )
+        if self._over_temperature(found[1], parameter):
+            offer = self._set_temperature()
+            if offer is None:
+                return None, Problem("temperature-plugin-missing")
+            return next(p for p in offer.parameters if p.name == "target"), None
         if _SETTING.match(parameter):
             spec, problem = self._setting_spec(request, parameter)
             if problem is not None:
@@ -296,7 +306,54 @@ class RunQueue:
                 and not _hidden(found[1], item.request.values, p.name)
             ]
             shared = names if shared is None else [n for n in shared if n in names]
+        if shared is not None and TEMPERATURE not in shared and self.controllers():
+            shared.append(TEMPERATURE)
         return tuple(shared or ())
+
+    def controllers(self) -> tuple[str, ...]:
+        """The bench's temperature-controller channels, in bench order: a series over the
+        temperature uses the first."""
+        look = getattr(self._control, "channels_of", None)
+        return tuple(look(_CONTROLLER)) if look is not None else ()
+
+    def series_note(self, parameter: str) -> Problem | None:
+        """What a series over `parameter` tells the user besides its values: over the
+        temperature with several controllers, which one it uses (the first)."""
+        channels = self.controllers()
+        if parameter != TEMPERATURE or len(channels) < 2:
+            return None
+        return Problem("temperature-first-controller", {"channel": channels[0]})
+
+    def series_runs(
+        self, requests: Sequence[Request], parameter: str, steps: int
+    ) -> int:
+        """How many runs a series of `steps` values over `requests` queues in all: a series
+        over the temperature adds a Set temperature run to each step."""
+        found = self._spec_of(requests[0].experiment)
+        extra = found is not None and self._over_temperature(found[1], parameter)
+        return steps * (len(requests) + bool(extra))
+
+    def _over_temperature(self, parameters, parameter: str) -> bool:
+        """Whether `parameter` means the bench's temperature (the run has no parameter of
+        that name, and the bench has a controller)."""
+        return (
+            parameter == TEMPERATURE
+            and bool(self.controllers())
+            and all(p.name != TEMPERATURE for p in parameters)
+        )
+
+    def _set_temperature(self):
+        """The offer of the Set temperature experiment (the plugin known by its manifest
+        name), or None when it is not installed or cannot be read."""
+        for offer in self._control.offers():
+            if (
+                offer.plugin == _HEAT_PLUGIN
+                and offer.problem is None
+                and any(p.name == "target" for p in offer.parameters)
+                and any(kind == _CONTROLLER for _, kind in offer.roles)
+            ):
+                return offer
+        return None
 
     def remove_series(self, series: str) -> int:
         """Drop the runs of series `series` that still wait, and the hold points between its
@@ -336,12 +393,13 @@ class RunQueue:
             raise _series_refused(
                 parameter, Problem("series-empty"), "The series is empty."
             )
-        count = len(fitted[0]) * len(requests)
+        count = self.series_runs(requests, parameter, len(fitted[0]))
         if count > MAX_SERIES:
             raise _series_refused(
                 parameter, Problem("series-too-many", {"count": count})
             )
         spec, _ = self._series_spec(requests[0], parameter)
+        heat = self._heat_request(requests[0], parameter)
         series = self._new_series_id()
         built = []
         for step, value in enumerate(fitted[0], 1):
@@ -351,8 +409,14 @@ class RunQueue:
                 "of": len(fitted[0]),
                 "value": {"name": parameter, "unit": spec.unit or "", "set": value},
             }
+            if heat is not None:  # the step starts by setting the temperature
+                built.append(replace(heat, values={"target": value}, series=block))
             for request, values in zip(requests, fitted):
-                each = _series_request(request, parameter, values[step - 1])
+                each = (
+                    request
+                    if heat
+                    else _series_request(request, parameter, values[step - 1])
+                )
                 built.append(replace(each, series=block))
         for i, each in enumerate(built):
             try:  # all checked before any is confirmed; the offers rescanned once
@@ -371,9 +435,10 @@ class RunQueue:
             QAddMany(
                 tuple((each.experiment, each) for each in built),
                 wait_between,
-                len(requests),
+                len(requests) + (heat is not None),
                 replaced,
                 series,
+                (heat.experiment,) if heat is not None else (),
             ),
             key=replaced[0] if replaced else None,
         )
@@ -382,6 +447,16 @@ class RunQueue:
         entries = self._entries([x for x in items if x.kind == "run"], last)
         self._changed()
         return entries
+
+    def _heat_request(self, request: Request, parameter: str) -> Request | None:
+        """The Set temperature run each step of a series over the temperature starts with
+        (its target still to set), None for any other series."""
+        found = self._spec_of(request.experiment)
+        if found is None or not self._over_temperature(found[1], parameter):
+            return None
+        offer = self._set_temperature()
+        role = next(name for name, kind in offer.roles if kind == _CONTROLLER)
+        return Request(offer.ref, {}, roles={role: Pick(self.controllers()[0])})
 
     def _new_series_id(self) -> str:
         """The time the series was made, as the spec shows ("2026-12-09T15-02-11"); `-2`,

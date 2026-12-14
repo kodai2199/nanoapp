@@ -1333,6 +1333,7 @@ class FakeQueue:
         self.current = make_queue_view()
         self.series: tuple[tuple, tuple | None] = ((1.0, 2.0, 3.0), None)
         self.shared: tuple[str, ...] = ("vds",)  # what `shared_targets` answers
+        self.note: Problem | None = None  # what `series_note` answers
         self.order: list[str] = []
         self.gate: threading.Event | None = None  # `add` and `run` wait for it when set
         self._ids = itertools.count(1)
@@ -1406,6 +1407,16 @@ class FakeQueue:
     def shared_targets(self, ids: Sequence[int]) -> tuple[str, ...]:
         self._do("shared_targets", tuple(ids))
         return self.shared
+
+    def series_runs(
+        self, requests: Sequence[Request], parameter: str, steps: int
+    ) -> int:
+        """Runs in all: a series over the temperature adds one to each step."""
+        return steps * (len(requests) + (parameter == "temperature"))
+
+    def series_note(self, parameter: str) -> Problem | None:
+        self._do("series_note", parameter)
+        return self.note
 
     def repeat_series(
         self,

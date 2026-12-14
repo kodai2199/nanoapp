@@ -17,7 +17,7 @@ from typing import Any
 
 from nanoapp_core.errors import RunRefused
 from nanoapp_core.problems import LANGUAGES, Problem
-from nanoapp_core.runqueue import MAX_SERIES
+from nanoapp_core.runqueue import MAX_SERIES, TEMPERATURE
 from PySide6.QtCore import Property, QObject, Qt, Signal
 
 from nanoapp.bridges._text import in_language, keep_units
@@ -33,6 +33,10 @@ from nanoapp.bridges.shell import Shell
 log = logging.getLogger("nanoapp.run")
 
 JOIN_WAIT = 5.0
+TEMPERATURE_LABEL = {
+    "en": "Temperature",
+    "it": "Temperatura",
+}  # the bench's, in a series
 PREVIEW_VALUES = 5  # how many values of a series the preview shows
 # a row of `differs` that names a pick's setting or at_end: `role.name`, `role[i].name`
 _PICKED = re.compile(r"^([A-Za-z_]\w*)(?:\[(\d+)\])?\.([A-Za-z_]\w*)$")
@@ -532,11 +536,22 @@ class Queue(Bridge):
             code = "no-experiment" if request is None else "closed"
             return {"count": 0, "values": [], "problem": said(Problem(code))}
         values, problem = queue.series_values(request, target, text)
-        return {
-            "count": len(values),
-            "values": [_text(v) for v in values[:PREVIEW_VALUES]],
-            "problem": {} if problem is None else self._series_said(problem),
-        }
+        return self._noted(
+            queue,
+            target,
+            {
+                "count": len(values),
+                "values": [_text(v) for v in values[:PREVIEW_VALUES]],
+                "problem": {} if problem is None else self._series_said(problem),
+            },
+        )
+
+    @staticmethod
+    def _noted(queue: Any, target: str, preview: dict[str, Any]) -> dict[str, Any]:
+        """`preview` with a `note` (a coded problem, said) when the series has one to tell:
+        which controller a series over the temperature uses among several."""
+        note = queue.series_note(target)
+        return preview if note is None else {**preview, "note": said(note)}
 
     def _selected(self, ids: list[Any]) -> list[Any]:
         """The waiting runs `ids` as the last view shows them; KeyError for one that does not."""
@@ -563,14 +578,24 @@ class Queue(Bridge):
                 _parameter(s, language) for s in (offer.parameters if offer else ())
             )
         }
-        return [
-            {
+        return [self._target(name, found, language) for name in names]
+
+    @staticmethod
+    def _target(name: str, found: dict[str, Any], language: str) -> dict[str, Any]:
+        """`{target, label, unit}` of one shared target: the bench's temperature (a series
+        starts each step by setting it) has its own label and kelvin, unless the runs have a
+        parameter of that name."""
+        if name == TEMPERATURE and name not in found:
+            return {
                 "target": name,
-                "label": found.get(name, {}).get("label", name),
-                "unit": found.get(name, {}).get("unit", ""),
+                "label": in_language(TEMPERATURE_LABEL, language),
+                "unit": "K",
             }
-            for name in names
-        ]
+        return {
+            "target": name,
+            "label": found.get(name, {}).get("label", name),
+            "unit": found.get(name, {}).get("unit", ""),
+        }
 
     @action(
         "repeatPreview",
@@ -601,15 +626,19 @@ class Queue(Bridge):
             values, problem = queue.series_values(entry.request, target, text)
             if problem is not None:
                 break
-        runs = len(values) * len(chosen)
+        runs = queue.series_runs([e.request for e in chosen], target, len(values))
         if problem is None and runs > MAX_SERIES:
             problem = Problem("series-too-many", {"count": runs})
-        return {
-            "count": len(values),
-            "runs": runs,
-            "values": [_text(v) for v in values[:PREVIEW_VALUES]],
-            "problem": {} if problem is None else self._series_said(problem),
-        }
+        return self._noted(
+            queue,
+            target,
+            {
+                "count": len(values),
+                "runs": runs,
+                "values": [_text(v) for v in values[:PREVIEW_VALUES]],
+                "problem": {} if problem is None else self._series_said(problem),
+            },
+        )
 
     @action("repeatSeries", "QVariantList", str, str, bool)
     def repeatSeries(

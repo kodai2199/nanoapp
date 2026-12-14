@@ -9,7 +9,7 @@ from typing import Any, NamedTuple
 
 import pytest
 from nanoapp_core.errors import Refused
-from nanoapp_core.live.views import NotSafe, ZeroView
+from nanoapp_core.live.views import LimitView, NotSafe, ZeroView
 from PySide6.QtCore import Qt
 
 from tests.harness.bench import BenchScreen, Make, ready, searches
@@ -167,6 +167,22 @@ def test_the_ready_bench_shows_its_instruments_channels_and_limits(
     ]
     assert screen.each("warnButton") == []
     assert [b.property("text") for b in screen.each("setButton")] == ["Set", "Set"]
+
+
+def test_the_temperature_limits_are_worded_like_the_other_limits(
+    bench_screen: Make,
+) -> None:
+    limits = (
+        LimitView("max_temperature", "K", 300.0),
+        LimitView("max_rate", "K/min", 5.0),
+    )
+    view = bench_fake.view()
+    gate = replace(view.roles[0], limits=limits)
+    screen = ready(bench_screen, replace(view, roles=(gate, *view.roles[1:])))
+    assert [f.property("label") for f in screen.limits("gate")] == [
+        "Maximum temperature",
+        "Maximum rate",
+    ]
 
 
 def test_a_role_without_limits_says_so_and_offers_to_work_without(

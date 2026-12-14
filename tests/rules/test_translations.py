@@ -62,6 +62,15 @@ def test_an_italian_count_keeps_its_number_with_its_noun() -> None:
     assert found == []
 
 
+def test_the_temperature_limits_have_their_italian_words() -> None:
+    root = ET.parse(REPO / "src" / "nanoapp" / "i18n" / "app_it.ts").getroot()
+    found = {
+        m.findtext("source"): m.findtext("translation") for m in root.iter("message")
+    }
+    assert found["Maximum temperature"] == "Temperatura massima"
+    assert found["Maximum rate"] == "Velocità massima"
+
+
 def test_the_italian_register_is_impersonal() -> None:
     """Italian texts never address the user as tu: infinitive for instructions, si for descriptions."""
     found = [text for text in italian_translations() if SECOND_PERSON.search(text)]

@@ -868,6 +868,14 @@
         <translation>Attesa tra i passi</translation>
     </message>
     <message>
+        <source>Maximum temperature</source>
+        <translation>Temperatura massima</translation>
+    </message>
+    <message>
+        <source>Maximum rate</source>
+        <translation>Velocità massima</translation>
+    </message>
+    <message>
         <source>Ready</source>
         <translation>Pronto</translation>
     </message>

@@ -64,11 +64,6 @@ def keep_outside(root: Path, envs: Path) -> None:
     _outside.append((root, Path(envs).resolve()))
 
 
-def reset_outside() -> None:
-    """Forget every `keep_outside` registration (for tests)."""
-    _outside.clear()
-
-
 def env_path(folder: Path) -> Path:
     """The environment folder of ``folder``: its ``.venv``, or ``<envs>/<name>-<12 hex of stamp>``.
 

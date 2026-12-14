@@ -18,7 +18,6 @@ from nanoapp_core.environments import (
     keep_outside,
     python_path,
     repair_home,
-    reset_outside,
 )
 
 
@@ -81,10 +80,8 @@ def version_in(python: Path) -> str:
 
 
 @pytest.fixture(autouse=True)
-def no_registrations():
-    reset_outside()
-    yield
-    reset_outside()
+def no_registrations(monkeypatch):
+    monkeypatch.setattr(environments, "_outside", [])
 
 
 def plugin_under(root: Path, dep_version: str = "1.0.0", name: str = "plug") -> Path:
@@ -145,7 +142,7 @@ def test_a_later_registration_for_the_same_root_replaces_the_first(
     keep_outside(tmp_path / "app", tmp_path / "one")
     keep_outside(tmp_path / "app", tmp_path / "two")
     assert env_path(folder).parent == (tmp_path / "two").resolve()
-    reset_outside()
+    environments._outside.clear()
     assert env_path(folder) == folder.resolve() / ".venv"
 
 

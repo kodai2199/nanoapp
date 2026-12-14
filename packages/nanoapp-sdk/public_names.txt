@@ -1,5 +1,6 @@
 # The public names of nanoapp_sdk. Changing this list is deliberate: see tests/test_public_names.py.
 error.file
+error.it
 error.line
 error.message
 error.traceback

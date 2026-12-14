@@ -1955,8 +1955,8 @@ class Runner:
             WorkerReportedEnd(
                 run.id,
                 str(state),
-                _describe(detail) if detail else None,
-                detail,
+                _said(detail) if detail else None,
+                _without_it(detail) if detail else None,
                 started is not False,
             )
         )
@@ -2672,6 +2672,23 @@ def _plain(value: object) -> object:
     if value is None or isinstance(value, (bool, int, float, str)):
         return value
     return str(value)
+
+
+def _said(error: Mapping) -> Problem | str:
+    """An error the experiment reported as data: with the plugin's Italian words (`it`), a problem
+    that says the one line in each language; else the line."""
+    text = _describe(error)
+    if not error.get("it"):
+        return text
+    return Problem(
+        "error",
+        {"detail": {"en": text, "it": _describe({**error, "message": error["it"]})}},
+    )
+
+
+def _without_it(error: Mapping) -> dict:
+    """The error's facts without the Italian words: the problem holds them."""
+    return {key: value for key, value in error.items() if key != "it"}
 
 
 def _describe(error: Mapping) -> str:

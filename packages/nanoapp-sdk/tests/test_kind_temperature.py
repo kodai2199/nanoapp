@@ -109,3 +109,14 @@ def test_the_pace_of_a_walk_comes_from_max_rate_or_from_max_step_and_step_delay(
     assert kinds.pace({"max_step": 2.0, "step_delay": 0.1}) == (2.0, 0.1)
     assert kinds.pace({"max_step": 0.0}) == (None, 0.0)
     assert kinds.pace({}) == (None, 0.0)
+
+
+def test_a_walk_over_the_step_limit_names_max_rate_and_not_max_step():
+    link = Link({"max_rate": 0.06})  # 0.001 K each second: 20 K is 20 000 steps
+    link.state["temperature"] = 300.0
+    with pytest.raises(LimitError) as caught:
+        kinds.TemperatureController.call(link, "set_temperature", 320.0)
+    message = str(caught.value)
+    assert "max_rate 0.06 K/min" in message and "raise max_rate" in message
+    assert "max_step" not in message
+    assert link.sent == []

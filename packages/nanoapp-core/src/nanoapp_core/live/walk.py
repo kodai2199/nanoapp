@@ -9,7 +9,7 @@ import traceback
 from collections.abc import Callable, Mapping, Sequence
 
 from nanoapp_sdk.errors import LimitError
-from nanoapp_sdk.kinds import Stepper, pace, usable_level
+from nanoapp_sdk.kinds import Stepper, pace, paced_by, usable_level
 from nanoapp_sdk.spec import KindSpec
 from nanoapp_sdk.wire import Call, RunBegin, RunEnd
 
@@ -665,6 +665,7 @@ class Walks(Part):
                     start,
                     walk.target,
                     pace(limits)[0],
+                    limit=paced_by(limits),
                     unit=kind.setting[1],
                 )
             except LimitError as error:  # never shortened into a jump

@@ -106,6 +106,7 @@ def test_a_temperature_that_never_settles_fails_with_its_sentence_at_the_timeout
     result = run(Scripted([79.2]), timeout=1800.0)
     assert result.state == "failed"
     assert result.error.message == "79.2 K, not within 0.1 K of 80 K after 30 min"
+    assert result.error.it == "79,2 K, non entro 0,1 K da 80 K dopo 30 min"
     assert result.points[-1]["t"] == 1800.0  # it was recorded to the end
 
 
@@ -131,3 +132,9 @@ def test_a_target_above_max_temperature_fails_before_the_cryostat_is_touched():
     ).wait()
     assert (result.state, result.error.type) == ("failed", "LimitError")
     assert cryostat.history == []
+
+
+def test_the_time_column_is_called_time_not_t():
+    spec = Manifest.read(Path(__file__).parent).spec("temperature:set_temperature")
+    labels = {column.name: column.label for column in spec.columns}
+    assert labels["t"] == {"en": "Time", "it": "Tempo"}

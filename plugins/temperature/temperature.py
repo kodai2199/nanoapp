@@ -2,7 +2,7 @@
 
 from time import monotonic
 
-from nanoapp_sdk import Param, Plot, experiment, kinds
+from nanoapp_sdk import Column, Param, Plot, experiment, kinds
 
 INTERVAL = 1.0  # seconds between two readings
 
@@ -28,7 +28,7 @@ def settle_timeout(temperature, target, tolerance, timeout):
 
 @experiment(
     name={"en": "Set temperature", "it": "Imposta la temperatura"},
-    columns={"t": "s", "temperature": "K"},
+    columns={"t": Column("s", label="Time"), "temperature": "K"},
     plots=[Plot("t", "temperature")],
     in_name=("target",),
 )

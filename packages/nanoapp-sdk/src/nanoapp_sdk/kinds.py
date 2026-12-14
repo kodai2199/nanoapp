@@ -62,14 +62,22 @@ def pace(limits):
     return limits.get("max_step") or None, float(limits.get("step_delay") or 0.0)
 
 
+def paced_by(limits):
+    """The name of the limit that gives the walk its largest step (see ``pace``)."""
+    return "max_rate" if limits.get("max_rate") is not None else "max_step"
+
+
 class Stepper:
     """The steps of one walk from ``start`` to ``target``, none longer than ``largest``
     (``None``: one step), the last landing on ``target`` exactly. A walk longer than
     ``MAX_STEPS`` steps is refused (``LimitError``), never shortened into a jump. The one
     stepping for ``Kind``'s blocking walk and the core's, which sends one step a round.
-    ``who`` and ``unit`` only word the error."""
+    ``who``, ``unit`` and ``limit`` (the limit ``largest`` comes from, see ``paced_by``) only word
+    the error."""
 
-    def __init__(self, start, target, largest=None, *, who="", unit=""):
+    def __init__(
+        self, start, target, largest=None, *, who="", unit="", limit="max_step"
+    ):
         self.start = start
         self.target = target
         self.delta = target - start
@@ -78,11 +86,16 @@ class Stepper:
         if largest is not None:
             ratio = abs(self.delta) / largest - 1e-9
             if not ratio <= MAX_STEPS:
+                said = (
+                    f"{largest * 60:g} {unit}/min"
+                    if limit == "max_rate"
+                    else f"{largest} {unit}"
+                )
                 count = math.ceil(ratio) if math.isfinite(ratio) else "too many"
                 raise _TooManySteps(
-                    f"{who}going from {start} to {target} {unit} with max_step "
-                    f"{largest} {unit} takes {count} steps, more than the {MAX_STEPS} "
-                    "allowed; raise max_step, or check the instrument's present level"
+                    f"{who}going from {start} to {target} {unit} with {limit} "
+                    f"{said} takes {count} steps, more than the {MAX_STEPS} "
+                    f"allowed; raise {limit}, or check the instrument's present level"
                 )
             self.steps = max(1, math.ceil(ratio))
 
@@ -308,7 +321,14 @@ class Kind:
         if start is None:
             start = cls._read_back(link, bounded)
         largest, delay = pace(link.limits)
-        steps = Stepper(start, value, largest, who=f"{link.name}: ", unit=unit)
+        steps = Stepper(
+            start,
+            value,
+            largest,
+            who=f"{link.name}: ",
+            unit=unit,
+            limit=paced_by(link.limits),
+        )
         while steps.left:
             if steps.done:
                 link.checkpoint()

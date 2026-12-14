@@ -4,7 +4,7 @@ version = "0.1.0"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
-dependencies = ["nanoapp-sdk>=0.8.0"]
+dependencies = ["nanoapp-sdk>=0.9.0"]
 
 [dependency-groups]
 dev = ["pytest>=8"]
@@ -34,7 +34,7 @@ roles = [
   { name = "controller", kind = "TemperatureController", methods = ["set_temperature", "read_temperature"] },
 ]
 columns = [
-  { name = "t", unit = "s", label = { en = "T", it = "Tempo" } },
+  { name = "t", unit = "s", label = { en = "Time", it = "Tempo" } },
   { name = "temperature", unit = "K", label = { en = "Temperature", it = "Temperatura" } },
 ]
 plots = [["t", "temperature"]]

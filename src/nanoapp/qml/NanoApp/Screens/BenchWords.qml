@@ -188,6 +188,10 @@ QtObject {
             return qsTr("Largest jump")
         case "step_delay":
             return qsTr("Wait between steps")
+        case "max_temperature":
+            return qsTr("Maximum temperature")
+        case "max_rate":
+            return qsTr("Maximum rate")
         default:
             // a limit the author gave no label: its name as words ("max_frequency" -> "Max frequency")
             return name.length > 0 ? (name.charAt(0).toUpperCase() + name.slice(1)).split("_").join(" ") : name

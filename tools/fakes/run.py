@@ -20,7 +20,7 @@ import itertools
 import math
 import threading
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
@@ -1332,6 +1332,7 @@ class FakeQueue:
         self.refuse: dict[str, Exception] = {}
         self.current = make_queue_view()
         self.series: tuple[tuple, tuple | None] = ((1.0, 2.0, 3.0), None)
+        self.shared: tuple[str, ...] = ("vds",)  # what `shared_targets` answers
         self.order: list[str] = []
         self.gate: threading.Event | None = None  # `add` and `run` wait for it when set
         self._ids = itertools.count(1)
@@ -1401,6 +1402,50 @@ class FakeQueue:
         self._put([*self._entries(), *mixed])
         self._changed()
         return entries
+
+    def shared_targets(self, ids: Sequence[int]) -> tuple[str, ...]:
+        self._do("shared_targets", tuple(ids))
+        return self.shared
+
+    def repeat_series(
+        self,
+        ids: Sequence[int],
+        parameter: str,
+        text: str,
+        *,
+        wait_between: bool = False,
+    ) -> tuple[QueueEntry, ...]:
+        """The runs `ids` become one block per value of `series`, at the first one's place."""
+        self._do("repeat_series", tuple(ids), parameter, text, wait_between)
+        chosen = [e for e in self._entries() if e.id in ids]
+        entries = tuple(
+            make_entry(next(self._ids), value, e.request.experiment)
+            for value in self.series[0]
+            for e in chosen
+        )
+        mixed: list[QueueEntry] = []
+        for n, entry in enumerate(entries):
+            if wait_between and n and n % len(chosen) == 0:
+                mixed.append(make_hold(next(self._ids)))
+            mixed.append(entry)
+        rest = [e for e in self._entries() if e.id not in ids]
+        at = min(i for i, e in enumerate(self._entries()) if e.id in ids)
+        self._put([*rest[:at], *mixed, *rest[at:]])
+        self._changed()
+        return entries
+
+    def remove_series(self, series: str) -> int:
+        self._do("remove_series", series)
+        mine = [
+            e
+            for e in self._entries()
+            if e.kind == "run" and (e.request.series or {}).get("id") == series
+        ]
+        if not mine:
+            raise KeyError(series)
+        self._put([e for e in self._entries() if e not in mine])
+        self._changed()
+        return len(mine)
 
     def add_hold(self, before: int) -> QueueEntry:
         self._do("add_hold", before)

@@ -827,6 +827,29 @@ Module {
             Parameter { name: "text"; type: "QString" }
         }
         Method {
+            name: "sharedTargets"
+            type: "QVariantList"
+            Parameter { name: "ids"; type: "QVariantList" }
+        }
+        Method {
+            name: "repeatPreview"
+            type: "QVariantMap"
+            Parameter { name: "ids"; type: "QVariantList" }
+            Parameter { name: "target"; type: "QString" }
+            Parameter { name: "text"; type: "QString" }
+        }
+        Method {
+            name: "repeatSeries"
+            Parameter { name: "ids"; type: "QVariantList" }
+            Parameter { name: "target"; type: "QString" }
+            Parameter { name: "text"; type: "QString" }
+            Parameter { name: "waitBetween"; type: "bool" }
+        }
+        Method {
+            name: "removeSeries"
+            Parameter { name: "series"; type: "QString" }
+        }
+        Method {
             name: "move"
             Parameter { name: "entry_id"; type: "int" }
             Parameter { name: "by"; type: "int" }

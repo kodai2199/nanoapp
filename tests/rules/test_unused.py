@@ -87,6 +87,10 @@ MEMBERS["Shell.restore"] = (
 MEMBERS["MapBar.colourScale"] = (
     "MapBar is made in QML by AppMap, which sets it (M6.4 step 8)"
 )
+for _member in ("sharedTargets", "repeatPreview", "repeatSeries", "removeSeries"):
+    MEMBERS[f"Queue.{_member}"] = (
+        "M8.1 part G (the queue screen) calls it; remove this line then"
+    )
 
 
 def words(text: str) -> set[str]:

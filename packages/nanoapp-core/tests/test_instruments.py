@@ -24,33 +24,13 @@ from nanoapp_core.worker import WorkerProcess
 from nanoapp_sdk.wire import RemoteError
 
 from core_support import filemeter
+from core_support.runner import alive
 
 HERE = Path(__file__).resolve().parent
 PLUGINS = HERE / "plugins"
 WAIT = 5.0
 ENV = {"offline": True, "python": sys.executable}
 DEFAULTS = {"connect_timeout": 0.5, "check_every": 0.1}
-
-
-def alive(pid):
-    if sys.platform == "win32":
-        import ctypes
-
-        kernel = ctypes.windll.kernel32
-        handle = kernel.OpenProcess(0x1000, False, pid)  # query limited information
-        if not handle:
-            return False
-        code = ctypes.c_ulong()
-        kernel.GetExitCodeProcess(handle, ctypes.byref(code))
-        kernel.CloseHandle(handle)
-        return code.value == 259  # STILL_ACTIVE
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
 
 
 def late(status):

@@ -5,7 +5,6 @@ import typing
 import pytest
 
 from nanoapp_sdk import (
-    DeclarationError,
     File,
     Param,
     Role,
@@ -16,6 +15,7 @@ from nanoapp_sdk import (
 )
 from nanoapp_sdk.spec import RoleSpec
 from nanoapp_sdk.spec import When
+from sdk_support import refused
 
 
 class DC(kinds.Kind):
@@ -38,12 +38,6 @@ class Volt(kinds.Kind):
 class Source(Settings):
     use: str = Param("fixed", choices=("fixed", "inner"))
     value: float = Param(0.0, unit="V", when=("use", "fixed"))
-
-
-def refused(build):
-    with pytest.raises(DeclarationError) as caught:
-        build()
-    return str(caught.value)
 
 
 def test_a_required_role_is_one_with_no_options():

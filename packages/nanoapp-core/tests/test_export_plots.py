@@ -16,6 +16,8 @@ from nanoapp_core.export import export
 from nanoapp_core.record import RecordWriter
 from nanoapp_core.table import StoredRun, open_run, seal
 
+from core_support.plots import grid_points
+
 STARTED = "2026-11-28T13:02:13.512+00:00"
 COLUMNS = [
     {"name": "vg", "unit": "V"},
@@ -71,16 +73,6 @@ def sweep(n: int = 5) -> list[dict]:
         {"vg": i / 10, "ids": i * i, "igs": -i, "bias": 0.1, "tag": "a"}
         for i in range(n)
     ]
-
-
-def grid_points(nx: int, ny: int, skip: set[tuple[int, int]] = frozenset()):
-    """Map points x = column index, y = row index, serpentine order."""
-    points = []
-    for j in range(ny):
-        for i in range(nx) if j % 2 == 0 else reversed(range(nx)):
-            if (i, j) not in skip:
-                points.append({"x": float(i), "y": float(j), "r": 1.0 + i + 2 * j})
-    return points
 
 
 def test_several_curves_on_one_plot(tmp_path: Path) -> None:

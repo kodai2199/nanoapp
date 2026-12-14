@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 
 import pytest
+from core_support.plots import grid_points
 from nanoapp_core.plotmodel import (
     GridAxis,
     LinesModel,
@@ -23,16 +24,6 @@ from nanoapp_core.plotmodel import (
 
 def map_cells(xs, ys, zs, grid_x, grid_y):
     return map_grid(xs, ys, zs, grid_x, grid_y)[:3]
-
-
-def grid_points(nx: int, ny: int, skip: set[tuple[int, int]] = frozenset()):
-    """Map points x = column index, y = row index, serpentine order."""
-    points = []
-    for j in range(ny):
-        for i in range(nx) if j % 2 == 0 else reversed(range(nx)):
-            if (i, j) not in skip:
-                points.append({"x": float(i), "y": float(j), "r": 1.0 + i + 2 * j})
-    return points
 
 
 # --- ticks ------------------------------------------------------------------------------------------

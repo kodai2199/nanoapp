@@ -706,19 +706,6 @@ class Channels(Part):
         """Why a role is lost, when it is not just "lost"."""
         return self._lost_why.get(role)
 
-    def has_lost_reasons(self) -> bool:
-        return bool(self._lost_why)
-
-    def kept_values(self) -> list[_Kept]:
-        """What runs left on, the channels' records."""
-        return list(self._kept.values())
-
-    def kept_at(self, instrument: str | None, channel: str | None) -> _Kept | None:
-        return self._kept.get((instrument, channel))
-
-    def kept_roles(self) -> set[str]:
-        return {h.role for h in self._kept.values()}
-
     def readings_of(self, role: str) -> dict[str, tuple[float | None, float]] | None:
         return self._readings.get(role)
 

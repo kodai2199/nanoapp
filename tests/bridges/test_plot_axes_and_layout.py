@@ -15,7 +15,7 @@ from nanoapp_core.plotmodel import GridAxis
 
 from nanoapp.plot import PlotFeed
 from tests.bridges_support import until
-from tests.run_support import RunSet, open_project
+from tests.run_support import ready_with_plot as ready, RunSet, open_project
 from tools.fakes.run import FakeControl, make_offer
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.runs_support")
@@ -63,16 +63,6 @@ RUN_LAYOUT = {
     "columns": [{"name": "f", "unit": "Hz"}, {"name": "X", "unit": "V"}],
     "plots": [{"x": "f", "y": ["X"]}, {"x": "f", "y": ["X"], "log_x": True}],
 }
-
-
-def ready(rs: RunSet) -> FakeControl:
-    rs.controls.setup = lambda control: setattr(
-        control, "offer_list", [make_offer(plots=(["vg", "ids"],))]
-    )
-    control = open_project(rs)
-    rs.experiments.open(REF)
-    until(lambda: rs.run.folderName, what="the first check")
-    return control
 
 
 def begin(

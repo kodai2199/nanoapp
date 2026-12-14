@@ -456,7 +456,7 @@ class FormCheck:
     # the calls
 
     def form(self, request) -> FormResult:
-        found = self._find(request.experiment)
+        found = plugins.find_experiment(self._folders, request.experiment)
         if found is None:
             return FormResult(
                 (
@@ -488,7 +488,7 @@ class FormCheck:
         return FormResult(found_problems, layout, answer.get("error"), request)
 
     def confirm(self, request) -> ConfirmResult:
-        found = self._find(request.experiment)
+        found = plugins.find_experiment(self._folders, request.experiment)
         if found is None:
             return ConfirmResult(
                 (),
@@ -539,12 +539,8 @@ class FormCheck:
         with self._small:
             self._closed = True
             self._stop_event.set()
-            workers = []
+            workers = self._workers()
             for slot in self._slots.values():
-                if slot.held is not None:
-                    workers.append(slot.held.worker)
-                if slot.starting is not None:
-                    workers.append(slot.starting)
                 slot.held = slot.starting = None
         for worker in workers:
             _stop(worker)
@@ -553,28 +549,23 @@ class FormCheck:
         """The pids of the workers alive now, one that is still starting included (it
         is a process to be waited for or ended all the same)."""
         with self._small:
-            workers = []
-            for slot in self._slots.values():
-                if slot.held is not None:
-                    workers.append(slot.held.worker)
-                if slot.starting is not None:
-                    workers.append(slot.starting)
             return [
                 worker.pid
-                for worker in workers
+                for worker in self._workers()
                 if worker.alive and worker.pid is not None
             ]
 
     # inside
 
-    def _find(self, ref: str):
-        for plugin in plugins.find(self._folders):
-            if plugin.problem is not None:
-                continue
-            for entry in plugin.entries:
-                if entry.kind == "experiment" and f"{plugin.name}:{entry.ref}" == ref:
-                    return plugin, entry
-        return None
+    def _workers(self) -> list:
+        """Every held worker and every one still starting; call with `_small` held."""
+        workers = []
+        for slot in self._slots.values():
+            if slot.held is not None:
+                workers.append(slot.held.worker)
+            if slot.starting is not None:
+                workers.append(slot.starting)
+        return workers
 
     def _core(self, entry, request) -> tuple[list[Chosen], list[dict]]:
         """The core's own check: `(chosen picks, problems)`; parameters and files first."""

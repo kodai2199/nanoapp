@@ -18,7 +18,7 @@ from PySide6.QtCore import QCoreApplication
 from nanoapp.mapfeed import MapFeed
 from nanoapp.plot import BuiltPlot, CurvesFeed, PlotFeed
 from tests.bridges_support import until
-from tests.run_support import RunSet, open_project
+from tests.run_support import ready, RunSet
 from tools.fakes.run import FakeControl, make_offer
 from tests.runs_support import record_of
 
@@ -338,13 +338,6 @@ def test_a_built_map_plot_is_named_in_the_language_and_fed_by_rows(qapp: Any) ->
 
 
 # --- the run bridge --------------------------------------------------------------------------------
-
-
-def ready(rs: RunSet) -> FakeControl:
-    control = open_project(rs)
-    rs.experiments.open(REF)
-    until(lambda: rs.run.folderName, what="the first check")
-    return control
 
 
 def begin(control: FakeControl, rs: RunSet) -> None:

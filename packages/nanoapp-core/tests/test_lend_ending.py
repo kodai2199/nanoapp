@@ -588,9 +588,8 @@ def test_a_give_back_that_won_the_race_is_not_a_reclaim(
     seam.release.set()
     thread.join(WAIT)
     assert [reclaimed for _, reclaimed in seam.calls] == [None]  # one record: its
-    assert (
-        not rig.live.channels.has_lost_reasons()
-    )  # no "run that did not end" on a run that did
+    # no "run that did not end" on a run that did
+    assert all(rig.live.channels.lost_reason(role) is None for role in BOTH)
     assert not rig.view().lent
 
 

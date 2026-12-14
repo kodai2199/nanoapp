@@ -4,8 +4,9 @@ import tomllib
 
 import pytest
 
-from nanoapp_sdk import DeclarationError, Layout, Map, Plot, experiment, testing
+from nanoapp_sdk import Layout, Map, Plot, experiment, testing
 from nanoapp_sdk.tooling import manifest
+from sdk_support import refused
 
 PYPROJECT = """\
 [project]
@@ -34,12 +35,6 @@ def plugin(tmp_path, code=CODE, toml=PYPROJECT):
     (tmp_path / "demo_plugin.py").write_text(code, encoding="utf-8")
     (tmp_path / "pyproject.toml").write_text(toml, encoding="utf-8")
     return tmp_path
-
-
-def refused(build):
-    with pytest.raises(DeclarationError) as caught:
-        build()
-    return str(caught.value)
 
 
 # --- the decorator ---------------------------------------------------------------------

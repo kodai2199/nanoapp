@@ -12,7 +12,7 @@ from nanoapp.bridges.run import view as view_module
 from nanoapp_core.runcontrol import Request
 
 from tests.bridges_support import settle, until
-from tests.run_support import RunSet, open_project
+from tests.run_support import ready, RunSet
 from tools.fakes.run import FakeControl, make_view
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
@@ -42,13 +42,6 @@ def watch(run: run_module.Run) -> list[tuple[str, bool, bool, int]]:
     run.log.rowsInserted.connect(take)
     run.log.modelReset.connect(take)
     return seen
-
-
-def ready(rs: RunSet) -> FakeControl:
-    control = open_project(rs)
-    rs.experiments.open(REF)
-    until(lambda: rs.run.folderName, what="the first check")
-    return control
 
 
 def show(control: FakeControl, **changes: object) -> None:

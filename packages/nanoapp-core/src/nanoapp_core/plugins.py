@@ -189,6 +189,19 @@ def find(folders: Iterable[Path], system: str | None = None) -> list[Plugin]:
     return sorted(_checked(found), key=lambda plugin: plugin.name)
 
 
+def find_experiment(
+    folders: Iterable[Path], ref: str
+) -> tuple[Plugin, PluginEntry] | None:
+    """`(plugin, entry)` of the experiment `plugin:ref`, or None."""
+    for plugin in find(folders):
+        if plugin.problem is not None:
+            continue
+        for entry in plugin.entries:
+            if entry.kind == "experiment" and f"{plugin.name}:{entry.ref}" == ref:
+                return plugin, entry
+    return None
+
+
 def suggested_refs(
     plugins: Sequence[Plugin], plugin: Plugin, entry: PluginEntry
 ) -> tuple[str, ...]:

@@ -2,12 +2,12 @@
 
 import io
 
-import pytest
 
 from nanoapp_sdk.wire import Connect, Call, RunBegin, Safe
-from nanoapp_sdk import ParameterError, Role, Roles, driver, experiment, kinds, testing
+from nanoapp_sdk import Role, Roles, driver, experiment, kinds, testing
 from nanoapp_sdk.transport import driver_dispatch
 from nanoapp_sdk.transport.driver_dispatch import _DriverWorker
+from sdk_support import refused_parameter as refused
 
 
 class DC(kinds.Kind):
@@ -85,12 +85,6 @@ def two(run, sources: list[DC] = Roles(min=1, max=2)):
 def kept(run, out: DC = Role(at_end=("keep", "zero"))):
     out.set_level(1.5)
     run.emit(n=1)
-
-
-def refused(build):
-    with pytest.raises(ParameterError) as caught:
-        build()
-    return str(caught.value)
 
 
 # --- the engine (testing.start) ---------------------------------------------------------------

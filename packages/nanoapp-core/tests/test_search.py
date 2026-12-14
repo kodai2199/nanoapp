@@ -1,7 +1,6 @@
 """The search for instruments, against real workers of the `finders` test plugin."""
 
 import dataclasses
-import os
 import sys
 import threading
 import time
@@ -15,33 +14,14 @@ from nanoapp_core.search import Search, drivers
 from nanoapp_core.worker import WorkerProcess
 from nanoapp_sdk.problem import Problem
 
+from core_support.runner import alive
+
 DAMAGED = Problem("manifest", {"detail": "damaged"})
 
 HERE = Path(__file__).resolve().parent
 PLUGINS = HERE / "search_plugins"
 WAIT = 10.0
 ENV = {"offline": True, "python": sys.executable}
-
-
-def alive(pid):
-    if sys.platform == "win32":
-        import ctypes
-
-        kernel = ctypes.windll.kernel32
-        handle = kernel.OpenProcess(0x1000, False, pid)  # query limited information
-        if not handle:
-            return False
-        code = ctypes.c_ulong()
-        kernel.GetExitCodeProcess(handle, ctypes.byref(code))
-        kernel.CloseHandle(handle)
-        return code.value == 259  # STILL_ACTIVE
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
 
 
 def finders():

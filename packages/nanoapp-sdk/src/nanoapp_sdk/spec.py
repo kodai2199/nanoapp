@@ -440,12 +440,6 @@ class DriverSpec(_Block):
         found = next((c for c in self.channels if c.name == channel), None)
         return None if found is None else found.kinds
 
-    def offered(self, channel: str | None = None) -> tuple[str, ...]:
-        """The kind names `channel` plays; no channel (or an unknown one), every kind
-        the driver has."""
-        played = None if channel is None else self.channel_kinds(channel)
-        return tuple(k.name for k in self.kinds) if played is None else played
-
     def plays(
         self, channel: str | None, kind: str, methods: Iterable[str]
     ) -> Problem | None:

@@ -228,6 +228,23 @@ def _names(value: object) -> tuple[str, ...]:
     return tuple(str(item) for item in value)
 
 
+def _read_summary(path: Path) -> tuple[bool, RunSummary | None]:
+    """`(has_record, summary)` of a folder: `has_record` is False when it holds no record (look
+    inside it); `summary` is None when the record cannot be used (one warning logged)."""
+    try:
+        record = read_json(path / RUN_FILE)
+    except FileNotFoundError, NotADirectoryError, IsADirectoryError:
+        return False, None
+    except (OSError, ValueError) as error:
+        log.warning("Run %s skipped, record unreadable: %s", path, error)
+        return True, None
+    try:
+        return True, _summary(path, record)
+    except (ValueError, KeyError, TypeError, AttributeError) as error:
+        log.warning("Run %s skipped, record unusable: %s", path, error)
+        return True, None
+
+
 def _merge(
     a: tuple[int, str | None], b: tuple[int, str | None]
 ) -> tuple[int, str | None]:
@@ -396,19 +413,11 @@ class DataFolder:
         def walk(parent: Path) -> None:
             for entry in _subfolders(parent):
                 path = Path(entry.path)
-                try:
-                    record = read_json(path / RUN_FILE)
-                except FileNotFoundError, NotADirectoryError, IsADirectoryError:
-                    if below:
-                        walk(path)
-                    continue
-                except (OSError, ValueError) as error:
-                    log.warning("Run %s skipped, record unreadable: %s", path, error)
-                    continue
-                try:
-                    found.append(_summary(path, record))
-                except (ValueError, KeyError, TypeError, AttributeError) as error:
-                    log.warning("Run %s skipped, record unusable: %s", path, error)
+                has_record, summary = _read_summary(path)
+                if summary is not None:
+                    found.append(summary)
+                elif not has_record and below:
+                    walk(path)
 
         walk(Path(folder))
         found.sort(key=lambda r: (r.started, r.folder.as_posix()), reverse=True)
@@ -422,22 +431,11 @@ class DataFolder:
         total: tuple[int, str | None] = (0, None)
         for entry in _subfolders(parent):
             path = Path(entry.path)
-            try:
-                record = read_json(path / RUN_FILE)
-            except FileNotFoundError, NotADirectoryError, IsADirectoryError:
+            has_record, summary = _read_summary(path)
+            if not has_record:
                 total = _merge(total, self._scan(path))
-                continue
-            except (OSError, ValueError) as error:
-                log.warning("Run %s skipped, record unreadable: %s", path, error)
-                total = _merge(total, (1, None))  # still a folder: counts
-                continue
-            try:
-                started = _summary(path, record).started
-            except (ValueError, KeyError, TypeError, AttributeError) as error:
-                log.warning("Run %s skipped, record unusable: %s", path, error)
-                total = _merge(total, (1, None))
-                continue
-            total = _merge(total, (1, started))
+            else:  # an unreadable record still counts, with no start time
+                total = _merge(total, (1, summary.started if summary else None))
         return total
 
     def stats(self, folder: Path) -> RunStats:

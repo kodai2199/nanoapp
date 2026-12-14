@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from tests.packaging_support import copy_repo
 
 REPO = Path(__file__).resolve().parent.parent.parent
 WINDOWS = sys.platform == "win32"
@@ -368,22 +369,6 @@ def _offline(
     return command, env
 
 
-def _copy_repo(work: Path) -> Path:
-    copy = work / "repo"
-    ignore = shutil.ignore_patterns(
-        ".git",
-        ".venv",
-        "__pycache__",
-        ".pytest_cache",
-        ".ruff_cache",
-        "node_modules",
-        "dist",
-        "site",
-    )
-    shutil.copytree(REPO, copy, ignore=ignore)
-    return copy
-
-
 @pytest.fixture(scope="module")
 def zipped(tmp_path_factory: pytest.TempPathFactory):
     """The zip built from a copy of the repository; (zip file, sizes)."""
@@ -392,7 +377,7 @@ def zipped(tmp_path_factory: pytest.TempPathFactory):
         return Path(given), None
     work = tmp_path_factory.mktemp("zip")
     target, sizes = build_zip.build(
-        work / "out", root=_copy_repo(work), uv=shutil.which("uv") or "uv"
+        work / "out", root=copy_repo(work), uv=shutil.which("uv") or "uv"
     )
     return target, sizes
 

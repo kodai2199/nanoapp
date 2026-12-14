@@ -4,14 +4,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Signal
 
 from tests.runs_support import runs_module
 from nanoapp_core.record import RECORD_FORMAT
 from nanoapp_core.store import Store
 
 from tests.bridges_support import until
-from tests.runs_support import paths, quick_run, stamp
+from tests.runs_support import Offers, paths, quick_run, stamp
 
 pytest_plugins = ("tests.bridges_support", "tests.runs_support")
 
@@ -302,21 +301,11 @@ def test_a_slower_older_read_never_replaces_a_newer_one(rig, held) -> None:
     assert paths(project.runs.rows) == ["b", "a"]
 
 
-class _Offers(QObject):
-    """What `Runs` reads of the `Experiments` bridge: `offers` and `offersChanged`."""
-
-    offersChanged = Signal()
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.offers: list[dict] = []
-
-
 def test_the_parameters_of_a_row_carry_the_declared_labels_when_the_experiment_is_found(
     rig,
 ) -> None:
     project = rig()
-    offers = _Offers()
+    offers = Offers()
     project.runs.declared_from(offers)
     project.run(
         "a", parameters=(("vds", 0.1, "V"), ("n", 3, None)), in_name=("vds", "n")

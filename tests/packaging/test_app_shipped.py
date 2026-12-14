@@ -17,10 +17,8 @@ pytest_plugins = ("tests.bridges_support", "tests.run_support")
 
 
 @pytest.fixture(autouse=True)
-def _no_registrations():
-    environments.reset_outside()
-    yield
-    environments.reset_outside()
+def _no_registrations(monkeypatch):
+    monkeypatch.setattr(environments, "_outside", [])
 
 
 def _create(monkeypatch: pytest.MonkeyPatch, shipped: Path | None, envs: Path) -> None:

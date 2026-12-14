@@ -201,6 +201,33 @@ def test_a_series_is_one_event_with_a_hold_between_runs():
     assert [i.kind for i in items] == ["run", "run"]
 
 
+def test_a_series_hold_sits_between_steps_of_several_runs():
+    queue, items, _ = step(
+        QueueState(), qs.QAddMany((("a", 1), ("b", 2), ("c", 3), ("d", 4)), True, per=2)
+    )
+    assert [i.kind for i in items] == ["run", "run", "hold", "run", "run"]
+
+
+def test_a_series_replaces_the_runs_it_repeats_where_the_first_was():
+    queue, _, _ = step(filled(4), qs.QAddHold(2))
+    ids = [i.id for i in queue.items if i.kind == "run"]
+    queue, items, _ = step(
+        queue, qs.QAddMany((("n", 1), ("n", 2)), replace=(ids[1], ids[3]), series="s")
+    )
+    assert [i.ref for i in queue.items if i.kind == "run"] == ["e0", "n", "n", "e2"]
+    assert [i.kind for i in queue.items][:2] == ["run", "hold"]  # the hold stays
+    again, answer, _ = step(queue, qs.QAddMany((("x", 1),), replace=(ids[0], 99)))
+    assert isinstance(answer, rs.Denied) and again == queue
+
+
+def test_removing_a_series_takes_its_runs_and_holds_and_counts_the_runs():
+    queue, _, _ = step(filled(2), qs.QAddMany((("a", 1), ("b", 2)), True, series="s"))
+    queue, answer, _ = step(queue, qs.QRemoveSeries("s"))
+    assert answer == 2 and [i.ref for i in queue.items] == ["e0", "e1"]
+    again, answer, _ = step(queue, qs.QRemoveSeries("s"))
+    assert isinstance(answer, rs.Denied) and again == queue
+
+
 def test_a_closed_queue_starts_nothing_and_ignores_the_late_answer():
     queue, first, _ = step(filled(2), qs.QRun())
     queue, answer, effects = step(queue, qs.QClose())

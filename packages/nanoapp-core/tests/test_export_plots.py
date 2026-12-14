@@ -343,8 +343,9 @@ def test_a_five_hundred_by_ten_sweep_without_a_grid_still_draws(
 
 
 def test_a_map_past_the_cell_cap_without_a_grid_is_skipped(
-    tmp_path: Path, caplog: pytest.LogCaptureFixture
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(plotmodel, "MAX_CELLS", 400 * 400)
     points = [{"x": float(i), "y": float(i), "r": 1.0} for i in range(401)]
     plot = {"map": True, "x": "x", "y": "y", "z": "r"}
     run = make(tmp_path / "run", points, [plot])

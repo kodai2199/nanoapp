@@ -303,6 +303,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>select</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>series</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Edit</source>
         <translation type="unfinished"></translation>
     </message>
@@ -320,6 +328,21 @@
     </message>
     <message>
         <source>Move down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Repeat as a series…</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>AppQueueSeries</name>
+    <message>
+        <source>More series</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1600,6 +1623,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>That makes %1 runs in %2 steps: %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Could not add to the queue: %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2581,6 +2608,10 @@
         </translation>
     </message>
     <message>
+        <source>Series %1 · step %2 of %3, %4</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Continue</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3093,6 +3124,10 @@
         </translation>
     </message>
     <message>
+        <source>Series, step %1 of %2, %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1, %2</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3581,6 +3616,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Repeat as a series</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Parameter</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3594,6 +3633,10 @@
     </message>
     <message>
         <source>Wait for me between runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wait for me between steps</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">

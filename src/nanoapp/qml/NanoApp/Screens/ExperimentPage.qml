@@ -209,6 +209,11 @@ FocusScope {
         Queue.addSeries(parameter, text, waitBetween)
     }
 
+    // The waiting runs `ids` replaced by one block per value.
+    function repeatSeries(ids, parameter, text, waitBetween) {
+        root.refused = null
+        Queue.repeatSeries(ids, parameter, text, waitBetween)
+    }
     function addToQueue() {
         root.refused = null
         form.detailsCard.commit()
@@ -434,7 +439,8 @@ FocusScope {
                     Layout.alignment: Qt.AlignTop
                     onStartRequested: root.start()
                     onAddToQueueRequested: root.addToQueue()
-                    onSeriesRequested: dialogs.seriesDialog.open()
+                    onSeriesRequested: dialogs.askSeries([])
+                    onRepeatRequested: ids => dialogs.askSeries(ids)
                 }
                 ExperimentSide {
                     id: side
@@ -471,5 +477,6 @@ FocusScope {
         parameters: root.parameters
         anchors.fill: parent
         onSeriesAdded: (parameter, text, waitBetween) => root.addSeries(parameter, text, waitBetween)
+        onSeriesRepeated: (ids, parameter, text, waitBetween) => root.repeatSeries(ids, parameter, text, waitBetween)
     }
 }

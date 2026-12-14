@@ -1545,6 +1545,7 @@ class StillQueue:
         self.scene, self.control, self.on_change = scene, control, on_change
         self.calls: list[tuple[Any, ...]] = []
         self.begun = False
+        self.shared: tuple[str, ...] = ("vds",)  # `shared_targets` answers
 
     def view(self) -> QueueView:
         return self.scene.queue if self.begun else make_queue_view()
@@ -1576,6 +1577,25 @@ class StillQueue:
     ) -> tuple:
         self.calls.append(("add_series", request, parameter, text, wait_between))
         return ()
+
+    def shared_targets(self, ids: Sequence[int]) -> tuple[str, ...]:
+        self._record("shared_targets", tuple(ids))
+        return self.shared
+
+    def repeat_series(
+        self,
+        ids: Sequence[int],
+        parameter: str,
+        text: str,
+        *,
+        wait_between: bool = False,
+    ) -> tuple:
+        self._record("repeat_series", tuple(ids), parameter, text, wait_between)
+        return ()
+
+    def remove_series(self, series: str) -> int:
+        self._record("remove_series", series)
+        return 0
 
     def add_hold(self, before: int) -> QueueEntry:
         self._record("add_hold", before)

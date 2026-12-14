@@ -866,6 +866,7 @@ Module {
         Property { name: "items"; type: "QVariantList"; notify: "itemsChanged"; index: 0; isReadonly: true }
         Property { name: "busy"; type: "bool"; notify: "busyChanged"; index: 1; isReadonly: true }
         Property { name: "message"; type: "QVariantMap"; notify: "messageChanged"; index: 2; isReadonly: true }
+        Property { name: "index"; type: "QVariantMap"; notify: "indexChanged"; index: 3; isReadonly: true }
         Signal {
             name: "done"
             Parameter { name: "arg1"; type: "QString" }
@@ -874,6 +875,7 @@ Module {
         Signal { name: "itemsChanged" }
         Signal { name: "busyChanged" }
         Signal { name: "messageChanged" }
+        Signal { name: "indexChanged" }
         Method { name: "refresh" }
         Method {
             name: "addFolder"
@@ -900,6 +902,11 @@ Module {
             name: "addGit"
             Parameter { name: "url"; type: "QString" }
             Parameter { name: "ref"; type: "QString" }
+        }
+        Method { name: "browse" }
+        Method {
+            name: "install"
+            Parameter { name: "entry"; type: "QString" }
         }
         Method {
             name: "update"

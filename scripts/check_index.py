@@ -28,7 +28,7 @@ def _answers(url: str) -> bool:
             timeout=60,
             check=False,
         )
-    except (OSError, subprocess.TimeoutExpired):
+    except OSError, subprocess.TimeoutExpired:
         return False
     return done.returncode == 0
 

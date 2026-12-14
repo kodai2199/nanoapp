@@ -17,7 +17,9 @@ from pathlib import Path
 
 from nanoapp_core import updates
 
-INDEX_URL = f"https://raw.githubusercontent.com/{updates.REPO}/master/plugins-index.toml"
+INDEX_URL = (
+    f"https://raw.githubusercontent.com/{updates.REPO}/master/plugins-index.toml"
+)
 LANGUAGES = ("en", "it")
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
@@ -30,6 +32,18 @@ class Entry:
     git: str
     first_party: bool
     min_app: str
+
+    def needs_newer_app(self, current: str) -> bool:
+        """The app ``current`` is older than the one this plugin asks for."""
+        wanted, mine = (
+            updates.parse_version(self.min_app),
+            updates.parse_version(current),
+        )
+        return (
+            wanted is not None
+            and mine is not None
+            and updates._key(mine) < updates._key(wanted)
+        )
 
 
 @dataclasses.dataclass(frozen=True)
@@ -118,7 +132,9 @@ def load(
     try:
         text = fetch(INDEX_URL)
         entries = parse(text)
-    except Exception:  # offline, timeout, a file that breaks the schema: not the user's concern
+    except (
+        Exception
+    ):  # offline, timeout, a file that breaks the schema: not the user's concern
         pass
     else:
         updates.write_state(cache, {"day": today.isoformat(), "text": text})

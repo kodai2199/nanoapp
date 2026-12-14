@@ -93,6 +93,21 @@ def test_a_file_that_breaks_the_schema_is_refused_with_a_reason(text: str) -> No
         parse(text)
 
 
+@pytest.mark.parametrize(
+    ("current", "newer"),
+    [
+        ("0.1.9", True),
+        ("0.2", False),
+        ("0.2.0", False),
+        ("0.10.0", False),
+        ("0.0.0", True),
+    ],
+)
+def test_an_entry_knows_when_it_asks_for_a_newer_app(current: str, newer: bool) -> None:
+    (entry,) = parse(_file("a"))
+    assert entry.needs_newer_app(current) is newer
+
+
 # -- where the list comes from ----------------------------------------------------------------
 
 

@@ -61,7 +61,9 @@ def stage(
     shutil.rmtree(sdk_folder(out), ignore_errors=True)
     out.mkdir(parents=True)
     shutil.copytree(sdk, sdk_folder(out), ignore=SDK_SKIPPED)
-    shutil.copy2(plugins.parent / "plugins-index.toml", out.parent)  # the app's offline list
+    shutil.copy2(
+        plugins.parent / "plugins-index.toml", out.parent
+    )  # the app's offline list
     names = []
     for folder in plugin_folders(plugins):
         shutil.copytree(folder, out / folder.name, ignore=SKIPPED)

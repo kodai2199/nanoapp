@@ -25,6 +25,7 @@ AppFormDialog {
     readonly property alias waitSwitch: waitSwitch
     readonly property alias previewLine: previewLine
     readonly property alias holdingLine: holdingLine
+    readonly property alias noteLine: noteLine
     readonly property var preview: root.repeating ? Queue.repeatPreview(root.ids, root.parameter, valuesField.text) : Queue.seriesPreview(root.parameter, valuesField.text)
     readonly property bool good: root.parameter !== "" && root.preview.problem !== undefined
         && root.preview.problem.code === undefined && root.preview.count > 0
@@ -83,6 +84,16 @@ AppFormDialog {
         id: previewLine
         text: ExperimentWords.seriesText(root.preview)
         color: root.good ? Theme.textSecondary : valuesField.text === "" ? Theme.textMuted : Theme.danger
+        wrap: true
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+    }
+    // a said problem of the series that does not stop it (`preview.note`)
+    AppLabel {
+        id: noteLine
+        visible: Messages.has(root.preview.note)
+        text: Messages.said(root.preview.note)
+        color: Theme.warning
         wrap: true
         Layout.fillWidth: true
         Layout.minimumWidth: 0

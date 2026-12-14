@@ -137,7 +137,6 @@ class Plugins(Bridge):
         self._failed: dict[str, Problem] = {}
         self._preparing: set[str] = set()  # plugin folders
         self._changing = ""  # the plugin the job out changes, told to the hub
-        self._changed_name = ""  # the one the job that ended changed
         self._stop = threading.Event()
         self._shut = False
         self.git = "git"  # the program Git runs through; tests replace it
@@ -488,7 +487,7 @@ class Plugins(Bridge):
     def _unchanging(self) -> None:
         if self._changing:
             self._hub.set_changing(self._changing, False)
-        self._changed_name, self._changing = self._changing, ""
+        self._changing = ""
 
     def _job_failed(self, kind: str, path: str, error: BaseException) -> None:
         try:

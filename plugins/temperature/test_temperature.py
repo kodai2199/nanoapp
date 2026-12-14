@@ -132,3 +132,9 @@ def test_a_target_above_max_temperature_fails_before_the_cryostat_is_touched():
     ).wait()
     assert (result.state, result.error.type) == ("failed", "LimitError")
     assert cryostat.history == []
+
+
+def test_the_time_column_is_called_time_not_t():
+    spec = Manifest.read(Path(__file__).parent).spec("temperature:set_temperature")
+    labels = {column.name: column.label for column in spec.columns}
+    assert labels["t"] == {"en": "Time", "it": "Tempo"}

@@ -34,7 +34,7 @@ roles = [
   { name = "controller", kind = "TemperatureController", methods = ["set_temperature", "read_temperature"] },
 ]
 columns = [
-  { name = "t", unit = "s", label = { en = "T", it = "Tempo" } },
+  { name = "t", unit = "s", label = { en = "Time", it = "Tempo" } },
   { name = "temperature", unit = "K", label = { en = "Temperature", it = "Temperatura" } },
 ]
 plots = [["t", "temperature"]]

@@ -1,5 +1,5 @@
-"""An analysis record in the Runs list (M8 step 7a, R8): it is a record like a run, so the list shows it
-and search finds it by name; its row carries the analysis mark, read by `made_by.kind` through the core's
+"""An analysis record in the Runs list (M8 step 7a, R8): it is a record like a run, so the list shows it;
+its row carries the analysis mark, read by `made_by.kind` through the core's
 `Record`."""
 
 from __future__ import annotations
@@ -46,13 +46,3 @@ def test_an_analysis_row_carries_the_mark_and_a_run_row_does_not(
     screen.runs.filter = "sweep"
     screen.wait(lambda: len(screen.folder_names()) == 2, "the runs only")
     assert marks(screen) == []
-
-
-def test_search_finds_an_analysis_by_its_name(runs_screen: Make) -> None:
-    screen = runs_screen(written)
-    screen.runs.filter = "mobil"
-    screen.wait(lambda: screen.folder_names() == ["ana"], "the analysis found")
-    screen.runs.filter = "sweep"
-    screen.wait(
-        lambda: sorted(screen.folder_names()) == ["run-a", "run-b"], "the runs found"
-    )

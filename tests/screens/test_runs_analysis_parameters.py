@@ -221,9 +221,10 @@ def test_a_field_the_samples_differ_on_names_each_sample_s_value(rig: Any) -> No
 
 
 @pytest.mark.parametrize(
-    ("parameters", "wanted"), [(DIFFERING, "S2"), (RECORDED, "Fit window")]
+    ("parameters", "wanted"),
+    [(DIFFERING, "S2"), (RECORDED, "Fit window"), (RECORDED, "thresh")],
 )
-def test_the_filter_finds_an_analysis_by_a_sample_value_or_a_declared_label(
+def test_the_filter_finds_an_analysis_by_a_sample_value_a_declared_label_or_its_name(
     rig: Any, parameters: list[dict[str, Any]], wanted: str
 ) -> None:
     project: Rig = rig()

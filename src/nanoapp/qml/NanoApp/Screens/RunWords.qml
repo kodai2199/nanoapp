@@ -145,7 +145,7 @@ QtObject {
         for (const code of item.tags)
             found.push({ text: tag(code), tone: tagTone(code) })
         if (item.series?.id)
-            found.push({ text: qsTr("Series, step %1 of %2, %3").arg(item.series.step).arg(item.series.of).arg(Format.quantity(item.series.value.set, item.series.value.unit)), tone: "neutral" }) // lint-ok: a tone name, not shown
+            found.push({ text: qsTr("Series, step %1 of %2, %3").arg(item.series.step).arg(item.series.of).arg(Format.quantity(item.series.value.set, item.series.value.unit)), tone: "neutral" })
         if (item.outcome === "running")
             found.push({ text: state === "paused" ? going("paused") : outcomeText("running"), tone: "accent" })  // lint-ok: a name or a tone code, not shown
         return found

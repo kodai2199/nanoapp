@@ -248,6 +248,14 @@ FocusScope {
     }
 
     onFocusedChanged: root.reveal(root.focused)
+    // a row that grows under the focus (a queue row shows its keys line) is shown whole again
+    Connections {
+        target: root.focused
+        ignoreUnknownSignals: true
+        function onHeightChanged() {
+            root.reveal(root.focused)
+        }
+    }
     onRefChanged: {
         roles.sync()
         root.focusPending = root.startFor !== "" && root.startFor === root.ref

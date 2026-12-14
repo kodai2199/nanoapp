@@ -27,8 +27,10 @@ SHIPPED = [
     "fet-analyses",
     "gate-drain-map",
     "output-curve",
+    "sim-cryostat",
     "sim-lock-in",
     "sim-source-meter",
+    "temperature",
     "transfer-curve",
 ]
 needs_zip = pytest.mark.skipif(

@@ -21,8 +21,10 @@ SHIPPED = [
     "fet-analyses",
     "gate-drain-map",
     "output-curve",
+    "sim-cryostat",
     "sim-lock-in",
     "sim-source-meter",
+    "temperature",
     "transfer-curve",
 ]
 # What a plugin needs next to its sources to run, and what must stay behind.

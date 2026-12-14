@@ -8,7 +8,14 @@ from nanoapp_sdk.spec import KindSpec
 from ._text import check_text
 from .errors import DeclarationError, LimitError
 
-__all__ = ["Kind", "Raw", "SourceMeter", "by_name", "from_data"]
+__all__ = [
+    "Kind",
+    "Raw",
+    "SourceMeter",
+    "TemperatureController",
+    "by_name",
+    "from_data",
+]
 
 _SENTINEL = 9.9e37  # SCPI's "infinity"; 9.91e37 is its "not a number"
 MAX_STEPS = 10_000  # the most steps one walk may take; more is refused before it starts
@@ -42,6 +49,17 @@ def usable_level(value, largest=None, *, who="", unit="", name="", bound=""):
             f"overload?) before setting the {name}"
         )
     return float(value)
+
+
+def pace(limits):
+    """``(largest step, delay between steps)`` of a walk under ``limits``.
+
+    ``max_rate`` (per minute) walks in steps of a sixtieth of it, one every second;
+    otherwise ``max_step`` and ``step_delay`` shape it, ``None`` and 0 when absent. One
+    rule for the SDK's walks and core's."""
+    if limits.get("max_rate") is not None:
+        return limits["max_rate"] / 60, 1.0
+    return limits.get("max_step") or None, float(limits.get("step_delay") or 0.0)
 
 
 class Stepper:
@@ -114,7 +132,7 @@ class Kind:
     ``level``
         A method (one of ``methods``) that reads the setting's present value back. A
         kind with a ``setting`` must have one; it gets one generic *walk*: ``max_step``
-        and ``step_delay`` (when in ``limits``) shape it, each step is a checkpoint. A
+        and ``step_delay`` (or ``max_rate``; see ``pace``) shape it, each step is a checkpoint. A
         read-back that is not a finite number, or is beyond ``bound``, refuses the
         walk; a walk of more than ``MAX_STEPS`` steps is refused too.
     ``bound``
@@ -289,10 +307,8 @@ class Kind:
         start = link.state.get(name)
         if start is None:
             start = cls._read_back(link, bounded)
-        steps = Stepper(
-            start, value, link.limits.get("max_step"), who=f"{link.name}: ", unit=unit
-        )
-        delay = link.limits.get("step_delay", 0)
+        largest, delay = pace(link.limits)
+        steps = Stepper(start, value, largest, who=f"{link.name}: ", unit=unit)
         while steps.left:
             if steps.done:
                 link.checkpoint()
@@ -556,6 +572,43 @@ class SourceMeter(Kind):
     bound = "max_voltage"
     label = {"en": "Source meter", "it": "Source meter"}
     at_end = ("zero", "keep")
+
+
+class TemperatureController(Kind):
+    """One controller sets a temperature and reads it back.
+
+    The experiment calls ``set_temperature(kelvin)`` and ``read_temperature()``. The
+    driver writes both with the ``channel`` first.
+
+    Limits: ``max_temperature`` (largest set point, in K; beyond it ``LimitError`` and
+    nothing is sent) and ``max_rate`` (K/min; the set point is walked in steps of a
+    sixtieth of it, one every second, the last landing on the target exactly). Each step
+    is a checkpoint. A walk starts from the last set point in the run; before the first one
+    the driver is asked ``read_temperature``.
+
+    Ending a run keeps the controller where it is: there is no safe state to walk to.
+
+    Example:
+
+        >>> from nanoapp_sdk import experiment, kinds, testing
+        >>> @experiment(name="Cool", columns={"t": "K"})
+        ... def cool(run, controller: kinds.TemperatureController):
+        ...     controller.set_temperature(280.0)
+        >>> cryostat = testing.SimCryostat(noise=0)
+        >>> result = testing.start(cool, roles={"controller": (cryostat, "sample")}).wait()
+        >>> cryostat.history
+        [('sample', 280.0)]
+    """
+
+    methods = ("set_temperature", "read_temperature")
+    limits = ("max_temperature", "max_rate")
+    limit_units = {"max_temperature": "K", "max_rate": "K/min"}
+    readings = (("temperature", "K", "read_temperature"),)
+    setting = ("temperature", "K", "set_temperature")
+    level = "read_temperature"
+    bound = "max_temperature"
+    label = {"en": "Temperature controller", "it": "Controllore di temperatura"}
+    at_end = ("keep",)
 
 
 class Raw(Kind):

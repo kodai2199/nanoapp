@@ -15,7 +15,8 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Callable, Mapping
+import time
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from nanoapp_sdk.spec import ParamSpec
@@ -42,6 +43,7 @@ from nanoapp_core.queuestate import (
     QMove,
     QProceed,
     QRemove,
+    QRemoveSeries,
     QRun,
     QSettle,
     QStop,
@@ -153,6 +155,7 @@ class RunQueue:
         self._control = control
         self._on_change = on_change
         self._specs: dict[str, tuple[str, tuple[Mapping, ...], tuple[str, ...]]] = {}
+        self._series_ids: set[str] = set()  # the ids this queue gave, one per series
         self._actor = Actor(
             QueueState(),
             _Awake(keep_awake),
@@ -208,26 +211,39 @@ class RunQueue:
         series-too-many (`count`), series-not-an-integer (`value`), series-below-min /
         series-above-max / series-not-a-choice (`value`, the bound, `unit`);
         values are still returned for the last four."""
-        found = self._spec_of(request.experiment)
-        if found is None:
-            return (), Problem("unknown-experiment", {"experiment": request.experiment})
-        if _SETTING.match(parameter):
-            spec, problem = self._setting_spec(request, parameter)
-            if problem is not None:
-                return (), problem
-        else:
-            spec = next((p for p in found[1] if p.name == parameter), None)
-            if spec is None:
-                return (), Problem("series-unknown-parameter", {"parameter": parameter})
-            if _hidden(found[1], request.values, parameter):
-                return (), Problem("series-invalid", {"parameter": parameter})
-        kind = spec.type
-        if kind not in ("int", "float"):
-            return (), Problem("not-numeric", {"parameter": parameter})
+        spec, problem = self._series_spec(request, parameter)
+        if problem is not None:
+            return (), problem
         values, problem = _read_series(text)
         if problem is not None:
             return (), problem
         return _fit(values, spec)
+
+    def _series_spec(
+        self, request: Request, parameter: str
+    ) -> tuple[ParamSpec | None, Problem | None]:
+        """`(spec, problem)` of the numeric field `parameter` of `request`, which a series
+        steps: the problems `series_values` reports before it reads the values."""
+        found = self._spec_of(request.experiment)
+        if found is None:
+            return None, Problem(
+                "unknown-experiment", {"experiment": request.experiment}
+            )
+        if _SETTING.match(parameter):
+            spec, problem = self._setting_spec(request, parameter)
+            if problem is not None:
+                return None, problem
+        else:
+            spec = next((p for p in found[1] if p.name == parameter), None)
+            if spec is None:
+                return None, Problem(
+                    "series-unknown-parameter", {"parameter": parameter}
+                )
+            if _hidden(found[1], request.values, parameter):
+                return None, Problem("series-invalid", {"parameter": parameter})
+        if spec.type not in ("int", "float"):
+            return None, Problem("not-numeric", {"parameter": parameter})
+        return spec, None
 
     def add_series(
         self,
@@ -238,42 +254,145 @@ class RunQueue:
         wait_between: bool = False,
     ) -> tuple[QueueEntry, ...]:
         """One entry per value, in order, each a copy of `request` with it, checked and
-        confirmed on its own: all or none. With `wait_between`, a hold point sits
-        between each two runs. Returns the run entries only. RunRefused (`problems` names the parameter) for what
-        `series_values` reports, or for the other values of the request."""
-        values, problem = self.series_values(request, parameter, text)
-        if problem is not None:
-            raise RunRefused(
-                f"The series cannot be added: {parameter}: {problem.code}.",
-                problems={parameter: problem},
+        confirmed on its own: all or none; the case of `repeat_series` with one run. With
+        `wait_between`, a hold point sits between each two runs. Returns the run entries only.
+        RunRefused (`problems` names the parameter) for what `series_values` reports, or for
+        the other values of the request."""
+        return self._series([request], (), parameter, text, wait_between)
+
+    def repeat_series(
+        self,
+        ids: Sequence[int],
+        parameter: str,
+        text: str,
+        *,
+        wait_between: bool = False,
+    ) -> tuple[QueueEntry, ...]:
+        """The waiting runs `ids` replaced by one block per value, in their queue order, each
+        run with `parameter` set to the value (the blocks where the first run was); with
+        `wait_between`, a hold point sits between two blocks. All or none, at most `MAX_SERIES`
+        runs in all. Returns the run entries only. KeyError when an id is not a waiting run;
+        RunRefused as for `add_series` (`series-too-many` counts the runs in all)."""
+        chosen = self._selected(ids)
+        return self._series(
+            [item.request for item in chosen],
+            tuple(item.id for item in chosen),
+            parameter,
+            text,
+            wait_between,
+        )
+
+    def shared_targets(self, ids: Sequence[int]) -> tuple[str, ...]:
+        """The numeric parameters a series can step in every one of the waiting runs `ids`
+        (not hidden in any), in the first run's order. KeyError for an id that is not a
+        waiting run."""
+        shared: list[str] | None = None
+        for item in self._selected(ids):
+            found = self._spec_of(item.request.experiment)
+            names = [
+                p.name
+                for p in (found[1] if found else ())
+                if p.type in ("int", "float")
+                and not _hidden(found[1], item.request.values, p.name)
+            ]
+            shared = names if shared is None else [n for n in shared if n in names]
+        return tuple(shared or ())
+
+    def remove_series(self, series: str) -> int:
+        """Drop the runs of series `series` that still wait, and the hold points between its
+        steps; returns how many runs. KeyError when none waits."""
+        count = self._ask(QRemoveSeries(series), key=series)
+        if count is None:
+            raise KeyError(series)
+        self._changed()
+        return count
+
+    def _selected(self, ids: Sequence[int]) -> list[Item]:
+        """The waiting runs `ids`, in queue order; KeyError for one that is not."""
+        items = self._actor.snapshot().items
+        waiting = {item.id for item in items if item.kind == "run"}
+        for entry_id in ids:
+            if entry_id not in waiting:
+                raise KeyError(entry_id)
+        return [item for item in items if item.id in set(ids)]
+
+    def _series(
+        self,
+        requests: list[Request],
+        replaced: tuple[int, ...],
+        parameter: str,
+        text: str,
+        wait_between: bool,
+    ) -> tuple[QueueEntry, ...]:
+        """Add `requests` once per value of `parameter` (a block each), where the waiting
+        runs `replaced` were."""
+        fitted = []
+        for request in requests:
+            values, problem = self.series_values(request, parameter, text)
+            if problem is not None:
+                raise _series_refused(parameter, problem)
+            fitted.append(values)
+        if not fitted[0]:
+            raise _series_refused(
+                parameter, Problem("series-empty"), "The series is empty."
             )
-        if not values:
-            raise RunRefused(
-                "The series is empty.", problems={parameter: Problem("series-empty")}
+        count = len(fitted[0]) * len(requests)
+        if count > MAX_SERIES:
+            raise _series_refused(
+                parameter, Problem("series-too-many", {"count": count})
             )
-        requests = [_series_request(request, parameter, value) for value in values]
-        for i, (value, each) in enumerate(zip(values, requests)):
+        spec, _ = self._series_spec(requests[0], parameter)
+        series = self._new_series_id()
+        built = []
+        for step, value in enumerate(fitted[0], 1):
+            block = {
+                "id": series,
+                "step": step,
+                "of": len(fitted[0]),
+                "value": {"name": parameter, "unit": spec.unit or "", "set": value},
+            }
+            for request, values in zip(requests, fitted):
+                each = _series_request(request, parameter, values[step - 1])
+                built.append(replace(each, series=block))
+        for i, each in enumerate(built):
             try:  # all checked before any is confirmed; the offers rescanned once
                 self._accept(each, fresh=i == 0)
             except RunRefused as error:
                 raise RunRefused(
-                    f"The series cannot be added: {parameter} = {value}: "
+                    f"The series cannot be added: {parameter} = "
+                    f"{each.series['value']['set']}: "
                     + str(error).removeprefix("The run cannot be added: "),
                     error.blockers,
                     error.problems,
                 ) from error
-        requests = [
-            replace(each, confirmation=self._confirm(each)) for each in requests
-        ]
+        built = [replace(each, confirmation=self._confirm(each)) for each in built]
         last = self._control.view().request
         items = self._ask(
-            QAddMany(tuple((each.experiment, each) for each in requests), wait_between)
+            QAddMany(
+                tuple((each.experiment, each) for each in built),
+                wait_between,
+                len(requests),
+                replaced,
+                series,
+            ),
+            key=replaced[0] if replaced else None,
         )
         if items is None:
             raise _closed()
         entries = self._entries([x for x in items if x.kind == "run"], last)
         self._changed()
         return entries
+
+    def _new_series_id(self) -> str:
+        """The time the series was made, as the spec shows ("2026-12-09T15-02-11"); `-2`,
+        `-3`... when this queue made another in the same second."""
+        stamp = time.strftime("%Y-%m-%dT%H-%M-%S")
+        found, n = stamp, 1
+        while found in self._series_ids:
+            n += 1
+            found = f"{stamp}-{n}"
+        self._series_ids.add(found)
+        return found
 
     def _accept(self, request: Request, *, fresh: bool = True) -> None:
         _, problems, blockers = self._control.check(request)
@@ -654,6 +773,13 @@ class RunQueue:
 
 
 # reading and checking a series
+
+
+def _series_refused(parameter: str, problem: Problem, sentence: str = "") -> RunRefused:
+    return RunRefused(
+        sentence or f"The series cannot be added: {parameter}: {problem.code}.",
+        problems={parameter: problem},
+    )
 
 
 def _read_series(text: str) -> tuple[list[float], Problem | None]:

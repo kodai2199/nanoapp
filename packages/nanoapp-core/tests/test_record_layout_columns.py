@@ -58,6 +58,7 @@ def test_a_fixed_run_has_no_layout_flag_and_records_that_it_ran(
     record = read(folder_of(out))
     assert record["format"] == RECORD_FORMAT
     assert "layout" not in record and "confirmation" not in record
+    assert "series" not in record
     assert record["columns"] == [
         {"name": "vg", "unit": "V", "label": "Vg"},
         {"name": "elapsed", "unit": "s"},
@@ -162,6 +163,18 @@ def test_the_confirmed_lines_go_into_the_record(make_rig, tmp_path, run):
     lines = ("Gate goes to 0.2 V", "Check the cable")
     out = run(bench, BOTH, exp("uses_gate"), confirmation=lines)
     assert read(folder_of(out))["confirmation"] == list(lines)
+
+
+def test_a_series_run_records_where_it_belongs(make_rig, tmp_path, run):
+    bench = two_rig(make_rig, tmp_path)
+    block = {
+        "id": "2026-12-09T15-02-11",
+        "step": 3,
+        "of": 30,
+        "value": {"name": "vds", "unit": "V", "set": 0.3},
+    }
+    out = run(bench, BOTH, exp("uses_gate"), series=block)
+    assert read(folder_of(out))["series"] == block
 
 
 def test_two_files_with_one_name_do_not_overwrite_each_other():

@@ -186,7 +186,7 @@ def _limit(name: str, value: object, where: str, source: str) -> float:
     number = _number(value, f"{where}.{name}", source)
     if number < 0:
         raise BenchError(f"{source}: {where}.{name} must be 0 or more")
-    if name == "max_step" and number == 0:
+    if name in ("max_step", "max_rate") and number == 0:
         raise BenchError(f"{source}: {where}.{name} must be greater than 0")
     return number
 

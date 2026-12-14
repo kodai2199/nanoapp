@@ -116,6 +116,15 @@ ColumnLayout {
         }
 
         AppButton {
+            objectName: "browseIndex"
+            text: qsTr("Browse…")
+            enabled: !Plugins.busy
+            onClicked: {
+                root.run(() => Plugins.browse())
+                indexDialog.open()
+            }
+        }
+        AppButton {
             objectName: "checkUpdates"
             text: qsTr("Look for updates")
             enabled: !Plugins.busy
@@ -189,6 +198,10 @@ ColumnLayout {
         objectName: "pluginMenu"
         items: SettingsWords.menuFor(root.menuItem)
         onTriggered: itemId => root.choose(itemId, root.menuItem)
+    }
+
+    SettingsIndexDialog {
+        id: indexDialog
     }
 
     FolderDialog {

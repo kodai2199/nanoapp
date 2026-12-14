@@ -42,6 +42,12 @@ jobs:
       # from the network, every marked name is one the app shows. Needs no Qt, builds with Zensical alone.
       - name: Guide checks
         run: uv run python scripts/guide.py check
+      # The plugin index: its schema every time; each Git address is asked for its tags only when the
+      # file differs from master's copy (plan P6).
+      - name: Plugin index
+        run: |
+          git fetch --depth=1 origin master
+          uv run python scripts/check_index.py
 
   # `--quick` leaves out the tests that took more than a second in CI (tests/durations.json). The name is the one
   # the full run gives its Linux leg, so the required check keeps it.

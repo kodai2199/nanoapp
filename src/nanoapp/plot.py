@@ -66,7 +66,7 @@ class PlotFeed(QObject):
     the line yet), `xTitle`/`yTitle` ("Vg (V)", "Ids (µA)"), `xTicks`/`yTicks` (`{at: 0..1, label}`),
     `xRange`/`yRange` ([lo, hi] of the axes, in the drawn space: log10 of |y| on a log axis),
     `marks` (`{x, y}` fractions of the drawn points, only while few), `dropped` (points not drawn:
-    not a number, and on a log axis also zeros), `worstMs` (the slowest update of the line),
+    not a number, and on a log axis also zeros),
     `paths` (the line in pixels of the plot area, y down: one list of points for each unbroken run).
     Writable: `xName`, `xUnit`, `yName`, `yUnit`, `logY`.
     """
@@ -97,7 +97,6 @@ class PlotFeed(QObject):
         self._dropped = 0
         self._xmin = self._ymin = math.inf
         self._xmax = self._ymax = -math.inf
-        self._fixed: tuple[float, float] | None = None
         # plot area in logical pixels (QML's): the paths are drawn in these; the line is thinned
         # to device pixels (width * ratio), so it stays smooth on a HiDPI screen
         self._width = 800
@@ -111,7 +110,6 @@ class PlotFeed(QObject):
         self._line: tuple[list[float], list[float]] = ([], [])
         self._marks: list[dict[str, float]] = []
         self._near = -1
-        self._worst = 0.0
         self._last_flush = -1e9
         self._order: tuple[int, bool] | None = None
         self._timer = QTimer(self)
@@ -174,7 +172,6 @@ class PlotFeed(QObject):
         self._xmax = self._ymax = -math.inf
         self._dropped = 0
         self._thinner, self._fed, self._near, self._order = None, 0, -1, None
-        self._worst = 0.0
         self.countChanged.emit()
         self.droppedChanged.emit()
         self._schedule()
@@ -219,17 +216,6 @@ class PlotFeed(QObject):
             self._height = height
             self._schedule()
 
-    @Slot(float, float)
-    def setXRange(self, lo: float, hi: float) -> None:
-        """Hold the x axis at `lo`..`hi` (a sweep knows its range before it starts)."""
-        self._fixed = (min(lo, hi), max(lo, hi)) if lo != hi else None
-        self._schedule()
-
-    @Slot()
-    def autoXRange(self) -> None:
-        self._fixed = None
-        self._schedule()
-
     # --- the updates, at most ten a second ---------------------------------------------------------
 
     def _schedule(self) -> None:
@@ -242,7 +228,6 @@ class PlotFeed(QObject):
     def flush(self) -> None:
         """Update the line and the axes now (what the timer does, at most ten times a second)."""
         self._timer.stop()
-        began = time.perf_counter()
         xr = self._xrange()
         thinner = self._thinner
         if (
@@ -274,7 +259,6 @@ class PlotFeed(QObject):
         self._marks = self._make_marks(xr)
         self._last_flush = time.monotonic()
         self.axesChanged.emit()
-        self._worst = max(self._worst, (time.perf_counter() - began) * 1000)
 
     def _pixel_paths(
         self, xr: tuple[float, float], yr: tuple[float, float]
@@ -312,8 +296,6 @@ class PlotFeed(QObject):
         return self._xmin, self._xmax, self._ymin, self._ymax
 
     def _xrange(self) -> tuple[float, float]:
-        if self._fixed is not None and not self._log_x:
-            return self._fixed
         xmin, xmax, _, _ = self._extent()
         if xmin > xmax:
             return (-1.0, 0.0) if self._log_x else (0.0, 1.0)
@@ -348,10 +330,6 @@ class PlotFeed(QObject):
     @Property(int, notify=axesChanged)
     def pending(self) -> int:
         return len(self._xs) - self._fed if self._thinner is not None else len(self._xs)
-
-    @Property(float, notify=axesChanged)
-    def worstMs(self) -> float:
-        return self._worst
 
     @Property(int, notify=droppedChanged)
     def dropped(self) -> int:

@@ -44,7 +44,7 @@ def open_without_limits(start_app: Start, tmp_path: Path) -> tuple[Keys, Any]:
     bench = bridges.bench
     until(lambda: bench.active and bench.hub.control is not None, what="the bench")
     bench.addInstrument("smu1", "sim-source-meter", "SIM::1")
-    until(lambda: bench.todo["code"] == "choose-channel", what="the next step")
+    until(lambda: bench.todo["code"] == "connect", what="the next step")
     bench.setChannelLabel("smu1", "a", "gate")
     bench.setChannelLabel("smu1", "b", "drain")
     until(

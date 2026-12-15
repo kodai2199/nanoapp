@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 from PySide6.QtCore import QRectF
 
-from tests.harness.page import form_offer, open_page, open_run, PageScreen
+from tests.harness.page import form_offer, open_page, open_run, PageScreen, queue_card
 from tests.harness.experiments import Make
 from tests.screens.test_experiment_page import OTHER, inside_window
 from tests.screens.test_experiment_page_layout import LANGUAGES, speak
@@ -45,6 +45,12 @@ def inside(rects: dict[str, QRectF], whole: QRectF) -> None:
         assert whole.adjusted(-1, -1, 1, 1).contains(rect), (name, rect, whole)
 
 
+def listed_rect(part: Any) -> QRectF:
+    """A part of the list's card, in the window's coordinates."""
+    item = part.item()
+    return QRectF(item.mapRectToScene(QRectF(0, 0, item.width(), item.height())))
+
+
 @pytest.mark.parametrize("language", LANGUAGES)
 @pytest.mark.parametrize("state", ["queue", "queue-held-refused"])
 @pytest.mark.parametrize("size", SIZES)
@@ -56,62 +62,45 @@ def test_the_queue_states_overlap_and_clip_nothing(
     draw(page)
     screen = page.screen
     inside_window(screen)
-    body = page.visible("body")
-    width = QRectF(0, 0, body.width(), body.height()).width()
-    card = rect_of(page, "queueCard")
-    assert card.width() > 0 and card.right() <= width + 1 and card.left() >= -1
-    # the card sits under the form in its column, clear of the other cards
+    # the page has no queue card of its own: its blocks stay clear of each other
+    assert screen.items("queueCard") == []
     blocks = {
         name: rect_of(page, name)
-        for name in (
-            "form.connections",
-            "form.setup",
-            "form.previewBox",
-            "form.nextRun",
-            "side",
-            "queueCard",
-        )
+        for name in ("form.connections", "form.setup", "form.previewBox", "form.nextRun", "side")
         if page.present(name)
     }
     disjoint(blocks)
-    # what is inside the card stays in it, and none of it meets another part
+    # the list hangs under the chip, in the window, and what is in it stays in it
+    queue_card(page)
+    draw(page)
+    window = QRectF(0, 0, size[0], size[1])
+    popup = screen.find("queueList")
+    shell = QRectF(*(float(popup.property(p)) for p in ("x", "y", "width", "height")))
+    assert window.adjusted(-1, -1, 1, 1).contains(shell), (shell, window)
+    card = listed_rect(queue_card(page))
+    inside({"queueCard": card}, shell)
     parts = {
-        name: rect_of(page, name)
-        for name in (
-            "queueCard.countTag",
-            "queueCard.heldText",
-            "queueCard.continueButton",
-            "queueCard.clearButton",
-            "queueCard.runQueueButton",
-            "queueCard.list",
-        )
-        if page.present(name)
+        name: listed_rect(queue_card(page, name))
+        for name in ("countTag", "heldText", "continueButton", "clearButton", "runQueueButton", "list")
+        if queue_card(page, name).shown()
     }
-    assert "queueCard.countTag" in parts and "queueCard.list" in parts
+    assert "countTag" in parts and "list" in parts
     inside(parts, card)
     disjoint(parts)
-    for name in (
-        "queueCard.continueButton",
-        "queueCard.clearButton",
-        "queueCard.runQueueButton",
-    ):
+    for name in ("continueButton", "clearButton", "runQueueButton"):
         if name in parts:
-            button = page.visible(name)
+            button = queue_card(page, name)
             assert button.property("implicitWidth") <= button.width() + 2, name
     if state == "queue-held-refused":
-        assert {
-            "queueCard.heldText",
-            "queueCard.continueButton",
-            "queueCard.clearButton",
-        } <= parts.keys()
-        assert page.visible("queueCard.heldText").property("text") != ""
-    # the form's foot buttons (not shown while this page's run goes) stay whole and apart
+        assert {"heldText", "continueButton", "clearButton"} <= parts.keys()
+        assert queue_card(page, "heldText").property("text") != ""
+    # the form's foot buttons (not shown while the page's run goes) stay whole and apart
     buttons = {
         n: rect_of(page, n)
         for n in ("form.addToQueueButton", "form.addSeriesButton")
         if page.handle(n).shown()
     }
-    disjoint({**buttons, "queueCard": card})
+    disjoint(buttons)
     inside_window(screen)
 
 

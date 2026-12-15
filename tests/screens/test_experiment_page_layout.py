@@ -40,7 +40,6 @@ CARDS = {
     "previewBox": "form.previewBox",
     "nextRun": "form.nextRun",
     "side": "side",
-    "queueCard": "queueCard",
 }
 
 BUTTON_NAME = re.compile(r"(Button|Action)$")
@@ -184,7 +183,7 @@ def test_the_body_scrolls_to_its_last_item_above_the_status_line(
     draw(page)
     shown = [
         CARDS[name]
-        for name in ("queueCard", "side")
+        for name in ("side",)
         if page.present(CARDS[name]) and page.handle(CARDS[name]).shown()
     ]
     lowest = max(scene_rect(page.visible(path).item()).bottom() for path in shown)

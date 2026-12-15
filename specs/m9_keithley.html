@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en" data-theme="luxury" data-lavish-annotate="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · M9 Keithley, output and transfer characteristics</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+<style>pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;font-size:13px;line-height:1.5;overflow-x:auto}</style>
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
+
+<header class="space-y-5">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M9</span><span class="badge badge-warning">Version 0.1</span><span class="badge badge-outline">Draft</span><span class="badge badge-outline">Needs M6, M6.4, M7, M8, M8.1</span></div>
+  <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M9 · Keithley, output and transfer characteristics</h1>
+  <p class="text-xl opacity-90 max-w-3xl">The first milestone on real hardware: a driver plugin for the lab's Keithley source meters, with the old app's safety rules, so that the output and transfer curves the lab measures every day run on the new app and match the old results side by side.</p>
+  <div class="alert alert-warning max-w-4xl"><span><b>Version 0.1</b>, draft of 15 December. Four questions wait for you (<a class="link" href="#questions">Q1 to Q4</a>); the plan follows once they are answered.</span></div>
+</header>
+
+<section class="space-y-4" id="idea"><h2 class="text-2xl font-bold">The idea in three lines</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table">
+    <thead><tr><th></th><th>What it is</th><th>New code</th><th>Built on</th></tr></thead>
+    <tbody>
+      <tr><th>Driver</th><td>One plugin, <code class="p">plugins/keithley</code>, with two drivers: the SCPI family (2400, 2420, 6430; one channel) and the 2612 (TSP; channels <code class="p">a</code> and <code class="p">b</code>).</td><td>one plugin</td><td>the SDK's <code class="p">SourceMeter</code> kind and its walk</td></tr>
+      <tr><th>Compliance</th><td>The current limit becomes part of the source meter: a bench limit, 1 µA unless set, sent to the instrument before a run first sets a voltage.</td><td>one limit and one method in the SDK</td><td>the kind's limits (M6.4)</td></tr>
+      <tr><th>Parity</th><td>The output curve gets the sweep back and cycles the transfer curve has, as the old app's hysteresis cycles did.</td><td>two parameters</td><td><code class="p">transfer-curve</code>'s legs</td></tr>
+    </tbody>
+  </table></div>
+  <p class="max-w-4xl">The rule throughout: <b>first-party plugins need nothing private</b>. The Keithley plugin uses only what any author has: the SDK, its own dependencies and its own tests. If it needs more, the SDK grows for everyone (as compliance does here).</p>
+</section>
+
+<section class="space-y-4" id="f1"><h2 class="text-2xl font-bold"><span class="badge badge-primary mr-2">F1</span>The Keithley driver plugin</h2>
+  <p class="max-w-4xl">A standalone uv project like the others, <code class="p">plugins/keithley</code>, depending on <code class="p">nanoapp-sdk</code> and on PyVISA (<a class="link" href="#questions">Q1</a>). The model is read from <code class="p">*IDN?</code> at <code class="p">connect</code>; an instrument the driver does not know is refused with its own answer in the message.</p>
+<pre class="code">@driver(name="Keithley 2400 / 2420 / 6430", channels=("out",))
+class KeithleySCPI(kinds.SourceMeter): ...      # SCPI over GPIB
+
+@driver(name="Keithley 2612", channels=("a", "b"))
+class Keithley2612(kinds.SourceMeter): ...      # TSP: smua and smub</pre>
+  <h3 class="text-lg font-semibold">What each model allows</h3>
+  <p class="max-w-4xl">The driver keeps a table per model and refuses, before anything is sent, a voltage or a compliance outside it. Values marked <i>old app</i> come from <code class="p">old/NanoAppBase2/Measure/Instruments.py</code>; values marked <i>datasheet</i> are to be confirmed at the bench check.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Model</th><th>Voltage</th><th>Compliance</th><th>Envelope</th><th>Source</th></tr></thead>
+    <tbody>
+      <tr><td>2400</td><td>±200 V</td><td>1 µA to 1 A</td><td>none checked by the driver</td><td>old app</td></tr>
+      <tr><td>2420</td><td>±60 V</td><td>1 µA to 3 A</td><td>3 A up to 20 V, 1 A above</td><td>old app</td></tr>
+      <tr><td>6430</td><td>±200 V</td><td>1 fA to 105 mA</td><td>none</td><td>old app</td></tr>
+      <tr><td>2612 / 2612A / 2612B</td><td>±200 V</td><td>1 nA to 1.5 A</td><td>1.5 A up to 20 V, 100 mA above</td><td>datasheet</td></tr>
+    </tbody>
+  </table></div>
+  <h3 class="text-lg font-semibold">The old app's safety rules</h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Never reset a running Keithley.</b> The driver sends no <code class="p">*RST</code>, <code class="p">reset()</code> or <code class="p">smuX.reset()</code>, ever. <code class="p">connect</code> and <code class="p">identify</code> only read. The first run that uses a channel sets the source to voltage, the measurement to current with autorange, and the compliance. If the output is already on and sourcing current, the run is refused with a message, and nothing is switched under a live device.</li>
+    <li><b>Compliance 1 µA by default</b> (F2).</li>
+    <li><b>±200 V on the back gate.</b> The model table caps every channel at its range. On the bench, the existing <code class="p">max_voltage</code> limit sets it lower for a channel. The 200 V of the old app is the 2400's and 6430's cap, not a separate rule.</li>
+    <li><b>Slow steps.</b> The old app stepped at 0.3 s. The SDK's walk already does this through <code class="p">max_step</code> and <code class="p">step_delay</code>, set on the bench per channel, and it walks back to 0 V at the end of a run under the same limits.</li>
+    <li><b>Errors are read.</b> After each configuration, the driver reads the instrument's error queue (<code class="p">:SYST:ERR?</code> or <code class="p">errorqueue.next()</code>) and raises an error that quotes it, so a setting the instrument refused never goes unnoticed.</li>
+  </ul>
+  <h3 class="text-lg font-semibold">Finding instruments</h3>
+  <p class="max-w-4xl"><code class="p">discover</code> lists <code class="p">GPIB?*::INSTR</code>, asks each <code class="p">*IDN?</code> and keeps the Keithleys this driver knows. As in the old app, it marks a 2400-family instrument in 488.1 mode (<code class="p">:SYST:MEP:STAT?</code>) as unusable, and says how to switch it to SCPI. You can still type any VISA address by hand.</p>
+</section>
+
+<section class="space-y-4" id="f2"><h2 class="text-2xl font-bold"><span class="badge badge-primary mr-2">F2</span>Compliance in the SDK</h2>
+  <p class="max-w-4xl">Today <code class="p">SourceMeter</code> has <code class="p">max_voltage</code>, <code class="p">max_step</code> and <code class="p">step_delay</code>, but no current limit, so no driver can be told one. Compliance belongs with the bench limits, where the person who wired the device sets it per channel. It does not belong in an experiment's form, where it would be retyped every run.</p>
+<pre class="code">class SourceMeter(Kind):
+    methods = ("set_voltage", "measure_voltage", "measure_current", "set_compliance")
+    limits = ("max_voltage", "max_step", "step_delay", "compliance")
+    limit_units = {..., "compliance": "A"}
+    default_limits = {"compliance": 1e-6}      # new: a limit with a value when unset</pre>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>The kind calls <code class="p">set_compliance(channel, amps)</code> once per run per channel, before the first <code class="p">set_voltage</code>. A run never has a source meter without a compliance.</li>
+    <li><code class="p">default_limits</code> is a new <code class="p">Kind</code> attribute, checked at declaration like the others. The bench shows the default greyed until it is changed.</li>
+    <li><code class="p">testing.SimSourceMeter</code> implements it and clips its simulated current at the compliance, so the walk and the plots can be tested against a device in compliance.</li>
+    <li>Every source-meter driver gets the method: <code class="p">sim-source-meter</code> through the SDK, and the fakes under <code class="p">tools/fakes</code>. SDK 0.10.0, with every <code class="p">uv.lock</code> re-locked. An old driver without the method is refused at load with the usual "add the method" message. There is no compatibility path.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="f3"><h2 class="text-2xl font-bold"><span class="badge badge-primary mr-2">F3</span>The two experiments</h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Transfer curve:</b> no change. It already has the sweep back and cycles (M8).</li>
+    <li><b>Output curve:</b> gets <code class="p">sweep_back</code> and <code class="p">cycles</code> like the transfer curve, using the same legs and skipping the turning point. It covers the old app's "hysteresis cycles" for the output curve, the one gap the survey found.</li>
+    <li><b>"Return slowly"</b>, the roadmap's last sweep-direction option, is the run's <i>at end</i> choice that already exists: <code class="p">zero</code> walks back to 0 V under the channel's steps and delay, and <code class="p">keep</code> leaves the voltage. The old checkbox was off by default (keep). The new default stays <code class="p">zero</code>, the safer one (<a class="link" href="#questions">Q4</a>).</li>
+    <li>The old app sets V<sub>DS</sub> before V<sub>G</sub> in the transfer curve, and so does the new one. Nothing to change.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="f4"><h2 class="text-2xl font-bold"><span class="badge badge-primary mr-2">F4</span>Tests without hardware</h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>The driver opens its link through one function, <code class="p">open_link(address)</code>, which wraps PyVISA's resource. The plugin's tests replace it with a <b>scripted instrument</b>: a small model of a 2400, 2420, 6430 and 2612 that answers the commands the driver sends, keeps the output state and the error queue, and records every line.</li>
+    <li>Tests prove the rules on the recorded lines:
+      <ul class="list-disc pl-6 space-y-1">
+        <li>no reset ever;</li>
+        <li>nothing is written at <code class="p">connect</code> or <code class="p">identify</code>;</li>
+        <li>compliance is sent before the first level;</li>
+        <li>out-of-table values are refused unsent;</li>
+        <li>the 2420 envelope is enforced;</li>
+        <li>a current-sourcing live output is refused;</li>
+        <li>an instrument error is raised with its text;</li>
+        <li>488.1 mode is reported;</li>
+        <li>both 2612 channels are independent.</li>
+      </ul></li>
+    <li>No test imports a real VISA backend or opens a real address. The plugin runs on Python 3.11 and 3.14 in CI, like the others.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="bench"><h2 class="text-2xl font-bold">The bench check (done when)</h2>
+  <p class="max-w-4xl">This step happens in the lab, not in CI. From an app installed with the M7 installer on the lab PC:</p>
+  <ol class="list-decimal pl-6 space-y-1 max-w-4xl">
+    <li>Discovery finds each Keithley. A 2400 in 488.1 mode is reported.</li>
+    <li>Connecting to a Keithley whose output is on leaves its level unchanged (watch the front panel).</li>
+    <li>A transfer curve and an output curve on a known device, with the same settings as an old run, match it side by side in Compare. This includes a sweep back and a compliance hit at 1 µA.</li>
+    <li>Both are analysed in the app (<code class="p">fet-analyses</code>).</li>
+    <li>The datasheet values in the model table are confirmed or corrected.</li>
+  </ol>
+</section>
+
+<section class="space-y-4" id="questions"><h2 class="text-2xl font-bold">Questions for you</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table">
+    <thead><tr><th></th><th>Question</th><th>Proposal</th></tr></thead>
+    <tbody>
+      <tr><th>Q1</th><td>The link to the instruments: a new dependency in the plugin's own environment (not the app's).</td><td><b>PyVISA</b>, plus <b>pyvisa-py</b> as a fallback backend: NI-VISA is used when it is installed on the lab PC (as the old app needed), pyvisa-py otherwise. No QCoDeS.</td></tr>
+      <tr><th>Q2</th><td>Compliance as an SDK limit, with a new method every source meter must have (F2), or a driver-only setting.</td><td><b>SDK limit</b>, default 1 µA, SDK 0.10.0. It is the old app's first safety rule, and a third-party source meter needs it as much as the Keithley does.</td></tr>
+      <tr><th>Q3</th><td>Front or rear terminals on the 2400 family. The old app always switched to rear.</td><td><b>Leave the terminals as they are</b> and show the active side in the run log, since switching sides is a change under a live device. Or: always rear, as before.</td></tr>
+      <tr><th>Q4</th><td>Default at the end of a run: walk back to 0 V, or keep the voltage (the old app's default).</td><td><b>Walk back to 0 V</b> (today's default), the safer one.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="not"><h2 class="text-2xl font-bold">Not in this milestone</h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>The lock-in, the 34401A and the SR570 conversions (M9.1). Pulses (M9.2).</li>
+    <li>NPLC and filter settings. The old app set none, and the instrument's own defaults stay. They can be added as limits later if the bench check asks for them.</li>
+    <li>LAN and USB discovery. Addresses on those links can still be typed.</li>
+    <li>Old run files. The new app starts clean (decided 1 December).</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="decisions"><h2 class="text-2xl font-bold">Decisions</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Date</th><th>Question</th><th>Answer</th></tr></thead>
+    <tbody><tr><td colspan="3" class="opacity-70">None yet: Q1 to Q4 are open.</td></tr></tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="versions"><h2 class="text-2xl font-bold">Versions</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Version</th><th>Date</th><th>What changed</th></tr></thead>
+    <tbody><tr><td>0.1</td><td>2026-12-15</td><td>First draft, from a survey of <code class="p">old/NanoAppBase2</code> and the M8.1 plugins.</td></tr></tbody>
+  </table></div>
+</section>
+
+</main>
+</body>
+</html>

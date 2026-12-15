@@ -231,14 +231,14 @@ def test_acceptance_ends_when_every_limit_becomes_set(make_rig, tmp_path):
 
 def test_acceptance_ends_on_close_and_never_reaches_a_file(make_rig, tmp_path):
     rig = two_roles(make_rig, tmp_path)
-    before = (rig.instruments_path.read_bytes(), rig.bench_path.read_bytes())
+    before = rig.instruments_path.read_bytes()
     rig.live.channels.warn("gate")
     rig.now = 10.0
     rig.live.channels.accept("gate")
-    assert (rig.instruments_path.read_bytes(), rig.bench_path.read_bytes()) == before
+    assert rig.instruments_path.read_bytes() == before
     rig.close()
     assert not rig.role("gate").accepted
-    assert (rig.instruments_path.read_bytes(), rig.bench_path.read_bytes()) == before
+    assert rig.instruments_path.read_bytes() == before
     again = make_rig().open()  # a restart on the same files starts without it
     assert not again.role("gate").accepted
     assert again.role("gate").limits_state == "none"

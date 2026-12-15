@@ -1,10 +1,11 @@
 """A helper for the owner-dies test with a kept channel: opens a LiveBench, runs `keeps_gate`
 on a loan (the gate ends kept on at 0.5 V), gives the loan back and blocks.
 
-Arguments: instruments file, bench file, plugins folder. Prints `READY <pid>...` (the
+Arguments: instruments file, roles file (JSON: role -> channel), plugins folder. Prints `READY <pid>...` (the
 driver workers) once the bench shows the gate kept, then waits for the test to kill it.
 """
 
+import json
 import sys
 import threading
 import time
@@ -12,14 +13,14 @@ from pathlib import Path
 
 from nanoapp_core import plugins
 from nanoapp_core.live import LiveBench
+from nanoapp_core.live.records import _Held
 from nanoapp_core.runner import Runner, RunSettings
 
-instruments_path, bench_path, plugin_folder = (Path(a) for a in sys.argv[1:4])
+instruments_path, roles_path, plugin_folder = (Path(a) for a in sys.argv[1:4])
 changed = threading.Event()
 env = {"offline": True, "python": sys.executable}
 live = LiveBench(
     instruments_path=instruments_path,
-    bench_path=bench_path,
     plugins=plugins.find([plugin_folder]),
     simulated=False,
     on_change=lambda parts: changed.set(),
@@ -35,6 +36,10 @@ def until(predicate):
         changed.clear()
 
 
+live.channels.project = {
+    role: _Held(channel)
+    for role, channel in json.loads(roles_path.read_text(encoding="utf-8")).items()
+}
 live.open()
 until(lambda v: v.instruments and v.instruments[0].state == "connected")
 until(lambda v: all(r.can_set for r in v.roles if r.name in ("gate", "drain")))

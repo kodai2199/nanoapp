@@ -127,41 +127,23 @@ def test_user_by_folder_name(datafolder: DataFolder, data: Path) -> None:
         datafolder.user("../data")
 
 
-def test_bench_path_is_the_bench_toml_in_the_project_folder_and_makes_nothing(
+def test_connections_path_is_the_connections_toml_in_the_project_folder_and_makes_nothing(
     datafolder: DataFolder,
 ) -> None:
     user = datafolder.create_user("Giulio")
-    path = datafolder.bench_path(user, "Graphene FETs")
-    assert path == user.folder / "Graphene FETs" / "bench.toml"
-    assert path == datafolder.project_folder(user, "Graphene FETs") / "bench.toml"
-    fresh = datafolder.bench_path(user, "Other")
-    assert fresh == user.folder / "Other" / "bench.toml"
+    path = datafolder.connections_path(user, "Graphene FETs")
+    assert path == user.folder / "Graphene FETs" / "connections.toml"
+    fresh = datafolder.connections_path(user, "Other")
+    assert fresh == user.folder / "Other" / "connections.toml"
     assert not fresh.parent.exists()
 
 
 @pytest.mark.parametrize("project", ["", "..", "a/../b", "/abs"])
-def test_bench_path_refuses_a_bad_project(datafolder: DataFolder, project: str) -> None:
+def test_connections_path_refuses_a_bad_project(
+    datafolder: DataFolder, project: str
+) -> None:
     with pytest.raises(ValueError):
-        datafolder.bench_path(datafolder.create_user("Giulio"), project)
-
-
-def test_bench_candidates_are_the_last_project_when_it_is_another(
-    datafolder: DataFolder,
-) -> None:
-    user = datafolder.create_user("Giulio")
-    assert datafolder.bench_candidates(user, "a") == []
-    user = datafolder.save_settings(user, UserSettings("Giulio", last_project="z"))
-    assert datafolder.bench_candidates(user, "a") == [datafolder.bench_path(user, "z")]
-    assert datafolder.bench_candidates(user, "z") == []
-
-
-def test_bench_candidates_skip_a_last_project_that_is_not_a_project_name(
-    datafolder: DataFolder,
-) -> None:
-    user = datafolder.create_user("Giulio")
-    for last in ("../x", "a/b"):
-        user = datafolder.save_settings(user, UserSettings("Giulio", last_project=last))
-        assert datafolder.bench_candidates(user, "a") == []
+        datafolder.connections_path(datafolder.create_user("Giulio"), project)
 
 
 def test_create_user_keeps_name_as_typed(datafolder: DataFolder, data: Path) -> None:

@@ -286,7 +286,7 @@ def test_waiting_problems_zero_and_the_rest() -> None:
         roles=(role(missing=("not-on-this-pc", "smu9")),),
         instruments=(instrument(),),
         problems=(
-            Problem("damaged-bench", {"moved": "/x/bench.toml.damaged"}),
+            Problem("damaged-instruments", {"moved": "/x/instruments.toml.damaged"}),
             Problem(
                 "role-kind-conflict", {"role": "gate", "kinds": ["SourceMeter", "Raw"]}
             ),
@@ -315,7 +315,7 @@ def test_waiting_problems_zero_and_the_rest() -> None:
         "drain is not at zero",
     ]
     assert [(p["code"], p["facts"]) for p in shown["problems"]] == [
-        ("damaged-bench", {"moved": "/x/bench.toml.damaged"}),
+        ("damaged-instruments", {"moved": "/x/instruments.toml.damaged"}),
         ("role-kind-conflict", {"role": "gate", "kinds": ["SourceMeter", "Raw"]}),
     ]
     assert shown["zeroing"] is False

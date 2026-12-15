@@ -4,10 +4,12 @@ A rig over a composed bench, and the
 fixture that waits for every worker process to be gone.
 """
 
+from core_support.rolespec import Role, RoleChannel, Roles
 import sys
 import threading
 from pathlib import Path
 
+from core_support import rolespec
 from core_support.runner import RunnerRig
 from nanoapp_core import bench, plugins
 from nanoapp_core.runcontrol import Request
@@ -43,7 +45,7 @@ class BenchRig(RunnerRig):
 
 def compose(instrument_list, project):
     """The bench for `{name: Instrument}` and `{role: ProjectRole}`."""
-    return bench.compose(instrument_list, bench.ProjectBench(project)).bench
+    return rolespec.compose(instrument_list, Roles(project)).bench
 
 
 def lockin(**keys):
@@ -71,11 +73,11 @@ def ghost_rig(rig_for):
         "lockin1", "sim-lock-in", "SIM830::1", {}, {}, check_every=0.0
     )
     roles = {
-        "lockin": bench.ProjectRole("lockin1:ref", {"max_frequency": 102000.0}),
-        "sources": bench.ProjectRole(
+        "lockin": Role("lockin1:ref", {"max_frequency": 102000.0}),
+        "sources": Role(
             channels=(
-                bench.ProjectChannel("lockin1:aux1", LIMITS),
-                bench.ProjectChannel("ghost:aux2", LIMITS),
+                RoleChannel("lockin1:aux1", LIMITS),
+                RoleChannel("ghost:aux2", LIMITS),
             )
         ),
     }

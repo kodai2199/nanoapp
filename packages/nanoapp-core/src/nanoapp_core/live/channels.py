@@ -1,14 +1,11 @@
-"""The project's roles: binding a role to a channel, the channels of a list role, the limits."""
+"""The roles experiments ask for: binding a role to a channel, a list role's channels, limits."""
 
 import dataclasses
 import threading
 from collections.abc import Mapping, Sequence
-from pathlib import Path
 
 from nanoapp_sdk.spec import KindSpec
 
-from nanoapp_core import bench
-from nanoapp_core.bench import BenchError, ProjectRole
 from nanoapp_core.errors import Refused
 from nanoapp_core.instruments import State
 from nanoapp_core.live.parts import Part
@@ -19,21 +16,20 @@ from nanoapp_core.live.limits import (
     _limit_error,
     _parse_limit,
 )
-from nanoapp_core.live.records import _Kept, _RoleInfo, _Target
+from nanoapp_core.live.records import _Entry, _Held, _Kept, _RoleInfo, _Target
 from nanoapp_core.live.views import KeptChannel
 from nanoapp_core.live.walk import _Agent
 from nanoapp_core.names import plain_text
+from nanoapp_core.wiring import Candidate, fitting
 from nanoapp_sdk.problem import Problem
 
 
 class Channels(Part):
     """The roles the experiments ask for, the project's bindings of them to instrument channels (the bench file), and their limits; and what the bench knows of each channel's level: the last voltage it set, the channels not known to be at zero, what a run left on, the readings and the 10-second rule's warnings. It owns that state; others read it and ask it to change."""
 
-    def __init__(self, lock: threading.RLock, bench_path, seed, warning_seconds):
+    def __init__(self, lock: threading.RLock, warning_seconds):
         self._lock = lock
-        self.bench_path = Path(bench_path)
-        self.seed = list(seed)
-        self.project: dict[str, ProjectRole] = {}
+        self.project: dict[str, _Held] = {}
         self.roles: list[_RoleInfo] = []
         self.declared: dict[
             str, tuple[str, tuple[str, ...]]
@@ -101,10 +97,7 @@ class Channels(Part):
         for name in shapes.keys() - single:
             held = self.project.get(name)
             if held is not None and held.channel is not None and not held.channels:
-                self.project[name] = ProjectRole(
-                    channels=(bench.ProjectChannel(held.channel, held.limits),),
-                    is_list=True,
-                )
+                self.project[name] = _Held(channels=(held.channel,), is_list=True)
         self._expand_roles()
         for name, kinds in conflicts.items():
             self._connections.add_problem(
@@ -166,18 +159,34 @@ class Channels(Part):
         found = offer.kind_named(info.kind) if offer else None
         return found.methods if found is not None else None
 
-    def entry(self, role: str) -> ProjectRole | None:
-        """What the project file says of a role, or of one channel of a list role
-        (named ``"role[i]"``)."""
+    def entry(self, role: str) -> _Entry | None:
+        """The channel bound to ``role`` (or to one channel of a list role, named
+        ``"role[i]"``) and the limits that channel carries; None when the role is unknown."""
         found = self.project.get(role)
-        if found is not None or not role.endswith("]"):
-            return found
-        name, _, number = role[:-1].rpartition("[")
-        entry = self.project.get(name)
-        if entry is None or not number.isdigit() or int(number) >= len(entry.channels):
+        if found is None and role.endswith("]"):
+            name, _, number = role[:-1].rpartition("[")
+            held = self.project.get(name)
+            if (
+                held is None
+                or not number.isdigit()
+                or int(number) >= len(held.channels)
+            ):
+                return None
+            text = held.channels[int(number)]
+        elif found is None:
             return None
-        item = entry.channels[int(number)]
-        return ProjectRole(item.channel, item.limits)
+        else:
+            text = found.channel
+        return _Entry(text, self.limits_of(text))
+
+    def limits_of(self, text: str | None) -> dict[str, float]:
+        """The limits of the channel ``text`` (``"instrument:channel"``) on this PC."""
+        if text is None:
+            return {}
+        written, colon, channel = text.partition(":")
+        name = self._connections.names().get(written.casefold())
+        item = self._connections.file.get(name) if name else None
+        return item.limits_for(channel if colon else None) if item else {}
 
     def kind_for(self, role: str, name: str | None = None) -> KindSpec:
         """The kind as the driver the role is bound to declares it (two drivers may
@@ -276,53 +285,29 @@ class Channels(Part):
             for role, item in sorted(bindings.items())
         )
 
-    def load(self) -> None:
-        """Seed the project's file and read it; a damaged one is kept as `.damaged`."""
-        try:
-            bench.seed_project(self.bench_path, self.seed)
-        except OSError:
-            pass
-        try:
-            project = bench.load_project(self.bench_path)
-            self.project = dict(project.roles)
-        except BenchError:
-            self.project = {}
-            self._connections.set_aside("damaged-bench", self.bench_path)
-
     def rename_instrument(self, known: set[str], text: str) -> None:
-        """Every channel written with one of the names `known` (lower case) is written with
-        `text`; saved at once. Refused "not-saved" (and nothing changes) when it cannot be."""
-        before = dict(self.project)
-        moved = {}
-        for role, entry in self.project.items():
-            written, colon, channel = (entry.channel or "").partition(":")
-            if entry.channel is not None and written.casefold() in known:
-                entry = dataclasses.replace(entry, channel=text + colon + channel)
-            if entry.channels:
-                entry = dataclasses.replace(
-                    entry,
-                    channels=tuple(
-                        self.moved_channel(item, known, text) for item in entry.channels
-                    ),
-                )
-            moved[role] = entry
-        self.project = moved
-        self.save_project(before)
-
-    def save_project(self, before: dict[str, ProjectRole]) -> None:
-        try:
-            bench.save_project(self.bench_path, bench.ProjectBench(self.project))
-        except (BenchError, OSError) as error:
-            self.project = before
-            raise Refused(Problem("not-saved", {"detail": str(error)})) from None
+        """Every channel written with one of the names in ``known`` (lower case) is written with
+        ``text``."""
+        self.project = {
+            role: dataclasses.replace(
+                held,
+                channel=self.moved_channel(held.channel, known, text),
+                channels=tuple(
+                    self.moved_channel(item, known, text) for item in held.channels
+                ),
+            )
+            for role, held in self.project.items()
+        }
 
     @staticmethod
-    def moved_channel(item, known: set[str], text: str):
-        """A list channel, written with the instrument's new name when it was on it."""
-        written, colon, channel = item.channel.partition(":")
+    def moved_channel(item: str | None, known: set[str], text: str) -> str | None:
+        """A channel, written with the instrument's new name when it was on it."""
+        if item is None:
+            return None
+        written, colon, channel = item.partition(":")
         if written.casefold() not in known:
             return item
-        return dataclasses.replace(item, channel=text + colon + channel)
+        return text + colon + channel
 
     def keep_only(self, role: str) -> bool:
         """The role's kind ends only by "keep": it is always in that state, as Raw is."""
@@ -368,7 +353,7 @@ class Channels(Part):
                     self.kind_for(info.name), info.kind, channel, role
                 )
                 text = name if rest is None else f"{name}:{rest}"
-            current = self.project.get(role, ProjectRole())
+            current = self.project.get(role, _Held())
             if current.channel == text:
                 return
             self._walks.check_still(role)
@@ -380,9 +365,7 @@ class Channels(Part):
                     )
                 )
             previous = self.target(role)
-            before = dict(self.project)
             self.project[role] = dataclasses.replace(current, channel=text)
-            self.save_project(before)
             self.forget([role])
             touched = {previous.instrument} if previous is not None else set()
             touched.add(name)
@@ -442,17 +425,6 @@ class Channels(Part):
                 raise Refused(Problem("taken", {"role": other}))
         return name, rest
 
-    def _store_limits(self, info: _RoleInfo, limits: dict[str, float]) -> None:
-        """Put `limits` on the role's entry, or on its channel in a list. Caller saves."""
-        if info.index is None:
-            current = self.project.get(info.name, ProjectRole())
-            self.project[info.name] = dataclasses.replace(current, limits=limits)
-            return
-        held = self.project[info.role]
-        items = list(held.channels)
-        items[info.index] = dataclasses.replace(items[info.index], limits=limits)
-        self.project[info.role] = dataclasses.replace(held, channels=tuple(items))
-
     def _list_role(self, role: str) -> tuple[str, str]:
         """The list role's name and kind; refused "not-found" for any other. Lock held."""
         found = self.declared.get(role) if isinstance(role, str) else None
@@ -496,8 +468,8 @@ class Channels(Part):
                 None,
             )
             text = name if rest is None else f"{name}:{rest}"
-            held = self.project.get(role, ProjectRole(is_list=True))
-            items = (*held.channels, bench.ProjectChannel(text))
+            held = self.project.get(role, _Held(is_list=True))
+            items = (*held.channels, text)
             woken = self._set_list(
                 role, items, {i: i for i in range(len(held.channels))}
             )
@@ -595,7 +567,7 @@ class Channels(Part):
     def _set_list(
         self,
         role: str,
-        items: Sequence[bench.ProjectChannel],
+        items: Sequence[str],
         moves: Mapping[int, int],
     ) -> list[_Agent]:
         """Save the list's new channels and carry what the bench knows of each channel
@@ -603,19 +575,17 @@ class Channels(Part):
 
         Returns the agents of every instrument the list had or has, for the caller to
         wake once it lets go of the lock: they rebind to the new names."""
-        before = dict(self.project)
-        held = self.project.get(role, ProjectRole(is_list=True))
+        held = self.project.get(role, _Held(is_list=True))
         self.project[role] = dataclasses.replace(
             held, channel=None, channels=tuple(items), is_list=True
         )
-        self.save_project(before)
         old = {f"{role}[{i}]": f"{role}[{new}]" for i, new in moves.items()}
 
         self.renumber(role, old)
         self._walks.forget_errors(role)
         self._expand_roles()
         self._notify.mark("roles", "ready", "readings")
-        names = {c.channel.partition(":")[0] for c in (*held.channels, *items)}
+        names = {c.partition(":")[0] for c in (*held.channels, *items)}
         return [a for n, a in self._walks.agents.items() if n in names]
 
     def set_limit(self, role: str, limit: str, text: str | None) -> None:
@@ -657,14 +627,11 @@ class Channels(Part):
                 and value is not None
             ):
                 raise Refused(Problem("below-output", {"value": out}))
-            limits = dict((self.entry(role) or ProjectRole()).limits)
-            if value is None:
-                limits.pop(limit, None)
-            else:
-                limits[limit] = value
-            before = dict(self.project)
-            self._store_limits(info, limits)
-            self.save_project(before)
+            target = self.target(role)
+            if target is not None and target.usable:  # the channel carries its limits
+                self._connections.set_limit(
+                    target.instrument, target.channel, limit, value
+                )
             if self._viewing.limits_state(info)[1] == "set":
                 self.settle(role)
             target = self.target(role)
@@ -674,6 +641,48 @@ class Channels(Part):
         self._notify.mark("roles", "ready")
 
     # what the bench knows of each channel's level, below
+    def set_channel_limit(
+        self, instrument: str, channel: str | None, limit: str, text: str | None
+    ) -> None:
+        """Set one limit of a channel (None: a whole instrument) as the user typed it; None or
+        "" clears it. The channel carries its limits, whatever role it plays. While a role is
+        on the channel `set_limit` decides (its refusals); otherwise the limit must be one a
+        kind the channel plays declares: refused "not-found" if not, "invalid" for a bad
+        number."""
+        with self._lock:
+            self._life.check_open()
+            for role, target in self.bound().items():
+                if target.instrument == instrument and target.channel == channel:
+                    self.set_limit(role, limit, text)
+                    return
+            item = self._connections.instrument(instrument)
+            spec = self._connections.declares(self._connections.lookup(item.driver)[0])
+            played = spec.channel_kinds(channel) if spec and channel else None
+            kinds = [spec.kind_named(k) for k in played or (spec.kinds if spec else ())]
+            if limit not in {n for kind in kinds if kind for n in kind.limits}:
+                raise Refused(Problem("not-found", {"name": limit}))
+            value = None
+            if text is not None and not isinstance(text, str):
+                raise Refused(Problem("invalid", {"reason": "not-a-number"}))
+            if text is not None and text.strip():
+                try:
+                    value = _parse_limit(limit, text)
+                except _Invalid as error:
+                    raise Refused(error.problem) from None
+            self._connections.set_limit(instrument, channel, limit, value)
+            self._notify.mark("instruments", "roles", "ready")
+
+    def candidates(self, role: str) -> list[Candidate]:
+        """The channels on this PC that fit the role's kind, with their Wired-to labels."""
+        with self._lock:
+            info = self.role_info(role)
+            shown = {
+                name: item
+                for name, item in self._connections.file.items()
+                if not self._connections.hidden(item)
+            }
+            return fitting(shown, self._connections.plugins, info.kind)
+
     # what the others may read
     @property
     def warning_seconds(self) -> float:

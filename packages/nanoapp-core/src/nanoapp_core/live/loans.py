@@ -9,7 +9,6 @@ import traceback
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 
 from nanoapp_core import bench
-from nanoapp_core.bench import ProjectRole
 from nanoapp_core.errors import Refused
 from nanoapp_core.instruments import State
 from nanoapp_core.live.parts import Part
@@ -284,39 +283,45 @@ class Loans(Part):
         return frozenset(found)
 
     def _loan_bench(self, loan: _Lent) -> bench.Bench:
-        """The bench for the lent roles: limits as `_bindings` would send them, except
-        that a role whose limits are invalid or incomplete and was not accepted has none
-        (the runner then refuses it), and an accepted one keeps the valid limits the
-        user did set. Caller holds the lock."""
-        instruments = {
-            name: dataclasses.replace(item, limits={}, channel_limits={})
-            for name, item in self._connections.file.items()
-            if name in loan.instruments
-        }
-        project: dict[str, ProjectRole] = {}
+        """The bench of the lent roles: the limits `_bindings` would send them, except for a
+        role whose limits are invalid or incomplete and not accepted (none, so the runner then
+        refuses it), and an accepted one keeps the valid limits the user did set. Caller holds
+        the lock."""
+        limits = {name: {} for name in loan.instruments}
+        roles: dict[str, str | list[str]] = {}
         for role in loan.roles:
-            saved = self._channels.entry(role) or ProjectRole()
+            saved = self._channels.entry(role)
             info = self._channels.role_info(role)
             state = self._viewing.limits_state(info)[1]
-            limits = dict(saved.limits)
+            kept = dict(saved.limits)
             if state == "incomplete":
                 if self._channels.is_accepted(role):
-                    limits = {
+                    kept = {
                         key: value
-                        for key, value in limits.items()
+                        for key, value in kept.items()
                         if not _limit_error(key, value)
                     }
                 else:
-                    limits = {}
+                    kept = {}
+            name, _, channel = str(saved.channel).partition(":")
+            limits.get(name, {}).setdefault(channel or None, {}).update(kept)
             if info.index is None:
-                project[role] = ProjectRole(saved.channel, limits)
+                roles[role] = str(saved.channel)
                 loan.names[role] = role
             else:  # one channel of a list role: back into its list, in order
-                channels = project.get(info.role, ProjectRole()).channels
-                item = bench.ProjectChannel(str(saved.channel), limits)
-                project[info.role] = ProjectRole(None, {}, (*channels, item))
-                loan.names[f"{info.role}[{len(channels)}]"] = role
-        return bench.compose(instruments, bench.ProjectBench(project)).bench
+                items = roles.setdefault(info.role, [])
+                loan.names[f"{info.role}[{len(items)}]"] = role
+                items.append(str(saved.channel))
+        instruments = {
+            name: dataclasses.replace(
+                item,
+                limits=limits[name].get(None, {}),
+                channel_limits={k: v for k, v in limits[name].items() if k is not None},
+            )
+            for name, item in self._connections.file.items()
+            if name in loan.instruments
+        }
+        return bench.compose(instruments, roles).bench
 
     def reclaim(self, reason: str = "") -> bool:
         """Take the loan back without its borrower; False when nothing is lent or the loan

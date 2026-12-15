@@ -3,6 +3,7 @@ refuses a start that leaves it out, lets one that uses it take it over, and give
 on a zero or a set by hand. Real workers on file meters; the experiments are in
 `plugins/keeps`."""
 
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -13,6 +14,7 @@ from nanoapp_core.runner import kept_text
 from nanoapp_core.runstate import RunState
 
 from core_support import live as support
+from core_support.rolespec import chosen, limited
 from core_support import filemeter
 from core_support.kept import exp
 from core_support.lend import BOTH, until
@@ -129,19 +131,19 @@ def test_set_by_hand_clears_it(make_rig, tmp_path, run):
 
 def test_when_the_owner_is_killed_a_kept_channel_is_brought_to_zero(tmp_path, token):
     cfg, data = tmp_path / "cfg", tmp_path / "data"
+    roles = support.project(gate=("m1:a", support.FULL), drain=("m1:b", support.FULL))
     bench.save_instruments(
-        cfg / "instruments.toml", {"m1": support.instrument(tmp_path, "m1")}
+        cfg / "instruments.toml",
+        limited([support.instrument(tmp_path, "m1")], roles),
     )
-    bench.save_project(
-        data / "bench.toml",
-        support.project(gate=("m1:a", support.FULL), drain=("m1:b", support.FULL)),
-    )
+    data.mkdir()
+    (data / "roles.json").write_text(json.dumps(chosen(roles)), encoding="utf-8")
     owner = subprocess.Popen(
         [
             sys.executable,
             str(Path(__file__).with_name("live_owner_kept.py")),
             str(cfg / "instruments.toml"),
-            str(data / "bench.toml"),
+            str(data / "roles.json"),
             str(support.PLUGINS),
         ],
         stdout=subprocess.PIPE,

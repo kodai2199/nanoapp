@@ -1218,10 +1218,6 @@ some = "Non è stato possibile portare {role} a zero: {reason}"
 en = "The list of instruments could not be read. A copy is kept in {moved}."
 it = "Non è stato possibile leggere l’elenco degli strumenti. Una copia è conservata in {moved}."
 
-[damaged-bench]
-en = "The bench file of this project could not be read. A copy is kept in {moved}."
-it = "Non è stato possibile leggere il file del banco di misura di questo progetto. Una copia è conservata in {moved}."
-
 [open-failed]
 en = "The bench could not be opened: {detail}"
 it = "Non è stato possibile aprire il banco di misura: {detail}"

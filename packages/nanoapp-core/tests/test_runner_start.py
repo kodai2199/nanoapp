@@ -4,6 +4,8 @@ the SDK, the author's error of a refused start, and the words and shapes it repo
 
 from __future__ import annotations
 
+from core_support.rolespec import Role
+
 import base64
 import hashlib
 import json
@@ -296,7 +298,7 @@ def test_an_at_end_the_bound_driver_does_not_allow_refuses_the_start(rig_for, tm
     meter = bench.Instrument("x", "drv-zero", "SIM::1", {}, {}, check_every=0.0)
     built = compose(
         {"x": meter},
-        {"gate": bench.ProjectRole("x:a", LIM), "drain": bench.ProjectRole("x:b", LIM)},
+        {"gate": Role("x:a", LIM), "drain": Role("x:b", LIM)},
     )
     rig = rig_for(built, (folder, *FOLDERS), env={"offline": False})
     # the experiment's own copy of the kind allows "keep"; this driver's does not
@@ -325,8 +327,8 @@ def _pulses_rig(rig_for):
     built = compose(
         {"sim": smu},
         {
-            "gate": bench.ProjectRole("sim:a", LIM),
-            "bias": bench.ProjectRole("sim:b", LIM),
+            "gate": Role("sim:a", LIM),
+            "bias": Role("sim:b", LIM),
         },
     )
     return rig_for(built, FOLDERS, env={"offline": False})

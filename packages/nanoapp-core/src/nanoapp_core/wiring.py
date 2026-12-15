@@ -1,0 +1,245 @@
+"""Which channel plays each role of each experiment: a project's `connections.toml`.
+
+The file maps an experiment id, then a role, to ``"instrument:channel"`` (a list role to a
+list of them). The user's last choice per experiment is kept in the user's settings, so a new
+project starts from it. A channel is picked for a role by the project's saved choice, then by
+its Wired-to label, then by the user's last choice (`resolve`).
+"""
+
+import tomllib
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+from nanoapp_core.bench import (
+    BenchError,
+    Instrument,
+    _key,
+    _read_toml,
+    _string,
+    _write_text,
+)
+from nanoapp_core.plugins import Plugin, PluginNotFound
+from nanoapp_core.plugins import resolve as find_entry
+from nanoapp_core.settings import UserSettings
+
+__all__ = [
+    "CONNECTIONS_FORMAT",
+    "Candidate",
+    "Choice",
+    "choose",
+    "fitting",
+    "load_connections",
+    "remember",
+    "resolve",
+    "resolve_roles",
+    "take_older_roles_note",
+]
+
+CONNECTIONS_FORMAT = 1
+_TOP_KEYS = ("format", "older_roles_noted", "experiments")
+
+Chosen = str | list[str]
+
+
+@dataclass(frozen=True)
+class Candidate:
+    """A channel that fits a role: ``"instrument:channel"`` and the label it is wired to."""
+
+    channel: str
+    wired_to: str = ""
+
+
+@dataclass(frozen=True)
+class Choice:
+    """The channel resolved for a role (None when none) and how: ``saved``, ``label``,
+    ``last`` or ``""``."""
+
+    channel: str | None = None
+    how: str = ""
+
+
+def load_connections(path: Path) -> dict[str, dict[str, Chosen]]:
+    """Read a project's `connections.toml`; ``{}`` when it does not exist. Raise `BenchError`."""
+    return _read(Path(path))[0]
+
+
+def _read(path: Path) -> tuple[dict[str, dict[str, Chosen]], bool]:
+    """The choices and whether the older-roles note was already given."""
+    try:
+        data = _read_toml(path)
+    except BenchError:
+        if path.exists():
+            raise
+        return {}, False
+    source = str(path)
+    for key in data:
+        if key not in _TOP_KEYS:
+            raise BenchError(f"{source}: unknown key {key}")
+    if data.get("format") != CONNECTIONS_FORMAT or isinstance(data.get("format"), bool):
+        raise BenchError(f"{source}: format must be {CONNECTIONS_FORMAT}")
+    found: dict[str, dict[str, Chosen]] = {}
+    experiments = data.get("experiments", {})
+    if not isinstance(experiments, Mapping):
+        raise BenchError(f"{source}: experiments must be a table")
+    for experiment, roles in experiments.items():
+        if not isinstance(roles, Mapping):
+            raise BenchError(f"{source}: experiments.{experiment} must be a table")
+        found[str(experiment)] = {}
+        for role, value in roles.items():
+            if isinstance(value, list) and all(isinstance(v, str) for v in value):
+                found[str(experiment)][str(role)] = list(value)
+            elif isinstance(value, str) and value:
+                found[str(experiment)][str(role)] = value
+            else:
+                raise BenchError(
+                    f"{source}: experiments.{experiment}.{role} must be "
+                    f'"instrument:channel" or a list of them'
+                )
+    return found, data.get("older_roles_noted") is True
+
+
+def _write(path: Path, found: Mapping[str, Mapping[str, Chosen]], noted: bool) -> None:
+    blocks = [f"format = {CONNECTIONS_FORMAT}\n"]
+    if noted:
+        blocks[0] += "older_roles_noted = true\n"
+    for experiment, roles in found.items():
+        lines = [f"[experiments.{_key(experiment)}]"]
+        for role, value in roles.items():
+            text = (
+                _string(value)
+                if isinstance(value, str)
+                else "[" + ", ".join(_string(v) for v in value) + "]"
+            )
+            lines.append(f"{_key(role)} = {text}")
+        blocks.append("\n".join(lines) + "\n")
+    text = "\n".join(blocks)
+    tomllib.loads(text)  # what is written must load
+    _write_text(path, text)
+
+
+def choose(path: Path, experiment: str, role: str, channel: Chosen | None) -> None:
+    """Save ``channel`` for ``role`` of ``experiment`` in the project's file (None clears it)."""
+    path = Path(path)
+    found, noted = _read(path)
+    roles = dict(found.get(experiment, {}))
+    if channel is None:
+        roles.pop(role, None)
+    else:
+        roles[role] = channel
+    found[experiment] = roles
+    _write(path, {key: value for key, value in found.items() if value}, noted)
+
+
+def remember(
+    settings: UserSettings, experiment: str, role: str, channel: str
+) -> UserSettings:
+    """The user's settings with ``channel`` as their last choice for ``role`` of ``experiment``."""
+    last = {key: dict(value) for key, value in settings.last_channels.items()}
+    last.setdefault(experiment, {})[role] = channel
+    return settings.with_value("last_channels", last)
+
+
+def take_older_roles_note(project: Path, connections: Path, old_name: str) -> bool:
+    """True once for a project that still holds an old ``bench.toml``: its roles come from
+    an older NanoApp and are not read. The old file is never touched; the note is marked as
+    given in `connections.toml`."""
+    if not (Path(project) / old_name).exists():
+        return False
+    found, noted = _read(Path(connections))
+    if noted:
+        return False
+    _write(Path(connections), found, True)
+    return True
+
+
+def resolve(
+    role: str,
+    candidates: Sequence[Candidate],
+    saved: str | None,
+    last: str | None,
+    taken: Sequence[str] = (),
+) -> Choice:
+    """The channel for ``role``, among the ``candidates`` that fit its kind (the channels
+    in ``taken`` by other roles left out). In order: the project's ``saved`` choice; the one
+    candidate wired to the role's name (case aside); the user's ``last`` choice. Each applies only
+    while its channel is still among the candidates."""
+    free = [item for item in candidates if item.channel not in taken]
+    names = {item.channel for item in free}
+    if saved in names:
+        return Choice(saved, "saved")
+    same = [item for item in free if item.wired_to.casefold() == role.casefold()]
+    if len(same) == 1:
+        return Choice(same[0].channel, "label")
+    if last in names:
+        return Choice(last, "last")
+    return Choice()
+
+
+def fitting(
+    instruments: Mapping[str, Instrument], found: Sequence[Plugin], kind: str
+) -> list[Candidate]:
+    """The channels (``"instrument"`` for a whole-instrument kind) whose driver plays the
+    role kind ``kind``, in the instruments' order, each with its Wired-to label."""
+    items: list[Candidate] = []
+    for name, item in instruments.items():
+        try:
+            spec = find_entry(found, item.driver, "driver").spec
+        except PluginNotFound:
+            continue
+        declared = spec.kind_named(kind)
+        if declared is None:
+            continue
+        if declared.whole_instrument:
+            if spec.plays(None, kind, ()) is None:
+                items.append(Candidate(name, item.wired_to.get("", "")))
+            continue
+        items.extend(
+            Candidate(f"{name}:{channel.name}", item.wired_to.get(channel.name, ""))
+            for channel in spec.channels
+            if kind in channel.kinds
+        )
+    return items
+
+
+def _current(text: str | None, instruments: Mapping[str, Instrument]) -> str | None:
+    """``text`` (``"instrument:channel"``) with the instrument written by its current name
+    when it was saved under an alias."""
+    if text is None:
+        return None
+    written, colon, rest = text.partition(":")
+    for name, item in instruments.items():
+        if written.casefold() in (
+            name.casefold(),
+            *(a.casefold() for a in item.aliases),
+        ):
+            return name + colon + rest
+    return text
+
+
+def resolve_roles(
+    roles: Sequence[object],
+    instruments: Mapping[str, Instrument],
+    found: Sequence[Plugin],
+    saved: Mapping[str, Chosen],
+    last: Mapping[str, str],
+) -> dict[str, Choice]:
+    """`resolve` for each single role of an experiment (``roles``: its declared roles), in
+    order; a channel chosen for one role is not offered to the next. List roles are left out."""
+    chosen: dict[str, Choice] = {}
+    taken: list[str] = []
+    for item in roles:
+        if item.shape == "list":
+            continue
+        kept = saved.get(item.name)
+        choice = resolve(
+            item.name,
+            fitting(instruments, found, item.kind),
+            _current(kept, instruments) if isinstance(kept, str) else None,
+            _current(last.get(item.name), instruments),
+            taken,
+        )
+        chosen[item.name] = choice
+        if choice.channel is not None:
+            taken.append(choice.channel)
+    return chosen

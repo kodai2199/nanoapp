@@ -3,6 +3,7 @@ a set that fails leaves the level unknown, a walk starts from the kind's own `le
 kind that only keeps is never walked to zero, a kind's own zero decides the blocker.
 Real workers: file meters (`plugins/file-source-meter`) and `plugins/kindprobe`."""
 
+from core_support.rolespec import Role, Roles
 from types import SimpleNamespace
 
 import pytest
@@ -41,7 +42,7 @@ def probe_rig(make_rig, tmp_path, roles, **kwargs):
     )
     built = make_rig(
         instruments=[probe],
-        roles=bench.ProjectBench(roles),
+        roles=Roles(roles),
         waits=support.Waits("real"),
         simulated=True,
         **kwargs,
@@ -151,11 +152,7 @@ def test_a_limit_cannot_be_removed_or_lowered_on_a_channel_whose_level_is_not_kn
 # M1: a walk's start is read with the kind's level
 
 
-ODD = {
-    "odd": bench.ProjectRole(
-        "probe:odd", {"max_v": 5.0, "max_step": 0.5, "step_delay": 0.0}
-    )
-}
+ODD = {"odd": Role("probe:odd", {"max_v": 5.0, "max_step": 0.5, "step_delay": 0.0})}
 
 
 def test_a_set_on_a_kind_whose_level_is_named_unlike_its_setting_walks_in_steps(
@@ -183,8 +180,8 @@ def test_zero_on_a_kind_whose_level_is_named_unlike_its_setting_walks_in_steps(
 # M3: a kind that cannot be zeroed is never walked to zero
 
 KEEP_ONLY = {
-    "osc": bench.ProjectRole("probe:ref", {"max_frequency": 1000.0}),
-    "dc": bench.ProjectRole("probe:aux", STEP_LIMITS),
+    "osc": Role("probe:ref", {"max_frequency": 1000.0}),
+    "dc": Role("probe:aux", STEP_LIMITS),
 }
 
 
@@ -273,7 +270,7 @@ def read_back(tmp_path, text):
 
 
 def odd_role(**limits):
-    return {"odd": bench.ProjectRole("probe:odd", limits)}
+    return {"odd": Role("probe:odd", limits)}
 
 
 JUNK = ["9.91e37", "9.9e37", "true", '"1.5"', "NaN", "Infinity", '"abc"']

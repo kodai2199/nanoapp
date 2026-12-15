@@ -502,7 +502,7 @@ def stuck_notes() -> tuple[NotSafe, ...]:
 
 def problem_view() -> BenchView:
     return view(
-        problems=(Problem("damaged-bench", {"moved": "/data/Anna/bench.toml.damaged"}),)
+        problems=(Problem("damaged-instruments", {"moved": "/data/Anna/instruments.toml.damaged"}),)
     )
 
 

@@ -13,13 +13,7 @@ from pathlib import Path
 import pytest
 
 from nanoapp_core import cli
-from nanoapp_core.bench import (
-    ProjectBench,
-    ProjectRole,
-    Instrument,
-    save_project,
-    save_instruments,
-)
+from nanoapp_core.bench import Instrument, save_instruments
 from nanoapp_core.record import RUN_FILE
 from nanoapp_core.store import read_json
 from nanoapp_core.runstate import RunState, RunResult
@@ -31,12 +25,14 @@ from core_support.cli_rig import (
     WAIT,
     cli_run,
     common,
+    files,
     instrument,
     save_args,
     spawn,
     write_bench,
 )
 from core_support.live import PLUGINS, REPO
+from core_support.rolespec import Role
 from core_support.runner import SLOW
 
 
@@ -679,8 +675,7 @@ def test_run_with_data_needs_a_user_and_a_project(env, tmp_path):
 
 
 def write_files(tmp_path, limits=LIMITS, roles=None, instruments=None):
-    """This PC's ``instruments.toml`` (in ``cfg``) and the project's ``bench.toml``."""
-    cfg = tmp_path / "cfg"
+    """This PC's ``instruments.toml`` (in ``cfg``) and the project's ``connections.toml``."""
     meters = instruments or {
         "m": Instrument(
             "m",
@@ -692,14 +687,11 @@ def write_files(tmp_path, limits=LIMITS, roles=None, instruments=None):
             connect_timeout=5.0,
         )
     }
-    save_instruments(cfg / "instruments.toml", meters)
-    folder = tmp_path / "data" / "Giulio" / "FETs"
     roles = roles or {
-        "gate": ProjectRole("m:a", limits),
-        "drain": ProjectRole("m:b", limits),
+        "gate": Role("m:a", limits),
+        "drain": Role("m:b", limits),
     }
-    save_project(folder / "bench.toml", ProjectBench(roles))
-    return cfg
+    return files(tmp_path, meters, roles)
 
 
 def composed_args(tmp_path, cfg, *more):
@@ -722,8 +714,8 @@ def test_run_with_data_follows_an_instrument_renamed_through_its_alias(env, tmp_
             )
         },
         roles={
-            "gate": ProjectRole("old:a", LIMITS),
-            "drain": ProjectRole("old:b", LIMITS),
+            "gate": Role("old:a", LIMITS),
+            "drain": Role("old:b", LIMITS),
         },
     )
     code, out, err = cli_run(env, "run", SWEEP, *composed_args(tmp_path, cfg))
@@ -780,19 +772,22 @@ def test_the_example_files_run_the_transfer_curve_on_the_simulated_source_meter(
     env, tmp_path
 ):
     cfg = tmp_path / "cfg"
+    limits = {"max_voltage": 25.0, "max_step": 1.0, "step_delay": 0.01}
     save_instruments(
         cfg / "instruments.toml",
-        {"smu1": Instrument("smu1", "sim-source-meter", "SIM::1", {}, {})},
-    )
-    limits = {"max_voltage": 25.0, "max_step": 1.0, "step_delay": 0.01}
-    save_project(
-        tmp_path / "data" / "Giulio" / "FETs" / "bench.toml",
-        ProjectBench(
-            {
-                "gate": ProjectRole("smu1:a", limits),
-                "drain": ProjectRole("smu1:b", limits),
-            }
-        ),
+        {
+            "smu1": Instrument(
+                "smu1",
+                "sim-source-meter",
+                "SIM::1",
+                {},
+                {"a": limits, "b": limits},
+                wired_to={
+                    "a": "Gate",
+                    "b": "drain",
+                },  # no choice saved: the label connects
+            )
+        },
     )
     args = ("--settings", cfg, *save_args(tmp_path))
     code, out, err = cli_run(
@@ -806,6 +801,16 @@ def test_the_example_files_run_the_transfer_curve_on_the_simulated_source_meter(
     )
     assert code == 0, err
     assert "done: 21 points" in err
+    # the record keeps, per role, the channel, its Wired-to label and the limits used
+    (record,) = (
+        read_json(path)
+        for path in (tmp_path / "data").rglob(RUN_FILE)
+        if "transfer" in path.read_text(encoding="utf-8")
+    )
+    roles = {row["name"]: row for row in record["source"]["bench"]["roles"]}
+    assert (roles["gate"]["instrument"], roles["gate"]["channel"]) == ("smu1", "a")
+    assert roles["gate"]["wired_to"] == "Gate" and roles["drain"]["wired_to"] == "drain"
+    assert roles["gate"]["limits"] == limits
     # the same run with a value beyond the saved limit is refused
     code, out, err = cli_run(
         env,

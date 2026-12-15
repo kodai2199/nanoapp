@@ -1,6 +1,7 @@
 """List roles on the bench (M6.4 D1): add, remove and move a channel, each saved at once
 in the project's bench.toml; a limit per channel; the kinds each channel plays."""
 
+from core_support.rolespec import Role, Roles
 import dataclasses
 import threading
 
@@ -25,9 +26,12 @@ def channels(rig):
 
 
 def saved(rig):
-    return [
-        c.channel for c in bench.load_project(rig.bench_path).roles["sources"].channels
-    ]
+    return list(rig.live.channels.project["sources"].channels)
+
+
+def limits_at(rig, channel):
+    """The limits the channel carries (they are the instrument's)."""
+    return rig.live.channels.limits_of(channel)
 
 
 def refused_with(code, call, *args):
@@ -54,10 +58,9 @@ def test_a_channel_is_added_to_the_list_and_saved(make_rig):
     assert (
         rig.role("sources[3]").index == 3 and rig.role("sources[3]").role == "sources"
     )
-    # the file is format 2 and still carries the other roles
-    project = bench.load_project(rig.bench_path)
-    assert project.roles["lockin"].channel == "lockin1:ref"
-    assert project.roles["sources"].channels[3].limits == {}
+    project = rig.live.channels.project
+    assert project["lockin"].channel == "lockin1:ref"
+    assert limits_at(rig, project["sources"].channels[3]) == {}
 
 
 @pytest.mark.parametrize(
@@ -110,7 +113,7 @@ def test_a_list_that_was_never_filled_takes_its_first_channel(make_rig):
         rig.live.channels.remove_channel("sources", index)
     assert names(rig) == ["sources"]  # the empty list is one entry, no index
     assert saved(rig) == []
-    assert bench.load_project(rig.bench_path).roles["sources"].is_list
+    assert rig.live.channels.project["sources"].is_list
     refused_with("not-found", rig.live.channels.bind, "sources", "lockin1:aux1")
     refused_with("not-found", rig.live.channels.set_limit, "sources", "max_level", "1")
     rig.live.channels.add_channel("sources", "lockin1:aux2")
@@ -130,13 +133,7 @@ def test_a_channel_is_removed_and_the_others_keep_their_limits(make_rig):
     assert [
         x.value for x in rig.role("sources[1]").limits if x.name == "max_level"
     ] == [3.5]
-    assert (
-        bench.load_project(rig.bench_path)
-        .roles["sources"]
-        .channels[1]
-        .limits["max_level"]
-        == 3.5
-    )
+    assert limits_at(rig, saved(rig)[1])["max_level"] == 3.5
     refused_with("not-found", rig.live.channels.remove_channel, "sources", 5)
     refused_with("not-found", rig.live.channels.remove_channel, "sources", -1)
     refused_with("not-found", rig.live.channels.remove_channel, "lockin", 0)
@@ -217,29 +214,18 @@ def test_a_limit_is_set_per_channel_of_a_list_and_saved(make_rig):
         if r.role == "sources"
     }
     assert levels["sources[1]"] == 1.25 and levels["sources[0]"] != 1.25
-    project = bench.load_project(rig.bench_path).roles["sources"]
-    assert project.channels[1].limits["max_level"] == 1.25
-    rig.live.channels.set_limit("sources[1]", "max_level", None)
+    assert limits_at(rig, saved(rig)[1])["max_level"] == 1.25
     assert (
-        "max_level"
-        not in bench.load_project(rig.bench_path).roles["sources"].channels[1].limits
-    )
+        bench.load_instruments(rig.instruments_path)["lockin1"].channel_limits["aux2"][
+            "max_level"
+        ]
+        == 1.25
+    )  # saved with the instrument
+    rig.live.channels.set_limit("sources[1]", "max_level", None)
+    assert "max_level" not in limits_at(rig, saved(rig)[1])
     refused_with(
         "not-found", rig.live.channels.set_limit, "sources[7]", "max_level", "1"
     )
-
-
-def test_a_failed_save_leaves_the_list_as_it_was(make_rig, monkeypatch):
-    rig = lock_rig(make_rig)
-
-    def fail(path, project):
-        raise OSError("disk full")
-
-    monkeypatch.setattr(bench, "save_project", fail)
-    refused_with("not-saved", rig.live.channels.add_channel, "sources", "lockin1:aux4")
-    refused_with("not-saved", rig.live.channels.remove_channel, "sources", 0)
-    refused_with("not-saved", rig.live.channels.move_channel, "sources", 0, 1)
-    assert channels(rig) == ["lockin1:aux1", "lockin1:aux2", "lockin1:aux3"]
 
 
 # what the view says about lists and channels
@@ -258,10 +244,10 @@ def test_an_instrument_view_names_the_kinds_each_channel_plays(make_rig):
 
 def single_channel_rig(make_rig):
     """A bench.toml where `sources` is one channel with limits; the experiment asks for a list."""
-    roles = bench.ProjectBench(
+    roles = Roles(
         {
-            "lockin": bench.ProjectRole("lockin1:ref", {"max_frequency": 1000.0}),
-            "sources": bench.ProjectRole("lockin1:aux1", dict(LIMITS)),
+            "lockin": Role("lockin1:ref", {"max_frequency": 1000.0}),
+            "sources": Role("lockin1:aux1", dict(LIMITS)),
         }
     )
     rig = make_rig(
@@ -282,11 +268,11 @@ def test_b1_a_single_channel_role_that_experiments_ask_as_a_list_is_a_list(make_
     assert [x.value for x in rig.role("sources[0]").limits][:1] == [5.0]
     rig.live.channels.add_channel("sources", "lockin1:aux2")
     assert names(rig) == ["sources[0]", "sources[1]"]
-    kept = bench.load_project(rig.bench_path).roles["sources"]
-    assert kept.is_list and kept.channel is None and not kept.limits
-    assert [c.channel for c in kept.channels] == ["lockin1:aux1", "lockin1:aux2"]
-    assert dict(kept.channels[0].limits) == LIMITS
-    assert kept.channels[1].limits == {}
+    kept = rig.live.channels.project["sources"]
+    assert kept.is_list and kept.channel is None
+    assert list(kept.channels) == ["lockin1:aux1", "lockin1:aux2"]
+    assert limits_at(rig, kept.channels[0]) == LIMITS
+    assert limits_at(rig, kept.channels[1]) == {}
 
 
 def test_b1_a_single_channel_role_that_loses_its_channel_is_saved_as_an_empty_list(
@@ -294,18 +280,16 @@ def test_b1_a_single_channel_role_that_loses_its_channel_is_saved_as_an_empty_li
 ):
     rig = single_channel_rig(make_rig)
     rig.live.channels.remove_channel("sources", 0)
-    assert (
-        saved(rig) == [] and bench.load_project(rig.bench_path).roles["sources"].is_list
-    )
+    assert saved(rig) == [] and rig.live.channels.project["sources"].is_list
 
 
 def test_b1_a_move_after_the_first_add_keeps_the_first_channels_limits(make_rig):
     rig = single_channel_rig(make_rig)
     rig.live.channels.add_channel("sources", "lockin1:aux2")
     rig.live.channels.move_channel("sources", 0, 1)
-    kept = bench.load_project(rig.bench_path).roles["sources"]
-    assert [c.channel for c in kept.channels] == ["lockin1:aux2", "lockin1:aux1"]
-    assert dict(kept.channels[1].limits) == LIMITS
+    kept = rig.live.channels.project["sources"]
+    assert list(kept.channels) == ["lockin1:aux2", "lockin1:aux1"]
+    assert limits_at(rig, kept.channels[1]) == LIMITS
 
 
 def test_b1_removing_the_single_channel_is_checked_like_any_list_removal(make_rig):
@@ -317,8 +301,7 @@ def test_b1_removing_the_single_channel_is_checked_like_any_list_removal(make_ri
         "output-not-zero", rig.live.channels.remove_channel, "sources", 0
     )
     assert error.problem.facts["role"] == "sources[0]"
-    # still the file as it was: nothing was saved
-    assert bench.load_project(rig.bench_path).roles["sources"].channel == "lockin1:aux1"
+    assert rig.live.channels.project["sources"].channels == ("lockin1:aux1",)
 
 
 def variant(**changes):
@@ -376,10 +359,10 @@ def test_b3_a_role_asked_as_one_channel_and_as_a_list_is_a_problem(make_rig):
 
 
 def test_b1_a_single_channel_stays_single_while_an_experiment_asks_it_so(make_rig):
-    roles = bench.ProjectBench(
+    roles = Roles(
         {
-            "lockin": bench.ProjectRole("lockin1:ref", {"max_frequency": 1000.0}),
-            "sources": bench.ProjectRole("lockin1:aux1", dict(LIMITS)),
+            "lockin": Role("lockin1:ref", {"max_frequency": 1000.0}),
+            "sources": Role("lockin1:aux1", dict(LIMITS)),
         }
     )
     rig = make_rig(

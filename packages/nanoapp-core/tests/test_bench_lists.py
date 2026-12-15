@@ -1,5 +1,6 @@
 """The project's bench.toml with list roles: format 2, compose, writing back."""
 
+from core_support.rolespec import Role, RoleChannel, Roles, compose
 import pytest
 
 from nanoapp_core import bench, plugins
@@ -9,26 +10,20 @@ from nanoapp_core.experiments import blockers
 from core_support.bench_views import make, role, view
 from nanoapp_sdk.problem import Problem
 
-LIST = """\
-format = 2
-
-[roles.lockin]
-channel = "lockin1:ref"
-
-[[roles.sources.channels]]
-channel = "lockin1:aux1"
-limits = { max_level = 5.0, max_step = 0.1, step_delay = 0.05 }
-
-[[roles.sources.channels]]
-channel = "smu1:a"
-limits = { max_voltage = 2.0 }
-"""
-
-
-def project(tmp_path, text):
-    path = tmp_path / "bench.toml"
-    path.write_text(text)
-    return bench.load_project(path)
+LIST = Roles(
+    {
+        "lockin": Role("lockin1:ref"),
+        "sources": Role(
+            channels=(
+                RoleChannel(
+                    "lockin1:aux1",
+                    {"max_level": 5.0, "max_step": 0.1, "step_delay": 0.05},
+                ),
+                RoleChannel("smu1:a", {"max_voltage": 2.0}),
+            )
+        ),
+    }
+)
 
 
 def instruments():
@@ -38,43 +33,8 @@ def instruments():
     }
 
 
-def test_list_role_is_read(tmp_path):
-    read = project(tmp_path, LIST)
-    role = read.roles["sources"]
-    assert role.channel is None
-    assert [c.channel for c in role.channels] == ["lockin1:aux1", "smu1:a"]
-    assert role.channels[0].limits == {
-        "max_level": 5.0,
-        "max_step": 0.1,
-        "step_delay": 0.05,
-    }
-    assert read.roles["lockin"].channels == ()
-
-
-@pytest.mark.parametrize(
-    "text, match",
-    [
-        ('[roles.a]\nchannel = "m:a"\nchannels = []\n', "channels"),
-        (
-            '[[roles.a.channels]]\nchannel = "m:a"\n[[roles.a.channels]]\n'
-            'channel = "m:a"\n',
-            "one channel never fills two roles",
-        ),
-        (
-            '[roles.b]\nchannel = "m:a"\n[[roles.a.channels]]\nchannel = "m:a"\n',
-            "one channel never fills two roles",
-        ),
-        ("[[roles.a.channels]]\nlimits = {}\n", "channel"),
-        ('[[roles.a.channels]]\nchannel = "m:a"\nwhat = 1\n', "what"),
-    ],
-)
-def test_bad_list_roles_are_refused(tmp_path, text, match):
-    with pytest.raises(bench.BenchError, match=match):
-        project(tmp_path, "format = 2\n" + text)
-
-
-def test_compose_gives_each_list_channel_its_limits(tmp_path):
-    composed = bench.compose(instruments(), project(tmp_path, LIST))
+def test_compose_gives_each_list_channel_its_limits():
+    composed = compose(instruments(), LIST)
     built = composed.bench
     assert built.roles == {"lockin": ("lockin1", "ref")}
     assert built.lists == {"sources": (("lockin1", "aux1"), ("smu1", "a"))}
@@ -85,8 +45,8 @@ def test_compose_gives_each_list_channel_its_limits(tmp_path):
     ) == ["lockin1:ref"]
 
 
-def test_without_limits_at_judges_the_pairs_it_is_given_in_any_order(tmp_path):
-    composed = bench.compose(instruments(), project(tmp_path, LIST))
+def test_without_limits_at_judges_the_pairs_it_is_given_in_any_order():
+    composed = compose(instruments(), LIST)
     built = composed.bench
     pairs = [("smu1", "a"), ("lockin1", "ref"), ("smu1", "a")]
     assert built.without_limits_at(pairs) == ["lockin1:ref"]
@@ -94,20 +54,20 @@ def test_without_limits_at_judges_the_pairs_it_is_given_in_any_order(tmp_path):
     assert built.without_limits_at([]) == []
 
 
-def test_compose_refuses_one_channel_in_two_roles_by_alias(tmp_path):
+def test_compose_refuses_one_channel_in_two_roles_by_alias():
     ins = instruments()
     ins["lockin1"] = bench.Instrument(
         "lockin1", "sim-lock-in", "SIM830::1", {}, {}, aliases=("old",)
     )
-    text = LIST + '\n[roles.extra]\nchannel = "old:aux1"\n'
+    roles = Roles({**LIST.roles, "extra": Role("old:aux1")})
     with pytest.raises(bench.BenchError, match="one channel never fills two roles"):
-        bench.compose(ins, project(tmp_path, text))
+        compose(ins, roles)
 
 
-def test_compose_keeps_a_list_channel_whose_instrument_is_missing(tmp_path):
+def test_compose_keeps_a_list_channel_whose_instrument_is_missing():
     ins = instruments()
     del ins["smu1"]
-    composed = bench.compose(ins, project(tmp_path, LIST))
+    composed = compose(ins, LIST)
     # the item keeps its index, as the name written, and is marked absent
     assert composed.bench.lists == {"sources": (("lockin1", "aux1"), ("smu1", "a"))}
     assert composed.bench.absent == {"sources[1]": "smu1"}
@@ -211,18 +171,18 @@ def _instruments():
 
 
 def test_a_missing_list_item_keeps_its_place():
-    project = bench.ProjectBench(
+    project = Roles(
         {
-            "src": bench.ProjectRole(
+            "src": Role(
                 channels=(
-                    bench.ProjectChannel("ghost:a"),
-                    bench.ProjectChannel("smu:a", {"v": 1.0}),
-                    bench.ProjectChannel("smu:b"),
+                    RoleChannel("ghost:a"),
+                    RoleChannel("smu:a", {"v": 1.0}),
+                    RoleChannel("smu:b"),
                 )
             )
         }
     )
-    composed = bench.compose(_instruments(), project)
+    composed = compose(_instruments(), project)
     built = composed.bench
     assert len(built.lists["src"]) == 3
     assert built.lists["src"][1:] == (("smu", "a"), ("smu", "b"))
@@ -235,33 +195,14 @@ def test_a_missing_list_item_keeps_its_place():
 
 
 def test_a_list_with_nothing_missing_has_no_absent():
-    project = bench.ProjectBench(
-        {"src": bench.ProjectRole(channels=(bench.ProjectChannel("smu:a"),))}
-    )
-    assert bench.compose(_instruments(), project).bench.absent == {}
+    project = Roles({"src": Role(channels=(RoleChannel("smu:a"),))})
+    assert compose(_instruments(), project).bench.absent == {}
 
 
-def test_an_empty_list_role_survives_a_write_and_read(tmp_path):
-    path = tmp_path / "bench.toml"
-    project = bench.ProjectBench(
-        {
-            "empty": bench.ProjectRole(is_list=True),
-            "gate": bench.ProjectRole("smu:a"),
-            "none": bench.ProjectRole(),
-        }
+def test_an_empty_list_role_is_a_list_and_a_role_without_a_channel_is_not():
+    project = Roles(
+        {"empty": Role(is_list=True), "gate": Role("smu:a"), "none": Role()}
     )
-    bench.save_project(path, project)
-    assert "channels = []" in path.read_text()
-    read = bench.load_project(path)
-    assert read == project
-    assert read.roles["empty"].is_list and not read.roles["none"].is_list
-    composed = bench.compose(_instruments(), read)
+    composed = compose(_instruments(), project)
     assert composed.bench.lists == {"empty": ()}
     assert composed.bench.roles == {"gate": ("smu", "a")}
-
-
-def test_a_file_with_an_empty_list_is_a_list_role(tmp_path):
-    path = tmp_path / "bench.toml"
-    path.write_text("format = 2\n[roles.a]\nchannels = []\n[roles.b]\n")
-    read = bench.load_project(path)
-    assert read.roles["a"].is_list and not read.roles["b"].is_list

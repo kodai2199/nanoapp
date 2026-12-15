@@ -1,5 +1,6 @@
 """The live bench with list and optional roles, and the kind each role's driver declares."""
 
+from core_support.rolespec import Role, RoleChannel, Roles
 import copy
 
 from nanoapp_core import bench
@@ -11,13 +12,13 @@ from core_support.roles import LIMITS, REAL_PLUGINS, TEST_PLUGINS, found, lockin
 def test_a_list_role_is_one_view_per_channel_and_an_optional_one_is_not_missing(
     make_rig,
 ):
-    roles = bench.ProjectBench(
+    roles = Roles(
         {
-            "lockin": bench.ProjectRole("lockin1:ref", {"max_frequency": 1000.0}),
-            "sources": bench.ProjectRole(
+            "lockin": Role("lockin1:ref", {"max_frequency": 1000.0}),
+            "sources": Role(
                 channels=(
-                    bench.ProjectChannel("lockin1:aux1", LIMITS),
-                    bench.ProjectChannel("lockin1:aux2", LIMITS),
+                    RoleChannel("lockin1:aux1", LIMITS),
+                    RoleChannel("lockin1:aux2", LIMITS),
                 )
             ),
         }
@@ -76,9 +77,7 @@ def test_the_kind_of_a_role_comes_from_the_driver_it_is_bound_to(make_rig, tmp_p
     )
     rig = make_rig(
         instruments=[instrument],
-        roles=bench.ProjectBench(
-            {"sources": bench.ProjectRole(channels=(bench.ProjectChannel("x:aux1"),))}
-        ),
+        roles=Roles({"sources": Role(channels=(RoleChannel("x:aux1"),))}),
         simulated=True,
         plugins_=found(root, TEST_PLUGINS, only=("drv-a", "drv-b", "lockin-sweep")),
     ).open()

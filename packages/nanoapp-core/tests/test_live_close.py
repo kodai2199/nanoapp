@@ -3,6 +3,7 @@ ends in time whatever a driver does."""
 
 from __future__ import annotations
 
+import json
 import pytest
 import subprocess
 import sys
@@ -14,6 +15,7 @@ from nanoapp_core.live.views import NotSafe
 from nanoapp_core.problems import sentence
 from nanoapp_sdk.problem import Problem
 from core_support import live as support
+from core_support.rolespec import chosen, limited
 from core_support.live import FULL, instrument, project
 from core_support.live import bench_on_m1, finished, volts
 from nanoapp_core import search
@@ -67,16 +69,18 @@ def test_when_the_owner_is_killed_each_driver_brings_its_channel_to_zero(
     tmp_path, token
 ):
     cfg, data = tmp_path / "cfg", tmp_path / "data"
-    bench.save_instruments(cfg / "instruments.toml", {"m1": instrument(tmp_path, "m1")})
-    bench.save_project(
-        data / "bench.toml", project(gate=("m1:a", FULL), drain=("m1:b", FULL))
+    roles = project(gate=("m1:a", FULL), drain=("m1:b", FULL))
+    bench.save_instruments(
+        cfg / "instruments.toml", limited([instrument(tmp_path, "m1")], roles)
     )
+    data.mkdir()
+    (data / "roles.json").write_text(json.dumps(chosen(roles)), encoding="utf-8")
     owner = subprocess.Popen(
         [
             sys.executable,
             str(HERE / "live_owner.py"),
             str(cfg / "instruments.toml"),
-            str(data / "bench.toml"),
+            str(data / "roles.json"),
             str(support.PLUGINS),
         ],
         stdout=subprocess.PIPE,

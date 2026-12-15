@@ -4,6 +4,8 @@ field, and only the first layout before any point is accepted."""
 
 from __future__ import annotations
 
+from core_support.rolespec import Role, RoleChannel
+
 import pytest
 from nanoapp_sdk.problem import Problem
 from core_support.roles import FOLDERS, LIMITS, SWEEP, ghost_rig, fake_run
@@ -19,10 +21,10 @@ def test_each_pick_of_a_list_role_reaches_its_own_channel(rig_for):
         "lockin1", "sim-lock-in", "SIM830::1", {}, {}, check_every=0.0
     )
     roles = {
-        "lockin": bench.ProjectRole("lockin1:ref", {"max_frequency": 102000.0}),
-        "sources": bench.ProjectRole(
+        "lockin": Role("lockin1:ref", {"max_frequency": 102000.0}),
+        "sources": Role(
             channels=tuple(
-                bench.ProjectChannel(c, LIMITS)
+                RoleChannel(c, LIMITS)
                 for c in ("lockin1:aux1", "lockin1:aux2", "lockin1:aux3")
             )
         ),
@@ -93,10 +95,10 @@ def test_a_kept_channel_no_role_uses_names_its_list_item(rig_for):
         "lockin1", "sim-lock-in", "SIM830::1", {}, {}, check_every=0.0
     )
     roles = {
-        "sources": bench.ProjectRole(
+        "sources": Role(
             channels=(
-                bench.ProjectChannel("lockin1:aux1", LIMITS),
-                bench.ProjectChannel("lockin1:aux2", LIMITS),
+                RoleChannel("lockin1:aux1", LIMITS),
+                RoleChannel("lockin1:aux2", LIMITS),
             )
         ),
     }

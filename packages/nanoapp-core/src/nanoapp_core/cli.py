@@ -26,11 +26,9 @@ from nanoapp_core.bench import (
     Bench,
     BenchError,
     Composed,
-    ProjectBench,
     compose,
     load,
     load_instruments,
-    load_project,
 )
 from nanoapp_core.datafolder import DataFolder, User
 from nanoapp_core.errors import Refused, StoppedBeforeStart
@@ -46,6 +44,7 @@ from nanoapp_core.runstate import RunResult, RunState
 from nanoapp_core.service import Service
 from nanoapp_core.settings import instruments_path
 from nanoapp_core.table import StoredRun, open_run
+from nanoapp_core.wiring import load_connections, resolve_roles
 
 
 class _Usage(CliError):
@@ -73,7 +72,7 @@ def main(argv=None) -> int:
                                 run on the composed bench, saved in the data folder, then
                                 exported (``--name T``, ``--sample T`` and ``--notes T`` go
                                 in the record); without ``--bench`` the bench is this PC's
-                                ``instruments.toml`` and the project's ``bench.toml``
+                                ``instruments.toml`` and the project's ``connections.toml``
     ``analyse ANALYSIS RUN_FOLDER... [--set NAME=VALUE ...] [--map INPUT=COLUMN ...] [--name T]``
         run an analysis on stored runs (no bench, no instrument), saved in the
         project of the first run; Ctrl+C is Stop
@@ -185,7 +184,7 @@ def _parser() -> Parser:
         "--bench",
         metavar="BENCH.toml",
         help="one bench file; without it, --data uses this PC's instruments.toml and the "
-        "project's bench.toml",
+        "project's connections.toml",
     )
     run.add_argument(
         "--set",
@@ -350,21 +349,29 @@ def _load_bench(path) -> Bench:
     return load(Path(path))
 
 
-def _compose(datafolder, found, project, settings) -> Composed:
-    """The bench of this PC's instruments and the channels and limits of ``project``.
-
-    ``found`` is the user, None when there is none yet (then the project has no bench).
-    """
+def _compose(datafolder, found, project, settings, folders=(), entry=None) -> Composed:
+    """The bench of this PC's instruments, with ``entry``'s roles on the channels chosen for them
+    in ``project`` (else the label match, else the user's last choice).
+    ``found`` is the user, None when there is none yet (then no choice is saved)."""
     folder = Path(settings) if settings else system_folders().settings
     instruments = load_instruments(instruments_path(folder))
-    bench_project = ProjectBench({})
-    if found is not None:
-        try:
-            path = datafolder.bench_path(found, project)
-        except ValueError as error:
-            raise CliError(str(error)) from None
-        bench_project = load_project(path)
-    return compose(instruments, bench_project)
+    roles = {}
+    if entry is not None:
+        saved, last = {}, {}
+        experiment = f"{entry.plugin}:{entry.ref}"
+        if found is not None:
+            try:
+                path = datafolder.connections_path(found, project)
+            except ValueError as error:
+                raise CliError(str(error)) from None
+            saved = load_connections(path).get(experiment, {})
+            last = found.settings.last_channels.get(experiment, {})
+        chosen = resolve_roles(
+            entry.spec.roles, instruments, find(folders), saved, last
+        )
+        roles = {name: choice.channel for name, choice in chosen.items()}
+        roles.update({k: v for k, v in saved.items() if isinstance(v, list)})  # lists
+    return compose(instruments, roles)
 
 
 def _bench_command(folders, path, data, user, project, settings) -> int:
@@ -633,18 +640,18 @@ def _run(
             found = datafolder.user(user)
         except LookupError:
             pass
-    composed = None
-    if bench_path is not None:
-        bench = _load_bench(bench_path)
-    elif datafolder is None:
+    if bench_path is None and datafolder is None:
         raise CliError("--bench required unless --data given")
-    else:
-        composed = _compose(datafolder, found, project, settings)
-        bench = composed.bench
     try:
         entry = resolve(find(folders), experiment, "experiment")
     except PluginNotFound as error:
         raise Refused(str(error)) from None
+    composed = None
+    if bench_path is not None:
+        bench = _load_bench(bench_path)
+    else:
+        composed = _compose(datafolder, found, project, settings, folders, entry)
+        bench = composed.bench
     if composed is not None:
         for item in entry.spec.roles:
             if item.name in composed.missing:

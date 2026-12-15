@@ -4,8 +4,7 @@ what cannot change while a role walks."""
 from __future__ import annotations
 
 import pytest
-from nanoapp_core import bench
-from core_support.live import files, instrument, project
+from core_support.live import saved_limits, files, instrument, project
 from core_support.lend import refused
 from core_support.live import bench_on_m1, finished, volts, step_limits
 import tomllib
@@ -36,7 +35,7 @@ def move_clock(rig, seconds):
 def test_a_delay_up_to_the_bound_is_accepted(make_rig, tmp_path, text):
     rig = bench_with_delay(make_rig, tmp_path)
     rig.live.channels.set_limit("gate", "step_delay", text)
-    saved = bench.load_project(rig.bench_path).roles["gate"].limits["step_delay"]
+    saved = saved_limits(rig, "gate")["step_delay"]
     assert saved == float(text.replace(",", "."))
 
 
@@ -241,12 +240,12 @@ def test_an_acceptance_is_never_written_to_disk(make_rig, tmp_path):
     rig.live.channels.accept("gate")
     assert rig.role("gate").accepted
     assert snapshot(tmp_path) == before
-    # then every other kind of save: the bench file and the instruments file
+    # then every other kind of save: the instruments file
     rig.live.channels.set_limit("drain", "max_voltage", "5")
     rig.live.connections.add_instrument("m2", "file-source-meter", str(tmp_path / "m2"))
     rig.live.channels.set_limit("gate", "max_voltage", "3")
     assert rig.role("gate").accepted  # still, in memory: three limits not all set
-    for path in (rig.instruments_path, rig.bench_path):
+    for path in (rig.instruments_path,):
         # parsed, not raw: a Windows path is written with doubled backslashes
         mentions = accepts(tomllib.loads(path.read_text(encoding="utf-8")), tmp_path)
         assert not mentions, f"{path.name}: {mentions}"

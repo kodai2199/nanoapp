@@ -65,11 +65,9 @@ class LiveBench:
         self,
         *,
         instruments_path: Path,
-        bench_path: Path,
         plugins: Sequence[Plugin],
         simulated: bool,
         on_change: Callable[[frozenset[str]], None],
-        seed: Sequence[Path] = (),
         read_every: float = 1.0,
         warning_seconds: float = 10.0,
         clock: Callable[[], float] = time.monotonic,
@@ -89,8 +87,6 @@ class LiveBench:
         self._life = Lifecycle(self._lock)
         self.channels = Channels(
             self._lock,
-            bench_path=bench_path,
-            seed=seed,
             warning_seconds=warning_seconds,
         )
         self.zeroing = Zeroing(self._lock)
@@ -107,8 +103,8 @@ class LiveBench:
         self._wire_parts()
 
     def open(self) -> None:
-        """Load the two files (a damaged one is kept as `.damaged`), seed the project's,
-        and connect what the project uses. Returns at once; connecting goes on behind."""
+        """Load the instruments file (a damaged one is kept as `.damaged`) and connect what
+        the roles use. Returns at once; connecting goes on behind."""
         self._life.begin_open()
         try:
             self._open()
@@ -117,7 +113,6 @@ class LiveBench:
 
     def _open(self) -> None:
         self.connections.load()
-        self.channels.load()
         self.channels.read_roles()
         shown = self.connections.open()
         self._notify.start()

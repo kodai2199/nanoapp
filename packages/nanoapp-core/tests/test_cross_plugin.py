@@ -1,5 +1,6 @@
 """An experiment and a driver from different plugins, with list and optional roles (R1, R4)."""
 
+from core_support.rolespec import Role, RoleChannel
 from nanoapp_core import bench
 from nanoapp_core.runstate import RunState
 from nanoapp_sdk.wire import PROTOCOL
@@ -17,13 +18,11 @@ def lockin_bench(sources=("lockin1:aux1", "lockin1:aux2"), meter=None):
         "lockin1", "sim-lock-in", "SIM830::1", {}, {}, check_every=0.0
     )
     roles = {
-        "lockin": bench.ProjectRole("lockin1:ref", REF_LIMITS),
-        "sources": bench.ProjectRole(
-            channels=tuple(bench.ProjectChannel(c, SRC_LIMITS) for c in sources)
-        ),
+        "lockin": Role("lockin1:ref", REF_LIMITS),
+        "sources": Role(channels=tuple(RoleChannel(c, SRC_LIMITS) for c in sources)),
     }
     if meter is not None:
-        roles["meter"] = bench.ProjectRole(meter)
+        roles["meter"] = Role(meter)
     return compose({"lockin1": instrument}, roles)
 
 

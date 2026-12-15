@@ -1,7 +1,8 @@
 """What the bench keeps about a role: a channel a run left on, a role's facts, where its saved
 channel leads on this PC."""
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True)
@@ -44,3 +45,20 @@ class _Target:
         if self.channel is None:
             return str(self.instrument)
         return f"{self.instrument}:{self.channel}"
+
+
+@dataclass(frozen=True)
+class _Held:
+    """What a role is bound to: one channel (``"instrument:channel"``), or a list role's."""
+
+    channel: str | None = None
+    channels: tuple[str, ...] = ()
+    is_list: bool = False  # a list role with no channel yet is still a list
+
+
+@dataclass(frozen=True)
+class _Entry:
+    """A bound role's channel and the limits that channel carries (the instrument's)."""
+
+    channel: str | None = None
+    limits: Mapping[str, float] = field(default_factory=dict)

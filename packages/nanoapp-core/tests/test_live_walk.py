@@ -7,11 +7,11 @@ from __future__ import annotations
 
 import threading
 import time
-from nanoapp_core import bench
 from nanoapp_core.live.views import NotSafe
 from nanoapp_core.problems import sentence
 from core_support import live as support
 from core_support.live import (
+    saved_limits,
     FULL,
     instrument,
     project,
@@ -369,7 +369,7 @@ def test_a_maximum_under_the_present_voltage_and_a_clear_are_refused(
     assert refused(rig.live.channels.set_limit, "gate", "step_delay", "") == Problem(
         "output-not-zero", {"role": "gate", "value": 6.0}
     )
-    saved = bench.load_project(rig.bench_path).roles["gate"].limits
+    saved = saved_limits(rig, "gate")
     assert saved == FULL
     rig.live.channels.set_limit("gate", "max_voltage", "6")  # equal is fine
     rig.live.channels.set_limit("gate", "max_voltage", "8")
@@ -392,7 +392,7 @@ def test_nothing_detaches_an_output_that_is_not_at_zero(make_rig, tmp_path):
     rig.live.walks.set("gate", "2")
     finished(rig)
     assert rig.role("gate").output == 2.0 and rig.role("drain").output is None
-    before = (rig.instruments_path.read_bytes(), rig.bench_path.read_bytes())
+    before = rig.instruments_path.read_bytes()
     pids = sorted(rig.live.pids())
     want = Problem("output-not-zero", {"role": "gate", "value": 2.0})
     assert refused(rig.live.connections.disconnect, "m1") == want
@@ -406,7 +406,7 @@ def test_nothing_detaches_an_output_that_is_not_at_zero(make_rig, tmp_path):
     assert refused(rig.live.channels.bind, "gate", "m1:b") == want
     assert refused(rig.live.channels.set_limit, "gate", "step_delay", None) == want
     assert refused(rig.live.loans.pause_live) == want
-    assert (rig.instruments_path.read_bytes(), rig.bench_path.read_bytes()) == before
+    assert rig.instruments_path.read_bytes() == before
     assert sorted(rig.live.pids()) == pids and rig.role("gate").output == 2.0
     assert support.filemeter.last(tmp_path / "m1")["a"] == 2.0
     rig.live.connections.disconnect("m2")  # the other one is not touched by the rule

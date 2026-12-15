@@ -1527,6 +1527,7 @@ class Runner:
                 settings = dict(chosen.settings)
             else:
                 settings = shown_values(items[argument].settings, {}, form=False)
+            wired = self._bench.instruments.get(owner)
             kind_decl = decls.get(argument)
             at_end = kind_decl[1] if kind_decl is not None else None
             if chosen is not None and chosen.at_end is not None:
@@ -1537,6 +1538,8 @@ class Runner:
                     "kind": kinds[argument],
                     "instrument": owner,
                     "channel": channel,
+                    "wired_to": wired.wired_to.get(channel or "", "") if wired else "",
+                    "limits": wired.limits_for(channel) if wired else {},
                     "settings": settings,
                     "at_end": at_end,
                     "limit_units": dict(kind_decl[0].limit_units) if kind_decl else {},

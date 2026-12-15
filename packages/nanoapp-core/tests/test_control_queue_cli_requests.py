@@ -301,36 +301,25 @@ def test_a_kept_channel_reads_plainly_in_a_reason():
 
 
 def _ghost_bench(tmp_path):
-    from nanoapp_core.bench import (
-        Instrument,
-        ProjectBench,
-        ProjectChannel,
-        ProjectRole,
-        save_instruments,
-        save_project,
-    )
+    from core_support.cli_rig import files
+    from core_support.rolespec import Role, RoleChannel
+    from nanoapp_core.bench import Instrument
 
-    limits = LOCK_IN_LIMITS
     instruments = {
         "lockin1": Instrument(
             "lockin1", "sim-lock-in", "SIM830::1", {}, {}, check_every=0.0
         )
     }
     roles = {
-        "lockin": ProjectRole("lockin1:ref", {"max_frequency": 102000.0}),
-        "sources": ProjectRole(
+        "lockin": Role("lockin1:ref", {"max_frequency": 102000.0}),
+        "sources": Role(
             channels=(
-                ProjectChannel("lockin1:aux1", limits),
-                ProjectChannel("ghost:aux1", limits),
+                RoleChannel("lockin1:aux1", LOCK_IN_LIMITS),
+                RoleChannel("ghost:aux1", LOCK_IN_LIMITS),
             )
         ),
     }
-    cfg = tmp_path / "cfg"
-    save_instruments(cfg / "instruments.toml", instruments)
-    save_project(
-        tmp_path / "data" / "Giulio" / "FETs" / "bench.toml", ProjectBench(roles)
-    )
-    return cfg
+    return files(tmp_path, instruments, roles)
 
 
 def test_a_run_that_uses_a_missing_list_item_is_refused_and_one_that_skips_it_is_not(

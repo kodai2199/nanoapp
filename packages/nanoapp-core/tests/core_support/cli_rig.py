@@ -5,14 +5,11 @@ import subprocess
 import sys
 import pytest
 
-from nanoapp_core.bench import (
-    Instrument,
-    ProjectBench,
-    ProjectChannel,
-    ProjectRole,
-    save_instruments,
-    save_project,
-)
+from core_support.rolespec import Role, RoleChannel, Roles, chosen, limited
+from core_support.roles import FOLDERS
+from nanoapp_core import plugins
+from nanoapp_core.bench import Instrument, save_instruments
+from nanoapp_core.wiring import choose
 from core_support.live import PLUGINS
 
 
@@ -92,10 +89,10 @@ def lock_in_bench(tmp_path):
         )
     }
     roles = {
-        "lockin": ProjectRole("lockin1:ref", {"max_frequency": 102000.0}),
-        "sources": ProjectRole(
+        "lockin": Role("lockin1:ref", {"max_frequency": 102000.0}),
+        "sources": Role(
             channels=tuple(
-                ProjectChannel(f"lockin1:aux{i}", LOCK_IN_LIMITS) for i in (1, 2, 3)
+                RoleChannel(f"lockin1:aux{i}", LOCK_IN_LIMITS) for i in (1, 2, 3)
             )
         ),
     }
@@ -107,17 +104,27 @@ def source_meter_bench(tmp_path):
         "sim": Instrument("sim", "sim-source-meter", "SIM::1", {}, {}, check_every=0.0)
     }
     roles = {
-        "gate": ProjectRole("sim:a", SMU_LIMITS),
-        "bias": ProjectRole("sim:b", SMU_LIMITS),
+        "gate": Role("sim:a", SMU_LIMITS),
+        "bias": Role("sim:b", SMU_LIMITS),
     }
     return files(tmp_path, instruments, roles)
 
 
 def files(tmp_path, instruments, roles):
-    """This PC's instruments.toml and the project's bench.toml; the settings folder."""
+    """This PC's instruments.toml (the roles' limits on their channels) and the project's
+    connections.toml: every installed experiment that declares a role of that name has it on
+    that channel. The settings folder."""
     cfg = tmp_path / "cfg"
-    save_instruments(cfg / "instruments.toml", instruments)
-    save_project(
-        tmp_path / "data" / "Giulio" / "FETs" / "bench.toml", ProjectBench(roles)
-    )
+    wanted = chosen(Roles(roles))
+    save_instruments(cfg / "instruments.toml", limited(instruments, Roles(roles)))
+    path = tmp_path / "data" / "Giulio" / "FETs" / "connections.toml"
+    for plugin in plugins.find(list(FOLDERS)):
+        for entry in plugin.entries:
+            if entry.kind != "experiment":
+                continue
+            for item in entry.spec.roles:
+                if item.name in wanted:
+                    choose(
+                        path, f"{plugin.name}:{entry.ref}", item.name, wanted[item.name]
+                    )
     return cfg

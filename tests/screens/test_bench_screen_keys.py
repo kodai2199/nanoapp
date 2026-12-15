@@ -19,7 +19,6 @@ pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
 OVERLAYS = (
     "popups.addSheet",
-    "popups.warning",
     "popups.dialogs.remove",
     "popups.dialogs.rename",
     "popups.dialogs.address",
@@ -105,7 +104,6 @@ def test_the_focus_is_usable_after_every_action(bench_screen: Make) -> None:
     for action in (
         lambda: screen.ctrl(Qt.Key.Key_I),
         lambda: screen.ctrl(Qt.Key.Key_F),
-        lambda: screen.shown.click(screen.each("warnButton")[0]),
     ):
         action()
         screen.shown.settle()
@@ -164,18 +162,15 @@ def press_hint(screen: BenchScreen, label: str, section: str) -> None:
         screen.key(Qt.Key.Key_Tab, Qt.KeyboardModifier.ShiftModifier)
         assert shown.focus_item() == before
     elif label == "apply":
-        field = screen.limits("gate")[0]
+        field = screen.limits("smu1:a")[0]
         screen.type_into(field, "21")
         screen.key(Qt.Key.Key_Return)
         until(
-            lambda: ("set_limit", "gate", "max_voltage", "21") in calls(screen),
+            lambda: (
+                ("set_channel_limit", "smu1", "a", "max_voltage", "21") in calls(screen)
+            ),
             what="apply",
         )
-    elif label == "open":
-        screen.key(Qt.Key.Key_Return)
-        until(lambda: "choose" in hints(screen), what="the list open")
-        screen.key(Qt.Key.Key_Escape)
-        until(lambda: "choose" not in hints(screen), what="the list closed")
     elif label == "overview":
         return  # goes to the overview: pressed last by the caller
     else:
@@ -215,7 +210,7 @@ def test_every_hinted_key_does_what_its_hint_says(
         grid.setProperty("currentIndex", index)
         screen.focus_on(grid)
     else:
-        screen.focus_on(screen.field(screen.each("choice")[0]))
+        screen.focus_on(screen.field(screen.limits("smu1:a")[0]))
     screen.shown.settle()
     labels = hints(screen)
     assert labels, state
@@ -231,7 +226,6 @@ def test_every_hinted_key_does_what_its_hint_says(
 
 
 def open_overlay(screen: BenchScreen, name: str) -> None:
-    screen.show(bench_fake.warning_view())
     grid = screen.handle("instruments.grid")
     screen.focus_on(grid)
     if name == "popups.addSheet":
@@ -244,8 +238,6 @@ def open_overlay(screen: BenchScreen, name: str) -> None:
         screen.key(Qt.Key.Key_Delete)
     elif name == "popups.dialogs.menu":
         screen.key(Qt.Key.Key_Menu)
-    elif name == "popups.warning":
-        screen.shown.click(screen.each("warnButton")[0])
     elif name in ("popups.dialogs.rename", "popups.dialogs.address"):
         screen.key(Qt.Key.Key_Menu)
         screen.open_at("popups.dialogs.menu")
@@ -260,7 +252,7 @@ def open_overlay(screen: BenchScreen, name: str) -> None:
 def test_with_an_overlay_open_no_key_acts_behind_it(
     bench_screen: Make, overlay: str
 ) -> None:
-    screen = ready(bench_screen, bench_fake.warning_view())
+    screen = ready(bench_screen)
     open_overlay(screen, overlay)
     before = calls(screen)
     project = screen.shown.bridges.shell.project
@@ -294,7 +286,7 @@ def test_with_an_overlay_open_no_key_acts_behind_it(
 def test_esc_closes_what_is_open_and_only_that(
     bench_screen: Make, overlay: str
 ) -> None:
-    screen = ready(bench_screen, bench_fake.warning_view())
+    screen = ready(bench_screen)
     open_overlay(screen, overlay)
     screen.key(Qt.Key.Key_Escape)
     until(lambda: not screen.handle(overlay).property("visible"), what="closing")
@@ -349,7 +341,7 @@ def test_tab_reaches_every_interactive_item_each_at_least_28_high_with_a_name(
 
 
 def field_cases() -> list[str]:
-    return ["limit", "set", "address", "name", "rename"]
+    return ["limit", "address", "name", "rename"]
 
 
 @pytest.mark.parametrize("which", field_cases())
@@ -359,12 +351,7 @@ def test_typing_in_a_field_triggers_no_list_shortcut(
     screen = ready(bench_screen, bench_fake.add_view())
     if which == "limit":
         screen.show(bench_fake.view())
-        field = screen.limits("gate")[0]
-        screen.type_into(field, "")
-        inner = screen.field(field)
-    elif which == "set":
-        screen.show(bench_fake.view())
-        field = screen.each("setField")[0]
+        field = screen.limits("smu1:a")[0]
         screen.type_into(field, "")
         inner = screen.field(field)
     elif which in ("address", "name"):
@@ -424,70 +411,43 @@ TAIL = ["add instrument", "find", "overview"]
 
 
 def focus_card_item(screen: BenchScreen, kind: str) -> None:
-    gate = screen.card("gate")
-
-    def inside(name: str) -> Any:
-        return screen.limits("gate")[0] if name == "limitField" else gate.part(name)
-
     items = {
-        "box": lambda: screen.field(inside("choice")),
-        "limit": lambda: screen.field(inside("limitField")),
-        "set field": lambda: screen.field(inside("setField")),
-        "warn": lambda: inside("warnButton"),
-        "set button": lambda: inside("setButton"),
+        "wired": lambda: screen.field(screen.wired("smu1:a")),
+        "limit": lambda: screen.field(screen.limits("smu1:a")[0]),
     }
     screen.focus_on(items[kind]())
 
 
 CARD_HINTS = {
-    "box": ["next field", "open"] + TAIL,
+    "wired": ["next field", "apply"] + TAIL,
     "limit": ["next field", "apply"] + TAIL,
-    "set field": ["next field", "apply"] + TAIL,
-    "warn": ["next field"] + TAIL,
-    "set button": ["next field", "set"] + TAIL,
 }
 
 
 @pytest.mark.parametrize("kind", list(CARD_HINTS))
-def test_the_hints_of_a_channel_card_are_true_for_the_focused_item(
+def test_the_hints_of_a_channel_row_are_true_for_the_focused_item(
     bench_screen: Make, kind: str
 ) -> None:
-    # the set field and button of a role with no limits are off and take no focus
-    can_set = kind in ("set field", "set button")
-    view = bench_fake.view() if can_set else bench_fake.attention_view()
-    screen = ready(bench_screen, view)
+    screen = ready(bench_screen)
     focus_card_item(screen, kind)
     assert hints(screen) == CARD_HINTS[kind]
     before = calls(screen)
-    if kind == "box":
-        screen.key(Qt.Key.Key_Return)
+    if kind == "wired":
+        screen.key(Qt.Key.Key_Down, Qt.KeyboardModifier.AltModifier)
         until(lambda: hints(screen) == ["choose", "close", "move"], what="list hints")
         screen.key(Qt.Key.Key_Escape)
-        until(lambda: hints(screen) == CARD_HINTS["box"], what="closed again")
+        until(lambda: hints(screen) == CARD_HINTS["wired"], what="closed again")
         assert screen.shown.bridges.shell.project != ""
         assert [c for c in calls(screen) if c not in before] == []
-    elif kind in ("limit", "set field"):
-        gate = screen.card("gate")
-        name = "limitField" if kind == "limit" else "setField"
-        field = screen.limits("gate")[0] if kind == "limit" else gate.part(name)
-        screen.type_into(field, "21")
+    else:
+        screen.type_into(screen.limits("smu1:a")[0], "21")
         screen.key(Qt.Key.Key_Return)
-        want = (
-            ("set_limit", "gate", "max_voltage", "21")
-            if kind == "limit"
-            else ("set", "gate", "21")
+        until(
+            lambda: (
+                ("set_channel_limit", "smu1", "a", "max_voltage", "21") in calls(screen)
+            ),
+            what="apply",
         )
-        until(lambda: want in calls(screen), what="apply")
-    elif kind == "set button":
-        screen.type_into(screen.each("setField")[0], "3")
-        focus_card_item(screen, "set button")
-        screen.key(Qt.Key.Key_Return)
-        until(lambda: ("set", "gate", "3") in calls(screen), what="set")
-    else:  # the warning button: Enter opens the warning, which the hint does not promise
-        assert "apply" not in hints(screen)
-        screen.key(Qt.Key.Key_Return)
-        screen.open_at("popups.warning")
-        assert [c for c in calls(screen) if c not in before] in ([], [("warn", "gate")])
     assert screen.shown.warnings == []
 
 

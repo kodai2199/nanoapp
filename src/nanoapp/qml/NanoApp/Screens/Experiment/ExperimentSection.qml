@@ -12,6 +12,7 @@ ColumnLayout {
     id: root
     property int number: 1
     property string title
+    // shown only while `ready`: a step not done, or being edited, has none
     property string summary
     // complete: the tick
     property bool ready: false
@@ -57,7 +58,7 @@ ColumnLayout {
         }
         AppLabel {
             id: summaryLabel
-            visible: root.summary !== ""
+            visible: root.summary !== "" && root.ready
             text: root.summary
             role: "muted"
             elide: Text.ElideRight

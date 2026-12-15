@@ -48,7 +48,17 @@ ColumnLayout {
         const text = (Run.picks[role.name] ?? []).map(pick => ExperimentWords.channelText(pick.channel, candidates.find(item => item.channel === pick.channel)?.label)).join(", ")
         return qsTr("%1 → %2").arg(role.label).arg(text !== "" ? text : ExperimentWords.noPick())
     }).join(" · ")
-    readonly property bool wiresReady: root.roles.every(role => (Run.picks[role.name] ?? []).length >= (role.shape === "optional" ? 0 : Math.max(1, role.min ?? 1)))
+    // complete: every role has the channels it needs and the project's connections hold them (a channel
+    // the bench suggested but nobody chose is not saved yet)
+    readonly property bool wiresReady: root.roles.every(role => {
+        const picked = (Run.picks[role.name] ?? []).map(pick => pick.channel)
+        if (picked.length < (role.shape === "optional" ? 0 : Math.max(1, role.min ?? 1)))
+            return false
+        if (picked.length === 0)
+            return true
+        const wired = root.wiring.find(item => item.name === role.name)
+        return wired !== undefined && wired.how === "saved" && wired.choice === picked.join(", ")
+    })
     // "Drain voltage 0.1 V · Gate sweep…": the form in one line
     readonly property string setupSummary: root.parameters.filter(item => !Run.hidden.includes(item.name) && item.kind !== "file")
         .map(item => qsTr("%1 %2").arg(item.label).arg(String(Run.values[item.name] ?? "") + (item.unit ? " " + item.unit : ""))).join(" · ")

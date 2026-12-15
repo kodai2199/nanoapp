@@ -212,7 +212,7 @@ QtObject {
     }
 
     // The levels one role sets in order, as its path: the first, each turn and the last ("-20 → 20 → -20").
-    function planPath(levels) {
+    function planPath(levels, unit) {
         const keep = []
         levels = levels ?? []
         for (let at = 0; at < levels.length; at++) {
@@ -221,7 +221,7 @@ QtObject {
             if (at === 0 || at === levels.length - 1 || (before > 0) !== (after > 0) || (before === 0) !== (after === 0))
                 keep.push(Format.minus(String(Number(Number(levels[at]).toPrecision(6)))))
         }
-        return keep.filter((text, at) => at === 0 || text !== keep[at - 1]).join(" → ")
+        return keep.filter((text, at) => at === 0 || text !== keep[at - 1]).join(" → ") + ((unit ?? "") !== "" ? " " + unit : "")
     }
 
     // "162 points · about 1 min 10 s" (the time only when the plan says it).
@@ -496,16 +496,17 @@ QtObject {
     function limitsShort(limits) {
         const found = []
         const have = limits ?? ({})
+        const wait = qsTr("%1 s").arg(String(Number(Number(have.step_delay).toPrecision(6))))
         if (have.max_voltage !== undefined)
             found.push(Format.quantity(have.max_voltage, "V"))
         if (have.current_limit !== undefined)
             found.push(Format.quantity(have.current_limit, "A"))
         if (have.max_step !== undefined && have.step_delay !== undefined)
-            found.push(qsTr("steps of %1 every %2").arg(Format.quantity(have.max_step, "V")).arg(Format.quantity(have.step_delay, "s")))
+            found.push(qsTr("steps of %1 every %2").arg(Format.quantity(have.max_step, "V")).arg(wait))
         else if (have.max_step !== undefined)
             found.push(qsTr("steps of %1").arg(Format.quantity(have.max_step, "V")))
         else if (have.step_delay !== undefined)
-            found.push(qsTr("every %1").arg(Format.quantity(have.step_delay, "s")))
+            found.push(qsTr("every %1").arg(wait))
         return found.join(" · ")
     }
 

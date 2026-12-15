@@ -37,6 +37,11 @@ ColumnLayout {
     // the parameters left of the preview while the room allows, else the preview under them
     readonly property bool wide: root.width >= Theme.runRoomyWidth + Theme.space6
 
+    // unit a role sets its channel in (the set reading's, "" while unknown)
+    function unitOf(role) {
+        const channel = (Run.picks[role] ?? [])[0]?.channel ?? ""
+        return (Bench.readings[channel] ?? []).find(item => item.set)?.unit ?? ""
+    }
     signal startRequested
     signal addRequested
 
@@ -159,7 +164,7 @@ ColumnLayout {
                         required property string modelData
                         objectName: "previewLine"
                         text: qsTr("%1 %2").arg(root.roles.find(item => item.name === modelData)?.label ?? modelData)
-                            .arg(ExperimentWords.planPath(Run.plan.levels?.[modelData]))
+                            .arg(ExperimentWords.planPath(Run.plan.levels?.[modelData], root.unitOf(modelData)))
                         role: "small"
                         color: ExperimentWords.planPaths(Run.plan).find(item => item.role === modelData)?.swept ? Theme.accentText : Theme.success
                         font.features: Theme.tabularDigits

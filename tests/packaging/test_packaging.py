@@ -20,6 +20,7 @@ REPO = Path(__file__).resolve().parent.parent.parent
 SHIPPED = [
     "fet-analyses",
     "gate-drain-map",
+    "keithley",
     "output-curve",
     "sim-cryostat",
     "sim-lock-in",

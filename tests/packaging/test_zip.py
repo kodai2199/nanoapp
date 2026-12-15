@@ -26,6 +26,7 @@ WINDOWS = sys.platform == "win32"
 SHIPPED = [
     "fet-analyses",
     "gate-drain-map",
+    "keithley",
     "output-curve",
     "sim-cryostat",
     "sim-lock-in",

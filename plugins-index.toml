@@ -67,3 +67,11 @@ description = {en = "Sets a temperature controller and waits until the temperatu
 git = "https://github.com/kodai2199/nanoapp"
 first_party = true
 min_app = "0.2.0"
+
+[[plugin]]
+id = "keithley"
+name = {en = "Keithley source meters", it = "Source meter Keithley"}
+description = {en = "Drivers for the Keithley 2400, 2420, 6430 and 2612 source meters, over GPIB with PyVISA.", it = "Driver per i source meter Keithley 2400, 2420, 6430 e 2612, su GPIB con PyVISA."}
+git = "https://github.com/kodai2199/nanoapp"
+first_party = true
+min_app = "0.2.0"

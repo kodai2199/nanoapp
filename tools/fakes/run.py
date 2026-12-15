@@ -1272,7 +1272,17 @@ class StillControl(FakeControl):
         return dict(request.values), problems, tuple(found.blockers)
 
     def spec(self, ref: str) -> ExperimentSpec | None:
-        return self.scene.specs.get(ref)
+        """The scene's manifest, or the roles alone of the offer (the connections open on a spec)."""
+        found = self.scene.specs.get(ref)
+        offer = next((o for o in self.scene.offers if o.ref == ref), None)
+        if found is not None or offer is None or not offer.roles:
+            return found
+        return ExperimentSpec.from_data({
+            "entry": "mod:exp",
+            "kind": "experiment",
+            "name": "Transfer curve",
+            "roles": [{"name": n, "kind": k, "methods": []} for n, k in offer.roles],
+        })  # fmt: skip
 
     def form(self, request: Request) -> FormResult:
         """What the form shows: the problems `check` finds (one per field), and the scene's layout."""

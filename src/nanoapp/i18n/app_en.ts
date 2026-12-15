@@ -616,23 +616,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>No limits, accepted</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Limits set</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No limits</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>kept on at %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Limits incomplete</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -665,10 +649,6 @@
     </message>
     <message>
         <source>Needs %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>no channel chosen</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -772,10 +752,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Roles</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Safety limits</source>
         <translation type="unfinished"></translation>
     </message>
@@ -829,6 +805,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Channels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1: no limits, accepted</source>
         <translation type="unfinished"></translation>
     </message>
@@ -849,18 +829,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>limits set</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>no limits, accepted</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 without limits</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Opening the bench…</source>
         <translation type="unfinished"></translation>
     </message>
@@ -870,10 +838,6 @@
     </message>
     <message>
         <source>Not ready</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 · %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2405,6 +2369,10 @@
     </message>
     <message>
         <source>%1 · %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No limits</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

@@ -616,24 +616,8 @@
         <translation>Ritardo tra i passi</translation>
     </message>
     <message>
-        <source>No limits, accepted</source>
-        <translation>Senza limiti (accettato)</translation>
-    </message>
-    <message>
-        <source>Limits set</source>
-        <translation>Limiti impostati</translation>
-    </message>
-    <message>
-        <source>No limits</source>
-        <translation>Senza limiti</translation>
-    </message>
-    <message>
         <source>kept on at %1</source>
         <translation>lasciato acceso a %1</translation>
-    </message>
-    <message>
-        <source>Limits incomplete</source>
-        <translation>Limiti incompleti</translation>
     </message>
     <message>
         <source>Connecting</source>
@@ -666,10 +650,6 @@
     <message>
         <source>Needs %1</source>
         <translation>Richiede %1</translation>
-    </message>
-    <message>
-        <source>no channel chosen</source>
-        <translation>nessun canale scelto</translation>
     </message>
     <message>
         <source>%1 not connected</source>
@@ -772,10 +752,6 @@
         <translation>Strumenti</translation>
     </message>
     <message>
-        <source>Roles</source>
-        <translation>Ruoli</translation>
-    </message>
-    <message>
         <source>Safety limits</source>
         <translation>Limiti di sicurezza</translation>
     </message>
@@ -829,6 +805,10 @@
         <translation>%1 non risponde</translation>
     </message>
     <message>
+        <source>Channels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1: no limits, accepted</source>
         <translation>%1: senza limiti (accettato)</translation>
     </message>
@@ -849,18 +829,6 @@
         <translation>Portare le uscite a zero per toglierlo.</translation>
     </message>
     <message>
-        <source>limits set</source>
-        <translation>limiti impostati</translation>
-    </message>
-    <message>
-        <source>no limits, accepted</source>
-        <translation>senza limiti (accettato)</translation>
-    </message>
-    <message>
-        <source>%1 without limits</source>
-        <translation>%1 senza limiti</translation>
-    </message>
-    <message>
         <source>Opening the bench…</source>
         <translation>Apertura del banco di misura…</translation>
     </message>
@@ -871,10 +839,6 @@
     <message>
         <source>Not ready</source>
         <translation>Non pronto</translation>
-    </message>
-    <message>
-        <source>%1 · %2</source>
-        <translation>%1 · %2</translation>
     </message>
     <message>
         <source>GPIB and USB instruments cannot be searched: type the address</source>
@@ -2406,6 +2370,10 @@
     <message>
         <source>%1 · %2</source>
         <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>No limits</source>
+        <translation type="unfinished">Senza limiti</translation>
     </message>
     <message>
         <source>Open bench</source>

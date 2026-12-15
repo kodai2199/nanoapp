@@ -26,6 +26,7 @@ ExperimentPage 1.0 ExperimentPage.qml
 ExperimentState 1.0 Experiment/ExperimentState.qml
 ExperimentSection 1.0 Experiment/ExperimentSection.qml
 ExperimentWires 1.0 Experiment/ExperimentWires.qml
+ExperimentSetup 1.0 Experiment/ExperimentSetup.qml
 ExperimentNext 1.0 Experiment/ExperimentNext.qml
 ExperimentNoLimits 1.0 Experiment/ExperimentNoLimits.qml
 ExperimentHeader 1.0 Experiment/ExperimentHeader.qml

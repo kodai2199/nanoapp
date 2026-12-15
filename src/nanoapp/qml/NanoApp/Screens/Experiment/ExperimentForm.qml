@@ -63,8 +63,8 @@ ColumnLayout {
     readonly property string setupSummary: root.parameters.filter(item => !Run.hidden.includes(item.name) && item.kind !== "file")
         .map(item => qsTr("%1 %2").arg(item.label).arg(String(Run.values[item.name] ?? "") + (item.unit ? " " + item.unit : ""))).join(" · ")
     readonly property alias wires: wires
-    readonly property alias paramsCard: paramsCard
-    readonly property alias detailsCard: detailsCard
+    readonly property alias paramsCard: setupBody.paramsCard
+    readonly property alias detailsCard: setupBody.detailsCard
     readonly property alias connections: connections
     readonly property alias setup: setupSection
     readonly property alias startButton: startButton
@@ -72,10 +72,10 @@ ColumnLayout {
     readonly property alias addSeriesButton: addSeriesButton
     readonly property alias queueAnotherButton: queueAnotherButton
     readonly property alias nextRun: nextRun
-    readonly property alias writesLine: writesLine
-    readonly property alias previewBox: previewBox
-    readonly property alias previewCount: previewCount
-    readonly property alias previewLines: previewLines
+    readonly property alias writesLine: setupBody.writesLine
+    readonly property alias previewBox: setupBody.previewBox
+    readonly property alias previewCount: setupBody.previewCount
+    readonly property alias previewLines: setupBody.previewLines
     readonly property alias queueActions: queueActionsRow
     signal startRequested
     signal addToQueueRequested
@@ -167,92 +167,14 @@ ColumnLayout {
                 ready: Object.keys(Run.problems).length === 0
                 folded: root.going
 
-                RunParametersCard {
-                    id: paramsCard
-                    editable: true
-                    locked: root.formLocked
-                    cornerText: qsTr("Locked while measuring")
-                    padding: 0
-                    border.width: 0
-                    color: Theme.clear
+                ExperimentSetup {
+                    id: setupBody
+                    experiment: root.experiment
                     parameters: root.parameters
-                    values: Run.values
-                    problems: root.problemTexts
-                    groups: root.experiment.groups ?? []
-                    hidden: Run.hidden
-                    files: Run.files
                     ref: root.ref
-                    onFileChosen: (name, url) => Run.chooseFile(name, url)
-                    onFileAgain: name => Run.readFileAgain(name)
-                    onValueEdited: (name, text) => Run.setValue(name, text)
-                    onSwitchEdited: (name, on) => Run.setValue(name, on)
-                    onDefaultsClicked: Run.defaults()
-                }
-                RunDetailsCard {
-                    id: detailsCard
-                    editable: true
-                    title: qsTr("About this run")
-                    folderNote: qsTr("in this project, named with your parameters when the run starts")
-                    locked: root.formLocked
-                    cornerText: root.formLocked ? qsTr("Notes stay editable") : qsTr("Optional")
-                    padding: 0
-                    border.width: 0
-                    color: Theme.clear
-                    name: Run.name
-                    sample: Run.sample
-                    notes: Run.notes
-                    folderName: Run.folderName
-                    onNameEdited: text => Run.setName(text)
-                    onSampleEdited: text => Run.setSample(text)
-                    onNotesCommitted: text => Run.setNotes(text)
+                    formLocked: root.formLocked
                     onStartRequested: root.startRequested()
                     onAddRequested: root.addToQueueRequested()
-                }
-                // What the run writes: the columns of its layout.
-                AppLabel {
-                    id: writesLine
-                    objectName: "writesLine"
-                    visible: Run.columns.length > 0
-                    text: ExperimentWords.writes(Run.columns)
-                    role: "detail"
-                    wrap: true
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: 0
-                    Layout.minimumWidth: 0
-                }
-                // What it will do: every level the run sets, in order (an experiment without a plan has none).
-                ColumnLayout {
-                    id: previewBox
-                    objectName: "previewBox"
-                    visible: Run.plan.levels !== undefined
-                    spacing: Theme.space1
-                    Layout.fillWidth: true
-
-                    AppLabel {
-                        text: qsTr("What it will do")
-                        role: "name"
-                    }
-                    AppLabel {
-                        id: previewCount
-                        objectName: "previewCount"
-                        text: ExperimentWords.planCount(Run.plan)
-                        role: "muted"
-                    }
-                    Repeater {
-                        id: previewLines
-                        model: Object.keys(Run.plan.levels ?? ({}))
-
-                        AppLabel {
-                            required property string modelData
-                            objectName: "previewLine"
-                            text: qsTr("%1 %2").arg(root.roles.find(item => item.name === modelData)?.label ?? modelData)
-                                .arg(ExperimentWords.planPath(Run.plan.levels[modelData]))
-                            font.features: Theme.tabularDigits
-                            wrap: true
-                            Layout.fillWidth: true
-                            Layout.preferredWidth: 0
-                        }
-                    }
                 }
                 // Start at the foot; the other ways to more than one run beside it.
                 Flow {

@@ -14,7 +14,7 @@ from nanoapp.bridges.base import said
 from nanoapp_sdk.problem import Problem
 from tests.bridges_support import until
 from tests.harness.experiments import Make
-from tests.harness.page import PageScreen, open_run
+from tests.harness.page import PageScreen, open_run, queue_card
 from tests.screens.test_experiment_page_queue import queue_calls
 
 pytest_plugins = (
@@ -46,10 +46,7 @@ def draw(page: PageScreen) -> None:
 
 
 def open_sheet(page: PageScreen) -> Any:
-    page.screen.click(page.screen.items("queueChip")[0])
-    until(
-        lambda: bool(page.screen.find("queueList").property("opened")), what="the list"
-    )
+    queue_card(page)  # clicks the chip once drawn, waits for the list
     page.screen.click(page.screen.find("queueList").part("addButton"))
     until(lambda: is_open(page), what="the sheet")
     until(
@@ -85,12 +82,75 @@ def test_the_sheet_opens_over_any_page_and_leaves_the_page_as_it_was(
     assert page.screen.shown.bridges.shell.section == "bench"
 
 
-def test_the_sheet_hosts_the_parameter_form_for_now(experiments_screen: Make) -> None:
+def field_labels(card: Any) -> list[str]:
+    """The labels of the parameter fields a card shows, loose ones first, then each group's."""
+    found = card.part("looseFields").all()
+    for group in card.part("groupViews").all():
+        found += group.part("fields").all()
+    return [str(f.part("label").property("text")) for f in found if f.shown()]
+
+
+def test_the_sheet_hosts_the_set_up_of_the_experiment_page(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue-idle")
+    page.run._set(
+        plan={"levels": {"gate": [0.0, 0.5, 1.0]}, "points": 3, "seconds": 6.0}
+    )
+    draw(page)
+    on_page = field_labels(page.handle("form.paramsCard"))
+    count = page.says("form.previewCount")
+    assert on_page and count != ""
+    open_sheet(page)
+    setup = sheet(page).part("host.item")
+    assert str(setup.item().objectName()) == "experimentSetup"
+    # the same headings, fields and preview as the page's
+    assert field_labels(setup.part("paramsCard")) == on_page
+    assert setup.part("detailsCard").shown()
+    assert setup.part("previewBox").shown()
+    assert str(setup.part("previewCount").property("text")) == count
+    assert str(setup.part("previewCount").property("text")) != ""
+
+
+def test_a_run_added_in_the_sheet_takes_the_values_edited_there(
+    experiments_screen: Make,
+) -> None:
     page = open_run(experiments_screen, "queue-idle")
     open_sheet(page)
-    card = sheet(page).part("host")
-    assert card.shown()
-    assert str(card.item().property("item").objectName()) == "runParametersCard"
+    setup = sheet(page).part("host.item")
+    field = setup.part("paramsCard.looseFields").all()[0].part("made.field")
+    page.screen.focus_on(field)
+    page.screen.shown.key(Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
+    page.screen.shown.type("0.7")
+    page.screen.shown.settle()
+    page.screen.click(sheet(page).part("addButton"))
+    until(lambda: queue_calls(page, "add"), what="the add")
+    assert float(queue_calls(page, "add")[0][1].values["vds"]) == 0.7
+    page.screen.shown.bridges.queue.done.emit("add", None)
+    until(lambda: not is_open(page), what="the sheet closed")
+
+
+def test_a_run_added_in_the_sheet_while_one_goes_leaves_the_running_form_as_it_was(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue")
+    assert page.run.locked
+    before = dict(page.run.values)
+    open_sheet(page)
+    assert page.run.nextOpen  # the running form is open for the copy
+    setup = sheet(page).part("host.item")
+    field = setup.part("paramsCard.looseFields").all()[0].part("made.field")
+    page.screen.focus_on(field)
+    page.screen.shown.key(Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
+    page.screen.shown.type("0.7")
+    page.screen.shown.settle()
+    page.screen.click(sheet(page).part("addButton"))
+    until(lambda: queue_calls(page, "add"), what="the add")
+    assert float(queue_calls(page, "add")[0][1].values["vds"]) == 0.7
+    page.screen.shown.bridges.queue.done.emit("add", None)
+    until(lambda: not is_open(page), what="the sheet closed")
+    until(lambda: not page.run.nextOpen, what="the form shut again")
+    assert dict(page.run.values) == before
 
 
 def test_the_setup_it_hosts_is_a_component_it_is_given(

@@ -89,7 +89,7 @@ class Bridges:
     analyses: Analyses | None = None
     compare: Compare | None = None
     navigator: Navigator | None = None
-    connections: ExperimentConnections | None = None
+    experimentconnections: ExperimentConnections | None = None
 
     def close(self, run_wait: float | None = None) -> None:
         """Wait for the runs' jobs, end a going run (for about `run_wait` seconds at most), close the

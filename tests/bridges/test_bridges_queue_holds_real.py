@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from tests.bridges.bench_roles_support import reading
 from tests.bridges_support import (
     gone,
     until,
@@ -50,12 +51,10 @@ def records(run: Any) -> list[dict[str, Any]]:
 def at_zero(bench: Any) -> None:
     """Wait until the bench reads both outputs at 0 V (it reads every 50 ms)."""
 
-    def zero(name: str) -> bool:
-        (role,) = [r for r in bench.roles if r["name"] == name]
-        (volts,) = [r for r in role["readings"] if r["name"] == "voltage"]
-        return volts["value"] == "0.000"
+    def zero(channel: str) -> bool:
+        return reading(bench, channel).value == 0.0
 
-    until(lambda: zero("gate") and zero("drain"), what="the outputs at zero")
+    until(lambda: zero("smu1:a") and zero("smu1:b"), what="the outputs at zero")
 
 
 def finish(qs: QueueSet, pids: list[int]) -> None:

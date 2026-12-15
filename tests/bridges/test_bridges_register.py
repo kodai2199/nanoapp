@@ -28,7 +28,8 @@ NAMES = (
     "Notifier",
     "Plugins",
     "Health",
-    "Analyses",
+    "Navigator",
+    "ExperimentConnections",
     "Compare",
     "Navigator",
 )

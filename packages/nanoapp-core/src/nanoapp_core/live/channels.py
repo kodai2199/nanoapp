@@ -146,7 +146,9 @@ class Channels(Part):
             if key not in found and self._unsettled(key)
         ]
         self.roles = [*found.values(), *held_on]
-        self.kinds = {info.kind: self._kind_declared(info.kind) for info in self.roles}
+        # A kind stays known after the last channel of it is let go: a zero still on its way
+        # asks for it.
+        self.kinds |= {info.kind: self._kind_declared(info.kind) for info in self.roles}
 
     def release_settled(self) -> None:
         """Let go of the channels no scope binds that are now at rest."""

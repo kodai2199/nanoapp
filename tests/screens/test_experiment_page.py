@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPointF, Qt
 
 from tools.fakes import run as run_fake
 from tests.harness.screen import accessible
@@ -590,7 +590,7 @@ def inside_window(screen: ExperimentsScreen) -> None:
         ):
             continue
         seen += 1
-        left = item.mapToScene(item.boundingRect().topLeft()).x()
+        left = item.mapToScene(QPointF(0, 0)).x()  # the item's own box, not the ink of aligned text
         right = left + item.width()
         if right > width + 1 or left < -1:
             bad.append((item.objectName(), left, right))

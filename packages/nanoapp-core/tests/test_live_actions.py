@@ -183,8 +183,10 @@ def test_connect_and_disconnect_one_instrument_or_all(make_rig, tmp_path):
     rig.live.connections.disconnect("m1")
     rig.wait_until(lambda v: rig.instrument_view("m1").state == "not connected")
     assert rig.instrument_view("m2").state == "connected"
-    rig.live.connections.connect()  # all in use: m1
-    rig.connected("m1")
+    rig.live.connections.disconnect("m2")
+    rig.wait_until(lambda v: rig.instrument_view("m2").state == "not connected")
+    rig.live.connections.connect()  # all of them, in use or not (m2 has no channel bound)
+    rig.connected("m1", "m2")
     rig.live.connections.disconnect()
     rig.wait_until(
         lambda v: (

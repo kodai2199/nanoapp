@@ -153,6 +153,9 @@ def test_the_guide_walk(
             lambda: me.sees("Not connected") or me.sees("Connected"),
             "the instrument card",
         )
+        # "A new instrument says Not connected until it is connected": the header's Connect.
+        me.press("Connect")
+        me.see("Connected", "the instrument Connected", 60_000)
         # Wire the channels: "type gate in the Wired to box of channel a and drain in channel b".
         me.type_under("Wired to", 0, ("a",), "gate")
         me.type_under("Wired to", 1, ("b",), "drain")
@@ -169,6 +172,7 @@ def test_the_guide_walk(
         me.wait(
             lambda: me.sees("Ready") or me.sees("Prepare"), "the card state", 60_000
         )
+
         me.press("Transfer curve")
         me.see("Start", "the Start button")
         me.see("Ready to configure", "the tag Ready to configure", 60_000)

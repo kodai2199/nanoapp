@@ -17,6 +17,8 @@ ColumnLayout {
     readonly property bool listOpen: popup.opened
     // The suggestions, plain texts.
     property var suggestions: []
+    // Rows the list shows before it scrolls.
+    readonly property int maxRows: 6
     // Said to a screen reader after the label.
     property string description
 
@@ -136,9 +138,9 @@ ColumnLayout {
         Popup {
             id: popup
 
-                y: input.height + Theme.space1
+            y: input.height + Theme.space1
             implicitWidth: input.width
-            implicitHeight: Math.min(view.count, 6) * Theme.menuItemHeight + topPadding + bottomPadding
+            implicitHeight: Math.min(view.count, root.maxRows) * Theme.menuItemHeight + topPadding + bottomPadding
             padding: Theme.space2 - Theme.space1 / 2
             focus: false
             closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside

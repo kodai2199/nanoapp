@@ -23,8 +23,6 @@ AppSidebar {
     property bool inProject: false
     // The screen of users is on: the side bar keeps only its brand and its foot (the screen lists the users).
     property bool selecting: false
-    // The window is narrow: inside a project the side bar shows only the numbers of the steps (the frame sets it).
-    property bool folded: false
     // Why New user is disabled; empty when it is not.
     property string blockedReason
     readonly property var chosen: Users.users.find(user => user.folder === Shell.user)

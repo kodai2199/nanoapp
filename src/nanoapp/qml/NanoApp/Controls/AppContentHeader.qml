@@ -211,6 +211,8 @@ Item {
                     wrap: root.wrapTexts
                     Layout.fillWidth: true
                     Layout.maximumWidth: Math.ceil(implicitWidth)
+                    // The title keeps its text (up to 40% of the header) while the chip is there: the chip gives way first.
+                    Layout.minimumWidth: chipLoader.wanted ? Math.min(Math.ceil(implicitWidth), Math.round(root.width * 0.4)) : 0
                 }
                 RowLayout {
                     id: besideSlot
@@ -224,6 +226,8 @@ Item {
                     spacing: Theme.space2
                     // Empty, it takes no room: the loader (its first child) shows, or a page put a chip of its own.
                     visible: chipLoader.wanted || children.length > 1
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: Math.ceil(implicitWidth)
                     Layout.alignment: Qt.AlignVCenter
 
                     Loader {
@@ -233,6 +237,8 @@ Item {
                         // `visible` of a child follows its parent's: the slot is shown by this, not by that.
                         readonly property bool wanted: status === Loader.Ready
                         visible: wanted
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: Math.ceil(implicitWidth)
                         // It gives way to the title before the chip is cut.
                         Layout.minimumWidth: Math.min(implicitWidth, Theme.queueChipMinWidth)
                     }

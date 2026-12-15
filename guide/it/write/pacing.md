@@ -1,25 +1,32 @@
 # Ferma, Pausa e tempo
 
 Che cosa succede quando l’utente preme **Ferma**{.ui} o **Pausa**{.ui}, e come si cadenzano le letture nel tempo. Gli
-esempi usano la curva di uscita, un plugin che si installa con l’app: una scansione di drain per ogni tensione di
+esempi usano la curva di uscita di `fet-sweeps`, un plugin che si installa con l’app: una scansione di drain per ogni tensione di
 gate, con un’attesa dopo ogni cambio di tensione.
 
 ## Una scansione con un’attesa {#sweep}
 
 ```python
---8<-- "plugins/output-curve/output_curve.py:sweeps"
+--8<-- "plugins/fet-sweeps/fet_sweeps.py:sweeps"
+```
+
+`legs` prepara l’elenco delle tensioni di drain e `walk`, in `fet_core.py`, porta il gate su ciascun livello e il drain
+lungo quell’elenco, restituendo ogni punto quando si è assestato:
+
+```python
+--8<-- "plugins/fet-sweeps/fet_core.py:walk"
 ```
 
 Nel ciclo ci sono due cose da vedere:
 
 - `run.sleep(settle)` aspetta che lo strumento si assesti dopo ogni cambio di tensione. È un punto di controllo
   ([più avanti](#checkpoints)).
-- `run.sweep(...)` fornisce le tensioni e dice all’app a che punto è la misura; un ciclo scritto a mano chiama
-  `run.progress(done, total)` ([Letture a intervalli di tempo](#time)).
+- `run.progress(done, total)` dice all’app a che punto è la misura; un ciclo scritto a mano la chiama
+  ([Letture a intervalli di tempo](#time)).
 
-`run.log(...)` scrive una riga nel registro della misura. Il source meter non limita da sé la corrente: un ciclo che
-non deve superare una certa corrente controlla ogni lettura, la registra nel registro e si ferma con `break`.
-L’uscita torna comunque a 0 V.
+`run.log(...)` scrive una riga nel registro della misura. Il source meter tiene la corrente entro il suo
+**Limite di corrente (compliance)**{.ui} ([Il banco](../use/bench.md#limits)); un ciclo che deve fermarsi a una
+corrente propria controlla ogni lettura, la registra nel registro e si ferma con `break`. L’uscita torna comunque a 0 V.
 
 ## Quando agiscono Ferma e Pausa {#checkpoints}
 
@@ -38,11 +45,11 @@ preme Ferma, e il tempo passato in pausa non viene conteggiato. Per questo si us
 Se un ciclo non contiene né chiamate a `run` né chiamate a uno strumento, al suo interno serve un `run.check()`;
 altrimenti Ferma deve aspettare che il ciclo finisca.
 
-Senza l’app, Ctrl+C equivale a Ferma. Per provarlo, nella cartella della curva di uscita, basta `settle=1`, che
-lascia un secondo tra un punto e l’altro:
+Senza l’app, Ctrl+C equivale a Ferma. Per provarlo, nella cartella `plugins/fet-sweeps`, basta `settle=1`, che
+lascia un secondo tra un punto e l’altro; il plugin ha tre esperimenti, quindi il comando indica quale lanciare:
 
 ```sh
-uv run python -m nanoapp_sdk run --role gate=a --role drain=b --set settle=1
+uv run python -m nanoapp_sdk run fet_sweeps:output_curve --role gate=a --role drain=b --set settle=1
 ```
 
 ```text

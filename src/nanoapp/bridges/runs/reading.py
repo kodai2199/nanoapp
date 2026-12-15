@@ -119,7 +119,12 @@ def _numbers(table: Any, name: str) -> list[float]:
 
 
 # The unit of each limit the first-party role kinds declare (the record keeps the numbers only).
-_LIMIT_UNITS = {"max_voltage": "V", "max_step": "V", "step_delay": "s"}
+_LIMIT_UNITS = {
+    "max_voltage": "V",
+    "max_step": "V",
+    "step_delay": "s",
+    "current_limit": "A",
+}
 
 
 def _limit_items(limits: object, units: object = None) -> list[dict[str, str]]:

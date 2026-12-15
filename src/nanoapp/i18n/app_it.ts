@@ -883,6 +883,10 @@
         <translation>Nessuno strumento connesso</translation>
     </message>
     <message>
+        <source>Current limit (compliance)</source>
+        <translation>Limite di corrente (compliance)</translation>
+    </message>
+    <message>
         <source>Largest jump</source>
         <translation>Salto massimo</translation>
     </message>

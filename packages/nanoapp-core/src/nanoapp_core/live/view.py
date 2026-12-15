@@ -288,7 +288,11 @@ class Viewing(Part):
         values = saved.limits if saved is not None else {}
         limits = tuple(
             LimitView(
-                name, unit, values.get(name), _limit_error(name, values.get(name))
+                name,
+                unit,
+                values.get(name),
+                _limit_error(name, values.get(name)),
+                kind.default_limits.get(name),
             )
             for name, unit in kind.limit_pairs
         )

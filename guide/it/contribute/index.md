@@ -21,9 +21,9 @@ flowchart TB
       SDK["SDK · packages/nanoapp-sdk"]
     end
     subgraph PL["plugins/ · ciascuno con progetto e ambiente propri"]
-      P1["transfer-curve"]:::plugin
+      P1["fet-sweeps"]:::plugin
       P2["sim-source-meter"]:::plugin
-      P3["output-curve e altri"]:::plugin
+      P3["keithley e altri"]:::plugin
     end
     UV ~~~ PL
   end
@@ -35,7 +35,7 @@ flowchart TB
 | `src/nanoapp/` | La finestra: il QML, i bridge che la collegano al core e le traduzioni (`i18n/`). |
 | `packages/nanoapp-core/` | Trova i plugin, ne costruisce gli ambienti, avvia e sorveglia i worker, conserva i dati. |
 | `packages/nanoapp-sdk/` | Quello che importa chi scrive un plugin, più il worker che gira nell’ambiente del plugin. |
-| `plugins/` | I plugin ufficiali, tra cui `transfer-curve` e `sim-source-meter`. |
+| `plugins/` | I plugin ufficiali, tra cui `fet-sweeps`, `keithley` e `sim-source-meter`. |
 | `tests/` | I test che coinvolgono più pacchetti e quelli della finestra. Ogni pacchetto ha poi una propria cartella `tests/`. |
 | `specs/` | Le specifiche di progettazione, in file HTML da aprire in un browser. |
 | `guide/` | Questa guida; [Scrivere la guida](guide.md) spiega come lavorarci. |
@@ -81,7 +81,7 @@ preparazione dei test a impostare `QT_QPA_PLATFORM`).
     Ogni plugin si collauda nel proprio ambiente, lanciando i comandi dalla sua cartella:
 
     ```sh
-    cd plugins/transfer-curve
+    cd plugins/fet-sweeps
     uv run pytest
     uv run python -m nanoapp_sdk check
     ```

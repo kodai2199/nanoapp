@@ -86,6 +86,7 @@ class LimitView:
     unit: str
     value: float | None
     error: str | None = None  # "too-large": a file's value the bench refuses to use
+    default: float | None = None  # what the kind uses while none is set
 
 
 @dataclass(frozen=True)

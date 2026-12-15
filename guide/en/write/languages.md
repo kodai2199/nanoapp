@@ -6,7 +6,7 @@ user's language. Write the English text in the declaration and the translations 
 
 The IV curve of [your first experiment](first-experiment.md) has no `strings.toml`, so it reads in English in
 every language; the table [below](#strings) gives it its Italian. The output curve of
-[Stop, Pause and time](pacing.md#sweep) ships with one, in `plugins/output-curve/strings.toml`.
+[Stop, Pause and time](pacing.md#sweep) ships with one, in `plugins/fet-sweeps/strings.toml`.
 
 ## The strings table {#strings}
 

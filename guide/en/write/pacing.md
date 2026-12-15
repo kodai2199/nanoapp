@@ -1,23 +1,31 @@
 # Stop, Pause and time
 
-What happens when the user presses **Stop**{.ui} or **Pause**{.ui}, and how to pace readings in time. The examples use the output curve, a plugin that ships with the app: a drain sweep for each gate voltage, with a
+What happens when the user presses **Stop**{.ui} or **Pause**{.ui}, and how to pace readings in time. The examples use the output curve of `fet-sweeps`, a plugin that ships with the app: a drain sweep for each gate voltage, with a
 wait after each voltage change.
 
 ## A sweep with a wait {#sweep}
 
 ```python
---8<-- "plugins/output-curve/output_curve.py:sweeps"
+--8<-- "plugins/fet-sweeps/fet_sweeps.py:sweeps"
+```
+
+`legs` makes the list of drain voltages and `walk`, in `fet_core.py`, steps the gate through its levels and the drain
+through that list, giving each point once it has settled:
+
+```python
+--8<-- "plugins/fet-sweeps/fet_core.py:walk"
 ```
 
 Two things to see in the loop:
 
 - `run.sleep(settle)` waits for the instrument to settle after each voltage change. It is a
   checkpoint ([below](#checkpoints)).
-- `run.sweep(...)` yields the voltages and tells the app how far the run is; a loop of your own calls
-  `run.progress(done, total)` ([Readings paced in time](#time)).
+- `run.progress(done, total)` tells the app how far the run is; a loop of your own calls it
+  ([Readings paced in time](#time)).
 
-`run.log(...)` writes a line in the run's log. A source meter does not limit the current itself: a loop that must
-not pass a current checks every reading, logs and `break`s. The output still goes back to 0 V.
+`run.log(...)` writes a line in the run's log. A source meter holds the current to its **Current limit (compliance)**{.ui}
+([The bench](../use/bench.md#limits)); a loop that must stop at a current of its own checks every reading,
+logs and `break`s. The output still goes back to 0 V.
 
 ## Stop and Pause checkpoints {#checkpoints}
 
@@ -34,11 +42,11 @@ does not count. Use `run.sleep`, never `time.sleep`.
 A loop with no `run` call and no instrument call needs `run.check()` inside, or Stop waits for the
 loop to end.
 
-Without the app, Ctrl+C is Stop. In the folder of the output curve, `settle=1` leaves a second between points,
-enough to try it:
+Without the app, Ctrl+C is Stop. In the folder `plugins/fet-sweeps`, `settle=1` leaves a second between points, enough to try it, and
+the plugin has three experiments, so the command names the one to run:
 
 ```sh
-uv run python -m nanoapp_sdk run --role gate=a --role drain=b --set settle=1
+uv run python -m nanoapp_sdk run fet_sweeps:output_curve --role gate=a --role drain=b --set settle=1
 ```
 
 ```text

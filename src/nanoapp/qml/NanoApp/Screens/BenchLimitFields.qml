@@ -62,9 +62,10 @@ Repeater {
         label: BenchWords.limitLabel(field.shown.name, field.shown.label)
         unit: field.shown.unit
         saved: field.shown.text
+        preset: field.shown.defaultText !== "" ? BenchWords.limitValue(field.shown, field.shown.defaultText) : ""
         good: field.shown.good
         fromFile: field.shown.fromFile
         error: field.shown.error
-        warn: field.shown.text === "" && !!field.owner && !field.owner.accepted
+        warn: field.shown.text === "" && field.shown.defaultText === "" && !!field.owner && !field.owner.accepted
     }
 }

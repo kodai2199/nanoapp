@@ -153,8 +153,10 @@ done: 20 points
 ```
 
 C’è una riga per ogni punto e, in fondo, una riga che dice come si è conclusa l’esecuzione. Sotto circa 0,3 V la
-corrente è soltanto il rumore del simulatore, intorno a 1 nA; poi sale ripidamente e sopra 0,7 V la curva tende a
-una retta, dovuta alla resistenza in serie di 50 ohm del diodo simulato.
+corrente è soltanto il rumore del simulatore, intorno a 1 nA; poi sale ripidamente. Da 0,5 V in poi la colonna
+mostra `1e-06` e non cresce più: un source meter tiene la corrente entro il suo **limite di corrente**, 1 µA se il
+banco non ne imposta un altro, e il diodo simulato ne assorbirebbe di più. Su un banco vero il limite si imposta per
+canale ([Il banco](../use/bench.md#limits)).
 
 Il source meter simulato ha tre canali indipendenti: `a` e `b` sono gate e drain di un transistor fittizio, mentre
 `c` è un diodo verso massa. Senza `--role`, a `smu` viene assegnato `a`, cioè il gate, che perde soltanto circa

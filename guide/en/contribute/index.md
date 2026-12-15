@@ -19,9 +19,9 @@ flowchart TB
       SDK["SDK · packages/nanoapp-sdk"]
     end
     subgraph PL["plugins/ · each its own project and environment"]
-      P1["transfer-curve"]:::plugin
+      P1["fet-sweeps"]:::plugin
       P2["sim-source-meter"]:::plugin
-      P3["output-curve and others"]:::plugin
+      P3["keithley and others"]:::plugin
     end
     UV ~~~ PL
   end
@@ -33,7 +33,7 @@ flowchart TB
 | `src/nanoapp/` | The window: QML, the bridges that connect it to the core, the translations (`i18n/`). |
 | `packages/nanoapp-core/` | Finds plugins, builds their environments, runs and watches the workers, keeps the data. |
 | `packages/nanoapp-sdk/` | What a plugin author imports, and the worker that runs inside a plugin's environment. |
-| `plugins/` | The first-party plugins, among them `transfer-curve` and `sim-source-meter`. |
+| `plugins/` | The first-party plugins, among them `fet-sweeps`, `keithley` and `sim-source-meter`. |
 | `tests/` | Tests that cross packages and the window's tests. Each package also has its own `tests/`. |
 | `specs/` | The design, in HTML: open the files in a browser. |
 | `guide/` | This guide. See [Writing the guide](guide.md). |
@@ -74,7 +74,7 @@ no display is needed.
     A plugin is tested in its own environment, from its own folder:
 
     ```sh
-    cd plugins/transfer-curve
+    cd plugins/fet-sweeps
     uv run pytest
     uv run python -m nanoapp_sdk check
     ```

@@ -883,6 +883,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Current limit (compliance)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Largest jump</source>
         <translation type="unfinished"></translation>
     </message>

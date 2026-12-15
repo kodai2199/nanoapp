@@ -105,7 +105,8 @@ class Walker(Flow):
 
         top = label.mapToScene(QPointF(0, 0))
         best = None
-        for item in self.items_with("–"):
+        # an empty box shows a dash, or the default its kind uses (the maximum voltage: 200 V)
+        for item in self.items_with("–") + self.items_with("200 V"):
             at = item.mapToScene(QPointF(0, 0))
             if 0 < at.y() - top.y() < 60 and abs(at.x() - top.x()) < 40:
                 best = item

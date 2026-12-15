@@ -520,7 +520,9 @@ class ShownApp(ShownWindow):
 
 
 @pytest.fixture
-def start_app(qapp: Any, tmp_path: Path) -> Iterator[Callable[..., ShownApp]]:
+def start_app(
+    qapp: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[Callable[..., ShownApp]]:
     """Start the app on a temporary settings folder, off-screen.
 
     `start(data=None, context=None, i18n=None, pick_user=True)`: the data folder defaults to `tmp_path/data`
@@ -532,9 +534,18 @@ def start_app(qapp: Any, tmp_path: Path) -> Iterator[Callable[..., ShownApp]]:
 
     from nanoapp.app import create
     from nanoapp.bridges import AppContext
+    from nanoapp_core import plugins
     from nanoapp_core.names import SystemFolders
     from nanoapp_core.settings import AppSettings
 
+    # The Keithley driver is a real one: with it a bench is never "without a driver" and its
+    # search asks the host's VISA. These tests are about the app, so the PC has none.
+    find = plugins.find
+    monkeypatch.setattr(
+        plugins,
+        "find",
+        lambda *a, **k: [p for p in find(*a, **k) if p.name != "keithley"],
+    )
     started: list[Any] = []
 
     def start(

@@ -1,0 +1,5 @@
+[it."keithley.scpi:KeithleySCPI"]
+name = "Keithley 2400 / 2420 / 6430"
+
+[it."keithley.tsp:Keithley2612"]
+name = "Keithley 2612"

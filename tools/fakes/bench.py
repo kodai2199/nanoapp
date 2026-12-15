@@ -268,8 +268,30 @@ def instrument(**changes: Any) -> InstrumentView:
         channels=("smu1:a", "smu1:b"),
         in_use=True,
         problem=None,
+        kind_labels=(("SourceMeter", "Source meter"),),
+        channel_kinds=(("a", ("SourceMeter",)), ("b", ("SourceMeter",))),
+        wired_to=(("a", "back gate"), ("b", "drain")),
+        channel_limits=(("a", GATE_CHANNEL), ("b", DRAIN_CHANNEL)),
     )
     return replace(base, **changes)
+
+
+def channel_limits(
+    voltage: float, current: float, jump: float, wait: float
+) -> tuple[LimitView, ...]:
+    """What a source-meter channel may be limited in: the four limits a picture shows, the current
+    limit with its kind's default (1 µA) behind an empty box."""
+    return (
+        LimitView("max_voltage", "V", voltage, None, 200.0),
+        LimitView("current_limit", "A", current, None, 1e-6),
+        LimitView("max_step", "V", jump),
+        LimitView("step_delay", "s", wait),
+    )
+
+
+GATE_CHANNEL = channel_limits(25.0, 1e-6, 1.0, 0.3)
+DRAIN_CHANNEL = channel_limits(1.0, 1e-4, 0.1, 0.3)
+BLANK_CHANNEL = tuple(replace(item, value=None) for item in GATE_CHANNEL)
 
 
 LIMITS = (
@@ -341,6 +363,7 @@ def view(**changes: Any) -> BenchView:
         drivers=(driver(),),
         zero=ZeroView("idle"),
         problems=(),
+        suggestions=("drain", "gate", "probe"),
     )
     return replace(base, **changes)
 

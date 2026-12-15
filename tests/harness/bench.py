@@ -91,54 +91,44 @@ class BenchScreen(Screen):
         if until_ is not None:
             self.wait(until_, what, timeout=30_000)
 
-    def card(self, role: str) -> Handle:
-        """The role card titled `role`; it may still be on its way, so wait."""
-        card = self.handle("roles.roleCards").where(title=role)
-        self.wait(card.exists, f"no card {role!r}", timeout=30_000)
-        return card
-
     def instrument(self, name: str) -> Handle:
         """The instrument card called `name`; it may still be on its way, so wait."""
         card = self.handle("instruments.cards").where(name=name)
         self.wait(card.exists, f"no card {name!r}", timeout=30_000)
         return card
 
-    def limits(self, role: str) -> list[Handle]:
-        """The limit fields of the role's card (or list members), left to right."""
-        return [h for h in self.each("limitField") if h.property("role") == role]
+    def row(self, key: str) -> Handle:
+        """The channel row of "smu1:a", with its parts (`wired`, `limitFields`, `confirm`, ...)."""
 
-    # The parts a test reads on every card, list member and instrument row at once: the
-    # names are the properties the QML declares, the same on a card and on a member.
-    def _holders(self) -> list[Handle]:
-        found = self.handle("roles.roleCards").all()
-        for block in self.handle("roles.listBlocks").all():
-            found += block.part("members").all()
+        def find() -> Handle | None:
+            return next((h for h in self.rows() if h.property("value") == key), None)
+
+        self.wait(lambda: find() is not None, f"no channel row {key!r}", timeout=30_000)
+        found = find()
+        assert found is not None
         return found
 
+    def limits(self, key: str) -> list[Handle]:
+        """The limit fields of the channel "smu1:a", left to right."""
+        return [h for h in self.row(key).part("limitFields").all() if h.shown()]
+
+    def wired(self, key: str) -> Handle:
+        """The "Wired to" box of the channel "smu1:a"."""
+        return self.row(key).part("wired")
+
     def each(self, part: str) -> list[Handle]:
-        """The shown `part` of every role card and list member that has it, top to bottom;
-        `limitField` is the delegates of the `limits` view (`limitRow` on a member)."""
+        """The shown `part` of every channel row, top to bottom; `limitField` is every field."""
         found = []
-        for holder in self._holders():
+        for line in self.rows():
             if part == "limitField":
-                view = holder.part("limits")
-                if not view.exists():
-                    view = holder.part("limitRow")
-                found += [h for h in view.all() if h.shown()]
-            elif holder.part(part).shown():
-                found.append(holder.part(part))
+                found += [h for h in line.part("limitFields").all() if h.shown()]
+            elif line.part(part).shown():
+                found.append(line.part(part))
         return sorted(found, key=lambda h: position(h.item()))
 
     def shown_in(self, view: str) -> list[Handle]:
         """The shown delegates of the view at `view` (see `Screen.handle`), in model order."""
         return [h for h in self.handle(view).all() if h.shown()]
-
-    def in_run_lines(self) -> list[Handle]:
-        """The "in a run" badge of every shown role card and list block."""
-        found = []
-        for view in ("roles.roleCards", "roles.listBlocks"):
-            found += [h.part("badgeTag") for h in self.shown_in(view)]
-        return [h for h in found if h.shown()]
 
     def row_parts(self, part: str) -> list[Handle]:
         """The shown `part` of every channel row (`nameLabel`, `kindsLabel`, `roleLabel`,
@@ -147,19 +137,6 @@ class BenchScreen(Screen):
 
     def instrument_cards(self) -> list[Handle]:
         return [h for h in self.handle("instruments.cards").all() if h.shown()]
-
-    def list_block(self) -> Handle:
-        """The one shown list block (a role that takes a list of channels)."""
-        (block,) = self.shown_in("roles.listBlocks")
-        return block
-
-    def block_parts(self, part: str) -> list[Handle]:
-        """The shown `part` of each list block (`usedBy`, `shortLine`, `emptyLine`)."""
-        return [
-            h.part(part)
-            for h in self.shown_in("roles.listBlocks")
-            if h.part(part).shown()
-        ]
 
     def shown_at(self, path: str) -> list[Handle]:
         """The handle at `path` when it is shown, else nothing: for a line that comes
@@ -172,12 +149,6 @@ class BenchScreen(Screen):
         hold a kept value."""
         return self._reading_lines(self.rows(), "readingLabel", kept)
 
-    def member_readings(self, kept: bool) -> list[Handle]:
-        """The same for a list member's reading."""
-        members = [h for h in self._holders() if h.part("memberReading").exists()]
-        return self._reading_lines(members, "memberReading", kept)
-
-    @staticmethod
     def _reading_lines(holders: list[Handle], part: str, kept: bool) -> list[Handle]:
         """The shown `part` of each holder that does (`kept`) or does not hold a kept
         value."""

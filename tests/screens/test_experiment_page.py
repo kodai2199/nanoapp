@@ -590,7 +590,9 @@ def inside_window(screen: ExperimentsScreen) -> None:
         ):
             continue
         seen += 1
-        left = item.mapToScene(QPointF(0, 0)).x()  # the item's own box, not the ink of aligned text
+        left = item.mapToScene(
+            QPointF(0, 0)
+        ).x()  # the item's own box, not the ink of aligned text
         right = left + item.width()
         if right > width + 1 or left < -1:
             bad.append((item.objectName(), left, right))

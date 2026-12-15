@@ -340,7 +340,9 @@ def test_an_ending_fits_the_window(
     plot = page.visible("plotCard.runPlot")
     assert plot.property("height") > 0
     setup = page.visible("form.setup").rect_in(body)
-    assert setup.bottom() <= card.rect_in(body).top() + 1  # one column: the form, then the result
+    assert (
+        setup.bottom() <= card.rect_in(body).top() + 1
+    )  # one column: the form, then the result
     runs = page.visible("header.openInRunsButton")
     assert runs.property("implicitWidth") <= runs.width() + 2
     for path in ("header.startButton", "header.stateTag"):

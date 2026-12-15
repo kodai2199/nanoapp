@@ -67,7 +67,9 @@ def waiting(page: PageScreen, *entries: Any) -> None:
 
 def repeat_dialog(page: PageScreen, part: str = "") -> Any:
     """The series dialog of the queue's list (the form's has its own, `dialogs.seriesDialog`)."""
-    return page.screen.find("queueList").part("seriesDialog" + (f".{part}" if part else ""))
+    return page.screen.find("queueList").part(
+        "seriesDialog" + (f".{part}" if part else "")
+    )
 
 
 def click_row(page: PageScreen, position: int, modifiers: Any = None) -> None:

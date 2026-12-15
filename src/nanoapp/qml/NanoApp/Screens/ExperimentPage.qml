@@ -52,7 +52,7 @@ FocusScope {
     readonly property Item firstItem: backButton
     // the Start in use: at the foot of the set-up, and after a run Start again in the title line
     readonly property Item startItem: header.startButton.visible ? header.startButton : form.startButton
-    readonly property Item lastItem: side.plotCard.plotItem
+    readonly property Item lastItem: side.logCard.visible ? side.logCard.lastItem : side.plotCard.plotItem
     readonly property string projectName: Shell.project.split("/").join(" / ")
     readonly property bool overlayOpen: dialogs.overlayOpen
     readonly property alias body: body

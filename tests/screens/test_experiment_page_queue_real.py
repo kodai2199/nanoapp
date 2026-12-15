@@ -214,9 +214,7 @@ def test_a_series_that_waits_for_me_holds_between_its_runs_and_goes_on_by_keys(
         keys.wait(lambda: queue.waiting == 2, "two runs in the queue")
         assert [e["kind"] for e in queue.entries] == ["run", "hold", "run"]
         open_list(keys)
-        keys.wait(
-            lambda: hold_points(keys) == 1, "a hold in the list"
-        )
+        keys.wait(lambda: hold_points(keys) == 1, "a hold in the list")
         tab_in_list(keys, "runQueueButton")
         keys.key(Qt.Key.Key_Return)
         # run 1 goes, then the queue holds at the point

@@ -109,6 +109,8 @@ ColumnLayout {
     }
     RunPlotCard {
         id: plotCard
+        // the log's lines come after the plot, and the sidebar's foot comes only after the log
+        tabTarget: logCard.visible ? logCard.view.lineView : null
         Layout.fillHeight: true
         onCurrentPlotChanged: if (root.info.mine && Run.plot !== plotCard.currentPlot) Run.setPlot(plotCard.currentPlot)
         idle: root.info.runPlots.length === 0 && !root.info.ended

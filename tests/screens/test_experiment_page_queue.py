@@ -643,7 +643,9 @@ def test_clear_asked_and_answered_no_leaves_the_queue_alone(
         what="the question closed",
     )
     assert queue_calls(page, "clear") == []
-    until(lambda: page.has_focus(queue_card(page, "clearButton")), what="the focus back")
+    until(
+        lambda: page.has_focus(queue_card(page, "clearButton")), what="the focus back"
+    )
 
 
 def test_clear_does_not_ask_when_one_entry_waits(experiments_screen: Make) -> None:

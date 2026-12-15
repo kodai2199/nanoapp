@@ -66,7 +66,13 @@ def test_the_queue_states_overlap_and_clip_nothing(
     assert screen.items("queueCard") == []
     blocks = {
         name: rect_of(page, name)
-        for name in ("form.connections", "form.setup", "form.previewBox", "form.nextRun", "side")
+        for name in (
+            "form.connections",
+            "form.setup",
+            "form.previewBox",
+            "form.nextRun",
+            "side",
+        )
         if page.present(name)
     }
     disjoint(blocks)
@@ -81,7 +87,14 @@ def test_the_queue_states_overlap_and_clip_nothing(
     inside({"queueCard": card}, shell)
     parts = {
         name: listed_rect(queue_card(page, name))
-        for name in ("countTag", "heldText", "continueButton", "clearButton", "runQueueButton", "list")
+        for name in (
+            "countTag",
+            "heldText",
+            "continueButton",
+            "clearButton",
+            "runQueueButton",
+            "list",
+        )
         if queue_card(page, name).shown()
     }
     assert "countTag" in parts and "list" in parts

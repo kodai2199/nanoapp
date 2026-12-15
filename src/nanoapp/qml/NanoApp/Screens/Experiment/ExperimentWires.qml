@@ -23,7 +23,7 @@ ColumnLayout {
     property var problems: ({})
     // `ExperimentConnections.roles`: the channels that fit each role, with their label and limits
     property var wiring: []
-    // the bench's roles (`[]`): which channel a run keeps on
+    // the channels a run left on (`Bench.kept`): `[{channel, kept: {value, unit}}]`
     property var benchRoles: []
     // `Bench.noLimits`: channel -> {accepted, remaining} for channels without limits their kind needs
     property var noLimits: ({})
@@ -73,14 +73,15 @@ ColumnLayout {
 
     Repeater {
         id: blocks
-        model: root.roles
+        // a block per role, kept when the roles are read again: a row being edited keeps its focus
+        model: root.roles.length
 
         ColumnLayout {
             id: block
 
-            required property var modelData
+            required property int index
 
-            readonly property var role: block.modelData
+            readonly property var role: root.roles[block.index]
             readonly property string roleName: block.role.name
             readonly property alias headingLabel: headingLabel
             readonly property alias pickRows: rowViews

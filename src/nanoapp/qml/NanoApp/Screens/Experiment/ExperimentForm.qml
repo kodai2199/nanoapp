@@ -128,6 +128,7 @@ ColumnLayout {
                     problems: Run.problems
                     wiring: root.wiring
                     noLimits: Bench.noLimits
+                    benchRoles: Bench.kept.map(item => ({ channel: item.instrument + ":" + item.channel, kept: { value: item.value, unit: item.unit } }))
                     locked: root.formLocked
                     onAddRequested: (role, channel) => {
                         Run.addPick(role, channel)

@@ -148,13 +148,14 @@ flowchart LR
 ## Set the safety limits {#limits}
 
 Limits are the most NanoApp sends to a channel whatever the experiment asks; it refuses an experiment that asks for
-more. They are kept per project and **depend on the channel's kind**. A voltage source has three:
+more. They are kept per project and **depend on the channel's kind**. A voltage source has three, and a source meter a fourth, the current limit:
 
 | Field | Meaning |
 |---|---|
 | **Maximum voltage**{.ui} | Largest voltage, positive or negative. |
 | **Largest jump**{.ui} | Largest single change, above zero. A bigger change is made in steps of at most this size. |
 | **Wait between steps**{.ui} | Pause between two steps, in seconds, at most 60. |
+| **Current limit (compliance)**{.ui} | Largest current the source meter lets through, in amperes, either sign. Source meters only. |
 
 A temperature controller has two, in K and K/min: **Max temperature**, the largest set point, and **Max rate**, how fast the set point
 is walked towards a far target (see [Set temperature](experiments.md#set-temperature)).
@@ -165,6 +166,18 @@ Type the values and press **Confirm limits**{.ui}, which sends all fields at onc
 that field alone, <kbd>Esc</kbd> restores the last accepted value. An empty field (amber dash) is a missing limit: until
 all are set the card is tagged **No limits**{.ui} or **Limits incomplete**{.ui} and an experiment that needs the role
 does not start. Complete, the tag is **Limits set**{.ui}.
+
+### The current limit {#current-limit}
+
+A source meter keeps its output voltage and lets the current follow, up to the **current limit** (a Keithley's front
+panel calls it compliance). Past it the instrument holds the current there and the voltage falls, so a reading sits at
+the limit instead of climbing. It is sent to the instrument before the first voltage of every run, which therefore
+never starts without one.
+
+Two limits have a default, shown in grey in the empty box and used until you type another value: **Maximum voltage**{.ui}
+200 V and **Current limit (compliance)**{.ui} **1 µA**. A device that draws more than 1 µA, a diode or a transistor in
+the on state, shows a flat line at 1 µA until the limit is raised. A Keithley refuses a value outside what its model allows
+([Keithley](keithley.md#models)).
 
 Values that work with the simulated source meter and the transfer curve: `gate` 25 V, 1 V, 0.01 s; `drain` 1 V,
 0.1 V, 0.01 s (maximum, jump, wait).

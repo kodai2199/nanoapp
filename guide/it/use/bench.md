@@ -160,13 +160,14 @@ flowchart LR
 
 I limiti fissano il massimo che NanoApp manda a un canale, qualunque cosa chieda l’esperimento: se un esperimento chiede di più,
 NanoApp si rifiuta. Sono salvati nel progetto e **dipendono dal tipo del canale**; una sorgente di tensione, ad esempio, ne ha
-tre:
+tre, e un source meter ne ha una quarta, il limite di corrente:
 
 | Campo | Significato |
 |---|---|
 | **Tensione massima**{.ui} | La tensione più alta, in valore assoluto. |
 | **Salto massimo**{.ui} | La variazione più ampia ammessa in un colpo solo, maggiore di zero. Le variazioni più grandi vengono eseguite a passi non più ampi di questo valore. |
 | **Attesa tra i passi**{.ui} | La pausa fra un passo e il successivo, in secondi, al massimo 60. |
+| **Limite di corrente (compliance)**{.ui} | La corrente più alta che il source meter lascia passare, in ampere, di qualunque segno. Solo per i source meter. |
 
 Un controllore di temperatura ne ha due, in K e in K/min: **Max temperature**, il valore impostato più alto, e **Max rate**, la
 velocità con cui il valore impostato viene portato verso un obiettivo lontano (si veda [Imposta la temperatura](experiments.md#set-temperature)).
@@ -179,6 +180,18 @@ campo, si invia solo quel campo, mentre <kbd>Esc</kbd> ripristina l’ultimo val
 ambra) è un limite che manca: finché non sono impostati tutti, la scheda porta l’etichetta **Senza limiti**{.ui} o
 **Limiti incompleti**{.ui}, e gli esperimenti che hanno bisogno di quel ruolo non partono. Quando i limiti sono completi
 l’etichetta diventa **Limiti impostati**{.ui}.
+
+### Il limite di corrente {#current-limit}
+
+Un source meter mantiene la tensione in uscita e lascia che la corrente la segua, fino al **limite di corrente** (sul
+pannello di un Keithley si chiama compliance). Oltre, lo strumento trattiene la corrente a quel valore e la tensione
+cala, così la lettura si ferma al limite invece di salire. Il limite viene inviato allo strumento prima della prima
+tensione di ogni misura, che quindi non parte mai senza.
+
+Due limiti hanno un valore predefinito, che compare in grigio nel campo vuoto e vale finché non se ne scrive un altro:
+**Tensione massima**{.ui} 200 V e **Limite di corrente (compliance)**{.ui} **1 µA**. Un dispositivo che assorbe più di
+1 µA, come un diodo o un transistor acceso, mostra una linea piatta a 1 µA finché il limite non viene alzato. Un
+Keithley rifiuta un valore fuori da ciò che il suo modello consente ([Keithley](keithley.md#models)).
 
 Con il source meter simulato e la curva di trasferimento funzionano questi valori (massimo, salto, attesa): `gate` 25 V, 1 V,
 0.01 s; `drain` 1 V, 0.1 V, 0.01 s.

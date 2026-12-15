@@ -24,9 +24,9 @@ Nel ciclo ci sono due cose da vedere:
 - `run.progress(done, total)` dice all’app a che punto è la misura; un ciclo scritto a mano la chiama
   ([Letture a intervalli di tempo](#time)).
 
-`run.log(...)` scrive una riga nel registro della misura. Il source meter tiene la corrente entro il suo **Limite di
-corrente (compliance)**{.ui} ([Il banco](../use/bench.md#limits)); un ciclo che deve fermarsi a una corrente propria
-controlla ogni lettura, la registra nel registro e si ferma con `break`. L’uscita torna comunque a 0 V.
+`run.log(...)` scrive una riga nel registro della misura. Il source meter tiene la corrente entro il suo
+**Limite di corrente (compliance)**{.ui} ([Il banco](../use/bench.md#limits)); un ciclo che deve fermarsi a una
+corrente propria controlla ogni lettura, la registra nel registro e si ferma con `break`. L’uscita torna comunque a 0 V.
 
 ## Quando agiscono Ferma e Pausa {#checkpoints}
 

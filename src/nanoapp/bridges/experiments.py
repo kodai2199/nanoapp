@@ -11,7 +11,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from nanoapp_core import environments
+from nanoapp_core import environments, wiring
 from nanoapp_core.datafolder import last_parameters
 from nanoapp_core.errors import Refused
 from nanoapp_core.experiments import Offer, sdk_kind_label
@@ -166,12 +166,12 @@ def _haystack(offer: Mapping[str, Any]) -> list[str]:
 
 
 def _read(
-    control: Any, project_folder: Path | None, data_folder: Any
+    control: Any, project_folder: Path | None, data_folder: Any, picks: Any = None
 ) -> tuple[list, str, dict[str, Mapping], Mapping | None]:
     """The offers, the experiment of the project's newest run, as a name ("" when none), the
     manifest block of each experiment that can be read (the form's roles, settings and groups)
     and the parameters of that experiment's last run (what its page starts from; None for none)."""
-    offers = list(control.offers())
+    offers = list(control.offers() if picks is None else control.offers(picks))
     newest = ""
     values = None
     if project_folder is not None:
@@ -227,6 +227,7 @@ class Experiments(Bridge):
     ) -> None:
         super().__init__(context, parent)
         self._shell = shell
+        self._bench = bench
         self._hub = bench.hub
         self._filter = ""
         self._found: dict[str, Offer] = {}
@@ -408,10 +409,37 @@ class Experiments(Bridge):
         number = self._reads
         self.launch(
             "reload",
-            lambda: _read(control, folder, data_folder),
+            lambda: _read(control, folder, data_folder, self._picks_of(user, project)),
             lambda outcome: self._read_done(outcome, number),
             self._read_failed,
         )
+
+    def _picks_of(
+        self, user: Any, project: str
+    ) -> Callable[..., dict[str, Any]] | None:
+        """What the list reads an experiment's roles as before its page binds them: the
+        channels `wiring.resolve_picks` gives (saved choice, then the label match, then the
+        user's last) and its saved lists. Read only; the page binds them when it opens."""
+        if user is None or not project:
+            return None
+        data, bench = self._context.data_folder, self._bench
+        try:
+            saved = wiring.load_connections(data.connections_path(user, project))
+        except (ValueError, OSError) as error:
+            log.warning("Connections not read: %s", error)
+            saved = {}
+        last = user.settings.last_channels
+
+        def picks(scope: str, roles: Any) -> dict[str, Any]:
+            mine, used = saved.get(scope, {}), last.get(scope, {})
+            chosen = wiring.resolve_picks(
+                roles, lambda kind: bench.fitting(kind), bench.channel_key, mine, used
+            )
+            found: dict[str, Any] = {n: c.channel for n, c in chosen.items()}
+            found.update({n: v for n, v in mine.items() if isinstance(v, list)})
+            return found
+
+        return picks
 
     def relabel(self) -> None:
         """The app's language changed: the offers again, their texts in it."""

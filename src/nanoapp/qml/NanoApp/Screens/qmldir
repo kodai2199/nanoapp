@@ -1,6 +1,7 @@
 module NanoApp.Screens
 Main 1.0 Main.qml
 WindowShell 1.0 WindowShell.qml
+WindowContent 1.0 WindowContent.qml
 StatusBar 1.0 StatusBar.qml
 Overlays 1.0 Overlays.qml
 FinderCommands 1.0 FinderCommands.qml

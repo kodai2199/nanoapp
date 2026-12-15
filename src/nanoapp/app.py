@@ -146,8 +146,6 @@ class Running:
     _closed: bool = field(default=False, repr=False)
     _gate: Any = field(default=None, repr=False)
     _collector: Any = field(default=None, repr=False)
-    _start: Any = field(default=None, repr=False)
-    _load: Any = field(default=None, repr=False)
 
     def close(self, *, resume_gc: bool = True, run_wait: float | None = None) -> None:
         """Close the window, remove the translator and let the engine go.
@@ -185,16 +183,10 @@ class Running:
         _flush_deletes()
 
     def _delete_window_and_engine(self) -> None:
-        if self._start is not None:
-            self._start.close()
-            self._start = None
         if self.window is not None:
             self.window.close()
             self.window.deleteLater()
             self.window = None
-        if self._load is not None:
-            self._load.close()
-            self._load = None
         if self._closed:
             return
         self._closed = True
@@ -439,6 +431,12 @@ def _name_window(window: Any) -> None:
     identity.name_window(window, command, icon if icon.is_file() else None)
 
 
+def _load_window(engine: Any) -> list[Any]:
+    """Load the main window into `engine`: its root objects, none when the QML did not load."""
+    engine.loadFromModule("NanoApp.Screens", "Main")
+    return list(engine.rootObjects())
+
+
 def _create(
     context: AppContext | None = None,
     *,
@@ -450,17 +448,19 @@ def _create(
     """Make the application, the engine, the bridges and load the main window.
 
     With a `context` given nothing outside it is read or written. An application that
-    exists already is reused. With `early` a small window shows the logo from the moment the
-    application exists, before anything else loads, and hands over to the main window (see
-    `startsplash`); `splash` is the main window's own, when it shows the logo itself.
+    exists already is reused. With `early` the main window opens as soon as the application exists, at
+    its saved size, showing the logo, before the fonts and the bridges; the screens are made in it
+    afterwards, and the first one only before the logo goes (R12). `splash` shows the logo over a
+    window made whole.
     """
     from PySide6.QtGui import QGuiApplication, QIcon
     from PySide6.QtQml import QQmlApplicationEngine
     from PySide6.QtQuickControls2 import QQuickStyle
     from PySide6.QtWidgets import QApplication
 
-    from nanoapp import fonts, identity, logo, startsplash
+    from nanoapp import fonts, identity, logo
     from nanoapp.bridges import AppContext, register
+    from nanoapp.bridges.shell import DEFAULT_SIZE
     from nanoapp.icons import IconProvider
 
     # The log first, so that what loading the settings finds is written down too.
@@ -479,46 +479,43 @@ def _create(
         # (`bridges/notifier.py`) is a widgets class.
         identity.before_app()  # the name: read by the system as the application starts
         app = QApplication([sys.argv[0] if sys.argv else "nanoapp"])
-    # The logo at once: before the settings, the fonts, the bridges and the main window.
-    start = startsplash.StartSplash(app, qml_dir or QML_DIR) if early else None
     if context is None:
         context = AppContext.load(folders)
-    if start is not None:
-        start.know(not context.settings.intro_seen)
     app.setWindowIcon(QIcon(str(logo.BRAND_DIR / "mark.svg")))
     engine = QQmlApplicationEngine()
     warnings: list[str] = []
     engine.warnings.connect(lambda found: warnings.extend(w.toString() for w in found))
     engine.addImportPath(str(qml_dir or QML_DIR))
     engine.addImageProvider("icons", IconProvider())
+    width, height = context.settings.window or DEFAULT_SIZE
+    engine.setInitialProperties(
+        {
+            "splash": splash or early,
+            "firstStart": not context.settings.intro_seen,
+            "live": not early,  # the bridges are not registered yet: the window touches none
+            "staged": early,
+            "startWidth": width,
+            "startHeight": height,
+        }
+    )
+    pump = (
+        app.processEvents if early else (lambda: None)
+    )  # the logo draws between the steps
+    if early:
+        fonts.load_brand()  # the wordmark's own face, before it is drawn
+        _load_window(engine)
+        pump()
     # The bridges live as long as the engine: QML holds their singletons.
     fonts.load()  # before the bridges, which choose the family from it
+    pump()
     bridges = register(context, i18n_dir or I18N_DIR, engine)
     bridges.shell.apply_font()  # the application font starts as the setting says
-    if start is not None:
-        start.pump()
-    load = None
-    if start is not None:
-        # the logo keeps moving while Main is built, slice by slice (see `startsplash.MainLoad`)
-        load = startsplash.MainLoad(
-            engine,
-            {"splash": True} if splash else {},
-            lambda window: start.hand_over(
-                window, lambda: bridges.settings.set("app", "intro_seen", True)
-            ),
-        )
-        window = load.run()
-        warnings.extend(load.errors)
-    else:
-        if splash:
-            engine.setInitialProperties({"splash": True})
-        engine.loadFromModule("NanoApp.Screens", "Main")
-        roots = engine.rootObjects()
-        window = roots[0] if roots else None
+    pump()
+    roots = engine.rootObjects() if early else _load_window(engine)
+    window = roots[0] if roots else None
+    if early and window is not None:
+        window.setProperty("live", True)  # the bridges are there: the screens are made
     running = Running(app, engine, bridges, window, warnings, log_handler)
-    running._start, running._load = start, load
-    if start is not None and window is None:
-        start.close()
     if real_start and running.window is not None:
         _name_window(running.window)
     if real_start and bridges.health is not None:

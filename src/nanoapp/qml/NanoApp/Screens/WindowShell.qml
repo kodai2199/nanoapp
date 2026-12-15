@@ -17,17 +17,52 @@ Item {
     readonly property alias nav: nav
     readonly property alias start: start
     readonly property alias select: select
-    readonly property alias overview: overview
-    readonly property alias bench: bench
-    readonly property alias runsScreen: runsScreen
-    readonly property alias experiments: experiments
-    readonly property alias experimentPage: experimentPage
+    // The screens built so far (null before their turn: `need` builds one at once).
+    readonly property var overview: overviewLoader.item
+    readonly property var bench: benchLoader.item
+    readonly property var runsScreen: runsLoader.item
+    readonly property var experiments: experimentsLoader.item
+    readonly property var experimentPage: experimentPageLoader.item
     readonly property alias runBar: runBar
     readonly property alias statusLine: statusLine
     readonly property alias notSafeBanner: notSafeBanner
+    // The screens after the start and the users are made after the window's first frame, one a turn
+    // (`staged`, driven by `WindowContent`), or all at once (not staged). A screen shown before its turn is
+    // made at once.
+    property bool staged: false
+    property bool overviewOn: !root.staged
+    property bool benchOn: !root.staged
+    property bool runsOn: !root.staged
+    property bool experimentsOn: !root.staged
+    property bool pageOn: !root.staged
+    // Every screen is made.
+    readonly property bool built: overviewLoader.item !== null && benchLoader.item !== null && runsLoader.item !== null
+        && experimentsLoader.item !== null && experimentPageLoader.item !== null
+    // The screen on show, by the name `need` takes.
+    readonly property string showing: root.win.inProject ? (Shell.section === "experiments" && root.win.showsExperimentPage ? "experimentPage" : Shell.section) : ""
     // The window's other parts a test reaches from here.
     readonly property QtObject finder: root.win?.overlays?.finder ?? null
     readonly property QtObject settings: root.win?.overlays?.settings ?? null
+
+    // Make a screen now, if it is not yet; returns it.
+    function need(name) {
+        if (name === "overview")
+            root.overviewOn = true
+        else if (name === "bench")
+            root.benchOn = true
+        else if (name === "runs")
+            root.runsOn = true
+        else if (name === "experiments")
+            root.experimentsOn = true
+        else if (name === "experimentPage")
+            root.pageOn = true
+        return root.screen(name)
+    }
+    // A screen by that name, null if it is not made.
+    function screen(name) {
+        return name === "runs" ? root.runsScreen : root[name] ?? null
+    }
+    onShowingChanged: need(root.showing)
 
     // The runs-queue chip every title line shows (`HeaderChips`, which the controls read without the Bridge).
     Component {
@@ -37,7 +72,18 @@ Item {
     }
 
     // The chip is there while a queue exists, and not otherwise (the headers hold no room for it then).
-    Component.onCompleted: HeaderChips.queue = Qt.binding(() => QueueWords.exists ? queueChip : null)
+    Component.onCompleted: {
+        HeaderChips.queue = Qt.binding(() => QueueWords.exists ? queueChip : null)
+        need(root.showing)
+    }
+
+    // Make the next screen not yet made; false when every one is.
+    function buildOne() {
+        const next = ["overview", "bench", "experiments", "runs", "experimentPage"].find(name => !root.screen(name))
+        if (next)
+            root.need(next)
+        return next !== undefined
+    }
 
     FocusScope {
         id: frame
@@ -92,8 +138,8 @@ Item {
                     onSectionChosen: name => root.win.chooseSection(name)
                     onEnterContent: root.win.focusMain()
                     selecting: root.win.selecting
-                    afterTop: root.win.inProject ? root.win.sectionScreen.firstItem : root.win.selecting ? select.firstItem : start.firstItem
-                    beforeFoot: root.win.inProject ? root.win.sectionScreen.lastItem : root.win.selecting ? select.lastItem : start.lastItem
+                    afterTop: root.win.inProject ? root.win.sectionScreen?.firstItem ?? null : root.win.selecting ? select.firstItem : start.firstItem
+                    beforeFoot: root.win.inProject ? root.win.sectionScreen?.lastItem ?? null : root.win.selecting ? select.lastItem : start.lastItem
                 }
                 ColumnLayout {
                     spacing: 0
@@ -105,9 +151,9 @@ Item {
                         id: notSafeBanner
                     rightInset: runBar.visible ? 0 : Theme.titleInsetRight
                         objectName: "notSafeBanner"
-                        visible: root.win.inProject && Shell.section !== "bench" && bench.notSafe.length > 0
-                        text: bench.notSafeBanner.text
-                        actionLabel: bench.notSafeBanner.back ? qsTr("All outputs to 0 V") : qsTr("Try again")
+                        visible: root.win.inProject && Shell.section !== "bench" && (root.bench?.notSafe.length ?? 0) > 0
+                        text: root.bench?.notSafeBanner.text ?? ""
+                        actionLabel: root.bench?.notSafeBanner.back ? qsTr("All outputs to 0 V") : qsTr("Try again")
                         onAction: Bench.zero()
                         Layout.fillWidth: true
                     }
@@ -155,46 +201,57 @@ Item {
                             prevItem: nav.lastFoot
                             nextItem: nav.firstFoot
                         }
-                        OverviewScreen {
-                            id: overview
-                            windowActions: root.win.actions
+                        // The screens other than the start and the users are made on their first turn: at once
+                        // when shown, else one a turn after the window's first frame (`staged`).
+                        Loader {
+                            id: overviewLoader
                             anchors.fill: parent
                             visible: root.win.inProject && Shell.section === "overview"
-                            prevItem: nav.lastTop
-                            nextItem: nav.firstFoot
-                            onEnterSidebar: nav.focusSection(Qt.TabFocusReason)
-                            onGoTo: name => root.win.chooseSection(name)
-                            // The experiment's page, its last parameters in the form, Start in focus.
-                            onRunAgainAsked: ref => {
-                                experimentPage.startOnOpen(ref)
-                                Experiments.open(ref)
+                            active: root.overviewOn
+                            sourceComponent: OverviewScreen {
+                                windowActions: root.win.actions
+                                prevItem: nav.lastTop
+                                nextItem: nav.firstFoot
+                                onEnterSidebar: nav.focusSection(Qt.TabFocusReason)
+                                onGoTo: name => root.win.chooseSection(name)
+                                // The experiment's page, its last parameters in the form, Start in focus.
+                                onRunAgainAsked: ref => {
+                                    root.need("experimentPage").startOnOpen(ref)
+                                    Experiments.open(ref)
+                                }
+                                onShowRunAsked: root.win.showRun()
                             }
-                            onShowRunAsked: root.win.showRun()
                         }
-                        BenchScreen {
-                            id: bench
-                            windowActions: root.win.actions
+                        Loader {
+                            id: benchLoader
                             anchors.fill: parent
                             visible: root.win.inProject && Shell.section === "bench"
-                            prevItem: nav.lastTop
-                            nextItem: nav.firstFoot
-                            onEnterSidebar: nav.focusBench(Qt.TabFocusReason)
-                            onGoTo: name => root.win.chooseSection(name)
-                            onLeavingChanged: if (!leaving) {
-                                root.win.changed()
-                                Qt.callLater(() => Navigator.clearToUsers())
+                            active: root.benchOn
+                            sourceComponent: BenchScreen {
+                                windowActions: root.win.actions
+                                prevItem: nav.lastTop
+                                nextItem: nav.firstFoot
+                                onEnterSidebar: nav.focusBench(Qt.TabFocusReason)
+                                onGoTo: name => root.win.chooseSection(name)
+                                onLeavingChanged: if (!leaving) {
+                                    root.win.changed()
+                                    Qt.callLater(() => Navigator.clearToUsers())
+                                }
                             }
                         }
-                        RunsScreen {
-                            id: runsScreen
-                            windowActions: root.win.actions
+                        Loader {
+                            id: runsLoader
                             anchors.fill: parent
                             visible: root.win.inProject && Shell.section === "runs"
-                            prevItem: nav.lastTop
-                            nextItem: nav.firstFoot
-                            onEnterSidebar: nav.focusSection(Qt.TabFocusReason)
-                            onGoTo: name => root.win.chooseSection(name)
+                            active: root.runsOn
+                            sourceComponent: RunsScreen {
+                                windowActions: root.win.actions
+                                prevItem: nav.lastTop
+                                nextItem: nav.firstFoot
+                                onEnterSidebar: nav.focusSection(Qt.TabFocusReason)
+                                onGoTo: name => root.win.chooseSection(name)
                             }
+                        }
                         // The Experiments section: its list, and (step 9 part B) the page of the experiment in
                         // `experimentPageSlot`, shown instead of the list while `showsExperimentPage`.
                         StackLayout {
@@ -204,27 +261,33 @@ Item {
                             visible: root.win.inProject && Shell.section === "experiments"
                             currentIndex: root.win.showsExperimentPage ? 1 : 0
 
-                            ExperimentsScreen {
-                                id: experiments
-                                windowActions: root.win.actions
-                                prevItem: nav.lastTop
-                                nextItem: nav.firstFoot
-                                onEnterSidebar: nav.focusSection(Qt.TabFocusReason)
-                                onGoTo: name => root.win.chooseSection(name)
+                            Loader {
+                                id: experimentsLoader
+                                active: root.experimentsOn
+                                sourceComponent: ExperimentsScreen {
+                                    windowActions: root.win.actions
+                                    prevItem: nav.lastTop
+                                    nextItem: nav.firstFoot
+                                    onEnterSidebar: nav.focusSection(Qt.TabFocusReason)
+                                    onGoTo: name => root.win.chooseSection(name)
+                                }
                             }
                             Item {
                                 id: experimentPageSlot
                                 objectName: "experimentPageSlot"
 
-                                ExperimentPage {
-                                    id: experimentPage
-                                    windowActions: root.win.actions
+                                Loader {
+                                    id: experimentPageLoader
                                     anchors.fill: parent
-                                    prevItem: nav.lastTop
-                                    nextItem: nav.firstFoot
-                                    onBack: root.win.back()
-                                    onGoTo: name => root.win.chooseSection(name)
-                                    onEnterSidebar: nav.focusSection(Qt.TabFocusReason)
+                                    active: root.pageOn
+                                    sourceComponent: ExperimentPage {
+                                        windowActions: root.win.actions
+                                        prevItem: nav.lastTop
+                                        nextItem: nav.firstFoot
+                                        onBack: root.win.back()
+                                        onGoTo: name => root.win.chooseSection(name)
+                                        onEnterSidebar: nav.focusSection(Qt.TabFocusReason)
+                                    }
                                 }
                             }
                         }

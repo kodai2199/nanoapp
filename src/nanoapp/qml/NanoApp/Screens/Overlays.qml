@@ -9,7 +9,7 @@ import NanoApp.Bridge
 // Every sheet and dialog the window can show, in one host, opened by name: `Navigator.open(name, args)`
 // decides whether it may, says `opening`, and each popup reports back (`Navigator.shown`) when it
 // opens and closes, so the navigator always knows which are open. The popups float in the overlay
-// layer; the splash is the last of them.
+// layer.
 Item {
     id: root
 
@@ -373,36 +373,5 @@ Item {
         ]
         onQueryChanged: text => root.found = Finder.find(text)
         onActivated: index => root.win.commands.goTo(root.found[index])
-    }
-
-    Connections {
-        target: root.win
-        enabled: root.win.splash && !root.win.drawn
-
-        function onFrameSwapped() {
-            root.win.drawn = true
-        }
-    }
-    // Above everything: the first start plays the whole opening, every later one shows the mark until the
-    // window is ready. In the overlay layer, so a dialog the start opens (a first user) stays under it.
-    Loader {
-        id: splashLoader
-        objectName: "splashLoader"
-
-        parent: Overlay.overlay
-        anchors.fill: parent
-        z: 1000
-        active: root.win.splash
-        // An empty loader is not a popup: tests count the visible children of the overlay.
-        visible: active
-        sourceComponent: AppSplash {
-            full: LogoSpec.introAlways || !Settings.introSeen
-            ready: root.win.drawn
-            onFinished: {
-                if (full)
-                    Settings.set("app", "intro_seen", true) // lint-ok: a setting name, not shown
-                splashLoader.active = false
-            }
-        }
     }
 }

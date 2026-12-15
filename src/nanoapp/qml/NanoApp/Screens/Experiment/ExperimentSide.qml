@@ -135,20 +135,33 @@ ColumnLayout {
                 onClicked: Run.showFolder()
             }
         }
-        // what each channel reads now, under the plot, and which leg of the sweep this is
-        AppLabel {
+        // what each channel reads now, under the plot (one group per role, set apart), and which leg of the sweep this is
+        Flow {
             id: readingsLine
             objectName: "liveReadings"
             visible: root.showGoing && root.readingRows.length > 0
-            // StyledText: each number in bold, the words around it as they are, the leg quiet
-            text: root.readingRows.map(row => qsTr("%1 %2").arg(row.role).arg(row.items.map(item => (item.label !== "" ? item.label + " " : "") + "<b>" + item.value + "</b> " + item.unit).join(" · "))).join("&nbsp;&nbsp;&nbsp;&nbsp;") // lint-ok: markup around numbers, not words
-                + (root.legText !== "" ? "&nbsp;&nbsp;&nbsp;&nbsp;<font color=\"" + Theme.textMuted + "\">" + root.legText + "</font>" : "") // lint-ok: markup around the leg, not words
-            textFormat: Text.StyledText
-            role: "detail"
-            font.features: Theme.tabularDigits
-            elide: Text.ElideRight
+            spacing: Theme.space5
             Layout.fillWidth: true
             Layout.minimumWidth: 0
+            Repeater {
+                model: root.readingRows
+                AppLabel {
+                    required property var modelData
+                    objectName: "liveReading"
+                    // StyledText: each number in bold, the words around it as they are
+                    text: qsTr("%1 %2").arg(modelData.role).arg(modelData.items.map(item => (item.label !== "" ? item.label + " " : "") + "<b>" + item.value + "</b> " + item.unit).join(" · ")) // lint-ok: markup around numbers, not words
+                    textFormat: Text.StyledText
+                    role: "detail"
+                    font.features: Theme.tabularDigits
+                }
+            }
+            AppLabel {
+                objectName: "liveLeg"
+                visible: root.legText !== ""
+                text: root.legText
+                role: "detail"
+                color: Theme.textMuted
+            }
         }
     }
     RunLogCard {

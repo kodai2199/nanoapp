@@ -137,17 +137,16 @@ class ExperimentsScreen(BenchScreen):
         return [str(h.property(prop)) for h in self.items(name)]
 
     def reading_lines(self) -> list[Handle]:
-        """The Live section's readings line, when it is shown (one line, a channel after another)."""
-        line = self.handle("shell.experimentPage.side.readingsLine")
-        return [line] if line.shown() else []
+        """The Live section's readings, one label per role (the roles' groups are set apart)."""
+        return self.items("liveReading")
 
     def reading_rows(self) -> list[str]:
-        """The readings line's text, a channel by channel (its numbers are in `<b>`)."""
-        return [
-            row
-            for line in self.reading_lines()
-            for row in str(line.property("text")).split("   ")
-        ]
+        """The readings, role by role (the numbers in `<b>`)."""
+        return [str(line.property("text")) for line in self.reading_lines()]
+
+    def leg(self) -> str:
+        """The leg line under the plot ("going up · leg 1 of 2"), "" when it is not shown."""
+        return " ".join(self.texts("liveLeg"))
 
     def readings(self) -> list[str]:
         """What the readings line says, a channel by channel, read: "gate set 2.792 V · measured 1.00 nA"."""

@@ -87,7 +87,7 @@ def ink(screen: ExperimentsScreen, label: Any) -> int:
 def assert_drawn_bold(screen: ExperimentsScreen) -> None:
     """Styled text with the numbers in `<b>` only, nothing cut, and the numbers really drawn heavier: the
     same line set in plain text leaves less ink. Last thing the test does (it breaks the binding)."""
-    (label,) = screen.reading_lines()
+    label = screen.reading_lines()[0]
     text = str(label.property("text"))
     assert BOLD.findall(text), text
     assert all(NUMBER.fullmatch(html.unescape(n)) for n in BOLD.findall(text))

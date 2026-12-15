@@ -127,8 +127,10 @@ class PluginNotFound(ProblemError, LookupError):
 def environment_problem(error: EnvironmentProblem) -> Problem:
     """Why a plugin's environment cannot be built, with the cause and what uv said apart from our
     words (``environment``: `plugin`, `cause`, `detail`). `cause` is the error's, or ``build-timeout``
-    when the build ran out of time; the sentence is the error's own English."""
-    cause = "build-timeout" if error.timeout is not None else error.cause
+    when the build ran out of time, ``no-connection`` or ``network-timeout`` when uv's words name the network; the sentence is the error's own English."""
+    cause = (
+        "build-timeout" if error.timeout is not None else error.network or error.cause
+    )
     return Problem(
         "environment", {"plugin": error.plugin, "cause": cause, "detail": error.detail}
     )

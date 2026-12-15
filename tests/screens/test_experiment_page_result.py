@@ -15,7 +15,7 @@ from PySide6.QtCore import Qt
 from tools.fakes import run as run_fake
 from nanoapp.bridges import run as run_module
 from tests.bridges_support import until
-from tests.harness.page import open_run, PageScreen
+from tests.harness.page import open_run, PageScreen, press
 from tests.harness.experiments import Make
 from tests.screens.test_experiment_page import inside_window, type_over
 
@@ -107,9 +107,8 @@ def test_a_failure_has_details_and_copy_details(
     experiments_screen: Make, seen: dict[str, list[Any]]
 ) -> None:
     page = open_run(experiments_screen, "failed")
-    screen = page.screen
     assert page.present("plotCard.detailsBlock") == []
-    screen.click(page.visible("plotCard.detailsButton"))
+    press(page, "plotCard.detailsButton")
     block = page.visible("plotCard.detailsBlock")
     assert block.property("visible")
     assert "ZeroDivisionError" in page.run.view["errorDetail"]
@@ -127,10 +126,10 @@ def test_a_failure_has_details_and_copy_details(
         "12",
     ]
     assert page.present("plotCard.detailsText") == []
-    screen.click(page.visible("plotCard.copyDetailsButton"))
+    press(page, "plotCard.copyDetailsButton")
     until(lambda: len(seen["copy"]) == 1, what="the details on the clipboard")
     assert run_fake.RAISED in seen["copy"][0] and "ZeroDivisionError" in seen["copy"][0]
-    screen.click(page.visible("plotCard.detailsButton"))
+    press(page, "plotCard.detailsButton")
     assert page.present("plotCard.detailsBlock") == []
 
 
@@ -208,13 +207,15 @@ def test_the_actions_are_beside_the_result_in_every_outcome(
     words = {
         "exportButton": "Export as…",
         "showButton": "Show in the file manager",
-        "openInRunsButton": "Open in Runs",
     }
     for name, text in words.items():
         assert page.visible(f"side.{name}").property("text") == text, name
     result = page.visible("plotCard.runResult")
     for name in words:
         assert result.contains(page.visible(f"side.{name}").item()), name
+    # Open in Runs and Start again are the header's, beside the tag
+    assert page.visible("header.openInRunsButton").property("text") == "Open in Runs"
+    assert page.visible("header.startButton").property("text") == "Start again"
 
 
 EXPORTS = [("csv", []), ("feather", [Qt.Key.Key_Down]), ("png", [Qt.Key.Key_Down] * 2)]
@@ -230,7 +231,7 @@ def test_export_offers_csv_feather_and_png_and_reaches_the_bridge(
     page = open_run(experiments_screen, "done")
     screen = page.screen
     assert not page.run.view["busy"]
-    screen.click(page.visible("side.exportButton"))
+    press(page, "side.exportButton")
     screen.shown.wait_until(
         lambda: page.handle("dialogs.exportMenu").property("opened"), "the menu"
     )
@@ -258,7 +259,7 @@ def test_ctrl_e_opens_the_export_menu_and_a_finished_export_can_be_shown(
     screen.shown.key(Qt.Key.Key_Return)
     until(lambda: len(seen["export"]) == 1, what="the export")
     until(lambda: page.present("plotCard.exportNoteShow") != [], what="the Show action")
-    screen.click(page.visible("plotCard.exportNoteShow"))
+    press(page, "plotCard.exportNoteShow")
     until(lambda: seen["show"] == [run_fake.FOLDER], what="the folder shown")
 
 
@@ -266,7 +267,7 @@ def test_show_in_the_file_manager_reaches_the_bridge(
     experiments_screen: Make, seen: dict[str, list[Any]]
 ) -> None:
     page = open_run(experiments_screen, "done")
-    page.screen.click(page.visible("side.showButton"))
+    press(page, "side.showButton")
     until(lambda: seen["show"] == [run_fake.FOLDER], what="the folder shown")
 
 
@@ -312,7 +313,7 @@ def test_an_ending_fits_the_window(
     page = open_run(experiments_screen, state, size=size)
     screen = page.screen
     if state == "failed":
-        screen.click(page.visible("plotCard.detailsButton"))
+        press(page, "plotCard.detailsButton")
         assert page.visible("plotCard.detailsBlock").property("visible")
     inside_window(screen)
     body = page.visible("body")
@@ -322,7 +323,6 @@ def test_an_ending_fits_the_window(
     for path in (
         "side.exportButton",
         "side.showButton",
-        "side.openInRunsButton",
         "plotCard.copyDetailsButton",
     ):
         name = path.split(".")[1]
@@ -338,8 +338,12 @@ def test_an_ending_fits_the_window(
         assert block.left() >= -1 and block.right() <= body.width() + 1
     plot = page.visible("plotCard.runPlot")
     assert plot.property("height") > 0
-    params = page.visible("paramsCard").rect_in(body)
-    assert params.right() <= card.rect_in(body).left() + 1
+    setup = page.visible("form.setup").rect_in(body)
+    assert (
+        setup.bottom() <= card.rect_in(body).top() + 1
+    )  # one column: the form, then the result
+    runs = page.visible("header.openInRunsButton")
+    assert runs.property("implicitWidth") <= runs.width() + 2
     for path in ("header.startButton", "header.stateTag"):
         assert page.visible(path).property("visible"), path
     screen.focus_on(page.visible("details.notesField.field"))
@@ -378,3 +382,17 @@ def test_the_result_line_wraps_the_kept_and_zeroed_part_instead_of_cutting_it(
     assert label.height() + 1 >= label.property("contentHeight"), size
     assert label.property("contentWidth") <= label.width() + 1, size
     assert page.visible("plotCard.runResult").contains(label.item()), size
+
+
+def test_done_shows_the_chip_start_again_and_open_in_runs_and_start_again_starts(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "done")
+    assert page.says("header.stateTag") == "Done"
+    assert page.visible("header.openInRunsButton").property("text") == "Open in Runs"
+    again = page.visible("header.startButton")
+    assert again.property("text") == "Start again" and again.property("enabled")
+    assert page.present("form.startButton") == []
+    until(lambda: page.run.canStart, what="the form checked")
+    page.screen.click(again)
+    until(lambda: calls(page, "start") == 1, what="the start")

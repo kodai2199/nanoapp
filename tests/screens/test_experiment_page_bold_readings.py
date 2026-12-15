@@ -1,5 +1,5 @@
-"""The instruments card sets its numbers apart: each reading's number is bold, the words around it
-(set, measured, X, Phase), the dots between readings and the units stay regular. Drawn on the page
+"""The Live section sets its numbers apart: each reading's number is bold, the words around it
+(X, Phase), the dots between readings and the units stay regular. Drawn on the page
 in the real window, on the fake bench, in English and Italian, at the default size and at 960x600."""
 
 from __future__ import annotations
@@ -52,7 +52,7 @@ def gate_at(volts: float) -> object:
 
 def raw_readings(screen: ExperimentsScreen) -> list[str]:
     """What the readings lines say, as drawn (numbers in `<b>`)."""
-    return [str(line.property("text")) for line in screen.reading_lines()]
+    return screen.reading_rows()
 
 
 def bold_numbers(screen: ExperimentsScreen) -> list[list[str]]:
@@ -85,16 +85,17 @@ def ink(screen: ExperimentsScreen, label: Any) -> int:
 
 
 def assert_drawn_bold(screen: ExperimentsScreen) -> None:
-    """Styled text with numbers in `<b>` only, nothing cut, and the numbers really drawn heavier:
-    the same line set as plain text leaves less ink. Last thing a test does (it breaks the binding)."""
-    for text, label in zip(raw_readings(screen), screen.reading_lines(), strict=True):
-        assert BOLD.findall(text), text
-        assert all(NUMBER.fullmatch(html.unescape(n)) for n in BOLD.findall(text))
-        assert not label.property("truncated"), text  # no number is cut
-        bold = ink(screen, label)
-        label.item().setProperty("text", html.unescape(re.sub(r"</?b>", "", text)))
-        screen.shown.settle()
-        assert bold > ink(screen, label) * 1.03, text
+    """Styled text with the numbers in `<b>` only, nothing cut, and the numbers really drawn heavier: the
+    same line set in plain text leaves less ink. Last thing the test does (it breaks the binding)."""
+    (label,) = screen.reading_lines()
+    text = str(label.property("text"))
+    assert BOLD.findall(text), text
+    assert all(NUMBER.fullmatch(html.unescape(n)) for n in BOLD.findall(text))
+    assert not label.property("truncated"), text  # no number cut
+    bold = ink(screen, label)
+    label.item().setProperty("text", html.unescape(re.sub(r"</?b>", "", text)))
+    screen.shown.settle()
+    assert bold > ink(screen, label) * 1.03, text
 
 
 @pytest.mark.parametrize("size", SIZES)
@@ -105,13 +106,13 @@ def test_the_set_and_measured_numbers_are_bold_and_a_change_draws_bold_again(
     page = open_run(experiments_screen, "running", bench="accepted", size=size)
     screen = page.screen
     switch(screen, language)
-    labels = {"en": ("set", "measured"), "it": ("impostato", "misurato")}[language]
     units = ("pA", "nA")
     assert bold_numbers(screen) == [["0.000", "1.24"], ["0.100", "48.3"]]
     assert regular_text(screen) == [
-        f"{labels[0]} # V · {labels[1]} # {unit}" for unit in units
+        f"{role} # V · # {unit}"
+        for role, unit in zip(("gate", "drain"), units, strict=True)
     ]
     screen.show(gate_at(2.5), lambda: any("2.500" in t for t in raw_readings(screen)))
     assert bold_numbers(screen)[0] == ["2.500", "1.00"]
-    assert regular_text(screen)[0] == f"{labels[0]} # V · {labels[1]} # nA"
+    assert regular_text(screen)[0] == "gate # V · # nA"
     assert_drawn_bold(screen)

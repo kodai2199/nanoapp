@@ -16,6 +16,8 @@ ColumnLayout {
     property var held
     // why it is wrong (a sentence; none when right)
     property string problem
+    // the value it had before an edit (a copy for the next run): "was 0.1"
+    property string was
     // a file parameter's `Run.files[name]`
     property var entry: ({})
     property bool editable: false
@@ -27,6 +29,7 @@ ColumnLayout {
     readonly property alias unit: unitLine
     readonly property alias help: helpLine
     readonly property alias errorLine: errorLine
+    readonly property alias wasLine: wasLine
     // the control that takes the value: its text field, box or button when it has one, else itself
     readonly property var made: fieldLoader.item
     readonly property Item input: made ? (made.field ?? made) : null
@@ -133,6 +136,15 @@ ColumnLayout {
         wrap: true
         Layout.fillWidth: true
         Layout.minimumWidth: 0
+    }
+    AppLabel {
+        id: wasLine
+        objectName: "wasLine"
+        visible: item.was !== ""
+        text: qsTr("was %1").arg(item.was)
+        role: "small"
+        color: Theme.warning
+        Layout.fillWidth: true
     }
     Component {
         id: numberField

@@ -10,13 +10,14 @@ import NanoApp.Bridge
 // on any page. It hosts the set-up of the experiment chosen in it and adds the run to the queue without leaving
 // the page. On a narrow window it covers the page. Esc closes it.
 //
-// The set-up is a component given to it: `setup` (the experiment's parameter form for now). Point it at the
-// experiment page's own set-up component to host that one.
+// The set-up is a component given to it: `setup`, by default the experiment page's own (`ExperimentSetup`: the same
+// headings, preview and fields). When a run goes, the form is its record: the sheet opens it as the page's copy for
+// the next run does, and puts the values back once it closes.
 Popup {
     id: root
     objectName: "nextRunSheet"
 
-    property Component setup: parametersSetup
+    property Component setup: experimentSetup
     // What the last refusal of the queue said, and which add was asked for here.
     property string error
     readonly property bool narrow: root.parent ? root.parent.width < Theme.sidebarFoldBelow : false
@@ -29,14 +30,8 @@ Popup {
     readonly property alias titleLabel: title
     readonly property alias errorLine: errorLine
     property Item previousFocus
-
-    // The form's own problems (field -> sentence), as the page says them.
-    readonly property var problemTexts: {
-        const found = {}
-        for (const name of Object.keys(Run.problems))
-            found[name] = Messages.said(Run.problems[name])
-        return found
-    }
+    // The values of a form that was locked, as they were when the sheet opened it; none otherwise.
+    property var was: null
 
     parent: Overlay.overlay
     modal: true
@@ -48,12 +43,34 @@ Popup {
     width: root.parent ? (root.narrow ? root.parent.width : Math.min(Math.round(root.parent.width / 2), Theme.sheetMaxWidth)) : Theme.finderWidth
     height: root.parent ? root.parent.height : implicitHeight
 
+    // The copy for the next run is shut: what changed goes back to the run's own values.
+    function putBack(): void {
+        if (root.was === null)
+            return
+        for (const name of Object.keys(root.was)) {
+            if (String(Run.values[name]) !== String(root.was[name]))
+                Run.setValue(name, root.was[name])
+        }
+        Run.setNext(false)
+        root.was = null
+    }
+    // Add what the form says to the runs queue.
+    function add(): void {
+        root.error = ""
+        Queue.add()
+    }
+
     onAboutToShow: {
         root.error = ""
         root.previousFocus = root.parent.Window.activeFocusItem
+        if (Run.locked) {
+            root.was = Object.assign({}, Run.values)
+            Run.setNext(true)
+        }
     }
     onOpened: experimentBox.forceActiveFocus(Qt.TabFocusReason)
     onClosed: {
+        root.putBack()
         const back = root.previousFocus
         root.previousFocus = null
         if (back && back.visible)
@@ -164,32 +181,17 @@ Popup {
                 text: qsTr("Add to runs queue")
                 variant: "accent"
                 enabled: !Queue.busy && (Run.experiment.ref ?? "") !== ""
-                onClicked: {
-                    root.error = ""
-                    Queue.add()
-                }
+                onClicked: root.add()
             }
         }
     }
 
-    // The set-up it hosts until the experiment page's own is given: the experiment's parameters.
+    // The set-up it hosts: the experiment page's own, for the experiment chosen here.
     Component {
-        id: parametersSetup
+        id: experimentSetup
 
-        RunParametersCard {
-            editable: true
-            parameters: Run.experiment.parameters ?? []
-            values: Run.values
-            problems: root.problemTexts
-            groups: Run.experiment.groups ?? []
-            hidden: Run.hidden
-            files: Run.files
-            ref: Run.experiment.ref ?? ""
-            onFileChosen: (name, url) => Run.chooseFile(name, url)
-            onFileAgain: name => Run.readFileAgain(name)
-            onValueEdited: (name, text) => Run.setValue(name, text)
-            onSwitchEdited: (name, on) => Run.setValue(name, on)
-            onDefaultsClicked: Run.defaults()
+        ExperimentSetup {
+            onAddRequested: root.add()
         }
     }
 }

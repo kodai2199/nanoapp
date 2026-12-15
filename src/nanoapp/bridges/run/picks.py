@@ -3,7 +3,7 @@ settings, and how they are put in a request."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping, Sequence
 from typing import Any
 
 from nanoapp_core.errors import Refused
@@ -61,15 +61,26 @@ class RunPicks:
     def _new_pick(self, decl: RoleSpec, channel: dict[str, Any]) -> _Pick:
         return _Pick(channel["channel"], _defaults_of(decl.settings), None)
 
-    def _initial(self, decl: RoleSpec) -> list[_Pick]:
+    def _initial(self, decl: RoleSpec, taken: Collection[str] = ()) -> list[_Pick]:
         """The picks a form starts with: the bench's channel of a role of one (or an optional
-        one), every bench channel of a list up to its largest."""
+        one), every bench channel of a list up to its largest (or the list the project saved)."""
         offered = self.offered(decl)
         if decl.shape == "list":
+            rows = [r for r in self._bench_roles() if r.get("role") == decl.name]
+            if any("saved" in r for r in rows):  # the project's saved list
+                kept = {r["channel"] for r in rows if r["saved"]}
+                offered = [o for o in offered if o["channel"] in kept]
             offered = offered[: decl.max] if decl.max is not None else offered
         else:
-            offered = offered[:1]
+            offered = [o for o in offered if o["channel"] not in taken][:1]
         return [self._new_pick(decl, channel) for channel in offered]
+
+    def _initials(self, decls: Sequence[RoleSpec]) -> dict[str, list[_Pick]]:
+        """The starting picks of every role, no channel in two of them."""
+        found: dict[str, list[_Pick]] = {}
+        for decl in decls:
+            found[decl.name] = self._initial(decl, _channels_of(found))
+        return found
 
     def fit(self, form: _Form) -> None:
         """Make the form's picks fit the bench: made anew while nobody chose, else a pick whose
@@ -78,13 +89,13 @@ class RunPicks:
         decls = self.specs()
         old = form.picks
         if old is None or not form.picked:
-            form.picks = {decl.name: self._initial(decl) for decl in decls}
+            form.picks = self._initials(decls)
             return
         fitted: dict[str, list[_Pick]] = {}
         for decl in decls:
             offered = {o["channel"]: o for o in self.offered(decl)}
             if decl.name not in old:
-                fitted[decl.name] = self._initial(decl)
+                fitted[decl.name] = self._initial(decl, _channels_of(fitted))
                 continue
             fitted[decl.name] = list(old[decl.name])
             for pick in fitted[decl.name]:
@@ -263,7 +274,7 @@ class RunPicks:
         for decl in _decls(offer, self._spec(offer)):
             offered = {o["channel"]: o for o in self.offered(decl)}
             if decl.name not in roles:
-                picks[decl.name] = self._initial(decl)
+                picks[decl.name] = self._initial(decl, _channels_of(picks))
                 continue
             given = roles[decl.name]
             given = [] if given is None else given
@@ -287,3 +298,8 @@ class RunPicks:
                 )
             picks[decl.name] = kept
         form.picks, form.picked = picks, True
+
+
+def _channels_of(picks: Mapping[str, Sequence[_Pick]]) -> set[str]:
+    """Every channel the picks hold."""
+    return {pick.channel for found in picks.values() for pick in found}

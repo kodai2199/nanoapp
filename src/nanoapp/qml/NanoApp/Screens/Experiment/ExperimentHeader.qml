@@ -6,8 +6,8 @@ import NanoApp.Controls
 import NanoApp.Bridge
 import NanoApp.Screens
 
-// The head of the experiment's page: crumbs, title, the state tag, and at its end Start (or Add to the
-// queue), Pause and Stop, the hold line and the line that says why Start is off. Reads `Run` and `Queue`;
+// The head of the experiment's page: crumbs, title, the state tag, and at its end Start again and Open in Runs
+// (or Add to the runs queue), Pause and Stop, the hold line and the line that says why Start is off. Reads `Run` and `Queue`;
 // what the person did goes out as signals, the page decides.
 AppContentHeader {
     id: root
@@ -22,6 +22,7 @@ AppContentHeader {
     // crumb "Experiments": way back, first in Tab order.
     readonly property Item backButton: root.linkItem
     readonly property alias startButton: startButton
+    readonly property alias openInRunsButton: openInRunsButton
     readonly property alias stopButton: stopButton
     readonly property alias goingRow: goingRow
     readonly property alias stateTag: stateTag
@@ -39,6 +40,7 @@ AppContentHeader {
     readonly property alias startAction: lineAction
     signal backRequested
     signal startRequested
+    signal openInRunsRequested
     signal startReadyRequested
     signal pauseRequested
     signal actionRequested(string action)
@@ -62,20 +64,34 @@ AppContentHeader {
         Layout.alignment: Qt.AlignTop
         Layout.maximumWidth: Math.round(root.pageWidth / 2)
 
-        AppButton {
-            id: startButton
-            objectName: "startButton"
-            visible: !root.info.going && !root.showGoing && (!Queue.on || root.info.elsewhere)
-            text: qsTr("Start")
-            variant: root.info.elsewhere ? "plain" : "accent"
-            large: true
-            enabled: Run.canStart
-            keys: root.info.elsewhere ? [] : [KeyLabels.ctrlEnter]
+        RowLayout {
+            spacing: Theme.space2
+            visible: root.info.afterRun && !root.info.elsewhere
             Layout.alignment: Qt.AlignRight
             Layout.minimumWidth: implicitWidth
-            onEnabledChanged: root.startReadyRequested()
-            onVisibleChanged: root.startReadyRequested()
-            onClicked: root.startRequested()
+
+            AppButton {
+                id: openInRunsButton
+                objectName: "openInRunsButton"
+                text: qsTr("Open in Runs")
+                iconName: "list"
+                Layout.minimumWidth: implicitWidth
+                onClicked: root.openInRunsRequested()
+            }
+            AppButton {
+                id: startButton
+                objectName: "startButton"
+                visible: root.info.afterRun && !root.showGoing && !root.info.elsewhere && !Queue.on
+                text: qsTr("Start again")
+                variant: "accent"
+                large: true
+                enabled: Run.canStart
+                keys: [KeyLabels.ctrlEnter]
+                Layout.minimumWidth: implicitWidth
+                onEnabledChanged: root.startReadyRequested()
+                onVisibleChanged: root.startReadyRequested()
+                onClicked: root.startRequested()
+            }
         }
         // Another experiment runs: Start waits for its end, and this is the way on.
         AppLabel {
@@ -97,7 +113,7 @@ AppContentHeader {
             objectName: "queueNextButton"
             visible: root.info.elsewhere
             enabled: root.info.queueable
-            text: qsTr("Add to queue")
+            text: qsTr("Add to runs queue")
             variant: "accent"
             large: true
             keys: [KeyLabels.ctrlEnter]
@@ -212,7 +228,7 @@ AppContentHeader {
                 id: startLine
                 objectName: "startLine"
                 text: root.info.line.text
-                color: Theme.danger
+                color: root.info.line.tone === "busy" ? Theme.textMuted : Theme.danger
                 horizontalAlignment: Text.AlignRight
                 wrap: true
                 Layout.fillWidth: true

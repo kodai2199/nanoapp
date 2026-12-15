@@ -6,9 +6,10 @@ import NanoApp.Theme
 import NanoApp.Controls
 import NanoApp.Bridge
 
-// An experiment's page, before a run: the form (one field per declared parameter, then Name, Sample and Notes),
-// the plot's place, the instruments the experiment needs and Start with the one line that says why it is off.
-// Reads `Run` (the form, what is wrong, why it cannot start) and `Bench` (the roles); typing goes to
+// An experiment's page, one column in the order of the work: 1 Connections and 2 Set up the run in one box (the
+// roles, the parameters under their headings, About this run, what the run will do, Start), 3 Live (the plot and
+// the readings), then the Log and the runs queue. While a run goes the box folds to thin rows and Pause and Stop
+// are in the title line. Reads `Run` (the form, what is wrong, why it cannot start) and `Bench` (readings); typing goes to
 // `Run.setValue` at once and fields never take their text from the list of declared parameters, so the caret
 // stays where it is when `values` and `problems` come back. Esc (the frame) goes back to the list. Part C of
 // step 9 drives the same page during and after a run.
@@ -49,7 +50,9 @@ FocusScope {
     // crumb "Experiments": way back, first in Tab order.
     readonly property Item backButton: header.backButton
     readonly property Item firstItem: backButton
-    readonly property Item lastItem: side.plotCard.plotItem
+    // the Start in use: at the foot of the set-up, and after a run Start again in the title line
+    readonly property Item startItem: header.startButton.visible ? header.startButton : form.startButton
+    readonly property Item lastItem: side.logCard.visible ? side.logCard.lastItem : side.plotCard.plotItem
     readonly property string projectName: Shell.project.split("/").join(" / ")
     readonly property bool overlayOpen: dialogs.overlayOpen
     readonly property alias body: body
@@ -59,9 +62,7 @@ FocusScope {
     readonly property alias messageLine: messageLine
     readonly property alias awakeLine: awakeLine
     readonly property alias paramsCard: form.paramsCard
-    readonly property alias rolesCard: form.rolesCard
-    readonly property alias queueCard: form.queueCard
-    readonly property alias instrumentsCard: side.instrumentsCard
+    readonly property alias wiresCard: form.wires
     readonly property alias logCard: side.logCard
     readonly property alias dialogs: dialogs
     readonly property alias details: form.detailsCard
@@ -69,14 +70,13 @@ FocusScope {
     readonly property var focused: Window.window ? Window.window.activeFocusItem : null
     readonly property bool inField: root.focused !== null && root.focused.cursorPosition !== undefined
     readonly property int pad: Theme.space2
-    readonly property real leftWidth: Math.max(Theme.cardMinWidth, Math.round((column.width - Theme.gridGap) / 3))
     // What the status line says: Esc and the sections are the window's keys, the others this page's.
     readonly property var hints: keys.hints
     // The window's keys, to name them in `keys`.
     property var windowActions
 
     // Where the outputs of a paused run stay: roles it uses, first reading number.
-    readonly property var pausedRoles: roles.pausedRoles
+    readonly property var pausedRoles: side.pausedRoles
     signal back
     signal goTo(string section)
     signal enterSidebar
@@ -117,7 +117,7 @@ FocusScope {
             return true
         }
         // the gap of this page's own queue: its run ended and the next is not there yet (not another page's)
-        if (root.focusPending || (Queue.on && pageInfo.afterRun && !header.startButton.visible)) {
+        if (root.focusPending || (Queue.on && pageInfo.afterRun && !root.startItem.visible)) {
             root.focusPending = true
             root.settleAfterRun()
             return true
@@ -138,7 +138,7 @@ FocusScope {
 
     // The first result action, else Back: where the focus waits for Start.
     function parkItem() {
-        for (const item of [side.exportButton, side.showButton, side.openInRunsButton]) {
+        for (const item of [side.exportButton, side.showButton, header.openInRunsButton]) {
             if (item.visible && item.enabled)
                 return item
         }
@@ -150,10 +150,10 @@ FocusScope {
     function settleAfterRun() {
         if (!root.focusPending)
             return
-        if (header.startButton.visible && header.startButton.enabled) {
+        if (root.startItem.visible && root.startItem.enabled) {
             root.focusPending = false
             root.parkedOn = null
-            header.startButton.forceActiveFocus(Qt.TabFocusReason)
+            root.startItem.forceActiveFocus(Qt.TabFocusReason)
             return
         }
         root.parkedOn = root.parkItem()
@@ -163,11 +163,11 @@ FocusScope {
     // Start is there and can be pressed: it takes the focus if it waits, or if there is
     // none; a user who moved on keeps the place.
     function startReady() {
-        if (!root.focusPending || !header.startButton.visible || !header.startButton.enabled)
+        if (!root.focusPending || !root.startItem.visible || !root.startItem.enabled)
             return
         const now = root.focused
         if (now === root.parkedOn || !now || now === root || !now.visible || !now.enabled)
-            header.startButton.forceActiveFocus(Qt.TabFocusReason)
+            root.startItem.forceActiveFocus(Qt.TabFocusReason)
         root.focusPending = false
         root.parkedOn = null
     }
@@ -179,7 +179,7 @@ FocusScope {
     // it is on the page itself or on something dead (where Tab does not move), so it goes to Stop, the
     // button a run always has.
     function keepFocusInRun(atStart) {
-        if (root.going && root.activeFocus && (root.focused === root || (root.focused && (!root.focused.visible || !root.focused.enabled || root.holds(form.paramsCard, root.focused) || root.holds(form.rolesCard, root.focused) || (atStart === true && root.queueActions.includes(root.focused.objectName))))))
+        if (root.going && root.activeFocus && (root.focused === root || (root.focused && (!root.focused.visible || !root.focused.enabled || root.holds(form.paramsCard, root.focused) || root.holds(form.wires, root.focused) || (atStart === true && root.queueActions.includes(root.focused.objectName))))))
             header.stopButton.forceActiveFocus(Qt.TabFocusReason)
     }
 
@@ -228,6 +228,8 @@ FocusScope {
             Bench.zero()
         } else if (action === "prepare") {
             Experiments.prepare(root.experiment.ref)
+        } else if (action === "cancel") {
+            Experiments.cancelPrepare(root.experiment.ref)
         } else if (action === "run") {
             const name = pageInfo.blocker.facts.experiment
             Experiments.open(Experiments.offers.find(item => item.name === name)?.ref ?? (Run.runRef !== "" ? Run.runRef : root.experiment.ref))
@@ -257,7 +259,6 @@ FocusScope {
         }
     }
     onRefChanged: {
-        roles.sync()
         root.focusPending = root.startFor !== "" && root.startFor === root.ref
         root.startFor = ""
         root.parkedOn = null
@@ -273,6 +274,8 @@ FocusScope {
             root.parkedOn = null
             Qt.callLater(root.keepFocusInRun, true)
         } else {
+            // the form opened for the next run is the form again
+            Run.setNext(false)
             // decided once, while Pause and Stop are still shown
             const had = root.holds(header.goingRow, root.focused)
             root.showGoing = false
@@ -285,7 +288,6 @@ FocusScope {
     onVisibleChanged: if (visible) root.refused = null
     Component.onCompleted: {
         root.showGoing = root.going
-        roles.sync()
     }
 
     Connections {
@@ -370,9 +372,9 @@ FocusScope {
     ColumnLayout {
         id: frame
         spacing: 0
-        x: Math.max(Theme.space6, (root.width - width) / 2)
+        x: Theme.space6
         y: Theme.contentPadding
-        width: Math.min(root.width - Theme.space6 * 2, Theme.contentMaxWidth)
+        width: root.width - Theme.space6 * 2
         height: root.height - Theme.contentPadding
 
         ExperimentHeader {
@@ -388,6 +390,7 @@ FocusScope {
             onBackRequested: root.back()
             onStartRequested: root.start()
             onStartReadyRequested: root.startReady()
+            onOpenInRunsRequested: root.openInRuns()
             onPauseRequested: root.pauseOrResume()
             onActionRequested: action => root.act(action)
         }
@@ -422,7 +425,7 @@ FocusScope {
             Layout.leftMargin: -root.pad
             Layout.rightMargin: -root.pad
 
-            RowLayout {
+            ColumnLayout {
                 id: column
                 x: root.pad
                 y: root.pad
@@ -430,7 +433,6 @@ FocusScope {
                 // at least as tall as the window shows, so the plot takes what the other cards leave
                 height: Math.max(implicitHeight, body.height - root.pad * 2)
                 spacing: Theme.gridGap
-
 
                 ExperimentForm {
                     id: form
@@ -440,15 +442,16 @@ FocusScope {
                     formLocked: pageInfo.formLocked
                     elsewhere: pageInfo.elsewhere
                     queueable: pageInfo.queueable
+                    going: root.going
+                    ended: pageInfo.ended
                     seriesEnabled: dialogs.seriesDialog.numeric.length > 0
                     Layout.fillWidth: true
-                    Layout.preferredWidth: root.leftWidth
                     Layout.minimumWidth: 0
                     Layout.alignment: Qt.AlignTop
                     onStartRequested: root.start()
                     onAddToQueueRequested: root.addToQueue()
+                    onStartReadyRequested: root.startReady()
                     onSeriesRequested: dialogs.askSeries([])
-                    onRepeatRequested: ids => dialogs.askSeries(ids)
                 }
                 ExperimentSide {
                     id: side
@@ -456,14 +459,12 @@ FocusScope {
                     experiment: root.experiment
                     showGoing: root.showGoing
                     exportNote: root.exportNote
-                    roleRows: roles.rows
+                    number: form.wired ? 3 : 2
                     Layout.fillWidth: true
-                    Layout.preferredWidth: column.width - Theme.gridGap - root.leftWidth
                     Layout.minimumWidth: 0
                     Layout.fillHeight: true
+                    Layout.minimumHeight: Theme.cardMinWidth
                     onExportRequested: dialogs.exportMenu.openAt(side.exportButton, Qt.point(0, side.exportButton.height))
-                    onOpenInRunsRequested: root.openInRuns()
-                    onBenchRequested: root.goTo("bench") // lint-ok: code, not shown
                     onCopyRequested: text => dialogs.copyText(text)
                 }
             }
@@ -472,12 +473,6 @@ FocusScope {
 
     ExperimentState {
         id: pageInfo
-    }
-
-    ExperimentRoles {
-        id: roles
-        experiment: root.experiment
-        mine: pageInfo.mine
     }
 
     ExperimentDialogs {

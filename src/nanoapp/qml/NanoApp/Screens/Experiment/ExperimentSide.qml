@@ -6,15 +6,14 @@ import NanoApp.Controls
 import NanoApp.Bridge
 import NanoApp.Screens
 
-// The right column of the experiment's page: the plot, with the result and its actions, the instruments
-// the run uses and the log. Reads `Run`; what only the page can do goes out as a signal.
+// The Live section of the experiment's page, 3: the plot, with the result, its actions and the readings of the
+// channels the run uses, and the log after it. Reads `Run`; what only the page can do goes out as a signal.
 ColumnLayout {
     id: root
     required property ExperimentState info
     required property var experiment
     required property bool showGoing
     required property string exportNote
-    required property var roleRows
     readonly property string resultText: root.info.failed ? qsTr("Stopped by an error") : RunWords.outcomeText(root.info.outcome)
     // points, time (a finished run only), safe or not, then what was exported (or why not)
     readonly property string resultDetail: {
@@ -49,21 +48,69 @@ ColumnLayout {
             parts.push(problem)
         return parts.join(" · ")
     }
+    // What each channel the form picks reads now, one line each: "gate -1.000 V · 1.24 pA".
+    readonly property var readingRows: {
+        const found = []
+        for (const role of ExperimentConnections.roles) {
+            for (const channel of (Run.picks[role.name] ?? []).map(pick => pick.channel)) {
+                const items = Bench.readings[channel] ?? []
+                if (items.length > 0)
+                    found.push({ role: role.candidates.find(item => item.channel === channel)?.label || role.label, items: items })
+            }
+        }
+        return found
+    }
+    // Where the outputs of a paused run stay: each channel it uses, with its first reading that has a number.
+    readonly property var pausedRoles: root.readingRows.map(row => {
+        const reading = row.items.find(item => !isNaN(parseFloat(item.value)))
+        return reading ? { role: row.role, value: reading.value, unit: reading.unit } : null
+    }).filter(item => item !== null)
     readonly property alias plotCard: plotCard
+    readonly property alias readingsLine: readingsLine
+    readonly property alias liveNumber: liveNumber
+    property int number: 3
     readonly property alias exportButton: exportButton
     readonly property alias showButton: showButton
-    readonly property alias openInRunsButton: openInRunsButton
-    readonly property alias instrumentsCard: instrumentsCard
     readonly property alias logCard: logCard
     signal exportRequested
-    signal openInRunsRequested
-    signal benchRequested
     signal copyRequested(string text)
 
     spacing: Theme.gridGap
 
+    RowLayout {
+        spacing: Theme.space2
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+
+        AppLabel {
+            id: liveNumber
+            text: root.number
+            role: "name"
+            color: Theme.accentText
+        }
+        AppLabel {
+            text: qsTr("Live")
+            role: "name"
+        }
+        AppLabel {
+            id: readingsLine
+            objectName: "liveReadings"
+            visible: root.showGoing && root.readingRows.length > 0
+            // StyledText: each number in bold, the words around it as they are
+            text: root.readingRows.map(row => qsTr("%1 %2").arg(row.role).arg(row.items.map(item => (item.label !== "" ? item.label + " " : "") + "<b>" + item.value + "</b> " + item.unit).join(" · "))).join("   ") // lint-ok: markup around numbers, not words
+            textFormat: Text.StyledText
+            role: "detail"
+            font.features: Theme.tabularDigits
+            elide: Text.ElideRight
+            horizontalAlignment: Text.AlignRight
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+        }
+    }
     RunPlotCard {
         id: plotCard
+        // the log's lines come after the plot, and the sidebar's foot comes only after the log
+        tabTarget: logCard.visible ? logCard.view.lineView : null
         Layout.fillHeight: true
         onCurrentPlotChanged: if (root.info.mine && Run.plot !== plotCard.currentPlot) Run.setPlot(plotCard.currentPlot)
         idle: root.info.runPlots.length === 0 && !root.info.ended
@@ -102,20 +149,6 @@ ColumnLayout {
             small: true
             onClicked: Run.showFolder()
         }
-        AppButton {
-            id: openInRunsButton
-            objectName: "openInRunsButton"
-            text: qsTr("Open in Runs")
-            iconName: "list"
-            small: true
-            onClicked: root.openInRunsRequested()
-        }
-    }
-    RunInstrumentsCard {
-        id: instrumentsCard
-        roles: root.roleRows
-        inRun: root.info.going || Bench.lent // a run has the bench: another page's channels are in it too
-        onGoToBench: root.benchRequested()
     }
     RunLogCard {
         id: logCard

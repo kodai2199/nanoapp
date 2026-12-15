@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from nanoapp_core.live.limits import _MAX_STEP_DELAY
-from nanoapp_core.live.views import BenchView, KeptChannel, LimitView
+from nanoapp_core.live.views import BenchView, KeptChannel, LimitView, RoleView
 from nanoapp_core.problems import Problem
 
 from nanoapp.bridges._text import in_language
@@ -49,8 +49,10 @@ def _empty() -> dict[str, Any]:
         "canZero": False,
         "lent": False,
         "lists": {},
+        "noLimits": {},
         "suggestions": [],
         "kept": [],
+        "readings": {},
     }
 
 
@@ -153,10 +155,37 @@ def convert(
         "notSafe": _not_safe(view.zero.not_safe, view),
         "canZero": _can_zero(view),
         "lent": view.lent,
+        "readings": {
+            r.channel or r.name: _readings(r, language, view.lent) for r in view.roles
+        },
         "lists": {},
+        "noLimits": {
+            r.name: {
+                "accepted": r.accepted,
+                "remaining": _seconds_left(r.warning_remaining),
+            }
+            for r in view.roles
+            if r.limits_state in ("none", "incomplete")
+        },
         "suggestions": list(view.suggestions),
         "kept": [_kept_channel(item) for item in kept],
     }
+
+
+def _readings(role: RoleView, language: str, lent: bool) -> list[dict[str, Any]]:
+    """What a channel reads now, for the page of a run: the kind's word for each reading
+    (`label`, "" for none), its number and unit, and whether it is the one set. While a run has
+    the bench its readings stop and the last level it set stands for the set one."""
+    found = []
+    for item in role.readings:
+        is_set = role.setting is not None and item.name == role.setting.name
+        shown = (
+            role.output if lent and is_set and role.output is not None else item.value
+        )
+        value, unit = reading_parts(shown, item.unit, fixed_volts=is_set)
+        label = in_language(role.field_labels.get(item.name), language)
+        found.append({"label": label, "value": value, "unit": unit, "set": is_set})
+    return found
 
 
 def _channel_kinds(

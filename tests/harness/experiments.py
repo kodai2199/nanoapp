@@ -26,6 +26,7 @@ from tools.fakes import run as run_fake
 from nanoapp.bridges import experiments as experiments_module
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.experiments import Offer
+from nanoapp_core.wiring import Candidate
 from nanoapp_sdk.problem import Problem
 
 from nanoapp_core.datafolder import DataFolder
@@ -136,17 +137,21 @@ class ExperimentsScreen(BenchScreen):
         return [str(h.property(prop)) for h in self.items(name)]
 
     def reading_lines(self) -> list[Handle]:
-        """The instruments card's readings lines now shown, role by role (top to bottom)."""
-        roles = self.handle("shell.experimentPage.instrumentsCard.list")
-        found = [role.part("roleReadings") for role in roles.all()]
-        return [line for line in found if line.shown()]
+        """The Live section's readings line, when it is shown (one line, a channel after another)."""
+        line = self.handle("shell.experimentPage.side.readingsLine")
+        return [line] if line.shown() else []
+
+    def reading_rows(self) -> list[str]:
+        """The readings line's text, a channel by channel (its numbers are in `<b>`)."""
+        return [
+            row
+            for line in self.reading_lines()
+            for row in str(line.property("text")).split("   ")
+        ]
 
     def readings(self) -> list[str]:
-        """What the instruments card's readings lines say, as read (their numbers are in `<b>`)."""
-        return [
-            html.unescape(re.sub(r"</?b>", "", str(line.property("text"))))
-            for line in self.reading_lines()
-        ]
+        """What the readings line says, a channel by channel, read: "gate set 2.792 V · measured 1.00 nA"."""
+        return [html.unescape(re.sub(r"</?b>", "", row)) for row in self.reading_rows()]
 
     def part(self, index: int, name: str) -> Handle:
         """The part `name` (a declared property: `nameLabel`, `actionButton`...) of card `index`."""
@@ -265,6 +270,10 @@ def experiments_screen(
 
         def prepare(live: FakeLive) -> None:
             live.current = bench_fake.STATES[bench]()
+            # the channels that fit each kind: the ones the view's roles hold
+            for role in live.current.roles:
+                if role.channel and role.kind:
+                    live.fits.setdefault(role.kind, []).append(Candidate(role.channel))
 
         fake.setup = prepare
         context = make_context(tmp_path, fake)

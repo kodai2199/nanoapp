@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPointF, Qt
 
 from tools.fakes import run as run_fake
 from tests.harness.screen import accessible
@@ -107,12 +107,6 @@ def focus_target(screen: ExperimentsScreen, name: str) -> Handle:
     """The first parameter input (`parameterInput`) or the named field of the details card."""
     page = PageScreen(screen)
     return page.inputs()[0] if name == "parameterInput" else page.visible(FIELDS[name])
-
-
-def one_role(page: PageScreen, part: str) -> Handle:
-    """The one shown `part` of the instruments card's roles."""
-    (found,) = page.role_parts(part)
-    return found
 
 
 def opened_form(
@@ -298,9 +292,9 @@ def test_name_sample_and_notes_reach_the_bridge_and_the_folder_name_follows(
     experiments_screen: Make,
 ) -> None:
     screen, page = opened_form(experiments_screen)
-    assert page.texts_at("details.fieldsCorner") == []
+    assert page.texts_at("details.fieldsCorner") == ["Optional"]
     card = page.visible("details")
-    assert card.property("title") == "Details (optional)"
+    assert card.property("title") == "About this run"
     assert page.texts_at("details.folderNoteLine") == [
         "in this project, named with your parameters when the run starts"
     ]
@@ -336,53 +330,6 @@ def test_name_sample_and_notes_reach_the_bridge_and_the_folder_name_follows(
     until(lambda: page.run.notes == "cold start", what="the notes")
 
 
-def test_each_role_the_experiment_needs_shows_its_channel_limits_readings_and_tags(
-    experiments_screen: Make,
-) -> None:
-    screen = experiments_screen((FORM, OTHER), real_open=True, bench="accepted")
-    open_page(screen, FORM.ref)
-    assert PageScreen(screen).role_texts("roleName") == ["gate", "drain"]
-    assert PageScreen(screen).role_texts("roleChannel") == [
-        "smu1 · channel a",
-        "smu1 · channel b",
-    ]
-    assert PageScreen(screen).role_texts("roleLimits") == [
-        "Maximum voltage 1 V · Largest jump 0.1 V · Wait between steps 0.01 s"
-    ]
-    assert screen.readings() == [
-        "set 0.000 V · measured 1.24 pA",
-        "set 0.100 V · measured 48.3 nA",
-    ]
-    assert (
-        PageScreen(screen).role_texts("roleSimulated") == []
-    )  # the corner says it once
-    assert PageScreen(screen).texts_at("instrumentsCard.simulatedTag") == ["Simulated"]
-    assert PageScreen(screen).role_texts("roleNoLimits") == [
-        "No limits, accepted"
-    ]  # the gate's, in amber
-    assert (
-        PageScreen(screen).role_texts("roleProblem") == []
-        and PageScreen(screen).role_parts("roleBench") == []
-    )
-
-
-def test_a_role_with_nothing_behind_it_says_so_and_leads_to_the_bench(
-    experiments_screen: Make,
-) -> None:
-    screen = experiments_screen((FORM, OTHER), real_open=True)
-    open_page(screen, OTHER.ref)
-    assert PageScreen(screen).role_texts("roleName") == ["probe"]
-    assert PageScreen(screen).role_texts("roleProblem") == ["no channel chosen"]
-    assert (
-        PageScreen(screen).role_texts("roleChannel") == [] and screen.readings() == []
-    )
-    assert (
-        one_role(PageScreen(screen), "roleBench").property("text") == "Go to the bench"
-    )
-    screen.click(one_role(PageScreen(screen), "roleBench"))
-    screen.shown.wait_until(lambda: screen.section() == "bench", "the bench")
-
-
 # 4. Start and the line under it
 
 
@@ -404,7 +351,7 @@ def test_a_form_that_can_start_has_an_enabled_start_and_no_line(
     experiments_screen: Make,
 ) -> None:
     screen, page = opened_form(experiments_screen)
-    assert page.visible("header.startButton").property("enabled") is True
+    assert page.visible("form.startButton").property("enabled") is True
     assert (
         page.present("header.startLine") == []
         and page.present("header.startAction") == []
@@ -445,14 +392,16 @@ def test_enter_on_the_start_button_starts_and_plain_enter_in_a_field_does_not(
     screen.shown.key(Qt.Key.Key_Return)
     screen.shown.settle()
     assert starts(page) == 0
-    screen.focus_on(page.visible("header.startButton"))
+    screen.focus_on(page.visible("form.startButton"))
     screen.shown.key(Qt.Key.Key_Return)
     until(lambda: starts(page) == 1, what="the start")
 
 
 def test_a_click_on_start_starts(experiments_screen: Make) -> None:
     screen, page = opened_form(experiments_screen)
-    screen.click(page.visible("header.startButton"))
+    screen.focus_on(page.visible("form.startButton"))  # scrolled into view, as by Tab
+    screen.shown.settle()
+    screen.click(page.visible("form.startButton"))
     until(lambda: starts(page) == 1, what="the start")
 
 
@@ -495,7 +444,7 @@ def test_the_line_under_start_says_why_in_words_with_its_way_out(
     until(lambda: page.run.blocker.get("code") == code, what="the blocker")
     screen.shown.settle()
     assert under_start(screen) == (text, action)
-    assert page.visible("header.startButton").property("enabled") is False
+    assert page.visible("form.startButton").property("enabled") is False
     assert len(page.present("header.startLine")) == 1  # ONE line
 
 
@@ -563,6 +512,42 @@ def test_preparing_asks_the_bridge_to_prepare(experiments_screen: Make) -> None:
     screen.shown.settle()
     screen.click(page.visible("header.startAction"))
     until(lambda: screen.builds == ["transfer-curve"], what="the build")
+
+
+def test_preparing_says_what_uv_is_doing_and_cancel_stops_it(
+    experiments_screen: Make,
+) -> None:
+    from nanoapp_core.uvprogress import Progress
+
+    screen, page = opened_form(
+        experiments_screen,
+        form_offer(blockers=(Problem("preparing", {"plugin": "transfer-curve"}),)),
+    )
+    until(lambda: page.run.blocker.get("code") == "preparing", what="the blocker")
+    screen.shown.settle()
+    screen.click(page.visible("header.startAction"))
+    until(lambda: screen.builds == ["transfer-curve"], what="the build")
+    head = "Preparing plugin (first time only) · "
+    for event, line in (
+        (Progress("resolving"), "Resolving packages…"),
+        (
+            Progress("downloading", "numpy", "12.3MiB", 1, 4),
+            "Downloading numpy (12.3MiB) · 1 of 4 done",
+        ),
+    ):
+        screen.experiments.on_progress("transfer-curve", event)
+        until(
+            lambda: str(page.visible("header.startLine").property("text")).startswith(
+                head + line + " · 0:"
+            ),
+            what=line,
+        )
+    assert page.visible("header.startAction").property("text") == "Cancel"
+    screen.click(page.visible("header.startAction"))
+    until(
+        lambda: page.visible("header.startAction").property("text") == "Prepare",
+        what="the line back",
+    )
 
 
 # 5. focus order, the form kept, geometry
@@ -641,7 +626,9 @@ def inside_window(screen: ExperimentsScreen) -> None:
         ):
             continue
         seen += 1
-        left = item.mapToScene(item.boundingRect().topLeft()).x()
+        left = item.mapToScene(
+            QPointF(0, 0)
+        ).x()  # the item's own box, not the ink of aligned text
         right = left + item.width()
         if right > width + 1 or left < -1:
             bad.append((item.objectName(), left, right))
@@ -684,18 +671,19 @@ def test_long_labels_and_a_60_character_name_overlap_and_clip_nothing(
     )
     inside_window(screen)
     assert len(LONG_NAME) == 60
-    left = (
+    above = (
         PageScreen(screen)
-        .visible("paramsCard")
+        .visible("form.connections")
         .rect_in(PageScreen(screen).visible("body"))
     )
-    right = (
+    below = (
         PageScreen(screen)
-        .visible("instrumentsCard")
+        .visible("form.setup")
         .rect_in(PageScreen(screen).visible("body"))
     )
-    assert left.right() <= right.left() + 1  # the two columns do not meet
-    start = PageScreen(screen).visible("header.startButton")
+    assert above.bottom() <= below.top() + 1  # one column: the sections do not meet
+    assert below.right() <= PageScreen(screen).visible("body").width() + 1
+    start = PageScreen(screen).visible("form.startButton")
     assert (
         start.property("implicitWidth") <= start.width() + 2
     )  # the button stays whole

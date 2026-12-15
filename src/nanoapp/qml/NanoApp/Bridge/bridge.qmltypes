@@ -298,11 +298,13 @@ Module {
         Property { name: "zeroing"; type: "bool"; notify: "zeroingChanged"; index: 15; isReadonly: true }
         Property { name: "canZero"; type: "bool"; notify: "canZeroChanged"; index: 16; isReadonly: true }
         Property { name: "lent"; type: "bool"; notify: "lentChanged"; index: 17; isReadonly: true }
-        Property { name: "lists"; type: "QVariantMap"; notify: "listsChanged"; index: 18; isReadonly: true }
-        Property { name: "kept"; type: "QVariantList"; notify: "keptChanged"; index: 19; isReadonly: true }
-        Property { name: "zeroRemaining"; type: "int"; notify: "zeroRemainingChanged"; index: 20; isReadonly: true }
-        Property { name: "notSafe"; type: "QVariantList"; notify: "notSafeChanged"; index: 21; isReadonly: true }
-        Property { name: "pluginFolders"; type: "QVariantList"; index: 22; isReadonly: true; isConstant: true }
+        Property { name: "readings"; type: "QVariantMap"; notify: "readingsChanged"; index: 18; isReadonly: true }
+        Property { name: "noLimits"; type: "QVariantMap"; notify: "noLimitsChanged"; index: 19; isReadonly: true }
+        Property { name: "lists"; type: "QVariantMap"; notify: "listsChanged"; index: 20; isReadonly: true }
+        Property { name: "kept"; type: "QVariantList"; notify: "keptChanged"; index: 21; isReadonly: true }
+        Property { name: "zeroRemaining"; type: "int"; notify: "zeroRemainingChanged"; index: 22; isReadonly: true }
+        Property { name: "notSafe"; type: "QVariantList"; notify: "notSafeChanged"; index: 23; isReadonly: true }
+        Property { name: "pluginFolders"; type: "QVariantList"; index: 24; isReadonly: true; isConstant: true }
         Signal {
             name: "done"
             Parameter { name: "arg1"; type: "QString" }
@@ -327,6 +329,8 @@ Module {
         Signal { name: "zeroingChanged" }
         Signal { name: "canZeroChanged" }
         Signal { name: "lentChanged" }
+        Signal { name: "readingsChanged" }
+        Signal { name: "noLimitsChanged" }
         Signal { name: "listsChanged" }
         Signal { name: "keptChanged" }
         Signal { name: "zeroRemainingChanged" }
@@ -589,6 +593,31 @@ Module {
         }
     }
     Component {
+        name: "ExperimentConnections"
+        accessSemantics: "reference"
+        prototype: "Bridge"
+        exports: ["NanoApp.Bridge/ExperimentConnections 1.0"]
+        isCreatable: false
+        isSingleton: true
+        exportMetaObjectRevisions: [256]
+        Property { name: "roles"; type: "QVariantList"; notify: "rolesChanged"; index: 0; isReadonly: true }
+        Property { name: "olderRolesNote"; type: "bool"; notify: "olderRolesNoteChanged"; index: 1; isReadonly: true }
+        Property { name: "experiment"; type: "QString"; notify: "experimentChanged"; index: 2; isReadonly: true }
+        Signal { name: "rolesChanged" }
+        Signal { name: "olderRolesNoteChanged" }
+        Signal { name: "experimentChanged" }
+        Method {
+            name: "open"
+            Parameter { name: "ref"; type: "QString" }
+        }
+        Method {
+            name: "choose"
+            Parameter { name: "role"; type: "QString" }
+            Parameter { name: "channel"; type: "QString" }
+        }
+        Method { name: "close" }
+    }
+    Component {
         name: "Run"
         accessSemantics: "reference"
         prototype: "Bridge"
@@ -628,7 +657,8 @@ Module {
         Property { name: "confirmReady"; type: "bool"; notify: "confirmReadyChanged"; index: 29; isReadonly: true }
         Property { name: "files"; type: "QVariantMap"; notify: "filesChanged"; index: 30; isReadonly: true }
         Property { name: "plan"; type: "QVariantMap"; notify: "planChanged"; index: 31; isReadonly: true }
-        Property { name: "log"; type: "QObject"; isPointer: true; index: 32; isReadonly: true; isConstant: true }
+        Property { name: "nextOpen"; type: "bool"; notify: "nextOpenChanged"; index: 32; isReadonly: true }
+        Property { name: "log"; type: "QObject"; isPointer: true; index: 33; isReadonly: true; isConstant: true }
         Signal {
             name: "done"
             Parameter { name: "arg1"; type: "QString" }
@@ -670,6 +700,7 @@ Module {
         Signal { name: "confirmReadyChanged" }
         Signal { name: "filesChanged" }
         Signal { name: "planChanged" }
+        Signal { name: "nextOpenChanged" }
         Method {
             name: "addPick"
             Parameter { name: "role"; type: "QString" }
@@ -704,6 +735,10 @@ Module {
             Parameter { name: "role"; type: "QString" }
             Parameter { name: "index"; type: "int" }
             Parameter { name: "at_end"; type: "QString" }
+        }
+        Method {
+            name: "setNext"
+            Parameter { name: "on"; type: "bool" }
         }
         Method {
             name: "setValue"

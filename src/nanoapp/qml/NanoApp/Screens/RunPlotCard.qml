@@ -39,6 +39,8 @@ AppCard {
     default property alias resultActions: result.actions
     // the plot that shows: the line plot, or the map of a `kind: "map"` entry
     readonly property Item plotItem: isMap ? mapPlot : plot
+    // Where Tab goes from the plot (what follows it on the page); none: the next item in the chain.
+    property Item tabTarget
     readonly property alias runResult: result
     readonly property alias runPlot: plot
     readonly property alias plotChooser: chooser
@@ -375,6 +377,7 @@ AppCard {
     AppPlot {
         id: plot
         objectName: "runPlot"
+        KeyNavigation.tab: root.tabTarget
         feed: root.chosen && !root.isMap ? root.chosen.feed : null
         curves: root.chosen?.series ?? []
         othersText: RunWords.othersText
@@ -392,6 +395,7 @@ AppCard {
     AppMap {
         id: mapPlot
         objectName: "runMap"
+        KeyNavigation.tab: root.tabTarget
         feed: root.isMap ? root.chosen.feed : null
         accessibleTitle: root.chosen ? root.titleOf(root.chosen) : ""
         emptyText: root.emptyText

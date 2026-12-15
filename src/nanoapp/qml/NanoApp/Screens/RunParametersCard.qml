@@ -20,6 +20,8 @@ AppCard {
     // editable: what each field holds, by name (text; a switch holds true or false), and why a field is wrong
     // (a sentence by name; none when right).
     property var values: ({})
+    // an editable copy: what each field held when it opened (`was` is said beside a field that changed)
+    property var was: ({})
     property var problems: ({})
 // editable: the declared groups (`Run.experiment.groups`: `{name, label, folded}`), the names a `when`
 // hides (`Run.hidden`), a file parameter's chosen file by name (`Run.files`), and the experiment's ref
@@ -194,6 +196,7 @@ property string ref
             span: modelData.kind === "file" ? root.columns : 1
             held: root.values[modelData.name]
             problem: root.problems[modelData.name] ?? ""
+            was: modelData.name in root.was && String(root.was[modelData.name]) !== String(root.values[modelData.name]) ? String(root.was[modelData.name]) : ""
             entry: root.files[modelData.name] ?? ({})
             editable: root.editable
             locked: root.locked

@@ -7,6 +7,8 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any
 
+from PySide6.QtCore import QPointF
+
 from tools.fakes import run as run_fake
 from nanoapp_core.experiments import Offer
 
@@ -25,6 +27,7 @@ __all__ = [
     "open_page",
     "open_run",
     "page",
+    "queue_card",
     "ready_other",
 ]
 
@@ -262,3 +265,74 @@ def ready_other(found: PageScreen) -> None:
     )
     control.scene = replace(control.scene, offers=offers)
     control.on_change()
+
+
+def press(page: PageScreen, path: str) -> None:
+    """Click a control of the one-column page: focus brings it into view, as Tab does."""
+    page.screen.focus_on(page.visible(path))
+    body = page.visible("body")
+
+    def in_view() -> bool:
+        rect = page.visible(path).rect_in(body)
+        return rect.top() >= -1 and rect.bottom() <= body.height() + 1
+
+    page.screen.shown.wait_until(in_view, f"{path} in view")
+    page.screen.click(page.visible(path))
+
+
+def reveal(page: PageScreen, item: Any) -> None:
+    """Scroll the page so that `item` (a Handle or an item) is in the window: a click
+    outside it goes nowhere (the queue card is far down the one column)."""
+    body = page.visible("body").item()
+    target = item.item() if hasattr(item, "item") else item
+    top = target.mapToItem(body, QPointF(0, 0)).y()
+    if top < 0 or top + target.height() > body.height():
+        body.setProperty("contentY", max(0.0, body.property("contentY") + top - 40))
+    page.screen.shown.settle()
+
+
+def unfold(page: PageScreen) -> None:
+    """Open the sections a run going has folded (read-only), by their Show buttons."""
+    for name in ("connections", "setup"):
+        section = page.handle(f"form.{name}")
+        if section.property("folded") and not section.property("opened"):
+            press(page, f"form.{name}.toggle")
+            page.screen.shown.wait_until(
+                lambda s=section: bool(s.property("opened")), f"{name} open"
+            )
+
+
+def queue_chips(screen: Any) -> list[Any]:
+    """The title line's runs-queue chips (none while nothing waits and no run goes)."""
+    return screen.items("queueChip")
+
+
+def queue_cards(screen: Any) -> list[Any]:
+    """The runs-queue cards in the window (the list's, while it is built)."""
+    return screen.items("queueCard")
+
+
+def queue_popup(screen: Any) -> Any:
+    """The drop-down list of the runs queue."""
+    return screen.find("queueList")
+
+
+def foot_row(screen: Any) -> Any:
+    """The settings row at the foot of the side bar."""
+    return screen.find("settingsRow")
+
+
+def queue_card(page_: PageScreen, part: str = "") -> Handle:
+    """The runs queue's card (or its `part`) in the list the title-line chip opens: the list
+    is opened as a person opens it, by a click on the chip, if it is not open."""
+    found = queue_popup(page_.screen)
+    if not found.property("opened"):
+        chip = queue_chips(page_.screen)
+        assert len(chip) == 1, "no chip: nothing waits and no run goes"
+        for _ in range(3):  # the chip sits where the layout put it only once drawn
+            page_.screen.shown.window.grabWindow()
+            page_.screen.shown.settle()
+        page_.screen.click(chip[0])
+        until(lambda: bool(found.property("opened")), what="the queue list opened")
+        page_.screen.shown.settle()
+    return found.part("card" + (f".{part}" if part else ""))

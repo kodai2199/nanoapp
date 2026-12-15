@@ -11,11 +11,11 @@ from typing import Any
 
 from PySide6.QtCore import Qt
 
+from tests.harness.page import queue_popup
 from tests.harness.screen import Screen
 
 from tests.bridges_support import gone, until, worker_token  # noqa: F401
 from tests.bridges.test_bridges_run_real import REF
-from tests.screens.test_experiment_page_queue import slots
 from tests.screens.test_experiment_page_real import (
     Keys,
     focus_card,
@@ -61,6 +61,49 @@ def tab_to(keys: Keys, path: str) -> None:
         keys.key(Qt.Key.Key_Tab)
         trail.append(keys.shown.focus_name())
     raise AssertionError(f"Tab never reached {path}; focus {trail}")
+
+
+def list_part(keys: Keys, part: str) -> Any:
+    """A part of the runs queue's card in the drop-down list."""
+    return queue_popup(Page(keys.shown)).part(f"card.{part}")
+
+
+def open_list(keys: Keys) -> None:
+    """Shift+Tab back to the title line's chip, Enter: the list opens on its first run."""
+    trail = []
+    for _ in range(60):
+        if keys.shown.focus_name() == "queueChip":
+            break
+        keys.key(Qt.Key.Key_Backtab)
+        trail.append(keys.shown.focus_name())
+    else:
+        raise AssertionError(f"Shift+Tab never reached the chip; focus {trail}")
+    keys.key(Qt.Key.Key_Return)
+    keys.wait(
+        lambda: bool(queue_popup(Page(keys.shown)).property("opened")),
+        "the list opened",
+    )
+
+
+def hold_points(keys: Keys) -> int:
+    """The hold points the list shows."""
+    view = list_part(keys, "rows")
+    return sum(
+        1
+        for i in range(view.count())
+        if view.at(i).property("hold") and view.at(i).part("row").shown()
+    )
+
+
+def tab_in_list(keys: Keys, part: str) -> None:
+    """Tab until the focus is on `part` of the queue's card (the list keeps it inside)."""
+    trail = []
+    for _ in range(60):
+        if page_of(keys).has_focus(list_part(keys, part)):
+            return
+        keys.key(Qt.Key.Key_Tab)
+        trail.append(keys.shown.focus_name())
+    raise AssertionError(f"Tab never reached {part}; focus {trail}")
 
 
 def open_page(keys: Keys) -> None:
@@ -171,19 +214,20 @@ def test_a_series_that_waits_for_me_holds_between_its_runs_and_goes_on_by_keys(
         # run, hold, run: two runs wait, one hold sits between them
         keys.wait(lambda: queue.waiting == 2, "two runs in the queue")
         assert [e["kind"] for e in queue.entries] == ["run", "hold", "run"]
-        keys.wait(
-            lambda: len(slots(page_of(keys), hold=True)) == 1, "a hold in the card"
-        )
-        tab_to(keys, "queueCard.runQueueButton")
+        open_list(keys)
+        keys.wait(lambda: hold_points(keys) == 1, "a hold in the list")
+        tab_in_list(keys, "runQueueButton")
         keys.key(Qt.Key.Key_Return)
         # run 1 goes, then the queue holds at the point
         keys.wait(lambda: queue.held.get("code") == "held-point", "the queue holds")
         keys.wait(lambda: not run.view["busy"], "run 1 over")
         assert run.view["state"] == "done" and run.view["points"] == POINTS[0]
-        assert page_of(keys).says("queueCard.heldText") == "Held here, as you asked"
+        assert str(list_part(keys, "heldText").property("text")) == (
+            "Held here, as you asked"
+        )
         assert queue.waiting == 1
         # Continue by key starts run 2, which is the last
-        tab_to(keys, "queueCard.continueButton")
+        tab_in_list(keys, "continueButton")
         keys.key(Qt.Key.Key_Return)
         # (run 2 lasts about a second: a slow machine may look only when it is over,
         # so its being taken from the queue is what is waited for, not its running)
@@ -191,7 +235,7 @@ def test_a_series_that_waits_for_me_holds_between_its_runs_and_goes_on_by_keys(
         keys.wait(lambda: not queue.on and not run.view["busy"], "the queue ends")
         assert run.view["state"] == "done" and run.view["points"] == POINTS[1]
         assert queue.waiting == 0 and not queue.held
-        keys.wait(lambda: slots(page_of(keys), hold=True) == [], "no hold left")
+        assert queue.entries == []
     finally:
         pids |= set(bench._life.live.pids())
         shown.bridges.shell.leaveProject()

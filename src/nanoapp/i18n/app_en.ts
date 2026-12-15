@@ -992,43 +992,39 @@
 <context>
     <name>ExperimentForm</name>
     <message>
-        <source>Locked while measuring</source>
+        <source>%1 → %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>More than one run?</source>
+        <source>%1 %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Add to queue</source>
+        <source>Connections</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Adds to the running queue</source>
+        <source>This project&apos;s roles come from an older NanoApp: choose the channels again.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Run several, one after the other</source>
+        <source>Set up the run</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Add a series…</source>
+        <source>Start</source>
+        <translation type="unfinished">Start</translation>
+    </message>
+    <message>
+        <source>Add to runs queue</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>One run for each value of a parameter</source>
+        <source>Repeat as a series…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Details (optional)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>in this project, named with your parameters when the run starts</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Notes stay editable</source>
+        <source>＋ Queue another run</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1047,10 +1043,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Start</source>
-        <translation>Start</translation>
-    </message>
-    <message>
         <source>Queued: starts when %1 ends</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1059,7 +1051,15 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Add to queue</source>
+        <source>Open in Runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Start again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add to runs queue</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1093,6 +1093,48 @@
     <message>
         <source>Stop: outputs go to zero</source>
         <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>ExperimentNext</name>
+    <message>
+        <source>＋ Next run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>a copy of this set-up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">Cancel</translation>
+    </message>
+    <message>
+        <source>＋ Add to runs queue</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>ExperimentNoLimits</name>
+    <message>
+        <source>Work without limits on %1?</source>
+        <translation>Work without limits on %1?</translation>
+    </message>
+    <message>
+        <source>NanoApp will send %1 whatever voltage an experiment asks, in one jump. Set the limits on the Bench to keep it safe.</source>
+        <translation>NanoApp will send %1 whatever voltage an experiment asks, in one jump. Set the limits on the Bench to keep it safe.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>Available in %1 s</source>
+        <translation>Available in %1 s</translation>
+    </message>
+    <message>
+        <source>Work without limits</source>
+        <translation>Work without limits</translation>
     </message>
 </context>
 <context>
@@ -1143,9 +1185,48 @@
     </message>
 </context>
 <context>
-    <name>ExperimentRoles</name>
+    <name>ExperimentSection</name>
     <message>
-        <source>no channel chosen</source>
+        <source>✓ Ready</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>ExperimentSetup</name>
+    <message>
+        <source>Locked while measuring</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>About this run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>in this project, named with your parameters when the run starts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Notes stay editable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Optional</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>What it will do</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 %2</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1157,6 +1238,14 @@
     </message>
     <message>
         <source>Exporting…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Live</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1189,10 +1278,6 @@
     </message>
     <message>
         <source>Show in the file manager</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Open in Runs</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1481,6 +1566,21 @@
     </message>
     <message>
         <source>The plugin “%1” could not be prepared. %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n point(s)</source>
+        <translation type="unfinished">
+            <numerusform>%n point</numerusform>
+            <numerusform>%n points</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1 · about %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2751,6 +2851,13 @@
     </message>
 </context>
 <context>
+    <name>RunParameter</name>
+    <message>
+        <source>was %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>RunParametersCard</name>
     <message>
         <source>Parameters</source>
@@ -2759,6 +2866,21 @@
     <message>
         <source>Defaults</source>
         <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>RunPickRow</name>
+    <message>
+        <source>Working without limits.</source>
+        <translation>Working without limits.</translation>
+    </message>
+    <message>
+        <source>No limits are set for this channel, so a run is refused.</source>
+        <translation>No limits are set for this channel, so a run is refused.</translation>
+    </message>
+    <message>
+        <source>Work without limits…</source>
+        <translation>Work without limits…</translation>
     </message>
 </context>
 <context>
@@ -2789,13 +2911,6 @@
     </message>
     <message>
         <source>Copy details</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
-    <name>RunRolesCard</name>
-    <message>
-        <source>Channels</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

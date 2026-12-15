@@ -22,26 +22,26 @@ pytest_plugins = (
     "tests.harness.experiments",
 )
 
-SIZES = [(960, 640), (1120, 700), (1400, 800)]
+SIZES = [(1024, 768), (1280, 800), (2560, 1440)]
 LANGUAGES = ["en", "it"]
 STATES = ["form", "running", "done", "failed", "notsafe", "queue", "queue-holds"]
 # the header's actions and the page's cards: the name a failure shows -> the handle path
 ACTIONS = {
-    "startButton": "header.startButton",
     "pauseButton": "header.pauseButton",
     "stopButton": "header.stopButton",
     "startLineRow": "header.startLineRow",
     "holdRow": "header.holdRow",
 }
+# the page's blocks, in one column: the set-up box (its two sections, what it will do, the next run),
+# the side (plot and what the run did), the queue
 CARDS = {
-    "runParametersCard": "paramsCard",
-    "runDetailsCard": "details",
-    "queueActions": "form.queueActions",
-    "queueCard": "queueCard",
-    "runPlotCard": "plotCard",
-    "runInstrumentsCard": "instrumentsCard",
-    "runLogCard": "logCard",
+    "connections": "form.connections",
+    "setup": "form.setup",
+    "previewBox": "form.previewBox",
+    "nextRun": "form.nextRun",
+    "side": "side",
 }
+
 BUTTON_NAME = re.compile(r"(Button|Action)$")
 
 
@@ -101,7 +101,7 @@ def cut_buttons(page: PageScreen) -> list[Any]:
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
-@pytest.mark.parametrize("size", [(960, 640), (1120, 700), (1400, 800)])
+@pytest.mark.parametrize("size", SIZES)
 @pytest.mark.parametrize(
     "state", ["form-away", "notsafe", "queue-held-refused", "form-blocked"]
 )
@@ -143,17 +143,17 @@ def test_the_frame_keeps_every_part_in_the_window_and_apart(
         for name, path in ACTIONS.items()
         if page.present(path)
     }
-    assert actions
+    assert actions or state != "running"  # the header holds actions while a run goes
     assert overlapping(actions) == [], actions
     for name, rect in actions.items():
         assert header.adjusted(-1, -1, 1, 1).contains(rect), (name, rect, header)
-    # the two columns: the left one's cards and the right one's, none on another
+    # one column: the blocks are inside the body's width, none on another
     cards = {
         name: scene_rect(page.visible(path).item())
         for name, path in CARDS.items()
-        if page.present(path)
+        if page.present(path) and page.handle(path).shown()
     }
-    assert {"runParametersCard", "runDetailsCard", "runPlotCard"} <= cards.keys()
+    assert "side" in cards
     assert overlapping(cards) == [], cards
     body = scene_rect(page.visible("body").item())
     for name, rect in cards.items():
@@ -162,14 +162,9 @@ def test_the_frame_keeps_every_part_in_the_window_and_apart(
             rect,
             body,
         )
-    left = {n: r for n, r in cards.items() if n != "runPlotCard"}
-    # Name and Sample side by side in the left column (they fit one row)
-    name_box = page.visible("details.nameField").item()
-    sample_box = page.visible("details.sampleField").item()
-    assert scene_rect(name_box).top() == pytest.approx(
-        scene_rect(sample_box).top(), abs=1
-    )
-    assert left
+    # the side comes under the set-up box, not beside it
+    if "connections" in cards:
+        assert cards["side"].top() >= cards["connections"].bottom() - 1
 
 
 @pytest.mark.parametrize("size", SIZES)
@@ -188,8 +183,8 @@ def test_the_body_scrolls_to_its_last_item_above_the_status_line(
     draw(page)
     shown = [
         CARDS[name]
-        for name in ("queueCard", "queueActions", "runInstrumentsCard", "runLogCard")
-        if page.present(CARDS[name])
+        for name in ("side",)
+        if page.present(CARDS[name]) and page.handle(CARDS[name]).shown()
     ]
     lowest = max(scene_rect(page.visible(path).item()).bottom() for path in shown)
     # the last item is in view, with a margin under it before the status line

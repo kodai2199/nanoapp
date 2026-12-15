@@ -66,7 +66,7 @@ def is_open(page: PageScreen) -> bool:
 
 def open_dialog(page: PageScreen) -> Any:
     """Start pressed by mouse: the dialog opens with the lines in."""
-    page.screen.click(page.visible("header.startButton"))
+    page.screen.click(page.visible("form.startButton"))
     return wait_for_lines(page)
 
 
@@ -162,7 +162,7 @@ def test_escape_cancels_and_starts_nothing(experiments_screen: Make) -> None:
     page.screen.shown.settle()
     assert starts(page) == 0
     assert (
-        page.visible("header.startButton").property("enabled") is True
+        page.visible("form.startButton").property("enabled") is True
     )  # Start can ask again
 
 
@@ -184,7 +184,7 @@ def test_the_dialog_is_busy_until_the_lines_come(experiments_screen: Make) -> No
 
     control.confirm = slow
     try:
-        page.screen.click(page.visible("header.startButton"))
+        page.screen.click(page.visible("form.startButton"))
         shown = page.screen.shown
         shown.wait_until(lambda: is_open(page), "the dialog open")
         shown.settle()
@@ -246,13 +246,13 @@ def test_a_summary_that_fails_closes_the_dialog_and_says_why(
 ) -> None:
     page = pulses(experiments_screen)
     refuse(page, result)
-    page.screen.click(page.visible("header.startButton"))
+    page.screen.click(page.visible("form.startButton"))
     page.screen.shown.wait_until(lambda: message(page) != "", "the message")
     assert message(page) == text
     assert not page.run.confirming and starts(page) == 0
     page.screen.shown.settle()
     assert not dialog(page).property("opened")
-    assert page.visible("header.startButton").property("enabled") is True
+    assert page.visible("form.startButton").property("enabled") is True
 
 
 # --- an experiment without a summary starts as it did --------------------------------------------

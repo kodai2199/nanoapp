@@ -50,7 +50,7 @@ def ready_bench(shown: ShownApp, ctx: AppContext) -> Any:
     bench = bridges.bench
     until(lambda: bench.active and bench.hub.control is not None, what="the bench")
     bench.addInstrument("smu1", "sim-source-meter", "SIM::1")
-    until(lambda: bench.todo["code"] == "choose-channel", what="the next step")
+    until(lambda: bench.todo["code"] == "connect", what="the next step")
     bench.setChannelLabel(
         "smu1", "a", "gate"
     )  # the experiment finds its roles by label
@@ -139,7 +139,7 @@ def test_a_real_run_by_keys_from_the_list_to_a_stop(
     first = run.view["folder"]
 
     # Start again, unchanged: once the form is checked again, Tab to the button, Enter
-    keys.wait(lambda: keys.reading("header.startButton", "enabled"), "Start on")
+    keys.wait(lambda: keys.reading("header.startButton", "enabled"), "Start again on")
     keys.tab_to("header.startButton")
     keys.key(Qt.Key.Key_Return)
     keys.wait(

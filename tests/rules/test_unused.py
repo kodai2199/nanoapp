@@ -84,9 +84,9 @@ MEMBERS["Shell.restore"] = (
     "the app opens on the user-select screen now (m4_shell 1.1); the tests' start helper picks the last user "
     "with it without writing the settings"
 )
-for _member in ("warn", "acceptNoLimits", "cancelWarning"):
-    MEMBERS[f"Bench.{_member}"] = (
-        "work without limits: the experiment page's connections use them (M8.2 Part D)"
+for _member in ("experiment", "open", "close"):
+    MEMBERS[f"ExperimentConnections.{_member}"] = (
+        "the connections bridge follows the experiment page itself (Experiments.opened); tests drive it"
     )
 MEMBERS["Settings.introSeen"] = (
     "the window opens before the bridges: `app.py` hands the logo `firstStart` as an initial property; "

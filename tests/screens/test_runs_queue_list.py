@@ -48,6 +48,7 @@ def opened(page: PageScreen) -> bool:
 
 
 def open_list(page: PageScreen) -> Any:
+    draw(page)  # the chip sits where the layout put it only once drawn
     page.screen.click(chips(page)[0])
     until(lambda: opened(page), what="the list opened")
     page.screen.shown.settle()

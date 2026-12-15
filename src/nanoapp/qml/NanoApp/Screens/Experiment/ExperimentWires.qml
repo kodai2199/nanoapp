@@ -3,34 +3,38 @@ import QtQuick
 import QtQuick.Layouts
 import NanoApp.Theme
 import NanoApp.Controls
+import NanoApp.Screens
 
-// The form's channels: a row for each role of the experiment. A role of one channel has the box of the channels
-// the bench offers; an optional one offers "None" first; a list has a heading ("Sources (0 to 6)"), a row for each
-// pick with its settings, how it ends and a remove button, and "Add a <kind>" under them while the list has room and
-// a channel is free. One channel never fills two roles: a box offers only what no other pick has. The card draws what
+// The channels of the experiment's roles, in its Connections section: a row for each role. A role of one
+// channel has a box of the channels the bench offers, named by what each is wired to, and that channel's limits
+// under it; an optional one offers "None" first; a list has its heading ("Sources (0 to 6)"), a row for each
+// pick with its settings, how it ends and a remove button, and "Add a <kind>" under it while there is room and
+// a channel is free. One channel never fills two roles: a box offers only what no other pick has. Draws what
 // `Run` gives (`roles`, `picks`, `hidden`, `problems`) and says what the person did through signals.
-AppCard {
+ColumnLayout {
     id: root
     readonly property alias blocks: blocks
 
     spacing: Theme.space4
-    title: qsTr("Channels")
     // `Run.experiment.roles`, `Run.picks` (role -> picks), `Run.hidden`, `Run.problems`
     property var roles: []
     property var picks: ({})
     property var hidden: []
     property var problems: ({})
-    // the bench's roles (`[]`): which channel is kept, and at what
+    // `ExperimentConnections.roles`: the channels that fit each role, with their label and limits
+    property var wiring: []
+    // the channels a run left on (`Bench.kept`): `[{channel, kept: {value, unit}}]`
     property var benchRoles: []
+    // `Bench.noLimits`: channel -> {accepted, remaining} for channels without limits their kind needs
+    property var noLimits: ({})
     property bool locked: false
-    // Only an experiment with something to choose has the card: a list, an optional role, or settings.
-    readonly property bool wanted: root.roles.some(role => role.shape !== "one" || role.settings.length > 0)
     // every channel a pick takes now, whichever role it is in
     readonly property var taken: {
         const found = []
-        for (const name of Object.keys(root.picks))
+        for (const name of Object.keys(root.picks)) {
             for (const pick of root.picks[name])
                 found.push(pick.channel)
+        }
         return found
     }
 
@@ -40,6 +44,7 @@ AppCard {
     signal channelChosen(string role, int index, string channel)
     signal settingEdited(string role, int index, string name, var value)
     signal atEndChosen(string role, int index, string atEnd)
+    signal noLimitsRequested(string channel)
 
     // the picks of `role`
     function picksOf(role) {
@@ -51,9 +56,13 @@ AppCard {
         return role.offered.filter(item => (pick && item.channel === pick.channel) || !root.taken.includes(item.channel))
     }
 
-    // the first channel of the list `role` offers that nothing has, or ""
+    // the first channel of a list `role` offers that nothing has, or ""
     function freeChannel(role) {
         return root.choicesFor(role, null)[0]?.channel ?? ""
+    }
+
+    function candidatesOf(role) {
+        return root.wiring.find(item => item.name === role.name)?.candidates ?? []
     }
 
     function keptOf(pick) {
@@ -62,30 +71,29 @@ AppCard {
         return root.benchRoles.find(item => item.channel === pick.channel && item.kept)?.kept ?? null
     }
 
-    visible: root.wanted
-
     Repeater {
         id: blocks
-        model: root.roles
+        // a block per role, kept when the roles are read again: a row being edited keeps its focus
+        model: root.roles.length
 
         ColumnLayout {
             id: block
 
-            required property var modelData
+            required property int index
 
-            readonly property var role: block.modelData
+            readonly property var role: root.roles[block.index]
             readonly property string roleName: block.role.name
-        readonly property alias heading: headingLabel
-        readonly property alias pickRows: rowViews
-        readonly property alias listProblem: listProblemLabel
-        readonly property alias addButton: add
-        readonly property alias addReason: addReason
-        readonly property bool listed: block.role.shape === "list"
+            readonly property alias headingLabel: headingLabel
+            readonly property alias pickRows: rowViews
+            readonly property alias listProblem: listProblemLabel
+            readonly property alias addButton: add
+            readonly property alias addReason: addReason
+            readonly property bool listed: block.role.shape === "list"
             readonly property var mine: root.picksOf(block.role)
             readonly property var problem: block.listed ? root.problems[block.role.name] : undefined
-            // a list has room while below its largest count (no largest: always)
+            // a list has room while it is below its largest count (no largest: always)
             readonly property bool below: block.listed && (block.role.max === null || block.role.max < 0 || block.mine.length < block.role.max)
-            // ... and "Add" works while a channel is free; none free, it stays and says why
+            // ... and "Add" works while a channel is free; with none free, it stays and says why
             readonly property bool room: block.below && root.freeChannel(block.role) !== ""
 
             spacing: Theme.space2
@@ -111,12 +119,15 @@ AppCard {
                     role: block.role
                     pick: block.mine[row.index] ?? null
                     choices: root.choicesFor(block.role, row.pick)
+                    candidates: root.candidatesOf(block.role)
                     hidden: root.hidden
                     problems: root.problems
                     kept: root.keptOf(row.pick)
+                    noLimits: row.pick ? (root.noLimits[row.pick.channel] ?? null) : null
                     locked: root.locked
                     count: block.mine.length
                     onChannelChosen: channel => root.channelChosen(block.role.name, row.index, channel)
+                    onNoLimitsRequested: root.noLimitsRequested(row.channel)
                     onRemoveRequested: {
                         const at = row.index
                         root.removeRequested(block.role.name, at)
@@ -166,14 +177,14 @@ AppCard {
                 Layout.minimumWidth: 0
             }
 
-            // The row `index` of this list takes focus (after a pick was added or moved): its box.
+            // the row `index` of a list takes the focus (after a pick was added or moved): its box
             function focusRow(index) {
                 const rows = block.rows()
                 if (index >= 0 && index < rows.length)
                     rows[index].channelBox.field.forceActiveFocus(Qt.TabFocusReason)
             }
 
-            // A pick was removed: focus goes to the pick now in its place, else the one before, else "Add".
+            // a pick was removed: the focus goes to the pick now in its place, else the one before, else "Add"
             function settleAfterRemove(index) {
                 const rows = block.rows()
                 const next = rows[Math.min(index, rows.length - 1)]

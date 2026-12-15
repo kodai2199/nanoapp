@@ -149,8 +149,9 @@ done: 20 points
 ```
 
 One row per point, and a last line saying how it ended. Below about 0.3 V the current is the
-simulator's noise, around 1 nA; then it turns on steeply and above 0.7 V bends toward a straight line,
-the 50 ohm series resistance of the made-up diode.
+simulator's noise, around 1 nA; then it turns on steeply. From 0.5 V the column reads `1e-06` and goes no
+higher: a source meter holds the current to its **current limit**, 1 µA unless the bench sets another, and the
+simulated diode would draw more. On a real bench you set the limit per channel ([The bench](../use/bench.md#limits)).
 
 The simulated meter has three independent channels: `a` and `b` are the gate and drain of a made-up
 transistor, `c` a diode to ground. Without `--role`, `smu` gets `a`, the gate, which only leaks about

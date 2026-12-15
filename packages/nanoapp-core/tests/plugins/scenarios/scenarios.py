@@ -111,3 +111,26 @@ def asks(run, inst: kinds.Raw):
 @experiment(name="Needs a stage", columns={"t": "K"})
 def needs_stage(run, stage: Thermometer):
     run.emit(t=stage.read_temperature())
+
+
+def sweep_plan(form):
+    """The gate's levels, the drain's one, and a made-up half a second a point."""
+    count = int((form.stop - form.start) / form.step) + 1
+    gate = [form.start + n * form.step for n in range(count)]
+    return {"levels": {"gate": gate, "drain": [form.drain_v]}, "seconds": 0.5 * count}
+
+
+@experiment(name="Planned", columns={"vg": "V"}, plan=sweep_plan)
+def planned(
+    run,
+    gate: kinds.SourceMeter,
+    drain: kinds.SourceMeter,
+    start: float = Param(0.0, unit="V"),
+    stop: float = Param(2.0, unit="V"),
+    step: float = Param(0.5, unit="V", min=0.001),
+    drain_v: float = Param(0.1, unit="V", min=-1, max=1),
+):
+    drain.set_voltage(drain_v)
+    for vg in run.sweep(start, stop, step):
+        gate.set_voltage(vg)
+        run.emit(vg=vg)

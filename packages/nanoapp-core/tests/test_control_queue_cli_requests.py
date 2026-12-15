@@ -10,7 +10,13 @@ from types import SimpleNamespace
 
 import pytest
 from nanoapp_core import cli, formcheck, plugins, runqueue
-from nanoapp_core.formcheck import ConfirmResult, FormCheck, FormResult, check_roles
+from nanoapp_core.formcheck import (
+    ConfirmResult,
+    FormCheck,
+    FormResult,
+    PlanResult,
+    check_roles,
+)
 from nanoapp_core.runcontrol import Pick, Request
 from nanoapp_core.runqueue import RunQueue
 from nanoapp_sdk.spec import RoleSpec
@@ -121,6 +127,7 @@ def test_form_and_confirm_carry_the_request_they_answer(make):
     assert check.form(unknown).request is unknown
     assert check.confirm(unknown).request is unknown
     assert FormResult().request is None and ConfirmResult().request is None
+    assert PlanResult().request is None and PlanResult().levels == {}
 
 
 # 7, 8: pick problem codes, at_end values of the driver's kind

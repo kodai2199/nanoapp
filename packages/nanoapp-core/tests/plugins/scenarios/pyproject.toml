@@ -25,6 +25,7 @@ entries = [
   "scenarios:prints",
   "scenarios:asks",
   "scenarios:needs_stage",
+  "scenarios:planned",
 ]
 
 # >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.
@@ -202,4 +203,25 @@ columns = [
 ]
 plots = []
 parameters = []
+
+[[tool.nanoapp.declared]]
+entry = "scenarios:planned"
+kind = "experiment"
+format = 2
+name = "Planned"
+roles = [
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
+  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
+]
+columns = [
+  { name = "vg", unit = "V", label = "Vg" },
+]
+plots = []
+plan = true
+parameters = [
+  { name = "start", type = "float", unit = "V", default = 0.0, label = "Start" },
+  { name = "stop", type = "float", unit = "V", default = 2.0, label = "Stop" },
+  { name = "step", type = "float", unit = "V", default = 0.5, min = 0.001, label = "Step" },
+  { name = "drain_v", type = "float", unit = "V", default = 0.1, min = -1.0, max = 1.0, label = "Drain v" },
+]
 # <<< nanoapp

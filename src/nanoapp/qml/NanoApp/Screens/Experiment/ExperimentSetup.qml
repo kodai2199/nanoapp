@@ -121,7 +121,7 @@ ColumnLayout {
                 required property string modelData
                 objectName: "previewLine"
                 text: qsTr("%1 %2").arg(root.roles.find(item => item.name === modelData)?.label ?? modelData)
-                    .arg(ExperimentWords.planPath(Run.plan.levels[modelData]))
+                    .arg(ExperimentWords.planPath(Run.plan.levels?.[modelData]))
                 font.features: Theme.tabularDigits
                 wrap: true
                 Layout.fillWidth: true

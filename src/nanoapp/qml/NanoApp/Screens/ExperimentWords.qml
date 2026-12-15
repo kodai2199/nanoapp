@@ -214,6 +214,7 @@ QtObject {
     // The levels one role sets in order, as its path: the first, each turn and the last ("-20 → 20 → -20").
     function planPath(levels) {
         const keep = []
+        levels = levels ?? []
         for (let at = 0; at < levels.length; at++) {
             const before = at > 0 ? levels[at] - levels[at - 1] : 0
             const after = at < levels.length - 1 ? levels[at + 1] - levels[at] : 0

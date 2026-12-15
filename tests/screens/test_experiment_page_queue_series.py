@@ -15,7 +15,7 @@ from nanoapp_core.runcontrol import Request
 from nanoapp_sdk.problem import Problem
 from tests.bridges_support import until
 from tests.harness.experiments import Make
-from tests.harness.page import PageScreen, open_run, reveal
+from tests.harness.page import PageScreen, open_run, queue_card, reveal
 from tests.screens.test_experiment_page_queue import (
     core_says,
     draw,
@@ -59,8 +59,15 @@ def entry(entry_id: int, series: dict[str, Any] | None = None) -> Any:
 
 
 def waiting(page: PageScreen, *entries: Any) -> None:
+    """The queue now has `entries`, and its list is open (the chip's click)."""
     core_says(page, entries=tuple(entries))
+    queue_card(page)
     draw(page)
+
+
+def repeat_dialog(page: PageScreen, part: str = "") -> Any:
+    """The series dialog of the queue's list (the form's has its own, `dialogs.seriesDialog`)."""
+    return page.screen.find("queueList").part("seriesDialog" + (f".{part}" if part else ""))
 
 
 def click_row(page: PageScreen, position: int, modifiers: Any = None) -> None:
@@ -105,7 +112,7 @@ def open_repeat(page: PageScreen, position: int) -> None:
         page.screen.shown.key(Qt.Key.Key_Down)
     page.screen.shown.key(Qt.Key.Key_Return)
     until(
-        lambda: page.handle("dialogs.seriesDialog").property("opened"),
+        lambda: repeat_dialog(page).property("opened"),
         what="the series dialog",
     )
     page.screen.shown.settle()
@@ -175,12 +182,12 @@ def test_repeat_as_a_series_opens_the_one_dialog_with_the_targets_the_runs_share
     click_row(page, 2, SHIFT)
     open_repeat(page, 2)
     assert ("shared_targets", (1, 2)) in queue_calls(page, "shared_targets")
-    combo = page.handle("dialogs.seriesDialog.parameterBox")
+    combo = repeat_dialog(page, "parameterBox")
     assert [str(m["value"]) for m in combo.property("model").toVariant()] == ["vds"]
-    wait = page.handle("dialogs.seriesDialog.waitSwitch")
+    wait = repeat_dialog(page, "waitSwitch")
     assert wait.property("label") == "Wait for me between steps"
     type_series(page, "0.1, 0.2")
-    line = str(page.handle("dialogs.seriesDialog.previewLine").property("text"))
+    line = str(repeat_dialog(page, "previewLine").property("text"))
     assert line.startswith("That makes 4 runs in 2 steps: 0.1, 0.2")
     page.screen.shown.key(Qt.Key.Key_Return, CTRL)
     until(lambda: queue_calls(page, "repeat_series"), what="repeat asked")
@@ -197,7 +204,7 @@ def test_with_no_choice_it_repeats_the_one_run_and_says_between_runs(
     page.screen.seams.queues[-1].shared = ("vds",)
     series_says(page, ((0.1, 0.2, 0.3), None))
     open_repeat(page, 2)
-    assert page.handle("dialogs.seriesDialog.waitSwitch").property("label") == (
+    assert repeat_dialog(page, "waitSwitch").property("label") == (
         "Wait for me between runs"
     )
     type_series(page, "0.1:0.3:0.1")
@@ -215,14 +222,14 @@ def test_the_dialog_says_the_note_of_the_preview_and_still_lets_it_add(
     queue.shared = ("vds",)
     series_says(page, ((0.1, 0.2), None))
     open_repeat(page, 2)
-    note = page.handle("dialogs.seriesDialog.noteLine")
+    note = repeat_dialog(page, "noteLine")
     type_series(page, "0.1, 0.2")
     assert note.property("visible") is False
     queue.note = Problem("temperature-first-controller", {"channel": "c:1"})
     type_series(page, "0.1, 0.2, 0.3")
     until(lambda: note.property("visible") is True, what="note shown")
     assert "several temperature controllers" in str(note.property("text"))
-    assert page.handle("dialogs.seriesDialog").property("good") is True
+    assert repeat_dialog(page).property("good") is True
     page.screen.shown.key(Qt.Key.Key_Return, CTRL)
     until(lambda: queue_calls(page, "repeat_series"), what="repeat asked")
 
@@ -243,7 +250,7 @@ def test_the_s_key_asks_for_the_series_of_the_run_and_the_keys_line_says_so(
     assert caps == ["select", "series"]
     page.screen.shown.key(Qt.Key.Key_S)
     until(
-        lambda: page.handle("dialogs.seriesDialog").property("opened"),
+        lambda: repeat_dialog(page).property("opened"),
         what="the series dialog",
     )
 

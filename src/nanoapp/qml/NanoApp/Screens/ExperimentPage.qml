@@ -63,7 +63,6 @@ FocusScope {
     readonly property alias awakeLine: awakeLine
     readonly property alias paramsCard: form.paramsCard
     readonly property alias wiresCard: form.wires
-    readonly property alias queueCard: queueCard
     readonly property alias logCard: side.logCard
     readonly property alias dialogs: dialogs
     readonly property alias details: form.detailsCard
@@ -465,12 +464,6 @@ FocusScope {
                     Layout.minimumHeight: Theme.cardMinWidth
                     onExportRequested: dialogs.exportMenu.openAt(side.exportButton, Qt.point(0, side.exportButton.height))
                     onCopyRequested: text => dialogs.copyText(text)
-                }
-                QueueCard {
-                    id: queueCard
-                    parameters: root.parameters
-                    onSeriesRequested: ids => dialogs.askSeries(ids)
-                    onEmptied: form.addToQueueButton.forceActiveFocus(Qt.TabFocusReason)
                 }
             }
         }

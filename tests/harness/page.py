@@ -27,6 +27,7 @@ __all__ = [
     "open_page",
     "open_run",
     "page",
+    "queue_card",
     "ready_other",
 ]
 
@@ -299,3 +300,19 @@ def unfold(page: PageScreen) -> None:
             page.screen.shown.wait_until(
                 lambda s=section: bool(s.property("opened")), f"{name} open"
             )
+
+
+def queue_card(page_: PageScreen, part: str = "") -> Handle:
+    """The runs queue's card (or its `part`) in the list the title-line chip opens: the list
+    is opened as a person opens it, by a click on the chip, if it is not open."""
+    found = page_.screen.find("queueList")
+    if not found.property("opened"):
+        chip = page_.screen.items("queueChip")
+        assert len(chip) == 1, "no chip: nothing waits and no run goes"
+        for _ in range(3):  # the chip sits where the layout put it only once drawn
+            page_.screen.shown.window.grabWindow()
+            page_.screen.shown.settle()
+        page_.screen.click(chip[0])
+        until(lambda: bool(found.property("opened")), what="the queue list opened")
+        page_.screen.shown.settle()
+    return found.part("card" + (f".{part}" if part else ""))

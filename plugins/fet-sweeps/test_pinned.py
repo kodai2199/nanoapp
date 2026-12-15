@@ -40,7 +40,10 @@ def test_the_points_and_the_voltages_are_those_of_the_old_plugins(name, case):
     ).wait()
     assert result.state == "done"
     history = [list(step) for step in smu.history]
-    for found, wanted in ((result.points, pinned["points"]), (history, pinned["history"])):
+    for found, wanted in (
+        (result.points, pinned["points"]),
+        (history, pinned["history"]),
+    ):
         assert (digest(found) if isinstance(wanted, dict) else found) == wanted
 
 
@@ -71,7 +74,17 @@ def test_the_output_curve_cycles_repeat_the_legs_for_each_gate():
     smu, result = run_output(
         gate_voltages="3", vds_stop=2, vds_step=1, sweep_back=True, cycles=2
     )
-    assert [p["vds"] for p in result.points] == [0.0, 1.0, 2.0, 1.0, 0.0, 1.0, 2.0, 1.0, 0.0]
+    assert [p["vds"] for p in result.points] == [
+        0.0,
+        1.0,
+        2.0,
+        1.0,
+        0.0,
+        1.0,
+        2.0,
+        1.0,
+        0.0,
+    ]
     drain = [volts for channel, volts in smu.history if channel == "b"]
     assert drain[:9] == [p["vds"] for p in result.points]
 
@@ -91,7 +104,17 @@ def test_the_output_curve_sweeps_back_over_a_short_last_step():
 def test_the_output_curve_declares_sweep_back_and_cycles_as_the_transfer_curve_does():
     def shown(experiment):
         params = {p.name: p for p in experiment.__nanoapp__.spec.parameters}
-        return [(n, params[n].type, params[n].default, params[n].min, params[n].max, params[n].when) for n in ("sweep_back", "cycles")]
+        return [
+            (
+                n,
+                params[n].type,
+                params[n].default,
+                params[n].min,
+                params[n].max,
+                params[n].when,
+            )
+            for n in ("sweep_back", "cycles")
+        ]
 
     assert shown(fet_sweeps.output_curve) == shown(fet_sweeps.transfer_curve)
     assert shown(fet_sweeps.output_curve)[1][2:5] == (1, 1, 50)

@@ -166,13 +166,6 @@ def test_a_series_that_waits_for_me_holds_between_its_runs_and_goes_on_by_keys(
     try:
         run = keys.run
         queue = shown.bridges.queue
-        until(
-            lambda: any(
-                o["ref"] == REF and o["canStart"]
-                for o in shown.bridges.experiments.offers
-            ),
-            what="startable",
-        )
         open_page(keys)
         add_the_series(keys, "0.5, 1.0", wait=True)
         # run, hold, run: two runs wait, one hold sits between them

@@ -322,6 +322,26 @@ class Flow:
         )
         self.shown.settle()
 
+    def wire(self) -> None:
+        """Label the two channels and limit them through the bridge: the cards that did
+        it by keys are rebuilt in M8.2 parts C and D."""
+        bench = self.bench
+        name = bench.instruments[0]["name"]
+        bench.setChannelLabel(name, "a", "gate")
+        bench.setChannelLabel(name, "b", "drain")
+        found = self.bridges.experiments
+        self.wait(
+            lambda: any(o["name"] == "Transfer curve" for o in found.offers), "offers"
+        )
+        ref = next(o["ref"] for o in found.offers if o["name"] == "Transfer curve")
+        connections = self.bridges.experimentconnections
+        connections.open(ref)  # its roles bind by label, which connects the meter
+        self.wait(lambda: bench.instruments[0]["state"] == "connected", "connected")
+        for channel in ("a", "b"):
+            for limit, text in LIMITS.items():
+                bench.setChannelLimit(name, channel, limit, text)
+        connections.close()
+
     def bind(self, role: str, keys: bool) -> None:
         if keys:
             self.tab_to_card(role, "channelChoice")

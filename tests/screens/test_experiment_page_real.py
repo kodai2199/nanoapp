@@ -51,7 +51,9 @@ def ready_bench(shown: ShownApp, ctx: AppContext) -> Any:
     until(lambda: bench.active and bench.hub.control is not None, what="the bench")
     bench.addInstrument("smu1", "sim-source-meter", "SIM::1")
     until(lambda: bench.todo["code"] == "choose-channel", what="the next step")
-    bench.setChannelLabel("smu1", "a", "gate")  # the experiment finds its roles by label
+    bench.setChannelLabel(
+        "smu1", "a", "gate"
+    )  # the experiment finds its roles by label
     bench.setChannelLabel("smu1", "b", "drain")
     until(
         lambda: any(o["ref"] == REF for o in bridges.experiments.offers),

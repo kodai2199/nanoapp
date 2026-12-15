@@ -117,7 +117,11 @@ def sweep_plan(form):
     """The gate's levels, the drain's one, and a made-up half a second a point."""
     count = int((form.stop - form.start) / form.step) + 1
     gate = [form.start + n * form.step for n in range(count)]
-    return {"levels": {"gate": gate, "drain": [form.drain_v]}, "seconds": 0.5 * count}
+    return {
+        "levels": {"gate": gate, "drain": [form.drain_v]},
+        "seconds": 0.5 * count,
+        "points": count,
+    }
 
 
 @experiment(name="Planned", columns={"vg": "V"}, plan=sweep_plan)

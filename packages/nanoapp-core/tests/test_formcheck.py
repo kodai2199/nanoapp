@@ -160,6 +160,7 @@ def test_plan_gives_the_levels_their_counts_and_the_time(make):
     assert result.levels["gate"] == (0.0, 0.5, 1.0, 1.5, 2.0)
     assert result.levels["drain"] == (0.1,)
     assert result.counts == {"gate": 5, "drain": 1} and result.seconds == 2.5
+    assert result.points == 5
     assert result.request is request
 
 

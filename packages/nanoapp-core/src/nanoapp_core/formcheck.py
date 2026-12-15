@@ -406,12 +406,14 @@ class ConfirmResult:
 class PlanResult:
     """What the run will set, for the form's preview: each role's `levels` in the order the run
     sets them (thinned by the worker to 20,000 numbers), the full `counts` of them, and the
-    `seconds` the run is expected to take (None when the plan does not say). No levels, with
+    `seconds` the run is expected to take and the `points` it measures (None when the plan does
+    not say; the longest count is the page's guess then). No levels, with
     `problems` or an `error`, when the form does not fit or the plan failed."""
 
     levels: Mapping[str, tuple] = field(default_factory=dict)
     counts: Mapping[str, int] = field(default_factory=dict)
     seconds: float | None = None
+    points: int | None = None
     problems: tuple[Mapping, ...] = ()
     error: Mapping | None = None
     request: object | None = None
@@ -639,6 +641,7 @@ class FormCheck:
             {role: tuple(each) for role, each in (answer.get("levels") or {}).items()},
             dict(answer.get("counts") or {}),
             answer.get("seconds"),
+            answer.get("points"),
             self._without_unbound(
                 request, entry, chosen, tuple(answer.get("problems") or ())
             ),

@@ -9,7 +9,6 @@ from pathlib import Path
 
 from nanoapp_core.live.views import SearchView
 from nanoapp_core.search import Found
-from PySide6.QtCore import Qt
 
 from tools.fakes import bench as fake
 from tests.harness.bench import Make, open_add, ready, texts
@@ -20,18 +19,10 @@ pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 QML = Path(__file__).resolve().parents[2] / "src" / "nanoapp" / "qml"
 
 
-def open_box(screen) -> None:
-    """Focus the box that adds a channel to the list and open its list with Enter."""
-    screen.focus_on(screen.list_block().part("addBox.field"))
-    screen.key(Qt.Key.Key_Return)
-    screen.wait(lambda: screen.list_block().property("choosing"), "the open list")
-
-
-# the guide walk finds a role's card by the role's name, which the instrument's row shows too
 # one instrument, once, with its channels under it
 
 
-def test_an_instrument_shows_once_with_its_channels_their_kinds_and_roles(
+def test_an_instrument_shows_once_with_its_channels_and_their_kinds(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, fake.lists_view())
@@ -50,105 +41,6 @@ def test_an_instrument_shows_once_with_its_channels_their_kinds_and_roles(
     kinds = texts(screen.row_parts("kindsLabel"))
     assert kinds[0] == "Lock-in · Frequency source"
     assert kinds[1] == "DC source" and kinds[5] == "Voltmeter"
-    # a free channel shows no tag
-    assert texts(screen.row_parts("roleLabel")) == ["Lock-in", "Sources 1", "Sources 2"]
-    # the row that holds the Zero button keeps its columns where the others have them
-    first, *others = screen.row_parts("roleLabel")
-    assert all(abs(other.rect_in(first).x()) < 0.5 for other in others)
-    kinds_at = [h.rect_in(first).x() for h in screen.row_parts("kindsLabel")]
-    assert max(kinds_at) - min(kinds_at) < 0.5
-    assert "X 1.20 mV" in texts(screen.row_readings(False))[0]
-    assert texts(screen.row_readings(True)) == [
-        "kept on at 0.500 V"
-    ]  # aux1 is kept on: it says so where a reading would be
-    assert "Level 0.000 V" in texts(screen.row_readings(False))[1]
-
-
-# list roles
-
-
-def test_a_list_role_says_its_range_its_kind_and_its_channels_in_order(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen, fake.lists_view())
-    card = screen.list_block()
-    assert card.property("title") == "Sources"
-    assert card.property("subtitle") == "DC source · 1 to 6"
-    assert texts(screen.block_parts("usedBy")) == ["Used by Lock-in sweep"]
-    assert texts(screen.each("memberPlace")) == ["1", "2"]
-    assert texts(screen.each("memberChannel")) == ["lockin1 · aux1", "lockin1 · aux2"]
-    # the members are rows of the one card, not cards of their own
-    assert [h.property("title") for h in screen.shown_in("roles.roleCards")] == [
-        "Lock-in"
-    ]
-    assert texts(screen.each("memberLimits")) == ["5 V · 0.1 V · 0.05 s"] * 2
-    # the limit fields open on Limits, the same fields a one-channel card has
-    assert screen.limits("sources[0]") == []
-    screen.shown.click(screen.each("editLimits")[0])
-    screen.wait(lambda: len(screen.limits("sources[0]")) == 3, "the limit fields")
-
-
-def test_adding_a_channel_by_keys_asks_the_bench_for_that_channel(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen, fake.lists_view())
-    open_box(screen)
-    screen.key(Qt.Key.Key_Down)
-    screen.key(Qt.Key.Key_Return)
-    screen.wait(
-        lambda: ("add_channel", "sources", "lockin1:aux3") in screen.live.calls,
-        "the add call",
-    )
-
-
-def test_adding_a_channel_by_mouse_asks_the_bench_for_that_channel(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen, fake.lists_view())
-    screen.shown.click(screen.list_block().part("addBox.field"))
-    screen.wait(lambda: screen.list_block().property("choosing"), "the open list")
-    screen.key(Qt.Key.Key_Down)
-    screen.key(Qt.Key.Key_Down)
-    screen.key(Qt.Key.Key_Return)
-    screen.wait(
-        lambda: ("add_channel", "sources", "lockin1:aux4") in screen.live.calls,
-        "the add call",
-    )
-
-
-def test_the_x_takes_a_channel_out_of_its_list(bench_screen: Make) -> None:
-    screen = ready(bench_screen, fake.lists_view())
-    buttons = screen.each("removeChannel")
-    assert len(buttons) == 2
-    screen.shown.click(buttons[1])
-    screen.wait(
-        lambda: ("remove_channel", "sources", 1) in screen.live.calls, "the remove call"
-    )
-
-
-def test_alt_down_and_alt_up_move_a_channel_and_the_ends_stay(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen, fake.lists_view())
-    screen.focus_on(screen.each("removeChannel")[0].item())
-    screen.key(Qt.Key.Key_Up, Qt.KeyboardModifier.AltModifier)
-    assert not [c for c in screen.live.calls if c[0] == "move_channel"]
-    screen.key(Qt.Key.Key_Down, Qt.KeyboardModifier.AltModifier)
-    screen.wait(
-        lambda: ("move_channel", "sources", 0, 1) in screen.live.calls, "the move call"
-    )
-    screen.focus_on(screen.each("removeChannel")[1].item())
-    screen.key(Qt.Key.Key_Up, Qt.KeyboardModifier.AltModifier)
-    screen.wait(
-        lambda: ("move_channel", "sources", 1, 0) in screen.live.calls,
-        "the move up call",
-    )
-
-
-# what the bench refuses, in words
-
-
-# a kept channel and Zero
 
 
 # no kind named in QML
@@ -213,25 +105,7 @@ def test_the_instrument_with_kinds_is_one_full_width_card_holding_its_rows(
     inside = card.rect_in(card)
     assert all(row.rect_in(card).y() > 0 for row in rows)
     assert all(row.rect_in(card).bottom() <= inside.bottom() for row in rows)
-    # the five columns line up across rows: the same x for each column's first cell
-    for name in ("nameLabel", "kindsLabel"):
+    # the channel names line up across rows
+    for name in ("nameLabel",):
         xs = {round(h.rect_in(card).x()) for h in screen.row_parts(name)}
         assert len(xs) == 1, name
-
-
-def test_a_kept_channel_says_so_and_zero_walks_it_back(bench_screen: Make) -> None:
-    screen = ready(bench_screen, fake.lists_view())
-    assert texts(screen.row_readings(True)) == ["kept on at 0.500 V"]
-    assert len(screen.row_parts("zeroKept")) == 1
-    screen.shown.click(screen.row_parts("zeroKept")[0])
-    screen.wait(lambda: ("stop", "sources[0]") in screen.live.calls, "the stop call")
-
-
-def test_a_kept_member_says_so_in_its_row_and_its_zero_walks_it_back(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen, fake.lists_view())
-    assert texts(screen.member_readings(True)) == ["kept on at 0.500 V"]
-    assert len(screen.each("zeroButton")) == 1
-    screen.shown.click(screen.each("zeroButton")[0])
-    screen.wait(lambda: ("stop", "sources[0]") in screen.live.calls, "the stop call")

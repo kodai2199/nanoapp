@@ -133,17 +133,31 @@ class Keithley2612(kinds.SourceMeter): ...      # TSP: smua and smub</pre>
 </section>
 
 <section class="space-y-4" id="questions"><h2 class="text-2xl font-bold">Questions for you</h2>
-  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table">
-    <thead><tr><th></th><th>Question</th><th>Proposal</th></tr></thead>
-    <tbody>
-      <tr><th>Q1</th><td>The link to the instruments: a new dependency in the plugin's own environment (not the app's).</td><td><b>PyVISA</b>, plus <b>pyvisa-py</b> as a fallback backend: NI-VISA is used when it is installed on the lab PC (as the old app needed), pyvisa-py otherwise. No QCoDeS.</td></tr>
-      <tr><th>Q2</th><td>The current limit as an SDK limit, with a new method every source meter must have (F2), or a driver-only setting.</td><td><b>SDK limit</b> <code class="p">current_limit</code>, labelled "Current limit (compliance)", 1 µA by default, with <code class="p">max_voltage</code> at 200 V by default; SDK 0.10.0. It is the old app's first safety rule, and a third-party source meter needs it as much as the Keithley does.</td></tr>
-      <tr><th>Q3</th><td>Front or rear terminals on the 2400 family. The old app always switched to rear.</td><td><b>Leave the terminals as they are</b> and show the active side in the run log, since switching sides is a change under a live device. Or: always rear, as before.</td></tr>
-      <tr><th>Q5</th><td>The transfer curve, output curve and map: three plugins as today, one plugin with three experiments over shared code, or a single experiment.</td><td><b>One plugin, <code class="p">fet-sweeps</code>, three experiments</b> (F3). It keeps what the lab sees and shares what is the same.</td></tr>
-      <tr><th>Q4</th><td>Default at the end of a run: walk back to 0 V, or keep the voltage (the old app's default).</td><td><b>Walk back to 0 V</b> (today's default), the safer one.</td></tr>
-    </tbody>
-  </table></div>
-</section>
+<p class="max-w-4xl opacity-80">The first option of each is the proposal. Pick one per question, add a note if you like, then press <b>Queue all answers</b> and <b>Send to agent</b>.</p>
+<form id="answers" class="space-y-4 max-w-4xl" onsubmit="event.preventDefault(); const f=new FormData(event.currentTarget); const out=[]; for (const q of ['Q1','Q2','Q3','Q4','Q5']) { const a=f.get(q); const n=(f.get(q+'-note')||'').trim(); out.push(q+': '+(a||'(no answer)')+(n?' | note: '+n:'')); } window.lavish.queuePrompt('M9 answers:\n'+out.join('\n'), { tag: 'choice', text: 'M9 answers Q1-Q5', element: event.currentTarget, queueKey: 'm9-answers', data: { answers: out } });">
+<fieldset class="card card-border bg-base-200 p-4 space-y-2" data-lavish-question="Q1"><legend class="font-semibold">Q1 · The link to the instruments (a new dependency in the Keithley plugin's own environment)</legend>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q1" value="PyVISA, with pyvisa-py as fallback (NI-VISA used when installed); no QCoDeS" checked><span>PyVISA, with pyvisa-py as fallback (NI-VISA used when installed); no QCoDeS <span class='badge badge-sm badge-success'>proposed</span></span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q1" value="PyVISA only (NI-VISA required on the lab PC)"><span>PyVISA only (NI-VISA required on the lab PC)</span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q1" value="QCoDeS, as the old app"><span>QCoDeS, as the old app</span></label>
+<textarea class="textarea textarea-sm w-full" name="Q1-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
+<fieldset class="card card-border bg-base-200 p-4 space-y-2" data-lavish-question="Q2"><legend class="font-semibold">Q2 · The current limit (compliance)</legend>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q2" value="SDK limit current_limit, 1 µA default, max_voltage 200 V default; SDK 0.10.0" checked><span>SDK limit current_limit, 1 µA default, max_voltage 200 V default; SDK 0.10.0 <span class='badge badge-sm badge-success'>proposed</span></span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q2" value="A setting of the Keithley driver only"><span>A setting of the Keithley driver only</span></label>
+<textarea class="textarea textarea-sm w-full" name="Q2-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
+<fieldset class="card card-border bg-base-200 p-4 space-y-2" data-lavish-question="Q3"><legend class="font-semibold">Q3 · Front or rear terminals on the 2400 family</legend>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q3" value="Leave them as they are, and log the active side" checked><span>Leave them as they are, and log the active side <span class='badge badge-sm badge-success'>proposed</span></span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q3" value="Always rear, as the old app"><span>Always rear, as the old app</span></label>
+<textarea class="textarea textarea-sm w-full" name="Q3-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
+<fieldset class="card card-border bg-base-200 p-4 space-y-2" data-lavish-question="Q4"><legend class="font-semibold">Q4 · Default at the end of a run</legend>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q4" value="Walk back to 0 V (today's default)" checked><span>Walk back to 0 V (today's default) <span class='badge badge-sm badge-success'>proposed</span></span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q4" value="Keep the voltage (the old app's default)"><span>Keep the voltage (the old app's default)</span></label>
+<textarea class="textarea textarea-sm w-full" name="Q4-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
+<fieldset class="card card-border bg-base-200 p-4 space-y-2" data-lavish-question="Q5"><legend class="font-semibold">Q5 · Transfer curve, output curve and map</legend>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q5" value="One plugin fet-sweeps with three experiments over shared code" checked><span>One plugin fet-sweeps with three experiments over shared code <span class='badge badge-sm badge-success'>proposed</span></span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q5" value="Keep three plugins"><span>Keep three plugins</span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q5" value="One single experiment (needs plots and analyses that follow the form)"><span>One single experiment (needs plots and analyses that follow the form)</span></label>
+<textarea class="textarea textarea-sm w-full" name="Q5-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
+<button type="submit" class="btn btn-primary">Queue all answers</button></form></section>
 
 <section class="space-y-4" id="not"><h2 class="text-2xl font-bold">Not in this milestone</h2>
   <ul class="list-disc pl-6 space-y-1 max-w-4xl">

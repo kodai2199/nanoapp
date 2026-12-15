@@ -86,6 +86,7 @@ def test_the_simulated_meter_from_nothing_to_a_walk_and_a_clean_leave(
         "unit": "V",
         "label": "",
         "text": "10",
+        "defaultText": "200",  # what the kind uses while none is set
         "error": {},
         "good": "10",
         "fromFile": False,

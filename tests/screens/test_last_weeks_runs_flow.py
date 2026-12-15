@@ -241,12 +241,8 @@ def test_tidy_last_weeks_runs_by_keys_and_mouse(
         flow.track()
         flow.open_transfer_curve()
         flow.wait(lambda: flow.text("stateTag") == "Ready to configure", "the form")
-        flow.tab_name(
-            "parameterInput"
-        )  # Vds: the default 0.1 stays, the sweep is short
-        for text in ("0.1", "0", "2", "0.5"):
-            flow.type_over(text)
-            flow.key(Qt.Key.Key_Tab)
+        # Vds: the default 0.1 stays, the sweep is short
+        flow.type_fields("0.1", "0", "2", "0.5")
         flow.wait(lambda: flow.run.canStart, "the values checked")
         flow.ctrl(Qt.Key.Key_Return)
         flow.wait(

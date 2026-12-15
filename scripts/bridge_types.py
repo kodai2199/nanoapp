@@ -119,6 +119,7 @@ def build() -> dict[str, str]:
     from nanoapp.bridges import (
         Analyses,
         Bench,
+        ExperimentConnections,
         Experiments,
         Finder,
         Health,
@@ -156,6 +157,7 @@ def build() -> dict[str, str]:
         Bench,
         Runs,
         Experiments,
+        ExperimentConnections,
         Run,
         Queue,
         Plugins,

@@ -593,6 +593,31 @@ Module {
         }
     }
     Component {
+        name: "ExperimentConnections"
+        accessSemantics: "reference"
+        prototype: "Bridge"
+        exports: ["NanoApp.Bridge/ExperimentConnections 1.0"]
+        isCreatable: false
+        isSingleton: true
+        exportMetaObjectRevisions: [256]
+        Property { name: "roles"; type: "QVariantList"; notify: "rolesChanged"; index: 0; isReadonly: true }
+        Property { name: "olderRolesNote"; type: "bool"; notify: "olderRolesNoteChanged"; index: 1; isReadonly: true }
+        Property { name: "experiment"; type: "QString"; notify: "experimentChanged"; index: 2; isReadonly: true }
+        Signal { name: "rolesChanged" }
+        Signal { name: "olderRolesNoteChanged" }
+        Signal { name: "experimentChanged" }
+        Method {
+            name: "open"
+            Parameter { name: "ref"; type: "QString" }
+        }
+        Method {
+            name: "choose"
+            Parameter { name: "role"; type: "QString" }
+            Parameter { name: "channel"; type: "QString" }
+        }
+        Method { name: "close" }
+    }
+    Component {
         name: "Run"
         accessSemantics: "reference"
         prototype: "Bridge"

@@ -15,7 +15,7 @@ from nanoapp_core.runcontrol import Request
 from nanoapp_sdk.problem import Problem
 from tests.bridges_support import until
 from tests.harness.experiments import Make
-from tests.harness.page import PageScreen, open_run
+from tests.harness.page import PageScreen, open_run, reveal
 from tests.screens.test_experiment_page_queue import (
     core_says,
     draw,
@@ -66,6 +66,7 @@ def waiting(page: PageScreen, *entries: Any) -> None:
 def click_row(page: PageScreen, position: int, modifiers: Any = None) -> None:
     """A click on the run at `position`, keys held, away from its ⋯ button."""
     draw(page)
+    reveal(page, row(page, position))
     item = row(page, position).item()
     point = item.mapToScene(QPointF(item.width() * 0.3, item.height() / 2)).toPoint()
     QTest.mouseClick(
@@ -303,6 +304,7 @@ def test_removing_from_the_heading_removes_the_series(
     waiting(page, entry(1), entry(2, block(3, 30, 80.0)), entry(3, block(4, 30, 90.0)))
     draw(page)
     heading = page.screen.items("seriesHeading")[0]
+    reveal(page, heading)
     page.screen.click(heading.part("moreButton"))
     until(lambda: heading.part("menu").property("opened"), what="the heading menu")
     texts = [

@@ -7,6 +7,8 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any
 
+from PySide6.QtCore import QPointF
+
 from tools.fakes import run as run_fake
 from nanoapp_core.experiments import Offer
 
@@ -275,6 +277,17 @@ def press(page: PageScreen, path: str) -> None:
 
     page.screen.shown.wait_until(in_view, f"{path} in view")
     page.screen.click(page.visible(path))
+
+
+def reveal(page: PageScreen, item: Any) -> None:
+    """Scroll the page so that `item` (a Handle or an item) is in the window: a click
+    outside it goes nowhere (the queue card is far down the one column)."""
+    body = page.visible("body").item()
+    target = item.item() if hasattr(item, "item") else item
+    top = target.mapToItem(body, QPointF(0, 0)).y()
+    if top < 0 or top + target.height() > body.height():
+        body.setProperty("contentY", max(0.0, body.property("contentY") + top - 40))
+    page.screen.shown.settle()
 
 
 def unfold(page: PageScreen) -> None:

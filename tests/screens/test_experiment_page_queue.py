@@ -1,4 +1,4 @@
-"""The queue on the experiment's page (M6 step 9, part D): "Add to queue" and its keys, the
+"""The queue on the experiment's page (M6 step 9, part D): "Add to runs queue" and its keys, the
 queue card (entries, count), its keys, running the queue, the held states in words and the
 series dialog. Built on the fake's queue states (`tools.fakes.run`: `queue`, `queue-idle`,
 `queue-held-*`), whose queue shows one view and does nothing asked (its calls are recorded;
@@ -113,7 +113,7 @@ def add_by_keys(page: PageScreen) -> None:
     page.screen.shown.key(Qt.Key.Key_Return, CTRL_SHIFT)
 
 
-# 1. "Add to queue" and the queue card
+# 1. "Add to runs queue" and the queue card
 
 
 def test_a_form_with_nothing_waiting_has_no_queue_card_but_the_two_buttons(
@@ -123,8 +123,8 @@ def test_a_form_with_nothing_waiting_has_no_queue_card_but_the_two_buttons(
     assert page.present("queueCard") == []
     add = page.visible("form.addToQueueButton")
     series = page.visible("form.addSeriesButton")
-    assert add.property("text") == "Add to queue"
-    assert series.property("text") == "Add a series…"
+    assert add.property("text") == "Add to runs queue"
+    assert series.property("text") == "Repeat as a series…"
     assert add.property("enabled") and series.property("enabled")
 
 
@@ -497,11 +497,9 @@ def test_the_header_and_the_status_line_say_which_run_while_the_queue_is_on(
 
 def test_start_comes_back_when_the_queue_is_off(experiments_screen: Make) -> None:
     page = form_page(experiments_screen, "queue-idle")
-    assert text_of(page, "form.addToQueueNote") == "Run several, one after the other"
     assert page.present("form.startButton") != []
     core_says(page, on=True, position=1, total=3)
     assert page.present("form.startButton") == []
-    assert text_of(page, "form.addToQueueNote") == "Adds to the running queue"
     core_says(page, on=False, position=None, total=None)
     assert page.present("form.startButton") != []
 

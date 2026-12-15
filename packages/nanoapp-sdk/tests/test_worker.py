@@ -70,6 +70,9 @@ class FileMeter(kinds.SourceMeter):
         with open(self.path, "a") as handle:
             handle.write(json.dumps(line) + "\\n")
 
+    def set_current_limit(self, channel, amps):
+        pass
+
     def set_voltage(self, channel, volts):
         self._check("set_voltage", channel)
         self.volts[channel] = volts
@@ -527,6 +530,9 @@ def reference(folder, params=None):
             self.v = 0.0
 
         def connect(self, address=None):
+            pass
+
+        def set_current_limit(self, channel, amps):
             pass
 
         def set_voltage(self, channel, volts):

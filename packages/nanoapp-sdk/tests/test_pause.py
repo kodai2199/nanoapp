@@ -29,6 +29,9 @@ class Gate(kinds.SourceMeter):
     def connect(self, address):
         pass
 
+    def set_current_limit(self, channel, amps):
+        pass
+
     def set_voltage(self, channel, volts):
         self.sent.append((channel, volts))
         self.volts[channel] = volts

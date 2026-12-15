@@ -196,6 +196,7 @@ class Aux(kinds.Kind):
 @driver(name="Two", channels={"a": (kinds.SourceMeter, Aux), "b": Aux})
 class Two(kinds.SourceMeter, Aux):
     def connect(self, address): pass
+    def set_current_limit(self, channel, amps): pass
     def set_voltage(self, channel, volts): pass
     def measure_voltage(self, channel): return 0.0
     def measure_current(self, channel): return 0.0

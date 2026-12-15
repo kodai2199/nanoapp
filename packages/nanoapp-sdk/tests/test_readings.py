@@ -329,6 +329,9 @@ class Memory(kinds.SourceMeter):
     def connect(self, address=None):
         pass
 
+    def set_current_limit(self, channel, amps):
+        pass
+
     def set_voltage(self, channel, volts):
         self.v = volts
 

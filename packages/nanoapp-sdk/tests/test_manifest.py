@@ -44,7 +44,12 @@ def transfer_curve(
     pass
 """
 
-SOURCE_METER_METHODS = ["set_voltage", "measure_voltage", "measure_current"]
+SOURCE_METER_METHODS = [
+    "set_voltage",
+    "measure_voltage",
+    "measure_current",
+    "set_current_limit",
+]
 DECLARED = {
     "entry": "transfer_curve:transfer_curve",
     "kind": "experiment",
@@ -193,6 +198,7 @@ from nanoapp_sdk import driver, kinds
 @driver(name="My source meter", channels=("1", "2"))
 class MySourceMeter(kinds.SourceMeter):
     def connect(self, address): pass
+    def set_current_limit(self, channel, amps): pass
     def set_voltage(self, channel, volts): pass
     def measure_voltage(self, channel): return 0.0
     def measure_current(self, channel): return 0.0
@@ -230,7 +236,7 @@ def test_render_writes_one_inline_table_per_line_as_on_the_spec_page():
     assert 'entry = "transfer_curve:transfer_curve"' in lines
     assert (
         '  { name = "gate", kind = "SourceMeter", '
-        'methods = ["set_voltage", "measure_voltage", "measure_current"] },'
+        'methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },'
     ) in lines
     assert (
         '  { name = "vds", type = "float", unit = "V", default = 0.1, min = -1.0, max = 1.0, '

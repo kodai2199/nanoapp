@@ -71,6 +71,8 @@ def driver(*, name: str, channels, simulated: bool = False):
         ... class Toy(kinds.SourceMeter):
         ...     def connect(self, address):
         ...         pass
+        ...     def set_current_limit(self, channel, amps):
+        ...         pass
         ...     def set_voltage(self, channel, volts):
         ...         pass
         ...     def measure_voltage(self, channel):
@@ -160,6 +162,8 @@ def driver(*, name: str, channels, simulated: bool = False):
         ...         self.link = Link(address)
         ...     def identify(self):
         ...         return self.link.query("*IDN?")
+        ...     def set_current_limit(self, channel, amps):
+        ...         pass
         ...     def set_voltage(self, channel, volts):
         ...         self.link.write(f"VOLT {volts}")
         ...     def measure_voltage(self, channel):
@@ -294,7 +298,7 @@ def driver(*, name: str, channels, simulated: bool = False):
 
 
 _DECLARATIONS = (
-    "methods limits limit_units readings setting whole_instrument by_methods label "
+    "methods limits limit_units default_limits readings setting whole_instrument by_methods label "
     "level bound zero safe at_end"
 ).split()
 

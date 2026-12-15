@@ -26,6 +26,9 @@ class Recorder(kinds.SourceMeter):
     def connect(self, address):
         pass
 
+    def set_current_limit(self, channel, amps):
+        pass
+
     def set_voltage(self, channel, volts):
         self.sent.append((channel, volts))
         self.volts[channel] = volts
@@ -250,6 +253,9 @@ def test_a_second_driver_runs_the_same_experiment_unchanged():
             self.level = {}
 
         def connect(self, address):
+            pass
+
+        def set_current_limit(self, channel, amps):
             pass
 
         def set_voltage(self, channel, volts):
@@ -486,6 +492,7 @@ def test_the_source_meter_describes_its_form_and_its_panel():
         "max_voltage": "V",
         "max_step": "V",
         "step_delay": "s",
+        "current_limit": "A",
     }
     assert kinds.SourceMeter.readings == (
         ("voltage", "V", "measure_voltage"),

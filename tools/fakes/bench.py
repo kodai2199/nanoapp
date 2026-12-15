@@ -37,6 +37,7 @@ READ_AT = time.mktime(datetime(2026, 5, 21, 13, 2, 14).timetuple())
 ACTIONS = {
     "channels": (
         "bind_scope",
+        "unbind_scope",
         "set_limit",
         "set_channel_limit",
         "warn",
@@ -119,6 +120,7 @@ class FakeLive:
         self.fits: dict[str, list[Any]] = {}
         self.channels.fitting = lambda kind: list(self.fits.get(kind, ()))
         self.channels.channel_key = lambda text: text
+        self.channels.declared = {}  # role -> (kind, needed_by), as the core's channels hold it
 
     def open(self) -> None:
         self.threads["open"] = threading.current_thread().name

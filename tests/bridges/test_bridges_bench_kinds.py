@@ -150,5 +150,3 @@ def test_the_found_instruments_and_the_searches_are_sorted_for_the_sheet() -> No
         ("beta", "ADDR::2"),
     ]
     assert [s["driverName"] for s in data["searched"]] == ["Alpha", "beta"]
-
-

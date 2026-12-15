@@ -69,7 +69,6 @@ def test_entering_a_project_opens_a_bench_off_the_gui_thread(
     assert len(flags) == 2
     kwargs = fake_live.live.kwargs
     context = bench_set.context
-    user = context.data_folder.user(bench_set.shell.user)
     assert kwargs["instruments_path"] == instruments_path(context.folders.settings)
     assert kwargs["simulated"] is False
     assert kwargs["plugins"] == []

@@ -6,11 +6,9 @@ from typing import Any
 
 import pytest
 from nanoapp_core.errors import Refused
-from nanoapp_core.live.views import LimitView
 from nanoapp_core.problems import words
 from nanoapp_core.search import DriverInfo
 
-from nanoapp.bridges.bench import feed as bench_module
 from tests.bridges_support import FakeFactory, Set, enter_project, until
 from tools.fakes.bench import FakeLive, blank_view
 from tests.bridges.test_bridges_bench_view import instrument, role
@@ -159,7 +157,10 @@ def test_an_os_error_and_a_crash_are_refusals_and_are_logged(
         ("setChannelLabel", "os-error", {"reason": "Permission denied"}),
         ("zero", "internal", {"detail": "KeyError: 'boom'"}),
     ]
-    assert "Bench zero failed" in caplog.text and "Bench set_wired_to failed" in caplog.text
+    assert (
+        "Bench zero failed" in caplog.text
+        and "Bench set_wired_to failed" in caplog.text
+    )
 
 
 def test_a_slot_without_a_bench_is_refused_as_closed(bench_set: Set) -> None:
@@ -193,5 +194,3 @@ def test_suggested_names(bench_set: Set, fake_live: FakeFactory) -> None:
 
 
 # The countdown.
-
-

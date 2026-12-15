@@ -335,7 +335,9 @@ def shown_bench(bench_set: Set, fake_live: FakeFactory) -> Any:
     )
     fake_live.setup = lambda live: setattr(live, "current", view)
     enter_project(bench_set)
-    until(lambda: bench_set.bench.active and bench_set.bench.instruments, what="the view")
+    until(
+        lambda: bench_set.bench.active and bench_set.bench.instruments, what="the view"
+    )
     return fake_live.live
 
 

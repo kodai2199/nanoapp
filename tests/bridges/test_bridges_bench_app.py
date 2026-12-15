@@ -84,7 +84,7 @@ QtObject {
     property bool active: Bench.active
     property string next: Bench.todo.code
     property string suggested: Bench.suggestName("x")
-    property int roles: Bench.roles.length
+    property int instruments: Bench.instruments.length
 }
 """
 
@@ -101,7 +101,10 @@ def test_the_bench_singleton_is_found_in_two_engines_of_one_process(
     )
     root = load_qml(READ)
     assert root.property("ready") is False and root.property("active") is False
-    assert root.property("suggested") == "instrument1" and root.property("roles") == 0
+    assert (
+        root.property("suggested") == "instrument1"
+        and root.property("instruments") == 0
+    )
     second_engine = QQmlEngine()
     second_engine.addImportPath(str(QML_DIR))
     second = register(

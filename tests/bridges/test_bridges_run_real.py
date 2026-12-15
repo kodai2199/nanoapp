@@ -42,7 +42,9 @@ def rig(rs: RunSet, limits: bool = True) -> Any:
     if limits:
         bench.addInstrument("smu1", "sim-source-meter", "SIM::1")
         until(lambda: bench.todo["code"] == "choose-channel", what="the next step")
-        bench.setChannelLabel("smu1", "a", "gate")  # the experiment finds its roles by label
+        bench.setChannelLabel(
+            "smu1", "a", "gate"
+        )  # the experiment finds its roles by label
         bench.setChannelLabel("smu1", "b", "drain")
         rs.experiments.open(REF)  # opening it binds its roles, which connects the meter
         until(

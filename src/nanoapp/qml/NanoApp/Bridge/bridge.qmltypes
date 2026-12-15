@@ -300,11 +300,12 @@ Module {
         Property { name: "canZero"; type: "bool"; notify: "canZeroChanged"; index: 17; isReadonly: true }
         Property { name: "lent"; type: "bool"; notify: "lentChanged"; index: 18; isReadonly: true }
         Property { name: "readings"; type: "QVariantMap"; notify: "readingsChanged"; index: 19; isReadonly: true }
-        Property { name: "lists"; type: "QVariantMap"; notify: "listsChanged"; index: 20; isReadonly: true }
-        Property { name: "kept"; type: "QVariantList"; notify: "keptChanged"; index: 21; isReadonly: true }
-        Property { name: "zeroRemaining"; type: "int"; notify: "zeroRemainingChanged"; index: 22; isReadonly: true }
-        Property { name: "notSafe"; type: "QVariantList"; notify: "notSafeChanged"; index: 23; isReadonly: true }
-        Property { name: "pluginFolders"; type: "QVariantList"; index: 24; isReadonly: true; isConstant: true }
+        Property { name: "noLimits"; type: "QVariantMap"; notify: "noLimitsChanged"; index: 20; isReadonly: true }
+        Property { name: "lists"; type: "QVariantMap"; notify: "listsChanged"; index: 21; isReadonly: true }
+        Property { name: "kept"; type: "QVariantList"; notify: "keptChanged"; index: 22; isReadonly: true }
+        Property { name: "zeroRemaining"; type: "int"; notify: "zeroRemainingChanged"; index: 23; isReadonly: true }
+        Property { name: "notSafe"; type: "QVariantList"; notify: "notSafeChanged"; index: 24; isReadonly: true }
+        Property { name: "pluginFolders"; type: "QVariantList"; index: 25; isReadonly: true; isConstant: true }
         Signal {
             name: "done"
             Parameter { name: "arg1"; type: "QString" }
@@ -331,6 +332,7 @@ Module {
         Signal { name: "canZeroChanged" }
         Signal { name: "lentChanged" }
         Signal { name: "readingsChanged" }
+        Signal { name: "noLimitsChanged" }
         Signal { name: "listsChanged" }
         Signal { name: "keptChanged" }
         Signal { name: "zeroRemainingChanged" }

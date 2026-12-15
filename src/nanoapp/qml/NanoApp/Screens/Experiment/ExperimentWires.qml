@@ -25,6 +25,8 @@ ColumnLayout {
     property var wiring: []
     // the bench's roles (`[]`): which channel a run keeps on
     property var benchRoles: []
+    // `Bench.noLimits`: channel -> {accepted, remaining} for channels without limits their kind needs
+    property var noLimits: ({})
     property bool locked: false
     // every channel a pick takes now, whichever role it is in
     readonly property var taken: {
@@ -42,6 +44,7 @@ ColumnLayout {
     signal channelChosen(string role, int index, string channel)
     signal settingEdited(string role, int index, string name, var value)
     signal atEndChosen(string role, int index, string atEnd)
+    signal noLimitsRequested(string channel)
 
     // the picks of `role`
     function picksOf(role) {
@@ -119,9 +122,11 @@ ColumnLayout {
                     hidden: root.hidden
                     problems: root.problems
                     kept: root.keptOf(row.pick)
+                    noLimits: row.pick ? (root.noLimits[row.pick.channel] ?? null) : null
                     locked: root.locked
                     count: block.mine.length
                     onChannelChosen: channel => root.channelChosen(block.role.name, row.index, channel)
+                    onNoLimitsRequested: root.noLimitsRequested(row.channel)
                     onRemoveRequested: {
                         const at = row.index
                         root.removeRequested(block.role.name, at)

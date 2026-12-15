@@ -39,6 +39,7 @@ ColumnLayout {
         if (root.roles.find(item => item.name === role)?.shape === "list")
             ExperimentConnections.choose(role, (Run.picks[role] ?? []).map(pick => pick.channel).join(", "))
     }
+    readonly property alias noLimitsDialog: noLimitsDialog
     readonly property bool wired: root.roles.length > 0
     readonly property var wiring: ExperimentConnections.roles
     // "gate → back gate · smu1 a · drain → drain · smu1 b": what plays each role
@@ -116,6 +117,7 @@ ColumnLayout {
                     hidden: Run.hidden
                     problems: Run.problems
                     wiring: root.wiring
+                    noLimits: Bench.noLimits
                     locked: root.formLocked
                     onAddRequested: (role, channel) => {
                         Run.addPick(role, channel)
@@ -135,6 +137,7 @@ ColumnLayout {
                         Run.setPickChannel(role, index, channel)
                         root.saveList(role)
                     }
+                    onNoLimitsRequested: channel => noLimitsDialog.ask(channel)
                     onSettingEdited: (role, index, name, value) => Run.setPickSetting(role, index, name, value)
                     onAtEndChosen: (role, index, atEnd) => Run.setPickAtEnd(role, index, atEnd)
                 }
@@ -325,5 +328,9 @@ ColumnLayout {
     function addNext() {
         root.addToQueueRequested()
         root.closeNext()
+    }
+
+    ExperimentNoLimits {
+        id: noLimitsDialog
     }
 }

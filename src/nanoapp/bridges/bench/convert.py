@@ -48,6 +48,7 @@ def _empty() -> dict[str, Any]:
         "canZero": False,
         "lent": False,
         "lists": {},
+        "noLimits": {},
         "suggestions": [],
         "kept": [],
         "readings": {},
@@ -156,6 +157,14 @@ def convert(
         "lent": view.lent,
         "readings": {r.name: _readings(r, language, view.lent) for r in view.roles},
         "lists": {},
+        "noLimits": {
+            r.name: {
+                "accepted": r.accepted,
+                "remaining": _seconds_left(r.warning_remaining),
+            }
+            for r in view.roles
+            if r.limits_state in ("none", "incomplete")
+        },
         "suggestions": list(view.suggestions),
         "kept": [_kept_channel(item) for item in kept],
     }

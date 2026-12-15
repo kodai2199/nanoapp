@@ -1322,6 +1322,29 @@
     </message>
 </context>
 <context>
+    <name>ExperimentNoLimits</name>
+    <message>
+        <source>Work without limits on %1?</source>
+        <translation>Lavorare senza limiti su %1?</translation>
+    </message>
+    <message>
+        <source>NanoApp will send %1 whatever voltage an experiment asks, in one jump. Set the limits on the Bench to keep it safe.</source>
+        <translation>NanoApp invierà a %1 qualsiasi tensione richiesta da un esperimento, in un solo salto. Imposta i limiti nel Banco per lavorare in sicurezza.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Available in %1 s</source>
+        <translation>Disponibile tra %1 s</translation>
+    </message>
+    <message>
+        <source>Work without limits</source>
+        <translation>Lavora senza limiti</translation>
+    </message>
+</context>
+<context>
     <name>ExperimentPage</name>
     <message>
         <source>resume</source>
@@ -2950,6 +2973,21 @@
     <message>
         <source>Defaults</source>
         <translation>Predefiniti</translation>
+    </message>
+</context>
+<context>
+    <name>RunPickRow</name>
+    <message>
+        <source>Working without limits.</source>
+        <translation>Si lavora senza limiti.</translation>
+    </message>
+    <message>
+        <source>No limits are set for this channel, so a run is refused.</source>
+        <translation>Questo canale non ha limiti, quindi la misura viene rifiutata.</translation>
+    </message>
+    <message>
+        <source>Work without limits…</source>
+        <translation>Lavora senza limiti…</translation>
     </message>
 </context>
 <context>

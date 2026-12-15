@@ -725,7 +725,7 @@
     <name>BenchWarnButton</name>
     <message>
         <source>Work without limits…</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Work without limits…</translation>
     </message>
 </context>
 <context>
@@ -1319,6 +1319,29 @@
     <message>
         <source>＋ Add to runs queue</source>
         <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>ExperimentNoLimits</name>
+    <message>
+        <source>Work without limits on %1?</source>
+        <translation>Work without limits on %1?</translation>
+    </message>
+    <message>
+        <source>NanoApp will send %1 whatever voltage an experiment asks, in one jump. Set the limits on the Bench to keep it safe.</source>
+        <translation>NanoApp will send %1 whatever voltage an experiment asks, in one jump. Set the limits on the Bench to keep it safe.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>Available in %1 s</source>
+        <translation>Available in %1 s</translation>
+    </message>
+    <message>
+        <source>Work without limits</source>
+        <translation>Work without limits</translation>
     </message>
 </context>
 <context>
@@ -2374,7 +2397,7 @@
     <name>NoLimitsDialog</name>
     <message>
         <source>Work without limits on %1?</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Work without limits on %1?</translation>
     </message>
     <message>
         <source>NanoApp will send %1 whatever voltage an experiment asks, in one jump. Channel: %2.</source>
@@ -2394,11 +2417,11 @@
     </message>
     <message>
         <source>Available in %1 s</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Available in %1 s</translation>
     </message>
     <message>
         <source>Work without limits</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Work without limits</translation>
     </message>
 </context>
 <context>
@@ -2950,6 +2973,21 @@
     <message>
         <source>Defaults</source>
         <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>RunPickRow</name>
+    <message>
+        <source>Working without limits.</source>
+        <translation>Working without limits.</translation>
+    </message>
+    <message>
+        <source>No limits are set for this channel, so a run is refused.</source>
+        <translation>No limits are set for this channel, so a run is refused.</translation>
+    </message>
+    <message>
+        <source>Work without limits…</source>
+        <translation>Work without limits…</translation>
     </message>
 </context>
 <context>

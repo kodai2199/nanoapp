@@ -27,6 +27,8 @@ FocusScope {
     property var problems: ({})
     // what the bench says this pick's channel is kept at (`{value, unit}`), or null
     property var kept: null
+    // the bench's word on this channel's missing limits (`{accepted, remaining}`), or null
+    property var noLimits: null
     property bool locked: false
     // the first pick of a list is not the last: where Alt+Up and Alt+Down may go
     property int count: 1
@@ -62,6 +64,8 @@ FocusScope {
     readonly property alias atEndChoice: atEndChoice
     readonly property alias keptLine: keptLine
     readonly property alias limitsLine: limitsLine
+    readonly property alias noLimitsLine: noLimitsLine
+    readonly property alias noLimitsButton: noLimitsButton
     readonly property alias problemLine: problemLine
 
     function candidateOf(channel) {
@@ -70,6 +74,7 @@ FocusScope {
 
     signal channelChosen(string channel)
     signal removeRequested
+    signal noLimitsRequested
     signal moveRequested(int by)
     signal settingEdited(string name, var value)
     signal atEndChosen(string atEnd)
@@ -210,6 +215,33 @@ FocusScope {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 0
                 Layout.minimumWidth: 0
+            }
+            RowLayout {
+                id: noLimitsLine
+                objectName: "pickNoLimits"
+                visible: root.pick !== null && root.noLimits !== null
+                spacing: Theme.space3
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                AppLabel {
+                    text: root.noLimits !== null && root.noLimits.accepted ? qsTr("Working without limits.") : qsTr("No limits are set for this channel, so a run is refused.")
+                    role: "small"
+                    color: Theme.warning
+                    wrap: true
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 0
+                    Layout.minimumWidth: 0
+                }
+                AppButton {
+                    id: noLimitsButton
+                    objectName: "noLimitsButton"
+                    visible: root.noLimits !== null && !root.noLimits.accepted
+                    enabled: !root.locked
+                    text: qsTr("Work without limits…")
+                    variant: "quiet"
+                    small: true
+                    onClicked: root.noLimitsRequested()
+                }
             }
             AppLabel {
                 id: keptLine

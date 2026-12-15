@@ -43,7 +43,7 @@ def test_an_installed_app_gives_the_plugins_folder_inside_its_package(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
     package = tmp_path / "site-packages" / "nanoapp"
-    (package / "plugins" / "output-curve").mkdir(parents=True)
+    (package / "plugins" / "fet-sweeps").mkdir(parents=True)
     _module_at(monkeypatch, package)
     assert _shipped.shipped_plugins() == package.resolve() / "plugins"
 
@@ -137,10 +137,10 @@ def _zip_install(
     (root / "python").mkdir(parents=True)
     (root / "install.toml").write_text('kind = "zip"\n', encoding="utf-8")
     shipped = root / "app" / "nanoapp" / "plugins"
-    folder = shipped / "output-curve"
+    folder = shipped / "fet-sweeps"
     folder.mkdir(parents=True)
     (folder / "pyproject.toml").write_text(
-        "[project]\nname = 'output-curve'\n", encoding="utf-8"
+        "[project]\nname = 'fet-sweeps'\n", encoding="utf-8"
     )
     monkeypatch.setattr("sys.prefix", str(root / "python"))
     monkeypatch.setattr(environments, "_outside", [])  # undone with the test

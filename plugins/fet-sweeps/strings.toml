@@ -1,0 +1,39 @@
+[en."fet_sweeps:transfer_curve"]
+params.sweep_back.help = "After the gate reaches its end, sweep it back to where it started."
+params.cycles.help = "How many times the gate goes there and back."
+
+[it."fet_sweeps:transfer_curve"]
+name = "Curva di trasferimento"
+params.vds = "Tensione di drain Vds"
+params.vg_start = "Gate da"
+params.vg_stop = "Gate a"
+params.step = "Passo del gate"
+params.sweep_back = { label = "Ritorno", help = "Dopo l'arrivo del gate, lo riporta al punto di partenza." }
+params.cycles = { label = "Cicli", help = "Quante volte il gate va e torna." }
+params.settle = "Tempo di assestamento"
+
+[en."fet_sweeps:output_curve"]
+params.sweep_back.help = "After the drain reaches its end, sweep it back to where it started."
+params.cycles.help = "How many times the drain goes there and back."
+
+[it."fet_sweeps:output_curve"]
+name = "Curva di uscita"
+params.vds_start = "Drain da"
+params.vds_stop = "Drain a"
+params.vds_step = "Passo del drain"
+params.sweep_back = { label = "Ritorno", help = "Dopo l'arrivo del drain, lo riporta al punto di partenza." }
+params.cycles = { label = "Cicli", help = "Quante volte il drain va e torna." }
+params.gate_voltages = { label = "Tensioni di gate", help = "Tensioni di gate, in volt, separate da virgole: uno sweep del drain per ciascuna." }
+params.settle = "Tempo di assestamento"
+
+[it."fet_sweeps:gate_drain_map"]
+name = "Mappa gate–drain"
+params.vg_start = "Gate da"
+params.vg_stop = "Gate a"
+params.vg_step = "Passo del gate"
+params.vds_start = "Drain da"
+params.vds_stop = "Drain a"
+params.vds_step = "Passo del drain"
+params.lines = { label = "Linee", help = "Raster percorre il drain nello stesso verso su ogni linea e lo riporta all'inizio tra una linea e l'altra; serpentina lo percorre avanti e indietro.", choices.raster = "Raster", choices.serpentine = "Serpentina" }
+params.settle = "Tempo di assestamento"
+params.line_settle = "Tempo di assestamento per linea"

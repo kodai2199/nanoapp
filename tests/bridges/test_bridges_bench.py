@@ -84,7 +84,7 @@ def test_the_plugins_come_from_the_folders_of_the_settings(
     bench_set.context.app_root = REPO
     opened(bench_set, fake_live)
     names = {p.name for p in fake_live.live.kwargs["plugins"]}
-    assert {"transfer-curve", "sim-source-meter"} <= names
+    assert {"fet-sweeps", "sim-source-meter"} <= names
 
 
 def test_leaving_closes_off_the_gui_thread_then_leaves_the_project(

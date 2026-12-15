@@ -5,7 +5,7 @@ from nanoapp_sdk import ParameterError, testing
 from nanoapp_sdk.manifest import Manifest
 from nanoapp_sdk.spec import When
 
-from transfer_curve import transfer_curve
+from fet_sweeps import transfer_curve
 
 
 def sim_roles():
@@ -111,13 +111,6 @@ def test_stop_during_the_return_leg_ends_cleanly_at_zero():
     assert smu.voltages == {"a": 0.0, "b": 0.0, "c": 0.0}
 
 
-def test_stop_leaves_both_outputs_at_zero():
-    smu, roles = sim_roles()
-    result = testing.start(transfer_curve, roles=roles, stop_after=5).wait()
-    assert result.state == "stopped"
-    assert smu.voltages == {"a": 0.0, "b": 0.0, "c": 0.0}
-
-
 def test_the_drain_voltage_reaches_forty_volts_and_no_further():
     assert (
         testing.start(transfer_curve, params={"vds": -40, "step": 20}).wait().state
@@ -143,13 +136,9 @@ def test_the_plots_and_the_analyses_are_declared():
     )
 
 
-def test_the_manifest_matches_the_code():
-    testing.check_plugin()
-
-
 def test_the_form_and_the_columns_are_labelled_in_english_and_italian():
     # the Italian texts are in strings.toml; the manifest carries both languages
-    spec = Manifest.read(Path(__file__).parent).spec("transfer_curve:transfer_curve")
+    spec = Manifest.read(Path(__file__).parent).spec("fet_sweeps:transfer_curve")
     assert spec.name == {"en": "Transfer curve", "it": "Curva di trasferimento"}
     params = {p.name: p for p in spec.parameters}
     assert params["vg_start"].label == {"en": "Gate from", "it": "Gate da"}

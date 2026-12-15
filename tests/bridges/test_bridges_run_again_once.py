@@ -33,3 +33,23 @@ def test_a_refusal_of_use_values_fires_once(run_set: RunSet) -> None:
     assert seen == [
         ("useParameters", "unknown-experiment", {"experiment": "nobody:nothing:here"})
     ]
+
+
+def test_a_run_of_the_old_fet_plugins_opens_but_cannot_be_repeated(
+    run_set: RunSet,
+) -> None:
+    open_lockin(run_set)
+    old = "transfer-curve:transfer_curve:transfer_curve"
+    folder = quick_run(
+        project_folder(run_set) / "old", entry=old, experiment="Transfer curve"
+    )
+    run_set.runs.reload()
+    until(lambda: run_set.runs.total, what="the runs")
+    run_set.runs.open(str(folder))
+    until(lambda: run_set.runs.opened, what="the run opened")
+    seen = collect_refusals(run_set.run.refusedProblem)
+    run_set.runs.useParameters(str(folder))
+    until(
+        lambda: seen, what="the refusal"
+    )  # no plugin of that name, and no mapping (no legacy)
+    assert seen == [("useParameters", "unknown-experiment", {"experiment": old})]

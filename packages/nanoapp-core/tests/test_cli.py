@@ -616,7 +616,7 @@ def test_the_roadmap_example_saves_shows_exports_and_lists_the_transfer_curve(
     code, out, err = cli_run(
         env,
         "run",
-        "transfer-curve",
+        "fet-sweeps:fet_sweeps:transfer_curve",
         "--bench",
         "bench.example.toml",
         "--data",
@@ -796,7 +796,13 @@ def test_the_example_files_run_the_transfer_curve_on_the_simulated_source_meter(
     )
     args = ("--settings", cfg, *save_args(tmp_path))
     code, out, err = cli_run(
-        env, "run", "transfer-curve", *args, "--set", "step=2", cwd=REPO
+        env,
+        "run",
+        "fet-sweeps:fet_sweeps:transfer_curve",
+        *args,
+        "--set",
+        "step=2",
+        cwd=REPO,
     )
     assert code == 0, err
     assert "done: 21 points" in err
@@ -804,7 +810,7 @@ def test_the_example_files_run_the_transfer_curve_on_the_simulated_source_meter(
     code, out, err = cli_run(
         env,
         "run",
-        "transfer-curve",
+        "fet-sweeps:fet_sweeps:transfer_curve",
         *args,
         "--set",
         "vg_stop=30",

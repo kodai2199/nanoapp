@@ -17,7 +17,7 @@ pytest_plugins = ("tests.bridges_support",)
 
 ROOT = Path(__file__).resolve().parents[2]
 # The first-party transfer curve: its manifest labels `vg` "Vg" and `ig` "Ig", not `i`.
-ENTRY = "transfer-curve:transfer_curve:transfer_curve"
+ENTRY = "fet-sweeps:fet_sweeps:transfer_curve"
 
 
 def test_an_old_run_opened_in_the_runs_screen_is_named_from_the_manifest(

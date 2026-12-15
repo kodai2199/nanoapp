@@ -14,9 +14,7 @@ from core_support.live import instrument, project
 
 def test_empty_files_give_an_empty_usable_bench(make_rig):
     # the roles come from the plugins' experiments: these two, whatever else is in `plugins/`
-    chosen = [
-        p for p in support.all_plugins() if p.name in ("scenarios", "transfer-curve")
-    ]
+    chosen = [p for p in support.all_plugins() if p.name in ("scenarios", "fet-sweeps")]
     rig = make_rig(plugins_=chosen).open()
     view = rig.view()
     assert view.instruments == ()
@@ -37,7 +35,7 @@ def test_the_roles_are_the_union_of_every_experiment_in_plugin_order(make_rig):
     assert gate.kind == "SourceMeter"
     # in plugin order; "Pulses" (another plugin) also needs a source meter
     assert {"Pulses", "Sweep", "Transfer curve"} <= set(gate.needed_by)
-    assert gate.needed_by.index("Sweep") < gate.needed_by.index("Transfer curve")
+    assert gate.needed_by.index("Transfer curve") < gate.needed_by.index("Sweep")
     assert rig.role("inst").kind == "Raw"
     assert rig.role("inst").needed_by == ("Asks",)
     stage = rig.role("stage")  # a role class the SDK does not know

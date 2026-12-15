@@ -12,7 +12,7 @@ wheels = [
 ]
 
 [[package]]
-name = "gate-drain-map"
+name = "fet-sweeps"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

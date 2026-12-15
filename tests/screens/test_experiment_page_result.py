@@ -123,7 +123,7 @@ def test_a_failure_has_details_and_copy_details(
     assert values == [
         "ZeroDivisionError",
         "division by zero",
-        "transfer_curve.py",
+        "fet_sweeps.py",
         "12",
     ]
     assert page.present("plotCard.detailsText") == []

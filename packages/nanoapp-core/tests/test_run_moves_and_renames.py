@@ -33,7 +33,7 @@ def _run(project: Path, folder: str, **fields: object) -> Path:
         "project": project.name,
         "made_by": {
             "kind": "experiment",
-            "plugin": "transfer-curve",
+            "plugin": "fet-sweeps",
             "name": "Transfer curve",
         },
         "parameters": [{"name": "vds", "value": 0.1, "unit": "V"}],

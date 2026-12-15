@@ -52,9 +52,9 @@ def record2(**fields: object) -> dict:
         "project": "Graphene",
         "made_by": {
             "kind": "experiment",
-            "plugin": "transfer-curve",
+            "plugin": "fet-sweeps",
             "version": "0.1.0",
-            "entry": "transfer-curve:sweep",
+            "entry": "fet-sweeps:sweep",
             "name": {"en": "Transfer curve", "it": "Curva di trasferimento"},
             "sdk": "1.0",
         },

@@ -96,19 +96,19 @@ def test_the_suggestions_that_resolve_still_come_first_beside_one_that_does_not(
 def test_transfer_curve_alone_is_usable_and_its_runs_are_offered_no_missing_suggestion(
     tmp_path,
 ):
-    folder = tmp_path / "plugins" / "transfer-curve"
+    folder = tmp_path / "plugins" / "fet-sweeps"
     folder.mkdir(parents=True)
-    source = support.REAL_PLUGINS / "transfer-curve" / "pyproject.toml"
+    source = support.REAL_PLUGINS / "fet-sweeps" / "pyproject.toml"
     (folder / "pyproject.toml").write_bytes(source.read_bytes())
     (plugin,) = plugins.find([tmp_path / "plugins"])
-    assert plugin.problem is None and len(plugin.entries) == 1
+    assert plugin.problem is None and len(plugin.entries) == 3
     (note,) = plugin.notes  # one note for the plugin, not one per analysis
     text = sentence(note)
     assert "“fet-analyses” is not installed" in text
     assert all(f"“fet-analyses:{n}”" in text for n in ("threshold_voltage",))
     run = support.record_of(
         {"vg": "V", "ids": "A"},
-        experiment=("transfer-curve", "transfer_curve:transfer_curve"),
+        experiment=("fet-sweeps", "fet_sweeps:transfer_curve"),
     )
     assert analyses.offers([plugin], [run]) == []
 

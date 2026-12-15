@@ -38,7 +38,7 @@ from nanoapp_core.problems import sentence
 from nanoapp_sdk.problem import Problem
 
 STARTED = time.mktime(datetime(2026, 5, 21, 14, 2, 13).timetuple())
-REF = "transfer-curve:transfer_curve:transfer_curve"
+REF = "fet-sweeps:fet_sweeps:transfer_curve"
 RESISTANCE = "resistance-time:resistance:resistance"
 LOCKIN = "lockin-sweep:lockin_sweep:lockin_sweep"
 PULSES = "gate-pulses:gate_pulses:gate_pulses"
@@ -62,7 +62,7 @@ UNSAVED = "The data could not be saved: no space left on the disk. The points up
 
 
 def parameters(vds: float = 0.1) -> tuple[dict[str, Any], ...]:
-    """The transfer curve's parameters, as `plugins/transfer-curve/transfer_curve.py` declares them
+    """The transfer curve's parameters, as `plugins/fet-sweeps/fet_sweeps.py` declares them
     (`vds` default as asked)."""
     return (
         {"name": "vds", "label": {"en": "Drain voltage Vds", "it": "Tensione di drain Vds"},
@@ -87,9 +87,9 @@ def transfer_offer(blockers: tuple[Problem, ...] = (), vds: float = 0.1) -> Offe
     return Offer(
         ref=REF,
         name={"en": "Transfer curve", "it": "Curva di trasferimento"},
-        plugin="transfer-curve",
+        plugin="fet-sweeps",
         version="0.3.1",
-        folder=Path("/plugins/transfer-curve"),
+        folder=Path("/plugins/fet-sweeps"),
         roles=(("gate", "SourceMeter"), ("drain", "SourceMeter")),
         parameters=specs(parameters(vds)),
         columns=COLUMNS,
@@ -643,7 +643,7 @@ def _stopped() -> Scene:
 
 def _raised(**changes: Any) -> Scene:
     detail = {"type": "ZeroDivisionError", "message": "division by zero",
-              "file": "transfer_curve.py", "line": 12}  # fmt: skip
+              "file": "fet_sweeps.py", "line": 12}  # fmt: skip
     return _ended(
         "failed", 47, line(38.5, RAISED, "error", "experiment"), line(39, "State: failed"),
         error=RAISED, error_detail=detail, elapsed=39.0, **changes,
@@ -748,7 +748,7 @@ def _refused_at_turn() -> Scene:
     )
 
 
-OUTPUT = "output-curve:output_curve:output_curve"
+OUTPUT = "fet-sweeps:fet_sweeps:output_curve"
 OUTPUT_GATES = (-10.0, -5.0, 0.0, 5.0, 10.0)
 OUTPUT_SWEEP = 41  # the drain from 0 V to 4 V by 0.1 V, once for each gate value
 OUTPUT_TOTAL = OUTPUT_SWEEP * len(OUTPUT_GATES)
@@ -761,9 +761,9 @@ def output_offer(blockers: tuple[Problem, ...] = ()) -> Offer:
     return Offer(
         ref=OUTPUT,
         name={"en": "Output characteristic", "it": "Caratteristica di uscita"},
-        plugin="output-curve",
+        plugin="fet-sweeps",
         version="0.1.0",
-        folder=Path("/plugins/output-curve"),
+        folder=Path("/plugins/fet-sweeps"),
         roles=(("gate", "SourceMeter"), ("drain", "SourceMeter")),
         parameters=specs((
             {"name": "vds_stop", "label": {"en": "Drain to", "it": "Drain a"},
@@ -905,7 +905,7 @@ STATES: dict[str, Callable[[], Scene]] = {
     "none": lambda: Scene(()),
     "list": lambda: Scene(_listed(transfer_offer())),
     "preparing": lambda: Scene(
-        (transfer_offer((Problem("preparing", {"plugin": "transfer-curve"}),)),)
+        (transfer_offer((Problem("preparing", {"plugin": "fet-sweeps"}),)),)
     ),
     "form": lambda: _form(),
     "lockin-form": lambda: Scene(

@@ -33,17 +33,17 @@ def test_an_installed_app_registers_the_shipped_folder_for_outside_environments(
     qapp: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
     shipped = tmp_path / "site" / "nanoapp" / "plugins"
-    (shipped / "output-curve").mkdir(parents=True)
+    (shipped / "fet-sweeps").mkdir(parents=True)
     envs = tmp_path / "data" / "envs"
     _create(monkeypatch, shipped, envs)
-    assert environments.env_path(shipped / "output-curve").parent == envs.resolve()
+    assert environments.env_path(shipped / "fet-sweeps").parent == envs.resolve()
     assert not envs.exists()  # registered, not created
 
 
 def test_a_checkout_registers_nothing(
     qapp: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
-    plugin = tmp_path / "plugins" / "output-curve"
+    plugin = tmp_path / "plugins" / "fet-sweeps"
     plugin.mkdir(parents=True)
     _create(monkeypatch, None, tmp_path / "envs")
     assert environments.env_path(plugin) == plugin.resolve() / ".venv"

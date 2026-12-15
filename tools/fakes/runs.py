@@ -100,8 +100,8 @@ def _record(
         "project": project,
         "made_by": {
             "kind": "experiment",
-            "plugin": "transfer-curve",
-            "entry": "transfer_curve:transfer_curve:tagged",
+            "plugin": "fet-sweeps",
+            "entry": "fet_sweeps:transfer_curve",
             "name": experiment,
         },
         "parameters": [

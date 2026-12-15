@@ -41,7 +41,7 @@ def _record(started: str = "2026-11-28T13:02:13.512+00:00", **fields: object) ->
         "project": "Graphene FETs",
         "made_by": {
             "kind": "experiment",
-            "plugin": "transfer-curve",
+            "plugin": "fet-sweeps",
             "name": "Transfer curve",
         },
         "parameters": [

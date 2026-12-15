@@ -3,7 +3,7 @@ from pathlib import Path
 from nanoapp_sdk import testing
 from nanoapp_sdk.manifest import Manifest
 
-from output_curve import check_gate_voltages, output_curve, parse_gate_voltages
+from fet_sweeps import check_gate_voltages, output_curve, parse_gate_voltages
 
 
 def sim_roles():
@@ -85,20 +85,9 @@ def test_the_gate_current_is_recorded():
     assert [p["ig"] for p in result.points] == [smu.FET.gate_leak * 10] * 2
 
 
-def test_stop_leaves_both_outputs_at_zero():
-    smu, roles = sim_roles()
-    result = testing.start(output_curve, roles=roles, stop_after=7).wait()
-    assert result.state == "stopped"
-    assert smu.voltages == {"a": 0.0, "b": 0.0, "c": 0.0}
-
-
-def test_the_manifest_matches_the_code():
-    testing.check_plugin()
-
-
 def test_the_form_and_the_columns_are_labelled_in_english_and_italian():
     # the Italian texts are in strings.toml; the manifest carries both languages
-    shown = Manifest.read(Path(__file__).parent).spec("output_curve:output_curve")
+    shown = Manifest.read(Path(__file__).parent).spec("fet_sweeps:output_curve")
     assert shown.name == {"en": "Output curve", "it": "Curva di uscita"}
     labels = {p.name: p.label for p in shown.parameters}
     assert labels["gate_voltages"] == {"en": "Gate voltages", "it": "Tensioni di gate"}

@@ -35,7 +35,7 @@ def _file(*rows: tuple[str, str, str]) -> str:
 
 
 LIST = _file(
-    ("output-curve", "true", "0.2.0"),
+    ("fet-sweeps", "true", "0.2.0"),
     ("remote-plugin", "false", "0.2.0"),
     ("hand-made", "false", "0.2.0"),
     ("future", "false", "99.0.0"),
@@ -62,7 +62,7 @@ def ps(plugins_set: PluginsSet, tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(plugins_module, "shipped_index", lambda: release)
     plugins_set.plugins.today = lambda: TODAY
     plugins_set.plugins.fetch_index = Web(LIST)
-    make_plugin(plugins_set.shipped / "output-curve", "output-curve")
+    make_plugin(plugins_set.shipped / "fet-sweeps", "fet-sweeps")
     make_plugin(tmp_path / "mine" / "hand-made", "hand-made")
     plugins_set.plugins.addFolder(str(tmp_path / "mine" / "hand-made"))
     return plugins_set
@@ -94,15 +94,15 @@ def test_each_entry_says_its_state_and_keeps_its_words_in_both_languages(
 ) -> None:
     index = _browse(ps)
     assert _states(index) == {
-        "output-curve": "builtin",
+        "fet-sweeps": "builtin",
         "remote-plugin": "install",
         "hand-made": "installed",
         "future": "needs",
         "fresh": "install",
     }
     first, *_, future, _fresh = index["entries"]
-    assert first["firstParty"] is True and first["name"]["it"] == "Nome di output-curve"
-    assert first["description"]["en"] == "About output-curve."
+    assert first["firstParty"] is True and first["name"]["it"] == "Nome di fet-sweeps"
+    assert first["description"]["en"] == "About fet-sweeps."
     assert (future["minApp"], future["git"]) == (
         "99.0.0",
         "https://github.com/lab/future",
@@ -154,7 +154,7 @@ def test_install_is_the_add_from_git_with_the_newest_tag(
     assert ps.done[-1][0] == "addGit" and ps.seen == []
 
 
-@pytest.mark.parametrize("entry", ["output-curve", "hand-made", "future", "nobody"])
+@pytest.mark.parametrize("entry", ["fet-sweeps", "hand-made", "future", "nobody"])
 def test_install_refuses_what_the_list_does_not_offer_to_install(
     ps: PluginsSet, entry: str
 ) -> None:

@@ -17,7 +17,7 @@ TESTS = Path(__file__).resolve().parents[1]
 TEST_PLUGINS = TESTS / "plugins"
 REAL_PLUGINS = TESTS.parents[2] / "plugins"
 ENV = {"offline": True, "python": sys.executable}
-EXPERIMENT = "transfer-curve:transfer_curve:transfer_curve"
+EXPERIMENT = "fet-sweeps:fet_sweeps:transfer_curve"
 WAIT = 20.0
 
 _counter = itertools.count(1)
@@ -114,7 +114,7 @@ def make_run(
     sample: str = "",
     parameters: dict | None = None,
     user: str = "giulio",
-    experiment: tuple[str, str] = ("transfer-curve", "transfer_curve:transfer_curve"),
+    experiment: tuple[str, str] = ("fet-sweeps", "fet_sweeps:transfer_curve"),
     started: str = "2026-12-01T10:00:00.000+00:00",
     project_name: str | None = None,
     inputs: list[dict] | None = None,

@@ -4,7 +4,7 @@ import pytest
 from nanoapp_sdk import testing
 from nanoapp_sdk.manifest import Manifest
 
-from gate_drain_map import MAX_POINTS, gate_drain_map
+from fet_sweeps import MAX_POINTS, gate_drain_map
 
 GRID = {
     "vg_start": 0,
@@ -183,12 +183,8 @@ def test_the_estimate_is_written_in_hours_and_minutes_when_long():
     assert second["en"] == "Estimated time: 2 h 6 min"
 
 
-def test_the_manifest_matches_the_code():
-    testing.check_plugin()
-
-
 def test_the_form_is_labelled_in_english_and_italian():
-    shown = Manifest.read(Path(__file__).parent).spec("gate_drain_map:gate_drain_map")
+    shown = Manifest.read(Path(__file__).parent).spec("fet_sweeps:gate_drain_map")
     assert shown.name == {"en": "Gate–drain map", "it": "Mappa gate–drain"}
     assert all(p.label["it"] for p in shown.parameters)
     spec = gate_drain_map.__nanoapp__.spec

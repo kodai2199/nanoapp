@@ -25,14 +25,12 @@ REPO = Path(__file__).resolve().parent.parent.parent
 WINDOWS = sys.platform == "win32"
 SHIPPED = [
     "fet-analyses",
-    "gate-drain-map",
+    "fet-sweeps",
     "keithley",
-    "output-curve",
     "sim-cryostat",
     "sim-lock-in",
     "sim-source-meter",
     "temperature",
-    "transfer-curve",
 ]
 needs_zip = pytest.mark.skipif(
     os.environ.get("NANOAPP_ZIP_TEST") != "1",
@@ -461,7 +459,7 @@ from nanoapp_core.cli import main
 from nanoapp_core.environments import keep_outside
 shipped = shipped_plugins()
 keep_outside(shipped, envs_folder())
-sys.exit(main(["run", "transfer-curve", "--plugins", str(shipped), "--bench", sys.argv[1], "--set", "step=5"]))
+sys.exit(main(["run", "fet-sweeps:fet_sweeps:transfer_curve", "--plugins", str(shipped), "--bench", sys.argv[1], "--set", "step=5"]))
 """
 
 

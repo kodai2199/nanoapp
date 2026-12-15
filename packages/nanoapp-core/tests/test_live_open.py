@@ -28,8 +28,13 @@ def test_empty_files_give_an_empty_usable_bench(make_rig):
     assert not rig.instruments_path.exists()
 
 
-def test_the_roles_are_the_union_of_every_experiment_in_plugin_order(make_rig):
-    rig = make_rig().open()
+def test_the_roles_are_the_union_of_every_experiment_in_plugin_order(
+    make_rig, tmp_path
+):
+    rig = make_rig(
+        instruments=[instrument(tmp_path, "m1")],
+        roles=project(gate="m1:a", inst="m1"),
+    ).open()
     gate = rig.role("gate")
     assert gate.kind == "SourceMeter"
     # in plugin order; "Pulses" (another plugin) also needs a source meter
@@ -37,10 +42,6 @@ def test_the_roles_are_the_union_of_every_experiment_in_plugin_order(make_rig):
     assert gate.needed_by.index("Transfer curve") < gate.needed_by.index("Sweep")
     assert rig.role("inst").kind == "Raw"
     assert rig.role("inst").needed_by == ("Asks",)
-    stage = rig.role("stage")  # a role class the SDK does not know
-    assert stage.kind == "Thermometer"
-    assert stage.limits == () and stage.limits_state == "not-needed"
-    assert stage.readings == () and stage.setting is None and stage.choices == ()
     assert [(c.name, c.unit, c.value) for c in gate.limits] == [
         ("max_voltage", "V", None),
         ("max_step", "V", None),
@@ -62,7 +63,7 @@ def test_the_roles_are_the_union_of_every_experiment_in_plugin_order(make_rig):
 
 
 def test_two_experiments_that_declare_different_kinds_for_a_role_are_a_problem(
-    make_rig,
+    make_rig, tmp_path
 ):
     (scenarios,) = [p for p in support.all_plugins() if p.name == "scenarios"]
     entry = scenarios.entries[0]
@@ -77,7 +78,11 @@ def test_two_experiments_that_declare_different_kinds_for_a_role_are_a_problem(
         ),
     )
     odd = dataclasses.replace(scenarios, name="zzz", entries=(other,))
-    rig = make_rig(plugins_=[scenarios, odd]).open()
+    rig = make_rig(
+        plugins_=[scenarios, odd],
+        instruments=[instrument(tmp_path, "m1")],
+        roles=project(gate="m1:a"),
+    ).open()
     (problem,) = rig.view().problems
     assert problem.code == "role-kind-conflict"
     assert problem.facts["role"] == "gate"
@@ -304,12 +309,13 @@ def test_a_write_while_simulated_ones_are_hidden_keeps_their_entries_and_binding
         == "sim-source-meter"
     )
     roles_after = dict(rig.live.channels.scopes.get("", {}))
-    assert set(roles_after) == set(roles_before)
+    if write == "bind-hidden-none":  # a role bound to nothing is not held at all
+        assert set(roles_after) == set(roles_before) - {"gate"}
+    else:
+        assert set(roles_after) == set(roles_before)
     for name, role in roles_before.items():
         if name not in touched:
             assert roles_after[name] == role, name
-    if write == "bind-hidden-none":
-        assert roles_after["gate"].channel is None
     if write == "bind-hidden-away":
         assert roles_after["gate"].channel == "m1:b"
     assert _entry(rig.instruments_path, "sim1") == entry

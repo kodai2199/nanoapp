@@ -294,7 +294,7 @@ class Loans(Part):
         the lock."""
         limits = {name: {} for name in loan.instruments}
         roles: dict[str, str | list[str]] = {}
-        listed: dict[str, list[tuple[int, str]]] = {}
+        listed: dict[str, list[str]] = {}
         for role in loan.roles:
             saved = self._channels.entry(role)
             info = self._channels.role_info(role)
@@ -317,10 +317,10 @@ class Loans(Part):
                 roles[use[1]] = str(saved.channel)
                 loan.names[use[1]] = role
             else:  # a list role: its channels back into the list, in order
-                listed.setdefault(use[1], []).append((use[2], role))
+                listed.setdefault(use[1], []).append(role)
         for name, items in listed.items():
             roles[name] = []
-            for _, role in sorted(items):
+            for role in items:
                 loan.names[f"{name}[{len(roles[name])}]"] = role
                 roles[name].append(str(self._channels.entry(role).channel))
         instruments = {

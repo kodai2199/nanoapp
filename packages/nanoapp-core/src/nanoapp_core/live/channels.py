@@ -141,11 +141,18 @@ class Channels(Part):
                 )
             )
             found[key] = _RoleInfo(key, kinds[key], needed, tuple(items))
-        self.roles = list(found.values())
-        for key, info in before.items():
-            if key not in found and self._unsettled(key):
-                self.roles.append(dataclasses.replace(info, uses=()))
+        held_on = [
+            dataclasses.replace(info, uses=())
+            for key, info in before.items()
+            if key not in found and self._unsettled(key)
+        ]
+        self.roles = [*found.values(), *held_on]
         self.kinds = {info.kind: self._kind_declared(info.kind) for info in self.roles}
+
+    def release_settled(self) -> None:
+        """Let go of the channels no scope binds that are now at rest."""
+        if any(not i.uses and not self._unsettled(i.name) for i in self.roles):
+            self._expand_roles()
 
     def _unsettled(self, key: str) -> bool:
         """The channel is not known to be at rest: the bench keeps it in view."""

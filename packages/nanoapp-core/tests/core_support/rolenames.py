@@ -5,28 +5,46 @@ import dataclasses
 import functools
 import inspect
 
+from nanoapp_core.live.views import RoleView
+
 _PARTS = ("channels", "connections", "loans", "walks", "zeroing")
 
 
+class _Names:
+    """Role -> the key the bench holds its channel under now (an instrument renamed
+    since the bind is followed)."""
+
+    def __init__(self, live):
+        self.live = live
+        self.texts = {}
+
+    def __getitem__(self, name):
+        return self.live.channels.channel_key(self.texts[name])
+
+    def get(self, name, default=None):
+        text = self.texts.get(name)
+        if text is None:
+            return default
+        return self.live.channels.channel_key(text)
+
+
 def bind_roles(live, roles):
-    """Bind `roles` (role -> "instrument:channel", or a list of them) for every experiment,
-    then let `live`'s parts take the role names."""
+    """Bind `roles` (role -> "instrument:channel", or a list of them) for the experiment,
+    and let `live`'s parts take role names."""
     live.channels.bind_scope("", roles)
-    channels = live.channels
-    found = {}
+    texts = {}
     for role, value in roles.items():
         if isinstance(value, str):
-            found[role] = channels.channel_key(value)
+            texts[role] = value
         else:  # a list role: `role[i]` names the i-th channel
             for place, text in enumerate(value):
-                found[f"{role}[{place}]"] = channels.channel_key(text)
+                texts[f"{role}[{place}]"] = text
     names = getattr(live, "role_names", None)
     if names is None:  # the first time: the parts start taking names
-        names = live.role_names = {}
+        names = live.role_names = _Names(live)
         for part in _PARTS:
             _wrap(getattr(live, part), names)
-    names.clear()
-    names.update(found)
+    names.texts = texts
 
 
 def _wrap(part, names):
@@ -65,7 +83,13 @@ def _taking_names(method, wanted, names):
 
 
 def role_view(live, view, name):
-    """The view of the channel `name` is bound to, shown under the role's name."""
+    """The view of the channel `name` is bound to, shown under the role's name; a role
+    bound to nothing shows as an empty row."""
     key = live.role_names.get(name, name)
-    (found,) = [r for r in view.roles if r.name == key]
-    return dataclasses.replace(found, name=name, role=name)
+    found = [r for r in view.roles if r.name == key]
+    if not found:
+        return RoleView(
+            name, "", (), None, (), None, (), "none", False, None, (), None, False,
+            None, None, role=name,
+        )
+    return dataclasses.replace(found[0], name=name, role=name)

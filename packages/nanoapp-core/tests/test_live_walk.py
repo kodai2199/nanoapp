@@ -128,12 +128,10 @@ def test_an_accepted_role_with_only_a_maximum_still_cannot_go_beyond_it(
 
 def test_set_says_why_it_cannot(make_rig, tmp_path):
     rig = bench_on_m1(make_rig, tmp_path, roles=project(gate=("m1:a", FULL), inst="m1"))
-    assert refused(rig.live.walks.set, "drain", "1") == Problem(
-        "not-bound", {"role": "drain"}
-    )
+    # a role bound to nothing is not on the bench at all
+    assert refused(rig.live.walks.set, "drain", "1").code == "not-found"
     assert refused(rig.live.walks.set, "inst", "1").code == "no-setting"
     assert refused(rig.live.walks.set, "nothing", "1").code == "not-found"
-    assert rig.role("drain").cannot_set_why == "not-bound"
     assert rig.role("inst").setting is None
     rig.live.connections.disconnect("m1")
     rig.wait_until(lambda v: rig.instrument_view("m1").state == "not connected")
@@ -720,7 +718,7 @@ def failing_zero(make_rig, tmp_path, monkeypatch):
         if (
             method == "call"
             and arguments.get("method") == "set_voltage"
-            and arguments["name"] == "gate"
+            and arguments["name"] == "m1:a"
             and arguments["args"][0] == 0.0
         ):
             return "step boom"
@@ -739,7 +737,7 @@ def test_a_walk_step_that_fails_in_a_zero_is_reported_not_safe(
     assert view.zero.state == "failed" and not view.ready
     assert [(n.role, n.channel, n.reason) for n in view.zero.not_safe] == [
         (
-            "gate",
+            "m1:a",
             "m1:a",
             Problem("unexpected", {"type": "RuntimeError", "detail": "step boom"}),
         )
@@ -789,8 +787,8 @@ def test_a_zero_where_no_run_could_be_begun_is_a_failure_not_a_success(
     reason = Problem("no-run-begun")
     assert view.zero.state == "failed" and not view.ready
     assert sorted((n.role, n.reason) for n in view.zero.not_safe) == [
-        ("drain", reason),
-        ("gate", reason),
+        ("m1:a", reason),
+        ("m1:b", reason),
     ]
     assert sorted(n.role for n in rig.close()) == ["m1:a", "m1:b"]
 

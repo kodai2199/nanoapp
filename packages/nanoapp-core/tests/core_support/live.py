@@ -412,7 +412,8 @@ def files(rig):
 
 def bound(rig, role):
     """The channel `role` is bound to (None when none)."""
-    return rig.roles.get(role)
+    text = rig.roles.get(role)
+    return None if text is None else rig.live.channels.channel_key(text)
 
 
 def saved_limits(rig, role):

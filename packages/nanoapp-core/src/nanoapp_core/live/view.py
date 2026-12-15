@@ -54,6 +54,7 @@ class Viewing(Part):
         )
 
     def _build(self) -> BenchView:
+        self._channels.release_settled()
         bound = self._channels.bound()
         used = {target.instrument for target in bound.values()}
         owners: dict[tuple[str, str | None], str] = {}

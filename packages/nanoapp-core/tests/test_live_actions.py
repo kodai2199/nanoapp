@@ -104,7 +104,7 @@ def test_rename_keeps_the_connection_writes_an_alias_and_the_project_follows(
     assert bench.load_instruments(rig.instruments_path)["smu1"].aliases == ("m1",)
     assert bound(rig, "gate") == "smu1:a"
     assert rig.instrument_view("m2") == other_before
-    rig.bind("gate", "m1:b")  # the old name still reaches it, as an alias
+    rig.bind("drain", "m1:b")  # the old name still reaches it, as an alias
     assert rig.role("drain").channel == "smu1:b"
     assert support.filemeter.connects(tmp_path / "m1") == 1
 
@@ -202,18 +202,15 @@ def test_connect_and_disconnect_one_instrument_or_all(make_rig, tmp_path):
 
 def test_choices_offer_only_channels_that_play_the_kind(make_rig, tmp_path):
     rig = two_meters(make_rig, tmp_path)
-    gate = rig.role("gate")
-    assert [(c.value, c.instrument, c.channel) for c in gate.choices] == [
-        ("m1:a", "m1", "a"),
-        ("m1:b", "m1", "b"),
-        ("m2:a", "m2", "a"),
-        ("m2:b", "m2", "b"),
+    fitting = rig.live.channels.fitting
+    assert [c.channel for c in fitting("SourceMeter")] == [
+        "m1:a",
+        "m1:b",
+        "m2:a",
+        "m2:b",
     ]
-    assert [(c.value, c.channel) for c in rig.role("inst").choices[:2]] == [
-        ("m1", None),
-        ("m2", None),
-    ]
-    assert rig.role("stage").choices == ()  # no driver plays a Thermometer
+    assert [c.channel for c in fitting("Raw")][:2] == ["m1", "m2"]
+    assert fitting("Thermometer") == []  # no driver plays a Thermometer
 
 
 def test_bind_saves_connects_and_refuses(make_rig, tmp_path):
@@ -336,6 +333,7 @@ def test_limits_state_goes_none_incomplete_set_and_clearing_goes_back(
     rig.live.channels.set_limit("gate", "step_delay", "   ")
     assert rig.role("gate").limits_state == "none"
     assert saved_limits(rig, "gate") == {}
+    rig.bind("inst", "m2")
     assert rig.role("inst").limits_state == "not-needed"
 
 

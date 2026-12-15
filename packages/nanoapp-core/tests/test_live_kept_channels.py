@@ -66,7 +66,7 @@ def pick(channel):
 
 
 @pytest.mark.parametrize(
-    "asked", [["lockin1:aux3", "sources[0]"], ["sources[0]", "lockin1:aux3"]]
+    "asked", [["sources[2]", "sources[0]"], ["sources[0]", "sources[2]"]]
 )
 def test_a_list_subset_keeps_the_channel_the_run_meant(make_rig, asked):
     bench_ = lock_rig(make_rig)
@@ -86,18 +86,18 @@ def test_a_list_subset_keeps_the_channel_the_run_meant(make_rig, asked):
     assert (
         views["lockin1:aux3"].kept == (0.7, "V") and views["lockin1:aux3"].output == 0.7
     )
-    assert views["sources[0]"].kept is None and views["sources[0]"].output != 0.7
+    assert views["lockin1:aux1"].kept is None and views["lockin1:aux1"].output != 0.7
     assert views["lockin1:aux2"].kept is None
     assert not views["lockin1:aux3"].keep_only
 
 
 def test_a_single_role_still_keeps_by_its_own_name(make_rig):
     bench_ = lock_rig(make_rig)
-    loan = bench_.live.loans.lend(["lockin1:aux2"])
+    loan = bench_.live.loans.lend(["sources[1]"])
     finish(bench_, loan, result({"sources[0]": {"value": 0.3, "unit": "V"}}))
     (kept,) = bench_.live.channels.kept()
     assert kept.channel == "aux2" and kept.role == "lockin1:aux2"
-    assert bench_.role("lockin1:aux2").kept == (0.3, "V")
+    assert bench_.role("sources[1]").kept == (0.3, "V")
 
 
 # 2: not safe beats kept
@@ -146,7 +146,7 @@ def test_renaming_the_instrument_keeps_the_channel_kept(make_rig, tmp_path, run)
     assert kept.run == out.result.run
     found = experiments.offers([live.PLUGINS], bench_.view(), prepared=lambda _: True)
     (offer,) = [o for o in found if o.ref == exp("uses_drain")]
-    assert kept_problem("gate", "mm:a", 0.5, "V") in offer.blockers
+    assert kept_problem("mm:a", "mm:a", 0.5, "V") in offer.blockers
 
 
 # 4: stopping a channel that is kept at zero
@@ -195,7 +195,7 @@ def test_a_single_kept_role_the_request_leaves_out_still_blocks(
     found = experiments.offers([live.PLUGINS], bench_.view(), prepared=lambda _: True)
     (offer,) = [o for o in found if o.ref == exp("uses_drain")]
     assert [b for b in offer.blockers if b.code == "kept"] == [
-        kept_problem("gate", "m:a", 0.5, "V")
+        kept_problem("m:a", "m:a", 0.5, "V")
     ]
 
 
@@ -324,8 +324,8 @@ def test_a_kept_third_channel_picked_first_lands_on_the_third_channel(
     assert (
         views["lockin1:aux3"].kept == (0.7, "V") and views["lockin1:aux3"].output == 0.7
     )
-    assert views["sources[0]"].kept is None and views["lockin1:aux2"].kept is None
-    assert views["sources[0]"].output != 0.7
+    assert views["lockin1:aux1"].kept is None and views["lockin1:aux2"].kept is None
+    assert views["lockin1:aux1"].output != 0.7
     # the kept blocker names the same channel: a run that leaves it out is refused
     (found,) = [e for p, e in [b.rc._find(SWEEP)]]
     blockers = experiments.blockers(
@@ -348,18 +348,17 @@ def test_the_lent_roles_follow_the_picks_and_single_and_optional_roles_are_uncha
     names = b.rc._lend_names(
         f"{entry.plugin}:{entry.ref}", entry, sweep({"sources": picked})
     )
-    assert names == ["lockin", "lockin1:aux3", "sources[0]"]  # pick order, not bench's
+    assert names == ["lockin1:ref", "lockin1:aux3", "lockin1:aux1"]  # pick order
     more = {"lockin": Pick("lockin1:ref"), "sources": picked, "meter": None}
     assert b.rc._lend_names(f"{entry.plugin}:{entry.ref}", entry, sweep(more)) == names
     assert b.rc._lend_names(f"{entry.plugin}:{entry.ref}", entry, sweep(None)) == [
-        "lockin",
-        "sources[0]",
-        "lockin1:aux2",
+        "lockin1:ref",
         "lockin1:aux3",
-    ]
+        "lockin1:aux1",
+    ]  # no picks: what the experiment has bound, as the last picks left it
     one = {"sources": (Pick("lockin1:aux2"),)}
     assert b.rc._lend_names(f"{entry.plugin}:{entry.ref}", entry, sweep(one)) == [
-        "lockin",
+        "lockin1:ref",
         "lockin1:aux2",
     ]
 

@@ -6,9 +6,9 @@ import NanoApp.Theme
 import NanoApp.Controls
 import NanoApp.Bridge
 
-// An experiment's page, one column in the order of the work: 1 Connections and 2 Set up the run in one box (the
-// roles, the parameters under their headings, About this run, what the run will do, Start), 3 Live (the plot and
-// the readings), then the Log and the runs queue. While a run goes the box folds to thin rows and Pause and Stop
+// An experiment's page, one column in the order of the work: 1 Connections and 2 Set up the run, two cards (the
+// roles and Confirm connections; the parameters under their headings, About this run, what the run will do, Start), 3 Live (the plot and
+// the readings), then the Log and the runs queue. While a run goes the cards fold to thin rows and Pause and Stop
 // are in the title line. Reads `Run` (the form, what is wrong, why it cannot start) and `Bench` (readings); typing goes to
 // `Run.setValue` at once and fields never take their text from the list of declared parameters, so the caret
 // stays where it is when `values` and `problems` come back. Esc (the frame) goes back to the list. Part C of
@@ -41,6 +41,8 @@ FocusScope {
     property bool showGoing: false
     // The run ended with the focus on Pause or Stop and Start has not taken it yet.
     property bool focusPending: false
+    // the first field takes the focus as the page opens: the page stays at its top, not scrolled to it
+    property bool settling: false
     // The experiment whose page is wanted with Start in focus (the Overview's "Use these parameters"): `focusPending` once it is open.
     property string startFor: ""
     // Where the focus waits meanwhile: Start takes it from there, and only from there.
@@ -125,7 +127,10 @@ FocusScope {
         const first = root.named(form.paramsCard, "parameterInput") // lint-ok: an item's name, not shown
             ?? root.named(form.detailsCard, "runNameInput") // lint-ok: an item's name, not shown
         const target = first ?? backButton
+        root.settling = true
         target.forceActiveFocus(reason ?? Qt.TabFocusReason)
+        root.settling = false
+        body.contentY = 0
         return true
     }
 
@@ -191,6 +196,8 @@ FocusScope {
 
     // The notes are kept first, then the run starts (a refusal comes back through `Run.refused`).
     function start() {
+        if (form.needsConfirm)
+            return
         root.refused = null
         form.detailsCard.commit()
         // one bench: while another experiment runs, Start waits and the form goes to the queue
@@ -215,6 +222,8 @@ FocusScope {
         Queue.repeatSeries(ids, parameter, text, waitBetween)
     }
     function addToQueue() {
+        if (form.needsConfirm)
+            return
         root.refused = null
         form.detailsCard.commit()
         Queue.add()
@@ -239,7 +248,7 @@ FocusScope {
 
     // body shows the focused control: the page scrolls to it.
     function reveal(item) {
-        if (!item || !root.holds(column, item))
+        if (!item || root.settling || !root.holds(column, item))
             return
         const top = item.mapToItem(column, 0, 0).y + column.y
         const bottom = top + item.height
@@ -262,9 +271,12 @@ FocusScope {
         root.focusPending = root.startFor !== "" && root.startFor === root.ref
         root.startFor = ""
         root.parkedOn = null
+        body.contentY = 0
     }
     onGoingChanged: {
         if (root.going) {
+            // the folded rows stay in sight under the title
+            body.contentY = 0
             root.exportNote = ""
             root.showGoing = true
             // the gap between two runs of the queue: the focus waited, Stop is back
@@ -473,6 +485,7 @@ FocusScope {
 
     ExperimentState {
         id: pageInfo
+        needsConfirm: form.needsConfirm
     }
 
     ExperimentDialogs {

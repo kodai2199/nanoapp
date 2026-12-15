@@ -31,6 +31,8 @@ AppCard {
     // A run that goes: the progress (`progressLeft`, `progressMiddle`, `progressRight`, `progressValue`, -1 for
     // no bar) takes the result line's place above the plot.
     property bool going: false
+    // the line plot's preferred height; a taller room gives it more
+    property real plotHeight: Theme.cardHeight * 2 + Theme.space7
     property string progressLeft
     property string progressMiddle
     property string progressRight
@@ -387,7 +389,7 @@ AppCard {
         visible: root.chosen !== null && !root.isMap
         Layout.fillWidth: true
         Layout.minimumWidth: 0
-        Layout.preferredHeight: Theme.cardHeight * 2 + Theme.space7
+        Layout.preferredHeight: root.plotHeight
         Layout.fillHeight: true
         Layout.margins: Theme.space3
     }

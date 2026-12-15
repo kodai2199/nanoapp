@@ -8,6 +8,8 @@ import NanoApp.Screens
 QtObject {
     id: root
     readonly property var experiment: Run.experiment
+    // the connections are not confirmed (the form says): Start and Add to runs queue wait
+    property bool needsConfirm: false
     readonly property var parameters: root.experiment.parameters ?? []
     readonly property var blocker: Run.blocker
     // The run is one, whatever experiment is shown: this page shows it only when it is this
@@ -60,7 +62,7 @@ QtObject {
     readonly property bool holdsAfterShown: Queue.on && root.going && Queue.holdAfter
     // One tag: the state of the run, and which run of the queue it is while the queue goes.
     readonly property string stateText: {
-        const state = root.going ? RunWords.going(Run.view.state) : root.ended ? (root.notSafe ? RunWords.outcomeNotSafe(root.outcome) : RunWords.outcomeText(root.outcome)) : qsTr("Ready to configure")
-        return root.mine && (Queue.on || Queue.held.code === "held-point") && Queue.position > 0 ? qsTr("%1 · %2").arg(state).arg(ExperimentWords.queuePosition(Queue.position, Queue.total)) : state
+        const state = root.going ? RunWords.going(Run.view.state) : root.ended ? (root.notSafe ? RunWords.outcomeNotSafe(root.outcome) : RunWords.outcomeText(root.outcome)) : ""
+        return state !== "" && root.mine && (Queue.on || Queue.held.code === "held-point") && Queue.position > 0 ? qsTr("%1 · %2").arg(state).arg(ExperimentWords.queuePosition(Queue.position, Queue.total)) : state
     }
 }

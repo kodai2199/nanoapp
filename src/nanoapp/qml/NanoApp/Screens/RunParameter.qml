@@ -22,6 +22,10 @@ ColumnLayout {
     property var entry: ({})
     property bool editable: false
     property bool locked: false
+    // an editable switch drawn as "Off | <label>" (the experiment page's form)
+    property bool asChoice: false
+    // a field its own short width, beside the others of its group (numbers, choices, switches)
+    property bool compact: false
     // how many columns of the card's grid it takes (a file field takes the row)
     property int span: 1
     readonly property alias label: labelLine
@@ -49,7 +53,8 @@ ColumnLayout {
 
     spacing: Theme.space1
     Layout.columnSpan: item.span
-    Layout.fillWidth: true
+    Layout.fillWidth: !item.compact
+    Layout.preferredWidth: item.compact && (item.param.kind === "number" || item.param.kind === "integer") ? Theme.compactFieldWidth : -1
     Layout.minimumWidth: 0
     Layout.alignment: Qt.AlignTop
 
@@ -110,7 +115,7 @@ ColumnLayout {
         active: item.editable
         visible: active
         sourceComponent: item.param.kind === "choice" ? (item.param.choices.length <= item.segments ? segmentedField : choiceField)
-            : item.param.kind === "switch" ? switchField
+            : item.param.kind === "switch" ? (item.asChoice ? switchChoice : switchField)
             : item.param.kind === "text" ? textField
             : item.param.kind === "file" ? fileField : numberField
         Layout.fillWidth: true
@@ -130,7 +135,7 @@ ColumnLayout {
     }
     AppLabel {
         id: helpLine
-        visible: item.editable && (item.param.help ?? "") !== ""
+        visible: item.editable && !item.compact && (item.param.help ?? "") !== ""
         text: item.param.help ?? ""
         role: "small"
         wrap: true
@@ -192,6 +197,18 @@ ColumnLayout {
             model: item.param.choices.map((choice, at) => ({ value: String(choice), text: item.param.choiceLabels?.[at] ?? String(choice) }))
             currentValue: item.current
             onActivated: value => item.valueEdited(item.param.name, String(value))
+        }
+    }
+    Component {
+        id: switchChoice
+
+        AppSegmented {
+            enabled: !item.locked
+            objectName: "parameterInput"
+            label: item.param.label
+            model: [{ value: false, text: qsTr("Off") }, { value: true, text: item.param.label }]
+            currentValue: item.held === true
+            onActivated: value => item.switchEdited(item.param.name, value === true)
         }
     }
     Component {

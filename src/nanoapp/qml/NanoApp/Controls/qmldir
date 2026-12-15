@@ -45,6 +45,7 @@ AppStatusLine 1.0 AppStatusLine.qml
 AppSelectCard 1.0 AppSelectCard.qml
 AppExperimentCard 1.0 AppExperimentCard.qml
 AppDashedCard 1.0 AppDashedCard.qml
+AppDashedRule 1.0 AppDashedRule.qml
 AppCardGrid 1.0 AppCardGrid.qml
 AppMenu 1.0 AppMenu.qml
 AppSegmented 1.0 AppSegmented.qml

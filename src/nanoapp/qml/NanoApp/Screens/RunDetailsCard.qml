@@ -14,6 +14,8 @@ AppCard {
     objectName: "runDetailsCard"
 
     property string cornerText
+    // A quiet line under the title.
+    property string help
     property string name
     property string sample
     property string notes
@@ -77,7 +79,7 @@ AppCard {
         AppLabel {
             id: titleLabel
             text: root.title
-            role: "name"
+            role: root.help !== "" ? "strong" : "name"
             elide: Text.ElideRight
             Layout.fillWidth: true
             Layout.minimumWidth: 0
@@ -91,6 +93,15 @@ AppCard {
             wrap: !head.oneLine
             Layout.fillWidth: !head.oneLine
         }
+    }
+    AppLabel {
+        visible: root.help !== ""
+        text: root.help
+        role: "muted"
+        wrap: true
+        Layout.fillWidth: true
+        Layout.preferredWidth: 0
+        Layout.minimumWidth: 0
     }
     RowLayout {
         spacing: Theme.space3

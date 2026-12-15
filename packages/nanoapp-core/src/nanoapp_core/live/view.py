@@ -48,6 +48,12 @@ class Viewing(Part):
                 self.cache_version = self._notify.version
             return self.cache
 
+    def peek(self, scope: str, roles: Mapping[str, Any]) -> BenchView:
+        """The picture the bench would give with `scope` bound to `roles`, built apart:
+        nothing binds, connects or is cached."""
+        with self._lock, self._channels.trying(scope, roles):
+            return self._build()
+
     def _timed(self) -> bool:
         """A walk or a zero goes on: the view tells how long it still takes, so it ages."""
         return self._zeroing.running or any(

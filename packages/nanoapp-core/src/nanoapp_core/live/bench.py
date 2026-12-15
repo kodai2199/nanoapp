@@ -126,6 +126,12 @@ class LiveBench:
         """An immutable picture of the whole bench; cheap, from any thread."""
         return self._viewing.view()
 
+    def peek(
+        self, scope: str, roles: Mapping[str, str | Sequence[str] | None]
+    ) -> BenchView:
+        """What `view` would say with `scope` bound to `roles`; nothing is bound."""
+        return self._viewing.peek(scope, roles)
+
     def _wire_parts(self) -> None:
         """Tell each part the others, to call."""
         parts = {

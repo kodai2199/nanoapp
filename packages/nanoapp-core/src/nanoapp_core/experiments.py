@@ -8,7 +8,7 @@ from __future__ import annotations
 import base64
 import dataclasses
 from types import SimpleNamespace
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -114,13 +114,16 @@ def offers(
     *,
     running: str | None = None,
     prepared: Callable[[str], bool] | None = None,
+    trial: Callable[[str, Sequence[object]], BenchView] | None = None,
 ) -> list[Offer]:
     """The experiments in the plugin folders, in the order of `plugins.find`.
 
     A plugin that cannot be read is an `Offer` with its `problem` and nothing else.
     `view` None means there is no bench; `running` names the experiment going now;
     `prepared(plugin)` says whether a plugin's environment is built (default: look at
-    the plugin's folder with `environments.is_ready`).
+    the plugin's folder with `environments.is_ready`). `trial(scope, roles)` is the bench as
+    it would read with that experiment's roles bound: used for an experiment no scope binds
+    now, so its blockers do not wait for its page to open.
     """
     found: list[Offer] = []
     every = plugins.find(plugin_folders)
@@ -161,12 +164,25 @@ def offers(
                     columns={c.name: c.unit for c in spec.columns},
                     plots=spec.plots,
                     in_name=spec.in_name,
-                    blockers=blockers(entry, view, running=running, prepared=check),
+                    blockers=blockers(
+                        entry,
+                        _seen_for(entry, view, trial),
+                        running=running,
+                        prepared=check,
+                    ),
                     column_labels={c.name: c.label for c in spec.columns if c.label},
                     kind_labels=labels,
                 )
             )
     return found
+
+
+def _seen_for(entry: PluginEntry, view: BenchView | None, trial) -> BenchView | None:
+    """`view`, or what `trial` makes of it when no scope binds `entry`'s experiment."""
+    scope = f"{entry.plugin}:{entry.ref}"
+    if trial is None or view is None or scoped_roles(view, scope):
+        return view
+    return trial(scope, entry.spec.roles)
 
 
 def _is_ready(plugin: plugins.Plugin) -> Callable[[str], bool]:

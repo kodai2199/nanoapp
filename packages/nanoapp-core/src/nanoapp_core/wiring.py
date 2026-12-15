@@ -7,7 +7,7 @@ its Wired-to label, then by the user's last choice (`resolve`).
 """
 
 import tomllib
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -32,6 +32,7 @@ __all__ = [
     "load_connections",
     "remember",
     "resolve",
+    "resolve_picks",
     "resolve_roles",
     "take_older_roles_note",
 ]
@@ -224,19 +225,38 @@ def resolve_roles(
     saved: Mapping[str, Chosen],
     last: Mapping[str, str],
 ) -> dict[str, Choice]:
-    """`resolve` for each single role of an experiment (``roles``: its declared roles), in
+    """`resolve` every single role of an experiment (``roles``: its declared roles), in
     order; a channel chosen for one role is not offered to the next. List roles are left out."""
+    return resolve_picks(
+        roles,
+        lambda kind: fitting(instruments, found, kind),
+        lambda text: _current(text, instruments),
+        saved,
+        last,
+    )
+
+
+def resolve_picks(
+    roles: Sequence[object],
+    candidates: Callable[[str], Sequence[Candidate]],
+    current: Callable[[str], str | None],
+    saved: Mapping[str, Chosen],
+    last: Mapping[str, str],
+) -> dict[str, Choice]:
+    """`resolve_roles` with the channels given by ``candidates(kind)`` and a channel's
+    text brought up to date by ``current`` (the live bench has both, not the instruments)."""
     chosen: dict[str, Choice] = {}
     taken: list[str] = []
     for item in roles:
         if item.shape == "list":
             continue
         kept = saved.get(item.name)
+        used = last.get(item.name)
         choice = resolve(
             item.name,
-            fitting(instruments, found, item.kind),
-            _current(kept, instruments) if isinstance(kept, str) else None,
-            _current(last.get(item.name), instruments),
+            candidates(item.kind),
+            current(kept) if isinstance(kept, str) else None,
+            current(used) if used else None,
             taken,
         )
         chosen[item.name] = choice

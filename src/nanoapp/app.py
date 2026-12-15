@@ -147,6 +147,7 @@ class Running:
     _gate: Any = field(default=None, repr=False)
     _collector: Any = field(default=None, repr=False)
     _start: Any = field(default=None, repr=False)
+    _load: Any = field(default=None, repr=False)
 
     def close(self, *, resume_gc: bool = True, run_wait: float | None = None) -> None:
         """Close the window, remove the translator and let the engine go.
@@ -191,6 +192,9 @@ class Running:
             self.window.close()
             self.window.deleteLater()
             self.window = None
+        if self._load is not None:
+            self._load.close()
+            self._load = None
         if self._closed:
             return
         self._closed = True
@@ -493,22 +497,28 @@ def _create(
     bridges.shell.apply_font()  # the application font starts as the setting says
     if start is not None:
         start.pump()
-    if splash:
-        engine.setInitialProperties({"splash": True})
-    engine.loadFromModule("NanoApp.Screens", "Main")
-    roots = engine.rootObjects()
-    running = Running(
-        app, engine, bridges, roots[0] if roots else None, warnings, log_handler
-    )
-    running._start = start
+    load = None
     if start is not None:
-        if running.window is None:
-            start.close()
-        else:
-            start.hand_over(
-                running.window,
-                lambda: bridges.settings.set("app", "intro_seen", True),
-            )
+        # the logo keeps moving while Main is built, slice by slice (see `startsplash.MainLoad`)
+        load = startsplash.MainLoad(
+            engine,
+            {"splash": True} if splash else {},
+            lambda window: start.hand_over(
+                window, lambda: bridges.settings.set("app", "intro_seen", True)
+            ),
+        )
+        window = load.run()
+        warnings.extend(load.errors)
+    else:
+        if splash:
+            engine.setInitialProperties({"splash": True})
+        engine.loadFromModule("NanoApp.Screens", "Main")
+        roots = engine.rootObjects()
+        window = roots[0] if roots else None
+    running = Running(app, engine, bridges, window, warnings, log_handler)
+    running._start, running._load = start, load
+    if start is not None and window is None:
+        start.close()
     if real_start and running.window is not None:
         _name_window(running.window)
     if real_start and bridges.health is not None:

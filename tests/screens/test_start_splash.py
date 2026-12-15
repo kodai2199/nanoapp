@@ -90,11 +90,9 @@ def test_main_has_no_logo_of_its_own_and_the_opening_is_not_replayed(
     loader = window.findChild(QObject, "splashLoader")
     assert loader is not None and loader.property("active") is False
     assert logo is not None and logo.view.isVisible()
-    drew: list[bool] = []
-    window.frameSwapped.connect(lambda: drew.append(True))
-    until(lambda: drew, "Main drew nothing")
+    until(lambda: logo.view.rootObject().property("ready") is True, "Main drew nothing")
     # the opening is still playing: the logo window waits for it, then goes
-    assert not logo.closed and logo.view.rootObject().property("ready") is True
+    assert not logo.closed
     assert running.bridges.settings.introSeen is False
     QTest.keyClick(logo.view, Qt.Key.Key_Space)
     until(lambda: logo.closed, "the logo window never closed")
@@ -132,3 +130,24 @@ def test_main_shows_the_logo_early_except_for_a_check(
     with pytest.raises(SystemExit):
         app_module.main(args)
     assert seen["early"] is early and not seen.get("splash")
+
+
+def test_the_logo_keeps_moving_while_main_loads(
+    start: Start, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: dict[str, Any] = {}
+    pumped = startsplash.StartSplash.pump
+    handed = startsplash.StartSplash.hand_over
+
+    def pump(self: Any) -> None:
+        pumped(self)
+        seen["before"] = self.frames  # the last look before Main begins to load
+
+    def hand_over(self: Any, window: Any, played: Any) -> None:
+        seen["after"] = self.frames  # Main is built
+        handed(self, window, played)
+
+    monkeypatch.setattr(startsplash.StartSplash, "pump", pump)
+    monkeypatch.setattr(startsplash.StartSplash, "hand_over", hand_over)
+    start(intro_seen=True)
+    assert seen["after"] - seen["before"] >= 5, seen

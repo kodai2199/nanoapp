@@ -376,6 +376,17 @@ class Run(Bridge):
         experiment's roles) and look again at the form when they change."""
         self._connections = connections
         connections.rolesChanged.connect(self._check.bench_moved)
+        self.experimentChanged.connect(self._follow_experiment)
+
+    def _follow_experiment(self) -> None:
+        """The form opened another experiment (or none): its roles are resolved and bound on
+        the bench page, and the last one's let go."""
+        ref = str(self.experiment.get("ref", ""))
+        if self._connections is not None and ref != self._connections.experiment:
+            if ref:
+                self._connections.open(ref)
+            else:
+                self._connections.close()
 
     def _bench_roles(self) -> list[Mapping[str, Any]]:
         """The channels that fit each role of the open experiment (one per role and channel,
@@ -710,6 +721,7 @@ class Run(Bridge):
         cut(self._runs.parametersWanted, self.useParametersWithRoles)
         if self._connections is not None:
             cut(self._connections.rolesChanged, self._check.bench_moved)
+            cut(self.experimentChanged, self._follow_experiment)
         closing = getattr(self._bench, "closingChanged", None)
         if closing is not None:
             cut(closing, self._sync_can_start)

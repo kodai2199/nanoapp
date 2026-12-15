@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 from nanoapp.bridges.experiments import Experiments
 from nanoapp.bridges.run import Run
+from nanoapp.bridges.run.connections import ExperimentConnections
 from nanoapp.bridges.runs import Runs
 
 from tests.bridges_support import FakeFactory, Set
@@ -57,6 +58,7 @@ class RunSet:
     runs: Runs
     experiments: Experiments
     run: Run
+    connections: ExperimentConnections
     order: list[str] = field(default_factory=list)
 
     def __getattr__(self, name: str) -> Any:
@@ -94,8 +96,13 @@ def run_set(bench_set: Set, fake_live: FakeFactory, controls: FakeControls) -> A
     runs = Runs(bench_set.context, bench_set.shell)
     experiments = Experiments(bench_set.context, bench_set.shell, bench_set.bench)
     run = Run(bench_set.context, bench_set.shell, bench_set.bench, experiments, runs)
-    made = RunSet(bench_set, controls, fake_live, runs, experiments, run)
+    connections = ExperimentConnections(
+        bench_set.context, bench_set.shell, bench_set.bench, experiments
+    )
+    run.use_connections(connections)
+    made = RunSet(bench_set, controls, fake_live, runs, experiments, run, connections)
     yield made
+    connections.close()
     experiments.shutdown()
     run.shutdown()
     runs.shutdown()

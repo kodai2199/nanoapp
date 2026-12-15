@@ -12,6 +12,7 @@ from core_support import filemeter, live as core_live
 
 from nanoapp_core import bench, environments
 
+from tests.bridges.bench_roles_support import bind
 from tests.bridges_support import (
     FakeFactory,
     Set,
@@ -106,8 +107,8 @@ def test_the_loop_ticks_while_a_driver_never_answers_its_connect(
     enter_project(bench_set)
     bridge = bench_set.bench
     until(lambda: bridge.active and len(bridge.instruments) == 2, what="the bench")
-    bridge.bind("gate", "m1:a")
-    bridge.bind("drain", "m2:a")
+    bind(bridge, "gate", "m1:a")
+    bind(bridge, "drain", "m2:a")
     gap = max_gap(
         lambda: (
             states(bench_set).get("m2") == "connected"
@@ -153,8 +154,8 @@ def test_the_loop_ticks_while_an_environment_builds(
     enter_project(bench_set)
     bridge = bench_set.bench
     until(lambda: bridge.active and len(bridge.instruments) == 3, what="the bench")
-    bridge.bind("gate", "sim1:a")
-    bridge.bind("drain", "m2:a")
+    bind(bridge, "gate", "sim1:a")
+    bind(bridge, "drain", "m2:a")
     gap = max_gap(
         lambda: (
             states(bench_set).get("m2") == "connected"

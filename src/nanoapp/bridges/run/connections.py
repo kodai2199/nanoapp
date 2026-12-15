@@ -90,7 +90,7 @@ class ExperimentConnections(Bridge):
         offer, spec = self._experiments.offer(ref), self._experiments.spec(ref)
         if offer is None or spec is None:
             return
-        self._scope = f"{offer.plugin}:{offer.ref}"
+        self._scope = offer.ref
         self._decls, self._labels = tuple(spec.roles), offer.kind_labels
         saved, last = self._saved(), self._last()
         taken: list[str] = []

@@ -19,7 +19,7 @@ from tests.bridges_support import (  # noqa: F401
 from tests.conftest import ShownApp
 from tests.harness.keys import Keys
 from tests.screens.test_experiment_page_real import make_context
-from tests.bridges.test_bridges_run_real import REF, real_control
+from tests.bridges.test_bridges_run_real import REF
 
 pytest_plugins = ("tests.bridges_support",)
 Start = Callable[..., ShownApp]

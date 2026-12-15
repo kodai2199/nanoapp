@@ -297,8 +297,10 @@ class Viewing(Part):
         have = [limit.value is not None for limit in limits]
         if any(limit.error for limit in limits):
             return limits, "incomplete"  # until corrected
-        if all(have):
-            return limits, "set"
+        if all(
+            h or limit.name in kind.default_limits for h, limit in zip(have, limits)
+        ):
+            return limits, "set"  # a limit the kind defaults needs no value
         return limits, "incomplete" if any(have) else "none"
 
     def _role_view(

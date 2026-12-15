@@ -195,7 +195,7 @@ def test_an_entry_the_core_refuses_at_its_turn_holds_the_queue_and_stays_first(
     ):  # a limit is cleared as the first run ends, before the queue looks
         stop.append(
             bundle.rc.on_ended(
-                lambda result: bench.live.channels.set_limit(drain, "max_voltage", None)
+                lambda result: bench.live.channels.set_limit(drain, "max_step", None)
             )
         )
 
@@ -217,7 +217,7 @@ def test_an_entry_the_core_refuses_at_its_turn_holds_the_queue_and_stays_first(
     view = r.held("refused")
     assert [e.id for e in view.entries] == [second.id] and len(r.b.spy.lent) == 1
     stop[0]()
-    bench.live.channels.set_limit(drain, "max_voltage", "30")
+    bench.live.channels.set_limit(drain, "max_step", "30")
     bench.wait_until(lambda v: bench.role(drain).limits_state == "set", what="limit")
     r.proceed()
     r.over(2)

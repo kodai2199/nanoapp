@@ -132,6 +132,36 @@
   </table></div>
 </section>
 
+<section class="space-y-4" id="corrections"><h2 class="text-2xl font-bold">Corrections after the review of 16 December (they win over anything above)</h2>
+  <p class="max-w-4xl">Giulio reviewed the built screens against the mockups. His words are quoted; each row implements them and replaces what R3 and R5 said where they differ.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Id</th><th>His words</th><th>What it means</th></tr></thead>
+    <tbody>
+      <tr><th>C1</th><td>"rename the whole section to "instruments" instead of bench. everywhere. code, guide, tests, specs, docs, everywhere. every language."</td><td>The section, the screen, the sidebar step, every visible word, the code's names and files, the tests, the guide (en and it), the specs and the docs say Instruments / Strumenti. The old word joins the retired words, so the build fails if it comes back.</td></tr>
+      <tr><th>C2</th><td>"near the go to experiments (which is white), put there the "add instruments button""</td><td>The Instruments page's title line holds "Go to experiments", a white (secondary) button, and beside it "Add instrument". "All outputs to 0 V" stays.</td></tr>
+      <tr><th>C3</th><td>"the body will be a mix of the current and proposed, with a full width card for every addede instrument."</td><td>One full-width card per instrument, as built (channel rows with Wired to and the limits as fields), plus from the mockup: the line "Instruments · 2 connected · 3 channels", each channel's live reading ("now 0.000 V"), and limits with SI prefixes ("1 µA", never "0.000001 A").</td></tr>
+      <tr><th>C4</th><td>"why does bench instrument not attempt to connect on load unless i click on them? why can't i see the instrument settings while it's not connected, and not a connect button then? it makes the layout feel like there's nothing to do there."</td><td>Every instrument connects by itself when the app opens, with the logo busy sign on its card. Channels, Wired to and limits show and can be edited whether connected or not (the driver declares the channels). A card that is not connected says why in words and has a <b>Connect</b> button (<b>Connect again</b> after a failure). State table below.</td></tr>
+      <tr><th>C5</th><td>a confirm button for the connections; "merged into one accordion like element even when not confirmed, contrary to my decision"</td><td>1 Connections is its own card, separate from 2 Set up the run. It ends with <b>Confirm connections</b>. Once confirmed it folds to one row with its summary and an <b>Edit</b> button. Until confirmed, Start and Add to runs queue stay off and say "Confirm the connections first". Changing a channel un-confirms it. This replaces "There is no confirm step" in R5.</td></tr>
+      <tr><th>C6</th><td>"the gray text near a card title … appear only after the step has been saved/confirmed."</td><td>A section's grey summary shows only on a folded row: Connections after Confirm, and both sections while a run holds the page. Never while the page is being filled in. Booleans read yes / no.</td></tr>
+      <tr><th>C7</th><td>(the side-by-side review of the built page against mockups 3a and 3b)</td><td>The page opens at the top. Connections is one line per role: "gate [smu1 · a — back gate] 25 V · 1 µA · steps of 1 V every 0.3 s"; no "At the end" switches on the page. Set up the run shows the headings as titled rows and "What it will do" on the right; Sweep back with Cycles and its path drawing; Start, Add to runs queue and Repeat as a series… at the foot of section 2 with Live visible below. During a run the folded rows stay visible under the title, with "＋ Queue another run" on the Set up row; the live readings line sits under the plot, with the leg. Numbered circles, the page's description line, "↺ Reset to defaults".</td></tr>
+      <tr><th>C8</th><td>"the plot lines appear to be drawn ontop of the plot points and line, making it seem like it's cut down."</td><td>Grid, axes, zero lines and the frame are drawn behind the data; no line cuts a curve or a marker; markers at the edge show whole. (Done: c269951e.)</td></tr>
+    </tbody>
+  </table></div>
+  <h3 class="text-xl font-bold">The Instruments page, state by state (C4)</h3>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>State</th><th>What shows</th><th>What you can do</th></tr></thead>
+    <tbody>
+      <tr><td>No instruments</td><td>an empty card that says what an instrument is here</td><td>Add instrument, Find instruments</td></tr>
+      <tr><td>App opens</td><td>every card with all its channel rows; each card connects by itself, with the busy sign</td><td>edit labels and limits at once</td></tr>
+      <tr><td>Connecting</td><td>"Connecting…" with the busy sign on the card</td><td>edit; Cancel</td></tr>
+      <tr><td>Connected</td><td>model and address, each channel's live reading</td><td>everything</td></tr>
+      <tr><td>Failed or not found</td><td>the reason in words ("No answer at GPIB0::24")</td><td>Connect again; edit the address</td></tr>
+      <tr><td>Disconnected by you</td><td>"Not connected"</td><td>Connect</td></tr>
+    </tbody>
+  </table></div>
+  <p class="max-w-4xl">Connecting opens the link and asks the identity only; drivers never reset an instrument or switch an output on, so connecting on load changes nothing on the table.</p>
+</section>
+
 <section class="space-y-4" id="done"><h2 class="text-2xl font-bold">Done when</h2>
   <ul class="list-disc pl-6 space-y-1 max-w-4xl">
     <li>The tests prove every requirement above, as today: bridge tests for behaviour, screen tests for what is shown, and pictures for the guide.</li>
@@ -186,7 +216,8 @@
 <section class="space-y-4" id="versions"><h2 class="text-2xl font-bold">Versions</h2>
   <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
     <thead><tr><th>Version</th><th>Date</th><th>What changed</th></tr></thead>
-    <tbody><tr><td>1.1</td><td>2026-12-15</td><td>R12: the logo at once, then the logo busy sign, live progress while an environment is prepared. R12 agreed.</td></tr>
+    <tbody><tr><td>1.2</td><td>2026-12-17</td><td>Corrections C1 to C8 after the review of the built screens, in Giulio’s words.</td></tr>
+    <tr><td>1.1</td><td>2026-12-15</td><td>R12: the logo at once, then the logo busy sign, live progress while an environment is prepared. R12 agreed.</td></tr>
     <tr><td>1.0</td><td>2026-12-15</td><td>Agreed: Q1 to Q4 as proposed.</td></tr>
     <tr><td>0.2.1</td><td>2026-12-15</td><td>Q3 reworded: a project belongs to one person.</td></tr>
     <tr><td>0.2</td><td>2026-12-15</td><td>R11: 2560 × 1440 added as a designed and tested size.</td></tr>

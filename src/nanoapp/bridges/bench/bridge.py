@@ -82,6 +82,9 @@ class Bench(Bridge):
     # instruments on loan to a run (the core view's `lent`): the screen shows what the
     # core would refuse as "in-run" as disabled.
     lent = state(bool, False)
+    # what each channel reads now, by "instrument:channel": [{label, value, unit, set}], for the
+    # live readings of a run's page
+    readings = state("QVariantMap", {})
     # list roles, by role name: {kind, kindLabel, min, max (-1: no limit), neededBy, count, order
     # (from 0: the place the experiments' declaration gives it), choices: the channels the list may still take};
     # its channels are in `roles` as entries with `role` and an `index` from 0.

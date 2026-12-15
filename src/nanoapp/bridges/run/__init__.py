@@ -75,7 +75,7 @@ class Run(Bridge):
     """The form of the opened experiment and the run that goes or went last.
 
     Form: `experiment`, `values`, `problems` (name -> problem), `name`, `sample`, `notes`,
-    `folderName`, `plan` (`{levels, counts, points, seconds}` of the levels the run will set, `{}`
+    `folderName`, `nextOpen` (the running form open for edits, for the next run), `plan` (`{levels, counts, points, seconds}` of the levels the run will set, `{}`
     when the experiment declares none), `canStart`, `blocker` (a problem; a wrong field is code "field", facts {field},
     before a bench blocker), `ownBlocker` (the same without a run going or the bench moving: what is
     wrong with the form itself, which the queue will not take), `locked`. Run: `view` (the run's snapshot, as `RunSnapshot.to_json` says it, with
@@ -124,6 +124,7 @@ class Run(Bridge):
     confirmReady = state(bool, False)
     files = state("QVariantMap", {})
     plan = state("QVariantMap", {})
+    nextOpen = state(bool, False)
     log = Property(QObject, lambda s: s._log.model, constant=True)
 
     def __init__(
@@ -465,7 +466,7 @@ class Run(Bridge):
     def _locked_for(self, ref: str) -> bool:
         """A run goes and the form of `ref` is its own. Another experiment's form stays free, to
         set up the next measurement: editing a form touches no instrument."""
-        if not self.locked:
+        if not self.locked or self.nextOpen:
             return False
         return self._is_run_of(ref)
 
@@ -482,6 +483,12 @@ class Run(Bridge):
             ref = self._offer.ref
         if self._locked_for(ref or ""):
             raise Refused(Problem("locked"))
+
+    @action("setNext", bool)
+    def setNext(self, on: bool) -> None:
+        """While a run goes, open its form for the next run (`on`) or shut it again: edits then
+        reach the form, never the run, which went with the request it started from."""
+        self.assign(nextOpen=bool(on))
 
     @action("setValue", str, "QVariant")
     def setValue(self, name: str, value: Any) -> None:

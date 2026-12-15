@@ -12,6 +12,11 @@ OverviewCard {
     required property OverviewState info
     // The screen's Tab order: where Tab (by 1) and Shift+Tab (by -1) go from an item.
     required property var neighbour
+    // The channels wired to a label, one row each: the label, the channel and the limits it has.
+    readonly property var wired: Bench.instruments.reduce((all, item) => all.concat((item.channelKinds ?? []).filter(one => one.wiredTo !== "").map(one => {
+        const limits = BenchWords.limitsLine(one.limits)
+        return { label: one.wiredTo, line: qsTr("%1 · %2").arg(BenchWords.channelName(item.name + ":" + one.name)).arg(limits !== "" ? limits : qsTr("No limits")) }
+    })), [])
     readonly property alias zeroButton: benchZero
     readonly property alias openButton: benchOpen
     // What Enter does here, in words.
@@ -68,26 +73,26 @@ OverviewCard {
         }
     }
     AppLabel {
-        visible: root.info.benchLive && [].length > 0
-        text: BenchWords.stepTitle("roles") // lint-ok: code, not shown
+        visible: root.info.benchLive && root.wired.length > 0
+        text: BenchWords.stepTitle("channels") // lint-ok: code, not shown
         role: "caps"
         color: Theme.textMuted
         Layout.topMargin: Theme.space1
     }
     Repeater {
-        model: root.info.benchLive ? [] : []
+        model: root.info.benchLive ? root.wired : []
         RowLayout {
             id: roleRow
             required property var modelData
-            objectName: "benchRole"
+            objectName: "benchChannel"
             spacing: Theme.space2
             Layout.fillWidth: true
             AppLabel {
-                text: BenchWords.roleName(roleRow.modelData)
+                text: roleRow.modelData.label
                 role: "strong"
             }
             AppLabel {
-                text: BenchWords.roleLine(roleRow.modelData)
+                text: roleRow.modelData.line
                 role: "detail"
                 elide: Text.ElideRight
                 Layout.fillWidth: true

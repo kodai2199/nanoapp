@@ -125,6 +125,7 @@ class RunCheck:
             getattr(bench, "zeroing", None),
             getattr(bench, "notSafe", None),
             getattr(bench, "ready", None),
+            getattr(bench, "noLimits", None),  # an acceptance lets the run start
         )
 
     def bench_moved(self) -> None:

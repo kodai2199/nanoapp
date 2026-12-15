@@ -33,7 +33,7 @@ def held_for(code: str, facts: dict) -> Problem:
 
 
 def lines_of(page: Any) -> list[str]:
-    visible_one(page, "queueHeldText")  # draws the page
+    visible_one(page, "queueCard.heldText")  # opens the list
     return [str(i.property("text")) for i in page.screen.items("queueHeldLine")]
 
 
@@ -57,7 +57,7 @@ def test_a_hold_for_its_summary_is_worded_from_its_code_not_the_sentence(
 ) -> None:
     page = form_page(experiments_screen, "queue")
     core_says(page, held=held_for(code, facts))
-    assert text_of(page, "queueHeldText") == words
+    assert text_of(page, "queueCard.heldText") == words
     assert lines_of(page) == []
 
 
@@ -69,7 +69,7 @@ def test_a_summary_that_changed_says_so_and_lists_what_differs(
     new = ("Drain 0.2 V", "161 points", "Outputs on", "A new line")
     core_says(page, held=held_for("confirm-changed", {"shown": old, "now": new}))
     assert (
-        text_of(page, "queueHeldText")
+        text_of(page, "queueCard.heldText")
         == "What it would run changed since it was queued"
     )
     # only the lines one list has and the other lacks, a pair at a time

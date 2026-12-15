@@ -46,7 +46,7 @@ AppContentHeader {
             if (Bench.opening)
                 return qsTr("Opening the bench…")
             if (Bench.ready || root.inRun)
-                return BenchWords.readyLine(root.inRun, [])
+                return BenchWords.readyLine(root.inRun, Bench.held)
             return root.reasons.length > 0 ? qsTr("Not ready · %1").arg(root.reasons.join(" · ")) : qsTr("Not ready")
         }
         Layout.fillWidth: true

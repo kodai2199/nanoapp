@@ -82,7 +82,7 @@ def test_the_status_lines_item_of_a_role_not_safe_is_in_the_danger_tone(
     screen.shown.bridges.shell.setSection(section)
     screen.shown.settle()
     entries = status_entries(page)
-    assert entries["gate at 2.000 V"] == "bad", entries
+    assert entries["back gate at 2.000 V"] == "bad", entries
 
 
 def test_the_status_lines_item_of_a_role_away_but_safe_stays_amber(
@@ -90,7 +90,7 @@ def test_the_status_lines_item_of_a_role_away_but_safe_stays_amber(
 ) -> None:
     page = open_run(experiments_screen, "form-away")
     entries = status_entries(page)
-    assert entries["gate at 2.000 V"] == "warn", entries
+    assert entries["back gate at 2.000 V"] == "warn", entries
 
 
 # 3. while a run stops, no estimate

@@ -99,7 +99,7 @@ def test_the_cards_of_a_project_in_use(overview: Overview) -> None:
     bench = says(screen, "benchState")
     assert bench.startswith("Ready")
     assert len(screen.items("benchInstrument")) >= 1
-    assert len(screen.items("benchRole")) == 2  # gate and drain
+    assert len(screen.items("benchChannel")) == 2  # back gate and drain
     assert says(screen, "experimentName") == TRANSFER
     assert says(screen, "experimentState") == "Ready"
     chips = [str(h.property("modelData")) for h in screen.items("experimentChip")]

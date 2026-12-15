@@ -10,15 +10,11 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
-from nanoapp_core.errors import Refused
 from nanoapp_core.formcheck import ConfirmResult
 from PySide6.QtCore import Qt
 from PySide6.QtQml import QQmlEngine, QQmlExpression
 
-from tools.fakes import bench as bench_fake
 from tools.fakes import run as run_fake
-from tests.harness.bench import Make as BenchMake
-from tests.harness.bench import ready
 from tests.bridges_support import until
 from tests.harness.page import open_run
 from tests.harness.experiments import Make
@@ -36,7 +32,6 @@ from tests.screens.test_leaving_screen import (
     stopping,
 )
 from tests.screens.test_queue_summary import FIRST, more, queue_page, shown
-from nanoapp_sdk.problem import Problem
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -157,19 +152,13 @@ def lists_running(monkeypatch: pytest.MonkeyPatch) -> str:
     return "lists-running"
 
 
-def test_the_stopping_sheet_lists_the_channels_of_a_list_role(
+def test_the_stopping_sheet_lists_every_channel_the_bench_holds_by_its_label(
     experiments_screen: Make, lists_running: str
 ) -> None:
     screen, _ = stopping(experiments_screen, lists_running)
-    bridges = screen.shown.bridges
-    used = set(bridges.run.usedRoles)
-    want = [
-        r
-        for r in bridges.bench.roles
-        if (r["role"] in used or r["name"] in used) and r["channel"] != ""
-    ]
-    assert {r["name"] for r in want} >= {"sources[0]", "sources[1]"}
-    assert len(screen.items("leavingRow")) == len(want)
+    held = screen.shown.bridges.bench.held
+    assert {r["label"] for r in held} >= {"Sources 1", "Sources 2"}
+    assert len(screen.items("leavingRow")) == len(held)
     readings = [str(h.property("text")) for h in screen.items("leavingReading")]
     assert "0.500 V" in readings  # the kept source's reading
 
@@ -208,7 +197,7 @@ def kept_on_lists(monkeypatch: pytest.MonkeyPatch) -> str:
     return "done-kept-lists"
 
 
-def test_the_result_line_names_a_kept_role_by_its_label(
+def test_the_result_line_names_a_kept_channel_by_its_label(
     experiments_screen: Make, kept_on_lists: str
 ) -> None:
     page = open_run(experiments_screen, kept_on_lists)
@@ -223,45 +212,6 @@ def test_the_result_line_names_a_kept_role_by_its_label(
     assert (
         "Lock-in kept on at 1.000 V, Sources 2 kept on at 0.500 V, Sources 6 kept on"
         in detail(page)
-    )
-
-
-# --- B6: the refusal "kept" is a list -------------------------------------------------------------
-
-
-def test_a_kept_refusal_is_worded_from_its_parts(bench_screen: BenchMake) -> None:
-    screen = ready(bench_screen, bench_fake.lists_view())
-    screen.live.refuse["remove_channel"] = Refused(
-        Problem(
-            "kept",
-            {
-                "role": "sources[0]",
-                "channel": "lockin1:aux1",
-                "value": 0.5,
-                "unit": "V",
-            },
-        )
-    )
-    seen: list[Any] = []
-    screen.bench.refusedProblem.connect(
-        lambda action, problem: seen.append((problem["code"], problem["facts"]))
-    )
-    screen.shown.click(screen.items("removeChannel")[0])
-    until(lambda: screen.items("benchMessage") != [], what="the reason")
-    assert seen == [
-        (
-            "kept",
-            {
-                "role": "sources[0]",
-                "channel": "lockin1:aux1",
-                "value": 0.5,
-                "unit": "V",
-            },
-        )
-    ]
-    assert (
-        screen.one("benchMessage").property("text")
-        == "Sources 1 is kept on at 0.500 V: zero it on the bench first."
     )
 
 

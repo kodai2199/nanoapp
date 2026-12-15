@@ -832,7 +832,15 @@ def lists_view() -> BenchView:
         readings=(ReadingView("level", "V", 0.5, READ_AT),),
     )
     return view(
-        instruments=(lockin(),),
+        instruments=(
+            lockin(
+                wired_to=(
+                    ("ref", "Lock-in"),
+                    ("aux1", "Sources 1"),
+                    ("aux2", "Sources 2"),
+                )
+            ),
+        ),
         roles=(lockin_ref(), kept, source(1)),
         drivers=(
             driver(

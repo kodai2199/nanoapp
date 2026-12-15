@@ -10,6 +10,22 @@ QtObject {
     readonly property var blankInstrument: ({ name: "", driverName: "", identity: "", reason: ({}), since: 0, simulated: false, address: "", status: "idle", state: "", needs: [], problem: ({}), channels: [], channelKinds: [], limits: ({}), wiredTo: ({}) })
     readonly property var blankLimit: ({ name: "", label: "", unit: "", text: "", defaultText: "", error: ({}), good: "", fromFile: false })
 
+    // What a channel the bench holds is called: the label it is wired to, else "smu1 · a".
+    function heldName(entry) {
+        return entry.label !== "" ? entry.label : channelName(entry.channel)
+    }
+
+    // The label a channel is wired to ("" when none).
+    function wiredLabel(channel) {
+        for (const item of Bench.instruments) {
+            for (const one of item.channelKinds ?? []) {
+                if (item.name + ":" + one.name === channel)
+                    return one.wiredTo
+            }
+        }
+        return ""
+    }
+
     // A role in a person's words, from the bench's entry (`label`, `index`): "Gate", or for the place of a
     // list role "Sources 2" (counted from 1). Never the binding name ("sources[1]").
     function roleName(entry) {
@@ -50,14 +66,8 @@ QtObject {
     }
 
     // How many kept channels the status line counts that its voltages do not already say.
-    function keptCount(roles) {
-        return roles.filter(role => !!role.kept && !role.away && !role.keepOnly).length
-    }
-
-    // "5 V · 0.1 V · 0.05 s": a list member's limits, the values alone (the fields name them); "No limits" when none is set.
-    function limitsSummary(entry) {
-        const set = entry.limits.map(item => limitShown(item)).filter(text => text !== "")
-        return set.length > 0 ? set.join(" · ") : qsTr("No limits")
+    function keptCount(held) {
+        return held.filter(entry => !!entry.kept && !entry.away && !entry.keepOnly).length
     }
 
     // A limit's value as shown: a current with an SI prefix ("1 µA"), the rest as written.
@@ -144,17 +154,6 @@ QtObject {
             .map(item => qsTr("%1 %2").arg(limitLabel(item.name, item.label)).arg(limitShown(item))).join(" · ")
     }
 
-    // The tag of a channel card: its tone is the second part.
-    function limitsTag(entry) {
-        if (entry.limitsState === "not-needed")
-            return ""
-        if (entry.accepted)
-            return qsTr("No limits, accepted")
-        if (entry.limitsState === "set")
-            return qsTr("Limits set")
-        return entry.limitsState === "none" ? qsTr("No limits") : qsTr("Limits incomplete")
-    }
-
     // The tag a locked card wears in its header (the instruments are on loan to a run); "" when not.
     function inRunTag(locked) {
         return locked ? qsTr("In a run") : ""
@@ -205,8 +204,8 @@ QtObject {
         switch (step) {
         case "instruments":
             return qsTr("Instruments")
-        case "roles":
-            return qsTr("Roles")
+        case "channels":
+            return qsTr("Channels")
         }
         return qsTr("Safety limits")
     }
@@ -282,7 +281,7 @@ QtObject {
     }
 
     // The right side of the status line: the instruments in use, then the roles that work without limits.
-    function statusTexts(items, roles, notSafe) {
+    function statusTexts(items, held, notSafe) {
         const found = items.map(item => {
             let text
             switch (item.state) {
@@ -304,23 +303,23 @@ QtObject {
             }
             return { text: item.simulated ? qsTr("%1 · Simulated").arg(text) : text, status: item.status }
         })
-        for (const role of roles) {
-            if (role.accepted)
-                found.push({ text: qsTr("%1: no limits, accepted").arg(roleName(role)), status: "warn" })
+        for (const entry of held) {
+            if (entry.accepted)
+                found.push({ text: qsTr("%1: no limits, accepted").arg(heldName(entry)), status: "warn" })
         }
         // a role the core says could not be made safe is red, one only away from zero is amber
-        const unsafe = (notSafe ?? []).map(item => item.role)
-        for (const role of roles.filter(role => role.channel !== "" && role.away))
-            found.push({ text: awayText(role), status: unsafe.includes(role.name) ? "bad" : "warn" })
+        const unsafe = (notSafe ?? []).map(item => item.channel)
+        for (const entry of held.filter(entry => entry.away))
+            found.push({ text: awayText(entry), status: unsafe.includes(entry.channel) ? "bad" : "warn" })
         return found
     }
 
     // "gate at 2.000 V": each channel the bench set away from zero (and has not been told is lost).
-    function awayTexts(roles) {
-        return roles.filter(role => role.channel !== "" && role.away).map(role => awayText(role))
+    function awayTexts(held) {
+        return held.filter(entry => entry.away).map(entry => awayText(entry))
     }
-    function awayText(role) {
-        return qsTr("%1 at %2 %3").arg(roleName(role)).arg(role.output.value).arg(role.output.unit)
+    function awayText(entry) {
+        return qsTr("%1 at %2 %3").arg(heldName(entry)).arg(entry.output.value).arg(entry.output.unit)
     }
 
     // "about 12 s": how long a zero or a walk still takes, at most.
@@ -353,49 +352,34 @@ QtObject {
         return { text: sentences.join(" "), back: back.length > 0 }
     }
 
-    // The state line of a ready bench: "Ready · limits set", "Ready · gate at 2.000 V · limits set". The
+    // The state line of a ready bench: "Ready", "Ready · back gate at 2.000 V". The
     // voltage comes first while a channel is away from zero: never a plain "Ready" then.
-    function readyLine(inRun, roles) {
-        const bound = roles.filter(entry => entry.channel !== "")
-        const unlimited = bound.filter(entry => entry.accepted)
+    function readyLine(inRun, held) {
         const parts = [readyWord(inRun)]
-        const away = awayTexts(roles)
+        const away = awayTexts(held)
         if (away.length > 0)
             parts.push(away.join(", "))
-        const kept = keptCount(roles)
+        const kept = keptCount(held)
         if (kept > 0)
             parts.push(qsTr("%n channel(s) kept on", "", kept))
-        if (bound.length > 0) {
-            parts.push(unlimited.length === 0 ? qsTr("limits set")
-                : unlimited.length === bound.length ? qsTr("no limits, accepted")
-                : qsTr("%1 without limits").arg(unlimited.map(entry => roleName(entry)).join(", ")))
-        }
         return parts.join(" · ")
     }
 
     // The bench in one line, for a card: `{tone, text, action}`. `tone` is an AppStateDot status; `action`
     // is the way out: "zero" (All outputs to 0 V), "bench" (the Bench section) or "" (none).
-    // `bench` is `{opening, inRun, ready, notSafe, canZero, waiting, instruments, roles, lists}`.
+    // `bench` is `{opening, inRun, ready, notSafe, canZero, waiting, instruments, held}`.
     function summary(bench) {
         if (bench.opening)
             return { tone: "busy", text: qsTr("Opening the bench…"), action: "" }
         if (bench.notSafe.length > 0)
             return { tone: "bad", text: notSafeBanner(bench.notSafe).text, action: bench.canZero ? "zero" : "bench" } // lint-ok: tone and action codes, not shown
-        const away = awayTexts([])
+        const away = awayTexts(bench.held)
         if (bench.ready || bench.inRun) {
-            return { tone: bench.inRun ? "accent" : away.length > 0 || [].some(entry => entry.channel !== "" && entry.accepted) ? "warn" : "ok", text: readyLine(bench.inRun, []),
+            return { tone: bench.inRun ? "accent" : away.length > 0 || bench.held.some(entry => entry.accepted) ? "warn" : "ok", text: readyLine(bench.inRun, bench.held),
                 action: away.length > 0 && bench.canZero && !bench.inRun ? "zero" : "" } // lint-ok: action codes, not shown
         }
         const reasons = waitingTexts(bench.waiting, bench.instruments)
         return { tone: "warn", text: reasons.length > 0 ? qsTr("Not ready · %1").arg(reasons[0]) : qsTr("Not ready"), action: "bench" } // lint-ok: tone code warn and action code bench, not shown
-    }
-
-    // One role on one line: "smu1 · a · 25 V" (its channel and limits), or what is missing.
-    function roleLine(entry) {
-        if (entry.channel === "")
-            return qsTr("no channel chosen")
-        const limits = entry.limitsState === "set" ? limitsSummary(entry) : limitsTag(entry)
-        return limits !== "" ? qsTr("%1 · %2").arg(channelName(entry.channel)).arg(limits) : channelName(entry.channel)
     }
 
     function found(item) {

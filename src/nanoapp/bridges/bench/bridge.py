@@ -83,6 +83,9 @@ class Bench(Bridge):
     # what each channel reads now, by "instrument:channel": [{label, value, unit, set}], for the
     # live readings of a run's page
     readings = state("QVariantMap", {})
+    # the channels the bench holds, [{channel "instrument:channel", label wired to ("" none), away
+    # (set away from zero), output {value, unit}}]: the status line, leaving sheet and overview
+    held = state("QVariantList", [])
     # channels bound without the limits their kind needs, by "instrument:channel":
     # {accepted, remaining: seconds the 10-second warning still takes, -1 none open}
     noLimits = state("QVariantMap", {})

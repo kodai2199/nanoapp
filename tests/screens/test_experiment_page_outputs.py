@@ -9,7 +9,7 @@ from nanoapp_core.live.views import ReadingView
 
 from tools.fakes import bench as bench_fake
 from tests.harness.page import open_run
-from tests.harness.experiments import ExperimentsScreen, Make
+from tests.harness.experiments import Make
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -36,13 +36,6 @@ def lent(*roles: object) -> object:
     return replace(bench_fake.view(roles=tuple(roles)), lent=True, ready=False)
 
 
-def role_readings(screen: ExperimentsScreen) -> list[str]:
-    """The values of the readings the Bench role cards show."""
-    cards = screen.handle("shell.bench.roles.roleCards").all()
-    found = [r for c in cards if c.exists() for r in c.part("readings").all()]
-    return [str(h.property("value")) for h in found if h.exists() and h.shown()]
-
-
 def test_a_paused_run_says_where_the_run_left_its_outputs_not_the_last_old_reading(
     experiments_screen: Make,
 ) -> None:
@@ -56,12 +49,13 @@ def test_a_paused_run_says_where_the_run_left_its_outputs_not_the_last_old_readi
     assert screen.readings()[0] == "gate 2.792 V · 1.00 nA"
 
 
-def test_the_bench_rows_say_what_the_run_sent(experiments_screen: Make) -> None:
-    page = open_run(experiments_screen, "running", bench="accepted")
-    screen = page.screen
-    screen.show(lent(driven(0.5), driven(0.1, "drain", "smu1:b")))
-    screen.shown.bridges.shell.setSection("bench")
-    screen.shown.wait_until(
-        lambda: "0.500" in role_readings(screen),
-        "the set reading of the bench row",
-    )
+def test_the_bench_says_each_channel_reads_what_the_run_sent_while_it_has_the_bench() -> (
+    None
+):
+    from nanoapp.bridges.bench.convert import convert
+
+    shown = convert(lent(driven(0.5), driven(0.1, "drain", "smu1:b")), {})["readings"]
+    assert [r["value"] for r in shown["smu1:a"] if r["set"]] == ["0.500"]
+    assert [r["value"] for r in shown["smu1:b"] if r["set"]] == ["0.100"]
+    idle = convert(replace(lent(driven(0.5)), lent=False), {})["readings"]
+    assert [r["value"] for r in idle["smu1:a"] if r["set"]] == ["0.000"]

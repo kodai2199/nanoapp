@@ -58,13 +58,13 @@ def load() -> str:
             FONT_DIR,
             ", ".join(problems),
         )
-        _load_brand()
+        load_brand()
         return ""
-    _load_brand()
+    load_brand()
     return FAMILY
 
 
-def _load_brand() -> None:
+def load_brand() -> None:
     """Add the Space Grotesk file; a failure warns once and changes nothing else."""
     from PySide6.QtGui import QFontDatabase
 

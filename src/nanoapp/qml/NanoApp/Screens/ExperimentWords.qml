@@ -157,7 +157,7 @@ QtObject {
 
     // A "preparing" word with what the build is doing, if it says, and `extra` after it (the time it took).
     function preparing(progress, word, extra) {
-        return [word, prepareLine(progress), extra].filter(part => part !== "").join(" · ") // lint-ok: a separator, not words
+        return [word, prepareLine(progress), extra].filter(part => part !== "").join(" · ")
     }
 
     // The one line that says whether an experiment can start: {tone, text, action}. `tone` is an

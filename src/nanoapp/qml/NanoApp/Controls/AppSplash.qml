@@ -13,6 +13,9 @@ Rectangle {
 
     property bool full: false
     property bool ready: false
+    // Whether `full` is not known yet (the settings are not read): the logo waits at the start of the
+    // opening and goes on, whole or settled, once this is false.
+    property bool pending: false
     // The motion's clock, in ms. The opening is over at `settledAt`.
     property real t: 0
     readonly property int letters: LogoSpec.wordStrong.length + LogoSpec.wordLight.length
@@ -46,6 +49,15 @@ Rectangle {
         settled = true
         fadeWhenReady()
     }
+    function begin() {
+        if (full) {
+            opening.start()
+        } else {
+            t = settledAt
+            settled = true
+            fadeWhenReady()
+        }
+    }
     function fadeWhenReady() {
         if (!settled || !ready || fading)
             return
@@ -58,15 +70,11 @@ Rectangle {
     focus: true
     Accessible.ignored: true
     onReadyChanged: fadeWhenReady()
+    onPendingChanged: if (!pending) begin()
     Component.onCompleted: {
         forceActiveFocus()
-        if (full) {
-            opening.start()
-        } else {
-            t = settledAt
-            settled = true
-            fadeWhenReady()
-        }
+        if (!pending)
+            begin()
     }
     Keys.onPressed: event => {
         if (full)

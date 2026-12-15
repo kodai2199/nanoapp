@@ -41,4 +41,11 @@ def list_resources():
         manager = pyvisa.ResourceManager()
     except (ValueError, OSError):
         return []  # no backend to ask: nothing to find, and nothing to wait for
+    if type(getattr(manager, "visalib", None)).__module__.startswith("pyvisa_py"):
+        # its own list asks every interface, and the network one waits a second for answers
+        from pyvisa import constants, rname
+        from pyvisa_py.sessions import Session
+
+        gpib = Session.get_session_class(constants.InterfaceType.gpib, "INSTR")
+        return list(rname.filter(gpib.list_resources(), "GPIB?*::INSTR"))
     return list(manager.list_resources("GPIB?*::INSTR"))

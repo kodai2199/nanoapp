@@ -402,3 +402,15 @@ def test_no_visa_backend_means_nothing_to_list(monkeypatch):
         sys.modules, "pyvisa", types.SimpleNamespace(ResourceManager=no_backend)
     )
     assert link.list_resources() == []
+
+
+def test_with_pyvisa_py_only_gpib_is_asked(monkeypatch):
+    """pyvisa-py's own list asks every interface, and its network one waits a second."""
+    pytest.importorskip("pyvisa_py")
+    from pyvisa_py.highlevel import PyVisaLibrary
+
+    def every_interface(self, session, query="?*::INSTR"):
+        raise AssertionError("asked every interface, the network one included")
+
+    monkeypatch.setattr(PyVisaLibrary, "list_resources", every_interface)
+    assert isinstance(link.list_resources(), list)

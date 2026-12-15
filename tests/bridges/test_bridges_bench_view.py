@@ -2,7 +2,6 @@
 
 import math
 import threading
-import time
 from dataclasses import replace
 from typing import Any
 
@@ -187,86 +186,6 @@ def test_the_instruments_and_the_status_items() -> None:
     }
 
 
-def test_the_roles() -> None:
-    (shown,) = convert(blank_view(roles=(role(),)), {}, {})["roles"]
-    stamp = time.strftime("%H:%M:%S", time.localtime(1_700_000_001.0))
-    assert [(c["value"], c["takenBy"], c["simulated"]) for c in shown["choices"]] == [
-        ("smu1:a", "gate", False),
-        ("smu1:b", "", False),
-    ]
-    assert [(f["name"], f["text"], f["good"]) for f in shown["limits"]] == [
-        ("max_voltage", "25", "25"),
-        ("max_step", "", ""),
-    ]
-    assert shown["readings"] == [
-        {"name": "voltage", "value": "0.100", "unit": "V", "set": True},
-        {"name": "current", "value": "48.3", "unit": "nA", "set": False},
-    ]
-    assert shown["readingsSi"][1]["value"] == "48.3"
-    assert (shown["neededBy"], shown["channel"], shown["limitsState"]) == (
-        ["fet-sweeps"],
-        "smu1:a",
-        "incomplete",
-    )
-    assert (shown["canSet"], shown["walking"], shown["away"], shown["walkTarget"]) == (
-        True,
-        True,
-        True,
-        "2",
-    )
-    assert (shown["readAt"], shown["output"]) == (
-        stamp,
-        {"value": "1.500", "unit": "V"},
-    )
-    assert (shown["warningRemaining"], shown["walkRemaining"]) == (-1, 0)
-
-
-def test_a_role_with_nothing_bound_or_missing() -> None:
-    bare = role(
-        channel=None,
-        missing=("not-on-this-pc", "smu9"),
-        readings=(ReadingView("voltage", "V", None, None),),
-        can_set=False,
-        cannot_set_why="not-bound",
-        walk=None,
-        setting=None,
-        output=None,
-        limits=(),
-        limits_state="not-needed",
-        accepted=True,
-    )
-    (shown,) = convert(blank_view(roles=(bare,)), {}, {})["roles"]
-    assert shown["channel"] == "" and shown["walking"] is False
-    assert shown["walkTarget"] == "" and shown["readAt"] == ""
-    assert (shown["missing"]["code"], shown["missing"]["facts"]) == (
-        "not-on-this-pc",
-        {"instrument": "smu9"},
-    )
-    assert (
-        shown["cannotSet"] == shown["missing"]
-    )  # nothing is set on a channel that is not there
-    assert (shown["canSet"], shown["cannotSetWhy"]) == (False, "not-bound")
-    assert shown["readings"] == [
-        {"name": "voltage", "value": DASH, "unit": "V", "set": False}
-    ]
-    assert shown["limits"] == [] and shown["accepted"] is True
-    # nothing set by hand yet; the kind declares no unit, so none is shown
-    assert shown["output"] == {"value": DASH, "unit": ""}
-
-
-@pytest.mark.parametrize(
-    ("remaining", "shown"),
-    [(None, -1), (10.0, 10), (9.01, 10), (9.0, 9), (0.4, 1), (0.0, 0), (-0.2, 0)],
-)
-def test_the_warning_counts_whole_seconds_rounded_up(
-    remaining: Any, shown: int
-) -> None:
-    (one,) = convert(blank_view(roles=(role(warning_remaining=remaining),)), {}, {})[
-        "roles"
-    ]
-    assert one["warningRemaining"] == shown
-
-
 def test_waiting_problems_zero_and_the_rest() -> None:
     view = blank_view(
         ready=True,
@@ -416,19 +335,11 @@ def shown_bench(bench_set: Set, fake_live: FakeFactory) -> Any:
     )
     fake_live.setup = lambda live: setattr(live, "current", view)
     enter_project(bench_set)
-    until(lambda: bench_set.bench.active and bench_set.bench.roles, what="the view")
+    until(lambda: bench_set.bench.active and bench_set.bench.instruments, what="the view")
     return fake_live.live
 
 
-def tick(view: Any) -> Any:
-    ticked = replace(
-        view.roles[0], readings=(ReadingView("voltage", "V", 0.2, 1_700_000_005.0),)
-    )
-    return replace(view, roles=(ticked,))
-
-
 CHANGES = [
-    ("readings", tick, ["rolesChanged"]),
     (
         "instruments",
         lambda v: replace(v, instruments=(instrument(state="not responding"),)),
@@ -464,32 +375,11 @@ def test_a_change_of_the_view_says_only_what_it_changed(
     assert sorted(fired) == sorted(expected)
 
 
-def test_while_a_run_has_the_bench_the_set_reading_is_what_the_run_sent() -> None:
-    """The readings stop with the loan; the output (what the run last set) is the truth, and
-    the one source of every surface: the set reading says it, the measured one stays."""
-    held = role(walk=None)  # reads voltage 0.1, output 1.5
-    free = convert(blank_view(roles=(held,)), {}, {})["roles"][0]
-    assert free["readings"][0]["value"] == "0.100", "not lent: the instrument's reading"
-    lent = convert(blank_view(roles=(held,), lent=True), {}, {})["roles"][0]
-    assert lent["readings"][0] == {
-        "name": "voltage",
-        "value": "1.500",
-        "unit": "V",
-        "set": True,
-    }
-    assert lent["readingsSi"][0]["value"] == "1.500"
-    assert lent["readings"][1] == free["readings"][1], "the measured one stays"
-    assert lent["output"] == free["output"]
-    unset = convert(blank_view(roles=(replace(held, output=None),), lent=True), {}, {})
-    assert unset["roles"][0]["readings"][0]["value"] == "0.100", "nothing sent yet"
-
-
 def test_every_code_the_bench_maps_to_has_its_words() -> None:
     """The header's and the cards' codes are chosen in a table, not written as `Problem("...")`,
     so the catalog test cannot find them."""
     from nanoapp_core.problems import CODES
 
-    from nanoapp.bridges.bench.convert import _CANNOT_SET
     from nanoapp.bridges.bench.readiness import _WAITING
 
-    assert {*_WAITING.values(), *_CANNOT_SET.values()} <= CODES
+    assert {*_WAITING.values()} <= CODES

@@ -8,6 +8,7 @@ from core_support import filemeter, live as core_live
 from nanoapp_core import bench
 from nanoapp_core.settings import instruments_path
 
+from tests.bridges.bench_roles_support import bind, held, reading, refusal
 from tests.bridges_support import (
     Set,
     enter_project,
@@ -20,16 +21,6 @@ from tests.bridges_support import (
 pytest_plugins = ("tests.bridges_support",)
 
 LIMITS = {"max_voltage": "10", "max_step": "0.5", "step_delay": "0.01"}
-
-
-def role(bridge: Any, name: str) -> dict[str, Any]:
-    (found,) = [r for r in bridge.roles if r["name"] == name]
-    return found
-
-
-def reading(bridge: Any, name: str, which: str = "voltage") -> dict[str, str]:
-    (found,) = [r for r in role(bridge, name)["readings"] if r["name"] == which]
-    return found
 
 
 def simulated_bench(bridges: Set) -> Any:
@@ -65,43 +56,28 @@ def test_the_simulated_meter_from_nothing_to_a_walk_and_a_clean_leave(
     bridge.addInstrument(name, "sim-source-meter", "SIM::1")
     until(lambda: bridge.todo["code"] == "choose-channel", what="the next step")
     assert bridge.instruments[0]["simulated"] is True
-    bridge.bind("gate", "smu1:a")
-    bridge.bind("drain", "smu1:b")
+    bind(bridge, "gate", "smu1:a")
+    bind(bridge, "drain", "smu1:b")
     until(
         lambda: (
             bridge.instruments[0]["state"] == "connected"
-            and bridge.todo == {"code": "set-limits", "name": "gate"}
+            and bridge.todo["code"] == "set-limits"
         ),
         what="the connection",
     )
     assert not bridge.ready and {w["code"] for w in bridge.waiting} == {"no-limits"}
-    # gate and drain are needed by every experiment, so neither is "only for" one
-    only = {r["name"]: r["onlyFor"] for r in bridge.roles}
-    assert only["gate"] == only["drain"] == []
-    set_limits(bridge, "gate", "drain")
+    set_limits(bridge, "smu1:a", "smu1:b")
     until(lambda: bridge.ready, what="ready")
     assert bridge.todo["code"] == "experiments"
-    assert role(bridge, "gate")["limits"][0] == {
-        "name": "max_voltage",
-        "unit": "V",
-        "label": "",
-        "text": "10",
-        "defaultText": "200",  # what the kind uses while none is set
-        "error": {},
-        "good": "10",
-        "fromFile": False,
-    }
-    until(lambda: reading(bridge, "gate")["value"] != "–", what="a reading")
-    assert reading(bridge, "gate")["unit"] == "V"
-    assert reading(bridge, "gate", "current")["unit"].endswith("A")
-    assert role(bridge, "gate")["readAt"] != ""
-    bridge.setValue("gate", "2")
-    until(lambda: reading(bridge, "gate")["value"] == "2.000", what="the walk to 2 V")
-    until(lambda: not role(bridge, "gate")["walking"], what="the walk end")
-    bridge.setValue("gate", "30")  # beyond the limit
-    assert role(bridge, "gate")["setError"]["code"] == "beyond-limit"
-    bridge.setValue("gate", "abc")
-    assert role(bridge, "gate")["setError"]["code"] == "invalid"
+    assert held(bridge, "smu1:a").limits[0].value == 10.0
+    until(lambda: reading(bridge, "smu1:a").value is not None, what="a reading")
+    assert reading(bridge, "smu1:a").unit == "V"
+    assert reading(bridge, "smu1:a", "current").unit.endswith("A")
+    bridge.setValue("smu1:a", "2")
+    until(lambda: reading(bridge, "smu1:a").value == 2.0, what="the walk to 2 V")
+    until(lambda: held(bridge, "smu1:a").walk is None, what="the walk end")
+    assert refusal(bridge, "walks.set", "smu1:a", "30").code == "beyond-limit"
+    assert refusal(bridge, "walks.set", "smu1:a", "abc").code == "invalid"
     pids = live_pids(bench_set)
     assert pids  # a worker is running for the simulated meter
     bridge.leave()
@@ -121,10 +97,9 @@ def file_bench(bridges: Set, tmp_path: Path) -> tuple[Any, Path]:
     enter_project(bridges)
     bridge = bridges.bench
     until(lambda: bridge.active, what="the bench")
-    bridge.bind("gate", "m1:a")
+    bind(bridge, "gate", "m1:a")
     until(lambda: bridge.instruments and bridge.instruments[0]["state"] == "connected")
-    set_limits(bridge, "gate")
-    bridge.setLimit("drain", "max_voltage", "10")  # a second role, left unbound
+    set_limits(bridge, "m1:a")
     return bridge, folder
 
 
@@ -135,9 +110,9 @@ def test_quitting_with_a_channel_at_two_volts_returns_it_to_zero(
     from nanoapp.bridges import Bridges, Experiments, Queue, Run, Runs
 
     bridge, folder = file_bench(bench_set, tmp_path)
-    until(lambda: role(bridge, "gate")["canSet"], what="can set")
-    bridge.setValue("gate", "2")
-    until(lambda: reading(bridge, "gate")["value"] == "2.000", what="2 V")
+    until(lambda: held(bridge, "m1:a").can_set, what="can set")
+    bridge.setValue("m1:a", "2")
+    until(lambda: reading(bridge, "m1:a").value == 2.0, what="2 V")
     assert filemeter.last(folder)["a"] == 2.0
     runs = Runs(bench_set.context, bench_set.shell)
     experiments = Experiments(bench_set.context, bench_set.shell, bridge)
@@ -169,9 +144,9 @@ def test_a_first_zero_that_fails_keeps_the_bench_and_the_second_one_leaves(
     """The real core: the driver cannot set the voltage; the bench stays open and connected
     (the workers live) until a second zero works; then it closes and the channel is at zero."""
     bridge, folder = file_bench(bench_set, tmp_path)
-    until(lambda: role(bridge, "gate")["canSet"], what="can set")
-    bridge.setValue("gate", "2")
-    until(lambda: reading(bridge, "gate")["value"] == "2.000", what="2 V")
+    until(lambda: held(bridge, "m1:a").can_set, what="can set")
+    bridge.setValue("m1:a", "2")
+    until(lambda: reading(bridge, "m1:a").value == 2.0, what="2 V")
     pids = live_pids(bench_set)
     assert pids
     stuck: list[int] = []
@@ -182,7 +157,7 @@ def test_a_first_zero_that_fails_keeps_the_bench_and_the_second_one_leaves(
     bridge.leave()
     until(lambda: stuck, what="stuck")
     assert bench_set.shell.project == "g" and bridge.active and bridge.stuck
-    assert [e["role"] for e in bridge.notSafe] == ["gate"]
+    assert [e["channel"] for e in bridge.notSafe] == ["m1:a"]
     assert "told to fail" in bridge.notSafe[0]["problem"]["words"]["en"]
     assert filemeter.last(folder)["a"] == 2.0
     assert not gone(pids, timeout=0.5)  # still connected: the workers are there
@@ -200,10 +175,10 @@ class _Engine:
         pass
 
 
-def test_entering_a_project_writes_only_the_seeded_bench(
+def test_entering_a_project_writes_no_bench_file(
     bench_set: Set, tmp_path: Path
 ) -> None:
-    """With nothing to seed from nothing is written; with the bench of the user's last project, a copy of it."""
+    """The bench holds no project file: opening a project writes the user's settings only."""
     bench_set.context.live_factory = real_factory()
     bridge = bench_set.bench
     user = bench_set.context.data_folder.user(
@@ -219,25 +194,15 @@ def test_entering_a_project_writes_only_the_seeded_bench(
     fresh = {p for p in tmp_path.rglob("*") if p.is_file()} - before
     names = {p.name for p in fresh if not p.name.endswith(".log")}
     assert names <= {"settings.json"}, names  # the user's, not the bench's
-    assert bench_set.context.data_folder.bench_path(user, "a").exists() is False
-    last = bench_set.context.data_folder.bench_path(user, "a")
-    bench.save_project(
-        last, bench.ProjectBench({"gate": bench.ProjectRole("m1:a", {})})
-    )
-    enter_project(bench_set, "b")
-    until(lambda: bridge.opening is False and bridge.active, what="open again")
-    child = bench_set.context.data_folder.bench_path(user, "b")
-    until(lambda: child.exists(), what="the seeded bench")
-    assert bench.load_project(child).roles["gate"].channel == "m1:a"
 
 
 def test_a_zero_that_keeps_failing_then_leave_anyway_lets_the_instrument_go(
     bench_set: Set, tmp_path: Path, worker_token: str
 ) -> None:
     bridge, folder = file_bench(bench_set, tmp_path)
-    until(lambda: role(bridge, "gate")["canSet"], what="can set")
-    bridge.setValue("gate", "2")
-    until(lambda: reading(bridge, "gate")["value"] == "2.000", what="2 V")
+    until(lambda: held(bridge, "m1:a").can_set, what="can set")
+    bridge.setValue("m1:a", "2")
+    until(lambda: reading(bridge, "m1:a").value == 2.0, what="2 V")
     pids = live_pids(bench_set)
     stuck: list[int] = []
     left: list[int] = []
@@ -255,4 +220,4 @@ def test_a_zero_that_keeps_failing_then_leave_anyway_lets_the_instrument_go(
     assert bench_set.shell.project == "" and gone(pids)
     until(lambda: told, what="the message about the close")
     assert told[0][0] == "leave"
-    assert "gate" in told[0][1]["words"]["en"]
+    assert "m1 · a" in told[0][1]["words"]["en"]

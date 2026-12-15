@@ -51,7 +51,7 @@ ColumnLayout {
         picks: Run.picks
         hidden: Run.hidden
         problems: Run.problems
-        benchRoles: Bench.roles
+        benchRoles: []
         locked: root.formLocked
         onAddRequested: (role, channel) => Run.addPick(role, channel)
         onRemoveRequested: (role, index) => Run.removePick(role, index)

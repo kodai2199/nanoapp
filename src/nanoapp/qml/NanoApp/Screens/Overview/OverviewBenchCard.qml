@@ -68,14 +68,14 @@ OverviewCard {
         }
     }
     AppLabel {
-        visible: root.info.benchLive && Bench.roles.length > 0
+        visible: root.info.benchLive && [].length > 0
         text: BenchWords.stepTitle("roles") // lint-ok: code, not shown
         role: "caps"
         color: Theme.textMuted
         Layout.topMargin: Theme.space1
     }
     Repeater {
-        model: root.info.benchLive ? Bench.roles : []
+        model: root.info.benchLive ? [] : []
         RowLayout {
             id: roleRow
             required property var modelData

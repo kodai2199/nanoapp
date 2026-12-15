@@ -71,7 +71,6 @@ class Bench(Bridge):
     waiting = state("QVariantList", [])
     problems = state("QVariantList", [])
     instruments = state("QVariantList", [])
-    roles = state("QVariantList", [])
     suggestions = state("QVariantList", [])
     statusItems = state("QVariantList", [])
     searching = state(bool, False)
@@ -200,6 +199,22 @@ class Bench(Bridge):
         and go back to the open bench, as it was (a zero in progress goes on there). Once the
         bench is closing it is too late: nothing happens."""
         self._life.cancel_leave()
+
+    def attempt(self, method: str, *args: Any) -> Problem | None:
+        """Call the live bench (`"channels.bind_scope"`): None when it worked, else why not.
+        Python side, for the connections bridge."""
+        return self._calls.attempt(method, *args)
+
+    def fitting(self, kind: str) -> list[Any]:
+        """The channels that can play a role of `kind`, with the label each is wired to ([] with
+        no bench open). Python side, for the connections bridge."""
+        live = self._life.live
+        return [] if live is None else live.channels.fitting(kind)
+
+    def channel_key(self, text: str) -> str:
+        """`text` ("instrument:channel") with its instrument as the bench names it now."""
+        live = self._life.live
+        return text if live is None else live.channels.channel_key(text)
 
     def kept_now(self) -> list[dict[str, str]]:
         """The channels a run left on, as `kept` shows them ([] with no bench open)."""

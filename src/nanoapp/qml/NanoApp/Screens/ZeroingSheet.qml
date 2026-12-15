@@ -29,7 +29,7 @@ AppDialog {
     property int lateAfter: 10000
     property bool late: false
     // The channels the bench holds, with their last readings (kept while it closes).
-    readonly property var bound: Bench.roles.filter(role => role.channel !== "")
+    readonly property var bound: [].filter(role => role.channel !== "")
 
     function shown(entry): string {
         return (entry.readings ?? []).filter(r => r.value !== "–").map(r => r.value + " " + r.unit).join(" · ")

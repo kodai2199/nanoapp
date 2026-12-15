@@ -20,7 +20,7 @@ AppCard {
     property var picks: ({})
     property var hidden: []
     property var problems: ({})
-    // the bench's roles (`Bench.roles`): which channel is kept, and at what
+    // the bench's roles (`[]`): which channel is kept, and at what
     property var benchRoles: []
     property bool locked: false
     // Only an experiment with something to choose has the card: a list, an optional role, or settings.

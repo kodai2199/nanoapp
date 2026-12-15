@@ -290,7 +290,7 @@ Module {
         Property { name: "waiting"; type: "QVariantList"; notify: "waitingChanged"; index: 7; isReadonly: true }
         Property { name: "problems"; type: "QVariantList"; notify: "problemsChanged"; index: 8; isReadonly: true }
         Property { name: "instruments"; type: "QVariantList"; notify: "instrumentsChanged"; index: 9; isReadonly: true }
-        Property { name: "roles"; type: "QVariantList"; notify: "rolesChanged"; index: 10; isReadonly: true }
+        Property { name: "suggestions"; type: "QVariantList"; notify: "suggestionsChanged"; index: 10; isReadonly: true }
         Property { name: "statusItems"; type: "QVariantList"; notify: "statusItemsChanged"; index: 11; isReadonly: true }
         Property { name: "searching"; type: "bool"; notify: "searchingChanged"; index: 12; isReadonly: true }
         Property { name: "found"; type: "QVariantList"; notify: "foundChanged"; index: 13; isReadonly: true }
@@ -320,7 +320,7 @@ Module {
         Signal { name: "waitingChanged" }
         Signal { name: "problemsChanged" }
         Signal { name: "instrumentsChanged" }
-        Signal { name: "rolesChanged" }
+        Signal { name: "suggestionsChanged" }
         Signal { name: "statusItemsChanged" }
         Signal { name: "searchingChanged" }
         Signal { name: "foundChanged" }
@@ -376,25 +376,17 @@ Module {
         Method { name: "search" }
         Method { name: "cancelSearch" }
         Method {
-            name: "bind"
-            Parameter { name: "role"; type: "QString" }
+            name: "setChannelLabel"
+            Parameter { name: "instrument"; type: "QString" }
             Parameter { name: "channel"; type: "QString" }
+            Parameter { name: "label"; type: "QString" }
         }
         Method {
-            name: "addChannel"
-            Parameter { name: "role"; type: "QString" }
+            name: "setChannelLimit"
+            Parameter { name: "instrument"; type: "QString" }
             Parameter { name: "channel"; type: "QString" }
-        }
-        Method {
-            name: "removeChannel"
-            Parameter { name: "role"; type: "QString" }
-            Parameter { name: "index"; type: "int" }
-        }
-        Method {
-            name: "moveChannel"
-            Parameter { name: "role"; type: "QString" }
-            Parameter { name: "source"; type: "int" }
-            Parameter { name: "target"; type: "int" }
+            Parameter { name: "limit"; type: "QString" }
+            Parameter { name: "text"; type: "QString" }
         }
         Method {
             name: "setLimit"

@@ -16,7 +16,7 @@ Item {
     readonly property bool overlayOpen: addSheet.opened || dialogs.opened || warning.opened || zeroing.opened
     // The role whose warning is open.
     property string warnRole
-    readonly property var warnEntry: Bench.roles.find(entry => entry.name === warnRole)
+    readonly property var warnEntry: [].find(entry => entry.name === warnRole)
     // True while `Bench.warn` is called and the core refused it: no dialog then.
     property bool warnRefused: false
 

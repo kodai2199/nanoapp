@@ -468,9 +468,9 @@ QtObject {
             return { tone: "busy", text: qsTr("Opening the bench…"), action: "" }
         if (bench.notSafe.length > 0)
             return { tone: "bad", text: notSafeBanner(bench.notSafe).text, action: bench.canZero ? "zero" : "bench" } // lint-ok: tone and action codes, not shown
-        const away = awayTexts(bench.roles)
+        const away = awayTexts([])
         if (bench.ready || bench.inRun) {
-            return { tone: bench.inRun ? "accent" : away.length > 0 || bench.roles.some(entry => entry.channel !== "" && entry.accepted) ? "warn" : "ok", text: readyLine(bench.inRun, bench.roles),
+            return { tone: bench.inRun ? "accent" : away.length > 0 || [].some(entry => entry.channel !== "" && entry.accepted) ? "warn" : "ok", text: readyLine(bench.inRun, []),
                 action: away.length > 0 && bench.canZero && !bench.inRun ? "zero" : "" } // lint-ok: action codes, not shown
         }
         const reasons = waitingTexts(bench.waiting, bench.instruments)

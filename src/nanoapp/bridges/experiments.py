@@ -247,7 +247,6 @@ class Experiments(Bridge):
         self._timer.setInterval(REFRESH_MS)
         self._timer.timeout.connect(self._recompute)
         self._hub.subscribe(self._control_moved)
-        bench.rolesChanged.connect(self.refresh)
         bench.instrumentsChanged.connect(self.refresh)
         bench.zeroingChanged.connect(self.refresh)
         bench.notSafeChanged.connect(self.refresh)

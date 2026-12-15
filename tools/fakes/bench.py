@@ -21,7 +21,6 @@ from nanoapp_core.live.views import (
     InstrumentView,
     KeptChannel,
     LimitView,
-    ListView,
     NotSafe,
     ReadingView,
     RoleView,
@@ -37,11 +36,9 @@ READ_AT = time.mktime(datetime(2026, 5, 21, 13, 2, 14).timetuple())
 # The actions the fake records, by the part of the core that owns them.
 ACTIONS = {
     "channels": (
-        "bind",
-        "add_channel",
-        "remove_channel",
-        "move_channel",
+        "bind_scope",
         "set_limit",
+        "set_channel_limit",
         "warn",
         "accept",
         "cancel_warning",
@@ -50,6 +47,7 @@ ACTIONS = {
         "add_instrument",
         "rename_instrument",
         "set_address",
+        "set_wired_to",
         "remove_instrument",
         "connect",
         "disconnect",
@@ -117,6 +115,10 @@ class FakeLive:
         # `kept` and `zero` do more than record, and `StillLive` changes them
         self.channels.kept = lambda: self.kept()
         self.zeroing = SimpleNamespace(zero=lambda: self.zero())
+        # what `fitting(kind)` answers: kind -> [wiring.Candidate]; a channel is its own key
+        self.fits: dict[str, list[Any]] = {}
+        self.channels.fitting = lambda kind: list(self.fits.get(kind, ()))
+        self.channels.channel_key = lambda text: text
 
     def open(self) -> None:
         self.threads["open"] = threading.current_thread().name
@@ -502,7 +504,11 @@ def stuck_notes() -> tuple[NotSafe, ...]:
 
 def problem_view() -> BenchView:
     return view(
-        problems=(Problem("damaged-instruments", {"moved": "/data/Anna/instruments.toml.damaged"}),)
+        problems=(
+            Problem(
+                "damaged-instruments", {"moved": "/data/Anna/instruments.toml.damaged"}
+            ),
+        )
     )
 
 
@@ -798,11 +804,6 @@ def lists_view() -> BenchView:
     return view(
         instruments=(lockin(),),
         roles=(lockin_ref(), kept, source(1)),
-        lists=(
-            ListView(
-                "sources", "DCSource", 1, 6, ("Lock-in sweep",), 2, DC, label="Sources"
-            ),
-        ),
         drivers=(
             driver(
                 plugin="sim-lock-in",
@@ -869,11 +870,6 @@ def lists_empty_view() -> BenchView:
         ready=False,
         waiting=(Problem("short", {"role": "sources"}),),
         roles=(lockin_ref(), empty),
-        lists=(
-            ListView(
-                "sources", "DCSource", 1, 6, ("Lock-in sweep",), 0, DC, label="Sources"
-            ),
-        ),
     )
 
 

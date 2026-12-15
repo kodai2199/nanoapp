@@ -15,7 +15,7 @@ AppConfirmDialog {
     // "Set limits": the screen puts the focus in the first limit field of the role.
     signal setLimits(string role)
 
-    readonly property string roleText: BenchWords.roleNameOf(Bench.roles, role)
+    readonly property string roleText: BenchWords.roleNameOf([], role)
 
     title: qsTr("Work without limits on %1?").arg(roleText)
     message: error !== "" ? error

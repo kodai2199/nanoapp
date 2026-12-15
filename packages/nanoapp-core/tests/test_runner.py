@@ -416,7 +416,7 @@ try:
     result = runner.wait(30)
 finally:
     runner.close()
-names = ["scenarios", "file_source_meter", "transfer_curve", "sim_source_meter"]
+names = ["scenarios", "file_source_meter", "fet_sweeps", "sim_source_meter"]
 print(json.dumps({
     "state": result.state.value,
     "modules": [n for n in names if n in sys.modules],

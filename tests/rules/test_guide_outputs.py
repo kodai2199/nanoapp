@@ -21,7 +21,7 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent.parent
 GUIDE = REPO / "guide"
 EXAMPLE = GUIDE / "code" / "first-experiment"
-FULLER = REPO / "plugins" / "output-curve"
+FULLER = REPO / "plugins" / "fet-sweeps"
 LANGUAGES = ("en", "it")
 FENCE = re.compile(r"^```(\w+)\n(.*?)^```$", re.S | re.M)
 MANIFEST = re.compile(r"# >>> nanoapp.*# <<< nanoapp\n", re.S)

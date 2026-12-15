@@ -1,5 +1,5 @@
 """F24, the milestone's acceptance test: the whole example flow by keys only, on the real
-simulated source meter and the first-party `plugins/transfer-curve` (M6 step 10, part A).
+simulated source meter and the first-party `plugins/fet-sweeps` (M6 step 10, part A).
 
 Start screen, user, project, bench ready, section Experiments, open Transfer curve, type its
 values, Ctrl+Enter, Done, the run's folder, section Runs, leave. No bridge slot is called by

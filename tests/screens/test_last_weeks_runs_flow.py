@@ -1,7 +1,7 @@
 """M6.1's acceptance walk, "tidy last week's runs", by keys and mouse in the whole window.
 
 A user with two projects: Graphene (one run made for real on the simulated source meter and
-the first-party `plugins/transfer-curve`, three written as the core writes them) and MoS2 (one
+the first-party `plugins/fet-sweeps`, three written as the core writes them) and MoS2 (one
 written). All projects, filter "0.1", three runs selected by Shift+Down and moved to MoS2,
 one renamed through Edit details, found by the finder, then the project renamed to
 "MoS₂ pilot" and reopened. Asserts on screen and on disk; waits are on properties. Workers are

@@ -1,4 +1,4 @@
-"""F25, the author's way (M6 step 10, part A): copy the first-party `plugins/transfer-curve`
+"""F25, the author's way (M6 step 10, part A): copy the first-party `plugins/fet-sweeps`
 into a temporary plugin folder given through the app's context, change its `@experiment`
 declaration (a default and a maximum, a new parameter, a fourth Plot), run
 `python -m nanoapp_sdk sync` in the copy's own environment, `Experiments.reload()`: the page
@@ -45,9 +45,9 @@ def author_context(root: Path) -> tuple[AppContext, Path]:
     (root / "app" / "packages" / "nanoapp-sdk").symlink_to(
         REPO / "packages" / "nanoapp-sdk"
     )
-    copy = plugins / "transfer-curve"
+    copy = plugins / "fet-sweeps"
     shutil.copytree(
-        REPO / "plugins" / "transfer-curve",
+        REPO / "plugins" / "fet-sweeps",
         copy,
         ignore=shutil.ignore_patterns(".venv", ".pytest_cache", "__pycache__"),
     )
@@ -71,7 +71,7 @@ def edit(path: Path, old: str, new: str) -> None:
 
 def author_changes(copy: Path) -> None:
     """(a) a default, a maximum and a new parameter; (b) a fourth Plot. One file."""
-    source = copy / "transfer_curve.py"
+    source = copy / "fet_sweeps.py"
     edit(
         source,
         '        Plot("vg", "ig", directions=True),\n    ],',
@@ -84,7 +84,9 @@ def author_changes(copy: Path) -> None:
     )
     edit(
         source,
+        '    cycles: int = Param(1, min=1, max=50, when=("sweep_back", True)),\n'
         '    settle: float = Param(0.02, unit="s", min=0, label="Settling time"),\n',
+        '    cycles: int = Param(1, min=1, max=50, when=("sweep_back", True)),\n'
         '    settle: float = Param(0.02, unit="s", min=0, label="Settling time"),\n'
         '    offset: float = Param(0.0, unit="V", min=-1, max=1, label="Gate offset"),\n',
     )
@@ -93,7 +95,7 @@ def author_changes(copy: Path) -> None:
 def sync_in_own_environment(copy: Path) -> None:
     """`python -m nanoapp_sdk sync` with the copy's own interpreter (built offline here)."""
     python = environments.ensure(
-        "transfer-curve", copy, python=core_live.ENV["python"], offline=True
+        "fet-sweeps", copy, python=core_live.ENV["python"], offline=True
     )
     done = subprocess.run(
         [str(python), "-m", "nanoapp_sdk", "sync"],
@@ -107,7 +109,7 @@ def sync_in_own_environment(copy: Path) -> None:
     # sync rewrote pyproject.toml, which the environment's stamp hashes: the author's
     # next `uv run` (here, the same offline build) makes the environment current again.
     environments.ensure(
-        "transfer-curve", copy, python=core_live.ENV["python"], offline=True
+        "fet-sweeps", copy, python=core_live.ENV["python"], offline=True
     )
 
 
@@ -156,7 +158,7 @@ def test_an_author_changes_an_experiment_and_sees_it_after_a_reload(
     assert {
         n for n in changed if n in before and (copy / n).read_bytes() != before[n]
     } == {
-        "transfer_curve.py",
+        "fet_sweeps.py",
         "pyproject.toml",  # written by sync, not by the author
     }
     shown.bridges.experiments.reload()

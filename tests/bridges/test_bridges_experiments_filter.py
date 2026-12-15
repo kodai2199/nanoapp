@@ -11,7 +11,7 @@ from tools.fakes.run import make_offer
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 
 OFFERS = [
-    make_offer("Transfer curve", "transfer-curve", "m:t"),
+    make_offer("Transfer curve", "fet-sweeps", "m:t"),
     make_offer("Resistance over time", "resistance_time", "m:r"),
     make_offer("Output characteristic", "output.curve", "m:o"),
     make_offer("Écho de spin", "spin-echo", "m:e"),

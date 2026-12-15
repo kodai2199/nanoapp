@@ -118,7 +118,7 @@ def role(**changes: Any) -> RoleView:
     base = RoleView(
         name="gate",
         kind="SourceMeter",
-        needed_by=("transfer-curve",),
+        needed_by=("fet-sweeps",),
         channel="smu1:a",
         choices=(
             Choice("smu1:a", "smu1", "a", "gate"),
@@ -204,7 +204,7 @@ def test_the_roles() -> None:
     ]
     assert shown["readingsSi"][1]["value"] == "48.3"
     assert (shown["neededBy"], shown["channel"], shown["limitsState"]) == (
-        ["transfer-curve"],
+        ["fet-sweeps"],
         "smu1:a",
         "incomplete",
     )

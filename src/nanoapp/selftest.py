@@ -20,7 +20,7 @@ from nanoapp_core.table import open_run
 __all__ = ["run"]
 
 _DRIVER = "sim-source-meter"
-_EXPERIMENT = "transfer-curve"
+_EXPERIMENT = "fet-sweeps"  # the plugin; the run is its transfer curve
 _BENCH = f"""\
 [instruments.smu1]
 plugin = "{_DRIVER}"
@@ -104,7 +104,7 @@ def _execute(folders: list[Path], work: Path) -> str:
     data = work / "data"
     argv = [
         "run",
-        _EXPERIMENT,
+        f"{_EXPERIMENT}:fet_sweeps:transfer_curve",
         "--bench",
         str(bench),
         "--data",

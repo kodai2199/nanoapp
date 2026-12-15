@@ -15,7 +15,7 @@ from core_support.analyses import REAL_PLUGINS as REAL
 
 pytestmark = pytest.mark.xdist_group("real-plugins")
 
-SWEEP = "transfer-curve:transfer_curve:transfer_curve"
+SWEEP = "fet-sweeps:fet_sweeps:transfer_curve"
 THRESHOLD = "fet-analyses:fet_analyses:threshold_voltage"
 VTH = 2.5  # V, the simulated transistor's threshold on a rising gate sweep (FetModel)
 LIMITS = {"max_voltage": 30, "max_step": 5}
@@ -74,7 +74,7 @@ def test_threshold_voltage_on_two_transfer_curves_finds_the_models_threshold(
             "settle": 0.0,
         }
         runner.start(
-            "transfer-curve",
+            "fet-sweeps:fet_sweeps:transfer_curve",
             params,
             save=SaveTo(project, user, "FETs", f"Vds {vds:g}", "chip 1"),
         )
@@ -127,7 +127,7 @@ def test_mobility_on_two_samples_uses_each_runs_own_channel_length(
             "settle": 0.0,
         }
         runner.start(
-            "transfer-curve",
+            "fet-sweeps:fet_sweeps:transfer_curve",
             params,
             save=SaveTo(project, user, "FETs", f"{sample} curve", sample),
         )

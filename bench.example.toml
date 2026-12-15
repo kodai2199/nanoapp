@@ -1,5 +1,5 @@
 # An example bench: the instruments of the lab and the roles an experiment can play.
-# Try it with:  uv run python -m nanoapp_core run transfer-curve --bench bench.example.toml
+# Try it with:  uv run python -m nanoapp_core run fet-sweeps:fet_sweeps:transfer_curve --bench bench.example.toml
 
 # One table per instrument; its name (smu1) is yours to choose.
 [instruments.smu1]
@@ -14,5 +14,5 @@ step_delay = 0.01 # seconds; the wait between two steps of such a walk
 
 # The roles: the names an experiment uses for what it needs -> "instrument:channel".
 [roles]
-gate = "smu1:a"  # the transfer-curve experiment drives the gate ...
+gate = "smu1:a"  # the transfer curve drives the gate ...
 drain = "smu1:b" # ... and reads the current at the drain

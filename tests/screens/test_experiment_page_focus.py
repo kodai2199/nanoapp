@@ -13,7 +13,7 @@ from PySide6.QtCore import QMetaObject
 
 from nanoapp.bridges.run import check as check_module
 from tests.bridges_support import until
-from tests.harness.page import PageScreen, go, open_run, ready_other
+from tests.harness.page import PageScreen, go, open_run, ready_other, unfold
 from tests.harness.experiments import Make
 from tests.screens.test_experiment_page_belongs import other_page
 
@@ -98,6 +98,7 @@ def test_the_notes_keep_the_focus_through_the_ending(
     experiments_screen: Make, gate: threading.Event
 ) -> None:
     page = open_run(experiments_screen, "running")
+    unfold(page)
     focus(page, "runNotesInput")
     end_without_start(page, gate)
     assert where(page) == "runNotesInput"

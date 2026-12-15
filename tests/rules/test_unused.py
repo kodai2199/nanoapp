@@ -88,6 +88,10 @@ for _member in ("warn", "acceptNoLimits", "cancelWarning"):
     MEMBERS[f"Bench.{_member}"] = (
         "work without limits: the experiment page's connections use them (M8.2 Part D)"
     )
+MEMBERS["Settings.introSeen"] = (
+    "the window opens before the bridges: `app.py` hands the logo `firstStart` as an initial property; "
+    "tests read it"
+)
 MEMBERS["MapBar.colourScale"] = (
     "MapBar is made in QML by AppMap, which sets it (M6.4 step 8)"
 )

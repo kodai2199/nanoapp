@@ -460,15 +460,16 @@ def _levels_of(decl, given) -> list:
 
 
 def run_plan(decl, form: Form) -> dict:
-    """What ``decl.plan(form)`` says the run sets: ``{"levels": {role: [float, ...]}, "seconds"}``.
+    """What ``decl.plan(form)`` says the run sets: ``{"levels": {role: [float, ...]}, "seconds", "points"}``.
 
     ``plan`` returns either ``{role: [level, ...]}`` (each role's set levels, in the order the
     run sets them) or ``{"levels": {role: [...]}, "seconds": 90.0}``, which adds the time the run
-    is expected to take; ``seconds`` is None for the first shape. The second shape is the one
+    is expected to take and ``"points": 861`` the number of points it measures (a role's longest
+    list when not given); ``seconds`` and ``points`` are None for the first shape. The second shape is the one
     whose ``"levels"`` is itself a dict (a role may be called ``levels``). Roles must be the
     experiment's own. No ``plan`` (or None returned) has no levels.
     """
-    empty = {"levels": {}, "seconds": None}
+    empty = {"levels": {}, "seconds": None, "points": None}
     if decl.plan is None:
         return empty
     returned = _call(decl.plan, form)
@@ -482,11 +483,13 @@ def run_plan(decl, form: Form) -> dict:
         raise refuse(
             f'a dict {{role: [levels]}} or {{"levels": ..., "seconds": ...}}; got {returned!r}'
         )
-    seconds = None
+    seconds = points = None
     if isinstance(returned.get("levels"), dict):
-        extra = sorted(set(returned) - {"levels", "seconds"}, key=str)
+        extra = sorted(set(returned) - {"levels", "seconds", "points"}, key=str)
         if extra:
-            raise refuse(f"only 'levels' and 'seconds'; got '{extra[0]}' as well")
+            raise refuse(
+                f"only 'levels', 'seconds' and 'points'; got '{extra[0]}' as well"
+            )
         seconds = returned.get("seconds")
         if seconds is not None and (
             isinstance(seconds, bool)
@@ -498,6 +501,11 @@ def run_plan(decl, form: Form) -> dict:
                 f"'seconds' as a number of seconds, 0 or more; got {seconds!r}"
             )
         seconds = None if seconds is None else float(seconds)
+        points = returned.get("points")
+        if points is not None and (
+            isinstance(points, bool) or not isinstance(points, int) or points < 0
+        ):
+            raise refuse(f"'points' as a whole number, 0 or more; got {points!r}")
         returned = returned["levels"]
     roles = {role.name for role in decl.spec.roles}
     levels = {}
@@ -511,7 +519,7 @@ def run_plan(decl, form: Form) -> dict:
         if not isinstance(given, (list, tuple)):
             raise refuse(f"a list of numbers for '{role}'; got {given!r}")
         levels[role] = _levels_of(decl, given)
-    return {"levels": levels, "seconds": seconds}
+    return {"levels": levels, "seconds": seconds, "points": points}
 
 
 def thin_levels(levels: dict, limit: int = PLAN_POINTS) -> tuple:

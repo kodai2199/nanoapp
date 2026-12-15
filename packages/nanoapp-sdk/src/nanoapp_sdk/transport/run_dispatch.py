@@ -70,7 +70,7 @@ class _StreamSink(_Sink):
         self._event("point", sent)
 
 
-_NO_PLAN = {"levels": {}, "counts": {}, "seconds": None}
+_NO_PLAN = {"levels": {}, "counts": {}, "seconds": None, "points": None}
 
 
 class _Checks:
@@ -431,7 +431,12 @@ class _ExperimentWorker(_Worker):
         except PluginError as error:
             return {**_NO_PLAN, "error": self._plugin_error(error)}
         levels, counts = thin_levels(found["levels"])
-        return {"levels": levels, "counts": counts, "seconds": found["seconds"]}
+        return {
+            "levels": levels,
+            "counts": counts,
+            "seconds": found["seconds"],
+            "points": found["points"],
+        }
 
     def _work(self, run, decl, values, form, layout, plan, control) -> None:
         points = _Points(lambda batch: self.send(RunPoints(run=run, points=batch)))

@@ -58,6 +58,7 @@ def planned(form):
     return {
         "levels": {"gate": [0.1 * n for n in range(steps)], "sources": [1, 2]},
         "seconds": steps * 0.5,
+        "points": steps,
     }
 
 
@@ -241,7 +242,7 @@ def test_plan_returns_the_levels_with_their_full_counts_and_the_time(start):
     assert reply["counts"] == {"gate": 30, "sources": 2}
     assert reply["levels"]["sources"] == [1.0, 2.0]
     assert reply["levels"]["gate"][:3] == [0.0, 0.1, 0.2]
-    assert reply["seconds"] == 15.0 and "error" not in reply
+    assert reply["seconds"] == 15.0 and reply["points"] == 30 and "error" not in reply
 
 
 def test_plan_thins_what_it_sends_and_keeps_the_count(start):
@@ -272,7 +273,7 @@ def test_an_exception_or_a_bad_return_in_plan_comes_back_as_an_error(start):
 def test_an_experiment_without_a_plan_answers_with_no_levels(start):
     core = start("p3_plain:plain")
     reply = core.request("plan", params={})
-    assert reply == {"levels": {}, "counts": {}, "seconds": None}
+    assert reply == {"levels": {}, "counts": {}, "seconds": None, "points": None}
 
 
 def test_plan_is_answered_while_a_run_is_in_progress(start):

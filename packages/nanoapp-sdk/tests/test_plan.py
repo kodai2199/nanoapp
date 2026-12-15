@@ -75,17 +75,31 @@ def test_a_plan_gives_each_roles_levels_in_order_as_floats():
     assert planned(spec, {"top": 2}) == {
         "levels": {"gate": [0.0, 2.0], "drain": [1.0, 2.0, 3.0]},
         "seconds": None,
+        "points": None,
     }
 
 
 def test_a_plan_may_add_the_time_the_run_takes():
     spec = make(lambda form: {"levels": {"drain": [0, 1]}, "seconds": 2 * form.settle})
-    assert planned(spec) == {"levels": {"drain": [0.0, 1.0]}, "seconds": 1.0}
+    assert planned(spec) == {
+        "levels": {"drain": [0.0, 1.0]},
+        "seconds": 1.0,
+        "points": None,
+    }
+
+
+def test_a_plan_may_say_how_many_points_the_run_measures():
+    spec = make(lambda form: {"levels": {"drain": [0, 1]}, "points": 5})
+    assert planned(spec)["points"] == 5
 
 
 def test_no_plan_or_a_plan_that_gives_none_has_no_levels():
-    assert planned(make(None)) == {"levels": {}, "seconds": None}
-    assert planned(make(lambda form: None)) == {"levels": {}, "seconds": None}
+    assert planned(make(None)) == {"levels": {}, "seconds": None, "points": None}
+    assert planned(make(lambda form: None)) == {
+        "levels": {},
+        "seconds": None,
+        "points": None,
+    }
 
 
 @pytest.mark.parametrize(
@@ -103,6 +117,9 @@ def test_no_plan_or_a_plan_that_gives_none_has_no_levels():
         ({"levels": {"gate": [1]}, "seconds": -1}, "seconds"),
         ({"levels": {"gate": [1]}, "seconds": float("nan")}, "seconds"),
         ({"levels": {"gate": [1]}, "extra": 1}, "extra"),
+        ({"levels": {"gate": [1]}, "points": 1.5}, "points"),
+        ({"levels": {"gate": [1]}, "points": -1}, "points"),
+        ({"levels": {"gate": [1]}, "points": True}, "points"),
     ],
 )
 def test_a_plan_that_returns_something_unusable_is_the_plugins_error(returned, wanted):

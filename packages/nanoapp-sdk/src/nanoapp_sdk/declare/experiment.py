@@ -426,8 +426,8 @@ def experiment(
     roles. ``check`` (the form's own problems) and ``confirm`` (the summary shown before
     the start) are functions of the form too, and so is ``plan``: it returns what the
     run will set, ``{role: [level, ...]}`` with each role's levels in the order the run
-    sets them (or ``{"levels": {...}, "seconds": 90.0}``, which adds the time the run
-    is expected to take). The window draws it as a preview from the form, before the run.
+    sets them (or ``{"levels": {...}, "seconds": 90.0, "points": 861}``, which adds the time the
+    run is expected to take and the points it measures). The window draws it as a preview from the form, before the run.
 
     ``in_name`` lists the parameters (``in_name=("vds",)``) whose values go into the name
     of the run's folder; each must be a parameter of the function (not a ``File``), and

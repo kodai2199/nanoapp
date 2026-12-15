@@ -452,75 +452,13 @@
     </message>
 </context>
 <context>
-    <name>BenchChannelCard</name>
-    <message>
-        <source>None</source>
-        <translation>None</translation>
-    </message>
-    <message>
-        <source>Take %1 off</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Channel</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Channel of %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Safety limits: NanoApp refuses an experiment that asks for more.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>going to %1 %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>set to %1 %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>live · %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>not connected</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Set to</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Stop</source>
-        <translation>Stop</translation>
-    </message>
-    <message>
-        <source>Set</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
     <name>BenchChannelRows</name>
     <message>
         <source>Zero</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>+%1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Zero %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
-    <name>BenchChecklist</name>
-    <message>
-        <source>%1 %2</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -561,11 +499,11 @@
 <context>
     <name>BenchInstruments</name>
     <message>
-        <source>Instruments · this PC</source>
+        <source>Instruments</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Instruments</source>
+        <source>“Wired to” is your own word for what a channel is connected to, typed once (empty means the channel&apos;s name). Experiments offer channels by it. The limits belong to the channel because they protect what is wired to it.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -582,67 +520,6 @@
     </message>
     <message>
         <source>Add instrument</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
-    <name>BenchListMember</name>
-    <message>
-        <source>Zero</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Zero %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Move %1 up</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Move %1 down</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Done</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Edit limits</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Limits of %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Take %1 off</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
-    <name>BenchListRole</name>
-    <message>
-        <source>Used by %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>At least %1 needed.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No channel yet.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Add channel to %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
-    <name>BenchRoles</name>
-    <message>
-        <source>Roles · this project</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -701,15 +578,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>zero</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>open</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>stop</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>set</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -722,9 +595,13 @@
     </message>
 </context>
 <context>
-    <name>BenchWarnButton</name>
+    <name>BenchWiredBox</name>
     <message>
-        <source>Work without limits…</source>
+        <source>Wired to</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Your own word for what this channel is connected to. Experiments offer the channel by it.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -756,14 +633,6 @@
     </message>
     <message>
         <source>Limits incomplete</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 · channel %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 (%2)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -816,58 +685,6 @@
     </message>
     <message>
         <source>In a run</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 and %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 or more</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>exactly %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 to %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Used by %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Add a %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Full: at most %1.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No free channel.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1: only for %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 needs %2: choose its channel.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 need %2: choose its channel.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 needs %2: choose the channel for each.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 need %2: choose the channel for each.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2297,37 +2114,6 @@
     </message>
     <message>
         <source>Name</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
-    <name>NoLimitsDialog</name>
-    <message>
-        <source>Work without limits on %1?</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>NanoApp will send %1 whatever voltage an experiment asks, in one jump. Channel: %2.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>NanoApp will send %1 whatever voltage an experiment asks, in one jump.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Cancel</translation>
-    </message>
-    <message>
-        <source>Set limits</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Available in %1 s</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Work without limits</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

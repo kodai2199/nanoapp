@@ -452,76 +452,14 @@
     </message>
 </context>
 <context>
-    <name>BenchChannelCard</name>
-    <message>
-        <source>None</source>
-        <translation>Nessuno</translation>
-    </message>
-    <message>
-        <source>Take %1 off</source>
-        <translation>Togli %1</translation>
-    </message>
-    <message>
-        <source>Channel</source>
-        <translation>Canale</translation>
-    </message>
-    <message>
-        <source>Channel of %1</source>
-        <translation>Canale di %1</translation>
-    </message>
-    <message>
-        <source>Safety limits: NanoApp refuses an experiment that asks for more.</source>
-        <translation>Limiti di sicurezza: NanoApp rifiuta un esperimento che ne chiede di più.</translation>
-    </message>
-    <message>
-        <source>going to %1 %2</source>
-        <translation>va a %1 %2</translation>
-    </message>
-    <message>
-        <source>set to %1 %2</source>
-        <translation>impostato a %1 %2</translation>
-    </message>
-    <message>
-        <source>live · %1</source>
-        <translation>in diretta · %1</translation>
-    </message>
-    <message>
-        <source>not connected</source>
-        <translation>non connesso</translation>
-    </message>
-    <message>
-        <source>Set to</source>
-        <translation>Valore</translation>
-    </message>
-    <message>
-        <source>Stop</source>
-        <translation>Ferma</translation>
-    </message>
-    <message>
-        <source>Set</source>
-        <translation>Imposta</translation>
-    </message>
-</context>
-<context>
     <name>BenchChannelRows</name>
     <message>
         <source>Zero</source>
         <translation>Azzera</translation>
     </message>
     <message>
-        <source>+%1</source>
-        <translation>+%1</translation>
-    </message>
-    <message>
         <source>Zero %1</source>
         <translation>Azzera %1</translation>
-    </message>
-</context>
-<context>
-    <name>BenchChecklist</name>
-    <message>
-        <source>%1 %2</source>
-        <translation>%1 %2</translation>
     </message>
 </context>
 <context>
@@ -561,12 +499,12 @@
 <context>
     <name>BenchInstruments</name>
     <message>
-        <source>Instruments · this PC</source>
-        <translation>Strumenti · questo PC</translation>
-    </message>
-    <message>
         <source>Instruments</source>
         <translation>Strumenti</translation>
+    </message>
+    <message>
+        <source>“Wired to” is your own word for what a channel is connected to, typed once (empty means the channel&apos;s name). Experiments offer channels by it. The limits belong to the channel because they protect what is wired to it.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Simulated</source>
@@ -583,67 +521,6 @@
     <message>
         <source>Add instrument</source>
         <translation>Aggiungi strumento</translation>
-    </message>
-</context>
-<context>
-    <name>BenchListMember</name>
-    <message>
-        <source>Zero</source>
-        <translation>Azzera</translation>
-    </message>
-    <message>
-        <source>Zero %1</source>
-        <translation>Azzera %1</translation>
-    </message>
-    <message>
-        <source>Move %1 up</source>
-        <translation>Sposta %1 su</translation>
-    </message>
-    <message>
-        <source>Move %1 down</source>
-        <translation>Sposta %1 giù</translation>
-    </message>
-    <message>
-        <source>Done</source>
-        <translation>Fatto</translation>
-    </message>
-    <message>
-        <source>Edit limits</source>
-        <translation>Modifica limiti</translation>
-    </message>
-    <message>
-        <source>Limits of %1</source>
-        <translation>Limiti di %1</translation>
-    </message>
-    <message>
-        <source>Take %1 off</source>
-        <translation>Togli %1</translation>
-    </message>
-</context>
-<context>
-    <name>BenchListRole</name>
-    <message>
-        <source>Used by %1</source>
-        <translation>Usato da %1</translation>
-    </message>
-    <message>
-        <source>At least %1 needed.</source>
-        <translation>Servono almeno %1.</translation>
-    </message>
-    <message>
-        <source>No channel yet.</source>
-        <translation>Nessun canale.</translation>
-    </message>
-    <message>
-        <source>Add channel to %1</source>
-        <translation>Aggiungi un canale a %1</translation>
-    </message>
-</context>
-<context>
-    <name>BenchRoles</name>
-    <message>
-        <source>Roles · this project</source>
-        <translation>Ruoli · questo progetto</translation>
     </message>
 </context>
 <context>
@@ -701,16 +578,12 @@
         <translation>applica</translation>
     </message>
     <message>
+        <source>zero</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>open</source>
         <translation>apri</translation>
-    </message>
-    <message>
-        <source>stop</source>
-        <translation>ferma</translation>
-    </message>
-    <message>
-        <source>set</source>
-        <translation>imposta</translation>
     </message>
     <message>
         <source>search</source>
@@ -722,10 +595,14 @@
     </message>
 </context>
 <context>
-    <name>BenchWarnButton</name>
+    <name>BenchWiredBox</name>
     <message>
-        <source>Work without limits…</source>
-        <translation>Lavora senza limiti…</translation>
+        <source>Wired to</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Your own word for what this channel is connected to. Experiments offer the channel by it.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -757,14 +634,6 @@
     <message>
         <source>Limits incomplete</source>
         <translation>Limiti incompleti</translation>
-    </message>
-    <message>
-        <source>%1 · channel %2</source>
-        <translation>%1 · canale %2</translation>
-    </message>
-    <message>
-        <source>%1 (%2)</source>
-        <translation>%1 (%2)</translation>
     </message>
     <message>
         <source>Connecting</source>
@@ -817,58 +686,6 @@
     <message>
         <source>In a run</source>
         <translation>In una misura</translation>
-    </message>
-    <message>
-        <source>%1 and %2</source>
-        <translation>%1 e %2</translation>
-    </message>
-    <message>
-        <source>%1 or more</source>
-        <translation>%1 o più</translation>
-    </message>
-    <message>
-        <source>exactly %1</source>
-        <translation>esattamente %1</translation>
-    </message>
-    <message>
-        <source>%1 to %2</source>
-        <translation>da %1 a %2</translation>
-    </message>
-    <message>
-        <source>Used by %1</source>
-        <translation>Usato da %1</translation>
-    </message>
-    <message>
-        <source>Add a %1</source>
-        <translation>Aggiungi: %1</translation>
-    </message>
-    <message>
-        <source>Full: at most %1.</source>
-        <translation>Pieno: al massimo %1.</translation>
-    </message>
-    <message>
-        <source>No free channel.</source>
-        <translation>Nessun canale libero.</translation>
-    </message>
-    <message>
-        <source>%1: only for %2</source>
-        <translation>%1: solo per %2</translation>
-    </message>
-    <message>
-        <source>%1 needs %2: choose its channel.</source>
-        <translation>%1 richiede %2: scegliere il suo canale.</translation>
-    </message>
-    <message>
-        <source>%1 need %2: choose its channel.</source>
-        <translation>%1 richiedono %2: scegliere il suo canale.</translation>
-    </message>
-    <message>
-        <source>%1 needs %2: choose the channel for each.</source>
-        <translation>%1 richiede %2: scegliere il canale per ciascuno.</translation>
-    </message>
-    <message>
-        <source>%1 need %2: choose the channel for each.</source>
-        <translation>%1 richiedono %2: scegliere il canale per ciascuno.</translation>
     </message>
     <message>
         <source>set</source>
@@ -2298,37 +2115,6 @@
     <message>
         <source>Name</source>
         <translation>Nome</translation>
-    </message>
-</context>
-<context>
-    <name>NoLimitsDialog</name>
-    <message>
-        <source>Work without limits on %1?</source>
-        <translation>Lavorare senza limiti su %1?</translation>
-    </message>
-    <message>
-        <source>NanoApp will send %1 whatever voltage an experiment asks, in one jump. Channel: %2.</source>
-        <translation>NanoApp invierà a %1 qualsiasi tensione richieda un esperimento, senza rampa, in un solo passo. Canale: %2.</translation>
-    </message>
-    <message>
-        <source>NanoApp will send %1 whatever voltage an experiment asks, in one jump.</source>
-        <translation>NanoApp invierà a %1 qualsiasi tensione richieda un esperimento, senza rampa, in un solo passo.</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Annulla</translation>
-    </message>
-    <message>
-        <source>Set limits</source>
-        <translation>Imposta limiti</translation>
-    </message>
-    <message>
-        <source>Available in %1 s</source>
-        <translation>Disponibile tra %1 s</translation>
-    </message>
-    <message>
-        <source>Work without limits</source>
-        <translation>Lavora senza limiti</translation>
     </message>
 </context>
 <context>

@@ -222,18 +222,23 @@ Item {
                     id: chipSlot
 
                     spacing: Theme.space2
-                    visible: visibleChildren.length > 0
+                    // Empty, it takes no room: the loader (its first child) shows, or a page put a chip of its own.
+                    visible: chipLoader.wanted || children.length > 1
                     Layout.alignment: Qt.AlignVCenter
 
                     Loader {
+                        id: chipLoader
+
                         sourceComponent: HeaderChips.queue
-                        visible: item?.visible ?? false
+                        // `visible` of a child follows its parent's: the slot is shown by this, not by that.
+                        readonly property bool wanted: item?.shown ?? false
+                        visible: wanted
                         // It gives way to the title before the chip is cut.
                         Layout.minimumWidth: Math.min(implicitWidth, Theme.queueChipMinWidth)
                     }
                 }
                 Item {
-                    visible: besideSlot.children.length > 0 || chipSlot.visibleChildren.length > 0
+                    visible: besideSlot.children.length > 0 || chipSlot.visible
                     Layout.fillWidth: true
                 }
             }

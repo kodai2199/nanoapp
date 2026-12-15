@@ -14,7 +14,9 @@ Control {
     readonly property alias label: label
     readonly property string text: QueueWords.line(false)
 
-    visible: QueueWords.exists
+    // The title line shows the chip while this is so (a loader reads it: the chip's own `visible` follows the loader's).
+    readonly property bool shown: QueueWords.exists
+    visible: shown
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
     implicitHeight: Theme.tagHeight + Theme.space1

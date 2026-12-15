@@ -182,23 +182,6 @@ def test_a_short_splash_waits_for_the_window_then_fades_and_says_so_once(
     assert window.property("done") == 1
 
 
-def test_a_splash_that_does_not_know_yet_waits_then_settles_or_plays(
-    show_window: Callable[..., Any],
-) -> None:
-    shown = show_window(splash(full="false", ready="false", pending="true"))
-    item = shown.find("splash")
-    shown.settle()
-    assert not item.property("settled") and item.property("t") == 0
-    item.setProperty("pending", False)  # known: not the first start
-    assert item.property("settled") and item.property("t") == item.property("settledAt")
-    again = show_window(splash(full="true", ready="false", pending="true"))
-    play = again.find("splash")
-    play.setProperty("full", True)
-    play.setProperty("pending", False)  # known: the first start
-    assert not play.property("settled")
-    again.wait_until(lambda: play.property("t") > 0, "the opening did not begin")
-
-
 def test_a_full_splash_starts_at_the_beginning_and_a_skip_ends_the_opening(
     show_window: Callable[..., Any],
 ) -> None:

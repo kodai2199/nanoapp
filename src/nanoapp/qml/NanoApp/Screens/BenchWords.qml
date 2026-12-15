@@ -5,7 +5,7 @@ import NanoApp.Bridge
 // The words of the bench: what the Bench bridge says in codes, as sentences people read.
 QtObject {
     // A limit field that outlives its limit for a moment (the role changed, or the card is going away) reads blank.
-    readonly property var blankLimit: ({ name: "", label: "", unit: "", text: "", error: ({}), good: "", fromFile: false })
+    readonly property var blankLimit: ({ name: "", label: "", unit: "", text: "", defaultText: "", error: ({}), good: "", fromFile: false })
 
     // A role in a person's words, from the bench's entry (`label`, `index`): "Gate", or for the place of a
     // list role "Sources 2" (counted from 1). Never the binding name ("sources[1]").
@@ -132,8 +132,21 @@ QtObject {
 
     // "5 V · 0.1 V · 0.05 s": a list member's limits, the values alone (the fields name them); "No limits" when none is set.
     function limitsSummary(entry) {
-        const set = entry.limits.filter(item => item.text !== "")
-        return set.length > 0 ? set.map(item => item.unit !== "" ? item.text + " " + item.unit : item.text).join(" · ") : qsTr("No limits")
+        const set = entry.limits.map(item => limitShown(item)).filter(text => text !== "")
+        return set.length > 0 ? set.join(" · ") : qsTr("No limits")
+    }
+
+    // A limit's value as shown: a current with an SI prefix ("1 µA"), the rest as written.
+    function limitValue(item, text) {
+        if (item.unit === "A")
+            return Format.quantity(text, item.unit)
+        return item.unit !== "" ? text + " " + item.unit : text
+    }
+
+    // What a limit is shown with: its own value, else its kind's default; "" for neither.
+    function limitShown(item) {
+        const text = item.text !== "" ? item.text : (item.defaultText ?? "")
+        return text !== "" ? limitValue(item, text) : ""
     }
 
     // Beside the address field: an address as the instrument's own standard writes it.
@@ -184,6 +197,8 @@ QtObject {
         switch (name) {
         case "max_voltage":
             return qsTr("Maximum voltage")
+        case "current_limit":
+            return qsTr("Current limit (compliance)")
         case "max_step":
             return qsTr("Largest jump")
         case "step_delay":
@@ -201,8 +216,8 @@ QtObject {
     // "Maximum voltage 10 V · Largest jump 0.5 V": a role's limits (`{name, text, unit}` each), as the bench and the
     // instruments cards word them; a limit with no value is left out.
     function limitsLine(items) {
-        return items.filter(item => item.text !== "")
-            .map(item => qsTr("%1 %2").arg(limitLabel(item.name, item.label)).arg(item.unit !== "" ? item.text + " " + item.unit : item.text)).join(" · ")
+        return items.filter(item => limitShown(item) !== "")
+            .map(item => qsTr("%1 %2").arg(limitLabel(item.name, item.label)).arg(limitShown(item))).join(" · ")
     }
 
     // The tag of a channel card: its tone is the second part.

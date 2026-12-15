@@ -177,6 +177,7 @@ def _role(
                 "unit": limit.unit,
                 "label": _field_label(role, limit.name, language),
                 "text": typed[0] if typed else short_number(limit.value),
+                "defaultText": short_number(limit.default),
                 "error": _field_error(typed[1] if typed else _file_error(limit)),
                 # what the core holds, which Esc brings back; a value the FILE holds that
                 # the core refuses (`error` "invalid", `errorDetail` says why) is shown with

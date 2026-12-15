@@ -12,6 +12,8 @@ AppNumberField {
     property string role
     property string limit
     property string saved
+    // What a run uses while nothing is typed (the kind's default, worded), shown where the dash is.
+    property string preset
     // The refusal the field shows, as the bridge said it (an empty map: none).
     property var error: ({})
     // What the core holds, which Esc brings back (the bridge says it: a refused text is not it).
@@ -21,7 +23,7 @@ AppNumberField {
     // Typed and not yet handed to the bridge.
     readonly property bool pending: text !== saved
 
-    placeholderText: "–"
+    placeholderText: root.preset !== "" ? root.preset : "–"
     description: BenchWords.limitDescription(limit)
     errorText: Messages.said(error)
     onSavedChanged: {

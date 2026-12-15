@@ -114,6 +114,13 @@ def _one_of(options: tuple[str, ...]) -> Callable:
     return read
 
 
+def _numbers(value: object, what: str) -> dict:
+    table = _table(value, what)
+    for key, item in table.items():
+        _number(item, f"{what} {key!r}")
+    return table
+
+
 def _list(value: object, what: str) -> list | tuple:
     if not isinstance(value, (list, tuple)):
         raise ManifestError(f"{what} must be a list")
@@ -353,6 +360,7 @@ class KindSpec(_Data):
     methods: tuple[str, ...] = ()
     limits: tuple[str, ...] = ()
     limit_units: Mapping[str, str] = field(default_factory=dict)
+    default_limits: Mapping[str, float] = field(default_factory=dict)
     readings: tuple[tuple[str, str, str], ...] = ()
     setting: tuple[str, str, str] | None = None
     level: str | None = None
@@ -385,6 +393,7 @@ class KindSpec(_Data):
         "methods": _strings,
         "limits": _strings,
         "limit_units": _table,
+        "default_limits": _numbers,
         "readings": _triples,
         "setting": _triple,
         "level": _text,

@@ -61,6 +61,7 @@ def transfer(vds, polarity=1, noise=1e-9, step=0.25):
             "settle": 0,
         },
         roles={"gate": (smu, "a"), "drain": (smu, "b")},
+        limits={"current_limit": 0.1},  # the default, 1 uA, would clip the transistor
     ).wait()
     return recorded(result, f"Vds {polarity * vds} V", polarity * vds)
 
@@ -79,6 +80,7 @@ def output_curve(vgs, polarity=1, noise=1e-9, step=0.5):
             "settle": 0,
         },
         roles={"gate": (smu, "a"), "drain": (smu, "b")},
+        limits={"current_limit": 0.1},  # the default, 1 uA, would clip the transistor
     ).wait()
     return recorded(result, "Output")
 

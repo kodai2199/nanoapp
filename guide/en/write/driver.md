@@ -18,7 +18,7 @@ The entry names a class, for example `entries = ["sim_source_meter:SimSourceMete
 A **kind** lists what an experiment can ask of an instrument. The SDK has three:
 
 - `kinds.SourceMeter`: one channel sets a voltage and reads voltage and current
-  (`set_voltage`, `measure_voltage`, `measure_current`). The safety limits (largest voltage, largest
+  (`set_voltage`, `measure_voltage`, `measure_current`, `set_current_limit`). The safety limits (largest voltage, largest
   step, wait between steps) belong to it, and it returns the channel to 0 V at the end of a run.
 - `kinds.Raw`: a whole instrument spoken to in its own commands, `write(command)` and `query(command)`.
   Nothing is checked, so raw commands bypass the limits, and there is no safe state. Each call is
@@ -80,6 +80,11 @@ class AcmeP100(kinds.SourceMeter):
 
     def disconnect(self):
         # let go of the link
+        ...
+
+    def set_current_limit(self, channel, amps):
+        # tell the instrument not to pass more than `amps` (either sign) on `channel`;
+        # the kind calls this once per run, before the first voltage
         ...
 
     def set_voltage(self, channel, volts):

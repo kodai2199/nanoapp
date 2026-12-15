@@ -34,8 +34,8 @@ kind = "experiment"
 format = 2
 name = "Sweep"
 roles = [
-  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
-  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
+  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
 ]
 columns = [
   { name = "vg", unit = "V", label = "Vg" },
@@ -56,8 +56,8 @@ kind = "experiment"
 format = 2
 name = "Tagged"
 roles = [
-  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
-  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
+  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
 ]
 columns = [
   { name = "vg", unit = "V", label = "Vg" },
@@ -79,8 +79,8 @@ kind = "experiment"
 format = 2
 name = "Divides"
 roles = [
-  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
-  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
+  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
 ]
 columns = [
   { name = "vg", unit = "V", label = "Vg" },
@@ -106,8 +106,8 @@ kind = "experiment"
 format = 2
 name = "Beyond"
 roles = [
-  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
-  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
+  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
 ]
 columns = [
   { name = "vg", unit = "V", label = "Vg" },
@@ -121,8 +121,8 @@ kind = "experiment"
 format = 2
 name = "Catches limit"
 roles = [
-  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
-  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
+  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
 ]
 columns = [
   { name = "caught", unit = "", label = "Caught" },
@@ -136,8 +136,8 @@ kind = "experiment"
 format = 2
 name = "Swallows"
 roles = [
-  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
-  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
+  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
 ]
 columns = [
   { name = "vg", unit = "V", label = "Vg" },
@@ -151,8 +151,8 @@ kind = "experiment"
 format = 2
 name = "Ignores stop"
 roles = [
-  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
-  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
+  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
 ]
 columns = [
   { name = "vg", unit = "V", label = "Vg" },
@@ -166,8 +166,8 @@ kind = "experiment"
 format = 2
 name = "Prints"
 roles = [
-  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
-  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
+  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
 ]
 columns = [
   { name = "vg", unit = "V", label = "Vg" },

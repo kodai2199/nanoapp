@@ -457,7 +457,9 @@ class SimSourceMeter(_kinds.SourceMeter):
     ``SimSourceMeter(seed=0, noise=1e-9)``: the noise on a current reading is repeatable
     from the seed; ``noise=0`` switches it off. ``voltages`` is the present voltage of
     each channel (``{"a": 0.0, "b": 0.0, "c": 0.0}`` at first) and ``history`` every
-    ``(channel, volts)`` it was asked for, in order. The transistor is ``FET``, a
+    ``(channel, volts)`` it was asked for, in order. ``set_current_limit`` is kept in
+    ``current_limits``, and a current read never exceeds its channel's limit in size (no
+    limit asked, no clipping). The transistor is ``FET``, a
     ``_simfet.FetModel`` with known values (``meter.FET = FetModel(...)`` changes them for one
     meter): a square law above its threshold, an exponential below it (``ss`` volts per decade),
     a threshold ``vth_forward`` while the gate rises and ``vth_backward`` while it falls, and a gate
@@ -491,6 +493,7 @@ class SimSourceMeter(_kinds.SourceMeter):
     def __init__(self, seed=0, noise=1e-9):
         self.voltages = {"a": 0.0, "b": 0.0, "c": 0.0}
         self.history = []
+        self.current_limits = {}  # channel -> amperes asked for with set_current_limit
         self._noise = noise
         self._random = random.Random(seed)
         self._rising = True  # the gate's last step direction, which picks the threshold
@@ -521,6 +524,9 @@ class SimSourceMeter(_kinds.SourceMeter):
         self.voltages[channel] = volts
         self.history.append((channel, volts))
 
+    def set_current_limit(self, channel, amps):
+        self.current_limits[self._channel(channel)] = float(amps)
+
     def measure_voltage(self, channel):
         return self.voltages[self._channel(channel)]
 
@@ -538,6 +544,9 @@ class SimSourceMeter(_kinds.SourceMeter):
                 current += self._random.gauss(0.0, self._noise)
             else:  # the transistor's noise is relative to its current
                 current *= 1.0 + self._random.gauss(0.0, fet.noise)
+        limit = self.current_limits.get(channel)
+        if limit is not None:  # the instrument's clamp: the current sits at the limit
+            current = max(-limit, min(limit, current))
         return float(current)
 
     def _diode(self, volts):

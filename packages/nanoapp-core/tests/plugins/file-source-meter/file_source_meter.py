@@ -1,7 +1,7 @@
 """A test-only source meter whose state lives in a folder, outside the process.
 
 The address is the folder. In it: ``voltages.jsonl`` (every voltage sent, in order),
-``connects.jsonl`` (one line per successful connect) and an optional ``flags.json``,
+``limits.jsonl`` (every current limit sent), ``connects.jsonl`` (one line per successful connect) and an optional ``flags.json``,
 re-read at the start of every method:
 ``{"hang": [method, ...], "fail": [method, ...], "fail_after": [method, ...],
 "fail_connect_from": n, "only_on_connect": n, "log_reads": true}``. ``fail_after`` (only
@@ -85,6 +85,12 @@ class FileSourceMeter(kinds.SourceMeter):
     def identify(self):
         self._flags("identify")
         return f"File source meter {self._dir.name}"
+
+    def set_current_limit(self, channel, amps):
+        self._flags("set_current_limit")
+        self._append(
+            "limits.jsonl", {"channel": self._channel(channel), "amps": float(amps)}
+        )
 
     def set_voltage(self, channel, volts):
         flags = self._flags("set_voltage")

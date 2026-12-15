@@ -18,7 +18,7 @@ test. Qui però la voce indica una classe, come in `entries = ["sim_source_meter
 Un **tipo** elenca ciò che un esperimento può chiedere a uno strumento. L’SDK ne definisce tre:
 
 - `kinds.SourceMeter`: un canale che imposta una tensione e legge tensione e corrente (`set_voltage`,
-  `measure_voltage`, `measure_current`). A questo tipo appartengono i limiti di sicurezza (tensione massima, salto
+  `measure_voltage`, `measure_current`, `set_current_limit`). A questo tipo appartengono i limiti di sicurezza (tensione massima, salto
   massimo, attesa tra i passi), ed è lui a riportare il canale a 0 V alla fine della misura.
 - `kinds.Raw`: uno strumento intero, a cui si parla direttamente con i suoi comandi tramite `write(command)` e
   `query(command)`. In questo caso non si controlla nulla, quindi i comandi grezzi scavalcano i limiti e non esiste
@@ -83,6 +83,11 @@ class AcmeP100(kinds.SourceMeter):
 
     def disconnect(self):
         # rilascia il collegamento
+        ...
+
+    def set_current_limit(self, channel, amps):
+        # dice allo strumento di non far passare più di `amps` (di qualsiasi segno) su `channel`;
+        # il tipo la chiama una volta per misura, prima della prima tensione
         ...
 
     def set_voltage(self, channel, volts):

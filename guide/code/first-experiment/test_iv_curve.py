@@ -9,7 +9,11 @@ from nanoapp_sdk.errors import ParameterError
 def sweep(**params):
     # The simulated source meter's channel c is a diode: the IV curve of something real.
     smu = testing.SimSourceMeter(noise=0)
-    result = testing.start(iv_curve, roles={"smu": (smu, "c")}, params=params).wait()
+    # The default current limit is 1 uA; this diode passes milliamperes, so give it room.
+    limits = {"current_limit": 0.1}
+    result = testing.start(
+        iv_curve, roles={"smu": (smu, "c")}, params=params, limits=limits
+    ).wait()
     return result, smu
 
 

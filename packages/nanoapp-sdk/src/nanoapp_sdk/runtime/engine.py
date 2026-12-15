@@ -268,6 +268,9 @@ def bind(decl, roles: dict, limits: dict | None, at_end: dict | None = None):
 
     _check_distinct(bindings)
     _set_limits(bindings, arguments, limits)
+    for binding in bindings:
+        for name, value in binding.kind.default_limits.items():
+            binding.limits.setdefault(name, float(value))
     _set_at_ends(decl, bindings, at_end)
     return bindings
 

@@ -64,6 +64,7 @@ def test_every_gate_voltage_shows_saturation_on_the_simulated_transistor():
         output_curve,
         params={"gate_voltages": "8, 12, 16", "vds_stop": 30, "vds_step": 1.0},
         roles=roles,
+        limits={"current_limit": 0.1},  # the default, 1 uA, would clip the transistor
     ).wait()
     for vg in (8.0, 12.0, 16.0):
         ids = [p["ids"] for p in result.points if p["vg"] == vg]

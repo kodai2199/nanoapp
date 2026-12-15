@@ -70,7 +70,10 @@ def test_cycles_is_hidden_and_ignored_without_sweep_back():
 def test_the_current_above_threshold_grows_with_the_gate():
     smu, roles = sim_roles()
     result = testing.start(
-        transfer_curve, params={"vg_start": 0, "vg_stop": 20, "step": 2}, roles=roles
+        transfer_curve,
+        params={"vg_start": 0, "vg_stop": 20, "step": 2},
+        roles=roles,
+        limits={"current_limit": 0.1},  # the default, 1 uA, would clip the transistor
     ).wait()
     above = [p["ids"] for p in result.points if p["vg"] >= 6]
     assert len(above) == 8
@@ -83,6 +86,7 @@ def test_the_way_back_is_shifted_by_the_hysteresis():
         transfer_curve,
         params={"vg_start": 0, "vg_stop": 20, "step": 2, "sweep_back": True},
         roles=roles,
+        limits={"current_limit": 0.1},
     ).wait()
     up, down = legs_of(result.points)
     forward = {p["vg"]: p["ids"] for p in result.points[: len(up)]}

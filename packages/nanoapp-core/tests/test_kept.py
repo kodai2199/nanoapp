@@ -3,6 +3,7 @@ refuses a start that leaves it out, lets one that uses it take it over, and give
 on a zero or a set by hand. Real workers on file meters; the experiments are in
 `plugins/keeps`."""
 
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -13,6 +14,7 @@ from nanoapp_core.runner import kept_text
 from nanoapp_core.runstate import RunState
 
 from core_support import live as support
+from core_support.rolespec import chosen, limited
 from core_support import filemeter
 from core_support.kept import exp
 from core_support.lend import BOTH, until
@@ -53,14 +55,14 @@ def test_a_keep_at_end_leaves_the_channel_kept(make_rig, tmp_path, run):
         0.5,
         "V",
     )
-    assert kept.role == "gate" and kept.run == out.result.run
+    assert kept.role == "m:a" and kept.run == out.result.run
 
 
 def test_a_start_that_leaves_it_out_is_blocked_and_refused(make_rig, tmp_path, run):
     bench, out = kept_gate(make_rig, tmp_path, run)
     blockers = blockers_of(bench.view(), "uses_drain")
     assert (
-        Problem("kept", {"role": "gate", "channel": "m:a", "value": 0.5, "unit": "V"})
+        Problem("kept", {"role": "m:a", "channel": "m:a", "value": 0.5, "unit": "V"})
         in blockers
     )
     for name in ("uses_gate", "keeps_gate"):
@@ -69,7 +71,7 @@ def test_a_start_that_leaves_it_out_is_blocked_and_refused(make_rig, tmp_path, r
     with pytest.raises(Refused) as caught:
         bench.live.loans.lend(["drain"])
     assert caught.value.problem == Problem(
-        "kept", {"role": "gate", "channel": "m:a", "value": 0.5, "unit": "V"}
+        "kept", {"role": "m:a", "channel": "m:a", "value": 0.5, "unit": "V"}
     )
     # the runner too: a kept channel none of its roles binds
     refused = run(bench, BOTH, exp("uses_drain"))
@@ -108,7 +110,7 @@ def test_a_failing_zero_walk_keeps_it_kept(make_rig, tmp_path, run):
     filemeter.set_flags(tmp_path / "m", fail=["set_voltage"])
     bench.live.zeroing.zero()
     view = bench.wait_until(lambda v: v.zero.state == "failed", what="the zero to fail")
-    assert [n.role for n in view.zero.not_safe] == ["gate"]
+    assert [n.role for n in view.zero.not_safe] == ["m:a"]
     assert bench.role("gate").kept == (0.5, "V")
     filemeter.set_flags(tmp_path / "m")
     bench.live.zeroing.zero()
@@ -129,19 +131,19 @@ def test_set_by_hand_clears_it(make_rig, tmp_path, run):
 
 def test_when_the_owner_is_killed_a_kept_channel_is_brought_to_zero(tmp_path, token):
     cfg, data = tmp_path / "cfg", tmp_path / "data"
+    roles = support.project(gate=("m1:a", support.FULL), drain=("m1:b", support.FULL))
     bench.save_instruments(
-        cfg / "instruments.toml", {"m1": support.instrument(tmp_path, "m1")}
+        cfg / "instruments.toml",
+        limited([support.instrument(tmp_path, "m1")], roles),
     )
-    bench.save_project(
-        data / "bench.toml",
-        support.project(gate=("m1:a", support.FULL), drain=("m1:b", support.FULL)),
-    )
+    data.mkdir()
+    (data / "roles.json").write_text(json.dumps(chosen(roles)), encoding="utf-8")
     owner = subprocess.Popen(
         [
             sys.executable,
             str(Path(__file__).with_name("live_owner_kept.py")),
             str(cfg / "instruments.toml"),
-            str(data / "bench.toml"),
+            str(data / "roles.json"),
             str(support.PLUGINS),
         ],
         stdout=subprocess.PIPE,

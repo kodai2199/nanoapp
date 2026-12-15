@@ -234,7 +234,7 @@ def test_a_damaged_file_is_shown_first_with_where_its_copy_is(
 ) -> None:
     screen = ready(bench_screen, bench_fake.problem_view())
     text = screen.shown_in("banners.problems")[0].property("text")
-    assert "bench.toml.damaged" in text and "could not be read" in text
+    assert "instruments.toml.damaged" in text and "could not be read" in text
 
 
 def test_a_walking_role_says_where_it_goes_and_offers_to_stop(

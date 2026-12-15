@@ -3,6 +3,7 @@ a set that fails leaves the level unknown, a walk starts from the kind's own `le
 kind that only keeps is never walked to zero, a kind's own zero decides the blocker.
 Real workers: file meters (`plugins/file-source-meter`) and `plugins/kindprobe`."""
 
+from core_support.rolespec import Role, Roles
 from types import SimpleNamespace
 
 import pytest
@@ -41,7 +42,7 @@ def probe_rig(make_rig, tmp_path, roles, **kwargs):
     )
     built = make_rig(
         instruments=[probe],
-        roles=bench.ProjectBench(roles),
+        roles=Roles(roles),
         waits=support.Waits("real"),
         simulated=True,
         **kwargs,
@@ -68,7 +69,7 @@ def test_a_set_that_fails_after_the_instrument_applied_it_leaves_the_channel_not
     )
     assert filemeter.last(tmp_path / "m")["a"] > 0.0  # the instrument did apply it
     (entry,) = view.zero.not_safe
-    assert entry.role == "gate" and entry.value is None
+    assert entry.role == "m:a" and entry.value is None
     assert "failed after applying" in sentence(entry.reason)
     assert view.zero.state == "failed"
     assert any(w.code == "not-safe" for w in view.waiting)
@@ -151,11 +152,7 @@ def test_a_limit_cannot_be_removed_or_lowered_on_a_channel_whose_level_is_not_kn
 # M1: a walk's start is read with the kind's level
 
 
-ODD = {
-    "odd": bench.ProjectRole(
-        "probe:odd", {"max_v": 5.0, "max_step": 0.5, "step_delay": 0.0}
-    )
-}
+ODD = {"odd": Role("probe:odd", {"max_v": 5.0, "max_step": 0.5, "step_delay": 0.0})}
 
 
 def test_a_set_on_a_kind_whose_level_is_named_unlike_its_setting_walks_in_steps(
@@ -183,8 +180,8 @@ def test_zero_on_a_kind_whose_level_is_named_unlike_its_setting_walks_in_steps(
 # M3: a kind that cannot be zeroed is never walked to zero
 
 KEEP_ONLY = {
-    "osc": bench.ProjectRole("probe:ref", {"max_frequency": 1000.0}),
-    "dc": bench.ProjectRole("probe:aux", STEP_LIMITS),
+    "osc": Role("probe:ref", {"max_frequency": 1000.0}),
+    "dc": Role("probe:aux", STEP_LIMITS),
 }
 
 
@@ -244,7 +241,7 @@ def blocker_codes(**role):
     fields.update(role)
     entry = experiment_entry(roles=[RoleSpec("gate", "SourceMeter", ())])
     view = SimpleNamespace(
-        roles=(SimpleNamespace(**fields),),
+        roles=(SimpleNamespace(uses=(("", "gate", None),), **fields),),
         instruments=(SimpleNamespace(name="a", state="connected"),),
         zero=SimpleNamespace(not_safe=(), state="idle"),
         paused=False,
@@ -273,7 +270,7 @@ def read_back(tmp_path, text):
 
 
 def odd_role(**limits):
-    return {"odd": bench.ProjectRole("probe:odd", limits)}
+    return {"odd": Role("probe:odd", limits)}
 
 
 JUNK = ["9.91e37", "9.9e37", "true", '"1.5"', "NaN", "Infinity", '"abc"']
@@ -293,7 +290,7 @@ def test_a_hand_set_from_an_unusable_level_sends_nothing_and_leaves_it_not_safe(
     )
     assert sent(tmp_path) == []
     (entry,) = view.zero.not_safe
-    assert entry.role == "odd" and entry.value is None
+    assert entry.role == "probe:odd" and entry.value is None
     assert bench_.role("odd").output is None
 
 
@@ -329,7 +326,7 @@ def test_a_zero_from_an_unusable_level_walks_nothing_and_stays_not_safe(
     bench_.live.zeroing.zero()
     view = bench_.wait_until(zero_ended, what="the zero to end")
     assert view.zero.state == "failed"
-    assert [n.role for n in view.zero.not_safe] == ["odd"]
+    assert [n.role for n in view.zero.not_safe] == ["probe:odd"]
     # no step of a walk: at most the driver's own last-resort zero, sent once
     assert {s[2] for s in sent(tmp_path)} <= {0.0} and len(sent(tmp_path)) <= 1
 
@@ -346,7 +343,7 @@ def test_a_zero_whose_read_back_after_safe_is_not_zero_ends_failed_and_not_safe(
     bench_.live.zeroing.zero()
     view = bench_.wait_until(zero_ended, what="the zero to end")
     assert view.zero.state == "failed"
-    assert [n.role for n in view.zero.not_safe] == ["odd"]
+    assert [n.role for n in view.zero.not_safe] == ["probe:odd"]
     assert bench_.role("odd").output is None
 
 
@@ -368,4 +365,4 @@ def test_a_set_that_cannot_be_walked_in_steps_is_refused_not_made_a_jump(
         lambda v: any(p.code == "set-failed" for p in v.problems), what="the refusal"
     )
     assert sent(tmp_path) == []
-    assert [n.role for n in view.zero.not_safe] == ["odd"]
+    assert [n.role for n in view.zero.not_safe] == ["probe:odd"]

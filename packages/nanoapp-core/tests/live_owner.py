@@ -1,9 +1,10 @@
 """A helper for the owner-dies test: opens a LiveBench, sets a channel to 2 V and blocks.
 
-Arguments: instruments file, bench file, plugins folder. Prints `READY <pid> ...` (the
+Arguments: instruments file, roles file (JSON: role -> channel), plugins folder. Prints `READY <pid> ...` (the
 driver workers) once the channel is at 2 V, then waits for the test to kill it.
 """
 
+import json
 import sys
 import threading
 import time
@@ -11,12 +12,12 @@ from pathlib import Path
 
 from nanoapp_core import plugins
 from nanoapp_core.live import LiveBench
+from core_support.rolenames import bind_roles
 
-instruments_path, bench_path, plugin_folder = (Path(a) for a in sys.argv[1:4])
+instruments_path, roles_path, plugin_folder = (Path(a) for a in sys.argv[1:4])
 changed = threading.Event()
 live = LiveBench(
     instruments_path=instruments_path,
-    bench_path=bench_path,
     plugins=plugins.find([plugin_folder]),
     simulated=False,
     on_change=lambda parts: changed.set(),
@@ -33,11 +34,12 @@ def until(predicate):
 
 
 live.open()
+bind_roles(live, json.loads(roles_path.read_text(encoding="utf-8")))
 until(lambda v: v.instruments and v.instruments[0].state == "connected")
 
 
 def gate(v):
-    return next(r for r in v.roles if r.name == "gate")
+    return next(r for r in v.roles if r.name == live.role_names["gate"])
 
 
 until(lambda v: gate(v).can_set)

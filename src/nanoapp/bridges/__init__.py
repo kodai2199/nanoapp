@@ -29,6 +29,7 @@ from nanoapp.bridges.plugins import Plugins
 from nanoapp.bridges.projects import Projects
 from nanoapp.bridges.queue import Queue
 from nanoapp.bridges.run import Run
+from nanoapp.bridges.run.connections import ExperimentConnections
 from nanoapp.bridges.runs import Runs
 from nanoapp.bridges.settings import Settings
 from nanoapp.bridges.shell import Shell
@@ -88,6 +89,7 @@ class Bridges:
     analyses: Analyses | None = None
     compare: Compare | None = None
     navigator: Navigator | None = None
+    experimentconnections: ExperimentConnections | None = None
 
     def close(self, run_wait: float | None = None) -> None:
         """Wait for the runs' jobs, end a going run (for about `run_wait` seconds at most), close the
@@ -164,6 +166,7 @@ _NAMES = (
     "Analyses",
     "Compare",
     "Navigator",
+    "ExperimentConnections",
 )
 
 
@@ -210,6 +213,8 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
     experiments = Experiments(context, shell, bench)
     runs.declared_from(experiments)
     run = Run(context, shell, bench, experiments, runs)
+    connections = ExperimentConnections(context, shell, bench, experiments)
+    run.use_connections(connections)
     queue = Queue(context, shell, bench, experiments, run)
     notifier = Notifier(lambda: context.settings)
     plugins = Plugins(context, bench, experiments)
@@ -226,7 +231,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
     )  # the result is a record in the list
     language.engine = engine
     # the author texts they show, the compare view's axes and legend
-    for shown in (bench, runs, experiments, run, queue, compare):
+    for shown in (bench, runs, experiments, run, queue, compare, connections):
         if shown is runs:  # this one is cut loose when it is released
             runs.listen(language.languageChanged, runs.relabel)
         else:
@@ -249,6 +254,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
         analyses,
         compare,
         navigator,
+        connections,
     )
     if engine is not None:
         _register_types()
@@ -273,6 +279,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
                     analyses,
                     compare,
                     navigator,
+                    connections,
                 ),
                 strict=True,
             )

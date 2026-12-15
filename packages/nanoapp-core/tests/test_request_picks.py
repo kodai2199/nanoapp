@@ -2,6 +2,7 @@
 settings and at_end; the problems come on the fields the SDK names. Then runs on real
 workers: lock-in sweep with picks and settings, and `Runner.start(roles=...)`."""
 
+from core_support.rolespec import Role, RoleChannel
 import hashlib
 
 import pytest
@@ -194,8 +195,8 @@ def test_pulses_follows_a_csv_file_on_two_source_meters(rig_for):
     built = compose(
         {"sim": smu},
         {
-            "gate": bench.ProjectRole("sim:a", limits),
-            "bias": bench.ProjectRole("sim:b", limits),
+            "gate": Role("sim:a", limits),
+            "bias": Role("sim:b", limits),
         },
     )
     rig = rig_for(built, FOLDERS, env={"offline": False})
@@ -231,11 +232,10 @@ def gated_bench(unlimited):
         "lockin1", "sim-lock-in", "SIM830::1", {}, {}, check_every=0.0
     )
     roles = {
-        "lockin": bench.ProjectRole("lockin1:ref", {"max_frequency": 102000.0}),
-        "sources": bench.ProjectRole(
+        "lockin": Role("lockin1:ref", {"max_frequency": 102000.0}),
+        "sources": Role(
             channels=tuple(
-                bench.ProjectChannel(c, {} if c in unlimited else SRC_LIMITS)
-                for c in SRC
+                RoleChannel(c, {} if c in unlimited else SRC_LIMITS) for c in SRC
             )
         ),
     }

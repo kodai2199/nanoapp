@@ -167,15 +167,17 @@ def _roles(record: Mapping[str, Any], names_without_limits: set[str]) -> list[di
         )
         item = instruments.get(name) or {}
         limits = item.get("limits") if isinstance(item.get("limits"), Mapping) else {}
+        used = role.get("limits") if isinstance(role.get("limits"), Mapping) else None
+        if used is None:  # a role row written without its own limits
+            used = limits.get(argument)
         found.append(
             {
                 "role": str(argument or ""),
                 "instrument": str(name or ""),
                 "channel": "" if channel is None else str(channel),
-                "limits": _limits_text(limits.get(argument)),
-                "limitItems": _limit_items(
-                    limits.get(argument), role.get("limit_units")
-                ),
+                "wiredTo": str(role.get("wired_to") or ""),
+                "limits": _limits_text(used),
+                "limitItems": _limit_items(used, role.get("limit_units")),
                 "simulated": item.get("simulated") is True,
                 "noLimits": name in names_without_limits
                 or f"{name}:{channel}" in names_without_limits,

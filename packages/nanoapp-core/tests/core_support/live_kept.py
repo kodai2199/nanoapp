@@ -1,7 +1,7 @@
 """What the live bench's kept-channel tests share: a bench of three lock-in channels, a finished
 run's result, and the end of a loan."""
 
-from nanoapp_core import bench
+from core_support.rolespec import Role, RoleChannel, Roles
 from nanoapp_core.runstate import RunResult, RunState
 
 from core_support.lend import until
@@ -26,12 +26,12 @@ def finish(rig_, loan, outcome):
 
 
 def lock_rig(make_rig):
-    roles = bench.ProjectBench(
+    roles = Roles(
         {
-            "lockin": bench.ProjectRole("lockin1:ref", {"max_frequency": 1000.0}),
-            "sources": bench.ProjectRole(
+            "lockin": Role("lockin1:ref", {"max_frequency": 1000.0}),
+            "sources": Role(
                 channels=tuple(
-                    bench.ProjectChannel(f"lockin1:aux{n}", LIMITS) for n in (1, 2, 3)
+                    RoleChannel(f"lockin1:aux{n}", LIMITS) for n in (1, 2, 3)
                 )
             ),
         }

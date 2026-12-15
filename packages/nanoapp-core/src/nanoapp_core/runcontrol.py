@@ -485,14 +485,9 @@ class RunControl:
         return None if found is None else found[1].spec
 
     def channels_of(self, kind: str) -> tuple[str, ...]:
-        """The usable bench channels ("instrument:channel", in bench order) of the roles of
-        `kind`: a series over the temperature takes the first."""
-        view = self._live.view()
-        return tuple(
-            r.channel
-            for r in (view.roles if view is not None else ())
-            if r.kind == kind and r.channel is not None and r.missing is None
-        )
+        """The usable bench channels ("instrument:channel", in bench order) for roles of
+        `kind`: a series over temperature takes the first."""
+        return tuple(item.channel for item in self._live.channels.fitting(kind))
 
     def folder_name(self, request: Request) -> str:
         """The name the run folder would get, its date and time left as `names.START_STAMP`
@@ -644,7 +639,10 @@ class RunControl:
         plugin, entry = self._find(request.experiment)  # type: ignore[misc]
         go.title = names.plain_text(entry.name) or entry.ref
         try:
-            loan = self._live.loans.lend(self._lend_names(entry, request))
+            scope = f"{plugin.name}:{entry.ref}"
+            loan = self._live.loans.lend(
+                self._lend_names(scope, entry, request), scope=scope
+            )
         except Refused as error:
             if error.problem is None:
                 raise
@@ -1614,14 +1612,12 @@ class RunControl:
         return go.title
 
     def _offered_channels(self) -> dict[str, list[str]]:
-        """Each role's bench channels (texts, in bench order) as the live bench shows them."""
-        found: dict[str, list[str]] = {}
-        view = self._live.view()
-        for item in view.roles if view is not None else ():
-            channels = found.setdefault(item.role or item.name, [])
-            if item.channel is not None and item.missing is None:
-                channels.append(item.channel)
-        return found
+        """Each role's channels on this PC (texts, in bench order): those that fit its kind."""
+        channels = self._live.channels
+        return {
+            role: [item.channel for item in channels.fitting(kind)]
+            for role, (kind, _) in list(channels.declared.items())
+        }
 
     def _at_ends_of(self, role, channel: str) -> tuple[str, ...]:
         """The at_end values the driver bound to `channel` declares for the role's kind."""
@@ -1635,36 +1631,37 @@ class RunControl:
             return ("zero", "keep")  # the start's own check says what is wrong
         return decl.at_end if decl is not None else ()
 
-    def _lend_names(self, entry, request: Request) -> list[str]:
-        """The live bench's role names to lend: those the request's picks use (a list role's
-        channels are "role[i]"), or every one the bench has for the experiment's roles.
-        A list role's names come in PICK order: the run numbers its bindings in that order
-        (`check_roles`) and `Loans.lend` maps `role[i]` to the i-th name it is given."""
-        view = self._live.view()
-        seen = list(view.roles) if view is not None else []
-        names: list[str] = []
-        for decl in entry.spec.roles:
-            wanted = order = None
-            if request.roles is not None and decl.name in request.roles:
+    def _lend_names(self, scope: str, entry, request: Request) -> list[str]:
+        """The channels to lend for the experiment `scope`: the picks of the request, bound
+        for the experiment first (a list role's in pick order: the run numbers its bindings
+        in that order and `Loans.lend` follows it), or what the experiment has bound. A role
+        with no channel is named as it is, so the lend refuses it ("not-bound")."""
+        channels = self._live.channels
+        have = channels.scope_of(scope)
+        if request.roles is not None:
+            for decl in entry.spec.roles:
+                if decl.name not in request.roles:
+                    continue
                 given = request.roles[decl.name]
                 if given is None:
-                    continue  # an optional role left out: nothing to lend
+                    have.pop(decl.name, None)
+                    continue
                 picks = given if isinstance(given, (tuple, list)) else (given,)
-                order = [pick.channel for pick in picks]
-                wanted = set(order)
-            keep = [
-                item
-                for item in seen
-                if (item.role or item.name) == decl.name
-                and item.channel is not None
-                and (wanted is None or item.channel in wanted)
-            ]
-            if not keep and decl.shape == "one" and wanted is None:
-                names.append(decl.name)  # the bench says why it cannot be lent
-            if order is not None:  # the run numbers a list's bindings in pick order
-                keep.sort(key=lambda item: order.index(item.channel))
-            names += [item.name for item in keep]
-        return names
+                texts = [pick.channel for pick in picks]
+                have[decl.name] = texts if decl.shape == "list" else texts[0]
+            channels.bind_scope(scope, have)
+            have = channels.scope_of(scope)
+        names: list[str] = []
+        for decl in entry.spec.roles:
+            given = have.get(decl.name)
+            if given is None:
+                if decl.shape == "one" and not (
+                    request.roles is not None and decl.name in request.roles
+                ):
+                    names.append(decl.name)  # the bench says why it cannot be lent
+                continue
+            names += [given] if isinstance(given, str) else list(given)
+        return [channels.channel_key(name) if ":" in name else name for name in names]
 
     def _find(self, ref: str):
         return plugins.find_experiment(self._folders, ref)

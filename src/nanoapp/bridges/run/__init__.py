@@ -141,6 +141,9 @@ class Run(Bridge):
         self._hub = bench.hub
         self._experiments = experiments
         self._runs = runs
+        self._connections: Any = (
+            None  # the connections bridge; `use_connections` sets it
+        )
         self.queue_on: Callable[[], bool] = (
             _never  # the Queue bridge says when it feeds
         )
@@ -308,7 +311,6 @@ class Run(Bridge):
         shell.projectChanged.connect(self._project_moved)
         shell.userChanged.connect(self._project_moved)
         for signal in (
-            bench.rolesChanged,
             bench.instrumentsChanged,
             bench.zeroingChanged,
             bench.notSafeChanged,
@@ -392,9 +394,27 @@ class Run(Bridge):
 
     # The roles and their picks.
 
+    def use_connections(self, connections: Any) -> None:
+        """Take the channels each role is offered from `connections` (the bridge of the open
+        experiment's roles) and look again at the form when they change."""
+        self._connections = connections
+        connections.rolesChanged.connect(self._check.bench_moved)
+        self.experimentChanged.connect(self._follow_experiment)
+
+    def _follow_experiment(self) -> None:
+        """The form opened another experiment (or none): its roles are resolved and bound on
+        the bench page, and the last one's let go."""
+        ref = str(self.experiment.get("ref", ""))
+        if self._connections is not None and ref != self._connections.experiment:
+            if ref:
+                self._connections.open(ref)
+            else:
+                self._connections.close()
+
     def _bench_roles(self) -> list[Mapping[str, Any]]:
-        """The Bench bridge's `roles` entries (one per role, `role[i]` per place of a list)."""
-        return list(getattr(self._bench, "roles", ()))
+        """The channels that fit each role of the open experiment (one per role and channel,
+        `role[i]` per place of a list): what the connections bridge offers."""
+        return self._connections.rows() if self._connections is not None else []
 
     def _spec(self, offer: Offer | None) -> ExperimentSpec | None:
         return self._experiments.spec(offer.ref) if offer is not None else None
@@ -725,13 +745,15 @@ class Run(Bridge):
         cut(self._experiments.offersChanged, self._edit.offers_changed)
         cut(self._experiments.loadingChanged, self._edit.resolve_wanted)
         cut(self._runs.parametersWanted, self.useParametersWithRoles)
+        if self._connections is not None:
+            cut(self._connections.rolesChanged, self._check.bench_moved)
+            cut(self.experimentChanged, self._follow_experiment)
         closing = getattr(self._bench, "closingChanged", None)
         if closing is not None:
             cut(closing, self._sync_can_start)
         cut(self._shell.projectChanged, self._project_moved)
         cut(self._shell.userChanged, self._project_moved)
         for signal in (
-            self._bench.rolesChanged,
             self._bench.instrumentsChanged,
             self._bench.zeroingChanged,
             self._bench.notSafeChanged,

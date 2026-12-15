@@ -15,7 +15,7 @@ ColumnLayout {
     required property int place
     // The instruments are on loan to a run: the core would refuse "in-run".
     property bool locked: false
-    readonly property var entry: Bench.roles.find(item => item.role === root.listRole && item.index === root.place) ?? blank
+    readonly property var entry: [].find(item => item.role === root.listRole && item.index === root.place) ?? blank
     readonly property var blank: ({ name: "", role: "", index: -1, label: "", channel: "", limits: [], limitsState: "", missing: ({}), accepted: false, kept: null, readings: [], readingsSi: [], readAt: "" })
     readonly property bool member: root.entry.name !== ""
     readonly property bool holdsKept: !!root.entry.kept

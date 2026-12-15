@@ -108,6 +108,7 @@ def _role(name, channel):
         name=name,
         role=name,
         index=None,
+        uses=(("", name, None),),
         channel=channel,
         missing=None,
         kind="SourceMeter",
@@ -123,6 +124,24 @@ def _role(name, channel):
     )
 
 
+class FakeChannels:
+    """What run control asks the live bench's channels: nothing is bound, nothing fits."""
+
+    declared: dict = {}
+
+    def scope_of(self, scope):
+        return {}
+
+    def bind_scope(self, scope, roles):
+        pass
+
+    def channel_key(self, text):
+        return text
+
+    def fitting(self, kind):
+        return []
+
+
 class FakeLive:
     """The live bench as `RunControl` sees it: one loan at a time, each taken back once,
     by `give_back` (the run's ending) or `reclaim` (an abandon)."""
@@ -132,6 +151,7 @@ class FakeLive:
         self._instruments = instruments
         self._lock = threading.Lock()
         self.out: list[int] = []  # loans not yet taken back
+        self.channels = FakeChannels()
         self.loans = self  # run control reaches `lend` and `reclaim` through the part
         self.lent = 0
         self.taken = 0

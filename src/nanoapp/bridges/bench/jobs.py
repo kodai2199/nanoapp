@@ -86,8 +86,6 @@ def open_work(
     context: AppContext,
     key: tuple,
     gen: int,
-    bench_path: Any,
-    seed: Any,
     notify: Callable[[int], None],
 ) -> Callable[[_Task], Any]:
     """The body of an open: find the plugins, make the live bench and open it.
@@ -107,11 +105,9 @@ def open_work(
         )
         live = factory(
             instruments_path=names_path,
-            bench_path=bench_path,
             plugins=found,
             simulated=key[2],
             on_change=lambda parts: notify(gen),
-            seed=seed,
         )
         task.live = live
         try:

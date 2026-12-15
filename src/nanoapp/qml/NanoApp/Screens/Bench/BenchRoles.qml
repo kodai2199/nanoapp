@@ -38,14 +38,14 @@ ColumnLayout {
 
     // The layout adds its spacing even when it is empty, so it is shown only when a child is (a child's own
     // `visible` is false while the layout is hidden, so they are not read here).
-    visible: Bench.active || Bench.roles.length > 0 || rolesNeed.text !== ""
+    visible: Bench.active || [].length > 0 || rolesNeed.text !== ""
     spacing: Theme.space3
 
     // The model follows the roles that have a card of their own (not a list's channels: they are rows of its
     // card) by name: a role that stays keeps its card (and what is typed in it), one that appears, goes or moves
     // around it.
     function syncRoles() {
-        const roles = Bench.roles.filter(entry => (entry.index ?? -1) < 0 && Bench.lists[entry.name] === undefined)
+        const roles = [].filter(entry => (entry.index ?? -1) < 0 && Bench.lists[entry.name] === undefined)
         const names = roles.map(entry => entry.name)
         for (let i = roleModel.count - 1; i >= 0; i--) {
             if (!names.includes(roleModel.get(i).entry.name))
@@ -171,7 +171,7 @@ ColumnLayout {
             }
         }
         // A channel of a list: its row opens its limits.
-        const entry = Bench.roles.find(item => item.name === role)
+        const entry = [].find(item => item.name === role)
         const row = entry && (entry.index ?? -1) >= 0 ? root.memberCard(entry.role, entry.index) : null
         if (!row)
             return false
@@ -211,7 +211,6 @@ ColumnLayout {
 
     Connections {
         target: Bench
-        function onRolesChanged() { root.syncRoles() }
         function onListsChanged() { root.syncLists() }
         function onDone(action) {
             if (action === "removeChannel" && root.removedFrom !== "") {
@@ -228,7 +227,7 @@ ColumnLayout {
     }
 
     AppLabel {
-        visible: Bench.roles.length > 0
+        visible: [].length > 0
         text: qsTr("Roles · this project")
         role: "caps"
         Layout.fillWidth: true
@@ -237,7 +236,7 @@ ColumnLayout {
     AppLabel {
         id: rolesNeed
         visible: text !== ""
-        text: BenchWords.rolesNeed(Bench.roles, Bench.lists)
+        text: BenchWords.rolesNeed([], Bench.lists)
         role: "detail"
         wrap: true
         Layout.fillWidth: true

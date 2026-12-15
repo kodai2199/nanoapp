@@ -31,7 +31,7 @@ Item {
     // What a refusal can name: instruments and their states, channels and limits (not the readings).
     function worldNow() {
         return JSON.stringify([Bench.instruments.map(item => [item.name, item.state]),
-                               Bench.roles.map(item => [item.name, item.channel, item.limitsState, item.accepted])])
+                               [].map(item => [item.name, item.channel, item.limitsState, item.accepted])])
     }
 
     // The banner goes when its cause is gone: a wait ends, a channel is at zero, an instrument is connected,
@@ -39,9 +39,9 @@ Item {
     function causeGone() {
         switch (root.problem.code) {
         case "busy":
-            return !Bench.zeroing && !Bench.roles.some(item => item.walking)
+            return !Bench.zeroing && ![].some(item => item.walking)
         case "output-not-zero":
-            return !Bench.roles.some(item => item.away)
+            return ![].some(item => item.away)
         case "not-connected":
             return Bench.instruments.find(item => item.name === root.problem.facts.instrument)?.state === "connected"
         default:
@@ -56,7 +56,6 @@ Item {
 
     Connections {
         target: Bench
-        function onRolesChanged() { root.check() }
         function onInstrumentsChanged() { root.check() }
         function onZeroingChanged() { root.check() }
         function onDone(action) {

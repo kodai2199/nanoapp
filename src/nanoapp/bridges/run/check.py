@@ -21,29 +21,6 @@ log = logging.getLogger("nanoapp.run")
 
 # blockers that pass with the bench's moment, not with the form: another run going, the bench moving
 _PASSING = ("run-active", "bench-busy")
-# the bench role's fields the core's check reads (channel, limits, output, walk); the rest
-# (readings and their time, countdowns, the typed value to set) moves with every reading
-_CHECKED_ROLE_KEYS = (
-    "name",
-    "role",
-    "index",
-    "kind",
-    "kindLabel",
-    "keepOnly",
-    "atEnds",
-    "kept",
-    "channel",
-    "choices",
-    "missingCode",
-    "missingInstrument",
-    "limits",
-    "limitsState",
-    "accepted",
-    "output",
-    "zero",
-    "away",
-    "walking",
-)
 
 
 class RunCheck:
@@ -142,12 +119,8 @@ class RunCheck:
         """What of the bench the core's check reads: a reading is not in it, so a bench that
         only measures leaves the key, and the form's check (and its folder name), alone."""
         bench = self._bench()
-        roles = [
-            {key: role.get(key) for key in _CHECKED_ROLE_KEYS}
-            for role in self._bench_roles()
-        ]
         return (
-            roles,
+            list(self._bench_roles()),
             getattr(bench, "instruments", None),
             getattr(bench, "zeroing", None),
             getattr(bench, "notSafe", None),

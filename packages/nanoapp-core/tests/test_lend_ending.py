@@ -236,14 +236,14 @@ def test_reclaim_takes_the_loan_back_and_the_bench_can_close(
     assert rig.live.loans.reclaim() is False
     settled(rig)
     entries = {e.role: e for e in rig.view().zero.not_safe}
-    assert set(entries) == {"gate", "drain"}
-    assert entries["gate"].value == 1.5 and entries["drain"].value is None
-    assert entries["gate"].reason.startswith("was in a run that did not end")
-    assert "the run controller gave up" in entries["gate"].reason
+    assert set(entries) == {"m:a", "m:b"}
+    assert entries["m:a"].value == 1.5 and entries["m:b"].value is None
+    assert entries["m:a"].reason.startswith("was in a run that did not end")
+    assert "the run controller gave up" in entries["m:a"].reason
     loan.give_back(OK)  # the borrower turns up late: nothing
     tell(rig, notice(set={"voltage": 7.0}))  # and so does its notice
     assert rig.role("gate").output == 1.5
-    assert not_safe(rig)[0][0] == "gate"
+    assert not_safe(rig)[0][0] == "m:a"
     assert loan_lends == [("lend", ["m"]), ("release", ["m"])]
     assert isinstance(rig.live.close(timeout=30.0), tuple)
     assert rig.live.pids() == []
@@ -310,8 +310,8 @@ def test_a_failure_recording_not_safe_still_ends_the_loan_and_marks_every_role(
     monkeypatch.undo()
     settled(rig)
     assert [(role, value) for role, _, value in not_safe(rig)] == [
-        ("gate", 2.0),
-        ("drain", None),
+        ("m:a", 2.0),
+        ("m:b", None),
     ]
     assert "bookkeeping broke" in capsys.readouterr().err  # logged, not silent
     assert loan_lends == [("lend", ["m"]), ("release", ["m"])]
@@ -344,7 +344,7 @@ def test_instruments_named_unknown_are_recorded_not_safe_for_their_lent_roles(
     loan.expect("r1")
     tell(rig, notice(set={"voltage": 2.0}), name="m")
     loan.give_back(None, not_safe_unknown=["n", "nobody"])
-    assert [role for role, _, _ in not_safe(rig)] == ["drain"]
+    assert [role for role, _, _ in not_safe(rig)] == ["n:a"]
     assert not rig.view().ready
     rig.live.zeroing.zero()
     rig.wait_until(lambda v: v.zero.state == "idle" and not v.zero.not_safe)
@@ -353,7 +353,7 @@ def test_instruments_named_unknown_are_recorded_not_safe_for_their_lent_roles(
     loan.expect("r1")
     tell(rig, notice(set={"voltage": 2.0}), name="m")
     loan.give_back(None, not_safe_unknown="m")  # a plain name, not its letters
-    assert [(role, value) for role, _, value in not_safe(rig)] == [("gate", 2.0)]
+    assert [(role, value) for role, _, value in not_safe(rig)] == [("m:a", 2.0)]
     assert rig.role("gate").output == 2.0  # the last value known
     assert refusal(rig.live.loans.lend, BOTH) == "output-not-zero"
 
@@ -407,7 +407,7 @@ def test_a_notice_after_give_back_decides_nothing(make_rig, tmp_path):
     tell(rig, notice(set={"voltage": 3.0}))
     loan.give_back(NOT_SAFE)
     tell(rig, notice(set={"voltage": 0.0}))  # late, and it would look safe
-    assert [(r, v) for r, _, v in not_safe(rig)] == [("gate", 3.0), ("drain", 0.0)]
+    assert [(r, v) for r, _, v in not_safe(rig)] == [("m:a", 3.0), ("m:b", 0.0)]
 
 
 # 6. readings notices: only a loan's, only from runs that are not the bench's own
@@ -468,7 +468,7 @@ def test_a_driver_killed_in_a_borrowed_run_is_reconnected_by_the_runner_alone(
 # 9. a run's acceptance is per role, by the roles' names
 
 
-def test_acceptance_names_roles_not_channels_and_a_string_is_not_a_collection(
+def test_acceptance_names_channels_not_instruments_and_a_string_is_not_a_collection(
     make_rig, tmp_path, borrow
 ):
     rig = bench_rig(
@@ -479,7 +479,7 @@ def test_acceptance_names_roles_not_channels_and_a_string_is_not_a_collection(
     )
     rig.connected("m", "n")
     loan, runner = borrow(rig)
-    for accepted in (["m:a"], ["m"], "gate", "m:a"):
+    for accepted in (["m"], ["n"], "gate", "m:a"):
         with pytest.raises(Refused, match="m:a"):
             runner.start(
                 exp("sweep"),
@@ -505,21 +505,24 @@ def test_a_not_safe_role_blocks_detach_pause_and_bind_until_zero(make_rig, tmp_p
     tell(rig, notice(set={"voltage": 0.0}))  # the last set the readings delivered
     assert rig.live.loans.reclaim("the run was killed") is True
     settled(rig)
-    assert {role for role, _, _ in not_safe(rig)} == {"gate", "drain"}
+    assert {role for role, _, _ in not_safe(rig)} == {"m:a", "m:b"}
     assert rig.role("gate").output == 0.0 and rig.role("drain").output is None
     for action in (
         lambda: rig.live.connections.disconnect("m"),
         lambda: rig.live.connections.disconnect(),
         lambda: rig.live.connections.remove_instrument("m"),
-        lambda: rig.live.channels.bind("gate", None),
-        lambda: rig.live.channels.bind("drain", None),
         rig.live.loans.pause_live,
     ):
         assert refusal(action) == "output-not-zero"
-    assert {role for role, _, _ in not_safe(rig)} == {"gate", "drain"}  # kept
+    assert {role for role, _, _ in not_safe(rig)} == {"m:a", "m:b"}  # kept
+    # unbinding a role does not let the bench forget a channel that is not at zero
+    rig.bind("gate", None)
+    rig.bind("drain", None)
+    assert {role for role, _, _ in not_safe(rig)} == {"m:a", "m:b"}
+    assert {r.name for r in rig.view().roles} == {"m:a", "m:b"}
     rig.live.zeroing.zero()
     rig.wait_until(lambda v: v.zero.state == "idle" and not v.zero.not_safe)
-    rig.live.channels.bind("gate", None)  # the zero reached it: free again
+    assert rig.view().roles == ()  # the zero reached them: free again
 
 
 class Seam:
@@ -657,4 +660,4 @@ def test_the_unknown_ones_are_not_cleared_by_a_safe_result(make_rig, tmp_path):
     loan = rig.live.loans.lend(BOTH)
     loan.expect("r1")
     loan.give_back(OK, not_safe_unknown=["m"])
-    assert {role for role, _, _ in not_safe(rig)} == {"gate", "drain"}
+    assert {role for role, _, _ in not_safe(rig)} == {"m:a", "m:b"}

@@ -15,15 +15,15 @@ Item {
 
     // Where the outputs of a paused run stay: each role it uses, with its first reading that has a number.
     readonly property var pausedRoles: root.usedEntries().map(name => {
-        const entry = Bench.roles.find(item => item.name === name)
+        const entry = [].find(item => item.name === name)
         const reading = entry ? entry.readings.find(item => !isNaN(parseFloat(item.value))) : undefined
-        return reading ? { role: BenchWords.roleNameOf(Bench.roles, name), value: reading.value, unit: reading.unit } : null
+        return reading ? { role: BenchWords.roleNameOf([], name), value: reading.value, unit: reading.unit } : null
     }).filter(item => item !== null)
 
     // The bench's entries of a role: the role itself, or `sources[0]`, `sources[1]` for a list (none yet: the role).
     // A list or optional role the form holds picks of: only the entries of the channels it picks (none: none).
     function entriesOf(name) {
-        const found = Bench.roles.filter(item => item.role === name)
+        const found = [].filter(item => item.role === name)
         const picks = Run.picks[name]
         const shape = (root.experiment.roles ?? []).find(item => item.name === name)?.shape
         if (picks !== undefined && (shape === "list" || shape === "optional"))
@@ -47,13 +47,13 @@ Item {
     }
     // One role of the bench, as a row of the instruments card.
     function roleRow(name) {
-        const entry = Bench.roles.find(item => item.name === name)
+        const entry = [].find(item => item.name === name)
         if (!entry || entry.channel === "")
-            return { role: BenchWords.roleNameOf(Bench.roles, name), instrument: "", channel: "", limits: "", simulated: false, noLimits: false,
+            return { role: BenchWords.roleNameOf([], name), instrument: "", channel: "", limits: "", simulated: false, noLimits: false,
                 readings: "", readingsRich: "", problem: Messages.said(entry?.missing, qsTr("no channel chosen")) }
         const choice = entry.choices.find(item => item.value === entry.channel)
         const limits = entry.limitsState === "set" ? BenchWords.limitsLine(entry.limits) : ""
-        return { role: BenchWords.roleNameOf(Bench.roles, name), instrument: choice ? choice.instrument : entry.channel.split(":")[0],
+        return { role: BenchWords.roleNameOf([], name), instrument: choice ? choice.instrument : entry.channel.split(":")[0],
             channel: choice ? choice.channel : "", limits: limits, simulated: choice ? choice.simulated : false,
             noLimits: entry.accepted, problem: "",
             readings: root.readingsOf(entry, false), readingsRich: root.readingsOf(entry, true) }
@@ -70,10 +70,6 @@ Item {
         function onUsedRolesChanged() { root.sync() }
         function onRunShownChanged() { root.sync() }
         function onPicksChanged() { root.sync() }
-    }
-    Connections {
-        target: Bench
-        function onRolesChanged() { root.sync() }
     }
     Connections {
         target: Language

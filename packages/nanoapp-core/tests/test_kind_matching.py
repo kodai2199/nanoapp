@@ -153,6 +153,7 @@ def role(name, kind, **kwargs):
         output=None,
     )
     fields.update(kwargs)
+    fields.setdefault("uses", (("", fields["name"], None),))
     return RoleView(**fields)
 
 

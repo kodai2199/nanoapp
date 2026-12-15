@@ -31,6 +31,7 @@ NAMES = (
     "Analyses",
     "Compare",
     "Navigator",
+    "ExperimentConnections",
 )
 
 

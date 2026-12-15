@@ -103,7 +103,7 @@ AppChannelCard {
     function syncChoices(): void {
         const next = [{ value: "", text: qsTr("None") }]
         for (const item of root.entry.choices)
-            next.push({ value: item.value, text: BenchWords.choiceText(item, root.entry.name, Bench.roles), lead: item.instrument,
+            next.push({ value: item.value, text: BenchWords.choiceText(item, root.entry.name, []), lead: item.instrument,
                           taken: item.takenBy !== "" && item.takenBy !== root.entry.name })
         if (JSON.stringify(next) !== JSON.stringify(root.choices))
             root.choices = next

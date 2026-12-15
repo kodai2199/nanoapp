@@ -254,7 +254,7 @@ def test_a_bench_that_is_not_safe_holds_the_queue_and_nothing_starts(
     view = r.held("not-safe")
     assert view.held.code == "held-not-safe" and not view.held.facts["problems"]
     blockers = [Problem.from_json(b) for b in view.held.facts["blockers"]]
-    assert any("drain" in b.facts.values() for b in blockers if b.code == "not-safe")
+    assert any("n:a" in b.facts.values() for b in blockers if b.code == "not-safe")
     assert [e.id for e in view.entries] == [second.id] and len(r.b.spy.lent) == 1
     # outputs brought to zero and confirmed: Continue goes on
     until(lambda: not bench.view().lent, "the bench to be free")

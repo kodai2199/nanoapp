@@ -47,7 +47,7 @@ AppChannelCard {
 
     // A channel taken off forgets its editor: it is closed if it comes back.
     function forgetGone(): void {
-        const here = Bench.roles.filter(item => item.role === root.listRole).map(item => item.channel)
+        const here = [].filter(item => item.role === root.listRole).map(item => item.channel)
         const next = {}
         let changed = false
         for (const channel of Object.keys(root.openChannels)) {
@@ -63,7 +63,7 @@ AppChannelCard {
     function syncChoices(): void {
         const next = [{ value: "", text: BenchWords.addText(root.block) }]
         for (const item of root.block.choices)
-            next.push({ value: item.value, text: BenchWords.choiceText(item, "", Bench.roles), lead: item.instrument })
+            next.push({ value: item.value, text: BenchWords.choiceText(item, "", []), lead: item.instrument })
         if (JSON.stringify(next) !== JSON.stringify(root.choices))
             root.choices = next
     }

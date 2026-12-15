@@ -4,13 +4,10 @@ bench of a new project and readings that stop with the project."""
 
 import threading
 from dataclasses import replace
-from pathlib import Path
 from typing import Any
 
 import pytest
-from core_support import live as core_live
 from nanoapp_core.live.views import (
-    Choice,
     InstrumentView,
     NotSafe,
     RoleView,
@@ -23,7 +20,6 @@ from tests.bridges_support import (
     FakeFactory,
     Set,
     enter_project,
-    real_factory,
     settle,
     until,
 )
@@ -163,37 +159,7 @@ def test_zero_can_act_only_with_a_bound_channel_on_a_connected_instrument() -> N
     assert not can(blank_view())
 
 
-@pytest.mark.parametrize(
-    ("output", "away"),
-    [(None, False), (0.0, False), (2.0, True), (-0.5, True), (0.0004, True)],
-)
-def test_a_role_is_away_from_zero_by_the_core_not_by_the_text(
-    output: float | None, away: bool
-) -> None:
-    (one,) = convert(blank_view(roles=(role(output=output),)), {}, {})["roles"]
-    assert one["away"] is away
-    if output == 0.0004:  # the text reads "0.000": only the core's number says it
-        assert one["output"]["value"] == "0.000"
-
-
 # The simulated tag on a channel choice.
-
-
-def test_a_choice_knows_whether_its_instrument_is_simulated() -> None:
-    view = blank_view(
-        instruments=(instrument(simulated=True), instrument(name="smu2")),
-        roles=(
-            role(
-                choices=(
-                    Choice("smu1:a", "smu1", "a", None),
-                    Choice("smu2:a", "smu2", "a", None),
-                    Choice("smu3:a", "smu3", "a", None),
-                )
-            ),
-        ),
-    )
-    (one,) = convert(view, {}, {})["roles"]
-    assert [c["simulated"] for c in one["choices"]] == [True, False, False]
 
 
 # Looking at the plugin folders again.
@@ -269,10 +235,6 @@ def test_reload_tries_again_after_a_failed_open(
 # The first bench of a new project.
 
 
-def seeds(fake_live: FakeFactory) -> list[Path]:
-    return [Path(p) for p in fake_live.live.kwargs["seed"]]
-
-
 def enter_and_leave(bench_set: Set, name: str) -> None:
     bridge = bench_set.bench
     enter_project(bench_set, name)
@@ -284,63 +246,11 @@ def enter_and_leave(bench_set: Set, name: str) -> None:
     bridge.left.disconnect()
 
 
-def test_a_new_project_is_seeded_from_the_users_last_project(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    enter_and_leave(bench_set, "a")
-    enter_project(bench_set, "b")  # not below "a": only the user's last project is left
-    until(lambda: bench_set.bench.active, what="b open")
-    user = bench_set.context.data_folder.user(bench_set.shell.user)
-    path = bench_set.context.data_folder.bench_path
-    assert seeds(fake_live) == [path(user, "a")]
-
-
 def test_a_project_inside_a_project_is_refused(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
     enter_and_leave(bench_set, "a")
     assert not bench_set.shell.chooseProject("a/c")
-    assert seeds(fake_live) == []
-
-
-def test_a_seeded_project_takes_the_limits_of_the_bench_it_came_from(
-    bench_set: Set, tmp_path: Path, worker_token: str
-) -> None:
-    """On the real bench (not the fake): the parent's bench file is what the new project starts with."""
-    from nanoapp_core import bench as bench_module
-    from nanoapp_core.settings import instruments_path
-
-    (tmp_path / "m1").mkdir()
-    bench_module.save_instruments(
-        instruments_path(bench_set.context.folders.settings),
-        {"m1": core_live.instrument(tmp_path, "m1")},
-    )
-    bench_set.context.live_factory = real_factory()
-    bridge = bench_set.bench
-    data_folder = bench_set.context.data_folder
-    assert bench_set.shell.chooseUser(bench_set.users.create("u"))
-    user = data_folder.user(bench_set.shell.user)
-    limits = {"max_voltage": 7.0, "max_step": 0.25, "step_delay": 0.02}
-    bench_module.save_project(
-        data_folder.bench_path(user, "a"),
-        bench_module.ProjectBench({"gate": bench_module.ProjectRole("m1:a", limits)}),
-    )
-    enter_and_leave(bench_set, "a")
-    enter_project(bench_set, "b")
-    until(lambda: bridge.active, what="b open")
-    child = data_folder.bench_path(user, "b")
-    until(child.exists, what="the seeded bench file")
-    assert bench_module.load_project(child).roles["gate"].limits == limits
-    gate = next(r for r in bridge.roles if r["name"] == "gate")
-    assert gate["channel"] == "m1:a"
-    assert gate["limitsState"] == "set"
-    left: list[int] = []
-    bridge.left.connect(lambda: left.append(1))
-    bridge.leave()
-    until(lambda: left, what="left")
-
-
-# Readings stop once the project is left (the real bench).
 
 
 def test_lent_mirrors_the_core_view_and_says_when_it_changes(

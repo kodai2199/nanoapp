@@ -51,12 +51,21 @@ def ready_bench(shown: ShownApp, ctx: AppContext) -> Any:
     until(lambda: bench.active and bench.hub.control is not None, what="the bench")
     bench.addInstrument("smu1", "sim-source-meter", "SIM::1")
     until(lambda: bench.todo["code"] == "choose-channel", what="the next step")
-    bench.bind("gate", "smu1:a")
-    bench.bind("drain", "smu1:b")
+    bench.setChannelLabel(
+        "smu1", "a", "gate"
+    )  # the experiment finds its roles by label
+    bench.setChannelLabel("smu1", "b", "drain")
+    until(
+        lambda: any(o["ref"] == REF for o in bridges.experiments.offers),
+        what="the experiment",
+    )
+    connections = bridges.experimentconnections
+    connections.open(REF)  # binds its roles, which connects the meter
     until(lambda: bench.instruments[0]["state"] == "connected", what="the connection")
-    for name in ("gate", "drain"):
+    for channel in ("a", "b"):
         for limit, text in LIMITS.items():
-            bench.setLimit(name, limit, text)
+            bench.setChannelLimit("smu1", channel, limit, text)
+    connections.close()
     until(lambda: bench.ready, what="ready", timeout=60)
     return bench
 
@@ -93,12 +102,6 @@ def test_a_real_run_by_keys_from_the_list_to_a_stop(
     bench = ready_bench(shown, ctx)
     pids = set(bench._life.live.pids())
     run = keys.run
-    until(
-        lambda: any(
-            o["ref"] == REF and o["canStart"] for o in shown.bridges.experiments.offers
-        ),
-        what="startable",
-    )
 
     # the list: key 2, the experiment's card, Enter
     keys.key(Qt.Key.Key_2)

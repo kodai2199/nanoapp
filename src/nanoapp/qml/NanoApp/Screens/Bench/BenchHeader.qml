@@ -37,7 +37,7 @@ AppContentHeader {
     linkedCrumbs: [0, 1]
     onCrumbPicked: index => index === 0 ? Bench.leave() : root.overviewRequested()
     title: qsTr("Bench")
-    subtitle: BenchWords.nextText(Bench.todo, Bench.roles)
+    subtitle: BenchWords.nextText(Bench.todo, [])
 
     detail: AppStateDot {
         id: statusDot
@@ -48,7 +48,7 @@ AppContentHeader {
             if (Bench.opening)
                 return qsTr("Opening the bench…")
             if (Bench.ready || root.inRun)
-                return BenchWords.readyLine(root.inRun, Bench.roles)
+                return BenchWords.readyLine(root.inRun, [])
             return root.reasons.length > 0 ? qsTr("Not ready · %1").arg(root.reasons.join(" · ")) : qsTr("Not ready")
         }
         Layout.fillWidth: true

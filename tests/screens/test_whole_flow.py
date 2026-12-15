@@ -58,11 +58,7 @@ class Whole(Flow):
             self.key(Qt.Key.Key_Tab)
 
     def open_transfer_curve(self) -> None:
-        # A limit field has the focus and takes digits: a plain 2 stays in it (and is taken back),
-        # Ctrl+2 changes the section from there.
-        self.key(Qt.Key.Key_2)
-        assert self.bridges.shell.section == "bench"
-        self.key(Qt.Key.Key_Backspace)
+        # Ctrl+2 changes the section from wherever the focus is.
         self.ctrl(Qt.Key.Key_2)
         self.wait(lambda: self.bridges.shell.section == "experiments", "Experiments")
         self.wait(lambda: self.focus_in("experimentGrid"), "the focus on the list")
@@ -74,11 +70,6 @@ class Whole(Flow):
             if self.text("mainButton") == before:  # the end of a row: the next row
                 self.key(Qt.Key.Key_Down)
         assert "Transfer curve" in self.text("mainButton")
-        self.wait(
-            lambda: any(o["canStart"] for o in self.bridges.experiments.offers),
-            "the experiment startable (its environment built)",
-            SLOW,
-        )
         self.key(Qt.Key.Key_Return)
         self.wait(
             lambda: self.run.experiment.get("name") == "Transfer curve", "the page"
@@ -107,10 +98,7 @@ def drive(start_app: Start, tmp_path: Path) -> None:
         flow.open_project(keys=True)
         flow.turn_on_simulated(keys=True)
         flow.add_instrument(keys=True)
-        flow.bind("gate", keys=True)
-        flow.bind("drain", keys=True)
-        flow.set_limits("gate", keys=True)
-        flow.set_limits("drain", keys=True)
+        flow.wire()
         flow.wait(lambda: flow.bench.ready, "the bench ready", SLOW)
         assert shown.find("benchStatus").property("text").startswith("Ready")
         flow.track()

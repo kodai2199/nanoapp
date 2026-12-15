@@ -49,7 +49,7 @@ def test_nothing_opens_without_a_project(
     assert fake_live.made == []
     bench = bench_set.bench
     assert not (bench.active or bench.opening or bench.closing or bench.ready)
-    assert bench.instruments == [] and bench.roles == [] and bench.todo["code"] == ""
+    assert bench.instruments == [] and bench.todo["code"] == ""
 
 
 def test_entering_a_project_opens_a_bench_off_the_gui_thread(
@@ -69,12 +69,9 @@ def test_entering_a_project_opens_a_bench_off_the_gui_thread(
     assert len(flags) == 2
     kwargs = fake_live.live.kwargs
     context = bench_set.context
-    user = context.data_folder.user(bench_set.shell.user)
     assert kwargs["instruments_path"] == instruments_path(context.folders.settings)
-    assert kwargs["bench_path"] == context.data_folder.bench_path(user, "g")
     assert kwargs["simulated"] is False
     assert kwargs["plugins"] == []
-    assert kwargs["seed"] == context.data_folder.bench_candidates(user, "g")
     assert callable(kwargs["on_change"])
 
 

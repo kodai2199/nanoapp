@@ -415,7 +415,6 @@ def test_another_project_during_the_open_opens_that_one_and_closes_the_first(
     until(lambda: len(fake_live.made) == 2, what="the second bench")
     gate.set()
     until(lambda: first.closed.is_set() and bench_set.bench.active)
-    assert fake_live.made[1].kwargs["bench_path"].parent.name == "h"
 
 
 # A callback of a bench that is gone.

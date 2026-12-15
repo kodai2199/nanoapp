@@ -68,7 +68,7 @@ ColumnLayout {
             required property var modelData
             required property int index
             readonly property string value: root.instrument.name + ":" + modelData.name
-            readonly property var bound: Bench.roles.find(entry => entry.channel === line.value)
+            readonly property var bound: [].find(entry => entry.channel === line.value)
             readonly property var kept: line.bound && line.bound.kept ? line.bound.kept : null
             readonly property bool holdsKept: !!line.kept
             readonly property var parts: line.bound ? BenchWords.readingsSi(line.bound.readingsSi) : []

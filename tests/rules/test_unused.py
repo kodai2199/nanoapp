@@ -84,6 +84,11 @@ MEMBERS["Shell.restore"] = (
     "the app opens on the user-select screen now (m4_shell 1.1); the tests' start helper picks the last user "
     "with it without writing the settings"
 )
+for _member in ("suggestions", "setChannelLabel", "setChannelLimit"):
+    MEMBERS[f"Bench.{_member}"] = (
+        "the channels' labels and limits live on the instruments now; Part C of M8.2 builds the "
+        "bench screen that reads and sets them"
+    )
 MEMBERS["MapBar.colourScale"] = (
     "MapBar is made in QML by AppMap, which sets it (M6.4 step 8)"
 )

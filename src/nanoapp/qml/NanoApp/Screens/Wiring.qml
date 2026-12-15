@@ -26,6 +26,11 @@ Item {
         function onRefusedProblem(action, problem) { root.win.fail(problem, "shell") }  // lint-ok: the name of a bridge, not shown
     }
     Connections {
+        target: ExperimentConnections
+        function onRefusedProblem(action, problem) { root.win.fail(problem, "connections") } // lint-ok: name of a bridge, not shown
+    }
+
+    Connections {
         target: Users
         function onUsersChanged() { Qt.callLater(root.win.settle) }
         function onRefusedProblem(action, problem) { root.win.fail(problem, "users") }  // lint-ok: the name of a bridge, not shown
@@ -64,7 +69,6 @@ Item {
                 root.win.changed()
         }
         function onInstrumentsChanged() { Qt.callLater(root.win.settle) }
-        function onRolesChanged() { Qt.callLater(root.win.settle) }
         function onDriversChanged() { Qt.callLater(root.win.settle) }
         // A refusal of the switch in Settings shows on the sheet; the others on the bench screen.
         function onRefusedProblem(action, problem) {

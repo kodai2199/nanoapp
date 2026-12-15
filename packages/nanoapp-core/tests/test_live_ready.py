@@ -94,9 +94,9 @@ def test_no_limits_waits_and_names_the_role(make_rig, tmp_path):
     ).open()
     view = rig.connected("m1")
     assert not view.ready and view.next == ""
-    assert codes(view) == [Problem("no-limits", {"role": "gate"})]
+    assert codes(view) == [Problem("no-limits", {"role": "m1:a"})]
     rig.live.channels.set_limit("gate", "max_voltage", "5")
-    assert codes(rig.view()) == [Problem("limits-incomplete", {"role": "gate"})]
+    assert codes(rig.view()) == [Problem("limits-incomplete", {"role": "m1:a"})]
     rig.live.channels.set_limit("gate", "max_step", "1")
     rig.live.channels.set_limit("gate", "step_delay", "0")
     assert rig.view().ready and rig.view().waiting == ()
@@ -110,7 +110,7 @@ def test_an_instrument_this_pc_lacks_leaves_nothing_bound(make_rig, tmp_path):
     assert view.next == "choose-channels" and not view.ready
     assert codes(view) == [
         Problem("no-channel"),
-        Problem("missing", {"role": "gate", "instrument": "smu9"}),
+        Problem("missing", {"role": "smu9:a", "instrument": "smu9"}),
     ]
     assert view.waiting[1].facts["instrument"] == "smu9"
 
@@ -186,10 +186,10 @@ def test_accept_without_a_warning_is_refused_and_warn_needs_missing_limits(
 ):
     rig = two_roles(make_rig, tmp_path)
     assert refused(rig.live.channels.accept, "gate") == Problem(
-        "not-warned", {"role": "gate"}
+        "not-warned", {"role": "m1:a"}
     )
     assert refused(rig.live.channels.warn, "drain") == Problem(
-        "limits-set", {"role": "drain"}
+        "limits-set", {"role": "m1:b"}
     )
     assert refused(rig.live.channels.warn, "nothing").code == "not-found"
     assert refused(rig.live.channels.accept, "nothing").code == "not-found"
@@ -210,10 +210,10 @@ def accepted_rig(make_rig, tmp_path):
 
 def test_acceptance_ends_when_the_role_changes_channel(make_rig, tmp_path):
     rig = accepted_rig(make_rig, tmp_path)
-    rig.live.channels.bind("gate", "m1:a")  # the same channel: nothing changed
+    rig.bind("gate", "m1:a")  # the same channel: nothing changed
     assert rig.role("gate").accepted
-    rig.live.channels.bind("drain", None)
-    rig.live.channels.bind("gate", "m1:b")
+    rig.bind("drain", None)
+    rig.bind("gate", "m1:b")
     assert not rig.role("gate").accepted
 
 
@@ -231,14 +231,14 @@ def test_acceptance_ends_when_every_limit_becomes_set(make_rig, tmp_path):
 
 def test_acceptance_ends_on_close_and_never_reaches_a_file(make_rig, tmp_path):
     rig = two_roles(make_rig, tmp_path)
-    before = (rig.instruments_path.read_bytes(), rig.bench_path.read_bytes())
+    before = rig.instruments_path.read_bytes()
     rig.live.channels.warn("gate")
     rig.now = 10.0
     rig.live.channels.accept("gate")
-    assert (rig.instruments_path.read_bytes(), rig.bench_path.read_bytes()) == before
+    assert rig.instruments_path.read_bytes() == before
     rig.close()
     assert not rig.role("gate").accepted
-    assert (rig.instruments_path.read_bytes(), rig.bench_path.read_bytes()) == before
+    assert rig.instruments_path.read_bytes() == before
     again = make_rig().open()  # a restart on the same files starts without it
     assert not again.role("gate").accepted
     assert again.role("gate").limits_state == "none"

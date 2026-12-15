@@ -963,12 +963,16 @@ class Runner:
                 chosen[pick.binding] = pick
         if isinstance(accept_no_limits, bool | type(None)):
             accepted = set(roles) if accept_no_limits else set()
+        elif isinstance(accept_no_limits, str):
+            accepted = set()  # a string is not a collection of names
         else:
             accepted = set(accept_no_limits)
         missing = bench.without_limits_at(
             target
             for name, target in roles.items()
-            if target[1] is not None and name not in accepted
+            if target[1] is not None
+            and name not in accepted
+            and f"{target[0]}:{target[1]}" not in accepted
         )
         if missing:
             raise Refused(Problem("no-limits", {"role": ", ".join(missing)}))
@@ -1071,10 +1075,11 @@ class Runner:
         applies the part of its limits the user did set, the role is still named)."""
         channeled = {name: target for name, target in roles.items() if target[1]}
         found = set(self._bench.without_limits_at(channeled.values()))
-        if not isinstance(accept_no_limits, bool):
-            for name in accept_no_limits:
-                if name in channeled:
-                    found.add(f"{channeled[name][0]}:{channeled[name][1]}")
+        if not isinstance(accept_no_limits, bool | str):
+            for name, target in channeled.items():
+                text = f"{target[0]}:{target[1]}"
+                if name in accept_no_limits or text in accept_no_limits:
+                    found.add(text)
         return sorted(found)
 
     def _warn(self, plugin_name: str, warned: set[str]) -> None:
@@ -1527,6 +1532,7 @@ class Runner:
                 settings = dict(chosen.settings)
             else:
                 settings = shown_values(items[argument].settings, {}, form=False)
+            wired = self._bench.instruments.get(owner)
             kind_decl = decls.get(argument)
             at_end = kind_decl[1] if kind_decl is not None else None
             if chosen is not None and chosen.at_end is not None:
@@ -1537,6 +1543,8 @@ class Runner:
                     "kind": kinds[argument],
                     "instrument": owner,
                     "channel": channel,
+                    "wired_to": wired.wired_to.get(channel or "", "") if wired else "",
+                    "limits": wired.limits_for(channel) if wired else {},
                     "settings": settings,
                     "at_end": at_end,
                     "limit_units": dict(kind_decl[0].limit_units) if kind_decl else {},

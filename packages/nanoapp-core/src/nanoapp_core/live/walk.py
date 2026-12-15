@@ -13,7 +13,6 @@ from nanoapp_sdk.kinds import Stepper, pace, paced_by, usable_level
 from nanoapp_sdk.spec import KindSpec
 from nanoapp_sdk.wire import Call, RunBegin, RunEnd
 
-from nanoapp_core.bench import ProjectRole
 from nanoapp_core.errors import Refused
 from nanoapp_core.instruments import InstrumentLost, State
 from nanoapp_core.live.parts import Part
@@ -22,7 +21,7 @@ from nanoapp_core.live.limits import (
     _Invalid,
     _typed,
 )
-from nanoapp_core.live.records import _RoleInfo
+from nanoapp_core.live.records import _Entry, _RoleInfo
 from nanoapp_core.service import Service
 from nanoapp_core.worker import said
 from nanoapp_sdk.problem import Problem
@@ -722,7 +721,7 @@ class Walks(Part):
                 value = _typed(text)
             except _Invalid as error:
                 raise Refused(error.problem) from None
-            limits = (self._channels.entry(role) or ProjectRole()).limits
+            limits = (self._channels.entry(role) or _Entry()).limits
             largest = _beyond(self._channels.kind_for(info.name), limits, value)
             if largest is not None:
                 raise Refused(Problem("beyond-limit", {"value": largest}))
@@ -772,7 +771,7 @@ class Walks(Part):
                     raise Refused(
                         Problem("not-connected", {"instrument": target.instrument})
                     )
-                limits = (self._channels.entry(role) or ProjectRole()).limits
+                limits = (self._channels.entry(role) or _Entry()).limits
                 with agent.plock:
                     agent.walks[role] = _Walk(
                         self._channels.zero_of(role), "stopping", limits

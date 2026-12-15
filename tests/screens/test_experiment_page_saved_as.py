@@ -42,12 +42,6 @@ def test_saved_as_is_the_runs_folder_from_start_to_after_the_end(
     keys = Keys(shown)
     bench = ready_bench(shown, ctx)
     run = keys.run
-    until(
-        lambda: any(
-            o["ref"] == REF and o["canStart"] for o in shown.bridges.experiments.offers
-        ),
-        what="startable",
-    )
     keys.key(Qt.Key.Key_2)
     keys.wait(
         lambda: shown.bridges.shell.section == "experiments", "the Experiments section"
@@ -109,10 +103,10 @@ def test_saved_as_is_the_runs_folder_from_start_to_after_the_end(
 
 
 def bench_moves(shown: ShownApp) -> None:
-    """The bench says its instruments and roles changed, as it does while a run measures."""
+    """The bench says its instruments and kept channels changed, as it does while a run measures."""
     bench = shown.bridges.bench
     bench.instrumentsChanged.emit()
-    bench.rolesChanged.emit()
+    bench.keptChanged.emit()
     shown.settle()
 
 
@@ -147,12 +141,6 @@ def test_the_form_never_promises_a_time_the_start_then_does_not_keep(
     keys = Keys(shown)
     bench = ready_bench(shown, ctx)
     run = keys.run
-    until(
-        lambda: any(
-            o["ref"] == REF and o["canStart"] for o in shown.bridges.experiments.offers
-        ),
-        what="startable",
-    )
     keys.key(Qt.Key.Key_2)
     keys.wait(
         lambda: shown.bridges.shell.section == "experiments", "the Experiments section"

@@ -93,11 +93,11 @@ def snapshot(folder: Path) -> dict[str, bytes]:
 # --- reading -------------------------------------------------------------------
 
 
-def test_a_format_4_record_reads_with_its_bench() -> None:
+def test_a_current_format_record_reads_with_its_bench() -> None:
     data = record2()
     record = read_record(data)
     assert isinstance(record, Record) and record.kind == "experiment"
-    assert RECORD_FORMAT == 4 and record.raw == data
+    assert RECORD_FORMAT == 5 and record.raw == data
     assert record.made_by == data["made_by"]
     assert record.source == BenchSnapshot(
         roles=BENCH["roles"],
@@ -162,8 +162,8 @@ def test_reading_a_folder_or_a_dict_gives_the_same(tmp_path: Path) -> None:
 # --- other formats are refused ---------------------------------------------------
 
 
-@pytest.mark.parametrize("found", [1, 3, 0, None, "4", True, 5, 99])
-def test_a_record_that_is_not_format_4_is_refused(found: object) -> None:
+@pytest.mark.parametrize("found", [1, 3, 0, None, "5", True, 6, 99])
+def test_a_record_that_is_not_format_4_or_5_is_refused(found: object) -> None:
     data = record2()
     if found is None:
         del data["format"]

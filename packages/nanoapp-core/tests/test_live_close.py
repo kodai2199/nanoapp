@@ -3,6 +3,7 @@ ends in time whatever a driver does."""
 
 from __future__ import annotations
 
+import json
 import pytest
 import subprocess
 import sys
@@ -14,6 +15,7 @@ from nanoapp_core.live.views import NotSafe
 from nanoapp_core.problems import sentence
 from nanoapp_sdk.problem import Problem
 from core_support import live as support
+from core_support.rolespec import chosen, limited
 from core_support.live import FULL, instrument, project
 from core_support.live import bench_on_m1, finished, volts
 from nanoapp_core import search
@@ -25,7 +27,7 @@ def test_a_lost_instrument_is_returned_by_close(make_rig, tmp_path):
     finished(rig)
     support.kill(rig.live.pids()[0])
     rig.wait_until(lambda v: v.zero.not_safe != ())
-    assert rig.close() == (NotSafe("gate", "m1:a", Problem("lost"), 1.0),)
+    assert rig.close() == (NotSafe("m1:a", "m1:a", Problem("lost"), 1.0),)
 
 
 def test_close_brings_the_output_to_zero_first_and_leaves_no_worker(make_rig, tmp_path):
@@ -46,8 +48,8 @@ def test_close_reports_what_it_could_not_make_safe(make_rig, tmp_path):
     report = rig.close()
     # the driver's own safe word tries every bound channel, the idle one too
     assert [(n.role, n.channel) for n in report] == [
-        ("gate", "m1:a"),
-        ("drain", "m1:b"),
+        ("m1:a", "m1:a"),
+        ("m1:b", "m1:b"),
     ]
     assert all("told to fail" in sentence(n.reason) for n in report)
     assert rig.close() == report  # the same answer the second time
@@ -67,16 +69,18 @@ def test_when_the_owner_is_killed_each_driver_brings_its_channel_to_zero(
     tmp_path, token
 ):
     cfg, data = tmp_path / "cfg", tmp_path / "data"
-    bench.save_instruments(cfg / "instruments.toml", {"m1": instrument(tmp_path, "m1")})
-    bench.save_project(
-        data / "bench.toml", project(gate=("m1:a", FULL), drain=("m1:b", FULL))
+    roles = project(gate=("m1:a", FULL), drain=("m1:b", FULL))
+    bench.save_instruments(
+        cfg / "instruments.toml", limited([instrument(tmp_path, "m1")], roles)
     )
+    data.mkdir()
+    (data / "roles.json").write_text(json.dumps(chosen(roles)), encoding="utf-8")
     owner = subprocess.Popen(
         [
             sys.executable,
             str(HERE / "live_owner.py"),
             str(cfg / "instruments.toml"),
-            str(data / "bench.toml"),
+            str(data / "roles.json"),
             str(support.PLUGINS),
         ],
         stdout=subprocess.PIPE,
@@ -326,6 +330,6 @@ def test_close_ends_within_its_timeout_even_when_a_driver_hangs(make_rig, tmp_pa
     report = rig.close(timeout=1.5)
     took = time.monotonic() - start
     assert took < 10, took
-    assert [(n.role, n.channel) for n in report] == [("gate", "m1:a")]
+    assert [(n.role, n.channel) for n in report] == [("m1:a", "m1:a")]
     assert report[0].value == 1.0
     assert rig.live.pids() == []

@@ -638,9 +638,6 @@ it = "Non è stata indicata nessuna misura da analizzare."
 en = "{role} has nothing to set"
 it = "{role} non ha nulla da impostare"
 
-[no-such-channel]
-en = "There is no such channel ({channel})."
-it = "Il canale ({channel}) non esiste."
 
 [not-a-choice]
 en = "choose one of the list"
@@ -722,9 +719,6 @@ it = "NON in sicurezza: {role} potrebbe essere ancora sotto tensione"
 en = "Nothing was changed: the file could not be written ({detail})."
 it = "Non è stato modificato nulla: non è stato possibile scrivere il file ({detail})."
 
-[not-this-kind]
-en = "That instrument cannot do this role."
-it = "Quello strumento non può svolgere questo ruolo."
 
 [not-warned]
 en = "Read the warning first."
@@ -949,9 +943,6 @@ it = "La misura viene ancora portata allo stato sicuro e gli strumenti potrebber
 en = "{name} stopped answering: {reason}"
 it = "Strumento {name} non risponde più: {reason}"
 
-[taken]
-en = "That channel is used by {role}."
-it = "Quel canale è usato da {role}."
 
 [text-column]
 en = "The column “{column}” holds text, not numbers."
@@ -1161,10 +1152,6 @@ it = "{instrument} non è su questo PC"
 en = "{instrument} is simulated, turned off in Settings"
 it = "{instrument} è uno strumento simulato: gli strumenti simulati sono disattivati nelle Impostazioni"
 
-[cannot-set-busy]
-en = "wait for the bench to finish"
-it = "attendere che il banco di misura finisca"
-
 [close-still-running]
 en = "The bench was still closing. Check the instruments."
 it = "Il banco di misura si stava ancora chiudendo. Controllare gli strumenti."
@@ -1217,10 +1204,6 @@ some = "Non è stato possibile portare {role} a zero: {reason}"
 [damaged-instruments]
 en = "The list of instruments could not be read. A copy is kept in {moved}."
 it = "Non è stato possibile leggere l’elenco degli strumenti. Una copia è conservata in {moved}."
-
-[damaged-bench]
-en = "The bench file of this project could not be read. A copy is kept in {moved}."
-it = "Non è stato possibile leggere il file del banco di misura di questo progetto. Una copia è conservata in {moved}."
 
 [open-failed]
 en = "The bench could not be opened: {detail}"

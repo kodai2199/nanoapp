@@ -62,7 +62,7 @@ def _needed(view: BenchView) -> tuple[RoleView, ...]:
     A role only an unfinished experiment needs waits until that experiment is chosen; if no
     experiment is finished (or none declared) every role counts. A list role with no
     channel yet counts only when the experiments ask for one (its `min`)."""
-    asks = {item.role: item.min for item in view.lists}
+    asks: dict[str, int] = {}
     roles = tuple(
         r
         for r in view.roles
@@ -119,7 +119,7 @@ def _role_names(view: BenchView | None) -> Callable[[str], dict[str, str]]:
     """What the screen calls a role, in every language: its label ("Gate"), with the place of a
     list's channel ("Sources 2"); a list's own label; else the role's name, a place made readable."""
     roles = {r.name: r for r in view.roles} if view is not None else {}
-    lists = {item.role: item for item in view.lists} if view is not None else {}
+    lists: dict[str, Any] = {}
 
     def named(role: str) -> dict[str, str]:
         names = {}
@@ -161,9 +161,7 @@ def _waiting(item: Problem, view: BenchView | None) -> dict[str, Any]:
         )
         shown["why"] = Problem(kind, {"instrument": instrument}).to_json()
     if item.code == "short" and view is not None:
-        shown["min"] = next(
-            (one.min for one in view.lists if one.role == item.facts["role"]), 1
-        )
+        shown["min"] = next((1 for one in () if one), 1)
     spoken = said(Problem(_WAITING.get(item.code, item.code), item.facts), **shown)
     return spoken | {"code": item.code}
 

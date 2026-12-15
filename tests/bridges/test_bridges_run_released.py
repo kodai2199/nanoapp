@@ -54,13 +54,13 @@ def _emit_connected(rs: RunSet) -> None:
     rs.runs.parametersWanted.emit("a:b:c", {}, "", {})
     for name in (
         "closingChanged",
-        "rolesChanged",
         "instrumentsChanged",
         "zeroingChanged",
         "notSafeChanged",
         "readyChanged",
     ):
         getattr(rs.bench, name).emit()
+    rs.connections.rolesChanged.emit()
     rs.shell.projectChanged.emit()
     rs.shell.userChanged.emit()
     for timer in (

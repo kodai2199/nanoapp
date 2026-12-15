@@ -63,6 +63,9 @@ def role(name="gate", kind="SourceMeter", channel="smu1:a", **kw) -> RoleView:
         output=None,
     )
     fields.update(kw)
+    fields.setdefault(
+        "uses", (("", fields.get("role") or fields["name"], fields.get("index")),)
+    )
     return RoleView(**fields)
 
 

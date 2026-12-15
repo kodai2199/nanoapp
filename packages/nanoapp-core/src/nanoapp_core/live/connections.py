@@ -430,6 +430,42 @@ class Connections(Part):
         self._save(before)
         return before
 
+    def set_limit(
+        self, name: str, channel: str | None, limit: str, value: float | None
+    ) -> None:
+        """Set one limit of a channel of instrument ``name`` (None: the whole instrument);
+        None clears it. Saved at once; refused "not-saved" (and nothing changes) when the
+        file cannot be written."""
+        item = self._file[name]
+        if channel is None:
+            limits = {k: v for k, v in item.limits.items() if k != limit}
+            if value is not None:
+                limits[limit] = value
+            self.put(dataclasses.replace(item, limits=limits))
+            return
+        table = {k: dict(v) for k, v in item.channel_limits.items()}
+        own = table.setdefault(channel, {})
+        own.pop(limit, None)
+        if value is not None:
+            own[limit] = value
+        if not own:
+            del table[channel]
+        self.put(dataclasses.replace(item, channel_limits=table))
+
+    def set_wired_to(self, name: str, channel: str, label: str) -> None:
+        """Wire a channel of instrument ``name`` to ``label`` (free text; empty clears it).
+        Saved at once; refused "not-saved" as `put`."""
+        with self._lock:
+            self._life.check_open()
+            item = self.instrument(name)
+            if not isinstance(channel, str) or not isinstance(label, str):
+                raise Refused(Problem("invalid", {"reason": "not-text"}))
+            wired = {k: v for k, v in item.wired_to.items() if k != channel}
+            if label.strip():
+                wired[channel] = label.strip()
+            self.put(dataclasses.replace(item, wired_to=wired))
+            self._notify.mark("instruments", "roles", "ready")
+
     def remove(self, name: str) -> None:
         """Take the instrument off the file; refused "not-saved" when it cannot be written."""
         before = dict(self._file)

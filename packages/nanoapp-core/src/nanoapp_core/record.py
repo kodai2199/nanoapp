@@ -15,7 +15,8 @@ from typing import IO
 
 from nanoapp_core.store import Store, read_json
 
-RECORD_FORMAT = 4
+RECORD_FORMAT = 5
+PREVIOUS_FORMAT = 4  # still read: its role rows lack `wired_to`
 RUN_FILE = "run.json"
 JOURNAL = "points.jsonl"
 LOG = "log.jsonl"
@@ -268,7 +269,7 @@ class RecordFormatError(ValueError):
 def check_format(data: Mapping) -> None:
     """RecordFormatError unless `data` is a record in the current format."""
     found = data.get("format")
-    if found != RECORD_FORMAT or isinstance(found, bool):
+    if found not in (PREVIOUS_FORMAT, RECORD_FORMAT) or isinstance(found, bool):
         raise RecordFormatError(found)
 
 
@@ -281,7 +282,7 @@ def read_record(source: Path | str | Mapping) -> Record:
     check_format(data)
     raw = dict(data)
     block = raw.get("source")
-    # format 4 carries one source block, in full: the bench, or the runs an analysis read
+    # formats 4 and 5 carry one source block, in full: the bench, or the runs an analysis read
     if (
         not isinstance(block, Mapping)
         or ("bench" in block) == ("inputs" in block)

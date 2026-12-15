@@ -268,7 +268,7 @@ def test_a_run_that_could_not_be_made_safe_reaches_the_view_and_the_bench(
     bench = b.rig.view()
     assert not bench.lent
     assert [(e.role, e.reason) for e in bench.zero.not_safe] == [
-        ("drain", Problem("lost"))
+        ("n:a", Problem("lost"))
     ]
 
 

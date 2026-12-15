@@ -29,7 +29,7 @@ def log_reads(tmp_path, name="m"):
 
 
 def values(view, role):
-    (found,) = [r for r in view.roles if r.name == role]
+    (found,) = [r for r in view.roles if r.role == role]
     return {r.name: r.value for r in found.readings}
 
 
@@ -123,7 +123,7 @@ def test_a_role_with_incomplete_limits_has_none_and_one_accepted_without_is_name
     rig.wait_until(lambda v: rig.role("drain").warning_remaining == 0.0)
     rig.live.channels.accept("drain")
     loan = lend(rig, BOTH)
-    assert loan.accepted == frozenset({"drain"})
+    assert loan.accepted == frozenset({"m:b"})
     for channel in ("a", "b"):
         assert loan.bench.instruments["m"].limits_for(channel) == {}
     assert loan.bench.without_limits_at([loan.bench.roles[name] for name in BOTH]) == [
@@ -338,9 +338,6 @@ def test_what_touches_a_lent_instrument_is_refused_in_run_and_the_rest_works(
         ("set", lambda: live.walks.set("gate", "1")),
         ("zero", live.zeroing.zero),
         ("stop", lambda: live.walks.stop("gate")),
-        ("bind", lambda: live.channels.bind("gate", "m:b")),
-        ("bind away", lambda: live.channels.bind("gate", None)),
-        ("bind raw", lambda: live.channels.bind("inst", "m")),
         ("set_limit", lambda: live.channels.set_limit("gate", "max_voltage", "5")),
         ("warn", lambda: live.channels.warn("gate")),
         ("accept", lambda: live.channels.accept("gate")),
@@ -384,7 +381,6 @@ def test_a_role_not_lent_but_on_a_lent_instrument_is_refused_in_run(
     for label, action in [
         ("set", lambda: live.walks.set("drain", "1")),
         ("stop", lambda: live.walks.stop("drain")),
-        ("bind", lambda: live.channels.bind("drain", "m:a")),
         ("set_limit", lambda: live.channels.set_limit("drain", "max_voltage", "5")),
         ("warn", lambda: live.channels.warn("drain")),
     ]:

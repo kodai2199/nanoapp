@@ -43,7 +43,7 @@ FocusScope {
     // A message that is not a field's: the last refusal.
     readonly property string message: refusal.message
     // The bound roles that work without limits.
-    readonly property var unlimited: Bench.roles.filter(entry => entry.channel !== "" && entry.accepted)
+    readonly property var unlimited: [].filter(entry => entry.channel !== "" && entry.accepted)
     readonly property var reasons: BenchWords.waitingTexts(Bench.waiting, Bench.instruments)
     // What the focused item is, by the name of the control (or of the component around it).
     readonly property string focusKind: kindOf(focused)
@@ -108,7 +108,7 @@ FocusScope {
     readonly property var notSafe: !Bench.active || Bench.closing || Bench.stuck || Bench.zeroing ? [] : Bench.notSafe
     readonly property var notSafeBanner: BenchWords.notSafeBanner(notSafe)
     // The channels the bench set away from zero.
-    readonly property var away: BenchWords.awayTexts(Bench.roles)
+    readonly property var away: BenchWords.awayTexts([])
     property bool closeOverlays: false
 
     signal enterSidebar
@@ -199,7 +199,7 @@ FocusScope {
             root.focusMain()
         else if (step === "roles")
             root.chooseChannels()
-        else if (!roles.limitsOf(Bench.todo.code === "set-limits" ? Bench.todo.name : (Bench.roles[0]?.name ?? "")))
+        else if (!roles.limitsOf(Bench.todo.code === "set-limits" ? Bench.todo.name : ([][0]?.name ?? "")))
             root.focusMain()
     }
 

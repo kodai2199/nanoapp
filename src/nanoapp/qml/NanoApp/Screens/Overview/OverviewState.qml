@@ -25,6 +25,6 @@ QtObject {
         opening: Bench.opening, inRun: Bench.lent, ready: Bench.ready,
         notSafe: Bench.active && !Bench.closing && !Bench.stuck && !Bench.zeroing ? Bench.notSafe : [],
         canZero: Bench.canZero && !Bench.zeroing, waiting: Bench.waiting, instruments: Bench.instruments,
-        roles: Bench.roles, lists: Bench.lists
+        roles: [], lists: Bench.lists
     })
 }

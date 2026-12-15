@@ -262,3 +262,27 @@ def ready_other(found: PageScreen) -> None:
     )
     control.scene = replace(control.scene, offers=offers)
     control.on_change()
+
+
+def press(page: PageScreen, path: str) -> None:
+    """Click a control of the one-column page: focus brings it into view, as Tab does."""
+    page.screen.focus_on(page.visible(path))
+    body = page.visible("body")
+
+    def in_view() -> bool:
+        rect = page.visible(path).rect_in(body)
+        return rect.top() >= -1 and rect.bottom() <= body.height() + 1
+
+    page.screen.shown.wait_until(in_view, f"{path} in view")
+    page.screen.click(page.visible(path))
+
+
+def unfold(page: PageScreen) -> None:
+    """Open the sections a run going has folded (read-only), by their Show buttons."""
+    for name in ("connections", "setup"):
+        section = page.handle(f"form.{name}")
+        if section.property("folded") and not section.property("opened"):
+            press(page, f"form.{name}.toggle")
+            page.screen.shown.wait_until(
+                lambda s=section: bool(s.property("opened")), f"{name} open"
+            )

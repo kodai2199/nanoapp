@@ -228,7 +228,7 @@ def test_long_analysis_names_elide_in_the_middle_so_their_ends_tell_them_apart(
             )
 
     screen = runs_screen(prepare)
-    screen.shown.window.resize(960, 600)
+    screen.shown.window.resize(1024, 768)
     opened(screen, "run-a")
     screen.wait(lambda: screen.present("view.analysesCard"), "the analyses")
     buttons = parts(screen, "analysisOpen")

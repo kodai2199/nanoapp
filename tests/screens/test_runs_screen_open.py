@@ -674,7 +674,7 @@ def test_the_language_switch_with_a_run_open_keeps_the_run_the_focus_and_what_wa
 
 LONG = "N" * 60
 LABEL = "a_very_long_parameter_label_that_goes_on_and_on_and_on_and_on_x"
-SIZES = {"minimum": (960, 600), "1120": (1120, 700), "1400": (1400, 800)}
+SIZES = {"minimum": (1024, 768), "1120": (1120, 700), "1400": (1400, 800)}
 PARTS = (
     "runNotSafe",
     "runHeader",

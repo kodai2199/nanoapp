@@ -49,6 +49,17 @@ def overview(experiments_screen: Make) -> Overview:
     return make
 
 
+def narrow(screen: ExperimentsScreen) -> ExperimentsScreen:
+    """The page where its cards stack: under the smallest window the app allows (1,024 wide, the side bar folded, a
+    column of 884), so the window's minimum is lowered for it."""
+    window = screen.shown.window
+    window.setProperty("minimumWidth", 600)
+    window.resize(800, 768)
+    screen.wait(lambda: window.width() == 800, "the size")
+    screen.shown.settle()
+    return screen
+
+
 def says(screen: ExperimentsScreen, name: str) -> str:
     return str(screen.one(name).property("text"))
 
@@ -279,7 +290,7 @@ def test_wide_the_cards_stand_side_by_side(overview: Overview) -> None:
 
 
 def test_narrow_the_cards_stack_and_the_page_scrolls(overview: Overview) -> None:
-    screen = overview(size=(960, 600))
+    screen = narrow(overview())
     assert screen.find("overviewScreen").property("stacked")
     assert screen.find("overviewCards").property("columns") == 1
     cards = [screen.find(card).item() for card in CARDS]
@@ -295,7 +306,7 @@ def test_narrow_the_cards_stack_and_the_page_scrolls(overview: Overview) -> None
 
 
 def test_the_stacked_page_follows_the_focus(overview: Overview) -> None:
-    screen = overview(size=(960, 600))
+    screen = narrow(overview())
     scroller = screen.find("overviewScroller")
     focus_card(screen, "runsCard")
     screen.shown.wait_until(
@@ -339,7 +350,7 @@ def test_left_of_the_first_card_goes_to_the_side_bar(overview: Overview) -> None
 
 
 def test_up_and_down_move_between_the_stacked_cards(overview: Overview) -> None:
-    screen = overview(size=(960, 600))
+    screen = narrow(overview())
     focus_card(screen, "benchCard")
     for key, want in [
         (Qt.Key.Key_Down, "experimentsCard"),

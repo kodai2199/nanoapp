@@ -2233,11 +2233,19 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>What is connected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Section menu</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Experiments</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set up and measure</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2258,6 +2266,10 @@
     </message>
     <message>
         <source>All projects</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Results and notes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2297,6 +2309,25 @@
     </message>
     <message>
         <source>Name</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>NextRunSheet</name>
+    <message>
+        <source>Next run · %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Experiment</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add to runs queue</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -2609,7 +2640,7 @@
 <context>
     <name>QueueCard</name>
     <message>
-        <source>Queue</source>
+        <source>Runs queue</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
@@ -2656,6 +2687,21 @@
     </message>
 </context>
 <context>
+    <name>QueueList</name>
+    <message>
+        <source>Runs queue</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hold after this run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add another run…</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>QueueTelling</name>
     <message>
         <source>Run %1 of %2 waits.</source>
@@ -2674,6 +2720,24 @@
         <translation>
             <numerusform>%n run</numerusform>
             <numerusform>%n runs</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>QueueWords</name>
+    <message>
+        <source>%1 of %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Runs queue</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n waiting</source>
+        <translation type="unfinished">
+            <numerusform>%n waiting</numerusform>
+            <numerusform>%n waiting</numerusform>
         </translation>
     </message>
 </context>

@@ -21,7 +21,7 @@ from tests.screens.test_leaving_screen import (
 
 pytest_plugins = ("tests.bridges_support", "tests.harness.experiments")
 
-SIZES = [(960, 600), (1120, 700), (1400, 800)]
+SIZES = [(1024, 768), (1120, 700), (1400, 800)]
 PARTS = (
     "leavingRun",
     "leavingQueue",

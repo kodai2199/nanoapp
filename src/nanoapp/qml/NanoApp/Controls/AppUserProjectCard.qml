@@ -9,8 +9,10 @@ AppRow {
 
     property string initials
     property string userName
+    // Narrow side bar: the badge only (the name is the accessible name and the tooltip).
+    property bool folded: false
 
-    implicitWidth: Theme.sidebarWidth
+    implicitWidth: folded ? Theme.sidebarFoldedWidth : Theme.sidebarWidth
     implicitHeight: column.implicitHeight + Theme.space3 * 2
     accessibleTitle: userName
     Accessible.role: Accessible.Button
@@ -40,6 +42,7 @@ AppRow {
             Layout.alignment: Qt.AlignVCenter
         }
         AppLabel {
+            visible: !root.folded
             text: root.userName
             role: "name"
             elide: Text.ElideRight
@@ -47,10 +50,15 @@ AppRow {
             Layout.alignment: Qt.AlignVCenter
         }
         Icon {
+            visible: !root.folded
             name: "chevron-down"
             size: Theme.iconTiny
             color: Theme.textMuted
             Layout.alignment: Qt.AlignVCenter
         }
+    }
+    AppToolTip {
+        text: root.userName
+        visible: root.folded && root.hot
     }
 }

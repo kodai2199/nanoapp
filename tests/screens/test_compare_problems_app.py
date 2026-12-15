@@ -31,8 +31,8 @@ def world(project: Path) -> None:
 def test_the_note_is_on_its_own_line_and_never_cut(runs_screen: Make) -> None:
     screen = runs_screen(world)
     assert screen.shown.bridges.language.setLanguage("it")  # the longer words
-    screen.shown.window.resize(960, 600)
-    screen.wait(lambda: screen.shown.window.width() == 960, "the size")
+    screen.shown.window.resize(1024, 768)
+    screen.wait(lambda: screen.shown.window.width() == 1024, "the size")
     click_row(screen, 0)
     screen.key(Qt.Key.Key_Down, SHIFT)
     screen.key(Qt.Key.Key_C)

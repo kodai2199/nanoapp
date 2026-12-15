@@ -28,6 +28,8 @@ SHEETS = (
     "finder",
     "menu",
     "leaving",
+    "queue",
+    "nextRun",
 )
 
 
@@ -161,6 +163,8 @@ class Navigator(Bridge):
             return not (self.inProject or self._shell.user == "" or self.blocked)
         if name == "renameProject":
             return not (self.inProject or self.blocked)
+        if name in ("queue", "nextRun"):
+            return self.inProject
         return True
 
     @action("shown", str, bool)

@@ -61,7 +61,7 @@ for _member in ("unavailable runTitle noLimits simulated ended useParameters").s
     )
 
 for _member in (
-    "Run.pluginError Run.useParametersWithRoles Queue.busy Queue.seriesTargets"
+    "Run.pluginError Run.useParametersWithRoles Queue.seriesTargets"
 ).split():
     MEMBERS[_member] = "M6.4 step 7 (QML) reads it"
 

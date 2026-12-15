@@ -480,9 +480,7 @@ class Experiments(Bridge):
 
     # Opening and preparing.
 
-    @action("open", str)
-    def open(self, ref: str) -> None:
-        """Make `ref` the experiment of the Run bridge and show its page."""
+    def _enter(self, ref: str) -> None:
         offer = self._found.get(ref)
         if offer is None:
             raise Refused(Problem("unknown-experiment", {"experiment": ref}))
@@ -490,8 +488,20 @@ class Experiments(Bridge):
             raise Refused(Problem("plugin-damaged", {"experiment": ref}))
         if self.on_open is not None:
             self.on_open(offer)
+
+    @action("open", str)
+    def open(self, ref: str) -> None:
+        """Make `ref` the experiment of the Run bridge and show its page."""
+        self._enter(ref)
         self._shell.setSection("experiments")
         self.done.emit("open", ref)
+
+    @action("choose", str)
+    def choose(self, ref: str) -> None:
+        """Make `ref` the experiment of the Run bridge and stay on the page in hand (the queue's
+        side sheet sets up its next run)."""
+        self._enter(ref)
+        self.done.emit("choose", ref)
 
     @action("prepare", str)
     def prepare(self, ref: str) -> None:

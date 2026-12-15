@@ -143,13 +143,6 @@ VIEWS: dict[str, AppView] = {
         "full", ("enter", "ctrl+i"), "addInstrumentSheet", bench="add"
     ),
     "bench-menu": AppView("full", ("enter", "enter"), "instrumentMenu", bench="ready"),
-    "bench-warning": AppView(
-        "full",
-        ("enter", "click:warnButton"),
-        "noLimitsDialog",
-        bench="warning",
-        height=800,
-    ),
     "bench-accepted": AppView("full", ("enter",), bench="accepted"),
     "bench-walking": AppView("full", ("enter",), bench="walking"),
     "bench-missing": AppView("full", ("enter",), bench="missing"),

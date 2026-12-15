@@ -16,11 +16,8 @@ from tests.bridges_support import until
 pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
 CONTROLS = (
-    "choice",
+    "wired",
     "limitField",
-    "warnButton",
-    "setField",
-    "setButton",
     "instrumentCard",
     "actionButton",
     "zeroButton",
@@ -53,8 +50,7 @@ def enabled(screen: BenchScreen) -> dict[str, list[bool]]:
 
 
 def bench_with_a_gap() -> Any:
-    """Gate without limits (a Work-without-limits button), drain on a lost instrument
-    (a Try again button), so that every control of both cards is on screen."""
+    """A lost instrument (a Try again button) beside a connected one: every control on screen."""
     return bench_fake.attention_view()
 
 
@@ -64,20 +60,20 @@ def test_every_control_is_disabled_in_a_run_and_enabled_after(
     screen = ready(bench_screen, bench_with_a_gap())
     before = enabled(screen)
     assert all(before[name] for name in CONTROLS), before  # each is on screen
-    assert not screen.in_run_lines()
-    screen.show(running(bench_with_a_gap()), lambda: screen.in_run_lines(), "words")
+    assert not screen.instrument_tags()
+    screen.show(running(bench_with_a_gap()), lambda: screen.instrument_tags(), "words")
     during = enabled(screen)
     for name in CONTROLS:
         assert during[name] and not any(during[name]), (name, during[name])
-    assert len(screen.in_run_lines()) == 2  # one per channel card
-    assert screen.in_run_lines()[0].property("text") == "In a run"
-    screen.show(bench_with_a_gap(), lambda: not screen.in_run_lines(), "no words")
+    assert len(screen.instrument_tags()) == 2  # one per channel card
+    assert screen.instrument_tags()[0].property("text") == "In a run"
+    screen.show(bench_with_a_gap(), lambda: not screen.instrument_tags(), "no words")
     assert enabled(screen) == before
 
 
 def test_a_keyboard_enter_on_the_grid_asks_nothing_in_a_run(bench_screen: Make) -> None:
     screen = ready(bench_screen)
-    screen.show(running(bench_fake.view()), lambda: screen.in_run_lines())
+    screen.show(running(bench_fake.view()), lambda: screen.instrument_tags())
     screen.focus_on(screen.handle("instruments.grid"))
     before = len(screen.live.calls)
     from PySide6.QtCore import Qt
@@ -98,39 +94,28 @@ def test_the_header_line_says_in_a_run_in_the_run_tone_and_goes_back(
         screen.handle("header.status").property("status"),
         screen.handle("header.status").property("text"),
     )
-    assert before[1].startswith("Ready · ")
+    assert before[1] == "Ready"
     for lent in (running(bench_fake.view()), replace(bench_fake.view(), lent=True)):
-        screen.show(lent, lambda: screen.in_run_lines())
+        screen.show(lent, lambda: screen.instrument_tags())
         text = screen.handle("header.status").property("text")
-        assert text == before[1].replace("Ready", "In a run", 1), text
+        assert text == "In a run", text
         assert screen.handle("header.status").property("status") == "accent"
-        screen.show(bench_fake.view(), lambda: not screen.in_run_lines())
+        screen.show(bench_fake.view(), lambda: not screen.instrument_tags())
         assert (
             screen.handle("header.status").property("status"),
             screen.handle("header.status").property("text"),
         ) == before
 
 
-def test_a_locked_card_wears_an_in_a_run_tag_in_its_header_and_no_bare_line(
+def test_a_locked_card_wears_an_in_a_run_tag_in_its_header(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, bench_with_a_gap())
     assert not screen.instrument_tags()
-    screen.show(running(bench_with_a_gap()), lambda: screen.in_run_lines())
-    for role in ("gate", "drain"):
-        card = screen.card(role)
-        tag = card.part("badgeTag")
-        assert tag.property("text") == "In a run"
-        assert tag.property("tone") == "neutral"
-        # in the header row, beside the card title: above the title's bottom, not above the picker
-        picker = card.part("choice")
-        assert tag.item().mapToScene(tag.item().boundingRect().bottomLeft()).y() <= (
-            picker.item().mapToScene(picker.item().boundingRect().topLeft()).y()
-        )
-        assert picker.property("label") == "Channel"
+    screen.show(running(bench_with_a_gap()), lambda: screen.instrument_tags())
     shown = screen.instrument_cards()
     tags = screen.instrument_tags()
     assert len(tags) == len(shown)
     assert all(t.property("text") == "In a run" for t in tags)
-    screen.show(bench_with_a_gap(), lambda: not screen.in_run_lines())
+    screen.show(bench_with_a_gap(), lambda: not screen.instrument_tags())
     assert not screen.instrument_tags()

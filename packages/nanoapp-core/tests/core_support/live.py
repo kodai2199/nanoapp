@@ -24,7 +24,11 @@ STEP = 0.0123  # the step delay the walks use (not the tick's READ)
 
 
 def all_plugins():
-    return plugins.find([REPO / "plugins", PLUGINS])
+    """The first-party and test plugins, but not the Keithley one: its driver would search the
+    host's VISA (these tests are about the core, whatever the host has)."""
+    return [
+        p for p in plugins.find([REPO / "plugins", PLUGINS]) if p.name != "keithley"
+    ]
 
 
 def processes_with(token):

@@ -34,7 +34,11 @@ def open_link(address):
 
 
 def list_resources():
-    """The GPIB instruments VISA sees, as addresses."""
+    """The GPIB instruments VISA sees, as addresses; none when there is no VISA backend."""
     import pyvisa
 
-    return list(pyvisa.ResourceManager().list_resources("GPIB?*::INSTR"))
+    try:
+        manager = pyvisa.ResourceManager()
+    except (ValueError, OSError):
+        return []  # no backend to ask: nothing to find, and nothing to wait for
+    return list(manager.list_resources("GPIB?*::INSTR"))

@@ -380,3 +380,13 @@ def test_the_real_link_wraps_pyvisa_and_is_imported_late(monkeypatch):
     opened.close()
     assert calls == ["GPIB0::1::INSTR", "x", "close"]
     assert link.list_resources() == ["found GPIB?*::INSTR"]
+
+
+def test_no_visa_backend_means_nothing_to_list(monkeypatch):
+    def no_backend():
+        raise ValueError("Could not locate a VISA implementation")
+
+    monkeypatch.setitem(
+        sys.modules, "pyvisa", types.SimpleNamespace(ResourceManager=no_backend)
+    )
+    assert link.list_resources() == []

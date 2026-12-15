@@ -13,7 +13,7 @@
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
 
 <header class="space-y-5">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M8.2</span><span class="badge badge-success">Version 1.0</span><span class="badge badge-outline">Agreed</span><span class="badge badge-outline">Needs M8.1, M9 parts A, C and D</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M8.2</span><span class="badge badge-warning">Version 1.1</span><span class="badge badge-outline">Draft: R12</span><span class="badge badge-outline">Needs M8.1, M9 parts A, C and D</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M8.2 · One flow</h1>
   <p class="text-xl opacity-90 max-w-3xl">The screens are redrawn so that each one reads top to bottom, in the order of the work. Roles leave the bench and go to the experiment that needs them. Parameters come under named headings, and the runs queue gets a fixed place. The core, the SDK and the theme stay; what changes is where things are and what they are called.</p>
   <div class="alert alert-info max-w-4xl"><span><b>Version 1.0</b>: agreed on 15 December. The plan follows as <code class="p">m8_2_plan.html</code>, after M9 ships (Q1).</span></div>
@@ -120,6 +120,14 @@
           <li>Three sizes are designed and tested:<ul class="list-disc pl-4 space-y-1"><li><b>1024 × 768</b>, the smallest: the sidebar folds and the set-up rows shorten their summaries with "…".</li><li><b>1280 × 800</b>, the reference.</li><li><b>2560 × 1440</b>, the large one: the sidebar shows in full and Live fills the width and the height. The set-up fields keep a readable width (about 1100 px), with the preview beside them instead of below. Text keeps its size: the extra room goes to the plot, not to bigger letters. At a 200% display scale it looks as at 1280 × 720.</li></ul></li><li>The guide's pictures and the screen tests cover all three sizes.</li>
           <li>Live never scrolls. On wider screens everything grows, and the plot first.</li>
         </ul></td></tr>
+      <tr><th>R12</th><td>Starting and preparing</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>The logo shows at once: a small window with the mark appears before the settings, the plugins and the full interface load, and hands over to the main window when its first frame is drawn. The opening animation plays there.</li>
+          <li>Under the logo one line says the step: "Reading settings", "Finding plugins", "Loading the interface". A step that takes over two seconds shows that it is still moving.</li>
+          <li>Preparing an experiment's environment shows live progress where it says "preparing" (the experiment page, Experiments, Settings › Plugins): the package being downloaded with its size, packages done of all, and "Downloading Python" when uv fetches one. It never blocks the window; the rest of the app stays usable.</li>
+          <li>A failure keeps uv's last lines, as today, and says in words whether the network was the cause (no connection, timed out).</li>
+          <li>Not covered: a source checkout's <code class="p">uv run</code> syncing before Python starts (developers only).</li>
+        </ul></td></tr>
     </tbody>
   </table></div>
 </section>
@@ -178,7 +186,8 @@
 <section class="space-y-4" id="versions"><h2 class="text-2xl font-bold">Versions</h2>
   <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
     <thead><tr><th>Version</th><th>Date</th><th>What changed</th></tr></thead>
-    <tbody><tr><td>1.0</td><td>2026-12-15</td><td>Agreed: Q1 to Q4 as proposed.</td></tr>
+    <tbody><tr><td>1.1</td><td>2026-12-15</td><td>R12: the logo at once, start steps, live progress while an environment is prepared.</td></tr>
+    <tr><td>1.0</td><td>2026-12-15</td><td>Agreed: Q1 to Q4 as proposed.</td></tr>
     <tr><td>0.2.1</td><td>2026-12-15</td><td>Q3 reworded: a project belongs to one person.</td></tr>
     <tr><td>0.2</td><td>2026-12-15</td><td>R11: 2560 × 1440 added as a designed and tested size.</td></tr>
     <tr><td>0.1</td><td>2026-12-15</td><td>First draft, from the approved mockups.</td></tr></tbody>

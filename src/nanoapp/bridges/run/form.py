@@ -232,6 +232,7 @@ class RunForm:
                 hidden=[],
                 pluginError=None,
                 columns=[],
+                plan={},
             )
             return
         self.picks.fit(form)

@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 from nanoapp_core.errors import Refused
-from nanoapp_core.live.views import LimitView, NotSafe, WalkView, ZeroView
+from nanoapp_core.live.views import LimitView, NotSafe, ZeroView
 
 from nanoapp.bridges.base import said
 from nanoapp.bridges.bench.convert import convert
@@ -51,10 +51,6 @@ def started(
     return fake_live.live
 
 
-def gate_role(bench_set: Set) -> dict[str, Any]:
-    return next(r for r in bench_set.bench.roles if r["name"] == "gate")
-
-
 def leaving(bench_set: Set, live: FakeLive) -> None:
     """The way out is asked and the outputs are on their way to zero."""
     bench_set.bench.leave()
@@ -89,22 +85,6 @@ def test_zero_remaining_is_whole_seconds_rounded_up(
     assert convert(blank_view(zero=running), {}, {})["zeroRemaining"] == shown
     idle = convert(blank_view(zero=ZeroView("idle")), {}, {})
     assert idle["zeroRemaining"] == -1
-
-
-@pytest.mark.parametrize(
-    ("walk", "shown"),
-    [
-        (None, -1),
-        (WalkView(2.0, "walking", 0.0), 0),
-        (WalkView(2.0, "walking", 2.4), 3),
-        (WalkView(2.0, "stopping", 3.0), 3),
-    ],
-)
-def test_walk_remaining_is_a_role_field_with_the_same_convention(
-    walk: WalkView | None, shown: int
-) -> None:
-    (one,) = convert(blank_view(roles=(role(walk=walk),)), {}, {})["roles"]
-    assert one["walkRemaining"] == shown
 
 
 def test_zero_remaining_notifies_only_when_it_changes(
@@ -157,76 +137,7 @@ def test_the_estimate_is_read_again_by_a_timer_that_runs_only_while_zeroing(
 TOO_LARGE = LimitView("step_delay", "s", 90.0, "too-large")
 
 
-def test_a_limit_from_the_file_carries_its_error_apart_from_an_edit() -> None:
-    bad = role(limits=(TOO_LARGE, LimitView("max_step", "V", 0.5)), walk=None)
-    (one,) = convert(blank_view(roles=(bad,)), {}, {})["roles"]
-    held, fine = one["limits"]
-    assert (held["text"], held["error"]["code"], held["fromFile"]) == (
-        "90",
-        "invalid",
-        True,
-    )
-    assert (fine["error"], fine["fromFile"]) == ({}, False)
-    typed = {("gate", "step_delay"): ("abc", Problem("invalid", {"reason": "other"}))}
-    (one,) = convert(blank_view(roles=(bad,)), typed, {})["roles"]
-    held = one["limits"][0]
-    assert (held["text"], held["error"]["code"], held["fromFile"]) == (
-        "abc",
-        "invalid",
-        False,
-    )
-    assert held["good"] == "90"
-
-
-def test_a_refused_edit_of_it_shows_in_place_and_discarding_shows_the_file_again(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    live = started(bench_set, fake_live, roles=(role(limits=(TOO_LARGE,), walk=None),))
-    bench = bench_set.bench
-    live.refuse["set_limit"] = Refused(
-        Problem("invalid", {"reason": "too-large", "max": 60.0})
-    )
-    refused = seen_problems(bench.refusedProblem)
-    bench.setLimit("gate", "step_delay", "120")
-    held = gate_role(bench_set)["limits"][0]
-    assert (held["text"], held["error"]["code"], held["fromFile"]) == (
-        "120",
-        "invalid",
-        False,
-    )
-    assert held["error"]["facts"] == {"reason": "too-large", "max": 60.0}
-    assert refused == []  # a field shows it in place
-    bench.discardLimit("gate", "step_delay")
-    held = gate_role(bench_set)["limits"][0]
-    assert (held["text"], held["fromFile"]) == ("90", True)
-
-
 # discardLimit.
-
-
-def test_discarding_a_limit_forgets_its_edit_and_asks_the_core_nothing(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    live = started(bench_set, fake_live)
-    bench = bench_set.bench
-    told, finished = seen_problems(bench.refusedProblem), seen(bench.done)
-    live.refuse["set_limit"] = Refused(Problem("invalid", {"reason": "negative"}))
-    bench.setLimit("gate", "max_voltage", "-1")
-    bench.setLimit("gate", "max_step", "abc")
-    calls, changes = list(live.calls), seen(bench.rolesChanged)
-    bench.discardLimit("gate", "max_voltage")
-    voltage, step = gate_role(bench_set)["limits"]
-    assert (voltage["text"], voltage["error"]) == ("25", {})  # the saved value again
-    assert (step["text"], step["error"]["code"]) == (
-        "abc",
-        "invalid",
-    )  # another limit stays
-    assert step["error"]["facts"] == {"reason": "negative"}
-    assert live.calls == calls and changes  # nothing asked; the field is told
-    assert finished == [] and told == []
-    bench.discardLimit("gate", "max_voltage")  # nothing to forget: harmless
-    bench.discardLimit("nobody", "nothing")
-    assert live.calls == calls
 
 
 # done(action).

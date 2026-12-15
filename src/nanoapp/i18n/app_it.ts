@@ -504,7 +504,7 @@
     </message>
     <message>
         <source>“Wired to” is your own word for what a channel is connected to, typed once (empty means the channel&apos;s name). Experiments offer channels by it. The limits belong to the channel because they protect what is wired to it.</source>
-        <translation type="unfinished"></translation>
+        <translation>«Collegato a» è una tua parola per ciò a cui è collegato un canale, scritta una volta (vuoto significa il nome del canale). Gli esperimenti offrono i canali con quel nome. I limiti appartengono al canale perché proteggono ciò che vi è collegato.</translation>
     </message>
     <message>
         <source>Simulated</source>
@@ -579,7 +579,7 @@
     </message>
     <message>
         <source>zero</source>
-        <translation type="unfinished"></translation>
+        <translation>azzera</translation>
     </message>
     <message>
         <source>open</source>
@@ -598,11 +598,11 @@
     <name>BenchWiredBox</name>
     <message>
         <source>Wired to</source>
-        <translation type="unfinished"></translation>
+        <translation>Collegato a</translation>
     </message>
     <message>
         <source>Your own word for what this channel is connected to. Experiments offer the channel by it.</source>
-        <translation type="unfinished"></translation>
+        <translation>Una tua parola per ciò a cui è collegato questo canale. Gli esperimenti offrono il canale con quel nome.</translation>
     </message>
 </context>
 <context>
@@ -4445,6 +4445,10 @@
 </context>
 <context>
     <name>ZeroingSheet</name>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
     <message>
         <source>Some outputs are not at zero</source>
         <translation>Alcune uscite non sono a zero</translation>

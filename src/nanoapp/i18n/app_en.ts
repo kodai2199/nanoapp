@@ -4446,6 +4446,10 @@
 <context>
     <name>ZeroingSheet</name>
     <message>
+        <source>%1 · %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Some outputs are not at zero</source>
         <translation type="unfinished"></translation>
     </message>

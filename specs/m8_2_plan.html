@@ -13,7 +13,7 @@
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
 
 <header class="space-y-5">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M8.2 plan</span><span class="badge badge-warning">Version 0.1</span><span class="badge badge-outline">Draft</span><span class="badge badge-outline">15 Dec 2026</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M8.2 plan</span><span class="badge badge-warning">Version 0.2</span><span class="badge badge-outline">Draft</span><span class="badge badge-outline">15 Dec 2026</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M8.2 · Plan</h1>
   <p class="text-xl opacity-90 max-w-3xl">How the agreed spec (<a class="link" href="m8_2_one_flow.html">m8_2_one_flow</a>, version 1.0) is built. There are seven parts, run one at a time, each with its failing tests first. Branch <code class="p">m8-2-one-flow</code>; one pull request, which also carries M9's finished parts.</p>
 </header>
@@ -48,6 +48,12 @@
 <section class="space-y-4" id="decisions"><h2 class="text-2xl font-bold">Decisions this plan takes</h2>
   <ul class="list-disc pl-6 space-y-2 max-w-4xl">
     <li><b>P1.</b> A channel's <b>Wired to</b> label and its limits live with the instrument, in <code class="p">instruments.toml</code>, which goes to format 2. The wiring belongs to the PC's bench, not to a project. A format-1 file is refused with a message to add the instruments again (no legacy).</li>
+    <li><b>P1b. Wired to is a combo box: type, or pick a suggestion.</b> The suggestions are the role names of the installed experiments (gate, drain, probe…) and the labels already used on this PC. In Connections, a role whose name matches a channel's label (case aside) gets that channel by itself the first time. After that, your last choice wins.
+      <ul class="list-disc pl-6 space-y-1">
+        <li>Why not a pure drop-down of roles: role names are each plugin author's ("use", "sine_out"), one cable can serve different roles in different experiments, and a list of every role of every experiment brings back the "billion roles" in another place.</li>
+        <li>Why not pure free text: nothing would connect by itself.</li>
+        <li>The combo box keeps the lab's own words ("back gate", "top contact 3") and still saves the clicks when the words match.</li>
+      </ul></li>
     <li><b>P2.</b> Each project keeps its role-to-channel choices in a new <code class="p">connections.toml</code>, keyed by experiment id, then role, then <code class="p">"instrument:channel"</code>. The last choice per experiment id is also kept in the user's settings, and a new project starts from it (spec Q3).</li>
     <li><b>P3.</b> A project's <code class="p">bench.toml</code> is no longer read or written. A project that still has one opens normally. Its experiments show a one-time note: "This project's roles come from an older NanoApp: choose the channels again." The file is left untouched. That is not reading it, and not migrating it.</li>
     <li><b>P4.</b> A run records role, channel, Wired-to label and limits. The run record's format goes up by one, and older runs still open, because the record of a finished run is only read.</li>
@@ -159,7 +165,8 @@
 <section class="space-y-4" id="versions"><h2 class="text-2xl font-bold">Versions</h2>
   <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
     <thead><tr><th>Version</th><th>Date</th><th>What changed</th></tr></thead>
-    <tbody><tr><td>0.1</td><td>2026-12-15</td><td>First draft, from spec 1.0 and a survey of the code.</td></tr></tbody>
+    <tbody><tr><td>0.2</td><td>2026-12-15</td><td>P1b: Wired to as a combo box with role suggestions; a matching label connects by itself.</td></tr>
+    <tr><td>0.1</td><td>2026-12-15</td><td>First draft, from spec 1.0 and a survey of the code.</td></tr></tbody>
   </table></div>
 </section>
 </main>

@@ -20,11 +20,13 @@ class _Kept:
 
 @dataclass(frozen=True)
 class _RoleInfo:
+    """One channel the bench holds: its name is the channel text, `uses` the roles of
+    the experiments (and runs) it is bound for."""
+
     name: str
     kind: str
     needed_by: tuple[str, ...]
-    role: str | None = None  # a list role's name, when this is one of its channels
-    index: int | None = None  # ... and the channel's place in the list
+    uses: tuple[tuple[str, str, int | None], ...] = ()  # scope, role, place in list
 
 
 @dataclass(frozen=True)

@@ -67,7 +67,7 @@ def assert_untouched(bench_, out, requests, first, tmp_path):
     assert bench_.role("gate").kept == (0.5, "V")
     assert bench_.role("gate").output == 0.5
     assert filemeter.last(tmp_path / "m")["a"] == 0.5
-    assert [h.role for h in bench_.live.channels.kept()] == ["gate"]
+    assert [h.role for h in bench_.live.channels.kept()] == ["m:a"]
 
 
 # -- 1, 2: never started ---------------------------------------------------------------
@@ -204,7 +204,7 @@ def _keep_drain(bench_, value=0.3):
     live = bench_.live
     with live._lock:
         live.channels.keep(_Kept("drain", "n", "a", value, "V", "r0", blocking=False))
-    assert _kept_roles(bench_) == {"gate", "drain"}
+    assert _kept_roles(bench_) == {"m:a", "drain"}
 
 
 def _moves_gate_then_times_out(monkeypatch):

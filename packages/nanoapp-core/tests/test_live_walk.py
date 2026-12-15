@@ -98,7 +98,7 @@ def test_without_limits_it_is_refused_and_acceptance_allows_one_jump(
     role = rig.role("gate")
     assert not role.can_set and role.cannot_set_why == "no-limits"
     assert refused(rig.live.walks.set, "gate", "2") == Problem(
-        "no-limits", {"role": "gate"}
+        "no-limits", {"role": "m1:a"}
     )
     assert rig.voltages("m1") == []
     rig.live.channels.warn("gate")
@@ -152,8 +152,8 @@ def test_set_and_stop_are_refused_while_zeroing(make_rig, tmp_path):
     rig.live.zeroing.zero()
     assert rig.view().zero.state == "running"
     rig.waits.wait_for_steps(done + 1)
-    assert refused(rig.live.walks.set, "gate", "1") == Problem("busy", {"name": "gate"})
-    assert refused(rig.live.walks.stop, "gate") == Problem("busy", {"name": "gate"})
+    assert refused(rig.live.walks.set, "gate", "1") == Problem("busy", {"name": "m1:a"})
+    assert refused(rig.live.walks.stop, "gate") == Problem("busy", {"name": "m1:a"})
     role = rig.role("gate")
     assert not role.can_set and role.cannot_set_why == "busy"
     view = rig.view()
@@ -195,7 +195,7 @@ def test_a_channel_that_cannot_be_made_safe_is_reported_and_the_others_still_go_
     support.filemeter.set_flags(tmp_path / "m2", fail=["set_voltage"])
     rig.live.zeroing.zero()
     view = rig.wait_until(lambda v: v.zero.state == "failed", what="the zero to fail")
-    assert [(n.role, n.channel) for n in view.zero.not_safe] == [("drain", "m2:a")]
+    assert [(n.role, n.channel) for n in view.zero.not_safe] == [("m2:a", "m2:a")]
     assert "told to fail" in sentence(view.zero.not_safe[0].reason)
     assert volts(rig)[-1] == 0.0  # the other one went to zero
     assert support.filemeter.last(tmp_path / "m2")["a"] == 1.0
@@ -217,13 +217,13 @@ def test_a_lost_instrument_with_an_output_away_from_zero_is_reported_until_zeroe
     view = rig.wait_until(
         lambda v: v.zero.not_safe != (), what="the lost channel to be reported"
     )
-    assert view.zero.not_safe == (NotSafe("gate", "m1:a", Problem("lost"), 1.0),)
+    assert view.zero.not_safe == (NotSafe("m1:a", "m1:a", Problem("lost"), 1.0),)
     assert view.zero.state == "failed" and not view.ready
-    assert Problem("not-safe", {"role": "gate"}) in [r for r in view.waiting]
+    assert Problem("not-safe", {"role": "m1:a"}) in [r for r in view.waiting]
     assert rig.role("gate").output == 1.0
     rig.live.zeroing.zero()  # nothing can be done while it is lost: still reported, nothing stuck
     view = rig.wait_until(lambda v: v.zero.state != "running", what="the zero to end")
-    assert view.zero.not_safe[0].role == "gate"
+    assert view.zero.not_safe[0].role == "m1:a"
     rig.live.connections.connect("m1")
     rig.connected("m1")
     assert rig.view().zero.not_safe[0].reason == Problem(
@@ -287,11 +287,11 @@ def test_a_flood_of_set_stop_and_wakes_never_shortens_the_step_delay(
     # output stands, makes sure enough steps were sent for the delay between them to mean something.
     rig.live.walks.set("gate", "5")
     rig.wait_until(lambda v: rig.role("gate").walk is None, what="the walk to end")
-    assert len(set_times(calls, "gate")) > 5
-    assert all(gap >= 1.0 - 1e-9 for gap in spacings(calls, "gate")), spacings(
+    assert len(set_times(calls, "m1:a")) > 5
+    assert all(gap >= 1.0 - 1e-9 for gap in spacings(calls, "m1:a")), spacings(
         calls, "gate"
     )
-    assert all(gap >= 0.0123 - 1e-9 for gap in spacings(calls, "drain"))
+    assert all(gap >= 0.0123 - 1e-9 for gap in spacings(calls, "m1:b"))
 
 
 def test_the_delay_holds_for_stop_zero_and_close_walks_too(
@@ -312,7 +312,7 @@ def test_the_delay_holds_for_stop_zero_and_close_walks_too(
     rig.live.walks.set("gate", "1.5")
     finished(rig)
     assert rig.close() == ()
-    gaps = spacings(calls, "gate")
+    gaps = spacings(calls, "m1:a")
     assert len(gaps) >= 12 and all(gap >= 1.0 - 1e-9 for gap in gaps), gaps
     assert volts(rig)[-1] == 0.0
 
@@ -328,21 +328,17 @@ def test_limits_channels_and_the_rule_are_refused_while_a_role_walks(
     rig.live.walks.set("gate", "5")
     rig.waits.wait_for_steps(2)
     assert refused(rig.live.channels.set_limit, "gate", "max_step", None) == Problem(
-        "busy", {"name": "gate"}
+        "busy", {"name": "m1:a"}
     )
     assert refused(rig.live.channels.set_limit, "gate", "max_voltage", "1") == Problem(
-        "busy", {"name": "gate"}
+        "busy", {"name": "m1:a"}
     )
-    assert refused(rig.live.channels.bind, "gate", "m1:b").code in ("busy", "taken")
-    assert refused(rig.live.channels.bind, "gate", None) == Problem(
-        "busy", {"name": "gate"}
-    )
-    assert refused(rig.live.channels.warn, "gate") == Problem("busy", {"name": "gate"})
+    assert refused(rig.live.channels.warn, "gate") == Problem("busy", {"name": "m1:a"})
     assert refused(rig.live.channels.accept, "gate") == Problem(
-        "busy", {"name": "gate"}
+        "busy", {"name": "m1:a"}
     )
     assert refused(rig.live.channels.cancel_warning, "gate") == Problem(
-        "busy", {"name": "gate"}
+        "busy", {"name": "m1:a"}
     )
     rig.live.channels.set_limit("drain", "max_voltage", "4")  # another role: allowed
     rig.waits.release()
@@ -364,10 +360,10 @@ def test_a_maximum_under_the_present_voltage_and_a_clear_are_refused(
         "below-output"
     )
     assert refused(rig.live.channels.set_limit, "gate", "max_step", None) == Problem(
-        "output-not-zero", {"role": "gate", "value": 6.0}
+        "output-not-zero", {"role": "m1:a", "value": 6.0}
     )
     assert refused(rig.live.channels.set_limit, "gate", "step_delay", "") == Problem(
-        "output-not-zero", {"role": "gate", "value": 6.0}
+        "output-not-zero", {"role": "m1:a", "value": 6.0}
     )
     saved = saved_limits(rig, "gate")
     assert saved == FULL
@@ -394,7 +390,7 @@ def test_nothing_detaches_an_output_that_is_not_at_zero(make_rig, tmp_path):
     assert rig.role("gate").output == 2.0 and rig.role("drain").output is None
     before = rig.instruments_path.read_bytes()
     pids = sorted(rig.live.pids())
-    want = Problem("output-not-zero", {"role": "gate", "value": 2.0})
+    want = Problem("output-not-zero", {"role": "m1:a", "value": 2.0})
     assert refused(rig.live.connections.disconnect, "m1") == want
     assert refused(rig.live.connections.disconnect) == want
     assert refused(rig.live.connections.remove_instrument, "m1") == want
@@ -402,8 +398,6 @@ def test_nothing_detaches_an_output_that_is_not_at_zero(make_rig, tmp_path):
         refused(rig.live.connections.set_address, "m1", str(tmp_path / "elsewhere"))
         == want
     )
-    assert refused(rig.live.channels.bind, "gate", None) == want
-    assert refused(rig.live.channels.bind, "gate", "m1:b") == want
     assert refused(rig.live.channels.set_limit, "gate", "step_delay", None) == want
     assert refused(rig.live.loans.pause_live) == want
     assert rig.instruments_path.read_bytes() == before
@@ -483,7 +477,7 @@ def test_a_zero_ends_when_the_instrument_is_lost_in_the_middle(make_rig, tmp_pat
     rig.waits.release()
     view = rig.wait_until(lambda v: v.zero.state != "running", what="the zero to end")
     assert view.zero.state == "failed"
-    assert view.zero.not_safe[0].role == "gate" and view.zero.not_safe[0].value > 0
+    assert view.zero.not_safe[0].role == "m1:a" and view.zero.not_safe[0].value > 0
     assert refused(rig.live.walks.set, "gate", "1").code == "not-connected"
 
 
@@ -496,11 +490,10 @@ def test_zero_and_actions_are_refused_while_zeroing_and_set_cannot_slip_in(
     rig.waits.hold(rig.waits.steps + 1)
     rig.live.zeroing.zero()
     rig.waits.wait_for_steps(rig.waits.steps + 1)
-    assert refused(rig.live.walks.set, "gate", "5") == Problem("busy", {"name": "gate"})
+    assert refused(rig.live.walks.set, "gate", "5") == Problem("busy", {"name": "m1:a"})
     assert refused(rig.live.channels.set_limit, "gate", "max_step", "1") == Problem(
         "zeroing"
     )
-    assert refused(rig.live.channels.bind, "gate", None) == Problem("zeroing")
     assert refused(rig.live.channels.warn, "gate").code in ("zeroing", "limits-set")
     rig.waits.release()
     rig.wait_until(lambda v: v.zero.state == "idle")
@@ -557,18 +550,6 @@ def test_an_unexpected_error_in_an_instrument_thread_is_shown_and_can_be_tried_a
 
 
 # readings (findings 14 and 15)
-
-
-def test_readings_are_cleared_when_a_role_moves_to_another_channel(make_rig, tmp_path):
-    (tmp_path / "m1").mkdir()
-    for channel, volts_ in (("a", 1.0), ("b", 2.0)):
-        with open(tmp_path / "m1" / "voltages.jsonl", "a", encoding="utf-8") as file:
-            file.write(f'{{"channel": "{channel}", "volts": {volts_}}}\n')
-    rig = bench_on_m1(make_rig, tmp_path, roles=project(gate=("m1:a", FULL)))
-    rig.wait_until(lambda v: rig.role("gate").readings[0].value == 1.0)
-    rig.live.channels.bind("gate", "m1:b")
-    assert rig.role("gate").readings[0].value is None
-    rig.wait_until(lambda v: rig.role("gate").readings[0].value == 2.0)
 
 
 def test_the_other_channels_keep_reading_while_one_walks(make_rig, tmp_path):
@@ -656,7 +637,7 @@ def test_the_final_safe_of_a_zero_waits_for_the_step_delay(
     rig.live.zeroing.zero()
     rig.wait_until(lambda v: v.zero.state == "idle", what="the zero")
     (safe_at,) = [t for t, m, _ in calls if m == "safe"]
-    assert sets(calls, "gate") == [0.5, 0.0]
+    assert sets(calls, "m1:a") == [0.5, 0.0]
     # the safe may send a set of its own: not before the delay of the last step has passed
     assert safe_at - max(set_times(calls)) >= 4.0 - 1e-9
 
@@ -689,14 +670,14 @@ def test_disconnect_remove_and_a_new_address_are_refused_busy_during_a_walk(
         rig.waits.wait_for_steps(done + 1)
         assert rig.role("gate").walk is not None and rig.role("gate").output == 0.0
         assert refused(rig.live.connections.disconnect, "m1") == Problem(
-            "busy", {"name": "gate"}
+            "busy", {"name": "m1:a"}
         )
         assert refused(rig.live.connections.remove_instrument, "m1") == Problem(
-            "busy", {"name": "gate"}
+            "busy", {"name": "m1:a"}
         )
         assert refused(
             rig.live.connections.set_address, "m1", str(tmp_path / "elsewhere")
-        ) == Problem("busy", {"name": "gate"})
+        ) == Problem("busy", {"name": "m1:a"})
         assert rig.instrument_view("m1").state == "connected"
     finally:
         rig.waits.release()
@@ -720,8 +701,8 @@ def test_a_zero_walks_every_bound_channel_of_one_instrument(
     rig.live.zeroing.zero()
     rig.wait_until(lambda v: v.zero.state == "idle", what="the zero")
     # the bench itself walks each channel, in steps; not only the driver's safe state
-    assert sets(calls, "gate") == [0.5, 0.0]
-    assert sets(calls, "drain") == [1.5, 1.0, 0.5, 0.0]
+    assert sets(calls, "m1:a") == [0.5, 0.0]
+    assert sets(calls, "m1:b") == [1.5, 1.0, 0.5, 0.0]
     assert rig.role("gate").output == 0.0 and rig.role("drain").output == 0.0
 
 
@@ -763,7 +744,7 @@ def test_a_walk_step_that_fails_in_a_zero_is_reported_not_safe(
             Problem("unexpected", {"type": "RuntimeError", "detail": "step boom"}),
         )
     ]
-    assert Problem("not-safe", {"role": "gate"}) in [r for r in view.waiting]
+    assert Problem("not-safe", {"role": "m1:a"}) in [r for r in view.waiting]
     (entry,) = view.zero.not_safe
     assert entry.value is None  # a failed step may have been applied
     assert rig.role("gate").output is None and rig.role("drain").output == 0.0
@@ -785,10 +766,10 @@ def test_a_safe_request_that_raises_marks_every_bound_role_not_safe(
     boom = Problem("unexpected", {"type": "RuntimeError", "detail": "safe boom"})
     assert view.zero.state == "failed" and not view.ready
     assert sorted((n.role, n.reason) for n in view.zero.not_safe) == [
-        ("drain", boom),
-        ("gate", boom),
+        ("m1:a", boom),
+        ("m1:b", boom),
     ]
-    assert sorted(n.role for n in rig.close()) == ["drain", "gate"]
+    assert sorted(n.role for n in rig.close()) == ["m1:a", "m1:b"]
 
 
 def test_a_zero_where_no_run_could_be_begun_is_a_failure_not_a_success(
@@ -811,7 +792,7 @@ def test_a_zero_where_no_run_could_be_begun_is_a_failure_not_a_success(
         ("drain", reason),
         ("gate", reason),
     ]
-    assert sorted(n.role for n in rig.close()) == ["drain", "gate"]
+    assert sorted(n.role for n in rig.close()) == ["m1:a", "m1:b"]
 
 
 def test_a_zero_of_an_instrument_lost_behind_a_busy_connection_ends_at_once(

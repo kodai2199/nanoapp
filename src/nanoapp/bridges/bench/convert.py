@@ -16,7 +16,6 @@ from nanoapp.bridges.base import said
 from nanoapp.bridges.bench.readiness import (
     _role_names,
     _can_zero,
-    _needed,
     _not_safe,
     _steps,
     _todo,
@@ -55,6 +54,7 @@ def _empty() -> dict[str, Any]:
         "canZero": False,
         "lent": False,
         "lists": {},
+        "suggestions": [],
         "kept": [],
     }
 
@@ -247,7 +247,6 @@ def convert(
     """Everything QML reads, as plain data, from one view of the core (`kept`: the
     channels a run left on, from `LiveBench.kept()`)."""
     known = {(i.driver, i.address) for i in view.instruments}
-    simulated = frozenset(i.name for i in view.instruments if i.simulated)
     instruments = [
         {
             "name": i.name,
@@ -260,14 +259,14 @@ def convert(
             "identity": i.identity or "",
             "channels": list(i.channels),
             "channelKinds": _channel_kinds(i, language),
+            "wiredTo": dict(i.wired_to),
+            "limits": {k: dict(v) for k, v in i.limits},
             "inUse": i.in_use,
             "problem": said(i.problem),
             "needs": _needs(i.needs),
         }
         for i in view.instruments
     ]
-    needed = _needed(view)
-    optional = [r for r in view.roles if r not in needed and r.channel is None]
     return {
         "ready": view.ready,
         "todo": _todo(view),
@@ -275,16 +274,7 @@ def convert(
         "waiting": [_waiting(w, view) for w in view.waiting],
         "problems": [said(p) for p in view.problems],
         "instruments": instruments,
-        "roles": [
-            _role(
-                r, typed_limits, typed_sets.get(r.name), simulated, language, view.lent
-            )
-            | {
-                "onlyFor": list(r.needed_by) if r in optional else [],
-                "cannotSet": _cannot_set(r, view),
-            }
-            for r in view.roles
-        ],
+        "roles": [],  # the screen's Roles section shows nothing: Part C removes it
         "statusItems": [
             {
                 "name": i["name"],
@@ -343,10 +333,8 @@ def convert(
         "notSafe": _not_safe(view.zero.not_safe, view),
         "canZero": _can_zero(view),
         "lent": view.lent,
-        "lists": {
-            item.role: _list(item, view, language) | {"order": place}
-            for place, item in enumerate(view.lists)
-        },
+        "lists": {},
+        "suggestions": list(view.suggestions),
         "kept": [_kept_channel(item) for item in kept],
     }
 

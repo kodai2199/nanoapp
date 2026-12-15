@@ -12,7 +12,7 @@ from pathlib import Path
 
 from nanoapp_core import plugins
 from nanoapp_core.live import LiveBench
-from nanoapp_core.live.records import _Held
+from core_support.rolenames import bind_roles
 
 instruments_path, roles_path, plugin_folder = (Path(a) for a in sys.argv[1:4])
 changed = threading.Event()
@@ -33,16 +33,13 @@ def until(predicate):
         changed.clear()
 
 
-live.channels.project = {
-    role: _Held(channel)
-    for role, channel in json.loads(roles_path.read_text(encoding="utf-8")).items()
-}
 live.open()
+bind_roles(live, json.loads(roles_path.read_text(encoding="utf-8")))
 until(lambda v: v.instruments and v.instruments[0].state == "connected")
 
 
 def gate(v):
-    return next(r for r in v.roles if r.name == "gate")
+    return next(r for r in v.roles if r.name == live.role_names["gate"])
 
 
 until(lambda v: gate(v).can_set)

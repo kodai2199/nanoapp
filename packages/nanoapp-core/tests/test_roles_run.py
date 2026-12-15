@@ -32,7 +32,7 @@ def test_a_list_role_is_one_view_per_channel_and_an_optional_one_is_not_missing(
         ),
     ).open()
     views = {r.name: r for r in rig.view().roles}
-    assert set(views) == {"lockin", "sources[0]", "sources[1]", "meter"}
+    assert set(views) == {"lockin1:ref", "lockin1:aux1", "lockin1:aux2", "m1:a"}
     assert (views["sources[1]"].role, views["sources[1]"].index) == ("sources", 1)
     assert views["sources[1]"].channel == "lockin1:aux2"
     assert (views["lockin"].role, views["lockin"].index) == ("lockin", None)
@@ -81,5 +81,5 @@ def test_the_kind_of_a_role_comes_from_the_driver_it_is_bound_to(make_rig, tmp_p
         simulated=True,
         plugins_=found(root, TEST_PLUGINS, only=("drv-a", "drv-b", "lockin-sweep")),
     ).open()
-    (view,) = [r for r in rig.view().roles if r.name == "sources[0]"]
+    (view,) = [r for r in rig.view().roles if r.name == "lockin1:aux1"]
     assert view.setting.unit == "mV"

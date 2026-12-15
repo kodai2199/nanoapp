@@ -6,6 +6,8 @@ nothing is imported, connected or started.
 from __future__ import annotations
 
 import base64
+import dataclasses
+from types import SimpleNamespace
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -201,13 +203,14 @@ def blockers(
             )
     if prepared is not None and not prepared(entry.plugin):
         found.append(Problem("preparing", {"plugin": entry.plugin}))
+    scope = f"{entry.plugin}:{entry.ref}"
     seen: dict[str, list] = {}
-    for item in view.roles if view is not None else ():
-        seen.setdefault(item.role or item.name, []).append(item)
+    for item in scoped_roles(view, scope):
+        seen.setdefault(item.role, []).append(item)
     for wanted in entry.spec.roles:
         found.extend(_role_blockers(wanted, seen.get(wanted.name, []), view))
     if view is not None:
-        used = _used_channels(entry, view, roles)
+        used = _used_channels(entry, view, roles, scope)
         for item in view.roles:
             if (
                 item.kept is not None
@@ -235,7 +238,21 @@ def blockers(
     return tuple(sorted(found, key=lambda item: _ORDER.index(item.code)))
 
 
-def _used_channels(entry: PluginEntry, view: BenchView, roles) -> set[str]:
+def scoped_roles(view: BenchView | None, scope: str) -> list:
+    """The bench's channels as the roles `scope` (an experiment id) binds them to: one view
+    per use, its `role` and `index` the experiment's own. A use bound for scope "" is
+    every experiment's."""
+    return [
+        dataclasses.replace(item, role=role, index=place)
+        if dataclasses.is_dataclass(item)
+        else SimpleNamespace(**{**vars(item), "role": role, "index": place})
+        for item in (view.roles if view is not None else ())
+        for use, role, place in item.uses
+        if use in (scope, "")
+    ]
+
+
+def _used_channels(entry: PluginEntry, view: BenchView, roles, scope: str) -> set[str]:
     """The bench channels a start of `entry` with these `roles` would use."""
     used: set[str] = set()
     for wanted in entry.spec.roles:
@@ -245,8 +262,8 @@ def _used_channels(entry: PluginEntry, view: BenchView, roles) -> set[str]:
         if given is ...:  # no pick: every channel the bench has for it
             used.update(
                 item.channel
-                for item in view.roles
-                if (item.role or item.name) == wanted.name and item.channel is not None
+                for item in scoped_roles(view, scope)
+                if item.role == wanted.name and item.channel is not None
             )
         else:
             picks = given if isinstance(given, (tuple, list)) else (given,)
@@ -297,7 +314,7 @@ def _role_blockers(wanted, views: list, view: BenchView | None) -> list[Problem]
 
 def _pick_blockers(wanted, role, view: BenchView | None) -> list[Problem]:
     """What stops one channel playing a role: kind, methods, connection, limits, output."""
-    name, kind = role.name, wanted.kind
+    name, kind = wanted.name, wanted.kind
     if role.channel is None:
         return [Problem("missing-role", {"role": name, "kind": kind})]
     if role.kind != kind:

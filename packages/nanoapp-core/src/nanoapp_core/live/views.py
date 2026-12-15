@@ -66,6 +66,10 @@ class InstrumentView:
     channel_kinds: tuple[tuple[str, tuple[str, ...]], ...] = ()
     # kind name -> the label its driver gives it (a text or a per-language map; None: none)
     kind_labels: tuple[tuple[str, str | dict | None], ...] = ()
+    # channel -> the label it is wired to ("" for the whole instrument), and the limits it
+    # carries: channel ("" for instrument-wide) -> ((name, value), ...)
+    wired_to: tuple[tuple[str, str], ...] = ()
+    limits: tuple[tuple[str, tuple[tuple[str, float], ...]], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -145,6 +149,8 @@ class RoleView:
     # (then `name` is "role[i]"); a single role has `role == name` and no index
     role: str | None = None
     index: int | None = None
+    # every (scope, role, place in a list) this channel is bound for
+    uses: tuple[tuple[str, str, int | None], ...] = ()
     # what a run left this channel at, `(value, unit)`, while it is kept (value None: not
     # known); `keep_only`: its kind only ever ends by "keep", so it never blocks anything
     kept: tuple[float | None, str] | None = None
@@ -156,23 +162,6 @@ class RoleView:
     label: str | dict | None = None  # the label an experiment gives the role
     # the kind's labels for its readings, limits and setting: name -> text or per language
     field_labels: Mapping[str, Any] = field(default_factory=dict)
-
-
-@dataclass(frozen=True)
-class ListView:
-    """One list role: its kind, how many channels the experiments ask of it, and has."""
-
-    role: str
-    kind: str
-    min: int
-    max: int | None
-    needed_by: tuple[str, ...]
-    count: int
-    kind_label: str | dict | None = None
-    # the instruments that play the kind as a whole (a kind taken by a whole instrument,
-    # not by channels); `add_channel` takes the bare instrument name for them
-    whole: tuple[str, ...] = ()
-    label: str | dict | None = None  # the label an experiment gives the list role
 
 
 @dataclass(frozen=True)
@@ -202,9 +191,9 @@ class BenchView:
     drivers: tuple[search.DriverInfo, ...]
     zero: ZeroView
     problems: tuple[Problem, ...]
+    suggestions: tuple[str, ...] = ()  # the labels a channel may be wired to
     paused: bool = False
     lent: bool = False  # the instruments are on loan to a run: see `LiveBench.lend`
-    lists: tuple[ListView, ...] = ()  # the list roles, with channels or without
 
 
 @dataclass(frozen=True)

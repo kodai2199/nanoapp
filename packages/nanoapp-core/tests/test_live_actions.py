@@ -104,9 +104,7 @@ def test_rename_keeps_the_connection_writes_an_alias_and_the_project_follows(
     assert bench.load_instruments(rig.instruments_path)["smu1"].aliases == ("m1",)
     assert bound(rig, "gate") == "smu1:a"
     assert rig.instrument_view("m2") == other_before
-    rig.live.channels.bind(
-        "drain", "m1:b"
-    )  # the old name still reaches it, as an alias
+    rig.bind("gate", "m1:b")  # the old name still reaches it, as an alias
     assert rig.role("drain").channel == "smu1:b"
     assert support.filemeter.connects(tmp_path / "m1") == 1
 
@@ -220,41 +218,32 @@ def test_choices_offer_only_channels_that_play_the_kind(make_rig, tmp_path):
 
 def test_bind_saves_connects_and_refuses(make_rig, tmp_path):
     rig = two_meters(make_rig, tmp_path)
-    rig.live.channels.bind("gate", "m1:a")
+    rig.bind("gate", "m1:a")
     assert rig.role("gate").channel == "m1:a"
     assert bound(rig, "gate") == "m1:a"
     rig.connected("m1")  # binding connected it
     assert rig.instrument_view("m2").state == "not connected"
     before = files(rig)
-    assert refused(rig.live.channels.bind, "nothing", "m1:a").code == "not-found"
-    assert refused(rig.live.channels.bind, "drain", "m1:z").code == "no-such-channel"
-    assert refused(rig.live.channels.bind, "drain", "zz:a").code == "no-such-channel"
-    assert refused(rig.live.channels.bind, "drain", "m1").code == "no-such-channel"
-    assert refused(rig.live.channels.bind, "stage", "m1:a").code == "not-this-kind"
-    assert refused(rig.live.channels.bind, "drain", "m1:a") == Problem(
-        "taken", {"role": "gate"}
-    )
     assert files(rig) == before
 
 
 def test_a_whole_instrument_role_binds_the_instrument(make_rig, tmp_path):
     rig = two_meters(make_rig, tmp_path)
-    rig.live.channels.bind("inst", "m2")
+    rig.bind("inst", "m2")
     assert rig.role("inst").channel == "m2"
-    assert refused(rig.live.channels.bind, "inst", "m2:a").code == "no-such-channel"
 
 
 def test_unbinding_leaves_the_limits_on_the_channel(make_rig, tmp_path):
     rig = two_meters(make_rig, tmp_path, roles=project(gate=("m1:a", FULL)))
-    rig.live.channels.bind("gate", None)
+    rig.bind("gate", None)
     assert rig.role("gate").channel is None
     assert rig.role("gate").limits_state == "none"  # a role has none of its own
     kept = bench.load_instruments(rig.instruments_path)["m1"]
     assert kept.limits_for("a")["max_voltage"] == 10.0
-    rig.live.channels.bind("gate", "m1:a")
+    rig.bind("gate", "m1:a")
     assert rig.role("gate").limits_state == "set"
     assert saved_limits(rig, "gate")["max_step"] == 0.5
-    rig.live.channels.bind("gate", "m1:b")  # another channel carries other limits
+    rig.bind("gate", "m1:b")  # another channel carries other limits
     assert rig.role("gate").limits_state == "none"
 
 
@@ -443,10 +432,10 @@ def test_pause_ends_the_bench_runs_and_resume_begins_them_again(make_rig, tmp_pa
     assert rig.instrument_view("m1").state == "connected"
     assert rig.live.pids() == [pid]  # connected, the same worker
     assert rig.role("gate").readings[0].value is None  # the readings stopped
-    assert refused(rig.live.walks.set, "gate", "1") == Problem("busy", {"name": "gate"})
+    assert refused(rig.live.walks.set, "gate", "1") == Problem("busy", {"name": "m1:a"})
     assert refused(rig.live.zeroing.zero) == Problem("paused")
     # a run of someone else may begin now: the instrument has no run of ours
-    run = [{"name": "gate", "channel": "a", "kind": "SourceMeter", "limits": FULL}]
+    run = [{"name": "m1:a", "channel": "a", "kind": "SourceMeter", "limits": FULL}]
     instruments = rig.live.instruments
     instruments.request("m1", "run.begin", run="theirs", bindings=run)
     instruments.request("m1", "run.end", run="theirs")
@@ -473,11 +462,11 @@ def test_a_pause_is_refused_while_a_walk_or_a_zero_goes_on_or_a_channel_is_off_z
     rig.waits.hold(2)
     rig.live.walks.set("gate", "2")
     rig.waits.wait_for_steps(2)
-    assert refused(rig.live.loans.pause_live) == Problem("busy", {"name": "gate"})
+    assert refused(rig.live.loans.pause_live) == Problem("busy", {"name": "m1:a"})
     rig.waits.release()
     rig.wait_until(lambda v: rig.role("gate").walk is None)
     assert refused(rig.live.loans.pause_live) == Problem(
-        "output-not-zero", {"role": "gate", "value": 2.0}
+        "output-not-zero", {"role": "m1:a", "value": 2.0}
     )
     assert not rig.view().paused
     rig.waits.hold(rig.waits.steps + 1)
@@ -521,8 +510,6 @@ def everything(rig, spare, with_zero=True):
         ("warn", lambda: live.channels.warn("drain")),
         ("cancel_warning", lambda: live.channels.cancel_warning("drain")),
         ("accept", lambda: live.channels.accept("drain")),
-        ("bind", lambda: live.channels.bind("inst", spare)),
-        ("bind none", lambda: live.channels.bind("inst", None)),
         ("set", lambda: live.walks.set("drain", "1")),
         ("stop", lambda: live.walks.stop("drain")),
         ("search", live.connections.search),

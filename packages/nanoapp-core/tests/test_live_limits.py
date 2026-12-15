@@ -81,7 +81,7 @@ def test_a_larger_delay_cannot_be_accepted_away_and_the_role_cannot_be_set(
     assert refused(rig.live.channels.warn, "gate").code == "invalid"
     assert refused(rig.live.channels.accept, "gate").code in ("not-warned", "invalid")
     assert refused(rig.live.walks.set, "gate", "1") == Problem(
-        "no-limits", {"role": "gate"}
+        "no-limits", {"role": "m1:a"}
     )
     assert rig.role("gate").can_set is False
     assert rig.voltages("m1") == []
@@ -95,7 +95,7 @@ def test_a_larger_delay_is_never_sent_to_a_driver(make_rig, tmp_path):
         what="the drain channel is followed",
     )
     bindings = rig.live.channels.bindings("m1")  # what the driver is told
-    assert set(bindings) == {"drain"}
+    assert set(bindings) == {"m1:b"}
     assert rig.role("gate").readings[0].value is None  # no run for it, no readings
 
 
@@ -199,7 +199,7 @@ def test_set_is_refused_with_incomplete_limits_until_they_are_accepted(
     rig = bench_on_m1(make_rig, tmp_path, project(gate=("m1:a", {"max_voltage": 5.0})))
     assert rig.role("gate").limits_state == "incomplete"
     assert refused(rig.live.walks.set, "gate", "1") == Problem(
-        "no-limits", {"role": "gate"}
+        "no-limits", {"role": "m1:a"}
     )
     assert not rig.role("gate").can_set
     assert rig.role("gate").cannot_set_why == "no-limits"

@@ -18,8 +18,7 @@ def test_empty_files_give_an_empty_usable_bench(make_rig):
     rig = make_rig(plugins_=chosen).open()
     view = rig.view()
     assert view.instruments == ()
-    assert [r.name for r in view.roles] == ["gate", "drain", "inst", "stage"]
-    assert all(r.channel is None and r.missing is None for r in view.roles)
+    assert view.roles == ()
     assert view.next == "add-instrument"
     assert not view.ready
     assert [r.code for r in view.waiting] == ["no-instrument", "no-channel"]
@@ -168,7 +167,7 @@ def test_a_project_naming_an_instrument_this_pc_lacks_says_so_and_loses_nothing(
         "drain", "max_voltage", "5"
     )  # saving other things keeps it
     assert bound(rig, "gate") == "smu9:a"
-    rig.live.channels.bind("gate", "m1:b")  # only choosing again replaces it
+    rig.bind("gate", "m1:b")  # only choosing again replaces it
     assert bound(rig, "gate") == "m1:b"
     assert rig.role("gate").missing is None
 
@@ -273,13 +272,13 @@ WRITES = {
         lambda rig, tmp: rig.live.channels.set_limit("drain", "max_voltage", "7"),
         ("drain",),
     ),
-    "bind": (lambda rig, tmp: rig.live.channels.bind("drain", "m2:b"), ("drain",)),
+    "bind": (lambda rig, tmp: rig.bind("drain", "m2:b"), ("drain",)),
     "bind-hidden-away": (
-        lambda rig, tmp: rig.live.channels.bind("gate", "m1:b"),
+        lambda rig, tmp: rig.bind("gate", "m1:b"),
         ("gate",),
     ),
     "bind-hidden-none": (
-        lambda rig, tmp: rig.live.channels.bind("gate", None),
+        lambda rig, tmp: rig.bind("gate", None),
         ("gate",),
     ),
 }
@@ -292,8 +291,8 @@ def test_a_write_while_simulated_ones_are_hidden_keeps_their_entries_and_binding
     rig = make_rig(**_hidden_bench(tmp_path))
     entry = _entry(rig.instruments_path, "sim1")
     assert entry.startswith("[instruments.sim1]") and "SIM::1" in entry
-    roles_before = dict(rig.live.channels.project)
     rig.open()
+    roles_before = dict(rig.live.channels.scopes.get("", {}))
     # the precondition: the simulated instrument really is hidden in the view
     assert "sim1" not in [i.name for i in rig.view().instruments]
     assert rig.role("gate").missing == ("simulated-off", "sim1")
@@ -304,7 +303,7 @@ def test_a_write_while_simulated_ones_are_hidden_keeps_their_entries_and_binding
         bench.load_instruments(rig.instruments_path)["sim1"].driver
         == "sim-source-meter"
     )
-    roles_after = dict(rig.live.channels.project)
+    roles_after = dict(rig.live.channels.scopes.get("", {}))
     assert set(roles_after) == set(roles_before)
     for name, role in roles_before.items():
         if name not in touched:
@@ -321,8 +320,8 @@ def test_a_hidden_binding_can_go_to_a_visible_channel_and_back_to_none(
 ):
     rig = make_rig(**_hidden_bench(tmp_path)).open()
     entry = _entry(rig.instruments_path, "sim1")
-    rig.live.channels.bind("gate", "m1:b")
-    rig.live.channels.bind("gate", None)
+    rig.bind("gate", "m1:b")
+    rig.bind("gate", None)
     assert bound(rig, "gate") is None
     assert _entry(rig.instruments_path, "sim1") == entry
     assert bound(rig, "extra") == "m2:a"

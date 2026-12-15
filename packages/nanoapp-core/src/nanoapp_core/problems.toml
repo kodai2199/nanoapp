@@ -638,9 +638,6 @@ it = "Non è stata indicata nessuna misura da analizzare."
 en = "{role} has nothing to set"
 it = "{role} non ha nulla da impostare"
 
-[no-such-channel]
-en = "There is no such channel ({channel})."
-it = "Il canale ({channel}) non esiste."
 
 [not-a-choice]
 en = "choose one of the list"
@@ -722,9 +719,6 @@ it = "NON in sicurezza: {role} potrebbe essere ancora sotto tensione"
 en = "Nothing was changed: the file could not be written ({detail})."
 it = "Non è stato modificato nulla: non è stato possibile scrivere il file ({detail})."
 
-[not-this-kind]
-en = "That instrument cannot do this role."
-it = "Quello strumento non può svolgere questo ruolo."
 
 [not-warned]
 en = "Read the warning first."
@@ -949,9 +943,6 @@ it = "La misura viene ancora portata allo stato sicuro e gli strumenti potrebber
 en = "{name} stopped answering: {reason}"
 it = "Strumento {name} non risponde più: {reason}"
 
-[taken]
-en = "That channel is used by {role}."
-it = "Quel canale è usato da {role}."
 
 [text-column]
 en = "The column “{column}” holds text, not numbers."

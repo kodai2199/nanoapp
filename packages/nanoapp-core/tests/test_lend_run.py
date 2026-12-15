@@ -191,7 +191,7 @@ def test_a_driver_that_cannot_be_made_safe_is_listed_by_the_bench_until_zero(
     view = rig.view()
     assert not view.lent
     assert [(e.role, e.reason, e.value) for e in view.zero.not_safe] == [
-        ("drain", Problem("lost"), 0.1)
+        ("n:a", Problem("lost"), 0.1)
     ]  # only the driver that failed: the other was made safe
     assert "not-safe" in [r.code for r in view.waiting] and not view.ready
     assert rig.role("drain").output == 0.1  # the last value known
@@ -259,7 +259,7 @@ def test_a_role_accepted_with_incomplete_limits_runs_under_the_limits_it_has(
     rig.wait_until(lambda v: rig.role("gate").warning_remaining == 0.0)
     rig.live.channels.accept("gate")
     loan, runner = borrow(rig)
-    assert loan.accepted == frozenset({"gate"})
+    assert loan.accepted == frozenset({"m:a"})
     assert loan.bench.instruments["m"].limits_for("a") == {"max_voltage": 1.0}
     runner.start(
         exp("sweep"),

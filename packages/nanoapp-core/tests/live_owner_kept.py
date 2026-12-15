@@ -13,7 +13,7 @@ from pathlib import Path
 
 from nanoapp_core import plugins
 from nanoapp_core.live import LiveBench
-from nanoapp_core.live.records import _Held
+from core_support.rolenames import bind_roles
 from nanoapp_core.runner import Runner, RunSettings
 
 instruments_path, roles_path, plugin_folder = (Path(a) for a in sys.argv[1:4])
@@ -36,13 +36,16 @@ def until(predicate):
         changed.clear()
 
 
-live.channels.project = {
-    role: _Held(channel)
-    for role, channel in json.loads(roles_path.read_text(encoding="utf-8")).items()
-}
 live.open()
+bind_roles(live, json.loads(roles_path.read_text(encoding="utf-8")))
 until(lambda v: v.instruments and v.instruments[0].state == "connected")
-until(lambda v: all(r.can_set for r in v.roles if r.name in ("gate", "drain")))
+until(
+    lambda v: all(
+        r.can_set
+        for r in v.roles
+        if r.name in (live.role_names["gate"], live.role_names["drain"])
+    )
+)
 
 
 def settled(view):
@@ -65,6 +68,10 @@ runner.start("keeps:keeps:keeps_gate", {"level": 0.5}, kept=loan.kept)
 result = runner.wait(60)
 runner.close()
 loan.give_back(result)
-until(lambda v: any(r.name == "gate" and r.kept == (0.5, "V") for r in v.roles))
+until(
+    lambda v: any(
+        r.name == live.role_names["gate"] and r.kept == (0.5, "V") for r in v.roles
+    )
+)
 print("READY", *live.pids(), flush=True)
 time.sleep(3600)

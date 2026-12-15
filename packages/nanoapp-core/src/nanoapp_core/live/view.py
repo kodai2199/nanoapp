@@ -4,6 +4,7 @@ import threading
 from collections.abc import Mapping, Sequence
 
 from nanoapp_sdk.problem import Problem
+from nanoapp_core import bench
 from nanoapp_core.bench import Instrument
 from nanoapp_core.instruments import State
 from nanoapp_core.live.parts import Part
@@ -16,7 +17,6 @@ from nanoapp_core.live.views import (
     Choice,
     InstrumentView,
     LimitView,
-    ListView,
     ReadingView,
     RoleView,
     SearchView,
@@ -94,10 +94,6 @@ class Viewing(Part):
                 waiting.append(Problem("no-limits", {"role": view.name}))
             elif view.limits_state == "incomplete":
                 waiting.append(Problem("limits-incomplete", {"role": view.name}))
-        lists = self._list_views()
-        for item in lists:
-            if item.count < item.min:
-                waiting.append(Problem("short", {"role": item.role}))
         not_safe = self._zeroing.not_safe()
         for entry in not_safe:
             waiting.append(Problem("not-safe", {"role": entry.role}))
@@ -136,59 +132,14 @@ class Viewing(Part):
             drivers=self._connections.drivers,
             zero=ZeroView(zero_state, tuple(not_safe), self._zeroing.zero_left()),
             problems=tuple(self._connections.problems) + tuple(self._live_problems()),
+            suggestions=tuple(
+                bench.label_suggestions(
+                    self._connections.plugins, self._connections.file
+                )
+            ),
             paused=self._loans.paused and self._loans.loan is None,
             lent=self._loans.loan is not None,
-            lists=lists,
         )
-
-    def _kind_label(self, role: str, kind: str) -> str | dict | None:
-        """The label the driver of the role's first channel gives its kind, else the first
-        installed declaration's."""
-        names = self._channels.list_names(role)
-        return self._channels.kind_for(names[0] if names else role, kind).label
-
-    def _whole_players(self, role: str, kind: str) -> tuple[str, ...]:
-        """The instruments that play `kind` as a whole, when the kind is one a whole
-        instrument takes; none for a kind that channels play."""
-        names = self._channels.list_names(role)
-        if not self._channels.kind_for(
-            names[0] if names else role, kind
-        ).whole_instrument:
-            return ()
-        found = []
-        for item in self._connections.file.values():
-            offer = self._connections.declares(self._connections.lookup(item.driver)[0])
-            if (
-                not self._connections.hidden(item)
-                and offer is not None
-                and offer.plays(None, kind, ()) is None
-            ):
-                found.append(item.name)
-        return tuple(found)
-
-    def _list_views(self) -> tuple[ListView, ...]:
-        """The list roles: those the experiments declare as lists, and any with channels."""
-        found = []
-        for name, (kind, needed) in self._channels.declared.items():
-            held = self._channels.project.get(name)
-            count = len(held.channels) if held is not None else 0
-            if name not in self._channels.shapes and not count:
-                continue
-            low, high = self._channels.shapes.get(name, (0, None))
-            found.append(
-                ListView(
-                    name,
-                    kind,
-                    low,
-                    high,
-                    needed,
-                    count,
-                    self._kind_label(name, kind),
-                    self._whole_players(name, kind),
-                    self._channels.labels.get(name),
-                )
-            )
-        return tuple(found)
 
     def _live_problems(self) -> list[Problem]:
         found = []
@@ -248,6 +199,11 @@ class Viewing(Part):
             ),
             channel_kinds=(
                 tuple((c.name, c.kinds) for c in offer.channels) if offer else ()
+            ),
+            wired_to=tuple(item.wired_to.items()),
+            limits=(
+                ("", tuple(item.limits.items())),
+                *((k, tuple(v.items())) for k, v in item.channel_limits.items()),
             ),
         )
 
@@ -379,13 +335,13 @@ class Viewing(Part):
             kind_methods=self._channels.bound_methods(info, target)
             if channel
             else None,
-            role=info.role or info.name,
-            index=info.index,
+            role=info.uses[0][1] if info.uses else None,
+            uses=info.uses,
             kept=None if kept is None else (kept.value, kept.unit),
             keep_only=self._channels.keep_only(info.name),
             zero=kind.zero,
             kind_label=kind.label,
             at_ends=tuple(kind.at_end or ()),
             field_labels=dict(kind.field_labels),
-            label=self._channels.labels.get(info.role or info.name),
+            label=self._channels.labels.get(info.uses[0][1]) if info.uses else None,
         )

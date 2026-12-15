@@ -27,7 +27,7 @@ def test_a_lost_instrument_is_returned_by_close(make_rig, tmp_path):
     finished(rig)
     support.kill(rig.live.pids()[0])
     rig.wait_until(lambda v: v.zero.not_safe != ())
-    assert rig.close() == (NotSafe("gate", "m1:a", Problem("lost"), 1.0),)
+    assert rig.close() == (NotSafe("m1:a", "m1:a", Problem("lost"), 1.0),)
 
 
 def test_close_brings_the_output_to_zero_first_and_leaves_no_worker(make_rig, tmp_path):
@@ -48,8 +48,8 @@ def test_close_reports_what_it_could_not_make_safe(make_rig, tmp_path):
     report = rig.close()
     # the driver's own safe word tries every bound channel, the idle one too
     assert [(n.role, n.channel) for n in report] == [
-        ("gate", "m1:a"),
-        ("drain", "m1:b"),
+        ("m1:a", "m1:a"),
+        ("m1:b", "m1:b"),
     ]
     assert all("told to fail" in sentence(n.reason) for n in report)
     assert rig.close() == report  # the same answer the second time
@@ -330,6 +330,6 @@ def test_close_ends_within_its_timeout_even_when_a_driver_hangs(make_rig, tmp_pa
     report = rig.close(timeout=1.5)
     took = time.monotonic() - start
     assert took < 10, took
-    assert [(n.role, n.channel) for n in report] == [("gate", "m1:a")]
+    assert [(n.role, n.channel) for n in report] == [("m1:a", "m1:a")]
     assert report[0].value == 1.0
     assert rig.live.pids() == []

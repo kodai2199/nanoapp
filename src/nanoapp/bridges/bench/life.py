@@ -8,7 +8,7 @@ launches). The other parts read it (`live`, `phase`, `stuck`, `accepts`, `seen`)
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Any
 
 from nanoapp_core.live.views import BenchView
@@ -226,23 +226,10 @@ class Life:
     def _start_open(self, key: tuple) -> None:
         user = self._shell.current_user()
         assert user is not None
-        try:
-            data_folder = self._context.data_folder
-            bench_path = data_folder.bench_path(user, key[1])
-            earlier = replace(
-                user,
-                settings=replace(
-                    user.settings, last_project=self._shell.previous_project or None
-                ),
-            )
-            seed = data_folder.bench_candidates(earlier, key[1])
-        except ValueError as error:
-            self._open_failed(key, error)
-            return
         self._gen += 1
         gen = self._gen
         task = _Task("open", key, gen)
-        work = open_work(self._context, key, gen, bench_path, seed, self._ports.notify)
+        work = open_work(self._context, key, gen, self._ports.notify)
         self._ports.show(opening=True)
         self._start(task, work)
 

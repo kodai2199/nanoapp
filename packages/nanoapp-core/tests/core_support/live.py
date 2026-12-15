@@ -1,5 +1,6 @@
 """What the live bench's tests share: a rig over file source meters, hooks for time, helpers."""
 
+from core_support.rolenames import bind_roles, role_view
 from core_support.rolespec import Role, Roles, chosen, limited
 import json
 import os
@@ -13,7 +14,6 @@ from core_support import filemeter
 from core_support.runner import alive
 from nanoapp_core import bench, plugins
 from nanoapp_core.live import LiveBench
-from nanoapp_core.live.records import _Held
 
 TESTS = Path(__file__).resolve().parents[1]
 REPO = TESTS.parents[2]
@@ -313,18 +313,6 @@ def project(**roles):
     return Roles(built)
 
 
-def held_by(roles):
-    """What the bench has bound: each role's channel (a list role's, in order)."""
-    return {
-        name: (
-            _Held(channels=tuple(value), is_list=True)
-            if isinstance(value, list)
-            else _Held(value)
-        )
-        for name, value in chosen(roles).items()
-    }
-
-
 FULL = {"max_voltage": 10.0, "max_step": 0.5, "step_delay": STEP}
 
 
@@ -366,20 +354,26 @@ class LiveBenchRig:
         }
         options.update(kwargs)
         self.live = LiveBench(**options)
-        self.live.channels.project = held_by(roles) if roles is not None else {}
+        self.roles = chosen(roles) if roles is not None else {}
         self.changes.live = self.live
         self.closed = None
 
     def open(self):
         self.live.open()
+        bind_roles(self.live, self.roles)
         return self
 
     def view(self):
         return self.live.view()
 
+    def bind(self, role, channel):
+        """Bind `role` to `channel` for every experiment (None leaves it unbound)."""
+        roles = {**self.roles, role: channel}
+        self.roles = {k: v for k, v in roles.items() if v is not None}
+        bind_roles(self.live, self.roles)
+
     def role(self, name):
-        (found,) = [r for r in self.live.view().roles if r.name == name]
-        return found
+        return role_view(self.live, self.live.view(), name)
 
     def instrument_view(self, name):
         (found,) = [i for i in self.live.view().instruments if i.name == name]
@@ -418,8 +412,7 @@ def files(rig):
 
 def bound(rig, role):
     """The channel `role` is bound to (None when none)."""
-    held = rig.live.channels.project.get(role)
-    return held.channel if held else None
+    return rig.roles.get(role)
 
 
 def saved_limits(rig, role):

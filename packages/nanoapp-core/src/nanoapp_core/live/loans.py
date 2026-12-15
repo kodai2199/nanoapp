@@ -32,8 +32,11 @@ log = logging.getLogger("nanoapp.core.live")
 class _Lent:
     """A loan in progress: what is lent, and whether it has been given back."""
 
-    def __init__(self, roles: Iterable[str], instruments: Iterable[str]):
+    def __init__(
+        self, roles: Iterable[str], instruments: Iterable[str], scope: str | None = None
+    ):
         self.roles = tuple(roles)
+        self.scope = scope  # whose roles name the channels in the run's bench
         self.instruments = frozenset(instruments)
         self.done = False
         self.expected: str | None = None  # the one run whose readings this loan takes
@@ -142,7 +145,9 @@ class Loans(Part):
             ):
                 event.set()
 
-    def lend(self, roles: Iterable[str], *, timeout: float = 10.0) -> Loan:
+    def lend(
+        self, roles: Iterable[str], *, scope: str | None = None, timeout: float = 10.0
+    ) -> Loan:
         """Hand the connected instruments of `roles` to a run, and stop using them.
 
         The bench's runs end, its readings stop and nothing of it begins again until
@@ -191,7 +196,7 @@ class Loans(Part):
             taking = self._check_kept(bound, asked)
             self._check_pausable(taking)
             self._check_no_operation({bound[role].instrument for role in asked})
-            loan = _Lent(asked, {bound[role].instrument for role in asked})
+            loan = _Lent(asked, {bound[role].instrument for role in asked}, scope)
             loan.taken = {bound[role].text: taking[role] for role in taking}
             loan.waiting = event
             self._lend_instruments(loan)
@@ -289,6 +294,7 @@ class Loans(Part):
         the lock."""
         limits = {name: {} for name in loan.instruments}
         roles: dict[str, str | list[str]] = {}
+        listed: dict[str, list[tuple[int, str]]] = {}
         for role in loan.roles:
             saved = self._channels.entry(role)
             info = self._channels.role_info(role)
@@ -305,13 +311,18 @@ class Loans(Part):
                     kept = {}
             name, _, channel = str(saved.channel).partition(":")
             limits.get(name, {}).setdefault(channel or None, {}).update(kept)
-            if info.index is None:
-                roles[role] = str(saved.channel)
-                loan.names[role] = role
-            else:  # one channel of a list role: back into its list, in order
-                items = roles.setdefault(info.role, [])
-                loan.names[f"{info.role}[{len(items)}]"] = role
-                items.append(str(saved.channel))
+            use = next((u for u in info.uses if u[0] == loan.scope), None)
+            use = use or (info.uses[0] if info.uses else (None, role, None))
+            if use[2] is None:
+                roles[use[1]] = str(saved.channel)
+                loan.names[use[1]] = role
+            else:  # a list role: its channels back into the list, in order
+                listed.setdefault(use[1], []).append((use[2], role))
+        for name, items in listed.items():
+            roles[name] = []
+            for _, role in sorted(items):
+                loan.names[f"{name}[{len(roles[name])}]"] = role
+                roles[name].append(str(self._channels.entry(role).channel))
         instruments = {
             name: dataclasses.replace(
                 item,

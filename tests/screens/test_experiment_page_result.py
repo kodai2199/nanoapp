@@ -186,7 +186,7 @@ def test_after_a_run_a_changed_value_is_what_start_runs_and_what_the_form_keeps(
     type_over(page, 0, "0.7")
     until(lambda: page.run.values["vds"] == "0.7", what="the value typed")
     until(lambda: page.run.canStart, what="the form checked")
-    button = page.visible("header.startButton")
+    button = page.visible("form.startButton")
     if by == "click":
         screen.click(button)
     elif by == "enter":
@@ -250,7 +250,7 @@ def test_ctrl_e_opens_the_export_menu_and_a_finished_export_can_be_shown(
 ) -> None:
     page = open_run(experiments_screen, "done")
     screen = page.screen
-    screen.focus_on(page.visible("header.startButton"))
+    screen.focus_on(page.visible("form.startButton"))
     screen.shown.key(Qt.Key.Key_E, Qt.KeyboardModifier.ControlModifier)
     screen.shown.wait_until(
         lambda: page.handle("dialogs.exportMenu").property("opened"), "the menu"
@@ -290,7 +290,7 @@ def test_start_is_off_with_its_reason_while_the_bench_is_not_safe(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "notsafe")
-    assert not page.visible("header.startButton").property("enabled")
+    assert not page.visible("form.startButton").property("enabled")
     assert (
         page.visible("header.startLine").property("text")
         == "NOT safe: gate may still be live"

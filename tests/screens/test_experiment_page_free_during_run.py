@@ -39,7 +39,7 @@ def test_the_page_of_another_experiment_is_free_while_a_run_goes(
     assert other.visible("details.sampleField.field").property("enabled")
     assert other.present("paramsCard.parametersCorner") == []
     # Start waits, and says why
-    start = other.visible("header.startButton")
+    start = other.visible("form.startButton")
     assert start.property("visible") and not start.property("enabled")
     assert other.texts_at("header.startWaitLine") == [
         "Starts when Transfer curve ends: add it to the queue"

@@ -20,6 +20,8 @@ FocusScope {
     property var pick: null
     // the channels this pick may take: the offered ones no other pick has
     property var choices: []
+    // the bench's channels that fit the role, with what each is wired to and its limits (`[{channel, label, limits}]`)
+    property var candidates: []
     // names of the fields the form hides (`Run.hidden`), problems by field (`Run.problems`)
     property var hidden: []
     property var problems: ({})
@@ -34,6 +36,7 @@ FocusScope {
     // what the SDK calls the pick: `sources[1]`, or `gate` for a role of one channel
     readonly property string field: root.listed ? root.role.name + "[" + root.index + "]" : root.role.name
     readonly property string channel: root.pick ? root.pick.channel : ""
+    readonly property var candidate: root.candidateOf(root.channel)
     readonly property bool onBench: root.pick === null || root.role.offered.some(item => item.channel === root.channel)
     readonly property var problem: {
         const found = root.problems[root.field]
@@ -44,9 +47,9 @@ FocusScope {
     readonly property var channelModel: {
         const items = root.role.shape === "optional" ? [{ value: "", text: ExperimentWords.noPick() }] : []
         for (const item of root.choices)
-            items.push({ value: item.channel, text: ExperimentWords.channelText(item.channel) })
+            items.push({ value: item.channel, text: ExperimentWords.channelText(item.channel, root.candidateOf(item.channel).label) })
         if (!root.onBench)
-            items.push({ value: root.channel, text: ExperimentWords.channelText(root.channel) })
+            items.push({ value: root.channel, text: ExperimentWords.channelText(root.channel, root.candidateOf(root.channel).label) })
         return items
     }
     // the at_end values the pick's channel allows, the first its default
@@ -58,7 +61,12 @@ FocusScope {
     readonly property alias atEndBox: atEndBox
     readonly property alias atEndChoice: atEndChoice
     readonly property alias keptLine: keptLine
+    readonly property alias limitsLine: limitsLine
     readonly property alias problemLine: problemLine
+
+    function candidateOf(channel) {
+        return root.candidates.find(item => item.channel === channel) ?? ({ channel: channel, label: "", limits: ({}) })
+    }
 
     signal channelChosen(string channel)
     signal removeRequested
@@ -191,6 +199,17 @@ FocusScope {
                         onActivated: value => root.atEndChosen(String(value))
                     }
                 }
+            }
+            AppLabel {
+                id: limitsLine
+                objectName: "pickLimits"
+                visible: text !== ""
+                text: root.pick !== null ? ExperimentWords.limitsLine(root.candidate.limits) : ""
+                role: "detail"
+                wrap: true
+                Layout.fillWidth: true
+                Layout.preferredWidth: 0
+                Layout.minimumWidth: 0
             }
             AppLabel {
                 id: keptLine

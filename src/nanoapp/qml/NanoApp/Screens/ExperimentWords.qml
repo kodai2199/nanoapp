@@ -166,9 +166,35 @@ QtObject {
     // ---- the form's roles (Run.experiment.roles, Run.picks): channels, picks, at_end.
 
     // "lockin1 · ref": a channel ("instrument:channel") as people read it.
-    function channelText(channel) {
+    function channelText(channel, label) {
         const at = String(channel ?? "").indexOf(":")
-        return at < 0 ? String(channel ?? "") : qsTr("%1 · %2").arg(channel.slice(0, at)).arg(channel.slice(at + 1))
+        const plain = at < 0 ? String(channel ?? "") : qsTr("%1 · %2").arg(channel.slice(0, at)).arg(channel.slice(at + 1))
+        return (label ?? "") !== "" ? qsTr("%1 · %2").arg(label).arg(plain) : plain
+    }
+
+    // What a channel is held to, read-only under its box: "Maximum voltage 25 V · Largest jump 1 V" (`{name: value}`).
+    function limitsLine(limits) {
+        const units = { max_voltage: "V", current_limit: "A", max_step: "V", step_delay: "s" } // lint-ok: limit names and units, not shown
+        return Object.keys(limits ?? ({})).map(name => qsTr("%1 %2").arg(BenchWords.limitLabel(name, "")).arg(name in units
+            ? Format.quantity(limits[name], units[name]) : String(limits[name]))).join(" · ")
+    }
+
+    // The levels one role sets in order, as its path: the first, each turn and the last ("-20 → 20 → -20").
+    function planPath(levels) {
+        const keep = []
+        for (let at = 0; at < levels.length; at++) {
+            const before = at > 0 ? levels[at] - levels[at - 1] : 0
+            const after = at < levels.length - 1 ? levels[at + 1] - levels[at] : 0
+            if (at === 0 || at === levels.length - 1 || (before > 0) !== (after > 0) || (before === 0) !== (after === 0))
+                keep.push(Format.minus(String(Number(Number(levels[at]).toPrecision(6)))))
+        }
+        return keep.filter((text, at) => at === 0 || text !== keep[at - 1]).join(" → ")
+    }
+
+    // "162 points · about 1 min 10 s" (the time only when the plan says it).
+    function planCount(plan) {
+        const count = qsTr("%n point(s)", "", plan.points ?? 0)
+        return plan.seconds === null || plan.seconds === undefined ? count : qsTr("%1 · about %2").arg(count).arg(Format.duration(plan.seconds))
     }
 
     // A pick whose channel the bench no longer offers, under its row: the row knows it, the bridge does not.

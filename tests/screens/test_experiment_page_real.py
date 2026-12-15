@@ -139,8 +139,8 @@ def test_a_real_run_by_keys_from_the_list_to_a_stop(
     first = run.view["folder"]
 
     # Start again, unchanged: once the form is checked again, Tab to the button, Enter
-    keys.wait(lambda: keys.reading("header.startButton", "enabled"), "Start on")
-    keys.tab_to("header.startButton")
+    keys.wait(lambda: keys.reading("form.startButton", "enabled"), "Start on")
+    keys.tab_to("form.startButton")
     keys.key(Qt.Key.Key_Return)
     keys.wait(
         lambda: run.view["folder"] != first and run.view["state"] == "done",
@@ -150,7 +150,7 @@ def test_a_real_run_by_keys_from_the_list_to_a_stop(
     keys.wait(
         lambda: (
             keys.said("header.stateTag") == "Done"
-            and keys.reading("header.startButton", "enabled")
+            and keys.reading("form.startButton", "enabled")
         ),
         "Done again",
     )

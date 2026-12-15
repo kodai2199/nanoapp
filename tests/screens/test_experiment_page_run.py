@@ -129,7 +129,7 @@ def test_start_is_replaced_by_pause_and_stop_and_stop_works_in_every_state(
     experiments_screen: Make, state: str
 ) -> None:
     page = open_run(experiments_screen, state)
-    assert page.present("header.startButton") == []
+    assert page.present("form.startButton") == []
     assert page.present("header.startLine") == []
     pause = page.visible("header.pauseButton")
     assert pause.property("text") == ("Resume" if state == "paused" else "Pause")

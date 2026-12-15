@@ -26,7 +26,9 @@ OverviewExperimentsCard 1.0 Overview/OverviewExperimentsCard.qml
 OverviewRunsCard 1.0 Overview/OverviewRunsCard.qml
 ExperimentPage 1.0 ExperimentPage.qml
 ExperimentState 1.0 Experiment/ExperimentState.qml
-ExperimentRoles 1.0 Experiment/ExperimentRoles.qml
+ExperimentSection 1.0 Experiment/ExperimentSection.qml
+ExperimentWires 1.0 Experiment/ExperimentWires.qml
+ExperimentNext 1.0 Experiment/ExperimentNext.qml
 ExperimentHeader 1.0 Experiment/ExperimentHeader.qml
 ExperimentForm 1.0 Experiment/ExperimentForm.qml
 ExperimentSide 1.0 Experiment/ExperimentSide.qml
@@ -41,7 +43,6 @@ RunParametersCard 1.0 RunParametersCard.qml
 RunParameter 1.0 RunParameter.qml
 RunGroupHeading 1.0 RunGroupHeading.qml
 RunFileField 1.0 RunFileField.qml
-RunRolesCard 1.0 RunRolesCard.qml
 RunPickRow 1.0 RunPickRow.qml
 RunPickSetting 1.0 RunPickSetting.qml
 RunDetailsCard 1.0 RunDetailsCard.qml

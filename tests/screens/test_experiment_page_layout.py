@@ -27,7 +27,7 @@ LANGUAGES = ["en", "it"]
 STATES = ["form", "running", "done", "failed", "notsafe", "queue", "queue-holds"]
 # the header's actions and the page's cards: the name a failure shows -> the handle path
 ACTIONS = {
-    "startButton": "header.startButton",
+    "startButton": "form.startButton",
     "pauseButton": "header.pauseButton",
     "stopButton": "header.stopButton",
     "startLineRow": "header.startLineRow",

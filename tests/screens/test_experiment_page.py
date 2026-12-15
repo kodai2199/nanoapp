@@ -404,7 +404,7 @@ def test_a_form_that_can_start_has_an_enabled_start_and_no_line(
     experiments_screen: Make,
 ) -> None:
     screen, page = opened_form(experiments_screen)
-    assert page.visible("header.startButton").property("enabled") is True
+    assert page.visible("form.startButton").property("enabled") is True
     assert (
         page.present("header.startLine") == []
         and page.present("header.startAction") == []
@@ -445,14 +445,14 @@ def test_enter_on_the_start_button_starts_and_plain_enter_in_a_field_does_not(
     screen.shown.key(Qt.Key.Key_Return)
     screen.shown.settle()
     assert starts(page) == 0
-    screen.focus_on(page.visible("header.startButton"))
+    screen.focus_on(page.visible("form.startButton"))
     screen.shown.key(Qt.Key.Key_Return)
     until(lambda: starts(page) == 1, what="the start")
 
 
 def test_a_click_on_start_starts(experiments_screen: Make) -> None:
     screen, page = opened_form(experiments_screen)
-    screen.click(page.visible("header.startButton"))
+    screen.click(page.visible("form.startButton"))
     until(lambda: starts(page) == 1, what="the start")
 
 
@@ -495,7 +495,7 @@ def test_the_line_under_start_says_why_in_words_with_its_way_out(
     until(lambda: page.run.blocker.get("code") == code, what="the blocker")
     screen.shown.settle()
     assert under_start(screen) == (text, action)
-    assert page.visible("header.startButton").property("enabled") is False
+    assert page.visible("form.startButton").property("enabled") is False
     assert len(page.present("header.startLine")) == 1  # ONE line
 
 
@@ -695,7 +695,7 @@ def test_long_labels_and_a_60_character_name_overlap_and_clip_nothing(
         .rect_in(PageScreen(screen).visible("body"))
     )
     assert left.right() <= right.left() + 1  # the two columns do not meet
-    start = PageScreen(screen).visible("header.startButton")
+    start = PageScreen(screen).visible("form.startButton")
     assert (
         start.property("implicitWidth") <= start.width() + 2
     )  # the button stays whole

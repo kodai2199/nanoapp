@@ -1179,32 +1179,28 @@
         <translation>Bloccato durante la misura</translation>
     </message>
     <message>
-        <source>More than one run?</source>
-        <translation>Più di una misura?</translation>
+        <source>%1 → %2</source>
+        <translation>%1 → %2</translation>
     </message>
     <message>
-        <source>Add to queue</source>
-        <translation>Aggiungi alla coda</translation>
+        <source>%1 %2</source>
+        <translation>%1 %2</translation>
     </message>
     <message>
-        <source>Adds to the running queue</source>
-        <translation>Va in fondo alla coda già avviata</translation>
+        <source>Connections</source>
+        <translation>Collegamenti</translation>
     </message>
     <message>
-        <source>Run several, one after the other</source>
-        <translation>Più misure, una dopo l’altra</translation>
+        <source>This project&apos;s roles come from an older NanoApp: choose the channels again.</source>
+        <translation>I ruoli di questo progetto vengono da una versione più vecchia di NanoApp: scegli di nuovo i canali.</translation>
     </message>
     <message>
-        <source>Add a series…</source>
-        <translation>Aggiungi una serie…</translation>
+        <source>Set up the run</source>
+        <translation>Imposta la misura</translation>
     </message>
     <message>
-        <source>One run for each value of a parameter</source>
-        <translation>Una misura per ogni valore di un parametro</translation>
-    </message>
-    <message>
-        <source>Details (optional)</source>
-        <translation>Dettagli (facoltativi)</translation>
+        <source>About this run</source>
+        <translation>Su questa misura</translation>
     </message>
     <message>
         <source>in this project, named with your parameters when the run starts</source>
@@ -1213,6 +1209,30 @@
     <message>
         <source>Notes stay editable</source>
         <translation>Le note restano modificabili</translation>
+    </message>
+    <message>
+        <source>Optional</source>
+        <translation>Facoltativo</translation>
+    </message>
+    <message>
+        <source>What it will do</source>
+        <translation>Cosa farà</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Avvia</translation>
+    </message>
+    <message>
+        <source>Add to runs queue</source>
+        <translation>Aggiungi alla coda delle misure</translation>
+    </message>
+    <message>
+        <source>Repeat as a series…</source>
+        <translation>Ripeti come serie…</translation>
+    </message>
+    <message>
+        <source>＋ Queue another run</source>
+        <translation>＋ Accoda un&apos;altra misura</translation>
     </message>
 </context>
 <context>
@@ -1230,10 +1250,6 @@
         <translation>%1 · %2</translation>
     </message>
     <message>
-        <source>Start</source>
-        <translation>Avvia</translation>
-    </message>
-    <message>
         <source>Queued: starts when %1 ends</source>
         <translation>In coda: parte quando finisce “%1”</translation>
     </message>
@@ -1242,8 +1258,16 @@
         <translation>Parte quando finisce “%1”: si può mettere in coda</translation>
     </message>
     <message>
-        <source>Add to queue</source>
-        <translation>Aggiungi alla coda</translation>
+        <source>Open in Runs</source>
+        <translation>Apri in Misure</translation>
+    </message>
+    <message>
+        <source>Start again</source>
+        <translation>Avvia di nuovo</translation>
+    </message>
+    <message>
+        <source>Add to runs queue</source>
+        <translation>Aggiungi alla coda delle misure</translation>
     </message>
     <message>
         <source>Holds after run %1 of %2</source>
@@ -1276,6 +1300,25 @@
     <message>
         <source>Stop: outputs go to zero</source>
         <translation>Ferma: le uscite vanno a zero</translation>
+    </message>
+</context>
+<context>
+    <name>ExperimentNext</name>
+    <message>
+        <source>＋ Next run</source>
+        <translation>＋ Misura successiva</translation>
+    </message>
+    <message>
+        <source>a copy of this set-up</source>
+        <translation>una copia di questa impostazione</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>＋ Add to runs queue</source>
+        <translation>＋ Aggiungi alla coda delle misure</translation>
     </message>
 </context>
 <context>
@@ -1326,10 +1369,18 @@
     </message>
 </context>
 <context>
-    <name>ExperimentRoles</name>
+    <name>ExperimentSection</name>
     <message>
-        <source>no channel chosen</source>
-        <translation>nessun canale scelto</translation>
+        <source>✓ Ready</source>
+        <translation>✓ Pronto</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>Nascondi</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Mostra</translation>
     </message>
 </context>
 <context>
@@ -1341,6 +1392,14 @@
     <message>
         <source>Exporting…</source>
         <translation>Esportazione…</translation>
+    </message>
+    <message>
+        <source>Live</source>
+        <translation>In diretta</translation>
+    </message>
+    <message>
+        <source>%1 %2</source>
+        <translation>%1 %2</translation>
     </message>
     <message>
         <source>%1 elapsed</source>
@@ -1373,10 +1432,6 @@
     <message>
         <source>Show in the file manager</source>
         <translation>Mostra nel gestore file</translation>
-    </message>
-    <message>
-        <source>Open in Runs</source>
-        <translation>Apri in Misure</translation>
     </message>
 </context>
 <context>
@@ -1629,6 +1684,21 @@
     <message>
         <source>The plugin “%1” could not be prepared. %2</source>
         <translation>Il plugin “%1” non si è potuto preparare. %2</translation>
+    </message>
+    <message>
+        <source>%1 %2</source>
+        <translation>%1 %2</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n point(s)</source>
+        <translation>
+            <numerusform>%n&#xa0;punto</numerusform>
+            <numerusform>%n&#xa0;punti</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1 · about %2</source>
+        <translation>%1 · circa %2</translation>
     </message>
     <message>
         <source>Take off</source>
@@ -2865,6 +2935,13 @@
     </message>
 </context>
 <context>
+    <name>RunParameter</name>
+    <message>
+        <source>was %1</source>
+        <translation>era %1</translation>
+    </message>
+</context>
+<context>
     <name>RunParametersCard</name>
     <message>
         <source>Parameters</source>
@@ -2904,13 +2981,6 @@
     <message>
         <source>Copy details</source>
         <translation>Copia i dettagli</translation>
-    </message>
-</context>
-<context>
-    <name>RunRolesCard</name>
-    <message>
-        <source>Channels</source>
-        <translation>Canali</translation>
     </message>
 </context>
 <context>

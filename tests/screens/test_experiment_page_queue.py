@@ -177,7 +177,7 @@ def test_ctrl_shift_enter_adds_from_anywhere_on_the_page_once_each(
         page.visible("details.nameField.field"),
         page.visible("details.notesField.field"),
         page.visible("header.backButton"),
-        page.visible("header.startButton"),
+        page.visible("form.startButton"),
         page.visible("form.addSeriesButton"),
     ]
     for turn, place in enumerate(places, start=1):
@@ -498,12 +498,12 @@ def test_the_header_and_the_status_line_say_which_run_while_the_queue_is_on(
 def test_start_comes_back_when_the_queue_is_off(experiments_screen: Make) -> None:
     page = form_page(experiments_screen, "queue-idle")
     assert text_of(page, "form.addToQueueNote") == "Run several, one after the other"
-    assert page.present("header.startButton") != []
+    assert page.present("form.startButton") != []
     core_says(page, on=True, position=1, total=3)
-    assert page.present("header.startButton") == []
+    assert page.present("form.startButton") == []
     assert text_of(page, "form.addToQueueNote") == "Adds to the running queue"
     core_says(page, on=False, position=None, total=None)
-    assert page.present("header.startButton") != []
+    assert page.present("form.startButton") != []
 
 
 @pytest.mark.parametrize(

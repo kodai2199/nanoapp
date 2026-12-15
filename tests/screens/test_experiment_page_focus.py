@@ -112,7 +112,7 @@ def test_the_gap_between_two_runs_of_the_queue_gives_the_focus_back_to_stop(
     assert page.screen.shown.bridges.queue.on
     focus(page, "stopButton")
     go(page, "done")
-    assert page.present("header.startButton") == []
+    assert page.present("form.startButton") == []
     assert where(page) == PARK
     go(page, "running")
     assert where(page) == "stopButton"

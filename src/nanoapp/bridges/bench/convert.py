@@ -14,6 +14,7 @@ from nanoapp.bridges.base import said
 from nanoapp.bridges.bench.readiness import (
     _can_zero,
     _not_safe,
+    _told,
     _waiting_now,
     _todo,
     _waiting,
@@ -203,7 +204,7 @@ def _limit(
         "text": refused[0] if refused else short_number(limit.value),
         "defaultText": short_number(limit.default),
         "good": short_number(limit.value),
-        "error": said(problem) if problem is not None else {},
+        "error": _told(problem, None) if problem is not None else {},
         "fromFile": not refused and bool(limit.error),
     }
 

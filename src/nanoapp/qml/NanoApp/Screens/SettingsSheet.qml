@@ -6,14 +6,16 @@ import NanoApp.Controls
 import NanoApp.Bridge
 
 // Settings in sections, one page shown: General (language, appearance, font, exports), Data folder, Plugins,
-// Doctor and Updates, on a sheet over the frame. A choice applies at once.
+// Health, on a sheet over the frame. A choice applies at once.
 AppDialog {
     id: root
     objectName: "settingsSheet"
 
+    readonly property alias general: general
+
     // A refusal or a failure of the data folder, as a sentence.
     property string message
-    // The page shown: "general", "data", "plugins", "doctor" or "updates".
+    // The page shown: "general", "data", "plugins" or "health".
     property string section: "general" // lint-ok: a section code, not shown
     // Another data folder is in use: the window starts again.
     signal folderChanged
@@ -67,8 +69,7 @@ AppDialog {
         model: [{ value: "general", text: qsTr("General") }, // lint-ok: general, a section code, not shown
             { value: "data", text: qsTr("Data folder") }, // lint-ok: data, a section code, not shown
             { value: "plugins", text: qsTr("Plugins") }, // lint-ok: plugins, a section code, not shown
-            { value: "doctor", text: qsTr("Doctor") }, // lint-ok: doctor, a section code, not shown
-            { value: "updates", text: qsTr("Updates") }] // lint-ok: updates, a section code, not shown
+            { value: "health", text: qsTr("Health") }] // lint-ok: health, a section code, not shown
         onActivated: value => root.section = value
         Layout.fillWidth: true
     }
@@ -90,13 +91,9 @@ AppDialog {
         active: root.opened && root.section === "plugins"
     }
 
-    SettingsDoctor {
-        visible: root.section === "doctor"
-        active: root.opened && root.section === "doctor"
-    }
-
-    SettingsUpdates {
-        visible: root.section === "updates"
+    SettingsHealth {
+        visible: root.section === "health"
+        active: root.opened && root.section === "health"
     }
 
     buttons: [
@@ -109,7 +106,6 @@ AppDialog {
 
     FolderDialog {
         id: picker
-        objectName: "folderPicker"
         title: qsTr("Choose the data folder")
         onAccepted: root.useFolder(picker.selectedFolder.toString())
     }

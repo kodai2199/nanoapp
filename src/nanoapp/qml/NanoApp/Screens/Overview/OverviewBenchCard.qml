@@ -54,12 +54,15 @@ OverviewCard {
             AppLabel {
                 text: instrument.modelData.name
                 role: "strong"
+                Layout.alignment: Qt.AlignTop
             }
+            // The driver and how it is wraps onto a second line rather than being cut.
             AppLabel {
                 text: qsTr("%1 · %2").arg(BenchWords.instrumentDescription(instrument.modelData)).arg(BenchWords.instrumentStatus(instrument.modelData, Bench.now()))
                 role: "detail"
-                elide: Text.ElideRight
+                wrap: true
                 Layout.fillWidth: true
+                Layout.preferredWidth: 0
                 Layout.minimumWidth: 0
             }
         }

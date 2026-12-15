@@ -15,6 +15,7 @@ Rectangle {
     // A button after the text when this is not empty; `action` is its click.
     property string actionLabel
     property alias actionButton: actionItem
+    readonly property alias closeButton: closeItem
     signal action
     signal closed
 
@@ -92,7 +93,8 @@ Rectangle {
         }
 
         AppIconButton {
-            objectName: "messageClose"
+            id: closeItem
+        objectName: "messageClose"
             visible: root.closeLabel !== ""
             label: root.closeLabel
             iconName: "x"

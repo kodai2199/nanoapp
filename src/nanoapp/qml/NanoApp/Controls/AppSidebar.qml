@@ -40,11 +40,10 @@ Rectangle {
     Accessible.role: Accessible.Pane
     Accessible.name: name
 
-    // The brand row's top: with our own title bar, a margin under the top edge; under the system's, the row is
-    // level with the traffic lights (centred in the bar). The body does not move: the row's bottom margin takes up
-    // the difference. Without a system bar to match (no inset: our own frame, or a bare control) it is the usual margin.
-    readonly property int brandTop: Theme.ownFrame || Theme.titleInsetTop <= 0
-        ? Theme.space4 : Math.round(Theme.titleInsetTop / 2 - Theme.space6 / 2)
+    // The brand row's top: with our own title bar, a margin under the top edge; under the system's (macOS), right
+    // under that bar, so the row starts at the same left edge as the rest of the side bar instead of beside the
+    // traffic lights.
+    readonly property int brandTop: Theme.ownFrame || Theme.titleInsetTop <= 0 ? Theme.space4 : Theme.titleInsetTop
 
     Rectangle {
         anchors.right: parent.right
@@ -72,8 +71,8 @@ Rectangle {
             spacing: Theme.space3 - Theme.borderWidth * 2
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.space6
-            Layout.leftMargin: Theme.space2 + Theme.titleInsetLeft
-            Layout.bottomMargin: Theme.space5 - Theme.space1 + Theme.space4 - root.brandTop
+            Layout.leftMargin: Theme.space2
+            Layout.bottomMargin: Theme.space5 - Theme.space1
 
             AppMark {
                 objectName: "brandMark"

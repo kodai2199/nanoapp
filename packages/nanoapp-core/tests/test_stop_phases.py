@@ -7,9 +7,7 @@ too late), the record gets its ending, the instruments are made safe and no work
 Each phase is hit through a hook on the runner, never by a sleep.
 """
 
-import importlib.util
 import threading
-from pathlib import Path
 
 import pytest
 
@@ -19,30 +17,13 @@ from nanoapp_core.record import read_record
 from nanoapp_core.runner import SaveTo
 from nanoapp_core.runstate import RunState
 
-HERE = Path(__file__).resolve().parent
+from core_support import filemeter
+from core_support.analyses_run import MEAN
+from core_support.crashes import ZERO
+from core_support.early_stop import assert_no_experiment, watch
+from core_support.runner import SLOW, WAIT, bench_data, exp
+from core_support.saving import USER
 
-
-def load(name, filename):
-    spec = importlib.util.spec_from_file_location(name, HERE / filename)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-helpers = load("test_runner_helpers_stop_phases", "test_runner.py")
-early = load("test_runner_early_stop_helpers_phases", "test_runner_early_stop.py")
-runs_of = load("test_analyses_run_helpers_phases", "test_analyses_run.py")
-
-filemeter = helpers.filemeter
-exp = helpers.exp
-make = helpers.make  # the fixture: a Rig over real workers
-bench_data = helpers.bench_data
-SLOW = helpers.SLOW
-WAIT = helpers.WAIT
-rig = runs_of.rig  # the fixtures of the analysis tests
-data, project, runs = runs_of.data, runs_of.project, runs_of.runs
-USER = {"folder": "Giulio", "name": "Giulio"}
-ZERO = {"a": 0.0, "b": 0.0}
 
 PHASES = [
     "before_folder",  # nothing made yet
@@ -123,19 +104,19 @@ UNSTARTED = ("before_folder", "folder_made")
 
 
 def assert_unstarted(runner, phase, calls=()):
-    """start() raised StoppedBeforeStart: nothing began; the folder says "aborted"."""
+    """start() raised StoppedBeforeStart: nothing began; the folder says "stopped"."""
     assert list(calls) == []  # no instrument was asked anything
     assert runner._starting is False and runner.stop() is False
-    # the record is made whenever the Stop came while start() ran: it is then closed aborted
+    # the record is made whenever the Stop came while start() ran: it is then closed stopped
     folder = runner.run_folder()
     assert folder is not None, phase
-    assert read_record(folder).raw["state"] == "aborted"
+    assert read_record(folder).raw["state"] == "stopped"
     assert not table.open_run(folder).interrupted_now
 
 
 def assert_ended_cleanly(result, fired):
     assert fired, "the phase was never reached"
-    assert result.state in (RunState.ABORTED, RunState.DONE), result
+    assert result.state in (RunState.STOPPED, RunState.DONE), result
     assert result.error is None, result.error
     assert result.safe and not result.not_safe
     assert result.folder is not None
@@ -152,7 +133,7 @@ def assert_ended_cleanly(result, fired):
 def test_a_stop_at_every_phase_ends_an_experiment(make, tmp_path, monkeypatch, phase):
     rig = make(bench_data(tmp_path, limits=SLOW))
     runner = rig.runner
-    calls = early.watch(runner)
+    calls = watch(runner)
     fired = arm(runner, monkeypatch, phase)
     # making safe: a short run, over by itself; the others: one that would last long
     stop_at = 2 if phase == "making_safe" else 20
@@ -172,13 +153,13 @@ def test_a_stop_at_every_phase_ends_an_experiment(make, tmp_path, monkeypatch, p
 
     assert_ended_cleanly(result, fired)
     if phase != "making_safe":
-        assert result.state is RunState.ABORTED
+        assert result.state is RunState.STOPPED
     assert rig.states()[-1] == result.state.value
     assert filemeter.last(tmp_path / "m") in (ZERO, None)
     # whatever began is made safe once and ended once; nothing is touched before it began
     assert calls.count(("m", "run.begin")) == calls.count(("m", "run.end"))
     assert calls.count(("m", "safe")) <= 1 and calls.count(("m", "run.end")) <= 1
-    early.assert_no_experiment(rig)
+    assert_no_experiment(rig)
     assert runner.stop() is False
     assert runner._starting is False
 
@@ -190,7 +171,7 @@ def test_a_stop_at_every_phase_ends_an_experiment(make, tmp_path, monkeypatch, p
 def test_a_stop_at_every_phase_ends_an_analysis(rig, runs, monkeypatch, phase):
     r = rig()
     fired = arm(r.runner, monkeypatch, phase)
-    ref = runs_of.MEAN if phase == "making_safe" else "means:means:slow"
+    ref = MEAN if phase == "making_safe" else "means:means:slow"
     if phase in UNSTARTED:
         with pytest.raises(StoppedBeforeStart):
             analyses.run_analysis(r.runner, ref, list(runs))
@@ -202,7 +183,7 @@ def test_a_stop_at_every_phase_ends_an_analysis(rig, runs, monkeypatch, phase):
 
     assert_ended_cleanly(result, fired)
     if phase != "making_safe":
-        assert result.state is RunState.ABORTED
+        assert result.state is RunState.STOPPED
     assert r.runner.stop() is False
     assert r.runner._starting is False
     # the fixture checks that no worker process is left

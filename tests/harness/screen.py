@@ -14,6 +14,7 @@ from collections.abc import Callable
 from typing import Any
 
 from PySide6.QtCore import QObject, Qt
+from PySide6.QtQml import QQmlProperty
 from PySide6.QtQuick import QQuickItem
 
 from tests.conftest import ShownWindow
@@ -134,17 +135,20 @@ class Screen:
         recorded in the module-level `FALLBACKS`. The guard test of 3b checks that `FALLBACKS`
         is empty, so no fallback outlives it.
         """
-        parts = path.split(".")
+        parts = path.split(".") if path else []
         label = f"{path!r} on {type(self).__name__}"
 
         def find() -> Any:
-            if self.root_name:
+            if parts and parts[0] == "shell":
+                # the app's chrome (status line, side bar, finder ...): not a screen's part
+                current = self.shown.window
+            elif self.root_name:
                 current = object_named(self.shown.window, self.root_name)
             else:
                 current = self.root()
             chain = [checked_object(current, label)]
             for part in parts:
-                step = chain[-1].property(part)
+                step = QQmlProperty(chain[-1], part).read()
                 if step is None:
                     step = _named_below(chain[-1], part)
                     if step is None:
@@ -159,6 +163,19 @@ class Screen:
 
         found = Handle(label, find, checked_object)
         return found
+
+    def visible(self, path: str) -> Handle:
+        """The item at `path` (see `handle`), which must be shown now: the visible one a test
+        is about to act on or read."""
+        found = self.handle(path)
+        assert found.shown(), f"{path!r} is not shown"
+        return found
+
+    def present(self, path: str) -> list[Handle]:
+        """`[handle]` when the item at `path` (see `handle`) is shown now, else `[]`: what a
+        test about to say "it is there" or "it is gone" reads."""
+        found = self.handle(path)
+        return [found] if found.shown() else []
 
     def field(self, item: Handle) -> Handle:
         """The TextField or ComboBox inside `item`: a handle."""
@@ -204,6 +221,12 @@ class Screen:
         self.wait(lambda: sheet.property("opened"), f"{name} open")
         return sheet
 
+    def open_at(self, path: str) -> Handle:
+        """Wait for the sheet or dialog `path` (see `handle`) to open; its handle."""
+        sheet = self.handle(path)
+        self.wait(lambda: sheet.property("opened"), f"{path} open")
+        return sheet
+
     def section(self) -> str:
         """The section the app shows (the app, not a bare window)."""
         return self.shown.bridges.shell.section
@@ -242,8 +265,9 @@ class Screen:
         item = self.shown.focus_item()
         return "" if item is None else checked(item, "the focus").objectName()
 
-    def focus_property(self, prop: str) -> Any:
-        """A property of the item with the focus."""
-        item = self.shown.focus_item()
-        assert item is not None, "nothing has the focus"
-        return checked(item, "the focus").property(prop)
+    def has_focus(self, where: str | Handle) -> bool:
+        """The focus is on the item at `where` (a path, see `handle`, or a handle) or inside
+        it; an item that is not there has none."""
+        found = self.handle(where) if isinstance(where, str) else where
+        focused = self.shown.focus_item()
+        return focused is not None and found.exists() and found.contains(focused)

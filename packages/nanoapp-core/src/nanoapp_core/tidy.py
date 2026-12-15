@@ -33,13 +33,12 @@ from nanoapp_core import names
 from nanoapp_core.datafolder import (
     DataFolder,
     RunSummary,
-    SettingsDamaged,
     User,
     _resolved,
     is_run,
 )
 from nanoapp_core.record import RUN_FILE, RecordFormatError, check_format, read_record
-from nanoapp_core.jsonio import read_json, rename, write_json
+from nanoapp_core.store import Store, read_json, rename
 
 __all__ = [
     "NAME_LIMIT",
@@ -148,7 +147,7 @@ def _read_record(folder: Path) -> dict:
 
 def _write_record(folder: Path, record: Mapping) -> None:
     try:
-        write_json(folder / RUN_FILE, record)
+        Store(folder / RUN_FILE, None).write(record)
     except OSError as error:
         raise Refused(
             "os",
@@ -159,7 +158,7 @@ def _write_record(folder: Path, record: Mapping) -> None:
 
 def _restore(folder: Path, record: Mapping) -> None:
     try:
-        write_json(folder / RUN_FILE, record)
+        Store(folder / RUN_FILE, None).write(record)
     except OSError as error:
         log.error("Record of %s could not be put back: %s", folder, error)
 
@@ -475,7 +474,7 @@ def rename_project(
         settings = dataclasses.replace(user.settings, last_project=new_folder_name)
         try:
             user = data.save_settings(user, settings)
-        except (SettingsDamaged, OSError) as error:
+        except OSError as error:
             log.warning("last_project of %s not saved: %s", user.folder, error)
             user = dataclasses.replace(user, settings=settings)
     return user, target

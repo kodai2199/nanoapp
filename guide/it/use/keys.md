@@ -113,6 +113,8 @@ chiude. Lo stesso vale nell’elenco dei canali di un ruolo.
 | <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> | Su una mappa, spostano la lettura da una cella all’altra; <kbd>Home</kbd> e <kbd>End</kbd> portano alla prima e all’ultima colonna, <kbd>Esc</kbd> interrompe la lettura. |
 | <kbd>Spazio</kbd> <kbd>↵</kbd> | Sulla legenda, nascondono o mostrano la curva, che si sceglie con <kbd>↑</kbd> <kbd>↓</kbd>. |
 | <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> | Nella coda, spostano la voce; <kbd>Canc</kbd> la toglie e <kbd>↵</kbd> la riporta nel modulo. |
+| <kbd>Shift</kbd> clic, <kbd>Ctrl</kbd> clic | In coda, scegliere più voci. <kbd>Shift ↑</kbd> <kbd>Shift ↓</kbd> allargano la scelta, <kbd>Ctrl A</kbd> prende tutte le misure in attesa. |
+| <kbd>S</kbd> | Su una voce della coda, **Ripeti come serie…**{.ui} (le voci scelte, o questa). Si veda [Ripetere voci in coda come serie](run.md#series-repeat). |
 | <kbd>H</kbd> | Su una voce della coda, fa attendere la coda prima di quella voce, mettendo un punto di attesa subito sopra; se il punto c’è già, lo toglie. |
 | <kbd>Ctrl H</kbd> | Mentre la coda è in esecuzione, equivale ad **Attendi dopo questa misura**{.ui}; se l’attesa è già impostata, ad **Annulla**{.ui}. |
 | <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> <kbd>Canc</kbd> | Su un punto di attesa, lo spostano in su o in giù oppure lo tolgono. |

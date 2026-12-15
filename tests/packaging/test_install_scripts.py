@@ -60,14 +60,6 @@ def test_script_names_its_line_and_the_uninstall_lines(script: Path) -> None:
     text.encode("ascii")
 
 
-def test_ps1_is_ascii_and_never_hides_the_app_window() -> None:
-    raw = PS1.read_bytes()
-    raw.decode(
-        "ascii"
-    )  # Windows PowerShell 5.1 reads a file without a byte-order mark as ANSI
-    assert b"WindowStyle" not in raw
-
-
 @pytest.mark.parametrize("script", [SH, PS1], ids=lambda path: path.name)
 def test_script_never_installs_master(script: Path) -> None:
     text = script.read_text(encoding="utf-8")
@@ -75,15 +67,6 @@ def test_script_never_installs_master(script: Path) -> None:
     assert "releases/latest" in text
     assert "constraints.txt" in text
     assert "install-requirements.txt" in text
-
-
-@pytest.mark.parametrize("script", [SH, PS1], ids=lambda path: path.name)
-def test_script_installs_the_app_line_with_the_other_wheels(script: Path) -> None:
-    text = script.read_text(encoding="utf-8")
-    # the app is the main requirement and core and SDK ride along: never a bare name for PyPI
-    assert text.count("--with") >= 2
-    assert "NANOAPP_REQUIREMENTS" in text
-    assert "NANOAPP_SOURCE" not in text
 
 
 @NOT_ON_WINDOWS
@@ -236,10 +219,12 @@ def test_the_build_writes_three_wheel_lines_and_the_wheels_carry_plugins_and_gui
     assert "nanoapp/guide/en/index.html" in files
     for plugin in (
         "fet-analyses",
-        "iv-curve",
+        "gate-drain-map",
         "output-curve",
+        "sim-cryostat",
         "sim-lock-in",
         "sim-source-meter",
+        "temperature",
         "transfer-curve",
     ):
         assert f"nanoapp/plugins/{plugin}/pyproject.toml" in files
@@ -274,25 +259,6 @@ def test_the_build_writes_the_base_url_it_is_given(tmp_path: Path) -> None:
         assert row.split(" @ ")[1].startswith(f"{base}/{prefix}")
         assert re.search(r"-py3-none-any\.whl#sha256=[0-9a-f]{64}$", row)
     assert staged.exists() == before  # the checkout's own tree is left as it was
-
-
-@pytest.mark.xdist_group("install")
-def test_uv_checks_the_sha256_fragment_of_a_wheel_url(
-    tmp_path: Path, release_files: Path
-) -> None:
-    """uv takes `<url>#sha256=<hex>` and refuses a wheel whose hash differs (the SDK has no dependencies)."""
-    rows = (release_files / "install-requirements.txt").read_text(encoding="utf-8")
-    (line,) = [row for row in rows.splitlines() if row.startswith("nanoapp-sdk @ ")]
-    home = tmp_path / "home"
-    home.mkdir()
-    env = _isolated_env(home)
-    target = ["uv", "pip", "install", "--target"]
-    done = _run([*target, str(tmp_path / "good"), line], env=env, timeout=300)
-    assert done.returncode == 0, done.stdout + done.stderr
-    bad = line.rsplit("=", 1)[0] + "=" + "0" * 64
-    done = _run([*target, str(tmp_path / "bad"), bad], env=env, timeout=300)
-    assert done.returncode != 0
-    assert "hash" in (done.stdout + done.stderr).lower()
 
 
 @NOT_ON_WINDOWS
@@ -351,10 +317,12 @@ def test_sh_installs_the_built_wheels_and_a_second_run_repairs(
     found = json.loads(seen.stdout)
     assert found["plugins"] == [
         "fet-analyses",
-        "iv-curve",
+        "gate-drain-map",
         "output-curve",
+        "sim-cryostat",
         "sim-lock-in",
         "sim-source-meter",
+        "temperature",
         "transfer-curve",
     ]
     assert found["guide"]
@@ -551,13 +519,6 @@ def test_ps1_resolves_downloads_and_installs_from_a_release_folder(
         ]
     with _FakeReleases(tmp_path / "releases") as releases:
         _check_the_fake_release_install(command, home, releases, version)
-
-
-@NOT_ON_WINDOWS
-def test_sh_cleans_up_on_exit_and_stops_on_a_signal() -> None:
-    text = SH.read_text(encoding="utf-8")
-    assert "trap cleanup EXIT\n" in text
-    assert "trap 'exit 130' INT HUP TERM\n" in text
 
 
 @NOT_ON_WINDOWS

@@ -1,0 +1,69 @@
+# The list of plugins Settings > Plugins > Browse shows (spec M8.1 F4). Adding a plugin is a pull
+# request to this file; the lint job checks it (scripts/check_index.py). `id` is the plugin's
+# manifest name. The first-party plugins below ship inside the app, so they show as Built in; their
+# git address is the repository they live in.
+version = 1
+
+[[plugin]]
+id = "fet-analyses"
+name = {en = "FET analyses", it = "Analisi dei FET"}
+description = {en = "Threshold voltage, mobility, output resistance and gate leakage of a transistor.", it = "Tensione di soglia, mobilità, resistenza di uscita e perdita di gate di un transistor."}
+git = "https://github.com/kodai2199/nanoapp"
+first_party = true
+min_app = "0.2.0"
+
+[[plugin]]
+id = "output-curve"
+name = {en = "Output curve", it = "Curva di uscita"}
+description = {en = "Drain current against drain voltage, one curve per gate voltage.", it = "Corrente di drain contro tensione di drain, una curva per ogni tensione di gate."}
+git = "https://github.com/kodai2199/nanoapp"
+first_party = true
+min_app = "0.2.0"
+
+[[plugin]]
+id = "sim-lock-in"
+name = {en = "Simulated lock-in", it = "Lock-in simulato"}
+description = {en = "A simulated SR830 lock-in amplifier, to try the app without an instrument.", it = "Un lock-in SR830 simulato, per provare l'app senza uno strumento."}
+git = "https://github.com/kodai2199/nanoapp"
+first_party = true
+min_app = "0.2.0"
+
+[[plugin]]
+id = "sim-source-meter"
+name = {en = "Simulated source meter", it = "Source meter simulato"}
+description = {en = "A simulated source meter, to try the app without an instrument.", it = "Un source meter simulato, per provare l'app senza uno strumento."}
+git = "https://github.com/kodai2199/nanoapp"
+first_party = true
+min_app = "0.2.0"
+
+[[plugin]]
+id = "transfer-curve"
+name = {en = "Transfer curve", it = "Curva di trasferimento"}
+description = {en = "Drain current against gate voltage of a transistor.", it = "Corrente di drain contro tensione di gate di un transistor."}
+git = "https://github.com/kodai2199/nanoapp"
+first_party = true
+min_app = "0.2.0"
+
+[[plugin]]
+id = "gate-drain-map"
+name = {en = "Gate–drain map", it = "Mappa gate–drain"}
+description = {en = "Drain and gate current over a grid of gate and drain voltages, drawn as a map while it fills.", it = "Corrente di drain e di gate su una griglia di tensioni di gate e di drain, disegnata come mappa mentre si riempie."}
+git = "https://github.com/kodai2199/nanoapp"
+first_party = true
+min_app = "0.2.0"
+
+[[plugin]]
+id = "sim-cryostat"
+name = {en = "Simulated cryostat", it = "Criostato simulato"}
+description = {en = "A temperature controller to try a series over a temperature without hardware.", it = "Un controllore di temperatura per provare una serie su una temperatura senza hardware."}
+git = "https://github.com/kodai2199/nanoapp"
+first_party = true
+min_app = "0.2.0"
+
+[[plugin]]
+id = "temperature"
+name = {en = "Set temperature", it = "Imposta la temperatura"}
+description = {en = "Sets a temperature controller and waits until the temperature is stable.", it = "Imposta un controllore di temperatura e attende che la temperatura sia stabile."}
+git = "https://github.com/kodai2199/nanoapp"
+first_party = true
+min_app = "0.2.0"

@@ -24,16 +24,18 @@ AppChannelCard {
     readonly property alias setField: setField
     readonly property alias setButton: setButton
     readonly property alias warnButton: warnButton
+    readonly property alias missingLine: missingLine
+    readonly property alias kindLine: kindLine
+    readonly property alias memberChannel: memberChannel
+    readonly property alias removeChannel: removeChannel
+    readonly property Item limits: limitRow
+    readonly property alias confirmLimits: confirmLimits
+    readonly property alias limitsCaption: limitsCaption
+    readonly property alias liveLine: liveLine
+    readonly property Item readings: readingList
+    readonly property alias readingsRow: readingsRow
     readonly property BenchLimitField firstLimit: limitRow.count > 0 ? limitRow.itemAt(0) as BenchLimitField : null
     // The channel has nothing to set (a lock-in's reading): its readings are named and scaled, and there is no Set row.
-    // A limit typed and not yet handed to the bench: the Confirm limits button shows.
-    readonly property bool limitsPending: {
-        for (let i = 0; i < limitRow.count; i++) {
-            if ((limitRow.itemAt(i) as BenchLimitField)?.pending)
-                return true
-        }
-        return false
-    }
     readonly property bool readOnly: entry.cannotSetWhy === "no-setting"
     // The role asks to be set without limits (the screen opens its warning).
     signal warnRequested(string role)
@@ -66,8 +68,7 @@ AppChannelCard {
     // The controls that take the focus, in Tab order.
     function stops(): var {
         const found = [choice.field]
-        for (let i = 0; i < limitRow.count; i++)
-            found.push((limitRow.itemAt(i) as BenchLimitField).field)
+        found.push(...limitRow.stops())
         found.push(warnButton, setField.field, setButton)
         return found
     }
@@ -78,18 +79,13 @@ AppChannelCard {
         first.forceActiveFocus(Qt.TabFocusReason)
     }
 
-    function limitAt(index: int): var {
-        // A field outlives its limit for a moment when the role changes: it reads blank, never undefined.
-        return root.entry.limits[index] ?? BenchWords.blankLimit
-    }
-
     // Set to: nothing typed, nothing asked. Once the walk has started the field is empty (the quiet line says
     // where the channel goes); a refusal keeps the text, with the reason under it.
     function apply(): void {
         if (setField.text.trim() === "")
             return
         Bench.setValue(root.entry.name, setField.text)
-        if (root.entry.setError === "")
+        if (!Messages.has(root.entry.setError))
             emptySet()
     }
 
@@ -135,16 +131,16 @@ AppChannelCard {
     badgeName: "inRunLine" // lint-ok: an object name, not shown
 
     AppLabel {
-        objectName: "missingLine"
-        visible: root.entry.missingCode !== ""
-        text: BenchWords.missingText(root.entry)
+        id: missingLine
+        visible: Messages.has(root.entry.missing)
+        text: Messages.said(root.entry.missing)
         color: Theme.warning
         wrap: true
         Layout.fillWidth: true
         Layout.minimumWidth: 0
     }
     AppLabel {
-        objectName: "kindLine"
+        id: kindLine
         text: root.entry.kindLabel
         // The title says it already for a role named after its kind.
         visible: text !== "" && text !== root.title
@@ -152,12 +148,12 @@ AppChannelCard {
         Layout.fillWidth: true
     }
     RowLayout {
-        objectName: "memberLine"
         visible: root.member
         spacing: Theme.space2
         Layout.fillWidth: true
 
         AppLabel {
+            id: memberChannel
             objectName: "memberChannel"
             text: BenchWords.channelName(root.entry.channel)
             role: "strong"
@@ -165,6 +161,7 @@ AppChannelCard {
             Layout.minimumWidth: 0
         }
         AppIconButton {
+            id: removeChannel
             objectName: "removeChannel"
             iconName: "x"
             label: qsTr("Take %1 off").arg(BenchWords.roleName(root.entry))
@@ -203,70 +200,30 @@ AppChannelCard {
         spacing: Theme.space2
         Layout.fillWidth: true
 
-        Repeater {
+        BenchLimitFields {
             id: limitRow
-            model: root ? root.entry.limits.length : 0
-
-            BenchLimitField {
-                id: field
-                required property int index
-                // `root` is null while the card is torn down and the delegate is still told to update: the
-                // delegate reads the card once here, and every binding below reads this.
-                readonly property var shown: root ? root.limitAt(index) : BenchWords.blankLimit
-                readonly property var owner: root ? root.entry : null
-                objectName: "limitField"
-                enabled: !root.locked
-                // A third each, whatever the label; a label that does not fit elides.
-                Layout.preferredWidth: 1
-                Layout.minimumWidth: 0
-                role: field.owner ? field.owner.name : ""
-                limit: field.shown.name
-                label: BenchWords.limitLabel(field.shown.name, field.shown.label)
-                unit: field.shown.unit
-                saved: field.shown.text
-                good: field.shown.good
-                fromFile: field.shown.fromFile
-                code: field.shown.error
-                detail: field.shown.error !== "" && field.owner ? Bench.errorDetail(field.owner.name, field.shown.name) : ""
-                warn: field.shown.text === "" && !!field.owner && !field.owner.accepted
-            }
+            entry: root.entry
+            locked: root.locked
         }
     }
-    AppButton {
-        objectName: "confirmLimits"
-        // Leaving a field or Enter confirms it too; the button says so to a mouse. It takes no focus, so the
-        // field keeps it and is sent once, by the click.
-        focusPolicy: Qt.NoFocus
-        visible: root.limitsPending
-        enabled: !root.locked
-        text: qsTr("Confirm limits")
-        variant: "accent"
-        small: true
-        Layout.fillWidth: false
-        onClicked: {
-            for (let i = 0; i < limitRow.count; i++)
-                (limitRow.itemAt(i) as BenchLimitField).send()
-        }
+    BenchConfirmLimits {
+        id: confirmLimits
+        fields: limitRow
+        locked: root.locked
     }
     AppLabel {
-        objectName: "limitsCaption"
+        id: limitsCaption
         visible: root.entry.limits.length > 0 && root.entry.limitsState !== "not-needed"
         text: qsTr("Safety limits: NanoApp refuses an experiment that asks for more.")
         role: "detail"
         wrap: true
         Layout.fillWidth: true
     }
-    AppButton {
+    BenchWarnButton {
         id: warnButton
-        objectName: "warnButton"
-        enabled: !root.locked
-        visible: root.entry.missingCode === "" && !root.entry.accepted
-            && (root.entry.limitsState === "none" || root.entry.limitsState === "incomplete")
-        text: qsTr("Work without limits…")
-        tone: "warning"
-        small: true
-        Layout.fillWidth: false
-        onClicked: root.warnRequested(root.entry.name)
+        entry: root.entry
+        locked: root.locked
+        onWarnRequested: role => root.warnRequested(role)
     }
     Item {
         Layout.fillHeight: true
@@ -282,7 +239,7 @@ AppChannelCard {
 
         // The readings never elide: when they and the "Set to" controls do not fit on one row, the controls
         // go to a second row under them.
-        readonly property bool sideBySide: controls.visible && readingsRow.implicitWidth + controls.implicitWidth + columnSpacing <= width
+        readonly property bool sideBySide: controls.visible && readingsRow.wanted + controls.implicitWidth + columnSpacing <= width
 
         columns: sideBySide ? 2 : 1
         columnSpacing: Theme.space3
@@ -295,14 +252,23 @@ AppChannelCard {
             Layout.minimumWidth: 0
             Layout.alignment: Qt.AlignTop
 
-            RowLayout {
+            // The readings wrap onto a second line when the card is too narrow for them all on one.
+            Flow {
                 id: readingsRow
                 objectName: "readings"
+                // What all the readings want on one line (the flow's own implicit width follows its width).
+                readonly property real wanted: {
+                    let sum = 0
+                    for (let i = 0; i < readingList.count; i++)
+                        sum += (readingList.itemAt(i)?.implicitWidth ?? 0) + (i > 0 ? spacing : 0)
+                    return sum
+                }
                 spacing: Theme.space3
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
 
                 Repeater {
+                    id: readingList
                     model: root.readOnly ? root.entry.readingsSi.length : Math.max(2, root.entry.readings.length)
 
                     AppReading {
@@ -318,12 +284,9 @@ AppChannelCard {
                         muted: !(reading.named ?? reading.shown) || (reading.named ?? reading.shown).value === "–"
                     }
                 }
-                Item {
-                    Layout.fillWidth: true
-                }
             }
             AppStateDot {
-                objectName: "liveLine"
+                id: liveLine
                 quiet: true
                 status: root.entry.walking ? "busy" : root.live ? "ok" : "idle"
                 text: root.entry.walking ? (qsTr("going to %1 %2").arg(root.entry.walkTarget).arg(root.entry.output.unit)
@@ -348,17 +311,17 @@ AppChannelCard {
                 Layout.preferredWidth: Theme.compactFieldWidth - Theme.space3
                 placeholderText: qsTr("Set to")
                 unit: root.entry.output.unit
-                errorText: BenchWords.fieldError(root.entry.setError, root.entry.setError !== "" ? Bench.errorDetail(root.entry.name, "") : "")
+                errorText: Messages.said(root.entry.setError)
                 enabled: root.entry.canSet && !root.locked
                 // The text when the edit started (focus came, or the last value went through): Esc brings it back.
                 property string before: ""
                 property string saved: root.entry.setText
-                Accessible.description: root.entry.canSet ? "" : BenchWords.cannotSet(root.entry)
+                Accessible.description: root.entry.canSet ? "" : Messages.said(root.entry.cannotSet)
                 onSavedChanged: if (saved !== "" && text !== saved) text = saved
                 onAccepted: root.apply()
                 field.onActiveFocusChanged: if (field.activeFocus) before = text
                 Keys.onEscapePressed: event => {
-                    const refused = root.entry.setError !== ""
+                    const refused = Messages.has(root.entry.setError)
                     event.accepted = text !== before || refused
                     if (!event.accepted)
                         return
@@ -370,7 +333,7 @@ AppChannelCard {
                     id: setHover
                 }
                 AppToolTip {
-                    text: BenchWords.cannotSet(root.entry)
+                    text: Messages.said(root.entry.cannotSet)
                     visible: setHover.hovered && !root.entry.canSet && root.entry.cannotSetWhy !== ""
                 }
             }
@@ -383,7 +346,7 @@ AppChannelCard {
                 Layout.fillWidth: false
                 Layout.alignment: Qt.AlignTop
                 Layout.topMargin: Theme.space1 / 2
-                Accessible.description: root.entry.canSet || root.entry.walking ? "" : BenchWords.cannotSet(root.entry)
+                Accessible.description: root.entry.canSet || root.entry.walking ? "" : Messages.said(root.entry.cannotSet)
                 onClicked: root.entry.walking ? root.stopWalk() : root.apply()
             }
         }

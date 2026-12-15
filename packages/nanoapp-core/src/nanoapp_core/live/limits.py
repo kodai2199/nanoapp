@@ -4,22 +4,29 @@ import math
 import re
 from collections.abc import Mapping
 
-from nanoapp_sdk.tooling.manifest import KindSpec
+from nanoapp_sdk.problem import Problem
+from nanoapp_sdk.spec import KindSpec
+from nanoapp_sdk.values import parse_number
 
-from nanoapp_core import numtext
 
 _NAME = re.compile(r"[A-Za-z0-9_-]{1,40}")
 _MAX_STEP_DELAY = 60.0  # seconds: the one limit with an upper bound
 
 
 class _Invalid(ValueError):
-    """Text that is not an acceptable number; `args[0]` is the reason code."""
+    """Text that is not an acceptable number; `problem` says why: `invalid` with the
+    `reason` (`not-a-number`, `not-finite`, `negative`, `zero-step`, `too-large`)
+    and, for `too-large`, the `max`."""
+
+    def __init__(self, reason: str, **facts: float) -> None:
+        super().__init__(reason)
+        self.problem = Problem("invalid", {"reason": reason, **facts})
 
 
 def _typed(text: object) -> float:
-    """A number as a user types it (the rule is `numtext.parse_number`'s); `_Invalid`
+    """A number as a user types it (the rule is the SDK's `parse_number`); `_Invalid`
     says why not: "not-finite" for "inf", "nan" and "1e999", else "not-a-number"."""
-    value = numtext.parse_number(text)
+    value = parse_number(text)
     if value is not None:
         return value
     cleaned = text.strip() if isinstance(text, str) else ""
@@ -37,10 +44,10 @@ def _parse_limit(name: str, text: str) -> float:
     value = _typed(text)
     if value < 0:
         raise _Invalid("negative")
-    if name == "max_step" and value == 0:
+    if name in ("max_step", "max_rate") and value == 0:
         raise _Invalid("zero-step")
     if name == "step_delay" and value > _MAX_STEP_DELAY:
-        raise _Invalid("too-large", _MAX_STEP_DELAY)
+        raise _Invalid("too-large", max=_MAX_STEP_DELAY)
     return value
 
 

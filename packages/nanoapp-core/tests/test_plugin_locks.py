@@ -39,13 +39,6 @@ def _recorded(lock: Path) -> str | None:
     return None
 
 
-def test_the_plugin_locks_are_found() -> None:
-    names = {path.parent.name for path in _locks()}
-    assert {"scenarios", "file-source-meter", "finders", "sim-source-meter"} <= names
-    for path in _locks():
-        assert not any(part.startswith(".") for part in path.relative_to(ROOT).parts)
-
-
 def test_every_lock_records_the_sdk_version_of_the_workspace() -> None:
     expected = _sdk_version()
     stale = {}

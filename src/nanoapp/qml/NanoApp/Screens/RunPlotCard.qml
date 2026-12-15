@@ -39,6 +39,21 @@ AppCard {
     default property alias resultActions: result.actions
     // the plot that shows: the line plot, or the map of a `kind: "map"` entry
     readonly property Item plotItem: isMap ? mapPlot : plot
+    readonly property alias runResult: result
+    readonly property alias runPlot: plot
+    readonly property alias plotChooser: chooser
+    readonly property alias logSwitch: logSwitch
+    readonly property alias detailsButton: detailsButton
+    readonly property alias copyDetailsButton: copyDetailsButton
+    readonly property alias detailsBlock: detailsBlock
+    readonly property alias detailsText: detailsText
+    readonly property alias idleTitle: idleTitleLabel
+    readonly property alias idleLine: idleNote
+    readonly property alias runProgress: progressBar
+    readonly property alias exportNoteLine: noteLabel
+    readonly property alias exportNoteShow: noteShow
+    readonly property alias factRows: factRows
+    readonly property alias factList: factList
     readonly property var chosen: plots[Math.min(currentPlot, plots.length - 1)] ?? null
     readonly property bool isMap: chosen !== null && chosen.kind === "map"
     signal copyDetails
@@ -110,7 +125,6 @@ AppCard {
     // chooser and switch on one row (the spacer between them takes a gap too); the switch goes under the chooser when the two do not fit
     GridLayout {
         id: header
-        objectName: "plotHeader"
         // what shares the row with the chooser: the switch, or the idle note
         readonly property real sideWidth: switches.visible ? switches.implicitWidth : idleNote.visible ? idleNote.implicitWidth : 0
         readonly property bool wrapped: chooser.visible && sideWidth > 0
@@ -138,6 +152,7 @@ AppCard {
             Layout.maximumWidth: header.wrapped ? root.width - Theme.space3 * 2 : root.width - Theme.space3 * 2 - header.columnSpacing - header.sideWidth
         }
         AppLabel {
+            id: idleTitleLabel
             objectName: "idleTitle"
             visible: root.idle && root.plots.length <= 1
             text: root.chosen ? root.titleOf(root.chosen) : ""
@@ -207,6 +222,7 @@ AppCard {
         Layout.fillWidth: true
     }
     AppProgress {
+        id: progressBar
         objectName: "runProgress"
         visible: root.going
         leftText: root.progressLeft
@@ -230,6 +246,7 @@ AppCard {
         Layout.minimumWidth: 0
 
         AppButton {
+            id: detailsButton
             objectName: "detailsButton"
             visible: root.details !== ""
             text: qsTr("Details")
@@ -237,6 +254,7 @@ AppCard {
             onClicked: root.detailsOpen = !root.detailsOpen
         }
         AppButton {
+            id: copyDetailsButton
             objectName: "copyDetailsButton"
             visible: root.details !== ""
             text: qsTr("Copy details")
@@ -253,6 +271,7 @@ AppCard {
         Layout.bottomMargin: Theme.space3
 
         AppLabel {
+            id: noteLabel
             objectName: "exportNote"
             text: root.noteText
             role: "detail"
@@ -262,6 +281,7 @@ AppCard {
             Layout.minimumWidth: 0
         }
         AppButton {
+            id: noteShow
             objectName: "exportNoteShow"
             text: root.noteAction
             variant: "quiet"
@@ -270,6 +290,7 @@ AppCard {
         }
     }
     Rectangle {
+        id: detailsBlock
         objectName: "detailsBlock"
         visible: root.detailsOpen && root.details !== ""
         implicitHeight: (factList.visible ? factList.implicitHeight : detailsText.implicitHeight) + Theme.space3 * 2
@@ -312,32 +333,33 @@ AppCard {
                 onCountChanged: factList.measure()
             }
             Repeater {
+                id: factRows
                 model: root.detailFacts
                 Row {
                     id: fact
+                    readonly property alias factName: factNameLabel
+                    readonly property alias factValue: factValueLabel
                     required property var modelData
                     width: factList.width
                     spacing: Theme.space3
                     AppLabel {
-                        objectName: "detailFactName"
+                        id: factNameLabel
                         width: factList.labelWidth
                         text: RunWords.factLabel(fact.modelData.code)
                         role: "muted"
                     }
-                    Text {
-                        objectName: "detailFactValue"
+                    AppLabel {
+                        id: factValueLabel
                         width: fact.width - factList.labelWidth - fact.spacing
                         text: RunWords.factValue(fact.modelData.code, fact.modelData.value)
-                        wrapMode: Text.Wrap
+                        wrap: true
                         color: Theme.textSecondary
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.textDetail
-                        font.features: Theme.tabularDigits
+                        role: "detail"
                     }
                 }
             }
         }
-        Text {
+        AppLabel {
             id: detailsText
             objectName: "detailsText"
             visible: !factList.visible
@@ -345,11 +367,9 @@ AppCard {
             y: Theme.space3
             width: parent.width - Theme.space3 * 2
             text: root.details
-            wrapMode: Text.Wrap
+            wrap: true
             color: Theme.textSecondary
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.textDetail
-            font.features: Theme.tabularDigits
+            role: "detail"
         }
     }
     AppPlot {

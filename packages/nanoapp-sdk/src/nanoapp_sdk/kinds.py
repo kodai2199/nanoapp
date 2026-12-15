@@ -4,11 +4,18 @@ from __future__ import annotations
 
 import math
 
-from nanoapp_sdk.tooling.manifest_model import KindSpec
+from nanoapp_sdk.spec import KindSpec
 from ._text import check_text
 from .errors import DeclarationError, LimitError
 
-__all__ = ["Kind", "Raw", "SourceMeter", "by_name", "from_data"]
+__all__ = [
+    "Kind",
+    "Raw",
+    "SourceMeter",
+    "TemperatureController",
+    "by_name",
+    "from_data",
+]
 
 _SENTINEL = 9.9e37  # SCPI's "infinity"; 9.91e37 is its "not a number"
 MAX_STEPS = 10_000  # the most steps one walk may take; more is refused before it starts
@@ -44,6 +51,71 @@ def usable_level(value, largest=None, *, who="", unit="", name="", bound=""):
     return float(value)
 
 
+def pace(limits):
+    """``(largest step, delay between steps)`` of a walk under ``limits``.
+
+    ``max_rate`` (per minute) walks in steps of a sixtieth of it, one every second;
+    otherwise ``max_step`` and ``step_delay`` shape it, ``None`` and 0 when absent. One
+    rule for the SDK's walks and core's."""
+    if limits.get("max_rate") is not None:
+        return limits["max_rate"] / 60, 1.0
+    return limits.get("max_step") or None, float(limits.get("step_delay") or 0.0)
+
+
+def paced_by(limits):
+    """The name of the limit that gives the walk its largest step (see ``pace``)."""
+    return "max_rate" if limits.get("max_rate") is not None else "max_step"
+
+
+class Stepper:
+    """The steps of one walk from ``start`` to ``target``, none longer than ``largest``
+    (``None``: one step), the last landing on ``target`` exactly. A walk longer than
+    ``MAX_STEPS`` steps is refused (``LimitError``), never shortened into a jump. The one
+    stepping for ``Kind``'s blocking walk and the core's, which sends one step a round.
+    ``who``, ``unit`` and ``limit`` (the limit ``largest`` comes from, see ``paced_by``) only word
+    the error."""
+
+    def __init__(
+        self, start, target, largest=None, *, who="", unit="", limit="max_step"
+    ):
+        self.start = start
+        self.target = target
+        self.delta = target - start
+        self.done = 0
+        self.steps = 1
+        if largest is not None:
+            ratio = abs(self.delta) / largest - 1e-9
+            if not ratio <= MAX_STEPS:
+                said = (
+                    f"{largest * 60:g} {unit}/min"
+                    if limit == "max_rate"
+                    else f"{largest} {unit}"
+                )
+                count = math.ceil(ratio) if math.isfinite(ratio) else "too many"
+                raise _TooManySteps(
+                    f"{who}going from {start} to {target} {unit} with {limit} "
+                    f"{said} takes {count} steps, more than the {MAX_STEPS} "
+                    f"allowed; raise {limit}, or check the instrument's present level"
+                )
+            self.steps = max(1, math.ceil(ratio))
+
+    @property
+    def left(self) -> int:
+        """Steps still to send."""
+        return self.steps - self.done
+
+    @property
+    def next_level(self) -> float:
+        """The level of the next step (nothing is counted until ``advance``)."""
+        if self.done + 1 == self.steps:
+            return self.target
+        return self.start + self.delta * (self.done + 1) / self.steps
+
+    def advance(self) -> None:
+        """The next step was sent."""
+        self.done += 1
+
+
 class Kind:
     """The base of every kind. A new kind is a class on ``Kind``.
 
@@ -73,7 +145,7 @@ class Kind:
     ``level``
         A method (one of ``methods``) that reads the setting's present value back. A
         kind with a ``setting`` must have one; it gets one generic *walk*: ``max_step``
-        and ``step_delay`` (when in ``limits``) shape it, each step is a checkpoint. A
+        and ``step_delay`` (or ``max_rate``; see ``pace``) shape it, each step is a checkpoint. A
         read-back that is not a finite number, or is beyond ``bound``, refuses the
         walk; a walk of more than ``MAX_STEPS`` steps is refused too.
     ``bound``
@@ -85,7 +157,7 @@ class Kind:
         A driver method (one of ``methods``) called to make the channel safe, after
         the walk to ``zero``.
     ``at_end``
-        The endings a run may give the channel, the first the default: ``"zero"``
+        The values a run may give the channel, the first the default: ``"zero"``
         (walk to ``zero`` and call ``safe``) or ``"keep"`` (leave it). Never empty.
 
     ``call`` and ``make_safe`` receive a *link*, the SDK's line to one bound channel:
@@ -112,7 +184,7 @@ class Kind:
         >>> @experiment(name="Cold", columns={"t": "K"})
         ... def cold(run, stage: Thermometer):
         ...     run.emit(t=stage.read_temperature())
-        >>> testing.run(cold, roles={"stage": Toy()}).points
+        >>> testing.start(cold, roles={"stage": Toy()}).wait().points
         [{'t': 4.2}]
     """
 
@@ -248,28 +320,24 @@ class Kind:
         start = link.state.get(name)
         if start is None:
             start = cls._read_back(link, bounded)
-        delta = value - start
-        biggest = link.limits.get("max_step")
-        steps = 1
-        if biggest is not None:
-            ratio = abs(delta) / biggest - 1e-9
-            if not ratio <= MAX_STEPS:
-                count = math.ceil(ratio) if math.isfinite(ratio) else "too many"
-                raise _TooManySteps(
-                    f"{link.name}: going from {start} to {value} {unit} with max_step "
-                    f"{biggest} {unit} takes {count} steps, more than the {MAX_STEPS} "
-                    "allowed; raise max_step, or check the instrument's present level"
-                )
-            steps = max(1, math.ceil(ratio))
-        delay = link.limits.get("step_delay", 0)
-        for i in range(1, steps + 1):
-            if i > 1:
+        largest, delay = pace(link.limits)
+        steps = Stepper(
+            start,
+            value,
+            largest,
+            who=f"{link.name}: ",
+            unit=unit,
+            limit=paced_by(link.limits),
+        )
+        while steps.left:
+            if steps.done:
                 link.checkpoint()
                 if delay > 0:
                     link.sleep(delay)
-            step = value if i == steps else start + delta * i / steps
-            link.send(setter, step)
-            link.state[name] = step
+            level = steps.next_level
+            link.send(setter, level)
+            link.state[name] = level
+            steps.advance()
 
     @classmethod
     def _check_shapes(cls, refuse):
@@ -456,11 +524,11 @@ class Kind:
             refuse("zero", f"must be a finite number; got {zero!r}")
         ends = cls.at_end
         if not isinstance(ends, (tuple, list)) or not ends:
-            refuse("at_end", 'must list the endings, for example ("zero", "keep")')
+            refuse("at_end", 'must list the values, for example ("zero", "keep")')
         if any(end not in ("zero", "keep") for end in ends):
             refuse("at_end", f'may only list "zero" and "keep"; got {tuple(ends)!r}')
         if len(set(ends)) != len(ends):
-            refuse("at_end", f"has a repeated ending; got {tuple(ends)!r}")
+            refuse("at_end", f"has a repeated value; got {tuple(ends)!r}")
 
         for field in ("whole_instrument", "by_methods"):
             if not isinstance(getattr(cls, field), bool):
@@ -507,7 +575,7 @@ class SourceMeter(Kind):
         ... def up(run, out: kinds.SourceMeter):
         ...     out.set_voltage(2.0)
         >>> meter = testing.SimSourceMeter(noise=0)
-        >>> result = testing.run(up, roles={"out": (meter, "a")}, limits={"max_step": 1.0})
+        >>> result = testing.start(up, roles={"out": (meter, "a")}, limits={"max_step": 1.0}).wait()
         >>> meter.history
         [('a', 1.0), ('a', 2.0), ('a', 1.0), ('a', 0.0)]
     """
@@ -526,6 +594,43 @@ class SourceMeter(Kind):
     at_end = ("zero", "keep")
 
 
+class TemperatureController(Kind):
+    """One controller sets a temperature and reads it back.
+
+    The experiment calls ``set_temperature(kelvin)`` and ``read_temperature()``. The
+    driver writes both with the ``channel`` first.
+
+    Limits: ``max_temperature`` (largest set point, in K; beyond it ``LimitError`` and
+    nothing is sent) and ``max_rate`` (K/min; the set point is walked in steps of a
+    sixtieth of it, one every second, the last landing on the target exactly). Each step
+    is a checkpoint. A walk starts from the last set point in the run; before the first one
+    the driver is asked ``read_temperature``.
+
+    Ending a run keeps the controller where it is: there is no safe state to walk to.
+
+    Example:
+
+        >>> from nanoapp_sdk import experiment, kinds, testing
+        >>> @experiment(name="Cool", columns={"t": "K"})
+        ... def cool(run, controller: kinds.TemperatureController):
+        ...     controller.set_temperature(280.0)
+        >>> cryostat = testing.SimCryostat(noise=0)
+        >>> result = testing.start(cool, roles={"controller": (cryostat, "sample")}).wait()
+        >>> cryostat.history
+        [('sample', 280.0)]
+    """
+
+    methods = ("set_temperature", "read_temperature")
+    limits = ("max_temperature", "max_rate")
+    limit_units = {"max_temperature": "K", "max_rate": "K/min"}
+    readings = (("temperature", "K", "read_temperature"),)
+    setting = ("temperature", "K", "set_temperature")
+    level = "read_temperature"
+    bound = "max_temperature"
+    label = {"en": "Temperature controller", "it": "Controllore di temperatura"}
+    at_end = ("keep",)
+
+
 class Raw(Kind):
     """A whole instrument spoken to in its own command language.
 
@@ -540,7 +645,7 @@ class Raw(Kind):
         >>> @experiment(name="Who", columns={"idn": ""})
         ... def who(run, inst: kinds.Raw):
         ...     run.emit(idn=inst.query("*IDN?"))
-        >>> result = testing.run(who)
+        >>> result = testing.start(who).wait()
         >>> result.points[0]["idn"].split(",")[:2]
         ['NanoApp', 'SimSourceMeter']
         >>> result.log
@@ -699,7 +804,7 @@ def from_data(data: dict) -> type[Kind]:
         or not ends
         or any(end not in ("zero", "keep") for end in ends)
     ):
-        bad("at_end", 'must list the endings, "zero" or "keep"', ends)
+        bad("at_end", 'must list the values, "zero" or "keep"', ends)
     space["at_end"] = tuple(ends)
     if "label" in data:
         space["label"] = data["label"]

@@ -182,12 +182,12 @@ anche in un esperimento, mentre la misura è in corso.
 
 ## Testare un’analisi {#test}
 
-`testing.run(analysis, runs=[...])` esegue l’analisi senza l’app. Ogni elemento di `runs` può essere un dizionario
-con le `columns`, come liste di numeri, e se servono `name`, `parameters` e `sample`; oppure il risultato di un
-`testing.run` di un esperimento eseguito in precedenza, i cui punti diventano le colonne.
+`testing.start(analysis, runs=[...]).wait()` esegue l’analisi senza l’app. Ogni elemento di `runs` può essere un dizionario
+con le `columns`, come liste di numeri, e se servono `name`, `parameters` e `sample`; oppure il risultato (`.wait()`) di una
+misura di un esperimento eseguita in precedenza, i cui punti diventano le colonne.
 
 ```python
-result = testing.run(
+result = testing.start(
     peak,
     runs=[
         {
@@ -196,7 +196,7 @@ result = testing.run(
             "parameters": {"vds": 0.1},
         }
     ],
-)
+).wait()
 assert result.state == "done"
 assert result.points == [{"run": "S12", "vds": 0.1, "peak": 3e-06}]
 ```

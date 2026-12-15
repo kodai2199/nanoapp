@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable
+from operator import attrgetter
 from typing import Any
 
-from nanoapp_core.errors import BenchRefused
+from nanoapp_core.errors import Refused
+from nanoapp_core.problems import Problem
 
 from nanoapp.bridges.base import reason
 from nanoapp.bridges.bench.relay import _nothing
-from nanoapp.bridges.bench.words import _detail, _kept_parts
 from nanoapp.bridges.context import log
 
 
@@ -23,7 +23,7 @@ class Calls:
         live: Callable[[], Any],
         closing: Callable[[], bool],
         internal: Callable[[str, BaseException], None],
-        refused: Callable[[str, str, str], None],
+        refused: Callable[[str, Problem], None],
         done: Callable[[str], None],
         refresh: Callable[[], None],
     ) -> None:
@@ -34,32 +34,25 @@ class Calls:
         self._done = done
         self._refresh = refresh
 
-    def attempt(self, method: str, *args: Any) -> tuple[str, str] | None:
-        """Call the core; None when it worked, else ``(code, detail)`` of why not (the detail
-        is text; for `kept` JSON, a list: see `_kept_parts`)."""
+    def attempt(self, method: str, *args: Any) -> Problem | None:
+        """Call the core (`method` is the part's and the method's name, "channels.bind"); None when
+        it worked, else the problem of why not."""
         live = self._live()
+        action = method.rpartition(".")[2]
         if live is None or self._closing():
-            return "closed", ""
+            return Problem("closed")
         try:
-            getattr(live, method)(*args)
-        except BenchRefused as error:
-            if error.code == "kept":
-                detail = error.detail
-                parts = (
-                    _kept_parts(detail)
-                    if isinstance(detail, (tuple, list))
-                    else [_detail(detail)]
-                )
-                return error.code, json.dumps(parts)
-            return error.code, _detail(error.detail)
+            attrgetter(method)(live)(*args)
+        except Refused as error:
+            return error.problem or Problem("error", {"detail": str(error)})
         except OSError as error:
-            log.warning("Bench %s failed: %s", method, error, exc_info=error)
-            return "os-error", reason(error)
+            log.warning("Bench %s failed: %s", action, error, exc_info=error)
+            return Problem("os-error", {"reason": reason(error)})
         except (
             Exception
         ) as error:  # the field says it in place (`setLimit`): not the action's guard
-            self._internal(method, error)
-            return "internal", f"{type(error).__name__}: {error}"
+            self._internal(action, error)
+            return Problem("internal", {"detail": f"{type(error).__name__}: {error}"})
         return None
 
     def act(
@@ -72,7 +65,7 @@ class Calls:
         """Call the core for a slot; a refusal is `refused`. True when it worked."""
         failure = self.attempt(method, *args)
         if failure is not None:
-            self._refused(name, *failure)
+            self._refused(name, failure)
         else:
             if done is not None:
                 done()

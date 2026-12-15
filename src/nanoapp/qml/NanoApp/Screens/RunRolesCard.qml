@@ -11,7 +11,7 @@ import NanoApp.Controls
 // `Run` gives (`roles`, `picks`, `hidden`, `problems`) and says what the person did through signals.
 AppCard {
     id: root
-    objectName: "runRolesCard"
+    readonly property alias blocks: blocks
 
     spacing: Theme.space4
     title: qsTr("Channels")
@@ -39,7 +39,7 @@ AppCard {
     signal moveRequested(string role, int from, int to)
     signal channelChosen(string role, int index, string channel)
     signal settingEdited(string role, int index, string name, var value)
-    signal endingChosen(string role, int index, string ending)
+    signal atEndChosen(string role, int index, string atEnd)
 
     // the picks of `role`
     function picksOf(role) {
@@ -65,6 +65,7 @@ AppCard {
     visible: root.wanted
 
     Repeater {
+        id: blocks
         model: root.roles
 
         ColumnLayout {
@@ -73,7 +74,13 @@ AppCard {
             required property var modelData
 
             readonly property var role: block.modelData
-            readonly property bool listed: block.role.shape === "list"
+            readonly property string roleName: block.role.name
+        readonly property alias heading: headingLabel
+        readonly property alias pickRows: rowViews
+        readonly property alias listProblem: listProblemLabel
+        readonly property alias addButton: add
+        readonly property alias addReason: addReason
+        readonly property bool listed: block.role.shape === "list"
             readonly property var mine: root.picksOf(block.role)
             readonly property var problem: block.listed ? root.problems[block.role.name] : undefined
             // a list has room while below its largest count (no largest: always)
@@ -81,13 +88,12 @@ AppCard {
             // ... and "Add" works while a channel is free; none free, it stays and says why
             readonly property bool room: block.below && root.freeChannel(block.role) !== ""
 
-            objectName: "roleBlock"
             spacing: Theme.space2
             Layout.fillWidth: true
             Layout.minimumWidth: 0
 
             AppLabel {
-                objectName: "roleHeading"
+                id: headingLabel
                 visible: block.listed
                 text: ExperimentWords.listHeading(block.role)
                 role: "strong"
@@ -95,6 +101,7 @@ AppCard {
                 Layout.minimumWidth: 0
             }
             Repeater {
+                id: rowViews
                 // one row for each pick of a list; one row, picked or not, for a role of one channel
                 model: block.listed ? block.mine.length : 1
 
@@ -121,13 +128,14 @@ AppCard {
                         Qt.callLater(block.focusRow, at + by)
                     }
                     onSettingEdited: (name, value) => root.settingEdited(block.role.name, row.index, name, value)
-                    onEndingChosen: ending => root.endingChosen(block.role.name, row.index, ending)
+                    onAtEndChosen: atEnd => root.atEndChosen(block.role.name, row.index, atEnd)
                 }
             }
             AppLabel {
+                id: listProblemLabel
                 objectName: "listProblem"
                 visible: block.problem !== undefined && block.problem.code !== "not-on-bench"
-                text: block.problem !== undefined ? ExperimentWords.roleProblem(block.problem, block.role) : ""
+                text: block.problem !== undefined ? Messages.said(block.problem) : ""
                 role: "small"
                 color: Theme.danger
                 wrap: true
@@ -137,7 +145,6 @@ AppCard {
             }
             AppDashedCard {
                 id: add
-                objectName: "pickAdd"
                 visible: block.below
                 enabled: !root.locked && block.room
                 text: ExperimentWords.addPick(block.role)
@@ -151,7 +158,7 @@ AppCard {
                 }
             }
             AppLabel {
-                objectName: "pickAddReason"
+                id: addReason
                 visible: block.below && !block.room && !root.locked
                 text: ExperimentWords.noFreeChannel()
                 role: "detail"

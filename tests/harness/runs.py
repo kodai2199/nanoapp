@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 from nanoapp_core.datafolder import DataFolder
 
+from tests.harness.items import Handle
 from tests.harness.screen import Screen
 from tests.conftest import ShownApp
 from tests.runs_support import quick_run, shown_folders, stamp
@@ -57,6 +58,11 @@ class RunsScreen(Screen):
 
     def rows(self) -> list[dict]:
         return [dict(row) for row in self.runs.rows]
+
+    def row_items(self) -> list[Handle]:
+        """The run rows drawn now (the list is virtualised), top to bottom."""
+        rows = self.handle("list")
+        return [row for row in rows.all() if row.shown()]
 
     def folder_names(self) -> list[str]:
         return [Path(row["folder"]).name for row in self.rows()]

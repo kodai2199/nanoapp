@@ -18,6 +18,8 @@ AppDialog {
     property string cancelText
     property string alternateText
     property bool confirmEnabled: true
+    readonly property alias confirmButton: confirmButton
+    readonly property alias alternateButton: alternateButton
     property bool danger: false
     signal confirmed
     signal cancelled
@@ -60,6 +62,7 @@ AppDialog {
             }
         },
         AppButton {
+            id: alternateButton
             objectName: "alternateButton"
             visible: root.alternateText !== ""
             text: root.alternateText

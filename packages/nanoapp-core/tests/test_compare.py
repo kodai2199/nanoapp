@@ -8,7 +8,6 @@ from pathlib import Path
 import matplotlib.image
 import pytest
 
-from nanoapp_core import compare as compare_module
 from nanoapp_core import export as export_module
 from nanoapp_core import palette
 from nanoapp_core.compare import compare, legend, shared_plots, write_csv, write_png
@@ -69,13 +68,13 @@ def param(name: str, value: object, unit: str = "") -> dict:
 
 def spy_axes(monkeypatch) -> list:
     seen: list = []
-    real = export_module._plot_curves
+    real = export_module.paint_lines
 
     def spy(axes, *args, **kwargs):
         real(axes, *args, **kwargs)
         seen.append(axes)
 
-    monkeypatch.setattr(export_module, "_plot_curves", spy)
+    monkeypatch.setattr(export_module, "paint_lines", spy)
     return seen
 
 
@@ -86,24 +85,59 @@ def test_shared_plots_keeps_what_every_run_declares(tmp_path: Path) -> None:
     assert shared_plots([a]) == PLOTS + [["vg", "vds"]]
 
 
-def test_shared_plots_none_in_common(tmp_path: Path) -> None:
-    a = make(tmp_path / "a", plots=[["vg", "ids"]])
-    b = make(tmp_path / "b", plots=[["vds", "ids"]])
-    assert shared_plots([a, b]) == []
-    assert shared_plots([]) == []
+LABELLED = [{**c, "label": "V_DS"} if c["name"] == "vds" else c for c in COLUMNS]
 
 
-def test_shared_plots_leaves_out_maps(tmp_path: Path) -> None:
-    plots = [{"x": "vg", "y": "vds", "z": "ids", "map": True}, ["vg", "ids"]]
-    a = make(tmp_path / "a", plots=plots)
-    b = make(tmp_path / "b", plots=plots)
-    assert shared_plots([a, b]) == [["vg", "ids"]]
-
-
-def test_legend_a_differing_parameter(tmp_path: Path) -> None:
-    a = make(tmp_path / "a", parameters=[param("vds", 5, "V"), param("n", 3)])
-    b = make(tmp_path / "b", parameters=[param("vds", 0.1, "V"), param("n", 3)])
-    assert legend([a, b]) == ["vds = 5 V", "vds = 0.1 V"]
+@pytest.mark.parametrize(
+    "a, b, labels, expected",
+    [
+        (  # a differing parameter
+            {"parameters": [param("vds", 5, "V"), param("n", 3)]},
+            {"parameters": [param("vds", 0.1, "V"), param("n", 3)]},
+            None,
+            ["vds = 5 V", "vds = 0.1 V"],
+        ),
+        (
+            {"vds": 0.1},
+            {"vds": 0.5},
+            None,
+            ["vds = 0.1 V", "vds = 0.5 V"],
+        ),  # a constant column
+        (
+            {"vds": 1.0, "columns": LABELLED},
+            {"vds": 2.0, "columns": LABELLED},
+            None,
+            ["V_DS = 1 V", "V_DS = 2 V"],
+        ),
+        (  # two differing: joined with a comma
+            {"vds": 0.1, "parameters": [param("temp", 20, "°C")]},
+            {"vds": 0.5, "parameters": [param("temp", 30, "°C")]},
+            None,
+            ["temp = 20 °C, vds = 0.1 V", "temp = 30 °C, vds = 0.5 V"],
+        ),
+        (
+            {"name": "First"},
+            {"name": "Second"},
+            None,
+            ["First", "Second"],
+        ),  # none differ
+        (  # the labels given by the caller
+            {"parameters": [param("vds", 5, "V")]},
+            {"parameters": [param("vds", 0.1, "V")]},
+            [{"vds": "Drain voltage"}] * 2,
+            ["Drain voltage = 5 V", "Drain voltage = 0.1 V"],
+        ),
+        (  # a missing value is a dash alone
+            {"parameters": [param("length", None, "m")]},
+            {"parameters": [param("length", 1e-05, "m")]},
+            [{"length": "Channel length"}, {}],
+            ["Channel length = –", "length = 1e-05 m"],
+        ),
+    ],
+)
+def test_legend_names_what_differs_between_the_runs(tmp_path, a, b, labels, expected):
+    runs = [make(tmp_path / "a", **a), make(tmp_path / "b", **b)]
+    assert legend(runs, labels or ()) == expected
 
 
 def test_legend_names_each_sample_s_value_in_sample_order(tmp_path: Path) -> None:
@@ -136,34 +170,6 @@ def test_legend_tells_the_callback_which_parameter_a_value_is_of(
     assert asked == [("linear", "regime"), (3, "n"), ("saturation", "regime"), (4, "n")]
 
 
-def test_legend_a_differing_constant_column(tmp_path: Path) -> None:
-    a = make(tmp_path / "a", vds=0.1)
-    b = make(tmp_path / "b", vds=0.5)
-    assert legend([a, b]) == ["vds = 0.1 V", "vds = 0.5 V"]
-
-
-def test_legend_uses_the_label(tmp_path: Path) -> None:
-    columns = [{**c, "label": "V_DS"} if c["name"] == "vds" else c for c in COLUMNS]
-    a = make(tmp_path / "a", vds=1.0, columns=columns)
-    b = make(tmp_path / "b", vds=2.0, columns=columns)
-    assert legend([a, b]) == ["V_DS = 1 V", "V_DS = 2 V"]
-
-
-def test_legend_two_differing_join_with_a_comma(tmp_path: Path) -> None:
-    a = make(tmp_path / "a", vds=0.1, parameters=[param("temp", 20, "°C")])
-    b = make(tmp_path / "b", vds=0.5, parameters=[param("temp", 30, "°C")])
-    assert legend([a, b]) == [
-        "temp = 20 °C, vds = 0.1 V",
-        "temp = 30 °C, vds = 0.5 V",
-    ]
-
-
-def test_legend_none_differing_gives_the_names(tmp_path: Path) -> None:
-    a = make(tmp_path / "a", name="First")
-    b = make(tmp_path / "b", name="Second")
-    assert legend([a, b]) == ["First", "Second"]
-
-
 def test_compare_series_and_colours(tmp_path: Path) -> None:
     runs = [
         make(tmp_path / "a", name="A", vds=1.0),
@@ -186,6 +192,38 @@ def test_compare_series_and_colours(tmp_path: Path) -> None:
     # without directions one forward segment holds every row
     assert [(g.direction, g.cycle, g.rows) for g in first.series[0].segments] == [
         ("forward", 1, [0, 1, 2])
+    ]
+
+
+def test_compare_of_a_series_names_and_colours_each_step_by_its_value(
+    tmp_path: Path,
+) -> None:
+    def step(name: str, value: float, series: str = "s1") -> StoredRun:
+        run = make(tmp_path / name, name=name)
+        run.record["series"] = {
+            "id": series,
+            "step": 1,
+            "of": 3,
+            "value": {"name": "temperature", "unit": "K", "set": value},
+        }
+        return run
+
+    # given out of order: the colour follows the value, the legend says it, whatever the runs' names
+    result = compare([step("a", 300.0), step("b", 80.0), step("c", 150.0)])
+    assert result.legend == [
+        "temperature 300 K",
+        "temperature 80 K",
+        "temperature 150 K",
+    ]
+    assert [s.colour for s in result.plots[0].series] == [
+        palette.curve_colour(slot) for slot in (2, 0, 1)
+    ]
+    # runs of two series are not one family: the usual legend and colours
+    mixed = compare([step("d", 80.0), step("e", 150.0, series="s2")])
+    assert mixed.legend == ["d", "e"]
+    assert [s.colour for s in mixed.plots[0].series] == [
+        palette.curve_colour(0),
+        palette.curve_colour(1),
     ]
 
 
@@ -248,7 +286,7 @@ def test_csv_columns_and_rows(tmp_path: Path) -> None:
         make(tmp_path / "a", name="A", vg=BACK, plots=plots),
         make(tmp_path / "b", name="B", vg=BACK, plots=plots, vds=0.2),
     ]
-    path = write_csv(compare(runs), tmp_path / "out")
+    (path,) = write_csv(compare(runs), tmp_path / "out")
     with open(path, encoding="utf-8-sig", newline="") as f:
         rows = list(csv.reader(f))
     assert rows[0] == ["run", "plot", "x", "y", "direction", "cycle"]
@@ -280,12 +318,6 @@ def test_run_png_directions_dashed_and_per_axis_prefixes(
     assert first.get_xlabel() == "vg [V]"
     assert max(first.get_lines()[0].get_ydata()) < 1000
     assert max(second.get_lines()[0].get_ydata()) < 1000
-
-
-def test_module_exposes_the_api() -> None:
-    assert {"shared_plots", "legend", "compare", "write_png", "write_csv"} <= set(
-        dir(compare_module)
-    )
 
 
 def test_compare_by_plot_keeps_each_family_apart(tmp_path: Path) -> None:
@@ -341,21 +373,3 @@ def test_a_plot_whose_units_are_not_the_same_quantity_is_left_out_and_said(
         result.clashes
     )  # the facts behind the sentence, for a window to say its own way
     assert (x, y) == ("vg", "ig") and found == [("ig", "A", "V")]
-
-
-def test_legend_uses_the_labels_it_is_given(tmp_path: Path) -> None:
-    a = make(tmp_path / "a", parameters=[param("vds", 5, "V")])
-    b = make(tmp_path / "b", parameters=[param("vds", 0.1, "V")])
-    labels = [{"vds": "Drain voltage"}, {"vds": "Drain voltage"}]
-    assert legend([a, b], labels) == ["Drain voltage = 5 V", "Drain voltage = 0.1 V"]
-    assert legend([a, b], [{}, {}]) == ["vds = 5 V", "vds = 0.1 V"]
-
-
-def test_legend_a_missing_value_is_a_dash_alone(tmp_path: Path) -> None:
-    a = make(tmp_path / "a", parameters=[param("length", None, "m")])
-    b = make(tmp_path / "b", parameters=[param("length", 1e-05, "m")])
-    assert legend([a, b]) == ["length = –", "length = 1e-05 m"]
-    assert legend([a, b], [{"length": "Channel length"}, {}]) == [
-        "Channel length = –",
-        "length = 1e-05 m",
-    ]

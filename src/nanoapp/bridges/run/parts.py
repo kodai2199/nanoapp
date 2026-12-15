@@ -3,10 +3,22 @@
 from __future__ import annotations
 
 import functools
+import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from types import FunctionType, MethodType
 from typing import Any
+
+from nanoapp_core.runsnapshot import RunSnapshot
+
+FINAL = ("done", "stopped", "failed")
+# What the screen reads while no run is shown: an empty snapshot, with the keys `_shape` adds.
+IDLE: dict[str, Any] = {
+    **json.loads(RunSnapshot().to_json()),
+    "name": "",
+    "outcome": "",
+    "errorFacts": [],
+}
 
 
 @dataclass(frozen=True)

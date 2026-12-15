@@ -9,10 +9,10 @@ from pathlib import Path
 from typing import Any
 
 from nanoapp_core.errors import Refused
+from nanoapp_core.export import EXPORT_KINDS
+from nanoapp_core.problems import Problem
 
-from nanoapp.bridges.base import one_line, refuse
-from nanoapp.bridges.run.parts import drop_callbacks
-from nanoapp.bridges.runs import EXPORT_KINDS
+from nanoapp.bridges.run.parts import FINAL, drop_callbacks
 
 log = logging.getLogger("nanoapp.run")
 
@@ -55,11 +55,8 @@ class RunAsk:
     def ask(self, call: Callable[[Any], Any]) -> None:
         control = self._hub.control
         if control is None:
-            refuse("no-run")
-        try:
-            call(control)
-        except Refused as error:
-            refuse("refused", one_line(error))
+            raise Refused(Problem("no-run"))
+        call(control)
 
     def pause(self) -> None:
         self.ask(lambda control: control.pause())
@@ -71,9 +68,9 @@ class RunAsk:
         """Ask the run to stop (never lost, even while it starts)."""
         control = self._hub.control
         if control is None:
-            refuse("no-run")
+            raise Refused(Problem("no-run"))
         if not control.stop() and not self._stop_queue():
-            refuse("no-run")
+            raise Refused(Problem("no-run"))
 
     def _stop_queue(self) -> bool:
         """A Stop with no run to stop: in the gap between two runs of a queue that is on,
@@ -88,9 +85,9 @@ class RunAsk:
             return False
 
     def _folder(self) -> Path:
-        folder = self._get("folder")
+        folder = self._get("view")["folder"]
         if not folder:
-            refuse("no-run")
+            raise Refused(Problem("no-run"))
         return Path(folder)
 
     def show_folder(self) -> None:
@@ -98,18 +95,18 @@ class RunAsk:
         folder = self._folder()
         shown = self._show_folder(folder, self._data_folder())
         if shown is None:
-            refuse("not-found", str(folder))
+            raise Refused(Problem("not-found", {"name": str(folder)}))
         if not shown:
-            refuse("os-error", str(folder))
+            raise Refused(Problem("os-error", {"reason": str(folder)}))
         self._done("showFolder", str(folder))
 
     def export(self, kind: str) -> None:
         """Write the finished run as `csv`, `feather` or `png` into its `exports/` folder."""
         if kind not in EXPORT_KINDS:
-            refuse("invalid", kind)
+            raise Refused(Problem("unknown-format", {"format": kind}))
         folder = self._folder()
-        if self._get("busy"):
-            refuse("in-run", str(folder))
+        if self._get("view")["busy"]:
+            raise Refused(Problem("in-run", {"name": str(folder)}))
         self._launch("export", lambda: self._write_export(folder, kind), self.exported)
 
     def exported(self, paths: list[str]) -> None:
@@ -121,8 +118,8 @@ class RunAsk:
 
     def copy_details(self) -> None:
         """Put the failure's details on the clipboard."""
-        result = self._get("result")
-        if not result:
-            refuse("no-run")
-        self._copy("\n".join(t for t in (result["error"], result["errorDetail"]) if t))
+        run = self._get("view")
+        if run["state"] not in FINAL:
+            raise Refused(Problem("no-run"))
+        self._copy("\n".join(t for t in (run["error"], run["errorDetail"]) if t))
         self._done("copyDetails", "")

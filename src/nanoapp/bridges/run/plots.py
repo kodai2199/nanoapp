@@ -11,7 +11,8 @@ from PySide6.QtCore import QObject, QTimer
 
 from nanoapp.bridges.labels import column_labels
 from nanoapp.bridges.run.parts import Face, drop_callbacks
-from nanoapp.plot import BuiltPlot, plot_spec
+from nanoapp_core.plotmodel import plot_spec
+from nanoapp.plot import BuiltPlot
 
 GREW_MS = 100  # new curves are told to QML at most ten times a second
 
@@ -58,6 +59,11 @@ class RunPlots:
             (ref, layout) if layout is not None and ref else None
         )
         self.build(offer)
+
+    def end(self) -> None:
+        """The run ended: a family that showed its latest curves follows today's rules."""
+        for built in self._built:
+            built.end()
 
     def append(self, points: list) -> None:
         self._points += len(points)
@@ -136,7 +142,15 @@ class RunPlots:
             spec = plot_spec(plot)
             if spec is not None:
                 built.append(
-                    BuiltPlot(spec, labels, units, language, self._parent, self.grew)
+                    BuiltPlot(
+                        spec,
+                        labels,
+                        units,
+                        language,
+                        self._parent,
+                        self.grew,
+                        rolling=True,
+                    )
                 )
         self._built = built
         self._points = 0

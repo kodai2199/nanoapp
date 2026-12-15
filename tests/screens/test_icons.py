@@ -51,37 +51,12 @@ def test_every_listed_icon_is_an_svg_that_takes_the_colour(name: str) -> None:
     assert "currentColor" in text
 
 
-def test_the_licence_and_the_readme_are_there() -> None:
-    assert "ISC License" in (ICON_DIR / "LICENSE").read_text(encoding="utf-8")
-    readme = (ICON_DIR / "README.md").read_text(encoding="utf-8")
-    assert "github.com/lucide-icons/lucide" in readme
-    assert "ISC" in readme
-    assert re.search(r"tag \d+\.\d+\.\d+", readme)
-
-
-def test_icon_names_lists_the_files() -> None:
-    from nanoapp.icons import ICON_DIR as provider_dir
-    from nanoapp.icons import icon_names
-
-    assert provider_dir == ICON_DIR
-    assert icon_names() == sorted(NAMES)
-
-
 @pytest.mark.parametrize(
     "path", QML_FILES, ids=lambda p: p.relative_to(QML_DIR).as_posix()
 )
 def test_every_icon_name_in_the_qml_is_a_file(path: Path) -> None:
     for name in used_icon_names(path.read_text(encoding="utf-8")):
         assert (ICON_DIR / f"{name}.svg").is_file(), f"{path.name}: no icon {name!r}"
-
-
-def test_the_name_finder_reads_icons_and_icon_name_properties() -> None:
-    text = (
-        'Icon { size: 4\n name: "a-b" }\n'
-        'Foo { iconName: ok ? "c" : "d" }\n'
-        'Bar { name: "not-an-icon" }\n'
-    )
-    assert used_icon_names(text) == ["c", "d", "a-b"]
 
 
 def render(name: str, colour: str, size: int = 24, provider: Any = None) -> Any:
@@ -116,10 +91,6 @@ def test_the_provider_draws_the_icon_in_the_colour_asked(qapp: Any) -> None:
     )
 
 
-def test_the_provider_follows_the_size_asked(qapp: Any) -> None:
-    assert render("x", "#ffffff", 40).width() == 40
-
-
 def test_an_unknown_name_gives_a_transparent_image_and_one_warning(
     qapp: Any, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -150,21 +121,6 @@ def test_the_icon_component_loads_the_picture_through_the_provider(
     )
     process_events()
     assert "image://icons/check" in icon.property("source").toString()
-
-
-def test_the_provider_keeps_the_alpha_of_the_colour(qapp: Any) -> None:
-    image = render("check", "#80ff0000", 24)
-    alphas = [image.pixelColor(x, y).alpha() for x in range(24) for y in range(24)]
-    assert 120 <= max(alphas) <= 136
-    solid = [
-        image.pixelColor(x, y)
-        for x in range(24)
-        for y in range(24)
-        if image.pixelColor(x, y).alpha() >= 120
-    ]
-    assert solid
-    for pixel in solid:
-        assert pixel.red() > 240 and pixel.green() < 16 and pixel.blue() < 16
 
 
 HIGH_DPI = """

@@ -15,6 +15,7 @@ ColumnLayout {
     property alias readOnly: input.readOnly
     property alias echoMode: input.echoMode
     property alias field: input
+    readonly property alias errorLine: errorLabel
     // Items placed here are drawn at the right end of the field (the search field puts its clear button there).
     property alias trailing: trailingSlot.data
     signal accepted

@@ -18,6 +18,8 @@ ColumnLayout {
     // The core finds no driver at all: the banners say so, there is nothing to show here.
     required property bool noDriver
     readonly property alias grid: grid
+    readonly property Item cards: grid.cards
+    readonly property QtObject tile: grid.tile
 
     signal activated(int index)
     signal removeAsked(int index)
@@ -68,7 +70,6 @@ ColumnLayout {
 
             required property var modelData
 
-            objectName: "instrumentCard"
             name: modelData.name
             tag: modelData.simulated ? qsTr("Simulated") : ""
             badge: BenchWords.inRunTag(root.inRun)
@@ -77,7 +78,7 @@ ColumnLayout {
             status: modelData.status
             statusText: BenchWords.instrumentStatus(modelData, root.now)
             statusFull: BenchWords.instrumentStatusFull(modelData, root.now)
-            statusNote: modelData.needs.length > 0 && (modelData.status === "bad" || modelData.problem !== "")
+            statusNote: modelData.needs.length > 0 && (modelData.status === "bad" || Messages.has(modelData.problem))
                 ? BenchWords.needsText(modelData.needs) : ""
             channels: modelData.state === "connected" && modelData.channelKinds.length === 0 ? modelData.channels.map(item => item.split(":").pop()) : []
             actionText: modelData.state === "not reachable" || modelData.state === "not responding" ? qsTr("Try again") : ""

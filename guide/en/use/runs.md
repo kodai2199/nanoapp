@@ -8,10 +8,11 @@
 ![The list of runs](../assets/pictures/runs.png)
 
 One row per run, with the columns **When**{.ui}, **Experiment**{.ui}, **Name**{.ui}, **Sample**{.ui}, **Parameters**{.ui},
-**Points**{.ui}, **Time**{.ui} and **Ending**{.ui}. The ending is **Done**{.ui}, **Stopped**{.ui}, **Failed**{.ui} or
-**Interrupted**{.ui} (the program closed while the run went). A run that is still measuring has an empty **Ending**{.ui}
+**Points**{.ui}, **Time**{.ui} and **Outcome**{.ui}. The outcome is **Done**{.ui}, **Stopped**{.ui}, **Failed**{.ui} or
+**Interrupted**{.ui} (the program closed while the run went). A run that is still measuring has an empty **Outcome**{.ui}
 column and a **Running**{.ui} tag. Other tags may follow: **NOT safe**{.ui} (an output may have stayed
-live), **Simulated**{.ui} (simulated instruments) or **No limits**{.ui} (a role worked without safety limits). A line under
+live), **Simulated**{.ui} (simulated instruments), **No limits**{.ui} (a role worked without safety limits) or, for a run made by a
+[series](run.md#series-repeat), its place in it ("Series, step 3 of 30, 80 K"). A line under
 the title counts the runs and says when the last one was made.
 
 The list also holds the results of [analyses](analyse.md), marked with an icon.
@@ -48,7 +49,7 @@ a link to each run it read. A run that has been read by analyses shows **Analyse
 **Use these parameters**{.ui}, on an open run or a selected row, switches to **Experiments**{.ui} and opens the run's
 experiment with the same values for its parameters and the same sample. File parameters are not restored (the form keeps its
 own file), and neither are the name and the notes. For each role whose channel the bench still has, the channel is restored
-with its settings and its ending; a channel the bench no longer has is dropped, and the form says so until another is chosen.
+with its settings and its At end choice; a channel the bench no longer has is dropped, and the form says so until another is chosen.
 Change what is needed and press **Start**{.ui} there. While a run goes in the form, the form cannot be changed and the button
 is refused.
 

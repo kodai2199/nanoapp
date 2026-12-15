@@ -1,0 +1,198 @@
+"""The Queue bridge and series over queued runs (M8.1 R5, R9): the targets a selection
+shares, the repeat and its preview, the series block an entry shows, removing a series."""
+
+from __future__ import annotations
+
+import threading
+
+from nanoapp_core.errors import RunRefused
+from nanoapp_core.runcontrol import Request
+from nanoapp_sdk.problem import Problem
+from tests.bridges.test_bridges_queue import dones, refusals
+from tests.bridges_support import until
+from tests.queue_support import QueueSet, ready
+from tools.fakes.run import FORM_REF, make_entry
+
+pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")
+
+BLOCK = {
+    "id": "2026-12-09T15-02-11",
+    "step": 3,
+    "of": 30,
+    "value": {"name": "vds", "unit": "V", "set": 0.3},
+}
+
+
+def two_waiting(qs: QueueSet) -> None:
+    ready(qs)
+    qs.fake.show(entries=(make_entry(1), make_entry(2)))
+    until(lambda: qs.queue.waiting == 2, what="the view")
+
+
+def test_a_selection_offers_the_targets_it_shares_with_their_labels(
+    queue_set: QueueSet,
+) -> None:
+    two_waiting(queue_set)
+    queue_set.fake.shared = ("vds",)
+    assert queue_set.queue.sharedTargets([1, 2]) == [
+        {"target": "vds", "label": "vds", "unit": "V"}
+    ]
+    assert queue_set.fake.called("shared_targets") == [((1, 2),)]
+    queue_set.fake.shared = ()
+    assert queue_set.queue.sharedTargets([1, 2]) == []
+    assert queue_set.queue.sharedTargets([]) == []
+
+
+def test_a_stale_selection_offers_nothing(queue_set: QueueSet) -> None:
+    two_waiting(queue_set)
+    queue_set.fake.refuse["shared_targets"] = KeyError(9)
+    assert queue_set.queue.sharedTargets([1, 9]) == []
+
+
+def test_the_repeat_preview_counts_values_and_runs_in_all(queue_set: QueueSet) -> None:
+    two_waiting(queue_set)
+    queue_set.fake.series = ((0.1, 0.2, 0.3), None)
+    assert queue_set.queue.repeatPreview([1, 2], "vds", "0.1:0.3:0.1") == {
+        "count": 3,
+        "runs": 6,
+        "values": ["0.1", "0.2", "0.3"],
+        "problem": {},
+    }
+    (request, parameter, text) = queue_set.fake.called("series_values")[0]
+    assert (request.experiment, parameter, text) == (FORM_REF, "vds", "0.1:0.3:0.1")
+
+
+def test_the_repeat_preview_refuses_more_than_200_runs_in_all(
+    queue_set: QueueSet,
+) -> None:
+    two_waiting(queue_set)
+    queue_set.fake.series = (tuple(float(i) for i in range(101)), None)
+    shown = queue_set.queue.repeatPreview([1, 2], "vds", "0:100:1")
+    assert shown["problem"]["code"] == "series-too-many"
+    assert shown["problem"]["facts"] == {"count": 202}
+    queue_set.fake.series = ((), Problem("step-zero"))
+    assert queue_set.queue.repeatPreview([1, 2], "vds", "1:2:0")["problem"]["code"] == (
+        "step-zero"
+    )
+    assert queue_set.queue.repeatPreview([], "vds", "1")["problem"]["code"] == (
+        "unknown-entry"
+    )
+
+
+def test_repeat_series_replaces_the_selected_runs_off_the_window_thread(
+    queue_set: QueueSet,
+) -> None:
+    two_waiting(queue_set)
+    queue_set.fake.series = ((1.0, 2.0), None)
+    seen = dones(queue_set.queue)
+    queue_set.queue.repeatSeries([1, 2], "vds", "1,2", True)
+    until(lambda: seen, what="the series made")
+    assert queue_set.fake.called("repeat_series") == [((1, 2), "vds", "1,2", True)]
+    assert queue_set.fake.threads["repeat_series"] != threading.current_thread().name
+    assert seen == [("repeatSeries", 4)]
+    until(
+        lambda: (
+            [e["kind"] for e in queue_set.queue.entries]
+            == ["run", "run", "hold", "run", "run"]
+        ),
+        what="the blocks",
+    )
+
+
+def test_a_repeat_the_core_refuses_says_why_and_changes_nothing(
+    queue_set: QueueSet,
+) -> None:
+    two_waiting(queue_set)
+    queue_set.fake.refuse["repeat_series"] = RunRefused(
+        "no", problems={"vds": Problem("series-too-many", {"count": 250})}
+    )
+    seen = refusals(queue_set.queue)
+    queue_set.queue.repeatSeries([1, 2], "vds", "1:2:1", False)
+    until(lambda: seen, what="the refusal")
+    assert seen == [("repeatSeries", "series-too-many", {"count": 250})]
+    assert queue_set.queue.waiting == 2
+    queue_set.fake.refuse["repeat_series"] = KeyError(2)
+    queue_set.queue.repeatSeries([1, 2], "vds", "1", False)
+    until(lambda: len(seen) == 2, what="the second refusal")
+    assert seen[1][:2] == ("repeatSeries", "unknown-entry")
+
+
+def test_an_entry_shows_its_series_block_and_a_single_run_none(
+    queue_set: QueueSet,
+) -> None:
+    ready(queue_set)
+    request = Request(FORM_REF, {"vds": 0.3}, series=BLOCK)
+    queue_set.fake.show(entries=(make_entry(1, request=request), make_entry(2)))
+    until(lambda: len(queue_set.queue.entries) == 2, what="the view")
+    first, second = queue_set.queue.entries
+    assert first["series"] == BLOCK and second["series"] == {}
+
+
+def test_remove_series_drops_the_waiting_rows_of_one_series(
+    queue_set: QueueSet,
+) -> None:
+    ready(queue_set)
+    request = Request(FORM_REF, {"vds": 0.3}, series=BLOCK)
+    queue_set.fake.show(entries=(make_entry(1, request=request), make_entry(2)))
+    until(lambda: queue_set.queue.waiting == 2, what="the view")
+    seen = dones(queue_set.queue)
+    refused = refusals(queue_set.queue)
+    queue_set.queue.removeSeries(BLOCK["id"])
+    assert queue_set.fake.called("remove_series") == [(BLOCK["id"],)]
+    assert seen == [("removeSeries", BLOCK["id"])]
+    until(lambda: queue_set.queue.waiting == 1, what="the series gone")
+    queue_set.queue.removeSeries(BLOCK["id"])
+    assert [r[:2] for r in refused] == [("removeSeries", "unknown-entry")]
+
+
+def test_the_bench_temperature_is_offered_with_its_label_in_the_apps_language(
+    queue_set: QueueSet,
+) -> None:
+    two_waiting(queue_set)
+    queue_set.fake.shared = ("vds", "temperature")
+    assert queue_set.queue.sharedTargets([1, 2])[1] == {
+        "target": "temperature",
+        "label": "Temperature",
+        "unit": "K",
+    }
+    queue_set.rs.base.context.language = "it"
+    assert queue_set.queue.sharedTargets([1, 2])[1]["label"] == "Temperatura"
+
+
+def test_a_series_over_temperature_counts_the_set_temperature_runs_and_names_the_controller(
+    queue_set: QueueSet,
+) -> None:
+    two_waiting(queue_set)
+    queue_set.fake.series = ((80.0, 120.0), None)
+    shown = queue_set.queue.repeatPreview([1, 2], "temperature", "80, 120")
+    assert (shown["count"], shown["runs"], shown["problem"]) == (2, 6, {})
+    assert "note" not in shown
+    queue_set.fake.note = Problem("temperature-first-controller", {"channel": "c:1"})
+    shown = queue_set.queue.repeatPreview([1, 2], "temperature", "80, 120")
+    assert shown["note"]["code"] == "temperature-first-controller"
+    assert shown["note"]["facts"] == {"channel": "c:1"}
+    assert "c:1" in shown["note"]["words"]["en"]  # worded in both languages
+    assert "c:1" in shown["note"]["words"]["it"]
+    queue_set.fake.series = (tuple(float(i) for i in range(1, 101)), None)
+    assert queue_set.queue.repeatPreview([1], "temperature", "1:100:1")["runs"] == 200
+    shown = queue_set.queue.repeatPreview([1, 2], "temperature", "1:100:1")
+    assert shown["problem"]["code"] == "series-too-many"
+    assert shown["problem"]["facts"] == {"count": 300}
+
+
+def test_a_series_over_temperature_without_the_plugin_is_refused_in_both_languages(
+    queue_set: QueueSet,
+) -> None:
+    two_waiting(queue_set)
+    queue_set.fake.series = ((), Problem("temperature-plugin-missing"))
+    shown = queue_set.queue.repeatPreview([1, 2], "temperature", "80")
+    assert shown["problem"]["code"] == "temperature-plugin-missing"
+    assert "Temperature plugin" in shown["problem"]["words"]["en"]
+    assert "plugin Temperature" in shown["problem"]["words"]["it"]
+    queue_set.fake.refuse["repeat_series"] = RunRefused(
+        "no", problems={"temperature": Problem("temperature-plugin-missing")}
+    )
+    seen = refusals(queue_set.queue)
+    queue_set.queue.repeatSeries([1, 2], "temperature", "80", False)
+    until(lambda: seen, what="the refusal")
+    assert seen == [("repeatSeries", "temperature-plugin-missing", {})]

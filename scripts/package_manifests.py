@@ -6,7 +6,7 @@ Reads the templates in `packaging/` and writes the files a package manager takes
   brew    nanoapp.rb                                  (Formula/nanoapp.rb of kodai2199/homebrew-nanoapp)
   aur     PKGBUILD, .SRCINFO, nanoapp.desktop, nanoapp.svg, LICENSE   (the AUR repository nanoapp-bin)
   winget  <PackageIdentifier>.yaml, .installer.yaml, .locale.en-US.yaml   (a winget-pkgs manifest folder)
-`--zip` is the package kind's zip (scripts/build_installers.py kind-zip): its sha256 goes in. `--url` is
+`--zip` is the system's release zip (scripts/build_zip.py), the one the release lists once: its sha256 goes in. `--url` is
 where the package manager will download it: the release's asset by default; a file:// or http://127.0.0.1
 URL when CI checks the files before any release exists. Nothing here publishes.
 """

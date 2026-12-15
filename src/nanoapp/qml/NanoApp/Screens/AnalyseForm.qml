@@ -13,7 +13,6 @@ import NanoApp.Bridge
 AppDialog {
     id: root
 
-    objectName: "analyseForm"
 
     // run folders analysed, the analysis' ref, and `Analyses.formFor` for them.
     property var runIds: []
@@ -24,7 +23,7 @@ AppDialog {
     property var values: ({})
     property var mapping: ({})
     property var checked: ({ ok: false, problems: ({}) })
-    // What the last refusal or failure said, as data (null: nothing): the words are made of it in the language of the day.
+    // What the last refusal (a said problem) or failure (`{kind: "failure", error}`) said (null: nothing): the words are made of it in the language of the day.
     property var said: null
     readonly property string error: AnalyseWords.say(root.said)
 
@@ -40,6 +39,9 @@ AppDialog {
     readonly property var problems: root.sentences("")
     readonly property alias startButton: startButton
     readonly property alias card: settingsCard
+    readonly property alias errorLine: errorLine
+    readonly property alias pickers: pickers
+    readonly property alias sampleCards: sampleCards
 
     // The form of `ref` on `folders`, its settings filled from `given` ({name: value}, an earlier
     // result's; the sample fields stay as remembered); false when it was refused (`error` says why).
@@ -84,16 +86,16 @@ AppDialog {
             if (key.startsWith("column@"))
                 continue
             if (sample === "" && at < 0)
-                found[key] = ExperimentWords.problem(wrong[key])
+                found[key] = Messages.said(wrong[key])
             else if (sample !== "" && at >= 0 && key.slice(at + 1) === sample)
-                found[key.slice(0, at)] = ExperimentWords.problem(wrong[key])
+                found[key.slice(0, at)] = Messages.said(wrong[key])
         }
         return found
     }
 
     function columnProblem(name: string): string {
         const problem = (root.checked.problems ?? ({}))["column@" + name] // lint-ok: problem key, not shown
-        return problem ? AnalyseWords.columnProblem(problem) : ""
+        return problem ? Messages.said(problem) : ""
     }
 
     // `sample`'s own values of the sample fields.
@@ -169,14 +171,14 @@ AppDialog {
 
     Connections {
         target: Analyses
-        function onRefused(action, code, detail) {
+        function onRefusedProblem(action, problem) {
             if (action === "formFor" || action === "check" || action === "start")
-                root.said = { kind: "refusal", action: action, code: code, detail: detail }
+                root.said = problem
         }
         function onFinished(folder, state, error) {
             if (!root.opened)
                 return
-            if (folder === "" && error !== "")
+            if (folder === "" && Messages.has(error))
                 root.said = { kind: "failure", error: error }
             else
                 root.close()
@@ -184,7 +186,6 @@ AppDialog {
     }
 
     AppLabel {
-        objectName: "analyseFormLine"
         text: qsTr("%1 · %n run(s)", "", root.form.count ?? 0).arg(root.form.plugin ?? "")
         role: "detail"
         Layout.fillWidth: true
@@ -192,24 +193,26 @@ AppDialog {
     }
 
     AppCard {
-        objectName: "analyseColumns"
         visible: root.columns.length > 0
         title: qsTr("Columns")
         spacing: Theme.space3
 
         Repeater {
+            id: pickers
             model: root.columns
 
             ColumnLayout {
                 id: pick
                 required property var modelData
-                objectName: "analyseColumn"
+                readonly property string column: pick.modelData.name
+                readonly property alias box: box
+                readonly property alias problem: problem
                 spacing: Theme.space1
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
 
                 AppComboBox {
-                    field.objectName: "analyseColumn_" + pick.modelData.name
+                    id: box
                     label: pick.modelData.unit !== "" ? pick.modelData.name + " (" + pick.modelData.unit + ")" : pick.modelData.name
                     model: (pick.modelData.optional ? [{ value: "", text: qsTr("None") }] : []).concat(pick.modelData.candidates.map(c => ({ value: c, text: c })))
                     currentValue: root.mapping[pick.modelData.name] ?? ""
@@ -218,7 +221,7 @@ AppDialog {
                 }
 
                 AppLabel {
-                    objectName: "analyseColumnProblem"
+                    id: problem
                     visible: text !== ""
                     text: root.columnProblem(pick.modelData.name)
                     role: "small"
@@ -233,7 +236,6 @@ AppDialog {
 
     RunParametersCard {
         id: settingsCard
-        objectName: "analyseSettings"
         visible: root.settings.length > 0
         title: qsTr("Settings")
         editable: true
@@ -248,12 +250,12 @@ AppDialog {
     }
 
     Repeater {
+        id: sampleCards
         model: root.sampleFields.length > 0 ? root.samples : []
 
         RunParametersCard {
             id: each
             required property string modelData
-            objectName: "analyseSample"
             title: root.several ? each.modelData : qsTr("Sample %1").arg(each.modelData)
             editable: true
             ref: root.ref
@@ -270,7 +272,6 @@ AppDialog {
 
     AppLabel {
         id: errorLine
-        objectName: "analyseFormError"
         // the layout puts it in place after it appears: look again where it lands
         onYChanged: if (visible) Qt.callLater(() => root.reveal(errorLine))
         visible: root.error !== ""
@@ -284,20 +285,17 @@ AppDialog {
 
     buttons: [
         AppButton {
-            objectName: "analyseFormCancel"
             text: qsTr("Cancel")
             enabled: !Analyses.running
             onClicked: root.close()
         },
         AppButton {
-            objectName: "analyseFormStop"
             text: qsTr("Stop")
             visible: Analyses.running
             onClicked: Analyses.stop()
         },
         AppButton {
             id: startButton
-            objectName: "analyseFormStart"
             text: Analyses.running ? qsTr("Analysing…") : qsTr("Start")
             variant: "accent"
             enabled: root.ready

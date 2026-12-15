@@ -1,9 +1,10 @@
-"""The bench's red banner keeps the code and the facts of the refusal, so a language switch words it again."""
+"""The bench's red banner keeps the problem as the bridge said it, so a language switch shows its words in the other language."""
 
 from __future__ import annotations
 
 import pytest
-from nanoapp_core.errors import BenchRefused
+from nanoapp_core.errors import Refused
+from nanoapp_sdk.problem import Problem
 
 from tests.harness.bench import Make, ready
 from tests.bridges_support import until
@@ -13,32 +14,35 @@ pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
 
 @pytest.mark.parametrize(
-    ("code", "detail", "english", "italian"),
+    ("problem", "english", "italian"),
     [
         (
-            "in-run",
-            "smu1",
+            Problem("in-run", {"name": "smu1"}),
             "A run is using smu1: wait for it to end.",
             "Una misura sta usando smu1",
         ),
-        ("not-found", "smu1", "“smu1” is not there any more.", "“smu1” non c’è più."),
+        (
+            Problem("not-found", {"name": "smu1"}),
+            "“smu1” is not there any more.",
+            "“smu1” non c’è più.",
+        ),
     ],
 )
-def test_the_banner_is_worded_again_when_the_language_changes(
-    bench_screen: Make, code: str, detail: str, english: str, italian: str
+def test_the_banner_shows_the_other_language_when_the_language_changes(
+    bench_screen: Make, problem: Problem, english: str, italian: str
 ) -> None:
     screen = ready(bench_screen)
-    screen.live.refuse["connect"] = BenchRefused(code, detail)
+    screen.live.refuse["connect"] = Refused(problem)
     screen.bench.connectInstrument("smu1")
     until(lambda: banner(screen), what="the banner")
-    assert screen.prop("benchMessage", "text") == english
+    assert screen.handle("banners.messageBanner").property("text") == english
     switch(screen, "it")
-    assert screen.prop("benchMessage", "text").startswith(italian[:20]), screen.prop(
-        "benchMessage", "text"
-    )
-    assert english not in screen.prop("benchMessage", "text")
+    assert (
+        screen.handle("banners.messageBanner").property("text").startswith(italian[:20])
+    ), screen.handle("banners.messageBanner").property("text")
+    assert english not in screen.handle("banners.messageBanner").property("text")
     switch(screen, "en")
-    assert screen.prop("benchMessage", "text") == english
+    assert screen.handle("banners.messageBanner").property("text") == english
     # closing it still works
-    screen.shown.click(screen.one("benchMessage").named_below("messageClose"))
+    screen.shown.click(screen.handle("banners.messageBanner").part("closeButton"))
     until(lambda: not banner(screen), what="the banner closed")

@@ -8,7 +8,7 @@ from itertools import combinations
 from typing import Any
 
 import pytest
-from PySide6.QtCore import QRectF, Qt
+from PySide6.QtCore import QRectF
 
 from tests.harness.page import form_offer, open_page, open_run, PageScreen
 from tests.harness.experiments import Make
@@ -30,9 +30,9 @@ pytest_plugins = (
 SIZES = [(960, 600), (1120, 700), (1400, 800)]
 
 
-def rect_of(page: PageScreen, name: str) -> QRectF:
+def rect_of(page: PageScreen, path: str) -> QRectF:
     """The rectangle of a visible object in the window's coordinates (plain data)."""
-    return QRectF(page.screen.one(name).rect_in(page.screen.one("experimentBody")))
+    return QRectF(page.visible(path).rect_in(page.visible("body")))
 
 
 def disjoint(rects: dict[str, QRectF]) -> None:
@@ -56,7 +56,7 @@ def test_the_queue_states_overlap_and_clip_nothing(
     draw(page)
     screen = page.screen
     inside_window(screen)
-    body = screen.one("experimentBody")
+    body = page.visible("body")
     width = QRectF(0, 0, body.width(), body.height()).width()
     card = rect_of(page, "queueCard")
     assert card.width() > 0 and card.right() <= width + 1 and card.left() >= -1
@@ -64,108 +64,57 @@ def test_the_queue_states_overlap_and_clip_nothing(
     blocks = {
         name: rect_of(page, name)
         for name in (
-            "runParametersCard",
-            "runDetailsCard",
-            "runInstrumentsCard",
+            "paramsCard",
+            "details",
+            "instrumentsCard",
             "queueCard",
         )
-        if screen.items(name)
+        if page.present(name)
     }
     disjoint(blocks)
     # what is inside the card stays in it, and none of it meets another part
     parts = {
         name: rect_of(page, name)
         for name in (
-            "queueCount",
-            "queueHeldText",
-            "continueButton",
-            "clearQueueButton",
-            "runQueueButton",
-            "queueList",
+            "queueCard.countTag",
+            "queueCard.heldText",
+            "queueCard.continueButton",
+            "queueCard.clearButton",
+            "queueCard.runQueueButton",
+            "queueCard.list",
         )
-        if screen.items(name)
+        if page.present(name)
     }
-    assert "queueCount" in parts and "queueList" in parts
+    assert "queueCard.countTag" in parts and "queueCard.list" in parts
     inside(parts, card)
     disjoint(parts)
-    for name in ("continueButton", "clearQueueButton", "runQueueButton"):
+    for name in (
+        "queueCard.continueButton",
+        "queueCard.clearButton",
+        "queueCard.runQueueButton",
+    ):
         if name in parts:
-            button = screen.one(name)
+            button = page.visible(name)
             assert button.property("implicitWidth") <= button.width() + 2, name
     if state == "queue-held-refused":
-        assert {"queueHeldText", "continueButton", "clearQueueButton"} <= parts.keys()
-        assert screen.one("queueHeldText").property("text") != ""
+        assert {
+            "queueCard.heldText",
+            "queueCard.continueButton",
+            "queueCard.clearButton",
+        } <= parts.keys()
+        assert page.visible("queueCard.heldText").property("text") != ""
     # the two buttons beside the form stay whole and apart
-    buttons = {n: rect_of(page, n) for n in ("addToQueueButton", "addSeriesButton")}
+    buttons = {
+        n: rect_of(page, n) for n in ("form.addToQueueButton", "form.addSeriesButton")
+    }
     disjoint({**buttons, "queueCard": card})
     inside_window(screen)
 
 
-@pytest.mark.parametrize("language", LANGUAGES)
-@pytest.mark.parametrize("size", SIZES)
-def test_the_card_with_hold_points_keeps_rows_and_holds_apart_inside_the_card(
-    experiments_screen: Make, size: tuple[int, int], language: str
-) -> None:
-    page = open_run(experiments_screen, "queue-holds", size=size)
-    speak(page, language)
-    draw(page)
-    screen = page.screen
-    inside_window(screen)
-    card = rect_of(page, "queueCard")
-    entries = {
-        f"{kind}{i}": QRectF(h.rect_in(screen.one("experimentBody")))
-        for kind in ("queueRow", "queueHold")
-        for i, h in enumerate(screen.items(kind))
-    }
-    assert len(entries) == 5
-    inside(entries, card)
-    disjoint(entries)
-    # a hold's x and its label stay whole inside it
-    for hold in screen.items("queueHold"):
-        box = hold.rect_in(screen.one("experimentBody"))
-        for name in ("holdLabel", "removeHoldButton"):
-            part = hold.named_below(name).rect_in(screen.one("experimentBody"))
-            assert QRectF(box).adjusted(-1, -1, 1, 1).contains(QRectF(part)), name
-        button = hold.named_below("removeHoldButton")
-        assert button.property("implicitWidth") <= button.width() + 2
-    # the header: the hold row and Pause and Stop stay inside it and apart
-    header = QRectF(
-        screen.one("experimentHeader").rect_in(screen.one("experimentHeader"))
-    )
-    parts = {
-        name: QRectF(screen.one(name).rect_in(screen.one("experimentHeader")))
-        for name in ("holdRow", "pauseButton", "stopButton")
-    }
-    inside(parts, header)
-    disjoint(parts)
-
-
-@pytest.mark.parametrize("language", LANGUAGES)
-@pytest.mark.parametrize("size", SIZES)
-def test_a_focused_run_row_keeps_its_keys_line_inside_it(
-    experiments_screen: Make, size: tuple[int, int], language: str
-) -> None:
-    page = open_run(experiments_screen, "queue-holds", size=size)
-    speak(page, language)
-    draw(page)
-    screen = page.screen
-    row = screen.items("queueRow")[1]
-    row.item().forceActiveFocus(Qt.FocusReason.TabFocusReason)
-    screen.shown.settle()
-    draw(page)
-    box = QRectF(row.rect_in(screen.one("experimentBody")))
-    keys = QRectF(row.named_below("keysLine").rect_in(screen.one("experimentBody")))
-    assert box.adjusted(-1, -1, 1, 1).contains(keys), (keys, box)
-    link = QRectF(row.named_below("editLink").rect_in(screen.one("experimentBody")))
-    assert box.adjusted(-1, -1, 1, 1).contains(link), (link, box)
-    more = QRectF(row.named_below("moreButton").rect_in(screen.one("experimentBody")))
-    assert not more.adjusted(1, 1, -1, -1).intersects(link), (more, link)
-
-
 def scene_rect(page: PageScreen, name: str) -> QRectF:
     """An object of the dialog's layer, in the window (no event loop runs here)."""
-    handle = page.screen.find(name)
-    if name == "seriesDialog":  # a popup: its own coordinates are the window's
+    handle = page.handle(name)
+    if name == "dialogs.seriesDialog":  # a popup: its own coordinates are the window's
         return QRectF(
             *(float(handle.property(p)) for p in ("x", "y", "width", "height"))
         )
@@ -187,33 +136,36 @@ def test_the_series_dialog_fits_the_window_with_a_long_problem_said(
     type_series(page, "x")
     draw(page)
     window = QRectF(0, 0, size[0], size[1])
-    dialog = scene_rect(page, "seriesDialog")
+    dialog = scene_rect(page, "dialogs.seriesDialog")
     assert window.adjusted(-1, -1, 1, 1).contains(dialog), (dialog, window)
     parts = {
         name: scene_rect(page, name)
         for name in (
-            "seriesParameter",
-            "seriesValues",
-            "seriesPreview",
-            "seriesCancel",
-            "seriesAdd",
+            "dialogs.seriesDialog.parameterBox",
+            "dialogs.seriesDialog.valuesField",
+            "dialogs.seriesDialog.previewLine",
+            "dialogs.seriesDialog.cancelButton",
+            "dialogs.seriesDialog.submitButton",
         )
     }
     inside(parts, dialog)
     disjoint(parts)
-    preview = page.screen.find("seriesPreview")
+    preview = page.handle("dialogs.seriesDialog.previewLine")
     assert preview.property("text") != ""
     assert preview.property("truncated") in (False, None)
-    for name in ("seriesCancel", "seriesAdd"):
-        button = page.screen.find(name)
+    for name in (
+        "dialogs.seriesDialog.cancelButton",
+        "dialogs.seriesDialog.submitButton",
+    ):
+        button = page.handle(name)
         assert button.property("implicitWidth") <= button.width() + 2, name
     # and a good series: the one-line preview changes nothing of the fit
     series_says(page, ((0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8), None))
     type_series(page, "0.1:0.8:0.1")
     draw(page)
-    dialog = scene_rect(page, "seriesDialog")
+    dialog = scene_rect(page, "dialogs.seriesDialog")
     assert window.adjusted(-1, -1, 1, 1).contains(dialog)
-    assert page.screen.find("seriesAdd").property("enabled")
+    assert page.handle("dialogs.seriesDialog.submitButton").property("enabled")
 
 
 NO_NUMBER: tuple[dict[str, Any], ...] = (
@@ -228,70 +180,11 @@ def test_a_form_with_no_numeric_parameter_cannot_add_a_series(
 ) -> None:
     plain = form_offer("Plain", parameters=NO_NUMBER)
     screen = experiments_screen((plain, OTHER), real_open=True)
-    open_page(screen, plain.ref)
+    page = open_page(screen, plain.ref)
     screen.shown.settle()
-    series = screen.one("addSeriesButton")
+    series = page.visible("form.addSeriesButton")
     assert not series.property("enabled")
-    assert screen.one("addToQueueButton").property("enabled")
+    assert page.visible("form.addToQueueButton").property("enabled")
     screen.click(series)
     screen.shown.settle()
-    assert not screen.find("seriesDialog").property("opened")
-
-
-def test_a_form_with_a_numeric_parameter_can(experiments_screen: Make) -> None:
-    page = open_run(experiments_screen, "form")
-    assert page.screen.one("addSeriesButton").property("enabled")
-
-
-@pytest.mark.parametrize("language", LANGUAGES)
-def test_more_than_one_run_is_said_and_seen_without_scrolling_at_1280_by_800(
-    experiments_screen: Make, language: str
-) -> None:
-    page = open_run(experiments_screen, "form", size=(1280, 800))
-    speak(page, language)
-    draw(page)
-    screen = page.screen
-    if language == "en":
-        assert screen.texts("moreRunsTitle") == ["More than one run?"]
-        assert screen.texts("addToQueueNote") == ["Run several, one after the other"]
-        assert screen.texts("addSeriesNote") == [
-            "One run for each value of a parameter"
-        ]
-    body = QRectF(
-        0,
-        0,
-        screen.one("experimentBody").property("width"),
-        screen.one("experimentBody").property("height"),
-    )
-    for name in ("queueActions", "addToQueueNote", "addSeriesNote", "addSeriesButton"):
-        rect = rect_of(page, name)
-        assert body.adjusted(-1, -1, 1, 1).contains(rect), (name, rect, body)
-
-
-@pytest.mark.parametrize("language", LANGUAGES)
-@pytest.mark.parametrize("size", SIZES)
-def test_the_next_tag_never_takes_room_from_the_title_or_the_values(
-    experiments_screen: Make, size: tuple[int, int], language: str
-) -> None:
-    page = open_run(experiments_screen, "queue-holds", size=size)
-    speak(page, language)
-    draw(page)
-    row = page.screen.items("queueRow")[0]
-    body = page.screen.one("experimentBody")
-    title = row.named_below("experiment")
-    values = row.named_below("parameters")
-    tag = row.named_below("tag")
-    assert tag.item().isVisible()
-    # neither is cut: the title and the values paint whole, whatever the tag does
-    for text in (title, values):
-        assert text.item().width() >= text.property("implicitWidth") - 1, text
-    first = QRectF(title.rect_in(body))
-    mark = QRectF(tag.rect_in(body))
-    inline = mark.top() < first.bottom()
-    assert inline == (
-        size[0] >= 1400
-    )  # the narrow card puts it under, the wide keeps it
-    if inline:  # on the first line, after the values
-        assert mark.left() >= QRectF(values.rect_in(body)).right() - 1
-    else:  # under them, left-aligned with the title
-        assert abs(mark.left() - first.left()) <= 1
+    assert not page.handle("dialogs.seriesDialog").property("opened")

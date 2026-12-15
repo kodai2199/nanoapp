@@ -14,7 +14,7 @@ Ogni riga corrisponde a una misura ed è divisa nelle colonne **Quando**{.ui}, *
 misura era in corso. Una misura ancora in corso ha la colonna **Esito**{.ui} vuota e l’etichetta **In corso**{.ui}. Possono
 comparire anche altre etichette: **NON in sicurezza**{.ui} se un’uscita potrebbe essere rimasta
 attiva, **Simulato**{.ui} se si sono usati strumenti simulati, **Senza limiti**{.ui} se un ruolo ha lavorato senza limiti di
-sicurezza. Sotto il titolo, una riga riporta quante misure ci sono e quando è stata fatta l’ultima.
+sicurezza o, per una misura fatta da una [serie](run.md#series-repeat), il suo posto ("Serie, passo 3 di 30, 80 K"). Sotto il titolo, una riga riporta quante misure ci sono e quando è stata fatta l’ultima.
 
 Nell’elenco compaiono anche i risultati delle [analisi](analyse.md), riconoscibili da un’icona.
 

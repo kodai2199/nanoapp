@@ -25,6 +25,14 @@ AppCard {
     property bool locked: false
     property bool saved: false
     readonly property alias notesField: notesArea
+    readonly property alias runName: nameLabel
+    readonly property alias runSample: sampleLabel
+    readonly property alias runFolder: folderLabel
+    readonly property alias notesSaved: savedLabel
+    readonly property alias nameField: nameField
+    readonly property alias sampleField: sampleField
+    readonly property alias fieldsCorner: corner
+    readonly property alias folderNoteLine: folderNoteLabel
     signal nameEdited(string text)
     signal sampleEdited(string text)
     signal notesCommitted(string text)
@@ -68,7 +76,6 @@ AppCard {
         }
         AppLabel {
             id: titleLabel
-            objectName: "runDetailsTitle"
             text: root.title
             role: "name"
             elide: Text.ElideRight
@@ -100,6 +107,7 @@ AppCard {
                 role: "muted"
             }
             AppLabel {
+                id: nameLabel
                 objectName: "runName"
                 visible: !root.editable
                 text: root.name !== "" ? root.name : qsTr("No name")
@@ -108,7 +116,7 @@ AppCard {
                 Layout.minimumWidth: 0
             }
             AppTextField {
-                objectName: "runNameField"
+                id: nameField
                 visible: root.editable
                 enabled: !root.locked
                 text: root.name
@@ -129,7 +137,7 @@ AppCard {
                 role: "muted"
             }
             AppLabel {
-                objectName: "runSample"
+                id: sampleLabel
                 visible: !root.editable
                 text: root.sample !== "" ? root.sample : qsTr("No sample")
                 elide: Text.ElideRight
@@ -137,7 +145,7 @@ AppCard {
                 Layout.minimumWidth: 0
             }
             AppTextField {
-                objectName: "runSampleField"
+                id: sampleField
                 visible: root.editable
                 enabled: !root.locked
                 text: root.sample
@@ -150,7 +158,6 @@ AppCard {
     }
     AppTextArea {
         id: notesArea
-        objectName: "runNotes"
         label: qsTr("Notes")
         labelRole: "muted" // lint-ok: a role name, not shown
         readOnly: !root.notesEditable
@@ -163,7 +170,7 @@ AppCard {
         Layout.minimumWidth: 0
     }
     AppLabel {
-        objectName: "notesSaved"
+        id: savedLabel
         visible: root.saved
         text: qsTr("Saved")
         role: "muted"
@@ -178,6 +185,7 @@ AppCard {
             role: "muted"
         }
         AppLabel {
+            id: folderLabel
             objectName: "runFolder"
             text: root.folderName
             font.features: Theme.tabularDigits
@@ -187,7 +195,7 @@ AppCard {
             Layout.minimumWidth: 0
         }
         AppLabel {
-            objectName: "runFolderNote"
+            id: folderNoteLabel
             visible: root.folderNote !== ""
             text: root.folderNote
             role: "detail"

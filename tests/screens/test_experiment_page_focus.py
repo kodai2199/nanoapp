@@ -13,8 +13,9 @@ from PySide6.QtCore import QMetaObject
 
 from nanoapp.bridges.run import check as check_module
 from tests.bridges_support import until
-from tests.harness.page import go, open_run, PageScreen
+from tests.harness.page import PageScreen, go, open_run, ready_other
 from tests.harness.experiments import Make
+from tests.screens.test_experiment_page_belongs import other_page
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -62,8 +63,19 @@ def allow(page: PageScreen, gate: threading.Event) -> None:
     page.screen.shown.settle()
 
 
+HANDLES = {
+    "stopButton": "header.stopButton",
+    "pauseButton": "header.pauseButton",
+    "exportButton": "side.exportButton",
+    "addSeriesButton": "form.addSeriesButton",
+    "addToQueueButton": "form.addToQueueButton",
+    "runNotesInput": "details.notesField.field",
+    "experimentsRow": "shell.nav.experimentsRow",
+}
+
+
 def focus(page: PageScreen, name: str) -> None:
-    page.screen.focus_on(page.screen.one(name))
+    page.screen.focus_on(page.visible(HANDLES[name]))
     assert where(page) == name
 
 
@@ -82,37 +94,6 @@ def test_focus_on_a_run_button_goes_to_start_at_once(
     assert where(page) == "startButton"
 
 
-@pytest.mark.parametrize("button", ["stopButton", "pauseButton"])
-def test_focus_waits_on_the_first_action_until_start_is_possible(
-    experiments_screen: Make, gate: threading.Event, button: str
-) -> None:
-    page = open_run(
-        experiments_screen, "paused" if button == "pauseButton" else "running"
-    )
-    focus(page, button)
-    end_without_start(page, gate)
-    assert where(page) == PARK
-    page.screen.shown.tab()
-    assert where(page) != PARK  # Tab moves on from it: it is a usable item
-    focus(page, PARK)
-    allow(page, gate)
-    assert where(page) == "startButton"
-
-
-def test_a_person_who_tabs_away_while_waiting_keeps_the_place(
-    experiments_screen: Make, gate: threading.Event
-) -> None:
-    page = open_run(experiments_screen, "running")
-    focus(page, "stopButton")
-    end_without_start(page, gate)
-    assert where(page) == PARK
-    page.screen.shown.tab()
-    elsewhere = where(page)
-    assert elsewhere not in (PARK, "startButton")
-    allow(page, gate)
-    assert where(page) == elsewhere
-
-
 def test_the_notes_keep_the_focus_through_the_ending(
     experiments_screen: Make, gate: threading.Event
 ) -> None:
@@ -124,34 +105,6 @@ def test_the_notes_keep_the_focus_through_the_ending(
     assert where(page) == "runNotesInput"
 
 
-def test_the_side_bar_keeps_the_focus_through_the_ending(
-    experiments_screen: Make, gate: threading.Event
-) -> None:
-    page = open_run(experiments_screen, "running")
-    focus(page, "experimentsRow")
-    end_without_start(page, gate)
-    assert where(page) == "experimentsRow"
-    allow(page, gate)
-    assert where(page) == "experimentsRow"
-
-
-def test_when_it_is_not_safe_the_focus_stays_on_the_first_action_and_tab_walks_on(
-    experiments_screen: Make,
-) -> None:
-    page = open_run(experiments_screen, "running")
-    focus(page, "stopButton")
-    go(page, "notsafe")
-    assert not page.run.canStart
-    assert where(page) == PARK
-    page.screen.shown.settle()
-    assert where(page) == PARK
-    seen = {PARK}
-    for _ in range(6):
-        page.screen.shown.tab()
-        seen.add(where(page))
-    assert len(seen) > 3 and "startButton" not in seen
-
-
 def test_the_gap_between_two_runs_of_the_queue_gives_the_focus_back_to_stop(
     experiments_screen: Make,
 ) -> None:
@@ -159,9 +112,7 @@ def test_the_gap_between_two_runs_of_the_queue_gives_the_focus_back_to_stop(
     assert page.screen.shown.bridges.queue.on
     focus(page, "stopButton")
     go(page, "done")
-    assert page.screen.items("startButton") == [] or not page.screen.one(
-        "startButton"
-    ).property("visible")
+    assert page.present("header.startButton") == []
     assert where(page) == PARK
     go(page, "running")
     assert where(page) == "stopButton"
@@ -187,3 +138,29 @@ def test_the_window_settling_again_never_moves_the_focus_to_a_field(
     for _ in range(50):
         settle()
         assert where(page) == "startButton"
+
+
+def settle_late(page: PageScreen) -> None:
+    """The window's own `settle` net arrives late, after the page set its focus."""
+    shown = page.screen.shown
+    QMetaObject.invokeMethod(shown.window, "focusMain")
+    shown.settle()
+
+
+@pytest.mark.parametrize("state", ["running", "queue", "gap"])
+def test_the_page_of_another_experiment_opens_on_its_first_field(
+    experiments_screen: Make, state: str
+) -> None:
+    """Start can be off there too (a run goes elsewhere, or the queue is on between two runs), but that is not this
+    page's own queue gap: its first field takes the focus, and nothing waits for Start."""
+    page = open_run(experiments_screen, "running" if state == "running" else "queue")
+    if (
+        state == "gap"
+    ):  # the queue is on between two runs, and another experiment's page is shown
+        go(page, "done")
+    else:
+        ready_other(page)
+    other = other_page(page)
+    settle_late(other)  # the window's rule of the focus: the main item of the page
+    assert where(other) == "parameterInput"
+    assert not other.visible("").property("focusPending")

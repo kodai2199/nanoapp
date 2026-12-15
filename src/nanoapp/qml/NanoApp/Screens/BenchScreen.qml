@@ -12,6 +12,13 @@ import NanoApp.Screens
 FocusScope {
     id: root
     objectName: "benchScreen"
+    readonly property alias header: header
+    readonly property alias checklist: checklist
+    readonly property alias banners: banners
+    readonly property alias instruments: instruments
+    readonly property alias roles: roles
+    readonly property alias popups: popups
+    readonly property alias preparingTimer: preparingTimer
 
     // Tab order across the frame: where Tab goes from the last stop, and where Shift+Tab goes from the first.
     property Item prevItem
@@ -30,7 +37,6 @@ FocusScope {
         : holds(grid, focused) ? "grid" : holds(roles.cards, focused) ? "card" : "other"  // lint-ok: a code or a format, not shown
     readonly property Item firstItem: header.firstLink ?? header.afterLinks
     property Item lastItem
-    readonly property int instrumentCount: Bench.instruments.length
     readonly property var current: Bench.instruments[grid.currentIndex]
     readonly property bool noDriver: Bench.active && Bench.drivers.length === 0
         && Bench.instruments.length === 0
@@ -38,7 +44,7 @@ FocusScope {
     readonly property string message: refusal.message
     // The bound roles that work without limits.
     readonly property var unlimited: Bench.roles.filter(entry => entry.channel !== "" && entry.accepted)
-    readonly property var reasons: BenchWords.waitingTexts(Bench.waiting, Bench.instruments, Bench.roles, Bench.lists)
+    readonly property var reasons: BenchWords.waitingTexts(Bench.waiting, Bench.instruments)
     // What the focused item is, by the name of the control (or of the component around it).
     readonly property string focusKind: kindOf(focused)
     // A channel box's list is open: its keys are the only ones that act.
@@ -100,7 +106,7 @@ FocusScope {
     readonly property bool preparing: Bench.instruments.some(item => item.state === "preparing")
     property real now: Bench.now()
     readonly property var notSafe: !Bench.active || Bench.closing || Bench.stuck || Bench.zeroing ? [] : Bench.notSafe
-    readonly property var notSafeBanner: BenchWords.notSafeBanner(notSafe, Bench.roles)
+    readonly property var notSafeBanner: BenchWords.notSafeBanner(notSafe)
     // The channels the bench set away from zero.
     readonly property var away: BenchWords.awayTexts(Bench.roles)
     property bool closeOverlays: false
@@ -290,7 +296,7 @@ FocusScope {
     }
 
     Timer {
-        objectName: "preparingTimer"
+        id: preparingTimer
         interval: 1000
         repeat: true
         running: root.preparing && root.visible
@@ -310,13 +316,12 @@ FocusScope {
                 Qt.callLater(root.focusMain)
             }
         }
-        function onRefused(action, code, detail) {
+        function onRefusedProblem(action, problem) {
             if (action === "setShowSimulated" || action === "open" || action === "leave")
                 return
-            const sentence = Messages.bench(code, detail)
-            if (popups.refuse(action, code, detail, sentence))
+            if (popups.refuse(action, problem))
                 return
-            refusal.show(action, code, detail)
+            refusal.show(action, problem)
         }
     }
 
@@ -347,6 +352,7 @@ FocusScope {
         }
 
         BenchChecklist {
+            id: checklist
             inRun: root.inRun
             onStepPicked: name => root.goToStep(name)
             Layout.fillWidth: true
@@ -355,7 +361,6 @@ FocusScope {
 
         AppScroller {
             id: body
-            objectName: "benchBody"
             contentHeight: column.height + column.y * 2
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -370,6 +375,7 @@ FocusScope {
                 spacing: Theme.space3
 
                 BenchBanners {
+                id: banners
                     message: root.message
                     notSafe: root.notSafe
                     notSafeBanner: root.notSafeBanner

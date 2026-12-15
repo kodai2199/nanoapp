@@ -34,7 +34,6 @@ OverviewCard {
     help: OverviewWords.fit("experiment") // lint-ok: code, not shown
 
     AppLabel {
-        objectName: "experimentsStep"
         visible: !root.info.hasRuns
         text: OverviewWords.stepText(2)
         wrap: true
@@ -57,14 +56,13 @@ OverviewCard {
     AppStateDot {
         id: experimentState
         objectName: "experimentState"
-        readonly property var line: root.info.offer !== undefined ? ExperimentWords.status(root.info.offer, Date.now() / 1000, ExperimentWords.finished(Run.busy, Run.state)) : ({ tone: "idle", text: "" })
+        readonly property var line: root.info.offer !== undefined ? ExperimentWords.status(root.info.offer, Date.now() / 1000, ExperimentWords.finished(Run.view.busy, Run.view.outcome)) : ({ tone: "idle", text: "" })
         visible: root.info.hasRuns && root.info.offer !== undefined
         status: experimentState.line.tone
         text: experimentState.line.text
         Layout.fillWidth: true
     }
     Flow {
-        objectName: "experimentChips"
         visible: root.info.hasRuns && root.info.offer !== undefined
         spacing: Theme.space2 - Theme.space1 / 2
         Layout.fillWidth: true

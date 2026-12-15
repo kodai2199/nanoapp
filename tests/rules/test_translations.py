@@ -4,6 +4,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tomllib
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -61,9 +62,50 @@ def test_an_italian_count_keeps_its_number_with_its_noun() -> None:
     assert found == []
 
 
+def test_the_temperature_limits_have_their_italian_words() -> None:
+    root = ET.parse(REPO / "src" / "nanoapp" / "i18n" / "app_it.ts").getroot()
+    found = {
+        m.findtext("source"): m.findtext("translation") for m in root.iter("message")
+    }
+    assert found["Maximum temperature"] == "Temperatura massima"
+    assert found["Maximum rate"] == "Velocità massima"
+
+
 def test_the_italian_register_is_impersonal() -> None:
     """Italian texts never address the user as tu: infinitive for instructions, si for descriptions."""
     found = [text for text in italian_translations() if SECOND_PERSON.search(text)]
+    assert found == []
+
+
+CATALOG = REPO / "packages" / "nanoapp-core" / "src" / "nanoapp_core" / "problems.toml"
+
+
+def catalog_italian() -> dict[str, str]:
+    """Every Italian sentence of the problem catalog, by code (and variant)."""
+    found = {}
+    for code, entry in tomllib.loads(CATALOG.read_text("utf-8")).items():
+        text = entry["it"]
+        for variant, sentence in (
+            {"": text} if isinstance(text, str) else text
+        ).items():
+            found[f"{code} {variant}".strip()] = sentence
+    return found
+
+
+def test_the_italian_register_is_impersonal_in_the_problem_catalog() -> None:
+    found = [
+        code for code, text in catalog_italian().items() if SECOND_PERSON.search(text)
+    ]
+    assert found == []
+
+
+def test_the_italian_problem_catalog_uses_the_typographic_quotes_and_apostrophe() -> (
+    None
+):
+    """“ ” for a quoted name, ’ for an apostrophe: never the keyboard's " or '."""
+    found = [
+        code for code, text in catalog_italian().items() if re.search(r"[\"'«»]", text)
+    ]
     assert found == []
 
 
@@ -113,3 +155,50 @@ def test_no_italian_text_agrees_an_adjective_with_a_placeholder() -> None:
         text for text in italian_translations() if AGREES_WITH_PLACEHOLDER.search(text)
     ]
     assert found == []
+
+
+def _messages(language: str) -> list[ET.Element]:
+    """The live messages of `app_<language>.ts`: those Qt does not mark `vanished` or `obsolete`."""
+    root = ET.parse(REPO / "src" / "nanoapp" / "i18n" / f"app_{language}.ts").getroot()
+    return [
+        message
+        for message in root.iter("message")
+        if message.find("translation").get("type") not in ("vanished", "obsolete")
+    ]
+
+
+def _forms(message: ET.Element) -> list[str]:
+    translation = message.find("translation")
+    forms = translation.findall("numerusform")
+    return [form.text or "" for form in forms] or [translation.text or ""]
+
+
+def test_every_italian_text_is_translated_in_every_plural_form() -> None:
+    """What `--check` cannot see: it compares the files with the QML, not a message with its
+    translation. An unfinished or empty Italian text, or a plural missing a form, shows English."""
+    problems = []
+    for message in _messages("it"):
+        source = message.findtext("source")
+        unfinished = message.find("translation").get("type") == "unfinished"
+        plural = message.get("numerus") == "yes" or "%n" in source
+        forms = _forms(message)
+        if (
+            unfinished
+            or any(not form.strip() for form in forms)
+            or (plural and len(forms) < 2)
+        ):
+            problems.append(source)
+    assert problems == []
+
+
+def test_an_english_plural_has_its_forms() -> None:
+    problems = [
+        message.findtext("source")
+        for message in _messages("en")
+        if "%n" in message.findtext("source")
+        and (
+            len(_forms(message)) < 2
+            or any(not form.strip() for form in _forms(message))
+        )
+    ]
+    assert problems == []

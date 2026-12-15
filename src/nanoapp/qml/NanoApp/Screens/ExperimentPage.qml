@@ -21,12 +21,13 @@ FocusScope {
     readonly property var parameters: pageInfo.parameters
     readonly property string ref: pageInfo.ref
     readonly property bool going: pageInfo.going
-    // What was refused last, as `{queue, action, code, detail}`; null when nothing is. Kept as facts, not as
-    // words, so the message is said again in the app's language when it is switched.
+    // What was refused last: `{queue: false, action, problem}` (the problem as the bridge says it, with its
+    // words in every language) or, from the queue, `{queue: true, action, problem}`; null when nothing is.
+    // Kept apart from the message, so the message is said again in the app's language when it is switched.
     property var refused: null
     readonly property string message: root.refused === null ? "" : root.refused.queue
-        ? ExperimentWords.queueRefusal(root.refused.action, root.refused.code, root.refused.detail, root.parameters)
-        : ExperimentWords.pageRefusal(root.refused.action, root.refused.code, root.refused.detail, root.parameters)
+        ? ExperimentWords.queueRefusal(root.refused.action, root.refused.problem)
+        : ExperimentWords.pageRefusal(root.refused.action, root.refused.problem)
     // The red message says what the line under Start already says (the same cause, as the line has it): once is enough.
     // The line stays: it has the way out ("Go to the bench"), and it goes when the cause does.
     readonly property bool saysItTwice: root.refused !== null && !root.refused.queue && pageInfo.noteShown
@@ -52,6 +53,17 @@ FocusScope {
     readonly property string projectName: Shell.project.split("/").join(" / ")
     readonly property bool overlayOpen: dialogs.overlayOpen
     readonly property alias body: body
+    readonly property alias header: header
+    readonly property alias form: form
+    readonly property alias side: side
+    readonly property alias messageLine: messageLine
+    readonly property alias awakeLine: awakeLine
+    readonly property alias paramsCard: form.paramsCard
+    readonly property alias rolesCard: form.rolesCard
+    readonly property alias queueCard: form.queueCard
+    readonly property alias instrumentsCard: side.instrumentsCard
+    readonly property alias logCard: side.logCard
+    readonly property alias dialogs: dialogs
     readonly property alias details: form.detailsCard
     readonly property alias plotCard: side.plotCard
     readonly property var focused: Window.window ? Window.window.activeFocusItem : null
@@ -63,8 +75,8 @@ FocusScope {
     // The window's keys, to name them in `keys`.
     property var windowActions
 
-    // Where outputs held run stay: roles it uses, first reading number.
-    readonly property var heldRoles: roles.held
+    // Where the outputs of a paused run stay: roles it uses, first reading number.
+    readonly property var pausedRoles: roles.pausedRoles
     signal back
     signal goTo(string section)
     signal enterSidebar
@@ -98,7 +110,15 @@ FocusScope {
 
     // The first thing to type in; Start never takes the focus first (a held Enter must not start a run).
     function focusMain(reason) {
-        if (root.focusPending && !root.going) {
+        // While a run goes, or the queue holds the form between two runs, no field takes
+        // focus: a late window settle must not let a key meant for navigation edit a parameter.
+        if (root.going) {
+            header.stopButton.forceActiveFocus(reason ?? Qt.TabFocusReason)
+            return true
+        }
+        // the gap of this page's own queue: its run ended and the next is not there yet (not another page's)
+        if (root.focusPending || (Queue.on && pageInfo.afterRun && !header.startButton.visible)) {
+            root.focusPending = true
             root.settleAfterRun()
             return true
         }
@@ -110,7 +130,7 @@ FocusScope {
     }
 
     function pauseOrResume() {
-        if (Run.state === "paused")
+        if (Run.view.state === "paused")
             Run.resume()
         else if (pageInfo.canPause)
             Run.pause()
@@ -152,17 +172,20 @@ FocusScope {
         root.parkedOn = null
     }
 
+    // The queue's buttons: a run that starts takes the focus from them (they do not lock, but the run is what the keys serve now).
+    readonly property var queueActions: ["addToQueueButton", "addSeriesButton", "runQueueButton", "continueButton"] // lint-ok: items' names, not shown
+
     // Start was pressed and went with the run, or the focus sat in the form that is locked now:
     // it is on the page itself or on something dead (where Tab does not move), so it goes to Stop, the
     // button a run always has.
-    function keepFocusInRun() {
-        if (root.going && root.activeFocus && (root.focused === root || (root.focused && (!root.focused.visible || !root.focused.enabled || root.holds(form.paramsCard, root.focused) || root.holds(form.rolesCard, root.focused)))))
+    function keepFocusInRun(atStart) {
+        if (root.going && root.activeFocus && (root.focused === root || (root.focused && (!root.focused.visible || !root.focused.enabled || root.holds(form.paramsCard, root.focused) || root.holds(form.rolesCard, root.focused) || (atStart === true && root.queueActions.includes(root.focused.objectName))))))
             header.stopButton.forceActiveFocus(Qt.TabFocusReason)
     }
 
     // this run's page in Runs: the record is read there
     function openInRuns() {
-        Runs.open(Run.folder)
+        Runs.open(Run.view.folder)
         root.goTo("runs") // lint-ok: code, not shown
     }
 
@@ -186,6 +209,11 @@ FocusScope {
         Queue.addSeries(parameter, text, waitBetween)
     }
 
+    // The waiting runs `ids` replaced by one block per value.
+    function repeatSeries(ids, parameter, text, waitBetween) {
+        root.refused = null
+        Queue.repeatSeries(ids, parameter, text, waitBetween)
+    }
     function addToQueue() {
         root.refused = null
         form.detailsCard.commit()
@@ -201,7 +229,7 @@ FocusScope {
         } else if (action === "prepare") {
             Experiments.prepare(root.experiment.ref)
         } else if (action === "run") {
-            const name = pageInfo.blocker.detail[0]
+            const name = pageInfo.blocker.facts.experiment
             Experiments.open(Experiments.offers.find(item => item.name === name)?.ref ?? (Run.runRef !== "" ? Run.runRef : root.experiment.ref))
         }
     }
@@ -220,6 +248,14 @@ FocusScope {
     }
 
     onFocusedChanged: root.reveal(root.focused)
+    // a row that grows under the focus (a queue row shows its keys line) is shown whole again
+    Connections {
+        target: root.focused
+        ignoreUnknownSignals: true
+        function onHeightChanged() {
+            root.reveal(root.focused)
+        }
+    }
     onRefChanged: {
         roles.sync()
         root.focusPending = root.startFor !== "" && root.startFor === root.ref
@@ -235,7 +271,7 @@ FocusScope {
                 header.stopButton.forceActiveFocus(Qt.TabFocusReason)
             root.focusPending = false
             root.parkedOn = null
-            Qt.callLater(root.keepFocusInRun)
+            Qt.callLater(root.keepFocusInRun, true)
         } else {
             // decided once, while Pause and Stop are still shown
             const had = root.holds(header.goingRow, root.focused)
@@ -254,9 +290,9 @@ FocusScope {
 
     Connections {
         target: Run
-        function onRefused(action, code, detail) {
-            if (ExperimentWords.pageRefusal(action, code, detail, root.parameters) !== "")
-                root.refused = { queue: false, action: action, code: code, detail: detail }
+        function onRefusedProblem(action, problem) {
+            if (ExperimentWords.pageRefusal(action, problem) !== "")
+                root.refused = { queue: false, action: action, problem: problem }
         }
         // a refusal is about the form it was said of: an edit takes it back
         function onValuesChanged() { root.refused = null }
@@ -275,9 +311,8 @@ FocusScope {
             if (action === "edit")
                 Qt.callLater(root.focusMain)
         }
-        function onRefused(action, code, detail) {
-            // the detail is JSON text, but under `internal`, where it is the sentence
-            root.refused = { queue: true, action: action, code: code, detail: code === "internal" ? detail : JSON.parse(detail) }
+        function onRefusedProblem(action, problem) {
+            root.refused = { queue: true, action: action, problem: problem }
         }
     }
 
@@ -295,7 +330,7 @@ FocusScope {
             { id: "start", key: "Ctrl+Return", label: qsTr("start"), run: () => root.start() }, // lint-ok: keys and ids, not shown: Ctrl+Return, start
             { id: "export", key: "Ctrl+E", label: qsTr("export"), enabled: pageInfo.afterRun, run: () => dialogs.exportMenu.openAt(side.exportButton, Qt.point(0, side.exportButton.height)) }, // lint-ok: keys and ids, not shown: Ctrl+E, export
             { id: "stop", key: "Ctrl+.", label: qsTr("stop"), enabled: root.going, run: () => Run.stop() }, // lint-ok: keys and ids, not shown: Ctrl+., stop
-            { id: "pause", key: "Space", label: Run.state === "paused" ? qsTr("resume") : qsTr("pause"), enabled: root.going && !root.inField, shown: root.going, run: () => root.pauseOrResume() }, // lint-ok: keys and ids, not shown: Space, pause
+            { id: "pause", key: "Space", label: Run.view.state === "paused" ? qsTr("resume") : qsTr("pause"), enabled: root.going && !root.inField, shown: root.going, run: () => root.pauseOrResume() }, // lint-ok: keys and ids, not shown: Space, pause
             { id: "hold", key: "Ctrl+H", label: pageInfo.holdAfterShown ? qsTr("hold after") : qsTr("undo hold"), global: true, enabled: root.visible && (pageInfo.holdAfterShown || pageInfo.holdsAfterShown), run: () => Queue.setHoldAfter(pageInfo.holdAfterShown) } // lint-ok: keys and ids, not shown: Ctrl+H, hold
         ].concat(Array.from({ length: 9 }, (_, index) => ({
             id: "plot-" + (index + 1), key: "Alt+" + (index + 1), silent: true, global: true, // lint-ok: an action id and a key, not shown
@@ -345,7 +380,7 @@ FocusScope {
             info: pageInfo
             experiment: root.experiment
             showGoing: root.showGoing
-            heldRoles: root.heldRoles
+            pausedRoles: root.pausedRoles
             projectName: root.projectName
             pageWidth: root.width
             Layout.fillWidth: true
@@ -357,6 +392,7 @@ FocusScope {
             onActionRequested: action => root.act(action)
         }
         AppMessage {
+            id: messageLine
             objectName: "experimentMessage"
             visible: root.message !== ""
             tone: "error"
@@ -367,9 +403,10 @@ FocusScope {
             Layout.bottomMargin: Theme.space3
         }
         AppLabel {
+            id: awakeLine
             objectName: "awakeLine"
-            visible: pageInfo.mine && Run.awakeProblem !== ""
-            text: Run.awakeProblem
+            visible: pageInfo.mine && !!Run.view.awake
+            text: Run.view.awake ?? ""
             role: "detail"
             color: Theme.textSecondary
             wrap: true
@@ -379,7 +416,6 @@ FocusScope {
         }
         AppScroller {
             id: body
-            objectName: "experimentBody"
             contentHeight: column.height + column.y * 2
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -411,7 +447,8 @@ FocusScope {
                     Layout.alignment: Qt.AlignTop
                     onStartRequested: root.start()
                     onAddToQueueRequested: root.addToQueue()
-                    onSeriesRequested: dialogs.seriesDialog.open()
+                    onSeriesRequested: dialogs.askSeries([])
+                    onRepeatRequested: ids => dialogs.askSeries(ids)
                 }
                 ExperimentSide {
                     id: side
@@ -448,5 +485,6 @@ FocusScope {
         parameters: root.parameters
         anchors.fill: parent
         onSeriesAdded: (parameter, text, waitBetween) => root.addSeries(parameter, text, waitBetween)
+        onSeriesRepeated: (ids, parameter, text, waitBetween) => root.repeatSeries(ids, parameter, text, waitBetween)
     }
 }

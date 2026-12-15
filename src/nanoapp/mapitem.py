@@ -27,12 +27,19 @@ from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter
 from PySide6.QtQml import qmlRegisterType
 from PySide6.QtQuick import QQuickPaintedItem
 
-from nanoapp.formatting import DASH, fixed, prefixed, reading_parts, significant
-from nanoapp.mapfeed import SCALES
-from nanoapp.plotmath import axis_prefix, log_ticks
+from nanoapp_core.plotmodel import SCALES, log_ticks
+from nanoapp_core.numbers import (
+    DASH,
+    axis_scale,
+    axis_title,
+    fixed,
+    reading_parts,
+    significant,
+)
 
 URI = "NanoApp.Bridge"
 REPAINT_MS = 100  # at most ten images a second
+SLICE = 40_000  # cells painted in one turn of the event loop: a bigger map is made in several
 LABELS = 5  # about this many labels on an axis
 _registered = False
 
@@ -119,25 +126,6 @@ def _text(value: float, decimals: int) -> str:
     return fixed(value, decimals)
 
 
-def _plain_title(name: str, unit: str) -> str:
-    return f"{name} ({unit})" if unit else name
-
-
-def axis_title(name: str, unit: str, lo: float, hi: float) -> str:
-    """ "Vg (mV)": the name and the unit, with the prefix the whole axis shares."""
-    if not unit:
-        return name
-    if prefixed(unit):
-        return f"{name} ({unit})"
-    return f"{name} ({axis_prefix(lo, hi)[0]}{unit})"
-
-
-def _factor(lo: float, hi: float, unit: str) -> float:
-    """What an axis or the colour bar divides by: the prefix its labels share (a unit that has one
-    already, or none, keeps its numbers)."""
-    return 1.0 if not unit or prefixed(unit) else axis_prefix(lo, hi)[1]
-
-
 def _picks(n: int) -> list[int]:
     """Which of `n` cells carry a label: the first and the last, and between them an even stride
     (every sixth cell) when one divides the axis, about `LABELS` in all."""
@@ -172,7 +160,7 @@ def axis_ticks(values: Sequence[float], unit: str) -> list[dict[str, Any]]:
     if n == 0:
         return []
     picks = _picks(n)
-    factor = _factor(min(values), max(values), unit)
+    factor = axis_scale(unit, min(values), max(values))[1]
     shown = [values[i] / factor for i in picks]
     decimals = _decimals(shown)
     return [
@@ -187,7 +175,7 @@ def bar_ticks(lo: float, hi: float, scale: str, unit: str) -> list[dict[str, Any
     if not lo <= hi:
         return []
     if hi == lo:
-        return [{"at": 0.0, "label": _sig(lo / _factor(lo, hi, unit))}]
+        return [{"at": 0.0, "label": _sig(lo / axis_scale(unit, lo, hi)[1])}]
     log = scale == "log"
     span = math.log10(hi / lo) if log else hi - lo
 
@@ -206,7 +194,7 @@ def bar_ticks(lo: float, hi: float, scale: str, unit: str) -> list[dict[str, Any
             out.append({"at": at, "value": v})
     # the unit goes in the title (with the prefix every label shares), but a log scale's labels
     # are decades far apart: each takes its own prefix
-    factor = 1.0 if log else _factor(lo, hi, unit)
+    factor = 1.0 if log else axis_scale(unit, lo, hi)[1]
     ends = sorted(out, key=lambda o: o["at"])
     places = max(
         _places(o["value"] / factor) for o in ends
@@ -260,6 +248,9 @@ class MapItem(QQuickPaintedItem):
         self._image: QImage | None = None
         self._buf: bytearray | None = None  # the image's pixels, kept between pictures
         self._key: tuple | None = None  # what `_buf` was made for
+        self._pass: tuple[tuple, bytearray, int] | None = (
+            None  # a picture in slices: key, buffer, next column
+        )
         self.full_renders = (
             0  # pictures made from every cell (the rest painted only changes)
         )
@@ -337,49 +328,88 @@ class MapItem(QQuickPaintedItem):
 
     @Slot()
     def render(self) -> None:
-        """Make the image from the feed now (the timer does, at most ten times a second)."""
+        """Make the image from the feed now (the timer does, at most ten times a second). A big map
+        is made a slice of columns a turn of the event loop; the picture shown stays until it is whole."""
         self._timer.stop()
         self._last = self._clock()
         self.renders += 1
-        self._image = self._make_image()
+        image = self._make_image()
+        if self._pass is not None:
+            return
+        self._image = image
         self._drawn = self._feed.filled if self._live() is not None else 0  # type: ignore[attr-defined]
         self._axes_now()
         self.update()
         self.redrawn.emit()
 
     def _make_image(self) -> QImage | None:
-        """The picture over `self._buf`, one pixel a cell. Made again from every cell only when
-        the grid, the colour scale, its range or the theme changed; else just the cells
-        written since the last picture are painted into the kept bytes."""
+        """The picture over `self._buf`, one pixel to a cell. Made again from every cell only when
+        the grid, the colour scale, the range or the theme changed; else just the cells written
+        since the last picture are painted into the kept bytes (`SLICE` of them a turn)."""
         feed: Any = self._live()
         if feed is None or feed.skipped or not feed.columns or not feed.rows:
             if feed is not None:
                 feed.drop_changes()
-            self._buf = self._key = None
+            self._buf = self._key = self._pass = None
             return None
         cols, rows = feed.columns, feed.rows
         key = (feed.epoch, feed.scale, cols, rows, tuple(feed.zRange), self._dark)
-        if self._buf is not None and key == self._key:
-            self._paint_cells(feed, feed.take_changes())
-        else:
+        if self._pass is None and self._buf is not None and key == self._key:
+            changes = feed.take_changes(SLICE)
+            self._paint_cells(self._buf, feed, changes)
+            if len(changes) == SLICE:
+                self._timer.start(0)
+            return QImage(
+                self._buf, cols, rows, cols * 4, QImage.Format.Format_RGBA8888
+            )
+        shape = (
+            key[0],
+            *key[2:4],
+            key[5],
+        )  # what the buffer is made of: not the range or scale
+        if (
+            self._pass is None
+            or (self._pass[0][0], *self._pass[0][2:4], self._pass[0][5]) != shape
+        ):
             feed.drop_changes()
             self.full_renders += 1
             empty = bytes((*empty_colour(self._dark), 255))
-            self._buf = bytearray(empty * (cols * rows))
-            self._key = key
-            self._paint_cells(feed, feed.filled_cells())
-        return QImage(self._buf, cols, rows, cols * 4, QImage.Format.Format_RGBA8888)
+            self._pass = (key, bytearray(empty * (cols * rows)), 0)
+        began, buf, column = self._pass
+        cells: list[tuple[int, int, float]] = []
+        stop, scan = column, min(cols, column + max(1, 5 * SLICE // rows))
+        while (
+            stop < scan and len(cells) < SLICE
+        ):  # a turn paints SLICE cells, or scans 5 times that
+            cells += feed.filled_cells(stop, stop + 1)
+            stop += 1
+        self._paint_cells(buf, feed, cells)
+        if stop < cols:
+            self._pass = (began, buf, stop)
+            self._timer.start(0)
+            return self._image
+        self._pass = None
+        changes = feed.take_changes(SLICE)  # written since it began
+        self._paint_cells(buf, feed, changes)
+        self._buf, self._key = buf, began
+        if len(changes) == SLICE:
+            self._timer.start(0)
+        elif key != began:  # the range moved meanwhile: once more, in a moment
+            self._timer.start(REPAINT_MS)
+        return QImage(buf, cols, rows, cols * 4, QImage.Format.Format_RGBA8888)
 
-    def _paint_cells(self, feed: Any, cells: Sequence[tuple[int, int, float]]) -> None:
+    def _paint_cells(
+        self, buf: bytearray, feed: Any, cells: Sequence[tuple[int, int, float]]
+    ) -> None:
         cols, rows = feed.columns, feed.rows
         table = _TABLES[feed.scale]
         top = STEPS - 1
         off = bytes((*off_colour(self._dark), 255))
-        buf, norm = self._buf, feed.norm
+        norm = feed.norm
         for column, row, z in cells:
             t = norm(z)
             i = ((rows - 1 - row) * cols + column) * 4
-            buf[i : i + 4] = (  # type: ignore[index]
+            buf[i : i + 4] = (
                 off if t is None else table[min(top, max(0, int(t * top + 0.5)))]
             )
 
@@ -418,10 +448,14 @@ class MapItem(QQuickPaintedItem):
             found["zRange"] = span
             if span:
                 found["zTicks"] = bar_ticks(span[0], span[1], feed.scale, unit["z"])
-                found["zTitle"] = (  # a log scale's labels carry their prefixes
-                    _plain_title(feed.zName, unit["z"])
-                    if feed.scale == "log"
-                    else axis_title(feed.zName, unit["z"], span[0], span[1])
+                found["zTitle"] = (
+                    axis_title(  # a log scale's labels carry their prefixes
+                        feed.zName,
+                        unit["z"],
+                        span[0],
+                        span[1],
+                        prefix=feed.scale != "log",
+                    )
                 )
             else:
                 found["zTitle"] = feed.zName

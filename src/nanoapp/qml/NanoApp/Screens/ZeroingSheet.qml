@@ -12,6 +12,13 @@ import NanoApp.Bridge
 AppDialog {
     id: root
     objectName: "zeroingSheet"
+    readonly property alias stayButton: stayButton
+    readonly property Item zeroingRows: rowRepeater
+    readonly property alias zeroEstimate: zeroEstimate
+    readonly property alias waitingExplanation: waitingExplanation
+    readonly property alias stuckExplanation: stuckExplanation
+    readonly property alias retryButton: retry
+    readonly property alias leaveButton: leave
 
     readonly property bool stuck: Bench.stuck && !Bench.closing
     // With no channel kept on there is nothing to bring to zero: no sheet to flash and block clicks.
@@ -49,7 +56,7 @@ AppDialog {
     // Stay: back to the bench, and an update that waited for the leave is forgotten.
     function stay() {
         Bench.cancelLeave()
-        Updates.cancelUpdate()
+        Health.cancelUpdate()
     }
 
     // The sheet closed from outside while a leave still waits on it (not by the leave going through):
@@ -58,12 +65,11 @@ AppDialog {
         target: root
         function onAboutToHide() {
             if (root.needed)
-                Updates.cancelUpdate()
+                Health.cancelUpdate()
         }
     }
 
     Timer {
-        objectName: "lateTimer"
         interval: root.lateAfter
         running: root.waiting
         onTriggered: root.late = true
@@ -91,11 +97,11 @@ AppDialog {
         Layout.fillWidth: true
     }
     Repeater {
+        id: rowRepeater
         model: root.stuck ? Bench.notSafe : root.bound
 
         RowLayout {
             id: row
-            objectName: "zeroingRow"
 
             required property var modelData
 
@@ -104,7 +110,7 @@ AppDialog {
 
             AppStateDot {
                 status: root.stuck ? "bad" : "busy"
-                text: root.stuck ? BenchWords.notSafe(row.modelData, Bench.roles) : BenchWords.roleName(row.modelData)
+                text: root.stuck ? Messages.said(row.modelData.problem) : BenchWords.roleName(row.modelData)
                 Layout.fillWidth: true
             }
             AppLabel {
@@ -117,7 +123,7 @@ AppDialog {
     }
 
     AppLabel {
-        objectName: "zeroEstimate"
+        id: zeroEstimate
         visible: root.waiting && Bench.zeroRemaining > 0
         text: BenchWords.estimate(Bench.zeroRemaining)
         color: Theme.textMuted
@@ -125,7 +131,7 @@ AppDialog {
         Layout.fillWidth: true
     }
     AppLabel {
-        objectName: "waitingExplanation"
+        id: waitingExplanation
         visible: root.waiting && !root.stuck
         text: root.late ? qsTr("It is taking long. “Stay” goes back to the bench, where the outputs keep going to zero; “Leave anyway” lets the instruments go: each makes one last attempt at zero.")
             : qsTr("“Stay” goes back to the bench: the outputs keep going to zero there.")
@@ -134,7 +140,7 @@ AppDialog {
         Layout.fillWidth: true
     }
     AppLabel {
-        objectName: "stuckExplanation"
+        id: stuckExplanation
         visible: root.stuck
         text: qsTr("The instruments are still connected. “Try again” brings the outputs to zero once more, “Stay” goes back to the bench, and “Leave anyway” lets the instruments go: each one makes its own last attempt at zero.")
         wrap: true
@@ -153,13 +159,12 @@ AppDialog {
         },
         AppButton {
             id: retry
-            objectName: "tryAgainButton"
             visible: root.stuck
             text: qsTr("Try again")
             onClicked: Bench.leave()  // asked again: the zero is really tried again
         },
         AppButton {
-            objectName: "leaveAnywayButton"
+            id: leave
             visible: root.stuck || (root.waiting && root.late)
             text: qsTr("Leave anyway")
             variant: "danger"

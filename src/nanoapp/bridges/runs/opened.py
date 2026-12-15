@@ -8,6 +8,7 @@ from typing import Any
 
 from PySide6.QtCore import QObject
 
+from nanoapp_core.plugins import ParamSpec
 from nanoapp.bridges._text import analysis_name, group_name, in_language
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.runs.common import _nothing
@@ -46,13 +47,9 @@ class OpenedRun:
         self._title: object = ""  # the experiment's name in the record
         self._parameters: list[dict[str, Any]] = []  # as read: label = name
         self._choices: dict[str, Mapping[str, object]] = {}
-        self._declared: list[Mapping[str, Any]] = []  # an analysis result's
+        self._declared: list[ParamSpec] = []  # an analysis result's
         self._analyses: list[dict[str, Any]] = []  # the analyses of the opened run
         self._plots: list[BuiltPlot] = []
-
-    @property
-    def is_open(self) -> bool:
-        return bool(self.view)
 
     @property
     def opening(self) -> Path | None:
@@ -217,13 +214,13 @@ class OpenedRun:
         """The opened run's parameters; an analysis result's carry the labels and groups its
         analysis declares, in the app's language (an experiment's are labelled by the screen)."""
         language = self._context.language
-        specs = {str(spec["name"]): spec for spec in self._declared}
+        specs = {spec.name: spec for spec in self._declared}
         return [
             {
                 **item,
-                "label": in_language(specs[item["name"]].get("label"), language)
+                "label": in_language(specs[item["name"]].label, language)
                 or item["name"],
-                "group": group_name(specs[item["name"]].get("group")),
+                "group": group_name(specs[item["name"]].group),
             }
             if item["name"] in specs
             else item
@@ -236,14 +233,14 @@ class OpenedRun:
         language = self._context.language
         found: dict[str, dict[str, Any]] = {}
         for spec in self._declared:
-            name = group_name(spec.get("group"))
+            name = group_name(spec.group)
             if name and name not in found:
                 found[name] = {
                     "name": name,
-                    "label": in_language(spec.get("group"), language) or name,
+                    "label": in_language(spec.group, language) or name,
                     "folded": False,
                 }
-            if name and spec.get("folded") is True:
+            if name and spec.folded:
                 found[name]["folded"] = True
         return {"groups": list(found.values())} if found else {}
 

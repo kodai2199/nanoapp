@@ -114,8 +114,7 @@ Il canale si sceglie nell’elenco **Canale**{.ui} del ruolo, che propone solo i
 ruolo (`smu1 · canale a · Simulato`). Con **Nessuno**{.ui} il ruolo resta senza canale; un esperimento per cui quel ruolo è
 facoltativo parte comunque.
 
-Per la curva di trasferimento si assegna `gate` a `smu1 · canale a` e `drain` a `smu1 · canale b`; per la curva IV, `smu` va
-sul canale `c`, quello del diodo. Ogni canale può svolgere un solo ruolo: se è già preso, nell’elenco riporta il nome
+Per la curva di trasferimento si assegna `gate` a `smu1 · canale a` e `drain` a `smu1 · canale b`. La curva di uscita usa gli stessi due ruoli. Ogni canale può svolgere un solo ruolo: se è già preso, nell’elenco riporta il nome
 dell’altro ruolo e i tasti freccia lo saltano.
 
 Finché l’uscita del canale non è a zero, o si sta ancora muovendo, il ruolo non può cambiare canale: prima bisogna portarla a
@@ -168,6 +167,9 @@ tre:
 | **Tensione massima**{.ui} | La tensione più alta, in valore assoluto. |
 | **Salto massimo**{.ui} | La variazione più ampia ammessa in un colpo solo, maggiore di zero. Le variazioni più grandi vengono eseguite a passi non più ampi di questo valore. |
 | **Attesa tra i passi**{.ui} | La pausa fra un passo e il successivo, in secondi, al massimo 60. |
+
+Un controllore di temperatura ne ha due, in K e in K/min: **Max temperature**, il valore impostato più alto, e **Max rate**, la
+velocità con cui il valore impostato viene portato verso un obiettivo lontano (si veda [Imposta la temperatura](experiments.md#set-temperature)).
 
 Un ruolo che si limita a leggere (un voltmetro, un ingresso del lock-in) non ha limiti e non impedisce mai a un esperimento di
 partire.

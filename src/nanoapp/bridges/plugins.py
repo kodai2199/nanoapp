@@ -16,23 +16,29 @@ import re
 import shutil
 import stat
 import threading
+from datetime import date
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from nanoapp_core import environments, plugins, sources
+from nanoapp_core import environments, plugins, sources, updates
+from nanoapp_core import index as plugin_index
 from nanoapp_core.settings import plugin_folders
+from nanoapp_core.errors import Refused
+from nanoapp_core.plugins import environment_problem
+from nanoapp_core.problems import Problem
 from nanoapp_core.sources import Source, SourceError, git_command
 from PySide6.QtCore import QObject, Signal
 
-from nanoapp._shipped import shipped_plugins
+from nanoapp import __version__
+from nanoapp._shipped import shipped_index, shipped_plugins
 from nanoapp.bridges import trash
 from nanoapp.bridges.base import (
     Bridge,
     action,
-    coded,
-    environment_refusal,
+    source_problem,
     refuse,
+    said,
     state,
 )
 from nanoapp.bridges.bench import Bench
@@ -42,6 +48,7 @@ from nanoapp.bridges.experiments import Experiments
 log = logging.getLogger("nanoapp.plugins")
 
 JOIN_WAIT = 5.0  # seconds closing the app waits for a job
+INDEX_CACHE = "plugins-index.json"  # in the settings folder
 GIT_TIMEOUT = 120.0  # seconds one Git command may take (the core's own limit)
 
 
@@ -63,6 +70,17 @@ def clear_incoming(settings: Path) -> None:
         shutil.rmtree(incoming, onexc=writable)
     except OSError:
         log.exception("The leftovers of an unfinished add were not removed")
+
+
+def _why(problem: Problem | None) -> dict[str, Any]:
+    """What the row says under its state. The state already says a manifest cannot be read, so
+    its why is only the reader's words; any other problem says all of itself."""
+    if problem is None:
+        return {}
+    detail = problem.facts.get("detail")
+    if problem.code == "manifest" and detail:
+        return said(Problem("manifest-reader", {"detail": detail}))
+    return said(problem)
 
 
 def _label(name: str) -> str:
@@ -88,28 +106,29 @@ class Plugins(Bridge):
 
     `items`: a map per plugin, sorted by `label`: name, label, version, `sourceKind`
     ("shipped", "checkout", "folder", "git" or "user": <settings>/plugins by hand), path, url and
-    ref (Git), hidden, systems, `problem` (the manifest's, "" for none), `notes` (what the core
-    found out and is not wrong: a list of `{code, text, ...facts}`, the code and facts
-    for the words in the app's language), `env` ("ready",
-    "to-prepare", "failed" or "preparing"), `envDetail` (why it failed) and `updateTo` (a newer
-    tag of a Git plugin, "" for none; only `checkUpdates` fills it). `busy` is true while a job
-    runs (Git, an environment); `message` is the last refusal or failure, `{action, code, detail}`
-    (an empty map for none).
+    ref (Git), hidden, systems, `why` (what the row says under its state: `problem`, or only the manifest reader's words), `problem` (why it cannot be used, said: `{code, facts, words, short}`;
+    `{}` for none), `notes` (what the core found out and is not wrong: a list of said problems),
+    `env` ("ready", "to-prepare", "failed" or "preparing"), `envProblem` (why the environment
+    failed, said; `{}` for none) and `updateTo` (a newer tag of a Git plugin, "" for none; only
+    `checkUpdates` fills it). `busy` is true while a job runs (Git, an environment); `message` is
+    the last refusal or failure, said, with the `action` that failed (an empty map for none).
+
+    `index` is the plugin index once `browse()` read it: `source` ("web", "cache" or "release"), `day` and
+    `entries` (id, name and description in each language, git, firstParty, minApp and `state`: "install",
+    "installed", "builtin" or "needs"); `install(id)` adds an entry through `addGit`.
 
     Slots: `addFolder(path)`, `addGit(url, ref)`, `update(path)`, `remove(path)` (a Git plugin, to
     the trash), `forget(path)` (a folder plugin; the folder is never touched), `hide(path, hidden)`,
     `prepare(path)`, `showFolder(path)`, `refresh()` and `checkUpdates()`. A slot that did what it
-    was asked emits `done(action, detail)`; one that could not emits `refused(action, code, detail)` (the
-    core's `no-manifest`, `bad-manifest`, `exists`, `not-found`, `git-missing`, `git-failed`,
-    `not-git`, `not-folder`, `trash-failed`, `shipped`, the environment's `uv-missing`,
-    `lock-outdated`, `lock-missing`, `build-failed`, and `busy`, `in-use`, `unreadable`,
-    `invalid`, `not-writable`, `os-error`, `internal`). Everything that changes a plugin is
+    was asked emits `done(action, detail)`; one that could not emits `refusedProblem(action, said)`.
+    Everything that changes a plugin is
     refused with `in-use` while a run or a queued entry uses it, and with `busy` while a job runs.
     """
 
     items = state("QVariantList", [])
     busy = state(bool, False)
     message = state("QVariantMap", {})
+    index = state("QVariantMap", {})
     done = Signal(str, str)  # action, detail
 
     def __init__(
@@ -123,15 +142,17 @@ class Plugins(Bridge):
         self._hub = bench.hub
         self._experiments: Experiments | None = experiments
         self._updates: dict[str, str] = {}  # plugin folder -> a newer tag
-        # plugin folder -> why its environment failed: (code, what the build tool said)
-        self._failed: dict[str, tuple[str, str]] = {}
+        # plugin folder -> why its environment failed (an `environment` problem)
+        self._failed: dict[str, Problem] = {}
         self._preparing: set[str] = set()  # plugin folders
         self._changing = ""  # the plugin the job out changes, told to the hub
-        self._changed_name = ""  # the one the job that ended changed
         self._stop = threading.Event()
         self._shut = False
         self.git = "git"  # the program Git runs through; tests replace it
-        self.refused.connect(self._remember)
+        self.fetch_index: Callable[[str], str] = updates.fetch_text
+        self.today: Callable[[], date] = date.today
+        self._listing: plugin_index.Listing | None = None
+        self.refusedProblem.connect(self._remember)
         clear_incoming(context.folders.settings)  # an add that was cut short by a quit
         if experiments is not None:
             experiments.done.connect(self._experiments_done)
@@ -165,16 +186,16 @@ class Plugins(Bridge):
             kind = record.kind
         else:
             kind = self._kind_of(folder, shipped)
-        cause = ""
+        failure: dict[str, Any] = {}
         if path in self._preparing:
-            env, detail = "preparing", ""
+            env = "preparing"
         elif self._is_ready(plugin):
-            env, detail = "ready", ""
+            env = "ready"
         elif path in self._failed:
             env = "failed"
-            cause, detail = self._failed[path]
+            failure = said(self._failed[path])
         else:
-            env, detail = "to-prepare", ""
+            env = "to-prepare"
         return {
             "name": plugin.name,
             "label": _label(plugin.name),
@@ -185,13 +206,11 @@ class Plugins(Bridge):
             "ref": record.ref if record is not None else "",
             "hidden": bool(record is not None and record.hidden),
             "systems": list(plugin.systems),
-            **coded(plugin.problem),
-            "notes": [
-                {"code": n.code, "text": str(n), **n.facts} for n in plugin.notes
-            ],
+            "problem": said(plugin.problem),
+            "why": _why(plugin.problem),
+            "notes": [said(note) for note in plugin.notes],
             "env": env,
-            "envCause": cause,
-            "envDetail": detail,
+            "envProblem": failure,
             "updateTo": self._updates.get(path, ""),
         }
 
@@ -217,10 +236,42 @@ class Plugins(Bridge):
         again too (and the run control made for the new folders when they differ)."""
         items = self._read()
         self.items = items
+        if self._listing is not None:
+            self.index = self._index_map(self._listing, items)
         if changed:
             self._hub.reread_plugins()
             if self._experiments is not None:
                 self._experiments.reload()
+
+    @staticmethod
+    def _index_map(
+        listing: plugin_index.Listing, items: list[dict[str, Any]]
+    ) -> dict[str, Any]:
+        """The index list: each entry with its state, "builtin" or "installed" (a plugin of that
+        name is found), "needs" (a newer app) or "install"; the words stay in both languages."""
+        found = {item["name"]: item for item in items}
+        entries = []
+        for entry in listing.entries:
+            item = found.get(entry.id)
+            if item is not None:
+                shipped = item["sourceKind"] in ("shipped", "checkout")
+                kind = "builtin" if shipped else "installed"
+            elif entry.needs_newer_app(__version__):
+                kind = "needs"
+            else:
+                kind = "install"
+            entries.append(
+                {
+                    "id": entry.id,
+                    "name": dict(entry.name),
+                    "description": dict(entry.description),
+                    "git": entry.git,
+                    "firstParty": entry.first_party,
+                    "minApp": entry.min_app,
+                    "state": kind,
+                }
+            )
+        return {"source": listing.source, "day": listing.day, "entries": entries}
 
     @action("refresh")
     def refresh(self) -> None:
@@ -240,8 +291,8 @@ class Plugins(Bridge):
             None,
         )
 
-    def _remember(self, name: str, code: str, detail: str) -> None:
-        self.message = {"action": name, "code": code, "detail": detail}
+    def _remember(self, name: str, problem: dict[str, Any]) -> None:
+        self.message = {"action": name, **problem}
 
     # --- refusals -----------------------------------------------------------------------
 
@@ -250,13 +301,13 @@ class Plugins(Bridge):
         (`touches`: the slot changes files or the environment), or while a run, a queued entry or
         the bench uses `name`."""
         if self._shut or self.launching():
-            refuse("busy")
+            refuse("plugins-busy")
         if touches and name and self._hub.building(name):
-            refuse("busy", name)
+            refuse("plugins-busy")
         if name and self._hub.uses_plugin(name):
-            refuse("in-use", name)
+            refuse("in-use")
         if name and self._hub.bench_uses_plugin(name):
-            refuse("in-use", f"bench:{name}")
+            refuse("in-use")
 
     def _name_at(self, path: str) -> str:
         """The plugin's name at `path`, or what the core reads from the folder."""
@@ -329,7 +380,7 @@ class Plugins(Bridge):
         self.message = {}
         item = self._item_at(path)
         if item is None:
-            refuse("not-found", path)
+            refuse("not-found", what="plugin")
         self._free(item["name"])
         sources.hide(self._context.folders.settings, Path(item["path"]), hidden)
         self._changed("hide", path)
@@ -342,9 +393,9 @@ class Plugins(Bridge):
 
         item = self._item_at(path)
         if item is None:
-            refuse("not-found", path)
+            refuse("not-found", what="plugin")
         if not settings.open_folder(Path(item["path"])):
-            refuse("os-error", item["path"])
+            refuse("cannot-open", path=item["path"])
         self.done.emit("showFolder", item["path"])
 
     # --- jobs ---------------------------------------------------------------------------
@@ -356,7 +407,7 @@ class Plugins(Bridge):
         self.message = {}
         url, ref = url.strip(), ref.strip()
         if not url:
-            refuse("invalid", url)
+            refuse("empty-address")
         self._free()
         settings, git = self._context.folders.settings, self.git
 
@@ -367,6 +418,42 @@ class Plugins(Bridge):
             self._changed("addGit", str(source.path))
 
         self._start("addGit", "", work, done)
+
+    @action("browse")
+    def browse(self) -> None:
+        """Read the plugin index (GitHub at most once a day, else the cached copy, else the
+        release's), in a job; `index` holds it, saying where it came from."""
+        self.message = {}
+        self._free()
+        cache = self._context.folders.settings / INDEX_CACHE
+        fetch, today = self.fetch_index, self.today()
+
+        def work() -> Any:
+            return plugin_index.load(cache, shipped_index(), today=today, fetch=fetch)
+
+        def done(listing: plugin_index.Listing) -> None:
+            self._listing = listing
+            self._reload()
+
+        self._start("browse", "", work, done)
+
+    @action("install", str)
+    def install(self, entry: str) -> None:
+        """Add the index's entry `entry` from its Git address, newest tag: `addGit`'s own job.
+        An entry the list does not offer to install (installed, built in, needing a newer app)
+        is `not-found`."""
+        offered = next(
+            (
+                one
+                for one in self.index.get("entries", [])
+                if one["id"] == entry and one["state"] == "install"
+            ),
+            None,
+        )
+        if offered is None:
+            self.message = {}
+            refuse("not-found", what="plugin")
+        self.addGit(offered["git"], "")
 
     @action("update", str)
     def update(self, path: str) -> None:
@@ -398,10 +485,10 @@ class Plugins(Bridge):
             if problem is None:
                 self._changed("update", str(folder))
                 return
-            code, detail = environment_refusal(problem)
-            self._failed[str(folder)] = (code, detail)
+            failure = environment_problem(problem)
+            self._failed[str(folder)] = failure
             self._reload(changed=True)  # updated, but not done: no "done" to word
-            self.refused.emit("prepare", code, detail)
+            self.refusedProblem.emit("prepare", said(failure))
 
         self._preparing.add(str(folder))
         self._start("update", str(folder), work, done, name)
@@ -413,9 +500,9 @@ class Plugins(Bridge):
         self.message = {}
         item = self._item_at(path)
         if item is None:
-            refuse("not-found", path)
-        if item["problem"]:
-            refuse("unreadable", item["problem"])
+            refuse("not-found", what="plugin")
+        if item["problem"]:  # it cannot be used: the plugin's own problem is the answer
+            raise Refused(Problem.from_json(item["problem"]))
         self._free(item["name"], touches=True)
         name, folder, stop = item["name"], Path(item["path"]), self._stop
         self._failed.pop(item["path"], None)
@@ -437,12 +524,12 @@ class Plugins(Bridge):
         self._free()
         settings, git = self._context.folders.settings, self.git
 
-        def done(answer: tuple[dict[str, str], list[tuple[str, str]]]) -> None:
+        def done(answer: tuple[dict[str, str], list[Problem]]) -> None:
             found, problems = answer
             self._updates = found
             self._reload()
             if problems:
-                refuse(*problems[0])
+                raise Refused(problems[0])
             self.done.emit("checkUpdates", str(len(found)))
 
         self._start("checkUpdates", "", lambda: _newer_tags(settings, git), done)
@@ -480,18 +567,18 @@ class Plugins(Bridge):
     def _unchanging(self) -> None:
         if self._changing:
             self._hub.set_changing(self._changing, False)
-        self._changed_name, self._changing = self._changing, ""
+        self._changing = ""
 
     def _job_failed(self, kind: str, path: str, error: BaseException) -> None:
         try:
             if isinstance(error, SourceError) and error.code == "in-use":
                 # the job asked again whether a run uses the plugin: the code, not the core's words
-                refuse("in-use", self._changed_name)
+                refuse("in-use")
             if isinstance(error, environments.EnvironmentProblem):
-                code, detail = environment_refusal(error)
+                failure = environment_problem(error)
                 if error.cause != "cancelled":
-                    self._failed[path] = (code, detail)
-                refuse(code, detail)
+                    self._failed[path] = failure
+                raise Refused(failure)
             raise error
         finally:
             if kind in ("update", "prepare"):
@@ -526,15 +613,14 @@ class Plugins(Bridge):
                 pass  # already gone
         self._experiments = None
         self.items = []
+        self.index = {}
 
 
-def _newer_tags(
-    settings: Path, git: str
-) -> tuple[dict[str, str], list[tuple[str, str]]]:
+def _newer_tags(settings: Path, git: str) -> tuple[dict[str, str], list[Problem]]:
     """For each Git plugin that follows the newest tag: `{folder: a tag newer than its own}`, and
     `(code, detail)` for each repository that could not be asked. Runs on a job's thread."""
     found: dict[str, str] = {}
-    problems: list[tuple[str, str]] = []
+    problems: list[Problem] = []
     for source in sources.read(settings):
         if source.kind != "git" or source.ref or not source.path.is_dir():
             continue  # a pinned tag or branch stays where it is
@@ -558,7 +644,7 @@ def _newer_tags(
             except SourceError:
                 own = ""  # no tag reaches what is checked out
         except SourceError as error:
-            problems.append((error.code, error.detail))
+            problems.append(source_problem(error))
             continue
         if newest and (sources.tag_key(newest) or ()) > (sources.tag_key(own) or ()):
             found[str(source.path)] = newest

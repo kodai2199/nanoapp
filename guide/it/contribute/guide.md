@@ -63,7 +63,7 @@ testo.
   casi limite, così il testo principale resta scorrevole.
 - I titoli indicano il compito: «Impostare i limiti di sicurezza», non «Limiti di sicurezza».
 - Gli esempi di codice nelle pagine sui plugin non si ricopiano a mano: una riga come
-  `--8<-- "plugins/iv-curve/iv_curve.py"` li preleva dai file del plugin, e così la pagina non può allontanarsi da
+  `--8<-- "plugins/output-curve/output_curve.py"` li preleva dai file del plugin, e così la pagina non può allontanarsi da
   codice che viene collaudato. Se il file o la sezione mancano, la build fallisce.
 
 ## Immagini {#pictures}

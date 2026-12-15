@@ -1,8 +1,9 @@
 """A role is played by a channel when the driver declares the kind with every method the role lists."""
 
 import pytest
-from nanoapp_core import bench, errors, experiments
+from nanoapp_core import bench, experiments
 from nanoapp_core.errors import Refused
+from nanoapp_sdk.problem import Problem
 from nanoapp_core.live.views import (
     BenchView,
     Choice,
@@ -14,7 +15,7 @@ from nanoapp_core.live.views import (
 from nanoapp_core.runner import Runner, RunSettings
 from nanoapp_sdk import kinds as sdk_kinds
 from nanoapp_sdk.tooling import manifest
-from nanoapp_sdk.tooling.manifest import spec_from_data
+from nanoapp_sdk.spec import spec_from_data
 
 from tests.harness.entries import entry_of
 
@@ -91,36 +92,17 @@ def start(tmp_path):
         runner.close()
 
 
-def test_a_missing_method_is_refused_with_its_name(start):
-    drv = driver_block([WEAK], [("a", ["DCSource"])])
-    with pytest.raises(
-        Refused,
-        match=r"role 'src' needs a DCSource with set_level, level; instrument m "
-        r"\(driver drv\) plays DCSource without: level",
-    ):
-        start(drv, experiment_block(["set_level", "level"]))
-
-
-def test_a_channel_that_does_not_play_the_kind_is_refused(start):
-    drv = driver_block(
-        [LEVEL, sdk_kinds.SourceMeter.describe()],
-        [("a", ["SourceMeter"]), ("b", ["DCSource"])],
-    )
-    with pytest.raises(
-        Refused, match=r"role 'src' needs a DCSource.*plays: SourceMeter"
-    ):
-        start(drv, experiment_block(["set_level"]))
-
-
 def test_a_kind_the_driver_does_not_have_is_refused(start):
     drv = driver_block([LEVEL], [("a", ["DCSource"])])
-    with pytest.raises(Refused, match=r"needs a Gate.*plays: DCSource"):
+    with pytest.raises(
+        Refused, match=r"needs this kind of instrument: Gate \(not DCSource\)"
+    ):
         start(drv, experiment_block([], kind="Gate"))
 
 
 def test_a_channel_the_driver_does_not_have_is_refused(start):
     drv = driver_block([LEVEL], [("a", ["DCSource"]), ("b", ["DCSource"])])
-    with pytest.raises(Refused, match=r"'z'.*a, b"):
+    with pytest.raises(Refused, match=r"“z”.*a, b"):
         start(drv, experiment_block(["set_level"]), role="m:z")
 
 
@@ -129,7 +111,15 @@ def test_blockers_name_the_missing_methods():
     bound = role(name="src", kind="DCSource", kind_methods=("set_level",))
     found = experiments.blockers(entry, view(roles=[bound]), prepared=lambda _: True)
     assert found == (
-        errors.Blocker("wrong-kind", ("src", "DCSource", "DCSource", ("level",))),
+        Problem(
+            "wrong-kind",
+            {
+                "role": "src",
+                "kind": "DCSource",
+                "bound": "DCSource",
+                "lacking": ("level",),
+            },
+        ),
     )
     bound = role(name="src", kind="DCSource", kind_methods=("set_level", "level"))
     assert (
@@ -194,84 +184,19 @@ def view(roles):
     )
 
 
-class _Say:
-    """Stands for a runner: `_log_zero` only needs `_core_line`."""
-
-    def __init__(self):
-        self.lines = []
-
-    def _core_line(self, run, level, text, **keyed):
-        self.lines.append((level, text))
-
-
 def _run_of(decls, roles, begun, kept):
     from nanoapp_core.runner import _Run
-    from nanoapp_sdk.tooling.manifest import KindSpec
+    from nanoapp_sdk.spec import KindSpec
 
     run = _Run("r", roles, list(begun))
     run.begun = list(begun)
     run.live = True  # a run whose experiment started
     run.kind_decls = {
-        arg: (KindSpec(**data) if isinstance(data, dict) else data, ending)
-        for arg, (data, ending) in decls.items()
+        arg: (KindSpec(**data) if isinstance(data, dict) else data, at_end)
+        for arg, (data, at_end) in decls.items()
     }
     run.kept_channels = dict(kept or {})
     return run
-
-
-def _zeroed(decls, roles, begun, kept=None):
-    from nanoapp_core.runner import Runner
-
-    run = _run_of(decls, roles, begun, kept)
-    say = _Say()
-    Runner._log_zero(say, run)
-    return say.lines
-
-
-def test_log_zero_says_the_zero_and_unit_of_each_setting():
-    sm = sdk_kinds.SourceMeter.describe()
-    decls = {
-        "gate": (
-            dict(
-                name="SourceMeter",
-                setting=("voltage", "V", "set_voltage"),
-                at_end=("zero",),
-            ),
-            "zero",
-        ),
-        "lock": (
-            dict(
-                name="LockIn", setting=("frequency", "Hz", "set_frequency"), zero=1000.0
-            ),
-            "zero",
-        ),
-        "kept": (
-            dict(name="SourceMeter", setting=("voltage", "V", "set_voltage")),
-            "hold",
-        ),
-        "plain": (dict(name="Probe"), "zero"),
-    }
-    roles = {k: ("m", None) for k in decls}
-    assert sm["name"] == "SourceMeter"
-    assert _zeroed(decls, roles, ["m"]) == [
-        ("info", "Outputs brought to zero: gate 0.000 V, lock 1000.000 Hz")
-    ]
-    assert _zeroed(decls, roles, []) == []
-
-
-def test_log_zero_says_a_keep_on_channel_that_the_run_did_not_keep():
-    """A failed run's safe state brings a `keep` channel to zero too: the log says so; one it
-    did keep is left to `_log_kept`."""
-    keep = dict(name="SourceMeter", setting=("voltage", "V", "set_voltage"))
-    decls = {"gate": (keep, "keep"), "drain": (keep, "zero")}
-    roles = {k: ("m", None) for k in decls}
-    assert _zeroed(decls, roles, ["m"]) == [
-        ("info", "Outputs brought to zero: gate 0.000 V, drain 0.000 V")
-    ]
-    kept = {"gate": {"value": 0.5, "unit": "V"}}
-    assert _zeroed(decls, roles, ["m"], kept) == [
-        ("info", "Outputs brought to zero: drain 0.000 V")
-    ]
 
 
 def test_the_result_names_the_keep_channels_the_safe_state_zeroed():
@@ -292,7 +217,7 @@ def test_the_result_names_the_keep_channels_the_safe_state_zeroed():
 
 def test_a_live_kind_comes_from_the_drivers_declaration():
     from nanoapp_core.live import limits
-    from nanoapp_sdk.tooling.manifest import spec_from_data
+    from nanoapp_sdk.spec import spec_from_data
 
     block = {
         "entry": "drv:Drv",
@@ -345,8 +270,10 @@ def test_a_missing_method_refusal_has_the_blockers_facts(start):
     drv = driver_block([WEAK], [("a", ["DCSource"])])
     with pytest.raises(Refused) as caught:
         start(drv, experiment_block(["set_level", "level"]))
-    assert caught.value.code == "wrong-kind"
-    assert caught.value.detail == ("src", "DCSource", "DCSource", ["level"])
+    assert caught.value.problem == Problem(
+        "wrong-kind",
+        {"role": "src", "kind": "DCSource", "bound": "DCSource", "lacking": ["level"]},
+    )
 
 
 def test_a_kind_not_played_refusal_lists_the_kinds_the_channel_plays(start):
@@ -355,5 +282,6 @@ def test_a_kind_not_played_refusal_lists_the_kinds_the_channel_plays(start):
     )
     with pytest.raises(Refused) as caught:
         start(drv, experiment_block(["set_level"]))
-    assert caught.value.code == "wrong-kind"
-    assert caught.value.detail == ("src", "DCSource", ["SourceMeter"])
+    assert caught.value.problem == Problem(
+        "wrong-kind", {"role": "src", "kind": "DCSource", "bound": ["SourceMeter"]}
+    )

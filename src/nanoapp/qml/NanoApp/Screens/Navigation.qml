@@ -10,6 +10,13 @@ import NanoApp.Bridge
 AppSidebar {
     id: root
     objectName: "sidebar"
+    readonly property alias languageSwitch: languageSwitch
+    readonly property alias schemeSwitch: schemeSwitch
+    readonly property alias backRow: backRow
+    readonly property alias sectionsLabel: sectionsLabel
+    readonly property alias benchRow: benchRow
+    readonly property alias experimentsRow: experimentsRow
+    readonly property alias runsRow: runsRow
 
     name: qsTr("NanoApp")
     property bool inProject: false
@@ -211,6 +218,7 @@ AppSidebar {
         onActivated: root.back()
     }
     AppNavLabel {
+        id: sectionsLabel
         objectName: "sectionsLabel"
         visible: root.inProject
         text: qsTr("In this project")
@@ -243,7 +251,7 @@ AppSidebar {
         hasMenu: true
         menuLabel: qsTr("Section menu")
         onMenuRequested: where => root.sectionMenu("experiments", title, keys, experimentsRow, where) // lint-ok: code or format, not shown
-        running: Run.busy
+        running: Run.view.busy
         onClicked: root.sectionChosen("experiments")  // lint-ok: a code or a format, not shown
         onActivated: root.sectionChosen("experiments")  // lint-ok: a code or a format, not shown
     }
@@ -295,6 +303,7 @@ AppSidebar {
             spacing: Theme.space2
 
             AppSegmented {
+                id: languageSwitch
                 objectName: "languageSwitch"
                 label: qsTr("Language")
                 currentValue: Language.language

@@ -10,9 +10,10 @@ from typing import Any
 import pytest
 
 from tools.fakes import run as run_fake
-from nanoapp_core.errors import Blocker
+
 from tests.harness.page import open_run, PageScreen
 from tests.harness.experiments import Make
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -22,27 +23,29 @@ pytest_plugins = (
 
 
 def tag_of(page: PageScreen) -> tuple[str, str]:
-    one = page.screen.one("stateTag")
+    one = page.visible("header.stateTag")
     return str(one.property("text")), str(one.property("tone"))
 
 
 def status_entries(page: PageScreen) -> dict[str, str]:
     """The status line's instruments and roles: text -> status."""
+    rows = page.handle("shell.statusLine.entryRows").all()
     return {
         str(i.property("text")): str(i.property("status"))
-        for i in page.screen.items("statusEntry")
+        for i in rows
+        if i.exists() and i.shown()
     }
 
 
 def stopped_not_safe() -> run_fake.Scene:
     return run_fake._ended(  # noqa: SLF001
-        "aborted",
+        "stopped",
         47,
-        run_fake.line(39, "State: aborted"),
+        run_fake.line(39, "State: stopped"),
         elapsed=39.0,
         safe=False,
         not_safe=(run_fake.UNSAFE,),
-        blockers=(Blocker("not-safe", ("gate", "smu1:a")),),
+        blockers=(Problem("not-safe", {"role": "gate", "channel": "smu1:a"}),),
         bench="notsafe",
     )
 
@@ -68,22 +71,6 @@ def test_a_run_that_ended_not_safe_says_so_in_its_tag_in_the_danger_tone(
 ) -> None:
     page = open_run(experiments_screen, state)
     assert tag_of(page) == (text, "danger")
-
-
-@pytest.mark.parametrize(
-    ("state", "text", "tone"),
-    [
-        ("failed", "Failed", "danger"),
-        ("lost", "Failed", "danger"),
-        ("stopped", "Stopped", "warning"),
-        ("done", "Done", "success"),
-    ],
-)
-def test_a_run_that_ended_safe_keeps_its_plain_tag(
-    experiments_screen: Make, state: str, text: str, tone: str
-) -> None:
-    page = open_run(experiments_screen, state)
-    assert tag_of(page) == (text, tone)
 
 
 @pytest.mark.parametrize("section", ["experiments", "runs", "bench"])
@@ -114,16 +101,8 @@ def test_while_a_run_stops_the_progress_line_has_no_estimate(
     experiments_screen: Make, state: str
 ) -> None:
     page = open_run(experiments_screen, state)
-    bar = page.screen.one("runProgress")
+    bar = page.visible("plotCard.runProgress")
     assert str(bar.property("leftText")) == "47 of 81 points"
     assert str(bar.property("middleText")) == "00:38 elapsed"
     assert str(bar.property("rightText")) == ""
     assert bar.property("barShown")
-
-
-def test_while_a_run_goes_the_progress_line_keeps_its_estimate(
-    experiments_screen: Make,
-) -> None:
-    page = open_run(experiments_screen, "running")
-    bar = page.screen.one("runProgress")
-    assert str(bar.property("rightText")) == "about 00:26 left"

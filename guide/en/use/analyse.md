@@ -66,7 +66,7 @@ Its page is any run's (see [Open a run](runs.md#open)): plots, table, **Log**{.u
 muted, tagged **In the trash**{.ui} or **Not found**{.ui}. The runs it read show **Analyses of this run**{.ui}: the newest five
 as links, then `and 3 more`.
 
-If the analysis fails or is stopped, the result is kept with that ending (**Failed**{.ui} or **Stopped**{.ui}) and the log
+If the analysis fails or is stopped, the result is kept with that outcome (**Failed**{.ui} or **Stopped**{.ui}) and the log
 says why, and the form quotes the plugin's own words apart.
 
 ## Compare runs {#compare}
@@ -79,6 +79,7 @@ per plot, a colour per run.
   so; with nothing in common the page reads **These runs have no plot in common.**
 - The legend names what makes the runs differ: the parameters with different values (`Vds = 5 V`), else the columns holding one
   value per run, else the run names.
+- The runs of a [series](run.md#series-repeat) are drawn one curve per step, coloured by the value of the step.
 - Each card has **Linear**{.ui} and **Log**{.ui} for the y axis; a log axis draws the absolute value, as a transfer curve is read.
 
 **Export PNG**{.ui} writes one image per plot (`compare-<x>-<y>.png`) and **Export CSV**{.ui} writes `compare.csv`, a series per

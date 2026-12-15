@@ -42,8 +42,34 @@ def _collect_between_tests() -> Iterator[None]:
         yield
     finally:
         gc.collect()
+        # What lives on now (modules, the engine, session fixtures) leaves the next collection's walk:
+        # without this each one crawled the whole heap, about 0.3 s a test late in a worker.
+        gc.freeze()
         if was:
             gc.enable()
+
+
+@pytest.fixture(autouse=True)
+def no_object_name_fallback(request: pytest.FixtureRequest) -> Iterator[None]:
+    """A test of a module listed in `tests/harness/converted.py` reaches items through declared
+    handles: `Screen.handle` recording an objectName fallback (see `FALLBACKS`) fails it. The
+    guards in `tests/rules` rely on this instead of re-running those modules."""
+    from tests.harness import screen
+    from tests.harness.converted import CHECKED
+
+    scope = CHECKED.get(request.node.path.name)
+    if scope is None:
+        yield
+        return
+    screen.FALLBACKS.clear()
+    yield
+    kind, prefix = scope
+    found = sorted(
+        path
+        for seen, path in screen.FALLBACKS
+        if (not kind or seen == kind) and path.startswith(prefix)
+    )
+    assert found == [], f"{kind or 'screen'} paths with no declared property: {found}"
 
 
 @pytest.fixture(scope="session")
@@ -99,7 +125,7 @@ def qml_engine(qapp: Any) -> Iterator[Any]:
     from nanoapp.app import QML_DIR
     from nanoapp.plot import register_type
 
-    register_type()  # the gallery makes plot feeds in QML
+    register_type()  # the tests make plot feeds in QML
     engine = QQmlEngine()
     engine.addImportPath(str(QML_DIR))
     yield engine
@@ -491,15 +517,6 @@ class ShownApp(ShownWindow):
         return sorted(
             found, key=lambda row: row.mapToScene(row.boundingRect().topLeft()).y()
         )
-
-    def row_titles(self, list_name: str) -> list[str]:
-        """The titles of the rows a list shows, top to bottom."""
-        return [row.property("title") for row in self.rows(list_name)]
-
-    def current_row(self, list_name: str) -> str:
-        titles = self.row_titles(list_name)
-        index = self.find(list_name).property("currentIndex")
-        return titles[index] if 0 <= index < len(titles) else ""
 
 
 @pytest.fixture

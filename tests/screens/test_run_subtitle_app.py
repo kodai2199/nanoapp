@@ -34,13 +34,13 @@ def named(project: Path, stored: str, parts: dict | None) -> None:
 
 
 def language(screen: RunsScreen, code: str) -> None:
-    screen.find("languageSwitch").activated.emit(code)
+    screen.handle("shell.nav.languageSwitch").activated.emit(code)
     until(lambda: screen.shown.bridges.language.language == code, what=code)
     screen.shown.settle()
 
 
 def subtitle(screen: RunsScreen) -> str:
-    return str(screen.prop("runHeader", "subtitle"))
+    return str(screen.visible("view.header").property("subtitle"))
 
 
 def test_an_analysis_subtitle_says_only_what_its_title_does_not(
@@ -49,11 +49,11 @@ def test_an_analysis_subtitle_says_only_what_its_title_does_not(
     screen = card(
         runs_screen(lambda project: named(project, "Threshold voltage · 2 runs", PARTS))
     )
-    assert screen.prop("runHeader", "title") == "Threshold voltage"
+    assert screen.visible("view.header").property("title") == "Threshold voltage"
     assert subtitle(screen).startswith("2 runs · ")
     assert "Threshold voltage" not in subtitle(screen)
     language(screen, "it")
-    assert screen.prop("runHeader", "title") == "Tensione di soglia"
+    assert screen.visible("view.header").property("title") == "Tensione di soglia"
     assert subtitle(screen).startswith("2 misure · ")
     assert "soglia" not in subtitle(screen)
 
@@ -62,7 +62,7 @@ def test_a_name_equal_to_the_title_leaves_the_date_alone(runs_screen: Make) -> N
     screen = card(
         runs_screen(lambda project: named(project, "Threshold voltage", None))
     )
-    assert screen.prop("runHeader", "title") == "Threshold voltage"
+    assert screen.visible("view.header").property("title") == "Threshold voltage"
     assert "Threshold voltage" not in subtitle(screen)
     assert not subtitle(screen).startswith("Run")
     assert subtitle(screen) != ""

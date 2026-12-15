@@ -13,9 +13,13 @@ Rectangle {
 
     // The experiment's name, and the user's name for the run when there is one.
     readonly property string experimentName: Run.runExperiment !== "" ? Run.runExperiment : (Run.experiment.name ?? "")
-    readonly property string runTitle: Run.runName !== "" ? qsTr("%1 · %2").arg(Run.runName).arg(experimentName) : experimentName
+    readonly property string runTitle: Run.view.name !== "" ? qsTr("%1 · %2").arg(Run.view.name).arg(experimentName) : experimentName
     // First and last stop of the bar in the Tab order.
     readonly property Item firstItem: showButton
+    readonly property alias titleLabel: titleLabel
+    readonly property alias progressBar: progressBar
+    readonly property alias showButton: showButton
+    readonly property alias stopButton: stopButton
     readonly property Item lastItem: stopButton
 
     // Show was asked: the window opens the run's page.
@@ -47,9 +51,10 @@ Rectangle {
         spacing: Theme.space4
 
         AppLabel {
+            id: titleLabel
             objectName: "runBarTitle"
             text: {
-                const running = Run.busy ? (Run.state === "paused" ? qsTr("Paused %1") : qsTr("Running %1")).arg(root.runTitle) : ""
+                const running = Run.view.busy ? (Run.view.state === "paused" ? qsTr("Paused %1") : qsTr("Running %1")).arg(root.runTitle) : ""
                 return Queue.on && Queue.position > 0 ? ExperimentWords.queueStatus(Queue.position, Queue.total, running) : running
             }
             role: "strong"
@@ -59,13 +64,14 @@ Rectangle {
             Layout.alignment: Qt.AlignVCenter
         }
         AppLabel {
+            id: progressBar
             objectName: "runBarProgress"
-            visible: Run.busy
+            visible: Run.view.busy
             text: {
-                if (Run.state !== "running")
-                    return RunWords.statusText(Run.state, Run.elapsed)
-                const points = Run.progress >= 0 ? qsTr("%1 of %2 points").arg(Run.doneCount).arg(Run.total) : RunWords.pointsText(Run.points)
-                return qsTr("%1 · %2").arg(points).arg(Format.duration(Run.elapsed))
+                if (Run.view.state !== "running")
+                    return RunWords.statusText(Run.view.state, Run.view.elapsed)
+                const points = RunWords.progressText(Run.view)
+                return qsTr("%1 · %2").arg(points).arg(Format.duration(Run.view.elapsed))
             }
             role: "detail"
             color: Theme.textSecondary

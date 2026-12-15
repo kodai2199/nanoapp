@@ -73,15 +73,14 @@ AppFormDialog {
             if (action === "edit" && root.opened)
                 root.close()
         }
-        function onRefused(action, code, detail) {
+        function onRefusedProblem(action, problem) {
             if (action === "edit" && root.opened)
-                root.error = RunWords.tidyReason(action, code, detail)
+                root.error = Messages.said(problem)
         }
     }
 
     AppTextField {
         id: nameField
-        objectName: "editName"
         field.objectName: "editNameInput"
         field.maximumLength: 80
         label: qsTr("Name")
@@ -90,8 +89,6 @@ AppFormDialog {
     }
     AppTextField {
         id: sampleField
-        objectName: "editSample"
-        field.objectName: "editSampleInput"
         field.maximumLength: 80
         label: qsTr("Sample")
         Layout.fillWidth: true
@@ -99,7 +96,6 @@ AppFormDialog {
     }
     AppTextArea {
         id: notesArea
-        objectName: "editNotes"
         field.objectName: "editNotesInput"
         label: qsTr("Notes")
         minLines: 3

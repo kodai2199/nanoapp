@@ -22,6 +22,15 @@ ColumnLayout {
     property bool locked: false
     // how many columns of the card's grid it takes (a file field takes the row)
     property int span: 1
+    readonly property alias label: labelLine
+    readonly property alias valueLine: valueLabel
+    readonly property alias unit: unitLine
+    readonly property alias help: helpLine
+    readonly property alias errorLine: errorLine
+    // the control that takes the value: its text field, box or button when it has one, else itself
+    readonly property var made: fieldLoader.item
+    readonly property Item input: made ? (made.field ?? made) : null
+    readonly property Item fileField: item.param.kind === "file" ? made : null
     readonly property string current: String(item.held ?? "")
     // a read-only card's unit: the one beside the value it shows (none after a dash or a text of
     // each sample's values, which carries its own)
@@ -35,7 +44,6 @@ ColumnLayout {
     signal fileChosen(string name, string url)
     signal fileAgain(string name)
 
-    objectName: "runParameter"
     spacing: Theme.space1
     Layout.columnSpan: item.span
     Layout.fillWidth: true
@@ -43,6 +51,7 @@ ColumnLayout {
     Layout.alignment: Qt.AlignTop
 
     AppLabel {
+        id: labelLine
         objectName: "parameterLabel"
         // A switch carries its label itself: this line stays (blank) so the switch is level
         // with the fields beside it.
@@ -83,6 +92,7 @@ ColumnLayout {
                 Layout.minimumWidth: 0
             }
             AppLabel {
+                id: unitLine
                 objectName: "parameterUnit"
                 visible: item.unitText !== ""
                 text: item.unitText
@@ -104,6 +114,7 @@ ColumnLayout {
         Layout.minimumWidth: 0
     }
     AppLabel {
+        id: errorLine
         objectName: "errorLine"
         visible: item.editable && item.problem !== "" && item.param.kind !== "number"
             && item.param.kind !== "integer" && item.param.kind !== "text"
@@ -115,7 +126,7 @@ ColumnLayout {
         Layout.minimumWidth: 0
     }
     AppLabel {
-        objectName: "parameterHelp"
+        id: helpLine
         visible: item.editable && (item.param.help ?? "") !== ""
         text: item.param.help ?? ""
         role: "small"

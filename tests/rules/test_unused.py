@@ -1,6 +1,6 @@
 """Nothing the app ships is left unused (M4.1, L13): components, tokens, icons and bridge members.
 
-A thing counts as used when something outside its own definition, the gallery (`Dev/`) and the tests names
+A thing counts as used when something outside its own definition or the tests names
 it: a screen, another component that is itself used, the Python of the app. The short allow-lists give the
 reason for each thing kept without a user; an entry that has gained a user fails, so the list stays honest.
 """
@@ -22,11 +22,10 @@ ICONS: dict[str, str] = {}
 MEMBERS: dict[str, str] = {
     "PlotFeed.paths": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.setHeight": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
-    "Updates.leave": "the leaving question's gate makes it once the person goes on (`askToLeave`), as a Python callable; the bridge tests call it",
+    "Health.leave": "the leaving question's gate makes it once the person goes on (`askToLeave`), as a Python callable; the bridge tests call it",
     "PlotFeed.count": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.drawn": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.pending": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
-    "PlotFeed.worstMs": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.dropped": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.xRange": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.yRange": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
@@ -42,13 +41,11 @@ MEMBERS: dict[str, str] = {
     "PlotFeed.logY": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.logX": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.clear": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
-    "PlotFeed.autoXRange": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.flush": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.append": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.attach": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.setWidth": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.setPixelRatio": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
-    "PlotFeed.setXRange": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.reading": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.nearestIndex": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
 }
@@ -57,10 +54,6 @@ for _member in "analysesOf inputsOf".split():
     MEMBERS[f"Analyses.{_member}"] = (
         "the links of an analysis record and the runs it read: the run view's cards read them (M8 step 7b)"
     )
-
-MEMBERS["Shell.dataFolder"] = (
-    "the start screen no longer shows the path (Settings does, through Settings.dataFolder); the bridge tests read it"
-)
 
 for _member in ("unavailable runTitle noLimits simulated ended useParameters").split():
     MEMBERS[f"Run.{_member}"] = (
@@ -101,11 +94,9 @@ def words(text: str) -> set[str]:
 
 
 def app_qml() -> dict[Path, str]:
-    """Every QML file of the app except the gallery."""
+    """Every QML file of the app."""
     return {
-        path: path.read_text(encoding="utf-8")
-        for path in sorted(QML.rglob("*.qml"))
-        if "Dev" not in path.relative_to(QML).parts
+        path: path.read_text(encoding="utf-8") for path in sorted(QML.rglob("*.qml"))
     }
 
 

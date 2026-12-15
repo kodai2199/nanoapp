@@ -12,6 +12,7 @@ Item {
 
     readonly property alias rowMenu: rowMenu
     readonly property alias exportMenu: exportMenu
+    readonly property alias trash: trash
     readonly property alias editSheet: editSheet
     readonly property alias moveSheet: moveSheet
     readonly property alias analyseSheet: analyseSheet
@@ -88,7 +89,7 @@ Item {
 
     // Whether any of the rows named is still being measured.
     function going(folders) {
-        return Runs.rows.some(row => folders.includes(row.folder) && row.ending === "running")
+        return Runs.rows.some(row => folders.includes(row.folder) && row.outcome === "running")
     }
 
     // The entries of the menu of the row at `index`: what acts on one run (Open, Use these parameters, Edit details, the exports, Show) is off
@@ -97,7 +98,7 @@ Item {
         const row = rows[index]
         const chosen = !row ? [] : selection.includes(row.folder) ? selection : [row.folder]
         const several = chosen.length > 1
-        const busy = rows.some(one => chosen.includes(one.folder) && one.ending === "running")
+        const busy = rows.some(one => chosen.includes(one.folder) && one.outcome === "running")
         const one = qsTr("Choose one run")
         const run = root.goingReason
         const blocked = !several && !!row && Runs.useBlocked(row.folder)  // `offers` is only here so the entries follow it
@@ -171,7 +172,6 @@ Item {
 
     AppMenu {
         id: exportMenu
-        objectName: "listExportMenu"
         items: [
             { id: "csv", text: qsTr("Export as CSV"), iconName: "external-link" },  // lint-ok: the id csv of a menu entry, not shown
             { id: "feather", text: qsTr("Export as Feather"), iconName: "external-link" }  // lint-ok: the id feather of a menu entry, not shown

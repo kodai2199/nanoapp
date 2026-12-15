@@ -6,9 +6,10 @@ from __future__ import annotations
 import threading
 from pathlib import Path
 
-from nanoapp_core.jsonio import read_json
+from nanoapp_core.store import read_json
 from tests.bridges_support import gone, until
-from tests.run_support import RunSet, collect_pairs, make_view, open_project
+from tests.run_support import RunSet, collect_pairs, collect_refusals, open_project
+from tools.fakes.run import make_view
 from tests.bridges.test_bridges_run_real import REF, fill, rig
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
@@ -32,16 +33,6 @@ def test_active_runs_names_the_folder_while_the_run_goes_and_nothing_after(
     assert hub.active_runs() == [FOLDER]
     control.current = make_view(state="done", started=1.0, folder=FOLDER, busy=False)
     assert hub.active_runs() == []
-
-
-def test_a_run_whose_folder_is_not_known_yet_makes_every_folder_active(
-    run_set: RunSet,
-) -> None:
-    control = open_project(run_set)
-    hub = run_set.base.bench.hub
-    control.current = make_view(busy=True, state="starting", started=1.0)
-    found = hub.active_runs()
-    assert found and Path("/any/where/r9") in found and Path("/other") in found
 
 
 def test_the_run_stays_active_while_the_closing_waits_for_its_ending(
@@ -81,19 +72,19 @@ def test_a_real_run_going_is_shown_read_only_by_runs_and_ends_done(
     run_set.run.start()
     until(
         lambda: (
-            run_set.run.state == "running"
-            and run_set.run.points > 0
-            and run_set.run.folder
+            run_set.run.view["state"] == "running"
+            and run_set.run.view["points"] > 0
+            and run_set.run.view["folder"]
         ),
         timeout=60,
         what="points",
     )
-    folder = Path(run_set.run.folder)
+    folder = Path(run_set.run.view["folder"])
     assert run_set.base.context.active_runs() == [folder]
     runs = run_set.runs
     until(lambda: not runs.loading, what="the list")
     record = (folder / "run.json").read_bytes()
-    refused = collect_pairs(runs.refused, 3)
+    refused = collect_refusals(runs.refusedProblem)
     done = collect_pairs(runs.done, 2)
     runs.open(str(folder))
     until(lambda: done, timeout=60, what="the run opened")
@@ -114,8 +105,8 @@ def test_a_real_run_going_is_shown_read_only_by_runs_and_ends_done(
     assert (folder / "run.json").read_bytes() == record
     run_set.run.stop()
     until(lambda: ended, timeout=60, what="the ending")
-    assert ended == ["aborted"]
-    assert read_json(folder / "run.json")["state"] == "aborted"
+    assert ended == ["stopped"]
+    assert read_json(folder / "run.json")["state"] == "stopped"
     assert run_set.base.context.active_runs() == []
     run_set.base.shell.leaveProject()
     until(lambda: not run_set.base.bench.active, what="left")

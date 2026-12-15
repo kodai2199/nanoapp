@@ -35,7 +35,7 @@ for its state. The line gives the source, then the version, and the systems when
 
 | Source | Meaning |
 |---|---|
-| **With NanoApp**{.ui} | Ships with the app: the transfer curve, the output curve, the I-V curve, the FET analyses, the simulated source meter and the simulated lock-in. Read-only, updated with the app. Can be hidden, not removed. |
+| **With NanoApp**{.ui} | Ships with the app: the transfer curve, the output curve, the gate–drain map, Set temperature, the FET analyses, the simulated source meter, the simulated lock-in and the simulated cryostat. Read-only, updated with the app. Can be hidden, not removed. |
 | **Git**{.ui} | Added from a Git address. NanoApp keeps a copy in the plugins folder and shows the tag or branch. |
 | **Folder**{.ui} | Added from a folder, used where it is, so its author can edit it in place. The row shows the path. |
 | **Your plugins folder**{.ui} | Put by hand in the `plugins` folder of NanoApp's settings folder. |
@@ -66,7 +66,30 @@ Press **Add from Git…**{.ui}. **Add a plugin from Git**{.ui} asks for an **Add
 and, optionally, **Tag or branch (optional)**{.ui}. With both empty, NanoApp takes the newest tag. It copies the repository into
 the plugins folder.
 
-Git must be installed; if it is not, NanoApp says so and the [Doctor](settings.md#doctor) says where to get it.
+Git must be installed; if it is not, NanoApp says so and the [Doctor](settings.md#doctor) says where to get it. To choose from a list instead of typing an address, see [Browse](#browse).
+
+## Browse the list of plugins {#browse}
+
+Press **Browse…**{.ui} to see the plugins the NanoApp project lists, and install one without knowing its address. **Browse plugins**{.ui}
+names each one, says in a word whether it is **First party**{.ui} (made with NanoApp) or **Community**{.ui} (made by someone else), and
+describes it in a line.
+
+![The Browse plugins dialog: a first-party plugin to install, one installed, one community plugin with its warning, one for a newer NanoApp](../assets/pictures/settings-browse.png)
+
+| What the row shows | Meaning |
+|---|---|
+| **Install**{.ui} | Not on this computer yet. The button does what **Add from Git…**{.ui} does with the newest tag, and shows the same progress and the same refusals. |
+| **Installed**{.ui} | A plugin of that name is already in the list of Plugins. |
+| **Built in**{.ui} | It ships with NanoApp. Nothing to install; if its row says **Hidden**{.ui}, **Show**{.ui} in [the menu](#menu) brings it back. |
+| **Needs NanoApp 0.2.0** | It asks for a newer NanoApp than this one. Update NanoApp first (see [Updates](settings.md#updates)); there is no button. |
+
+A **Community**{.ui} plugin has a line above **Install**{.ui}: "Its code runs on this computer with your rights. Install it only if you
+trust its author." A plugin is code, and it runs with the same rights as you. Read what it does, or ask its author, before you press
+**Install**{.ui}. A **First party**{.ui} plugin has no such line.
+
+The line at the top says where the list comes from. NanoApp reads it from the project once a day, at most: the first time **Browse…**{.ui} is
+opened on a day it asks, and says "List from 14 Dec". With no connection it shows the copy it kept, "List from 9 Dec, offline", and
+when it has none the one that came with this version, "List that came with this version, offline".
 
 ## Use the menu of a plugin {#menu}
 
@@ -97,8 +120,8 @@ until the busy sign stops.
     | "That folder holds no NanoApp plugin: its pyproject.toml has no [tool.nanoapp] table." | The folder is not a plugin. |
     | "The plugin’s manifest cannot be read: %1" | A mistake in `pyproject.toml`; the reason follows. |
     | "That plugin is in the list already." | Added twice. |
-    | "Git is not installed. Install it (the Doctor page says how), then try again." | Git is missing. |
-    | "uv is not installed, and NanoApp needs it to prepare a plugin. The Doctor page says how to install it." | uv is missing. |
+    | "Git is not installed. Install it (the Health page says how), then try again." | Git is missing. |
+    | "uv is not installed, and NanoApp needs it to prepare a plugin. The Health page says how to install it." | uv is missing. |
     | "A plugin that comes with NanoApp cannot be removed. Hide it instead." | **Remove**{.ui} on a shipped plugin. |
 
     The rest are in [A plugin cannot be prepared](problems.md#not-prepared) and [Other problems](problems.md#other-problems).

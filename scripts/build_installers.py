@@ -1,8 +1,7 @@
-"""Build what a person double-clicks, and the zip each package manager takes (M7 step 8b; plan D11, D13, D14, D16).
+"""Build what a person double-clicks, and the AppImage (M7 step 8b; plan D11, D13, D14, D16).
 
 uv run python scripts/build_installers.py scripts --out DIR [--version V]
 uv run python scripts/build_installers.py windows --out DIR [--version V]
-uv run python scripts/build_installers.py kind-zip --zip FILE --kind brew|aur|winget --out DIR
 uv run python scripts/build_installers.py appimage --zip FILE --out DIR [--tools DIR]
 
 `scripts` writes `Install NanoApp.command` (macOS), `Install-NanoApp-macos.zip` (the same file in a zip that
@@ -10,11 +9,6 @@ keeps its executable bit) and `install-nanoapp.sh` (Linux): install.sh with the 
 it runs install.ps1, with the version as its default, in a PowerShell window of its own. The version is
 the app's (`pyproject.toml`) unless `--version` says otherwise; `NANOAPP_VERSION` in the environment of a
 running installer still wins.
-
-`kind-zip` copies a system's zip (scripts/build_zip.py) with `install.toml` saying the package manager
-that ships it (`kind = "brew"`, "aur" or "winget"), so the app knows who updates it. Modes and links are
-kept as `build_zip.extract` keeps them. Homebrew takes the macOS zip, the AUR the Linux one and winget the
-Windows one.
 
 `appimage` packs the Linux zip as `NanoApp-<version>-x86_64.AppImage` (Linux only; specs/tech_stack.html, "AppImage"): the
 zip's folder with `install.toml` saying `kind = "appimage"`, an `AppRun` that starts its launcher, and the
@@ -45,8 +39,6 @@ import build_zip  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 PACKAGING = REPO / "packaging"
-# Package manager (the `kind` in install.toml) and the system whose zip it ships.
-KINDS = {"brew": "macos", "aur": "linux", "winget": "windows"}
 COMMAND_NAME = "Install NanoApp.command"
 SHELL_NAME = "install-nanoapp.sh"
 # A download loses the executable bit, and a .command without it does not open on a double-click: this
@@ -194,52 +186,6 @@ def build_windows(out: Path, version: str, root: Path = REPO) -> Path:
     return target
 
 
-def kind_zip_name(zip_name: str, kind: str) -> str:
-    """``NanoApp-1.0.0-linux-x86_64.zip`` becomes ``NanoApp-1.0.0-linux-x86_64-aur.zip``."""
-    return f"{zip_name.removesuffix('.zip')}-{kind}.zip"
-
-
-def rewrite_kind(source: Path, target: Path, kind: str) -> None:
-    """Copy the zip ``source`` to ``target`` with ``install.toml`` saying ``kind``.
-
-    Every other member is copied as it is (name, time, mode, link, compression).
-    """
-    if kind not in KINDS:
-        raise ValueError(f"unknown kind {kind!r}: one of {', '.join(KINDS)}")
-    target.unlink(missing_ok=True)
-    found = False
-    with (
-        zipfile.ZipFile(source) as zin,
-        zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zout,
-    ):
-        for info in zin.infolist():
-            if info.filename == "install.toml":
-                found = True
-                new = zipfile.ZipInfo(info.filename, info.date_time)
-                new.compress_type = zipfile.ZIP_DEFLATED
-                new.create_system = info.create_system
-                new.external_attr = info.external_attr
-                zout.writestr(new, f'kind = "{kind}"\n'.encode())
-                continue
-            copy = zipfile.ZipInfo(info.filename, info.date_time)
-            copy.compress_type = info.compress_type
-            copy.create_system = info.create_system
-            copy.external_attr = info.external_attr
-            copy.file_size = info.file_size
-            mode = info.external_attr >> 16
-            if info.is_dir() or stat.S_ISLNK(mode):
-                zout.writestr(copy, zin.read(info))
-            else:
-                with (
-                    zin.open(info) as src,
-                    zout.open(copy, "w", force_zip64=info.file_size > 2**31) as out,
-                ):
-                    shutil.copyfileobj(src, out, 1 << 20)
-    if not found:
-        target.unlink(missing_ok=True)
-        raise SystemExit(f"{source} has no install.toml at its top")
-
-
 def appimage_name(zip_name: str) -> str:
     """``NanoApp-1.2.3-linux-x86_64.zip`` becomes ``NanoApp-1.2.3-x86_64.AppImage``."""
     found = _LINUX_ZIP.fullmatch(zip_name)
@@ -338,10 +284,6 @@ def main(argv: list[str] | None = None) -> int:
         sub.add_argument("--out", type=Path, required=True)
         sub.add_argument("--version", help="default: the app's version")
         sub.add_argument("--root", type=Path, default=REPO)
-    sub = commands.add_parser("kind-zip")
-    sub.add_argument("--zip", type=Path, required=True, dest="archive")
-    sub.add_argument("--kind", choices=sorted(KINDS), required=True)
-    sub.add_argument("--out", type=Path, required=True)
     sub = commands.add_parser("appimage")
     sub.add_argument("--zip", type=Path, required=True, dest="archive")
     sub.add_argument("--out", type=Path, required=True)
@@ -352,12 +294,6 @@ def main(argv: list[str] | None = None) -> int:
         print(
             build_appimage(args.archive, args.out, appimagetool=tool, runtime=runtime)
         )
-        return 0
-    if args.command == "kind-zip":
-        args.out.mkdir(parents=True, exist_ok=True)
-        target = args.out / kind_zip_name(args.archive.name, args.kind)
-        rewrite_kind(args.archive, target, args.kind)
-        print(target)
         return 0
     version = args.version or app_version(args.root)
     if args.command == "windows":

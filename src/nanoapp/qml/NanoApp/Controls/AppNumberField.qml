@@ -14,6 +14,7 @@ ColumnLayout {
     property alias text: input.text
     property alias placeholderText: input.placeholderText
     property alias field: input
+    readonly property alias errorLine: errorLabel
     property string unit
     property string errorText
     // Said to a screen reader before the unit and the error (the long form of a short label).
@@ -117,6 +118,7 @@ ColumnLayout {
         }
     }
     AppLabel {
+        id: errorLabel
         objectName: "errorLine"
         visible: root.errorText !== ""
         text: root.errorText

@@ -9,6 +9,9 @@ import NanoApp.Theme
 // `trailing` (an AppDashedCard). The current card is selected and ringed by the grid.
 Control {
     id: root
+    // The repeater, for a test to reach card i; and the trailing card, once loaded.
+    readonly property Item cards: repeater
+    readonly property QtObject tile: trailingLoader.item
 
     property var model: []
     property Component delegate

@@ -17,23 +17,13 @@ import threading
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
+from datetime import date
 from pathlib import Path
 from typing import Any
 
 SCHEMES = ("light", "dark")
 # Seconds a view may take to become ready; a slow runner sets NANOAPP_SHOTS_TIMEOUT higher.
 READY_TIMEOUT = float(os.environ.get("NANOAPP_SHOTS_TIMEOUT", "30"))
-
-
-@dataclass(frozen=True)
-class View:
-    """A view: a QML type of a module, and the window it is drawn in."""
-
-    module: str
-    type: str
-    width: int
-    height: int
-    properties: str = ""  # extra QML bindings for the item, one per line
 
 
 @dataclass(frozen=True)
@@ -58,8 +48,8 @@ class AppView:
     ready: str = (
         "opened"  # the property of the dialog that must be true before the picture
     )
-    update: str = ""  # a state of the Updates bridge (`_UPDATES`): the line, the note
-    # The Settings page shown ("plugins", "doctor" or "updates"): the Plugins, Doctor and Updates
+    update: str = ""  # a state of the Health bridge (`_UPDATES`): the line, the note
+    # The Settings page shown ("plugins" or "health"): the Plugins and Health
     # bridges then answer from fakes (see `_fake_settings`): no network, no real plugin.
     settings: str = ""
     # Stay on the screen of users the app opens on; else the last user is chosen first, so the steps
@@ -69,14 +59,7 @@ class AppView:
     section: str = "bench"
 
 
-VIEWS: dict[str, View | AppView] = {
-    "gallery": View("NanoApp.Dev", "Gallery", 1120, 2300),
-    "dialogs": View("NanoApp.Dev", "Gallery", 1120, 900, 'openDialog: "both"'),
-    "parts-menu": View("NanoApp.Dev", "Gallery", 1120, 720, 'openDialog: "menu"'),
-    "parts-finder": View("NanoApp.Dev", "Gallery", 1120, 720, 'openDialog: "finder"'),
-    "parts-bench": View("NanoApp.Dev", "Gallery", 1120, 880, 'showPart: "bench"'),
-    "parts-plot": View("NanoApp.Dev", "Gallery", 1120, 880, 'showPart: "plot"'),
-    "parts-run": View("NanoApp.Dev", "Gallery", 1120, 1100, 'showPart: "run"'),
+VIEWS: dict[str, AppView] = {
     "users": AppView("full", select=True),
     "start": AppView("full"),
     "start-empty": AppView("empty"),
@@ -129,6 +112,13 @@ VIEWS: dict[str, View | AppView] = {
         height=800,
         settings="plugins",
     ),
+    "settings-browse": AppView(
+        "full",
+        ("ctrl+,", "section:plugins", "press:browseIndex"),
+        "indexDialog",
+        height=800,
+        settings="plugins",
+    ),
     "settings-plugin-menu": AppView(
         "full",
         ("ctrl+,", "section:plugins", "focus:pluginRow", "menu"),
@@ -136,18 +126,12 @@ VIEWS: dict[str, View | AppView] = {
         height=800,
         settings="plugins",
     ),
-    "settings-doctor": AppView(
+    "settings-health": AppView(
         "full",
-        ("ctrl+,", "section:doctor"),
+        ("ctrl+,", "section:health"),
         "settingsSheet",
-        height=860,
-        settings="doctor",
-    ),
-    "settings-updates": AppView(
-        "full",
-        ("ctrl+,", "section:updates"),
-        "settingsSheet",
-        settings="updates",
+        height=1700,
+        settings="health",
     ),
     "warning": AppView("warning"),
     "bench": AppView("full", ("enter",), bench="ready"),
@@ -276,7 +260,7 @@ VIEWS: dict[str, View | AppView] = {
 }
 
 
-# What the Updates bridge holds in a view (`AppView.update`): the release found, how the install
+# What the Health bridge holds in a view (`AppView.update`): the release found, how the install
 # updates, the note of the last hand-over.
 _UPDATES: dict[str, dict[str, Any]] = {
     "available": {"found": True},
@@ -320,7 +304,7 @@ def _install_as(state: str) -> Callable[[], None]:
 
 
 def _show_update(bridge: Any, state: str, work: Path) -> None:
-    """Put the Updates bridge in `state`, with nothing outside it: no network, no hand-over."""
+    """Put the Health bridge in `state`, with nothing outside it: no network, no hand-over."""
     from nanoapp_core import updates as core_updates
 
     want = _UPDATES[state]
@@ -346,8 +330,7 @@ def _show_update(bridge: Any, state: str, work: Path) -> None:
             {"version": found.version, "tag": found.tag, "url": found.url}
         )
     if "outcome" in want:
-        bridge._outcome = want["outcome"]
-        bridge.outcomeChanged.emit()
+        bridge.outcome = want["outcome"]
 
 
 def _run_views() -> dict[str, AppView]:
@@ -468,27 +451,6 @@ VIEWS.update(
     }
 )
 
-_WRAPPER = """
-import QtQuick
-import QtQuick.Controls.Basic
-import NanoApp.Theme
-import {module}
-
-ApplicationWindow {{
-    visible: true
-    width: {width}
-    height: {height}
-    color: Theme.surface
-    Component.onCompleted: Theme.scheme = "{scheme}"
-
-    {type} {{
-        objectName: "view"
-        anchors.fill: parent
-        {properties}
-    }}
-}}
-"""
-
 
 def _isolate_user_folders(home: Path) -> None:
     """Point every per-user folder at `home`, so a view never reads or writes the real ones."""
@@ -535,7 +497,7 @@ def _build_sample(
     from dataclasses import replace
 
     from nanoapp_core.datafolder import DataFolder
-    from nanoapp_core.jsonio import write_json
+    from nanoapp_core.store import Store
     from nanoapp_core.record import RECORD_FORMAT
 
     data_folder = DataFolder(data)
@@ -556,9 +518,8 @@ def _build_sample(
                 started = f"2026-{month:02d}-{max(1, day - number):02d}T10:{number:02d}:00+02:00"
                 run = folder / f"run-{number + 1}"
                 run.mkdir()
-                write_json(
-                    run / "run.json",
-                    {"format": RECORD_FORMAT, "started": started, "state": "done"},
+                Store(run / "run.json", None).write(
+                    {"format": RECORD_FORMAT, "started": started, "state": "done"}
                 )
 
 
@@ -625,11 +586,11 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
         _wait(lambda: sheet.property("opened"), "the settings sheet did not open")
         sheet.setProperty("section", step[8:])
     elif step == "refuse-folder":
-        from nanoapp_core.jsonio import write_json
+        from nanoapp_core.store import Store
         from PySide6.QtCore import QUrl
 
         refused = (work or Path()) / "file"
-        write_json(refused, {})  # a file where the data folder should be
+        Store(refused, None).write({})  # a file where the data folder should be
         sheet = window.findChild(QObject, "settingsSheet")
         if sheet is None:
             raise ShotTimeout("step 'refuse-folder': there is no settings sheet")
@@ -908,9 +869,9 @@ def _draw_steps(
 
     data = work / "data"
     if view.sample == "warning":
-        from nanoapp_core.jsonio import write_json
+        from nanoapp_core.store import Store
 
-        write_json(work / "file", {})  # a file where the data folder should be
+        Store(work / "file", None).write({})  # a file where the data folder should be
         data = work / "file" / "data"
     elif view.sample != "empty":
         _build_sample(data, scheme, language, fake_runs=bool(view.runs))
@@ -920,7 +881,7 @@ def _draw_steps(
         data_folder=data,
         last_user={"full": "Anna Rossi", "noprojects": "Chiara Neri"}.get(view.sample),
         window=(view.width, view.height),
-        language=language,
+        last_language=language,
     )
     folders = SystemFolders(work / "cfg", work / "logs", work / "docs")
     if view.run:  # the experiments are looked for in a folder that exists, as in use
@@ -934,7 +895,9 @@ def _draw_steps(
     benches: list[Any] = []
     running_bench: list[Any] = []  # the Bench bridge, once there is one
     if bench_name:
-        settings.simulated = view.simulated and bench_name != "nodriver"
+        context.settings = replace(
+            settings, simulated=view.simulated and bench_name != "nodriver"
+        )
         context.live_factory, benches = _fake_bench(bench_name)
         if bench_name == "preparing":
             # The time of the picture is fixed: the driver has been preparing for 42 seconds. The
@@ -960,7 +923,7 @@ def _draw_steps(
             undo_install()
     running_bench.append(running.bridges.bench)
     if view.update:
-        _show_update(running.bridges.updates, view.update, work)
+        _show_update(running.bridges.health, view.update, work)
     if view.settings:
         _fake_settings(running.bridges, work)
     undo_runs = runs_fake.install(view.runs) if view.runs else None
@@ -1018,9 +981,9 @@ def _draw_steps(
                         ),
                         f"the focus did not reach the {view.section}",
                     )
-        if view.settings == "doctor":
+        if view.settings == "health":
             _wait(
-                lambda: bool(running.bridges.doctor.checks),
+                lambda: bool(running.bridges.health.checks),
                 "the doctor's checks did not come",
             )
         if view.dialog:
@@ -1048,6 +1011,9 @@ def _draw_steps(
             QGuiApplication.processEvents()
         problems.extend(running.warnings)
         if inspect is not None:  # for the tests that use the live window
+            # A layout is arranged when the window draws: a popup opened since the last draw (a menu)
+            # would be read half laid out, its rows at their own width, and look cut off.
+            window.grabWindow()
             inspect(window, running, lambda: _recorded(benches, seams))
         return _grab_still(window)
     finally:
@@ -1062,6 +1028,43 @@ def _draw_steps(
         running.bridges.language.setLanguage("en")
         running.close()
         QGuiApplication.processEvents()
+
+
+# The plugin index of the Browse picture: one entry for each way the dialog shows one.
+_SHOT_INDEX = """version = 1
+
+[[plugin]]
+id = "keithley"
+name = {en = "Keithley source meters", it = "Source meter Keithley"}
+description = {en = "2400, 2420, 2612 and 6430.", it = "2400, 2420, 2612 e 6430."}
+git = "https://github.com/lab/keithley"
+first_party = true
+min_app = "0.2.0"
+
+[[plugin]]
+id = "sr830"
+name = {en = "SR830 lock-in", it = "Lock-in SR830"}
+description = {en = "Stanford SR830 over GPIB.", it = "Stanford SR830 via GPIB."}
+git = "https://github.com/lab/sr830"
+first_party = false
+min_app = "0.2.0"
+
+[[plugin]]
+id = "noise-lab"
+name = {en = "Noise spectra", it = "Spettri di rumore"}
+description = {en = "Low-noise spectra.", it = "Spettri a basso rumore."}
+git = "https://github.com/lab/noise-lab"
+first_party = false
+min_app = "0.2.0"
+
+[[plugin]]
+id = "hall-bars"
+name = {en = "Hall bars", it = "Barre di Hall"}
+description = {en = "Hall bar analyses.", it = "Analisi di barre di Hall."}
+git = "https://github.com/lab/hall-bars"
+first_party = false
+min_app = "99.1.0"
+"""
 
 
 _SHOT_PLUGIN = """[project]
@@ -1095,6 +1098,7 @@ def _fake_settings(bridges: Any, work: Path) -> None:
 
     from nanoapp_core import doctor as core_doctor
     from nanoapp_core import sources
+    from nanoapp_core.problems import Problem
     from nanoapp_core.sources import Source
 
     settings = work / "cfg"
@@ -1141,26 +1145,31 @@ def _fake_settings(bridges: Any, work: Path) -> None:
     plugins = bridges.plugins
     where = {folder.name: str(folder) for folder, _ in made}
     plugins._updates[where["sr830"]] = "v0.3.0"
-    plugins._failed[where["my-sweep"]] = ("lock-outdated", "")
+    plugins._failed[where["my-sweep"]] = Problem(
+        "environment", {"plugin": "my-sweep", "cause": "lock-outdated", "detail": ""}
+    )
     plugins._preparing.add(where["old-rig"])
     plugins._reload()
     plugins.git = "nanoapp-shots-no-git"  # a button that asks Git finds none: no network, no clone
-    doctor = bridges.doctor
-    doctor.icons_refusal = lambda: None  # "Make the icons" must not touch the real menu
-    doctor.make_icons = lambda: []
-    doctor.find_uv = lambda: "/home/lab/.local/bin/uv"
-    doctor.checker = functools.partial(
+    plugins.today = lambda: date(
+        2026, 12, 14
+    )  # the list "from 14 Dec", read the same day
+    plugins.fetch_index = lambda url: _SHOT_INDEX
+    health = bridges.health
+    health.icons_refusal = lambda: None  # "Make the icons" must not touch the real menu
+    health.make_icons = lambda: []
+    health.find_uv = lambda: "/home/lab/.local/bin/uv"
+    health.checker = functools.partial(
         core_doctor.run_checks,
         which=lambda name: None,
         run=lambda command: "uv 0.11.4 (shot)",
         reach=lambda url: True,
     )
-    updates = bridges.updates
-    updates._how, updates._command = (
+    health._how, health._command = (
         "self",
         "",
     )  # the same page whatever this install is
-    updates._set_available(
+    health._set_available(
         {
             "version": "0.8.0",
             "tag": "v0.8.0",
@@ -1171,8 +1180,8 @@ def _fake_settings(bridges: Any, work: Path) -> None:
     def offline(url: str) -> str:
         raise OSError("the picture tool is offline")
 
-    updates.fetch_text = offline  # Update says why it cannot, and starts nothing
-    updates.work_folder = lambda: (work / "update").resolve()
+    health.fetch_text = offline  # Update says why it cannot, and starts nothing
+    health.work_folder = lambda: (work / "update").resolve()
     (work / "update").mkdir(exist_ok=True)
 
 
@@ -1246,7 +1255,10 @@ def _after_run_step(window, running, view: AppView, seams, step: str) -> None:  
             "no experiment page",
         )
         seams.replay()
-        _wait(lambda: run.state == scene.view.state, "the run did not show its state")
+        _wait(
+            lambda: run.view["state"] == scene.view.state,
+            "the run did not show its state",
+        )
         _wait(lambda: run.log.rowCount() == len(scene.log), "the log did not arrive")
         _wait(
             lambda: all(_arrived(p, scene.view.points) for p in run.plots),
@@ -1259,7 +1271,7 @@ def _after_run_step(window, running, view: AppView, seams, step: str) -> None:  
             "the queue did not arrive",
         )
     elif step == "leave":
-        _wait(lambda: run.busy == scene.view.busy, "the run was not read")
+        _wait(lambda: run.view["busy"] == scene.view.busy, "the run was not read")
         seams.drive(run)
         _wait(lambda: seams.driven(run), f"the way out did not become {scene.leaving}")
     elif step == "click:detailsButton":
@@ -1366,58 +1378,6 @@ def _is_flat(image) -> bool:  # noqa: ANN001
     )
 
 
-def _draw(
-    engine,  # noqa: ANN001
-    view: View,
-    scheme: str,
-    size: tuple[int, int],
-    problems: list[str],
-    label: str = "",
-):
-    """Load the view in a window with `scheme` and grab it; None when it did not load.
-
-    Every problem it reports starts with `label`, the name of the view and the picture."""
-    from PySide6.QtCore import QObject, QUrl
-    from PySide6.QtGui import QGuiApplication
-    from PySide6.QtQml import QQmlComponent
-
-    source = _WRAPPER.format(
-        module=view.module,
-        type=view.type,
-        width=size[0],
-        height=size[1],
-        scheme=scheme,
-        properties=view.properties,
-    )
-    component = QQmlComponent(engine)
-    component.setData(source.encode("utf-8"), QUrl("shot.qml"))
-    window = component.create()
-    if window is None or component.isError():
-        problems.append(
-            f"{label}: {component.errorString() or 'the view did not load'}"
-        )
-        return None
-    try:
-        window.show()
-        # A view that has to open something says so with a `ready` property.
-        view = window.findChild(QObject, "view") or window.contentItem().childItems()[0]
-        deadline = time.monotonic() + READY_TIMEOUT
-        while True:
-            QGuiApplication.processEvents()
-            if view.property("ready") is not False:
-                break
-            if time.monotonic() > deadline:
-                problems.append(f"{label}: the view did not become ready")
-                return None
-            time.sleep(0.002)
-        for _ in range(3):
-            QGuiApplication.processEvents()
-        return window.grabWindow()
-    finally:
-        window.close()
-        window.deleteLater()
-
-
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m tools.shots",
@@ -1504,16 +1464,12 @@ def _run(
 ) -> int:
     from PySide6.QtCore import QCoreApplication, QStandardPaths, QTranslator
     from PySide6.QtGui import QGuiApplication
-    from PySide6.QtQml import QQmlEngine
     from PySide6.QtQuickControls2 import QQuickStyle
 
     from nanoapp import fonts
-    from nanoapp.app import I18N_DIR, QML_DIR
-    from nanoapp.icons import IconProvider
-    from nanoapp.plot import register_type
+    from nanoapp.app import I18N_DIR
 
     QStandardPaths.setTestModeEnabled(True)
-    register_type()  # the gallery makes plot feeds in QML
     QQuickStyle.setStyle("Basic")
     app = QGuiApplication.instance() or QGuiApplication(["nanoapp-shots"])
     fonts.load()  # the shipped Inter, as the app does before it draws anything
@@ -1535,34 +1491,16 @@ def _run(
             size = size_override or (view.width, view.height)
             for scheme in SCHEMES:
                 label = f"{name}-{scheme}-{code}"
-                if isinstance(view, AppView):
-                    with _sample_folder(steady) as work:
-                        image = _draw_app(
-                            replace(view, width=size[0], height=size[1]),
-                            scheme,
-                            code,
-                            work,
-                            problems,
-                            label,
-                        )
-                    _save(image, out_dir, label, problems)
-                    continue
-                engine = QQmlEngine()
-                engine.addImportPath(str(QML_DIR))
-                engine.addImageProvider("icons", IconProvider())
-                engine.warnings.connect(
-                    lambda warnings, label=label: problems.extend(
-                        f"{label}: {w.toString()}" for w in warnings
+                with _sample_folder(steady) as work:
+                    image = _draw_app(
+                        replace(view, width=size[0], height=size[1]),
+                        scheme,
+                        code,
+                        work,
+                        problems,
+                        label,
                     )
-                )
-                _save(
-                    _draw(engine, view, scheme, size, problems, label),
-                    out_dir,
-                    label,
-                    problems,
-                )
-                engine.deleteLater()
-                app.processEvents()
+                _save(image, out_dir, label, problems)
         if code != "en":
             QCoreApplication.removeTranslator(translator)
 

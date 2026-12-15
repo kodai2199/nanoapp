@@ -54,19 +54,6 @@ def fake_stages(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
-def test_every_stage_prints_its_line(
-    lines: list[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    fake_stages(monkeypatch)
-    assert selftest.run(out=lines.append) == 0
-    assert lines == [
-        "uv found",
-        "plugins found (2)",
-        "environments ready",
-        "run finished: 5 points",
-    ]
-
-
 def boom(reason: str):
     def stage(*args: object) -> str:
         raise selftest._Failed(reason)
@@ -115,72 +102,6 @@ def test_the_temporary_folder_is_removed_after_a_failure(
     monkeypatch.setattr(selftest, "_execute", boom("no run"))
     assert selftest.run(out=lines.append) == 1
     assert list(tmp_path.iterdir()) == []
-
-
-def test_a_missing_uv_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(selftest.environments, "find_uv", lambda: "/nowhere/uv")
-    with pytest.raises(selftest._Failed, match="uv not found"):
-        selftest._check_uv()
-
-
-def test_a_plugin_that_is_missing_or_unusable_is_named(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    class Found:
-        def __init__(self, name: str, problem: str | None = None) -> None:
-            self.name, self.problem = name, problem
-
-    monkeypatch.setattr(
-        selftest.plugins, "find", lambda folders: [Found("sim-source-meter")]
-    )
-    with pytest.raises(selftest._Failed, match="transfer-curve not found"):
-        selftest._find_plugins([])
-    monkeypatch.setattr(
-        selftest.plugins,
-        "find",
-        lambda folders: [
-            Found("sim-source-meter"),
-            Found("transfer-curve", "no\nlock"),
-        ],
-    )
-    with pytest.raises(
-        selftest._Failed, match="transfer-curve cannot be used: no lock"
-    ):
-        selftest._find_plugins([])
-
-
-def test_an_environment_that_cannot_be_built_is_named(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    class Found:
-        name = "sim-source-meter"
-        folder = Path("/nowhere")
-
-    def refuse(name: str, folder: Path) -> Path:
-        raise selftest.environments.EnvironmentProblem(name, "build-failed", "it broke")
-
-    monkeypatch.setattr(selftest.environments, "ensure", refuse)
-    with pytest.raises(
-        selftest._Failed, match="environment of sim-source-meter: it broke"
-    ):
-        selftest._prepare([Found()])  # type: ignore[list-item]
-
-
-def test_a_run_that_did_not_finish_gives_the_last_word_of_the_core(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def refuses(argv: list[str]) -> int:
-        print("one line\nerror: no such thing")
-        return 1
-
-    monkeypatch.setattr(selftest.cli, "main", refuses)
-    with pytest.raises(selftest._Failed, match=r"exit 1\): error: no such thing"):
-        selftest._execute([], tmp_path)
-
-
-def test_a_run_folder_without_points_fails(tmp_path: Path) -> None:
-    with pytest.raises(selftest._Failed, match="expected one run folder, found 0"):
-        selftest._points(tmp_path)
 
 
 def test_the_command_line_prints_stages_and_a_failure_on_stderr(

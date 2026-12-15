@@ -29,6 +29,14 @@ AppRow {
     property string actionText
     property var actionKeys: []
     readonly property bool unreadable: problem !== ""
+    // What the tests read, found by property (see tests/harness/screen.py).
+    readonly property alias nameLabel: nameText
+    readonly property alias tagLabel: tagText
+    readonly property alias rolesLabel: rolesText_
+    readonly property alias problemLabel: problemText
+    readonly property alias faultLabel: faultText
+    readonly property alias fileLabel: fileText
+    readonly property alias statusLine: statusDot
     readonly property alias actionButton: action
 
     signal actionClicked
@@ -57,7 +65,6 @@ AppRow {
     }
 
     AppToolTip {
-        objectName: "experimentTip"
         text: root.details
         visible: root.hot && root.details !== ""
     }
@@ -80,7 +87,8 @@ AppRow {
                 Layout.alignment: Qt.AlignVCenter
             }
             AppLabel {
-                objectName: "experimentName"
+                id: nameText
+                objectName: "experimentName" // the page tests read it by name
                 text: root.name
                 role: "card"
                 color: Theme.text
@@ -88,7 +96,7 @@ AppRow {
                 Layout.alignment: Qt.AlignVCenter
             }
             AppTag {
-                objectName: "experimentTag"
+                id: tagText
                 visible: root.tag !== ""
                 text: root.tag
                 tone: root.tagTone
@@ -96,7 +104,7 @@ AppRow {
             }
         }
         AppLabel {
-            objectName: "experimentRoles"
+            id: rolesText_
             visible: !root.unreadable
             text: root.rolesText
             wrap: true
@@ -106,7 +114,7 @@ AppRow {
             Layout.topMargin: Theme.space1
         }
         AppLabel {
-            objectName: "experimentProblem"
+            id: problemText
             visible: root.unreadable && !root.faultShown
             text: root.problem
             wrap: true
@@ -115,7 +123,7 @@ AppRow {
             Layout.fillWidth: true
         }
         AppLabel {
-            objectName: "experimentFault"
+            id: faultText
             visible: root.unreadable && root.faultShown
             text: root.fault
             wrap: true
@@ -124,7 +132,7 @@ AppRow {
             Layout.fillWidth: true
         }
         AppLabel {
-            objectName: "experimentFile"
+            id: fileText
             visible: root.unreadable && root.faultShown
             text: root.file
             role: "detail"
@@ -134,13 +142,18 @@ AppRow {
         Item {
             Layout.fillHeight: true
         }
-        RowLayout {
-            spacing: Theme.space2
+        // The way out sits beside the state line when both fit on one line, under it when not: neither is cut.
+        GridLayout {
+            id: foot
+            readonly property bool sideBySide: !action.visible || statusDot.naturalWidth + action.implicitWidth + columnSpacing <= width
+            columns: sideBySide ? 2 : 1
+            columnSpacing: Theme.space2
+            rowSpacing: Theme.space1
             Layout.fillWidth: true
             Layout.minimumHeight: Theme.controlHeightSmall
 
             AppStateDot {
-                objectName: "experimentStatus"
+                id: statusDot
                 tooltip: false
                 status: root.status
                 text: root.statusText
@@ -157,9 +170,7 @@ AppRow {
                 variant: "quiet"
                 small: true
                 focusPolicy: Qt.NoFocus
-                // It keeps its text; the state line gives way (and wraps).
-                Layout.minimumWidth: Math.min(implicitWidth, Math.floor(root.availableWidth / 2))
-                Layout.alignment: Qt.AlignVCenter
+                Layout.alignment: foot.sideBySide ? Qt.AlignVCenter : Qt.AlignRight
                 onClicked: root.actionClicked()
             }
         }

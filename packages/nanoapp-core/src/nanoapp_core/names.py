@@ -66,8 +66,12 @@ def _value_text(value: object) -> str:
     return str(value)
 
 
+# what the date and time of a name not yet made are shown as (see `run_folder_name`)
+START_STAMP = "YYYY-MM-DD_hhmmss"
+
+
 def run_folder_name(
-    started: datetime,
+    started: datetime | None,
     experiment: str,
     name: str = "",
     parameters: Sequence[tuple[str, object, str | None]] = (),
@@ -76,12 +80,15 @@ def run_folder_name(
 
     ``parameters`` are ``(name, value, unit)`` in the order the experiment lists them
     in ``in_name``. The name is for people only; the record never relies on it.
+    ``started`` None: the name of a run not begun, with `START_STAMP` where its date and time
+    will be.
 
     >>> run_folder_name(datetime(2026, 11, 28, 14, 2, 13), "Transfer curve", "S12",
     ...                 [("vds", 0.1, "V")])
     '2026-11-28_140213_transfer-curve_S12_vds=0.1V'
     """
-    parts = [started.strftime("%Y-%m-%d_%H%M%S"), "-".join(experiment.lower().split())]
+    stamp = START_STAMP if started is None else started.strftime("%Y-%m-%d_%H%M%S")
+    parts = [stamp, "-".join(experiment.lower().split())]
     if name.strip():
         parts.append(name.strip())
     parts += [

@@ -23,7 +23,7 @@ from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
-from nanoapp_core.jsonio import read_json, write_json
+from nanoapp_core.store import Store, read_json
 
 REPO = "kodai2199/nanoapp"
 WINGET_ID = "kodai2199.NanoApp"  # scripts/package_manifests.py PACKAGE_ID; tests/packaging/test_packages.py checks they agree
@@ -98,17 +98,23 @@ def _key(version: tuple[int, ...]) -> tuple[int, ...]:
 # -- release check (R8) -----------------------------------------------------------------------
 
 
-def fetch_releases(timeout: float = 5.0) -> list[dict]:
-    """The latest releases of the repository from GitHub; raises when it cannot."""
+def _get(url: str, accept: str, timeout: float) -> str:
+    """One GET as the update check makes it: the same User-Agent for every ask of GitHub."""
     request = urllib.request.Request(
-        RELEASES_URL,
-        headers={
-            "Accept": "application/vnd.github+json",
-            "User-Agent": "nanoapp-update-check",
-        },
+        url, headers={"Accept": accept, "User-Agent": "nanoapp-update-check"}
     )
     with urllib.request.urlopen(request, timeout=timeout) as reply:  # noqa: S310
-        data = json.loads(reply.read().decode("utf-8"))
+        return reply.read().decode("utf-8")
+
+
+def fetch_text(url: str, timeout: float = 5.0) -> str:
+    """The text at ``url`` (the plugin index, M8.1); raises when it cannot."""
+    return _get(url, "text/plain", timeout)
+
+
+def fetch_releases(timeout: float = 5.0) -> list[dict]:
+    """The latest releases of the repository from GitHub; raises when it cannot."""
+    data = json.loads(_get(RELEASES_URL, "application/vnd.github+json", timeout))
     if not isinstance(data, list):
         raise ValueError("GitHub's answer is not a list of releases")
     return data
@@ -133,7 +139,7 @@ def newest(releases: list[dict]) -> Release | None:
     return best[1] if best else None
 
 
-def _read_state(state_file: Path) -> dict:
+def read_state(state_file: Path) -> dict:
     try:
         data = read_json(state_file)
     except OSError, ValueError:
@@ -141,11 +147,11 @@ def _read_state(state_file: Path) -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def _write_state(state_file: Path, state: dict) -> None:
-    """Atomic (see ``write_json``). A folder that cannot be written is ignored."""
+def write_state(state_file: Path, state: dict) -> None:
+    """Atomic (see ``Store.write``). A folder that cannot be written is ignored."""
     try:
         state_file.parent.mkdir(parents=True, exist_ok=True)
-        write_json(state_file, state)
+        Store(state_file, None).write(state)
     except OSError:
         pass
 
@@ -167,7 +173,7 @@ def check(
     Asks GitHub at most once a day (a day with an answer; a failed ask is tried again at the next
     start); any failure keeps the last answer and raises nothing.
     """
-    state = _read_state(state_file)
+    state = read_state(state_file)
     if _text(state, "day") != today.isoformat():
         try:
             found = newest(fetch())
@@ -183,7 +189,7 @@ def check(
             state["version"] = found.version if found else ""
             state["tag"] = found.tag if found else ""
             state["url"] = found.url if found else ""
-            _write_state(state_file, state)
+            write_state(state_file, state)
     version = _text(state, "version")
     latest, mine = parse_version(version), parse_version(current)
     if latest is None or mine is None or _key(latest) <= _key(mine):
@@ -196,16 +202,26 @@ def check(
 
 def dismiss(state_file: Path, version: str) -> None:
     """Hide ``version`` until a newer one is out."""
-    state = _read_state(state_file)
+    state = read_state(state_file)
     state["dismissed"] = version
-    _write_state(state_file, state)
+    write_state(state_file, state)
 
 
 # -- how this install updates (D12-D14, D16) ------------------------------------------------
 
 
+def _in_winget_packages(folder: Path) -> bool:
+    """winget unpacks a portable zip into ``...\\WinGet\\Packages\\<id>_<source>`` and cannot edit
+    the zip's ``install.toml``: the folder's place is how a winget install is told from a plain zip."""
+    names = [part.lower() for part in folder.parts]
+    return any(pair == ("winget", "packages") for pair in zip(names, names[1:]))
+
+
 def read_install(prefix: Path) -> Install:
-    """Read ``install.toml`` in ``prefix`` or its parent; none, broken or unknown means ``tool``."""
+    """Read ``install.toml`` in ``prefix`` or its parent; none, broken or unknown means ``tool``.
+
+    The release has one zip per system, saying ``zip``. Homebrew and the AUR package rewrite the
+    file when they install it; a ``zip`` that sits in winget's package folder is a ``winget``."""
     for folder in (prefix, prefix.parent):
         try:
             data = tomllib.loads((folder / "install.toml").read_text(encoding="utf-8"))
@@ -215,6 +231,8 @@ def read_install(prefix: Path) -> Install:
         if not isinstance(kind, str):
             section = data.get("install")
             kind = section.get("kind") if isinstance(section, dict) else None
+        if kind == "zip" and _in_winget_packages(folder):
+            kind = "winget"
         return Install(kind if kind in _KINDS else "tool")
     return Install("tool")
 
@@ -252,17 +270,17 @@ def prepare(
     ``current``. Returns the path of ``constraints.txt``; ``requirements.txt`` is beside it
     (``install_command`` reads both).
 
-    Raises ``UpdateError`` ``no-previous`` when the running version cannot be put back, and
-    ``no-constraints`` when a file of the new release cannot be had (or its requirements
-    lack a wheel of ``nanoapp``, ``nanoapp-core`` or ``nanoapp-sdk``).
+    Raises ``UpdateError`` ``no-constraints`` when the running version cannot be put back, or a
+    file of the new release cannot be had (or its requirements lack a wheel of ``nanoapp``,
+    ``nanoapp-core`` or ``nanoapp-sdk``).
     """
     if parse_version(current) is None:
         raise UpdateError(
-            "no-previous", f"the running version {current!r} is not a release"
+            "no-constraints", f"the running version {current!r} is not a release"
         )
     previous_tag = "v" + current.strip().removeprefix("v")
     for tag, prefix, code in (
-        (previous_tag, "previous-", "no-previous"),
+        (previous_tag, "previous-", "no-constraints"),
         (release.tag, "", "no-constraints"),
     ):
         _download(

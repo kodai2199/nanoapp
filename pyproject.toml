@@ -1,6 +1,6 @@
 [project]
 name = "nanoapp"
-version = "0.1.0"
+version = "0.2.0"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
 description = "NanoApp: a desktop app for lab work, built around instrument, experiment and analysis plugins"
@@ -30,7 +30,7 @@ dev = [
     "pytest-cov>=7.1.0",
     "pytest-xdist>=3.8.0",
     "ruff>=0.15.22",
-    "zensical>=0.1.4",
+    "zensical>=0.1.6",
 ]
 
 [tool.uv.workspace]
@@ -43,7 +43,7 @@ nanoapp-sdk = { workspace = true }
 [tool.pytest.ini_options]
 testpaths = ["tests", "packages"]
 addopts = ["--import-mode=importlib"]
-pythonpath = ["."]
+pythonpath = [".", "packages/nanoapp-core/tests", "packages/nanoapp-sdk/tests"]
 # A test still going after ten minutes is hung: every thread's stack goes to the log, so a CI job that
 # times out says where (the test goes on; nothing is killed).
 faulthandler_timeout = 600
@@ -56,9 +56,7 @@ faulthandler_timeout = 600
 "guide/code/**" = "py311"  # a plugin the guide shows, run in its own environment
 "packages/nanoapp-core/tests/plugins/**" = "py311"
 "conftest.py" = "py311"  # also loaded by the SDK's test run on Python 3.11
-"scripts/ci_plan.py" = "py311"  # run by the runner's own python3, not by uv
 "scripts/ci_issue.py" = "py311"
-"scripts/ci_gate.py" = "py311"
 
 [tool.coverage.run]
 # The app, the core and the SDK as the tests import them. Code that runs inside a worker

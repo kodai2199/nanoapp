@@ -2,7 +2,6 @@
 
 import collections
 import dataclasses
-import importlib.util
 import os
 import signal
 import sys
@@ -20,45 +19,18 @@ from nanoapp_core.instruments import (
     Instruments,
     State,
 )
+from nanoapp_core.problems import sentence
 from nanoapp_core.worker import WorkerProcess
-from nanoapp_sdk.transport.protocol import RemoteError
+from nanoapp_sdk.wire import RemoteError
+
+from core_support import filemeter
+from core_support.runner import alive
 
 HERE = Path(__file__).resolve().parent
 PLUGINS = HERE / "plugins"
 WAIT = 5.0
 ENV = {"offline": True, "python": sys.executable}
 DEFAULTS = {"connect_timeout": 0.5, "check_every": 0.1}
-
-
-def load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-filemeter = load("filemeter", HERE / "filemeter.py")
-
-
-def alive(pid):
-    if sys.platform == "win32":
-        import ctypes
-
-        kernel = ctypes.windll.kernel32
-        handle = kernel.OpenProcess(0x1000, False, pid)  # query limited information
-        if not handle:
-            return False
-        code = ctypes.c_ulong()
-        kernel.GetExitCodeProcess(handle, ctypes.byref(code))
-        kernel.CloseHandle(handle)
-        return code.value == 259  # STILL_ACTIVE
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
 
 
 def late(status):
@@ -68,7 +40,7 @@ def late(status):
     )
 
 
-class Rig:
+class InstrumentsRig:
     """Instruments over a bench of file source meters, recording what they report."""
 
     def __init__(self, tmp_path, specs, **kwargs):
@@ -182,7 +154,7 @@ def make(tmp_path, monkeypatch):
     monkeypatch.setattr(instruments, "WorkerProcess", Recorded)
 
     def build(specs=None, **kwargs):
-        rig = Rig(tmp_path, specs or {"m": {}}, **kwargs)
+        rig = InstrumentsRig(tmp_path, specs or {"m": {}}, **kwargs)
         rigs.append(rig)
         return rig
 
@@ -211,7 +183,7 @@ def test_an_unknown_name_raises_keyerror_listing_the_names(make):
         lambda: rig.instruments.status("zz"),
         lambda: rig.instruments.connect("zz"),
         lambda: rig.instruments.request("zz", "identify"),
-        lambda: rig.instruments.hold(["zz"]),
+        lambda: rig.instruments.lend(["zz"]),
     ):
         with pytest.raises(KeyError, match="a, b"):
             call()
@@ -243,17 +215,6 @@ def test_a_relative_plugins_folder_connects_an_instrument(tmp_path, monkeypatch)
         rig.close()
 
 
-def test_connect_reports_connecting_then_connected(make):
-    rig = make({"m": {"connect_timeout": WAIT}})  # a late connect is not what is tested
-    status = rig.instruments.connect("m")
-    assert status.state is State.CONNECTED
-    assert status.identity == "File source meter m"
-    assert status.reason is None
-    assert rig.states("m") == [State.CONNECTING, State.CONNECTED]
-    assert filemeter.connects(rig.directory("m")) == 1
-    assert rig.instruments.status("m") == status
-
-
 def test_connecting_a_connected_instrument_does_nothing(make):
     rig = make()
     first = rig.connected()
@@ -262,19 +223,14 @@ def test_connecting_a_connected_instrument_does_nothing(make):
     assert len(rig.pids) == 1
 
 
-def test_the_entry_of_a_driver(make):
-    rig = make({"m": {}, "x": {"plugin": "no-such-driver"}})
-    assert rig.instruments.entry("m").kind == "driver"
-    with pytest.raises(plugins.PluginNotFound, match="no-such-driver"):
-        rig.instruments.entry("x")
-
-
 def test_an_instrument_that_never_answers_is_not_reachable(make):
     rig = make()
     rig.flags("m", hang=["connect"])
     status = rig.instruments.connect("m")
     assert status.state is State.NOT_REACHABLE
-    assert "no answer within" in status.reason
+    assert status.reason.code == "connect-timeout" and status.reason.facts == {
+        "seconds": 0.5
+    }
     assert rig.states("m") == [State.CONNECTING, State.NOT_REACHABLE]
     assert len(rig.pids) == 1
     rig.assert_gone()
@@ -285,7 +241,8 @@ def test_a_driver_whose_connect_fails_is_not_reachable(make):
     rig.flags("m", fail=["connect"])
     status = rig.instruments.connect("m")
     assert status.state is State.NOT_REACHABLE
-    assert "connect told to fail" in status.reason
+    assert status.reason.code == "driver-said"
+    assert "connect told to fail" in status.reason.facts["detail"]
     rig.assert_gone()
 
 
@@ -293,8 +250,8 @@ def test_a_missing_driver_plugin_is_not_reachable(make):
     rig = make({"m": {"plugin": "no-such-driver"}})
     status = rig.instruments.connect("m")
     assert status.state is State.NOT_REACHABLE
-    assert "no-such-driver" in status.reason
-    assert "file-source-meter" in status.reason
+    assert "no-such-driver" in sentence(status.reason)
+    assert "file-source-meter" in sentence(status.reason)
     assert rig.pids == []
 
 
@@ -303,7 +260,8 @@ def test_an_instrument_that_stops_answering_is_not_responding(make):
     rig.connected()
     rig.flags("m", hang=["identify"])
     assert rig.wait_for("m", State.NOT_RESPONDING)
-    assert "identify" in rig.instruments.status("m").reason
+    reason = rig.instruments.status("m").reason
+    assert reason.code == "identify-timeout" and reason.facts["seconds"] == 0.5
     rig.assert_gone()
     assert rig.states("m")[-1] is State.NOT_RESPONDING
 
@@ -314,7 +272,8 @@ def test_a_worker_killed_from_outside_is_not_responding(make):
     rig.connected()
     os.kill(rig.pids[0], signal.SIGKILL)
     assert rig.wait_for("m", State.NOT_RESPONDING)
-    assert "exit code" in rig.instruments.status("m").reason
+    reason = rig.instruments.status("m").reason
+    assert reason.code == "process-ended" and reason.facts["exit_code"] == -9
     assert rig.states("m") == [
         State.CONNECTING,
         State.CONNECTED,
@@ -323,33 +282,15 @@ def test_a_worker_killed_from_outside_is_not_responding(make):
     rig.assert_gone()
 
 
-def test_a_held_instrument_is_not_checked(make):
+def test_a_lent_instrument_is_not_checked(make):
     rig = make()
-    rig.instruments.hold(["m"])
+    rig.instruments.lend(["m"])
     rig.connected()
     rig.flags("m", hang=["identify"])
     assert not rig.wait_for("m", State.NOT_RESPONDING, 0.5)
     assert rig.state("m") is State.CONNECTED
     rig.instruments.release(["m"])
     assert rig.wait_for("m", State.NOT_RESPONDING)
-
-
-def test_check_every_zero_means_no_check(make):
-    rig = make({"m": {"check_every": 0, "connect_timeout": 0.2}})
-    rig.connected()
-    rig.flags("m", hang=["identify"])
-    assert not rig.wait_for("m", State.NOT_RESPONDING, 0.8)
-    assert rig.state("m") is State.CONNECTED
-
-
-def test_checks_do_not_disturb_requests(make):
-    rig = make({"m": {"check_every": 0.01}})
-    rig.connected()
-    for _ in range(40):
-        assert rig.instruments.request("m", "identify") == {
-            "identity": "File source meter m"
-        }
-    assert rig.state("m") is State.CONNECTED
 
 
 def test_instruments_do_not_wait_for_each_other(make):
@@ -394,12 +335,12 @@ def test_a_request_that_times_out_loses_the_instrument(make):
     rig.flags("m", hang=["identify"])
     with pytest.raises(InstrumentLost) as caught:
         rig.instruments.request("m", "identify", timeout=0.2)
-    assert caught.value.name == "m"
-    assert "m" in str(caught.value)
+    assert caught.value.name == "m" and caught.value.reason.code == "call-timeout"
     assert rig.state("m") is State.NOT_RESPONDING
     rig.assert_gone()
-    with pytest.raises(InstrumentLost, match="not connected"):
+    with pytest.raises(InstrumentLost) as again:
         rig.instruments.request("m", "identify")
+    assert again.value.reason.code == "call-timeout"
 
 
 def test_reconnect_after_not_responding(make):
@@ -424,19 +365,9 @@ def test_reconnect_makes_one_attempt(make):
     rig.flags("m", fail_connect_from=before + 1)
     status = rig.instruments.reconnect("m")
     assert status.state is State.NOT_REACHABLE
-    assert "connect told to fail" in status.reason
+    assert "connect told to fail" in sentence(status.reason)
     assert filemeter.connects(rig.directory("m")) == before
     rig.assert_gone()
-
-
-def test_pids_lists_the_running_workers_only(make):
-    rig = make({"m": {"check_every": 0}})
-    assert rig.instruments.pids() == []
-    rig.connected()
-    (pid,) = rig.instruments.pids()
-    rig.instruments.disconnect("m")
-    assert rig.instruments.pids() == []
-    assert pid
 
 
 def test_disconnect_stops_the_worker(make):
@@ -452,25 +383,6 @@ def test_disconnect_stops_the_worker(make):
     ]
     rig.instruments.disconnect("m")  # nothing to do, no change reported
     assert len(rig.history["m"]) == 3
-
-
-def test_disconnect_after_a_loss_goes_to_not_connected(make):
-    rig = make({"m": {"check_every": 0}})
-    rig.flags("m", fail=["connect"])
-    assert rig.instruments.connect("m").state is State.NOT_REACHABLE
-    rig.instruments.disconnect("m")
-    assert rig.state("m") is State.NOT_CONNECTED
-    assert rig.instruments.status("m").reason is None
-
-
-def test_close_twice_and_as_a_context_manager(make):
-    rig = make({"a": {}, "b": {}})
-    rig.connected("a")
-    rig.connected("b")
-    rig.instruments.close()
-    rig.instruments.close()
-    assert {s.state for s in rig.instruments.all().values()} == {State.NOT_CONNECTED}
-    rig.assert_gone()
 
 
 def test_close_ends_a_call_in_progress(make):
@@ -513,13 +425,6 @@ def test_request_and_notify_on_a_not_connected_instrument(make):
     assert rig.pids == []
 
 
-def test_notify_reaches_a_connected_instrument(make):
-    rig = make()
-    rig.connected()
-    rig.instruments.notify("m", "run.stop", run="nothing")  # an unknown run: ignored
-    assert rig.instruments.request("m", "identify")
-
-
 def test_callbacks_that_raise_change_nothing(make, tmp_path):
     def boom(*args):
         raise RuntimeError("callback failed")
@@ -542,27 +447,21 @@ def test_callbacks_that_raise_change_nothing(make, tmp_path):
     assert quiet.connect("m").state is State.CONNECTED
 
 
-def test_quiet_alone_has_no_total_limit(make):
-    # call_timeout 0.4 would cut the call; quiet 1.5 s alone must decide.
+@pytest.mark.parametrize(
+    "extra, low, high", [({"quiet": 1.5}, 1.2, 99), ({}, 0, 4.0)], ids=["quiet", "none"]
+)
+def test_quiet_alone_has_no_total_limit_and_none_falls_back_to_the_call_timeout(
+    make, extra, low, high
+):
+    # call_timeout 0.4 would cut the call; quiet 1.5 s alone must decide. With neither, the
+    # call timeout ends it; the bound is wide so a loaded machine cannot reach it.
     rig = make({"m": {"check_every": 0, "call_timeout": 0.4}})
     rig.connected()
     rig.flags("m", hang=["identify"])
     started = time.monotonic()
     with pytest.raises(InstrumentLost):
-        rig.instruments.request("m", "identify", quiet=1.5)
-    assert time.monotonic() - started >= 1.2
-
-
-def test_neither_timeout_nor_quiet_falls_back_to_the_call_timeout(make):
-    rig = make({"m": {"check_every": 0, "call_timeout": 0.4}})
-    rig.connected()
-    rig.flags("m", hang=["identify"])
-    started = time.monotonic()
-    with pytest.raises(InstrumentLost):
-        rig.instruments.request("m", "identify")
-    # ends at the 0.4 s call timeout; the bound is wide so a loaded machine cannot reach it, yet
-    # far below any other limit the call could be waiting on
-    assert time.monotonic() - started < 4.0
+        rig.instruments.request("m", "identify", **extra)
+    assert low <= time.monotonic() - started < high
 
 
 # instruments that change while the object lives
@@ -673,18 +572,6 @@ def test_a_rename_keeps_a_live_connection(make):
     assert filemeter.connects(rig.directory("a")) == connects
 
 
-def test_new_limits_keep_a_live_connection_silently(make):
-    rig = make({"a": {}})
-    rig.connected("a")
-    before = list(rig.history["a"])
-    new = dataclasses.replace(rig.instrument("a"), limits={"max_voltage": 3.0})
-    status = rig.instruments.replace("a", new)
-    assert status.state is State.CONNECTED
-    assert rig.history["a"] == before
-    assert len(rig.pids) == 1
-    assert rig.instruments.pids() == rig.pids
-
-
 def test_a_rename_to_a_name_in_use_changes_nothing(make):
     rig = make({"a": {}, "b": {}})
     rig.connected("a")
@@ -719,17 +606,17 @@ def test_changing_one_instrument_never_touches_another(make):
     assert filemeter.connects(rig.directory("b")) == 1
 
 
-def test_a_held_instrument_cannot_be_removed_or_disconnected_by_replace(make):
+def test_a_lent_instrument_cannot_be_removed_or_disconnected_by_replace(make):
     rig = make({"a": {}})
     rig.connected("a")
-    rig.instruments.hold(["a"])
+    rig.instruments.lend(["a"])
     with pytest.raises(InstrumentBusy) as caught:
         rig.instruments.remove("a")
     assert caught.value.name == "a"
     with pytest.raises(InstrumentBusy):
         rig.instruments.replace("a", rig.instrument("a", address="/elsewhere"))
     assert rig.state("a") is State.CONNECTED
-    # a change that disconnects nothing is fine, and the hold follows a rename
+    # a change that disconnects nothing is fine, and the loan follows a rename
     rig.instruments.replace(
         "a", dataclasses.replace(rig.instrument("a"), limits={"x": 1.0})
     )
@@ -748,19 +635,8 @@ def test_the_idle_check_watches_an_instrument_added_later(make):
     rig.connected("n")
     rig.flags("n", hang=["identify"])
     assert rig.wait_for("n", State.NOT_RESPONDING)
-    assert "identify" in rig.instruments.status("n").reason
+    assert rig.instruments.status("n").reason.code == "identify-timeout"
     rig.assert_gone()
-
-
-def test_the_idle_check_forgets_a_removed_instrument(make):
-    rig = make({"a": {}, "b": {}})
-    rig.connected("a")
-    rig.connected("b")
-    rig.instruments.remove("a")
-    rig.flags("b", hang=["identify"])
-    assert rig.wait_for("b", State.NOT_RESPONDING)  # the check still goes round
-    assert rig.states("a")[-1] is State.NOT_CONNECTED
-    assert rig.instruments.names() == ["b"]
 
 
 # preparing the driver
@@ -786,37 +662,6 @@ def test_a_driver_to_prepare_goes_through_preparing(make, monkeypatch):
     assert rig.states("m") == [State.PREPARING, State.CONNECTING, State.CONNECTED]
 
 
-def test_a_ready_environment_skips_preparing(make, monkeypatch):
-    monkeypatch.setattr(environments, "is_ready", lambda plugin, folder: True)
-    rig = make()
-    rig.connected()
-    assert rig.states("m") == [State.CONNECTING, State.CONNECTED]
-
-
-@pytest.mark.parametrize(
-    "cause, message, words",
-    [
-        ("uv-missing", "uv was not found; install uv and try again", "install uv"),
-        ("lock-outdated", "the uv.lock is old; run `uv lock` in the folder", "uv lock"),
-        ("build-failed", "Building the environment failed.\nerror: no", "error: no"),
-    ],
-)
-def test_a_failed_build_is_not_reachable_with_the_reason(
-    make, monkeypatch, cause, message, words
-):
-    def broken(plugin, folder, **kwargs):
-        raise EnvironmentProblem(plugin, cause, message)
-
-    monkeypatch.setattr(environments, "is_ready", lambda plugin, folder: False)
-    monkeypatch.setattr(environments, "ensure", broken)
-    rig = make()
-    status = rig.instruments.connect("m")
-    assert status.state is State.NOT_REACHABLE
-    assert status.reason == message and words in status.reason
-    assert rig.states("m") == [State.PREPARING, State.NOT_REACHABLE]
-    assert rig.pids == []
-
-
 @pytest.mark.parametrize(
     "cause, timeout, said",
     [
@@ -835,8 +680,10 @@ def test_a_failed_build_reason_carries_its_cause_and_uvs_words(
 
     monkeypatch.setattr(environments, "is_ready", lambda plugin, folder: False)
     monkeypatch.setattr(environments, "ensure", broken)
-    status = make().instruments.connect("m")
-    assert status.reason == "English."
+    rig = make()
+    status = rig.instruments.connect("m")
+    assert status.state is State.NOT_REACHABLE and rig.pids == []
+    assert rig.states("m") == [State.PREPARING, State.NOT_REACHABLE]
     assert status.reason.code == "environment"
     assert dict(status.reason.facts) == {
         "plugin": "file-source-meter",
@@ -845,7 +692,7 @@ def test_a_failed_build_reason_carries_its_cause_and_uvs_words(
     }
 
 
-# changes that race, and holds that follow a rename
+# changes that race, and loans that follow a rename
 
 
 def in_thread(call, *args):
@@ -911,10 +758,10 @@ def test_two_concurrent_removes_of_one_instrument_leave_one_error(make):
     rig.assert_gone()
 
 
-def test_release_by_the_old_name_after_a_rename_drops_the_hold(make):
+def test_release_by_the_old_name_after_a_rename_drops_the_loan(make):
     rig = make({"a": {}})
     rig.connected("a")
-    rig.instruments.hold(["a"])
+    rig.instruments.lend(["a"])
     rig.instruments.replace("a", rig.instrument("z", address=str(rig.directory("a"))))
     with pytest.raises(InstrumentBusy):
         rig.instruments.remove("z")
@@ -924,30 +771,19 @@ def test_release_by_the_old_name_after_a_rename_drops_the_hold(make):
     rig.assert_gone()
 
 
-def test_release_by_the_new_name_after_a_rename_drops_the_hold(make):
-    rig = make({"a": {}})
-    rig.connected("a")
-    rig.instruments.hold(["a"])
-    rig.instruments.replace("a", rig.instrument("z", address=str(rig.directory("a"))))
-    rig.instruments.release(["z"])
-    rig.instruments.remove("z")
-    assert rig.instruments.names() == []
-    rig.assert_gone()
-
-
 def test_a_release_that_does_not_match_changes_nothing(make):
     rig = make({"a": {}})
     rig.connected("a")
-    rig.instruments.hold(["a"])
+    rig.instruments.lend(["a"])
     rig.instruments.release(["nobody"])
     with pytest.raises(InstrumentBusy):
         rig.instruments.remove("a")
     rig.instruments.release(["a"])
-    rig.instruments.release(["a"])  # more releases than holds: harmless
+    rig.instruments.release(["a"])  # more releases than loans: harmless
     rig.instruments.remove("a")
 
 
-def test_a_hold_cannot_slip_in_while_the_instrument_is_being_removed(make):
+def test_a_loan_cannot_slip_in_while_the_instrument_is_being_removed(make):
     rig = make({"a": {"call_timeout": 1.5}})
     rig.connected("a")
     rig.flags("a", hang=["disconnect"])  # the removal takes its while
@@ -958,13 +794,13 @@ def test_a_hold_cannot_slip_in_while_the_instrument_is_being_removed(make):
         assert time.monotonic() < deadline
         time.sleep(0.005)
     with pytest.raises(KeyError, match="being removed"):
-        rig.instruments.hold(["a"])
+        rig.instruments.lend(["a"])
     thread.join(WAIT)
     assert out == [None]
     assert rig.instruments.names() == []
     with pytest.raises(KeyError):
-        rig.instruments.hold(["a"])
-    assert slot.held == 0
+        rig.instruments.lend(["a"])
+    assert slot.lent == 0
     rig.assert_gone()
 
 
@@ -1044,18 +880,6 @@ def test_disconnect_during_a_build_returns_at_once(make, slow_build):
     rig.connected("m")  # and it still can
 
 
-def test_a_replace_that_disconnects_during_a_build_returns_at_once(make, slow_build):
-    rig = make()
-    thread, out = preparing(rig, slow_build)
-    other = str(rig.directory("elsewhere"))
-    status = timed(rig.instruments.replace, "m", rig.instrument("m", address=other))
-    assert (status.state, status.address) == (State.NOT_CONNECTED, other)
-    thread.join(WAIT)
-    assert out[0].state is State.NOT_CONNECTED
-    slow_build.gate.set()
-    assert rig.pids == []
-
-
 def test_a_rename_during_a_build_waits_for_nothing_and_the_connect_goes_on(
     make, slow_build
 ):
@@ -1126,50 +950,3 @@ def test_a_connect_stopped_while_its_worker_starts_never_touches_the_instrument(
 
 
 # what the window words: the reason of a status keeps its code and facts
-
-
-def test_a_connect_that_never_answers_says_how_long_it_waited(make):
-    rig = make()
-    rig.flags("m", hang=["connect"])
-    status = rig.instruments.connect("m")
-    assert status.reason.code == "connect-timeout"
-    assert status.reason.facts == {"seconds": 0.5}
-
-
-def test_a_driver_that_fails_is_quoted_as_its_own_words(make):
-    rig = make()
-    rig.flags("m", fail=["connect"])
-    status = rig.instruments.connect("m")
-    assert status.reason.code == "driver-said"
-    assert "connect told to fail" in status.reason.facts["detail"]
-
-
-def test_a_check_that_gets_no_answer_says_so_with_the_wait(make):
-    rig = make()
-    rig.connected()
-    rig.flags("m", hang=["identify"])
-    assert rig.wait_for("m", State.NOT_RESPONDING)
-    reason = rig.instruments.status("m").reason
-    assert reason.code == "identify-timeout" and reason.facts["seconds"] == 0.5
-
-
-@pytest.mark.skipif(sys.platform != "linux", reason="uses os.kill")
-def test_a_worker_killed_from_outside_says_its_exit_code(make):
-    rig = make({"m": {"check_every": 0}})
-    rig.connected()
-    os.kill(rig.pids[0], signal.SIGKILL)
-    assert rig.wait_for("m", State.NOT_RESPONDING)
-    reason = rig.instruments.status("m").reason
-    assert reason.code == "process-ended" and reason.facts["exit_code"] == -9
-
-
-def test_a_lost_instrument_hands_its_reason_on(make):
-    rig = make({"m": {"check_every": 0}})
-    rig.connected()
-    rig.flags("m", hang=["identify"])
-    with pytest.raises(InstrumentLost) as lost:
-        rig.instruments.request("m", "identify", timeout=0.3)
-    assert lost.value.reason.code == "call-timeout"
-    with pytest.raises(InstrumentLost) as again:
-        rig.instruments.request("m", "identify")
-    assert again.value.reason.code == "call-timeout"

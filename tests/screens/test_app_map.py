@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
+
 from PySide6.QtCore import QPoint, QPointF, Qt
 from PySide6.QtTest import QTest
 
@@ -221,8 +223,11 @@ def test_cells_a_log_scale_cannot_show_are_said(show_window: Any, qapp: Any) -> 
 
 
 def test_an_empty_map_and_a_grid_too_big_are_worded(
-    show_window: Any, qapp: Any
+    show_window: Any, qapp: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(
+        "nanoapp.mapfeed.MAX_CELLS", 400 * 400
+    )  # the real cap is 4 000 000
     feed = MapFeed()
     shown = shown_map(show_window, feed)
     empty = child_named(shown.find("map"), "emptyText")

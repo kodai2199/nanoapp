@@ -14,21 +14,19 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from nanoapp_core import palette
-from nanoapp_core.analyses import same_unit, scale
-from nanoapp_core.errors import Refused
-from nanoapp_core.export import (
-    _MAX_CURVES,
-    _families,
-    _Lines,
-    _number_text,
-    _numbers,
-    _Part,
-    _parts,
-    _plot_spec,
-    _write_csv,
-    free_path,
-)
+from nanoapp_core.analyses import column_numbers, going, same_unit
+from nanoapp_core.errors import ProblemValueError, Refused
+from nanoapp_core.export import _no_numbers, write_table, free_path
 from nanoapp_core.names import folder_name, natural_key, plain_text
+from nanoapp_core.numbers import number_text
+from nanoapp_core import plotmodel
+from nanoapp_core.plotmodel import (
+    MAX_CURVES,
+    LineSpec,
+    Part,
+    lines_model,
+    plot_spec,
+)
 from nanoapp_core.table import StoredRun
 
 log = logging.getLogger("nanoapp.core.compare")
@@ -95,10 +93,10 @@ class Comparison:
     )
 
 
-def _line_spec(plot: object) -> _Lines | None:
+def _line_spec(plot: object) -> LineSpec | None:
     """The plot as one curve per run: a single y column (maps and several y do not compare)."""
-    spec = _plot_spec(plot)
-    if isinstance(spec, _Lines) and len(spec.ys) == 1:
+    spec = plot_spec(plot)
+    if isinstance(spec, LineSpec) and len(spec.ys) == 1:
         return spec
     return None
 
@@ -189,7 +187,7 @@ def _text(
         if shown is not None:
             return f"{label} = {shown(None, unit, dict(ordered), name)}"
         return f"{label} = " + " \u00b7 ".join(
-            f"{sample}: {_number_text(one)}" + (f" {unit}" if unit else "")
+            f"{sample}: {number_text(one)}" + (f" {unit}" if unit else "")
             for sample, one in ordered
         )
     if value is None:  # no value: a dash alone, never a unit after it
@@ -198,7 +196,7 @@ def _text(
         value = "yes" if value else "no"
     elif shown is not None:
         return f"{label} = {shown(value, unit, None, name)}"
-    return f"{label} = {_number_text(value)}" + (f" {unit}" if unit else "")
+    return f"{label} = {number_text(value)}" + (f" {unit}" if unit else "")
 
 
 def legend(
@@ -215,6 +213,8 @@ def legend(
     names = list(run_names) if run_names else [_name(run) for run in runs]
     if len(runs) < 2:
         return names
+    if steps := _steps(runs, parameter_labels):
+        return steps[0]
     # a column is only a constant of a run that has several points
     with_columns = all(
         (run.record.get("points") or run.table().num_rows) > 1 for run in runs
@@ -242,13 +242,13 @@ def legend(
     return [text or name for text, name in zip(texts, names)]
 
 
-def _segments(spec: _Lines, xs: list[float], by_values: list | None) -> list[Segment]:
+def _segments(spec: LineSpec, xs: list[float], by_values: list | None) -> list[Segment]:
     """The rows of one run's curve: by family (when ``by``), and by direction when asked."""
     if by_values is None:
         curves = [list(range(len(xs)))]
     else:
         try:
-            families, others = _families(by_values, _MAX_CURVES)
+            families, others = plotmodel.families(by_values, MAX_CURVES)
         except TypeError:  # values that cannot tell curves apart: one curve
             families, others = [(None, list(range(len(xs))))], []
         curves = [rows for _, rows in families]
@@ -257,20 +257,20 @@ def _segments(spec: _Lines, xs: list[float], by_values: list | None) -> list[Seg
     found: list[Segment] = []
     for curve, rows in enumerate(curves):
         if spec.directions:
-            parts = _parts(xs, rows, curve)
+            parts = plotmodel.parts(xs, rows, curve)
         else:
-            parts = [_Part("forward", 1, rows, curve)]
+            parts = [Part("forward", 1, rows, curve)]
         found.extend(Segment(p.direction, p.cycle, p.rows, p.curve) for p in parts)
     return found
 
 
-def _converted(values: list[float], power: int) -> list[float]:
-    """`values` times ten to `power` (divided for a negative one, so it stays exact)."""
-    if power == 0:
-        return values
-    if power > 0:
-        return [v * 10**power for v in values]
-    return [v / 10**-power for v in values]
+def _points(run: StoredRun, table, name: str, units: Mapping[str, str]) -> list[float]:
+    """The floats of `name` in the first run's unit, a gap NaN: the analyses' read.
+    ProblemValueError when the column is missing or not numbers."""
+    found = column_numbers(
+        table, name, run.units.get(name, ""), units.get(name, ""), _name(run)
+    )
+    return [math.nan if v is None else v for v in found]
 
 
 def _unit_note(x: str, y: str, found: list[tuple[str, str, str]]) -> str:
@@ -281,6 +281,31 @@ def _unit_note(x: str, y: str, found: list[tuple[str, str, str]]) -> str:
     return (
         f"Plot {y} against {x} is left out: not the same quantity ({'; '.join(parts)})."
     )
+
+
+def _steps(
+    runs: Sequence[StoredRun], parameter_labels: Sequence[Mapping[str, str]]
+) -> tuple[list[str], list[int]] | None:
+    """The runs of one series (two or more, one value each): the legend of each step, ``Gate
+    1.2 V`` as a plot's family has it, and its colour slot, the rank of its value. None otherwise."""
+    blocks = [run.record.get("series") for run in runs]
+    if len(runs) < 2 or not all(isinstance(block, Mapping) for block in blocks):
+        return None
+    values = [block.get("value") for block in blocks]
+    if len({block.get("id") for block in blocks}) != 1 or not all(
+        isinstance(v, Mapping) and isinstance(v.get("set"), (int, float))
+        for v in values
+    ):
+        return None
+    ranked = sorted({v["set"] for v in values})
+    texts = []
+    for n, (run, v) in enumerate(zip(runs, values)):
+        found = _quantities(
+            run, False, parameter_labels[n] if n < len(parameter_labels) else {}
+        )
+        label = found[v["name"]][0] if v.get("name") in found else str(v.get("name"))
+        texts.append(plotmodel.family_label(label, v["set"], v.get("unit") or ""))
+    return texts, [ranked.index(v["set"]) for v in values]
 
 
 def compare(
@@ -299,13 +324,9 @@ def compare(
     runs = list(runs)
     for run in runs:
         if run.record.get("state") == "running":
-            label = run.record.get("name") or run.record.get("run") or "a run"
-            raise Refused(
-                f"Run '{label}' is still being recorded; compare it once it has finished.",
-                "still-recording",
-                {"run": str(label)},
-            )
+            raise Refused(going(run.record))
     labels = legend(runs, parameter_labels, shown, run_names)
+    steps = _steps(runs, parameter_labels)
     tables = [run.table() for run in runs]
     plots = []
     notes = []
@@ -328,20 +349,12 @@ def compare(
             continue
         series = []
         for n, (run, table) in enumerate(zip(runs, tables)):
-            xs, ys = _numbers(table, spec.x), _numbers(table, y)
-            if xs is None or ys is None:
-                log.warning(
-                    "Run %s has no numbers for %s against %s.",
-                    run.record.get("name"),
-                    y,
-                    spec.x,
-                )
+            try:
+                xs = _points(run, table, spec.x, units)
+                ys = _points(run, table, y, units)
+            except ProblemValueError as error:  # a column that is text, or missing
+                _no_numbers(y, spec.x, error.problem.facts["column"])
                 xs, ys = [], []
-            else:
-                xs = _converted(
-                    xs, scale(run.units.get(spec.x, ""), units.get(spec.x, ""))
-                )
-                ys = _converted(ys, scale(run.units.get(y, ""), units.get(y, "")))
             by_values = None
             if spec.by is not None and spec.by in table.schema.names and xs:
                 by_values = table.column(spec.by).to_pylist()
@@ -349,7 +362,7 @@ def compare(
                 Series(
                     _name(run),
                     labels[n],
-                    palette.curve_colour(n),
+                    palette.curve_colour(steps[1][n] if steps else n),
                     xs,
                     ys,
                     _segments(spec, xs, by_values) if xs else [],
@@ -376,7 +389,7 @@ def write_png(comparison: Comparison, out_folder: Path) -> list[Path]:
     """One PNG per shared plot, ``compare-x-y.png``: the run export's look, the legend
     inside, y linear or log as the plot says (|y| on a log axis). Returns the files
     written; never overwrites one."""
-    from nanoapp_core.export import _new_axes, _plot_curves, _save_figure
+    from nanoapp_core.export import _new_axes, _save_figure, paint_lines
 
     out = Path(out_folder)
     out.mkdir(parents=True, exist_ok=True)
@@ -390,19 +403,21 @@ def write_png(comparison: Comparison, out_folder: Path) -> list[Path]:
                 s.x,
                 s.y,
                 s.colour,
-                [_Part(g.direction, g.cycle, g.rows, g.curve) for g in s.segments],
+                [Part(g.direction, g.cycle, g.rows, g.curve) for g in s.segments],
             )
             for s in plot.series
         ]
-        _plot_curves(
+        paint_lines(
             axes,
-            curves,
-            plot.x,
-            [plot.y],
-            units,
-            plot.log_x,
-            plot.log_y,
-            plot.directions,
+            lines_model(
+                curves,
+                plot.x,
+                [plot.y],
+                units,
+                plot.log_x,
+                plot.log_y,
+                plot.directions,
+            ),
         )
         axes.set_title(f"Comparison of {len(plot.series)} runs")
         path = free_path(out, f"compare-{plot.name}.png")
@@ -411,11 +426,9 @@ def write_png(comparison: Comparison, out_folder: Path) -> list[Path]:
     return written
 
 
-def write_csv(comparison: Comparison, out_folder: Path) -> Path:
+def write_csv(comparison: Comparison, out_folder: Path) -> list[Path]:
     """``compare.csv`` in long format: run, plot, x, y, direction, cycle. Direction and
     cycle are empty for a plot without directions. Returns the file written."""
-    out = Path(out_folder)
-    out.mkdir(parents=True, exist_ok=True)
     rows = []
     for plot in comparison.plots:
         for s in plot.series:
@@ -431,6 +444,5 @@ def write_csv(comparison: Comparison, out_folder: Path) -> Path:
                             seg.cycle if plot.directions else "",
                         ]
                     )
-    path = free_path(out, "compare.csv")
-    _write_csv(path, ["run", "plot", "x", "y", "direction", "cycle"], rows)
-    return path
+    names = ["run", "plot", "x", "y", "direction", "cycle"]
+    return [write_table(out_folder, "compare.csv", "csv", names, rows)]

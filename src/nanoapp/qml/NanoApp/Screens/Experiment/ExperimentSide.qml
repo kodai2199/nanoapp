@@ -15,37 +15,37 @@ ColumnLayout {
     required property bool showGoing
     required property string exportNote
     required property var roleRows
-    readonly property string resultText: root.info.failed ? qsTr("Stopped by an error") : RunWords.ending(root.info.outcome)
+    readonly property string resultText: root.info.failed ? qsTr("Stopped by an error") : RunWords.outcomeText(root.info.outcome)
     // points, time (a finished run only), safe or not, then what was exported (or why not)
     readonly property string resultDetail: {
-        const result = root.info.result
-        if (result.state === undefined)
+        const result = Run.view
+        if (!root.info.ended)
             return ""
         const parts = []
         // a channel left on is not "at zero": the line says where it was left instead
-        const outputs = result.safe === true && (result.kept ?? []).length > 0 ? RunWords.keptList(result.kept, !root.info.failed)
-            : RunWords.outputsText(result.safe ?? null)
+        const outputs = result.safe === true && result.kept.length > 0 ? RunWords.keptList(result.kept, !root.info.failed)
+            : RunWords.outputsText(result.safe)
         // a channel meant to stay on that the ending zeroed: the line says so
-        const zeroed = result.safe === true && (result.keptZeroed ?? []).length > 0 ? RunWords.keptZeroed(result.keptZeroed) : ""
+        const zeroed = result.safe === true && result.keepZeroed.length > 0 ? RunWords.keepZeroed(result.keepZeroed) : ""
         if (root.info.failed) {
             parts.push(outputs)
             if (zeroed !== "")
                 parts.push(zeroed)
-            parts.push(RunWords.pointsSaved(result.points ?? 0))
+            parts.push(RunWords.pointsSaved(result.points))
         } else {
-            parts.push(RunWords.pointsText(result.points ?? 0))
+            parts.push(RunWords.pointsText(result.points))
             if (root.info.outcome === "done")
-                parts.push(Format.duration(result.duration ?? 0))
+                parts.push(Format.duration(result.elapsed))
             parts.push(outputs)
             if (zeroed !== "")
                 parts.push(zeroed)
-            const saved = RunWords.savedAs(result.exported ?? [])
+            const saved = RunWords.savedAs(result.exported)
             if (result.exporting === true)
                 parts.push(qsTr("Exporting…"))
             else if (saved !== "")
                 parts.push(saved)
         }
-        for (const problem of result.exportProblems ?? [])
+        for (const problem of result.exportProblems)
             parts.push(problem)
         return parts.join(" · ")
     }
@@ -53,6 +53,8 @@ ColumnLayout {
     readonly property alias exportButton: exportButton
     readonly property alias showButton: showButton
     readonly property alias openInRunsButton: openInRunsButton
+    readonly property alias instrumentsCard: instrumentsCard
+    readonly property alias logCard: logCard
     signal exportRequested
     signal openInRunsRequested
     signal benchRequested
@@ -66,17 +68,17 @@ ColumnLayout {
         onCurrentPlotChanged: if (root.info.mine && Run.plot !== plotCard.currentPlot) Run.setPlot(plotCard.currentPlot)
         idle: root.info.runPlots.length === 0 && !root.info.ended
         going: root.showGoing
-        progressLeft: Run.progress >= 0 ? qsTr("%1 of %2 points").arg(Run.doneCount).arg(Run.total) : RunWords.pointsText(Run.points)
-        progressMiddle: qsTr("%1 elapsed").arg(Format.duration(Run.elapsed))
-        progressRight: Run.progress >= 0 && Run.remaining >= 0 && Run.state !== "stopping" && Run.state !== "making safe" ? qsTr("about %1 left").arg(Format.duration(Run.remaining)) : ""
-        progressValue: Run.progress
+        progressLeft: RunWords.progressText(Run.view)
+        progressMiddle: qsTr("%1 elapsed").arg(Format.duration(Run.view.elapsed))
+        progressRight: RunWords.progress(Run.view) >= 0 && Run.view.remaining !== null && Run.view.state !== "stopping" && Run.view.state !== "making safe" ? qsTr("about %1 left").arg(Format.duration(Run.view.remaining)) : ""
+        progressValue: RunWords.progress(Run.view)
         idleText: qsTr("Not started")
         emptyText: root.info.ended ? qsTr("No points saved") : qsTr("The plot appears when the run starts")
         resultTone: root.info.notSafe ? "notsafe" : RunWords.resultTone(root.info.outcome) // lint-ok: code, not shown
         resultText: root.resultText
         resultDetail: root.resultDetail
-        details: root.info.failed ? [root.info.result.error ?? "", root.info.result.errorDetail ?? ""].filter(part => part !== "").join("\n") : ""
-        detailFacts: root.info.failed ? (root.info.result.errorFacts ?? []) : []
+        details: root.info.failed ? [Run.view.error, Run.view.errorDetail].filter(part => part !== "").join("\n") : ""
+        detailFacts: root.info.failed ? Run.view.errorFacts : []
         noteText: root.exportNote
         noteAction: qsTr("Show")
         onNoteActivated: Run.showFolder()

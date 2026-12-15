@@ -9,11 +9,12 @@ from typing import Any
 
 from tools.fakes import run as run_fake
 from nanoapp_core.experiments import Offer
-from nanoapp_core.errors import Blocker
+
 from tests.bridges_support import until
 from tests.harness.experiments import ExperimentsScreen, Make, offer
-from tests.harness.items import Handle
+from tests.harness.items import Handle, address_of, position
 from tests.harness.screen import Screen
+from nanoapp_sdk.problem import Problem
 
 __all__ = [
     "FORM",
@@ -42,14 +43,14 @@ NAMES = tuple(p["name"] for p in PARAMETERS)
 
 def form_offer(
     name: str = "Transfer curve",
-    blockers: tuple[Blocker, ...] = (),
+    blockers: tuple[Problem, ...] = (),
     parameters: tuple[dict[str, Any], ...] = PARAMETERS,
     **more: Any,
 ) -> Offer:
     """An offer whose form has a number, an integer, a choice, a switch and a text."""
     base = offer(name, blockers=blockers)
     return replace(
-        base, parameters=parameters, columns={"vg": "V", "ids": "A"}, plots=(("vg", "ids"),),
+        base, parameters=run_fake.specs(parameters), columns={"vg": "V", "ids": "A"}, plots=(("vg", "ids"),),
         in_name=("vds",), **more,
     )  # fmt: skip
 
@@ -88,14 +89,89 @@ class PageScreen(Screen):
     def body(self) -> Handle:
         return self.one("experimentPage")
 
+    def fields(self) -> list[Handle]:
+        """Every parameter field of the card now, the loose ones first, then each group's."""
+        return card_fields(self, "paramsCard")
+
     def inputs(self) -> list[Handle]:
-        return self.items("parameterInput")
+        """The shown inputs of the parameter fields, top to bottom, left to right."""
+        return shown_in_order([f.part("input") for f in self.fields()])
+
+    def input_focused(self) -> bool:
+        """Whether the focus is on one of the parameter inputs."""
+        item = self.shown.focus_item()
+        return item is not None and any(
+            h.address() == address_of(item) for h in self.inputs()
+        )
+
+    def role_parts(self, part: str) -> list[Handle]:
+        """The shown `part` (`roleName`, `roleLimits`...) of each role of the instruments card."""
+        found = [d.part(part) for d in self.handle("instrumentsCard.list").all()]
+        return shown_in_order(found)
+
+    def role_texts(self, part: str) -> list[str]:
+        """What the shown `part` of each role says, top to bottom."""
+        return [str(h.property("text")) for h in self.role_parts(part)]
+
+    def parameter_parts(self, part: str) -> list[Handle]:
+        """The shown `part` (`label`, `help`, `errorLine`...) of each field, in order."""
+        found = [f.part(part) for f in self.fields()]
+        if part == "errorLine":  # a text or number field draws its own as well
+            found += [f.part("made.errorLine") for f in self.fields()]
+        return shown_in_order(found)
+
+    def parameter_texts(self, part: str) -> list[str]:
+        """What the shown `part` of each field says, in order."""
+        return [str(h.property("text")) for h in self.parameter_parts(part)]
 
     def text(self, name: str) -> str:
         return str(self.one(name).property("text"))
 
     def texts(self, name: str) -> list[str]:
         return self.screen.texts(name)
+
+    def says(self, path: str) -> str:
+        """What the shown item at `path` says."""
+        return str(self.visible(path).property("text"))
+
+    def texts_at(self, path: str) -> list[str]:
+        """What the item at `path` says, `[]` when it is not shown (a line that comes and goes)."""
+        return [str(found.property("text")) for found in self.present(path)]
+
+    def roles(self) -> list[Handle]:
+        """The instruments card's role rows now shown, top to bottom."""
+        rows = self.handle("instrumentsCard.list").all()
+        return [row for row in rows if row.exists() and row.shown()]
+
+    def log_lines(self) -> list[Handle]:
+        """The log card's line texts now drawn (a view draws only the lines on screen)."""
+        rows = self.handle("logCard.view.list").all()
+        found = [row.part("bodyLabel") for row in rows if row.exists()]
+        return [line for line in found if line.shown()]
+
+    def log_texts(self) -> list[str]:
+        """What the log card's drawn lines say, top to bottom."""
+        return [str(line.property("text")) for line in self.log_lines()]
+
+    def fact_texts(self, part: str) -> list[str]:
+        """What `part` of each fact line in the failure details says, top to bottom."""
+        rows = self.handle("plotCard.factRows").all()
+        found = [row.part(part) for row in rows if row.exists()]
+        return [str(h.property("text")) for h in found if h.shown()]
+
+
+def card_fields(screen: Screen, card: str) -> list[Handle]:
+    """Every parameter field of the card at `card` (the page's `paramsCard`, a run's
+    `view.parametersCard`): the loose ones first, then each group's."""
+    found = screen.handle(f"{card}.looseFields").all()
+    for group in screen.handle(f"{card}.groupViews").all():
+        found += group.part("fields").all()
+    return found
+
+
+def shown_in_order(found: list[Handle]) -> list[Handle]:
+    """The handles of `found` that are shown, top to bottom, left to right."""
+    return sorted((h for h in found if h.shown()), key=lambda h: position(h.item()))
 
 
 def page(screen: ExperimentsScreen) -> PageScreen:
@@ -147,7 +223,9 @@ def open_run(make: Make, state: str, **more: Any) -> PageScreen:
     seen = screen.seams.scene.view.state
     screen.seams.replay()
     run = found.run
-    screen.wait(lambda: run.state == seen, f"the run to say {seen}", timeout=30_000)
+    screen.wait(
+        lambda: run.view["state"] == seen, f"the run to say {seen}", timeout=30_000
+    )
     screen.wait(
         lambda: run.log.rowCount() == len(screen.seams.scene.log),
         "the log",
@@ -166,7 +244,10 @@ def go(found: PageScreen, state: str) -> None:
     # the core's check says what the end of a run lets through (no more run-active)
     control.scene = replace(control.scene, view=view, offers=scene.offers)
     control.on_change()
-    until(lambda: found.run.state == view.state, what=f"the run to say {view.state}")
+    until(
+        lambda: found.run.view["state"] == view.state,
+        what=f"the run to say {view.state}",
+    )
     found.settle()
 
 
@@ -174,7 +255,7 @@ def ready_other(found: PageScreen) -> None:
     """While a run goes, the other experiment has a channel for each role: only the run is in its way
     (`Resistance over time` is otherwise blocked by a role without a channel)."""
     control = found.screen.seams.controls[-1]
-    running = (Blocker("run-active", ("Transfer curve",)),)
+    running = (Problem("run-active", {"experiment": "Transfer curve"}),)
     offers = tuple(
         replace(o, blockers=running) if o.ref == run_fake.RESISTANCE else o
         for o in control.scene.offers

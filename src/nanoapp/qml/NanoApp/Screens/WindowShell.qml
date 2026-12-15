@@ -24,6 +24,10 @@ Item {
     readonly property alias experimentPage: experimentPage
     readonly property alias runBar: runBar
     readonly property alias statusLine: statusLine
+    readonly property alias notSafeBanner: notSafeBanner
+    // The window's other parts a test reaches from here.
+    readonly property QtObject finder: root.win?.overlays?.finder ?? null
+    readonly property QtObject settings: root.win?.overlays?.settings ?? null
 
     FocusScope {
         id: frame
@@ -93,7 +97,6 @@ Item {
                         visible: root.win.inProject && Shell.section !== "bench" && bench.notSafe.length > 0
                         text: bench.notSafeBanner.text
                         actionLabel: bench.notSafeBanner.back ? qsTr("All outputs to 0 V") : qsTr("Try again")
-                        actionButton.objectName: "notSafeBannerAction"
                         onAction: Bench.zero()
                         Layout.fillWidth: true
                     }
@@ -229,7 +232,6 @@ Item {
     // bar included) and the resize handles (above both). The dialogs and the splash are in the
     // overlay layer, over all of it.
     Rectangle {
-        objectName: "windowBorder"
         anchors.fill: parent
         visible: root.win.ownFrame && root.win.visibility === Window.Windowed
         color: Theme.clear

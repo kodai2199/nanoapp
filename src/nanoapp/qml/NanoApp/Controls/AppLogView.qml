@@ -43,6 +43,9 @@ Item {
     // A title puts the title and the switch in a header row (else the switch sits at the bottom).
     property string title
     readonly property bool headed: title !== ""
+    readonly property alias titleLabel: logTitle
+    readonly property alias problemsSwitch: problems
+    readonly property alias lineView: view
     readonly property real lineHeight: mono.lineSpacing + Theme.space1
 
     signal copy(string text)
@@ -127,6 +130,7 @@ Item {
         model: shown
         delegate: Rectangle {
             id: line
+            readonly property alias bodyLabel: body
 
             required property var model
             required property int index
@@ -146,28 +150,23 @@ Item {
                 height: parent.height
                 spacing: Theme.space3
 
-                Text {
+                AppLabel {
                     id: when
 
                     y: Theme.space1 / 2
                     text: line.time
-                    color: Theme.textMuted
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.textDetail
-                    font.features: Theme.tabularDigits
+                    role: "detail"
                 }
-                Text {
+                AppLabel {
                     id: body
                     objectName: "lineText"
                     y: Theme.space1 / 2
                     width: Math.max(0, parent.width - when.width - parent.spacing)
                     text: (line.source !== "" ? line.source + ": " : "") + root.words(line.model)
-                    wrapMode: Text.Wrap
+                    wrap: true
                     color: line.level === "error" ? Theme.danger
                         : line.level === "warning" ? Theme.warning : Theme.text
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.textDetail
-                    font.features: Theme.tabularDigits
+                    role: "detail"
                 }
             }
             MouseArea {

@@ -18,6 +18,20 @@ FocusScope {
     property Item nextItem
     readonly property alias grid: grid
     readonly property alias findField: find
+    // What the tests read, found by property (see tests/harness/screen.py).
+    readonly property alias header: header
+    readonly property alias mainButton: mainButton
+    readonly property alias messageBar: messageBar
+    readonly property alias loadingLine: loadingLine
+    readonly property alias emptyState: emptyState
+    readonly property alias emptyOpenFolder: emptyFolder
+    readonly property alias emptyRefresh: emptyRefreshButton
+    readonly property alias nothingFoundState: nothingFoundState
+    readonly property alias clearButton: clearButton
+    readonly property alias pluginsLine: pluginsLine
+    readonly property alias foldersText: foldersText
+    readonly property alias folderLinks: folderLinks
+    readonly property alias refreshButton: refreshButton
     // Every experiment offered, and those the filter keeps (the grid shows these).
     readonly property var offers: Experiments.offers
     readonly property var shown: Experiments.shown
@@ -38,9 +52,10 @@ FocusScope {
     readonly property var hints: keys.hints
     // The window's keys, to name them in `keys`.
     property var windowActions
-    // The last refusal as `{action, code, detail}` (null: none); the message words it in the language of the day.
+    // The last refusal as `{problem, plugin}` (null: none; `plugin` only when a build failed); the message
+    // says it in the language of the day.
     property var refusal: null
-    readonly property string message: root.refusal === null ? "" : ExperimentWords.refusal(root.refusal.action, root.refusal.code, root.refusal.detail, root.refusal.plugin)
+    readonly property string message: root.refusal === null ? "" : ExperimentWords.refusal(root.refusal.problem, root.refusal.plugin)
     // The clock, in seconds, that a preparing plugin's time is counted on (`since` is on it too).
     property real now: Date.now() / 1000
     // True once the user moved the selection: the first one is the last used experiment.
@@ -76,12 +91,10 @@ FocusScope {
         if (!offer)
             return
         root.refusal = null
-        if (offer.problem !== "")
-            root.refusal = { action: "open", code: "unreadable", detail: "" } // lint-ok: codes, not shown
-        else if (root.notPrepared(offer))
+        if (root.notPrepared(offer))
             Experiments.prepare(offer.ref)
         else if (!offer.preparing)
-            Experiments.open(offer.ref)
+            Experiments.open(offer.ref) // a damaged plugin's is refused there, in words
     }
 
     // A way out on a card.
@@ -101,7 +114,7 @@ FocusScope {
         } else if (action === "bench") {
             root.goTo("bench") // lint-ok: a code, not shown
         } else if (action === "run") {
-            const name = offer.blocker.detail[0]
+            const name = offer.blocker.facts.experiment
             const going = root.offers.find(item => item.name === name)?.ref ?? (Run.runRef !== "" ? Run.runRef : offer.ref)
             Experiments.open(going)
         } else if (action === "prepare") {
@@ -181,7 +194,7 @@ FocusScope {
         objectName: "experimentsActions"
         inherit: root.windowActions
         actions: [
-            { id: "details", key: "D", label: qsTr("details"), enabled: root.showList && grid.activeFocus && !!root.current && root.current.problem !== "", shown: root.showList && !!root.current && root.current.problem !== "", run: () => root.toggleFault(root.current) } // lint-ok: keys and ids, not shown: D, details
+            { id: "details", key: "D", label: qsTr("details"), enabled: root.showList && grid.activeFocus && !!root.current && Messages.has(root.current.problem), shown: root.showList && !!root.current && Messages.has(root.current.problem), run: () => root.toggleFault(root.current) } // lint-ok: keys and ids, not shown: D, details
         ]
         set: root.showList ? "list" : root.hasOffers ? "offers" : "none" // lint-ok: names, not shown
         sets: ({
@@ -214,16 +227,15 @@ FocusScope {
         target: Experiments
         function onFilterChanged() { if (find.text !== Experiments.filter) find.text = Experiments.filter }
         function onLastUsedChanged() { Qt.callLater(root.pickLast) }
-        function onRefused(action, code, detail) {
-            root.refusal = { action: action, code: code, detail: detail }
+        function onRefusedProblem(action, problem) {
+            root.refusal = { problem: problem }
         }
-        function onPrepareFailed(plugin, code, detail) {
-            root.refusal = { action: "prepare", code: code, detail: detail, plugin: plugin } // lint-ok: an action code, not shown
+        function onPrepareFailed(plugin, problem) {
+            root.refusal = { problem: problem, plugin: plugin }
         }
     }
 
     Timer {
-        objectName: "experimentsTimer"
         interval: 1000
         repeat: true
         running: root.preparingAny && root.visible
@@ -262,7 +274,7 @@ FocusScope {
                 text: !root.current ? qsTr("Open")
                     : root.notPrepared(root.current) ? qsTr("Prepare %1").arg(root.current.name)
                     : root.current.preparing ? qsTr("Preparing %1…").arg(root.current.name) : qsTr("Open %1").arg(root.current.name)
-                enabled: root.current !== undefined && root.current.problem === "" && !root.current.preparing
+                enabled: root.current !== undefined && !Messages.has(root.current.problem) && !root.current.preparing
                 variant: "accent"
                 large: true
                 keys: [KeyLabels.enter]
@@ -274,8 +286,7 @@ FocusScope {
 
         AppSearchField {
             id: find
-            objectName: "experimentsFindField"
-            visible: root.hasOffers
+                visible: root.hasOffers
             field.objectName: "experimentsFindInput"
             field.maximumLength: 80
             placeholderText: qsTr("Filter experiments")
@@ -295,7 +306,7 @@ FocusScope {
         }
 
         AppMessage {
-            objectName: "experimentsMessage"
+            id: messageBar
             visible: root.message !== ""
             tone: "error"
             text: root.message
@@ -306,7 +317,7 @@ FocusScope {
         }
 
         AppStateDot {
-            objectName: "experimentsLoading"
+            id: loadingLine
             visible: root.loading
             quiet: true
             status: "busy"
@@ -315,7 +326,7 @@ FocusScope {
         }
 
         AppEmptyState {
-            objectName: "experimentsEmpty"
+            id: emptyState
             visible: root.none
             iconName: "flask-conical"
             title: qsTr("No experiments installed yet")
@@ -345,7 +356,7 @@ FocusScope {
         }
 
         AppEmptyState {
-            objectName: "experimentsNothingFound"
+            id: nothingFoundState
             visible: root.nothingFound
             iconName: "search"
             title: qsTr("No experiment matches")
@@ -392,20 +403,19 @@ FocusScope {
                 id: card
 
                 required property var modelData
-                readonly property var line: ExperimentWords.status(card.modelData, root.now, ExperimentWords.finished(Run.busy, Run.state))
-                readonly property bool damaged: card.modelData.problem !== ""
+                readonly property var line: ExperimentWords.status(card.modelData, root.now, ExperimentWords.finished(Run.view.busy, Run.view.outcome))
+                readonly property bool damaged: Messages.has(card.modelData.problem)
 
-                objectName: "experimentCard"
                 name: card.modelData.name
                 details: card.modelData.version !== "" ? qsTr("%1 %2").arg(card.modelData.plugin).arg(card.modelData.version) : card.modelData.plugin
                 rolesText: ExperimentWords.needs(card.modelData.roles)
-                problem: card.damaged ? SettingsWords.problemShort(card.modelData) : "" // why, in a few words: the tag says it cannot be opened
-                fault: SettingsWords.problemText(card.modelData)
+                problem: card.damaged ? Messages.saidShort(card.modelData.problem) : "" // why, in a few words: the tag says it cannot be opened
+                fault: Messages.said(card.modelData.problem)
                 faultShown: card.damaged && root.faultsOpen[card.modelData.ref] === true
                 file: card.modelData.file
                 tag: card.damaged ? qsTr("Cannot be opened")
                     : card.modelData.ref === Experiments.lastUsed ? ExperimentWords.lastRun() : ""
-                tagTone: card.modelData.problem !== "" ? "danger" : "accent"
+                tagTone: Messages.has(card.modelData.problem) ? "danger" : "accent"
                 status: card.line.tone
                 statusText: card.line.text
                 actionText: card.damaged ? (card.faultShown ? qsTr("Hide details") : qsTr("Details"))
@@ -419,7 +429,7 @@ FocusScope {
         }
 
         RowLayout {
-            objectName: "pluginsLine"
+            id: pluginsLine
             visible: root.hasOffers
             spacing: Theme.space3
             Layout.fillWidth: true
@@ -428,7 +438,6 @@ FocusScope {
             // The folders plugins are looked for in, each a link that shows it in the file manager; none known:
             // no line (the button stays).
             Flow {
-                objectName: "pluginFolders"
                 id: folderLine
                 visible: Experiments.pluginFolders.length > 0
                 spacing: Theme.space2
@@ -436,7 +445,7 @@ FocusScope {
                 Layout.preferredWidth: 0
 
                 AppLabel {
-                    objectName: "pluginFoldersText"
+                    id: foldersText
                     text: ExperimentWords.lookedFor(Experiments.pluginFolders)
                     role: "muted"
                     height: Theme.controlHeightSmall

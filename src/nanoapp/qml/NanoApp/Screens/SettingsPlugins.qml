@@ -7,7 +7,7 @@ import NanoApp.Controls
 import NanoApp.Bridge
 
 // The Plugins page: every plugin the app finds, where it comes from and its state, and what can be
-// done to it. Every refusal says why and what to do (`SettingsWords`); nothing is offered while a run
+// done to it. Every refusal says why and what to do (`Messages.said`); nothing is offered while a run
 // uses the plugin (the bridge refuses with `in-use`).
 ColumnLayout {
     id: root
@@ -90,7 +90,6 @@ ColumnLayout {
         }
 
         AppBusy {
-            objectName: "pluginsBusy"
             visible: Plugins.busy
             running: Plugins.busy
             size: Theme.iconMedium
@@ -117,6 +116,15 @@ ColumnLayout {
         }
 
         AppButton {
+            objectName: "browseIndex"
+            text: qsTr("Browse…")
+            enabled: !Plugins.busy
+            onClicked: {
+                root.run(() => Plugins.browse())
+                indexDialog.open()
+            }
+        }
+        AppButton {
             objectName: "checkUpdates"
             text: qsTr("Look for updates")
             enabled: !Plugins.busy
@@ -126,7 +134,7 @@ ColumnLayout {
 
     AppMessage {
         objectName: "pluginsMessage"
-        visible: root.notice === "" && (Plugins.message.code ?? "") !== ""
+        visible: root.notice === "" && Messages.has(Plugins.message)
         tone: "error"
         text: SettingsWords.pluginBanner(Plugins.message, Plugins.items)
         Layout.fillWidth: true
@@ -168,7 +176,7 @@ ColumnLayout {
                 title: modelData.label
                 source: SettingsWords.sourceLine(modelData) + (modelData.updateTo !== "" ? " · " + qsTr("update: %1").arg(modelData.updateTo) : "")
                 why: SettingsWords.stateDetail(modelData)
-                note: SettingsWords.notesText(modelData)
+                note: modelData.notes.map(note => Messages.said(note)).join("\n")
                 status: stateOf.status
                 stateText: stateOf.text
                 hidden: modelData.hidden
@@ -192,9 +200,12 @@ ColumnLayout {
         onTriggered: itemId => root.choose(itemId, root.menuItem)
     }
 
+    SettingsIndexDialog {
+        id: indexDialog
+    }
+
     FolderDialog {
         id: picker
-        objectName: "pluginFolderPicker"
         title: qsTr("Choose the plugin’s folder")
         onAccepted: root.addFolderAt(picker.selectedFolder.toString())
     }
@@ -207,7 +218,7 @@ ColumnLayout {
             if (Plugins.busy)
                 gitDialog.close()
             else
-                gitDialog.error = SettingsWords.pluginMessage(Plugins.message)
+                gitDialog.error = Messages.said(Plugins.message)
         }
     }
 }

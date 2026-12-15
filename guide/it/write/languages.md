@@ -5,8 +5,8 @@ ogni lingua; tra questi l’app sceglie quello nella lingua dell’utente. Il te
 traduzioni in un solo file, `strings.toml`, accanto a `pyproject.toml`.
 
 La curva IV del [primo esperimento](first-experiment.md) non ha un `strings.toml`, quindi in ogni lingua compare in
-inglese; la tabella [qui sotto](#strings) le dà il suo italiano. La curva IV più completa di
-[Ferma, Pausa e tempo](pacing.md#iv-curve) ne ha uno, in `plugins/iv-curve/strings.toml`.
+inglese; la tabella [qui sotto](#strings) le dà il suo italiano. La curva di uscita di
+[Ferma, Pausa e tempo](pacing.md#sweep) ne ha uno, in `plugins/output-curve/strings.toml`.
 
 ## La tabella dei testi {#strings}
 

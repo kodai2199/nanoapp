@@ -6,6 +6,10 @@ import NanoApp.Bridge
 // screen calls `openMenu` and `askRemove`; every change goes through the Bench bridge.
 Item {
     id: root
+    readonly property alias menu: menu
+    readonly property alias rename: rename
+    readonly property alias address: address
+    readonly property alias remove: remove
 
     property var target: ({})
     readonly property bool opened: menu.opened || rename.opened || address.opened || remove.opened

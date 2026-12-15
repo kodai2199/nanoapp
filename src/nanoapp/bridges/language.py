@@ -6,7 +6,6 @@ import re
 from pathlib import Path
 from typing import Any
 
-from nanoapp_core.datafolder import SettingsDamaged
 from PySide6.QtCore import (
     QCoreApplication,
     QObject,
@@ -70,7 +69,7 @@ class Language(Bridge):
         self.engine: Any = None
         self.languages = _scan(self._i18n_dir)
         self._translator: QTranslator | None = None
-        self._apply(context.settings.language or "en")
+        self._apply(context.settings.last_language)
         shell.userChosen.connect(self._on_user_chosen)
 
     def _entry(self, code: str) -> dict[str, str]:
@@ -82,16 +81,9 @@ class Language(Bridge):
             other = self.language
         else:
             user = self._shell.current_user()
-            remembered = [
-                code
-                for code in (
-                    user.settings.other_language if user is not None else None,
-                    self._context.settings.other_language,
-                )
-                if code in others
-            ]
-            if remembered:
-                other = remembered[0]
+            remembered = user.settings.other_language if user is not None else None
+            if remembered in others:
+                other = remembered
             elif "it" in others:
                 other = "it"
             elif others:
@@ -141,22 +133,16 @@ class Language(Bridge):
 
     @action("setLanguage", str, result=bool, nothing=False)
     def setLanguage(self, code: str) -> bool:
-        """Use ``code``; kept in the settings and in the chosen user's settings."""
+        """Use ``code``; kept as the chosen user's language and as the last one used here."""
         if not self._available(code):
-            refuse("invalid", code)
+            refuse("invalid-value", value=code)
         # The switch keeps the last language other than English: the one chosen, or the one left for English.
         remember = code if code != "en" else self.language
-        changes: dict[str, str] = {"language": code}
+        write = self._context.write_setting
+        write("user", "language", code)
         if remember != "en":
-            changes["other_language"] = remember
-        try:
-            self._shell.update_settings(**changes)
-        except SettingsDamaged as error:  # the language still holds for the session
-            self.refused.emit("setLanguage", "damaged-user-settings", str(error.path))
+            write("user", "other_language", remember)
+        write("app", "last_language", code)
         self._apply(code)
-        self._context.settings.language = code
-        if remember != "en":
-            self._context.settings.other_language = remember
-        self._context.save()
         self._refresh_pair()
         return True

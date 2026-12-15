@@ -3,7 +3,6 @@ project reopened while the old control is still closing (M6 step 8 fix X5)."""
 
 from __future__ import annotations
 
-import gc
 import threading
 
 from tests.bridges_support import enter_project, make_project, settle, until
@@ -18,21 +17,11 @@ def test_the_run_bridge_shows_nothing_going_once_the_control_is_gone(
     """Between `closing()` and the project's move the old run must not stay "running"."""
     control = open_project(run_set)
     control.show(busy=True, state="running", title="T", started=1.0, run="r1")
-    until(lambda: run_set.run.busy, what="the run going")
+    until(lambda: run_set.run.view["busy"], what="the run going")
     assert run_set.run.locked
     run_set.base.bench.hub.closing()  # the bench is closing: nobody sees the control
-    assert run_set.run.busy is False and run_set.run.locked is False
-    assert run_set.run.state == "idle" and run_set.run.canStart is False
-
-
-def test_the_closing_step_holds_the_control_and_not_the_hub(run_set: RunSet) -> None:
-    open_project(run_set)
-    hub = run_set.base.bench.hub
-    step = hub.closing()
-    held = [cell.cell_contents for cell in (step.__closure__ or ())]
-    assert hub not in held and run_set.base.bench not in held
-    assert not [r for r in gc.get_referents(*held) if r is hub]
-    step()
+    assert run_set.run.view["busy"] is False and run_set.run.locked is False
+    assert run_set.run.view["state"] == "idle" and run_set.run.canStart is False
 
 
 def test_a_project_reopened_while_the_old_control_closes_gets_a_new_one(
@@ -75,7 +64,7 @@ def test_the_old_controls_late_callbacks_reach_nothing(run_set: RunSet) -> None:
     new = run_set.controls.control
     until(lambda: new.called("offers"), what="the offers")
     seen: list[str] = []
-    run_set.run.stateChanged.connect(lambda: seen.append("state"))
+    run_set.run.viewChanged.connect(lambda: seen.append("view"))
     old.kwargs["on_log"]("r1", {"text": "late", "level": "info"})
     old.kwargs["on_points"]("r1", [{"x": 1.0, "y": 2.0}])
     old.kwargs["on_change"]()

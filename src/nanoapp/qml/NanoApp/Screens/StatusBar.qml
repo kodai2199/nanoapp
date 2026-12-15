@@ -18,6 +18,10 @@ AppStatusLine {
     property string noticeProject
 
     objectName: "statusLine"
+    readonly property Item entryBox: statusEntries
+    readonly property alias entryRows: entryRepeater
+    readonly property alias runLabel: runLabel
+    readonly property alias awakeLabel: awakeLabel
     readonly property var entries: BenchWords.statusTexts(Bench.statusItems, Bench.roles, Bench.notSafe)
     readonly property bool entriesShown: statusLine.win.inProject && entries.length > 0
     trailingShown: entriesShown || statusLine.notice !== ""
@@ -29,7 +33,6 @@ AppStatusLine {
     // ellipsis, and the ones left of it are not shown: no letter is ever cut in half.
     Item {
         id: statusEntries
-        objectName: "statusEntries"
 
         // What each entry wants, as the entries themselves report it.
         property var naturals: []
@@ -72,11 +75,11 @@ AppStatusLine {
         Layout.preferredWidth: Math.min(implicitWidth, Layout.maximumWidth)
 
         Repeater {
+            id: entryRepeater
             model: statusLine.entries
 
             AppStateDot {
                 id: entry
-                objectName: "statusEntry"
                 dangerText: true
 
                 required property var modelData
@@ -124,23 +127,24 @@ AppStatusLine {
     }
     // What a run says on every section: its state and, while it goes, how long (it is the Experiments page's too).
     AppLabel {
+        id: runLabel
         objectName: "statusRun"
         visible: statusLine.win.inProject && text !== ""
         text: {
-            const run = Run.busy ? RunWords.statusText(Run.state, Run.elapsed) : ""
+            const run = Run.view.busy ? RunWords.statusText(Run.view.state, Run.view.elapsed) : ""
             return Queue.on && Queue.position > 0 ? ExperimentWords.queueStatus(Queue.position, Queue.total, run) : run
         }
         role: "detail"
-        color: Run.state === "running" || Run.state === "starting" ? Theme.textSecondary : Theme.warning
+        color: Run.view.state === "running" || Run.view.state === "starting" ? Theme.textSecondary : Theme.warning
         elide: Text.ElideRight
         Layout.alignment: Qt.AlignVCenter
         Layout.maximumWidth: statusLine.width * 0.3
     }
     // The PC may sleep during the run: said quietly here and on the page.
     AppLabel {
-        objectName: "statusAwake"
-        visible: statusLine.win.inProject && Run.awakeProblem !== ""
-        text: Run.awakeProblem
+        id: awakeLabel
+        visible: statusLine.win.inProject && !!Run.view.awake
+        text: Run.view.awake ?? ""
         role: "detail"
         color: Theme.warning
         elide: Text.ElideRight

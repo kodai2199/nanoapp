@@ -17,13 +17,24 @@ AppRow {
     // first line shows, "Show more" opens the others.
     property var confirmation: []
     property bool summaryOpen: false
+    // In a choice of several runs (the card keeps it): a bar in the well colour, as a run in Runs.
+    property bool marked: false
     // a hold point sits right above this run: H and the menu take it away instead of putting one
     property bool holdAbove: false
+    readonly property alias experimentLabel: experimentLabel
+    readonly property alias tagLabel: tag
+    readonly property alias summary: summaryBlock
+    readonly property alias summaryLines: summaryLines
+    readonly property alias summaryMore: summaryMore
+    readonly property alias keysLine: keysLine
+    readonly property alias editLink: editLink
+    readonly property alias rowMenu: menu
 
     signal moveRequested(int by)
     signal removeRequested
     signal editRequested
     signal holdRequested
+    signal seriesRequested
 
     implicitHeight: body.implicitHeight + Theme.space2 * 2
     leftPadding: Theme.space3
@@ -57,14 +68,26 @@ AppRow {
             if (!event.isAutoRepeat)
                 holdRequested()
             event.accepted = true
+        } else if (event.key === Qt.Key_S && event.modifiers === Qt.NoModifier) {
+            if (!event.isAutoRepeat)
+                seriesRequested()
+            event.accepted = true
         }
     }
 
     background: Rectangle {
         radius: Theme.radiusMedium
-        color: root.down ? Theme.surfacePressed : root.hot || root.focusShown ? Theme.surfaceHover : Theme.clear
+        color: root.marked ? Theme.surfaceSelected : root.down ? Theme.surfacePressed : root.hot || root.focusShown ? Theme.surfaceHover : Theme.clear
         border.width: Theme.borderWidth
         border.color: root.focusShown ? Theme.focus : Theme.divider
+
+        Rectangle {
+            visible: root.marked
+            width: Theme.focusWidth
+            height: parent.height
+            radius: Theme.radiusMedium
+            color: Theme.accent
+        }
 
         FocusRing {
             visible: root.focusShown
@@ -91,14 +114,11 @@ AppRow {
             rowSpacing: Theme.space1
             Layout.fillWidth: true
 
-            Text {
+            AppLabel {
                 id: position
                 objectName: "position"
                 text: root.position
-                color: Theme.textMuted
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.textDetail
-                font.features: Theme.tabularDigits
+                role: "detail"
                 Layout.preferredWidth: Math.max(Theme.space3, implicitWidth)
             }
             AppLabel {
@@ -109,15 +129,13 @@ AppRow {
                 Layout.maximumWidth: Math.ceil(implicitWidth)
                 Layout.fillWidth: true
             }
-            Text {
+            AppLabel {
                 id: parametersText
                 objectName: "parameters"
                 text: root.parameters
                 elide: Text.ElideRight
                 color: Theme.textSecondary
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.textDetail
-                font.features: Theme.tabularDigits
+                role: "detail"
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
             }
@@ -133,6 +151,7 @@ AppRow {
             }
         }
         ColumnLayout {
+            id: summaryBlock
             objectName: "summary"
             visible: root.confirmation.length > 0
             spacing: Theme.space1
@@ -141,6 +160,7 @@ AppRow {
             Layout.leftMargin: position.Layout.preferredWidth + first.columnSpacing
 
             Repeater {
+                id: summaryLines
                 model: root.summaryOpen ? root.confirmation : root.confirmation.slice(0, 1)
 
                 AppLabel {
@@ -158,6 +178,7 @@ AppRow {
             }
             // A button: a Tab stop, with a name for a screen reader; Space and Enter act.
             AppButton {
+                id: summaryMore
                 objectName: "summaryMore"
                 visible: root.confirmation.length > 1
                 text: root.summaryOpen ? qsTr("Show less") : qsTr("Show more")
@@ -169,6 +190,7 @@ AppRow {
             }
         }
         Flow {
+            id: keysLine
             objectName: "keysLine"
             visible: root.focusShown
             spacing: Theme.space1 * 2
@@ -209,7 +231,30 @@ AppRow {
                 role: "detail"
             }
         }
+        RowLayout {
+            spacing: Theme.space1
+            AppKeys {
+                keys: [KeyLabels.shift, "↑", "↓"]
+                small: true
+            }
+            AppLabel {
+                text: qsTr("select")
+                role: "detail"
+            }
+        }
+        RowLayout {
+            spacing: Theme.space1
+            AppKeys {
+                keys: [KeyLabels.s]
+                small: true
+            }
+            AppLabel {
+                text: qsTr("series")
+                role: "detail"
+            }
+        }
         AppLabel {
+            id: editLink
             objectName: "editLink"
             text: qsTr("Edit")
             role: "detail"
@@ -225,7 +270,6 @@ AppRow {
 
     AppMenu {
         id: menu
-        objectName: "queueRowMenu"
         items: [
             ...(root.confirmation.length > 1 ? [{ id: "summary", text: root.summaryOpen ? qsTr("Show less") : qsTr("Show more") }, { separator: true }] : []), // lint-ok: id of menu entry, not shown
             { id: "edit", text: qsTr("Edit"), keys: [KeyLabels.enter], iconName: "pencil" }, // lint-ok: the id of a menu entry, not shown
@@ -234,7 +278,9 @@ AppRow {
             { id: "up", text: qsTr("Move up"), keys: [KeyLabels.alt, "↑"] }, // lint-ok: the id of a menu entry, not shown
             { id: "down", text: qsTr("Move down"), keys: [KeyLabels.alt, "↓"] }, // lint-ok: the id of a menu entry, not shown
             { separator: true },
-            { id: "remove", text: qsTr("Remove"), keys: [KeyLabels.del], danger: true, iconName: "trash-2" } // lint-ok: the id of a menu entry, not shown
+            { id: "remove", text: qsTr("Remove"), keys: [KeyLabels.del], danger: true, iconName: "trash-2" }, // lint-ok: the id of a menu entry, not shown
+            { separator: true },
+            { id: "series", text: qsTr("Repeat as a series…"), keys: [KeyLabels.s] } // lint-ok: the id of a menu entry, not shown
         ]
         onTriggered: itemId => {
             if (itemId === "summary")
@@ -249,6 +295,8 @@ AppRow {
                 root.moveRequested(1)
             else if (itemId === "remove")
                 root.removeRequested()
+            if (itemId === "series")
+                root.seriesRequested()
         }
     }
 }

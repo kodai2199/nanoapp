@@ -5,13 +5,13 @@ started or opened here.
 """
 
 import math
-import os
 import re
-import threading
 import tomllib
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+
+from nanoapp_core.store import Store
 
 __all__ = [
     "Bench",
@@ -22,7 +22,6 @@ __all__ = [
     "ProjectRole",
     "Instrument",
     "compose",
-    "keep_damaged",
     "load",
     "load_project",
     "load_instruments",
@@ -187,15 +186,13 @@ def _limit(name: str, value: object, where: str, source: str) -> float:
     number = _number(value, f"{where}.{name}", source)
     if number < 0:
         raise BenchError(f"{source}: {where}.{name} must be 0 or more")
-    if name == "max_step" and number == 0:
+    if name in ("max_step", "max_rate") and number == 0:
         raise BenchError(f"{source}: {where}.{name} must be greater than 0")
     return number
 
 
-def _role(
-    role: str, value: object, instruments: Mapping[str, Instrument], source: str
-) -> tuple[str, str | None]:
-    where = f"roles.{role}"
+def _split_ref(value: object, where: str, source: str) -> tuple[str, str | None]:
+    """Split ``"instrument"`` or ``"instrument:channel"`` into its two parts."""
     if not isinstance(value, str):
         raise BenchError(
             f'{source}: {where} must be text such as "instrument" or "instrument:channel"'
@@ -206,13 +203,21 @@ def _role(
             f'{source}: {where} is "{value}"; it must be "instrument" or '
             f'"instrument:channel", with no part empty'
         )
+    return name, (channel if colon else None)
+
+
+def _role(
+    role: str, value: object, instruments: Mapping[str, Instrument], source: str
+) -> tuple[str, str | None]:
+    where = f"roles.{role}"
+    name, channel = _split_ref(value, where, source)
     if name not in instruments:
         have = ", ".join(instruments) or "none"
         raise BenchError(
             f"{source}: {where} names the instrument {name}, which is not in "
             f"instruments. Instruments: {have}."
         )
-    return name, (channel if colon else None)
+    return name, channel
 
 
 def _number(value: object, where: str, source: str) -> float:
@@ -246,7 +251,6 @@ def _only(table: Mapping, allowed: tuple[str, ...], where: str, source: str) -> 
 
 FORMAT = 2  # the project file's; the instruments file says 1 (`INSTRUMENTS_FORMAT`)
 INSTRUMENTS_FORMAT = 1
-DAMAGED_SUFFIX = ".damaged"
 _NAME = re.compile(r"[A-Za-z0-9_-]{1,40}")
 _BARE_KEY = re.compile(r"[A-Za-z0-9_-]+")
 _INSTRUMENTS_KEYS = ("format", "instruments")
@@ -471,18 +475,8 @@ def _no_shared(roles: Mapping[str, ProjectRole], source: str) -> None:
 
 
 def _channel(value: object, where: str, source: str) -> str:
-    if not isinstance(value, str):
-        raise BenchError(
-            f'{source}: {where} must be text such as "instrument" or "instrument:channel"'
-        )
-    name, colon, channel = value.partition(":")
-    if not name or (colon and not channel):
-        raise BenchError(
-            f'{source}: {where} is "{value}"; it must be "instrument" or '
-            f'"instrument:channel", with no part empty'
-        )
-    _instrument_name(name, where, source)
-    return value
+    _instrument_name(_split_ref(value, where, source)[0], where, source)
+    return str(value)
 
 
 # composing
@@ -677,81 +671,10 @@ def _project_text(path: Path, project: ProjectBench) -> str:
     return text
 
 
-def keep_damaged(path: Path) -> Path | None:
-    """Move a file that was read but is not UTF-8 text or not TOML to ``<name>.damaged``.
-
-    The name gets ``.1``, ``.2``, ... when the copy of an earlier one is there. Returns where
-    the file went, or None when it is missing, readable (even if the bench refuses its
-    content) or cannot be moved. The loaders move nothing.
-    """
-    path = Path(path)
-    if not path.is_file():
-        return None
-    try:
-        raw = path.read_bytes()
-    except OSError:  # unreadable is not damaged: leave it where it is
-        return None
-    try:
-        tomllib.loads(raw.decode("utf-8"))
-        return None
-    except UnicodeDecodeError, tomllib.TOMLDecodeError:
-        pass
-    kept = path.with_name(path.name + DAMAGED_SUFFIX)
-    number = 0
-    while kept.exists():
-        number += 1
-        kept = path.with_name(f"{path.name}{DAMAGED_SUFFIX}.{number}")
-    try:
-        os.replace(path, kept)
-    except OSError:
-        return None
-    return kept
-
-
 def _write_text(path: Path, text: str, exclusive: bool = False) -> bool:
-    """Write ``text`` whole or not at all: a temp file beside ``path``, fsync, then replace.
-
-    With ``exclusive`` the file is linked into place instead and an existing ``path`` wins:
-    nothing is replaced and False is returned. Otherwise returns True.
-    """
+    """Write ``text`` whole or not at all, the folder made if missing (see ``Store.write_text``)."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
-    try:
-        with open(temp, "w", encoding="utf-8", newline="\n") as f:
-            f.write(text)
-            f.flush()
-            os.fsync(f.fileno())
-        if exclusive:
-            try:
-                os.link(temp, path)
-            except FileExistsError:
-                return False
-            except (
-                OSError
-            ):  # no hard links here (exFAT, some shares): create it exclusively
-                return _create_exclusive(path, text)
-            return True
-        os.replace(temp, path)
-        return True
-    finally:
-        temp.unlink(missing_ok=True)
-
-
-def _create_exclusive(path: Path, text: str) -> bool:
-    """Create ``path`` with ``text``, False when it exists; a partial file is removed."""
-    try:
-        f = open(path, "x", encoding="utf-8", newline="\n")
-    except FileExistsError:
-        return False
-    try:
-        with f:
-            f.write(text)
-            f.flush()
-            os.fsync(f.fileno())
-    except BaseException:
-        path.unlink(missing_ok=True)
-        raise
-    return True
+    return Store(path, None, "toml").write_text(text, exclusive=exclusive)
 
 
 def _utf8(value: str, path: Path, where: str) -> str:

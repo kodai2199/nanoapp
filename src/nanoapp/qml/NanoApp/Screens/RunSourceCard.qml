@@ -6,11 +6,12 @@ import QtQuick.Layouts
 // analysis the runs it read (`kind` "analysis"); everything else in the view is the same for both.
 ColumnLayout {
     id: root
-    objectName: "runSourceCard"
 
     property string kind
     property var roles: []
     property var inputs: []
+    readonly property alias instruments: instrumentsCard
+    readonly property alias inputsCard: inputsCard
     signal inputOpened(string folder)
 
     readonly property bool analysis: root.kind === "analysis"
@@ -21,10 +22,12 @@ ColumnLayout {
     Layout.alignment: Qt.AlignTop
 
     RunInstrumentsCard {
+        id: instrumentsCard
         visible: !root.analysis
         roles: root.roles
     }
     RunInputsCard {
+        id: inputsCard
         visible: root.analysis
         inputs: root.inputs
         onOpenRequested: folder => root.inputOpened(folder)

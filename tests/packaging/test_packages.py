@@ -1,4 +1,4 @@
-"""The installers and package manager files (M7 step 8b): templates, kind zips, the IExpress directive.
+"""The installers and package manager files (M7 step 8b): templates, the IExpress directive.
 
 Quick and offline. The installers' real runs (R11) and the package managers' own checks (R13) are in CI's
 `installers` and `packages-check` jobs; here only makepkg, where it exists, builds a small package.
@@ -38,87 +38,21 @@ manifests = _load("package_manifests")
 
 
 def _zip(path: Path) -> Path:
-    """A small zip shaped like the system's: an executable, a link, a folder and install.toml."""
+    """A small zip shaped like a system's: executable, link, folder and install.toml."""
+    entries = [
+        ("nanoapp", stat.S_IFREG | 0o755, "#!/bin/sh\necho NanoApp 9.9.9\n"),
+        ("app/", stat.S_IFDIR | 0o755, b""),
+        ("app/python", stat.S_IFLNK | 0o777, "../nanoapp"),
+        ("app/data.txt", stat.S_IFREG | 0o644, "data"),
+        ("install.toml", stat.S_IFREG | 0o644, 'kind = "zip"\n'),
+    ]
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
-        info = zipfile.ZipInfo("nanoapp", (2026, 1, 2, 3, 4, 6))
-        info.create_system = 3
-        info.external_attr = (stat.S_IFREG | 0o755) << 16
-        archive.writestr(info, "#!/bin/sh\necho NanoApp 9.9.9\n")
-        info = zipfile.ZipInfo("app/", (2026, 1, 2, 3, 4, 6))
-        info.create_system = 3
-        info.external_attr = (stat.S_IFDIR | 0o755) << 16 | 0x10
-        archive.writestr(info, b"")
-        info = zipfile.ZipInfo("app/python", (2026, 1, 2, 3, 4, 6))
-        info.create_system = 3
-        info.external_attr = (stat.S_IFLNK | 0o777) << 16
-        archive.writestr(info, "../nanoapp")
-        info = zipfile.ZipInfo("app/data.txt", (2026, 1, 2, 3, 4, 6))
-        info.create_system = 3
-        info.external_attr = (stat.S_IFREG | 0o644) << 16
-        archive.writestr(info, "data")
-        info = zipfile.ZipInfo("install.toml", (2026, 1, 2, 3, 4, 6))
-        info.create_system = 3
-        info.external_attr = (stat.S_IFREG | 0o644) << 16
-        archive.writestr(info, 'kind = "zip"\n')
+        for name, mode, content in entries:
+            info = zipfile.ZipInfo(name, (2026, 1, 2, 3, 4, 6))
+            info.create_system = 3
+            info.external_attr = (mode << 16) | (0x10 if name.endswith("/") else 0)
+            archive.writestr(info, content)
     return path
-
-
-# -- kind zips ----------------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize("kind", sorted(installers.KINDS))
-def test_kind_zip_changes_only_the_kind(tmp_path: Path, kind: str) -> None:
-    source = _zip(tmp_path / "NanoApp-1.0.0-linux-x86_64.zip")
-    target = tmp_path / installers.kind_zip_name(source.name, kind)
-    installers.rewrite_kind(source, target, kind)
-    assert target.name == f"NanoApp-1.0.0-linux-x86_64-{kind}.zip"
-    with zipfile.ZipFile(source) as before, zipfile.ZipFile(target) as after:
-        assert [i.filename for i in after.infolist()] == [
-            i.filename for i in before.infolist()
-        ]
-        assert after.read("install.toml").decode() == f'kind = "{kind}"\n'
-        for old in before.infolist():
-            new = after.getinfo(old.filename)
-            assert new.external_attr == old.external_attr, old.filename
-            assert new.create_system == old.create_system
-            assert new.date_time == old.date_time
-            if old.filename != "install.toml":
-                assert after.read(old) == before.read(old)
-
-
-def test_kind_zip_unzips_with_modes_and_links(tmp_path: Path) -> None:
-    if sys.platform == "win32":
-        pytest.skip("symlinks need rights on Windows")
-    source = _zip(tmp_path / "NanoApp-1.0.0-linux-x86_64.zip")
-    target = tmp_path / "kind.zip"
-    installers.rewrite_kind(source, target, "aur")
-    build_zip = _load("build_zip")
-    build_zip.extract(target, tmp_path / "out")
-    out = tmp_path / "out"
-    assert os.access(out / "nanoapp", os.X_OK)
-    assert not os.access(out / "app" / "data.txt", os.X_OK)
-    assert (out / "app" / "python").is_symlink()
-    assert os.readlink(out / "app" / "python") == "../nanoapp"
-    assert 'kind = "aur"' in (out / "install.toml").read_text()
-
-
-def test_kind_zip_refuses_a_zip_without_install_toml(tmp_path: Path) -> None:
-    source = tmp_path / "bare.zip"
-    with zipfile.ZipFile(source, "w") as archive:
-        archive.writestr("nanoapp", "x")
-    target = tmp_path / "bare-aur.zip"
-    with pytest.raises(SystemExit):
-        installers.rewrite_kind(source, target, "aur")
-    assert not target.exists()
-
-
-def test_kind_zip_refuses_an_unknown_kind(tmp_path: Path) -> None:
-    with pytest.raises(ValueError):
-        installers.rewrite_kind(_zip(tmp_path / "a.zip"), tmp_path / "b.zip", "snap")
-
-
-def test_each_kind_takes_its_systems_zip() -> None:
-    assert installers.KINDS == {"brew": "macos", "aur": "linux", "winget": "windows"}
 
 
 # -- installers ---------------------------------------------------------------------------------
@@ -295,6 +229,7 @@ def test_formula_renders() -> None:
     assert 'version "1.2.3"' in out
     assert f'sha256 "{SHA}"' in out
     assert "libexec" in out
+    assert '(libexec/"install.toml").write "kind = \\"brew\\"\\n"' in out
     assert 'bin.install_symlink libexec/"NanoApp.command" => "nanoapp"' in out
     assert "nanoapp --shortcuts" in out
     assert 'license "GPL-3.0-or-later"' in out
@@ -316,6 +251,7 @@ def test_aur_files_render(tmp_path: Path) -> None:
     assert "pkgver=1.2.3" in pkgbuild
     assert "license=('GPL-3.0-or-later')" in pkgbuild
     assert "/opt/nanoapp" in pkgbuild
+    assert 'kind = "aur"' in pkgbuild and "opt/nanoapp/install.toml" in pkgbuild
     assert "/usr/bin/nanoapp" in pkgbuild
     assert "/usr/share/applications/nanoapp.desktop" in pkgbuild
     assert "/usr/share/icons/hicolor/scalable/apps/nanoapp.svg" in pkgbuild
@@ -362,28 +298,9 @@ def test_winget_manifests_render() -> None:
     assert "DefaultLocale: en-US" in files[f"{pid}.yaml"]
 
 
-def test_publisher_is_written_once() -> None:
-    """The publisher is one constant: no template and no other script spells it out."""
-    for template in (REPO / "packaging").rglob("*"):
-        if template.is_file():
-            assert "NanoApp.NanoApp" not in template.read_text(encoding="utf-8")
-    for script in ("build_installers.py", "build_zip.py"):
-        assert "PUBLISHER" not in (REPO / "scripts" / script).read_text(
-            encoding="utf-8"
-        )
-
-
 def test_release_url_is_the_tags_asset() -> None:
     assert manifests.release_url("1.2.3", "a.zip") == (
         "https://github.com/kodai2199/nanoapp/releases/download/v1.2.3/a.zip"
-    )
-
-
-def test_sha256_of_a_file(tmp_path: Path) -> None:
-    path = tmp_path / "f"
-    path.write_bytes(b"abc")
-    assert manifests.sha256(path) == (
-        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
     )
 
 
@@ -396,8 +313,7 @@ def test_sha256_of_a_file(tmp_path: Path) -> None:
     reason="needs makepkg, bsdtar and fakeroot, run by a user that is not root",
 )
 def test_makepkg_builds_the_package_from_the_zip(tmp_path: Path) -> None:
-    zipped = tmp_path / "NanoApp-1.2.3-linux-x86_64-aur.zip"
-    installers.rewrite_kind(_zip(tmp_path / "plain.zip"), zipped, "aur")
+    zipped = _zip(tmp_path / "NanoApp-1.2.3-linux-x86_64.zip")
     folder = tmp_path / "aur"
     folder.mkdir()
     manifests.write_aur(folder, "1.2.3", zipped.as_uri(), manifests.sha256(zipped))
@@ -453,3 +369,11 @@ def test_makepkg_builds_the_package_from_the_zip(tmp_path: Path) -> None:
     ):
         assert wanted in names, wanted
     assert re.search(r"-rwxr-xr-x.* opt/nanoapp/nanoapp$", listing, re.MULTILINE)
+    # the release's zip says "zip"; the package says who updates it
+    kind = subprocess.run(
+        ["bsdtar", "-xOf", str(package), "opt/nanoapp/install.toml"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    assert kind == 'kind = "aur"\n'

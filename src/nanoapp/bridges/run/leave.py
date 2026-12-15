@@ -7,10 +7,13 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
+from nanoapp_core.errors import Refused
+from nanoapp_core.problems import Problem
 from nanoapp_core.runcontrol import LeftBehind
 from PySide6.QtCore import QObject, QTimer
 
-from nanoapp.bridges.base import refuse
+from nanoapp.bridges.base import said
+
 from nanoapp.bridges.run.parts import Face, drop_callbacks
 
 log = logging.getLogger("nanoapp.run")
@@ -34,7 +37,7 @@ class RunLeave:
         bench: Callable[[], Any],
         face: Face,
         launch: Callable[..., None],
-        refused: Callable[[str, str, Any], None],
+        refused: Callable[[str, dict[str, Any]], None],
         apply: Callable[[Any], None],
         on_changed: Callable[[], None],
     ) -> None:
@@ -60,7 +63,7 @@ class RunLeave:
         self._kept = None
         self._abandoning = False
         self.timer.stop()
-        self._publish(leaving="", leaveFacts={}, leaveCanForce=False, leaveReason="")
+        self._publish(leaving="", leaveFacts={}, leaveCanForce=False, leaveReason={})
 
     def stop(self) -> None:
         self.timer.stop()
@@ -103,7 +106,7 @@ class RunLeave:
             return bool(self._bench().request(change, hold))
         self._kept = (change, hold)
         self._publish(
-            leaveFacts=facts, leaving="asking", leaveCanForce=False, leaveReason=""
+            leaveFacts=facts, leaving="asking", leaveCanForce=False, leaveReason={}
         )
         return True
 
@@ -115,7 +118,11 @@ class RunLeave:
         changing = self._hub.changing_names() if quitting else []
         if control is None and not changing:
             return None
-        running, title, waiting = bool(self._get("busy")), self._get("runTitle"), 0
+        running, title, waiting = (
+            bool(self._get("view")["busy"]),
+            self._get("view")["title"],
+            0,
+        )
         queue_on = False
         try:
             if control is not None:
@@ -158,7 +165,7 @@ class RunLeave:
     def stay(self) -> None:
         """Drop the way out that was asked: the project stays as it is."""
         if self._get("leaving") != "asking":
-            refuse("not-asking")
+            raise Refused(Problem("impossible-state"))
         self._kept = None
         self._publish(leaving="", leaveFacts={})
 
@@ -166,7 +173,7 @@ class RunLeave:
         """Leave: the queue is switched off and cleared, a going run is asked to end (the window's
         thread never waits for it); the way out goes on through the bench once nothing is busy."""
         if self._get("leaving") != "asking":
-            refuse("not-asking")
+            raise Refused(Problem("impossible-state"))
         core_queue = self._hub.queue  # (named so: not a call on the Queue bridge)
         if core_queue is not None:
             try:
@@ -185,7 +192,7 @@ class RunLeave:
                 self._apply(control.view())
             except Exception:  # defensive, the way out goes on without the view: logged
                 log.exception("The run view was not read")
-        if control is None or not (self._get("busy") or self._queue_starting()):
+        if control is None or not (self._get("view")["busy"] or self._queue_starting()):
             self._hand_over()
             return
         self._leave_since = self._clock()
@@ -207,7 +214,7 @@ class RunLeave:
     def check(self) -> None:
         if (
             self._get("leaving") == "stopping"
-            and not self._get("busy")
+            and not self._get("view")["busy"]
             and not self._queue_starting()
         ):
             self._hand_over()
@@ -224,7 +231,7 @@ class RunLeave:
     def _leave_ended(self) -> tuple[Callable[[], None], bool] | None:
         kept, self._kept = self._kept, None
         self.timer.stop()
-        self._publish(leaving="", leaveFacts={}, leaveCanForce=False, leaveReason="")
+        self._publish(leaving="", leaveFacts={}, leaveCanForce=False, leaveReason={})
         return kept
 
     def _hand_over(self) -> None:
@@ -245,9 +252,9 @@ class RunLeave:
         regardless through the bench's own "Leave anyway", saying what was left behind."""
         state = self._get("leaving")
         if state not in ("stopping", "stuck"):
-            refuse("not-leaving")
+            raise Refused(Problem("impossible-state"))
         if not self._get("leaveCanForce"):
-            refuse("too-early")
+            raise Refused(Problem("too-early"))
         if state == "stuck":
             self._force_abandon()
             return
@@ -272,7 +279,7 @@ class RunLeave:
         its close waits for nothing)."""
         if self._abandoning:
             return
-        control, title = self._hub.control, self._get("runTitle")
+        control, title = self._hub.control, self._get("view")["title"]
         if control is None:
             self._go_through(title, LeftBehind())
             return
@@ -301,7 +308,7 @@ class RunLeave:
             return
         if error is not None or not outcome or not outcome[0]:
             log.error("The run was not abandoned by force: %s", error)
-            self._publish(leaving="stuck", leaveReason="abandon-failed")
+            self._publish(leaving="stuck", leaveReason=said(Problem("abandon-failed")))
             return
         self._hub.abandoned(control)
         self._go_through(title, outcome[1])
@@ -317,13 +324,17 @@ class RunLeave:
                 change()
         self._refused(
             "leaveAnyway",
-            "abandoned",
-            {
-                "title": title,
-                "workers": list(left.workers),
-                "instruments": list(left.instruments),
-                "notSafe": list(left.not_safe),
-            },
+            said(
+                Problem(
+                    "abandoned",
+                    {
+                        "title": title,
+                        "workers": list(left.workers),
+                        "instruments": list(left.instruments),
+                        "notSafe": list(left.not_safe),
+                    },
+                )
+            ),
         )
 
     def _abandoned(
@@ -339,7 +350,7 @@ class RunLeave:
             return
         if error is not None:
             log.error("The run was not abandoned: %s", error, exc_info=error)
-        self._publish(leaving="stuck", leaveReason="abandon-failed")
+        self._publish(leaving="stuck", leaveReason=said(Problem("abandon-failed")))
 
     def refresh(self) -> None:
         """While the question is open, its numbers follow the run and the queue; when nothing

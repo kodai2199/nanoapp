@@ -2,51 +2,41 @@
 its channels and takes every voltage to where it was asked, one step at a time."""
 
 import itertools
-import math
 import sys
 import threading
 import time
 import traceback
 from collections.abc import Callable, Mapping, Sequence
-from typing import TYPE_CHECKING
 
 from nanoapp_sdk.errors import LimitError
-from nanoapp_sdk.kinds import MAX_STEPS, usable_level
-from nanoapp_sdk.tooling.manifest import KindSpec
+from nanoapp_sdk.kinds import Stepper, pace, paced_by, usable_level
+from nanoapp_sdk.spec import KindSpec
+from nanoapp_sdk.wire import Call, RunBegin, RunEnd
 
 from nanoapp_core.bench import ProjectRole
-from nanoapp_core.errors import BenchRefused
+from nanoapp_core.errors import Refused
 from nanoapp_core.instruments import InstrumentLost, State
+from nanoapp_core.live.parts import Part
 from nanoapp_core.live.limits import (
     _beyond,
     _Invalid,
     _typed,
 )
 from nanoapp_core.live.records import _RoleInfo
-from nanoapp_core.plugins import Coded
 from nanoapp_core.service import Service
 from nanoapp_core.worker import said
-
-if TYPE_CHECKING:
-    from nanoapp_core.live.channels import Channels
-    from nanoapp_core.live.connections import Connections
-    from nanoapp_core.live.levels import Levels
-    from nanoapp_core.live.life import Lifecycle
-    from nanoapp_core.live.loans import Loans
-    from nanoapp_core.live.notify import Notifier
-    from nanoapp_core.live.view import Viewing
-    from nanoapp_core.live.zero import Zeroing
+from nanoapp_sdk.problem import Problem
 
 
-def _why(error: BaseException) -> str:
-    """Why a step or a zero failed, as a sentence; a `Coded` one (the driver's words, the worker's,
-    or the cause an instrument was lost for) keeps its code and facts for the app to word."""
+def _why(error: BaseException) -> Problem:
+    """Why a step or a zero failed: the driver's words, the worker's, or the cause an
+    instrument was lost for."""
     told = getattr(error, "message", None)
     if told:  # the driver's own words: the app labels them as the plugin's
-        return Coded(told, "driver-said", detail=told)
-    if isinstance(error, InstrumentLost) and isinstance(error.reason, Coded):
-        return error.reason
-    return said(error) or type(error).__name__
+        return Problem("driver-said", {"detail": told})
+    if isinstance(error, InstrumentLost):
+        return error.reason or Problem("not-connected", {"instrument": error.name})
+    return said(error)
 
 
 class _BeyondBound(LimitError):
@@ -106,9 +96,9 @@ class _Agent:
         self.zero_failed: dict[str, str] = {}
         self.beyond: set[str] = set()  # roles a zero found past their bound
         self.tick = False
-        self.walk_errors: dict[str, str] = {}
-        self.run_error: tuple[str, str] | None = None
-        self.broken: str | None = None  # the thread met an unexpected error
+        self.walk_errors: dict[str, Problem] = {}
+        self.run_error: tuple[str, Problem] | None = None
+        self.broken: Problem | None = None  # the thread met an unexpected error
         self.beginning = (
             False  # a bench run is being begun (guarded by the bench's lock)
         )
@@ -116,7 +106,7 @@ class _Agent:
         self.ready.set()
 
 
-class Walks:
+class Walks(Part):
     """The agents (one thread per instrument), the walks they run and what times them: the clock, the wait between readings and the numbers of the bench's runs. It owns that state; the other parts reach an agent through it."""
 
     def __init__(self, lock: threading.RLock, read_every, clock, wait):
@@ -128,28 +118,6 @@ class Walks:
         self.seam: Callable[[str, str], None] | None = None  # tests: hold an agent
         self.run_numbers = itertools.count(1)
         self.threads: list[Service] = []
-
-    def wire(
-        self,
-        *,
-        channels: "Channels",
-        connections: "Connections",
-        levels: "Levels",
-        life: "Lifecycle",
-        loans: "Loans",
-        notify: "Notifier",
-        viewing: "Viewing",
-        zeroing: "Zeroing",
-    ) -> None:
-        """The parts this one calls: set once, before `open`."""
-        self._channels = channels
-        self._connections = connections
-        self._levels = levels
-        self._life = life
-        self._loans = loans
-        self._notify = notify
-        self._viewing = viewing
-        self._zeroing = zeroing
 
     def rename_agent(self, name: str, text: str) -> _Agent:
         """The instrument `name` is now called `text`: its agent follows, one more
@@ -192,10 +160,6 @@ class Walks:
             threads = list(self.threads)
         threads += [a.thread for a in agents if a.thread is not None]
         return threads
-
-    def take_agent(self, name: str) -> _Agent:
-        """Take the agent of `name` out of the bench. Caller holds the lock."""
-        return self.agents.pop(name)
 
     # The agent record is written only here. The other parts name what happened and
     # these methods set the fields. Each says which lock it needs; none takes `_lock`,
@@ -374,9 +338,10 @@ class Walks:
         The instrument shows as not responding until `connect` tries it again.
         """
         traceback.print_exception(error, file=sys.stderr)
-        text = f"{type(error).__name__}: {error}"
         with self._lock:
-            a.broken = text
+            a.broken = Problem(
+                "unexpected", {"type": type(error).__name__, "detail": str(error)}
+            )
             self._connections.note_lost(a.name)
         with a.plock:
             a.walks.clear()
@@ -437,9 +402,9 @@ class Walks:
 
     def _clear_readings(self, a: _Agent) -> None:
         with self._lock:
-            roles = [r for r in self._levels.reading_roles() if self._on(r, a)]
+            roles = [r for r in self._channels.reading_roles() if self._on(r, a)]
             for role in roles:
-                self._levels.drop_readings([role])
+                self._channels.drop_readings([role])
         if roles:
             self._notify.mark("readings")
 
@@ -448,8 +413,8 @@ class Walks:
         return target is not None and target.instrument == a.name
 
     def call(self, a: _Agent, role: str, method: str, *args: object) -> object:
-        reply = self._connections.instruments.request(
-            a.iname, "call", run=a.run_id, name=role, method=method, args=list(args)
+        reply = self._connections.instruments.ask(
+            a.iname, Call(run=a.run_id, name=role, method=method, args=list(args))
         )
         return reply.get("value") if isinstance(reply, dict) else reply
 
@@ -487,23 +452,23 @@ class Walks:
         with self._lock:
             # `_tend` looked at the pause some time ago: look again, and from here on
             # `beginning` tells `_check_paused` that a run is on its way.
-            held_off = self._loans.paused
-            a.beginning = not held_off
-        if held_off:
+            paused = self._loans.paused
+            a.beginning = not paused
+        if paused:
             if self.seam is not None:
-                self.seam("held-off", a.name)
+                self.seam("bench-paused", a.name)
             self._loans.check_paused()
             return
         try:
-            held = False
+            lent = False
             try:
-                self._connections.instruments.hold([a.iname])
-                held = True
-                self._connections.instruments.request(
-                    a.iname, "run.begin", run=run_id, bindings=list(wanted.values())
+                self._connections.instruments.lend([a.iname])
+                lent = True
+                self._connections.instruments.ask(
+                    a.iname, RunBegin(run=run_id, bindings=list(wanted.values()))
                 )
             except Exception as error:
-                if held:
+                if lent:
                     try:
                         self._connections.instruments.release([a.iname])
                     except KeyError:
@@ -528,7 +493,7 @@ class Walks:
             return
         if polite:
             try:
-                self._connections.instruments.request(a.iname, "run.end", run=a.run_id)
+                self._connections.instruments.ask(a.iname, RunEnd(run=a.run_id))
             except Exception:
                 pass
         try:
@@ -571,7 +536,7 @@ class Walks:
                 or self._loans.paused
             ):
                 return  # the role moved, or the bench paused, while it answered
-            self._levels.set_readings(role, values)
+            self._channels.set_readings(role, values)
         self._notify.mark("readings")
 
     def walking(self, role: str) -> bool:
@@ -587,18 +552,17 @@ class Walks:
         """Steps a walk has still to send. Before its first step, from the last voltage the
         bench set (zero if it set none); a channel whose voltage is unknown counts one."""
         if walk.plan is not None:
-            _, delta, steps, done = walk.plan
-            return 0 if delta == 0 and done == 0 else steps - done
-        start = a.last_set.get(role, self._levels.out_of(role))
+            plan = walk.plan
+            return 0 if plan.delta == 0 and plan.done == 0 else plan.left
+        start = a.last_set.get(role, self._channels.out_of(role))
         if start is None:
             return 1
-        delta = walk.target - start
-        if delta == 0:
+        if walk.target == start:
             return 0
-        largest = walk.limits.get("max_step")
-        if not largest:
+        try:
+            return Stepper(start, walk.target, pace(walk.limits)[0]).left
+        except LimitError:  # refused when it starts; one counts meanwhile
             return 1
-        return max(1, math.ceil(abs(delta) / largest - 1e-9))
 
     def walk_left(self, a: _Agent, role: str, walk: _Walk, now: float) -> float:
         """Seconds a walk has still to run, at most: the wait for its next step, then one
@@ -606,7 +570,7 @@ class Walks:
         left = self.steps_left(a, role, walk)
         if left == 0:
             return 0.0
-        delay = float(walk.limits.get("step_delay") or 0.0)
+        delay = pace(walk.limits)[1]
         return max(0.0, a.due.get(role, 0.0) - now) + (left - 1) * delay
 
     def _walk_round(self, a: _Agent) -> float | None:
@@ -696,30 +660,26 @@ class Walks:
                 except LimitError as error:
                     self._lose_unknown(a, role, error)  # nothing sent: level unknown
                     raise
-            delta = walk.target - start
-            largest = limits.get("max_step")
-            steps = 1
-            if largest:
-                ratio = abs(delta) / largest - 1e-9
-                if not ratio <= MAX_STEPS:  # never shortened into a jump
-                    error = LimitError(
-                        f"from {start} to {walk.target} {kind.setting[1]} with max_step "
-                        f"{largest} takes more than the {MAX_STEPS} steps allowed"
-                    )
-                    if read:
-                        self._lose_unknown(a, role, error)
-                    raise error
-                steps = max(1, math.ceil(ratio))
-            walk.plan = [start, delta, steps, 0]
-        start, delta, steps, done = walk.plan
-        if delta == 0 and done == 0:  # already there: nothing to send
+            try:
+                walk.plan = Stepper(
+                    start,
+                    walk.target,
+                    pace(limits)[0],
+                    limit=paced_by(limits),
+                    unit=kind.setting[1],
+                )
+            except LimitError as error:  # never shortened into a jump
+                if read:
+                    self._lose_unknown(a, role, error)
+                raise
+        plan = walk.plan
+        if plan.delta == 0 and plan.done == 0:  # already there: nothing to send
             a.last_set[role] = walk.target
-            self._levels.set_out(role, walk.target)
+            self._channels.set_out(role, walk.target)
             if walk.takes_over or walk.target == self._channels.zero_of(role):
-                self._levels.clear_kept(role)
+                self._channels.clear_kept(role)
             return False
-        done += 1
-        value = walk.target if done == steps else start + delta * done / steps
+        value = plan.next_level
         try:
             self.call(a, role, method, value)
         except Exception as error:
@@ -727,26 +687,25 @@ class Walks:
             # not known, as for a channel lost
             self._lose_unknown(a, role, error)
             raise
+        plan.advance()
         a.last_set[role] = value
-        a.due[role] = self.clock() + float(limits.get("step_delay") or 0.0)
-        walk.plan[3] = done
-        self._levels.set_out(role, value)
+        a.due[role] = self.clock() + pace(limits)[1]
+        self._channels.set_out(role, value)
         if walk.takes_over or (
-            done == steps and walk.target == self._channels.zero_of(role)
+            not plan.left and walk.target == self._channels.zero_of(role)
         ):
             walk.takes_over = False
-            self._levels.clear_kept(
+            self._channels.clear_kept(
                 role
             )  # the bench owns the value now, or it is at zero
         self._read_role(a, role)
-        return done < steps
+        return plan.left > 0
 
     def _lose_unknown(self, a: _Agent, role: str, error: Exception) -> None:
         """A set raised: the channel's level is not known, so it is not safe and is not
         believed where it was. A zero that reaches it clears it (`_set_out`)."""
-        reason = getattr(error, "message", None) or str(error) or type(error).__name__
         with self._lock:
-            self._levels.lose_unknown(role, reason)
+            self._channels.lose_unknown(role, _why(error))
         a.last_set.pop(role, None)
         self._notify.mark("roles", "zero", "ready")
 
@@ -758,15 +717,15 @@ class Walks:
             self._loans.check_lent_role(role)
             why = self.why_not_set(info)
             if why is not None:
-                raise BenchRefused(*why)
+                raise Refused(why)
             try:
                 value = _typed(text)
             except _Invalid as error:
-                raise BenchRefused("invalid", error.args[0]) from None
+                raise Refused(error.problem) from None
             limits = (self._channels.entry(role) or ProjectRole()).limits
             largest = _beyond(self._channels.kind_for(info.name), limits, value)
             if largest is not None:
-                raise BenchRefused("beyond-limit", largest)
+                raise Refused(Problem("beyond-limit", {"value": largest}))
             agent = self.agents[self._channels.target(role).instrument]
             with (
                 agent.plock
@@ -784,7 +743,7 @@ class Walks:
             self._channels.role_info(role)
             self._loans.check_lent_role(role)
             if self._zeroing.running or self._loans.paused:
-                raise BenchRefused("busy", role)
+                raise Refused(Problem("busy", {"name": role}))
             target = self._channels.target(role)
             if target is None or not target.usable:
                 return
@@ -801,16 +760,18 @@ class Walks:
                 else:
                     acted = False
             if not acted:
-                if not self._levels.away(
+                if not self._channels.away(
                     role
                 ):  # a level not known is away: walked back
-                    if self._levels.out_of(role) is not None:
-                        self._levels.clear_kept(
+                    if self._channels.out_of(role) is not None:
+                        self._channels.clear_kept(
                             role
                         )  # already at zero: nothing to walk
                     return
                 if self._connections.state_of(target.instrument) is not State.CONNECTED:
-                    raise BenchRefused("not-connected", target.instrument)
+                    raise Refused(
+                        Problem("not-connected", {"instrument": target.instrument})
+                    )
                 limits = (self._channels.entry(role) or ProjectRole()).limits
                 with agent.plock:
                     agent.walks[role] = _Walk(
@@ -822,25 +783,27 @@ class Walks:
     def check_still(self, role: str) -> None:
         """The role may be changed: nothing walks it and nothing zeroes."""
         if self._zeroing.running:
-            raise BenchRefused("busy", "zeroing")
+            raise Refused(Problem("zeroing"))
         if self.walking(role):
-            raise BenchRefused("busy", role)
+            raise Refused(Problem("busy", {"name": role}))
 
-    def why_not_set(self, info: _RoleInfo) -> tuple[str, str] | None:
-        """Why the role cannot be set to a voltage now: a code and a detail, or None."""
+    def why_not_set(self, info: _RoleInfo) -> Problem | None:
+        """Why the role cannot be set to a voltage now, or None."""
         kind = self._channels.kind_for(info.name)
         if kind.setting is None:
-            return "no-setting", info.name
+            return Problem("no-setting", {"role": info.name})
         target = self._channels.target(info.name)
         if target is None or not target.usable:
-            return "not-bound", info.name
+            return Problem("not-bound", {"role": info.name})
         if self._zeroing.running or self._loans.paused:
-            return "busy", info.name
+            return Problem("busy", {"name": info.name})
         if self._connections.state_of(target.instrument) is not State.CONNECTED:
-            return "not-connected", target.instrument
+            return Problem("not-connected", {"instrument": target.instrument})
         limits, state = self._viewing.limits_state(info)
         if any(limit.error for limit in limits):
-            return "no-limits", info.name
-        if state in ("none", "incomplete") and not self._levels.is_accepted(info.name):
-            return "no-limits", info.name
+            return Problem("no-limits", {"role": info.name})
+        if state in ("none", "incomplete") and not self._channels.is_accepted(
+            info.name
+        ):
+            return Problem("no-limits", {"role": info.name})
         return None

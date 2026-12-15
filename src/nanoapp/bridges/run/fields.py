@@ -11,12 +11,14 @@ from nanoapp_core.experiments import (
     Offer,
     check_parameter_specs,
 )
-from nanoapp_core.formcheck import FormResult, Pick
-from nanoapp_core.plugins import ExperimentSpec, RoleSpec
+from nanoapp_core.formcheck import Pick
+from nanoapp_core.plugins import ExperimentSpec, ParamSpec, RoleSpec, When
+from nanoapp_core.problems import Problem
 
 from nanoapp.bridges._text import column_label, group_name, in_language
 from nanoapp.bridges.run.files import _is_file
-from nanoapp.plot import MapSpec, plot_spec, title_ids
+from nanoapp_core.plotmodel import MapSpec, plot_spec
+from nanoapp.plot import title_ids
 
 
 def _text(value: object) -> str:
@@ -30,17 +32,17 @@ def _text(value: object) -> str:
     return "" if value is None else str(value)
 
 
-def _kind(spec: Mapping[str, Any]) -> str:
-    if spec.get("type") == "file":
+def _kind(spec: ParamSpec) -> str:
+    if spec.type == "file":
         return "file"
-    if spec.get("choices"):
+    if spec.choices:
         return "choice"
     return {"float": "number", "int": "integer", "bool": "switch"}.get(
-        str(spec.get("type")), "text"
+        spec.type, "text"
     )
 
 
-def _typed(spec: Mapping[str, Any], value: object) -> object:
+def _typed(spec: ParamSpec, value: object) -> object:
     """What a field holds for `value`: a bool for a switch, else text."""
     if _kind(spec) == "file":  # a read file's value, or none: never text
         return dict(value) if _is_file(value) else None
@@ -49,41 +51,41 @@ def _typed(spec: Mapping[str, Any], value: object) -> object:
     return value if isinstance(value, str) else _text(value)
 
 
-def _choice_labels(spec: Mapping[str, Any], language: str) -> list[str]:
+def _choice_labels(spec: ParamSpec, language: str) -> list[str]:
     """The labels of a choice's values in the app's language, aligned with `choices`; a value
     with no label shows its text."""
-    given = spec.get("choice_labels") or {}
+    given = spec.choice_labels or {}
     return [
         in_language(given.get(_text(c)), language) or _text(c)
-        for c in spec.get("choices") or []
+        for c in spec.choices or ()
     ]
 
 
-def _parameter(spec: Mapping[str, Any], language: str) -> dict[str, Any]:
+def _parameter(spec: ParamSpec, language: str) -> dict[str, Any]:
     found: dict[str, Any] = {
-        "name": str(spec["name"]),
-        "label": in_language(spec.get("label"), language) or str(spec["name"]),
-        "help": in_language(spec.get("help"), language),
+        "name": spec.name,
+        "label": in_language(spec.label, language) or spec.name,
+        "help": in_language(spec.help, language),
         "kind": _kind(spec),
-        "unit": str(spec.get("unit") or ""),
-        "min": spec.get("min"),
-        "max": spec.get("max"),
-        "choices": [_text(c) for c in spec.get("choices") or []],
+        "unit": spec.unit or "",
+        "min": spec.min,
+        "max": spec.max,
+        "choices": [_text(c) for c in spec.choices or ()],
         "choiceLabels": _choice_labels(spec, language),
-        "default": _typed(spec, spec.get("default")),
-        "group": group_name(spec.get("group")),
-        "when": _when(spec.get("when")),
+        "default": _typed(spec, spec.default),
+        "group": group_name(spec.group),
+        "when": _when(spec.when),
     }
     if found["kind"] == "file":
-        found["suffixes"] = list(spec.get("suffixes") or [])
-        found["maxKb"] = spec.get("max_kb")
+        found["suffixes"] = list(spec.suffixes or ())
+        found["maxKb"] = spec.max_kb
     return found
 
 
-def _when(when: object) -> dict[str, Any] | None:
-    if not isinstance(when, Mapping):
+def _when(when: When | None) -> dict[str, Any] | None:
+    if when is None:
         return None
-    return {"name": str(when["name"]), "values": list(when.get("values") or [])}
+    return {"name": when.name, "values": list(when.values)}
 
 
 def _decls(offer: Offer, spec: ExperimentSpec | None) -> tuple[RoleSpec, ...]:
@@ -105,7 +107,7 @@ def _channels(bench: Sequence[Mapping[str, Any]], role: str) -> list[dict[str, A
         {
             "channel": str(entry["channel"]),
             "keep_only": bool(entry.get("keepOnly")),
-            "endings": tuple(str(e) for e in entry.get("endings") or ()),
+            "at_ends": tuple(str(e) for e in entry.get("atEnds") or ()),
         }
         for entry in bench
         if (entry.get("role") or _base(str(entry.get("name")))) == role
@@ -114,14 +116,14 @@ def _channels(bench: Sequence[Mapping[str, Any]], role: str) -> list[dict[str, A
     ]
 
 
-def _endings(
-    decl: RoleSpec, keep_only: bool, kind_endings: Sequence[str] = ()
+def _at_ends(
+    decl: RoleSpec, keep_only: bool, kind_at_ends: Sequence[str] = ()
 ) -> list[str]:
-    """The endings the role allows that the bench's kind allows; the first is the default."""
+    """The at_end values the role allows that the bench's kind allows; the first is the default."""
     if decl.at_end is not None:
         base = decl.at_end
     else:
-        base = tuple(kind_endings) or ("zero", "keep")
+        base = tuple(kind_at_ends) or ("zero", "keep")
     return [e for e in base if e == "keep" or not keep_only]
 
 
@@ -133,7 +135,7 @@ def _offered(
             "channel": found["channel"],
             "instrument": found["channel"].partition(":")[0],
             "label": found["channel"],
-            "endings": _endings(decl, found["keep_only"], found["endings"]),
+            "atEnds": _at_ends(decl, found["keep_only"], found["at_ends"]),
         }
         for found in _channels(bench, decl.name)
     ]
@@ -144,8 +146,8 @@ def _role_map(
 ) -> dict[str, Any]:
     offered = _offered(decl, bench)
     base = decl.at_end if decl.at_end is not None else ("zero", "keep")
-    endings = (
-        list(dict.fromkeys(e for o in offered for e in o["endings"]))
+    at_ends = (
+        list(dict.fromkeys(e for o in offered for e in o["atEnds"]))
         if offered
         else list(base)
     )
@@ -161,14 +163,14 @@ def _role_map(
         "shape": decl.shape,
         "min": low,
         "max": high,
-        "endings": endings,
+        "atEnds": at_ends,
         "settings": [_parameter(spec, language) for spec in decl.settings],
         "offered": offered,
     }
 
 
 def _groups(
-    parameters: Sequence[Mapping[str, Any]],
+    parameters: Sequence[ParamSpec],
     decls: Sequence[RoleSpec],
     language: str,
 ) -> list[dict[str, Any]]:
@@ -177,10 +179,10 @@ def _groups(
     found: dict[str, Any] = {}
     folded: dict[str, bool] = {}
     for spec in (*parameters, *(s for decl in decls for s in decl.settings)):
-        name = group_name(spec.get("group"))
+        name = group_name(spec.group)
         if name and name not in found:
-            found[name] = in_language(spec.get("group"), language) or name
-        if name and spec.get("folded") is True:
+            found[name] = in_language(spec.group, language) or name
+        if name and spec.folded:
             folded[name] = True
     return [
         {"name": name, "label": label, "folded": folded.get(name, False)}
@@ -246,7 +248,7 @@ def _experiment_map(
 
 
 def _defaults(offer: Offer) -> dict[str, object]:
-    return {str(s["name"]): _typed(s, s.get("default")) for s in offer.parameters}
+    return {s.name: _typed(s, s.default) for s in offer.parameters}
 
 
 @dataclass
@@ -283,45 +285,43 @@ class _Form:
 
 @dataclass
 class _Pick:
-    """One channel picked for a role: its settings as typed, and its ending."""
+    """One channel picked for a role: its settings as typed, and its at_end."""
 
     channel: str
     settings: dict[str, object]
-    at_end: str | None  # None: the core chooses, until the person picks an ending
+    at_end: str | None  # None: the core chooses, until the person picks one
 
     def shown(self, default: str = "zero") -> dict[str, Any]:
-        """`default` is the ending the core would use for it (`endingDefault`)."""
+        """`default` is the at_end the core would use for it (`atEndDefault`)."""
         return {
             "channel": self.channel,
             "settings": dict(self.settings),
             "atEnd": self.at_end,
-            "endingDefault": default,
+            "atEndDefault": default,
         }
 
 
-def _ending_default(decl: RoleSpec | None, offered: Mapping[str, Any] | None) -> str:
-    """The ending the core uses for a pick that names none: the role's first declared one, else
+def _at_end_default(decl: RoleSpec | None, offered: Mapping[str, Any] | None) -> str:
+    """The at_end the core uses for a pick that names none: the role's first declared one, else
     the kind's (the first the channel allows), else "zero"."""
-    endings = offered["endings"] if offered is not None else ()
-    if endings:
-        return str(endings[0])
+    at_ends = offered["atEnds"] if offered is not None else ()
+    if at_ends:
+        return str(at_ends[0])
     return str(decl.at_end[0]) if decl is not None and decl.at_end else "zero"
 
 
-def _defaults_of(specs: Sequence[Mapping[str, Any]]) -> dict[str, object]:
-    return {str(s["name"]): _typed(s, s.get("default")) for s in specs}
+def _defaults_of(specs: Sequence[ParamSpec]) -> dict[str, object]:
+    return {s.name: _typed(s, s.default) for s in specs}
 
 
 def _hidden_in(
-    specs: Sequence[Mapping[str, Any]], values: Mapping[str, object]
-) -> tuple[dict[str, object], dict[str, tuple], list[str]]:
+    specs: Sequence[ParamSpec], values: Mapping[str, object]
+) -> tuple[dict[str, object], Mapping[str, Problem], list[str]]:
     """`(converted, problems, hidden names)` of `values` against `specs` by the core's own rule: a
     field its `when` hides is neither converted nor checked."""
     converted, problems = check_parameter_specs(list(specs), dict(values))
     hidden = [
-        str(s["name"])
-        for s in specs
-        if s["name"] not in converted and s["name"] not in problems
+        s.name for s in specs if s.name not in converted and s.name not in problems
     ]
     return converted, problems, hidden
 
@@ -340,17 +340,6 @@ def _native(decl: RoleSpec, pick: _Pick) -> Pick:
         if name in pick.settings:
             settings[name] = pick.settings[name]
     return Pick(pick.channel, settings, pick.at_end or None)
-
-
-def _flaws(problems: Mapping[str, tuple], request: object) -> FormResult:
-    """A `FormResult` of the `check`'s parameter problems (a control without `form`)."""
-    return FormResult(
-        tuple(
-            {"field": name, "message": code, "code": code, "detail": detail}
-            for name, (code, detail) in problems.items()
-        ),
-        request=request,
-    )
 
 
 def _picks_asked(roles: Mapping[str, Any]) -> dict[str, tuple[Pick, ...]]:

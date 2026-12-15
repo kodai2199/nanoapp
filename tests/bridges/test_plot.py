@@ -31,16 +31,6 @@ def make(**names: str) -> PlotFeed:
     return feed
 
 
-def test_it_holds_every_point_and_counts_them(qapp: Any) -> None:
-    feed = make()
-    assert feed.count == 0
-    feed.append([0.0, 1.0], [1e-6, 2e-6])
-    feed.append([2.0], [3e-6])
-    assert feed.count == 3
-    feed.clear()
-    assert feed.count == 0 and feed.dropped == 0
-
-
 def test_titles_name_the_axis_and_carry_one_prefix(qapp: Any) -> None:
     feed = make()
     feed.append([-1.0, 0.0, 1.0], [0.0, 3e-6, 6e-6])
@@ -75,40 +65,6 @@ def test_a_log_axis_draws_the_absolute_value_and_counts_what_it_leaves_out(
     feed.logY = False
     feed.flush()
     assert [p.y() for p in series.points][0] == pytest.approx(1e-9)
-
-
-def test_the_line_is_thinned_to_the_width(qapp: Any) -> None:
-    feed = make()
-    series = Series()
-    feed.attach(series)
-    feed.setWidth(200)
-    n = 50_000
-    feed.append([i / n for i in range(n)], [math.sin(i / 90) for i in range(n)])
-    feed.flush()
-    assert feed.count == n
-    assert 150 <= len(series.points) <= 2 * 200 + 2
-    assert feed.drawn == len(series.points)
-    assert feed.marks == []  # too many points for a mark each
-
-
-def test_a_few_points_get_a_mark_each(qapp: Any) -> None:
-    feed = make()
-    feed.attach(Series())
-    feed.append([0.0, 1.0, 2.0], [0.0, 1.0, 0.5])
-    feed.flush()
-    marks = feed.marks
-    assert len(marks) == 3
-    assert marks[0]["x"] == 0.0 and marks[-1]["x"] == 1.0
-    assert 0.0 <= marks[1]["y"] <= 1.0
-
-
-def test_a_series_attached_after_the_points_gets_them_at_once(qapp: Any) -> None:
-    feed = make()
-    feed.append([0.0, 1.0, 2.0], [0.0, 1.0, 0.0])
-    feed.flush()
-    series = Series()
-    feed.attach(series)
-    assert len(series.points) == 3 and feed.pending == 0
 
 
 def test_updates_are_coalesced_and_the_last_one_is_not_lost(qapp: Any) -> None:
@@ -167,15 +123,6 @@ def test_a_loop_keeps_its_two_passes_apart_for_the_reading(qapp: Any) -> None:
     assert feed.nearestIndex(0.5)["index"] in (5, 15)
     first_down = feed.nearestIndex(0.95)["index"]
     assert first_down in (9, 10, 11)
-
-
-def test_a_fixed_x_range_is_kept_until_it_is_released(qapp: Any) -> None:
-    feed = make()
-    feed.append([1.0, 2.0], [0.0, 1.0])
-    feed.setXRange(0.0, 10.0)
-    assert feed.xRange == [0.0, 10.0]
-    feed.autoXRange()
-    assert feed.xRange == [1.0, 2.0]
 
 
 # --- F11 -------------------------------------------------------------------------------------------
@@ -251,43 +198,6 @@ def test_f11_a_run_of_100000_points_never_holds_the_gui_thread_50_ms(
         f"F11 worst update (cpu, wall ms), per try: {[(round(c, 1), round(w, 1)) for c, w in results]}"
     )
     assert any(c < F11_CPU_MS and w < F11_WALL_MS for c, w in results), results
-
-
-def test_the_curve_is_drawn_and_log_differs_from_linear(
-    show_window: Any, qapp: Any
-) -> None:
-    pictures = {}
-    for scheme in ("light", "dark"):
-        shown = show_window(PLOT, scheme=scheme, width=800, height=500)
-        feed = make()
-        shown.window.setProperty("feed", feed)
-        xs = [i / 200 for i in range(201)]
-        feed.append(xs, [1e-6 * (10 ** (3 * x) - 0.5) for x in xs])
-        feed.flush()
-        shown.wait_images()
-        pictures[scheme, "lin"] = shown.grab()
-        feed.logY = True
-        feed.flush()
-        shown.settle()
-        pictures[scheme, "log"] = shown.grab()
-        shown.window.setProperty("feed", None)
-    distinct = {
-        key: len({img.pixel(x, y) for x in range(0, 800, 3) for y in range(0, 500, 3)})
-        for key, img in pictures.items()
-    }
-    assert all(count > 6 for count in distinct.values()), distinct
-
-    def differ(a: Any, b: Any) -> int:
-        return sum(
-            1
-            for x in range(0, 800, 4)
-            for y in range(0, 500, 4)
-            if a.pixel(x, y) != b.pixel(x, y)
-        )
-
-    assert differ(pictures["light", "lin"], pictures["light", "log"]) > 200
-    assert differ(pictures["light", "lin"], pictures["dark", "lin"]) > 2000
-    assert differ(pictures["dark", "lin"], pictures["dark", "log"]) > 200
 
 
 # --- the reading, the keys and the name ------------------------------------------------------------

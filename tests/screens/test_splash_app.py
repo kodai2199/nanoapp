@@ -1,4 +1,4 @@
-"""The startup screen in the real window (logo spec, "The startup"): only `create(splash=True)` shows it.
+"""The startup screen in the real window: only `create(splash=True)` shows it.
 
 Nothing waits on the splash's timings (R7): the full opening is cut short with a key.
 """
@@ -16,7 +16,7 @@ from tests.conftest import require_exposed
 from nanoapp.app import create
 from nanoapp.bridges import AppContext
 from nanoapp_core.names import SystemFolders
-from nanoapp_core.settings import AppSettings, load_settings
+from nanoapp_core.settings import AppSettings, read_settings
 
 
 @pytest.fixture
@@ -90,4 +90,4 @@ def test_the_first_start_plays_until_a_key_and_then_remembers_it(
     QTest.keyClick(window, Qt.Key.Key_Space)
     until(lambda: not loader_active(window), "the key did not end the opening")
     assert running.bridges.settings.introSeen is True
-    assert load_settings(tmp_path / "cfg").intro_seen is True
+    assert read_settings(AppSettings, tmp_path / "cfg")[0].intro_seen is True

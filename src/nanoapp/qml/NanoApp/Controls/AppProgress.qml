@@ -13,6 +13,7 @@ ColumnLayout {
     property string rightText
     property real value: -1
     readonly property bool barShown: value >= 0
+    readonly property alias track: track
     readonly property var parts: [leftText, middleText, rightText].filter(part => part !== "")
 
     spacing: Theme.space2

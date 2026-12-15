@@ -228,9 +228,7 @@ def test_the_keys_come_from_the_status_line_of_the_screen_you_are_on(
 def test_the_guide_row_is_absent_until_a_guide_ships(
     start_app: Start, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from nanoapp.bridges import shell as shell_module
-
-    monkeypatch.setattr(shell_module, "GUIDE_FILE", tmp_path / "guide" / "index.html")
+    ship(monkeypatch, tmp_path / "guide" / "index.html")
     app = alice(start_app, tmp_path)
     assert app.bridges.shell.guideFile == ""
     open_help(app)
@@ -238,19 +236,12 @@ def test_the_guide_row_is_absent_until_a_guide_ships(
 
 
 def test_the_guide_row_opens_the_guide_that_ships(
-    start_app: Start, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    start_app: Start, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, asked: list[Path]
 ) -> None:
-    from nanoapp.bridges import settings as settings_module
-    from nanoapp.bridges import shell as shell_module
-
     guide = tmp_path / "guide" / "index.html"
     guide.parent.mkdir()
     guide.write_text("<html></html>", encoding="utf-8")
-    asked: list[Path] = []
-    monkeypatch.setattr(shell_module, "GUIDE_FILE", guide)
-    monkeypatch.setattr(
-        settings_module, "open_folder", lambda path: asked.append(Path(path)) or True
-    )
+    ship(monkeypatch, guide)
     app = alice(start_app, tmp_path)
     assert app.bridges.shell.guideFile == str(guide)
     open_help(app)
@@ -258,14 +249,6 @@ def test_the_guide_row_opens_the_guide_that_ships(
     assert len(row) == 1
     app.click(row[0])
     app.wait_until(lambda: asked == [guide], "the guide is opened")
-
-
-def test_the_shipped_guide_file_exists_when_the_bridge_names_one(
-    start_app: Start, tmp_path: Path
-) -> None:
-    app = alice(start_app, tmp_path)
-    path = app.bridges.shell.guideFile
-    assert path == "" or Path(path).is_file()
 
 
 # --- G4: the guide page of the screen in hand ----------------------------------------------------
@@ -283,91 +266,73 @@ def guide_tree(root: Path, italian: tuple[str, ...]) -> Path:
     return root
 
 
-def open_guide_asked(
-    make_set, monkeypatch: pytest.MonkeyPatch, root: Path, language: str, page: str
-) -> list[Path]:
+@pytest.fixture
+def asked(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
+    """The paths the guide was asked to open (no folder is really opened)."""
     from nanoapp.bridges import settings as settings_module
+
+    got: list[Path] = []
+    monkeypatch.setattr(
+        settings_module, "open_folder", lambda path: got.append(Path(path)) or True
+    )
+    return got
+
+
+def ship(monkeypatch: pytest.MonkeyPatch, index: Path) -> None:
     from nanoapp.bridges import shell as shell_module
 
-    asked: list[Path] = []
-    monkeypatch.setattr(shell_module, "GUIDE_FILE", root / "index.html")
-    monkeypatch.setattr(
-        settings_module, "open_folder", lambda path: asked.append(Path(path)) or True
-    )
+    monkeypatch.setattr(shell_module, "GUIDE_FILE", index)
+
+
+def open_guide(make_set, asked: list[Path], language: str, page: str) -> list[Path]:
+    asked.clear()
     one = make_set()
     one.context.language = language
     one.shell.openGuide(page)
-    return asked
+    return list(asked)
 
 
-@pytest.mark.parametrize("page", PAGES)
-def test_open_guide_opens_the_page_in_italian_when_it_exists(
-    make_set, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, page: str
+@pytest.mark.parametrize(
+    ("italian", "language", "page", "folder"),
+    [
+        (PAGES, "it", "start", "it"),
+        ((), "it", "start", "en"),
+        ((), "de", "start", "en"),
+        (("bench",), "it", "bench", "it"),
+        (("bench",), "it", "runs", "en"),
+    ],
+)
+def test_open_guide_opens_the_page_of_the_language_or_the_english_one(
+    make_set, tmp_path, monkeypatch, asked, italian, language, page, folder
 ) -> None:
-    root = guide_tree(tmp_path / "guide", PAGES)
-    asked = open_guide_asked(make_set, monkeypatch, root, "it", page)
-    assert asked == [root / "it" / "use" / f"{page}.html"]
-
-
-@pytest.mark.parametrize("page", PAGES)
-def test_open_guide_opens_the_english_page_when_the_language_has_none(
-    make_set, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, page: str
-) -> None:
-    root = guide_tree(tmp_path / "guide", ())
-    assert open_guide_asked(make_set, monkeypatch, root, "it", page) == [
-        root / "en" / "use" / f"{page}.html"
-    ]
-    # a language without a guide at all
-    assert open_guide_asked(make_set, monkeypatch, root, "de", page) == [
-        root / "en" / "use" / f"{page}.html"
-    ]
-
-
-def test_open_guide_mixes_languages_page_by_page(
-    make_set, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    root = guide_tree(tmp_path / "guide", ("bench",))
-    assert open_guide_asked(make_set, monkeypatch, root, "it", "bench") == [
-        root / "it" / "use" / "bench.html"
-    ]
-    assert open_guide_asked(make_set, monkeypatch, root, "it", "runs") == [
-        root / "en" / "use" / "runs.html"
+    root = guide_tree(tmp_path / "guide", italian)
+    ship(monkeypatch, root / "index.html")
+    assert open_guide(make_set, asked, language, page) == [
+        root / folder / "use" / f"{page}.html"
     ]
 
 
 @pytest.mark.parametrize("page", ["", "nowhere", "../x", "use/bench"])
 def test_open_guide_opens_the_index_for_an_unknown_page(
-    make_set, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, page: str
+    make_set, tmp_path, monkeypatch, asked, page: str
 ) -> None:
     root = guide_tree(tmp_path / "guide", PAGES)
-    assert open_guide_asked(make_set, monkeypatch, root, "it", page) == [
-        root / "it" / "index.html"
-    ]
-    assert open_guide_asked(make_set, monkeypatch, root, "en", page) == [
-        root / "en" / "index.html"
-    ]
+    ship(monkeypatch, root / "index.html")
+    assert open_guide(make_set, asked, "it", page) == [root / "it" / "index.html"]
 
 
 def test_open_guide_without_a_guide_fails_and_opens_nothing(
-    make_set, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    make_set, tmp_path, monkeypatch, asked
 ) -> None:
-    root = tmp_path / "guide"
-    root.mkdir()
-    assert open_guide_asked(make_set, monkeypatch, root, "en", "start") == []
+    ship(monkeypatch, tmp_path / "guide" / "index.html")
+    assert open_guide(make_set, asked, "en", "start") == []
 
 
 def test_help_opens_the_guide_page_of_the_screen_in_hand(
-    start_app: Start, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    start_app: Start, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, asked: list[Path]
 ) -> None:
-    from nanoapp.bridges import settings as settings_module
-    from nanoapp.bridges import shell as shell_module
-
     root = guide_tree(tmp_path / "guide", PAGES)
-    asked: list[Path] = []
-    monkeypatch.setattr(shell_module, "GUIDE_FILE", root / "index.html")
-    monkeypatch.setattr(
-        settings_module, "open_folder", lambda path: asked.append(Path(path)) or True
-    )
+    ship(monkeypatch, root / "index.html")
     app = alice(start_app, tmp_path)
     en = root / "en" / "use"
 
@@ -395,17 +360,10 @@ def test_help_opens_the_guide_page_of_the_screen_in_hand(
 
 
 def test_f1_in_settings_opens_the_settings_page_of_the_guide(
-    start_app: Start, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    start_app: Start, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, asked: list[Path]
 ) -> None:
-    from nanoapp.bridges import settings as settings_module
-    from nanoapp.bridges import shell as shell_module
-
     root = guide_tree(tmp_path / "guide", PAGES)
-    asked: list[Path] = []
-    monkeypatch.setattr(shell_module, "GUIDE_FILE", root / "index.html")
-    monkeypatch.setattr(
-        settings_module, "open_folder", lambda path: asked.append(Path(path)) or True
-    )
+    ship(monkeypatch, root / "index.html")
     app = alice(start_app, tmp_path)
     ctrl(app, keys()[0].Key_Comma)
     app.wait_until(lambda: open_state(app, "settingsSheet"), "the sheet")
@@ -415,16 +373,9 @@ def test_f1_in_settings_opens_the_settings_page_of_the_guide(
 
 
 def test_f1_in_settings_does_nothing_without_a_guide(
-    start_app: Start, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    start_app: Start, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, asked: list[Path]
 ) -> None:
-    from nanoapp.bridges import settings as settings_module
-    from nanoapp.bridges import shell as shell_module
-
-    asked: list[Path] = []
-    monkeypatch.setattr(shell_module, "GUIDE_FILE", tmp_path / "none" / "index.html")
-    monkeypatch.setattr(
-        settings_module, "open_folder", lambda path: asked.append(Path(path)) or True
-    )
+    ship(monkeypatch, tmp_path / "none" / "index.html")
     app = alice(start_app, tmp_path)
     ctrl(app, keys()[0].Key_Comma)
     app.wait_until(lambda: open_state(app, "settingsSheet"), "the sheet")

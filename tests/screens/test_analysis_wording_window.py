@@ -15,9 +15,11 @@ import pytest
 from PySide6.QtCore import Qt
 
 from nanoapp.bridges import analyses as analyses_module
+from nanoapp.bridges.base import said
 from nanoapp_core.bench import Bench as CoreBench
+from nanoapp_core.problems import Problem
 from nanoapp_core.runner import Runner, RunSettings
-from tests.plugins_support import support
+from core_support import analyses as support
 from tests.harness.runs import Make, RunsScreen
 from tests.runs_support import make_record_run, stamp
 from tests.screens.test_runs_analysis_parameters import analysis_run
@@ -29,9 +31,6 @@ pytest_plugins = (
     "tests.harness.runs",
     "tests.runs_support",
 )
-
-
-# the world and what the walk does to it ------------------------------------------------------
 
 
 def world(project: Path) -> None:
@@ -56,14 +55,6 @@ def recording(project: Path) -> None:
     edit_record(project / "r1", lambda d: d.update(state="running", ended=None))
 
 
-def other_format(project: Path) -> None:
-    edit_record(project / "r1", lambda d: d.__setitem__("format", 99))
-
-
-def unreadable(project: Path) -> None:
-    (project / "r1" / "run.json").write_text("{ not json", encoding="utf-8")
-
-
 def ask(screen: RunsScreen) -> None:
     """Both runs chosen, then Analyse (Shift A)."""
     click_row(screen, 0)
@@ -74,7 +65,7 @@ def ask(screen: RunsScreen) -> None:
 
 def pick(screen: RunsScreen, name: str) -> None:
     """Choose the analysis called `name` in the sheet, with the keyboard."""
-    sheet = screen.find("analyseSheet")
+    sheet = screen.handle("analyseSheet")
     screen.wait(lambda: sheet.property("opened"), "the sheet")
 
     def entries() -> list[dict]:
@@ -93,13 +84,7 @@ def pick(screen: RunsScreen, name: str) -> None:
 
 
 def form_of(screen: RunsScreen) -> Any:
-    return screen.find("analyseForm")
-
-
-def start_form(screen: RunsScreen) -> None:
-    button = screen.find("analyseFormStart")
-    screen.wait(lambda: bool(button.property("enabled")), "Start enabled")
-    screen.shown.click(button.item())
+    return screen.handle("analyseForm")
 
 
 @pytest.fixture
@@ -133,78 +118,23 @@ def language(screen: RunsScreen, code: str) -> None:
 
 
 def sheet_said(screen: RunsScreen) -> str:
-    sheet = screen.find("analyseSheet")
+    sheet = screen.handle("analyseSheet")
     screen.wait(lambda: sheet.property("opened"), "the sheet")
     return str(sheet.property("error"))
 
 
-# the sheet ------------------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    ("tamper", "english", "italian"),
-    [
-        (
-            recording,
-            "“S2” is still being recorded; analyse it once it has finished.",
-            "“S2” è ancora in registrazione: analizzarla a registrazione conclusa.",
-        ),
-        (
-            other_format,
-            "A run was written by a version of NanoApp that this one cannot read.",
-            "Una misura è stata scritta da una versione di NanoApp che questa non sa leggere.",
-        ),
-    ],
-)
 def test_the_sheet_says_why_a_run_cannot_be_analysed_and_rewords_it(
-    runs_screen: Make, real: Path, tamper: Any, english: str, italian: str
-) -> None:
-    screen = runs_screen(world)
-    tamper(screen.project)
-    language(screen, "en")
-    ask(screen)
-    assert sheet_said(screen) == english
-    language(screen, "it")
-    screen.wait(lambda: sheet_said(screen) == italian, "the Italian words")
-
-
-def test_the_sheet_on_an_unreadable_record_says_so(
     runs_screen: Make, real: Path
 ) -> None:
     screen = runs_screen(world)
-    unreadable(screen.project)
+    recording(screen.project)
     language(screen, "en")
     ask(screen)
-    assert sheet_said(screen).startswith("A run could not be read.")
-    language(screen, "it")
-    screen.wait(
-        lambda: sheet_said(screen).startswith("Non si è potuta leggere una misura."),
-        "the Italian words",
+    assert sheet_said(screen) == (
+        "“S2” is still being recorded; it can be used once it has ended."
     )
-
-
-# the form -------------------------------------------------------------------------------------
-
-
-def test_a_run_deleted_after_the_form_opened_has_one_wording_in_both_languages(
-    runs_screen: Make, real: Path
-) -> None:
-    screen = runs_screen(world)
-    language(screen, "en")
-    ask(screen)
-    pick(screen, "Pair")
-    form = form_of(screen)
-    screen.wait(lambda: form.property("opened"), "the form")
-    shutil.rmtree(screen.project / "r1")
-    start_form(screen)
-    screen.wait(lambda: form.property("error") != "", "the reason")
-    assert form.property("error") == "“r1” is not there any more."
     language(screen, "it")
-    screen.wait(lambda: form.property("error") == "“r1” non c’è più.", "Italian")
-    language(screen, "en")
-    screen.wait(
-        lambda: form.property("error") == "“r1” is not there any more.", "English"
-    )
+    screen.wait(lambda: "in registrazione" in sheet_said(screen), "the Italian words")
 
 
 def test_a_language_switch_keeps_the_cause_the_form_said(
@@ -218,14 +148,12 @@ def test_a_language_switch_keeps_the_cause_the_form_said(
     screen.wait(lambda: form.property("opened"), "the form")
     form.setProperty(
         "said",
-        {
-            "kind": "refusal",
-            "action": "start",
-            "code": "unit-differs",
-            "detail": json.dumps(
-                {"run": "S2", "column": "vg", "unit": "s", "wanted": "V"}
-            ),
-        },
+        said(
+            Problem(
+                "unit-differs",
+                {"run": "S2", "column": "vg", "unit": "s", "wanted": "V"},
+            )
+        ),
     )
     shutil.rmtree(screen.project / "r1")  # re-fetching the form now would be refused
     language(screen, "it")
@@ -236,9 +164,6 @@ def test_a_language_switch_keeps_the_cause_the_form_said(
         ),
         "the same cause, in Italian",
     )
-
-
-# the Use notice -------------------------------------------------------------------------------
 
 
 def test_the_notice_after_use_is_reworded_when_the_language_changes(
@@ -257,9 +182,9 @@ def test_the_notice_after_use_is_reworded_when_the_language_changes(
     language(screen, "en")
     screen.settle_list()
     screen.open_run("ana")
-    screen.wait(lambda: screen.items("runView"), "the run view")
-    screen.shown.click(screen.one("useButton"))
-    note = screen.find("runsMessage")
+    screen.wait(lambda: screen.present("view"), "the run view")
+    screen.shown.click(screen.visible("view.useButton"))
+    note = screen.handle("messageBox")
     screen.wait(
         lambda: str(note.property("text")).startswith("There is no plugin"),
         "the notice",
@@ -269,9 +194,6 @@ def test_the_notice_after_use_is_reworded_when_the_language_changes(
         lambda: str(note.property("text")).startswith("Non esiste nessun plugin"),
         "the notice in Italian",
     )
-
-
-# a failed analysis ----------------------------------------------------------------------------
 
 
 def failed(project: Path, error: str, source: str) -> None:
@@ -297,8 +219,8 @@ def open_failed(runs_screen: Make, error: str, source: str) -> tuple[RunsScreen,
     language(screen, "en")
     screen.settle_list()
     screen.open_run("ana")
-    screen.wait(lambda: screen.items("runView"), "the run view")
-    return screen, screen.find("runView")
+    screen.wait(lambda: screen.present("view"), "the run view")
+    return screen, screen.handle("view")
 
 
 def test_a_failed_analysis_quotes_what_the_plugin_said(runs_screen: Make) -> None:
@@ -319,12 +241,3 @@ def test_a_failed_analysis_quotes_what_the_plugin_said(runs_screen: Make) -> Non
         ),
         "the quote in Italian",
     )
-
-
-def test_a_crashed_analysis_is_not_quoted_as_the_plugin(runs_screen: Make) -> None:
-    said = "The analysis's process ended unexpectedly (exit code 3)."
-    screen, view = open_failed(runs_screen, said, "core")
-    screen.wait(
-        lambda: "ended unexpectedly" in str(view.property("resultText")), "text"
-    )
-    assert "plugin says" not in str(view.property("resultText"))

@@ -15,7 +15,7 @@ pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
 
 def cards(screen: BenchScreen) -> int:
-    return len(screen.items("channelCard"))
+    return len(screen.shown_in("roles.roleCards"))
 
 
 def test_replacing_and_emptying_the_roles_with_limits_shown_raises_no_warning(

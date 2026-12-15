@@ -1,6 +1,6 @@
 """What an experiment's form says before a start: the request's picks, and the worker's check.
 
-`Pick` is one chosen channel with the role's settings and ending. `check_roles` turns a
+`Pick` is one chosen channel with the role's settings and at_end. `check_roles` turns a
 request's picks into the bindings a run uses, or problems on the fields the SDK names
 (`"sources[1]"`, `"sources[1].start"`, `"gate"`). `FormCheck` keeps one long-lived worker per
 experiment entry and asks it `form` (the author's `check` and `layout`) and `confirm`; the core's own
@@ -17,11 +17,12 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from nanoapp_sdk.declare.form import _check_each
-from nanoapp_sdk.transport.protocol import RemoteError
-from nanoapp_sdk.tooling.manifest import RoleSpec
+from nanoapp_sdk.values import convert_values, sentences, shown_values
+from nanoapp_sdk.wire import Confirm, Form, RemoteError
+from nanoapp_sdk.spec import RoleSpec
 
 from nanoapp_core import environments, experiments, plugins
+from nanoapp_core.problems import sentence
 from nanoapp_core.worker import (
     HELLO_TIMEOUT,
     WorkerDied,
@@ -30,6 +31,7 @@ from nanoapp_core.worker import (
     WorkerTimeout,
     worker_command,
 )
+from nanoapp_sdk.problem import Problem
 
 __all__ = [
     "ConfirmResult",
@@ -43,8 +45,8 @@ __all__ = [
 _CALL_TIMEOUT = (
     8.0  # longest one `form` or `confirm` waits (the SDK's own limit is 5 s)
 )
-_CLOSED = plugins.Coded("the form check is closed", "form-check-closed")
-_ENDINGS = ("zero", "keep")
+_CLOSED = Problem("form-check-closed")
+_AT_ENDS = ("zero", "keep")
 
 
 @dataclass(frozen=True)
@@ -53,7 +55,7 @@ class Pick:
 
     `channel` is "instrument:channel", or "instrument" for a whole-instrument role, as the
     bench names it. `settings` are the role's settings by name; `at_end` is "zero", "keep" or
-    None (the role's default ending).
+    None (the role's default at_end).
     """
 
     channel: str
@@ -63,7 +65,7 @@ class Pick:
 
 @dataclass(frozen=True)
 class Chosen:
-    """A pick as the run uses it: its binding name, and settings and ending checked."""
+    """A pick as the run uses it: its binding name, and settings and at_end checked."""
 
     binding: str
     role: str
@@ -90,8 +92,10 @@ def _holder(taken: Mapping[str, str], channel: str) -> str | None:
     return None
 
 
-def _flaw(field_name: str, message: str, code: str = "") -> dict:
-    return {"field": field_name, "message": message, "code": code}
+def _flaw(field_name: str, message: str, code: str = "", **facts: object) -> dict:
+    """One flaw: its words for a log or the command line (`message`) and, for a window,
+    its `code` and the named `facts` the catalog says it from."""
+    return {"field": field_name, "message": message, "code": code, "facts": facts}
 
 
 def check_roles(
@@ -99,20 +103,19 @@ def check_roles(
     offered: Mapping[str, Sequence[str]],
     roles: Mapping[str, object],
     *,
-    endings: Callable[[RoleSpec, str], Sequence[str]] | None = None,
+    at_ends: Callable[[RoleSpec, str], Sequence[str]] | None = None,
 ) -> tuple[list[Chosen], list[dict]]:
     """`(chosen, problems)`: the request's `roles` against what the bench offers.
 
-    `offered` is each role's bench channels (texts), in bench order; `endings(role, channel)`
-    gives the endings the bound driver's kind allows when the role names none (None: not
+    `offered` is each role's bench channels (texts), in bench order; `at_ends(role, channel)`
+    gives the at_end values the bound driver's kind allows when the role names none (None: not
     checked here). A single role omitted takes the bench channel with defaults, an optional
     one too; a list role omitted takes every bench channel. `problems` is a list of
     `{"field", "message", "code"}`, each on the field the SDK names; `chosen` is every pick
     that fits. A role's `code`: `unknown-role`, `not-a-pick`, `not-on-bench`, `used-twice`,
-    `bad-ending`, `too-few`, `too-many`, `not-a-list`, `not-one`, `not-picked`,
-    `no-bench-channel`; a setting's: `bad-settings` (not an object), `no-settings`,
-    `unknown-setting`, and the parameter code of the fault (`not-a-number`, `below-min`, ...)
-    or `bad-setting`.
+    `bad-at-end`, `too-few`, `too-many`, `not-a-list`, `not-one`, `not-picked`,
+    `not-picked`; a setting's: `bad-settings` (not an object), `no-settings`,
+    `unknown-setting`, and the parameter code of the fault (`not-a-number`, `below-min`, ...).
     """
     chosen: list[Chosen] = []
     problems: list[dict] = []
@@ -125,6 +128,8 @@ def check_roles(
                     f"'{key}' is not an instrument of this experiment; "
                     f"its instruments are: {', '.join(names) or 'none'}",
                     "unknown-role",
+                    role=str(key),
+                    roles=names,
                 )
             )
     taken: dict[str, str] = {}  # channel -> the field that holds it
@@ -133,7 +138,12 @@ def check_roles(
         label = _label(role.name, index)
         if not isinstance(pick, Pick):
             problems.append(
-                _flaw(label, f"'{label}' must be a pick; got {pick!r}", "not-a-pick")
+                _flaw(
+                    label,
+                    f"'{label}' must be a pick; got {pick!r}",
+                    "not-a-pick",
+                    got=type(pick).__name__,
+                )
             )
             return
         here = list(offered.get(role.name, ()))
@@ -144,6 +154,7 @@ def check_roles(
                     f"'{label}': {pick.channel} is not one of this instrument's bench "
                     f"channels ({', '.join(here) or 'none'})",
                     "not-on-bench",
+                    channels=[pick.channel],
                 )
             )
             return
@@ -153,29 +164,33 @@ def check_roles(
                     label,
                     f"'{label}': {pick.channel} is already picked for '{holder}'",
                     "used-twice",
+                    channel=pick.channel,
+                    holder=holder,
                 )
             )
             return
         bad = False
-        ending = pick.at_end
-        if ending is not None:
+        at_end = pick.at_end
+        if at_end is not None:
             allowed = tuple(role.at_end) if role.at_end is not None else None
-            if endings is not None:  # the driver's kind has its say too
-                kind = tuple(endings(role, pick.channel))
+            if at_ends is not None:  # the driver's kind has its say too
+                kind = tuple(at_ends(role, pick.channel))
                 allowed = (
                     kind
                     if allowed is None
                     else tuple(item for item in allowed if item in kind)
                 )
-            if ending not in _ENDINGS or (
-                allowed is not None and ending not in allowed
+            if at_end not in _AT_ENDS or (
+                allowed is not None and at_end not in allowed
             ):
                 problems.append(
                     _flaw(
                         label,
-                        f"'{label}': cannot end {ending!r}; endings are: "
-                        f"{', '.join(allowed if allowed is not None else _ENDINGS) or 'none'}",
-                        "bad-ending",
+                        f"'{label}': cannot end {at_end!r}; choose from: "
+                        f"{', '.join(allowed if allowed is not None else _AT_ENDS) or 'none'}",
+                        "bad-at-end",
+                        value=at_end,
+                        allowed=list(allowed if allowed is not None else _AT_ENDS),
                     )
                 )
                 bad = True
@@ -202,6 +217,7 @@ def check_roles(
                         role.name,
                         f"'{role.name}' takes a list of picks; got {type(given).__name__}",
                         "not-a-list",
+                        got=type(given).__name__,
                     )
                 )
                 continue
@@ -211,6 +227,8 @@ def check_roles(
                         role.name,
                         f"'{role.name}': {len(given)} picked; it needs at least {role.min}",
                         "too-few",
+                        have=len(given),
+                        min=role.min,
                     )
                 )
             if role.max is not None and len(given) > role.max:
@@ -219,6 +237,8 @@ def check_roles(
                         role.name,
                         f"'{role.name}': {len(given)} picked; it takes at most {role.max}",
                         "too-many",
+                        have=len(given),
+                        max=role.max,
                     )
                 )
             for index, pick in enumerate(given):
@@ -232,7 +252,8 @@ def check_roles(
                             role.name,
                             f"instrument '{role.name}' has no bench channel; "
                             f"pick a channel for it",
-                            "no-bench-channel",
+                            "not-picked",
+                            role=role.name,
                         )
                     )
                 continue
@@ -244,6 +265,7 @@ def check_roles(
                         role.name,
                         f"instrument '{role.name}' is not picked; pick a channel for it",
                         "not-picked",
+                        role=role.name,
                     )
                 )
             continue
@@ -253,6 +275,7 @@ def check_roles(
                     role.name,
                     f"'{role.name}' takes one instrument, not a list",
                     "not-one",
+                    role=role.name,
                 )
             )
             continue
@@ -275,9 +298,10 @@ def _settings(role: RoleSpec, label: str, given: object) -> tuple[dict, list[dic
                 label,
                 f"'{label}': settings must be an object; got {given!r}",
                 "bad-settings",
+                got=type(given).__name__,
             )
         ]
-    names = [spec["name"] for spec in role.settings]
+    names = [spec.name for spec in role.settings]
     if not role.settings:
         if given:
             return {}, [
@@ -285,22 +309,29 @@ def _settings(role: RoleSpec, label: str, given: object) -> tuple[dict, list[dic
                     label,
                     f"'{label}': instrument takes no settings; got {', '.join(map(str, given))}",
                     "no-settings",
+                    names=[str(name) for name in given],
                 )
             ]
         return {}, []
     # settings are read as parameters are: text "1.5" or a whole float for an int is taken
-    converted, codes = experiments.check_parameter_specs(role.settings, dict(given))
-    values, found = _check_each(role.settings, {**given, **converted})
-    return dict(values), [
-        _flaw(
-            label if name not in names else f"{label}.{name}",
-            f"'{label}': {message}",
-            codes.get(name, ("bad-setting",))[0]
-            if name in names
-            else "unknown-setting",
-        )
-        for name, message in found
-    ]
+    converted, problems = convert_values(role.settings, dict(given))
+    values = shown_values(role.settings, {**given, **converted}, form=False)
+    flaws = []
+    for name, message in sentences(role.settings, given, problems):
+        if name in names:
+            flaws.append(
+                _flaw(
+                    f"{label}.{name}",
+                    f"'{label}': {message}",
+                    problems[name].code,
+                    **problems[name].facts,
+                )
+            )
+        else:
+            flaws.append(
+                _flaw(label, f"'{label}': {message}", "unknown-setting", setting=name)
+            )
+    return values, flaws
 
 
 def roles_payload(
@@ -308,12 +339,12 @@ def roles_payload(
     chosen: Sequence[Chosen],
     *,
     bindings: bool = False,
-    endings: Mapping[str, str | None] | None = None,
+    at_ends: Mapping[str, str | None] | None = None,
 ) -> dict:
     """The `roles` the worker's `form`, `confirm` and `start` take, in plain data.
 
-    `bindings` adds each pick's binding name (for `start`); `endings` gives each binding's
-    resolved ending where the pick has none of its own (sent only for `start`).
+    `bindings` adds each pick's binding name (for `start`); `at_ends` gives each binding's
+    resolved at_end where the pick has none of its own (sent only for `start`).
     """
     sent: dict = {}
     for role in decls:
@@ -326,11 +357,11 @@ def roles_payload(
                 "kind": role.kind,
                 "settings": dict(item.settings),
             }
-            ending = item.at_end
-            if ending is None and endings is not None:
-                ending = endings.get(item.binding)
-            if ending is not None:
-                pick["at_end"] = ending
+            at_end = item.at_end
+            if at_end is None and at_ends is not None:
+                at_end = at_ends.get(item.binding)
+            if at_end is not None:
+                pick["at_end"] = at_end
             if bindings:
                 pick["binding"] = item.binding
             picks.append(pick)
@@ -370,21 +401,6 @@ class ConfirmResult:
     request: object | None = None
 
 
-def _sentence(code: str, detail: tuple) -> str:
-    """One plain sentence for a parameter problem code (the bridges may say it better)."""
-    if code == "wrong-suffix":
-        return f"the file must be {' or '.join(map(str, detail))}"
-    if code == "too-large":
-        return f"the file is too large (at most {detail[0]} kB)"
-    if code == "changed":
-        return "the file changed since it was read"
-    if code == "missing-file":
-        return "a file is needed"
-    return code.replace("-", " ") + (
-        f": {', '.join(map(str, detail))}" if detail else ""
-    )
-
-
 @dataclass
 class _Held:
     worker: WorkerProcess
@@ -407,7 +423,7 @@ class FormCheck:
     """One long-lived experiment worker per entry, for `form` and `confirm`.
 
     `folders` are the plugin folders; `offered()` gives each role's bench channels
-    (`{role: [channel text, ...]}`) for the picks' check; `endings(role, channel)` the endings
+    (`{role: [channel text, ...]}`) for the picks' check; `at_ends(role, channel)` the at_end values
     the bound driver's kind allows. Workers start on first use, are reused, and are killed by
     `close()` and when the plugin's environment changes. A call may block up to `timeout`
     seconds (the SDK's own limit for the author's check is 5 s): call it off the GUI thread.
@@ -418,14 +434,14 @@ class FormCheck:
         folders: Sequence[Path],
         *,
         offered: Callable[[], Mapping[str, Sequence[str]]] | None = None,
-        endings: Callable[[RoleSpec, str], Sequence[str]] | None = None,
+        at_ends: Callable[[RoleSpec, str], Sequence[str]] | None = None,
         env: Mapping[str, object] | None = None,
         timeout: float = _CALL_TIMEOUT,
         hello_timeout: float = HELLO_TIMEOUT,
     ) -> None:
         self._folders = list(folders)
         self._offered = offered
-        self._endings = endings
+        self._at_ends = at_ends
         self._env = dict(env or {})
         self._timeout = timeout
         self._hello_timeout = hello_timeout
@@ -440,10 +456,17 @@ class FormCheck:
     # the calls
 
     def form(self, request) -> FormResult:
-        found = self._find(request.experiment)
+        found = plugins.find_experiment(self._folders, request.experiment)
         if found is None:
             return FormResult(
-                (_flaw("", f"unknown experiment {request.experiment}", "unknown"),),
+                (
+                    _flaw(
+                        "",
+                        f"unknown experiment {request.experiment}",
+                        "unknown-experiment",
+                        experiment=request.experiment,
+                    ),
+                ),
                 request=request,
             )
         plugin, entry = found
@@ -451,7 +474,7 @@ class FormCheck:
         chosen, problems = self._core(entry, request)
         if problems:
             return FormResult(tuple(problems), self._kept(key, entry), request=request)
-        answer, error = self._ask(plugin, entry, "form", request, chosen)
+        answer, error = self._ask(plugin, entry, Form, request, chosen)
         if error is not None:
             return FormResult((), self._kept(key, entry), error, request)
         layout = answer.get("layout")
@@ -465,18 +488,25 @@ class FormCheck:
         return FormResult(found_problems, layout, answer.get("error"), request)
 
     def confirm(self, request) -> ConfirmResult:
-        found = self._find(request.experiment)
+        found = plugins.find_experiment(self._folders, request.experiment)
         if found is None:
             return ConfirmResult(
                 (),
-                (_flaw("", f"unknown experiment {request.experiment}", "unknown"),),
+                (
+                    _flaw(
+                        "",
+                        f"unknown experiment {request.experiment}",
+                        "unknown-experiment",
+                        experiment=request.experiment,
+                    ),
+                ),
                 request=request,
             )
         plugin, entry = found
         chosen, problems = self._core(entry, request)
         if problems:
             return ConfirmResult((), tuple(problems), request=request)
-        answer, error = self._ask(plugin, entry, "confirm", request, chosen)
+        answer, error = self._ask(plugin, entry, Confirm, request, chosen)
         if error is not None:
             return ConfirmResult((), (), error, request)
         return ConfirmResult(
@@ -509,12 +539,8 @@ class FormCheck:
         with self._small:
             self._closed = True
             self._stop_event.set()
-            workers = []
+            workers = self._workers()
             for slot in self._slots.values():
-                if slot.held is not None:
-                    workers.append(slot.held.worker)
-                if slot.starting is not None:
-                    workers.append(slot.starting)
                 slot.held = slot.starting = None
         for worker in workers:
             _stop(worker)
@@ -523,28 +549,23 @@ class FormCheck:
         """The pids of the workers alive now, one that is still starting included (it
         is a process to be waited for or ended all the same)."""
         with self._small:
-            workers = []
-            for slot in self._slots.values():
-                if slot.held is not None:
-                    workers.append(slot.held.worker)
-                if slot.starting is not None:
-                    workers.append(slot.starting)
             return [
                 worker.pid
-                for worker in workers
+                for worker in self._workers()
                 if worker.alive and worker.pid is not None
             ]
 
     # inside
 
-    def _find(self, ref: str):
-        for plugin in plugins.find(self._folders):
-            if plugin.problem is not None:
-                continue
-            for entry in plugin.entries:
-                if entry.kind == "experiment" and f"{plugin.name}:{entry.ref}" == ref:
-                    return plugin, entry
-        return None
+    def _workers(self) -> list:
+        """Every held worker and every one still starting; call with `_small` held."""
+        workers = []
+        for slot in self._slots.values():
+            if slot.held is not None:
+                workers.append(slot.held.worker)
+            if slot.starting is not None:
+                workers.append(slot.starting)
+        return workers
 
     def _core(self, entry, request) -> tuple[list[Chosen], list[dict]]:
         """The core's own check: `(chosen picks, problems)`; parameters and files first."""
@@ -552,18 +573,18 @@ class FormCheck:
         parameters = [
             {
                 "field": name,
-                "message": _sentence(code, detail),
-                "code": code,
-                "detail": detail,
+                "message": sentence(problem),
+                "code": problem.code,
+                "facts": dict(problem.facts),
             }
-            for name, (code, detail) in found.items()
+            for name, problem in found.items()
         ]
         roles = getattr(request, "roles", None)
         decls = entry.spec.roles
         if roles is None:
             offered = self._offered() if self._offered is not None else {}
             # no picks asked for: every bench channel, and the bench's blockers speak
-            chosen, _ = check_roles(decls, offered, {}, endings=self._endings)
+            chosen, _ = check_roles(decls, offered, {}, at_ends=self._at_ends)
             problems = []
         else:
             offered = self._offered() if self._offered is not None else None
@@ -572,17 +593,17 @@ class FormCheck:
                     name: [p.channel for p in _flat(value)]
                     for name, value in roles.items()
                 }
-            chosen, problems = check_roles(decls, offered, roles, endings=self._endings)
+            chosen, problems = check_roles(decls, offered, roles, at_ends=self._at_ends)
         return chosen, parameters + problems
 
     def _ask(
-        self, plugin, entry, method: str, request, chosen
+        self, plugin, entry, message: type[Form | Confirm], request, chosen
     ) -> tuple[dict, dict | None]:
         """`(answer, error)`: the worker's reply, or the error that kept one from coming."""
         key = f"{plugin.name}:{entry.ref}"
         converted, _ = experiments.check_parameters(entry, request.values)
         decls = entry.spec.roles
-        params = _wire(converted)
+        params = dict(converted)
         roles = roles_payload(decls, chosen)
         try:
             held = self._worker(key, plugin, entry)
@@ -595,8 +616,8 @@ class FormCheck:
             return {}, {"type": type(exc).__name__, "message": str(exc)}
         with held.lock:
             try:
-                answer = held.worker.request(
-                    method, timeout=self._timeout, params=params, roles=roles
+                answer = held.worker.ask(
+                    message(params=params, roles=roles), timeout=self._timeout
                 )
             except RemoteError as exc:
                 return {}, {"type": exc.type, "message": exc.message}
@@ -722,11 +743,6 @@ def _flat(value: object) -> list[Pick]:
     if isinstance(value, (tuple, list)):
         return [p for p in value if isinstance(p, Pick)]
     return [value] if isinstance(value, Pick) else []
-
-
-def _wire(converted: Mapping[str, object]) -> dict:
-    """The converted parameters as the worker takes them (files are base64 text already)."""
-    return dict(converted)
 
 
 def _fixed_layout(entry) -> Mapping | None:

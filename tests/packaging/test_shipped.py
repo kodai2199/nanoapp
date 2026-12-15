@@ -43,7 +43,7 @@ def test_an_installed_app_gives_the_plugins_folder_inside_its_package(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
     package = tmp_path / "site-packages" / "nanoapp"
-    (package / "plugins" / "iv-curve").mkdir(parents=True)
+    (package / "plugins" / "output-curve").mkdir(parents=True)
     _module_at(monkeypatch, package)
     assert _shipped.shipped_plugins() == package.resolve() / "plugins"
 
@@ -63,6 +63,19 @@ def test_a_staged_folder_in_a_checkout_is_not_used(
     (tmp_path / "plugins").mkdir()
     _module_at(monkeypatch, package)
     assert _shipped.shipped_plugins() is None
+
+
+def test_the_index_copy_is_the_repository_file_in_a_checkout():
+    root = Path(_shipped.__file__).resolve().parents[2]
+    assert _shipped.shipped_index() == root / "plugins-index.toml"
+
+
+def test_an_installed_app_reads_the_index_copy_inside_its_package(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    package = tmp_path / "site-packages" / "nanoapp"
+    _module_at(monkeypatch, package)
+    assert _shipped.shipped_index() == package.resolve() / "plugins-index.toml"
 
 
 # Where the shipped plugins' environments go (D4): the user's local app data, per system.
@@ -124,11 +137,13 @@ def _zip_install(
     (root / "python").mkdir(parents=True)
     (root / "install.toml").write_text('kind = "zip"\n', encoding="utf-8")
     shipped = root / "app" / "nanoapp" / "plugins"
-    folder = shipped / "iv-curve"
+    folder = shipped / "output-curve"
     folder.mkdir(parents=True)
-    (folder / "pyproject.toml").write_text("[project]\nname = 'iv'\n", encoding="utf-8")
+    (folder / "pyproject.toml").write_text(
+        "[project]\nname = 'output-curve'\n", encoding="utf-8"
+    )
     monkeypatch.setattr("sys.prefix", str(root / "python"))
-    environments.reset_outside()
+    monkeypatch.setattr(environments, "_outside", [])  # undone with the test
     environments.keep_outside(shipped, root / "envs")
     env = environments.env_path(folder)
     env.mkdir(parents=True)
@@ -140,13 +155,9 @@ def _zip_install(
 def test_a_zip_install_points_the_prepared_environments_at_its_python(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
-    from nanoapp_core import environments
 
     shipped, root, cfg = _zip_install(tmp_path, monkeypatch)
-    try:
-        _shipped.repair_zip_envs(shipped)
-    finally:
-        environments.reset_outside()
+    _shipped.repair_zip_envs(shipped)
     home = root / "python" if sys.platform == "win32" else root / "python" / "bin"
     assert cfg.read_text(encoding="utf-8") == f"home = {home}\n"
 
@@ -154,15 +165,11 @@ def test_a_zip_install_points_the_prepared_environments_at_its_python(
 def test_outside_a_zip_install_the_environments_are_left_alone(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
-    from nanoapp_core import environments
 
     shipped, root, cfg = _zip_install(tmp_path, monkeypatch)
     (root / "install.toml").unlink()
     before = cfg.read_text(encoding="utf-8")
-    try:
-        _shipped.repair_zip_envs(shipped)
-    finally:
-        environments.reset_outside()
+    _shipped.repair_zip_envs(shipped)
     assert cfg.read_text(encoding="utf-8") == before
 
 

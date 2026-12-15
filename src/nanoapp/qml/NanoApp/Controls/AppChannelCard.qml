@@ -18,6 +18,7 @@ Control {
     property string badge
     // Its objectName, so a screen's tests can find it.
     property string badgeName: "cardBadge" // lint-ok: an object name, not shown
+    readonly property alias badgeTag: badgeTag
     default property alias content: slot.data
     // True while the active focus is on the card or on something inside it.
     readonly property bool within: Window.window !== null && holds(Window.window.activeFocusItem)
@@ -70,6 +71,7 @@ Control {
                 Layout.alignment: Qt.AlignVCenter
             }
             AppTag {
+                id: badgeTag
                 objectName: root.badgeName
                 visible: root.badge !== ""
                 text: root.badge

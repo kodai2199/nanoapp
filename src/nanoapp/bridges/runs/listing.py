@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from nanoapp_core import tidy
+from nanoapp_core.plugins import ParamSpec
 from nanoapp_core.datafolder import (
     DataFolder,
     RunSummary,
@@ -14,8 +15,8 @@ from nanoapp_core.datafolder import (
 )
 
 from nanoapp.bridges._text import analysis_name, every_text, in_language
-from nanoapp.bridges.finder import fold
-from nanoapp.bridges.runs.common import _WORD, ENDINGS, _is_active, _resolved
+from nanoapp.bridges.finder import fold_words
+from nanoapp.bridges.runs.common import _WORD, _is_active, _resolved, outcome_of
 from nanoapp.bridges.runs.wording import (
     Choices,
     _analysis_labels,
@@ -38,7 +39,7 @@ from nanoapp.bridges.runs.wording import (
 def _going(rows: Sequence[Mapping[str, Any]]) -> set[Path]:
     """The folders of the rows that say a run goes (their record said so, and it was active)."""
     return {
-        _resolved(Path(row["folder"])) for row in rows if row["ending"] == "running"
+        _resolved(Path(row["folder"])) for row in rows if row["outcome"] == "running"
     }
 
 
@@ -53,9 +54,9 @@ def _row(
     (`declared`, see `_declared_labels`) when the experiment is found, else their names."""
     state = summary.state
     if state == "running" and not _is_active(summary.folder, active):
-        ending = "interrupted"  # left running by an app that ended: the core completes it on opening
+        outcome = "interrupted"  # left running by an app that ended: the core completes it on opening
     else:
-        ending = ENDINGS.get(state, "failed")
+        outcome = outcome_of(state)
     labels = declared.get(_labels_of(summary, language)) or {}
     words = choices.get(_labels_of(summary, language)) or {}
     listed = {name: (name, value, unit) for name, value, unit in summary.parameters}
@@ -85,19 +86,16 @@ def _row(
         ],
         "points": summary.points,
         "duration": _duration_text(summary.duration),
-        "ending": ending,
+        "outcome": outcome,
         "tags": _tags(
             summary.safe, summary.not_safe, summary.simulated, summary.no_limits
         ),
         "notes": _first_line(summary.notes),
+        "series": dict(
+            summary.series or {}
+        ),  # the series the run was made in, {} for a single run
         "notesAll": summary.notes,  # whole of them, for Edit details from the list
     }
-
-
-def _words(text: str) -> list[str]:
-    """The words of `text`, folded (case and accents ignored, as the finder does): split
-    on white space and on ``= , ; : ( ) [ ]``."""
-    return [word for word in _WORD.split(fold(text)) if word]
 
 
 def _haystack(
@@ -130,7 +128,7 @@ def _haystack(
             _shown(value, unit, summary.by_sample.get(name)),
             *_choice_texts(words.get(name), value),
         ]
-    return tuple(dict.fromkeys(_words("\n".join(texts))))
+    return tuple(dict.fromkeys(fold_words("\n".join(texts), _WORD)))
 
 
 def _read_list(
@@ -146,7 +144,7 @@ def _read_list(
     list[dict[str, Any]],
     list[tuple[str, ...]],
     dict[str, str],
-    list[tuple[Any, list[Mapping[str, Any]]]],
+    list[tuple[Any, list[ParamSpec]]],
 ]:
     """The runs directly in `folder`, newest first (with `user`: every run of every project
     of that user): summaries, rows and filter words, and the analyses the `plugins` offer

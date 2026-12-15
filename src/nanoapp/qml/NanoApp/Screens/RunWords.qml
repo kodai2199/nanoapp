@@ -2,10 +2,10 @@ pragma Singleton
 import QtQuick
 import NanoApp.Bridge
 
-// The words of the runs: what the Runs bridge says in codes (an ending, a tag, a refusal), as the words people
+// The words of the runs: what the Runs bridge says in codes (an outcome, a tag, a refusal), as the words people
 // read. One word per state, wherever it is shown. `logText` words a core log line from its key.
 QtObject {
-    function ending(code) {
+    function outcomeText(code) {
         switch (code) {
         case "done":
             return qsTr("Done")
@@ -23,8 +23,8 @@ QtObject {
     }
 
     // The tag of a run that ended with an output still live: "Failed · NOT safe".
-    function endingNotSafe(code) {
-        return qsTr("%1 · NOT safe").arg(ending(code))
+    function outcomeNotSafe(code) {
+        return qsTr("%1 · NOT safe").arg(outcomeText(code))
     }
 
     // A run that goes, in one word: what the header's tag and the status line say (the bridge's `state`).
@@ -45,14 +45,9 @@ QtObject {
         }
     }
 
-    // The ending a run's last `state` says (the core's "aborted" is "stopped"): what `ending` takes.
-    function outcome(state) {
-        return state === "done" ? "done" : state === "aborted" ? "stopped" : state === "failed" ? "failed" : ""  // lint-ok: codes, not shown
-    }
-
     // What the window title starts with while a run or the queue goes ("" otherwise): the queue holds,
     // the run is paused, queue run n of m (also between two runs), a run on its own. `held` is
-    // `Queue.held`, `state` is `Run.state`, `busy` `Run.busy`, the rest the Queue's.
+    // `Queue.held`, `state` is `Run.view.state`, `busy` `Run.view.busy`, the rest the Queue's.
     function titlePrefix(held, state, busy, queueOn, position, total) {
         if (held.code !== undefined)
             return qsTr("Held · ")
@@ -98,7 +93,7 @@ QtObject {
         return qsTr("saved as %1").arg(text)
     }
 
-    // What an ending says of the outputs: they are at zero, are not, or nobody wrote it down.
+    // What an outcome says of the outputs: they are at zero, are not, or nobody wrote it down.
     function outputsText(safe) {
         return safe === true ? qsTr("outputs at zero") : safe === false ? qsTr("NOT safe") : qsTr("safety not recorded")
     }
@@ -107,7 +102,7 @@ QtObject {
         return qsTr("%n point(s) saved", "", count)
     }
 
-    // A held run's outputs stay where they are: "Paused · gate at 3.000 V, drain at 0.100 V" (`rows`: role, value, unit).
+    // A paused run's outputs stay where they are: "Paused · gate at 3.000 V, drain at 0.100 V" (`rows`: role, value, unit).
     function pausedText(rows) {
         return qsTr("Paused · %1").arg(rows.map(row => qsTr("%1 at %2 %3").arg(row.role).arg(row.value).arg(row.unit)).join(", "))
     }
@@ -115,13 +110,13 @@ QtObject {
         return code === "running" || code === "starting" ? "accent" : "warning"  // lint-ok: a name or a tone code, not shown
     }
 
-    // The tone of the tag that carries an ending (AppRunRow and AppResultLine pick their own from the code).
-    function endingTone(code) {
+    // The tone of the tag that carries an outcome (AppRunRow and AppResultLine pick their own from the code).
+    function outcomeTone(code) {
         return code === "done" ? "success" : code === "stopped" || code === "interrupted" ? "warning"  // lint-ok: a name or a tone code, not shown
             : code === "running" ? "accent" : "danger"  // lint-ok: a name or a tone code, not shown
     }
 
-    // The tone AppResultLine draws an ending in.
+    // The tone AppResultLine draws an outcome in.
     function resultTone(code) {
         return code === "done" ? "done" : code === "failed" ? "failed" : "stopped"  // lint-ok: a name or a tone code, not shown
     }
@@ -144,13 +139,15 @@ QtObject {
     }
 
     // The tags of a row or of an opened run, as AppRunRow takes them: NOT safe first, a run that is going
-    // as a tag of its own (its ending has no word yet); `state` is `Run.state`: a paused run says "Paused".
+    // as a tag of its own (its outcome has no word yet); `state` is `Run.view.state`: a paused run says "Paused".
     function tags(item, state) {
         const found = []
         for (const code of item.tags)
             found.push({ text: tag(code), tone: tagTone(code) })
-        if (item.ending === "running")
-            found.push({ text: state === "paused" ? going("paused") : ending("running"), tone: "accent" })  // lint-ok: a name or a tone code, not shown
+        if (item.series?.id)
+            found.push({ text: qsTr("Series, step %1 of %2, %3").arg(item.series.step).arg(item.series.of).arg(Format.quantity(item.series.value.set, item.series.value.unit)), tone: "neutral" })
+        if (item.outcome === "running")
+            found.push({ text: state === "paused" ? going("paused") : outcomeText("running"), tone: "accent" })  // lint-ok: a name or a tone code, not shown
         return found
     }
 
@@ -171,6 +168,14 @@ QtObject {
         return qsTr("%1 against %2 and %3").arg(z).arg(x).arg(y)
     }
 
+    // "40 of 100 points" while the experiment says how many it will take, else "40 points".
+    function progressText(run) {
+        return run.total ? qsTr("%1 of %2 points").arg(run.done ?? 0).arg(run.total) : pointsText(run.points)
+    }
+    // How far a run is, 0 to 1; -1 while the experiment does not say how many points it will take.
+    function progress(run) {
+        return run.total ? Math.min((run.done ?? 0) / run.total, 1) : -1
+    }
     function pointsText(count) {
         return qsTr("%n point(s)", "", count)
     }
@@ -220,80 +225,6 @@ QtObject {
         }
     }
 
-    function reason(code, detail) {
-        switch (code) {
-        case "not-found":
-            return qsTr("it is not in this project any more")
-        case "unreadable":
-            return qsTr("its record cannot be read")
-        case "other-format":
-            return qsTr("it was written by another development version of NanoApp")
-        case "in-run":
-            return qsTr("it is still being measured")
-        case "no-run":
-            return qsTr("there is no run to do it for")
-        case "no-trash":
-            return detail !== "" ? qsTr("this computer has no trash (%1)").arg(detail) : qsTr("this computer has no trash")
-        case "not-writable":
-            return qsTr("the folder cannot be written to")
-        case "os-error":
-            return detail !== "" ? qsTr("the system said: %1").arg(detail) : qsTr("the system refused")
-        case "invalid":
-            // Compare says what it lacked in `detail`; the export formats say nothing
-            return detail === "fewer than two runs" ? qsTr("at least two runs are needed")
-                : detail === "nothing compared" ? qsTr("no runs are compared yet")
-                : qsTr("that format is not known")
-        case "not-here":
-            return qsTr("this project does not offer its experiment")
-        case "no-inputs":
-            return qsTr("a run it read is gone")
-        case "nothing-shared":
-            return qsTr("these runs have no plot in common")
-        case "still-recording":
-            return detail !== "" ? qsTr("run %1 is still being recorded; compare it once it has finished").arg(detail)
-                : qsTr("a run is still being recorded; compare it once it has finished")
-        case "busy":
-            return qsTr("it is being written")
-        default:
-            return qsTr("something went wrong inside NanoApp")
-        }
-    }
-
-    // What the sheet of a change says under its fields when `edit` or `move` is refused: a sentence for each code.
-    function tidyReason(action, code, detail) {
-        switch (code) {
-        case "not-found":
-            return qsTr("The run is not in the list any more.")
-        case "in-run":
-            return qsTr("A run is going: it cannot be changed until it ends.")
-        case "unreadable":
-            return qsTr("The record of the run cannot be read.")
-        case "other-format":
-            return qsTr("The run was written by another development version of NanoApp.")
-        case "not-writable":
-            return qsTr("The folder cannot be written to.")
-        case "os-error":
-            return detail !== "" ? qsTr("The system said: %1").arg(detail) : qsTr("The system refused.")
-        case "invalid":
-            return action === "edit" ? qsTr("Name and Sample are one line of at most 80 characters.")
-                : qsTr("That name cannot be used for a project.")
-        case "same-project":
-            return qsTr("The run is already in that project.")
-        case "not-a-project":
-            return qsTr("That project is not there any more.")
-        case "exists":
-            return qsTr("There is already a project called “%1”.").arg(detail)
-        case "empty-name":
-            return qsTr("Give the project a name.")
-        case "separator":
-            return qsTr("A project name cannot hold a slash or a backslash.")
-        case "not-here":
-            return qsTr("This project does not offer the experiment of that run.")
-        default:
-            return qsTr("Something went wrong inside NanoApp.")
-        }
-    }
-
     // A switch parameter's value, as a person reads it.
     function yesNo(on) {
         return on ? qsTr("yes") : qsTr("no")
@@ -309,11 +240,7 @@ QtObject {
         return qsTr("Plot %1 against %2 left out: not the same quantity (%3).").arg(note.y).arg(note.x).arg(quantities.join("; "))
     }
 
-    function refusal(action, code, detail) {
-        return qsTr("Could not %1: %2.").arg(verb(action)).arg(reason(code, detail))
-    }
-
-    // The label of one fact of a failure (`Run.result.errorFacts`); a code nobody named shows as it is.
+    // The label of one fact of a failure (`Run.view.errorFacts`); a code nobody named shows as it is.
     function factLabel(code) {
         switch (code) {
         case "type": return qsTr("Error")
@@ -346,42 +273,13 @@ QtObject {
         return (mid ? qsTr("%1 kept on", "in the middle of a line") : qsTr("%1 kept on")).arg(name)
     }
 
-    // An instrument that stopped answering, in the app's language: its name and why (the cause's own code and facts).
-    function lostText(facts) {
-        return qsTr("%1 stopped answering: %2").arg(facts.name).arg(SettingsWords.problemText({ problem: facts.reason, problemCode: facts.reasonCode, problemFacts: facts.reasonFacts }))
-    }
-
-    // What a run did not bring to its safe state, one item: a driver's own words (`driver-said`, with the
-    // `role`, the `where` and the `detail` they came with) are labelled as the plugin's; any other is its sentence.
-    function notSafeText(code, facts, sentence) {
-        if (code !== "driver-said" || (facts?.detail ?? "") === "")
-            return sentence ?? ""
-        const said = SettingsWords.problemText({ problem: sentence, problemCode: code, problemFacts: facts })
-        return (facts.role ?? "") !== "" ? qsTr("%1 (%2): %3").arg(facts.role).arg(facts.where ?? "").arg(said) : qsTr("%1: %2").arg(facts.where ?? "").arg(said)
-    }
-
-    // Why a run failed or was refused, in the app's language: the words of the run's or record's `code` and `facts`
-    // (a lost instrument; a worker's own code; `facts.detail` is what a refusal of the core knows), else `sentence`,
-    // as the core or the record says it (a record from before the code, or a code nobody worded).
-    function reasonText(code, facts, sentence) {
-        if ((code ?? "") === "")
-            return sentence ?? ""
-        if (code === "stopped-answering" && facts?.name !== undefined && facts?.reason !== undefined)
-            return lostText(facts)
-        // `facts.detail` comes through the bridge as a Qt list inside a Qt map: array-like, but `Array.isArray` says no
-        if (typeof facts?.detail?.length !== "number")
-            return SettingsWords.problemText({ problem: sentence ?? "", problemCode: code, problemFacts: facts ?? {} })
-        const detail = Array.from(facts.detail)
-        return ExperimentWords.blocker({ code: code, detail: detail.concat([sentence ?? ""]) }, false)
-    }
-
-    // A core log line in the app's language: the words of its `key` and `args` (the line's facts), else `text`, the
-    // line as written (a line without a key, a key nobody worded, facts that do not fit).
-    function logText(key, args, text) {
+    // A core log line in the app's language: the words of its `key` and `args` (the line's facts), or of `said`, the problem it
+    // carries as the bridge said it; else `text`, the line as written (a line without a key, a key nobody worded).
+    function logText(key, args, text, said) {
         const facts = args ?? {}
         switch (key ?? "") {
         case "state": {
-            const word = ending(outcome(facts.state)) || going(facts.state)
+            const word = outcomeText(facts.state) || going(facts.state)
             return word !== "" ? qsTr("State: %1").arg(word.charAt(0).toLowerCase() + word.slice(1)) : text
         }
         case "outputs-zeroed":
@@ -395,13 +293,13 @@ QtObject {
         case "safe":
             return facts.name !== undefined ? qsTr("%1 is at its safe state").arg(facts.name) : text
         case "not-safe":
-            return facts.name !== undefined && facts.problem !== undefined ? qsTr("%1: could not be brought to its safe state: %2").arg(facts.name).arg(notSafeText(facts.problemCode, facts.problemFacts, facts.problem)) : text
+            return facts.name !== undefined && facts.problem !== undefined ? qsTr("%1: could not be brought to its safe state: %2").arg(facts.name).arg(Messages.said(said, facts.problem)) : text
         case "stopped-answering":
-            return facts.name !== undefined && facts.reason !== undefined ? lostText(facts) : text
+            return Messages.said(said, text)
         case "run-error":
-            return reasonText(facts.code, facts.facts, text)
+            return Messages.said(said, text)
         case "not-declared": // a plugin's warning, before the run exists
-            return facts.plugin !== undefined ? SettingsWords.problemText({ problem: text, problemCode: key, problemFacts: facts }) : text
+            return Messages.said(said, text)
         case "no-limits":
             return qsTr("The user accepted a run without limits and takes responsibility for any damage.")
         case "layout-again":
@@ -419,14 +317,14 @@ QtObject {
         }
     }
 
-    // The channels a run left on (`Run.result.kept`), as the result line says them; `midLine` when the line
+    // The channels a run left on (`Run.view.kept`), as the result line says them; `midLine` when the line
     // has something before them (the later ones always follow a comma).
     function keptList(kept, midLine) {
         return (kept ?? []).map((item, i) => keptText(item.role, item.value, item.unit, midLine === true || i > 0)).join(", ")
     }
 
-    // Channels meant to stay on (`Run.result.keptZeroed`) that the ending brought to zero instead, for the result line.
-    function keptZeroed(roles) {
+    // Channels meant to stay on (`Run.view.keepZeroed`) that the ending brought to zero instead, for the result line.
+    function keepZeroed(roles) {
         return qsTr("%1 not kept on, brought to zero").arg(roles.join(", "))
     }
 

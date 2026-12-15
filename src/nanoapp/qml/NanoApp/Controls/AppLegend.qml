@@ -67,14 +67,12 @@ AppChoiceList {
         model: root.entries
         onCountChanged: root.measure()
 
-        Text {
+        AppLabel {
             required property var modelData
 
             visible: false
             text: root.nameOf(modelData)
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.textDetail
-            font.features: Theme.tabularDigits
+            role: "detail"
             onImplicitWidthChanged: root.measure()
         }
     }
@@ -87,6 +85,7 @@ AppChoiceList {
             property int index
             property bool picked
             readonly property bool off: root.isHidden(entry)
+            readonly property Item label: nameText
 
             objectName: "legendEntry"
             implicitHeight: root.rowHeight
@@ -130,7 +129,8 @@ AppChoiceList {
                 }
             }
 
-            Text {
+            AppLabel {
+                id: nameText
                 objectName: "legendLabel"
                 x: swatch.x + swatch.width + Theme.space2
                 width: parent.width - x - Theme.space1
@@ -139,9 +139,7 @@ AppChoiceList {
                 text: root.nameOf(row.entry)
                 elide: Text.ElideRight
                 color: row.off ? Theme.textFaint : Theme.textSecondary
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.textDetail
-                font.features: Theme.tabularDigits
+                role: "detail"
             }
 
             FocusRing {
@@ -159,7 +157,7 @@ AppChoiceList {
     }
 
     // Some rows do not fit: say how many.
-    Text {
+    AppLabel {
         objectName: "legendMore"
         visible: root.overflowing
         y: root.listRows * root.rowHeight
@@ -169,9 +167,6 @@ AppChoiceList {
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
         text: qsTr("+%n more", "", root.moreRows)
-        color: Theme.textMuted
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.textDetail
-        font.features: Theme.tabularDigits
+        role: "detail"
     }
 }

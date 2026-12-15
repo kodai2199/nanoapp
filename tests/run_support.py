@@ -1,14 +1,12 @@
-"""Fixtures and fakes for the Experiments and Run bridges (M6 step 8a).
+"""Fixtures for the Experiments and Run bridges (M6 step 8a).
 
-`FakeControl` stands in for the core's `RunControl` through `AppContext.control_factory`: it records
-every call, answers `offers` and `check` from what a test sets, and shows the `RunView` a test gives
-it (`show`, which also fires `on_change` like the core does, from the calling thread). `order` is a
-shared list where the fake bench and the fake control write what happens to them.
+`FakeControl` (`tools/fakes/run.py`) stands in for the core's `RunControl` through
+`AppContext.control_factory`; `FakeControls` makes them and keeps the shared `order` list where the
+fake bench and the fake control write what happens to them.
 """
 
 from __future__ import annotations
 
-import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -18,240 +16,11 @@ import pytest
 from nanoapp.bridges.experiments import Experiments
 from nanoapp.bridges.run import Run
 from nanoapp.bridges.runs import Runs
-from nanoapp_core.experiments import Offer
-from nanoapp_core.errors import Blocker, RunRefused
-from nanoapp_sdk.tooling.manifest import ExperimentSpec
-from nanoapp_core.formcheck import ConfirmResult, FormResult
-from nanoapp_core.runcontrol import LeftBehind, Request, RunView
 
 from tests.bridges_support import FakeFactory, Set
+from tools.fakes.run import FakeControl, make_offer
 
 pytest_plugins = ("tests.bridges_support",)
-
-PARAMETERS = (
-    {
-        "name": "vds",
-        "type": "float",
-        "unit": "V",
-        "default": 0.1,
-        "min": -1.0,
-        "max": 1.0,
-    },
-    {"name": "n", "type": "int", "default": 3},
-    {"name": "mode", "type": "str", "choices": ["a", "b"], "default": "a"},
-    {"name": "fast", "type": "bool", "default": False},
-    {"name": "tag", "type": "str", "default": ""},
-)
-
-
-def make_offer(
-    name: str = "Transfer curve",
-    plugin: str = "plug",
-    entry: str = "mod:exp",
-    blockers: tuple = (),
-    problem: str | None = None,
-    parameters: tuple = PARAMETERS,
-    **more: Any,
-) -> Offer:
-    fields: dict[str, Any] = {
-        "ref": f"{plugin}:{entry}",
-        "name": name,
-        "plugin": plugin,
-        "version": "1.0",
-        "folder": Path("/plugins") / plugin,
-        "roles": (("gate", "SourceMeter"), ("drain", "SourceMeter")),
-        "parameters": parameters,
-        "columns": {"vg": "V", "ids": "A"},
-        "plots": (["vg", "ids"],),
-        "in_name": ("vds",),
-        "blockers": blockers,
-        "problem": problem,
-    }
-    fields.update(more)
-    return Offer(**fields)
-
-
-def make_view(**changes: Any) -> RunView:
-    base: dict[str, Any] = {
-        "state": "idle",
-        "run": None,
-        "experiment": "",
-        "title": "",
-        "request": None,
-        "folder": None,
-        "points": 0,
-        "done": None,
-        "total": None,
-        "started": None,
-        "elapsed": 0.0,
-        "remaining": None,
-        "safe": None,
-        "not_safe": (),
-        "error": None,
-        "error_detail": None,
-        "no_limits": (),
-        "simulated": False,
-        "exported": (),
-        "export_problems": (),
-        "awake": None,
-        "busy": False,
-    }
-    base.update(changes)
-    return RunView(**base)
-
-
-class FakeControl:
-    """A `RunControl` that does what a test says. Calls land in `calls` as `(name, *args)`."""
-
-    def __init__(self, live: Any, folders: Any, **kwargs: Any) -> None:
-        self.live, self.folders, self.kwargs = live, folders, kwargs
-        self.calls: list[tuple[Any, ...]] = []
-        self.offer_list: list[Offer] = [make_offer()]
-        self.problems: dict[str, tuple] = {}
-        self.blockers: tuple[Blocker, ...] = ()
-        self.current = make_view()
-        self.refuse: dict[str, Exception] = {}
-        self.start_gate: threading.Event | None = None
-        self.close_result = True
-        self.close_gate: threading.Event | None = None
-        self.closed = (
-            False  # `begin_close` or `abandon` was called: like the core, no start
-        )
-        self.left = LeftBehind()
-        self.order: list[str] = []
-        self.threads: dict[str, str] = {}
-        self.closed_with: list[float | None] = []
-        self.ended_listeners: list[Callable[[Any], None]] = []
-        self.free_listeners: list[Callable[[], None]] = []
-        # the form's answer (step 6a): the manifest blocks `declared` gives, the plugin's own problems
-        # (`{"field", "message"}`), its layout and error; `form_hook` replaces the whole answer
-        self.specs: dict[str, ExperimentSpec] = {}
-        self.plugin_problems: list[dict[str, Any]] = []
-        self.layout: dict[str, Any] | None = None
-        self.form_error: dict[str, Any] | None = None
-        self.form_hook: Callable[[Request], FormResult] | None = None
-        # confirm's answer (step 6e2): the lines it gives (text or per language), `confirm_hook`
-        # replaces it, `confirm_gate` holds the answer back
-        self.confirm_lines: tuple = ("Will apply 3 points",)
-        self.confirm_hook: Callable[[Request], ConfirmResult] | None = None
-        self.confirm_gate: threading.Event | None = None
-
-    def _do(self, name: str, *args: Any) -> None:
-        self.threads[name] = threading.current_thread().name
-        self.calls.append((name, *args))
-        if name in self.refuse:
-            raise self.refuse[name]
-
-    def called(self, name: str) -> list[tuple[Any, ...]]:
-        return [call[1:] for call in self.calls if call[0] == name]
-
-    def offers(self) -> list[Offer]:
-        self._do("offers")
-        return list(self.offer_list)
-
-    def check(self, request: Request) -> tuple[Any, Any, Any]:
-        self._do("check", request)
-        return dict(request.values), dict(self.problems), tuple(self.blockers)
-
-    def spec(self, ref: str) -> ExperimentSpec | None:
-        return self.specs.get(ref)
-
-    def form(self, request: Request) -> FormResult:
-        self._do("form", request)
-        if self.form_hook is not None:
-            return self.form_hook(request)
-        core = [
-            {"field": name, "message": code, "code": code, "detail": detail}
-            for name, (code, detail) in self.problems.items()
-        ]
-        return FormResult(
-            tuple(core) or tuple(self.plugin_problems),
-            self.layout,
-            self.form_error,
-            request,
-        )
-
-    def confirm(self, request: Request) -> ConfirmResult:
-        self._do("confirm", request)
-        if self.confirm_gate is not None:
-            assert self.confirm_gate.wait(30)
-        if self.confirm_hook is not None:
-            return self.confirm_hook(request)
-        return ConfirmResult(tuple(self.confirm_lines), request=request)
-
-    def folder_name(self, request: Request) -> str:
-        self._do("folder_name", request)
-        return f"run-{request.name or 'x'}"
-
-    def start(self, request: Request) -> str:
-        self._do("start", request)
-        if self.closed:
-            raise RunRefused("The run control closed.", (Blocker("closed", ()),))
-        if self.start_gate is not None:
-            assert self.start_gate.wait(30)
-        return "r1"
-
-    def pause(self) -> None:
-        self._do("pause")
-
-    def resume(self) -> None:
-        self._do("resume")
-
-    def stop(self) -> bool:
-        self._do("stop")
-        self.order.append("control stop")
-        return True
-
-    def set_notes(self, notes: str) -> None:
-        self._do("set_notes", notes)
-
-    def view(self) -> RunView:
-        return self.current
-
-    def begin_close(self) -> None:
-        self._do("begin_close")
-        self.closed = True
-        self.order.append("control begin_close")
-
-    def close(self, timeout: float | None = None) -> bool:
-        self._do("close", timeout)
-        self.closed = True  # `close` is `begin_close` and a wait
-        self.closed_with.append(timeout)
-        if self.close_gate is not None:
-            self.close_gate.wait(30 if timeout is None else timeout)
-        self.order.append("control closed")
-        return self.close_result
-
-    def abandon(self, reason: str = "", *, force: bool = False) -> bool:
-        self._do("abandon", *((reason, "force") if force else (reason,)))
-        self.closed = True
-        self.order.append("control abandoned")
-        return True
-
-    def left_behind(self) -> LeftBehind:
-        return self.left
-
-    def on_ended(self, listener: Callable[[Any], None]) -> Callable[[], None]:
-        """As the core's: `listener(result)` when a run ends; answers how to remove it."""
-        self.ended_listeners.append(listener)
-        return lambda: self.ended_listeners.remove(listener)
-
-    def on_free(self, listener: Callable[[], None]) -> Callable[[], None]:
-        """As the core's: `listener()` once a run's ending let the control go."""
-        self.free_listeners.append(listener)
-        return lambda: self.free_listeners.remove(listener)
-
-    def end(self, result: Any) -> None:
-        """A run ended: tell the listeners, then the free listeners, on the calling thread."""
-        for listener in list(self.ended_listeners):
-            listener(result)
-        for listener in list(self.free_listeners):
-            listener()
-
-    def show(self, **changes: Any) -> None:
-        """Make the view what `changes` say and tell the bridge, as the core does."""
-        self.current = make_view(**changes)
-        self.kwargs["on_change"]()
 
 
 class FakeControls:
@@ -347,6 +116,24 @@ def open_project(rs: RunSet, name: str = "g") -> FakeControl:
     return rs.controls.control
 
 
+def ready(rs: RunSet) -> FakeControl:
+    """Open a project and its experiment `plug:mod:exp`; wait for the first check."""
+    from tests.bridges_support import until
+
+    control = open_project(rs)
+    rs.experiments.open("plug:mod:exp")
+    until(lambda: rs.run.folderName, what="the first check")
+    return control
+
+
+def ready_with_plot(rs: RunSet) -> FakeControl:
+    """`ready`, with an experiment that declares one plot, vg against ids."""
+    rs.controls.setup = lambda control: setattr(
+        control, "offer_list", [make_offer(plots=(["vg", "ids"],))]
+    )
+    return ready(rs)
+
+
 def project_folder(rs: RunSet) -> Path:
     user = rs.base.shell.current_user()
     return user.folder / rs.base.shell.project
@@ -360,12 +147,11 @@ def record_run(
     sample: str = "",
 ) -> Path:
     """A run folder with the record the core reads (`last_parameters`, `Runs`)."""
-    from nanoapp_core.jsonio import write_json
+    from nanoapp_core.store import Store
     from nanoapp_core.record import RECORD_FORMAT
 
     folder.mkdir(parents=True, exist_ok=True)
-    write_json(
-        folder / "run.json",
+    Store(folder / "run.json", None).write(
         {
             "format": RECORD_FORMAT,
             "source": {"bench": {}},
@@ -374,7 +160,7 @@ def record_run(
             "made_by": {"kind": "experiment", "name": experiment},
             "sample": sample,
             "parameters": [{"name": k, "value": v} for k, v in (values or {}).items()],
-        },
+        }
     )
     return folder
 
@@ -386,6 +172,24 @@ def collect_pairs(signal: Any, arity: int = 2) -> list[tuple[Any, ...]]:
     return seen
 
 
+def collect_refusals(signal: Any) -> list[tuple[str, str, dict[str, Any]]]:
+    """What a refusal signal (`refusedProblem(action, problem)`) emits from now on: the action,
+    the problem's code and its facts."""
+    seen: list[tuple[str, str, dict[str, Any]]] = []
+    signal.connect(
+        lambda action, problem: seen.append((action, problem["code"], problem["facts"]))
+    )
+    return seen
+
+
+def collect_codes(signal: Any) -> list[tuple[str, str]]:
+    """What a refusal signal (`refusedProblem(action, problem)`) emits from now on: the action and
+    the problem's code, for a test that is about which refusal and not about its facts."""
+    seen: list[tuple[str, str]] = []
+    signal.connect(lambda action, problem: seen.append((action, problem["code"])))
+    return seen
+
+
 def bench_role(
     name: str,
     channel: str,
@@ -394,7 +198,7 @@ def bench_role(
     keep_only: bool = False,
     label: str | None = None,
     missing: str = "",
-    endings: tuple[str, ...] = (),
+    at_ends: tuple[str, ...] = (),
 ) -> dict[str, Any]:
     """One entry of the Bench bridge's `roles`, as the form reads it (`name` "sources[1]" is the
     role `sources`, place 1)."""
@@ -408,7 +212,7 @@ def bench_role(
         "channel": channel,
         "missingCode": missing,
         "keepOnly": keep_only,
-        "endings": list(endings),
+        "atEnds": list(at_ends),
     }
 
 

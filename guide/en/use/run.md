@@ -13,9 +13,11 @@ made from an experiment's page; read [Experiments](experiments.md) first for the
 **Details (optional)**{.ui} has three fields, all optional and all searchable later: **Name**{.ui} (a short name, for example
 `S12`), **Sample**{.ui} (`chip 4`) and **Notes**{.ui} (saved when the field is left).
 
-**Saved as**{.ui} shows the name the run's folder would get now: date and time, experiment, **Name**{.ui} and the parameters
-the experiment puts in a name, for example `2026-05-21_140213_transfer-curve_S12_vds=0.1V`. The time follows the clock until
-**Start**{.ui} is pressed, and the folder takes the time of that press. If the name is taken, the folder gets ` (2)` after it.
+**Saved as**{.ui} shows the name the run's folder will get: date and time, experiment, **Name**{.ui} and the parameters
+the experiment puts in a name. Before the start the date and time are shown as `YYYY-MM-DD_hhmmss`, for example
+`YYYY-MM-DD_hhmmss_transfer-curve_S12_vds=0.1V`, because the folder is named when **Start**{.ui} is pressed. From then on the
+real name is shown, for example `2026-05-21_140213_transfer-curve_S12_vds=0.1V`, and it does not change. If the name is
+taken, the folder gets ` (2)` after it.
 
 ## Start, pause and stop {#start-pause-stop}
 
@@ -103,7 +105,8 @@ drain voltage, one curve per gate voltage. NanoApp draws a curve for each value 
 
 ![An output characteristic: one curve for each gate voltage, drawn as the run goes](../assets/pictures/run-family.png)
 
-A family shows at most 24 curves; the rest are folded into one grey curve, **Others**.
+A family shows at most 24 curves; the rest are folded into one grey curve, **Others**. While the run goes, a family with more than 24 values shows only the latest 20 curves, so that the line
+being measured stays in view; when the run ends the plot follows the rule above again, with every curve measured.
 
 ### A map {#maps}
 
@@ -114,7 +117,7 @@ cell per pair of values, coloured by the value (colour bar on the right), fillin
 
 **Colour scale**: **Linear**{.ui} divides the range evenly; **Log**{.ui} suits values over decades (cells at zero or below
 are grey and counted); **Symmetric**{.ui} puts zero mid-bar, for signed values such as X, Y or a phase. Point at a cell,
-or click the map and use the arrow keys, to read it. A grid of more than 160 000 cells in all (400 × 400) is not drawn ("This grid has too many cells to draw"), but the data is saved.
+or click the map and use the arrow keys, to read it. A grid of more than 4 000 000 cells in all (2000 × 2000) is not drawn ("This grid has too many cells to draw"), but the data is saved.
 A map goes into **Export as PNG**{.ui} like a line plot (see [Export](runs.md#export)).
 
 ### Several plots, as tabs {#tabs}
@@ -131,7 +134,7 @@ end, <kbd>Ctrl C</kbd> copies the selected lines.
 
 ??? note "Details: state lines in the log"
     NanoApp's state lines are in English: "State: starting", "State: running", "State: paused", "State: stopping", "State: making
-    safe", then "State: done", "State: aborted" or "State: failed". A run that is stopped logs "State: aborted" while its tag
+    safe", then "State: done", "State: stopped" or "State: failed". A run that is stopped logs "State: stopped", as its tag
     says **Stopped**{.ui}.
 
 ## A run that fails {#failed}
@@ -224,6 +227,47 @@ flowchart LR
 **Wait for me between runs**{.ui} (off at first) puts a hold point between each two runs: run, hold, run, hold, run.
 
 ![A series that waits for you](../assets/pictures/series-wait.png)
+
+### Repeat queued runs as a series {#series-repeat}
+
+**Add a series…**{.ui} repeats the form in front of you. To repeat what is already in the queue, even several experiments
+at each value, make a series of the queued runs: they were filled in the usual way when they were added, so no second form
+opens.
+
+1. Choose the runs. Click one, then <kbd>Shift</kbd> and click another to take all those between, or <kbd>Ctrl</kbd> and click
+   to add or take out one. From the keyboard, <kbd>Shift ↑</kbd> <kbd>Shift ↓</kbd> extend the choice and <kbd>Ctrl A</kbd>
+   takes every waiting run. A hold point is never chosen, and a plain click goes back to one run.
+2. Press <kbd>S</kbd>, or choose **Repeat as a series…**{.ui} in the **⋯** menu of a chosen run. With no choice, it repeats
+   the run you are on.
+3. The dialog is the one of **Add a series…**{.ui}. The **Parameter**{.ui} list offers the values every chosen run has (for
+   example `vds` for an output curve and a transfer curve), and **Temperature** when the bench has a temperature
+   controller. **Values**{.ui} and **Add**{.ui} work as above.
+4. The chosen runs are replaced by one block of them for each value, in their order: runs A and B over 0.1 and 0.2 become A at
+   0.1, B at 0.1, A at 0.2, B at 0.2. The line under the field counts both ("That makes 4 runs in 2 steps: 0.1, 0.2"), and
+   the series holds at most 200 runs in all.
+
+**Wait for me between steps**{.ui} puts a hold point between the blocks (it reads **Wait for me between runs**{.ui} when each
+block is one run).
+When the bench has several temperature controllers, an amber line says that the series uses the first; it does not stop the
+**Add**{.ui}.
+
+In the queue the rows stay ordinary rows (move, edit, remove, hold points). Each series has a band beside its rows and a
+heading above them, "Series 1 · step 3 of 30, 80 K". **Remove**{.ui} in the **⋯** menu of the heading removes the rows of
+that series that are still waiting; a run that is going is not touched.
+
+### A series over the temperature {#series-temperature}
+
+With **Temperature** as the parameter, each step begins with a [Set temperature](experiments.md#set-temperature) run
+that sets the controller to the step's value and waits until it has settled; then come the step's runs. The controller
+stays on at that value through the step's runs, through a held or stopped queue and after the series, until another run sets
+it or you zero it on the bench (see [A channel kept on](bench.md#kept)).
+
+If the temperature does not settle in time, that **Set temperature** run fails ("79.2 K, not within 0.1 K of 80 K after 30
+min") and the queue waits as for any failed run (see [When the queue waits](#hold)); the runs of the step stay behind it.
+**Continue**{.ui} tries the temperature again; **Remove**{.ui} on that run skips it.
+
+In [Runs](runs.md) each run of a series says its place in a tag, "Series, step 3 of 30, 80 K". Select them and
+press <kbd>C</kbd> to [compare](analyse.md#compare) them: one curve per step, coloured by the value of the step.
 
 ### When the queue waits {#hold}
 

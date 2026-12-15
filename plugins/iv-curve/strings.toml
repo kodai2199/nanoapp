@@ -1,9 +1,0 @@
-[it."iv_curve:iv_curve"]
-name = "Curva IV"
-params.start = { label = "Tensione iniziale", help = "Tensione del primo punto." }
-params.stop = { label = "Tensione finale", help = "Tensione dell'ultimo punto." }
-params.points = { label = "Punti", help = "Quante tensioni misurare, la prima e l'ultima comprese." }
-params.limit = { label = "Limite di corrente", help = "La misura si ferma alla prima lettura sopra questo valore; lo strumento non limita la corrente." }
-params.settle = { label = "Tempo di assestamento", help = "Attesa dopo ogni cambio di tensione, prima di leggere la corrente." }
-columns.v = "Tensione"
-columns.i = "Corrente"

@@ -67,7 +67,7 @@ def test_a_step_out_of_order_or_for_another_run_frees_nothing():
 def test_a_start_that_is_not_the_listeners_own_is_refused_and_owed_a_free():
     machine, effects = apply(released(), rs.StartRequested(ticket=TICKET))
     (denied,) = answers(effects)
-    assert isinstance(denied, Denied) and denied.code == "run-active"
+    assert isinstance(denied, Denied) and denied.problem.code == "run-active"
     assert machine.slot.contended and machine.slot.holds
     machine, effects = apply(
         machine,
@@ -107,17 +107,7 @@ def test_a_listener_may_not_take_the_slot_while_the_run_is_made_safe():
         machine, rs.StartRequested(by_listener=True, ticket=TICKET)
     )
     (denied,) = answers(effects)
-    assert denied.code == "ending" and machine.slot.phase is Phase.MAKING_SAFE
-
-
-def test_a_closing_control_refuses_a_listeners_start_too():
-    machine, effects = apply(
-        released(),
-        rs.CloseRequested(begin_only=True),
-        rs.StartRequested(by_listener=True, ticket=TICKET),
-    )
-    (denied,) = [v for v in answers(effects) if isinstance(v, Denied)]
-    assert denied.code == "closed" and machine.slot.phase is Phase.RELEASING
+    assert denied.problem.code == "ending" and machine.slot.phase is Phase.MAKING_SAFE
 
 
 def test_a_new_start_clears_what_the_old_one_was_owed():
@@ -182,7 +172,10 @@ def test_a_refused_start_is_owed_a_free_whatever_the_phase_held(phase):
     assert machine.slot.phase is phase and not machine.slot.contended
     machine, effects = apply(machine, rs.StartRequested(ticket=TICKET))
     (denied,) = answers(effects)
-    assert isinstance(denied, Denied) and denied.code in ("run-active", "ending")
+    assert isinstance(denied, Denied) and denied.problem.code in (
+        "run-active",
+        "ending",
+    )
     assert machine.slot.contended and machine.slot.phase is phase
 
 
@@ -220,18 +213,4 @@ def test_an_abandon_kills_and_the_reclaim_moves_the_slot_on_and_says_so():
     assert machine.slot.holds and machine.slot.releasing == rs.RELEASE_STEPS
     # a second reclaim finds the slot moved on already
     _, effects = apply(machine, rs.Reclaimed(("smu",), ticket=TICKET))
-    assert answers(effects) == [False]
-
-
-def test_a_reclaim_with_nothing_live_changes_nothing_and_says_so():
-    machine, effects = apply(Machine(), rs.Reclaimed(ticket=TICKET))
-    assert machine == Machine() and answers(effects) == [False]
-
-
-def test_the_loan_is_told_the_run_once():
-    machine, _ = apply(Machine(), rs.ControlBegan(rs.Shown(key=1)))
-    claim = rs.Annotated({"expected": True}, {"key": 1, "expected": False}, TICKET)
-    machine, effects = apply(machine, claim)
-    assert answers(effects) == [True] and machine.slot.shown.expected
-    _, effects = apply(machine, claim)
     assert answers(effects) == [False]

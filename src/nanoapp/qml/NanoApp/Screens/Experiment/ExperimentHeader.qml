@@ -15,7 +15,7 @@ AppContentHeader {
     required property ExperimentState info
     required property var experiment
     required property bool showGoing
-    required property var heldRoles
+    required property var pausedRoles
     required property string projectName
     // the page's width: the action column takes at most half of it
     required property real pageWidth
@@ -24,24 +24,37 @@ AppContentHeader {
     readonly property alias startButton: startButton
     readonly property alias stopButton: stopButton
     readonly property alias goingRow: goingRow
+    readonly property alias stateTag: stateTag
+    readonly property alias startWaitLine: startWaitLine
+    readonly property alias queueNextButton: queueNextButton
+    readonly property alias holdRow: holdRow
+    readonly property alias holdsAfterLine: holdsAfterLine
+    readonly property alias holdAfterButton: holdAfterButton
+    readonly property alias undoHoldButton: undoHoldButton
+    readonly property alias pauseButton: pauseButton
+    readonly property alias stopHint: stopHint
+    readonly property alias pausedLine: pausedLine
+    readonly property alias startLineRow: startLineRow
+    readonly property alias startLine: startLine
+    readonly property alias startAction: lineAction
     signal backRequested
     signal startRequested
     signal startReadyRequested
     signal pauseRequested
     signal actionRequested(string action)
 
-    objectName: "experimentHeader"
     crumbs: [qsTr("Experiments"), root.experiment.name ?? ""]
     linkedCrumb: 0
     linkName: "backButton" // lint-ok: an item's name, not shown
     onCrumbClicked: root.backRequested()
     title: root.experiment.name ?? ""
-    subtitle: root.info.mine && Run.runName !== "" ? qsTr("Run %1 · %2 · %3").arg(Run.runName).arg(Shell.userName).arg(root.projectName)
+    subtitle: root.info.mine && Run.view.name !== "" ? qsTr("Run %1 · %2 · %3").arg(Run.view.name).arg(Shell.userName).arg(root.projectName)
         : qsTr("%1 · %2").arg(Shell.userName).arg(root.projectName)
     beside: AppTag {
+        id: stateTag
         objectName: "stateTag"
         text: root.info.stateText
-        tone: root.info.going ? RunWords.goingTone(Run.state) : root.info.ended ? (root.info.notSafe ? "danger" : RunWords.endingTone(root.info.outcome)) : "accent"
+        tone: root.info.going ? RunWords.goingTone(Run.view.state) : root.info.ended ? (root.info.notSafe ? "danger" : RunWords.outcomeTone(root.info.outcome)) : "accent"
     }
 
     ColumnLayout {
@@ -66,6 +79,7 @@ AppContentHeader {
         }
         // Another experiment runs: Start waits for its end, and this is the way on.
         AppLabel {
+            id: startWaitLine
             objectName: "startWaitLine"
             visible: root.info.elsewhere && root.info.queueable
             text: root.info.queuedHere ? qsTr("Queued: starts when %1 ends").arg(Run.runExperiment)
@@ -99,6 +113,7 @@ AppContentHeader {
             Layout.minimumWidth: implicitWidth // the buttons stay whole
 
             RowLayout {
+                id: holdRow
                 objectName: "holdRow"
                 visible: root.info.holdAfterShown || root.info.holdsAfterShown
                 spacing: Theme.space2
@@ -106,6 +121,7 @@ AppContentHeader {
                 Layout.minimumWidth: implicitWidth
                 
                 AppLabel {
+                    id: holdsAfterLine
                     objectName: "holdsAfterLine"
                     visible: root.info.holdsAfterShown
                     text: Queue.position > 0 ? qsTr("Holds after run %1 of %2").arg(Queue.position).arg(Queue.total) : qsTr("Holds after this run")
@@ -140,10 +156,10 @@ AppContentHeader {
                 AppButton {
                     id: pauseButton
                     objectName: "pauseButton"
-                    text: Run.state === "paused" ? qsTr("Resume") : qsTr("Pause")
+                    text: Run.view.state === "paused" ? qsTr("Resume") : qsTr("Pause")
                     // stays on until Run says it is over (`going`), or the focus on it would fall
                     // before the page has read it
-                    enabled: root.info.canPause || (root.showGoing && RunWords.outcome(Run.state) !== "")
+                    enabled: root.info.canPause || (root.showGoing && Run.view.outcome !== "")
                     keys: [KeyLabels.space]
                     Layout.minimumWidth: implicitWidth
                     onClicked: root.pauseRequested()
@@ -161,6 +177,7 @@ AppContentHeader {
             }
         }
         AppLabel {
+            id: stopHint
             objectName: "stopHint"
             visible: root.showGoing
             text: qsTr("Stop: outputs go to zero")
@@ -172,9 +189,10 @@ AppContentHeader {
             Layout.minimumWidth: 0
         }
         AppLabel {
+            id: pausedLine
             objectName: "pausedLine"
-            visible: root.info.runState === "paused" && root.heldRoles.length > 0
-            text: RunWords.pausedText(root.heldRoles)
+            visible: root.info.runState === "paused" && root.pausedRoles.length > 0
+            text: RunWords.pausedText(root.pausedRoles)
             color: Theme.warning
             font.features: Theme.tabularDigits
             wrap: true
@@ -183,6 +201,7 @@ AppContentHeader {
             Layout.minimumWidth: 0
         }
         RowLayout {
+            id: startLineRow
             objectName: "startLineRow"
             visible: root.info.noteShown
             spacing: Theme.space2
@@ -190,6 +209,7 @@ AppContentHeader {
             Layout.maximumWidth: Theme.cardMinWidth
 
             AppLabel {
+                id: startLine
                 objectName: "startLine"
                 text: root.info.line.text
                 color: Theme.danger

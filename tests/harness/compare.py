@@ -6,12 +6,13 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QPointF
+from PySide6.QtCore import Property, QObject
+
 from nanoapp.bridges.compare import Compare
 from nanoapp_core import table
 from nanoapp_core.record import RecordWriter
 
-from tests.harness.items import walk
+from tests.harness.items import Handle
 from tests.harness.screen import Screen
 from tests.runs_support import record_of, stamp
 
@@ -79,7 +80,6 @@ ApplicationWindow {
     property int backs: 0
     Component.onCompleted: Theme.scheme = "%(scheme)s"
     CompareView {
-        objectName: "view"
         anchors.fill: parent
         runIds: win.ids
         onBack: win.backs += 1
@@ -87,6 +87,14 @@ ApplicationWindow {
 }
 """
 _singleton_made = False
+
+
+class English(QObject):
+    """The `Language` the view's words ask for (`Messages.said`), always English."""
+
+    @Property(str, constant=True)  # type: ignore[call-overload,untyped-decorator]
+    def language(self) -> str:
+        return "en"
 
 
 def offer_to_qml(engine: Any, bridge: Any) -> None:
@@ -105,7 +113,7 @@ def offer_to_qml(engine: Any, bridge: Any) -> None:
         _singleton_made = True
     key = next(bridges._tokens)
     engine.setProperty(bridges.TOKEN, key)
-    bridges._by_engine[key] = {"Compare": bridge}
+    bridges._by_engine[key] = {"Compare": bridge, "Language": English()}
     QQmlEngine.setObjectOwnership(bridge, QQmlEngine.ObjectOwnership.CppOwnership)
     engine.destroyed.connect(lambda *_: bridges._by_engine.pop(key, None))
 
@@ -157,26 +165,19 @@ class CompareScreen(Screen):
         super().__init__(shown)
         self.bridge, self.folders = bridge, folders
 
-    def cards(self) -> list[Any]:
-        """The cards, top to bottom."""
-        found = [
-            i
-            for i in walk(self.shown.find("compareBody"), "the cards")
-            if i.objectName() == "comparePlotCard"
+    def cards(self) -> list[Handle]:
+        """The cards, top to bottom (the order of the view's `cards` Repeater)."""
+        return self.handle("cards").all()
+
+    def legend(self, card: Handle) -> list[str]:
+        """The names in `card`'s legend, top to bottom; none when the legend is not shown."""
+        legend = card.part("plotItem.legendView")
+        if not legend.shown():
+            return []
+        return [
+            str(row.part("content.label").property("text"))
+            for row in legend.part("list").all()
         ]
-        return sorted(found, key=lambda i: i.mapToScene(QPointF(0, 0)).y())
 
-    def inside(self, card: Any, name: str) -> Any:
-        """The item called `name` in `card`."""
-        return next(i for i in walk(card, name) if i.objectName() == name)
-
-    def legend(self, card: Any) -> list[str]:
-        found = [i for i in walk(card, "legend") if i.objectName() == "legendLabel"]
-        found.sort(key=lambda i: i.mapToScene(QPointF(0, 0)).y())
-        return [str(i.property("text")) for i in found]
-
-    def text(self, name: str) -> str:
-        return str(self.shown.find(name).property("text"))
-
-    def visible(self, name: str) -> bool:
-        return bool(self.shown.find(name).property("visible"))
+    def text(self, path: str) -> str:
+        return str(self.handle(path).property("text"))

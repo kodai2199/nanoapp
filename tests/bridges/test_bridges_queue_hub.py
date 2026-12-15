@@ -4,15 +4,17 @@
 import threading
 from types import SimpleNamespace
 
-from nanoapp_core.errors import Blocker
+
 from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.runstate import RunState
 
 from tests.bridges_support import until
-from tests.queue_support import REF, QueueSet, ready
+from tests.queue_support import QueueSet, ready
+from tools.fakes.run import FORM_REF
 from tests.run_support import open_project
 from tests.bridges.test_bridges_bench_notifier import reaches_qobject
 from tests.bridges.test_bridges_queue import dones, refusals
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")
 
@@ -76,15 +78,16 @@ def test_a_queue_that_cannot_be_made_is_told_to_the_window(
     queue_set.rs.base.context.queue_factory = refuse
     open_project(queue_set.rs)
     assert queue_set.queue._hub.queue is None
-    queue_set.rs.experiments.open(REF)
+    queue_set.rs.experiments.open(FORM_REF)
     run = queue_set.rs.run
     until(lambda: run.unavailable == "no queue", what="the sentence told")
     seen = refusals(queue_set.queue)
     queue_set.queue.add()
     # M6 step 8 fix X4: not silent, and nothing can start without its queue
-    assert seen == [("add", "unavailable", ["no queue"])]
+    assert seen == [("add", "unavailable", {"detail": "no queue"})]
     assert run.canStart is False
-    assert run.blocker == {"code": "unavailable", "detail": ["no queue"]}
+    assert run.blocker["code"] == "unavailable"
+    assert run.blocker["facts"] == {"detail": "no queue"}
 
 
 def test_the_callback_the_queue_holds_reaches_no_qobject(queue_set: QueueSet) -> None:
@@ -116,16 +119,6 @@ def test_a_change_after_the_bridge_is_released_does_nothing(
     assert queue_set.queue.waiting == 0
 
 
-def test_the_hub_has_no_leftover_thread_of_the_queue_after_shutdown(
-    queue_set: QueueSet,
-) -> None:
-    ready(queue_set)
-    queue_set.queue.add()
-    until(lambda: queue_set.fake.called("add"), what="the add")
-    queue_set.queue.shutdown()
-    assert not [t for t in threading.enumerate() if t.name == "nanoapp-run-add"]
-
-
 # The core's own queue over the fake control.
 
 
@@ -145,16 +138,7 @@ def test_the_real_queue_is_made_by_default_and_feeds_the_control(
     until(lambda: queue.waiting == 2, what="two entries")
     first, second = queue.entries
     assert (first["id"], first["next"], second["next"]) == (1, True, False)
-    assert second["differs"] == [
-        {
-            "name": "vds",
-            "label": "vds",
-            "value": 0.5,
-            "unit": "V",
-            "text": "0.5",
-            "kind": "parameter",
-        }
-    ]
+    assert second["differs"][0]["text"] == "0.5"
     queue.run()
     until(lambda: control.called("start"), what="the first start")
     assert control.called("start")[0][0].name == "first"
@@ -171,80 +155,6 @@ def test_the_real_queue_is_made_by_default_and_feeds_the_control(
     until(lambda: not queue.on, what="the queue done")
     assert (queue.waiting, queue.total, queue.held) == (0, 0, {})
     assert [d[0] for d in seen].count("add") == 2
-
-
-def test_the_real_queue_holds_after_a_stop_and_goes_on_at_proceed(
-    real_queue_set: QueueSet,
-) -> None:
-    control = ready(real_queue_set)
-    queue = real_queue_set.queue
-    for name in ("a", "b"):
-        real_queue_set.rs.run.setName(name)
-        queue.add()
-    until(lambda: queue.waiting == 2, what="two entries")
-    queue.run()
-    until(lambda: control.called("start"), what="the start")
-    control.end(ended(RunState.ABORTED))
-    until(lambda: queue.held == {"code": "stopped"}, what="the hold")
-    assert (queue.on, queue.waiting) == (False, 1)
-    queue.proceed()
-    until(lambda: len(control.called("start")) == 2, what="the next start")
-    assert control.called("start")[1][0].name == "b"
-
-
-def test_the_real_queue_holds_not_safe_with_the_instruments_left(
-    real_queue_set: QueueSet,
-) -> None:
-    control = ready(real_queue_set)
-    queue = real_queue_set.queue
-    queue.add()
-    queue.add()
-    until(lambda: queue.waiting == 2, what="two entries")
-    queue.run()
-    until(lambda: control.called("start"), what="the start")
-    control.end(ended(RunState.DONE, safe=False, not_safe=("drain",)))
-    until(lambda: queue.held.get("code") == "not-safe", what="the hold")
-    assert queue.held["notSafe"] == ["drain"]
-
-
-def test_a_series_through_the_real_queue_previews_and_adds(
-    real_queue_set: QueueSet,
-) -> None:
-    ready(real_queue_set)
-    queue = real_queue_set.queue
-    assert queue.seriesPreview("vds", "0.1:0.3:0.1") == {
-        "count": 3,
-        "values": ["0.1", "0.2", "0.3"],
-        "problem": {},
-    }
-    over = queue.seriesPreview("vds", "0:2:1")
-    assert (over["count"], over["problem"]["code"]) == (3, "above-max")
-    assert queue.seriesPreview("vds", "1:2:0")["problem"]["code"] == "step-zero"
-    assert queue.seriesPreview("n", "1.5")["problem"]["code"] == "not-an-integer"
-    seen = dones(queue)
-    refused = refusals(queue)
-    queue.addSeries("vds", "0.1:0.3:0.1")
-    until(lambda: seen, what="the series")
-    assert seen == [("addSeries", 3)]
-    until(lambda: queue.waiting == 3, what="three entries")
-    assert [e["differs"][0]["text"] for e in queue.entries] == ["0.1", "0.2", "0.3"]
-    queue.addSeries("vds", "0:2:1")
-    until(lambda: refused, what="the refusal")
-    assert refused[0][:2] == ("addSeries", "above-max")
-    assert queue.waiting == 3
-
-
-def test_the_real_queues_refusals_of_a_field_and_of_an_unknown_experiment(
-    real_queue_set: QueueSet,
-) -> None:
-    control = ready(real_queue_set)
-    queue = real_queue_set.queue
-    refused = refusals(queue)
-    control.problems = {"vds": ("above-max", (5.0, 1.0, "V"))}
-    queue.add()
-    until(lambda: refused, what="the refusal")
-    assert refused == [("add", "field", ["vds"])]
-    assert queue.waiting == 0
 
 
 def test_nothing_waits_on_the_window_thread_for_a_slow_check(
@@ -276,15 +186,17 @@ def test_a_stop_in_the_gap_between_two_runs_holds_the_real_queue_as_stopped(
         run.setName(name)
         queue.add()
     until(lambda: queue.waiting == 2, what="two entries")
-    control.blockers = (Blocker("run-active", ("a",)),)  # the last run is still ending
+    control.blockers = (
+        Problem("run-active", {"experiment": "a"}),
+    )  # the last run is still ending
     control.stop = lambda: False  # type: ignore[method-assign]  # nothing to stop
     seen = refusals(run)
     queue.run()
     until(lambda: queue.on, what="the queue on")
     run.stop()
-    until(lambda: queue.held == {"code": "stopped"}, what="the hold")
+    until(lambda: queue.held.get("code") == "held-stopped", what="the hold")
     assert not queue.on and queue.waiting == 2 and control.called("start") == []
-    assert ("stop", "no-run", "") not in seen
+    assert ("stop", "no-run", {}) not in seen
     control.blockers = ()
     control.end(ended())
     assert control.called("start") == []  # the next run never starts

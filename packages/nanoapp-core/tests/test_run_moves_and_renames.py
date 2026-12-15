@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 import os
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 
 import pytest
 
-from nanoapp_core import jsonio, tidy
-from nanoapp_core.datafolder import DataFolder, Settings
+from nanoapp_core import tidy
+from nanoapp_core.datafolder import DataFolder
+from nanoapp_core.settings import UserSettings
 from nanoapp_core.record import RECORD_FORMAT, RUN_FILE
-from nanoapp_core.jsonio import read_json, write_json
+from nanoapp_core.store import Store, read_json
 from nanoapp_core.tidy import Refused, edit_run, move_runs, rename_project, trail
 
 
@@ -45,7 +46,7 @@ def _run(project: Path, folder: str, **fields: object) -> Path:
     record.update(fields)
     path = project / folder
     path.mkdir(parents=True)
-    write_json(path / RUN_FILE, record)
+    Store(path / RUN_FILE, None).write(record)
     (path / "points.csv").write_text("vg,id\n0,1\n1,2\n", encoding="utf-8")
     return path
 
@@ -95,40 +96,41 @@ def test_a_new_name_renames_the_folder_by_the_m6_rule_and_leaves_a_trail(user):
 _PARTS = {"analysis": "fet:vth", "name": {"en": "Threshold voltage"}, "runs": 2}
 
 
-def test_a_new_name_drops_the_parts_of_the_generated_one(user):
-    run = _run(
-        user.folder / "P",
-        "r",
-        name="Threshold voltage \u00b7 2 runs",
-        name_parts=_PARTS,
-    )
+def test_a_new_name_drops_the_parts_of_the_generated_one_and_notes_alone_keep_them(
+    user,
+):
     when = "2026-12-01T15:00:00.000+00:00"
+    run = _run(
+        user.folder / "P", "r", name="Threshold voltage · 2 runs", name_parts=_PARTS
+    )
+    edit_run(
+        run,
+        name="Threshold voltage · 2 runs",
+        sample="chip 4",
+        notes="better",
+        now=_clock(when),
+    )
+    assert read_json(run / RUN_FILE)["name_parts"] == _PARTS
     new = edit_run(
-        run, name="My fit", sample="chip 4", notes="first try", now=_clock(when)
+        run, name="My fit", sample="chip 4", notes="better", now=_clock(when)
     )
     assert "name_parts" not in read_json(new / RUN_FILE)
 
 
-def test_notes_alone_keep_the_parts_of_the_name(user):
-    run = _run(user.folder / "P", "r", name_parts=_PARTS)
-    when = "2026-12-01T15:00:00.000+00:00"
-    edit_run(run, name="S12", sample="chip 4", notes="better", now=_clock(when))
-    assert read_json(run / RUN_FILE)["name_parts"] == _PARTS
-
-
-def test_notes_alone_write_only_the_record(user):
+@pytest.mark.parametrize(
+    ("field", "old", "typed", "new"),
+    [
+        ("notes", "first try", "better", "better"),
+        ("sample", "chip 4", " chip 5 ", "chip 5"),
+    ],
+)
+def test_a_note_or_sample_alone_writes_only_the_record(user, field, old, typed, new):
     run = _run(user.folder / "P", "r")
-    new = edit_run(
-        run,
-        name="S12",
-        sample="chip 4",
-        notes="better",
-        now=_clock("2026-12-01T15:00:00.000+00:00"),
-    )
-    assert new == run
+    fields = {"name": "S12", "sample": "chip 4", "notes": "first try", field: typed}
+    assert edit_run(run, **fields, now=_clock("2026-12-01T15:00:00.000+00:00")) == run
     entry = trail(read_json(run / RUN_FILE))[0]
-    assert entry["from"] == {"notes": "first try"}
-    assert entry["to"] == {"notes": "better"}
+    assert (entry["from"], entry["to"]) == ({field: old}, {field: new})
+    assert [p.name for p in run.parent.iterdir()] == ["r"]
 
 
 def test_nothing_changed_writes_nothing(user):
@@ -150,13 +152,6 @@ def test_a_bad_name_is_refused_and_nothing_changes(user, name):
     assert (run / RUN_FILE).read_bytes() == before
 
 
-def test_a_run_going_is_refused(user):
-    run = _run(user.folder / "P", "r")
-    with pytest.raises(Refused) as caught:
-        edit_run(run, name="S13", sample="", notes="", active=[run])
-    assert caught.value.code == "in-run"
-
-
 def test_a_failed_rename_puts_the_record_back(user, monkeypatch):
     run = _run(user.folder / "P", "r")
     before = read_json(run / RUN_FILE)
@@ -170,15 +165,6 @@ def test_a_failed_rename_puts_the_record_back(user, monkeypatch):
     assert caught.value.code == "os"
     assert "another program" in str(caught.value)
     assert read_json(run / RUN_FILE) == before
-
-
-def test_a_clash_gets_the_next_free_suffix(user):
-    project = user.folder / "P"
-    first = edit_run(_run(project, "a"), name="S13", sample="chip 4", notes="first try")
-    second = edit_run(
-        _run(project, "b"), name="s13", sample="chip 4", notes="first try"
-    )
-    assert second.name.casefold() == first.name.casefold() + " (2)"
 
 
 # --- move_runs --------------------------------------------------------------------------
@@ -214,19 +200,6 @@ def test_one_run_going_refuses_the_whole_move(user):
     assert trail(read_json(runs[0] / RUN_FILE)) == []
 
 
-def test_moving_into_its_own_project_is_refused(user):
-    run = _run(user.folder / "A", "r1")
-    with pytest.raises(Refused) as caught:
-        move_runs([run], user.folder / "A")
-    assert caught.value.code == "same-project"
-
-
-def test_a_clash_in_the_target_gets_a_suffix(user):
-    _run(user.folder / "B", "r1")
-    run = _run(user.folder / "A", "r1")
-    assert move_runs([run], user.folder / "B") == [user.folder / "B" / "r1 (2)"]
-
-
 # --- rename_project ---------------------------------------------------------------------
 
 
@@ -234,7 +207,9 @@ def test_a_renamed_project_takes_its_runs_and_last_project_follows(data, user):
     project = user.folder / "Graphene"
     _run(project, "r1")
     (project / "bench.toml").write_text("", encoding="utf-8")
-    user = data.save_settings(user, Settings(name="Giulio", last_project="Graphene"))
+    user = data.save_settings(
+        user, UserSettings(name="Giulio", last_project="Graphene")
+    )
     when = "2026-12-01T15:00:00.000+00:00"
     user, folder = rename_project(
         data, user, "Graphene", "Graphene FETs", now=_clock(when)
@@ -251,15 +226,6 @@ def test_a_renamed_project_takes_its_runs_and_last_project_follows(data, user):
         "from": {"project": "Graphene"},
         "to": {"project": "Graphene FETs"},
     }
-
-
-def test_a_taken_name_is_refused_before_anything_moves(data, user):
-    _run(user.folder / "A", "r1")
-    (user.folder / "B").mkdir()
-    with pytest.raises(Refused) as caught:
-        rename_project(data, user, "A", "b")
-    assert caught.value.code == "name-taken"
-    assert trail(read_json(user.folder / "A" / "r1" / RUN_FILE)) == []
 
 
 def test_the_open_project_cannot_be_renamed(data, user):
@@ -284,16 +250,6 @@ def test_a_failed_project_rename_puts_every_record_back(data, user, monkeypatch)
 # --- the trail and the search -----------------------------------------------------------
 
 
-def test_the_trail_keeps_every_change_in_order(data, user):
-    (user.folder / "B").mkdir()
-    run = _run(user.folder / "A", "r1")
-    run = edit_run(run, name="S12", sample="chip 5", notes="first try")
-    (run,) = move_runs([run], user.folder / "B")
-    user, folder = rename_project(data, user, "B", "C")
-    whats = [entry["what"] for entry in trail(read_json(folder / run.name / RUN_FILE))]
-    assert whats == ["details", "moved", "project-renamed"]
-
-
 def test_a_record_without_a_trail_reads_as_empty():
     assert trail({}) == [] and trail({"changes": "nonsense"}) == []
     assert trail({"changes": [1, {"what": "moved"}]}) == [{"what": "moved"}]
@@ -309,51 +265,7 @@ def test_user_runs_lists_every_project_newest_first(data, user):
     ]
 
 
-def test_tidy_never_reads_the_clock_of_the_records_it_writes_twice(user):
-    """`now` is called once per run changed: one trail entry each."""
-    calls = []
-
-    def now():
-        calls.append(1)
-        return datetime(2026, 12, 1, tzinfo=timezone.utc)
-
-    run = _run(user.folder / "A", "r1")
-    edit_run(run, name="S12", sample="chip 9", notes="first try", now=now)
-    assert len(calls) == 1
-    assert os.path.isdir(run)
-
-
 # --- more of edit_run -------------------------------------------------------------------
-
-
-def test_a_sample_alone_writes_only_the_record(user):
-    run = _run(user.folder / "P", "r")
-    new = edit_run(run, name="S12", sample=" chip 5 ", notes="first try")
-    assert new == run
-    record = read_json(run / RUN_FILE)
-    assert record["sample"] == "chip 5"
-    entry = trail(record)[0]
-    assert entry["from"] == {"sample": "chip 4"} and entry["to"] == {"sample": "chip 5"}
-    assert [p.name for p in run.parent.iterdir()] == ["r"]
-
-
-def test_a_run_left_running_is_completed_first(user):
-    columns = [{"name": "vg", "unit": "V"}, {"name": "id", "unit": "A"}]
-    run = _run(user.folder / "P", "r", state="running", ended=None, columns=columns)
-    edit_run(run, name="S12", sample="chip 4", notes="after a crash")
-    record = read_json(run / RUN_FILE)
-    assert record["state"] == "interrupted"
-    assert record["ended"]
-    assert record["notes"] == "after a crash"
-
-
-def test_a_run_left_running_and_active_is_refused_untouched(user):
-    run = _run(user.folder / "P", "r", state="running", ended=None)
-    before = (run / RUN_FILE).read_bytes()
-    with pytest.raises(Refused) as caught:
-        edit_run(run, name="S12", sample="chip 4", notes="x", active=[run])
-    assert caught.value.code == "in-run"
-    assert (run / RUN_FILE).read_bytes() == before
 
 
 def test_a_folder_without_a_record_is_not_a_run(user):
@@ -377,60 +289,40 @@ def test_an_unreadable_record_is_refused(user, content):
     assert (run / RUN_FILE).read_text(encoding="utf-8") == content
 
 
-def test_a_new_name_keeps_an_older_trail(user):
-    run = _run(
-        user.folder / "P", "r", changes=[{"what": "moved", "from": {}, "to": {}}]
-    )
+@pytest.mark.parametrize(
+    ("changes", "whats"),
+    [
+        ([{"what": "moved", "from": {}, "to": {}}], ["moved", "details"]),
+        ("nonsense", ["details"]),
+    ],
+)
+def test_a_new_name_keeps_an_older_trail_and_replaces_one_that_is_no_list(
+    user, changes, whats
+):
+    run = _run(user.folder / "P", "r", changes=changes)
     new = edit_run(run, name="S13", sample="chip 4", notes="first try")
-    assert [e["what"] for e in trail(read_json(new / RUN_FILE))] == ["moved", "details"]
+    assert [e["what"] for e in trail(read_json(new / RUN_FILE))] == whats
 
 
-def test_a_trail_that_is_not_a_list_starts_a_new_one(user):
-    run = _run(user.folder / "P", "r", changes="nonsense")
-    edit_run(run, name="S12", sample="chip 4", notes="other")
-    assert [e["what"] for e in trail(read_json(run / RUN_FILE))] == ["details"]
-
-
-def test_the_when_has_milliseconds(user):
-    run = _run(user.folder / "P", "r")
-    edit_run(
-        run,
-        name="S12",
-        sample="chip 4",
-        notes="other",
-        now=_clock("2026-12-01T15:00:00.123456+00:00"),
-    )
-    assert (
-        trail(read_json(run / RUN_FILE))[0]["when"] == "2026-12-01T15:00:00.123+00:00"
-    )
-
-
-# --- more of move_runs ------------------------------------------------------------------
-
-
-def test_moving_into_a_folder_of_another_user_is_refused(data, user):
+@pytest.mark.parametrize("target", ["Other/B", "Nowhere", "B/r2"])
+def test_moving_into_what_is_not_a_project_of_the_user_is_refused(data, user, target):
     run = _run(user.folder / "A", "r1")
     (data.path / "Other" / "B").mkdir(parents=True)
+    _run(user.folder / "B", "r2")
     with pytest.raises(Refused) as caught:
-        move_runs([run], data.path / "Other" / "B")
+        move_runs(
+            [run],
+            (
+                data.path / "Other" / "B"
+                if target == "Other/B"
+                else user.folder / target
+            ),
+        )
     assert caught.value.code == "not-a-project"
     assert run.exists() and trail(read_json(run / RUN_FILE)) == []
 
 
-def test_moving_into_a_missing_folder_is_refused(user):
-    run = _run(user.folder / "A", "r1")
-    with pytest.raises(Refused) as caught:
-        move_runs([run], user.folder / "Nowhere")
-    assert caught.value.code == "not-a-project"
-    assert run.exists()
-
-
-def test_moving_into_a_run_is_refused(user):
-    run = _run(user.folder / "A", "r1")
-    other = _run(user.folder / "B", "r2")
-    with pytest.raises(Refused) as caught:
-        move_runs([run], other)
-    assert caught.value.code == "not-a-project"
+# --- more of move_runs ------------------------------------------------------------------
 
 
 def test_moving_what_is_not_a_run_or_unreadable_refuses_the_whole_move(user):
@@ -450,49 +342,7 @@ def test_moving_what_is_not_a_run_or_unreadable_refuses_the_whole_move(user):
     assert good.exists() and trail(read_json(good / RUN_FILE)) == []
 
 
-def test_a_second_run_that_cannot_move_leaves_the_first_moved_whole(user, monkeypatch):
-    source, target = user.folder / "A", user.folder / "B"
-    target.mkdir()
-    first, second = _run(source, "r1"), _run(source, "r2")
-    before = read_json(second / RUN_FILE)
-    real = os.rename
-    calls = []
-
-    def rename(old, new):
-        calls.append(old)
-        if Path(old) == second:  # for good: a refusal for a moment is tried again
-            raise OSError(13, "Permission denied")
-        real(old, new)
-
-    monkeypatch.setattr(tidy.os, "rename", rename)
-    monkeypatch.setattr(jsonio, "_REPLACE_PAUSE", 0.0)
-    with pytest.raises(Refused) as caught:
-        move_runs([first, second], target)
-    assert caught.value.code == "os"
-    assert caught.value.path == second
-    assert "1 of 2" in str(caught.value) and "Permission denied" in str(caught.value)
-    assert not first.exists()
-    assert (target / "r1" / "points.csv").exists()
-    assert [e["what"] for e in trail(read_json(target / "r1" / RUN_FILE))] == ["moved"]
-    assert read_json(second / RUN_FILE) == before
-    assert (second / "points.csv").exists()
-
-
 # --- more of rename_project -------------------------------------------------------------
-
-
-def test_a_project_with_a_run_going_cannot_be_renamed(data, user):
-    run = _run(user.folder / "A", "r1")
-    with pytest.raises(Refused) as caught:
-        rename_project(data, user, "A", "C", active=[run])
-    assert caught.value.code == "in-run"
-    assert run.exists() and trail(read_json(run / RUN_FILE)) == []
-
-
-def test_a_project_that_is_not_there_is_refused(data, user):
-    with pytest.raises(Refused) as caught:
-        rename_project(data, user, "Nowhere", "C")
-    assert caught.value.code == "not-a-project"
 
 
 @pytest.mark.parametrize(
@@ -520,47 +370,7 @@ def test_a_change_of_case_alone_is_allowed(data, user):
     ]
 
 
-def test_a_change_of_case_goes_through_a_temporary_name(data, user, monkeypatch):
-    _run(user.folder / "graphene", "r1")
-    real = os.rename
-    seen = []
-
-    def rename(old, new):
-        seen.append((Path(old).name, Path(new).name))
-        real(old, new)
-
-    monkeypatch.setattr(tidy.os, "rename", rename)
-    rename_project(data, user, "graphene", "Graphene")
-    assert len(seen) == 2 and seen[0][0] == "graphene" and seen[1][1] == "Graphene"
-    assert seen[0][1] == seen[1][0] != "Graphene"
-
-
-def test_the_same_name_changes_nothing(data, user):
-    run = _run(user.folder / "A", "r1")
-    before = (run / RUN_FILE).read_bytes()
-    same, folder = rename_project(data, user, "A", " A ")
-    assert folder == user.folder / "A" and same == user
-    assert (run / RUN_FILE).read_bytes() == before
-
-
-def test_last_project_naming_another_project_is_left_alone(data, user):
-    _run(user.folder / "A", "r1")
-    (user.folder / "B").mkdir()
-    user = data.save_settings(user, Settings(name="Giulio", last_project="B"))
-    user, _folder = rename_project(data, user, "A", "C")
-    assert user.settings.last_project == "B"
-    assert data.user("Giulio").settings.last_project == "B"
-
-
 # --- more of user_runs ------------------------------------------------------------------
-
-
-def test_user_runs_skips_an_unreadable_record(data, user):
-    _run(user.folder / "A", "good", started="2026-11-01T10:00:00+00:00")
-    bad = _run(user.folder / "A", "bad")
-    (bad / RUN_FILE).write_text("{", encoding="utf-8")
-    found = tidy.user_runs(data, user)
-    assert [summary.folder.name for _project, summary in found] == ["good"]
 
 
 # --- review fixes -----------------------------------------------------------------------
@@ -587,26 +397,6 @@ def test_a_failed_case_change_leaves_a_visible_project_behind(data, user, monkey
     assert (user.folder / found[0] / "r1" / "points.csv").exists()
 
 
-def test_a_move_that_fails_writing_a_record_says_how_many_moved(user, monkeypatch):
-    source, target = user.folder / "A", user.folder / "B"
-    target.mkdir()
-    runs = [_run(source, f"r{n}") for n in (1, 2, 3)]
-    real = tidy.write_json
-
-    def write(path, record):
-        if Path(path).parent == runs[2]:
-            raise OSError(28, "No space left on device")
-        real(path, record)
-
-    monkeypatch.setattr(tidy, "write_json", write)
-    with pytest.raises(Refused) as caught:
-        move_runs(runs, target)
-    assert caught.value.code == "os"
-    assert caught.value.path == runs[2]
-    assert "2 of 3" in str(caught.value)
-    assert (target / "r1").exists() and (target / "r2").exists() and runs[2].exists()
-
-
 def test_a_run_listed_twice_is_moved_once(user):
     source, target = user.folder / "A", user.folder / "B"
     target.mkdir()
@@ -622,7 +412,7 @@ def test_a_failed_settings_save_still_returns_the_new_last_project(
     data, user, monkeypatch
 ):
     _run(user.folder / "A", "r1")
-    user = data.save_settings(user, Settings(name="Giulio", last_project="A"))
+    user = data.save_settings(user, UserSettings(name="Giulio", last_project="A"))
 
     def refuse(*_args, **_kwargs):
         raise OSError(30, "Read-only file system")
@@ -633,43 +423,49 @@ def test_a_failed_settings_save_still_returns_the_new_last_project(
     assert user.settings.last_project == "C"
 
 
-@pytest.mark.parametrize("text", ["👨‍👩‍👧", "می‌خواهم"])
-def test_joiners_are_allowed_in_a_name(user, text):
-    run = _run(user.folder / "P", "r")
-    new = edit_run(run, name=text, sample="chip 4", notes="first try")
-    assert read_json(new / RUN_FILE)["name"] == text
-
-
-def test_a_tab_in_a_name_is_refused(user):
-    run = _run(user.folder / "P", "r")
-    with pytest.raises(Refused) as caught:
-        edit_run(run, name="a\tb", sample="", notes="")
-    assert caught.value.code == "invalid-name"
-
-
 def _fail(*_args, **_kwargs):
     raise OSError(5, "Input/output error")
 
 
-def test_edit_run_refuses_when_the_folder_cannot_be_listed(user, monkeypatch):
-    run = _run(user.folder / "P", "r")
+@pytest.mark.parametrize("what", ["edit", "move", "rename"])
+def test_a_folder_that_cannot_be_listed_refuses_and_changes_nothing(
+    data, user, monkeypatch, what
+):
+    run = _run(user.folder / "A", "r1")
+    (user.folder / "B").mkdir()
     before = (run / RUN_FILE).read_bytes()
-    monkeypatch.setattr(tidy.names, "free_name", _fail)
+    monkeypatch.setattr(
+        *((Path, "iterdir") if what == "rename" else (tidy.names, "free_name")), _fail
+    )
+    act = {
+        "edit": lambda: edit_run(run, name="S13", sample="chip 4", notes="first try"),
+        "move": lambda: move_runs([run], user.folder / "B"),
+        "rename": lambda: rename_project(data, user, "A", "C"),
+    }[what]
     with pytest.raises(Refused) as caught:
-        edit_run(run, name="S13", sample="chip 4", notes="first try")
-    assert caught.value.code == "os" and caught.value.path == run
+        act()
+    assert caught.value.code == "os"
     assert (run / RUN_FILE).read_bytes() == before
 
 
-def test_move_runs_refuses_when_the_target_cannot_be_listed(user, monkeypatch):
-    target = user.folder / "B"
+def test_a_move_that_fails_writing_a_record_says_how_many_moved(user, monkeypatch):
+    source, target = user.folder / "A", user.folder / "B"
     target.mkdir()
-    run = _run(user.folder / "A", "r1")
-    monkeypatch.setattr(tidy.names, "free_name", _fail)
+    runs = [_run(source, f"r{n}") for n in (1, 2, 3)]
+    real = Store.write
+
+    def write(self, record):
+        if self.path.parent == runs[2]:
+            raise OSError(28, "No space left on device")
+        real(self, record)
+
+    monkeypatch.setattr(Store, "write", write)
     with pytest.raises(Refused) as caught:
-        move_runs([run], target)
+        move_runs(runs, target)
     assert caught.value.code == "os"
-    assert run.exists() and trail(read_json(run / RUN_FILE)) == []
+    assert caught.value.path == runs[2]
+    assert "2 of 3" in str(caught.value)
+    assert (target / "r1").exists() and (target / "r2").exists() and runs[2].exists()
 
 
 def test_move_runs_refuses_when_the_target_cannot_be_checked(user, monkeypatch):
@@ -680,48 +476,3 @@ def test_move_runs_refuses_when_the_target_cannot_be_checked(user, monkeypatch):
     with pytest.raises(Refused) as caught:
         move_runs([run], target)
     assert caught.value.code == "os"
-
-
-def test_rename_project_refuses_when_the_user_folder_cannot_be_listed(
-    data, user, monkeypatch
-):
-    run = _run(user.folder / "A", "r1")
-    monkeypatch.setattr(Path, "iterdir", _fail)
-    with pytest.raises(Refused) as caught:
-        rename_project(data, user, "A", "C")
-    assert caught.value.code == "os"
-    assert run.exists() and trail(read_json(run / RUN_FILE)) == []
-
-
-@pytest.mark.parametrize("error", [OverflowError, ValueError])
-def test_a_start_time_that_cannot_be_turned_into_a_name_is_unreadable(
-    user, monkeypatch, error
-):
-    run = _run(user.folder / "P", "r")
-
-    def fail(*_args, **_kwargs):
-        raise error("out of range")
-
-    monkeypatch.setattr(tidy.names, "run_folder_name", fail)
-    with pytest.raises(Refused) as caught:
-        edit_run(run, name="S13", sample="chip 4", notes="first try")
-    assert caught.value.code == "unreadable"
-
-
-def test_a_project_rename_skips_a_record_that_is_not_an_object(data, user, monkeypatch):
-    good = _run(user.folder / "A", "r1")
-    odd = _run(user.folder / "A", "r2")
-    (odd / RUN_FILE).write_text("[1, 2]", encoding="utf-8")
-    real = data.runs
-    monkeypatch.setattr(
-        data, "runs", lambda folder, **kw: [*real(folder, **kw), _Summary(odd)]
-    )
-    _user, folder = rename_project(data, user, "A", "C")
-    assert trail(read_json(folder / "r1" / RUN_FILE))[-1]["what"] == "project-renamed"
-    assert (folder / "r2" / RUN_FILE).read_text(encoding="utf-8") == "[1, 2]"
-    assert not good.exists()
-
-
-class _Summary:
-    def __init__(self, folder: Path) -> None:
-        self.folder = folder

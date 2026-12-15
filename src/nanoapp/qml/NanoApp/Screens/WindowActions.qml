@@ -39,9 +39,9 @@ AppActions {
         { id: "section-1", key: "1", silent: true, enabled: root.win.inProject, run: () => root.win.chooseSection("bench") }, // lint-ok: codes, not shown
         { id: "section-2", key: "2", silent: true, enabled: root.win.inProject, run: () => root.win.chooseSection("experiments") }, // lint-ok: codes, not shown
         { id: "section-3", key: "3", silent: true, enabled: root.win.inProject, run: () => root.win.chooseSection("runs") }, // lint-ok: codes, not shown
-        { id: "go-1", key: "Ctrl+1", silent: true, global: true, enabled: root.win.inProject, run: () => root.win.chooseSection("bench") }, // lint-ok: codes, not shown
-        { id: "go-2", key: "Ctrl+2", silent: true, global: true, enabled: root.win.inProject, run: () => root.win.chooseSection("experiments") }, // lint-ok: codes, not shown
-        { id: "go-3", key: "Ctrl+3", silent: true, global: true, enabled: root.win.inProject, run: () => root.win.chooseSection("runs") } // lint-ok: codes, not shown
+        { id: "section-bench", key: "Ctrl+1", silent: true, global: true, enabled: root.win.inProject, run: () => root.win.chooseSection("bench") }, // lint-ok: codes, not shown
+        { id: "section-experiments", key: "Ctrl+2", silent: true, global: true, enabled: root.win.inProject, run: () => root.win.chooseSection("experiments") }, // lint-ok: codes, not shown
+        { id: "section-runs", key: "Ctrl+3", silent: true, global: true, enabled: root.win.inProject, run: () => root.win.chooseSection("runs") } // lint-ok: codes, not shown
     ]
 
     // What the status line says outside a project, by where the window is. The arrows, Enter and

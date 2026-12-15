@@ -1,31 +1,10 @@
-"""Readings: values and times arrive, nothing is ever set, and failures stay apart."""
+"""Readings: values and times arrive, nothing is set, failures stay apart, a flood is thinned."""
 
-import importlib.util
 import json
-import sys
 import time
-from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-
-
-def _load():
-    if "live_support" not in sys.modules:
-        spec = importlib.util.spec_from_file_location(
-            "live_support", HERE / "live_support.py"
-        )
-        module = importlib.util.module_from_spec(spec)
-        sys.modules["live_support"] = module
-        spec.loader.exec_module(module)
-    return sys.modules["live_support"]
-
-
-support = _load()
-make_rig = support.make_rig
-token = support.token
-instrument = support.instrument
-project = support.project
-FULL = support.FULL
+from core_support import live as support
+from core_support.live import FULL, instrument, project
 
 
 def put_voltage(folder, channel, volts):
@@ -95,22 +74,11 @@ def test_readings_go_blank_when_the_instrument_is_disconnected(make_rig, tmp_pat
         instruments=[instrument(tmp_path, "m1")], roles=project(gate=("m1:a", FULL))
     ).open()
     read(rig, "gate", voltage=1.0, current=1e-6)
-    rig.live.disconnect("m1")
+    rig.live.connections.disconnect("m1")
     view = read(rig, "gate", voltage=None, current=None)
     assert values(view, "gate")["voltage"][1] is None
-    rig.live.connect("m1")  # and come back by themselves
+    rig.live.connections.connect("m1")  # and come back by themselves
     read(rig, "gate", voltage=1.0, current=1e-6)
-
-
-def test_a_role_with_no_channel_has_no_readings(make_rig, tmp_path):
-    rig = make_rig(
-        instruments=[instrument(tmp_path, "m1")], roles=project(gate=("m1:a", FULL))
-    ).open()
-    read(rig, "gate", voltage=0.0, current=0.0)
-    assert values(rig.view(), "drain") == {
-        "voltage": (None, None),
-        "current": (None, None),
-    }
 
 
 def test_a_driver_that_stops_answering_is_not_responding_and_others_keep_reading(
@@ -139,3 +107,23 @@ def test_a_driver_that_stops_answering_is_not_responding_and_others_keep_reading
     rig.waits.tick()
     read(rig, "drain", voltage=4.0, current=4e-6)
     assert view.next == "connect"
+
+
+def test_a_flood_of_readings_is_at_most_about_twenty_calls_a_second(make_rig, tmp_path):
+    rig = make_rig(
+        instruments=[instrument(tmp_path, "m1"), instrument(tmp_path, "m2")],
+        roles=project(gate=("m1:a", FULL), drain=("m2:a", FULL)),
+        waits=support.Waits(ticks="none"),
+    ).open()
+    rig.connected("m1", "m2")
+    rig.wait_until(lambda v: rig.role("gate").readings[0].value is not None)
+    start = time.monotonic()
+    first = len(rig.changes.calls)
+    time.sleep(1.0)
+    calls = rig.changes.calls[first:]
+    took = time.monotonic() - start
+    assert 2 <= len(calls) <= 20 * took + 2, (len(calls), took)
+    gaps = [b[0] - a[0] for a, b in zip(calls, calls[1:])]
+    assert min(gaps) >= 0.04
+    assert any("readings" in parts for _, parts in calls)
+    assert all(isinstance(parts, frozenset) for _, parts in calls)

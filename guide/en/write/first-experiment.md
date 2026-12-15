@@ -90,8 +90,7 @@ number, a text or a boolean.
 `plots` lists the plots drawn during the run: `("v", "i")` puts `v` on the horizontal axis and `i` on
 the vertical. More layouts, logarithmic axes included: [Columns and plots from the parameters](layout.md).
 
-Waiting between points, a progress bar, log lines and a current limit make a fuller IV curve:
-[Stop, Pause and time](pacing.md#iv-curve).
+Waiting between points, and how Stop and Pause act: [Stop, Pause and time](pacing.md#sweep).
 
 ## Manifest, run, see it in the app {#sync-run}
 

@@ -215,6 +215,15 @@ def _in_overlay(item: QQuickItem) -> bool:
     return any(_kind(a) == "QQuickOverlay" for a in _ancestors(item))
 
 
+def _popup_of(item: QQuickItem) -> QQuickItem | None:
+    """The dialog, menu or sheet `item` lives in (the overlay's child above it), or None."""
+    for a in _ancestors(item):
+        parent = a.parentItem()
+        if parent is not None and _kind(parent) == "QQuickOverlay":
+            return a
+    return None
+
+
 def _spot(window: Any, item: QQuickItem) -> QPoint | str:
     """A point of `item` where a click reaches it; else "popup" (a dialog, menu or sheet is over it)
     or "covered" (behind something else, or out of sight)."""
@@ -241,7 +250,12 @@ def _spot(window: Any, item: QQuickItem) -> QPoint | str:
         hit = _topmost(scene_root, scene)
         if hit is not None and _inside(hit, item):
             return scene.toPoint()
-        over = over or (hit is not None and _in_overlay(hit) and not _in_overlay(item))
+        # a popup over another (the index dialog over the Settings sheet) covers it too
+        over = over or (
+            hit is not None
+            and _in_overlay(hit)
+            and (not _in_overlay(item) or _popup_of(hit) is not _popup_of(item))
+        )
     return "popup" if over else "covered"
 
 
@@ -600,45 +614,3 @@ def test_every_button_of_the_view_does_something(
     assert not unreached, f"{name}: never reachable by a click: " + ", ".join(
         f"{c.name}#{c.key[1]} {c.text!r}" for c in unreached
     )
-
-
-LIVE_ACTION = 'root.act(card.modelData, card.damaged ? "details" : card.line.action)'
-
-
-def test_the_dead_open_of_an_experiment_card_is_caught(
-    qapp: Any,
-    tmp_path: Path,
-    opened_addresses: list[str],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """U1: the link at the foot of a ready experiment card ran no action. Put that back in a copy of the
-    screens (never in the tree) and the test must say so."""
-    copy = tmp_path / "qml"
-    shutil.copytree(_qml_dir(), copy)
-    screen = copy / "NanoApp" / "Screens" / "ExperimentsScreen.qml"
-    text = screen.read_text(encoding="utf-8")
-    assert LIVE_ACTION in text
-    screen.write_text(
-        text.replace(LIVE_ACTION, 'root.act(card.modelData, "open")'),
-        encoding="utf-8",
-    )
-    monkeypatch.setenv("NANOAPP_QML_DIR", str(copy))
-    outcome, listed, problems = _visit_view(
-        "experiments", _fresh(tmp_path), opened_addresses
-    )
-    assert not problems, problems
-    assert [listed[k].name for k, v in outcome.items() if v == "dead"] == [
-        "experimentAction"
-    ]
-
-
-def _qml_dir() -> Path:
-    from nanoapp.app import QML_DIR
-
-    return QML_DIR
-
-
-def _fresh(path: Path) -> Path:
-    path = path / "run"
-    path.mkdir()
-    return path

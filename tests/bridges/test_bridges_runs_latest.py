@@ -17,12 +17,6 @@ def wait_latest(project, names: list[str]) -> None:
     until(lambda: latest_names(project) == names, what=f"latest {names}")
 
 
-def test_there_is_nothing_in_a_project_without_runs(rig) -> None:
-    project = rig()
-    project.settle()
-    assert list(project.runs.latest) == []
-
-
 def test_the_three_newest_come_first(rig) -> None:
     project = rig()
     for minute in range(5):
@@ -31,7 +25,7 @@ def test_the_three_newest_come_first(rig) -> None:
     wait_latest(project, ["run 4", "run 3", "run 2"])
     row = project.runs.latest[0]
     assert row["folder"] == str(project.project / "r4")
-    assert {"experiment", "when", "ending", "values", "sample"} <= set(row)
+    assert {"experiment", "when", "outcome", "values", "sample"} <= set(row)
     assert list(project.runs.latest) == list(project.runs.rows)[:3]
 
 

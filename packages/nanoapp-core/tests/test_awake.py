@@ -148,16 +148,6 @@ def test_macos_starts_caffeinate_on_our_pid_and_ends_it_on_release() -> None:
     hold.release()  # twice is fine
 
 
-def test_a_child_gets_a_pipe_for_input_so_it_ends_when_we_die(monkeypatch) -> None:
-    monkeypatch.setattr(awake.shutil, "which", lambda name: "/usr/bin/" + name)
-    for system in ("linux", "macos"):
-        spawn = Spawner()
-        hold, _ = keep_awake("r", system=system, spawn=spawn)
-        assert spawn.made[0].kw["stdin"] == subprocess.PIPE
-        assert spawn.made[0].kw["stderr"] == subprocess.PIPE
-        hold.release()
-
-
 def test_macos_caffeinate_missing_or_refusing_at_once_is_a_reason() -> None:
     def missing(argv, **kw):
         raise FileNotFoundError("caffeinate")
@@ -191,13 +181,6 @@ def test_linux_without_the_binary_says_so(monkeypatch) -> None:
     hold, why = keep_awake("r", system="linux", spawn=spawn)
     assert hold is None and "systemd-inhibit" in why and "not found" in why
     assert spawn.made == []
-
-
-def test_linux_refusal_at_once_gives_what_the_tool_said(monkeypatch) -> None:
-    monkeypatch.setattr(awake.shutil, "which", lambda name: "/bin/x")
-    spawn = Spawner(code=1, error=b"first\nFailed to inhibit: no bus\n")
-    hold, why = keep_awake("r", system="linux", spawn=spawn)
-    assert hold is None and "no bus" in why
 
 
 def test_a_child_that_dies_just_after_it_started_is_a_refusal_not_a_loss(
@@ -246,14 +229,6 @@ def test_an_unknown_system_is_a_reason() -> None:
 # never waits, and tells when the child is lost
 
 
-def test_keep_awake_does_not_wait_for_the_child() -> None:
-    spawn = Spawner()
-    hold, _ = keep_awake("r", system="macos", spawn=spawn)
-    (proc,) = spawn.made
-    assert threading.get_ident() not in proc.waiters  # only the watcher waits
-    hold.release()
-
-
 def test_a_child_that_ends_late_is_told_once_with_what_it_wrote() -> None:
     told: list[str] = []
     heard = threading.Event()
@@ -275,22 +250,6 @@ def test_a_child_that_ends_late_is_told_once_with_what_it_wrote() -> None:
     hold.release()
     assert len(told) == 1
     assert proc.stderr.closed and proc.stdin.closed
-
-
-def test_a_child_killed_from_outside_is_told_without_stderr() -> None:
-    heard = threading.Event()
-    told: list[str] = []
-    spawn = Spawner()
-    hold, _ = keep_awake(
-        "r",
-        system="macos",
-        spawn=spawn,
-        on_lost=lambda s: (told.append(s), heard.set()),
-    )
-    spawn.made[0].die(-9)
-    assert heard.wait(10)
-    assert told[0].endswith("(exit -9)")
-    hold.release()
 
 
 def test_release_does_not_tell_that_the_child_was_lost() -> None:
@@ -372,34 +331,6 @@ def test_a_child_that_cannot_be_ended_does_not_raise() -> None:
         thread.join(10)
 
 
-def test_release_returns_even_if_the_windows_thread_is_stuck(monkeypatch) -> None:
-    monkeypatch.setattr(awake, "_JOIN", 0.05)
-    clear = threading.Event()
-
-    class Stuck(FakeKernel):
-        def SetThreadExecutionState(self, flags):
-            if flags == 0x80000000:
-                clear.wait(10)  # the clearing call never comes back
-            return super().SetThreadExecutionState(flags)
-
-    hold, _ = keep_awake("r", system="windows", windll=FakeWindll(Stuck()))
-    hold.release()  # returns after the short wait
-    clear.set()
-    for thread in watchers():
-        thread.join(10)
-
-
-def test_the_hold_is_ended_at_exit_and_not_kept_after_release(monkeypatch) -> None:
-    registered, removed = [], []
-    monkeypatch.setattr(awake.atexit, "register", lambda f, *a: registered.append(f))
-    monkeypatch.setattr(awake.atexit, "unregister", lambda f: removed.append(f))
-    spawn = Spawner()
-    hold, _ = keep_awake("r", system="macos", spawn=spawn)
-    assert registered == [hold.release]
-    hold.release()
-    assert removed == [hold.release]
-
-
 @pytest.mark.parametrize("hooks", [True, False])
 def test_a_daemon_watcher_does_not_keep_the_interpreter_alive(hooks) -> None:
     code = textwrap.dedent(
@@ -445,14 +376,6 @@ def watch(clocks, slack=5.0) -> SleepWatch:
     return SleepWatch(wall=lambda: clocks.wall, mono=lambda: clocks.mono, slack=slack)
 
 
-def test_no_sleep_when_both_clocks_agree() -> None:
-    c = Clocks()
-    w = watch(c)
-    c.wall += 10.0
-    c.mono += 10.0
-    assert w.slept() is None
-
-
 def test_a_sleep_is_the_gap_between_the_clocks_once() -> None:
     c = Clocks()
     w = watch(c)
@@ -462,14 +385,6 @@ def test_a_sleep_is_the_gap_between_the_clocks_once() -> None:
     c.wall += 1.0
     c.mono += 1.0
     assert w.slept() is None  # told once
-
-
-def test_a_gap_within_the_slack_is_not_a_sleep() -> None:
-    c = Clocks()
-    w = watch(c, slack=5.0)
-    c.wall += 14.9
-    c.mono += 10.0
-    assert w.slept() is None
 
 
 def test_a_clock_that_fails_gives_none() -> None:

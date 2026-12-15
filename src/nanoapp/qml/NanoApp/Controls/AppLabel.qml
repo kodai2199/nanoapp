@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import NanoApp.Theme
 
 // Text theme. role: the six sizes of the frame, "caps", "detail", "body", "name", "number" and "title", and "card" (a card's title),
-// or an older one ("muted", "small", "display", "strong").
+// or an older one ("muted", "small", "strong").
 Label {
     property string role: "body"
     // True: wrap onto lines (the width must be set); false: one line, elided.
@@ -13,15 +13,14 @@ Label {
     color: role === "muted" || role === "small" || role === "detail" || role === "caps"
         ? Theme.textMuted : Theme.text
     font.family: Theme.fontFamily
-    font.pixelSize: role === "display" ? Theme.textDisplay
-        : role === "title" ? Theme.textTitle
+    font.pixelSize: role === "title" ? Theme.textTitle
         : role === "card" ? Theme.textCardTitle
         : role === "number" ? Theme.textNumber
         : role === "name" ? Theme.textName
         : role === "caps" ? Theme.textCaps
         : role === "detail" || role === "small" ? Theme.textDetail
         : Theme.textBody
-    font.weight: role === "display" || role === "title" || role === "strong" || role === "caps"
+    font.weight: role === "title" || role === "strong" || role === "caps"
         || role === "name" || role === "number" || role === "card" ? Theme.weightBold : Theme.weightRegular
     font.capitalization: role === "caps" ? Font.AllUppercase : Font.MixedCase
     font.letterSpacing: role === "caps" ? Theme.letterSpacingCaps : 0

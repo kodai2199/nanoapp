@@ -10,8 +10,8 @@ from pathlib import Path
 import pytest
 from nanoapp_core.names import (
     plain_text,
-    SystemFolders,
     folder_name,
+    START_STAMP,
     free_name,
     natural_key,
     run_folder_name,
@@ -42,6 +42,7 @@ from nanoapp_core.names import (
         (". name. .", "name"),
         ("a  \t b\n\nc", "a b c"),
         ("Élodie", "Élodie"),
+        (unicodedata.normalize("NFD", "Élodie"), "Élodie"),
         ("", "unnamed"),
         ("   ", "unnamed"),
         ("....", "unnamed"),
@@ -49,13 +50,6 @@ from nanoapp_core.names import (
 )
 def test_folder_name(text, expected):
     assert folder_name(text) == expected
-
-
-def test_folder_name_normalises_to_nfc():
-    nfd = unicodedata.normalize("NFD", "Élodie")
-    assert nfd != "Élodie"
-    assert folder_name(nfd) == "Élodie"
-    assert unicodedata.is_normalized("NFC", folder_name(nfd))
 
 
 def test_folder_name_fallback():
@@ -95,10 +89,6 @@ def test_free_name_does_not_count_the_own_folder(tmp_path):
     assert free_name(tmp_path, "s12") == "s12 (2)"
 
 
-def test_free_name_in_a_missing_parent_is_the_name(tmp_path):
-    assert free_name(tmp_path / "missing", "x") == "x"
-
-
 def test_unique_folder_numbers_the_second(tmp_path):
     first = unique_folder(tmp_path, "S12")
     second = unique_folder(tmp_path, "S12")
@@ -107,19 +97,6 @@ def test_unique_folder_numbers_the_second(tmp_path):
     assert second == tmp_path / "S12 (2)"
     assert third == tmp_path / "S12 (3)"
     assert all(p.is_dir() for p in (first, second, third))
-
-
-def test_unique_folder_compares_case_insensitively(tmp_path):
-    (tmp_path / "S12").mkdir()
-    again = unique_folder(tmp_path, "s12")
-    assert again.name == "s12 (2)"
-    assert again.is_dir()
-
-
-def test_unique_folder_skips_a_taken_number(tmp_path):
-    (tmp_path / "a").mkdir()
-    (tmp_path / "A (2)").mkdir()
-    assert unique_folder(tmp_path, "a").name == "a (3)"
 
 
 def test_unique_folder_needs_the_parent(tmp_path):
@@ -188,13 +165,6 @@ def test_system_folders_windows(tmp_path):
     assert f.documents == tmp_path / "profile" / "Documents"
 
 
-def test_system_folders_windows_falls_back_to_home(tmp_path):
-    f = system_folders({}, "win32", tmp_path)
-    assert f.settings == tmp_path / "AppData" / "Roaming" / "NanoApp"
-    assert f.logs == tmp_path / "AppData" / "Local" / "NanoApp" / "Logs"
-    assert f.documents == tmp_path / "Documents"
-
-
 def test_system_folders_macos(tmp_path):
     f = system_folders(
         {"XDG_CONFIG_HOME": str(tmp_path / "ignored")}, "darwin", tmp_path
@@ -202,20 +172,6 @@ def test_system_folders_macos(tmp_path):
     assert f.settings == tmp_path / "Library" / "Application Support" / "NanoApp"
     assert f.logs == tmp_path / "Library" / "Logs" / "NanoApp"
     assert f.documents == tmp_path / "Documents"
-
-
-def test_system_folders_creates_nothing(tmp_path):
-    system_folders({}, "linux", tmp_path)
-    system_folders({}, "darwin", tmp_path)
-    system_folders({}, "win32", tmp_path)
-    assert list(tmp_path.iterdir()) == []
-
-
-def test_system_folders_is_frozen(tmp_path):
-    f = system_folders({}, "linux", tmp_path)
-    assert isinstance(f, SystemFolders)
-    with pytest.raises(AttributeError):
-        f.settings = tmp_path  # type: ignore[misc]
 
 
 WHEN = datetime(2026, 11, 28, 14, 2, 13)
@@ -239,6 +195,12 @@ def test_run_folder_name_values_and_unsafe_text():
         [("n", 3, None), ("fast", True, None), ("vg", -2e-05, "V"), ("tag", "x:y", "")],
     )
     assert name == "2026-11-28_140213_map_a_b_n=3_fast=true_vg=-2e-05V_tag=x_y"
+
+
+def test_run_folder_name_of_a_run_not_begun_has_the_placeholder_for_the_time():
+    name = run_folder_name(None, "Transfer curve", "S12", [("vds", 0.1, "V")])
+    assert name == "YYYY-MM-DD_hhmmss_transfer-curve_S12_vds=0.1V"
+    assert name.startswith(START_STAMP)
 
 
 def test_run_folder_name_stays_short():

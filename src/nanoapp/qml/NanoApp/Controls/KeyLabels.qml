@@ -16,11 +16,12 @@ QtObject {
     readonly property string f2: "F2" // lint-ok: a key cap, not words
     readonly property string f3: "F3" // lint-ok: a key cap, not words
     readonly property string alt: qsTr("Alt")
-    readonly property string ctrlF: ctrl + " F"  // lint-ok: a key cap, not words
     readonly property string ctrlI: ctrl + " I"  // lint-ok: a key cap, not words
     readonly property string ctrlE: ctrl + " E"  // lint-ok: a key cap, not words
     readonly property string shiftA: "Shift A"  // lint-ok: a key cap, not words
     readonly property string h: "H"  // lint-ok: a key cap, not words
+    readonly property string s: "S"  // lint-ok: a key cap, not words
+    readonly property string shift: "Shift"  // lint-ok: a key cap, not words
     readonly property string ctrlH: ctrl + " H"  // lint-ok: a key cap, not words
     readonly property string ctrlEnter: ctrl + " ↵"
     readonly property string ctrlShiftEnter: ctrl + " Shift ↵"  // lint-ok: a key cap, not words
@@ -29,9 +30,6 @@ QtObject {
     readonly property string tab: qsTr("Tab")
     readonly property string ctrlN: ctrl + " N"  // lint-ok: a key cap, not words
     readonly property string ctrlU: ctrl + " U"  // lint-ok: a key cap, not words
-    readonly property string ctrl1: ctrl + " 1"
-    readonly property string ctrl2: ctrl + " 2"
-    readonly property string ctrl3: ctrl + " 3"
     readonly property string ctrlComma: ctrl + " ,"
     readonly property var arrows: ["←", "→", "↑", "↓"]
     readonly property var vertical: ["↑", "↓"]

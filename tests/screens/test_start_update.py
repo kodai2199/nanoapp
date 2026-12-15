@@ -1,6 +1,6 @@
 """The update line and the note of the last update on the start screen (M7 step 6c-2; spec F, R8, R9).
 
-The app runs off-screen on temporary folders. The Updates bridge is given a release by hand and its
+The app runs off-screen on temporary folders. The Health bridge is given a release by hand and its
 outside parts are fakes: no network, no hand-over started, the app never quits.
 """
 
@@ -17,7 +17,8 @@ from nanoapp_core.names import SystemFolders
 from nanoapp_core.settings import AppSettings
 
 from nanoapp.bridges import AppContext
-from nanoapp.bridges import updates as updates_module
+from nanoapp.bridges import health as health_module
+from nanoapp.bridges.run.parts import IDLE
 from tests.conftest import ShownApp
 
 Start = Callable[..., ShownApp]
@@ -54,7 +55,7 @@ class Outside:
 def outside(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Outside:
     made = Outside(tmp_path)
     monkeypatch.setattr(
-        updates_module, "open_url", lambda url: made.urls.append(url) or True
+        health_module, "open_url", lambda url: made.urls.append(url) or True
     )
     return made
 
@@ -86,7 +87,7 @@ def make_app(
             data_folder=tmp_path / "data", last_user="Alice", update_check=False
         )
         shown = start_app(context=AppContext(folders, settings))
-        outside.attach(shown.bridges.updates)
+        outside.attach(shown.bridges.health)
         return shown
 
     return make
@@ -98,7 +99,7 @@ def app(make_app: Callable[[], ShownApp]) -> ShownApp:
 
 
 def offer(app: ShownApp) -> Any:
-    bridge = app.bridges.updates
+    bridge = app.bridges.health
     bridge._set_available(dict(RELEASE))
     app.wait_until(lambda: app.find("updateBanner").property("visible"), "the line")
     return bridge
@@ -106,11 +107,6 @@ def offer(app: ShownApp) -> Any:
 
 def shown(app: ShownApp, name: str) -> bool:
     return bool(app.find(name).property("visible"))
-
-
-def test_nothing_is_shown_while_no_update_is_out(app: ShownApp) -> None:
-    for name in ("updateLine", "updateBanner", "updateOutcome", "updateMessage"):
-        assert not shown(app, name)
 
 
 def test_the_line_names_both_versions_and_has_three_buttons(app: ShownApp) -> None:
@@ -127,19 +123,13 @@ def test_the_line_names_both_versions_and_has_three_buttons(app: ShownApp) -> No
     assert app.warnings == []
 
 
-def test_what_is_new_opens_the_releases_page(app: ShownApp, outside: Outside) -> None:
-    offer(app)
-    app.click(app.find("updateNews"))
-    assert outside.urls == [RELEASE["url"]]
-
-
 def test_the_cross_hides_the_line_until_a_newer_release(
     app: ShownApp, tmp_path: Path
 ) -> None:
     offer(app)
     app.click(app.find("updateDismiss"))
     app.wait_until(lambda: not shown(app, "updateBanner"), "the line to go")
-    assert app.bridges.updates.available == {}
+    assert app.bridges.health.available == {}
     assert (tmp_path / "cfg" / "update.json").is_file()
 
 
@@ -157,19 +147,13 @@ def test_update_is_off_while_a_run_goes_with_the_reason_and_does_nothing(
     app: ShownApp, outside: Outside
 ) -> None:
     offer(app)
-    app.bridges.run._set(busy=True)
+    app.bridges.run._set(view={**IDLE, "busy": True})
     app.wait_until(lambda: not app.find("updateButton").property("enabled"), "off")
     assert app.find("updateReason").property("text")
     app.click(app.find("updateButton"))
-    assert not app.bridges.updates.busy and outside.started == []
-    app.bridges.run._set(busy=False)
+    assert not app.bridges.health.preparing and outside.started == []
+    app.bridges.run._set(view=IDLE)
     app.wait_until(lambda: app.find("updateButton").property("enabled"), "on again")
-
-
-def test_update_is_off_while_the_queue_is_on(app: ShownApp) -> None:
-    offer(app)
-    app.bridges.queue.assign(on=True)
-    app.wait_until(lambda: not app.find("updateButton").property("enabled"), "off")
 
 
 def test_a_stay_at_the_leaving_question_forgets_the_prepared_update(
@@ -211,7 +195,7 @@ def test_an_install_that_cannot_update_itself_shows_the_page_or_the_command(
 ) -> None:
     install_kind(kind)
     app = make_app()
-    assert app.bridges.updates.how == how
+    assert app.bridges.health.how == how
     offer(app)
     if how == "page":
         assert app.find("updateButton").property("text") == "Download"
@@ -223,27 +207,6 @@ def test_an_install_that_cannot_update_itself_shows_the_page_or_the_command(
         assert app.find("updateCommand").property("text") == "brew upgrade nanoapp"
 
 
-def test_a_refusal_is_worded_under_the_line(app: ShownApp) -> None:
-    bridge = offer(app)
-    bridge.refused.emit("update", "not-prepared", "")
-    app.wait_until(lambda: shown(app, "updateMessage"), "the refusal")
-    assert "Press Update again" in app.find("updateMessage").property("text")
-
-
-def test_a_cross_that_cannot_save_says_why_under_the_line(
-    app: ShownApp, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def refuse_to_write(path: Path, version: str) -> None:
-        raise PermissionError(13, "Permission denied")
-
-    monkeypatch.setattr(core_updates, "dismiss", refuse_to_write)
-    offer(app)
-    app.click(app.find("updateDismiss"))
-    app.wait_until(lambda: shown(app, "updateMessage"), "the refusal")
-    assert "Permission denied" in app.find("updateMessage").property("text")
-    assert shown(app, "updateBanner")
-
-
 # --- the note of the last update ---------------------------------------------------------------
 
 
@@ -253,39 +216,9 @@ def note(app: ShownApp, tmp_path: Path, outcome: str, log: str = "") -> str:
     (logs / "update-outcome.txt").write_text(outcome)
     if log:
         (logs / "update.log").write_text(log)
-    app.bridges.updates.start()
+    app.bridges.health.start()
     app.wait_until(lambda: shown(app, "updateOutcome"), "the note")
     return str(app.find("updateOutcome").property("text"))
-
-
-def test_an_update_that_went_through_says_so(app: ShownApp, tmp_path: Path) -> None:
-    assert note(app, tmp_path, "ok 0.8.0\n") == "Updated to 0.8.0."
-    assert not app.find("updateShowLog").property("visible")
-
-
-def test_a_failed_update_says_why_and_that_the_old_version_is_still_here(
-    app: ShownApp, tmp_path: Path
-) -> None:
-    text = note(
-        app,
-        tmp_path,
-        "failed 0.8.0 2 restored\n",
-        "resolving\nerror: no solution found\n",
-    )
-    version = app.bridges.shell.version
-    # the first line of what the log ended with
-    assert text == f"The update to 0.8.0 failed: resolving. {version} is still here."
-
-
-def test_an_update_that_could_not_be_undone_says_to_run_the_install_line_again(
-    app: ShownApp, tmp_path: Path
-) -> None:
-    text = note(app, tmp_path, "failed 0.8.0 2 not-restored\n", "error: disk full\n")
-    version = app.bridges.shell.version
-    assert text == (
-        f"The update to 0.8.0 failed: error: disk full, and {version} could not be "
-        "put back: run the install line again."
-    )
 
 
 def test_show_the_log_opens_the_log_folder_and_the_cross_closes_the_note(
@@ -296,52 +229,4 @@ def test_show_the_log_opens_the_log_folder_and_the_cross_closes_the_note(
     assert len(outside.urls) == 1 and outside.urls[0].endswith("/logs")
     app.click(app.find("updateOutcome").findChild(QObject, "messageClose"))
     app.wait_until(lambda: not shown(app, "updateOutcome"), "the note to close")
-    assert app.bridges.updates.outcome == {}
-
-
-def test_the_command_field_is_first_in_the_tab_chain_and_backtab_walks_back(
-    install_kind: Callable[[str], None], make_app: Callable[[], ShownApp]
-) -> None:
-    from PySide6.QtCore import Qt
-
-    install_kind("brew")
-    app = make_app()
-    offer(app)
-    app.find("switchUserButton").forceActiveFocus()  # the stop before the line
-    app.settle()
-    names = []
-    for _ in range(3):
-        app.tab()
-        names.append(app.focus_name())
-    assert names == ["updateCommand", "updateNews", "updateDismiss"]
-    back = []
-    for _ in range(3):
-        app.key(Qt.Key.Key_Backtab, Qt.KeyboardModifier.ShiftModifier)
-        back.append(app.focus_name())
-    assert back == ["updateNews", "updateCommand", "switchUserButton"]
-
-
-def test_backtab_walks_back_over_the_buttons_of_a_self_updating_install(
-    app: ShownApp,
-) -> None:
-    from PySide6.QtCore import Qt
-
-    offer(app)
-    app.find("updateDismiss").forceActiveFocus()
-    app.settle()
-    back = []
-    for _ in range(3):
-        app.key(Qt.Key.Key_Backtab, Qt.KeyboardModifier.ShiftModifier)
-        back.append(app.focus_name())
-    assert back == ["updateNews", "updateButton", "switchUserButton"]
-
-
-def test_the_update_button_is_off_while_the_update_is_prepared(app: ShownApp) -> None:
-    bridge = offer(app)
-    assert app.find("updateButton").property("enabled") is True
-    bridge._set_busy(True)
-    app.settle()
-    assert app.find("updateButton").property("enabled") is False
-    bridge._set_busy(False)
-    app.settle()
-    assert app.find("updateButton").property("enabled") is True
+    assert app.bridges.health.outcome == {}

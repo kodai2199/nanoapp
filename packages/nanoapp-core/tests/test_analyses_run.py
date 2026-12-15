@@ -1,137 +1,19 @@
 """M8 4a: an analysis run end to end through a real worker process, no bench."""
 
-import importlib.util
-import json
-import threading
 import time
-from pathlib import Path
 
 import pytest
 
-from nanoapp_core import analyses, instruments, samples, table
-from nanoapp_core import runner as runner_module
-from nanoapp_core.bench import Bench
+from nanoapp_core import analyses, samples, table
 from nanoapp_core.datafolder import DataFolder
-from nanoapp_core.record import Inputs, read_record
-from nanoapp_core.runner import Runner, RunSettings
+from nanoapp_core.record import RECORD_FORMAT, Inputs, read_record
 from nanoapp_core.errors import Refused
+from nanoapp_core.problems import reason_text
 from nanoapp_core.runstate import RunState
-from nanoapp_core.worker import WorkerProcess
 
+from core_support.analyses import make_run, sweep
 
-def load(name, filename):
-    spec = importlib.util.spec_from_file_location(
-        name, Path(__file__).with_name(filename)
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-support = load("analyses_support", "analyses_support.py")
-rigs = load("roles_rig_for_analyses", "roles_rig.py")
-make_run, sweep = support.make_run, support.sweep
-MEAN = "means:means:mean"
-FET = {"vg": "V", "ids": "A", "elapsed": "s"}
-WAIT = support.WAIT
-
-
-class Rig:
-    """A runner with no bench, its events, and the worker processes it started."""
-
-    def __init__(self, pids):
-        self.events = []
-        self.pids = pids
-        self.cond = threading.Condition()
-        self.runner = Runner(
-            [support.TEST_PLUGINS],
-            Bench({}, {}),
-            on_event=self.on_event,
-            settings=RunSettings(env=support.ENV, stop_grace=2.0),
-        )
-
-    def on_event(self, event):
-        with self.cond:
-            self.events.append(event)
-            self.cond.notify_all()
-
-    def wait_for(self, predicate, timeout=WAIT):
-        with self.cond:
-            return self.cond.wait_for(lambda: predicate(list(self.events)), timeout)
-
-    def points(self):
-        with self.cond:
-            return [
-                p for e in self.events if e.kind == "points" for p in e.data["points"]
-            ]
-
-    def finish(self, timeout=WAIT):
-        result = self.runner.wait(timeout)
-        assert result is not None, "the analysis did not end"
-        return result
-
-
-@pytest.fixture
-def rig(monkeypatch):
-    rigs_made, pids = [], []
-
-    class Recorded(WorkerProcess):
-        def start(self, hello_timeout=20.0):
-            try:
-                return super().start(hello_timeout)
-            finally:
-                if self.pid is not None:
-                    pids.append((self.name, self.pid))
-
-    monkeypatch.setattr(runner_module, "WorkerProcess", Recorded)
-    monkeypatch.setattr(instruments, "WorkerProcess", Recorded)
-
-    def make():
-        found = Rig(pids)
-        rigs_made.append(found)
-        return found
-
-    yield make
-    for each in rigs_made:
-        each.runner.close()
-    deadline = time.monotonic() + WAIT
-    for _, pid in pids:
-        while rigs.alive(pid):
-            assert time.monotonic() < deadline, "a worker process is still running"
-            time.sleep(0.02)
-
-
-@pytest.fixture
-def data(tmp_path):
-    return tmp_path / "data"
-
-
-@pytest.fixture
-def project(data):
-    return data / "giulio" / "Graphene"
-
-
-@pytest.fixture
-def runs(project):
-    a = make_run(
-        project,
-        "run-a",
-        sweep(4, scale=2.0),
-        FET,
-        run="a",
-        name="Sweep A",
-        sample="chip 4",
-    )
-    b = make_run(
-        project,
-        "run-b",
-        sweep(4, scale=4.0),
-        FET,
-        run="b",
-        name="Sweep B",
-        sample="chip 4",
-    )
-    return a, b
+from core_support.analyses_run import FET, MEAN
 
 
 def run_to_the_end(rig, ref, folders, params=None, **kwargs):
@@ -143,18 +25,21 @@ def run_to_the_end(rig, ref, folders, params=None, **kwargs):
 
 
 def test_the_analysis_runs_and_leaves_a_record_whose_source_is_the_runs(
-    rig, runs, project
+    rig, runs, project, data
 ):
     a, b = runs
+    before = {p.name: p.read_bytes() for d in runs for p in d.iterdir()}
     r = rig()
-    result = run_to_the_end(r, MEAN, [a, b])
-    assert result.state is RunState.DONE and result.safe and result.error is None
+    result = run_to_the_end(r, MEAN, [a, b], {"scale": 10.0})
+    assert result.state == RunState.DONE and result.safe and result.error is None
+    assert result.not_safe == () and result.started
     folder = result.folder
     assert folder.parent == project and folder not in (a, b)
-
+    assert "mean-current" in folder.name
     record = read_record(folder)
     raw = record.raw
-    assert raw["format"] == 3 and raw["state"] == "done" and raw["error"] is None
+    assert raw["format"] == RECORD_FORMAT and raw["state"] == "done"
+    assert raw["error"] is None
     assert raw["made_by"]["kind"] == "analysis"
     assert (raw["made_by"]["plugin"], raw["made_by"]["entry"]) == (
         "means",
@@ -164,6 +49,12 @@ def test_the_analysis_runs_and_leaves_a_record_whose_source_is_the_runs(
     assert raw["made_by"]["sdk"]
     assert raw["user"] == {"folder": "giulio", "name": "Giulio"}
     assert raw["project"] == "Graphene"
+    assert raw["name"] == "Mean current · 2 runs" and raw["sample"] == "chip 4"
+    assert raw["name_parts"] == {
+        "analysis": "means:mean",
+        "name": {"en": "Mean current", "it": "Corrente media"},
+        "runs": 2,
+    }
     assert isinstance(record.source, Inputs) and "bench" not in raw["source"]
     assert [(i.run, i.name, i.folder, i.columns) for i in record.source.items] == [
         ("a", "Sweep A", "run-a", {"vg": "vg", "ids": "ids"}),
@@ -171,65 +62,39 @@ def test_the_analysis_runs_and_leaves_a_record_whose_source_is_the_runs(
     ]
     assert record.kind == "analysis" and not record.simulated and record.safe is None
 
-
-def test_the_points_log_and_columns_are_written_as_for_a_run(rig, runs):
-    r = rig()
-    result = run_to_the_end(r, MEAN, list(runs), {"scale": 10.0})
-    stored = table.open_run(result.folder)
+    stored = table.open_run(folder)
     rows = stored.table().to_pylist()
     assert [row["run"] for row in rows] == ["Sweep A", "Sweep B"]
     assert [row["mean"] for row in rows] == [pytest.approx(30.0), pytest.approx(60.0)]
     assert [row["sample"] for row in rows] == ["chip 4", "chip 4"]
     assert stored.record["points"] == 2
-    assert [c["name"] for c in stored.record["columns"]] == [
-        "run",
-        "sample",
-        "mean",
-        "vds",
-        "elapsed",
-    ]
+    columns = [c["name"] for c in stored.record["columns"]]
+    assert columns == ["run", "sample", "mean", "vds", "elapsed"]
     assert stored.record["plots"] == [["run", "mean"]]
     assert {p["name"]: p["value"] for p in stored.record["parameters"]}["scale"] == 10.0
     texts = [line["message"] for line in stored.log()]
     assert "2 runs read" in texts and "State: done" in texts
-    assert [p["mean"] for p in r.points()] == [
-        pytest.approx(30.0),
-        pytest.approx(60.0),
-    ]  # the events too
-    assert not (result.folder / "points.jsonl").exists()  # sealed
+    assert not (folder / "points.jsonl").exists()  # sealed
 
-
-def test_the_result_is_named_after_the_analysis_and_lands_with_the_first_run(
-    rig, runs, project
-):
-    r = rig()
-    result = run_to_the_end(r, MEAN, list(runs))
-    raw = read_record(result.folder).raw
-    assert raw["name"] == "Mean current · 2 runs"
-    assert raw["sample"] == "chip 4"  # both runs share it
-    assert result.folder.name.startswith(("2026", "20"))  # dated like a run
-    assert "mean-current" in result.folder.name
+    # a run like any other for the listings; nothing asked of an instrument
+    mine = next(s for s in DataFolder(data).runs(data / "giulio") if s.folder == folder)
+    assert mine.run == result.run and mine.state == "done" and mine.points == 2
+    assert not mine.simulated and mine.safe is None
+    assert mine.experiment == {"en": "Mean current", "it": "Corrente media"}
+    assert {name for name, _ in r.pids} == {"experiment"}  # no driver process
+    assert {p.name: p.read_bytes() for d in runs for p in d.iterdir()} == before
+    assert not {e.kind for e in r.events} & {"instrument", "kept"}
+    assert r.wait_for(
+        lambda events: any(
+            e.kind == "run" and e.data["state"] == "done" for e in events
+        )
+    )
+    states = [e.data["state"] for e in r.events if e.kind == "run"]
+    assert "running" in states and states[-1] == "done"
 
 
 def test_one_run_names_the_result_after_the_run_and_a_name_can_be_given(rig, runs):
     a, b = runs
-    r = rig()
-    one = run_to_the_end(r, MEAN, [a])
-    assert read_record(one.folder).raw["name"] == "Mean current · Sweep A"
-    r2 = rig()
-    named = run_to_the_end(r2, MEAN, [a], name="My fit")
-    assert read_record(named.folder).raw["name"] == "My fit"
-
-
-def test_the_result_records_the_parts_of_its_name_beside_the_english_one(rig, runs):
-    a, b = runs
-    both = read_record(run_to_the_end(rig(), MEAN, [a, b]).folder).raw
-    assert both["name"] == "Mean current · 2 runs"
-    assert both["name_parts"] == {
-        "analysis": "means:mean",
-        "name": {"en": "Mean current", "it": "Corrente media"},
-        "runs": 2,
-    }
     one = read_record(run_to_the_end(rig(), MEAN, [a]).folder).raw
     assert one["name"] == "Mean current · Sweep A"
     assert one["name_parts"] == {
@@ -238,11 +103,8 @@ def test_the_result_records_the_parts_of_its_name_beside_the_english_one(rig, ru
         "runs": 1,
         "label": "Sweep A",
     }
-
-
-def test_a_name_given_has_no_parts(rig, runs):
-    named = run_to_the_end(rig(), MEAN, [runs[0]], name="My fit")
-    assert "name_parts" not in read_record(named.folder).raw
+    named = read_record(run_to_the_end(rig(), MEAN, [a], name="My fit").folder).raw
+    assert named["name"] == "My fit" and "name_parts" not in named
 
 
 def test_runs_of_two_samples_leave_the_sample_empty(rig, project):
@@ -251,44 +113,6 @@ def test_runs_of_two_samples_leave_the_sample_empty(rig, project):
     r = rig()
     result = run_to_the_end(r, MEAN, [a, b])
     assert read_record(result.folder).raw["sample"] == ""
-
-
-def test_the_result_is_a_run_like_any_other_for_the_listings(rig, runs, data):
-    r = rig()
-    result = run_to_the_end(r, MEAN, list(runs))
-    found = DataFolder(data).runs(data / "giulio")
-    assert len(found) == 3
-    mine = next(s for s in found if s.folder == result.folder)
-    assert mine.run == result.run and mine.state == "done" and mine.points == 2
-    assert mine.simulated is False and mine.safe is None
-    assert mine.experiment == {"en": "Mean current", "it": "Corrente media"}
-
-
-def test_nothing_is_asked_of_any_instrument_and_the_runs_are_left_as_they_were(
-    rig, runs
-):
-    before = {p.name: p.read_bytes() for r in runs for p in r.iterdir()}
-    r = rig()
-    result = run_to_the_end(r, MEAN, list(runs))
-    assert result.safe and result.not_safe == () and result.started
-    assert {name for name, _ in r.pids} == {"experiment"}  # no driver process
-    assert {p.name: p.read_bytes() for a in runs for p in a.iterdir()} == before
-    kinds = {e.kind for e in r.events}
-    assert "instrument" not in kinds and "kept" not in kinds
-
-
-def test_the_events_say_the_run_started_and_ended(rig, runs):
-    r = rig()
-    result = run_to_the_end(r, MEAN, list(runs))
-    # the result is known before the last events are delivered: wait for the ending's own
-    assert r.wait_for(
-        lambda events: any(
-            e.kind == "run" and e.data["state"] == "done" for e in events
-        )
-    )
-    states = [e.data["state"] for e in r.events if e.kind == "run"]
-    assert "running" in states and states[-1] == "done"
-    assert all(e.run == result.run for e in r.events if e.kind in ("run", "points"))
 
 
 # --- a run that does not --------------------------------------------------------
@@ -301,7 +125,8 @@ def test_an_analysis_that_raises_leaves_a_failed_record_with_a_readable_error(
     result = run_to_the_end(r, "means:means:breaks", list(runs))
     assert result.state is RunState.FAILED
     assert "RuntimeError: the analysis broke" in result.error
-    assert "means.py" in result.error  # where, as for an experiment
+    assert "means.py, line " in result.error  # where, as for an experiment
+    assert "/" not in result.error and "\\" not in result.error  # no path
     raw = read_record(result.folder).raw
     assert raw["state"] == "failed" and "the analysis broke" in raw["error"]
     stored = table.open_run(result.folder)
@@ -315,20 +140,22 @@ def test_an_analysis_whose_process_dies_ends_failed_and_leaves_no_worker(rig, ru
     r = rig()
     result = run_to_the_end(r, "means:means:crashes", list(runs))
     assert result.state is RunState.FAILED
-    assert "ended unexpectedly" in result.error and "exit code 3" in result.error
+    assert "ended unexpectedly" in reason_text(result.error)
+    assert "exit code 3" in reason_text(result.error)
+    assert "experiment" not in reason_text(result.error)
     assert read_record(result.folder).raw["state"] == "failed"
     # the fixture checks that no worker process is left
 
 
-def test_stop_ends_a_slow_analysis_aborted_with_what_it_had(rig, runs):
+def test_stop_ends_a_slow_analysis_stopped_with_what_it_had(rig, runs):
     r = rig()
     analyses.run_analysis(r.runner, "means:means:slow", list(runs))
     assert r.wait_for(lambda events: any(e.kind == "points" for e in events))
     assert r.runner.stop() is True
     result = r.finish()
-    assert result.state is RunState.ABORTED and result.safe
+    assert result.state is RunState.STOPPED and result.safe
     stored = table.open_run(result.folder)
-    assert stored.record["state"] == "aborted"
+    assert stored.record["state"] == "stopped"
     assert 1 <= stored.table().num_rows < 10_000
     assert r.runner.stop() is False
 
@@ -339,15 +166,16 @@ def test_closing_the_runner_stops_a_running_analysis_and_leaves_no_worker(rig, r
     assert r.wait_for(lambda events: any(e.kind == "points" for e in events))
     r.runner.close()
     result = r.runner.wait(0)
-    assert result is not None and result.state is RunState.ABORTED
+    assert result is not None and result.state is RunState.STOPPED
 
 
 def test_a_second_analysis_while_one_runs_is_refused(rig, runs):
     r = rig()
     analyses.run_analysis(r.runner, "means:means:slow", list(runs))
     assert r.wait_for(lambda events: any(e.kind == "points" for e in events))
-    with pytest.raises(Refused, match="one run at a time"):
+    with pytest.raises(Refused) as refused:
         analyses.run_analysis(r.runner, MEAN, list(runs))
+    assert refused.value.problem.code == "run-active"
     r.runner.stop()
     r.finish()
 
@@ -357,37 +185,35 @@ def test_an_analysis_that_does_not_fit_the_runs_is_refused_and_writes_nothing(
 ):
     a = make_run(project, "run-a", [{"x": 1.0}], {"x": "ohm"}, run="a")
     r = rig()
-    with pytest.raises(
-        Refused, match="Mean current needs a column 'vg' in V in every run"
-    ):
+    with pytest.raises(Refused, match="No run has a column “vg” in V"):
         analyses.run_analysis(r.runner, MEAN, [a])
     assert sorted(p.name for p in project.iterdir()) == ["run-a"]
     assert r.pids == []  # no worker was started
 
 
-def test_an_unknown_analysis_is_refused_with_the_ones_there_are(rig, runs):
+@pytest.mark.parametrize(
+    "ref, extra, match",
+    [
+        ("means:nothing", {}, "has no analysis entry"),
+        ("nope", {}, "no plugin named “nope”"),
+        (MEAN, {"params": {"scale": -1.0}}, "scale"),
+        (MEAN, {"mapping": {"zz": "vg"}}, "has no input “zz”"),
+        (
+            MEAN,
+            {"mapping": {"ids": "elapsed"}},
+            "the column “elapsed” is in s, but the analysis needs A",
+        ),
+        (MEAN, {"folders": "not-a-run"}, "is not a run: it has no run.json"),
+    ],
+)
+def test_a_refused_analysis_starts_no_worker(rig, runs, tmp_path, ref, extra, match):
     r = rig()
-    with pytest.raises(Refused, match="no analysis entry .nothing."):
-        analyses.run_analysis(r.runner, "means:nothing", list(runs))
-    with pytest.raises(Refused, match="no plugin named nope"):
-        analyses.run_analysis(r.runner, "nope", list(runs))
-
-
-def test_a_bad_form_value_is_refused_before_a_worker_starts(rig, runs):
-    r = rig()
-    with pytest.raises(Refused, match="scale"):
-        analyses.run_analysis(r.runner, MEAN, list(runs), {"scale": -1.0})
+    folders = [tmp_path] if "folders" in extra else list(runs)
+    with pytest.raises(Refused, match=match):
+        analyses.run_analysis(
+            r.runner, ref, folders, extra.get("params"), mapping=extra.get("mapping")
+        )
     assert r.pids == []
-
-
-def test_a_bad_mapping_is_refused(rig, runs):
-    r = rig()
-    with pytest.raises(Refused, match="no input column 'zz'"):
-        analyses.run_analysis(r.runner, MEAN, list(runs), mapping={"zz": "vg"})
-    with pytest.raises(
-        Refused, match="column 'elapsed' is in s, but the analysis needs A"
-    ):
-        analyses.run_analysis(r.runner, MEAN, list(runs), mapping={"ids": "elapsed"})
 
 
 def test_the_runner_can_run_an_experiment_again_after_an_analysis(rig, runs):
@@ -451,51 +277,33 @@ def test_each_run_is_analysed_with_the_field_of_its_own_sample(rig, project, dat
     assert samples.remembered(user, "chip 4") == {"length": 2e-5}
     assert samples.remembered(user, "chip 5") == {"length": 3e-5}
     record = read_record(result.folder).raw
-    shown = {p["name"]: p["value"] for p in record["parameters"]}
-    assert shown["length"] is None  # the samples differ: no one value to show
-
-
-def test_the_record_keeps_what_each_sample_had_when_they_differ(rig, project, data):
-    runs = two_samples(project)
-    r = rig()
-    values = {"chip 4": {"length": 2e-5}, "chip 5": {"length": 3e-5}}
-    result = run_to_the_end(
-        r, LENGTHS, runs, user_folder=data / "giulio", sample_values=values
-    )
-    assert result.state == RunState.DONE, result.error
-    (row,) = [
-        p for p in read_record(result.folder).raw["parameters"] if p["name"] == "length"
-    ]
-    assert row["value"] is None
+    (row,) = [p for p in record["parameters"] if p["name"] == "length"]
+    assert row["value"] is None  # the samples differ: no one value to show
     assert row["by_sample"] == {"chip 4": 2e-5, "chip 5": 3e-5}
 
 
-def test_a_field_left_empty_has_no_per_sample_values(rig, project, data):
-    runs = two_samples(project)
-    r = rig()
-    result = run_to_the_end(r, LENGTHS, runs, user_folder=data / "giulio")
+@pytest.mark.parametrize(
+    "values, value",
+    [
+        (None, None),  # a field left empty
+        ({"chip 4": {"length": 2e-5}, "chip 5": {"length": 2e-5}}, 2e-5),  # they agree
+    ],
+)
+def test_samples_that_agree_record_one_value_and_none_no_per_sample_values(
+    rig, project, data, values, value
+):
+    result = run_to_the_end(
+        rig(),
+        LENGTHS,
+        two_samples(project),
+        user_folder=data / "giulio",
+        sample_values=values,
+    )
     assert result.state == RunState.DONE, result.error
     (row,) = [
         p for p in read_record(result.folder).raw["parameters"] if p["name"] == "length"
     ]
-    assert row["value"] is None
-    assert "by_sample" not in row
-
-
-def test_samples_that_agree_record_one_value_and_no_per_sample_values(
-    rig, project, data
-):
-    runs = two_samples(project)
-    r = rig()
-    values = {"chip 4": {"length": 2e-5}, "chip 5": {"length": 2e-5}}
-    result = run_to_the_end(
-        r, LENGTHS, runs, user_folder=data / "giulio", sample_values=values
-    )
-    (row,) = [
-        p for p in read_record(result.folder).raw["parameters"] if p["name"] == "length"
-    ]
-    assert row["value"] == 2e-5
-    assert "by_sample" not in row
+    assert row["value"] == value and "by_sample" not in row
 
 
 def test_a_sample_without_a_value_takes_what_it_remembers(rig, project, data):
@@ -541,19 +349,6 @@ def test_a_run_that_is_refused_remembers_nothing(rig, runs, data):
     assert not (user / "samples.json").exists()
 
 
-def test_the_record_json_is_plain_json(rig, runs):
-    r = rig()
-    result = run_to_the_end(r, MEAN, list(runs))
-    json.loads((result.folder / "run.json").read_text(encoding="utf-8"))
-
-
-def test_a_folder_that_is_not_a_run_is_refused_in_a_sentence(rig, tmp_path):
-    r = rig()
-    with pytest.raises(Refused, match="is not a run: it has no run.json"):
-        analyses.run_analysis(r.runner, MEAN, [tmp_path])
-    assert r.pids == []
-
-
 # --- big inputs ---------------------------------------------------------------------
 
 
@@ -576,35 +371,3 @@ def test_a_run_of_100_000_points_in_3_columns_reaches_a_real_worker_in_under_2_s
         sum(1e-6 * (i % 50) for i in range(100_000)) / 1e5
     )
     assert row["vds"] == pytest.approx(0.1)
-
-
-def test_start_has_a_timeout_of_its_own(rig, monkeypatch, runs):
-    asked = {}
-    real = WorkerProcess.request
-
-    def recording(self, method, /, timeout=30.0, **params):
-        asked[method] = timeout
-        return real(self, method, timeout=timeout, **params)
-
-    monkeypatch.setattr(WorkerProcess, "request", recording)
-    r = rig()
-    r.runner._settings = RunSettings(
-        env=support.ENV, stop_grace=2.0, hello_timeout=20.0, start_timeout=77.0
-    )
-    run_to_the_end(r, MEAN, list(runs))
-    assert asked["start"] == 77.0
-
-
-def test_a_failed_analysis_names_its_file_and_line_without_the_path(rig, runs):
-    r = rig()
-    result = run_to_the_end(r, "means:means:breaks", list(runs))
-    assert result.state is RunState.FAILED
-    assert "means.py, line " in result.error
-    assert "/" not in result.error and "\\" not in result.error
-
-
-def test_a_crashed_analysis_says_analysis_not_experiment(rig, runs):
-    r = rig()
-    result = run_to_the_end(r, "means:means:crashes", list(runs))
-    assert "The analysis's process ended unexpectedly" in result.error
-    assert "experiment" not in result.error

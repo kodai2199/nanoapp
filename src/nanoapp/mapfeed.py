@@ -1,80 +1,58 @@
 """The cells of one map: z over an (x, y) grid, filled in any order as points arrive (M6.4, D9).
 
 `MapFeed` keeps the grid (declared, or the sorted distinct x and y values met so far), the value of
-every cell that has one, and what a painted item needs to draw them: the size, the axes, a cell's
+every cell that has one (in one flat array of floats, NaN where a point has not come: 4 000 000
+cells take 32 MB), and what a painted item needs to draw them: the size, the axes, a cell's
 value, the range of z for the scale, and the cell under the mouse. `changed` comes at most ten
 times a second however fast the points arrive. The placing of points on a declared grid is the
-same rule as Export's (`nanoapp_core.export._within`), mirrored here because the export module
-needs pyarrow to import; `tests/bridges/test_plot_feeds.py` holds the two to the same answers.
+same rule as the export's (`nanoapp_core.plotmodel.GridAxis`); `tests/bridges/test_plot_feeds.py`
+holds the two to the same answers.
 """
 
 from __future__ import annotations
 
 import bisect
 import math
+from array import array
 import time
 from collections.abc import Callable, Sequence
 from typing import Any
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
-from nanoapp.formatting import reading_parts
+from nanoapp_core.numbers import reading_parts
+from nanoapp_core.plotmodel import MAX_CELLS, SCALES, GridAxis
 
 UPDATE_MS = 100  # at most ten `changed` a second
-MAX_CELLS = (
-    400 * 400
-)  # a map whose grid is not declared past this many cells is skipped
-SCALES = ("linear", "log", "symmetric")
-
-
-def _nearest(order: list[int], ordered: list[float], value: float) -> int:
-    """The index (in the grid as given) of the grid value closest to `value` (the lower on a tie)."""
-    at = bisect.bisect_left(ordered, value)
-    if at == 0:
-        pick = 0
-    elif at == len(ordered) or value - ordered[at - 1] <= ordered[at] - value:
-        pick = at - 1
-    else:
-        pick = at
-    return order[pick]
 
 
 class _Axis:
-    """One axis of the grid: declared (in the order given) or growing (sorted, distinct)."""
+    """One axis grid: declared (in the order given) or growing (sorted, distinct). `place` gives the
+    index a value lands on; `grew` is where a growing axis took a new value (until the feed has
+    moved its cells)."""
 
     def __init__(self, declared: Sequence[float] | None) -> None:
         self.declared = declared is not None
-        if declared is not None:
-            self.values: list[float] = list(dict.fromkeys(float(v) for v in declared))
-            self.order = sorted(range(len(self.values)), key=self.values.__getitem__)
-            self.ordered = [self.values[i] for i in self.order]
-            self.low = (
-                self.ordered[1] - self.ordered[0] if len(self.ordered) > 1 else math.inf
-            )
-            self.high = (
-                self.ordered[-1] - self.ordered[-2]
-                if len(self.ordered) > 1
-                else math.inf
-            )
-        else:
-            self.values = []
-            self.known: set[float] = set()
+        self._grid = GridAxis(declared) if declared is not None else None
+        self.values: list[float] = self._grid.values if self._grid else []
+        self.grew: int | None = None
+        self._hit: dict[float, int] = {}  # declared values met exactly: no search
 
-    def place(self, value: float) -> float | None:
-        """The grid value this point lands on; None when it is past an end of a declared grid by
-        more than the end's gap (Export's rule), or the axis is growing and `value` is new (then
-        it is added)."""
-        if not self.declared:
-            if value not in self.known:
-                self.known.add(value)
-                bisect.insort(self.values, value)
-            return value
-        if not self.ordered:
-            return None
-        pick = _nearest(self.order, self.ordered, value)
-        past_low = self.ordered[0] - value > self.low * (1 + 1e-9)
-        past_high = value - self.ordered[-1] > self.high * (1 + 1e-9)
-        return None if past_low or past_high else self.values[pick]
+    def place(self, value: float) -> int | None:
+        """The index a point lands on; None past an end of a declared grid by more than that
+        end's gap (the export's rule, `GridAxis.place`). On a growing axis a new `value` is added."""
+        if self._grid is None:
+            at = bisect.bisect_left(self.values, value)
+            if at == len(self.values) or self.values[at] != value:
+                self.values.insert(at, value)
+                self.grew = at
+            return at
+        at = self._hit.get(value)
+        if at is None:
+            at = self._grid.place(value)
+            if at is not None and self.values[at] == value:
+                self._hit[value] = at
+        return at
 
 
 class _Stats:
@@ -115,7 +93,8 @@ class _Stats:
     def recount(self, values: Sequence[float]) -> None:
         self.__init__()  # type: ignore[misc]
         for value in values:
-            self.add(value, None)
+            if value == value:  # NaN: no point came
+                self.add(value, None)
 
 
 class MapFeed(QObject):
@@ -124,7 +103,7 @@ class MapFeed(QObject):
     Properties (read by QML): `columns`, `rows` (the grid's size), `xs`, `ys` (its axes), `filled`
     (cells with a value), `zRange` ([lo, hi] of the scale, [] while nothing can be drawn), `hidden`
     (cells a log scale cannot show: not positive), `canLog` (some cell is positive), `skipped` (the grid was not declared and has
-    more than 160,000 cells: nothing is kept), `off` (points left out: past the end of a declared
+    more than 4,000,000 cells: nothing is kept), `off` (points left out: past the end of a declared
     grid), `dropped` (points with no number in them), `declaredScale`; writable `scale` (the view's, which starts as the declared one), `xName`, `xUnit`, `yName`,
     `yUnit`, `zName`, `zUnit`. `changed` is the one signal, at most ten a second.
     """
@@ -157,48 +136,55 @@ class MapFeed(QObject):
         xs, ys = self._declared
         self._x = _Axis(xs)
         self._y = _Axis(ys)
-        self._cells: dict[tuple[float, float], float] = {}
+        # z of the cell (column, row) at column * rows + row; NaN while no point has come
+        self._z = _blank(len(self._x.values) * len(self._y.values))
+        self._filled = 0
         self._off = 0
         self._dropped = 0
         self._skipped = False
         self._range: tuple[list[float], int] | None = None
         self._stats = _Stats()
-        self._dirty: dict[tuple[float, float], None] = {}
+        self._dirty = array(
+            "I"
+        )  # indexes into `_z` written since `take_changes`, each once
+        self._flag = bytearray(len(self._z))  # which are in `_dirty`
         # grid changes (a new axis value, a clear): the item's image is made again
         self._epoch = getattr(self, "_epoch", 0) + 1
-        self._index: tuple[dict[float, int], dict[float, int]] | None = None
 
     # --- the data ----------------------------------------------------------------------------------
 
     @Slot("QVariantList", "QVariantList", "QVariantList")
     def append(self, xs: list[float], ys: list[float], zs: list[float]) -> None:
-        """Add points (a batch as a run sends it); each fills the cell it lands on."""
+        """Add points (a batch as a run sends them); each fills the cell it lands on."""
         if self._skipped:
             return
-        cells, gx, gy = self._cells, self._x, self._y
-        grown = False
+        gx, gy, z_all, stats = self._x, self._y, self._z, self._stats
+        dirty, flag = self._dirty, self._flag
         for x, y, z in zip(xs, ys, zs):
             if not (math.isfinite(x) and math.isfinite(y) and math.isfinite(z)):
                 self._dropped += 1
                 continue
-            before = len(gx.values), len(gy.values)
-            px, py = gx.place(x), gy.place(y)
+            ix, iy = gx.place(x), gy.place(y)
             # an off-grid point can still have grown the other, growing axis
-            if before != (len(gx.values), len(gy.values)):
-                grown = True
+            if gx.grew is not None or gy.grew is not None:
                 if self._too_big():
                     self._skip()
                     break
-            if px is None or py is None:
+                self._grow()
+                z_all, dirty, flag = self._z, self._dirty, self._flag
+            if ix is None or iy is None:
                 self._off += 1
                 continue
-            key = (px, py)
-            self._stats.add(z, cells.get(key))
-            cells[key] = z
-            self._dirty[key] = None
-        if grown:
-            self._index = None
-            self._epoch += 1
+            at = ix * len(gy.values) + iy
+            old = z_all[at]
+            if old != old:
+                self._filled += 1
+                old = None
+            stats.add(z, old)
+            z_all[at] = z
+            if not flag[at]:
+                flag[at] = 1
+                dirty.append(at)
         self._range = None
         self._schedule()
 
@@ -208,11 +194,38 @@ class MapFeed(QObject):
             return False
         return len(self._x.values) * len(self._y.values) > MAX_CELLS
 
+    def _grow(self) -> None:
+        """An axis took a value: the cells move to their places in the bigger array."""
+        gx, gy = self._x, self._y
+        nx, ny = len(gx.values), len(gy.values)
+        ox, oy = nx - (gx.grew is not None), ny - (gy.grew is not None)
+        old = self._z
+        if gy.grew is None and gx.grew in (
+            None,
+            ox,
+        ):  # nothing moves: new cells at the end
+            old.extend(_blank(nx * ny - len(old)))
+        else:
+            new = _blank(nx * ny)
+            for column in range(ox):
+                to = (column + (gx.grew is not None and column >= gx.grew)) * ny
+                if gy.grew is None:
+                    new[to : to + oy] = old[column * oy : (column + 1) * oy]
+                else:  # the rows from the new one on move one up
+                    row = column * oy
+                    new[to : to + gy.grew] = old[row : row + gy.grew]
+                    new[to + gy.grew + 1 : to + ny] = old[row + gy.grew : row + oy]
+            self._z = new
+        gx.grew = gy.grew = None
+        self.drop_changes()
+        self._epoch += 1
+
     def _skip(self) -> None:
         self._skipped = True
-        self._cells = {}
+        self._z = _blank(0)
+        self._filled = 0
         self._stats = _Stats()
-        self._dirty = {}
+        self.drop_changes()
         self._epoch += 1
         self._x = _Axis(self._declared[0] if self._x.declared else None)
         self._y = _Axis(self._declared[1] if self._y.declared else None)
@@ -239,26 +252,31 @@ class MapFeed(QObject):
 
     # --- what an item draws ------------------------------------------------------------------------
 
-    def _indices(self) -> tuple[dict[float, int], dict[float, int]]:
-        if self._index is None:
-            self._index = (
-                {v: i for i, v in enumerate(self._x.values)},
-                {v: i for i, v in enumerate(self._y.values)},
-            )
-        return self._index
-
     @Slot(int, int, result="QVariant")
     def cell(self, column: int, row: int) -> float | None:
         """The value of the cell at `column` (x) and `row` (y); None when empty or off the grid."""
-        xs, ys = self._x.values, self._y.values
-        if not (0 <= column < len(xs) and 0 <= row < len(ys)):
+        ny = len(self._y.values)
+        if not (0 <= column < len(self._x.values) and 0 <= row < ny):
             return None
-        return self._cells.get((xs[column], ys[row]))
+        z = self._z[column * ny + row]
+        return None if z != z else z
 
-    def filled_cells(self) -> list[tuple[int, int, float]]:
-        """Every cell that has a value as (column, row, z): what an item paints."""
-        ix, iy = self._indices()
-        return [(ix[x], iy[y], z) for (x, y), z in self._cells.items()]
+    def filled_cells(
+        self, first: int = 0, stop: int | None = None
+    ) -> list[tuple[int, int, float]]:
+        """The cells that have a value, as (column, row, z), in the columns `first` up to `stop`:
+        what an item paints."""
+        ny = len(self._y.values)
+        stop = len(self._x.values) if stop is None else stop
+        out = []
+        for column in range(first, stop):
+            base = column * ny
+            out += [
+                (column, row, z)
+                for row, z in enumerate(self._z[base : base + ny])
+                if z == z
+            ]
+        return out
 
     @property
     def epoch(self) -> int:
@@ -266,21 +284,26 @@ class MapFeed(QObject):
         cells since the last call while this stays the same."""
         return self._epoch
 
-    def take_changes(self) -> list[tuple[int, int, float]]:
-        """The cells written since the last call, `(column, row, z)`: the item paints just those."""
-        ix, iy = self._indices()
-        cells = self._cells
-        out = [(ix[x], iy[y], cells[(x, y)]) for x, y in self._dirty if (x, y) in cells]
-        self._dirty = {}
-        return out
+    def take_changes(self, limit: int | None = None) -> list[tuple[int, int, float]]:
+        """The cells written since the last call, `(column, row, z)`, the first `limit` of them
+        (the rest stay for the next call): the item paints just those."""
+        taken, self._dirty = (
+            self._dirty[:limit],
+            (array("I") if limit is None else self._dirty[limit:]),
+        )
+        ny, z, flag = len(self._y.values), self._z, self._flag
+        for i in taken:
+            flag[i] = 0
+        return [(i // ny, i % ny, z[i]) for i in taken]
 
     def drop_changes(self) -> None:
-        self._dirty = {}
+        self._dirty = array("I")
+        self._flag = bytearray(len(self._z))
 
     def _counted(self) -> _Stats:
         stats = self._stats
         if stats.stale:
-            stats.recount(self._cells.values())
+            stats.recount(self._z)
         return stats
 
     def _zrange(self) -> tuple[list[float], int]:
@@ -363,7 +386,7 @@ class MapFeed(QObject):
 
     @Property(int, notify=changed)
     def filled(self) -> int:
-        return len(self._cells)
+        return self._filled
 
     @Property("QVariantList", notify=changed)
     def zRange(self) -> list[float]:
@@ -446,6 +469,11 @@ class MapFeed(QObject):
         lambda self, v: self._set_name("zu", v),
         notify=namesChanged,
     )
+
+
+def _blank(n: int) -> array:
+    """`n` cells that no point has come to."""
+    return array("d", [math.nan]) * n
 
 
 def _say(name: str, parts: tuple[str, str]) -> str:

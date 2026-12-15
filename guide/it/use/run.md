@@ -17,9 +17,10 @@ In **Dettagli (facoltativi)**{.ui} ci sono tre campi, nessuno obbligatorio, il c
 **Nome**{.ui} è un nome breve come `S12`, **Campione**{.ui} indica il campione (`chip 4`) e le **Note**{.ui} vengono salvate
 appena si esce dal campo.
 
-**Salvata come**{.ui} indica il nome che avrebbe ora la cartella della misura: data e ora, nome dell’esperimento, **Nome**{.ui}
-e parametri che l’esperimento sceglie di riportarvi, ad esempio `2026-05-21_140213_transfer-curve_S12_vds=0.1V`. L’ora segue
-l’orologio finché non si preme **Avvia**{.ui}, e la cartella prende quella del momento in cui lo si preme. Se esiste già una
+**Salvata come**{.ui} indica il nome che avrà la cartella della misura: data e ora, nome dell’esperimento, **Nome**{.ui}
+e parametri che l’esperimento sceglie di riportarvi. Prima dell’avvio data e ora compaiono come `YYYY-MM-DD_hhmmss`, ad esempio
+`YYYY-MM-DD_hhmmss_transfer-curve_S12_vds=0.1V`, perché la cartella prende il nome quando si preme **Avvia**{.ui}. Da quel
+momento compare il nome vero, ad esempio `2026-05-21_140213_transfer-curve_S12_vds=0.1V`, che non cambia più. Se esiste già una
 cartella con quel nome, al nome si aggiunge ` (2)`.
 
 ## Avviare, mettere in pausa e fermare {#start-pause-stop}
@@ -116,7 +117,8 @@ aggiunge una curva per ogni nuovo valore che incontra, e la legenda le distingue
 
 ![Una caratteristica di uscita: una curva per ogni tensione di gate, disegnata mentre la misura va](../assets/pictures/run-family.png)
 
-Una famiglia mostra al massimo 24 curve: quelle in più vengono raccolte in un’unica curva grigia, **Altri**.
+Una famiglia mostra al massimo 24 curve: quelle in più vengono raccolte in un’unica curva grigia, **Altri**. Mentre la misura va, una famiglia con più di 24 valori mostra solo le ultime 20 curve, così la riga in
+corso resta in vista; a misura finita il grafico torna alla regola qui sopra, con tutte le curve misurate.
 
 ### Una mappa {#maps}
 
@@ -131,7 +133,7 @@ adatta a valori che coprono più decadi, e in questo caso le celle a zero o nega
 **Simmetrica**{.ui} mette lo zero al centro della barra, per grandezze con segno come X, Y o una fase.
 
 Una cella si legge puntandola con il mouse, oppure facendo clic sulla mappa e muovendosi con i tasti freccia. Una griglia con
-più di 160 000 celle in tutto (400 × 400) non viene disegnata ("Questa griglia ha troppe celle da disegnare"), ma i dati vengono
+più di 4 000 000 di celle in tutto (2000 × 2000) non viene disegnata ("Questa griglia ha troppe celle da disegnare"), ma i dati vengono
 salvati lo stesso. Anche una mappa si esporta con **Esporta come PNG**{.ui}, esattamente come un grafico a linee (si veda
 [Esportare](runs.md#export)).
 
@@ -150,8 +152,8 @@ righe selezionate.
 
 ??? note "Dettagli: le righe di stato nel registro"
     Le righe di stato di NanoApp restano in inglese: "State: starting", "State: running", "State: paused", "State: stopping",
-    "State: making safe" e infine "State: done", "State: aborted" o "State: failed". Una misura fermata compare nel registro
-    come "State: aborted", anche se la sua etichetta dice **Fermata**{.ui}.
+    "State: making safe" e infine "State: done", "State: stopped" o "State: failed". Una misura fermata compare nel registro
+    come "State: stopped"; la sua etichetta dice **Fermata**{.ui}.
 
 ## Se una misura non va a buon fine {#failed}
 
@@ -251,6 +253,47 @@ flowchart LR
 consecutive: misura, attesa, misura, attesa, misura.
 
 ![Una serie che aspetta](../assets/pictures/series-wait.png)
+
+### Ripetere voci in coda come serie {#series-repeat}
+
+**Aggiungi una serie…**{.ui} ripete il modulo che si ha davanti. Per ripetere ciò che è già in coda, anche con più esperimenti
+per ogni valore, si fa una serie delle voci in coda: erano già state compilate nel modo consueto quando sono state aggiunte,
+quindi non si apre un secondo modulo.
+
+1. Scegliere le voci. Si fa clic su una, poi <kbd>Shift</kbd> e clic su un’altra per prendere tutte quelle in mezzo, oppure
+   <kbd>Ctrl</kbd> e clic per aggiungerne o toglierne una. Da tastiera, <kbd>Shift ↑</kbd> <kbd>Shift ↓</kbd> allargano la
+   scelta e <kbd>Ctrl A</kbd> prende tutte le misure in attesa. Un punto di attesa non viene mai scelto, e un clic semplice
+   torna a una sola voce.
+2. Premere <kbd>S</kbd>, oppure scegliere **Ripeti come serie…**{.ui} nel menu **⋯** di una voce scelta. Senza una scelta si
+   ripete la voce su cui ci si trova.
+3. La finestra è quella di **Aggiungi una serie…**{.ui}. L’elenco **Parametro**{.ui} offre i valori che hanno tutte le voci
+   scelte (per esempio `vds` per una curva di uscita e una curva di trasferimento), e **Temperatura** quando il banco ha
+   un controllore di temperatura. **Valori**{.ui} e **Aggiungi**{.ui} funzionano come sopra.
+4. Le voci scelte vengono sostituite da un blocco per ogni valore, nel loro ordine: le voci A e B su 0.1 e 0.2 diventano A a
+   0.1, B a 0.1, A a 0.2, B a 0.2. La riga sotto il campo conta entrambi ("Sono 4 misure in 2 passi: 0.1, 0.2") e la serie
+   contiene al massimo 200 misure in tutto.
+
+**Attesa tra un passo e l’altro**{.ui} inserisce un punto di attesa tra i blocchi (si legge **Attesa tra una misura e l’altra**{.ui}
+quando ogni blocco è una sola voce). Se il banco ha più controllori di temperatura, una riga ambra avverte che la serie usa il primo; non
+impedisce di premere **Aggiungi**{.ui}.
+
+In coda le righe restano righe come le altre (si spostano, si modificano, si rimuovono, con i punti di attesa). Ogni serie ha
+una fascia accanto alle sue righe e un’intestazione sopra, "Serie 1 · passo 3 di 30, 80 K". **Rimuovi**{.ui} nel menu **⋯**
+dell’intestazione toglie le righe di quella serie che stanno ancora aspettando; una misura in corso non viene toccata.
+
+### Una serie sulla temperatura {#series-temperature}
+
+Con **Temperatura** come parametro, ogni passo comincia con una misura [Imposta la temperatura](experiments.md#set-temperature)
+che porta il controllore al valore del passo e aspetta che si sia stabilizzato; poi vengono le misure del passo. Il controllore
+resta acceso su quel valore durante le misure del passo, con la coda in attesa o fermata e dopo la serie, finché un’altra
+misura non lo cambia o non lo si azzera dal banco (si veda [Un canale lasciato acceso](bench.md#kept)).
+
+Se la temperatura non si stabilizza in tempo, quella misura **Imposta la temperatura** fallisce ("79.2 K, non entro 0.1 K da
+80 K dopo 30 min") e la coda aspetta come per ogni misura fallita (si veda [Quando la coda aspetta](#hold)); le misure del
+passo restano dietro. **Continua**{.ui} riprova la temperatura; **Rimuovi**{.ui} su quella misura la salta.
+
+In [Misure](runs.md) ogni misura di una serie indica il suo posto in un’etichetta, "Serie, passo 3 di 30, 80 K". Selezionandole
+e premendo <kbd>C</kbd> le si [confronta](analyse.md#compare): una curva per passo, colorata secondo il valore del passo.
 
 ### Quando la coda aspetta {#hold}
 

@@ -11,6 +11,8 @@ ColumnLayout {
 
     // The language choice: the sheet puts focus there first.
     property Item firstFocus: languageChoice.field
+    readonly property alias appearance: appearance
+    readonly property alias simulated: simulated
 
     objectName: "settingsGeneral"
     spacing: 0
@@ -41,6 +43,7 @@ ColumnLayout {
         Layout.topMargin: Theme.space3
         Layout.bottomMargin: Theme.space3
         AppSegmented {
+            id: appearance
             objectName: "settingsAppearance"
             label: qsTr("Appearance")
             currentValue: Shell.scheme
@@ -107,6 +110,7 @@ ColumnLayout {
         Layout.topMargin: Theme.space3
         Layout.bottomMargin: Theme.space3
         AppSegmented {
+            id: simulated
             objectName: "settingsSimulated"
             label: qsTr("Simulated instruments")
             currentValue: Settings.showSimulated ? "on" : "off"  // lint-ok: a code or a format, not shown
@@ -152,7 +156,7 @@ ColumnLayout {
             objectName: "queueNotificationsSwitch"
             label: qsTr("Tell me when the queue holds or ends")
             checked: Settings.queueNotifications
-            onToggled: Settings.setQueueNotifications(checked)
+            onToggled: Settings.set("app", "queue_notifications", checked) // lint-ok: a setting name, not shown
         }
     }
 }

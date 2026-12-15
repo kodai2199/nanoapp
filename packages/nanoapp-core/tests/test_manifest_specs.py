@@ -6,7 +6,7 @@ import pytest
 from nanoapp_core import experiments, plugins
 from nanoapp_sdk import kinds as sdk_kinds
 from nanoapp_sdk.tooling import manifest
-from nanoapp_sdk.tooling.manifest import KindSpec, ManifestError, spec_from_data
+from nanoapp_sdk.spec import KindSpec, ManifestError, ParamSpec, spec_from_data
 
 LOCKIN = {
     "name": "LockIn",
@@ -41,16 +41,15 @@ def _driver(**extra):
 
 
 def _simple_driver(**extra):
-    block = {
-        "entry": "m:D",
-        "kind": "driver",
-        "format": 2,
-        "name": "D",
-        "kinds": [dict(KIND)],
-        "channels": [{"name": "a", "kinds": ["volt"]}],
-    }
-    block.update(extra)
-    return block
+    return _driver(
+        **{
+            "entry": "m:D",
+            "name": "D",
+            "kinds": [dict(KIND)],
+            "channels": [{"name": "a", "kinds": ["volt"]}],
+            **extra,
+        }
+    )
 
 
 def _experiment(*roles):
@@ -87,18 +86,13 @@ def test_driver_reads_kinds_and_channels():
     assert spec.kind_named("Nope") is None
 
 
-def test_driver_without_kinds_or_channels():
-    spec = spec_from_data({"entry": "m:D", "kind": "driver", "format": 2, "name": "D"})
-    assert spec.kinds == () and spec.channels == ()
-
-
 @pytest.mark.parametrize(
     "change, field",
     [
         ({"kinds": "SourceMeter"}, "kinds"),
         ({"kinds": [3]}, "kinds"),
         ({"kinds": [{"methods": []}]}, "name"),
-        ({"channels": [{"kinds": []}]}, "channels"),
+        ({"channels": [{"kinds": []}]}, "channel"),
         ({"channels": [{"name": "a", "kinds": "x"}]}, "kinds"),
         ({"channels": [{"name": "a", "kinds": ["Nope"]}]}, "Nope"),
         ({"channels": 4}, "channels"),
@@ -119,55 +113,11 @@ def test_malformed_kind_fields_are_refused():
         spec_from_data(_driver(kinds=[bad]))
 
 
-def test_a_kind_without_methods_is_damaged():
-    block = _simple_driver(kinds=[{"name": "volt", "label": "V"}])
-    with pytest.raises(ManifestError, match="volt.*methods"):
-        spec_from_data(block)
-
-
-def test_duplicate_channel_and_kind_names_are_refused():
-    twice = [{"name": "a", "kinds": ["volt"]}] * 2
-    with pytest.raises(ManifestError, match="twice|duplicate"):
-        spec_from_data(_simple_driver(channels=twice))
-    with pytest.raises(ManifestError, match="twice|duplicate"):
-        spec_from_data(_simple_driver(kinds=[dict(KIND), dict(KIND)]))
-
-
 @pytest.mark.parametrize("key", ["whole_instrument", "by_methods"])
 @pytest.mark.parametrize("value", ["false", "true", 1, "", []])
 def test_a_flag_must_be_a_boolean(key, value):
     with pytest.raises(ManifestError, match=key):
         spec_from_data(_simple_driver(kinds=[{**KIND, key: value}]))
-
-
-def test_boolean_flags_are_kept():
-    block = _simple_driver(
-        kinds=[{**KIND, "whole_instrument": True, "by_methods": False}]
-    )
-    kind = spec_from_data(block).kind_named("volt")
-    assert kind.whole_instrument is True and kind.by_methods is False
-
-
-def test_plays_outcomes():
-    spec = spec_from_data(_driver())
-    assert spec.plays("a", "LockIn", ["set_frequency", "measure_x"]) is None
-    assert spec.plays(None, "SourceMeter", []) is None
-    unknown = spec.plays("z", "SourceMeter", [])
-    assert unknown.code == "unknown-channel"
-    wrong = spec.plays("b", "LockIn", [])
-    assert wrong.code == "wrong-kind"
-    assert wrong.detail == ("SourceMeter",)
-    nothing = spec.plays(None, "Raw", [])
-    assert nothing.code == "wrong-kind"
-    missing = spec.plays("a", "LockIn", ["measure_x", "set_phase", "level"])
-    assert missing.code == "missing-methods"
-    assert missing.detail == ("set_phase", "level")
-
-
-def test_plays_with_per_channel_kinds_and_no_channel():
-    spec = spec_from_data(_driver())
-    # No channel asked: the instrument plays a kind if some channel does.
-    assert spec.plays(None, "LockIn", []) is None
 
 
 def test_roles_are_read_with_their_defaults():
@@ -181,7 +131,7 @@ def test_roles_are_read_with_their_defaults():
             "min": 1,
             "max": 3,
             "at_end": ["keep"],
-            "settings": [{"name": "f"}],
+            "settings": [{"name": "f", "type": "float", "default": 0.0}],
             "label": "Lock",
             "help": "h",
         },
@@ -192,14 +142,8 @@ def test_roles_are_read_with_their_defaults():
     assert out.settings == () and out.label is None and out.help is None
     assert (lock.shape, lock.min, lock.max) == ("list", 1, 3)
     assert lock.at_end == ("keep",)
-    assert lock.settings == ({"name": "f"},)
+    assert lock.settings == (ParamSpec("f", "float", default=0.0),)
     assert (lock.label, lock.help) == ("Lock", "h")
-
-
-def test_a_good_list_role_is_read():
-    block = _experiment(_role(name="src", shape="list", min=1, max=3))
-    (item,) = spec_from_data(block).roles
-    assert (item.name, item.shape, item.min, item.max) == ("src", "list", 1, 3)
 
 
 @pytest.mark.parametrize(

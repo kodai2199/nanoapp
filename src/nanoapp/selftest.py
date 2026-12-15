@@ -10,12 +10,11 @@ from __future__ import annotations
 
 import contextlib
 import io
-import subprocess
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
-from nanoapp_core import cli, environments, plugins
+from nanoapp_core import cli, doctor, environments, plugins
 from nanoapp_core.table import open_run
 
 __all__ = ["run"]
@@ -67,15 +66,10 @@ def _plugin_folders(settings: Path) -> list[Path]:
 
 
 def _check_uv() -> str:
-    uv = environments.find_uv()
-    try:
-        done = subprocess.run(
-            [uv, "--version"], capture_output=True, text=True, timeout=60, check=False
-        )
-    except (OSError, subprocess.SubprocessError) as error:
-        raise _Failed(f"uv not found or not working ({uv}): {_line(str(error))}")
-    if done.returncode != 0:
-        raise _Failed(f"uv stopped with {done.returncode}: {_line(done.stderr)}")
+    check = doctor.check_uv(environments.find_uv())
+    if check.state != "ok":
+        uv, why = check.details
+        raise _Failed(f"uv not found or not working ({uv}): {_line(why)}")
     return "uv found"
 
 

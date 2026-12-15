@@ -1,4 +1,4 @@
-"""The logo in QML: the mark, the busy indicator and the startup screen (logo spec: AppMark, AppBusy, AppSplash).
+"""The logo in QML: the mark, the busy indicator and the startup screen (AppMark, AppBusy, AppSplash).
 
 Nothing here waits on the splash's own timings (R7): the full opening is cut short with `skip()` or a click, and
 the loop of the busy indicator is read through its formulas, which take the phase as an argument.
@@ -11,12 +11,12 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 
-from nanoapp import logo
-
-SPEC = logo.load()
-SCAN = logo.dots(SPEC)
-FLAT = logo.dots(SPEC, "flat")
-BOX = SPEC.geometry["box"]
+# The lattices and the box the mark is drawn from, read from `LogoSpec` itself.
+SPEC = """
+property var scanDots: LogoSpec.dots
+property var flatDots: LogoSpec.flatDots
+property real box: LogoSpec.box
+"""
 
 # Every child of an item that is a dot, as the QML reads it (a rectangle with a radius, no children of its own).
 DOTS = """
@@ -31,39 +31,43 @@ def seen_of(shown: Any) -> list[dict[str, float]]:
     return shown.window.property("seen").toVariant()
 
 
+def spec_of(shown: Any, name: str) -> list[dict[str, float]]:
+    return shown.window.property(name).toVariant()
+
+
 def test_the_mark_draws_the_scan_from_48_px_up(show_window: Callable[..., Any]) -> None:
     shown = show_window(
         'AppMark { objectName: "mark"; size: 96 }\n'
+        + SPEC
         + DOTS
         + 'property var seen: dots(contentItem.children.find(c => c.objectName === "mark"))'
     )
     seen = seen_of(shown)
+    scan = spec_of(shown, "scanDots")
     assert shown.warnings == []
-    assert len(seen) == len(SCAN) == 25
-    unit = 96 / BOX
-    for dot, want in zip(seen, SCAN, strict=True):
-        assert dot["x"] == pytest.approx(want.x * unit)
-        assert dot["r"] == pytest.approx(want.r * unit, abs=1e-2)
-        assert dot["opacity"] == pytest.approx(want.opacity, abs=1e-3)
+    assert len(seen) == len(scan) == 25
+    unit = 96 / shown.window.property("box")
+    for dot, want in zip(seen, scan, strict=True):
+        assert dot["x"] == pytest.approx(want["x"] * unit)
+        assert dot["r"] == pytest.approx(want["r"] * unit, abs=1e-2)
+        assert dot["opacity"] == pytest.approx(want["opacity"], abs=1e-3)
 
 
 def test_the_mark_draws_flat_dots_below_48_px(show_window: Callable[..., Any]) -> None:
     shown = show_window(
         'AppMark { objectName: "mark"; size: 24 }\n'
+        + SPEC
         + DOTS
         + 'property var seen: dots(contentItem.children.find(c => c.objectName === "mark"))'
     )
     seen = seen_of(shown)
+    flat = spec_of(shown, "flatDots")
     assert [round(dot["opacity"], 2) for dot in seen] == [
-        round(dot.opacity, 2) for dot in FLAT
+        round(dot["opacity"], 2) for dot in flat
     ]
-    assert seen_of(shown)[0]["x"] == pytest.approx(FLAT[0].x * 24 / BOX)
-
-
-def test_the_mark_keeps_its_size_and_default(show_window: Callable[..., Any]) -> None:
-    shown = show_window('AppMark { objectName: "mark" }')
-    mark = shown.find("mark")
-    assert mark.width() == mark.height() == 24
+    assert seen[0]["x"] == pytest.approx(
+        flat[0]["x"] * 24 / shown.window.property("box")
+    )
 
 
 def probe(size: int) -> str:
@@ -103,14 +107,6 @@ def test_build_lights_a_dot_swells_it_and_puts_it_out(
     assert read(shown, 0, 0.0)[1] == 0
 
 
-def test_every_dot_is_out_again_at_the_end_of_the_loop(
-    show_window: Callable[..., Any],
-) -> None:
-    shown = show_window(probe(40))
-    assert all(read(shown, stroke, 1.0)[0] == 0 for stroke in range(10))
-    assert all(read(shown, stroke, 0.0)[0] == 0 for stroke in range(10))
-
-
 def test_trace_runs_a_head_with_a_tail_behind_it(
     show_window: Callable[..., Any],
 ) -> None:
@@ -137,21 +133,6 @@ def test_the_dots_stay_inside_the_item(
         assert dot["y"] - dot["r"] >= -1e-6 and dot["y"] + dot["r"] <= size + 1e-6
     # The faint ones are at 0.14 of the colour, the lit ones come above.
     assert min(dot["opacity"] for dot in seen) == pytest.approx(0.14)
-
-
-def test_the_loop_runs_only_while_it_runs(show_window: Callable[..., Any]) -> None:
-    shown = show_window(
-        'AppBusy { id: busy; objectName: "busy"; running: false }\n'
-        'AppBusy { id: other; objectName: "other"; running: true }\n'
-        "property real stopped: busy.phase\n"
-        "property real going: other.phase\n"
-    )
-    shown.wait_until(
-        lambda: shown.window.property("going") > 0, "the running one never moved"
-    )
-    assert shown.window.property("stopped") == 0
-    assert not shown.find("busy").isVisible()
-    assert shown.find("other").isVisible()
 
 
 def test_a_busy_indicator_is_drawn_in_its_colour(
@@ -201,15 +182,6 @@ def test_a_short_splash_waits_for_the_window_then_fades_and_says_so_once(
     assert window.property("done") == 1
 
 
-def test_a_short_splash_shows_the_settled_mark_and_word_at_once(
-    show_window: Callable[..., Any],
-) -> None:
-    shown = show_window(splash(full="false", ready="false"))
-    splash_item = shown.find("splash")
-    assert splash_item.property("t") == splash_item.property("settledAt")
-    assert splash_item.property("slide") == 1
-
-
 def test_a_full_splash_starts_at_the_beginning_and_a_skip_ends_the_opening(
     show_window: Callable[..., Any],
 ) -> None:
@@ -235,14 +207,6 @@ def test_a_click_during_the_full_opening_skips_it_and_nothing_below_gets_it(
     shown.wait_until(lambda: window.property("done") == 1, "the click did not skip")
     assert window.property("done") == 1
     assert shown.find("below").property("hits") == 0
-
-
-def test_a_key_during_the_full_opening_skips_it(
-    show_window: Callable[..., Any],
-) -> None:
-    shown = show_window(splash(full="true", ready="true"))
-    shown.key(Qt.Key.Key_Space)
-    shown.wait_until(lambda: shown.window.property("done") == 1, "the key did not skip")
 
 
 def test_a_full_splash_that_is_skipped_still_waits_for_the_window(

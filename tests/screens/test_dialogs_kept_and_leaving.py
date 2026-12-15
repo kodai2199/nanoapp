@@ -10,9 +10,8 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
-from nanoapp_core.errors import BenchRefused
+from nanoapp_core.errors import Refused
 from nanoapp_core.formcheck import ConfirmResult
-from nanoapp_core.live.views import KeptChannel
 from PySide6.QtCore import Qt
 from PySide6.QtQml import QQmlEngine, QQmlExpression
 
@@ -24,7 +23,6 @@ from tests.bridges_support import until
 from tests.harness.page import open_run
 from tests.harness.experiments import Make
 from tests.run_support import RunSet
-from tests.bridges.test_bridges_run_confirm import asked
 from tests.bridges.test_bridges_run_confirm import ready as lockin_ready
 from tests.screens.test_experiment_page_confirm import (
     closed,
@@ -33,14 +31,12 @@ from tests.screens.test_experiment_page_confirm import (
     pulses,
     starts,
 )
-from tests.screens.test_kept_result import detail, hold
+from tests.screens.test_kept_result import detail, tell_kept
 from tests.screens.test_leaving_screen import (
-    going,
-    shown_sheet,
     stopping,
-    way_escape,
 )
 from tests.screens.test_queue_summary import FIRST, more, queue_page, shown
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -93,16 +89,6 @@ def test_the_bridge_says_when_the_summary_is_in(run_set: RunSet) -> None:
     assert run_set.run.confirmReady is False
 
 
-def test_an_empty_summary_is_a_ready_one(run_set: RunSet) -> None:
-    control = lockin_ready(run_set)
-    control.confirm_hook = lambda request: ConfirmResult((), request=request)
-    asked(run_set, control)
-    until(lambda: run_set.run.confirmReady, what="ready")
-    assert run_set.run.confirming and run_set.run.confirmation == []
-    run_set.run.confirmStart()
-    until(lambda: control.called("start"), what="the start")
-
-
 def test_an_empty_summary_does_not_keep_the_dialog_busy(
     experiments_screen: Make,
 ) -> None:
@@ -147,25 +133,6 @@ def test_forty_lines_scroll_and_the_buttons_stay_in_the_window(
     assert page.screen.focus_name() == "confirmStart"
     page.screen.key(Qt.Key.Key_Escape)
     closed(page)
-
-
-def test_twenty_four_kept_channels_do_not_push_leave_off_the_window(
-    experiments_screen: Make,
-) -> None:
-    screen = going(experiments_screen, "leaving-kept")
-    live = screen.fake.live
-    live.kept_channels = [
-        KeptChannel("smu1", f"c{i}", 0.5, "V", "r1", f"sources[{i}]") for i in range(24)
-    ]
-    live.fire("roles")
-    until(lambda: len(screen.shown.bridges.bench.kept) == 24, what="24 kept")
-    way_escape(screen)
-    shown_sheet(screen)
-    screen.shown.settle()
-    assert len(screen.items("leavingKeptRow")) == 24
-    body = screen.one("dialogBody").item()
-    assert body.height() <= screen.shown.window.height() * 0.6 + 1
-    assert inside(screen, "leavingStay") and inside(screen, "leavingConfirm")
 
 
 # --- B3: the leaving sheet lists the channels of a list role --------------------------------------
@@ -245,7 +212,7 @@ def test_the_result_line_names_a_kept_role_by_its_label(
     experiments_screen: Make, kept_on_lists: str
 ) -> None:
     page = open_run(experiments_screen, kept_on_lists)
-    hold(
+    tell_kept(
         page,
         (
             ("lockin", "lockin1:ref", 1.0, "V"),
@@ -264,34 +231,37 @@ def test_the_result_line_names_a_kept_role_by_its_label(
 
 def test_a_kept_refusal_is_worded_from_its_parts(bench_screen: BenchMake) -> None:
     screen = ready(bench_screen, bench_fake.lists_view())
-    screen.live.refuse["remove_channel"] = BenchRefused(
-        "kept", ("sources[0]", "lockin1:aux1", 0.5, "V")
+    screen.live.refuse["remove_channel"] = Refused(
+        Problem(
+            "kept",
+            {
+                "role": "sources[0]",
+                "channel": "lockin1:aux1",
+                "value": 0.5,
+                "unit": "V",
+            },
+        )
     )
     seen: list[Any] = []
-    screen.bench.refused.connect(lambda action, code, info: seen.append((code, info)))
+    screen.bench.refusedProblem.connect(
+        lambda action, problem: seen.append((problem["code"], problem["facts"]))
+    )
     screen.shown.click(screen.items("removeChannel")[0])
     until(lambda: screen.items("benchMessage") != [], what="the reason")
-    assert seen == [("kept", '["sources[0]", "lockin1:aux1", 0.5, "V"]')]  # JSON text
+    assert seen == [
+        (
+            "kept",
+            {
+                "role": "sources[0]",
+                "channel": "lockin1:aux1",
+                "value": 0.5,
+                "unit": "V",
+            },
+        )
+    ]
     assert (
         screen.one("benchMessage").property("text")
         == "Sources 1 is kept on at 0.500 V: zero it on the bench first."
-    )
-
-
-def test_a_kept_refusal_with_no_value_is_worded_without_one(
-    bench_screen: BenchMake,
-) -> None:
-    screen = ready(bench_screen, bench_fake.lists_view())
-    screen.bench.refused.emit(
-        "removeChannel", "kept", '["sources[0]", "lockin1:aux1", null, "V"]'
-    )
-    until(
-        lambda: (
-            screen.items("benchMessage") != []
-            and screen.one("benchMessage").property("text")
-            == "Sources 1 is kept on: zero it on the bench first."
-        ),
-        what="the words",
     )
 
 

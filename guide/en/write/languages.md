@@ -5,8 +5,8 @@ user's language. Write the English text in the declaration and the translations 
 `pyproject.toml`.
 
 The IV curve of [your first experiment](first-experiment.md) has no `strings.toml`, so it reads in English in
-every language; the table [below](#strings) gives it its Italian. The fuller IV curve of
-[Stop, Pause and time](pacing.md#iv-curve) ships with one, in `plugins/iv-curve/strings.toml`.
+every language; the table [below](#strings) gives it its Italian. The output curve of
+[Stop, Pause and time](pacing.md#sweep) ships with one, in `plugins/output-curve/strings.toml`.
 
 ## The strings table {#strings}
 

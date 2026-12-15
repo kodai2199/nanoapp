@@ -7,8 +7,10 @@ from typing import Any
 
 from nanoapp_core.runcontrol import Request
 
+from nanoapp_core.errors import Refused
+from nanoapp_core.problems import LANGUAGES, Problem
 from nanoapp.bridges._text import in_language
-from nanoapp.bridges.base import refuse
+from nanoapp.bridges.base import said
 from nanoapp.bridges.run.parts import drop_callbacks
 
 
@@ -26,7 +28,8 @@ class RunConfirm:
         publish: Callable[..., None],
         request: Callable[[], Request | None],
         language: Callable[[], str],
-        refused: Callable[[str, str, Any], None],
+        refused: Callable[[str, dict[str, Any]], None],
+        labels: Callable[[], Mapping[str, Any]],
     ) -> None:
         self._launch = launch
         self._drop_launches = drop_launches
@@ -34,6 +37,7 @@ class RunConfirm:
         self._request = request
         self._language = language
         self._refused = refused
+        self._labels = labels
         self._asked: Request | None = None
         self._lines: tuple = ()
         self._ready = False
@@ -73,7 +77,7 @@ class RunConfirm:
         lines = self._lines
         if self._request() != self._asked:
             self.drop()
-            refuse("stale")
+            raise Refused(Problem("stale"))
         self.drop()
         return lines
 
@@ -84,29 +88,48 @@ class RunConfirm:
     def _answered(self, result: Any, error: BaseException | None) -> None:
         if self._asked is None or self._request() != self._asked:
             self.drop()  # the form went on while it waited
-            self._refused("start", "stale", "")
+            self._refused("start", said(Problem("stale")))
             return
+        shown: dict[str, Any] = {}
         if error is None and getattr(result, "error", None):
             failure = result.error
             kind, text = failure.get("type") or "", failure.get("message") or ""
-            code, detail = "confirm-error", [str(kind), str(text)]
+            problem = Problem("confirm-error", {"text": str(text or kind)})
         elif error is None and getattr(result, "problems", None):
-            code, detail = "confirm-problem", self._problems(result.problems)
+            fields, shown = self._problems(result.problems)
+            problem = Problem("confirm-problem", {"lines": fields})
         elif error is not None:
-            code, detail = "confirm-failed", [str(error)]
+            problem = Problem("confirm-failed", {"detail": str(error)})
         else:
             self._lines, self._ready = tuple(result.lines), True
             self._publish(confirmation=self._text(), confirmReady=True)
             return
         self.drop()
-        self._refused("start", code, detail)
+        self._refused("start", said(problem, **shown))
 
-    def _problems(self, problems: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
-        """The summary's problems `[{field, messages}]`, in the app's language."""
-        language = self._language()
-        found: dict[str, list[str]] = {}
+    def _problems(
+        self, problems: Sequence[Mapping[str, Any]]
+    ) -> tuple[list[str], dict[str, Any]]:
+        """The summary's problems, one line per field, `label: message, message`: the fields (the
+        facts) and the lines in each language (`shown`: the author's own words for the sentence)."""
+        found: dict[str, list[Any]] = {}
         for item in problems:
             found.setdefault(str(item.get("field") or ""), []).append(
-                in_language(item.get("message"), language)
+                item.get("message")
             )
-        return [{"field": name, "messages": texts} for name, texts in found.items()]
+        labels = self._labels()
+
+        def line(name: str, messages: list[Any], language: str) -> str:
+            said = ", ".join(in_language(message, language) for message in messages)
+            return (
+                f"{in_language(labels.get(name), language) or name}: {said}"
+                if name
+                else said
+            )
+
+        return list(found), {
+            "lines": [
+                {language: line(name, messages, language) for language in LANGUAGES}
+                for name, messages in found.items()
+            ]
+        }

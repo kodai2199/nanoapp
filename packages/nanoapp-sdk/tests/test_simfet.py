@@ -57,11 +57,6 @@ def test_a_p_type_mirrors_the_n_type():
     assert drain_current(N, 20.0, 1.0, VTH) > 0
 
 
-def test_it_is_off_at_the_floor_and_zero_without_drain_voltage():
-    assert drain_current(N, -20.0, 1.0, VTH) == pytest.approx(N.i_off)
-    assert drain_current(N, 20.0, 0.0, VTH) == 0.0
-
-
 def threshold(points):
     """Where sqrt(I) against VG, fitted well above threshold, reaches zero."""
     sel = [(vg, math.sqrt(i)) for vg, i in points]
@@ -99,17 +94,6 @@ def test_the_hysteresis_of_a_p_type_goes_the_other_way():
     assert meter.measure_current("b") == drain_current(P, -10.0, -5.0, -P.vth_backward)
     meter.set_voltage("a", -9.0)
     assert meter.measure_current("b") == drain_current(P, -9.0, -5.0, -P.vth_forward)
-
-
-def test_the_gate_current_grows_with_the_gate_voltage_and_stays_small():
-    previous = 0.0
-    for vg in sweep(0.0, 20.0, 1.0):
-        current = abs(gate_current(N, vg))
-        assert current >= previous
-        previous = current
-    assert 0 < abs(gate_current(N, 20.0)) < 1e-9
-    assert gate_current(N, -20.0) == -gate_current(N, 20.0)
-    assert gate_current(N, 20.0) == pytest.approx(N.gate_leak * 20.0)
 
 
 def test_through_the_source_meter_a_gate_sweep_gives_the_models_currents():

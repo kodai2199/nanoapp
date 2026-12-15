@@ -6,42 +6,54 @@ before any code: read `specs/constitution.html`, `tech_stack.html` and `roadmap.
 and plan of the milestone in hand (`specs/m<N>_*.html`).
 
 ## Layout
-- One uv workspace: the app at the root (`src/nanoapp/`, today's stub), `packages/nanoapp-core`
-  (`nanoapp_core`) and `packages/nanoapp-sdk` (`nanoapp_sdk`).
-- The SDK holds the plugin author's interface (M1) and, as private modules (`_protocol`, `_worker`), the
-  protocol and the worker that runs inside a plugin's environment.
-- The core (M2) finds plugins, builds their environments, starts and watches the workers and runs an
-  experiment: `plugins`, `environments`, `worker`, `bench`, `instruments`, `runstate`, `session`, `cli`.
+- One uv workspace: the app at the root (`src/nanoapp/`: `app.py`, the Qt bridges in `bridges/`, the QML in
+  `qml/NanoApp/`), `packages/nanoapp-core` (`nanoapp_core`) and `packages/nanoapp-sdk` (`nanoapp_sdk`).
+- The SDK holds the plugin author's interface (`declare/`, `kinds`, `testing`) and the worker that runs
+  inside a plugin's environment (`runtime/`, `transport/`); `tooling/` is the `sync | check | run` command.
+- The core finds plugins, builds their environments, starts and watches the workers and runs experiments,
+  queues and analyses: `plugins`, `environments`, `worker`, `live/` (the bench), `runner`, `runcontrol`,
+  `runqueue`, `runstate`, `actor`, `cli`.
 - Plugins are NOT workspace members: each is a standalone project with its own lock file and environment.
-  First-party: `plugins/transfer-curve/` and `plugins/sim-source-meter/`. Test-only plugins live in
-  `packages/nanoapp-core/tests/plugins/`.
-- `tests/` holds tests that cross packages; each package has its own `tests/`.
+  First-party: `plugins/transfer-curve`, `output-curve`, `fet-analyses`, `sim-source-meter`, `sim-lock-in`.
+  Test-only plugins live in `packages/nanoapp-core/tests/plugins/`.
+- `tests/` holds tests that cross packages, by area: `bridges/`, `screens/`, `core/`, `packaging/`, `rules/`
+  (guards) and `harness/` (screen handles). Each package has its own `tests/`; the core's shared test
+  helpers are the package `core_support/`, imported normally (`pythonpath` in `pyproject.toml`).
+- `tools/`: the fakes (`tools/fakes/`, shared by tests and pictures) and the picture tool `tools/shots.py`.
+- `guide/`: the user and author guide, en and it; `specs/`: specs and plans.
 
 ## Toolchain
 - Python 3.14 for the app and the core; the SDK must run on Python 3.11 and newer.
 - `uv` with `uv.lock` committed. Runtime dep: `pyside6`. Dev group: `ruff`, `pytest`, `nanoapp-sdk`.
-- CI: GitHub Actions, `.github/workflows/ci.yml`: tests on Windows, Linux and macOS, the SDK alone on
-  Python 3.11 to 3.13, the plugins in their own environments on the three systems on Python 3.11 and 3.14,
-  lint on Linux.
+- CI, GitHub Actions:
+  - `ci.yml`, on pull requests and pushes: `Lint` and `Tests (ubuntu-latest)` (`--quick`). These two are
+    the checks `master` requires.
+  - `full.yml`, nightly, on `v*` / `sdk-v*` tags and by hand: the full suite on Windows, Linux and macOS,
+    the SDK alone on Python 3.11 to 3.13, the plugins in their own environments, the packages, and the
+    release.
 
 ## Commands
 - Install: `uv sync`.
-- Test: `uv run pytest` (collects `tests/` and `packages/`).
+- Test: `uv run pytest` (collects `tests/` and `packages/`). Locally: `uv run pytest --quick -n 8 --dist
+  loadgroup` (never `-n auto`). Screen tests run offscreen: `QT_QPA_PLATFORM=offscreen
+  QT_QUICK_BACKEND=software NANOAPP_REQUIRE_DRAW=1`.
 - SDK on an older Python: `uv run --no-project --python 3.11 --with pytest --with-editable
   packages/nanoapp-sdk pytest packages/nanoapp-sdk/tests`.
-- Plugin tests: `uv run pytest` inside `plugins/<name>/` (its own environment, not the workspace's).
+- Plugin tests: `uv run pytest` inside `plugins/<name>/` (its own environment, not the workspace's). A test
+  runs an experiment with `testing.start(...).wait()`.
 - SDK command, inside a plugin folder: `uv run python -m nanoapp_sdk sync | check | run`.
 - Core command: `uv run python -m nanoapp_core plugins | bench <bench.toml> | run <experiment> --bench
   <bench.toml>`. `bench.example.toml` uses the simulated source meter.
-- Lint / format: `uv run ruff check` and `uv run ruff format`. `src/nanoapp` and `tests/test_keithley.py`
-  are excluded until M4 rebuilds the stub.
-- Run: entry point is not confirmed (`src/nanoapp/main.py`); check `[tool.pyside6-project]` in
-  `pyproject.toml` before guessing. Do not launch the GUI headless.
-- Release: none defined (version `0.1.0`).
+- Lint / format: `uv run ruff check` and `uv run ruff format`. QML: `pyside6-qmllint --max-warnings 0`;
+  translations: `uv run python scripts/translations.py --check`; guide: `uv run python scripts/guide.py
+  check` (pictures: `guide.py pictures`, once per milestone).
+- Run: `uv run nanoapp` (`nanoapp.app:main`). Do not launch the GUI headless.
+- Release: a `vX.Y.Z` tag on `master` (app, now 0.2.0) or `sdk-vX.Y.Z` (SDK, now 0.8.0) runs `full.yml`,
+  which publishes only when everything passes.
 
 ## Traps
 - The SDK imports the standard library only; the core may also import `nanoapp_sdk`.
-  `tests/test_boundaries.py` fails the build otherwise. The core never imports Qt or plugin code.
+  `tests/rules/test_boundaries.py` fails the build otherwise. The core never imports Qt or plugin code.
 - Core tests start real worker processes on fake instruments: wait on events, not fixed sleeps, and leave
   no `nanoapp_sdk worker` process behind.
 - A plugin's manifest is generated: after changing an `@experiment` or `@driver` declaration, run
@@ -57,12 +69,13 @@ and plan of the milestone in hand (`specs/m<N>_*.html`).
   other, so grep both `src/` trees before renaming.
 - The user/experiment data location is not defined in the repo; treat any path under a user's home as live
   data and never write to it from tests.
-- Windows and macOS can only be tested through CI.
+- Windows and macOS are tested only by the nightly and tag run (`full.yml`), not on pull requests.
 
 ## Conventions
 - Spec before code: a milestone gets a spec, then a plan, then failing tests, then code.
-- One branch and one pull request per milestone (`m0-foundations`, ...), merged into `master` when CI is
-  green.
+- One branch and one pull request per milestone (`m8-0-2-reimagine`, ...), merged into `master` when CI
+  is green. Agents work on sub-branches that are reviewed and merged into the milestone branch locally;
+  they never open pull requests.
 - Commits: `type(scope): summary`, one concern each, authored by Giulio only, with no AI attribution.
 - Match surrounding Python style; no drive-by refactors.
 

@@ -14,12 +14,13 @@ import time
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 
-from nanoapp_sdk.transport.protocol import RemoteError
+from nanoapp_sdk.wire import Connect, Disconnect, Identify, Message, RemoteError
 
 from nanoapp_core import environments, plugins
 from nanoapp_core.bench import Bench, Instrument
 from nanoapp_core.environments import EnvironmentProblem
-from nanoapp_core.plugins import Coded, Plugin, PluginEntry, PluginNotFound
+from nanoapp_core.errors import ProblemError
+from nanoapp_core.plugins import Plugin, PluginEntry, PluginNotFound
 from nanoapp_core.service import Service
 from nanoapp_core.worker import (
     HELLO_TIMEOUT,
@@ -30,6 +31,8 @@ from nanoapp_core.worker import (
     said,
     worker_command,
 )
+from nanoapp_core.problems import sentence
+from nanoapp_sdk.problem import Problem
 
 __all__ = [
     "InstrumentBusy",
@@ -61,12 +64,11 @@ class State(enum.Enum):
 class Status:
     """The state of one instrument, with the reason and the identity it reported.
 
-    A `reason` that is a `plugins.Coded` (a plugin that cannot be found or built) carries its `code`
-    and `facts` for a window to word; any other is a plain sentence."""
+    The `reason` is a `Problem` for a window to word."""
 
     name: str
     state: State
-    reason: str | None = None
+    reason: Problem | None = None
     identity: str | None = None
     driver: str = ""
     address: str = ""
@@ -74,16 +76,16 @@ class Status:
 
 class InstrumentLost(Exception):
     """The instrument is not connected, or stopped answering; `name` says which. `reason` is why
-    (a `plugins.Coded` when it has a code and facts, else a sentence), or None."""
+    (a `Problem`), or None."""
 
-    def __init__(self, name: str, message: str, reason: str | None = None):
+    def __init__(self, name: str, message: str, reason: Problem | None = None):
         super().__init__(message)
         self.name = name
         self.reason = reason
 
 
 class InstrumentBusy(Exception):
-    """A run holds the instrument, so it cannot be removed or disconnected now."""
+    """The instrument is lent to a run, so it cannot be removed or disconnected now."""
 
     def __init__(self, name: str):
         super().__init__(f"Instrument {name} is in use by a run; try again after it")
@@ -112,8 +114,8 @@ def _connection_key(instrument: Instrument) -> tuple:
     )
 
 
-class _Failed(Exception):
-    """A connect attempt failed; the message is the plain reason."""
+class _Failed(ProblemError):
+    """A connect attempt failed; `problem` is the reason."""
 
 
 class _Cancelled(Exception):
@@ -155,7 +157,7 @@ class _Slot:
         self.removed = (
             False  # set with the pop from the map: a call that waited finds it gone
         )
-        self.held = 0  # runs that use it; follows the slot through a rename
+        self.lent = 0  # runs that use it; follows the slot through a rename
         self.going: str | None = None  # "removed" or "changed" while that is under way
         self.attempt: _Attempt | None = None  # the connect in progress, if any
 
@@ -196,7 +198,7 @@ class Instruments:
             name: _Slot(instrument) for name, instrument in bench.instruments.items()
         }
         self._lock = threading.Lock()  # state only; never held across a call out
-        self._aliases: dict[str, _Slot] = {}  # old names of held slots, for `release`
+        self._aliases: dict[str, _Slot] = {}  # old names of lent slots, for `release`
         self._builds = environments.Builds(**self._env)
         self._pending: collections.deque[Status] = collections.deque()
         self._delivering = False
@@ -272,15 +274,15 @@ class Instruments:
         """Disconnect the instrument, end its worker and forget it.
 
         Does not wait for a connect or a build in progress: they are stopped. Raises
-        InstrumentBusy while a run holds it, and KeyError when it is not there (or is
+        InstrumentBusy while it is lent to a run, and KeyError when it is not there (or is
         being removed by another call).
         """
         slot = self._slot(name)
         with self._lock:
             self._open_to_change(slot, name)
-            if slot.held:
+            if slot.lent:
                 raise InstrumentBusy(name)
-            slot.going = "removed"  # from here on, no hold and no connect gets in
+            slot.going = "removed"  # from here on, no loan and no connect gets in
         try:
             self._abort_connecting(slot)
             with slot.op:
@@ -301,7 +303,7 @@ class Instruments:
         When only the name, the limits or the aliases differ, a live connection is
         kept; otherwise it is disconnected (a connect or build in progress is stopped,
         not waited for) and the instrument is left NOT_CONNECTED, for the caller to
-        connect again. Raises InstrumentBusy when a run holds an instrument that would
+        connect again. Raises InstrumentBusy when an instrument lent to a run would
         be disconnected, InstrumentExists when the new name is another's, and KeyError
         when `name` is not there any more (another call renamed or removed it first).
         """
@@ -314,7 +316,7 @@ class Instruments:
                 self._swap(slot, name, instrument)
                 done = True
             else:
-                if slot.held:
+                if slot.lent:
                     raise InstrumentBusy(name)
                 slot.going = "changed"
                 done = False
@@ -366,9 +368,9 @@ class Instruments:
                 (new_name if key == name else key): value
                 for key, value in self._slots.items()
             }
-            if slot.held:
+            if slot.lent:
                 self._aliases[name] = (
-                    slot  # a run that holds it may release by the old name
+                    slot  # a run it is lent to may release by the old name
                 )
         if slot.status != before:
             self._pending.append(slot.status)
@@ -398,14 +400,20 @@ class Instruments:
 
     # connecting
 
-    def connect(self, name: str) -> Status:
-        """Connect an instrument (nothing happens when it is connected); returns its state."""
+    def connect(self, name: str, *, wanted: Callable[[], bool] | None = None) -> Status:
+        """Connect an instrument (nothing happens when it is connected); returns its state.
+
+        `wanted` is asked once the instrument is free: a connect that waited behind
+        others and is no longer wanted starts no worker.
+        """
         slot = self._slot(name)
         with slot.op:
             self._check_open()
             if slot.removed:
                 raise self._gone(name)
             if self._peek(slot).state is State.CONNECTED:
+                return self._peek(slot)
+            if wanted is not None and not wanted():
                 return self._peek(slot)
             self._drop(slot)
             return self._connect(slot)
@@ -437,8 +445,8 @@ class Instruments:
         if conn is not None and self._peek(slot).state is State.CONNECTED:
             conn.closing = True
             try:
-                conn.worker.request(
-                    "disconnect",
+                conn.worker.ask(
+                    Disconnect(),
                     timeout=min(_DISCONNECT_WAIT, slot.instrument.call_timeout),
                 )
             except Exception:
@@ -531,18 +539,13 @@ class Instruments:
                 attempt
             )  # the last look before the instrument is touched
             try:
-                answer = conn.worker.request(
-                    "connect",
+                answer = conn.worker.ask(
+                    Connect(address=instrument.address),
                     timeout=instrument.connect_timeout,
-                    address=instrument.address,
                 )
             except WorkerTimeout:
                 raise _Failed(
-                    Coded(
-                        f"no answer within {instrument.connect_timeout:g} s",
-                        "connect-timeout",
-                        seconds=instrument.connect_timeout,
-                    )
+                    Problem("connect-timeout", {"seconds": instrument.connect_timeout})
                 ) from None
             self._open_or_fail(attempt)
         except _Cancelled:
@@ -551,12 +554,9 @@ class Instruments:
             if exc.cause == "cancelled":
                 return self._stopped(slot, conn)
             return self._failed(slot, conn, plugins.environment_problem(exc))
-        except PluginNotFound as exc:
-            return self._failed(
-                slot, conn, plugins.Problem(str(exc), exc.code, **exc.facts)
-            )
         except (
             _Failed,
+            PluginNotFound,
             WorkerDied,
             WorkerRefused,
             WorkerTimeout,
@@ -564,18 +564,13 @@ class Instruments:
             return self._failed(slot, conn, said(exc))
         except RemoteError as exc:  # the driver's own words
             return self._failed(
-                slot, conn, Coded(str(exc), "driver-said", detail=exc.message)
+                slot, conn, Problem("driver-said", {"detail": exc.message})
             )
         except Exception as exc:
             return self._failed(
                 slot,
                 conn,
-                Coded(
-                    f"{type(exc).__name__}: {exc}",
-                    "unexpected",
-                    type=type(exc).__name__,
-                    detail=str(exc),
-                ),
+                Problem("unexpected", {"type": type(exc).__name__, "detail": str(exc)}),
             )
         identity = answer.get("identity") if isinstance(answer, dict) else None
         with self._lock:
@@ -592,7 +587,7 @@ class Instruments:
 
     def _open_or_fail(self, attempt: _Attempt) -> None:
         if self._closed:
-            raise _Failed(Coded("the instruments are being closed", "closing"))
+            raise _Failed(Problem("closing"))
         if attempt.cancelled:
             raise _Cancelled()
 
@@ -606,7 +601,7 @@ class Instruments:
         self._change(slot, State.NOT_CONNECTED)
         return self._peek(slot)
 
-    def _failed(self, slot: _Slot, conn: _Conn | None, reason: str) -> Status:
+    def _failed(self, slot: _Slot, conn: _Conn | None, reason: Problem) -> Status:
         if conn is not None:
             conn.closing = True
             conn.worker.kill()
@@ -634,12 +629,12 @@ class Instruments:
         """
         slot = self._slot(name)
         self._asked(name, method)
+        if self._connected(slot) is None:
+            raise self._lost_call(name, slot)  # not queued behind a connection
         with slot.op:
             conn = self._connected(slot)
             if conn is None:
-                raise InstrumentLost(
-                    name, self._not_connected(slot), self._peek(slot).reason
-                )
+                raise self._lost_call(name, slot)
             if timeout is None and quiet is None:
                 timeout = slot.instrument.call_timeout
             try:
@@ -650,11 +645,31 @@ class Instruments:
                 reason = said(exc)
                 self._lost(slot, conn, reason)
                 raise InstrumentLost(
-                    name, f"Instrument {name} stopped answering: {reason}", reason
+                    name,
+                    f"Instrument {name} stopped answering: {sentence(reason)}",
+                    reason,
                 ) from exc
             with self._lock:
                 slot.next_check = time.monotonic() + slot.instrument.check_every
             return result
+
+    def ask(
+        self,
+        name: str,
+        message: Message,
+        /,
+        *,
+        timeout: float | None = None,
+        quiet: float | None = None,
+    ) -> object:
+        """`request` for a message."""
+        return self.request(
+            name, message.wire, timeout=timeout, quiet=quiet, **message.to_json()
+        )
+
+    def send(self, name: str, message: Message) -> None:
+        """`notify` for a message."""
+        self.notify(name, message.wire, **message.to_json())
 
     def notify(self, name: str, method: str, /, **params: object) -> None:
         """Send a notice; dropped when the instrument is not connected.
@@ -678,14 +693,17 @@ class Instruments:
                 return conn
             return None
 
+    def _lost_call(self, name: str, slot: _Slot) -> InstrumentLost:
+        return InstrumentLost(name, self._not_connected(slot), self._peek(slot).reason)
+
     def _not_connected(self, slot: _Slot) -> str:
         status = self._peek(slot)
         text = f"Instrument {status.name} is not connected ({status.state.value}"
-        return text + (f": {status.reason})" if status.reason else ")")
+        return text + (f": {sentence(status.reason)})" if status.reason else ")")
 
     # losing
 
-    def _lost(self, slot: _Slot, conn: _Conn, reason: str) -> None:
+    def _lost(self, slot: _Slot, conn: _Conn, reason: Problem) -> None:
         """The worker stopped answering: kill it, then NOT_RESPONDING."""
         with self._lock:
             if slot.conn is not conn or conn.closing:
@@ -704,47 +722,41 @@ class Instruments:
             if slot.status.state is not State.CONNECTED:
                 return
             conn.closing = True
-        text = f"the worker process ended (exit code {code})"
         tail = conn.worker.stderr_tail()
-        if tail:
-            text += f"; it last wrote: {tail[-1]}"
-        reason = Coded(
-            text,
-            "process-ended",
-            exit_code=code,
-            last=tail[-1] if tail else "",
+        reason = Problem(
+            "process-ended", {"exit_code": code, "last": tail[-1] if tail else ""}
         )
         self._change(slot, State.NOT_RESPONDING, reason)
 
     # the idle check
 
-    def hold(self, names: Iterable[str]) -> None:
+    def lend(self, names: Iterable[str]) -> None:
         """A run uses these instruments: no idle check on them."""
         with self._lock:
-            slots = [self._held_slot(name) for name in names]
+            slots = [self._lent_slot(name) for name in names]
             for slot in slots:
                 if slot.going:
                     raise KeyError(
                         f"instrument {slot.instrument.name!r} is being {slot.going}"
                     )
             for slot in slots:
-                slot.held += 1
+                slot.lent += 1
 
     def release(self, names: Iterable[str]) -> None:
-        """Give back the instruments a run held."""
+        """Give back the instruments lent to a run."""
         with self._lock:
             for name in names:
                 slot = self._aliases.get(name)
-                if slot is None or not slot.held:
+                if slot is None or not slot.lent:
                     slot = self._slots.get(name)
-                if slot is not None and slot.held > 0:
-                    slot.held -= 1
-                    if not slot.held:
+                if slot is not None and slot.lent > 0:
+                    slot.lent -= 1
+                    if not slot.lent:
                         self._forget_aliases(slot)
         self._wake.set()
 
-    def _held_slot(self, name: str) -> _Slot:
-        """The slot a hold is for; the caller holds `_lock`."""
+    def _lent_slot(self, name: str) -> _Slot:
+        """The slot a loan is for; the caller holds `_lock`."""
         try:
             return self._slots[name]
         except KeyError:
@@ -790,14 +802,14 @@ class Instruments:
         return max(delay, 0.01)
 
     def _checkable(self, slot: _Slot) -> bool:
-        """Connected, not held, and the driver has an identity; the caller holds the lock."""
+        """Connected, not lent, and the driver has an identity; the caller holds the lock."""
         conn = slot.conn
         return bool(
             slot.status.state is State.CONNECTED
             and slot.status.identity is not None
             and conn
             and not conn.closing
-            and not slot.held
+            and not slot.lent
         )
 
     def _check(self, slot: _Slot) -> bool:
@@ -812,16 +824,12 @@ class Instruments:
                 return True
             limit = slot.instrument.connect_timeout
             try:
-                conn.worker.request("identify", timeout=limit)
+                conn.worker.ask(Identify(), timeout=limit)
             except WorkerTimeout:
                 self._lost(
                     slot,
                     conn,
-                    Coded(
-                        f"no answer to identify within {limit:g} s",
-                        "identify-timeout",
-                        seconds=limit,
-                    ),
+                    Problem("identify-timeout", {"seconds": limit}),
                 )
             except WorkerDied as exc:
                 self._lost(slot, conn, said(exc))
@@ -829,11 +837,7 @@ class Instruments:
                 self._lost(
                     slot,
                     conn,
-                    Coded(
-                        f"identify failed: {exc.message}",
-                        "identify-failed",
-                        detail=exc.message,
-                    ),
+                    Problem("identify-failed", {"detail": exc.message}),
                 )
             else:
                 with self._lock:

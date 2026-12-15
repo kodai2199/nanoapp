@@ -55,7 +55,7 @@ When the QML wording changes, run the check: it names every page that quotes the
 - Exhaustive detail goes in a collapsible block inside the section it belongs to: `??? note "Details: <what>"`
   (`"Dettagli: <cosa>"`). Status tables, exact messages and edge cases live there; the main text stays readable.
 - Headings say the task: "Set the safety limits", not "Safety limits".
-- Code samples in the plugin pages are not typed: a line of the form `--8<-- "plugins/iv-curve/iv_curve.py"` pulls
+- Code samples in the plugin pages are not typed: a line of the form `--8<-- "plugins/output-curve/output_curve.py"` pulls
   them from the plugin's files, so the page cannot drift from code that is tested. A missing file or section fails
   the build.
 

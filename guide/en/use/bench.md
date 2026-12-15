@@ -105,8 +105,7 @@ Choose in the **Channel**{.ui} list of each role; it offers the channels on the 
 (`smu1 · channel a · Simulated`). **None**{.ui} empties the role, and an experiment that treats the role as optional runs
 without it.
 
-For the transfer curve: `gate` on `smu1 · channel a`, `drain` on `smu1 · channel b`. For the IV curve: `smu` on
-channel `c`, the diode. A channel serves one role: one taken by another role shows that role's name and the arrow keys
+For the transfer curve: `gate` on `smu1 · channel a`, `drain` on `smu1 · channel b`. The output curve takes the same two roles. A channel serves one role: one taken by another role shows that role's name and the arrow keys
 skip it.
 
 The channel of a role cannot change while its output is away from zero or moving; bring it to zero first (see
@@ -156,6 +155,9 @@ more. They are kept per project and **depend on the channel's kind**. A voltage 
 | **Maximum voltage**{.ui} | Largest voltage, positive or negative. |
 | **Largest jump**{.ui} | Largest single change, above zero. A bigger change is made in steps of at most this size. |
 | **Wait between steps**{.ui} | Pause between two steps, in seconds, at most 60. |
+
+A temperature controller has two, in K and K/min: **Max temperature**, the largest set point, and **Max rate**, how fast the set point
+is walked towards a far target (see [Set temperature](experiments.md#set-temperature)).
 
 A role that only reads (a meter, a lock-in input) needs none and never blocks an experiment.
 

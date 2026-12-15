@@ -1,7 +1,7 @@
 """The points of one plot, and the thinned line Qt Quick Shapes draw from them (M6, F11).
 
 `PlotFeed` keeps every point of one (x, y) pair. The line is only the smallest and largest y of
-each pixel column of the present plot width (see `plotmath.thin`), at most ten times a second,
+each pixel column of the present plot width (see `plotmath.Thinner`), at most ten times a second,
 handed to `AppPlot.qml` as pixel `paths`; the axes, ticks and the reading under the cursor are
 worked out here and drawn there.
 """
@@ -10,25 +10,32 @@ from __future__ import annotations
 
 import math
 import time
+from array import array
 from collections.abc import Callable, Mapping, Sequence
-from typing import Any, NamedTuple
+from typing import Any
 
 import shiboken6
 from PySide6.QtCore import Property, QObject, QPointF, QTimer, Signal, Slot
 from PySide6.QtQml import qmlRegisterType
 
-from nanoapp.formatting import PREFIXES, prefixed, reading_parts, significant
+from nanoapp_core.numbers import (
+    axis_title,
+    reading_parts,
+)
+from nanoapp_core.plotmodel import (
+    MAX_CURVES,
+    LineSpec,
+    MapSpec,
+    decades,
+    family_label,
+    linear_ticks,
+    log_labels,
+    nice_bounds,
+)
+
 from nanoapp.mapfeed import MapFeed
 from nanoapp.mapitem import register as register_map_types
-from nanoapp.plotmath import (
-    Thinner,
-    axis_prefix,
-    log_ticks,
-    nearest,
-    nice_bounds,
-    nice_ticks,
-    tick_text,
-)
+from nanoapp.plotmath import Thinner, nearest
 
 URI = "NanoApp.Bridge"
 UPDATE_MS = 100  # at most ten updates of the line a second
@@ -60,7 +67,7 @@ class PlotFeed(QObject):
     the line yet), `xTitle`/`yTitle` ("Vg (V)", "Ids (µA)"), `xTicks`/`yTicks` (`{at: 0..1, label}`),
     `xRange`/`yRange` ([lo, hi] of the axes, in the drawn space: log10 of |y| on a log axis),
     `marks` (`{x, y}` fractions of the drawn points, only while few), `dropped` (points not drawn:
-    not a number, and on a log axis also zeros), `worstMs` (the slowest update of the line),
+    not a number, and on a log axis also zeros),
     `paths` (the line in pixels of the plot area, y down: one list of points for each unbroken run).
     Writable: `xName`, `xUnit`, `yName`, `yUnit`, `logY`.
     """
@@ -91,7 +98,6 @@ class PlotFeed(QObject):
         self._dropped = 0
         self._xmin = self._ymin = math.inf
         self._xmax = self._ymax = -math.inf
-        self._fixed: tuple[float, float] | None = None
         # plot area in logical pixels (QML's): the paths are drawn in these; the line is thinned
         # to device pixels (width * ratio), so it stays smooth on a HiDPI screen
         self._width = 800
@@ -105,7 +111,6 @@ class PlotFeed(QObject):
         self._line: tuple[list[float], list[float]] = ([], [])
         self._marks: list[dict[str, float]] = []
         self._near = -1
-        self._worst = 0.0
         self._last_flush = -1e9
         self._order: tuple[int, bool] | None = None
         self._timer = QTimer(self)
@@ -168,7 +173,6 @@ class PlotFeed(QObject):
         self._xmax = self._ymax = -math.inf
         self._dropped = 0
         self._thinner, self._fed, self._near, self._order = None, 0, -1, None
-        self._worst = 0.0
         self.countChanged.emit()
         self.droppedChanged.emit()
         self._schedule()
@@ -213,17 +217,6 @@ class PlotFeed(QObject):
             self._height = height
             self._schedule()
 
-    @Slot(float, float)
-    def setXRange(self, lo: float, hi: float) -> None:
-        """Hold the x axis at `lo`..`hi` (a sweep knows its range before it starts)."""
-        self._fixed = (min(lo, hi), max(lo, hi)) if lo != hi else None
-        self._schedule()
-
-    @Slot()
-    def autoXRange(self) -> None:
-        self._fixed = None
-        self._schedule()
-
     # --- the updates, at most ten a second ---------------------------------------------------------
 
     def _schedule(self) -> None:
@@ -236,7 +229,6 @@ class PlotFeed(QObject):
     def flush(self) -> None:
         """Update the line and the axes now (what the timer does, at most ten times a second)."""
         self._timer.stop()
-        began = time.perf_counter()
         xr = self._xrange()
         thinner = self._thinner
         if (
@@ -268,7 +260,6 @@ class PlotFeed(QObject):
         self._marks = self._make_marks(xr)
         self._last_flush = time.monotonic()
         self.axesChanged.emit()
-        self._worst = max(self._worst, (time.perf_counter() - began) * 1000)
 
     def _pixel_paths(
         self, xr: tuple[float, float], yr: tuple[float, float]
@@ -306,13 +297,11 @@ class PlotFeed(QObject):
         return self._xmin, self._xmax, self._ymin, self._ymax
 
     def _xrange(self) -> tuple[float, float]:
-        if self._fixed is not None and not self._log_x:
-            return self._fixed
         xmin, xmax, _, _ = self._extent()
         if xmin > xmax:
             return (-1.0, 0.0) if self._log_x else (0.0, 1.0)
         if self._log_x:
-            return _decades(xmin, xmax)
+            return decades(xmin, xmax)
         return nice_bounds(xmin, xmax, 6)
 
     def _yrange(self) -> tuple[float, float]:
@@ -320,49 +309,12 @@ class PlotFeed(QObject):
         if ymin > ymax:
             return (-1.0, 0.0) if self._log else (0.0, 1.0)
         if self._log:
-            return _decades(ymin, ymax)
+            return decades(ymin, ymax)
         return nice_bounds(ymin, ymax, 5)
 
     def _y_axis(self) -> tuple[str, str]:
         """The name and unit of the y axis: the curve's own, or what all the curves share."""
         return self._axis_y or (self._names["y"], self._names["yu"])
-
-    def _title(self, name: str, unit: str, lo: float, hi: float, log: bool) -> str:
-        if not unit:
-            return name
-        if log or prefixed(unit):
-            return f"{name} ({unit})"
-        return f"{name} ({axis_prefix(lo, hi)[0]}{unit})"
-
-    def _linear_ticks(self, lo: float, hi: float, unit: str) -> list[dict[str, Any]]:
-        ticks = nice_ticks(lo, hi, 6)
-        factor = 1.0 if (not unit or prefixed(unit)) else axis_prefix(lo, hi)[1]
-        step = (ticks[1] - ticks[0]) if len(ticks) > 1 else (hi - lo)
-        span = hi - lo or 1.0
-        return [
-            {
-                "at": (t - lo) / span,
-                "label": tick_text(t / factor, step / factor),
-            }
-            for t in ticks
-        ]
-
-    def _log_labels(self, lo: float, hi: float, unit: str) -> list[dict[str, Any]]:
-        out = []
-        plain = bool(unit) and not prefixed(unit)  # only a plain unit takes a prefix
-        for value in log_ticks(10.0**lo, 10.0**hi):
-            group = (
-                max(-15, min(9, math.floor(math.log10(value) / 3 + 1e-9) * 3))
-                if plain
-                else 0
-            )
-            scaled = value / 10.0**group
-            shown = significant(scaled)
-            label = shown + (PREFIXES[group] if plain else "")
-            out.append(
-                {"at": (math.log10(value) - lo) / ((hi - lo) or 1.0), "label": label}
-            )
-        return out
 
     @Property(int, notify=countChanged)
     def count(self) -> int:
@@ -380,10 +332,6 @@ class PlotFeed(QObject):
     def pending(self) -> int:
         return len(self._xs) - self._fed if self._thinner is not None else len(self._xs)
 
-    @Property(float, notify=axesChanged)
-    def worstMs(self) -> float:
-        return self._worst
-
     @Property(int, notify=droppedChanged)
     def dropped(self) -> int:
         return self._dropped
@@ -399,28 +347,30 @@ class PlotFeed(QObject):
     @Property(str, notify=axesChanged)
     def xTitle(self) -> str:
         lo, hi = self._xrange()
-        return self._title(self._names["x"], self._names["xu"], lo, hi, self._log_x)
+        return axis_title(
+            self._names["x"], self._names["xu"], lo, hi, prefix=not self._log_x
+        )
 
     @Property(str, notify=axesChanged)
     def yTitle(self) -> str:
         lo, hi = self._yrange()
         name, unit = self._y_axis()
-        return self._title(name, unit, lo, hi, self._log)
+        return axis_title(name, unit, lo, hi, prefix=not self._log)
 
     @Property("QVariantList", notify=axesChanged)
     def xTicks(self) -> list[dict[str, Any]]:
         lo, hi = self._xrange()
         if self._log_x:
-            return self._log_labels(lo, hi, self._names["xu"])
-        return self._linear_ticks(lo, hi, self._names["xu"])
+            return log_labels(lo, hi, self._names["xu"])
+        return linear_ticks(lo, hi, self._names["xu"])
 
     @Property("QVariantList", notify=axesChanged)
     def yTicks(self) -> list[dict[str, Any]]:
         lo, hi = self._yrange()
         unit = self._y_axis()[1]
         if self._log:
-            return self._log_labels(lo, hi, unit)
-        return self._linear_ticks(lo, hi, unit)
+            return log_labels(lo, hi, unit)
+        return linear_ticks(lo, hi, unit)
 
     @Property("QVariantList", notify=axesChanged)
     def marks(self) -> list[dict[str, float]]:
@@ -531,12 +481,6 @@ class PlotFeed(QObject):
         return self.reading(found)
 
 
-def _decades(lo: float, hi: float) -> tuple[float, float]:
-    """The whole decades (as exponents) that hold `lo` to `hi`, both drawn as log10."""
-    a, b = math.floor(lo + 1e-9), math.ceil(hi - 1e-9)
-    return (float(a), float(b if b > a else a + 1))
-
-
 def _fraction(value: float, span: tuple[float, float]) -> float:
     lo, hi = span
     return (value - lo) / ((hi - lo) or 1.0)
@@ -552,18 +496,15 @@ def _say(name: str, parts: tuple[str, str]) -> str:
 _SAME = (
     1e-9  # relative: a step this small is no step (as the SDK's `InputRun.segments`)
 )
-MAX_CURVES = 24  # a family past this many curves folds the rest into one "others" curve
 _OTHERS = object()  # the key of that curve
+REPLAY = 10_000  # rows of a family's end made again in a turn of the event loop
+ROLLING = 20  # curves a family shows while its run goes, once it has more than MAX_CURVES values
 
 
 def _number(value: object) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return math.nan
     return float(value)
-
-
-def _number_text(value: object) -> str:
-    return format(value, ".6g") if isinstance(value, float) else str(value)
 
 
 class _Curve:
@@ -608,6 +549,8 @@ class CurvesFeed(QObject):
     With `directions` a curve that arrives point by point is cut where x turns round (as the SDK cuts a
     run, `InputRun.segments`): forward parts solid, backward ones dashed, a cycle after the other. With
     `explicit` no curve is made from the columns: `add_run` gives each one, parts and all (Compare).
+    While `rolling` (a run goes) a family with more than MAX_CURVES values shows its latest `ROLLING`
+    curves and no "others"; `end()` has it follow the rules above, from every point it took.
     """
 
     seriesChanged = Signal()
@@ -625,10 +568,20 @@ class CurvesFeed(QObject):
         *,
         directions: bool = False,
         explicit: bool = False,
+        rolling: bool = False,
     ) -> None:
         super().__init__(parent)
         self.x, self.ys, self.by = x, list(ys), by
         self.directions = directions
+        self.rolling = rolling and by is not None
+        self._rolled = False  # a curve was dropped: `end` makes them again
+        self._made = 0  # curves made, which tells the next one its colour
+        # a rolling family's rows (x, y, index into `_levels`), for `end`
+        self._rows: tuple[array, array, array] = (array("d"), array("d"), array("I"))
+        self._levels: dict[object, int] = {}
+        self._replay: (
+            tuple[CurvesFeed, tuple[array, array, array], list[object], int] | None
+        ) = None
         self._dirty = False  # a part appeared, or changed how it is drawn
         self._log = (log_x, log_y)
         self._label = label or (lambda name: name)
@@ -677,8 +630,8 @@ class CurvesFeed(QObject):
     def _add(self, key: object, y: str, text: str | None = None) -> _Curve:
         feed = self._spare or self._new_feed(y)
         self._name(feed, y)
-        shown = sum(1 for c in self._curves if c.legend)
-        curve = _Curve(key, feed, y, -1 if key is _OTHERS else shown, text=text)
+        curve = _Curve(key, feed, y, -1 if key is _OTHERS else self._made, text=text)
+        self._made += key is not _OTHERS
         self._curves.append(curve)
         self._spare = None  # the spare is the first curve's feed: never without both
         return curve
@@ -791,14 +744,73 @@ class CurvesFeed(QObject):
                 curve = self._curve_for(value, y)
             except TypeError:  # a list cannot tell curves apart
                 continue
+            if self.rolling:
+                level = self._levels.setdefault(value, len(self._levels))
+                self._rows[0].append(xs[i])
+                self._rows[1].append(ys[i])
+                self._rows[2].append(level)
             bucket = buckets.setdefault(id(curve), (curve, [], []))
             bucket[1].append(xs[i])
             bucket[2].append(ys[i])
         for curve, cx, cy in buckets.values():
-            self._put(curve, cx, cy)
+            if curve in self._curves:  # not one a later value of the batch pushed out
+                self._put(curve, cx, cy)
         if len(self._curves) != before:
             self._dirty = True
         self._told()
+
+    def end(self) -> None:
+        """The run ended: a family that rolled follows the rules of MAX_CURVES and "others" again,
+        from every point it took (those of the curves it dropped too). The curves are made again
+        in a spare family, `REPLAY` rows a turn of the event loop, and shown once they are whole."""
+        if not self.rolling:
+            return
+        self.rolling = False
+        rows, values = self._rows, list(self._levels)
+        self._rows, self._levels = (array("d"), array("d"), array("I")), {}
+        if not self._rolled:
+            return
+        spare = CurvesFeed(
+            self.x, self.ys, self.by, *self._log, self._label, self._units, self,
+            directions=self.directions,
+        )  # fmt: skip
+        self._replay = (spare, rows, values, 0)
+        self._replay_step()
+
+    def _replay_step(self) -> None:
+        spare, (xs, ys, levels), values, at = self._replay  # type: ignore[misc]
+        rows = slice(at, at + REPLAY)
+        spare.append_columns(
+            {
+                self.x: xs[rows],
+                self.ys[0]: ys[rows],
+                self.by: [values[i] for i in levels[rows]],
+            }
+        )
+        at += REPLAY
+        for curve in (
+            spare._curves
+        ):  # nothing is shown of the spare: its lines wait for the swap
+            curve.feed._timer.stop()
+        if at < len(xs):
+            self._replay = (spare, (xs, ys, levels), values, at)
+            QTimer.singleShot(0, self._replay_step)
+            return
+        self._replay = None
+        for curve in self._curves:
+            curve.feed.deleteLater()
+        for curve in spare._curves:
+            curve.feed.setParent(self)
+            curve.feed._family = self
+        if spare._spare is not None:
+            spare._spare.deleteLater()
+        self._curves, self._by, self._others = spare._curves, spare._by, spare._others
+        self._made, self._seen = spare._made, None
+        self._spare = None if self._curves else self._new_feed(self.ys[0])
+        spare.deleteLater()
+        for curve in self._curves:
+            curve.feed._schedule()
+        self.seriesChanged.emit()
 
     def _told(self) -> None:
         if self._dirty:
@@ -843,6 +855,15 @@ class CurvesFeed(QObject):
         found = self._by.get(value)
         if found is not None:
             return found
+        if self.rolling:
+            self._rolled = self._rolled or len(self._by) >= MAX_CURVES
+            while self._rolled and len(self._by) >= ROLLING:  # the oldest curve goes
+                for part in self._by.pop(next(iter(self._by))).parts:
+                    self._curves.remove(part)
+                    part.feed.setParent(None)
+                self._dirty = True
+            found = self._by[value] = self._add(value, y)
+            return found
         if len(self._by) < MAX_CURVES:
             found = self._by[value] = self._add(value, y)
             return found
@@ -885,9 +906,7 @@ class CurvesFeed(QObject):
     def _family_label(self, value: object) -> str:
         assert self.by is not None
         unit = self._units.get(self.by, "")
-        return f"{self._label(self.by)} {_number_text(value)}" + (
-            f" {unit}" if unit else ""
-        )
+        return family_label(self._label(self.by), value, unit)
 
     def retext(self, texts: Sequence[str]) -> None:
         """Compare: the legend's texts, one per whole curve in the order `add_run` made them."""
@@ -906,76 +925,6 @@ class CurvesFeed(QObject):
 
 
 # --- the plots a run or a record declares, as feeds ---------------------------------------------------
-
-_SCALES = ("linear", "log", "symmetric")
-
-
-class LineSpec(NamedTuple):
-    """The curves of one plot: the `ys` one by one, or one per value of `by`."""
-
-    x: str
-    ys: list[str]
-    by: str | None
-    log_x: bool
-    log_y: bool
-    directions: bool = False  # drawn there and back: forward solid, backward dashed
-
-
-class MapSpec(NamedTuple):
-    x: str
-    y: str
-    z: str
-    scale: str
-    xs: list[float] | None
-    ys: list[float] | None
-    label: object
-
-
-def _grid(value: object) -> list[float] | None | bool:
-    """A declared grid as floats; None when absent, False when it is not a list of numbers."""
-    if value is None:
-        return None
-    if not isinstance(value, (list, tuple)) or not value:
-        return False
-    if any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in value):
-        return False
-    grid = [float(v) for v in value]
-    return grid if all(math.isfinite(v) for v in grid) else False
-
-
-def plot_spec(plot: object) -> LineSpec | MapSpec | None:
-    """A declared plot (as the manifest, the layout and the record give it); None when it is none.
-    The same reading as Export's, so a plot is drawn the same live, saved and exported."""
-    if isinstance(plot, (list, tuple)) and len(plot) == 2:
-        x, y = plot
-        if isinstance(x, str) and isinstance(y, str):
-            return LineSpec(x, [y], None, False, False)
-        return None
-    if not isinstance(plot, Mapping):
-        return None
-    x, y = plot.get("x"), plot.get("y")
-    if not isinstance(x, str):
-        return None
-    if plot.get("map"):
-        z, scale = plot.get("z"), plot.get("scale", "linear")
-        xs, ys = _grid(plot.get("xs")), _grid(plot.get("ys"))
-        if not isinstance(y, str) or not isinstance(z, str) or scale not in _SCALES:
-            return None
-        if xs is False or ys is False:
-            return None
-        return MapSpec(x, y, z, scale, xs, ys, plot.get("label"))  # type: ignore[arg-type]
-    log_x, log_y = bool(plot.get("log_x")), bool(plot.get("log_y"))
-    directions = bool(plot.get("directions"))
-    by = plot.get("by")
-    if by is not None:
-        if not isinstance(by, str) or not isinstance(y, str):
-            return None
-        return LineSpec(x, [y], by, log_x, log_y, directions)
-    if isinstance(y, str):
-        return LineSpec(x, [y], None, log_x, log_y, directions)
-    if isinstance(y, list) and y and all(isinstance(n, str) for n in y):
-        return LineSpec(x, list(y), None, log_x, log_y, directions)
-    return None
 
 
 def title_ids(spec: LineSpec | MapSpec) -> dict[str, Any]:
@@ -997,6 +946,7 @@ class BuiltPlot:
         parent: QObject,
         on_series: Callable[[], None] | None = None,
         explicit: bool = False,
+        rolling: bool = False,
     ) -> None:
         self.spec, self.labels, self.units, self.language = (
             spec,
@@ -1018,6 +968,7 @@ class BuiltPlot:
                 parent,
                 directions=spec.directions,
                 explicit=explicit,
+                rolling=rolling,
             )
             if on_series is not None:
                 self.curves.seriesChanged.connect(on_series)
@@ -1119,6 +1070,11 @@ class BuiltPlot:
             "series": self.curves.series(),
             "map": {},
         }
+
+    def end(self) -> None:
+        """The run ended: a family that rolled follows today's rules."""
+        if self.curves is not None:
+            self.curves.end()
 
     def delete(self) -> None:
         (self.curves or self.map).deleteLater()  # type: ignore[union-attr]

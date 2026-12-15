@@ -23,16 +23,25 @@ ColumnLayout {
     readonly property var problemTexts: {
         const found = {}
         for (const name of Object.keys(Run.problems))
-            found[name] = ExperimentWords.problem(Run.problems[name])
+            found[name] = Messages.said(Run.problems[name])
         return found
     }
     readonly property alias rolesCard: rolesCard
     readonly property alias paramsCard: paramsCard
     readonly property alias detailsCard: detailsCard
     readonly property alias addToQueueButton: addToQueueButton
+    readonly property alias addSeriesButton: addSeriesButton
+    readonly property alias writesLine: writesLine
+    readonly property alias moreRunsTitle: moreRunsTitle
+    readonly property alias addToQueueNote: addToQueueNote
+    readonly property alias addSeriesNote: addSeriesNote
+    readonly property alias queueCard: queueCard
+    readonly property alias queueActions: queueActionsColumn
     signal startRequested
     signal addToQueueRequested
     signal seriesRequested
+    // "Repeat as a series…" on the waiting runs `ids`.
+    signal repeatRequested(var ids)
 
     spacing: Theme.gridGap
 
@@ -49,7 +58,7 @@ ColumnLayout {
         onMoveRequested: (role, from, to) => Run.movePick(role, from, to)
         onChannelChosen: (role, index, channel) => Run.setPickChannel(role, index, channel)
         onSettingEdited: (role, index, name, value) => Run.setPickSetting(role, index, name, value)
-        onEndingChosen: (role, index, ending) => Run.setPickEnding(role, index, ending)
+        onAtEndChosen: (role, index, atEnd) => Run.setPickAtEnd(role, index, atEnd)
     }
     RunParametersCard {
         id: paramsCard
@@ -71,6 +80,7 @@ ColumnLayout {
     }
     // What the run writes: the columns of its layout.
     AppLabel {
+        id: writesLine
         objectName: "writesLine"
         visible: Run.columns.length > 0
         text: ExperimentWords.writes(Run.columns)
@@ -82,12 +92,14 @@ ColumnLayout {
     }
     // More than one run: queue the form as it is, or make one run for each value of a parameter.
     ColumnLayout {
+        id: queueActionsColumn
         objectName: "queueActions"
         spacing: Theme.space2
         Layout.fillWidth: true
         Layout.minimumWidth: 0
 
         AppLabel {
+            id: moreRunsTitle
             objectName: "moreRunsTitle"
             text: qsTr("More than one run?")
             role: "muted"
@@ -114,6 +126,7 @@ ColumnLayout {
                     onClicked: root.addToQueueRequested()
                 }
                 AppLabel {
+                    id: addToQueueNote
                     objectName: "addToQueueNote"
                     text: Queue.on ? qsTr("Adds to the running queue") : qsTr("Run several, one after the other")
                     role: "detail"
@@ -133,6 +146,7 @@ ColumnLayout {
                     onClicked: root.seriesRequested()
                 }
                 AppLabel {
+                    id: addSeriesNote
                     objectName: "addSeriesNote"
                     text: qsTr("One run for each value of a parameter")
                     role: "detail"
@@ -146,7 +160,7 @@ ColumnLayout {
         id: detailsCard
         editable: true
         title: qsTr("Details (optional)")
-        folderNote: qsTr("in this project, named with your parameters")
+        folderNote: qsTr("in this project, named with your parameters when the run starts")
         locked: root.formLocked
         cornerText: root.formLocked ? qsTr("Notes stay editable") : ""
         name: Run.name
@@ -162,6 +176,7 @@ ColumnLayout {
     QueueCard {
         id: queueCard
         parameters: root.parameters
+        onSeriesRequested: ids => root.repeatRequested(ids)
         onEmptied: addToQueueButton.forceActiveFocus(Qt.TabFocusReason)
     }
 }

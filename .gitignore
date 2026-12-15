@@ -31,5 +31,7 @@ coverage-*.dat
 
 # The first-party plugins staged for the wheel (scripts/ship_plugins.py)
 /src/nanoapp/plugins/
+# ... and the plugin index copy beside them
+/src/nanoapp/plugins-index.toml
 # ... and the SDK they take from ../../packages/nanoapp-sdk
 /src/nanoapp/packages/

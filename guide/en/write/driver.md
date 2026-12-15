@@ -15,7 +15,7 @@ The entry names a class, for example `entries = ["sim_source_meter:SimSourceMete
 
 ## Kind and channels {#kind}
 
-A **kind** lists what an experiment can ask of an instrument. The SDK has two:
+A **kind** lists what an experiment can ask of an instrument. The SDK has three:
 
 - `kinds.SourceMeter`: one channel sets a voltage and reads voltage and current
   (`set_voltage`, `measure_voltage`, `measure_current`). The safety limits (largest voltage, largest
@@ -23,6 +23,10 @@ A **kind** lists what an experiment can ask of an instrument. The SDK has two:
 - `kinds.Raw`: a whole instrument spoken to in its own commands, `write(command)` and `query(command)`.
   Nothing is checked, so raw commands bypass the limits, and there is no safe state. Each call is
   written to the run log as `raw write: <command>` or `raw query: <command>`.
+- `kinds.TemperatureController`: one channel sets a temperature and reads it back (`set_temperature(kelvin)`,
+  `read_temperature()`). Its limits are the largest temperature (`max_temperature`, in K) and the largest rate (`max_rate`, in K/min);
+  a set point beyond the first is refused, and the second walks it in steps. It has no safe state: at the end of a run the controller
+  is kept where it is. `testing.SimCryostat` is its simulated driver.
 
 A plugin can declare more kinds (lock-in, voltmeter): see [A kind of your own](#own-kind).
 
@@ -133,8 +137,8 @@ Every attribute is optional except `methods`:
 - `limits` and `limit_units`: the safety limits the kind understands and the unit of each, so the bench
   can draw the limits form.
 - `setting`: what can be set by hand, as `(name, unit, method)`; the bench shows a field for it.
-- `at_end`: the endings a run may give the channel, the first being the default: `"zero"`, `"keep"` or
-  both. Default `("zero",)`. See [Roles and settings](roles.md#endings).
+- `at_end`: the values a run may give the channel, the first being the default: `"zero"`, `"keep"` or
+  both. Default `("zero",)`. See [Roles and settings](roles.md#at-end).
 
 A kind with a `setting` also describes its safe state as data:
 
@@ -148,7 +152,7 @@ A kind with a `setting` also describes its safe state as data:
 
 The safe state is data so that the experiment cannot weaken it: it cannot change what the kind says.
 
-A kind that only reads is much shorter. The lock-in's lists its readings and allows only the ending
+A kind that only reads is much shorter. The lock-in's lists its readings and allows only the value
 `"keep"`:
 
 ```python
@@ -187,7 +191,7 @@ The app matches by name and by the methods the experiment names:
 
 - A driver plays the role if it has a kind of that name on the channel and every method the copy lists.
 - If a method is missing, the driver does not play the kind, and the form says which method is missing.
-- Limits, endings and the walk come from the driver's own kind, never from the copy; the experiment
+- Limits, `at_end` and the walk come from the driver's own kind, never from the copy; the experiment
   cannot weaken them.
 
 Name, label and the methods called are enough in a copy.
@@ -196,10 +200,10 @@ Name, label and the methods called are enough in a copy.
 
 Tests never open a real instrument: a real session can switch a real output on and fails on every
 computer without the instrument. [Testing](testing.md) covers the simulated source meter and fakes
-built on it, the `testing.run` arguments (`roles`, `limits`).
+built on it, the `testing.start` arguments (`roles`, `limits`).
 
-To run a driver of your own, build the object, call `connect` yourself and hand `testing.run` a pair
-of object and channel for each role, for example `roles={"smu": (meter, "a")}`. `testing.run` uses the
+To run a driver of your own, build the object, call `connect` yourself and hand `testing.start` a pair
+of object and channel for each role, for example `roles={"smu": (meter, "a")}`. `testing.start` uses the
 object as it is and calls neither `connect` nor `disconnect`. The second item is one of the driver's
 `channels`. Give the class a small fake of the link (a serial port, a VISA session) that answers like the
 instrument; the example in `help(nanoapp_sdk.driver)` does exactly that.

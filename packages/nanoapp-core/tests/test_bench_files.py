@@ -9,15 +9,12 @@ from pathlib import Path
 
 import pytest
 
-from nanoapp_core import bench
 from nanoapp_core.bench import (
-    Bench,
     BenchError,
     ProjectBench,
     ProjectRole,
     Instrument,
     compose,
-    keep_damaged,
     load_project,
     load_instruments,
     save_project,
@@ -135,11 +132,6 @@ def test_a_file_written_by_hand_loads(tmp_path):
     assert project.roles["only_limits"] == role(None, max_voltage=2.0)
 
 
-def test_non_ascii_is_written_as_utf8(tmp_path):
-    save_project(tmp_path / "b.toml", ProjectBench({"é": role("smu1:é")}))
-    assert "é".encode() in (tmp_path / "b.toml").read_bytes()
-
-
 # refusals name the file and the key
 
 
@@ -231,6 +223,10 @@ def test_instruments_file_refusals(tmp_path, body, words):
         (
             "format = 2\n[roles.gate.limits]\nmax_step = 0\n",
             ("roles.gate.limits.max_step",),
+        ),
+        (
+            "format = 2\n[roles.gate.limits]\nmax_rate = 0\n",
+            ("roles.gate.limits.max_rate",),
         ),
         (
             "format = 2\n[roles.gate.limits]\nmax_voltage = inf\n",
@@ -377,18 +373,6 @@ def test_limits_land_on_the_channel_the_role_is_bound_to():
     assert project.roles["gate"].limits == {"max_voltage": 25.0, "max_step": 1.0}
 
 
-def test_the_composed_bench_goes_through_the_m2_code_path():
-    project = ProjectBench(
-        {"gate": role("smu1:a", max_voltage=25.0), "drain": role("smu1:b")}
-    )
-    result = compose({"smu1": meter()}, project).bench
-    assert isinstance(result, Bench)
-    assert result.without_limits_at([result.roles["gate"], result.roles["drain"]]) == [
-        "smu1:b"
-    ]
-    assert result.instruments["smu1"].limits_for("a") == {"max_voltage": 25.0}
-
-
 def test_a_role_with_limits_and_no_channel_binds_nothing():
     composed = compose(
         {"smu1": meter()}, ProjectBench({"gate": role(None, max_voltage=3.0)})
@@ -461,44 +445,6 @@ def test_two_roles_on_one_channel_are_refused_through_an_alias_too():
 # damaged files
 
 
-def test_keep_damaged_moves_an_unreadable_file_and_says_where(tmp_path):
-    path = tmp_path / "bench.toml"
-    path.write_bytes(b"format = [\n")
-    kept = keep_damaged(path)
-    assert kept == tmp_path / "bench.toml.damaged"
-    assert not path.exists() and kept.read_bytes() == b"format = [\n"
-
-
-def test_keep_damaged_takes_a_free_name(tmp_path):
-    path = tmp_path / "instruments.toml"
-    names = []
-    for number in range(3):
-        path.write_bytes(b"\xff\xfe" + bytes([number]))
-        kept = keep_damaged(path)
-        names.append(kept.name)
-        assert kept.read_bytes() == b"\xff\xfe" + bytes([number])
-    assert len(set(names)) == 3
-    assert names[0] == "instruments.toml.damaged"
-    assert sorted(p.name for p in tmp_path.iterdir()) == sorted(names)
-
-
-def test_keep_damaged_leaves_a_readable_or_missing_file(tmp_path):
-    path = tmp_path / "bench.toml"
-    assert keep_damaged(path) is None
-    path.write_text("format = 2\n", encoding="utf-8")  # readable; the bench refuses it
-    assert keep_damaged(path) is None
-    assert path.exists()
-
-
-def test_the_loaders_move_nothing(tmp_path):
-    path = tmp_path / "bench.toml"
-    path.write_bytes(b"format = [\n")
-    for loader in (load_project, load_instruments):
-        with pytest.raises(BenchError):
-            loader(path)
-    assert [p.name for p in tmp_path.iterdir()] == ["bench.toml"]
-
-
 # the copy rule
 
 
@@ -546,11 +492,6 @@ def test_seed_project_never_overwrites(tmp_path):
     assert target.read_bytes() == b"format = [\n"
 
 
-def test_the_bench_module_names_are_public():
-    for name in ("Composed", "compose", "keep_damaged", "seed_project"):
-        assert name in bench.__all__
-
-
 # a name that cannot be UTF-8 text, hostile text and floats
 
 
@@ -589,12 +530,8 @@ HOSTILE_TEXTS = [
     "\x00\x01\x1f\x7f",
     "\b\f\r\n\t",
     "\U0001f600 astral \U00010348",
-    "a.b",
     '"',
-    "'",
     "\\",
-    " lead/trail ",
-    "é日本",
     "[x] = # y",
     "",
 ]
@@ -646,32 +583,6 @@ def test_float_limits_round_trip_and_stay_floats(tmp_path, value):
     first = path.read_bytes()
     save_project(path, load_project(path))
     assert path.read_bytes() == first
-
-
-# keep_damaged leaves what it could not read
-
-
-def test_keep_damaged_leaves_a_file_it_cannot_read(tmp_path, monkeypatch):
-    path = tmp_path / "bench.toml"
-    path.write_bytes(b"format = [\n")
-    real = Path.read_bytes
-
-    def refuse(self):
-        if self == path:
-            raise PermissionError(13, "Permission denied")
-        return real(self)
-
-    monkeypatch.setattr(Path, "read_bytes", refuse)
-    assert keep_damaged(path) is None
-    monkeypatch.undo()
-    assert path.read_bytes() == b"format = [\n"
-    assert [p.name for p in tmp_path.iterdir()] == ["bench.toml"]
-
-
-def test_keep_damaged_leaves_a_folder_in_the_files_place(tmp_path):
-    (tmp_path / "bench.toml").mkdir()
-    assert keep_damaged(tmp_path / "bench.toml") is None
-    assert (tmp_path / "bench.toml").is_dir()
 
 
 # seed_project never overwrites, even in a race

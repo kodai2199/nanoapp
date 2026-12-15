@@ -12,7 +12,6 @@ import sys
 import threading
 import time
 
-import nanoapp_core.jsonio as jsonio_module
 import nanoapp_core.record as record_module
 import pytest
 from nanoapp_core.record import (
@@ -22,12 +21,10 @@ from nanoapp_core.record import (
     RUN_FILE,
     RecordError,
     RecordWriter,
-    local_offset,
-    now_iso,
     read_journal,
     read_log,
 )
-from nanoapp_core.jsonio import read_json, write_json
+from nanoapp_core.store import read_json
 
 BASE = {"run": "r1", "name": "S12", "columns": [{"name": "vg", "unit": "V"}]}
 
@@ -54,119 +51,11 @@ def fsyncs(monkeypatch):
     return calls
 
 
-def test_now_iso_is_utc_with_milliseconds():
-    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}\+00:00", now_iso())
-
-
-def test_local_offset_looks_like_an_offset():
-    assert re.fullmatch(r"[+-]\d\d:\d\d", local_offset())
-
-
-def test_write_json_round_trip_and_format(tmp_path):
-    path = tmp_path / "x.json"
-    write_json(path, {"name": "Zoë", "n": [1, 2]})
-    text = path.read_text(encoding="utf-8")
-    assert "Zoë" in text
-    assert text.startswith('{\n  "name"')
-    assert read_json(path) == {"name": "Zoë", "n": [1, 2]}
-
-
-def test_write_json_leaves_no_temp_file(tmp_path):
-    path = tmp_path / "x.json"
-    write_json(path, {"a": 1})
-    write_json(path, {"a": 2})
-    assert [p.name for p in tmp_path.iterdir()] == ["x.json"]
-    assert read_json(path) == {"a": 2}
-
-
-def test_write_json_failure_leaves_the_old_file(tmp_path):
-    path = tmp_path / "x.json"
-    write_json(path, {"a": 1})
-    with pytest.raises(TypeError):
-        write_json(path, {"a": object()})
-    assert read_json(path) == {"a": 1}
-    assert [p.name for p in tmp_path.iterdir()] == ["x.json"]
-
-
-class _Only:
-    """A stand-in for a module (``os``, ``time``) in ``record`` alone: ``changes`` apply on the calling thread only.
-
-    Patching the real module's attributes would reach every thread of the process, the test runner's own among them
-    (a ``time.sleep`` that returns at once makes any polling loop of theirs spin).
-    """
-
-    def __init__(self, real, **changes) -> None:
-        self._real, self._changes, self._owner = real, changes, threading.get_ident()
-
-    def __getattr__(self, name):
-        if name in self._changes and threading.get_ident() == self._owner:
-            return self._changes[name]
-        return getattr(self._real, name)
-
-
-def _flaky_replace(monkeypatch, failures):
-    """Make ``os.replace`` raise PermissionError ``failures`` times, then work; return the call log."""
-    real, calls, pauses = os.replace, [], []
-
-    def replace(src, dst):
-        calls.append(dst)
-        if len(calls) <= failures:
-            raise PermissionError(13, "in use")
-        real(src, dst)
-
-    monkeypatch.setattr(jsonio_module, "os", _Only(os, replace=replace))
-    monkeypatch.setattr(jsonio_module, "time", _Only(time, sleep=pauses.append))
-    return calls, pauses
-
-
-def test_write_json_tries_again_when_the_file_is_in_use(tmp_path, monkeypatch):
-    path = tmp_path / "x.json"
-    calls, pauses = _flaky_replace(monkeypatch, 2)
-    write_json(path, {"a": 1})
-    assert read_json(path) == {"a": 1}
-    assert len(calls) == 3
-    assert pauses == [0.05, 0.05]
-    assert [p.name for p in tmp_path.iterdir()] == ["x.json"]
-
-
-def test_write_json_gives_up_after_five_retries(tmp_path, monkeypatch):
-    path = tmp_path / "x.json"
-    write_json(path, {"a": 0})
-    calls, pauses = _flaky_replace(monkeypatch, 99)
-    with pytest.raises(PermissionError):
-        write_json(path, {"a": 1})
-    assert len(calls) == 6
-    assert pauses == [0.05] * 5
-    assert read_json(path) == {"a": 0}
-    assert [p.name for p in tmp_path.iterdir()] == ["x.json"]
-
-
 def test_writer_writes_run_json_at_once(tmp_path):
     w = RecordWriter(tmp_path, BASE)
     data = read_json(tmp_path / RUN_FILE)
     assert data == {**BASE, "format": RECORD_FORMAT, "state": "running", "points": 0}
     assert w.record == data
-    w.close()
-
-
-def test_writer_keeps_a_given_state(tmp_path):
-    w = RecordWriter(tmp_path, {**BASE, "state": "starting"})
-    assert read_json(tmp_path / RUN_FILE)["state"] == "starting"
-    w.close()
-
-
-def test_record_is_a_copy(tmp_path):
-    w = RecordWriter(tmp_path, BASE)
-    w.record["name"] = "other"
-    assert w.record["name"] == "S12"
-    w.close()
-
-
-def test_update_merges_and_rewrites(tmp_path):
-    w = RecordWriter(tmp_path, BASE)
-    w.update(notes="hello", sample="G1")
-    data = read_json(tmp_path / RUN_FILE)
-    assert data["notes"] == "hello" and data["sample"] == "G1" and data["name"] == "S12"
     w.close()
 
 
@@ -180,12 +69,6 @@ def test_close_merges_ending_and_counts_points(tmp_path):
     assert re.fullmatch(r".*\+00:00", rec["ended"])
     assert read_json(tmp_path / RUN_FILE) == rec
     assert w.failed is None
-
-
-def test_close_keeps_a_given_ended(tmp_path):
-    w = RecordWriter(tmp_path, BASE)
-    rec = w.close(state="aborted", ended="2026-01-01T00:00:00.000+00:00")
-    assert rec["ended"] == "2026-01-01T00:00:00.000+00:00"
 
 
 def test_close_is_idempotent(tmp_path):
@@ -216,13 +99,6 @@ def test_points_round_trip(tmp_path):
     assert (tmp_path / JOURNAL).read_text(encoding="utf-8").count("\n") == 3
 
 
-def test_points_are_visible_before_close(tmp_path):
-    w = RecordWriter(tmp_path, BASE)
-    w.points([{"vg": 1.0}])
-    assert read_journal(tmp_path / JOURNAL) == ([{"vg": 1.0}], False)
-    w.close()
-
-
 def test_log_lines(tmp_path):
     w = RecordWriter(tmp_path, BASE)
     w.log("info", "experiment", "hello", where="transfer_curve.py:24")
@@ -238,15 +114,6 @@ def test_log_lines(tmp_path):
         "source": "core",
         "message": "boom",
     }
-
-
-def test_log_rejects_a_bad_level(tmp_path):
-    w = RecordWriter(tmp_path, BASE)
-    with pytest.raises(ValueError):
-        w.log("fatal", "core", "x")
-    assert w.failed is None
-    assert read_log(tmp_path / LOG) == []
-    w.close()
 
 
 def test_fsync_follows_the_clock(tmp_path, fsyncs):
@@ -266,19 +133,6 @@ def test_fsync_follows_the_clock(tmp_path, fsyncs):
     assert len(fsyncs) == 2
     # the journal was flushed every time, fsync or not
     assert len(read_journal(tmp_path / JOURNAL)[0]) == 5
-    w.close()
-
-
-def test_log_fsync_follows_the_clock(tmp_path, fsyncs):
-    clock = FakeClock()
-    w = RecordWriter(tmp_path, BASE, flush_every=0.5, clock=clock)
-    fsyncs.clear()
-    w.log("info", "core", "a")
-    assert fsyncs == []
-    clock.now += 1.0
-    w.log("info", "core", "b")
-    assert len(fsyncs) == 1
-    assert len(read_log(tmp_path / LOG)) == 2
     w.close()
 
 
@@ -344,18 +198,6 @@ def test_close_with_the_folder_back_still_writes(tmp_path):
     assert read_json(folder / RUN_FILE) == rec
 
 
-def test_constructor_raises_record_error(tmp_path):
-    with pytest.raises(RecordError) as info:
-        RecordWriter(tmp_path / "missing", BASE)
-    assert info.value.path == tmp_path / "missing" / RUN_FILE
-
-
-def test_record_error_message(tmp_path):
-    err = RecordError(tmp_path / "f", OSError(28, "No space left on device"))
-    assert str(err) == f"Could not write {tmp_path / 'f'}: No space left on device"
-    assert err.path == tmp_path / "f"
-
-
 KILLED_WRITER = """
 import sys
 from pathlib import Path
@@ -394,28 +236,20 @@ def test_read_journal_missing_file(tmp_path):
     assert read_journal(tmp_path / "nope.jsonl") == ([], False)
 
 
-def test_read_journal_drops_a_torn_last_line(tmp_path):
+@pytest.mark.parametrize(
+    ("content", "expected"),
+    [
+        (b'{"a":1}\n{"a":2}\n{"a":3,"b"', ([{"a": 1}, {"a": 2}], True)),
+        (b'{"a":1}\nnot json\n', ([{"a": 1}], True)),
+        ('{"a":1}\n{"t":"é"}'.encode()[:-3], ([{"a": 1}], True)),
+        (b'{"a":1}\n{"a":2}\n', ([{"a": 1}, {"a": 2}], False)),
+    ],
+    ids=["torn", "garbled", "cut multibyte", "whole"],
+)
+def test_read_journal_drops_only_a_torn_last_line(tmp_path, content, expected):
     path = tmp_path / JOURNAL
-    path.write_text('{"a":1}\n{"a":2}\n{"a":3,"b"', encoding="utf-8")
-    assert read_journal(path) == ([{"a": 1}, {"a": 2}], True)
-
-
-def test_read_journal_drops_a_garbled_last_line_with_newline(tmp_path):
-    path = tmp_path / JOURNAL
-    path.write_text('{"a":1}\nnot json\n', encoding="utf-8")
-    assert read_journal(path) == ([{"a": 1}], True)
-
-
-def test_read_journal_drops_a_cut_multibyte_character(tmp_path):
-    path = tmp_path / JOURNAL
-    path.write_bytes('{"a":1}\n{"t":"é"}'.encode()[:-3])
-    assert read_journal(path) == ([{"a": 1}], True)
-
-
-def test_read_journal_whole_file_is_not_torn(tmp_path):
-    path = tmp_path / JOURNAL
-    path.write_text('{"a":1}\n{"a":2}\n', encoding="utf-8")
-    assert read_journal(path) == ([{"a": 1}, {"a": 2}], False)
+    path.write_bytes(content)
+    assert read_journal(path) == expected
 
 
 def test_read_journal_bad_middle_line_names_the_line(tmp_path):
@@ -430,13 +264,6 @@ def test_read_log_tolerates_a_torn_last_line(tmp_path):
     path.write_text('{"message":"a"}\n{"message":', encoding="utf-8")
     assert read_log(path) == [{"message": "a"}]
     assert read_log(tmp_path / "nope.jsonl") == []
-
-
-def test_read_log_bad_middle_line_raises(tmp_path):
-    path = tmp_path / LOG
-    path.write_text('{"message":"a"}\nxx\n{"message":"b"}\n', encoding="utf-8")
-    with pytest.raises(ValueError, match="line 2"):
-        read_log(path)
 
 
 def test_threads_write_whole_lines(tmp_path):

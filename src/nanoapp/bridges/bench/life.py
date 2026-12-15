@@ -12,10 +12,11 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from nanoapp_core.live.views import BenchView
+from nanoapp_core.problems import Problem
 from PySide6.QtCore import QObject, QTimer
 
 from nanoapp.bridges._hub import RunHub
-from nanoapp.bridges.base import refuse
+from nanoapp.bridges.base import refuse, said
 from nanoapp.bridges.bench.jobs import (
     _end_workers,
     _Task,
@@ -27,7 +28,7 @@ from nanoapp.bridges.bench.problems import Problems
 from nanoapp.bridges.bench.relay import _nothing
 from nanoapp.bridges.bench.readiness import (
     _back,
-    _channels_text,
+    _leave_said,
     _failed_entry,
     _not_safe,
 )
@@ -46,7 +47,9 @@ class Ports:
     join_launches: Callable[[float], list[str]]
     release_launches: Callable[[], None]
     show: Callable[..., None]  # `Bridge.assign`: opening, closing, active
-    refused: Callable[[str, str, str], None]
+    refused: Callable[
+        [str, dict[str, Any]], None
+    ]  # `Bridge.refused`: the action, the problem said
     left: Callable[[], None]
     leave_stuck: Callable[[], None]
     stuck_shown: Callable[[list[dict[str, Any]]], None]  # `notSafe` and `stuck` to show
@@ -277,10 +280,15 @@ class Life:
             self._opened(task, outcome, error)
             return
         self._close_timer.stop()
-        reason = "zero-failed" if task.kind == "zero" else "close-failed"
         if error is not None:
             log.error("Bench %s failed: %s", task.kind, error, exc_info=error)
-            entries = [_failed_entry(f"{type(error).__name__}: {error}", reason)]
+            facts = {"detail": f"{type(error).__name__}: {error}"}
+            problem = (
+                Problem("zero-failed", facts)
+                if task.kind == "zero"
+                else Problem("close-failed", facts)
+            )
+            entries = [_failed_entry(problem)]
         else:
             entries = _not_safe(outcome or (), self._ports.view())
         if task.kind == "zero":
@@ -295,17 +303,18 @@ class Life:
         self._forget(task)
         log.error("The bench did not %s in %s seconds", task.kind, CLOSE_WAIT)
         if task.kind == "zero":
-            entry = _failed_entry("did not finish in time", "zero-failed")
-            self._zero_ended(task.live, [entry])
+            late = Problem("zero-failed", {"detail": Problem("late")})
+            self._zero_ended(task.live, [_failed_entry(late)])
         else:
-            self._close_ended(task.live, [_failed_entry("did not finish in time")])
+            late = Problem("close-failed", {"detail": Problem("late")})
+            self._close_ended(task.live, [_failed_entry(late)])
 
     def _open_failed(self, key: tuple, error: BaseException) -> None:
         log.error("Bench not opened: %s", error, exc_info=error)
         self._parked = key
         text = str(error) or type(error).__name__
         self._problems.open_failed(text)
-        self._ports.refused("open", "internal", text)
+        self._ports.refused("open", said(Problem("internal", {"detail": text})))
 
     def _opened(self, task: _Task, outcome: Any, error: BaseException | None) -> None:
         self._ports.show(opening=False)
@@ -339,7 +348,7 @@ class Life:
         self._ports.reset()
         self._run_pending()
         if entries:
-            self._ports.refused("leave", "close-failed", _channels_text(entries))
+            self._ports.refused("leave", _leave_said(entries))
 
     def _zero_ended(self, live: Any, entries: list[dict[str, Any]]) -> None:
         """The zero is over: clean, the bench is closed; otherwise it stays open and connected

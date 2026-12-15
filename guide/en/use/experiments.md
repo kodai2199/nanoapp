@@ -1,7 +1,7 @@
 # Experiments
 
 An experiment is a kind of measurement, for example a transfer curve. It comes in a plugin and has a form to fill in and a plot.
-NanoApp ships the transfer curve and the IV curve, and a simulated source meter; to add, update or hide plugins, see
+NanoApp ships the transfer curve and the output curve, and a simulated source meter; to add, update or hide plugins, see
 [Plugins in Settings](plugins.md).
 
 !!! abstract "At a glance"
@@ -41,7 +41,7 @@ does: **Open**{.ui} or **Prepare**{.ui}, with the experiment's name. A card that
     | **gate has no limits** or **gate has incomplete limits** | The channel of the role has no safety limits, or not all three. | Set the three limits on the bench, or accept working without limits. |
     | **gate is at 2.000 V: bring outputs to zero first** | The channel is not at zero, and it is not a kept channel that the run would take over. | **Go to the bench**{.ui} and bring the channel to zero. On the experiment's page, under **Start**{.ui}, **All outputs to 0 V**{.ui} does it for every channel. |
     | **Sources 1 kept on at 0.500 V: zero it on the bench** | An earlier run left that channel on, and this experiment does not use it. A channel the experiment uses is taken over: the run starts from the value it has. | Press **Zero**{.ui} on the channel's row on the bench (see [A channel kept on](bench.md#kept)), or use that channel in the run. |
-    | **A run is going: Transfer curve** | Another run holds the bench. | Wait, or press **Go to the run**{.ui}. |
+    | **A run is going: Transfer curve** | The bench is lent to another run. | Wait, or press **Go to the run**{.ui}. |
     | **NOT safe: smu1 may still be live** | An output could not be confirmed at zero. The card is red. | Look at the instrument and bring it to zero from the bench (see [When something goes wrong](problems.md#not-at-zero)). |
     | **Plugin not prepared yet (first time only)** | The plugin's environment has not been built yet. | Press **Prepare**{.ui}; see [below](#prepare). |
     | **The bench is busy** | The bench is moving outputs: **All outputs to 0 V**{.ui} is running, a channel is being stepped to its value, or a ramp is paused. | Wait until it has finished, or resume the paused one on the bench; **Go to the bench**{.ui} shows it. |
@@ -105,7 +105,7 @@ A wrong value is explained under its field, and **Start**{.ui} stays off with a 
     | **changed on disk: read it again** | The file changed after it was read. | Press **Read again**{.ui}. |
     | **choose a channel**, **this channel is already used** | A role has no channel, or the same channel is chosen twice. | Choose a different channel for it. |
     | **pick at least 2** / **pick at most 4** | A list role holds fewer or more channels than the experiment accepts. | Add or remove blocks. |
-    | **smu1 · ch1 is not on the bench**, **this channel cannot end that way** | A channel chosen earlier is no longer on the bench; or the experiment does not allow the ending chosen. | Choose the channel again, or another ending. |
+    | **smu1 · ch1 is not on the bench**, **this channel cannot end that way** | A channel chosen earlier is no longer on the bench; or the experiment does not allow the At end choice made. | Choose the channel again, or another At end choice. |
 
     The line under **Start**{.ui} names the first wrong field ("Vds is not valid"); the reason is under the field itself.
 
@@ -194,5 +194,63 @@ An experiment without a summary starts at once. The queue keeps the summary with
 entry starts; see [when the queue waits](run.md#hold).
 
 **Details (optional)**{.ui} under the form names the run; see [A run](run.md#details).
+
+## The experiments that ship with NanoApp {#shipped}
+
+NanoApp brings the [transfer curve and the output curve](bench.md#roles), the FET analyses ([Analyse a run](analyse.md)) and three more things, described here: a
+map of the drain current, an experiment that waits for a temperature, and a cryostat that is simulated.
+
+### Gate–drain map {#map}
+
+**Gate–drain map** measures the drain current over a grid: the gate takes each value from **Gate from** to **Gate to**, and at each
+gate value the drain is swept from **Drain from** to **Drain to**. It takes the roles `gate` and `drain`, both source meters.
+
+| Field | Meaning |
+|---|---|
+| **Gate from**, **Gate to**, **Gate step** | The gate values, one line of the map each. |
+| **Drain from**, **Drain to**, **Drain step** | The drain values on each line. |
+| **Lines** | **Raster**: the drain is swept the same way on every line, and walked back to its start between lines, at the speed of its limits (never in one jump). **Serpentine**: the drain is swept forwards and then backwards, line after line, and is never walked back. |
+| **Settling time** | The wait after each point is set, before it is read. |
+| **Settling time per line** | The wait after the gate has moved, before the line starts. |
+
+A map is capped at **4 000 000 points** (gate values times drain values). A form with more shows under **Drain step** how many it would be:
+"The map would have 4040000 points (2020 lines of 2000); at most 4000000", and **Start**{.ui} stays off. Under that, **Start**{.ui} opens
+**Before this run**{.ui} ([Confirm before the run](#before-run)) with the number of points and lines and "Estimated time", from the settling times.
+
+![The map filling in while the run goes](../assets/pictures/run-map.png)
+
+The plot is two maps, the drain current and the gate current, with a symmetric colour scale (the current changes sign across zero drain
+bias), and the drain current against the drain voltage, one curve per gate value (see [A family of curves](run.md#families)). The map
+fills point by point as they arrive, even at 2000 × 2000 cells, and the window stays usable; the curves show the latest 20 lines while the
+run goes, and all of them when it ends. In the record and in Compare, the family follows the usual rule.
+
+**Stop**{.ui} works at every point, not only between lines: the run ends within one point, and each channel then goes where its **At end**
+says, **Zero**{.ui} or **Keep on**{.ui} (see [A channel kept on](bench.md#kept)).
+
+### Set temperature {#set-temperature}
+
+**Set temperature** sets a temperature controller and waits until the temperature has settled. It takes one role, `controller`, a channel of
+the kind **Temperature controller**, and runs the way any experiment does: it can be queued, and a [series](run.md#series) can step it.
+
+| Field | Meaning |
+|---|---|
+| **Target** | The temperature to reach, in K (300 by default). |
+| **Tolerance** | How far from the target still counts as there, in K (0.1). |
+| **Dwell** | How long the temperature must stay within the tolerance, in s (60). If it leaves, the count starts again. |
+| **Timeout** | How long to wait in all, in s (1800, which is 30 minutes). |
+
+The plot shows the temperature against time, read once a second. The run ends when the temperature has stayed within the tolerance for the
+dwell. If it has not by the timeout, the run fails with a sentence that says how far it got: "79.2 K, not within 0.1 K of 80 K after 30 min".
+A queue holds on a failed run (see [when the queue waits](run.md#hold)).
+
+The controller is kept on at the end, at the target, whether the run ends well or not: the temperature stays for the runs that
+follow. It leaves that value only when another run sets it or when you zero it on the bench (see [A channel kept on](bench.md#kept)).
+
+### The simulated cryostat {#cryostat}
+
+Like the simulated source meter, the **Simulated cryostat** lets you try **Set temperature** with no hardware, and appears with **Simulated instruments**{.ui}
+**On**{.ui} (see [Try it with simulated instruments](bench.md#simulated)). Its one channel, `sample`, starts at 300 K and follows the set point with a lag,
+and some noise: `CRYO::5` lags by 5 s and `CRYO::1` by 1 s. Its limits are those of any temperature controller: **Max temperature**, in K, which
+no set point may pass, and **Max rate**, in K/min, at which the set point is walked towards a far target.
 
 Next: [make a run](run.md).

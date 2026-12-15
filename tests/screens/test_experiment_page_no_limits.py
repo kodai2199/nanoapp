@@ -160,3 +160,28 @@ def test_reopening_the_project_forgets_the_acceptance(
     keys.wait(lambda: keys.run.blocker.get("code") == "no-limits", "refused again")
     assert not keys.run.canStart and len(buttons(keys)) == 2
     finish(keys)
+
+
+def test_a_channel_with_limits_shows_them_read_only_under_its_box(
+    start_app: Start,
+    tmp_path: Path,
+    worker_token: str,  # noqa: F811
+) -> None:
+    keys, ctx = open_without_limits(start_app, tmp_path)
+    bench = keys.bridges.bench
+    bench.setChannelLimit("smu1", "a", "max_voltage", "1")
+
+    def lines() -> list[str]:
+        rows = [
+            r
+            for b in keys.handle("wiresCard.blocks").all()
+            for r in b.part("pickRows").all()
+        ]
+        return [
+            str(r.part("limitsLine").property("text"))
+            for r in rows
+            if r.part("limitsLine").shown()
+        ]
+
+    keys.wait(lambda: lines() == ["Maximum voltage 1 V"], "the limits line")
+    finish(keys)

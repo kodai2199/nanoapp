@@ -49,6 +49,12 @@ def test_the_roles_are_the_union_of_every_experiment_in_plugin_order(make_rig):
         ("current_limit", "A", None),
     ]
     assert gate.limits_state == "none"
+    assert {c.name: c.default for c in gate.limits} == {  # what the kind uses unset
+        "max_voltage": 200.0,
+        "max_step": None,
+        "step_delay": None,
+        "current_limit": 1e-6,
+    }
     assert [(r.name, r.unit, r.value, r.at) for r in gate.readings] == [
         ("voltage", "V", None, None),
         ("current", "A", None, None),

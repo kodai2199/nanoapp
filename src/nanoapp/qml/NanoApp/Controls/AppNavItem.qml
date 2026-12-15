@@ -14,7 +14,7 @@ AppRow {
     // A numbered step (1, 2, 3): a round number stands where the icon does. 0: none.
     property int number: 0
     // The text role of the title: "body" or "strong" by default, "detail" for a long line.
-    property string titleRole: small ? "body" : "strong"
+    property string titleRole: small ? "body" : "strong"  // lint-ok: a role, not shown
     // Narrow side bar: only the number or icon shows, and the tooltip says the rest.
     property bool folded: false
     readonly property string tipText: subtitle !== "" ? title + " · " + subtitle : title

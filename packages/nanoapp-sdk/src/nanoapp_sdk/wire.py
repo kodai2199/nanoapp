@@ -400,6 +400,21 @@ class Confirm(Message):
     roles: dict | None = None
 
 
+@message("plan")
+@dataclass(frozen=True)
+class Plan(Message):
+    """Request: what the run will set, for the preview the page draws from the form. Reply
+    ``{"levels": {role: [...]}, "counts": {role: n}, "seconds": float | null, "points": int |
+    null}``: each role's levels in the order the run sets them, spread evenly down to 20,000
+    numbers, the full number of levels of each role, and the time the run is expected to take
+    and the points it measures when the plan says so. ``{"levels": {}, ...}`` with ``"problems"`` when the parameters or picks do not fit, or
+    with ``"error"`` when the author's code fails or overruns, as for ``confirm``; an
+    experiment without ``plan`` answers with no levels. An analysis has no ``plan``."""
+
+    params: dict | None = None
+    roles: dict | None = None
+
+
 @message("start")
 @dataclass(frozen=True)
 class Start(Message):

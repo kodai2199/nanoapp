@@ -150,6 +150,48 @@ def test_confirm_with_a_problem_says_which(make):
     assert result.lines == () and fields(result.problems) == ["frequency"]
 
 
+SWEEPS = {"gate": ["rack:1"], "drain": ["rack:2"]}
+
+
+def test_plan_gives_the_levels_their_counts_and_the_time(make):
+    request = Request("scenarios:scenarios:planned", {"stop": 2.0, "step": 0.5})
+    result = make(SWEEPS).plan(request)
+    assert result.error is None and result.problems == ()
+    assert result.levels["gate"] == (0.0, 0.5, 1.0, 1.5, 2.0)
+    assert result.levels["drain"] == (0.1,)
+    assert result.counts == {"gate": 5, "drain": 1} and result.seconds == 2.5
+    assert result.points == 5
+    assert result.request is request
+
+
+def test_plan_thins_a_long_sweep_and_keeps_the_count(make):
+    request = Request("scenarios:scenarios:planned", {"stop": 100.0, "step": 0.001})
+    result = make(SWEEPS).plan(request)
+    assert result.counts["gate"] == 100_001 and len(result.levels["gate"]) == 20_000
+    assert result.levels["gate"][0] == 0.0 and result.levels["gate"][
+        -1
+    ] == pytest.approx(100.0)
+
+
+def test_plan_with_a_problem_says_which_and_an_experiment_without_one_has_no_levels(
+    make,
+):
+    check = make(SWEEPS)
+    result = check.plan(Request("scenarios:scenarios:planned", {"drain_v": 9.0}))
+    assert result.levels == {} and fields(result.problems) == ["drain_v"]
+    plain = check.plan(Request("scenarios:scenarios:divides", {}))
+    assert (plain.levels, plain.counts, plain.seconds, plain.error) == (
+        {},
+        {},
+        None,
+        None,
+    )
+
+
+def test_plan_of_an_unknown_experiment_is_a_problem_not_a_crash(make):
+    assert make().plan(Request("nope:x:y", {})).problems
+
+
 def test_a_file_is_checked_by_the_core_then_by_the_author(make):
     check = make({"gate": ["m:a"], "bias": ["m:b"]})
     request = lambda f, **v: Request(PULSES, {"voltages": f, **v})  # noqa: E731

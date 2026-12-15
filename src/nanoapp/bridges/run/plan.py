@@ -1,0 +1,140 @@
+"""The form's plan: the levels the run will set, asked of the control as the form changes."""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable
+from typing import Any
+
+from nanoapp_core.formcheck import PlanResult
+from nanoapp_core.runcontrol import Request
+from PySide6.QtCore import QObject, QTimer
+
+from nanoapp.bridges.run.parts import Face, cut, drop_callbacks
+
+log = logging.getLogger("nanoapp.run")
+
+# the wait after the last change before the worker is asked: typing a number is many changes
+DEBOUNCE_MS = 250
+
+
+class RunPlan:
+    """Owns the `plan` the page draws: for an experiment that declares one, each role's levels
+    (thinned by the worker), their full `counts`, `points` (what the plan says the run measures, else the most levels of a role) and the
+    `seconds` the run is expected to take (None when the plan gives no time). `{}` when there is
+    nothing to draw: no plan declared, a form that does not fit, or a plan that failed (the
+    form's own check shows the first, the log the last). One ask is out at a time; changes made
+    meanwhile are asked in one more, and an answer for a form that went on is dropped."""
+
+    def __init__(
+        self,
+        parent: QObject,
+        *,
+        hub: Any,
+        face: Face,
+        declares: Callable[[], bool],
+        request: Callable[[], Request | None],
+        launch: Callable[..., None],
+        launching: Callable[[str], bool],
+        drop_launches: Callable[..., None],
+        unavailable: Callable[[], str],
+    ) -> None:
+        self._hub = hub
+        self._set = face.publish
+        self._is_shut = face.is_shut
+        self._declares = declares
+        self._request = request
+        self._launch = launch
+        self._launching = launching
+        self._drop_launches = drop_launches
+        self._unavailable = unavailable
+        self._again = False  # the form changed while an ask was out
+        self._shown = False  # a plan is on the page
+        self.timer = QTimer(parent)
+        self.timer.setSingleShot(True)
+        self.timer.setInterval(DEBOUNCE_MS)
+        self.timer.timeout.connect(self.ask)
+
+    def stop(self) -> None:
+        self.timer.stop()
+
+    def release(self) -> None:
+        self.stop()
+        cut(self.timer.timeout, self.ask)
+        drop_callbacks(self)
+
+    def reset(self) -> None:
+        """The project moved: no ask is owed and no plan stands."""
+        self._drop_launches("plan")
+        self._again = False
+        self.timer.stop()
+        self._clear()
+
+    def schedule(self) -> None:
+        """The form changed: ask after the change settles, or clear a plan the form no longer has."""
+        if self._is_shut():
+            return
+        if not self._declares():
+            self.timer.stop()
+            self._clear()
+            return
+        self.timer.start()  # restarts the wait
+
+    def _clear(self) -> None:
+        if self._shown:
+            self._shown = False
+            self._set(plan={})
+
+    def ask(self) -> None:
+        request, control = self._request(), self._hub.control
+        if (
+            request is None
+            or control is None
+            or self._unavailable()
+            or not self._declares()
+        ):
+            self._clear()
+            return
+        if self._launching("plan"):
+            self._again = True
+            return
+        self._launch(
+            "plan",
+            lambda: control.plan(request),
+            lambda result: self._answered(request, result, None),
+            lambda error: self._answered(request, None, error),
+        )
+
+    def _answered(
+        self, sent: Request, result: PlanResult | None, error: BaseException | None
+    ) -> None:
+        again, self._again = self._again, False
+        if self._is_shut():
+            return
+        if again or self._request() != sent:  # the form went on: this answer is stale
+            self.ask()
+            return
+        shown = _shown(result, error)
+        self._shown = bool(shown)
+        self._set(plan=shown)
+
+
+def _shown(result: PlanResult | None, error: BaseException | None) -> dict[str, Any]:
+    """What the page gets of an answer: `levels`, `counts`, `points`, `seconds`; `{}` when
+    there is no plan to draw."""
+    if error is not None:
+        log.error("The plan was not asked: %s", error)
+        return {}
+    if result is None or result.problems or not result.levels:
+        return {}
+    if result.error:
+        log.warning("The plan failed: %s", result.error)
+        return {}
+    return {
+        "levels": {role: list(found) for role, found in result.levels.items()},
+        "counts": dict(result.counts),
+        "points": result.points
+        if result.points is not None
+        else max(result.counts.values(), default=0),
+        "seconds": result.seconds,
+    }

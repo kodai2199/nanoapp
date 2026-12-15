@@ -29,6 +29,7 @@ MALFORMED = [
     ("start", {"run": "r", "inputs": {}}),
     ("form", {"params": "x"}),
     ("confirm", {"roles": 3}),
+    ("plan", {"roles": 3}),
     ("run.begin", {"run": "r", "bindings": [3]}),
     ("run.points", {"run": "r", "points": {"x": 1.0}}),
     ("run.points", {"run": "r", "points": [1.0]}),

@@ -277,6 +277,7 @@ class DeclaredExperiment:
     check: object = None  # check(form), if given
     layout: object = None  # layout(form), if given: returns columns and plots
     confirm: object = None  # confirm(form), if given
+    plan: object = None  # plan(form), if given: each role's levels, in the order set
     log_columns: frozenset = frozenset()
 
     def at_end_of(self, role: RoleSpec) -> tuple:
@@ -398,6 +399,7 @@ def experiment(
     check=None,
     layout=None,
     confirm=None,
+    plan=None,
     analyses=(),
 ):
     """Mark a function as an experiment and return it unchanged, with ``__nanoapp__`` set.
@@ -422,7 +424,10 @@ def experiment(
     ``columns`` and ``plots`` you may give ``layout`` (never both): a function of the
     form that returns a ``Layout`` with the columns and plots for these parameters and
     roles. ``check`` (the form's own problems) and ``confirm`` (the summary shown before
-    the start) are functions of the form too.
+    the start) are functions of the form too, and so is ``plan``: it returns what the
+    run will set, ``{role: [level, ...]}`` with each role's levels in the order the run
+    sets them (or ``{"levels": {...}, "seconds": 90.0, "points": 861}``, which adds the time the
+    run is expected to take and the points it measures). The window draws it as a preview from the form, before the run.
 
     ``in_name`` lists the parameters (``in_name=("vds",)``) whose values go into the name
     of the run's folder; each must be a parameter of the function (not a ``File``), and
@@ -486,6 +491,7 @@ def experiment(
             ("check", check),
             ("layout", layout),
             ("confirm", confirm),
+            ("plan", plan),
         ):
             if given is not None and not takes_form(given):
                 refuse(
@@ -556,6 +562,7 @@ def experiment(
                 layout=layout is not None,
                 check=check is not None,
                 confirm=confirm is not None,
+                plan=plan is not None,
                 in_name=tuple(listed),
                 analyses=tuple(listed_analyses),
             ),
@@ -564,6 +571,7 @@ def experiment(
             check=check,
             layout=layout,
             confirm=confirm,
+            plan=plan,
             log_columns=log_columns_of(plot_list),
         )
         return func

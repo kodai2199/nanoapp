@@ -29,7 +29,7 @@ from typing import Any
 from nanoapp_core import names
 from nanoapp_core.errors import RunRefused
 from nanoapp_core.experiments import Offer
-from nanoapp_core.formcheck import ConfirmResult, FormResult
+from nanoapp_core.formcheck import ConfirmResult, FormResult, PlanResult
 from nanoapp_core.runcontrol import LeftBehind, Request
 from nanoapp_core.runsnapshot import RunSnapshot
 from nanoapp_core.runqueue import QueueEntry, QueueView, RunQueue
@@ -394,6 +394,22 @@ FORM_PARAMETERS = (
     {"name": "fast", "type": "bool", "default": False},
     {"name": "tag", "type": "str", "default": ""},
 )
+
+
+def plan_spec(entry: str = "mod:exp") -> ExperimentSpec:
+    """The manifest spec of `make_offer`'s experiment when it declares a `plan`."""
+    return ExperimentSpec.from_data({
+        "entry": entry,
+        "kind": "experiment",
+        "name": "Transfer curve",
+        "roles": [
+            {"name": "gate", "kind": "SourceMeter", "methods": ["set_voltage"]},
+            {"name": "drain", "kind": "SourceMeter", "methods": ["set_voltage"]},
+        ],
+        "columns": [{"name": "vg", "unit": "V"}, {"name": "ids", "unit": "A"}],
+        "plan": True,
+        "parameters": list(FORM_PARAMETERS),
+    })  # fmt: skip
 
 
 def make_offer(
@@ -1082,6 +1098,10 @@ class FakeControl:
         self.confirm_lines: tuple = ("Will apply 3 points",)
         self.confirm_hook: Callable[[Request], ConfirmResult] | None = None
         self.confirm_gate: threading.Event | None = None
+        # plan's answer (M8.2 B): `plan_hook` makes it from the request (none: no levels),
+        # `plan_gate` holds the answer back
+        self.plan_hook: Callable[[Request], PlanResult] | None = None
+        self.plan_gate: threading.Event | None = None
 
     def _do(self, name: str, *args: Any) -> None:
         self.threads[name] = threading.current_thread().name
@@ -1122,6 +1142,14 @@ class FakeControl:
         if self.confirm_hook is not None:
             return self.confirm_hook(request)
         return ConfirmResult(tuple(self.confirm_lines), request=request)
+
+    def plan(self, request: Request) -> PlanResult:
+        self._do("plan", request)
+        if self.plan_gate is not None:
+            assert self.plan_gate.wait(30)
+        if self.plan_hook is not None:
+            return self.plan_hook(request)
+        return PlanResult(request=request)
 
     def folder_name(self, request: Request) -> str:
         self._do("folder_name", request)

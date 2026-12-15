@@ -49,6 +49,14 @@ class Whole(Flow):
             trail.append(self.shown.focus_name())
         raise AssertionError(f"Tab never reached {name}; focus {trail}")
 
+    def type_fields(self, *texts: str) -> None:
+        """Type each text over the next field. The group headings are Tab stops too, so
+        Tab alone would land on a heading's button."""
+        for text in texts:
+            self.tab_name("parameterInput")
+            self.type_over(text)
+            self.key(Qt.Key.Key_Tab)
+
     def open_transfer_curve(self) -> None:
         # Ctrl+2 changes the section from wherever the focus is.
         self.ctrl(Qt.Key.Key_2)
@@ -110,10 +118,7 @@ def drive(start_app: Start, tmp_path: Path) -> None:
             "Gate to",
             "Gate step",
         ]
-        flow.tab_name("parameterInput")  # the first field: VDS
-        for text in ("0.2", "0", "2", "0.5"):
-            flow.type_over(text)
-            flow.key(Qt.Key.Key_Tab)
+        flow.type_fields("0.2", "0", "2", "0.5")  # VDS, then the gate's three
         flow.wait(lambda: flow.run.canStart, "the new values checked")
         assert flow.run.values["vds"] == "0.2"
         flow.ctrl(Qt.Key.Key_Return)

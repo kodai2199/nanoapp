@@ -79,16 +79,16 @@ def author_changes(copy: Path) -> None:
     )
     edit(
         source,
-        'Param(0.1, unit="V", min=-40, max=40,',
-        'Param(0.2, unit="V", min=-40, max=0.5,',
+        '0.1, unit="V", min=-40, max=40,',
+        '0.2, unit="V", min=-40, max=0.5,',
     )
     edit(
         source,
-        '    cycles: int = Param(1, min=1, max=50, when=("sweep_back", True)),\n'
-        '    settle: float = Param(0.02, unit="s", min=0, label="Settling time"),\n',
-        '    cycles: int = Param(1, min=1, max=50, when=("sweep_back", True)),\n'
-        '    settle: float = Param(0.02, unit="s", min=0, label="Settling time"),\n'
-        '    offset: float = Param(0.0, unit="V", min=-1, max=1, label="Gate offset"),\n',
+        '    settle: float = Param(0.02, unit="s", min=0, label="Settling time", group="Timing"),\n'
+        "):\n    sweep = legs(vg_start",
+        '    settle: float = Param(0.02, unit="s", min=0, label="Settling time", group="Timing"),\n'
+        '    offset: float = Param(0.0, unit="V", min=-1, max=1, label="Gate offset", group="Timing"),\n'
+        "):\n    sweep = legs(vg_start",
     )
 
 
@@ -137,6 +137,7 @@ def test_an_author_changes_an_experiment_and_sees_it_after_a_reload(
     seen: set[int] = set()
     shown = start_app(context=context)
     flow = Whole(shown, seen)
+
     flow.new_user_and_project(keys=True)
     flow.open_project(keys=True)
     flow.turn_on_simulated(keys=True)
@@ -217,14 +218,12 @@ def test_an_author_changes_an_experiment_and_sees_it_after_a_reload(
     flow.key(Qt.Key.Key_Backtab, Qt.KeyboardModifier.ShiftModifier)  # back to VDS
     assert flow.shown.focus_name() == "parameterInput"
     flow.type_over("0.2")
-    for text in ("0", "2", "0.5"):
-        flow.key(Qt.Key.Key_Tab)
-        flow.type_over(text)
-    flow.key(Qt.Key.Key_Tab)  # the Sweep back box
-    flow.key(Qt.Key.Key_Tab)  # settle
-    flow.key(Qt.Key.Key_Tab)  # the new field
-    flow.type_over("0.3")
     flow.key(Qt.Key.Key_Tab)
+    flow.type_fields("0", "2", "0.5")
+    for _ in ("the Sweep back box", "settle"):
+        flow.tab_name("parameterInput")
+        flow.key(Qt.Key.Key_Tab)
+    flow.type_fields("0.3")  # the new field
     flow.wait(lambda: flow.run.canStart, "the new values checked")
     assert flow.run.values["offset"] == "0.3"
     flow.ctrl(Qt.Key.Key_Return)

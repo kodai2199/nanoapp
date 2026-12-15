@@ -65,6 +65,7 @@ nanoapp_sdk.testing.check
 nanoapp_sdk.testing.check_plugin
 nanoapp_sdk.testing.confirm
 nanoapp_sdk.testing.layout
+nanoapp_sdk.testing.plan
 nanoapp_sdk.testing.start
 nanoapp_sdk.tooling.manifest.BEGIN
 nanoapp_sdk.tooling.manifest.END

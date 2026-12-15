@@ -50,6 +50,7 @@ from nanoapp.bridges.run.form import RunForm
 from nanoapp.bridges.run.leave import RunLeave
 from nanoapp.bridges.run.lines import RunLog
 from nanoapp.bridges.run.parts import IDLE, Face, cut
+from nanoapp.bridges.run.plan import RunPlan
 from nanoapp.bridges.run.plots import RunPlots
 from nanoapp.bridges.run.start import RunStart
 from nanoapp.bridges.run.view import RunView
@@ -74,7 +75,8 @@ class Run(Bridge):
     """The form of the opened experiment and the run that goes or went last.
 
     Form: `experiment`, `values`, `problems` (name -> problem), `name`, `sample`, `notes`,
-    `folderName`, `canStart`, `blocker` (a problem; a wrong field is code "field", facts {field},
+    `folderName`, `plan` (`{levels, counts, points, seconds}` of the levels the run will set, `{}`
+    when the experiment declares none), `canStart`, `blocker` (a problem; a wrong field is code "field", facts {field},
     before a bench blocker), `ownBlocker` (the same without a run going or the bench moving: what is
     wrong with the form itself, which the queue will not take), `locked`. Run: `view` (the run's snapshot, as `RunSnapshot.to_json` says it, with
     `name`, `errorFacts`, `exported` and `kept` as rows), `usedRoles`, `plots`, `plot`, `log`. The run is one,
@@ -121,6 +123,7 @@ class Run(Bridge):
     confirmation = state("QVariantList", [])
     confirmReady = state(bool, False)
     files = state("QVariantMap", {})
+    plan = state("QVariantMap", {})
     log = Property(QObject, lambda s: s._log.model, constant=True)
 
     def __init__(
@@ -164,7 +167,7 @@ class Run(Bridge):
             context=context,
             experiments=experiments,
             face=face,
-            schedule=lambda: self._check.schedule(),
+            schedule=self._schedule,
             fail=lambda: self._check.fail(),
             sync_shown=self._sync_shown,
             used_roles=self._used_roles,
@@ -197,6 +200,17 @@ class Run(Bridge):
             unavailable=lambda: self.unavailable,
             busy=lambda: self.view["busy"],
             use_layout=lambda ref, layout: self.use_layout(ref, layout),
+        )
+        self._plan = RunPlan(
+            self,
+            hub=self._hub,
+            face=face,
+            declares=self._declares_plan,
+            request=self._edit.request,
+            launch=self.launch,
+            launching=self.launching,
+            drop_launches=self.drop_launches,
+            unavailable=lambda: self.unavailable,
         )
         self._log = RunLog(self)
         self._confirm = RunConfirm(
@@ -303,6 +317,15 @@ class Run(Bridge):
             bench.readyChanged,
         ):
             signal.connect(self._check.bench_moved)
+
+    def _schedule(self) -> None:
+        """The form changed: check it, and ask its plan."""
+        self._check.schedule()
+        self._plan.schedule()
+
+    def _declares_plan(self) -> bool:
+        spec = self._spec(self._offer)
+        return spec is not None and spec.plan
 
     def _own_run(self, ref: str) -> None:
         """The run (going, or last) belongs to experiment `ref`."""
@@ -660,6 +683,7 @@ class Run(Bridge):
     def _project_moved(self) -> None:
         """Another project (or none), or another user: what was typed is dropped."""
         self.drop_launches("confirm")
+        self._plan.reset()
         self._edit.drop_reads()
         self._leave.reset()
         self._edit.reset()
@@ -681,6 +705,7 @@ class Run(Bridge):
         self._shut = True
         self._hub.checking = None
         self._check.stop()
+        self._plan.stop()
         self._edit.files.stop()
         self._leave.stop()
         self._watch.stop()
@@ -700,6 +725,7 @@ class Run(Bridge):
         for part in (
             self._edit,
             self._check,
+            self._plan,
             self._confirm,
             self._log,
             self._leave,

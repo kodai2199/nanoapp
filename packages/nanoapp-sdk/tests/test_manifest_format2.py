@@ -63,6 +63,7 @@ class Two(DC, Volt, Sine):
     layout=lay,
     check=lay,
     confirm=lay,
+    plan=lay,
     in_name=("tau",),
 )
 def everything(
@@ -102,11 +103,14 @@ def test_an_experiment_block_is_format_2_with_methods_on_every_role():
         "layout",
         "check",
         "confirm",
+        "plan",
         "in_name",
         "parameters",
     ]
     assert block["format"] == 2
-    assert block["layout"] is block["check"] is block["confirm"] is True
+    assert (
+        block["layout"] is block["check"] is block["confirm"] is block["plan"] is True
+    )
     assert "columns" not in block and "plots" not in block
     lockin, sources, meter, fixed = block["roles"]
     assert lockin == {"name": "lockin", "kind": "Volt", "methods": ["read"]}

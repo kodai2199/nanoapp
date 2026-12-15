@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from nanoapp_sdk.values import convert_values, sentences, shown_values
-from nanoapp_sdk.wire import Confirm, Form, RemoteError
+from nanoapp_sdk.wire import Confirm, Form, Plan, RemoteError
 from nanoapp_sdk.spec import RoleSpec
 
 from nanoapp_core import environments, experiments, plugins
@@ -37,6 +37,7 @@ __all__ = [
     "FormCheck",
     "FormResult",
     "Pick",
+    "PlanResult",
     "check_roles",
     "roles_payload",
 ]
@@ -401,6 +402,23 @@ class ConfirmResult:
     request: object | None = None
 
 
+@dataclass(frozen=True)
+class PlanResult:
+    """What the run will set, for the form's preview: each role's `levels` in the order the run
+    sets them (thinned by the worker to 20,000 numbers), the full `counts` of them, and the
+    `seconds` the run is expected to take and the `points` it measures (None when the plan does
+    not say; the longest count is the page's guess then). No levels, with
+    `problems` or an `error`, when the form does not fit or the plan failed."""
+
+    levels: Mapping[str, tuple] = field(default_factory=dict)
+    counts: Mapping[str, int] = field(default_factory=dict)
+    seconds: float | None = None
+    points: int | None = None
+    problems: tuple[Mapping, ...] = ()
+    error: Mapping | None = None
+    request: object | None = None
+
+
 @dataclass
 class _Held:
     worker: WorkerProcess
@@ -596,8 +614,43 @@ class FormCheck:
             chosen, problems = check_roles(decls, offered, roles, at_ends=self._at_ends)
         return chosen, parameters + problems
 
+    def plan(self, request) -> PlanResult:
+        """The levels the run would set for `request`, asked of the experiment's worker like
+        `confirm`; the same problems and errors, and none for an experiment without a plan."""
+        found = plugins.find_experiment(self._folders, request.experiment)
+        if found is None:
+            return PlanResult(
+                problems=(
+                    _flaw(
+                        "",
+                        f"unknown experiment {request.experiment}",
+                        "unknown-experiment",
+                        experiment=request.experiment,
+                    ),
+                ),
+                request=request,
+            )
+        plugin, entry = found
+        chosen, problems = self._core(entry, request)
+        if problems:
+            return PlanResult(problems=tuple(problems), request=request)
+        answer, error = self._ask(plugin, entry, Plan, request, chosen)
+        if error is not None:
+            return PlanResult(error=error, request=request)
+        return PlanResult(
+            {role: tuple(each) for role, each in (answer.get("levels") or {}).items()},
+            dict(answer.get("counts") or {}),
+            answer.get("seconds"),
+            answer.get("points"),
+            self._without_unbound(
+                request, entry, chosen, tuple(answer.get("problems") or ())
+            ),
+            answer.get("error"),
+            request,
+        )
+
     def _ask(
-        self, plugin, entry, message: type[Form | Confirm], request, chosen
+        self, plugin, entry, message: type[Form | Confirm | Plan], request, chosen
     ) -> tuple[dict, dict | None]:
         """`(answer, error)`: the worker's reply, or the error that kept one from coming."""
         key = f"{plugin.name}:{entry.ref}"

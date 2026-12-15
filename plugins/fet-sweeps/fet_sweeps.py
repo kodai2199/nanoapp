@@ -4,7 +4,7 @@ import math
 
 from nanoapp_sdk import Column, Map, Param, Plot, experiment, kinds
 
-from fet_core import count, legs, values, walk
+from fet_core import count, legs, sets, values, walk
 
 MAX_GATES = 50
 MAX_POINTS = 4_000_000
@@ -103,6 +103,67 @@ def preview(form):
     ]
 
 
+def plan_of(stepper, swept, levels, sweep, settle, level_settle=0, **walking):
+    """What a walk sets, as ``plan`` says it: the levels of both roles, the points and the time.
+
+    The time is the settling alone (``walk``'s sleeps); measuring takes more.
+    """
+    points = len(levels) * len(sweep)
+    stepped, set_in_order = sets(levels, sweep, **walking)
+    return {
+        "levels": {stepper: stepped, swept: set_in_order},
+        "seconds": points * settle + len(levels) * level_settle,
+        "points": points,
+    }
+
+
+def sweep_size(form, lines=1):
+    """About how many points the legs of a sweep of ``form`` have, before making them."""
+    turns = 2 * form.cycles if getattr(form, "sweep_back", False) else 1
+    start, stop, step = (
+        (form.vds_start, form.vds_stop, form.vds_step)
+        if hasattr(form, "vds_start")
+        else (form.vg_start, form.vg_stop, form.step)
+    )
+    return count(start, stop, step) * turns * lines
+
+
+def plan_transfer(form):
+    if sweep_size(form) > MAX_POINTS:
+        return None
+    sweep = legs(form.vg_start, form.vg_stop, form.step, form.sweep_back, form.cycles)
+    return plan_of("drain", "gate", [form.vds], sweep, form.settle)
+
+
+def plan_output(form):
+    try:
+        gates = parse_gate_voltages(form.gate_voltages)
+    except GateListError:
+        return None  # the check says what is wrong with the list
+    if sweep_size(form, len(gates)) > MAX_POINTS:
+        return None
+    sweep = legs(
+        form.vds_start, form.vds_stop, form.vds_step, form.sweep_back, form.cycles
+    )
+    return plan_of("gate", "drain", gates, sweep, form.settle, form.settle)
+
+
+def plan_map(form):
+    lines, per_line = sizes(form)
+    if lines * per_line > MAX_POINTS:
+        return None
+    return plan_of(
+        "gate",
+        "drain",
+        values(form.vg_start, form.vg_stop, form.vg_step),
+        values(form.vds_start, form.vds_stop, form.vds_step),
+        form.settle,
+        form.line_settle,
+        serpentine=form.lines == "serpentine",
+        walk_back=form.lines == "raster",
+    )
+
+
 @experiment(
     name="Transfer curve",
     columns={"vg": "V", "vds": "V", "ids": "A", "ig": "A"},
@@ -112,6 +173,7 @@ def preview(form):
         Plot("vg", "ig", directions=True),
     ],
     in_name=("vds",),
+    plan=plan_transfer,
     analyses=(
         "fet-analyses:threshold_voltage",
         "fet-analyses:transconductance",
@@ -122,13 +184,17 @@ def transfer_curve(
     run,
     gate: kinds.SourceMeter,
     drain: kinds.SourceMeter,
-    vds: float = Param(0.1, unit="V", min=-40, max=40, label="Drain voltage Vds"),
-    vg_start: float = Param(-20, unit="V", label="Gate from"),
-    vg_stop: float = Param(20, unit="V", label="Gate to"),
-    step: float = Param(0.1, unit="V", min=0.001, label="Gate step"),
-    sweep_back: bool = Param(False),
-    cycles: int = Param(1, min=1, max=50, when=("sweep_back", True)),
-    settle: float = Param(0.02, unit="s", min=0, label="Settling time"),
+    vds: float = Param(
+        0.1, unit="V", min=-40, max=40, label="Drain voltage Vds", group="Drain"
+    ),
+    vg_start: float = Param(-20, unit="V", label="Gate from", group="Gate sweep"),
+    vg_stop: float = Param(20, unit="V", label="Gate to", group="Gate sweep"),
+    step: float = Param(
+        0.1, unit="V", min=0.001, label="Gate step", group="Gate sweep"
+    ),
+    sweep_back: bool = Param(False, group="Direction"),
+    cycles: int = Param(1, min=1, max=50, when=("sweep_back", True), group="Direction"),
+    settle: float = Param(0.02, unit="s", min=0, label="Settling time", group="Timing"),
 ):
     sweep = legs(vg_start, vg_stop, step, sweep_back, cycles)
     for _line, _vds, vg in walk(run, drain, gate, [vds], sweep, settle=settle):
@@ -147,22 +213,30 @@ def transfer_curve(
     in_name=("gate_voltages",),
     analyses=("fet-analyses:output_resistance",),
     check=check_gate_voltages,
+    plan=plan_output,
 )
 def output_curve(
     run,
     gate: kinds.SourceMeter,
     drain: kinds.SourceMeter,
-    vds_start: float = Param(0, unit="V", min=-40, max=40, label="Drain from"),
-    vds_stop: float = Param(20, unit="V", min=-40, max=40, label="Drain to"),
-    vds_step: float = Param(0.5, unit="V", min=0.001, label="Drain step"),
-    sweep_back: bool = Param(False),
-    cycles: int = Param(1, min=1, max=50, when=("sweep_back", True)),
+    vds_start: float = Param(
+        0, unit="V", min=-40, max=40, label="Drain from", group="Drain"
+    ),
+    vds_stop: float = Param(
+        20, unit="V", min=-40, max=40, label="Drain to", group="Drain"
+    ),
+    vds_step: float = Param(
+        0.5, unit="V", min=0.001, label="Drain step", group="Drain"
+    ),
     gate_voltages: str = Param(
         "0, 5, 10, 15, 20",
         label="Gate voltages",
         help="Gate voltages, in volts, separated by commas: one drain sweep for each.",
+        group="Gate sweep",
     ),
-    settle: float = Param(0.02, unit="s", min=0, label="Settling time"),
+    sweep_back: bool = Param(False, group="Direction"),
+    cycles: int = Param(1, min=1, max=50, when=("sweep_back", True), group="Direction"),
+    settle: float = Param(0.02, unit="s", min=0, label="Settling time", group="Timing"),
 ):
     # --8<-- [start:sweeps]
     sweep = legs(vds_start, vds_stop, vds_step, sweep_back, cycles)
@@ -185,26 +259,32 @@ def output_curve(
     in_name=("vg_start", "vg_stop"),
     check=check_size,
     confirm=preview,
+    plan=plan_map,
 )
 def gate_drain_map(
     run,
     gate: kinds.SourceMeter,
     drain: kinds.SourceMeter,
-    vg_start: float = Param(-20, unit="V", label="Gate from"),
-    vg_stop: float = Param(20, unit="V", label="Gate to"),
-    vg_step: float = Param(1, unit="V", min=0.001, label="Gate step"),
-    vds_start: float = Param(0, unit="V", label="Drain from"),
-    vds_stop: float = Param(1, unit="V", label="Drain to"),
-    vds_step: float = Param(0.05, unit="V", min=0.0001, label="Drain step"),
+    vg_start: float = Param(-20, unit="V", label="Gate from", group="Gate"),
+    vg_stop: float = Param(20, unit="V", label="Gate to", group="Gate"),
+    vg_step: float = Param(1, unit="V", min=0.001, label="Gate step", group="Gate"),
+    vds_start: float = Param(0, unit="V", label="Drain from", group="Drain"),
+    vds_stop: float = Param(1, unit="V", label="Drain to", group="Drain"),
+    vds_step: float = Param(
+        0.05, unit="V", min=0.0001, label="Drain step", group="Drain"
+    ),
     lines: str = Param(
         "raster",
         choices=["raster", "serpentine"],
         label="Lines",
         help="Raster sweeps the drain the same way on every line and walks it back "
         "to its start between lines; serpentine sweeps back and forth.",
+        group="Lines",
     ),
-    settle: float = Param(0.02, unit="s", min=0, label="Settling time"),
-    line_settle: float = Param(0.5, unit="s", min=0, label="Settling time per line"),
+    settle: float = Param(0.02, unit="s", min=0, label="Settling time", group="Timing"),
+    line_settle: float = Param(
+        0.5, unit="s", min=0, label="Settling time per line", group="Timing"
+    ),
 ):
     for line, vg, vds in walk(
         run,

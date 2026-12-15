@@ -17,6 +17,7 @@ from nanoapp_sdk.declare.form import (
     run_check,
     run_confirm,
     run_layout,
+    run_plan,
 )
 from nanoapp_sdk.declare.driver import driver
 from nanoapp_sdk.errors import ParameterError
@@ -33,6 +34,7 @@ __all__ = [
     "check_plugin",
     "confirm",
     "layout",
+    "plan",
     "start",
 ]
 
@@ -175,10 +177,10 @@ def _form_of(experiment, params, roles):
 
 
 class FormError(Exception):
-    """The author's ``check``, ``layout`` or ``confirm`` returned something unusable.
+    """The author's ``check``, ``layout``, ``confirm`` or ``plan`` returned something unusable.
 
     The message names the function, its file and line, and what is wrong; ``what``
-    is "check", "layout" or "confirm", and ``file`` and ``line`` say where the function
+    is "check", "layout", "confirm" or "plan", and ``file`` and ``line`` say where the function
     is. (An exception raised *inside* the function is not this: it comes out as it was.)
 
     Example:
@@ -279,6 +281,28 @@ def confirm(experiment, *, params=None, roles=None):
     """
     decl, form = _form_of(experiment, params, roles)
     return _as_raised(run_confirm, decl, form, "confirm")
+
+
+def plan(experiment, *, params=None, roles=None):
+    """What the experiment's ``plan`` says the run sets: ``{"levels": {role: [...]}, "seconds", "points"}``.
+
+    Arguments as for ``check``. The levels are the whole lists, in the order the run sets them
+    (the app thins them to 20,000 points to draw); ``seconds`` and ``points`` are None unless
+    ``plan`` gives them. An experiment without ``plan`` has no levels.
+
+    Example:
+
+        >>> from nanoapp_sdk import Param, experiment, kinds, testing
+        >>> @experiment(name="Up", columns={"x": "V"},
+        ...             plan=lambda form: {"out": [0, form.top]})
+        ... def up(run, out: kinds.SourceMeter, top: float = Param(1.0)):
+        ...     out.set_voltage(0)
+        ...     out.set_voltage(top)
+        >>> testing.plan(up, params={"top": 2})
+        {'levels': {'out': [0.0, 2.0]}, 'seconds': None, 'points': None}
+    """
+    decl, form = _form_of(experiment, params, roles)
+    return _as_raised(run_plan, decl, form, "plan")
 
 
 class _Handle:

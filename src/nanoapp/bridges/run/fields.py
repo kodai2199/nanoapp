@@ -238,6 +238,7 @@ def _experiment_map(
         "parameters": [_parameter(spec, language) for spec in offer.parameters],
         "roles": [_role_map(decl, bench, language) for decl in decls],
         "confirms": bool(found and found.confirm),
+        "plans": bool(found and found.plan),
         "groups": _groups(offer.parameters, decls, language),
         "plots": plots,
         # the plots' columns by id, named in the language (the plugin gives no label)

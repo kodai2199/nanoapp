@@ -14,7 +14,7 @@ same way but is a module, not a name in this list.
 
 | Name | What it is |
 |---|---|
-| `experiment(*, name, columns=None, plots=(), in_name=(), check=None, layout=None, confirm=None, analyses=())` | Decorator for an experiment; returns the function unchanged. `run` comes first, then instruments (`gate: kinds.SourceMeter`) and parameters (`step: float = Param(0.5)`). Give `columns` or `layout`, not both. A mistake raises `DeclarationError` at load. See [Your first experiment](first-experiment.md). |
+| `experiment(*, name, columns=None, plots=(), in_name=(), check=None, layout=None, confirm=None, plan=None, analyses=())` | Decorator for an experiment; returns the function unchanged. `run` comes first, then instruments (`gate: kinds.SourceMeter`) and parameters (`step: float = Param(0.5)`). Give `columns` or `layout`, not both. `plan=` is a function of the form that returns the levels each instrument is set to, `{"gate": [0, 0.5, 1]}`, or `{"levels": {...}, "seconds": 90}` to add the time: the page draws it before the run. A mistake raises `DeclarationError` at load. See [Your first experiment](first-experiment.md). |
 | `analysis(*, name, columns=None, plots=(), in_name=(), check=None, layout=None)` | Decorator for an analysis: an experiment whose inputs are finished runs, one argument of which is `Runs(...)`. See [Writing an analysis](analysis.md). |
 | `driver(*, name, channels, simulated=False)` | Decorator for an instrument driver class. See [A driver](driver.md). |
 | `Param(default, *, unit, min, max, choices, choice_labels, label, help, group, when, remember, suffixes, max_kb)` | One field of the form, the default of an argument; the annotation gives the type: `float`, `int`, `bool`, `str` or `File`. See [The form](form.md). |
@@ -71,7 +71,7 @@ positional call to an instrument's methods.
 | `testing.Result` | `state`, `points`, `times`, `log`, `error`, `progress`, `kept`, `layout`, `problems`, `started`. |
 | `testing.SimSourceMeter(seed=0, noise=1e-9)` | A three-channel simulated source meter: a transistor on `a` (gate) and `b` (drain), a diode on `c`. Build on it to make a fake. |
 | `testing.SimCryostat(seed=0, noise=0.01, time_constant=5.0)` | A one-channel simulated temperature controller: `sample` starts at 300 K and follows its set point with a lag of `time_constant` seconds. Pass it in `roles=`, or build on it to make a fake. |
-| `testing.check`, `testing.layout`, `testing.confirm` | Call your form functions without a run; `testing.FormError` when one returns something unusable. |
+| `testing.check`, `testing.layout`, `testing.confirm`, `testing.plan` | Call your form functions without a run; `testing.FormError` when one returns something unusable. |
 | `testing.check_plugin(folder=None)` | The one-line test every plugin carries: fails when the manifest is out of date. |
 
 ## The SDK command {#command}

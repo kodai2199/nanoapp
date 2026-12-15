@@ -34,7 +34,13 @@ from nanoapp_core import (
 from nanoapp_core.actor import Actor, Lane
 from nanoapp_core.errors import Refused, RunRefused, StoppedBeforeStart
 from nanoapp_core.experiments import Offer
-from nanoapp_core.formcheck import ConfirmResult, FormCheck, FormResult, check_roles
+from nanoapp_core.formcheck import (
+    ConfirmResult,
+    FormCheck,
+    FormResult,
+    PlanResult,
+    check_roles,
+)
 from nanoapp_core.live.views import Loan
 from nanoapp_core.numbers import span_words
 from nanoapp_core.record import now_iso
@@ -465,6 +471,12 @@ class RunControl:
         """The lines of the Before-this-run dialog (F9), from the experiment's `confirm`.
         `start` does not ask for confirmation itself. May block like `form`."""
         return self._forms.confirm(request)
+
+    def plan(self, request: Request) -> PlanResult:
+        """The levels the run would set for `request` (the experiment's `plan`), for the form's
+        preview: each role's levels thinned for drawing, their full counts, the time if given.
+        May block like `form`."""
+        return self._forms.plan(request)
 
     def spec(self, ref: str) -> ExperimentSpec | None:
         """The manifest spec of an experiment (`Offer.ref`), None when unknown: the queue

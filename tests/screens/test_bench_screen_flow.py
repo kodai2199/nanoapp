@@ -20,7 +20,7 @@ from nanoapp_core.settings import AppSettings
 from tests.bridges_support import gone, worker_token  # noqa: F401
 from tests.conftest import ShownApp
 from tests.harness.screen import Screen
-from tests.harness.items import ancestors, Handle, items_named, Missing, position, walk
+from tests.harness.items import Handle, items_named, walk
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -90,36 +90,6 @@ class Flow:
     def focus_in(self, name: str) -> bool:
         return name in self.shown.focus_names()
 
-    def up_prop(self, name: str, prop: str) -> Any:
-        """`prop` of the nearest item called `name` from the focused item upwards; None when none."""
-        item = self.shown.focus_item()
-        if item is None:
-            return None
-        for current in ancestors(item, "the focus"):
-            if current.objectName() == name:
-                return current.property(prop)
-        return None
-
-    def card(self) -> str:
-        found = self.up_prop("channelCard", "title")
-        return found if found is not None else ""
-
-    def limit(self) -> str:
-        found = self.up_prop("limitField", "limit")
-        return found if found is not None else ""
-
-    def role(self, name: str) -> dict[str, Any]:
-        (found,) = [r for r in self.bench.roles if r["name"] == name]
-        return found
-
-    def voltage(self, name: str) -> float | None:
-        for reading in self.role(name)["readings"]:
-            if reading["name"] == "voltage" and reading["value"] != "–":
-                return float(reading["value"])
-        return None
-
-    # --- keys -------------------------------------------------------------------------------
-
     def key(self, key: Any, modifier: Any = None) -> None:
         self.shown.key(key, modifier)
 
@@ -167,14 +137,6 @@ class Flow:
                 self.shown.click(item)
                 return
         raise AssertionError(f"no visible text {text!r}")
-
-    def card_item(self, role: str) -> Handle:
-        return Handle.named(
-            self.root, "channelCard", 0, ("title", role), unique=True,
-            where=lambda c: c.width() > 0,
-        )  # fmt: skip
-
-    # --- the steps, in both ways ----------------------------------------------------------
 
     def new_user_and_project(self, keys: bool) -> None:
         shown = self.shown
@@ -315,16 +277,15 @@ class Flow:
             self.click("addConfirm")
         self.wait(lambda: len(self.bench.instruments) == 1, "the instrument is added")
         self.wait(lambda: self.closed("addInstrumentSheet"), "the sheet closed")
-        # Binding a channel connects the instrument; the main action now says to choose channels.
         self.wait(
-            lambda: self.bench.todo["code"] == "choose-channel",
-            "the main action says Choose channels",
+            lambda: self.bench.todo["code"] in ("connect", "experiments"),
+            "the main action says Connect or Choose experiment",
         )
         self.shown.settle()
 
     def wire(self) -> None:
-        """Label the two channels and limit them through the bridge: the cards that did
-        it by keys are rebuilt in M8.2 parts C and D."""
+        """Label the two channels and limit them through the bridge (the rows' own keys and
+        clicks are proved in test_bench_channels), then connect the meter."""
         bench = self.bench
         name = bench.instruments[0]["name"]
         bench.setChannelLabel(name, "a", "gate")
@@ -341,108 +302,6 @@ class Flow:
             for limit, text in LIMITS.items():
                 bench.setChannelLimit(name, channel, limit, text)
         connections.close()
-
-    def bind(self, role: str, keys: bool) -> None:
-        if keys:
-            self.tab_to_card(role, "channelChoice")
-            self.key(Qt.Key.Key_Down)  # opens the list: an arrow never binds
-            self.wait(lambda: self.popup_row(role).exists(), f"the choices of {role}")
-            self.key(Qt.Key.Key_Down)
-            self.key(Qt.Key.Key_Return)
-        else:
-            card = self.card_item(role)
-            self.shown.click(card.part("choice"))
-            self.wait(lambda: self.popup_row(role).exists(), f"the choices of {role}")
-            self.shown.click(self.popup_row(role))
-        self.wait(lambda: self.role(role)["channel"] != "", f"{role} bound")
-        self.wait(
-            lambda: not self.popup_row(role).exists(), f"the list of {role} closed"
-        )
-
-    def popup_row(self, role: str) -> Handle:
-        """The first free choice row (not 'None', not taken) of the open combo box, as a handle."""
-
-        def find() -> Any:
-            rows = []
-            for item in walk(self.root(), "looking for a choice"):
-                text = item.property("text")
-                if (
-                    isinstance(text, str)
-                    and " · channel " in text
-                    and "(" not in text
-                    and item.isVisible()
-                    and item.width() > 0
-                    and item.metaObject().className().startswith("QQuickText")
-                    and self.in_list(item)
-                ):
-                    rows.append(item)
-            if not rows:
-                raise Missing(f"no free choice for {role}")
-            return min(rows, key=position)
-
-        return Handle(f"a free choice of {role}", find)
-
-    @staticmethod
-    def in_list(item: Any) -> bool:
-        """Whether `item` sits in a row of an open list (the delegate has `highlighted`)."""
-        return any(
-            parent.property("highlighted") is not None
-            for parent in ancestors(item, "a choice")
-            if parent is not item
-        )
-
-    def tab_to_card(self, role: str, name: str) -> None:
-        self.tab_to(
-            lambda: self.card() == role and self.focus_in(name), f"{name} of {role}"
-        )
-
-    def set_limits(self, role: str, keys: bool) -> None:
-        for limit, text in LIMITS.items():
-            if keys:
-                self.tab_to(
-                    lambda: self.card() == role and self.limit() == limit,
-                    f"{limit} of {role}",
-                )
-                self.type_over(text)
-                self.key(Qt.Key.Key_Return)
-            else:
-                (field,) = [
-                    f
-                    for f in self.visible("limitField")
-                    if f.property("role") == role and f.property("limit") == limit
-                ]
-                self.shown.click(field)
-                self.type_over(text)
-                # Leaving the field commits it: click another limit field of the same card.
-                (other,) = [
-                    f
-                    for f in self.visible("limitField")
-                    if f.property("role") == role
-                    and f.property("limit")
-                    == list(LIMITS)[(list(LIMITS).index(limit) + 1) % 3]
-                ]
-                self.shown.click(other)
-            self.wait(
-                lambda: (
-                    {m["name"]: m["text"] for m in self.role(role)["limits"]}[limit]
-                    != ""
-                ),
-                f"{limit} of {role} set",
-            )
-        self.wait(lambda: self.role(role)["limitsState"] == "set", f"{role} limits set")
-
-    def set_gate(self, keys: bool) -> None:
-        if keys:
-            self.tab_to_card("gate", "setField")
-            self.type_over("2")
-            self.key(Qt.Key.Key_Return)
-        else:
-            card = self.card_item("gate")
-            self.shown.click(card.part("setField"))
-            self.type_over("2")
-            self.shown.click(card.part("setButton"))
-        self.wait(lambda: self.voltage("gate") == 2.0, "the gate reads 2 V", SLOW)
-        self.wait(lambda: not self.role("gate")["walking"], "the walk ends")
 
     def leave(self, keys: bool) -> None:
         seen: list[bool] = []
@@ -482,10 +341,7 @@ def run_flow(start_app: Start, tmp_path: Path, keys: bool) -> set[int]:
     flow.open_project(keys)
     flow.turn_on_simulated(keys)
     flow.add_instrument(keys)
-    flow.bind("gate", keys)
-    flow.bind("drain", keys)
-    flow.set_limits("gate", keys)
-    flow.set_limits("drain", keys)
+    flow.wire()
     flow.wait(lambda: flow.bench.ready, "Ready", SLOW)
     assert (
         Screen(shown)
@@ -493,7 +349,6 @@ def run_flow(start_app: Start, tmp_path: Path, keys: bool) -> set[int]:
         .property("text")
         .startswith("Ready")
     )
-    flow.set_gate(keys)
     flow.leave(keys)
     assert seen, "the bench reported no worker"
     assert gone(sorted(seen)), f"workers left: {sorted(seen)}"
@@ -537,6 +392,9 @@ def test_a_new_start_on_the_same_folders_is_ready_after_one_enter(
     )
     flow.key(Qt.Key.Key_Return)
     flow.wait(lambda: flow.bench.active, "the bench opens", SLOW)
+    # nothing is wired to a role now, so no instrument is in use: the meter waits for Connect
+    flow.wait(lambda: len(flow.bench.instruments) == 1, "the saved instrument")
+    flow.bench.connectInstrument(flow.bench.instruments[0]["name"])
     flow.wait(lambda: flow.bench.ready, "Ready again", SLOW)
     assert (
         Screen(shown)

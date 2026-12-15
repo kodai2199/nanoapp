@@ -92,8 +92,8 @@ def test_long_crumbs_elide_at_the_smallest_window_and_keep_their_prefix(
     assert app.bridges.projects.create(project) != ""
     app.bridges.language.setLanguage(language)
     app.wait_until(lambda: app.bridges.language.language == language, "the language")
-    app.window.resize(960, 600)
-    app.wait_until(lambda: app.window.width() == 960, "the minimum size")
+    app.window.resize(1024, 768)
+    app.wait_until(lambda: app.window.width() == 1024, "the minimum size")
     assert app.bridges.shell.chooseProject(project)
     app.wait_until(lambda: app.bridges.shell.project == project, "the project")
     app.bridges.shell.setSection("bench")  # a project opens on its overview
@@ -141,8 +141,8 @@ def test_an_elided_crumb_says_its_whole_text_on_hover(
     assert app.bridges.projects.create("Short") != ""
     assert app.bridges.shell.chooseProject("Short")
     app.bridges.shell.setSection("bench")  # a project opens on its overview
-    app.window.resize(960, 600)
-    app.wait_until(lambda: app.window.width() == 960, "the minimum size")
+    app.window.resize(1024, 768)
+    app.wait_until(lambda: app.window.width() == 1024, "the minimum size")
     link = Handle.named(app.window.contentItem, "benchHeaderCrumb0")
     app.wait_until(lambda: link.exists(), "the crumb")
     app.wait_until(lambda: link.property("truncated") is True, "the user crumb elided")

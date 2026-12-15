@@ -82,8 +82,8 @@ def test_zero_remaining_is_whole_seconds_rounded_up(
     seconds: float | None, shown: int
 ) -> None:
     running = ZeroView("running", remaining_seconds=seconds)
-    assert convert(blank_view(zero=running), {}, {})["zeroRemaining"] == shown
-    idle = convert(blank_view(zero=ZeroView("idle")), {}, {})
+    assert convert(blank_view(zero=running), {})["zeroRemaining"] == shown
+    idle = convert(blank_view(zero=ZeroView("idle")), {})
     assert idle["zeroRemaining"] == -1
 
 
@@ -142,15 +142,10 @@ TOO_LARGE = LimitView("step_delay", "s", 90.0, "too-large")
 
 # done(action).
 
-DONE_ONLY = [
-    ("setLimit", ("gate", "max_voltage", "25"), "set_limit"),
-    ("setValue", ("gate", "2"), "set"),
-]
-
 
 @pytest.mark.parametrize(
     ("slot", "args", "method"),
-    [(s, a, m) for s, a, m, _ in SLOTS] + DONE_ONLY,
+    [(s, a, m) for s, a, m, _ in SLOTS],
     ids=lambda value: value if isinstance(value, str) else "",
 )
 def test_done_says_which_action_the_core_accepted_and_never_with_refused(
@@ -165,7 +160,7 @@ def test_done_says_which_action_the_core_accepted_and_never_with_refused(
     live.refuse[method] = Refused(Problem("busy", {"name": "gate"}))
     getattr(bench, slot)(*args)
     assert finished == []
-    if slot in ("setLimit", "setValue"):
+    if slot == "setChannelLimit":
         assert told == []  # shown in the field
     else:
         assert told == [(slot, "busy", {"name": "gate"})]
@@ -280,7 +275,7 @@ def lost_view(state: str, **changes: Any) -> Any:
 def test_a_lost_channel_is_back_when_its_instrument_is_connected_again(
     state: str, back: bool
 ) -> None:
-    (one,) = convert(lost_view(state), {}, {})["notSafe"]
+    (one,) = convert(lost_view(state), {})["notSafe"]
     assert (one["role"], one["channel"], one["value"], one["unit"], one["back"]) == (
         "gate",
         "smu1 channel a",
@@ -305,7 +300,7 @@ def test_a_lost_channel_is_back_when_its_instrument_is_connected_again(
 @pytest.mark.parametrize("reason", ["close-still-running", "close-failed"])
 def test_a_close_reason_keeps_an_empty_role_and_says_the_reason(reason: str) -> None:
     view = blank_view(zero=ZeroView("failed", (NotSafe("", "", Problem(reason)),)))
-    (one,) = convert(view, {}, {})["notSafe"]
+    (one,) = convert(view, {})["notSafe"]
     assert (one["role"], one["channel"], one["problem"]["code"]) == ("", "", reason)
     assert one["back"] is False
 

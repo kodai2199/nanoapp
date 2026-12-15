@@ -676,8 +676,8 @@ def test_no_ending_word_or_tag_runs_under_the_menu_button_or_past_the_table(
 
     screen = runs_screen(lambda project: runs_fake.write(project, "list"))
     window = screen.shown.window
-    window.resize(960, 600)
-    screen.wait(lambda: window.width() == 960, "the size")
+    window.resize(1024, 768)
+    screen.wait(lambda: window.width() == 1024, "the size")
     if scope == "all":
         screen.shown.click_at(screen.visible("scopeSwitch"), across=0.75)
         screen.wait(lambda: screen.runs.scope == "all", "the scope")

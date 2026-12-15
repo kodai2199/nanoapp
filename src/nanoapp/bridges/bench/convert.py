@@ -5,7 +5,8 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from nanoapp_core.live.views import BenchView, KeptChannel, RoleView
+from nanoapp_core.live.limits import _MAX_STEP_DELAY
+from nanoapp_core.live.views import BenchView, KeptChannel, LimitView, RoleView
 from nanoapp_core.problems import Problem
 
 from nanoapp.bridges._text import in_language
@@ -13,11 +14,12 @@ from nanoapp.bridges.base import said
 from nanoapp.bridges.bench.readiness import (
     _can_zero,
     _not_safe,
-    _steps,
+    _told,
+    _waiting_now,
     _todo,
     _waiting,
 )
-from nanoapp.bridges.bench.words import _needs, _seconds_left
+from nanoapp.bridges.bench.words import _needs, _seconds_left, short_number
 from nanoapp_core.numbers import reading_parts
 
 _LOOK = {
@@ -33,7 +35,6 @@ def _empty() -> dict[str, Any]:
     return {
         "ready": False,
         "todo": {"code": "", "name": ""},
-        "steps": [],
         "waiting": [],
         "problems": [],
         "instruments": [],
@@ -63,13 +64,13 @@ def _kind_label(label: Any, name: str, language: str) -> str:
 def convert(
     view: BenchView,
     typed_limits: Mapping[tuple[str, str], tuple[str, Problem]],
-    typed_sets: Mapping[str, tuple[str, Problem]],
     language: str = "en",
     kept: Sequence[KeptChannel] = (),
 ) -> dict[str, Any]:
     """Everything QML reads, as plain data, from one view of the core (`kept`: the
     channels a run left on, from `LiveBench.kept()`)."""
     known = {(i.driver, i.address) for i in view.instruments}
+    waiting = _waiting_now(view)
     instruments = [
         {
             "name": i.name,
@@ -81,7 +82,7 @@ def convert(
             "reason": said(i.reason),
             "identity": i.identity or "",
             "channels": list(i.channels),
-            "channelKinds": _channel_kinds(i, language),
+            "channelKinds": _channel_kinds(i, language, typed_limits),
             "wiredTo": dict(i.wired_to),
             "limits": {k: dict(v) for k, v in i.limits},
             "inUse": i.in_use,
@@ -91,10 +92,9 @@ def convert(
         for i in view.instruments
     ]
     return {
-        "ready": view.ready,
+        "ready": bool(view.instruments) and not waiting,
         "todo": _todo(view),
-        "steps": _steps(view),
-        "waiting": [_waiting(w, view) for w in view.waiting],
+        "waiting": [_waiting(w, view) for w in waiting],
         "problems": [said(p) for p in view.problems],
         "instruments": instruments,
         "statusItems": [
@@ -188,9 +188,16 @@ def _readings(role: RoleView, language: str, lent: bool) -> list[dict[str, Any]]
     return found
 
 
-def _channel_kinds(item: Any, language: str) -> list[dict[str, Any]]:
-    """The instrument's channels, each with the kinds its driver says it plays."""
+def _channel_kinds(
+    item: Any,
+    language: str,
+    typed: Mapping[tuple[str, str], tuple[str, Problem]],
+) -> list[dict[str, Any]]:
+    """The instrument's channels: the kinds its driver says each plays, what it is wired to
+    and the limits it may carry (`typed`: a refused text, which its field keeps showing)."""
     labels = dict(item.kind_labels)
+    wired = dict(item.wired_to)
+    declared = dict(item.channel_limits)
     return [
         {
             "name": name,
@@ -198,9 +205,37 @@ def _channel_kinds(item: Any, language: str) -> list[dict[str, Any]]:
                 {"name": kind, "label": _kind_label(labels.get(kind), kind, language)}
                 for kind in kinds
             ],
+            "wiredTo": wired.get(name, ""),
+            "limits": [
+                _limit(f"{item.name}:{name}", limit, typed, language)
+                for limit in declared.get(name, ())
+            ],
         }
         for name, kinds in item.channel_kinds
     ]
+
+
+def _limit(
+    key: str,
+    limit: LimitView,
+    typed: Mapping[tuple[str, str], tuple[str, Problem]],
+    language: str,
+) -> dict[str, Any]:
+    """One limit field of a channel: its value, what is used when empty, and why a text was refused."""
+    refused = typed.get((key, limit.name))
+    problem = refused[1] if refused else None
+    if problem is None and limit.error:
+        problem = Problem("invalid", {"reason": limit.error, "max": _MAX_STEP_DELAY})
+    return {
+        "name": limit.name,
+        "unit": limit.unit,
+        "label": in_language(limit.label, language),
+        "text": refused[0] if refused else short_number(limit.value),
+        "defaultText": short_number(limit.default),
+        "good": short_number(limit.value),
+        "error": _told(problem, None) if problem is not None else {},
+        "fromFile": not refused and bool(limit.error),
+    }
 
 
 def _kept_channel(item: KeptChannel) -> dict[str, str]:

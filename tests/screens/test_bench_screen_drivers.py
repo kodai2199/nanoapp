@@ -30,10 +30,6 @@ def language(screen: BenchScreen, code: str) -> None:
     screen.shown.settle()
 
 
-def live_line(screen: BenchScreen, role: str) -> str:
-    return screen.card(role).part("liveLine").property("text")
-
-
 def row_tags(screen: BenchScreen, index: int) -> list[str]:
     """The texts of the visible tags of the `index`-th found row (plain data, found just now)."""
     row = screen.shown_in("popups.addSheet.found")[index]
@@ -218,20 +214,6 @@ def test_bench_commands_exist_only_while_a_bench_is_active(bench_screen: Make) -
     until(lambda: left, what="left")
     screen.shown.settle()
     assert ids() == {}
-
-
-# --- "set to 2 V" -------------------------------------------------------------------------------------
-
-
-def test_a_channel_away_from_zero_says_set_to_and_one_at_zero_says_live(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen, bench_fake.away_view())
-    assert live_line(screen, "gate") == "set to 2.000 V"
-    assert live_line(screen, "drain") == "live · 13:02:14"  # nothing was set by hand
-    language(screen, "it")
-    assert live_line(screen, "gate") == "impostato a 2.000 V"
-    assert live_line(screen, "drain") == "in diretta · 13:02:14"
 
 
 # --- the Simulated tag everywhere ------------------------------------------------------------------

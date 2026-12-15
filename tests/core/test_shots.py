@@ -56,10 +56,10 @@ APP_VIEWS = (
 
 
 BENCH_VIEWS = (
-    "bench bench-attention bench-empty bench-nodriver bench-opening bench-add bench-menu bench-"
-    "warning bench-accepted bench-walking bench-missing bench-zeroing bench-zeroing-long bench-stuck "
-    "bench-away bench-problem bench-incomplete bench-preparing bench-notsafe bench-back bench-needs "
-    "bench-sim-off bench-lists bench-lists-empty bench-lockin-form bench-zero-kind bench-inrun "
+    "bench bench-attention bench-empty bench-nodriver bench-opening bench-add bench-menu "
+    "bench-zeroing bench-zeroing-long bench-stuck "
+    "bench-problem bench-incomplete bench-preparing bench-notsafe bench-back bench-needs "
+    "bench-lists bench-lists-empty bench-lockin-form bench-inrun "
     "settings"
 ).split()
 

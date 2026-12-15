@@ -254,6 +254,10 @@ lock-missing = "The plugin has no lock file. Ask its author for one, or run “u
 uv-missing = "uv is not installed, and NanoApp needs it to prepare a plugin."
 build-timeout = "Building the plugin’s environment took too long and was stopped."
 "build-timeout+some" = "Building the plugin’s environment took too long and was stopped. uv says: “{detail:tool}”"
+no-connection = "No connection to the package index."
+"no-connection+some" = "No connection to the package index. uv says: “{detail:tool}”"
+network-timeout = "The download timed out."
+"network-timeout+some" = "The download timed out. uv says: “{detail:tool}”"
 build-failed = "The plugin’s environment could not be built."
 "build-failed+some" = "The plugin’s environment could not be built. uv says: “{detail:tool}”"
 cancelled = "Preparing was stopped."
@@ -265,6 +269,10 @@ lock-missing = "Il plugin non ha un file di blocco. Chiederlo al suo autore, opp
 uv-missing = "uv non è installato, e NanoApp ne ha bisogno per preparare un plugin."
 build-timeout = "La costruzione dell’ambiente del plugin è durata troppo ed è stata interrotta."
 "build-timeout+some" = "La costruzione dell’ambiente del plugin è durata troppo ed è stata interrotta. uv riporta: “{detail:tool}”"
+no-connection = "Nessuna connessione all’indice dei pacchetti."
+"no-connection+some" = "Nessuna connessione all’indice dei pacchetti. uv riporta: “{detail:tool}”"
+network-timeout = "Il download è scaduto."
+"network-timeout+some" = "Il download è scaduto. uv riporta: “{detail:tool}”"
 build-failed = "Non si è potuto costruire l’ambiente del plugin."
 "build-failed+some" = "Non si è potuto costruire l’ambiente del plugin. uv riporta: “{detail:tool}”"
 cancelled = "Preparazione interrotta."
@@ -275,6 +283,8 @@ uv-missing = "uv is not installed"
 lock-outdated = "Lock file out of date"
 lock-missing = "No lock file"
 build-timeout = "Build took too long"
+no-connection = "No connection to the package index"
+network-timeout = "The download timed out"
 other = "Environment not built"
 
 [environment.short_it]
@@ -282,6 +292,8 @@ uv-missing = "uv non è installato"
 lock-outdated = "File di blocco non aggiornato"
 lock-missing = "Manca il file di blocco"
 build-timeout = "Costruzione troppo lunga"
+no-connection = "Nessuna connessione all’indice dei pacchetti"
+network-timeout = "Il download è scaduto"
 other = "Ambiente non costruito"
 
 [error]
@@ -1151,10 +1163,6 @@ it = "{instrument} non è su questo PC"
 [simulated-off]
 en = "{instrument} is simulated, turned off in Settings"
 it = "{instrument} è uno strumento simulato: gli strumenti simulati sono disattivati nelle Impostazioni"
-
-[cannot-set-busy]
-en = "wait for the bench to finish"
-it = "attendere che il banco di misura finisca"
 
 [close-still-running]
 en = "The bench was still closing. Check the instruments."

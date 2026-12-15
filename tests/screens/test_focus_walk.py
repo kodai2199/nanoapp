@@ -393,7 +393,6 @@ def test_the_focus_ends_on_the_bench_item_when_the_bench_opens_after(
 
 BENCH_OVERLAYS = (
     "addInstrumentSheet",
-    "noLimitsDialog",
     "removeInstrumentDialog",
     "renameDialog",
     "addressDialog",

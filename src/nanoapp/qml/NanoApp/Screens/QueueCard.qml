@@ -5,13 +5,16 @@ import NanoApp.Theme
 import NanoApp.Controls
 import NanoApp.Bridge
 
-// The queue under the form: what waits, in order, and how many. Reads `Queue` (the bridge
-// owns the entries); it is there only while something waits or the queue is on. The list
-// scrolls inside the card (the page never grows with it) and keeps the focus on a sensible
-// entry when the entries change.
+// The runs queue: what waits, in order, and how many. Reads `Queue` (the bridge owns the entries); it is there
+// only while something waits or the queue is on. The list scrolls inside the card (the page never grows with
+// it) and keeps the focus on a sensible entry when the entries change. `listed`: it is the body of the queue's
+// drop-down (`QueueList`): no frame of its own, and shown whenever the drop-down is.
 AppCard {
     id: root
-    title: qsTr("Queue")
+    title: qsTr("Runs queue")
+    padding: root.listed ? 0 : Theme.space4
+    color: root.listed ? Theme.clear : Theme.surfaceCard
+    border.width: root.listed ? 0 : Theme.borderWidth
     spacing: Theme.space3
     actions: [
         AppTag {
@@ -22,6 +25,7 @@ AppCard {
     ]
     objectName: "queueCard"
 
+    property bool listed: false
     property var entries: Queue.entries
     // The entry whose row has the focus (kept for the next list), and the one that gets it
     // when the rows are made again.
@@ -221,7 +225,7 @@ AppCard {
     }
 
     // an empty queue shows only for the runs it starts itself (not while it waits for a run begun with Start)
-    visible: Queue.waiting > 0 || (Queue.on && (Queue.position > 0 || root.held || root.entries.length > 0))
+    visible: root.listed || QueueWords.exists
 
 
     // Why the queue waits, in amber, and the two ways on.

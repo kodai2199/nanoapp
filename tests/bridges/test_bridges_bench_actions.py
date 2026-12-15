@@ -96,26 +96,16 @@ def test_a_slot_calls_the_core_with_its_arguments(
     assert refused == []
 
 
-def test_setting_a_limit_and_a_value_call_the_core(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    live = with_view(bench_set, fake_live)
-    bench_set.bench.setLimit("gate", "max_voltage", "25")
-    bench_set.bench.setLimit("gate", "max_voltage", "")
-    bench_set.bench.setValue("gate", "2,5")
-    assert live.called("set_limit") == [
-        ("gate", "max_voltage", "25"),
-        ("gate", "max_voltage", ""),
-    ]
-    assert live.called("set") == [("gate", "2,5")]
-
-
 def test_every_refusal_of_the_core_reaches_refused_with_its_action(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
     live = with_view(bench_set, fake_live)
     refused = seen_problems(bench_set.bench.refusedProblem)
     for slot, args, method, _ in SLOTS:
+        if (
+            slot == "setChannelLimit"
+        ):  # the field says it in place (see the explore tests)
+            continue
         for problem in PROBLEMS:
             refused.clear()
             live.refuse[method] = Refused(problem)
@@ -168,7 +158,6 @@ def test_a_slot_without_a_bench_is_refused_as_closed(bench_set: Set) -> None:
     refused = seen_problems(bench.refusedProblem)
     bench.zero()
     bench.setChannelLabel("smu1", "a", "x")
-    bench.setValue("gate", "1")
     assert refused == [("zero", "closed", {}), ("setChannelLabel", "closed", {})]
     assert bench.suggestName("sim-source-meter") == "instrument1"
 

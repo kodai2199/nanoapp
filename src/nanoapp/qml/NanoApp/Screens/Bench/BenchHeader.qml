@@ -15,10 +15,8 @@ AppContentHeader {
 
     // A run has the instruments: the zero button is off then.
     required property bool inRun
-    // What the state line says: why the bench is not ready, the channels without limits, those away from zero.
+    // What the state line says: why the bench is not ready.
     required property var reasons
-    required property var unlimited
-    required property var away
     // The instruments' grid: where Tab goes from the last button.
     required property Item gridItem
     readonly property alias zeroButton: zeroButton
@@ -43,7 +41,7 @@ AppContentHeader {
         id: statusDot
         objectName: "benchStatus"
         maxLines: 3
-        status: Bench.opening ? "busy" : root.inRun ? "accent" : Bench.ready && root.unlimited.length === 0 && root.away.length === 0 ? "ok" : "warn"
+        status: Bench.opening ? "busy" : root.inRun ? "accent" : Bench.ready ? "ok" : "warn"
         text: {
             if (Bench.opening)
                 return qsTr("Opening the bench…")

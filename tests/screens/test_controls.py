@@ -28,6 +28,7 @@ COMPONENTS: dict[str, str] = {
         'AppComboBox { label: "Language"; currentValue: 2;'
         ' model: [{ value: 1, text: "One" }, { value: 2, text: "Two" }] }'
     ),
+    "AppSuggestBox": 'AppSuggestBox { label: "Wired to"; text: "gate"; suggestions: ["gate", "drain"] }',
     "AppDialog": 'AppDialog { title: "Title"; AppLabel { text: "Body" } }',
     "AppConfirmDialog": (
         'AppConfirmDialog { title: "Remove?"; message: "Sure?"; confirmText: "Yes"; cancelText: "No" }'
@@ -65,12 +66,10 @@ COMPONENTS: dict[str, str] = {
     "AppTag": 'AppTag { text: "Last used" }',
     "AppStateDot": 'AppStateDot { status: "ok"; text: "Connected" }',
     "AppNumberField": 'AppNumberField { label: "Maximum voltage"; unit: "V"; text: "25" }',
-    "AppReading": 'AppReading { value: "1.24"; unit: "pA" }',
     "AppInstrumentCard": (
         'AppInstrumentCard { name: "smu1"; description: "Simulated"; address: "SIM::1";'
         ' status: "ok"; statusText: "Connected"; channels: ["a"]; width: 300 }'
     ),
-    "AppChannelCard": 'AppChannelCard { title: "gate"; tag: "Limits set"; tagTone: "success"; width: 300 }',
     "AppSidebar": (
         'AppSidebar { name: "NanoApp"; width: 232; height: 300\n'
         '  AppNavLabel { text: "Users"; actionLabel: "New user" }\n'

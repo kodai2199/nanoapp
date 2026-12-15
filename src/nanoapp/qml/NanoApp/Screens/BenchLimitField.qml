@@ -9,7 +9,9 @@ import NanoApp.Bridge
 AppNumberField {
     id: root
 
-    property string role
+    // The channel it limits, "smu1:a", and the limit's name.
+    property string instrument
+    property string channel
     property string limit
     property string saved
     // What a run uses while nothing is typed (the kind's default, worded), shown where the dash is.
@@ -22,11 +24,15 @@ AppNumberField {
     property bool fromFile: false
     // Typed and not yet handed to the bridge.
     readonly property bool pending: text !== saved
+    // What was handed to the bridge and has not been answered by a new `saved` (a click on the button and the
+    // focus leaving the field both send: the bridge is told once).
+    property string sentText
 
     placeholderText: root.preset !== "" ? root.preset : "–"
     description: BenchWords.limitDescription(limit)
     errorText: Messages.said(error)
     onSavedChanged: {
+        sentText = ""
         if (text !== saved)
             text = saved
     }
@@ -39,12 +45,15 @@ AppNumberField {
         if (!event.accepted)
             return
         text = good
+        sentText = ""
         if (refused)
-            Bench.discardLimit(role, limit)
+            Bench.discardLimit(instrument + ":" + channel, limit)
     }
 
     function send(): void {
-        if (text !== saved || Messages.has(error))
-            Bench.setLimit(role, limit, text)
+        if (text !== sentText && (text !== saved || Messages.has(error))) {
+            sentText = text
+            Bench.setChannelLimit(instrument, channel, limit, text)
+        }
     }
 }

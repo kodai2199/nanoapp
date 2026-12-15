@@ -5,6 +5,9 @@ import NanoApp.Bridge
 // The words of the bench: what the Bench bridge says in codes, as sentences people read.
 QtObject {
     // A limit field that outlives its limit for a moment (the role changed, or the card is going away) reads blank.
+    // A channel row outlives its channel for a moment (the instrument went), reads blank.
+    readonly property var blankChannel: ({ name: "", kinds: [], wiredTo: "", limits: [] })
+    readonly property var blankInstrument: ({ name: "", driverName: "", identity: "", reason: ({}), since: 0, simulated: false, address: "", status: "idle", state: "", needs: [], problem: ({}), channels: [], channelKinds: [], limits: ({}), wiredTo: ({}) })
     readonly property var blankLimit: ({ name: "", label: "", unit: "", text: "", defaultText: "", error: ({}), good: "", fromFile: false })
 
     // A role in a person's words, from the bench's entry (`label`, `index`): "Gate", or for the place of a
@@ -24,32 +27,6 @@ QtObject {
         return place ? qsTr("%1 %2").arg(place[1].charAt(0).toUpperCase() + place[1].slice(1)).arg(Number(place[2]) + 1) : name
     }
 
-    // "1 to 6": how many channels a list role takes (`max` -1: no limit).
-    function listRange(list) {
-        return list.max < 0 ? qsTr("%1 or more").arg(list.min)
-            : list.min === list.max ? qsTr("exactly %1").arg(list.min)
-            : qsTr("%1 to %2").arg(list.min).arg(list.max)
-    }
-
-    // "DC source · 1 to 6": a list role's kind and its range (who uses it is a line of its own).
-    function listSubtitle(block) {
-        return [block.kindLabel, listRange(block)].join(" · ")
-    }
-
-    // Why the box that adds a channel is off, when it is ("" when it works).
-    function addReason(block, inRun) {
-        if (inRun)
-            return qsTr("In a run")
-        if (block.max >= 0 && block.count >= block.max)
-            return qsTr("Full: at most %1.").arg(block.max)
-        return block.choices.length === 0 ? qsTr("No free channel.") : ""
-    }
-
-    // The box that adds a channel: the kind in words.
-    function addText(list) {
-        return qsTr("Add a %1").arg(list.kindLabel)
-    }
-
     // "kept on at 0.50 V": what a run left a channel at.
     function keptText(kept) {
         return qsTr("kept on at %1").arg(kept.unit !== "" ? kept.value + " " + kept.unit : kept.value)
@@ -66,63 +43,10 @@ QtObject {
             .map(item => readingSi(item, rich)).join(" · ")
     }
 
-    // "gate and drain", "a, b and c": names in one phrase.
-    function list(items) {
-        if (items.length < 2)
-            return items.join("")
-        return qsTr("%1 and %2").arg(items.slice(0, -1).join(", ")).arg(items[items.length - 1])
-    }
-
-    // "Used by Transfer curve": the experiments that need the role (the kind in words when none does).
-    function subtitle(entry) {
-        return entry.neededBy.length > 0 ? qsTr("Used by %1").arg(list(entry.neededBy)) : entry.kindLabel
-    }
-
-    // "Transfer curve needs gate and drain: choose a channel for each.": only what is missing, from the roles' own
-    // facts (a role needed by an experiment with no channel, a list that has fewer than it asks); "" when nothing is.
-    function rolesNeed(roles, lists) {
-        const experiments = []
-        for (const role of roles) {
-            for (const name of role.neededBy) {
-                if (!experiments.includes(name))
-                    experiments.push(name)
-            }
-        }
-        if (experiments.length === 0)
-            return ""
-        const optional = roles.filter(role => (role.onlyFor || []).length > 0)
-        const open = roles.filter(role => role.neededBy.length > 0 && role.channel === "" && (role.onlyFor || []).length === 0)
-        const short = Object.keys(lists ?? ({})).map(key => lists[key]).filter(block => block.count > 0 && block.count < block.min)
-        const names = open.map(role => roleName(role)).concat(short.map(block => block.label))
-        if (names.length === 0)
-            return optional.map(role => qsTr("%1: only for %2").arg(roleName(role)).arg(list(role.onlyFor))).join("; ") + (optional.length > 0 ? "." : "")
-        const wanting = []
-        for (const role of open.concat(short)) {
-            for (const name of role.neededBy) {
-                if (!wanting.includes(name))
-                    wanting.push(name)
-            }
-        }
-        if (names.length === 1) {
-            return wanting.length === 1
-                ? qsTr("%1 needs %2: choose its channel.").arg(wanting[0]).arg(names[0])
-                : qsTr("%1 need %2: choose its channel.").arg(list(wanting)).arg(names[0])
-        }
-        return wanting.length === 1
-            ? qsTr("%1 needs %2: choose the channel for each.").arg(wanting[0]).arg(list(names))
-            : qsTr("%1 need %2: choose the channel for each.").arg(list(wanting)).arg(list(names))
-    }
-
     // A reading in the SI form the channel rows use: "x 1.20 mV" (the quantity first, as the driver names it).
     function readingSi(item, rich) {
         return rich ? qsTr("%1 %2").arg(escaped(fieldName(item))).arg(amountRich(item.value, item.unit))
                     : qsTr("%1 %2").arg(fieldName(item)).arg(Format.amount(item.value, item.unit))
-    }
-
-    // The readings of a channel row, the ones that carry a value, the kind's primary reading first (the role's
-    // own order says it).
-    function readingsSi(readings) {
-        return (readings ?? []).filter(item => item.value !== "–").map(item => readingSi(item))
     }
 
     // How many kept channels the status line counts that its voltages do not already say.
@@ -239,20 +163,9 @@ QtObject {
     function readyWord(inRun) {
         return inRun ? qsTr("In a run") : qsTr("Ready")
     }
-    function limitsTone(entry) {
-        return entry.limitsState === "set" && !entry.accepted ? "success" : entry.limitsState === "not-needed" ? "" : "warning"  // lint-ok: success and warning are tone names, not shown
-    }
-
     // "smu1·a": the channel as the header says it.
     function channelName(value) {
         return value.split(":").join(" · ")
-    }
-
-    function choiceText(choice, role, roles) {
-        const where = choice.channel !== ""
-            ? qsTr("%1 · channel %2").arg(choice.instrument).arg(choice.channel) : choice.instrument
-        const text = choice.takenBy !== "" && choice.takenBy !== role ? qsTr("%1 (%2)").arg(where).arg(roleNameOf(roles, choice.takenBy)) : where
-        return choice.simulated ? qsTr("%1 · Simulated").arg(text) : text
     }
 
     // The line under the bench's title: what to do next (the bridge's `todo`: a code and the name it is about).

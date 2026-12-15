@@ -59,7 +59,7 @@ QtObject {
     }
 
     // A plugin's state: `{status, text}` for the dot and its word.
-    function state(item) {
+    function state(item, progress) {
         if (Messages.has(item.problem)) {
             switch (item.problem.code) {
             case "manifest":
@@ -73,7 +73,7 @@ QtObject {
             }
         }
         if (item.env === "preparing")
-            return { status: "busy", text: qsTr("Preparing…") }
+            return { status: "busy", text: ExperimentWords.preparing(progress, qsTr("Preparing…"), "") }
         if (!supported(item))
             return { status: "warn", text: qsTr("Not made for %1").arg(systemName(Health.system)) }
         if (item.env === "failed")
@@ -226,6 +226,8 @@ QtObject {
             return { title: plugin, text: qsTr("Its environment is not prepared yet. Open the Plugins page and prepare it.") }
         case "env-failed":
         case "env-build-timeout":
+        case "env-no-connection":
+        case "env-network-timeout":
         case "env-lock-outdated":
         case "env-lock-missing":
         case "env-uv-missing":

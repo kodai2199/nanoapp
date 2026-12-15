@@ -40,7 +40,8 @@ def live_pids(bridges: Set) -> list[int]:
 def set_limits(bridge: Any, *names: str) -> None:
     for name in names:
         for limit, text in LIMITS.items():
-            bridge.setLimit(name, limit, text)
+            instrument, channel = name.split(":")
+            bridge.setChannelLimit(instrument, channel, limit, text)
 
 
 def test_the_simulated_meter_from_nothing_to_a_walk_and_a_clean_leave(
@@ -54,26 +55,22 @@ def test_the_simulated_meter_from_nothing_to_a_walk_and_a_clean_leave(
     name = bridge.suggestName("sim-source-meter")
     assert name == "smu1"
     bridge.addInstrument(name, "sim-source-meter", "SIM::1")
-    until(lambda: bridge.todo["code"] == "choose-channel", what="the next step")
     assert bridge.instruments[0]["simulated"] is True
     bind(bridge, "gate", "smu1:a")
     bind(bridge, "drain", "smu1:b")
-    until(
-        lambda: (
-            bridge.instruments[0]["state"] == "connected"
-            and bridge.todo["code"] == "set-limits"
-        ),
-        what="the connection",
-    )
-    assert not bridge.ready and {w["code"] for w in bridge.waiting} == {"no-limits"}
+    until(lambda: bridge.instruments[0]["state"] == "connected", what="the connection")
     set_limits(bridge, "smu1:a", "smu1:b")
     until(lambda: bridge.ready, what="ready")
     assert bridge.todo["code"] == "experiments"
+    until(
+        lambda: held(bridge, "smu1:a").limits and held(bridge, "smu1:b").limits,
+        what="the limits",
+    )
     assert held(bridge, "smu1:a").limits[0].value == 10.0
     until(lambda: reading(bridge, "smu1:a").value is not None, what="a reading")
     assert reading(bridge, "smu1:a").unit == "V"
     assert reading(bridge, "smu1:a", "current").unit.endswith("A")
-    bridge.setValue("smu1:a", "2")
+    assert refusal(bridge, "walks.set", "smu1:a", "2") is None
     until(lambda: reading(bridge, "smu1:a").value == 2.0, what="the walk to 2 V")
     until(lambda: held(bridge, "smu1:a").walk is None, what="the walk end")
     assert refusal(bridge, "walks.set", "smu1:a", "30").code == "beyond-limit"
@@ -111,7 +108,7 @@ def test_quitting_with_a_channel_at_two_volts_returns_it_to_zero(
 
     bridge, folder = file_bench(bench_set, tmp_path)
     until(lambda: held(bridge, "m1:a").can_set, what="can set")
-    bridge.setValue("m1:a", "2")
+    assert refusal(bridge, "walks.set", "m1:a", "2") is None
     until(lambda: reading(bridge, "m1:a").value == 2.0, what="2 V")
     assert filemeter.last(folder)["a"] == 2.0
     runs = Runs(bench_set.context, bench_set.shell)
@@ -145,7 +142,7 @@ def test_a_first_zero_that_fails_keeps_the_bench_and_the_second_one_leaves(
     (the workers live) until a second zero works; then it closes and the channel is at zero."""
     bridge, folder = file_bench(bench_set, tmp_path)
     until(lambda: held(bridge, "m1:a").can_set, what="can set")
-    bridge.setValue("m1:a", "2")
+    assert refusal(bridge, "walks.set", "m1:a", "2") is None
     until(lambda: reading(bridge, "m1:a").value == 2.0, what="2 V")
     pids = live_pids(bench_set)
     assert pids
@@ -201,7 +198,7 @@ def test_a_zero_that_keeps_failing_then_leave_anyway_lets_the_instrument_go(
 ) -> None:
     bridge, folder = file_bench(bench_set, tmp_path)
     until(lambda: held(bridge, "m1:a").can_set, what="can set")
-    bridge.setValue("m1:a", "2")
+    assert refusal(bridge, "walks.set", "m1:a", "2") is None
     until(lambda: reading(bridge, "m1:a").value == 2.0, what="2 V")
     pids = live_pids(bench_set)
     stuck: list[int] = []

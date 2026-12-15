@@ -100,8 +100,6 @@ QtObject {
     readonly property int textName: 14
     readonly property int textNumber: 18
     readonly property int textCardTitle: 16
-    // One large reading of an instrument (the bench).
-    readonly property int textReading: 22
     readonly property int textTitle: 28
     // Letter spacing of the small capitals, in pixels.
     readonly property real letterSpacingCaps: 0.6
@@ -118,13 +116,18 @@ QtObject {
     readonly property int navRowHeight: 52
     readonly property int navRowHeightSmall: 34
     readonly property int sidebarWidth: 232
+    // Below this window width the side bar folds to its numbers, and it is this wide.
+    readonly property int sidebarFoldBelow: 1100
+    readonly property int sidebarFoldedWidth: 84
+    // The side sheet of the next run: the right half of the window, at most this wide.
+    readonly property int sheetMaxWidth: 880
     readonly property int contentPadding: 28
     readonly property int gridGap: 16
     readonly property int cardMinWidth: 280
     readonly property int gridMaxColumns: 4
     readonly property int contentMaxWidth: 1280
-    readonly property int windowMinWidth: 960
-    readonly property int windowMinHeight: 600
+    readonly property int windowMinWidth: 1024
+    readonly property int windowMinHeight: 768
     // Own title bar (the window draws its frame): the window binds `ownFrame` and the three insets,
     // like `scheme`. Right: the window buttons' width (0 on macOS); left: room for the traffic
     // lights (0 with our frame); top: the height of the system's title bar our content extends
@@ -170,8 +173,8 @@ QtObject {
     readonly property int segmentedHeight: 32
     readonly property int cardHeight: 120
     readonly property int instrumentCardHeight: 148
-    readonly property int channelCardMinWidth: 400
     readonly property int chipMinWidth: 24
+    readonly property int queueChipMinWidth: 144
     // The compact number field ("Set to").
     readonly property int compactFieldWidth: 112
     // The most of a number field its unit may take (a longer unit elides).

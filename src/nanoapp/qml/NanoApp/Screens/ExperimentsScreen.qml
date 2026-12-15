@@ -403,7 +403,7 @@ FocusScope {
                 id: card
 
                 required property var modelData
-                readonly property var line: ExperimentWords.status(card.modelData, root.now, ExperimentWords.finished(Run.view.busy, Run.view.outcome))
+                readonly property var line: ExperimentWords.status(card.modelData, root.now, ExperimentWords.finished(Run.view.busy, Run.view.outcome), Experiments.prepareProgress[card.modelData.plugin])
                 readonly property bool damaged: Messages.has(card.modelData.problem)
 
                 name: card.modelData.name

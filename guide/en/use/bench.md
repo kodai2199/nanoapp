@@ -204,8 +204,6 @@ sweeps the gate from -20 V to 20 V by default, so a gate **Maximum voltage**{.ui
 experiment asks, in one jump. **Cancel**{.ui} and **Set limits**{.ui} go back; a grey button counts down ("Available in
 7 s") and then becomes **Work without limits**{.ui}.
 
-![The warning about working without limits](../assets/pictures/bench-warning.png)
-
 The card is then tagged **No limits, accepted**{.ui}, the status line shows it in amber, and every run made this way is
 tagged **No limits**{.ui} in the list of runs.
 

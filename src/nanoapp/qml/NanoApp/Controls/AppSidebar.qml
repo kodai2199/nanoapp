@@ -8,6 +8,9 @@ Rectangle {
     id: root
 
     property string name
+
+    // The side bar is narrow (the steps show only their numbers): the brand keeps only its mark.
+    property bool folded: false
     default property alias body: bodyColumn.data
     property alias foot: footColumn.data
 
@@ -80,6 +83,7 @@ Rectangle {
                 Layout.alignment: Qt.AlignVCenter
             }
             AppLabel {
+                visible: !root.folded
                 text: root.name
                 role: "name"
                 Layout.fillWidth: true

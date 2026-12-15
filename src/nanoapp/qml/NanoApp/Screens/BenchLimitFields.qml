@@ -1,19 +1,17 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
-import NanoApp.Controls
 
-// The limit fields of one role, one per limit, laid out by whatever holds them: the card of a
-// role and the open row of a list member. The text typed is the field's own (BenchLimitField);
-// this gives each field its limit from `entry` and hands on what was typed.
+// The limit fields of one channel, one per limit its kinds declare. The text typed is the field's own
+// (BenchLimitField); this gives each field its limit from `entry` and hands on what was typed.
 Repeater {
     id: root
 
-    // What `Bench` says of the role.
+    // The instrument, and what `Bench` says of the channel (`name`, `limits`).
+    required property string instrument
     required property var entry
-    // The member's fields are shown only when its editor is open.
-    property bool open: true
     property bool locked: false
+
     // A limit typed and not yet handed to the bench: Confirm limits shows.
     readonly property bool pending: {
         for (let i = 0; i < root.count; i++) {
@@ -21,11 +19,6 @@ Repeater {
                 return true
         }
         return false
-    }
-
-    // A field outlives its limit for a moment when the role changes: reads blank, never undefined.
-    function limitAt(index: int): var {
-        return root.entry.limits[index] ?? BenchWords.blankLimit
     }
 
     // The controls, in Tab order.
@@ -41,23 +34,19 @@ Repeater {
             (root.itemAt(i) as BenchLimitField).send()
     }
 
-    model: root.open ? root.entry.limits.length : 0
+    model: root.entry.limits.length
 
     BenchLimitField {
         id: field
 
         required property int index
-        // `root` is null while the holder is torn down and the delegate is still told to update:
-        // the delegate reads it once here, and the bindings below read these.
-        readonly property var shown: root ? root.limitAt(index) : BenchWords.blankLimit
-        readonly property var owner: root ? root.entry : null
+        // `root` is null while the holder is torn down and a delegate is still told to update.
+        readonly property var shown: root ? (root.entry.limits[index] ?? BenchWords.blankLimit) : BenchWords.blankLimit
 
         objectName: "limitField"
         enabled: !root.locked
-        // A third each; a label that does not fit elides.
-        Layout.preferredWidth: 1
-        Layout.minimumWidth: 0
-        role: field.owner ? field.owner.name : ""
+        instrument: root ? root.instrument : ""
+        channel: root ? root.entry.name : ""
         limit: field.shown.name
         label: BenchWords.limitLabel(field.shown.name, field.shown.label)
         unit: field.shown.unit
@@ -66,6 +55,7 @@ Repeater {
         good: field.shown.good
         fromFile: field.shown.fromFile
         error: field.shown.error
-        warn: field.shown.text === "" && field.shown.defaultText === "" && !!field.owner && !field.owner.accepted
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
     }
 }

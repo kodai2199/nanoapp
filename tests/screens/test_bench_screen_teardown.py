@@ -1,5 +1,5 @@
-"""The channel cards while they are torn down: no QML warning (a delegate's binding must never run
-on a card that is going away, `Cannot call method 'limitAt' of null` seen on macOS)."""
+"""Channel rows while torn down: no QML warning (a delegate's binding must never run on a row going
+away, `Cannot call method 'limitAt' of null` seen on macOS)."""
 
 from __future__ import annotations
 
@@ -7,50 +7,57 @@ from dataclasses import replace
 
 from PySide6.QtCore import Qt
 
-from tools.fakes import bench as bench_fake
-from tests.harness.bench import BenchScreen, Make, ready
 from tests.bridges_support import until
+from tests.harness.bench import BenchScreen, Make, ready
+from tools.fakes import bench as bench_fake
 
 pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
 
-def cards(screen: BenchScreen) -> int:
-    return len(screen.shown_in("roles.roleCards"))
+def rows(screen: BenchScreen) -> int:
+    return len(screen.rows())
 
 
-def test_replacing_and_emptying_the_roles_with_limits_shown_raises_no_warning(
+def test_replacing_and_emptying_the_instruments_with_limits_shown_raises_no_warning(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, bench_fake.view())
-    assert cards(screen) == 2
+    assert rows(screen) == 2
     full = bench_fake.view()
-    bare = (
-        bench_fake.attention_view()
-    )  # one role without limits, the other with a lost instrument
+    bare = bench_fake.attention_view()  # one instrument without limits, another lost
     for _ in range(4):
         screen.show(bare)
-        screen.show(bench_fake.empty_view(), until_=lambda: cards(screen) == 0)
-        screen.show(full, until_=lambda: cards(screen) == 2)
-        # One role fewer, one limit fewer: the cards and the fields go one by one.
-        first = full.roles[0]
-        shorter = replace(full, roles=(replace(first, limits=first.limits[:1]),))
-        screen.show(shorter, until_=lambda: cards(screen) == 1)
-        screen.show(full, until_=lambda: cards(screen) == 2)
-        # Other roles under other names, with more cards than before, then back.
-        renamed = replace(
-            full,
-            roles=tuple(replace(r, name=f"{r.name}2") for r in full.roles) + full.roles,
-        )
-        screen.show(renamed, until_=lambda: cards(screen) == 4)
-        screen.show(full, until_=lambda: cards(screen) == 2)
+        screen.show(bench_fake.empty_view(), until_=lambda: rows(screen) == 0)
+        screen.show(full, until_=lambda: rows(screen) == 2)
+    # One channel fewer, one limit fewer: rows and fields go one by one.
+    (smu1,) = full.instruments
+    first = smu1.channel_limits[0]
+    shorter = replace(
+        full,
+        instruments=(
+            replace(
+                smu1,
+                channels=smu1.channels[:1],
+                channel_kinds=smu1.channel_kinds[:1],
+                channel_limits=((first[0], first[1][:1]),),
+            ),
+        ),
+    )
+    screen.show(shorter, until_=lambda: rows(screen) == 1)
+    screen.show(full, until_=lambda: rows(screen) == 2)
+    # Another instrument under another name, more rows before, then back.
+    other = replace(smu1, name="smu2", channels=("smu2:a", "smu2:b"))
+    more = replace(full, instruments=(smu1, other))
+    screen.show(more, until_=lambda: rows(screen) == 4)
+    screen.show(full, until_=lambda: rows(screen) == 2)
     assert screen.shown.warnings == []
 
 
-def test_leaving_the_project_with_cards_and_limits_shown_raises_no_warning(
+def test_leaving_the_project_with_rows_and_limits_shown_raises_no_warning(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, bench_fake.view())
-    assert cards(screen) == 2
+    assert rows(screen) == 2
     screen.to_overview()
     screen.key(Qt.Key.Key_Escape)
     until(lambda: screen.shown.bridges.shell.project == "", what="the projects")

@@ -87,13 +87,13 @@ def test_what_a_driver_needs_comes_as_name_why_and_url(
         instruments=(instrument(needs=(text,)),),
         drivers=(DriverInfo("p", "d", "D", (), (), False, True, None, (text,)),),
     )
-    data = convert(view, {}, {})
+    data = convert(view, {})
     assert data["instruments"][0]["needs"] == [need]
     assert data["drivers"][0]["needs"] == [need]
 
 
 def test_a_driver_that_needs_nothing_says_an_empty_list() -> None:
-    data = convert(blank_view(instruments=(instrument(),)), {}, {})
+    data = convert(blank_view(instruments=(instrument(),)), {})
     assert data["instruments"][0]["needs"] == []
 
 
@@ -141,7 +141,7 @@ def test_since_is_kept_per_instrument_and_forgotten_with_the_bench(
 
 def test_zero_can_act_only_with_a_bound_channel_on_a_connected_instrument() -> None:
     def can(view: Any) -> bool:
-        return convert(view, {}, {})["canZero"]
+        return convert(view, {})["canZero"]
 
     assert can(blank_view(instruments=(instrument(),), roles=(role(),)))
     assert not can(blank_view(instruments=(instrument(),), roles=(role(channel=None),)))
@@ -256,8 +256,8 @@ def test_a_project_inside_a_project_is_refused(
 def test_lent_mirrors_the_core_view_and_says_when_it_changes(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
-    assert convert(blank_view(), {}, {})["lent"] is False
-    assert convert(blank_view(lent=True), {}, {})["lent"] is True
+    assert convert(blank_view(), {})["lent"] is False
+    assert convert(blank_view(lent=True), {})["lent"] is True
     live = shown(bench_set, fake_live, instruments=(instrument(),), roles=(role(),))
     bench = bench_set.bench
     assert bench.lent is False

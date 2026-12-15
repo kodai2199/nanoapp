@@ -154,7 +154,7 @@ def test_the_instruments_and_the_status_items() -> None:
         instrument(name=f"i{n}", state=state, in_use=n % 2 == 0)
         for n, (state, _) in enumerate(states)
     )
-    shown = convert(blank_view(instruments=items), {}, {})
+    shown = convert(blank_view(instruments=items), {})
     assert [(i["state"], i["status"]) for i in shown["instruments"]] == states
     assert shown["instruments"][3]["identity"] == "Sim 1"
     assert shown["instruments"][3]["channels"] == ["smu1:a", "smu1:b"]
@@ -173,7 +173,7 @@ def test_the_instruments_and_the_status_items() -> None:
             "wrong-system", {"plugin": "ghost", "system": "linux", "systems": []}
         ),
     )
-    (one,) = convert(blank_view(instruments=(sick,)), {}, {})["instruments"]
+    (one,) = convert(blank_view(instruments=(sick,)), {})["instruments"]
     assert (one["reason"]["code"], one["reason"]["facts"]) == (
         "connect-timeout",
         {"seconds": 3.0},
@@ -194,9 +194,7 @@ def test_an_instrument_carries_its_channels_labels_limits_and_the_suggestions() 
             ("a", (("max_voltage", 10.0), ("max_step", 0.5))),
         ),
     )
-    shown = convert(
-        blank_view(instruments=(wired,), suggestions=("gate", "drain")), {}, {}
-    )
+    shown = convert(blank_view(instruments=(wired,), suggestions=("gate", "drain")), {})
     (one,) = shown["instruments"]
     assert one["wiredTo"] == {"a": "gate", "": "meter"}
     assert one["limits"] == {
@@ -204,7 +202,7 @@ def test_an_instrument_carries_its_channels_labels_limits_and_the_suggestions() 
         "a": {"max_voltage": 10.0, "max_step": 0.5},
     }
     assert shown["suggestions"] == ["gate", "drain"]
-    (bare,) = convert(blank_view(instruments=(instrument(),)), {}, {})["instruments"]
+    (bare,) = convert(blank_view(instruments=(instrument(),)), {})["instruments"]
     assert bare["wiredTo"] == {} and bare["limits"] == {}
 
 
@@ -240,19 +238,18 @@ def test_waiting_problems_zero_and_the_rest() -> None:
             ),
         ),
     )
-    shown = convert(view, {}, {})
-    assert shown["ready"] is True and shown["todo"] == {
-        "code": "choose-channel",
-        "name": "gate",
-    }
-    assert [w["code"] for w in shown["waiting"]][:2] == ["no-instrument", "no-channel"]
-    # the header's words: the roles as the screen names them, and why an instrument is missing
-    assert [w["words"]["en"] for w in shown["waiting"]][4:] == [
-        "gate has no limits",
-        "drain: limits incomplete",
+    shown = convert(view, {})
+    # roles belong to the experiments: the bench waits on the instruments, a zero or a run only
+    assert shown["ready"] is False and shown["todo"] == {"code": "", "name": ""}
+    assert [w["code"] for w in shown["waiting"]] == [
+        "no-instrument",
+        "zeroing",
+        "paused",
+        "not-safe",
+    ]
+    assert [w["words"]["en"] for w in shown["waiting"]][1:] == [
         "bringing outputs to zero",
         "paused for a run",
-        "gate: smu9 is not on this PC",
         "drain is not at zero",
     ]
     assert [(p["code"], p["facts"]) for p in shown["problems"]] == [
@@ -274,7 +271,7 @@ def test_waiting_problems_zero_and_the_rest() -> None:
         ("gate", "smu1:a", "not-brought-to-zero", "", "", True),
         ("drain", "smu1:b", "lost-at", "2.000", "V", False),
     ]
-    running = convert(blank_view(zero=ZeroView("running")), {}, {})
+    running = convert(blank_view(zero=ZeroView("running")), {})
     assert running["zeroing"] is True and running["notSafe"] == []
 
 
@@ -317,7 +314,7 @@ def test_search_and_drivers() -> None:
             ),
         ),
     )
-    shown = convert(view, {}, {})
+    shown = convert(view, {})
     assert shown["searching"] is True
     assert [(f["address"], f["description"], f["known"]) for f in shown["found"]] == [
         ("SIM::1", "one", True),
@@ -371,15 +368,16 @@ CHANGES = [
         [
             "canZeroChanged",
             "instrumentsChanged",
+            "readyChanged",
             "statusItemsChanged",
-            "stepsChanged",
             "todoChanged",
+            "waitingChanged",
         ],
     ),
     (
         "ready",
         lambda v: replace(v, ready=False, waiting=(Problem("zeroing"),)),
-        ["readyChanged", "waitingChanged"],
+        ["readyChanged", "todoChanged", "waitingChanged"],
     ),
 ]
 

@@ -36,6 +36,7 @@ from nanoapp.bridges import trash
 from nanoapp.bridges.base import (
     Bridge,
     action,
+    progress_map,
     source_problem,
     refuse,
     said,
@@ -113,6 +114,10 @@ class Plugins(Bridge):
     `checkUpdates` fills it). `busy` is true while a job runs (Git, an environment); `message` is
     the last refusal or failure, said, with the `action` that failed (an empty map for none).
 
+    `prepareProgress` says how a build is going, by plugin path, while `env` is "preparing": `step`
+    ("resolving", "fetching", "python", "downloading", "installing" or "installed"), `name` and `size` of
+    what uv fetches, `done` and `total` and `fraction` (0 to 1, -1 when not known).
+
     `index` is the plugin index once `browse()` read it: `source` ("web", "cache" or "release"), `day` and
     `entries` (id, name and description in each language, git, firstParty, minApp and `state`: "install",
     "installed", "builtin" or "needs"); `install(id)` adds an entry through `addGit`.
@@ -128,6 +133,7 @@ class Plugins(Bridge):
     items = state("QVariantList", [])
     busy = state(bool, False)
     message = state("QVariantMap", {})
+    prepareProgress = state("QVariantMap", {})
     index = state("QVariantMap", {})
     done = Signal(str, str)  # action, detail
 
@@ -467,14 +473,14 @@ class Plugins(Bridge):
         source = self._record(path, "git")
         shipped = shipped_plugins()
         folder = Path(item["path"] if item is not None else path)
-        stop = self._stop
+        stop, tell = self._stop, self.reporter(str(folder))
 
         def work() -> Any:
             sources.update(
                 settings, source, git=git, timeout=GIT_TIMEOUT, shipped=shipped
             )
             try:
-                environments.ensure(name, folder, stop=stop)
+                environments.ensure(name, folder, stop=stop, progress=tell)
             except environments.EnvironmentProblem as problem:
                 return problem  # the update worked; the environment says why not
             return None
@@ -510,7 +516,9 @@ class Plugins(Bridge):
         self._start(
             "prepare",
             item["path"],
-            lambda: environments.ensure(name, folder, stop=stop),
+            lambda: environments.ensure(
+                name, folder, stop=stop, progress=self.reporter(item["path"])
+            ),
             lambda _: self._changed("prepare", item["path"], reread=False),
             name,
         )
@@ -552,6 +560,9 @@ class Plugins(Bridge):
             self._unchanging()
             self.busy = False
             self._preparing.discard(path)
+            self.prepareProgress = {
+                key: one for key, one in self.prepareProgress.items() if key != path
+            }
             return not self._shut
 
         def landed(outcome: Any) -> None:
@@ -589,6 +600,10 @@ class Plugins(Bridge):
         offers), tell."""
         self._reload(changed=reread)
         self.done.emit(name, detail)
+
+    def on_progress(self, key: str, event: Any) -> None:
+        if key in self._preparing:  # not a late word of a build that is over
+            self.prepareProgress = {**self.prepareProgress, key: progress_map(event)}
 
     # --- end ----------------------------------------------------------------------------
 

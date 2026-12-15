@@ -170,7 +170,7 @@ ColumnLayout {
                 id: row
 
                 required property var modelData
-                readonly property var stateOf: SettingsWords.state(modelData)
+                readonly property var stateOf: SettingsWords.state(modelData, Plugins.prepareProgress[modelData.path])
 
                 objectName: "pluginRow"
                 title: modelData.label

@@ -560,10 +560,11 @@ Module {
         Property { name: "offers"; type: "QVariantList"; notify: "offersChanged"; index: 0; isReadonly: true }
         Property { name: "shown"; type: "QVariantList"; notify: "shownChanged"; index: 1; isReadonly: true }
         Property { name: "lastUsed"; type: "QString"; notify: "lastUsedChanged"; index: 2; isReadonly: true }
-        Property { name: "lastParameters"; type: "QVariantMap"; notify: "lastParametersChanged"; index: 3; isReadonly: true }
-        Property { name: "loading"; type: "bool"; notify: "loadingChanged"; index: 4; isReadonly: true }
-        Property { name: "pluginFolders"; type: "QVariantList"; index: 5; isReadonly: true; isConstant: true }
-        Property { name: "filter"; type: "QString"; notify: "filterChanged"; index: 6 }
+        Property { name: "prepareProgress"; type: "QVariantMap"; notify: "prepareProgressChanged"; index: 3; isReadonly: true }
+        Property { name: "lastParameters"; type: "QVariantMap"; notify: "lastParametersChanged"; index: 4; isReadonly: true }
+        Property { name: "loading"; type: "bool"; notify: "loadingChanged"; index: 5; isReadonly: true }
+        Property { name: "pluginFolders"; type: "QVariantList"; index: 6; isReadonly: true; isConstant: true }
+        Property { name: "filter"; type: "QString"; notify: "filterChanged"; index: 7 }
         Signal { name: "filterChanged" }
         Signal {
             name: "done"
@@ -578,6 +579,7 @@ Module {
         Signal { name: "offersChanged" }
         Signal { name: "shownChanged" }
         Signal { name: "lastUsedChanged" }
+        Signal { name: "prepareProgressChanged" }
         Signal { name: "lastParametersChanged" }
         Signal { name: "loadingChanged" }
         Method { name: "refresh" }
@@ -883,7 +885,8 @@ Module {
         Property { name: "items"; type: "QVariantList"; notify: "itemsChanged"; index: 0; isReadonly: true }
         Property { name: "busy"; type: "bool"; notify: "busyChanged"; index: 1; isReadonly: true }
         Property { name: "message"; type: "QVariantMap"; notify: "messageChanged"; index: 2; isReadonly: true }
-        Property { name: "index"; type: "QVariantMap"; notify: "indexChanged"; index: 3; isReadonly: true }
+        Property { name: "prepareProgress"; type: "QVariantMap"; notify: "prepareProgressChanged"; index: 3; isReadonly: true }
+        Property { name: "index"; type: "QVariantMap"; notify: "indexChanged"; index: 4; isReadonly: true }
         Signal {
             name: "done"
             Parameter { name: "arg1"; type: "QString" }
@@ -892,6 +895,7 @@ Module {
         Signal { name: "itemsChanged" }
         Signal { name: "busyChanged" }
         Signal { name: "messageChanged" }
+        Signal { name: "prepareProgressChanged" }
         Signal { name: "indexChanged" }
         Method { name: "refresh" }
         Method {

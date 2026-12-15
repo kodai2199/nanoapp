@@ -129,14 +129,46 @@ QtObject {
         }
     }
 
+    // What a build is doing, in a few words: `progress` is `prepareProgress` of a plugin (`step`, `name`,
+    // `size`, `done`, `total`); "" when it says nothing yet.
+    function prepareLine(progress) {
+        if (progress === undefined)
+            return ""
+        switch (progress.step) {
+        case "resolving":
+            return qsTr("Resolving packages…")
+        case "fetching":
+            return qsTr("Fetching packages…")
+        case "python":
+            return progress.size !== "" ? qsTr("Downloading Python (%1)").arg(progress.size) : qsTr("Downloading Python…")
+        case "downloading":
+            if (progress.name === "")
+                return qsTr("%1 of %2 downloaded").arg(progress.done).arg(progress.total)
+            return progress.total > 1 ? qsTr("Downloading %1 (%2) · %3 of %4 done").arg(progress.name).arg(progress.size)
+                .arg(progress.done).arg(progress.total) : qsTr("Downloading %1 (%2)").arg(progress.name).arg(progress.size)
+        case "installing":
+            return qsTr("Installing packages…")
+        case "installed":
+            return qsTr("Finishing…")
+        default:
+            return ""
+        }
+    }
+
+    // A "preparing" word with what the build is doing, if it says, and `extra` after it (the time it took).
+    function preparing(progress, word, extra) {
+        return [word, prepareLine(progress), extra].filter(part => part !== "").join(" · ") // lint-ok: a separator, not words
+    }
+
     // The one line that says whether an experiment can start: {tone, text, action}. `tone` is an
     // AppStateDot status; `action` a way out (see `blockerAction`, or "cancel" while preparing). `now`
-    // is the clock in seconds, as `offer.since` is.
-    function status(offer, now, ended) {
+    // is the clock in seconds, as `offer.since` is. `progress` says how the build goes (`Experiments.prepareProgress`
+    // of the offer's plugin), when it is known.
+    function status(offer, now, ended, progress) {
         if (Messages.has(offer.problem))
             return { tone: "bad", text: qsTr("Not listed as an experiment"), action: "" }
         if (offer.preparing)
-            return { tone: "busy", text: qsTr("Preparing plugin (first time only) · %1").arg(Format.elapsed(now - offer.since)), action: "cancel" } // lint-ok: cancel is a code, not shown
+            return { tone: "busy", text: preparing(progress, qsTr("Preparing plugin (first time only)"), Format.elapsed(now - offer.since)), action: "cancel" } // lint-ok: cancel is a code, not shown
         const first = offer.blocker ?? {}
         if (first.code === undefined)
             return { tone: "ok", text: qsTr("Ready"), action: "" }

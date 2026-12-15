@@ -27,6 +27,7 @@ from nanoapp.bridges.base import (
     Bridge,
     action,
     problem_of,
+    progress_map,
     said,
     state,
 )
@@ -200,12 +201,15 @@ class Experiments(Bridge):
     environment. `refusedProblem(action, problem)` says why a slot did nothing (the problem as `said`
     gives it: `unknown-experiment`, `plugin-damaged`, `plugin-changing`, an environment's own,
     `internal`); `done(action, detail)` did; `prepareFailed(plugin, problem)` building the
-    plugin's environment failed.
+    plugin's environment failed. `prepareProgress` says how each build is going, by plugin name (what
+    `Plugins.prepareProgress` says: `step`, `name`, `size`, `done`, `total`, `fraction`), while the offer is
+    `preparing`.
     """
 
     offers = state("QVariantList", [])
     shown = state("QVariantList", [])
     lastUsed = state(str, "")
+    prepareProgress = state("QVariantMap", {})
     lastParameters = state("QVariantMap", {})
     loading = state(bool, False)
     filterChanged = Signal()
@@ -513,10 +517,16 @@ class Experiments(Bridge):
         )
         self.launch(
             f"prepare:{plugin}",  # one key a plugin: builds of other plugins run side by side
-            lambda: environments.ensure(plugin, folder, stop=stop),
+            lambda: environments.ensure(
+                plugin, folder, stop=stop, progress=self.reporter(plugin)
+            ),
             lambda _: self._built(plugin, ref, None),
             lambda error: self._built(plugin, ref, error),
         )
+
+    def on_progress(self, key: str, event: Any) -> None:
+        if key in self._preparing:  # not a late word of a build that is over
+            self.prepareProgress = {**self.prepareProgress, key: progress_map(event)}
 
     def _last_used_name(self) -> str:
         found = self._found.get(self.lastUsed)
@@ -534,6 +544,9 @@ class Experiments(Bridge):
     def _built(self, plugin: str, ref: str, error: BaseException | None) -> None:
         cancelled = self._stops.pop(plugin, None)
         self._preparing.pop(plugin, None)
+        self.prepareProgress = {
+            key: one for key, one in self.prepareProgress.items() if key != plugin
+        }
         self._hub.set_building(plugin, False)
         cause = getattr(error, "cause", "")
         if error is None:

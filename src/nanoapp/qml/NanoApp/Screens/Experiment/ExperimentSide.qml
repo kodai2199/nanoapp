@@ -48,11 +48,11 @@ ColumnLayout {
             parts.push(problem)
         return parts.join(" · ")
     }
-    // What each channel the experiment uses reads now, one line each: "gate -1.000 V · 1.24 pA".
+    // What each channel the form picks reads now, one line each: "gate -1.000 V · 1.24 pA".
     readonly property var readingRows: {
         const found = []
         for (const role of ExperimentConnections.roles) {
-            for (const channel of role.choice.split(", ").filter(item => item !== "")) {
+            for (const channel of (Run.picks[role.name] ?? []).map(pick => pick.channel)) {
                 const items = Bench.readings[channel] ?? []
                 if (items.length > 0)
                     found.push({ role: role.candidates.find(item => item.channel === channel)?.label || role.label, items: items })

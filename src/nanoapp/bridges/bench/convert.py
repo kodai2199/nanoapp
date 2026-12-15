@@ -155,7 +155,9 @@ def convert(
         "notSafe": _not_safe(view.zero.not_safe, view),
         "canZero": _can_zero(view),
         "lent": view.lent,
-        "readings": {r.name: _readings(r, language, view.lent) for r in view.roles},
+        "readings": {
+            r.channel or r.name: _readings(r, language, view.lent) for r in view.roles
+        },
         "lists": {},
         "noLimits": {
             r.name: {

@@ -17,11 +17,14 @@ AppSidebar {
     readonly property alias benchRow: benchRow
     readonly property alias experimentsRow: experimentsRow
     readonly property alias runsRow: runsRow
+    readonly property alias queueDock: queueDock
 
     name: qsTr("NanoApp")
     property bool inProject: false
     // The screen of users is on: the side bar keeps only its brand and its foot (the screen lists the users).
     property bool selecting: false
+    // The window is narrow: inside a project the side bar shows only the numbers of the steps (the frame sets it).
+    property bool folded: false
     // Why New user is disabled; empty when it is not.
     property string blockedReason
     readonly property var chosen: Users.users.find(user => user.folder === Shell.user)
@@ -54,7 +57,7 @@ AppSidebar {
     property RunBar runBar
     readonly property bool barShown: root.runBar !== null && root.runBar.visible
     readonly property Item firstStop: root.inProject ? card : root.selecting ? settingsRow : usersLabel.plus
-    readonly property Item lastTop: root.inProject ? runsRow : newUserRow
+    readonly property Item lastTop: root.inProject ? (queueDock.visible ? queueDock : runsRow) : newUserRow
     readonly property Item firstFoot: settingsRow
     readonly property Item lastFoot: schemeSwitch
 
@@ -80,7 +83,7 @@ AppSidebar {
         return found.sort((a, b) => a.mapToItem(root, 0, 0).y - b.mapToItem(root, 0, 0).y)
     }
 
-    readonly property var topNames: ["userRow", "newUserRow", "userProjectCard", "backRow", "benchRow", "experimentsRow", "runsRow"]  // lint-ok: a code or a format, not shown
+    readonly property var topNames: ["userRow", "newUserRow", "userProjectCard", "backRow", "benchRow", "experimentsRow", "runsRow", "queueDock"]  // lint-ok: a code or a format, not shown
     readonly property var footNames: ["settingsRow", "languageSwitch", "schemeSwitch"]  // lint-ok: a code or a format, not shown
 
     function focusRow(index) {
@@ -199,6 +202,7 @@ AppSidebar {
         id: card
         objectName: "userProjectCard"
         visible: root.inProject
+        folded: root.folded
         initials: root.chosen?.initials ?? ""
         userName: Shell.userName
         Layout.fillWidth: true
@@ -210,6 +214,7 @@ AppSidebar {
         id: backRow
         objectName: "backRow"
         visible: root.inProject
+        folded: root.folded
         small: true
         title: Shell.section === "overview" ? qsTr("All projects") : qsTr("Overview")
         iconName: "arrow-left"
@@ -220,7 +225,7 @@ AppSidebar {
     AppNavLabel {
         id: sectionsLabel
         objectName: "sectionsLabel"
-        visible: root.inProject
+        visible: root.inProject && !root.folded
         text: qsTr("In this project")
         Layout.topMargin: Theme.space3
     }
@@ -229,8 +234,9 @@ AppSidebar {
         objectName: "benchRow"
         visible: root.inProject
         title: qsTr("Bench")
-        iconName: "cable"
-        small: true
+        subtitle: qsTr("What is connected")
+        number: 1
+        folded: root.folded
         keys: ["1"]
         selected: Shell.section === "bench"
         hasMenu: true
@@ -244,8 +250,9 @@ AppSidebar {
         objectName: "experimentsRow"
         visible: root.inProject
         title: qsTr("Experiments")
-        iconName: "flask-conical"
-        small: true
+        subtitle: qsTr("Set up and measure")
+        number: 2
+        folded: root.folded
         keys: ["2"]
         selected: Shell.section === "experiments"
         hasMenu: true
@@ -260,16 +267,36 @@ AppSidebar {
         objectName: "runsRow"
         visible: root.inProject
         title: qsTr("Runs")
-        iconName: "list"
-        small: true
+        subtitle: qsTr("Results and notes")
+        number: 3
+        folded: root.folded
         keys: ["3"]
         selected: Shell.section === "runs"
         hasMenu: true
         menuLabel: qsTr("Section menu")
         onMenuRequested: where => root.sectionMenu("runs", title, keys, runsRow, where) // lint-ok: code or format, not shown
-        KeyNavigation.tab: root.afterTop
+        KeyNavigation.tab: queueDock.visible ? queueDock : root.afterTop
         onClicked: root.sectionChosen("runs")  // lint-ok: a code or a format, not shown
         onActivated: root.sectionChosen("runs")  // lint-ok: a code or a format, not shown
+    }
+    // The runs queue, one line under the steps while it exists, on every page; it opens the same list as the chip.
+    AppNavItem {
+        id: queueDock
+        objectName: "queueDock"
+        visible: root.inProject && QueueWords.exists
+        small: true
+        titleRole: "detail"
+        title: QueueWords.line(root.folded)
+        Accessible.name: QueueWords.line(false)
+        onClicked: Navigator.open("queue", {})  // lint-ok: a name or a code, not shown
+        onActivated: Navigator.open("queue", {})  // lint-ok: a name or a code, not shown
+        KeyNavigation.tab: root.afterTop
+        Layout.topMargin: Theme.space2
+
+        AppToolTip {
+            text: QueueWords.line(false)
+            visible: queueDock.hot
+        }
     }
     Item {
         visible: root.inProject
@@ -277,13 +304,16 @@ AppSidebar {
     }
 
     foot: [
-        RowLayout {
-            spacing: Theme.space1
+        GridLayout {
+            columns: root.folded ? 1 : 2
+            columnSpacing: Theme.space1
+            rowSpacing: Theme.space1
 
             AppNavItem {
                 id: settingsRow
                 objectName: "settingsRow"
                 KeyNavigation.backtab: root.beforeFoot
+                folded: root.folded
                 small: true
                 title: qsTr("Settings")
                 iconName: "settings"
@@ -299,12 +329,15 @@ AppSidebar {
                 onClicked: root.help()
             }
         },
-        RowLayout {
-            spacing: Theme.space2
+        GridLayout {
+            columns: root.folded ? 1 : 2
+            columnSpacing: Theme.space2
+            rowSpacing: Theme.space2
 
             AppSegmented {
                 id: languageSwitch
                 objectName: "languageSwitch"
+                stacked: root.folded
                 label: qsTr("Language")
                 currentValue: Language.language
                 model: Language.pair.map(entry => ({ value: entry.code, text: entry.code.toUpperCase() }))
@@ -314,6 +347,7 @@ AppSidebar {
             AppSegmented {
                 id: schemeSwitch
                 objectName: "schemeSwitch"
+                stacked: root.folded
                 Keys.onTabPressed: event => {
                     if (root.barShown)
                         root.runBar.firstItem.forceActiveFocus(Qt.TabFocusReason)

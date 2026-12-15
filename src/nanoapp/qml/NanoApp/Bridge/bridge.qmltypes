@@ -591,6 +591,10 @@ Module {
             Parameter { name: "ref"; type: "QString" }
         }
         Method {
+            name: "choose"
+            Parameter { name: "ref"; type: "QString" }
+        }
+        Method {
             name: "prepare"
             Parameter { name: "ref"; type: "QString" }
         }

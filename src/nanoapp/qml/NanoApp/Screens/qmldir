@@ -58,6 +58,8 @@ ComparePlotCard 1.0 ComparePlotCard.qml
 CompareView 1.0 CompareView.qml
 RunLogCard 1.0 RunLogCard.qml
 QueueCard 1.0 QueueCard.qml
+QueueList 1.0 QueueList.qml
+NextRunSheet 1.0 NextRunSheet.qml
 QueueTelling 1.0 QueueTelling.qml
 SeriesDialog 1.0 SeriesDialog.qml
 BeforeRunDialog 1.0 BeforeRunDialog.qml

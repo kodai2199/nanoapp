@@ -118,13 +118,18 @@ QtObject {
     readonly property int navRowHeight: 52
     readonly property int navRowHeightSmall: 34
     readonly property int sidebarWidth: 232
+    // Below this window width the side bar folds to its numbers, and it is this wide.
+    readonly property int sidebarFoldBelow: 1100
+    readonly property int sidebarFoldedWidth: 84
+    // The side sheet of the next run: the right half of the window, at most this wide.
+    readonly property int sheetMaxWidth: 880
     readonly property int contentPadding: 28
     readonly property int gridGap: 16
     readonly property int cardMinWidth: 280
     readonly property int gridMaxColumns: 4
     readonly property int contentMaxWidth: 1280
-    readonly property int windowMinWidth: 960
-    readonly property int windowMinHeight: 600
+    readonly property int windowMinWidth: 1024
+    readonly property int windowMinHeight: 768
     // Own title bar (the window draws its frame): the window binds `ownFrame` and the three insets,
     // like `scheme`. Right: the window buttons' width (0 on macOS); left: room for the traffic
     // lights (0 with our frame); top: the height of the system's title bar our content extends

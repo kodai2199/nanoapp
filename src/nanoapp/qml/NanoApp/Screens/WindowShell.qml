@@ -66,8 +66,9 @@ Item {
                     runBar: runBar
                     inProject: root.win.inProject
         blockedReason: root.win.blocked ? Messages.blocked() : ""
+                    folded: root.win.inProject && root.width < Theme.sidebarFoldBelow
                     Layout.fillHeight: true
-                    Layout.preferredWidth: Theme.sidebarWidth
+                    Layout.preferredWidth: folded ? Theme.sidebarFoldedWidth : Theme.sidebarWidth
                     onUserOpened: folder => root.win.chooseUser(folder, true)
                     onUserPicked: folder => root.win.chooseUser(folder, false)
                     onNewUser: root.win.askNewUser()

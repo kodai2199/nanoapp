@@ -69,12 +69,29 @@ Item {
                 help.hints = root.win.hintsNow
                 help.page = Navigator.guidePage
                 help.open()
+            } else if (name === "queue") {
+                queueList.openFor(root.queueChip())
+            } else if (name === "nextRun") {
+                nextRun.open()
             } else if (name === "finder") {
                 Finder.refresh()
                 root.found = Finder.find(args.query)
                 finder.openWith(args.query)
             }
         }
+    }
+
+    // The runs-queue chip of the title line that shows now (the list hangs from it), none when there is not one.
+    function queueChip() {
+        const stack = [root.win.contentItem]
+        while (stack.length > 0) {
+            const item = stack.pop()
+            if (item.objectName === "queueChip" && item.visible)
+                return item
+            for (const child of item.children)
+                stack.push(child)
+        }
+        return null
     }
 
     function askRenameProject(row) {
@@ -294,6 +311,20 @@ Item {
 
     QueueTelling {
         window: root.win
+    }
+
+    // The runs queue's list (from the chip and the side bar's line) and, from it, the side sheet of the next run.
+    QueueList {
+        id: queueList
+        onOpenedChanged: Navigator.shown("queue", opened) // lint-ok: a name or a code, not shown
+        onAddRequested: {
+            queueList.close()
+            Navigator.open("nextRun", {}) // lint-ok: a name or a code, not shown
+        }
+    }
+    NextRunSheet {
+        id: nextRun
+        onOpenedChanged: Navigator.shown("nextRun", opened) // lint-ok: a name or a code, not shown
     }
 
     SettingsSheet {

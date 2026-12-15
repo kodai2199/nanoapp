@@ -11,6 +11,13 @@ AppRow {
     property string iconName
     property string initials
     property string trailingText
+    // A numbered step (1, 2, 3): a round number stands where the icon does. 0: none.
+    property int number: 0
+    // The text role of the title: "body" or "strong" by default, "detail" for a long line.
+    property string titleRole: small ? "body" : "strong"
+    // Narrow side bar: only the number or icon shows, and the tooltip says the rest.
+    property bool folded: false
+    readonly property string tipText: subtitle !== "" ? title + " · " + subtitle : title
     // A run goes: a dot beside the title says so.
     property bool running: false
     readonly property alias runningDot: runningDotMark
@@ -21,7 +28,7 @@ AppRow {
     property string disabledReason
 
     implicitHeight: small ? Theme.navRowHeightSmall : Theme.navRowHeight
-    implicitWidth: Theme.sidebarWidth
+    implicitWidth: folded ? Theme.sidebarFoldedWidth : Theme.sidebarWidth
     accessibleTitle: title
     Accessible.description: subtitle
     Layout.fillWidth: true
@@ -40,8 +47,31 @@ AppRow {
     }
 
     contentItem: RowLayout {
-        spacing: Theme.space3
+        spacing: root.folded ? 0 : Theme.space3
 
+        Item {
+            visible: root.folded
+            Layout.fillWidth: true
+        }
+        Rectangle {
+            id: numberMark
+            visible: root.number > 0
+            implicitWidth: Theme.iconMedium + Theme.space1
+            implicitHeight: implicitWidth
+            radius: width / 2
+            color: root.selected ? Theme.accent : Theme.surfaceSide
+            border.width: Theme.borderWidth
+            border.color: root.selected ? Theme.accent : Theme.dividerStrong
+            Layout.alignment: Qt.AlignVCenter
+
+            AppLabel {
+                anchors.centerIn: parent
+                text: root.number
+                role: "detail"
+                font.weight: Theme.weightBold
+                color: root.selected ? Theme.surface : Theme.textSecondary
+            }
+        }
         AppAvatar {
             visible: root.initials !== ""
             initials: root.initials
@@ -49,13 +79,14 @@ AppRow {
             Layout.alignment: Qt.AlignVCenter
         }
         Icon {
-            visible: root.initials === "" && root.iconName !== ""
+            visible: root.initials === "" && root.iconName !== "" && root.number === 0
             name: root.iconName
             size: Theme.iconMedium
             color: !root.enabled ? Theme.textDisabled : root.selected ? Theme.accent : Theme.textMuted
             Layout.alignment: Qt.AlignVCenter
         }
         ColumnLayout {
+            visible: !root.folded
             spacing: 0
             Layout.fillWidth: true
             Layout.minimumWidth: 0
@@ -63,7 +94,7 @@ AppRow {
 
             AppLabel {
                 text: root.title
-                role: root.small ? "body" : "strong"
+                role: root.titleRole
                 font.weight: root.small ? Theme.weightMedium : Theme.weightBold
                 color: !root.enabled ? Theme.textDisabled : root.small && !root.selected ? Theme.textSecondary : Theme.text
                 Layout.fillWidth: true
@@ -77,7 +108,7 @@ AppRow {
             }
         }
         AppLabel {
-            visible: root.trailingText !== ""
+            visible: root.trailingText !== "" && !root.folded
             text: root.trailingText
             role: "detail"
             color: root.enabled ? Theme.textMuted : Theme.textDisabled
@@ -96,11 +127,15 @@ AppRow {
             Layout.alignment: Qt.AlignVCenter
         }
         AppKeys {
-            visible: root.keys.length > 0
+            visible: root.keys.length > 0 && !root.folded
             opacity: root.menuVisible ? 0 : 1
             keys: root.keys
             small: root.small
             Layout.alignment: Qt.AlignVCenter
+        }
+        Item {
+            visible: root.folded
+            Layout.fillWidth: true
         }
     }
 
@@ -113,5 +148,10 @@ AppRow {
     AppToolTip {
         text: root.disabledReason
         visible: reasonHover.hovered && !root.enabled && root.disabledReason !== ""
+    }
+    AppToolTip {
+        objectName: "navTip"
+        text: root.tipText
+        visible: root.folded && root.enabled && (reasonHover.hovered || root.visualFocus)
     }
 }

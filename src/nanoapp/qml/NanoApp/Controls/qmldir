@@ -1,5 +1,6 @@
 module NanoApp.Controls
 singleton KeyLabels 1.0 KeyLabels.qml
+singleton QueueWords 1.0 QueueWords.qml
 AppLabel 1.0 AppLabel.qml
 Icon 1.0 Icon.qml
 AppButton 1.0 AppButton.qml
@@ -70,3 +71,4 @@ AppRunRow 1.0 AppRunRow.qml
 AppQueueRow 1.0 AppQueueRow.qml
 AppQueueHold 1.0 AppQueueHold.qml
 AppQueueSeries 1.0 AppQueueSeries.qml
+AppQueueChip 1.0 AppQueueChip.qml

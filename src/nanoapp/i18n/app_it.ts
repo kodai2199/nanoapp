@@ -2233,12 +2233,20 @@
         <translation>Panoramica</translation>
     </message>
     <message>
+        <source>What is connected</source>
+        <translation>Cosa è collegato</translation>
+    </message>
+    <message>
         <source>Section menu</source>
         <translation>Menu della sezione</translation>
     </message>
     <message>
         <source>Experiments</source>
         <translation>Esperimenti</translation>
+    </message>
+    <message>
+        <source>Set up and measure</source>
+        <translation>Imposta e misura</translation>
     </message>
     <message>
         <source>Runs</source>
@@ -2259,6 +2267,10 @@
     <message>
         <source>All projects</source>
         <translation>Tutti i progetti</translation>
+    </message>
+    <message>
+        <source>Results and notes</source>
+        <translation>Risultati e note</translation>
     </message>
     <message>
         <source>Settings</source>
@@ -2298,6 +2310,25 @@
     <message>
         <source>Name</source>
         <translation>Nome</translation>
+    </message>
+</context>
+<context>
+    <name>NextRunSheet</name>
+    <message>
+        <source>Next run · %1</source>
+        <translation>Prossima misura · %1</translation>
+    </message>
+    <message>
+        <source>Experiment</source>
+        <translation>Esperimento</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+    <message>
+        <source>Add to runs queue</source>
+        <translation>Aggiungi alla coda misure</translation>
     </message>
 </context>
 <context>
@@ -2609,8 +2640,8 @@
 <context>
     <name>QueueCard</name>
     <message>
-        <source>Queue</source>
-        <translation>Coda</translation>
+        <source>Runs queue</source>
+        <translation>Coda misure</translation>
     </message>
     <message numerus="yes">
         <source>%n waiting</source>
@@ -2656,6 +2687,21 @@
     </message>
 </context>
 <context>
+    <name>QueueList</name>
+    <message>
+        <source>Runs queue</source>
+        <translation>Coda misure</translation>
+    </message>
+    <message>
+        <source>Hold after this run</source>
+        <translation>Attendi dopo questa misura</translation>
+    </message>
+    <message>
+        <source>Add another run…</source>
+        <translation>Aggiungi un&apos;altra misura…</translation>
+    </message>
+</context>
+<context>
     <name>QueueTelling</name>
     <message>
         <source>Run %1 of %2 waits.</source>
@@ -2674,6 +2720,24 @@
         <translation>
             <numerusform>%n&#xa0;misura</numerusform>
             <numerusform>%n&#xa0;misure</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>QueueWords</name>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 di %2</translation>
+    </message>
+    <message>
+        <source>Runs queue</source>
+        <translation>Coda misure</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n waiting</source>
+        <translation>
+            <numerusform>%n&#xa0;in attesa</numerusform>
+            <numerusform>%n&#xa0;in attesa</numerusform>
         </translation>
     </message>
 </context>

@@ -24,7 +24,7 @@ REAL = Path(__file__).resolve().parent.parent.parent / "src" / "nanoapp" / "i18n
 # By code, as the bridge lists them (English first).
 SIX = ["it", "de", "fr", "es", "pt"]
 NAMES = ["English", "Deutsch", "Español", "Français", "Italiano", "Português"]
-SIZES = [(960, 600), (1120, 700), (1400, 800)]
+SIZES = [(1024, 768), (1120, 700), (1400, 800)]
 
 
 def i18n(tmp_path: Path, codes: list[str]) -> Path:

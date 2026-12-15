@@ -177,6 +177,7 @@ QtObject {
     readonly property int instrumentCardHeight: 148
     readonly property int channelCardMinWidth: 400
     readonly property int chipMinWidth: 24
+    readonly property int queueChipMinWidth: 144
     // The compact number field ("Set to").
     readonly property int compactFieldWidth: 112
     // The most of a number field its unit may take (a longer unit elides).

@@ -96,3 +96,5 @@ singleton OverviewWords 1.0 OverviewWords.qml
 OverviewCard 1.0 OverviewCard.qml
 singleton ExperimentWords 1.0 ExperimentWords.qml
 singleton SettingsWords 1.0 SettingsWords.qml
+singleton QueueWords 1.0 QueueWords.qml
+QueueChip 1.0 QueueChip.qml

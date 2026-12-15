@@ -23,8 +23,8 @@ Item {
     property alias detail: detailSlot.data
     // Beside the title: a tag with the state.
     property alias beside: besideSlot.data
-    // Beside the title, after the tag: more chips of the page's status. The runs-queue chip is the first (it shows
-    // on every page while a queue exists).
+    // Beside the title, after the tag: more chips of the page's status. The shell puts the runs-queue chip first
+    // (`HeaderChips`), so it shows on every page while a queue exists.
     property alias chips: chipSlot.data
     readonly property alias subtitleHead: subtitleLabel
     // The crumb that goes somewhere (-1: none): focusable, Enter and click send `crumbClicked`; `linkName` is
@@ -222,11 +222,18 @@ Item {
                     id: chipSlot
 
                     spacing: Theme.space2
+                    visible: visibleChildren.length > 0
                     Layout.alignment: Qt.AlignVCenter
 
-                    AppQueueChip {}
+                    Loader {
+                        sourceComponent: HeaderChips.queue
+                        visible: item?.visible ?? false
+                        // It gives way to the title before the chip is cut.
+                        Layout.minimumWidth: Math.min(implicitWidth, Theme.queueChipMinWidth)
+                    }
                 }
                 Item {
+                    visible: besideSlot.children.length > 0 || chipSlot.visibleChildren.length > 0
                     Layout.fillWidth: true
                 }
             }

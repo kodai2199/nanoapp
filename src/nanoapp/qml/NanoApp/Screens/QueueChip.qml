@@ -17,9 +17,9 @@ Control {
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
     implicitHeight: Theme.tagHeight + Theme.space1
-    implicitWidth: row.implicitWidth + Theme.space3 * 2
+    implicitWidth: row.implicitWidth + Theme.space3 + Theme.space3
     // It gives way to the title before it is cut; what is cut is said by the tooltip.
-    Layout.minimumWidth: Math.min(implicitWidth, Theme.space7 * 3)
+    Layout.minimumWidth: Math.min(implicitWidth, Theme.queueChipMinWidth)
     Accessible.role: Accessible.Button
     Accessible.name: text
     Accessible.focusable: true

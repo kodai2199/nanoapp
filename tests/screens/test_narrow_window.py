@@ -1,6 +1,6 @@
 """A small window keeps what it shows readable: the Runs table's columns and the hints of the status line.
 
-At 960x600 (the smallest window) and at a roomy one, in English and in Italian: a filter does not move the
+At 1024x768 (the smallest window) and at a roomy one, in English and in Italian: a filter does not move the
 columns, and a hint of the bottom line is shown whole or not at all, on every screen the picture tool knows.
 """
 
@@ -67,7 +67,7 @@ def test_no_hint_of_the_bottom_line_is_cut_in_the_smallest_window(
 ) -> None:
     from dataclasses import replace
 
-    view = replace(shots.VIEWS[name], width=960, height=600)
+    view = replace(shots.VIEWS[name], width=1024, height=768)
     cut: list[str] = []
     seen: list[int] = []
 
@@ -198,7 +198,7 @@ def stressed(
 
 
 @pytest.mark.parametrize("language", ["en", "it"])
-@pytest.mark.parametrize("size", [(960, 600), (1280, 800)])
+@pytest.mark.parametrize("size", [(1024, 768), (1280, 800)])
 def test_a_filter_does_not_move_the_columns(
     runs_screen: Make, size: tuple[int, int], language: str
 ) -> None:
@@ -224,7 +224,7 @@ def test_a_filter_does_not_move_the_columns(
     assert columns() == before
 
 
-@pytest.mark.parametrize("size", [(960, 600), (1280, 800), (1920, 1080)])
+@pytest.mark.parametrize("size", [(1024, 768), (1280, 800), (1920, 1080)])
 @pytest.mark.parametrize("language", ["en", "it"])
 def test_the_opened_run_s_date_follows_its_name(
     runs_screen: Make, language: str, size: tuple[int, int]
@@ -251,7 +251,7 @@ def test_the_opened_run_s_date_follows_its_name(
 def test_the_menu_of_a_row_opens_inside_the_smallest_window(
     runs_screen: Make, language: str, steps: int
 ) -> None:
-    screen = open_runs(runs_screen, stress_runs, (960, 600), "all", language)
+    screen = open_runs(runs_screen, stress_runs, (1024, 768), "all", language)
     screen.wait(lambda: screen.focus_name() == "runTable", "the focus on the list")
     for _ in range(steps):
         screen.key(Qt.Key.Key_Down)

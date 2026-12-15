@@ -29,6 +29,15 @@ Item {
     readonly property QtObject finder: root.win?.overlays?.finder ?? null
     readonly property QtObject settings: root.win?.overlays?.settings ?? null
 
+    // The runs-queue chip every title line shows (`HeaderChips`, which the controls read without the Bridge).
+    Component {
+        id: queueChip
+
+        QueueChip {}
+    }
+
+    Component.onCompleted: HeaderChips.queue = queueChip
+
     FocusScope {
         id: frame
         objectName: "frame"

@@ -47,7 +47,7 @@ TOKENS = {
     "textTitle": 28, "textCardTitle": 16, "controlHeightLarge": 40, "findFieldWidth": 320,
     "radiusMedium": 10, "radiusLarge": 14,
     "controlHeight": 34, "navRowHeight": 52, "navRowHeightSmall": 34,
-    "sidebarWidth": 232, "sidebarFoldBelow": 1100, "sidebarFoldedWidth": 84, "sheetMaxWidth": 880, "contentPadding": 28, "gridGap": 16, "cardMinWidth": 280,
+    "sidebarWidth": 232, "sidebarFoldBelow": 1100, "sidebarFoldedWidth": 84, "queueChipMinWidth": 144, "sheetMaxWidth": 880, "contentPadding": 28, "gridGap": 16, "cardMinWidth": 280,
     "gridMaxColumns": 4, "contentMaxWidth": 1280, "windowMinWidth": 1024, "windowMinHeight": 768, "settingChoiceWidth": 216,
     "shadowOffset": 12, "shadowSpread": 32,
     "iconTiny": 14, "iconMedium": 18, "markSize": 24, "avatarSize": 32, "avatarSizeSmall": 20,

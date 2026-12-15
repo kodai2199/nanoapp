@@ -214,8 +214,8 @@ Control {
     Accessible.name: label
 
     Keys.onPressed: event => {
-        // Alt+Left and its like belong to the window.
-        if (event.modifiers & (Qt.AltModifier | Qt.MetaModifier)) {
+        // A field in a card keeps its keys; Alt+Left and its like belong to the window.
+        if (!root.activeFocus || event.modifiers & (Qt.AltModifier | Qt.MetaModifier)) {
             event.accepted = false
             return
         }

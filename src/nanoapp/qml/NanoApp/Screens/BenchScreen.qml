@@ -13,10 +13,8 @@ FocusScope {
     id: root
     objectName: "benchScreen"
     readonly property alias header: header
-    readonly property alias checklist: checklist
     readonly property alias banners: banners
     readonly property alias instruments: instruments
-    readonly property alias roles: roles
     readonly property alias popups: popups
     readonly property alias preparingTimer: preparingTimer
 
@@ -34,7 +32,7 @@ FocusScope {
     readonly property Item focused: Window.window ? Window.window.activeFocusItem : null
     // Where the focus is: "overlay", "grid", "card" or "other"; the status line follows it.
     readonly property string section: overlayOpen ? "overlay"  // lint-ok: a code or a format, not shown
-        : holds(grid, focused) ? "grid" : holds(roles.cards, focused) ? "card" : "other"  // lint-ok: a code or a format, not shown
+        : focused === grid ? "grid" : holds(grid, focused) ? "card" : "other"  // lint-ok: a code or a format, not shown
     readonly property Item firstItem: header.firstLink ?? header.afterLinks
     property Item lastItem
     readonly property var current: Bench.instruments[grid.currentIndex]
@@ -42,13 +40,11 @@ FocusScope {
         && Bench.instruments.length === 0
     // A message that is not a field's: the last refusal.
     readonly property string message: refusal.message
-    // The bound roles that work without limits.
-    readonly property var unlimited: [].filter(entry => entry.channel !== "" && entry.accepted)
     readonly property var reasons: BenchWords.waitingTexts(Bench.waiting, Bench.instruments)
     // What the focused item is, by the name of the control (or of the component around it).
     readonly property string focusKind: kindOf(focused)
     // A channel box's list is open: its keys are the only ones that act.
-    readonly property bool cardChoosing: roles.choosing
+    readonly property bool cardChoosing: instruments.choosing(focused)
     readonly property var hintItems: {
         const find = { ids: ["finder"], label: qsTr("find") }
         const projects = { ids: ["back"], label: qsTr("overview") }
@@ -97,7 +93,7 @@ FocusScope {
         objectName: "benchActions"
         inherit: root.windowActions
         // Esc stops the walk of the focused channel; else it goes on (a field with unsaved text took it already).
-        actions: [{ id: "stop-walk", key: "Esc", silent: true, enabled: root.cardOf(root.focused)?.entry.walking === true, run: () => root.cardOf(root.focused).stopWalk() }] // lint-ok: an action id and a key, not shown
+        actions: []
         set: "now" // lint-ok: a name, not shown
         sets: ({ "now": root.hintItems }) // lint-ok: a name, not shown
     }
@@ -107,8 +103,6 @@ FocusScope {
     property real now: Bench.now()
     readonly property var notSafe: !Bench.active || Bench.closing || Bench.stuck || Bench.zeroing ? [] : Bench.notSafe
     readonly property var notSafeBanner: BenchWords.notSafeBanner(notSafe)
-    // The channels the bench set away from zero.
-    readonly property var away: BenchWords.awayTexts([])
     property bool closeOverlays: false
 
     signal enterSidebar
@@ -123,7 +117,7 @@ FocusScope {
         return false
     }
 
-    readonly property var kinds: ["channelChoiceBox", "limitField", "setField", "warnButton", "setButton", // lint-ok: control names, not shown
+    readonly property var kinds: ["wiredBox", "limitField", "zeroKept", // lint-ok: control names, not shown
         "foundRow", "searchAgain", "driverChoice", "addressField", "instrumentName", "addCancel", "addConfirm"] // lint-ok: control names, not shown
 
     function kindOf(item) {
@@ -137,12 +131,12 @@ FocusScope {
     // What Enter does on the focused item, in a word; "" when the hint would say nothing true.
     function enterLabel(kind) {
         switch (kind) {
-        case "channelChoiceBox": case "driverChoice":
+        case "driverChoice":
             return qsTr("open")
-        case "limitField": case "setField":
+        case "wiredBox": case "limitField":
             return qsTr("apply")
-        case "setButton":
-            return cardOf(focused)?.entry.walking ? qsTr("stop") : qsTr("set")
+        case "zeroKept":
+            return qsTr("zero")
         case "foundRow":
             return qsTr("choose")
         case "searchAgain":
@@ -151,14 +145,6 @@ FocusScope {
             return qsTr("add")
         }
         return ""
-    }
-
-    function cardOf(item) {
-        for (let found = item; found; found = found.parent) {
-            if (found.objectName === "channelCard")
-                return found
-        }
-        return null
     }
 
     function openAdd() {
@@ -193,21 +179,6 @@ FocusScope {
         grid.forceActiveFocus(Qt.TabFocusReason)
     }
 
-    // The checklist's step: the focus goes where it is done.
-    function goToStep(step) {
-        if (step === "instruments")
-            root.focusMain()
-        else if (step === "roles")
-            root.chooseChannels()
-        else if (!roles.limitsOf(Bench.todo.code === "set-limits" ? Bench.todo.name : ([][0]?.name ?? "")))
-            root.focusMain()
-    }
-
-    function chooseChannels() {
-        if (!roles.chooseChannels())
-            root.focusMain()
-    }
-
     function activate(index) {
         const item = Bench.instruments[index]
         if (root.inRun)
@@ -226,12 +197,8 @@ FocusScope {
             Shell.setSection("experiments") // lint-ok: a code, not shown
         else if (code === "add-instrument")
             root.openAdd()
-        else if (code === "choose-channel")
-            root.chooseChannels()
         else if (code === "connect")
             Bench.connectAll()
-        else if (code === "set-limits")
-            roles.limitsOf(Bench.todo.name)
     }
 
     function usable(item) {
@@ -239,7 +206,7 @@ FocusScope {
     }
 
     function findLast() {
-        return roles.lastStop() ?? (grid.visible ? grid : root.firstItem)
+        return instruments.lastStop() ?? (grid.visible ? grid : root.firstItem)
     }
 
     // The body shows the focused control: the page scrolls to it.
@@ -260,22 +227,21 @@ FocusScope {
     function settleLock() {
         const held = root.heldFocus
         // A control that disables gives the focus up to the item around the cards (or to none).
-        if (root.inRun && held && !root.usable(held) && (!root.focused || root.holds(root.focused, roles.cards))) {
+        if (root.inRun && held && !root.usable(held) && (!root.focused || root.holds(root.focused, instruments))) {
             root.heldFocus = null
             root.focusMain()
         }
     }
 
     onFocusedChanged: {
-        if (root.holds(roles.cards, root.focused))
+        if (root.holds(instruments, root.focused))
             root.heldFocus = root.focused
-        else if (root.focused && !root.holds(root.focused, roles.cards))
+        else if (root.focused && !root.holds(root.focused, instruments))
             root.heldFocus = null
         root.lastItem = root.findLast()
         root.reveal(root.focused)
     }
     Component.onCompleted: {
-        roles.sync()
         root.lastItem = root.findLast()
     }
 
@@ -342,8 +308,6 @@ FocusScope {
             prevItem: root.prevItem
             inRun: root.inRun
             reasons: root.reasons
-            unlimited: root.unlimited
-            away: root.away
             gridItem: root.grid
             onOverviewRequested: root.goTo("overview") // lint-ok: code, not shown
             onMainActionRequested: root.mainAction()
@@ -351,13 +315,6 @@ FocusScope {
             Layout.bottomMargin: Theme.space5
         }
 
-        BenchChecklist {
-            id: checklist
-            inRun: root.inRun
-            onStepPicked: name => root.goToStep(name)
-            Layout.fillWidth: true
-            Layout.bottomMargin: Theme.space3
-        }
 
         AppScroller {
             id: body
@@ -393,13 +350,7 @@ FocusScope {
                     onMenuAsked: (index, where) => popups.dialogs.openMenu(Bench.instruments[index], instruments.grid.cardAt(index), where)
                     onAddRequested: root.openAdd()
                     onLeftEdge: root.enterSidebar()
-                    onDownEdge: roles.focusBelow()
-                    Layout.fillWidth: true
-                }
-                BenchRoles {
-                    id: roles
-                    inRun: root.inRun
-                    onWarnRequested: role => popups.warnFor(role)
+                    onDownEdge: instruments.focusBelow()
                     Layout.fillWidth: true
                 }
             }
@@ -414,6 +365,5 @@ FocusScope {
             Qt.callLater(() => root.focusInstrument(name))
         }
         onInstrumentChanged: name => Qt.callLater(() => name !== "" ? root.focusInstrument(name) : root.focusMain())
-        onLimitsRequested: role => Qt.callLater(() => roles.limitsOf(role))
     }
 }

@@ -28,12 +28,76 @@ ColumnLayout {
     signal leftEdge
     signal downEdge
 
+    // A "Wired to" box's list is open (`item`: the focused item): its keys are the only ones that act.
+    function choosing(item: Item): bool {
+        const part = "listOpen"
+        for (let found = item; found; found = found.parent) {
+            if (found.objectName === "wiredBox")
+                return found[part]
+        }
+        return false
+    }
+
+    function usable(item: Item): bool {
+        return item && item.visible && item.enabled
+    }
+
+    // The controls of the channel rows of card `index`, in Tab order.
+    function stopsOf(index: int): var {
+        const rows = "rowsItem"
+        const call = "stops"
+        const card = grid.cardAt(index)
+        const lines = card ? card[rows] : null
+        return lines ? lines[call]() : []
+    }
+
+    // The last control of any card, or null.
+    function lastStop(): var {
+        for (let i = grid.count - 1; i >= 0; i--) {
+            const stops = root.stopsOf(i)
+            for (let j = stops.length - 1; j >= 0; j--) {
+                if (root.usable(stops[j]))
+                    return stops[j]
+            }
+        }
+        return null
+    }
+
+    // Down from the grid: the first control of the current card.
+    function focusBelow(): void {
+        root.stopsOf(grid.currentIndex).find(item => root.usable(item))?.forceActiveFocus(Qt.TabFocusReason)
+    }
+
+    // The cards by name: this changes only when an instrument comes, goes or moves.
+    property var names: []
+
+    function syncNames(): void {
+        const now = Bench.instruments.map(item => ({ name: item.name }))
+        if (JSON.stringify(now) !== JSON.stringify(root.names))
+            root.names = now
+    }
+
     visible: Bench.active && !root.noDriver
     spacing: Theme.space3
+    Component.onCompleted: root.syncNames()
+
+    Connections {
+        target: Bench
+        function onInstrumentsChanged() {
+            root.syncNames()
+        }
+    }
 
     AppLabel {
-        text: qsTr("Instruments · this PC")
+        text: qsTr("Instruments")
         role: "caps"
+        Layout.fillWidth: true
+    }
+    AppLabel {
+        objectName: "wiredHint"
+        text: qsTr("“Wired to” is your own word for what a channel is connected to, typed once (empty means the channel's name). Experiments offer channels by it. The limits belong to the channel because they protect what is wired to it.")
+        role: "detail"
+        wrap: true
         Layout.fillWidth: true
     }
     AppCardGrid {
@@ -41,7 +105,7 @@ ColumnLayout {
         objectName: "instrumentGrid"
         visible: Bench.active && !root.noDriver
         label: qsTr("Instruments")
-        model: Bench.instruments
+        model: root.names
         keyRole: "name"  // lint-ok: the name of a field of the instrument, not text
         Layout.fillWidth: true
         minCardWidth: Theme.cardMinWidth - Theme.space4
@@ -69,24 +133,41 @@ ColumnLayout {
             id: card
 
             required property var modelData
+            // What the bench says of this instrument, kept through every new view (the model changes only when an
+            // instrument comes or goes, so a card and what is typed in its fields live on).
+            property var shown: Bench.instruments.find(item => item.name === card.modelData.name) ?? card.modelData
+
+            function take(): void {
+                const found = Bench.instruments.find(item => item.name === card.modelData.name)
+                if (found)
+                    card.shown = found
+            }
+
+            Connections {
+                target: Bench
+                function onInstrumentsChanged() {
+                    card.take()
+                }
+            }
+
 
             name: modelData.name
-            tag: modelData.simulated ? qsTr("Simulated") : ""
+            tag: card.shown.simulated ? qsTr("Simulated") : ""
             badge: BenchWords.inRunTag(root.inRun)
-            description: BenchWords.instrumentDescription(modelData)
-            address: modelData.address
-            status: modelData.status
-            statusText: BenchWords.instrumentStatus(modelData, root.now)
-            statusFull: BenchWords.instrumentStatusFull(modelData, root.now)
-            statusNote: modelData.needs.length > 0 && (modelData.status === "bad" || Messages.has(modelData.problem))
-                ? BenchWords.needsText(modelData.needs) : ""
-            channels: modelData.state === "connected" && modelData.channelKinds.length === 0 ? modelData.channels.map(item => item.split(":").pop()) : []
-            actionText: modelData.state === "not reachable" || modelData.state === "not responding" ? qsTr("Try again") : ""
+            description: BenchWords.instrumentDescription(card.shown)
+            address: card.shown.address
+            status: card.shown.status
+            statusText: BenchWords.instrumentStatus(card.shown, root.now)
+            statusFull: BenchWords.instrumentStatusFull(card.shown, root.now)
+            statusNote: card.shown.needs.length > 0 && (card.shown.status === "bad" || Messages.has(card.shown.problem))
+                ? BenchWords.needsText(card.shown.needs) : ""
+            channels: card.shown.state === "connected" && card.shown.channelKinds.length === 0 ? card.shown.channels.map(item => item.split(":").pop()) : []
+            actionText: card.shown.state === "not reachable" || card.shown.state === "not responding" ? qsTr("Try again") : ""
             hasMenu: !root.inRun
-            fullWidth: modelData.state === "connected" && modelData.channelKinds.length > 0
+            fullWidth: card.shown.state === "connected" && card.shown.channelKinds.length > 0
             rows: Component {
                 BenchChannelRows {
-                    instrument: card.modelData
+                    instrument: card.shown
                     locked: root.inRun
                 }
             }

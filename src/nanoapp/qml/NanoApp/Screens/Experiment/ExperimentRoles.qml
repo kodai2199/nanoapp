@@ -72,10 +72,6 @@ Item {
         function onPicksChanged() { root.sync() }
     }
     Connections {
-        target: Bench
-        function onRolesChanged() { root.sync() }
-    }
-    Connections {
         target: Language
         function onLanguageChanged() { root.sync() }
     }

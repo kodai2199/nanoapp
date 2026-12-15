@@ -56,7 +56,6 @@ Item {
 
     Connections {
         target: Bench
-        function onRolesChanged() { root.check() }
         function onInstrumentsChanged() { root.check() }
         function onZeroingChanged() { root.check() }
         function onDone(action) {

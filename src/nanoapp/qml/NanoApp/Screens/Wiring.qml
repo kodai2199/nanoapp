@@ -69,7 +69,6 @@ Item {
                 root.win.changed()
         }
         function onInstrumentsChanged() { Qt.callLater(root.win.settle) }
-        function onRolesChanged() { Qt.callLater(root.win.settle) }
         function onDriversChanged() { Qt.callLater(root.win.settle) }
         // A refusal of the switch in Settings shows on the sheet; the others on the bench screen.
         function onRefusedProblem(action, problem) {

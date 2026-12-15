@@ -288,8 +288,8 @@ FACTS: dict[str, Callable[[], Found]] = {
     "instruments-file": lambda: _fact(
         settings.INSTRUMENTS_FILE, "nanoapp_core/settings.py INSTRUMENTS_FILE"
     ),
-    "bench-file": lambda: _fact(
-        datafolder._BENCH_FILE, "nanoapp_core/datafolder.py _BENCH_FILE"
+    "connections-file": lambda: _fact(
+        datafolder.CONNECTIONS_FILE, "nanoapp_core/datafolder.py CONNECTIONS_FILE"
     ),
     "plugins-file": lambda: _fact(
         sources.RECORD_FILE, "nanoapp_core/sources.py RECORD_FILE"

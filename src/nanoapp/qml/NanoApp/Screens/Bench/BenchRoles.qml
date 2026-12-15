@@ -211,7 +211,6 @@ ColumnLayout {
 
     Connections {
         target: Bench
-        function onRolesChanged() { root.syncRoles() }
         function onListsChanged() { root.syncLists() }
         function onDone(action) {
             if (action === "removeChannel" && root.removedFrom !== "") {

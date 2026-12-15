@@ -14,10 +14,10 @@
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
 
 <header class="space-y-5">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M9</span><span class="badge badge-warning">Version 0.2</span><span class="badge badge-outline">Draft</span><span class="badge badge-outline">Needs M6, M6.4, M7, M8, M8.1</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M9</span><span class="badge badge-success">Version 0.3</span><span class="badge badge-outline">Agreed</span><span class="badge badge-outline">Needs M6, M6.4, M7, M8, M8.1</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M9 · Keithley, output and transfer characteristics</h1>
   <p class="text-xl opacity-90 max-w-3xl">The first milestone on real hardware: a driver plugin for the lab's Keithley source meters, with the old app's safety rules, so that the output and transfer curves the lab measures every day run on the new app and match the old results side by side.</p>
-  <div class="alert alert-warning max-w-4xl"><span><b>Version 0.2</b>, draft of 15 December, with your notes on 0.1 answered. Five questions wait for you (<a class="link" href="#questions">Q1 to Q5</a>); the plan follows once they are answered.</span></div>
+  <div class="alert alert-info max-w-4xl"><span><b>Version 0.3</b>: Q1 to Q5 answered on 15 December. The plan follows as <code class="p">m9_plan.html</code>.</span></div>
 </header>
 
 <section class="space-y-4" id="idea"><h2 class="text-2xl font-bold">The idea in three lines</h2>
@@ -34,6 +34,21 @@
 
 <section class="space-y-4" id="f1"><h2 class="text-2xl font-bold"><span class="badge badge-primary mr-2">F1</span>The Keithley driver plugin</h2>
   <p class="max-w-4xl">A standalone uv project like the others, <code class="p">plugins/keithley</code>, depending on <code class="p">nanoapp-sdk</code> and on PyVISA (<a class="link" href="#questions">Q1</a>). The model is read from <code class="p">*IDN?</code> at <code class="p">connect</code>; an instrument the driver does not know is refused with its own answer in the message.</p>
+<div class="p-3 rounded-box bg-base-300 text-sm max-w-4xl"><b>Why not QCoDeS (your note on Q1).</b> QCoDeS is more than a PyVISA wrapper. It is a whole measurement framework. The old app used five of its parts:
+<ul class="list-disc pl-6">
+<li>instrument parameters, with validators and a ramp (<code class="p">step</code>, <code class="p">inter_delay</code>);</li>
+<li>ready-made drivers;</li>
+<li>the sweep loops <code class="p">do1d</code> and <code class="p">do2d</code>;</li>
+<li>a station snapshot of the settings;</li>
+<li>a SQLite dataset.</li>
+</ul>
+NanoApp already has its own version of each, except the drivers:
+<ul class="list-disc pl-6">
+<li>The SDK's walk and limits replace the parameters' ramp and validators.</li>
+<li>The experiment's own loop replaces <code class="p">do1d</code> and <code class="p">do2d</code>.</li>
+<li><code class="p">run.json</code> and the run folder replace the dataset and the snapshot.</li>
+</ul>
+QCoDeS would therefore add a second ramp under the SDK's, which would fight it, and two places where limits live. It would also bring its heavy dependencies (numpy, pandas, xarray, netCDF and more) into the plugin's environment. Its drivers cover the 2400 and the 2600 series, but not the 2420's envelope or the 6430: the old app already wrote raw SCPI for the 6430. The commands the driver needs fit in about a dozen SCPI and TSP lines, so the plugin talks to PyVISA directly.</div>
 <pre class="code">@driver(name="Keithley 2400 / 2420 / 6430", channels=("out",))
 class KeithleySCPI(kinds.SourceMeter): ...      # SCPI over GPIB
 
@@ -74,7 +89,14 @@ class Keithley2612(kinds.SourceMeter): ...      # TSP: smua and smub</pre>
     field_labels = {"current_limit": {"en": "Current limit (compliance)",
                                       "it": "Limite di corrente (compliance)"}, ...}</pre>
   <div class="p-3 rounded-box bg-base-300 text-sm max-w-4xl"><b>Why "current limit" and not "compliance".</b> Version 0.1 said <i>compliance</i> because it is Keithley's word: the 2400 front panel shows <code class="p">Cmpl</code>, and the manuals and the old app say compliance. It is jargon, though, and the newer Keithleys themselves say <i>current limit</i> (<code class="p">smua.source.limiti</code>; the 2600B datasheet writes "current limit/compliance"). It is also not <code class="p">max_current</code>, on purpose. The <code class="p">max_*</code> limits are refusals: the SDK sends nothing beyond them. This one is a clamp the instrument enforces while the run goes on, and the current read back sits at the limit. So the code says <code class="p">current_limit</code>, and the label shows both words, so the lab finds the one it knows.</div>
-  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+  <div class="p-3 rounded-box bg-base-300 text-sm max-w-4xl"><b>What goes in the SDK and what stays in the Keithley plugin (your note on Q2).</b> No Keithley number goes in the SDK. The datasheet table, the 2420's envelope and the per-model ranges all stay in <code class="p">plugins/keithley</code>. The SDK gains only the <i>idea</i> that every source meter has a current limit, as every one already has a voltage, a step and a delay:
+<ul class="list-disc pl-6">
+<li>the bench can set it per channel;</li>
+<li>it starts at 1 µA;</li>
+<li>it reaches the driver through <code class="p">set_current_limit</code> before the first voltage of a run.</li>
+</ul>
+The driver then checks the value against its own model's range and refuses what the instrument cannot do. The alternative, a setting known only to the Keithley plugin, would leave every other source meter without a limit: the simulator, a future Keysight, a third party's. The bench would also show it for Keithleys only, and the 1 µA default would be the Keithley plugin's promise instead of the app's.</div>
+<ul class="list-disc pl-6 space-y-1 max-w-4xl">
     <li>The kind calls <code class="p">set_current_limit(channel, amps)</code> once per run per channel, before the first <code class="p">set_voltage</code>. A run never has a source meter without a current limit.</li>
     <li><code class="p">default_limits</code> is a new <code class="p">Kind</code> attribute, checked at declaration like the others. The bench shows the default greyed until it is changed.</li>
     <li><code class="p">testing.SimSourceMeter</code> implements it and clips its simulated current at the limit, so the walk and the plots can be tested against a device held at its limit.</li>
@@ -97,7 +119,7 @@ class Keithley2612(kinds.SourceMeter): ...      # TSP: smua and smub</pre>
   <ul class="list-disc pl-6 space-y-1 max-w-4xl">
     <li><b>Transfer curve:</b> no change. It already has the sweep back and cycles (M8).</li>
     <li><b>Output curve:</b> gets <code class="p">sweep_back</code> and <code class="p">cycles</code> like the transfer curve, using the same legs and skipping the turning point. It covers the old app's "hysteresis cycles" for the output curve, the one gap the survey found.</li>
-    <li><b>"Return slowly"</b>, the roadmap's last sweep-direction option, is the run's <i>at end</i> choice that already exists: <code class="p">zero</code> walks back to 0 V under the channel's steps and delay, and <code class="p">keep</code> leaves the voltage. The old checkbox was off by default (keep). The new default stays <code class="p">zero</code>, the safer one (<a class="link" href="#questions">Q4</a>).</li>
+    <li><b>"Return slowly"</b>, the roadmap's last sweep-direction option, is the run's <i>at end</i> choice that already exists: <code class="p">zero</code> walks back to 0 V under the channel's steps and delay, and <code class="p">keep</code> leaves the voltage. The old checkbox was off by default (keep). The new default stays <code class="p">zero</code>, the safer one, and <code class="p">keep</code> stays available in every run's form (Q4, agreed).</li>
     <li>The old app sets V<sub>DS</sub> before V<sub>G</sub> in the transfer curve, and so does the new one. Nothing to change.</li>
   </ul>
 </section>
@@ -132,32 +154,7 @@ class Keithley2612(kinds.SourceMeter): ...      # TSP: smua and smub</pre>
   </ol>
 </section>
 
-<section class="space-y-4" id="questions"><h2 class="text-2xl font-bold">Questions for you</h2>
-<p class="max-w-4xl opacity-80">The first option of each is the proposal. Pick one per question, add a note if you like, then press <b>Queue all answers</b> and <b>Send to agent</b>.</p>
-<form id="answers" class="space-y-4 max-w-4xl" onsubmit="event.preventDefault(); const f=new FormData(event.currentTarget); const out=[]; for (const q of ['Q1','Q2','Q3','Q4','Q5']) { const a=f.get(q); const n=(f.get(q+'-note')||'').trim(); out.push(q+': '+(a||'(no answer)')+(n?' | note: '+n:'')); } window.lavish.queuePrompt('M9 answers:\n'+out.join('\n'), { tag: 'choice', text: 'M9 answers Q1-Q5', element: event.currentTarget, queueKey: 'm9-answers', data: { answers: out } });">
-<fieldset class="card card-border bg-base-200 p-4 space-y-2" data-lavish-question="Q1"><legend class="font-semibold">Q1 · The link to the instruments (a new dependency in the Keithley plugin's own environment)</legend>
-<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q1" value="PyVISA, with pyvisa-py as fallback (NI-VISA used when installed); no QCoDeS" checked><span>PyVISA, with pyvisa-py as fallback (NI-VISA used when installed); no QCoDeS <span class='badge badge-sm badge-success'>proposed</span></span></label>
-<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q1" value="PyVISA only (NI-VISA required on the lab PC)"><span>PyVISA only (NI-VISA required on the lab PC)</span></label>
-<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q1" value="QCoDeS, as the old app"><span>QCoDeS, as the old app</span></label>
-<textarea class="textarea textarea-sm w-full" name="Q1-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
-<fieldset class="card card-border bg-base-200 p-4 space-y-2" data-lavish-question="Q2"><legend class="font-semibold">Q2 · The current limit (compliance)</legend>
-<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q2" value="SDK limit current_limit, 1 µA default, max_voltage 200 V default; SDK 0.10.0" checked><span>SDK limit current_limit, 1 µA default, max_voltage 200 V default; SDK 0.10.0 <span class='badge badge-sm badge-success'>proposed</span></span></label>
-<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q2" value="A setting of the Keithley driver only"><span>A setting of the Keithley driver only</span></label>
-<textarea class="textarea textarea-sm w-full" name="Q2-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
-<fieldset class="card card-border bg-base-200 p-4 space-y-2" data-lavish-question="Q3"><legend class="font-semibold">Q3 · Front or rear terminals on the 2400 family</legend>
-<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q3" value="Leave them as they are, and log the active side" checked><span>Leave them as they are, and log the active side <span class='badge badge-sm badge-success'>proposed</span></span></label>
-<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q3" value="Always rear, as the old app"><span>Always rear, as the old app</span></label>
-<textarea class="textarea textarea-sm w-full" name="Q3-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
-<fieldset class="card card-border bg-base-200 p-4 space-y-2" data-lavish-question="Q4"><legend class="font-semibold">Q4 · Default at the end of a run</legend>
-<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q4" value="Walk back to 0 V (today's default)" checked><span>Walk back to 0 V (today's default) <span class='badge badge-sm badge-success'>proposed</span></span></label>
-<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q4" value="Keep the voltage (the old app's default)"><span>Keep the voltage (the old app's default)</span></label>
-<textarea class="textarea textarea-sm w-full" name="Q4-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
-<fieldset class="card card-border bg-base-200 p-4 space-y-2" data-lavish-question="Q5"><legend class="font-semibold">Q5 · Transfer curve, output curve and map</legend>
-<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q5" value="One plugin fet-sweeps with three experiments over shared code" checked><span>One plugin fet-sweeps with three experiments over shared code <span class='badge badge-sm badge-success'>proposed</span></span></label>
-<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q5" value="Keep three plugins"><span>Keep three plugins</span></label>
-<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q5" value="One single experiment (needs plots and analyses that follow the form)"><span>One single experiment (needs plots and analyses that follow the form)</span></label>
-<textarea class="textarea textarea-sm w-full" name="Q5-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
-<button type="submit" class="btn btn-primary">Queue all answers</button></form></section>
+<section class="space-y-4" id="questions"><h2 class="text-2xl font-bold">Questions for you</h2><p class="max-w-4xl">All five are answered: see <a class="link" href="#decisions">Decisions</a>. The answer controls are gone, so annotate anything you want changed.</p></section>
 
 <section class="space-y-4" id="not"><h2 class="text-2xl font-bold">Not in this milestone</h2>
   <ul class="list-disc pl-6 space-y-1 max-w-4xl">
@@ -171,14 +168,19 @@ class Keithley2612(kinds.SourceMeter): ...      # TSP: smua and smub</pre>
 <section class="space-y-4" id="decisions"><h2 class="text-2xl font-bold">Decisions</h2>
   <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
     <thead><tr><th>Date</th><th>Question</th><th>Answer</th></tr></thead>
-    <tbody><tr><td colspan="3" class="opacity-70">None yet: Q1 to Q5 are open.</td></tr></tbody>
+    <tbody><tr><td>15 Dec 2026</td><td>Q1 · Link to the instruments</td><td>PyVISA, with pyvisa-py as fallback; no QCoDeS (why: F1)</td></tr>
+      <tr><td>15 Dec 2026</td><td>Q2 · Current limit</td><td>An SDK limit <code class="p">current_limit</code>: 1 µA default, <code class="p">max_voltage</code> 200 V default, SDK 0.10.0. The model ranges stay in the plugin (F2)</td></tr>
+      <tr><td>15 Dec 2026</td><td>Q3 · Terminals</td><td>Left as they are; the active side is logged</td></tr>
+      <tr><td>15 Dec 2026</td><td>Q4 · End of a run</td><td>Walk back to 0 V by default; keeping the voltage stays an option</td></tr>
+      <tr><td>15 Dec 2026</td><td>Q5 · FET experiments</td><td>One plugin, <code class="p">fet-sweeps</code>, with three experiments over shared code</td></tr></tbody>
   </table></div>
 </section>
 
 <section class="space-y-4" id="versions"><h2 class="text-2xl font-bold">Versions</h2>
   <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
     <thead><tr><th>Version</th><th>Date</th><th>What changed</th></tr></thead>
-    <tbody><tr><td>0.2</td><td>2026-12-15</td><td>Your notes on 0.1: model limits from the Keithley datasheets; why the old app never reset a running Keithley; "current limit" in place of "compliance", and why; one plugin for the three FET experiments (F3, Q5); 200 V as a bench default.</td></tr>
+    <tbody><tr><td>0.3</td><td>2026-12-15</td><td>Q1 to Q5 answered; why not QCoDeS (F1); what goes in the SDK and what stays in the plugin (F2).</td></tr>
+    <tr><td>0.2</td><td>2026-12-15</td><td>Your notes on 0.1: model limits from the Keithley datasheets; why the old app never reset a running Keithley; "current limit" in place of "compliance", and why; one plugin for the three FET experiments (F3, Q5); 200 V as a bench default.</td></tr>
     <tr><td>0.1</td><td>2026-12-15</td><td>First draft, from a survey of <code class="p">old/NanoAppBase2</code> and the M8.1 plugins.</td></tr></tbody>
   </table></div>
 </section>

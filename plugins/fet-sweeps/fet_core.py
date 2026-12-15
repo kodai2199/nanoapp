@@ -51,6 +51,7 @@ def walk(
     emit. ``serpentine`` sweeps every second line the other way; ``walk_back`` sets ``swept``
     to the start of its sweep between lines (the driver walks it there under its limits).
     """
+    # --8<-- [start:walk]
     total, done = len(levels) * len(sweep), 0
     for line, level in enumerate(levels):
         stepper.set_voltage(level)
@@ -61,5 +62,6 @@ def walk(
             yield line, level, value
             done += 1
             run.progress(done, total)
+        # --8<-- [end:walk]
         if walk_back and line < len(levels) - 1:
             swept.set_voltage(sweep[0])

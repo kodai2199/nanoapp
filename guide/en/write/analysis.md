@@ -189,7 +189,7 @@ assert result.points == [{"run": "S12", "vds": 0.1, "peak": 3e-06}]
 ```
 
 The result is the same object as for an experiment; `points` are the rows. The tests of `fet-analyses` feed the
-analyses with runs made by the transfer-curve experiment on the simulated transistor:
+analyses with runs made by the transfer curve of `fet-sweeps` on the simulated transistor:
 
 ```python
 --8<-- "plugins/fet-analyses/test_fet_analyses.py:feed"
@@ -227,7 +227,7 @@ voltage**, **Transconductance and mobility**, **Output resistance** and **Gate l
   0.1 V, subthreshold swing and mobility within 10 %.
 
 An experiment can suggest analyses by id: `"<plugin>:<name>"`, where `<name>` is the analysis's function name
-(just `"<name>"` for one in the same plugin). The transfer-curve experiment declares
+(just `"<name>"` for one in the same plugin). The transfer curve of `fet-sweeps` declares
 `@experiment(analyses=("fet-analyses:threshold_voltage", ...))`, and the app lists them first, under
 **Suggested**{.ui}. `sync` and `check` refuse a name this plugin does not declare, and two analyses of one plugin
 with the same function name. A suggestion of a plugin that is not installed, or that has no such analysis, is

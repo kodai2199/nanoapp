@@ -202,7 +202,7 @@ assert result.points == [{"run": "S12", "vds": 0.1, "peak": 3e-06}]
 ```
 
 Il risultato è lo stesso oggetto che si ottiene per un esperimento, e `points` contiene le righe. I test di
-`fet-analyses` alimentano le analisi con misure prodotte dall’esperimento della curva di trasferimento sul transistor
+`fet-analyses` alimentano le analisi con misure prodotte dalla curva di trasferimento di `fet-sweeps` sul transistor
 simulato:
 
 ```python
@@ -242,8 +242,8 @@ Nella cartella `plugins/fet-analyses/` del repository ci sono quattro analisi pe
   soglia entro 0,1 V, la pendenza sottosoglia e la mobilità entro il 10 %.
 
 Un esperimento può suggerire delle analisi tramite il loro identificativo, `"<plugin>:<nome>"`, dove `<nome>` è il nome
-della funzione dell’analisi (basta `"<nome>"` per un’analisi dello stesso plugin). Quello della curva di
-trasferimento, ad esempio, dichiara `@experiment(analyses=("fet-analyses:threshold_voltage", ...))`, e l’app le mostra
+della funzione dell’analisi (basta `"<nome>"` per un’analisi dello stesso plugin). La curva di
+trasferimento di `fet-sweeps`, ad esempio, dichiara `@experiment(analyses=("fet-analyses:threshold_voltage", ...))`, e l’app le mostra
 per prime, sotto **Suggerite**{.ui}. `sync` e `check` rifiutano un nome che questo plugin non dichiara e due analisi
 dello stesso plugin con lo stesso nome di funzione. Un suggerimento di un plugin non installato, o che non ha quell’analisi,
 viene saltato: l’esperimento funziona comunque e `python -m nanoapp_core plugins` stampa una nota che lo indica.

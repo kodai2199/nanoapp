@@ -6,7 +6,7 @@ traduzioni in un solo file, `strings.toml`, accanto a `pyproject.toml`.
 
 La curva IV del [primo esperimento](first-experiment.md) non ha un `strings.toml`, quindi in ogni lingua compare in
 inglese; la tabella [qui sotto](#strings) le dà il suo italiano. La curva di uscita di
-[Ferma, Pausa e tempo](pacing.md#sweep) ne ha uno, in `plugins/output-curve/strings.toml`.
+[Ferma, Pausa e tempo](pacing.md#sweep) ne ha uno, in `plugins/fet-sweeps/strings.toml`.
 
 ## La tabella dei testi {#strings}
 

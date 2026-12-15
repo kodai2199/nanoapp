@@ -1000,6 +1000,14 @@
         <translation>%1 %2</translation>
     </message>
     <message>
+        <source>yes</source>
+        <translation>sì</translation>
+    </message>
+    <message>
+        <source>no</source>
+        <translation>no</translation>
+    </message>
+    <message>
         <source>Connections</source>
         <translation>Collegamenti</translation>
     </message>

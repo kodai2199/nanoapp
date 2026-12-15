@@ -61,7 +61,13 @@ ColumnLayout {
     })
     // "Drain voltage 0.1 V · Gate sweep…": the form in one line
     readonly property string setupSummary: root.parameters.filter(item => !Run.hidden.includes(item.name) && item.kind !== "file")
-        .map(item => qsTr("%1 %2").arg(item.label).arg(String(Run.values[item.name] ?? "") + (item.unit ? " " + item.unit : ""))).join(" · ")
+        .map(item => qsTr("%1 %2").arg(item.label).arg(root.shownValue(Run.values[item.name]) + (item.unit ? " " + item.unit : ""))).join(" · ")
+    // A value as a person reads it in the summary: a yes or no, not true or false.
+    function shownValue(value: var): string {
+        if (typeof value === "boolean")
+            return value ? qsTr("yes") : qsTr("no")
+        return String(value ?? "")
+    }
     readonly property alias wires: wires
     readonly property alias paramsCard: setupBody.paramsCard
     readonly property alias detailsCard: setupBody.detailsCard

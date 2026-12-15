@@ -4,8 +4,8 @@ import QtQuick.Layouts
 import NanoApp.Theme
 import NanoApp.Controls
 
-// One numbered section of the experiment's page: its number and title, a summary line that stays when it
-// is folded, and a tick once it is complete. While a run holds the page (`folded`) the section is a thin
+// One numbered section of the experiment's page: its number and title, a summary line shown only while it
+// is folded (never before the step is done), and a tick once it is complete. While a run holds the page (`folded`) the section is a thin
 // row, and a click (or its button) opens it in place; the fields inside are read-only then, as the page
 // locks them. Sections exist before they have content: a run folds and fills them, never reshuffles them.
 ColumnLayout {
@@ -58,7 +58,7 @@ ColumnLayout {
         }
         AppLabel {
             id: summaryLabel
-            visible: root.summary !== "" && root.ready
+            visible: root.summary !== "" && root.folded
             text: root.summary
             role: "muted"
             elide: Text.ElideRight

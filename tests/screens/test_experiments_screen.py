@@ -323,6 +323,27 @@ def test_preparing_shows_the_time_it_has_taken_and_cancel_stops_it(
     stays_in_screen(screen)
 
 
+def test_preparing_says_what_uv_is_doing(experiments_screen: Make) -> None:
+    from nanoapp_core.uvprogress import Progress
+
+    screen = experiments_screen((TRANSFER, NOT_PREPARED))
+    screen.press(Qt.Key.Key_Right)
+    screen.press(Qt.Key.Key_Return)
+    screen.wait(lambda: screen.builds == ["fresh-plugin"], "the build")
+    head = "Preparing plugin (first time only) · "
+    for event, line in (
+        (Progress("resolving"), "Resolving packages…"),
+        (Progress("python", "cpython-3.14", "31.5MiB"), "Downloading Python (31.5MiB)"),
+        (
+            Progress("downloading", "numpy", "12.3MiB", 1, 4),
+            "Downloading numpy (12.3MiB) · 1 of 4 done",
+        ),
+        (Progress("installing", done=4), "Installing packages…"),
+    ):
+        screen.experiments.on_progress("fresh-plugin", event)
+        screen.wait(lambda: screen.status(1).startswith(head + line + " · 0:"), line)
+
+
 def test_the_prepare_link_prepares_without_moving_the_focus(
     experiments_screen: Make,
 ) -> None:

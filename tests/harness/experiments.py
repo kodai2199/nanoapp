@@ -248,7 +248,10 @@ def experiments_screen(
             folder.mkdir(parents=True)
 
         def ensure(
-            plugin: str, folder: Path, stop: threading.Event | None = None
+            plugin: str,
+            folder: Path,
+            stop: threading.Event | None = None,
+            progress: object = None,
         ) -> None:
             builds.append(plugin)
             while not release.is_set():

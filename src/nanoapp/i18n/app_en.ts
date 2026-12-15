@@ -1463,10 +1463,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Preparing plugin (first time only) · %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Ready</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1624,6 +1620,46 @@
     </message>
     <message>
         <source>All outputs to 0 V</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Resolving packages…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fetching packages…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Downloading Python (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Downloading Python…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 of %2 downloaded</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Downloading %1 (%2) · %3 of %4 done</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Downloading %1 (%2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Installing packages…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Finishing…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Preparing plugin (first time only)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

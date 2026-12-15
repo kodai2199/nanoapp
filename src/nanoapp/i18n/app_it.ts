@@ -1463,10 +1463,6 @@
         <translation>Non elencato come esperimento</translation>
     </message>
     <message>
-        <source>Preparing plugin (first time only) · %1</source>
-        <translation>Preparazione del plugin (solo la prima volta) · %1</translation>
-    </message>
-    <message>
         <source>Ready</source>
         <translation>Pronto</translation>
     </message>
@@ -1625,6 +1621,46 @@
     <message>
         <source>All outputs to 0 V</source>
         <translation>Tutte le uscite a 0 V</translation>
+    </message>
+    <message>
+        <source>Resolving packages…</source>
+        <translation>Ricerca dei pacchetti…</translation>
+    </message>
+    <message>
+        <source>Fetching packages…</source>
+        <translation>Recupero dei pacchetti…</translation>
+    </message>
+    <message>
+        <source>Downloading Python (%1)</source>
+        <translation>Download di Python (%1)</translation>
+    </message>
+    <message>
+        <source>Downloading Python…</source>
+        <translation>Download di Python…</translation>
+    </message>
+    <message>
+        <source>%1 of %2 downloaded</source>
+        <translation>%1 di %2 scaricati</translation>
+    </message>
+    <message>
+        <source>Downloading %1 (%2) · %3 of %4 done</source>
+        <translation>Download di %1 (%2) · %3 di %4 fatti</translation>
+    </message>
+    <message>
+        <source>Downloading %1 (%2)</source>
+        <translation>Download di %1 (%2)</translation>
+    </message>
+    <message>
+        <source>Installing packages…</source>
+        <translation>Installazione dei pacchetti…</translation>
+    </message>
+    <message>
+        <source>Finishing…</source>
+        <translation>Completamento…</translation>
+    </message>
+    <message>
+        <source>Preparing plugin (first time only)</source>
+        <translation>Preparazione del plugin (solo la prima volta)</translation>
     </message>
     <message>
         <source>The plugin “%1” could not be prepared. %2</source>

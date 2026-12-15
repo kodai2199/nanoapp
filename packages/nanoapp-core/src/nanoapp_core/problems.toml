@@ -1152,10 +1152,6 @@ it = "{instrument} non è su questo PC"
 en = "{instrument} is simulated, turned off in Settings"
 it = "{instrument} è uno strumento simulato: gli strumenti simulati sono disattivati nelle Impostazioni"
 
-[cannot-set-busy]
-en = "wait for the bench to finish"
-it = "attendere che il banco di misura finisca"
-
 [close-still-running]
 en = "The bench was still closing. Check the instruments."
 it = "Il banco di misura si stava ancora chiudendo. Controllare gli strumenti."

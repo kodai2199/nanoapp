@@ -122,7 +122,7 @@
         </ul></td></tr>
       <tr><th>R12</th><td>Starting and preparing</td><td>
         <ul class="list-disc pl-4 space-y-1">
-          <li>The logo shows at once: a small window appears before the settings, the plugins and the full interface load, plays the opening animation there, and hands over to the main window when its first frame is drawn.</li>
+          <li>The logo shows at once, in the main window itself (never a second window): the window opens at its saved size before the settings, the plugins and the screens load, plays the opening animation, and the screens appear in it when they are ready. Screens other than the first are built after the first frame, or when first opened.</li>
           <li>If the app is still loading when the opening ends, the animated-logo busy sign (the one that replaces plain spinners) runs beside the settled logo. No text changes on the splash.</li>
           <li>Preparing an experiment's environment shows live progress where it says "preparing" (the experiment page, Experiments, Settings › Plugins): the package being downloaded with its size, packages done of all, and "Downloading Python" when uv fetches one. It never blocks the window; the rest of the app stays usable.</li>
           <li>A failure keeps uv's last lines, as today, and says in words whether the network was the cause (no connection, timed out).</li>

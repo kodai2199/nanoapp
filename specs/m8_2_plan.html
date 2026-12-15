@@ -124,7 +124,7 @@
         </ul></td><td>the guide's part of "done when"</td><td><code class="p">guide/</code>, <code class="p">tools/fakes</code>, pictures</td></tr>
       <tr><th>H · Starting and preparing</th><td>
         <ul class="list-disc pl-4 space-y-1">
-          <li><code class="p">app.py</code>: a small splash view (the existing <code class="p">AppSplash</code>) shown before the context, the bridges and <code class="p">Main</code> load, with a step line; it hands over on Main's first frame.</li>
+          <li><code class="p">app.py</code>: a small splash view (the existing <code class="p">AppSplash</code>) shown before the context, the bridges and <code class="p">Main</code> load; after the opening, <code class="p">AppBusy</code> while loading goes on; it hands over on Main's first frame.</li>
           <li><code class="p">environments.ensure</code> reads uv's output as it comes (lines like "Downloading numpy (12.3MiB)", "Prepared 7 packages", "Downloading cpython") and reports progress events; the bridges show them where "preparing" shows today.</li>
           <li>A failure names the network when uv says so.</li>
         </ul></td><td>R12</td><td><code class="p">app.py</code>, <code class="p">AppSplash</code>, <code class="p">environments.py</code>, <code class="p">bridges/plugins.py</code>, <code class="p">bridges/experiments.py</code></td></tr>

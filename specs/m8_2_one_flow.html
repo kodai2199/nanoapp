@@ -122,8 +122,8 @@
         </ul></td></tr>
       <tr><th>R12</th><td>Starting and preparing</td><td>
         <ul class="list-disc pl-4 space-y-1">
-          <li>The logo shows at once: a small window with the mark appears before the settings, the plugins and the full interface load, and hands over to the main window when its first frame is drawn. The opening animation plays there.</li>
-          <li>Under the logo one line says the step: "Reading settings", "Finding plugins", "Loading the interface". A step that takes over two seconds shows that it is still moving.</li>
+          <li>The logo shows at once: a small window appears before the settings, the plugins and the full interface load, plays the opening animation there, and hands over to the main window when its first frame is drawn.</li>
+          <li>If the app is still loading when the opening ends, the animated-logo busy sign (the one that replaces plain spinners) runs beside the settled logo. No text changes on the splash.</li>
           <li>Preparing an experiment's environment shows live progress where it says "preparing" (the experiment page, Experiments, Settings › Plugins): the package being downloaded with its size, packages done of all, and "Downloading Python" when uv fetches one. It never blocks the window; the rest of the app stays usable.</li>
           <li>A failure keeps uv's last lines, as today, and says in words whether the network was the cause (no connection, timed out).</li>
           <li>Not covered: a source checkout's <code class="p">uv run</code> syncing before Python starts (developers only).</li>
@@ -186,7 +186,7 @@
 <section class="space-y-4" id="versions"><h2 class="text-2xl font-bold">Versions</h2>
   <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
     <thead><tr><th>Version</th><th>Date</th><th>What changed</th></tr></thead>
-    <tbody><tr><td>1.1</td><td>2026-12-15</td><td>R12: the logo at once, start steps, live progress while an environment is prepared. R12 agreed.</td></tr>
+    <tbody><tr><td>1.1</td><td>2026-12-15</td><td>R12: the logo at once, then the logo busy sign, live progress while an environment is prepared. R12 agreed.</td></tr>
     <tr><td>1.0</td><td>2026-12-15</td><td>Agreed: Q1 to Q4 as proposed.</td></tr>
     <tr><td>0.2.1</td><td>2026-12-15</td><td>Q3 reworded: a project belongs to one person.</td></tr>
     <tr><td>0.2</td><td>2026-12-15</td><td>R11: 2560 × 1440 added as a designed and tested size.</td></tr>

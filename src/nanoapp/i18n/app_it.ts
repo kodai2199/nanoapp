@@ -1203,31 +1203,31 @@
     <name>ExperimentSetup</name>
     <message>
         <source>Locked while measuring</source>
-        <translation type="unfinished">Bloccato durante la misura</translation>
+        <translation>Bloccato durante la misura</translation>
     </message>
     <message>
         <source>About this run</source>
-        <translation type="unfinished">Su questa misura</translation>
+        <translation>Su questa misura</translation>
     </message>
     <message>
         <source>in this project, named with your parameters when the run starts</source>
-        <translation type="unfinished">in questo progetto, con un nome ricavato dai parametri quando parte la misura</translation>
+        <translation>in questo progetto, con un nome ricavato dai parametri quando parte la misura</translation>
     </message>
     <message>
         <source>Notes stay editable</source>
-        <translation type="unfinished">Le note restano modificabili</translation>
+        <translation>Le note restano modificabili</translation>
     </message>
     <message>
         <source>Optional</source>
-        <translation type="unfinished">Facoltativo</translation>
+        <translation>Facoltativo</translation>
     </message>
     <message>
         <source>What it will do</source>
-        <translation type="unfinished">Cosa farà</translation>
+        <translation>Cosa farà</translation>
     </message>
     <message>
         <source>%1 %2</source>
-        <translation type="unfinished">%1 %2</translation>
+        <translation>%1 %2</translation>
     </message>
 </context>
 <context>

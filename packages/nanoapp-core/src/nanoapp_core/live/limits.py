@@ -3,6 +3,7 @@
 import math
 import re
 from collections.abc import Mapping
+from decimal import Decimal
 
 from nanoapp_sdk.problem import Problem
 from nanoapp_sdk.spec import KindSpec
@@ -40,8 +41,33 @@ def _typed(text: object) -> float:
     raise _Invalid("not-a-number")
 
 
-def _parse_limit(name: str, text: str) -> float:
-    value = _typed(text)
+# "1 µA", "1u", "5 mV", "10 ms": a number, an SI prefix and the limit's own unit, each optional.
+_PREFIX = {"p": -12, "n": -9, "u": -6, "µ": -6, "μ": -6, "m": -3}
+_QUANTITY = re.compile(
+    r"([+-]?(?:[0-9]+[.,]?[0-9]*|[.,][0-9]+)(?:[eE][+-]?[0-9]+)?)\s*([pnuµμm]?)([A-Za-z]?)"
+)
+
+
+def _quantity(text: str, unit: str) -> float:
+    """`text` as a number in the limit's `unit` ("A"): the SDK's number, optionally followed by an
+    SI prefix and the unit ("1 µA", "2m", "5 A"); a unit that is not the limit's is refused, so
+    "5 V" never becomes 5 A. A limit with a compound unit ("V/s") takes the plain number only."""
+    found = _QUANTITY.fullmatch(text.strip())
+    if found is None or not (found[2] or found[3]) or not re.fullmatch(r"[AVs]", unit):
+        return _typed(text)
+    if found[3] and found[3].lower() != unit.lower():
+        raise _Invalid("not-a-number")
+    number = _typed(found[1])
+    step = _PREFIX.get(found[2], 0)
+    return (
+        float(Decimal(found[1].strip().replace(",", ".")).scaleb(step))
+        if step
+        else number
+    )
+
+
+def _parse_limit(name: str, text: str, unit: str = "") -> float:
+    value = _quantity(text, unit)
     if value < 0:
         raise _Invalid("negative")
     if name in ("max_step", "max_rate") and value == 0:

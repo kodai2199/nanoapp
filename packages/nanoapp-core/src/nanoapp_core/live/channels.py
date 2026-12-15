@@ -456,15 +456,15 @@ class Channels(Part):
             self._life.check_open()
             info = self.role_info(role)
             self._loans.check_lent_role(role)
-            names = [name for name, _ in self.kind_for(info.name).limit_pairs]
-            if limit not in names:
+            units = dict(self.kind_for(info.name).limit_pairs)
+            if limit not in units:
                 raise Refused(Problem("not-found", {"name": limit}))
             value = None
             if text is not None and not isinstance(text, str):
                 raise Refused(Problem("invalid", {"reason": "not-a-number"}))
             if text is not None and text.strip():
                 try:
-                    value = _parse_limit(limit, text)
+                    value = _parse_limit(limit, text, units[limit])
                 except _Invalid as error:
                     raise Refused(error.problem) from None
             self._walks.check_still(role)
@@ -526,14 +526,15 @@ class Channels(Part):
             spec = self._connections.declares(self._connections.lookup(item.driver)[0])
             played = spec.channel_kinds(channel) if spec and channel else None
             kinds = [spec.kind_named(k) for k in played or (spec.kinds if spec else ())]
-            if limit not in {n for kind in kinds if kind for n in kind.limits}:
+            units = {n: u for kind in kinds if kind for n, u in kind.limit_pairs}
+            if limit not in units:
                 raise Refused(Problem("not-found", {"name": limit}))
             value = None
             if text is not None and not isinstance(text, str):
                 raise Refused(Problem("invalid", {"reason": "not-a-number"}))
             if text is not None and text.strip():
                 try:
-                    value = _parse_limit(limit, text)
+                    value = _parse_limit(limit, text, units[limit])
                 except _Invalid as error:
                     raise Refused(error.problem) from None
             self._connections.set_limit(instrument, channel, limit, value)

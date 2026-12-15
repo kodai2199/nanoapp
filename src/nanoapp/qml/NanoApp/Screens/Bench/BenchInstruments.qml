@@ -135,10 +135,13 @@ ColumnLayout {
             required property var modelData
             // What the bench says of this instrument, kept through every new view (the model changes only when an
             // instrument comes or goes, so a card and what is typed in its fields live on).
-            property var shown: Bench.instruments.find(item => item.name === card.modelData.name) ?? card.modelData
+            readonly property string key: card.modelData ? card.modelData.name : ""
+            property var shown: Bench.instruments.find(item => item.name === card.key) ?? card.modelData ?? BenchWords.blankInstrument
+            // What a card going away still reads: its instrument is gone and the model gives an empty object.
+            readonly property var safe: card.shown && card.shown.needs !== undefined ? card.shown : BenchWords.blankInstrument
 
             function take(): void {
-                const found = Bench.instruments.find(item => item.name === card.modelData.name)
+                const found = Bench.instruments.find(item => item.name === card.key)
                 if (found)
                     card.shown = found
             }
@@ -151,23 +154,23 @@ ColumnLayout {
             }
 
 
-            name: modelData.name
-            tag: card.shown.simulated ? qsTr("Simulated") : ""
+            name: card.key
+            tag: card.safe.simulated ? qsTr("Simulated") : ""
             badge: BenchWords.inRunTag(root.inRun)
-            description: BenchWords.instrumentDescription(card.shown)
-            address: card.shown.address
-            status: card.shown.status
-            statusText: BenchWords.instrumentStatus(card.shown, root.now)
-            statusFull: BenchWords.instrumentStatusFull(card.shown, root.now)
-            statusNote: card.shown.needs.length > 0 && (card.shown.status === "bad" || Messages.has(card.shown.problem))
-                ? BenchWords.needsText(card.shown.needs) : ""
-            channels: card.shown.state === "connected" && card.shown.channelKinds.length === 0 ? card.shown.channels.map(item => item.split(":").pop()) : []
-            actionText: card.shown.state === "not reachable" || card.shown.state === "not responding" ? qsTr("Try again") : ""
+            description: BenchWords.instrumentDescription(card.safe)
+            address: card.safe.address
+            status: card.safe.status
+            statusText: BenchWords.instrumentStatus(card.safe, root.now)
+            statusFull: BenchWords.instrumentStatusFull(card.safe, root.now)
+            statusNote: card.safe.needs.length > 0 && (card.safe.status === "bad" || Messages.has(card.safe.problem))
+                ? BenchWords.needsText(card.safe.needs) : ""
+            channels: card.safe.state === "connected" && card.safe.channelKinds.length === 0 ? card.safe.channels.map(item => item.split(":").pop()) : []
+            actionText: card.safe.state === "not reachable" || card.safe.state === "not responding" ? qsTr("Try again") : ""
             hasMenu: !root.inRun
-            fullWidth: card.shown.state === "connected" && card.shown.channelKinds.length > 0
+            fullWidth: card.safe.state === "connected" && card.safe.channelKinds.length > 0
             rows: Component {
                 BenchChannelRows {
-                    instrument: card.shown
+                    instrument: card.safe
                     locked: root.inRun
                 }
             }

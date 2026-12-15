@@ -75,7 +75,8 @@ class Run(Bridge):
     """The form of the opened experiment and the run that goes or went last.
 
     Form: `experiment`, `values`, `problems` (name -> problem), `name`, `sample`, `notes`,
-    `folderName`, `canStart`, `blocker` (a problem; a wrong field is code "field", facts {field},
+    `folderName`, `plan` (`{levels, counts, points, seconds}` of the levels the run will set, `{}`
+    when the experiment declares none), `canStart`, `blocker` (a problem; a wrong field is code "field", facts {field},
     before a bench blocker), `ownBlocker` (the same without a run going or the bench moving: what is
     wrong with the form itself, which the queue will not take), `locked`. Run: `view` (the run's snapshot, as `RunSnapshot.to_json` says it, with
     `name`, `errorFacts`, `exported` and `kept` as rows), `usedRoles`, `plots`, `plot`, `log`. The run is one,
@@ -118,11 +119,11 @@ class Run(Bridge):
     leaveFacts = state("QVariantMap", {})
     leaveCanForce = state(bool, False)
     leaveReason = state("QVariantMap", {})
-    plan = state("QVariantMap", {})
     confirming = state(bool, False)
     confirmation = state("QVariantList", [])
     confirmReady = state(bool, False)
     files = state("QVariantMap", {})
+    plan = state("QVariantMap", {})
     log = Property(QObject, lambda s: s._log.model, constant=True)
 
     def __init__(

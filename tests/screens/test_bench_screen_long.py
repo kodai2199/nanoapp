@@ -98,7 +98,7 @@ def problems(screen: BenchScreen) -> list[str]:
     left = body.mapToScene(body.boundingRect().topLeft()).x()
     cards = {
         "instrumentCard": screen.instrument_cards(),
-        "channelCard": screen.shown_in("roles.roleCards"),
+        "channelRow": screen.rows(),
         "addInstrumentCard": screen.shown_at("instruments.tile"),
     }
     for name, found_cards in cards.items():

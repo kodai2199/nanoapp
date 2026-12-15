@@ -13,12 +13,11 @@ from typing import Any
 
 import pytest
 from nanoapp_core.errors import Refused
+from nanoapp_core.live.views import ZeroView
 from PySide6.QtCore import Qt
 
 from tools.fakes import bench as bench_fake
 from tests.harness.bench import BenchScreen, Make, open_add, ready
-from tests.harness.screen import fits
-from tests.harness.items import Handle
 from tests.bridges_support import until
 from tests.screens.test_bench_screen_leave import (
     at_the_projects,
@@ -41,10 +40,6 @@ def switch(screen: BenchScreen, language: str) -> None:
 
 def banner(screen: BenchScreen) -> bool:
     return screen.handle("banners.messageBanner").shown()
-
-
-def set_field(screen: BenchScreen, role: str = "gate") -> Handle:
-    return screen.card(role).part("setField")
 
 
 # --- A.3: zeroing can be left, and says how long it takes ----------------------------------------------
@@ -164,39 +159,6 @@ def count_close(screen: BenchScreen) -> int:
 # --- B: one address, one instrument --------------------------------------------------------------------
 
 
-# --- C1: never a plain "Ready" while a channel is away from zero ---------------------------------------
-
-
-def test_the_header_and_the_status_line_say_which_channel_is_away_and_where(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen, bench_fake.view())
-    assert screen.handle("header.status").property("text") == "Ready · limits set"
-    assert screen.handle("header.status").property("status") == "ok"
-    screen.show(bench_fake.away_view())
-    assert (
-        screen.handle("header.status").property("text")
-        == "Ready · gate at 2.000 V · limits set"
-    )
-    assert screen.handle("header.status").property("status") == "warn"
-    assert ("warn", "gate at 2.000 V") in screen.entries()
-    both = bench_fake.view(
-        roles=(
-            bench_fake.role("gate", "smu1:a", output=2.0),
-            bench_fake.role("drain", "smu1:b", output=1.0),
-        )
-    )
-    screen.show(both)
-    assert (
-        screen.handle("header.status")
-        .property("text")
-        .startswith("Ready · gate at 2.000 V, drain at 1.000 V · ")
-    )
-    screen.show(bench_fake.view())  # back at zero: plain again
-    assert screen.handle("header.status").property("status") == "ok"
-    assert all("at " not in text for _status, text in screen.entries())
-
-
 # --- C2: an instrument that is back with an output up ---------------------------------------------------
 
 
@@ -230,11 +192,14 @@ def test_the_banner_for_an_instrument_that_is_back_says_what_to_do_and_offers_it
 # --- C4: the refusal banner ----------------------------------------------------------------------------
 
 
+def zero_running_view() -> Any:
+    return bench_fake.view(zero=ZeroView("running"))
+
+
 @pytest.mark.parametrize(
     ("code", "facts", "start", "end"),
     [
-        ("busy", {"name": "gate"}, bench_fake.walking_view, bench_fake.view),
-        ("output-not-zero", {}, bench_fake.away_view, bench_fake.view),
+        ("busy", {"name": "gate"}, zero_running_view, bench_fake.view),
     ],
 )
 def test_the_banner_goes_when_the_thing_it_waits_for_is_over(
@@ -246,51 +211,6 @@ def test_the_banner_goes_when_the_thing_it_waits_for_is_over(
     until(lambda: banner(screen), what="the banner")
     screen.show(end())
     until(lambda: not banner(screen), what="the banner to go with its cause")
-
-
-# --- D1: "Set to" is empty once the channel is on its way ------------------------------------------------
-
-
-# --- D2: Esc in a limit field with a refused edit --------------------------------------------------------
-
-
-# --- D3: a bound channel is always visible, however long the name --------------------------------------
-
-
-WORDS = {"en": "channel a", "it": "canale a"}
-
-
-@pytest.mark.parametrize("language", ["en", "it"])
-def test_a_forty_character_name_elides_in_the_middle_and_keeps_the_channel_whole(
-    bench_screen: Make, language: str
-) -> None:
-    screen = ready(bench_screen)
-    switch(screen, language)
-    name = "n" * 40
-    owners = {f"{name}:a": "gate", f"{name}:b": "drain"}
-    roles = tuple(
-        bench_fake.role(
-            role, f"{name}:{letter}", choices=bench_fake.choices_of(role, owners)
-        )
-        for role, letter in (("gate", "a"), ("drain", "b"))
-    )
-    screen.show(
-        bench_fake.view(instruments=(bench_fake.instrument(name=name),), roles=roles)
-    )
-    for role, letter in (("gate", "a"), ("drain", "b")):
-        box = screen.card(role).part("choice")
-        screen.shown.wait_until(
-            lambda: box.exists() and box.property("displayText") != "", f"{role}'s box"
-        )
-        lead = screen.card(role).named_below("choiceLead")
-        rest = screen.card(role).named_below("choiceRest")
-        assert lead.property("text").startswith("n")
-        assert lead.property("truncated") is True
-        assert WORDS[language][:-1] + letter in rest.property("text")
-        assert rest.property("truncated") is False and fits(rest), role
-
-
-# --- D4: the readings never elide ----------------------------------------------------------------------
 
 
 # --- D5: a reopened bench closes its sheets ----------------------------------------------------------------
@@ -317,27 +237,3 @@ def test_turning_simulated_instruments_off_closes_the_add_sheet_first(
 
 
 # --- the words of the two reasons a close can fail ------------------------------------------------------
-
-
-def test_the_set_field_is_empty_after_a_stop(bench_screen: Make) -> None:
-    screen = ready(bench_screen, bench_fake.walking_view())
-    screen.type_into(set_field(screen), "3")
-    assert set_field(screen).property("text") == "3"
-    screen.shown.click(screen.each("setButton")[0])  # Stop
-    until(lambda: ("stop", "gate") in screen.live.calls, what="Stop")
-    assert set_field(screen).property("text") == ""
-
-
-def test_the_set_field_is_empty_after_outputs_to_zero(bench_screen: Make) -> None:
-    screen = ready(bench_screen, bench_fake.away_view())
-    screen.type_into(set_field(screen), "3")
-    screen.type_into(set_field(screen, "drain"), "4")
-    screen.shown.click(screen.handle("header.zeroButton"))
-    until(lambda: ("zero",) in screen.live.calls, what="the zero")
-    until(
-        lambda: (
-            set_field(screen).property("text") == ""
-            and set_field(screen, "drain").property("text") == ""
-        ),
-        what="both fields emptied",
-    )

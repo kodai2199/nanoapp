@@ -1,6 +1,6 @@
 """The components of the bench (M5, step 6), driven off-screen in both colour schemes.
 
-State dot, number field, reading, instrument card, channel card, and the changes to the tag, the button,
+State dot, number field, instrument card, and the changes to the tag, the button,
 the confirm dialog and the combo box. The rules of the M4.1 components hold: a ring on keyboard focus
 only, a name, a target at least 28 high, a long text that stays inside, no QML warning.
 """
@@ -403,68 +403,6 @@ def test_in_a_card_grid_the_instrument_card_behaves_as_the_select_card(
     assert shown.warnings == []
 
 
-# --- the channel card --------------------------------------------------------------------------------
-
-CHANNEL = """
-    Column {
-        x: 20; y: 20; spacing: 16; width: 400
-        AppButton { objectName: "before"; text: "Before" }
-        AppChannelCard {
-            id: card
-            objectName: "channel"; title: "gate"; subtitle: "Source meter"; tag: "Limits set"
-            tagTone: "success"
-            width: 400
-            AppComboBox {
-                id: channelCombo
-                objectName: "channelCombo"; currentValue: "a"; Layout.fillWidth: true
-                onActivated: value => currentValue = value
-                model: [{ value: "a", text: "smu1 \\u00b7 channel a" }, { value: "b", text: "smu1 \\u00b7 channel b" }]
-            }
-            AppNumberField { objectName: "first"; label: "Maximum voltage"; unit: "V"; text: "25"; Layout.fillWidth: true }
-            AppNumberField { objectName: "second"; label: "Largest jump"; unit: "V"; text: "1"; Layout.fillWidth: true }
-            AppButton { objectName: "set"; text: "Set"; Layout.alignment: Qt.AlignRight }
-        }
-        AppButton { objectName: "after"; text: "After" }
-    }
-    property string cardName: card.Accessible.name
-    property bool isGroup: card.Accessible.role === Accessible.Grouping
-    property color plain: Theme.divider
-    property color accent: Theme.accent
-    property bool channelPopupOpen: card.children.length >= 0 && channelCombo.field.popup.visible
-"""
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_channel_card_shows_the_selection_look_while_a_child_has_the_focus(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    from PySide6.QtCore import Qt
-
-    shown = show_window(CHANNEL, scheme=scheme, height=700)
-    card = shown.find("channel")
-    assert not shown.selection_ring(card)
-    shown.tab()
-    assert shown.focus_name() == "before"
-    assert not shown.selection_ring(card)
-    shown.tab()
-    assert shown.focus_name() == "channelCombo"
-    assert shown.selection_ring(card)
-    assert card.property("within") is True
-    shown.tab()
-    assert shown.focus_name() == "first"
-    assert shown.selection_ring(card)
-    shown.tab(2)
-    assert shown.focus_name() == "set"
-    assert shown.selection_ring(card)
-    shown.tab()
-    assert shown.focus_name() == "after"
-    assert not shown.selection_ring(card)
-    assert card.property("within") is False
-    shown.key(Qt.Key.Key_Tab, Qt.KeyboardModifier.ShiftModifier)
-    assert shown.selection_ring(card)
-    assert shown.warnings == []
-
-
 # --- the tag and the button --------------------------------------------------------------------------
 
 # --- the confirm dialog ------------------------------------------------------------------------------
@@ -773,14 +711,11 @@ WHOLE = """
         AppNumberField { id: number; label: "Maximum voltage"; unit: "V"; text: "25" }
         AppInstrumentCard { id: card; name: "smu1"; description: "Simulated"; address: "SIM::1"
             status: "ok"; statusText: "Connected"; actionText: "Try again"; width: 320 }
-        AppChannelCard { id: channel; title: "gate"; width: 360
-            AppComboBox { id: combo; currentValue: "a"; model: [{ value: "a", text: "smu1" }] }
-        }
+        AppComboBox { id: combo; currentValue: "a"; model: [{ value: "a", text: "smu1" }] }
         AppButton { id: warn; text: "Work without limits"; tone: "warning" }
     }
     property string numberName: number.field.Accessible.name
     property string cardName: card.Accessible.name
-    property string channelName: channel.Accessible.name
     property string comboName: combo.field.Accessible.name
     property string warnName: warn.Accessible.name
 """
@@ -791,7 +726,7 @@ def test_every_interactive_part_has_an_accessible_name(
     show_window: Callable[..., Any], scheme: str
 ) -> None:
     shown = show_window(WHOLE, scheme=scheme, height=700)
-    for name in ("number", "card", "channel", "combo", "warn"):
+    for name in ("number", "card", "combo", "warn"):
         assert shown.window.property(f"{name}Name") != "", name
     assert shown.warnings == []
 
@@ -802,10 +737,8 @@ LONGS = {
     "AppNumberField": f'AppNumberField {{ width: 220; label: "{LONG}"; unit: "mV"; errorText: "{LONG}" }}',
     "AppNumberFieldCompact": f'AppNumberField {{ width: 120; compact: true; placeholderText: "{LONG}"; unit: "mV" }}',
     "AppNumberFieldUnit": f'AppNumberField {{ width: {TOKENS["space7"] * 2}; label: "x"; unit: "{LONG}"; text: "12" }}',
-    "AppReading": f'AppReading {{ width: 200; value: "{LONG}"; unit: "pA" }}',
     "AppInstrumentCard": f'AppInstrumentCard {{ width: {TOKENS["cardMinWidth"]}; name: "{LONG}"; tag: "Simulated"; description: "{LONG}"; address: "{LONG}"; status: "ok"; statusText: "{LONG}"; channels: ["a", "{LONG}"]; hasMenu: true }}',
     "AppInstrumentCardAction": f'AppInstrumentCard {{ width: {TOKENS["cardMinWidth"]}; name: "{LONG}"; tag: "Simulated"; description: "{LONG}"; address: "SIM::7"; status: "bad"; statusText: "{LONG}"; actionText: "{LONG}"; hasMenu: true }}',
-    "AppChannelCard": f'AppChannelCard {{ width: 360; title: "{LONG}"; subtitle: "{LONG}"; tag: "No limits"; tagTone: "warning"; AppNumberField {{ label: "{LONG}"; unit: "V"; Layout.fillWidth: true }} AppComboBox {{ label: "{LONG}"; currentValue: 1; model: [{{ value: 1, text: "{LONG}" }}]; Layout.fillWidth: true }} AppButton {{ text: "{LONG}"; tone: "warning"; iconName: "triangle-alert" }} }}',
     "AppComboBox": f'AppComboBox {{ width: 220; label: "{LONG}"; currentValue: 1; model: [{{ value: 1, text: "{LONG}" }}] }}',
     "AppButton": f'Item {{ width: 300; height: 40; AppButton {{ anchors.fill: parent; text: "{LONG}"; tone: "warning"; iconName: "triangle-alert" }} }}',
     "AppButtonSmall": f'Item {{ width: 120; height: 28; AppButton {{ anchors.fill: parent; text: "{LONG}"; small: true }} }}',

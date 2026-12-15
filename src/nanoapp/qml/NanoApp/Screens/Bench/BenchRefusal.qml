@@ -28,20 +28,17 @@ Item {
         root.shown = false
     }
 
-    // What a refusal can name: instruments and their states, channels and limits (not the readings).
+    // What a refusal can name: instruments, their states and what their channels are wired to.
     function worldNow() {
-        return JSON.stringify([Bench.instruments.map(item => [item.name, item.state]),
-                               [].map(item => [item.name, item.channel, item.limitsState, item.accepted])])
+        return JSON.stringify(Bench.instruments.map(item => [item.name, item.state, item.channelKinds.map(channel => [channel.name, channel.wiredTo])]))
     }
 
-    // The banner goes when its cause is gone: a wait ends, a channel is at zero, an instrument is connected,
+    // The banner goes when its cause is gone: a wait ends, an instrument is connected,
     // or what it names changed.
     function causeGone() {
         switch (root.problem.code) {
         case "busy":
-            return !Bench.zeroing && ![].some(item => item.walking)
-        case "output-not-zero":
-            return ![].some(item => item.away)
+            return !Bench.zeroing
         case "not-connected":
             return Bench.instruments.find(item => item.name === root.problem.facts.instrument)?.state === "connected"
         default:

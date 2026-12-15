@@ -107,7 +107,6 @@ class Feed:
             data = convert(
                 view,
                 self._typed.limits,
-                self._typed.sets,
                 self._context.language,
                 live.channels.kept(),
             )

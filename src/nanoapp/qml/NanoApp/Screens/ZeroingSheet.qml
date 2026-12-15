@@ -28,12 +28,11 @@ AppDialog {
     readonly property bool waiting: Bench.closing && Bench.zeroing
     property int lateAfter: 10000
     property bool late: false
-    // The channels the bench holds, with their last readings (kept while it closes).
-    readonly property var bound: [].filter(role => role.channel !== "")
-
-    function shown(entry): string {
-        return (entry.readings ?? []).filter(r => r.value !== "–").map(r => r.value + " " + r.unit).join(" · ")
-    }
+    // The channels of the connected instruments that are made safe: by what each is wired to, else by its place.
+    readonly property var bound: Bench.instruments.filter(item => item.state === "connected")
+        .map(item => item.channelKinds.filter(channel => channel.kinds.length > 0)
+            .map(channel => ({ label: channel.wiredTo !== "" ? channel.wiredTo : qsTr("%1 · %2").arg(item.name).arg(channel.name) })))
+        .reduce((all, rows) => all.concat(rows), [])
 
     title: stuck ? qsTr("Some outputs are not at zero") : qsTr("Bringing outputs to zero…")
     closePolicy: Popup.NoAutoClose
@@ -110,14 +109,8 @@ AppDialog {
 
             AppStateDot {
                 status: root.stuck ? "bad" : "busy"
-                text: root.stuck ? Messages.said(row.modelData.problem) : BenchWords.roleName(row.modelData)
+                text: root.stuck ? Messages.said(row.modelData.problem) : row.modelData.label
                 Layout.fillWidth: true
-            }
-            AppLabel {
-                visible: !root.stuck
-                text: root.shown(row.modelData)
-                color: Theme.textMuted
-                font.features: Theme.tabularDigits
             }
         }
     }

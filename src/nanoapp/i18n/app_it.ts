@@ -452,76 +452,14 @@
     </message>
 </context>
 <context>
-    <name>BenchChannelCard</name>
-    <message>
-        <source>None</source>
-        <translation>Nessuno</translation>
-    </message>
-    <message>
-        <source>Take %1 off</source>
-        <translation>Togli %1</translation>
-    </message>
-    <message>
-        <source>Channel</source>
-        <translation>Canale</translation>
-    </message>
-    <message>
-        <source>Channel of %1</source>
-        <translation>Canale di %1</translation>
-    </message>
-    <message>
-        <source>Safety limits: NanoApp refuses an experiment that asks for more.</source>
-        <translation>Limiti di sicurezza: NanoApp rifiuta un esperimento che ne chiede di più.</translation>
-    </message>
-    <message>
-        <source>going to %1 %2</source>
-        <translation>va a %1 %2</translation>
-    </message>
-    <message>
-        <source>set to %1 %2</source>
-        <translation>impostato a %1 %2</translation>
-    </message>
-    <message>
-        <source>live · %1</source>
-        <translation>in diretta · %1</translation>
-    </message>
-    <message>
-        <source>not connected</source>
-        <translation>non connesso</translation>
-    </message>
-    <message>
-        <source>Set to</source>
-        <translation>Valore</translation>
-    </message>
-    <message>
-        <source>Stop</source>
-        <translation>Ferma</translation>
-    </message>
-    <message>
-        <source>Set</source>
-        <translation>Imposta</translation>
-    </message>
-</context>
-<context>
     <name>BenchChannelRows</name>
     <message>
         <source>Zero</source>
         <translation>Azzera</translation>
     </message>
     <message>
-        <source>+%1</source>
-        <translation>+%1</translation>
-    </message>
-    <message>
         <source>Zero %1</source>
         <translation>Azzera %1</translation>
-    </message>
-</context>
-<context>
-    <name>BenchChecklist</name>
-    <message>
-        <source>%1 %2</source>
-        <translation>%1 %2</translation>
     </message>
 </context>
 <context>
@@ -561,12 +499,12 @@
 <context>
     <name>BenchInstruments</name>
     <message>
-        <source>Instruments · this PC</source>
-        <translation>Strumenti · questo PC</translation>
-    </message>
-    <message>
         <source>Instruments</source>
         <translation>Strumenti</translation>
+    </message>
+    <message>
+        <source>“Wired to” is your own word for what a channel is connected to, typed once (empty means the channel&apos;s name). Experiments offer channels by it. The limits belong to the channel because they protect what is wired to it.</source>
+        <translation>«Collegato a» è la parola con cui si indica ciò a cui è collegato un canale, scritta una volta (vuoto significa il nome del canale). Gli esperimenti offrono i canali con quel nome. I limiti appartengono al canale perché proteggono ciò che vi è collegato.</translation>
     </message>
     <message>
         <source>Simulated</source>
@@ -583,67 +521,6 @@
     <message>
         <source>Add instrument</source>
         <translation>Aggiungi strumento</translation>
-    </message>
-</context>
-<context>
-    <name>BenchListMember</name>
-    <message>
-        <source>Zero</source>
-        <translation>Azzera</translation>
-    </message>
-    <message>
-        <source>Zero %1</source>
-        <translation>Azzera %1</translation>
-    </message>
-    <message>
-        <source>Move %1 up</source>
-        <translation>Sposta %1 su</translation>
-    </message>
-    <message>
-        <source>Move %1 down</source>
-        <translation>Sposta %1 giù</translation>
-    </message>
-    <message>
-        <source>Done</source>
-        <translation>Fatto</translation>
-    </message>
-    <message>
-        <source>Edit limits</source>
-        <translation>Modifica limiti</translation>
-    </message>
-    <message>
-        <source>Limits of %1</source>
-        <translation>Limiti di %1</translation>
-    </message>
-    <message>
-        <source>Take %1 off</source>
-        <translation>Togli %1</translation>
-    </message>
-</context>
-<context>
-    <name>BenchListRole</name>
-    <message>
-        <source>Used by %1</source>
-        <translation>Usato da %1</translation>
-    </message>
-    <message>
-        <source>At least %1 needed.</source>
-        <translation>Servono almeno %1.</translation>
-    </message>
-    <message>
-        <source>No channel yet.</source>
-        <translation>Nessun canale.</translation>
-    </message>
-    <message>
-        <source>Add channel to %1</source>
-        <translation>Aggiungi un canale a %1</translation>
-    </message>
-</context>
-<context>
-    <name>BenchRoles</name>
-    <message>
-        <source>Roles · this project</source>
-        <translation>Ruoli · questo progetto</translation>
     </message>
 </context>
 <context>
@@ -701,16 +578,12 @@
         <translation>applica</translation>
     </message>
     <message>
+        <source>zero</source>
+        <translation>azzera</translation>
+    </message>
+    <message>
         <source>open</source>
         <translation>apri</translation>
-    </message>
-    <message>
-        <source>stop</source>
-        <translation>ferma</translation>
-    </message>
-    <message>
-        <source>set</source>
-        <translation>imposta</translation>
     </message>
     <message>
         <source>search</source>
@@ -722,10 +595,14 @@
     </message>
 </context>
 <context>
-    <name>BenchWarnButton</name>
+    <name>BenchWiredBox</name>
     <message>
-        <source>Work without limits…</source>
-        <translation>Lavora senza limiti…</translation>
+        <source>Wired to</source>
+        <translation>Collegato a</translation>
+    </message>
+    <message>
+        <source>Your own word for what this channel is connected to. Experiments offer the channel by it.</source>
+        <translation>La parola con cui si indica ciò a cui è collegato questo canale. Gli esperimenti offrono il canale con quel nome.</translation>
     </message>
 </context>
 <context>
@@ -757,14 +634,6 @@
     <message>
         <source>Limits incomplete</source>
         <translation>Limiti incompleti</translation>
-    </message>
-    <message>
-        <source>%1 · channel %2</source>
-        <translation>%1 · canale %2</translation>
-    </message>
-    <message>
-        <source>%1 (%2)</source>
-        <translation>%1 (%2)</translation>
     </message>
     <message>
         <source>Connecting</source>
@@ -817,58 +686,6 @@
     <message>
         <source>In a run</source>
         <translation>In una misura</translation>
-    </message>
-    <message>
-        <source>%1 and %2</source>
-        <translation>%1 e %2</translation>
-    </message>
-    <message>
-        <source>%1 or more</source>
-        <translation>%1 o più</translation>
-    </message>
-    <message>
-        <source>exactly %1</source>
-        <translation>esattamente %1</translation>
-    </message>
-    <message>
-        <source>%1 to %2</source>
-        <translation>da %1 a %2</translation>
-    </message>
-    <message>
-        <source>Used by %1</source>
-        <translation>Usato da %1</translation>
-    </message>
-    <message>
-        <source>Add a %1</source>
-        <translation>Aggiungi: %1</translation>
-    </message>
-    <message>
-        <source>Full: at most %1.</source>
-        <translation>Pieno: al massimo %1.</translation>
-    </message>
-    <message>
-        <source>No free channel.</source>
-        <translation>Nessun canale libero.</translation>
-    </message>
-    <message>
-        <source>%1: only for %2</source>
-        <translation>%1: solo per %2</translation>
-    </message>
-    <message>
-        <source>%1 needs %2: choose its channel.</source>
-        <translation>%1 richiede %2: scegliere il suo canale.</translation>
-    </message>
-    <message>
-        <source>%1 need %2: choose its channel.</source>
-        <translation>%1 richiedono %2: scegliere il suo canale.</translation>
-    </message>
-    <message>
-        <source>%1 needs %2: choose the channel for each.</source>
-        <translation>%1 richiede %2: scegliere il canale per ciascuno.</translation>
-    </message>
-    <message>
-        <source>%1 need %2: choose the channel for each.</source>
-        <translation>%1 richiedono %2: scegliere il canale per ciascuno.</translation>
     </message>
     <message>
         <source>set</source>
@@ -1624,43 +1441,43 @@
     </message>
     <message>
         <source>Resolving packages…</source>
-        <translation>Ricerca dei pacchetti…</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Fetching packages…</source>
-        <translation>Recupero dei pacchetti…</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Downloading Python (%1)</source>
-        <translation>Download di Python (%1)</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Downloading Python…</source>
-        <translation>Download di Python…</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>%1 of %2 downloaded</source>
-        <translation>%1 di %2 scaricati</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Downloading %1 (%2) · %3 of %4 done</source>
-        <translation>Download di %1 (%2) · %3 di %4 fatti</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Downloading %1 (%2)</source>
-        <translation>Download di %1 (%2)</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Installing packages…</source>
-        <translation>Installazione dei pacchetti…</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Finishing…</source>
-        <translation>Completamento…</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Preparing plugin (first time only)</source>
-        <translation>Preparazione del plugin (solo la prima volta)</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>The plugin “%1” could not be prepared. %2</source>
@@ -2270,7 +2087,7 @@
     </message>
     <message>
         <source>What is connected</source>
-        <translation>Cosa è collegato</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Section menu</source>
@@ -2282,7 +2099,7 @@
     </message>
     <message>
         <source>Set up and measure</source>
-        <translation>Imposta e misura</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Runs</source>
@@ -2306,7 +2123,7 @@
     </message>
     <message>
         <source>Results and notes</source>
-        <translation>Risultati e note</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Settings</source>
@@ -2352,50 +2169,19 @@
     <name>NextRunSheet</name>
     <message>
         <source>Next run · %1</source>
-        <translation>Prossima misura · %1</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Experiment</source>
-        <translation>Esperimento</translation>
+        <translation type="unfinished">Esperimento</translation>
     </message>
     <message>
         <source>Close</source>
-        <translation>Chiudi</translation>
+        <translation type="unfinished">Chiudi</translation>
     </message>
     <message>
         <source>Add to runs queue</source>
-        <translation>Aggiungi alla coda misure</translation>
-    </message>
-</context>
-<context>
-    <name>NoLimitsDialog</name>
-    <message>
-        <source>Work without limits on %1?</source>
-        <translation>Lavorare senza limiti su %1?</translation>
-    </message>
-    <message>
-        <source>NanoApp will send %1 whatever voltage an experiment asks, in one jump. Channel: %2.</source>
-        <translation>NanoApp invierà a %1 qualsiasi tensione richieda un esperimento, senza rampa, in un solo passo. Canale: %2.</translation>
-    </message>
-    <message>
-        <source>NanoApp will send %1 whatever voltage an experiment asks, in one jump.</source>
-        <translation>NanoApp invierà a %1 qualsiasi tensione richieda un esperimento, senza rampa, in un solo passo.</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Annulla</translation>
-    </message>
-    <message>
-        <source>Set limits</source>
-        <translation>Imposta limiti</translation>
-    </message>
-    <message>
-        <source>Available in %1 s</source>
-        <translation>Disponibile tra %1 s</translation>
-    </message>
-    <message>
-        <source>Work without limits</source>
-        <translation>Lavora senza limiti</translation>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -2677,7 +2463,7 @@
     <name>QueueCard</name>
     <message>
         <source>Runs queue</source>
-        <translation>Coda misure</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
         <source>%n waiting</source>
@@ -2726,15 +2512,15 @@
     <name>QueueList</name>
     <message>
         <source>Runs queue</source>
-        <translation>Coda misure</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Hold after this run</source>
-        <translation>Attendi dopo questa misura</translation>
+        <translation type="unfinished">Attendi dopo questa misura</translation>
     </message>
     <message>
         <source>Add another run…</source>
-        <translation>Aggiungi un&apos;altra misura…</translation>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -2763,15 +2549,15 @@
     <name>QueueWords</name>
     <message>
         <source>%1 of %2</source>
-        <translation>%1 di %2</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Runs queue</source>
-        <translation>Coda misure</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
         <source>%n waiting</source>
-        <translation>
+        <translation type="unfinished">
             <numerusform>%n&#xa0;in attesa</numerusform>
             <numerusform>%n&#xa0;in attesa</numerusform>
         </translation>
@@ -4759,6 +4545,10 @@
 </context>
 <context>
     <name>ZeroingSheet</name>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
     <message>
         <source>Some outputs are not at zero</source>
         <translation>Alcune uscite non sono a zero</translation>

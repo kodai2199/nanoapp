@@ -6,7 +6,6 @@ every guard is that fixture, so the guards re-run no module."""
 
 from __future__ import annotations
 
-BENCH = ["test_bench_screen_role_cards.py"]
 EXPERIMENTS = ["test_experiments_screen.py", "test_experiments_screen_filter.py"]
 RUNS = [
     "test_runs_screen.py",
@@ -60,7 +59,6 @@ PAGE = [
 
 # module -> (screen class, path prefix); "" matches any class or any path
 CHECKED: dict[str, tuple[str, str]] = {
-    **{name: ("BenchScreen", "") for name in BENCH},
     **{name: ("ExperimentsScreen", "") for name in EXPERIMENTS},
     **{name: ("RunsScreen", "") for name in RUNS},
     **{name: ("RunsScreen", "analyse") for name in ANALYSE},

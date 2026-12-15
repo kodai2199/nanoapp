@@ -70,6 +70,9 @@ class InstrumentView:
     # carries: channel ("" for instrument-wide) -> ((name, value), ...)
     wired_to: tuple[tuple[str, str], ...] = ()
     limits: tuple[tuple[str, tuple[tuple[str, float], ...]], ...] = ()
+    # channel -> the limits its kinds declare, each with the value the channel carries (instrument-wide
+    # ones included), the default its kind uses and the label its kind gives
+    channel_limits: tuple[tuple[str, tuple["LimitView", ...]], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -91,6 +94,9 @@ class LimitView:
     value: float | None
     error: str | None = None  # "too-large": a file's value the bench refuses to use
     default: float | None = None  # what the kind uses while none is set
+    label: str | dict | None = (
+        None  # the kind's own words for it (a text or one per language)
+    )
 
 
 @dataclass(frozen=True)

@@ -36,7 +36,7 @@ def _slots() -> list[tuple[str, list[Any]]]:
 def _poke(bench: Bench, set_: Set, capfd: pytest.CaptureFixture[str]) -> None:
     """Call every slot and emit every signal connected to the bridge, after its release."""
     calls = _slots()
-    assert len(calls) > 25  # the check does see the slots
+    assert len(calls) > 20  # the check does see the slots
     for name, args in calls:
         getattr(bench, name)(*args)
     set_.shell.projectChanged.emit()

@@ -218,8 +218,6 @@ Sulla scheda di un ruolo, **Lavora senza limiti…**{.ui} apre un avviso: senza 
 tensione chieda l’esperimento, e in un unico salto. Con **Annulla**{.ui} o **Imposta limiti**{.ui} si torna indietro; accanto,
 un pulsante grigio fa il conto alla rovescia ("Disponibile tra 7 s") e alla fine diventa **Lavora senza limiti**{.ui}.
 
-![L’avviso che compare prima di lavorare senza limiti](../assets/pictures/bench-warning.png)
-
 Da quel momento la scheda porta l’etichetta **Senza limiti (accettato)**{.ui}, la riga di stato lo segnala in ambra e
 nell’elenco delle misure ogni misura fatta in queste condizioni è contrassegnata **Senza limiti**{.ui}.
 

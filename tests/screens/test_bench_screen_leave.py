@@ -64,7 +64,7 @@ def test_esc_shows_the_sheet_while_the_outputs_go_to_zero_and_nothing_dismisses_
     until(lambda: screen.bench.closing, what="closing")
     screen.open_at("popups.zeroing")
     assert sheet(screen).property("title") == "Bringing outputs to zero…"
-    assert sorted(rows(screen)) == ["drain", "gate"]
+    assert sorted(rows(screen)) == ["back gate", "drain"]
     for key in (Qt.Key.Key_Escape, Qt.Key.Key_Return, Qt.Key.Key_Space, Qt.Key.Key_Tab):
         screen.key(key)
     assert sheet(screen).property("opened") is True
@@ -194,7 +194,7 @@ def test_stay_goes_back_to_the_same_open_bench_and_loses_nothing(
     assert not at_the_projects(screen) and screen.bench.active
     assert not screen.bench.stuck and not screen.bench.opening
     assert len(screen.fake.made) == 1 and count(screen, "close") == 0
-    assert [r["name"] for r in screen.bench.roles] == ["gate", "drain"]
+    assert [i["name"] for i in screen.bench.instruments] == ["smu1"]
     screen.to_bench()
     until(lambda: screen.shown.focus_item() is not None, what="a focus")
     # The channels are still not safe, and the bench says so where the user works.

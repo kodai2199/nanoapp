@@ -168,7 +168,9 @@ def _readings(role: RoleView, language: str, lent: bool) -> list[dict[str, Any]]
     found = []
     for item in role.readings:
         is_set = role.setting is not None and item.name == role.setting.name
-        shown = role.output if lent and is_set and role.output is not None else item.value
+        shown = (
+            role.output if lent and is_set and role.output is not None else item.value
+        )
         value, unit = reading_parts(shown, item.unit, fixed_volts=is_set)
         label = in_language(role.field_labels.get(item.name), language)
         found.append({"label": label, "value": value, "unit": unit, "set": is_set})

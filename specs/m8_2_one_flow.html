@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en" data-theme="luxury" data-lavish-annotate="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · M8.2 One flow</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
+
+<header class="space-y-5">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M8.2</span><span class="badge badge-warning">Version 0.1</span><span class="badge badge-outline">Draft</span><span class="badge badge-outline">Needs M8.1, M9 parts A, C and D</span></div>
+  <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M8.2 · One flow</h1>
+  <p class="text-xl opacity-90 max-w-3xl">The screens are redrawn so that each one reads top to bottom, in the order of the work. Roles leave the bench and go to the experiment that needs them. Parameters come under named headings, and the runs queue gets a fixed place. The core, the SDK and the theme stay; what changes is where things are and what they are called.</p>
+  <div class="alert alert-warning max-w-4xl"><span><b>Version 0.1</b>, 15 December. It is drawn from the mockups you approved (<a class="link" href="m8_2_mockups.html">m8_2_mockups</a>, version 4.2: the queue is Q5, the bench and the three states are good, and queueing during a run uses A, B and D, without C). Four questions remain (<a class="link" href="#questions">Q1 to Q4</a>).</span></div>
+</header>
+
+<section class="space-y-4" id="why"><h2 class="text-2xl font-bold">Why</h2>
+  <p class="max-w-4xl">A newcomer, someone expert in the lab's work but new to NanoApp, could not tell what to do on the bench, the experiments page or Runs. They could not tell what a role or a channel was, or how the two map. Nor could they tell what "sweep back" did, why the parameters sat where they did, or what "Details" meant. Compared with it, the old app looks rough but reads in one direction. The functions are all there; the layout hides them.</p>
+</section>
+
+<section class="space-y-4" id="rules"><h2 class="text-2xl font-bold">Rules for every screen</h2>
+  <ol class="list-decimal pl-6 space-y-1 max-w-4xl">
+    <li><b>One direction.</b> A page reads top to bottom in the order of the work. Things sit side by side only when you look at them together, never as steps.</li>
+    <li><b>Numbered steps.</b> The sidebar shows the app's three steps: 1 Bench, 2 Experiments, 3 Runs, each with a one-line purpose. A page with more than one step numbers its sections; a page with one step does not.</li>
+    <li><b>One main button per moment.</b> Before a run it is Start. During a run it is Pause and Stop, in the title line. After a run it is Start again. While another run is going, an experiment's main button is Add to runs queue.</li>
+    <li><b>Nothing appears from nowhere.</b> Sections exist before they have content. A run folds and fills them; it never reshuffles them.</li>
+    <li><b>Status lives in the title line,</b> as chips beside the page title, in the same place on every page.</li>
+    <li><b>The lab's words.</b> Channels go by what they are wired to. Headings are named by the plugin. "About this run" replaces "Details", and "Runs queue" replaces "Queue". "Sweep back" stays, with a drawing of the path.</li>
+  </ol>
+</section>
+
+<section class="space-y-4" id="req"><h2 class="text-2xl font-bold">Requirements</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th></th><th>What</th><th>Details</th></tr></thead>
+    <tbody>
+      <tr><th>R1</th><td>The shell</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>The sidebar shows the three numbered steps with their purpose.</li>
+          <li>While the runs queue holds anything, a one-line <b>Runs queue · 2 of 5 · 3 waiting</b> sits under the steps, on every page. A click opens the queue list.</li>
+          <li>Below about 1100 px the sidebar folds to the three numbers, and the queue line to "2 of 5".</li>
+        </ul></td></tr>
+      <tr><th>R2</th><td>The title line</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>It holds the page title, its status chips and its main buttons.</li>
+          <li>The runs-queue chip (Q5) opens the list as a drop-down, with:
+            <ul class="list-disc pl-4 space-y-1">
+              <li>the run in progress, done and waiting runs, each with reorder and remove;</li>
+              <li><b>Hold after this run</b>;</li>
+              <li><b>＋ Add another run…</b>.</li>
+            </ul></li>
+          <li>Esc closes it. The sidebar line and the chip open the same list.</li>
+        </ul></td></tr>
+      <tr><th>R3</th><td>The bench</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>One section, <b>Instruments</b>. Each instrument lists its channels.</li>
+          <li>Each channel has a <b>Wired to</b> label: free text, optional, the channel's name when empty.</li>
+          <li>Each channel has its safety limits: largest voltage, current limit, largest step and wait per step.</li>
+          <li><b>No roles</b>: installing experiments adds nothing to the bench.</li>
+          <li>All outputs to 0 V, and Go to experiments.</li>
+        </ul></td></tr>
+      <tr><th>R4</th><td>An experiment, before a run</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>Under the title, one line saying what the experiment does.</li>
+          <li><b>1 Connections</b>, only this experiment's roles. Each role picks a channel by its Wired-to label, among the channels of the right kind, and shows that channel's limits. The choice is remembered (Q3).</li>
+          <li><b>2 Set up the run</b>, in one box with Connections:
+            <ul class="list-disc pl-4 space-y-1">
+              <li>the parameters, in the plugin's headings (R8), with their help under the field;</li>
+              <li><b>About this run</b>, marked Optional: name, sample and notes, saved with the run and editable later in Runs;</li>
+              <li><b>What it will do</b>: a preview of every set level in order, with the number of points and the time (R9);</li>
+              <li>at the foot: Start, Add to runs queue, and Repeat as a series….</li>
+            </ul></li>
+          <li>There is no confirm step. Values are kept as typed. A section shows a tick when it is complete. A wrong field turns red with its reason.</li>
+          <li><b>3 Live</b> exists and is empty. <b>Log</b> is unnumbered and last.</li>
+        </ul></td></tr>
+      <tr><th>R5</th><td>During a run</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>Connections and Set up the run fold to thin rows, each with its number and summary. A click opens a row in place, read-only.</li>
+          <li>Pause and Stop sit in the title line.</li>
+          <li>Live takes the rest of the height and keeps today's plot tabs, their Alt keys, the logarithmic switch, the progress, and the live readings.</li>
+        </ul></td></tr>
+      <tr><th>R6</th><td>Queueing during a run</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li><b>A:</b> <b>＋ Queue another run</b> on the folded set-up row opens, below it, an editable copy for the next run. It is amber, shows "was …" beside each changed value, and has Add to runs queue. It appears only after that button is pressed.</li>
+          <li><b>B:</b> <b>＋ Add another run…</b> in the queue list (from any page) opens a side sheet, "Next run · &lt;experiment&gt;", over the right half, with the same set-up and Add to runs queue. On a narrow window it covers the page.</li>
+          <li><b>D:</b> on any other experiment page, while a run is going, Start reads Add to runs queue.</li>
+        </ul></td></tr>
+      <tr><th>R7</th><td>After a run</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>The chip shows Done and turns green.</li>
+          <li>The main button is <b>Start again</b>, with <b>Open in Runs</b> beside it.</li>
+          <li>The run's notes are open for writing.</li>
+          <li>The set-up stays as it was, ready to change and run again.</li>
+        </ul></td></tr>
+      <tr><th>R8</th><td>Parameter headings (SDK)</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li><code class="p">@experiment(headings={"gate": {"en": "Gate sweep", "it": "Sweep del gate"}, ...})</code> and <code class="p">Param(..., heading="gate")</code>.</li>
+          <li>The headings keep their declared order. The fields under a heading share a row when there is room. Fields without a heading come first, untitled.</li>
+          <li>Unknown heading names are refused at declaration.</li>
+          <li>It is an addition: a plugin without headings still loads.</li>
+        </ul></td></tr>
+      <tr><th>R9</th><td>The preview (SDK)</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>An optional <code class="p">plan=</code> function on <code class="p">@experiment</code> returns, for a form, each role's set levels in order. The page draws it and counts the points and the time from it.</li>
+          <li>An experiment without <code class="p">plan</code> shows no preview box.</li>
+          <li><code class="p">fet-sweeps</code> provides it for its three experiments (Q2).</li>
+        </ul></td></tr>
+      <tr><th>R10</th><td>Limits move to channels (core)</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>A channel's limits and its Wired-to label are stored with the instrument on the bench, not with a role.</li>
+          <li>The role-to-channel choice is stored per experiment (Q3). A run records role, channel, label and limits, as today.</li>
+          <li>The bench file's format version goes up, and older bench files are refused with a message saying to set the bench up again (no legacy).</li>
+        </ul></td></tr>
+      <tr><th>R11</th><td>Sizes</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>1280 × 800 is the reference and 1024 × 768 the smallest. On the smallest, the sidebar folds and the set-up rows shorten their summaries with "…".</li>
+          <li>Live never scrolls. On wider screens everything grows, and the plot first.</li>
+        </ul></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="done"><h2 class="text-2xl font-bold">Done when</h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>The tests prove every requirement above, as today: bridge tests for behaviour, screen tests for what is shown, and pictures for the guide.</li>
+    <li><b>A newcomer check.</b> Someone new to NanoApp (your expert, if willing) does four tasks on the simulated bench without the guide, while you watch:
+      <ul class="list-disc pl-6 space-y-1">
+        <li>connect an instrument and label its channels;</li>
+        <li>run a transfer curve;</li>
+        <li>queue a second one, with another drain voltage, while the first runs;</li>
+        <li>find both afterwards and add a note.</li>
+      </ul>
+      Every place they hesitate becomes a fix before the merge.</li>
+    <li>The guide's pages and pictures follow the new screens, in English and Italian.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="questions"><h2 class="text-2xl font-bold">Questions for you</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table">
+    <thead><tr><th></th><th>Question</th><th>Proposal</th></tr></thead>
+    <tbody>
+      <tr><th>Q1</th><td>The order of M8.2 and M9.</td><td><b>Ship M9 first, lean.</b> Its parts A, C and D (SDK current limit, Keithley, fet-sweeps) plus E (guide) go out, so the lab can test the Keithleys. Part B shrinks to the current limit's label on today's bench. M8.2 then builds on it. M9's bench check is not held up by the redesign.</td></tr>
+      <tr><th>Q2</th><td>The preview (R9) in this milestone, or later.</td><td><b>In this milestone,</b> for <code class="p">fet-sweeps</code> only. Other experiments get it when their authors add <code class="p">plan</code>.</td></tr>
+      <tr><th>Q3</th><td>Whose memory the role-to-channel choice is: per project and experiment, or per user and experiment.</td><td><b>Per project and experiment.</b> A project is one set-up on one bench; two people on the same project share the wiring.</td></tr>
+      <tr><th>Q4</th><td>Can the sections be reordered by the user, as you suggested at first?</td><td><b>Not now.</b> A fixed order the app explains is what a newcomer needs, and folding already lets you hide what you do not want. It can come later if the newcomer check asks for it.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="not"><h2 class="text-2xl font-bold">Not in this milestone</h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>A new theme or new colours: the app's theme stays.</li>
+    <li>Changes to Runs and Compare beyond the shared shell, the title line and the words (a later pass, if the newcomer check finds problems there).</li>
+    <li>User-arranged sections (Q4).</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="decisions"><h2 class="text-2xl font-bold">Decisions</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Date</th><th>Question</th><th>Answer</th></tr></thead>
+    <tbody>
+      <tr><td>15 Dec 2026</td><td>The general direction</td><td>A vertical flow of numbered sections (mockups version 4.2, all approved)</td></tr>
+      <tr><td>15 Dec 2026</td><td>Where the queue lives</td><td>Q5: a chip in the title line plus a one-line entry in the sidebar, called "Runs queue"</td></tr>
+      <tr><td>15 Dec 2026</td><td>Queueing during a run</td><td>A (a copy that appears only after "Queue another run"), B (a side sheet from the queue list) and D (Start becomes Add to runs queue); not C</td></tr>
+      <tr><td>15 Dec 2026</td><td>Wording</td><td>"Sweep back" stays; the bench's single section has no number</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="versions"><h2 class="text-2xl font-bold">Versions</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Version</th><th>Date</th><th>What changed</th></tr></thead>
+    <tbody><tr><td>0.1</td><td>2026-12-15</td><td>First draft, from the approved mockups.</td></tr></tbody>
+  </table></div>
+</section>
+</main>
+</body>
+</html>

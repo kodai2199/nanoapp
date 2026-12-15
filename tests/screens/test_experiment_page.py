@@ -514,6 +514,42 @@ def test_preparing_asks_the_bridge_to_prepare(experiments_screen: Make) -> None:
     until(lambda: screen.builds == ["transfer-curve"], what="the build")
 
 
+def test_preparing_says_what_uv_is_doing_and_cancel_stops_it(
+    experiments_screen: Make,
+) -> None:
+    from nanoapp_core.uvprogress import Progress
+
+    screen, page = opened_form(
+        experiments_screen,
+        form_offer(blockers=(Problem("preparing", {"plugin": "transfer-curve"}),)),
+    )
+    until(lambda: page.run.blocker.get("code") == "preparing", what="the blocker")
+    screen.shown.settle()
+    screen.click(page.visible("header.startAction"))
+    until(lambda: screen.builds == ["transfer-curve"], what="the build")
+    head = "Preparing plugin (first time only) · "
+    for event, line in (
+        (Progress("resolving"), "Resolving packages…"),
+        (
+            Progress("downloading", "numpy", "12.3MiB", 1, 4),
+            "Downloading numpy (12.3MiB) · 1 of 4 done",
+        ),
+    ):
+        screen.experiments.on_progress("transfer-curve", event)
+        until(
+            lambda: str(page.visible("header.startLine").property("text")).startswith(
+                head + line + " · 0:"
+            ),
+            what=line,
+        )
+    assert page.visible("header.startAction").property("text") == "Cancel"
+    screen.click(page.visible("header.startAction"))
+    until(
+        lambda: page.visible("header.startAction").property("text") == "Prepare",
+        what="the line back",
+    )
+
+
 # 5. focus order, the form kept, geometry
 
 

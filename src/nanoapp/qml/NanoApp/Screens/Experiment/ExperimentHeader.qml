@@ -228,7 +228,7 @@ AppContentHeader {
                 id: startLine
                 objectName: "startLine"
                 text: root.info.line.text
-                color: Theme.danger
+                color: root.info.line.tone === "busy" ? Theme.textMuted : Theme.danger
                 horizontalAlignment: Text.AlignRight
                 wrap: true
                 Layout.fillWidth: true

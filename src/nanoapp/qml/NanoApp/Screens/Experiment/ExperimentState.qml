@@ -34,8 +34,22 @@ QtObject {
     readonly property bool blocked: root.lineBlocker.code !== undefined
     // The line under Start is shown (a run going elsewhere says "a run is going" at the run bar, not here).
     readonly property bool noteShown: root.blocked && !root.going && !(root.elsewhere && root.lineBlocker.code === "run-active")
-    readonly property var line: root.blocked ? ({ text: ExperimentWords.blocker(root.lineBlocker, ExperimentWords.finished(Run.view.busy, Run.view.outcome)),
-        action: ExperimentWords.startAction(root.lineBlocker, ExperimentWords.finished(Run.view.busy, Run.view.outcome)) }) : ({ text: "", action: "" })
+    // This experiment's offer: its plugin's environment may be building (`offer.preparing`).
+    readonly property var offer: Experiments.offers.find(item => item.ref === root.ref)
+    readonly property bool preparing: root.offer?.preparing === true
+    // The clock, in seconds, that the build's time is counted on (`offer.since` is on it too).
+    property real now: Date.now() / 1000
+    readonly property var preparingLine: root.preparing ? ExperimentWords.status(root.offer, root.now, false, Experiments.prepareProgress[root.offer.plugin]) : ({ tone: "", text: "", action: "" })
+    readonly property var line: root.preparing && root.blocked ? ({ text: root.preparingLine.text, action: root.preparingLine.action, tone: root.preparingLine.tone })
+        : root.blocked ? ({ text: ExperimentWords.blocker(root.lineBlocker, ExperimentWords.finished(Run.view.busy, Run.view.outcome)),
+        action: ExperimentWords.startAction(root.lineBlocker, ExperimentWords.finished(Run.view.busy, Run.view.outcome)), tone: "warn" }) : ({ text: "", action: "", tone: "" })
+    property Timer clock: Timer {
+        interval: 1000
+        repeat: true
+        running: root.preparing
+        triggeredOnStart: true
+        onTriggered: root.now = Date.now() / 1000
+    }
     // This form already waits in the queue (just added, or an earlier one with the same parameters),
     // ... and as it stands now: an edit after it was added is another run, not yet in the queue.
     readonly property bool queuedHere: Queue.entries.some(entry => entry.kind === "run" && entry.experiment === root.ref

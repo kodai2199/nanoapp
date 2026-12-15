@@ -228,6 +228,8 @@ FocusScope {
             Bench.zero()
         } else if (action === "prepare") {
             Experiments.prepare(root.experiment.ref)
+        } else if (action === "cancel") {
+            Experiments.cancelPrepare(root.experiment.ref)
         } else if (action === "run") {
             const name = pageInfo.blocker.facts.experiment
             Experiments.open(Experiments.offers.find(item => item.name === name)?.ref ?? (Run.runRef !== "" ? Run.runRef : root.experiment.ref))

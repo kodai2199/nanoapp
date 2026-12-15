@@ -64,7 +64,7 @@ from core_support.stress import (
 from nanoapp_sdk.problem import Problem
 
 BASE_SEED = 20261209
-WATCHDOG = 10.0
+WATCHDOG = 60.0  # an iteration ends in well under a second; a slow Windows runner is not a deadlock
 USER = {"folder": "Giulio", "name": "Giulio"}
 
 

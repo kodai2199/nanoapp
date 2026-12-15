@@ -11,7 +11,6 @@ again (connection n + 1) behaves normally.
 """
 
 import json
-import os
 import time
 from pathlib import Path
 
@@ -48,8 +47,7 @@ class FileSourceMeter(kinds.SourceMeter):
     def _append(self, name, record):
         with open(self._dir / name, "a", encoding="utf-8") as file:
             file.write(json.dumps(record) + "\n")
-            file.flush()
-            os.fsync(file.fileno())
+            file.flush()  # a killed worker loses nothing; an fsync could stall a call for seconds
 
     def _read(self, name):
         try:

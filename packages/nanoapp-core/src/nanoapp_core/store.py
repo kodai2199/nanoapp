@@ -43,6 +43,26 @@ def read_json(path: Path) -> dict:
         return json.load(f)
 
 
+def _again(move, old: Path, new: Path) -> None:
+    """``move(old, new)``, tried again for a moment when it is refused for permission.
+
+    On Windows a reader or scanner holding a file keeps it from being replaced or renamed.
+    """
+    for attempt in range(_REPLACE_TRIES):
+        try:
+            move(old, new)
+            return
+        except PermissionError:
+            if attempt == _REPLACE_TRIES - 1:
+                raise
+            time.sleep(_REPLACE_PAUSE)
+
+
+def rename(old: Path, new: Path) -> None:
+    """``os.rename`` of a file or folder, tried again for a moment when Windows refuses it."""
+    _again(os.rename, old, new)
+
+
 @dataclass(frozen=True)
 class Store:
     """One file we keep. ``version`` is None for a file without a version field."""
@@ -128,16 +148,7 @@ class Store:
         try:
             yield part
             _fsync(part)
-            for attempt in range(_REPLACE_TRIES):
-                try:
-                    os.replace(part, self.path)
-                    break
-                except (
-                    PermissionError
-                ):  # Windows: a reader or scanner holds it a moment
-                    if attempt == _REPLACE_TRIES - 1:
-                        raise
-                    time.sleep(_REPLACE_PAUSE)
+            _again(os.replace, part, self.path)
         except BaseException:
             part.unlink(missing_ok=True)
             raise

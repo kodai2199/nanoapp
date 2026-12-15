@@ -47,13 +47,22 @@ Control {
         id: row
         spacing: Theme.space1
 
+        // The whole line's width: the chip asks for it, and shows the shorter line (no "waiting") where it is not given.
+        TextMetrics {
+            id: whole
+
+            font: label.font
+            text: root.text
+        }
         AppLabel {
             id: label
-            text: root.text
+            readonly property bool compact: width < Math.ceil(whole.advanceWidth)
+            text: compact ? QueueWords.dock(false) : root.text
             role: "detail"
             font.weight: Theme.weightBold
             color: QueueWords.held ? Theme.warning : Theme.accentText
             Layout.fillWidth: true
+            Layout.preferredWidth: Math.ceil(whole.advanceWidth)
             Layout.alignment: Qt.AlignVCenter
         }
         Icon {
@@ -72,6 +81,6 @@ Control {
     }
     AppToolTip {
         text: root.text
-        visible: hover.hovered && label.truncated
+        visible: hover.hovered && (label.truncated || label.compact)
     }
 }

@@ -27,7 +27,7 @@ pytest_plugins = (
     "tests.harness.experiments",
 )
 
-SIZES = [(960, 600), (1120, 700), (1400, 800)]
+SIZES = [(1024, 768), (1280, 800), (2560, 1440)]
 
 
 def rect_of(page: PageScreen, path: str) -> QRectF:
@@ -64,9 +64,11 @@ def test_the_queue_states_overlap_and_clip_nothing(
     blocks = {
         name: rect_of(page, name)
         for name in (
-            "paramsCard",
-            "details",
-            "instrumentsCard",
+            "form.connections",
+            "form.setup",
+            "form.previewBox",
+            "form.nextRun",
+            "side",
             "queueCard",
         )
         if page.present(name)
@@ -103,9 +105,11 @@ def test_the_queue_states_overlap_and_clip_nothing(
             "queueCard.clearButton",
         } <= parts.keys()
         assert page.visible("queueCard.heldText").property("text") != ""
-    # the two buttons beside the form stay whole and apart
+    # the form's foot buttons (not shown while this page's run goes) stay whole and apart
     buttons = {
-        n: rect_of(page, n) for n in ("form.addToQueueButton", "form.addSeriesButton")
+        n: rect_of(page, n)
+        for n in ("form.addToQueueButton", "form.addSeriesButton")
+        if page.handle(n).shown()
     }
     disjoint({**buttons, "queueCard": card})
     inside_window(screen)

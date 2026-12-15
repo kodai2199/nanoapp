@@ -62,6 +62,7 @@ def test_saved_as_is_the_runs_folder_from_start_to_after_the_end(
         "points",
         SLOW,
     )
+    show_setup(keys)
     folder = Path(run.view["folder"])
     assert folder.is_dir() and folder.parent.parent.parent == tmp_path / "data"
     name = folder.name
@@ -100,6 +101,14 @@ def test_saved_as_is_the_runs_folder_from_start_to_after_the_end(
 
     shown.bridges.shell.leaveProject()
     until(lambda: not bench.active, what="left")
+
+
+def show_setup(keys: Keys) -> None:
+    """A run going folds the set-up section (the run's folder is in it): open it, read-only."""
+    section = keys.handle("form.setup")
+    keys.wait(lambda: section.property("folded"), "the set-up folded")
+    keys.shown.click(keys.handle("form.setup.toggle").item())
+    keys.wait(lambda: bool(section.property("opened")), "the set-up open")
 
 
 def bench_moves(shown: ShownApp) -> None:
@@ -160,6 +169,7 @@ def test_the_form_never_promises_a_time_the_start_then_does_not_keep(
         "points",
         SLOW,
     )
+    show_setup(keys)
     folder = Path(run.view["folder"])
     assert folder.is_dir() and folder.name.startswith("2026-05-21_140913")
     keys.wait(

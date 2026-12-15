@@ -34,6 +34,11 @@ ColumnLayout {
         return found
     }
     readonly property var roles: root.experiment.roles ?? []
+    // a list role's channels, in run order, go to the project's connections
+    function saveList(role) {
+        if (root.roles.find(item => item.name === role)?.shape === "list")
+            ExperimentConnections.choose(role, (Run.picks[role] ?? []).map(pick => pick.channel).join(", "))
+    }
     readonly property bool wired: root.roles.length > 0
     readonly property var wiring: ExperimentConnections.roles
     // "gate → back gate · smu1 a · drain → drain · smu1 b": what plays each role
@@ -112,13 +117,23 @@ ColumnLayout {
                     problems: Run.problems
                     wiring: root.wiring
                     locked: root.formLocked
-                    onAddRequested: (role, channel) => Run.addPick(role, channel)
-                    onRemoveRequested: (role, index) => Run.removePick(role, index)
-                    onMoveRequested: (role, from, to) => Run.movePick(role, from, to)
+                    onAddRequested: (role, channel) => {
+                        Run.addPick(role, channel)
+                        root.saveList(role)
+                    }
+                    onRemoveRequested: (role, index) => {
+                        Run.removePick(role, index)
+                        root.saveList(role)
+                    }
+                    onMoveRequested: (role, from, to) => {
+                        Run.movePick(role, from, to)
+                        root.saveList(role)
+                    }
                     onChannelChosen: (role, index, channel) => {
                         if (root.roles.find(item => item.name === role)?.shape !== "list")
                             ExperimentConnections.choose(role, channel)
                         Run.setPickChannel(role, index, channel)
+                        root.saveList(role)
                     }
                     onSettingEdited: (role, index, name, value) => Run.setPickSetting(role, index, name, value)
                     onAtEndChosen: (role, index, atEnd) => Run.setPickAtEnd(role, index, atEnd)

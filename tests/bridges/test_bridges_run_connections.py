@@ -231,3 +231,21 @@ def test_the_older_roles_note_comes_once_when_the_project_still_holds_bench_toml
 def test_no_note_in_a_project_without_the_old_file(run_set: RunSet) -> None:
     open_wired(run_set)
     assert run_set.connections.olderRolesNote is False
+
+
+def test_a_chosen_list_is_what_the_form_starts_with_when_the_experiment_opens_again(
+    run_set: RunSet,
+) -> None:
+    open_wired(run_set)
+    default = [p["channel"] for p in run_set.run.picks["sources"]]
+    assert "sr830:aux1" in default and len(default) > 1
+    run_set.connections.choose("sources", "smu1:b, sr830:aux1")
+    run_set.connections.close()
+    run_set.connections.open(LOCKIN)
+    until(
+        lambda: (
+            [p["channel"] for p in run_set.run.picks["sources"]]
+            == ["smu1:b", "sr830:aux1"]
+        ),
+        what="the saved list",
+    )

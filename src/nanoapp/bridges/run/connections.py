@@ -51,6 +51,7 @@ class ExperimentConnections(Bridge):
         self._experiments = experiments
         self._choices: dict[str, wiring.Choice] = {}
         self._lists: dict[str, list[str]] = {}
+        self._kept: set[str] = set()  # list roles whose channels the project saved
         self._decls: tuple[Any, ...] = ()
         self._labels: Mapping[str, Any] = {}
         self._scope = ""
@@ -66,19 +67,22 @@ class ExperimentConnections(Bridge):
         found = []
         for role in self.roles:
             names = [c for c in role["choice"].split(", ") if c]
+            kept = role["name"] in self._kept
+            chosen = set(names)
             names += [
                 c["channel"] for c in role["candidates"] if c["channel"] not in names
             ]
             for place, channel in enumerate(names):
                 listed = role["shape"] == "list"
-                found.append(
-                    {
-                        "name": f"{role['name']}[{place}]" if listed else role["name"],
-                        "role": role["name"],
-                        "channel": channel,
-                        "kindLabel": role["kindLabel"],
-                    }
-                )
+                row = {
+                    "name": f"{role['name']}[{place}]" if listed else role["name"],
+                    "role": role["name"],
+                    "channel": channel,
+                    "kindLabel": role["kindLabel"],
+                }
+                if kept:  # a saved list: only its channels start picked
+                    row["saved"] = channel in chosen
+                found.append(row)
         return found
 
     # QML.
@@ -98,6 +102,8 @@ class ExperimentConnections(Bridge):
             if decl.shape == "list":
                 kept = saved.get(decl.name)
                 self._lists[decl.name] = list(kept) if isinstance(kept, list) else []
+                if isinstance(kept, list):
+                    self._kept.add(decl.name)
                 continue
             choice = wiring.resolve(
                 decl.name,
@@ -128,6 +134,7 @@ class ExperimentConnections(Bridge):
         data = self._context.data_folder
         if decl.shape == "list":
             self._lists[role] = channels
+            self._kept.add(role)
             wiring.choose(
                 data.connections_path(user, project), self._scope, role, channels
             )
@@ -148,7 +155,7 @@ class ExperimentConnections(Bridge):
     def close(self) -> None:
         """The page is shut: what it chose is no longer bound, and nothing is shown."""
         scope, self._scope, self._decls = self._scope, "", ()
-        self._choices, self._lists = {}, {}
+        self._choices, self._lists, self._kept = {}, {}, set()
         if scope:
             self._bench.attempt("channels.unbind_scope", scope)
         self.assign(roles=[], experiment="", olderRolesNote=False)

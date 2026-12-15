@@ -63,9 +63,13 @@ class RunPicks:
 
     def _initial(self, decl: RoleSpec) -> list[_Pick]:
         """The picks a form starts with: the bench's channel of a role of one (or an optional
-        one), every bench channel of a list up to its largest."""
+        one), every bench channel of a list up to its largest (or the list the project saved)."""
         offered = self.offered(decl)
         if decl.shape == "list":
+            rows = [r for r in self._bench_roles() if r.get("role") == decl.name]
+            if any("saved" in r for r in rows):  # the project's saved list
+                kept = {r["channel"] for r in rows if r["saved"]}
+                offered = [o for o in offered if o["channel"] in kept]
             offered = offered[: decl.max] if decl.max is not None else offered
         else:
             offered = offered[:1]

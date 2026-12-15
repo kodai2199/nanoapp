@@ -25,6 +25,8 @@ from nanoapp_sdk.declare.form import (
     run_check,
     run_confirm,
     run_layout,
+    run_plan,
+    thin_levels,
 )
 from nanoapp_sdk._text import plain
 from nanoapp_sdk.declare.analysis import input_sets
@@ -33,6 +35,7 @@ from nanoapp_sdk.wire import (
     Deferred,
     Form,
     KindCall,
+    Plan,
     RemoteError,
     RunLayout,
     RunLog,
@@ -67,8 +70,11 @@ class _StreamSink(_Sink):
         self._event("point", sent)
 
 
+_NO_PLAN = {"levels": {}, "counts": {}, "seconds": None}
+
+
 class _Checks:
-    """Runs the author's ``check``, ``layout`` and ``confirm`` on a thread of their own.
+    """Runs the author's ``check``, ``layout``, ``confirm`` and ``plan`` on a thread of their own.
 
     One job at a time, each under ``CHECK_LIMIT`` (read when the job starts). A job that
     overruns is answered as the plugin's error and its thread is left to finish: it is a
@@ -243,6 +249,7 @@ class _ExperimentWorker(_Worker):
         self._handlers[Start] = self._start
         self._handlers[Form] = self._form
         self._handlers[Confirm] = self._confirm
+        self._handlers[Plan] = self._plan
         self._notices.update(
             {
                 RunStop: lambda m: self._control_of(m, "request_stop"),
@@ -409,6 +416,23 @@ class _ExperimentWorker(_Worker):
         except PluginError as error:
             return {"lines": [], "error": self._plugin_error(error)}
 
+    def _plan(self, message):
+        """The levels the run will set, thinned for drawing; problems on fields, or the error."""
+        return self._later(self._plan_job, message, dict(_NO_PLAN))
+
+    def _plan_job(self, message):
+        decl = self._obj.__nanoapp__
+        form, problems = collect_form(decl, message.params, message.roles)
+        if problems:
+            return {**_NO_PLAN, "problems": problems}
+        self._checks.doing("plan", decl.plan)
+        try:
+            found = run_plan(decl, form)
+        except PluginError as error:
+            return {**_NO_PLAN, "error": self._plugin_error(error)}
+        levels, counts = thin_levels(found["levels"])
+        return {"levels": levels, "counts": counts, "seconds": found["seconds"]}
+
     def _work(self, run, decl, values, form, layout, plan, control) -> None:
         points = _Points(lambda batch: self.send(RunPoints(run=run, points=batch)))
 
@@ -500,6 +524,7 @@ class _AnalysisWorker(_ExperimentWorker):
     def __init__(self, entry, obj, out, source):
         super().__init__(entry, obj, out, source)
         del self._handlers[Confirm]
+        del self._handlers[Plan]
 
     def _arrange(self, decl, message) -> tuple:
         given = message.params

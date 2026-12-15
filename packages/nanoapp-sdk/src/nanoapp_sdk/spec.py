@@ -582,6 +582,7 @@ class ExperimentSpec(_Measured):
     layout: bool = False
     check: bool = False
     confirm: bool = False
+    plan: bool = False
     in_name: tuple[str, ...] = ()
     analyses: tuple[str, ...] = ()
     parameters: tuple[ParamSpec, ...] = ()
@@ -594,6 +595,7 @@ class ExperimentSpec(_Measured):
         **_Measured._shared,
         "roles": _each(RoleSpec),
         "confirm": _flag,
+        "plan": _flag,
         "analyses": _strings,
     }
 

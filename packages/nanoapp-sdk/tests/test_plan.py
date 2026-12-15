@@ -1,0 +1,166 @@
+"""M8.2 P6: ``plan=`` on ``@experiment``: what the run will set, role by role, before it runs."""
+
+import pytest
+
+from nanoapp_sdk import Param, experiment, kinds, testing
+from nanoapp_sdk.declare.form import (
+    PLAN_POINTS,
+    PluginError,
+    build_form,
+    run_plan,
+    thin_levels,
+)
+from nanoapp_sdk.tooling import manifest
+from sdk_support import DC, refused
+
+
+def make(plan, **given):
+    @experiment(name="Sweep", columns={"x": "V"}, plan=plan, **given)
+    def sweep(
+        run,
+        gate: DC,
+        drain: DC,
+        top: float = Param(1.0, unit="V", min=0, max=5),
+        settle: float = Param(0.5, unit="s"),
+    ):
+        pass
+
+    return sweep.__nanoapp__
+
+
+ROLES = {
+    "gate": {"channel": "R:1", "kind": "DC"},
+    "drain": {"channel": "R:2", "kind": "DC"},
+}
+
+
+def planned(spec, params=None):
+    return run_plan(spec, build_form(spec, params, ROLES))
+
+
+# --- declaration -------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("bad", [3, "plan", lambda a, b: None, lambda *, form: None])
+def test_a_plan_must_be_a_function_of_the_form(bad):
+    message = refused(lambda: make(bad))
+    assert message.startswith("test_plan.py:")
+    assert "plan" in message and "form" in message
+
+
+def test_a_plan_is_stored_and_flagged_in_the_spec():
+    def levels(form):
+        return {}
+
+    spec = make(levels)
+    assert spec.plan is levels and spec.spec.plan is True
+    plain = make(None)
+    assert plain.plan is None and plain.spec.plan is False
+
+
+def test_the_manifest_says_the_experiment_has_a_plan_only_when_it_has():
+    block = manifest.block_of("m:sweep", make(lambda form: {}).func)
+    assert block["plan"] is True and list(block).index("plan") > list(block).index(
+        "format"
+    )
+    plain = manifest.block_of("m:sweep", make(None).func)
+    assert "plan" not in plain
+
+
+# --- run_plan ------------------------------------------------------------------------------
+
+
+def test_a_plan_gives_each_roles_levels_in_order_as_floats():
+    spec = make(lambda form: {"gate": [0, form.top], "drain": (1, 2, 3)})
+    assert planned(spec, {"top": 2}) == {
+        "levels": {"gate": [0.0, 2.0], "drain": [1.0, 2.0, 3.0]},
+        "seconds": None,
+    }
+
+
+def test_a_plan_may_add_the_time_the_run_takes():
+    spec = make(lambda form: {"levels": {"drain": [0, 1]}, "seconds": 2 * form.settle})
+    assert planned(spec) == {"levels": {"drain": [0.0, 1.0]}, "seconds": 1.0}
+
+
+def test_no_plan_or_a_plan_that_gives_none_has_no_levels():
+    assert planned(make(None)) == {"levels": {}, "seconds": None}
+    assert planned(make(lambda form: None)) == {"levels": {}, "seconds": None}
+
+
+@pytest.mark.parametrize(
+    "returned, wanted",
+    [
+        ([1, 2], "dict"),
+        ({"nowhere": [1]}, "unknown role 'nowhere'"),
+        ({"gate": 3}, "list of numbers"),
+        ({"gate": [1, "a"]}, "level 2"),
+        ({"gate": [1, True]}, "level 2"),
+        ({"gate": [1, float("nan")]}, "level 2"),
+        ({"gate": [1, float("inf")]}, "level 2"),
+        ({3: [1]}, "role name"),
+        ({"levels": {"gate": [1]}, "seconds": "soon"}, "seconds"),
+        ({"levels": {"gate": [1]}, "seconds": -1}, "seconds"),
+        ({"levels": {"gate": [1]}, "seconds": float("nan")}, "seconds"),
+        ({"levels": {"gate": [1]}, "extra": 1}, "extra"),
+    ],
+)
+def test_a_plan_that_returns_something_unusable_is_the_plugins_error(returned, wanted):
+    spec = make(lambda form: returned)
+    with pytest.raises(PluginError) as caught:
+        planned(spec)
+    assert "plan" in str(caught.value) and wanted in str(caught.value)
+
+
+def test_an_exception_in_plan_is_the_plugins_error():
+    def plan(form):
+        raise RuntimeError("no plan")
+
+    with pytest.raises(PluginError) as caught:
+        planned(make(plan))
+    assert caught.value.error.type == "RuntimeError"
+
+
+def meter(plan):
+    @experiment(name="Meter", columns={"x": "V"}, plan=plan)
+    def meter_sweep(run, out: kinds.SourceMeter):
+        pass
+
+    return meter_sweep
+
+
+def test_testing_plan_gives_the_full_levels_and_raises_what_the_author_raised():
+    long = meter(lambda form: {"out": [0] * (PLAN_POINTS + 5)})
+    assert len(testing.plan(long)["levels"]["out"]) == PLAN_POINTS + 5
+
+    def plan(form):
+        raise KeyError("boom")
+
+    with pytest.raises(KeyError):
+        testing.plan(meter(plan))
+    with pytest.raises(testing.FormError) as caught:
+        testing.plan(meter(lambda form: [1]))
+    assert caught.value.what == "plan"
+
+
+# --- thinning ----------------------------------------------------------------------------
+
+
+def test_levels_within_the_limit_are_kept_whole():
+    levels = {"gate": [0.0, 1.0], "drain": list(map(float, range(PLAN_POINTS)))}
+    thin, counts = thin_levels(levels)
+    assert thin == levels and counts == {"gate": 2, "drain": PLAN_POINTS}
+
+
+def test_longer_levels_are_thinned_evenly_keeping_the_ends_and_the_full_count():
+    drain = [float(n) for n in range(1_000_001)]
+    thin, counts = thin_levels({"drain": drain, "gate": [0.0, 1.0]})
+    assert counts == {"drain": 1_000_001, "gate": 2}
+    assert len(thin["drain"]) == PLAN_POINTS and thin["gate"] == [0.0, 1.0]
+    assert thin["drain"][0] == 0.0 and thin["drain"][-1] == 1_000_000.0
+    steps = [b - a for a, b in zip(thin["drain"], thin["drain"][1:])]
+    assert max(steps) - min(steps) <= 1.0  # evenly spread
+
+
+def test_a_limit_of_one_point_keeps_the_first():
+    assert thin_levels({"x": [3.0, 4.0, 5.0]}, 1) == ({"x": [3.0]}, {"x": 3})

@@ -14,7 +14,7 @@ si importa allo stesso modo, ma è un modulo e non fa parte di questo elenco.
 
 | Nome | Che cos’è |
 |---|---|
-| `experiment(*, name, columns=None, plots=(), in_name=(), check=None, layout=None, confirm=None, analyses=())` | Il decoratore di un esperimento, che restituisce la funzione così com’è. Il primo argomento è `run`, seguito dagli strumenti (`gate: kinds.SourceMeter`) e dai parametri (`step: float = Param(0.5)`). Si indica `columns` oppure `layout`, mai entrambi. Un errore nella dichiarazione solleva `DeclarationError` già al caricamento. Si veda [Il primo esperimento](first-experiment.md). |
+| `experiment(*, name, columns=None, plots=(), in_name=(), check=None, layout=None, confirm=None, plan=None, analyses=())` | Il decoratore di un esperimento, che restituisce la funzione così com’è. Il primo argomento è `run`, seguito dagli strumenti (`gate: kinds.SourceMeter`) e dai parametri (`step: float = Param(0.5)`). Si indica `columns` oppure `layout`, mai entrambi. `plan=` è una funzione del modulo che restituisce i livelli a cui è portato ogni strumento, `{"gate": [0, 0.5, 1]}`, oppure `{"levels": {...}, "seconds": 90}` per aggiungere la durata: la pagina li disegna prima della misura. Un errore nella dichiarazione solleva `DeclarationError` già al caricamento. Si veda [Il primo esperimento](first-experiment.md). |
 | `analysis(*, name, columns=None, plots=(), in_name=(), check=None, layout=None)` | Il decoratore di un’analisi, cioè di un esperimento che riceve in ingresso misure concluse: uno dei suoi argomenti è `Runs(...)`. Si veda [Scrivere un’analisi](analysis.md). |
 | `driver(*, name, channels, simulated=False)` | Il decoratore della classe di un driver di strumento. Si veda [Scrivere un driver](driver.md). |
 | `Param(default, *, unit, min, max, choices, choice_labels, label, help, group, when, remember, suffixes, max_kb)` | Un campo del modulo, usato come valore predefinito di un argomento. Il tipo lo stabilisce l’annotazione: `float`, `int`, `bool`, `str` o `File`. Si veda [Il modulo](form.md). |
@@ -74,7 +74,7 @@ spiegata in [Test](testing.md).
 | `testing.Result` | Ha i campi `state`, `points`, `times`, `log`, `error`, `progress`, `kept`, `layout`, `problems`, `started`. |
 | `testing.SimSourceMeter(seed=0, noise=1e-9)` | Un source meter simulato a tre canali: un transistor su `a` (gate) e `b` (drain), un diodo su `c`. È la base da cui partire per costruire uno strumento finto. |
 | `testing.SimCryostat(seed=0, noise=0.01, time_constant=5.0)` | Un controllore di temperatura simulato a un canale: `sample` parte da 300 K e segue il valore impostato con un ritardo di `time_constant` secondi. Si passa in `roles=`, oppure ci si basa su di esso per fare un finto. |
-| `testing.check`, `testing.layout`, `testing.confirm` | Chiamano le funzioni del modulo senza avviare una misura; se una di queste restituisce qualcosa di inutilizzabile, viene sollevato `testing.FormError`. |
+| `testing.check`, `testing.layout`, `testing.confirm`, `testing.plan` | Chiamano le funzioni del modulo senza avviare una misura; se una di queste restituisce qualcosa di inutilizzabile, viene sollevato `testing.FormError`. |
 | `testing.check_plugin(folder=None)` | Il test di una riga che ogni plugin contiene: fallisce se il manifest non è aggiornato. |
 
 ## Il comando dell’SDK {#command}

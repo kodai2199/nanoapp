@@ -107,7 +107,6 @@ def test_a_failure_has_details_and_copy_details(
     experiments_screen: Make, seen: dict[str, list[Any]]
 ) -> None:
     page = open_run(experiments_screen, "failed")
-    screen = page.screen
     assert page.present("plotCard.detailsBlock") == []
     press(page, "plotCard.detailsButton")
     block = page.visible("plotCard.detailsBlock")

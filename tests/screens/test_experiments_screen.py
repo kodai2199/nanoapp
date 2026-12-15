@@ -75,7 +75,7 @@ def test_a_card_says_the_name_the_plugin_the_roles_and_one_status_line(
     # no plugin code name or version on the card: they are in its tooltip
     for index in range(3):
         assert not shows_details(screen, index)
-    for index, tip in enumerate(("fet-sweeps 0.3.1", "resistance-over-time 0.2.0")):
+    for index, tip in enumerate(("transfer-curve 0.3.1", "resistance-over-time 0.2.0")):
         assert screen.card(index).property("details") == tip
     assert screen.card_texts("rolesLabel") == [
         "Needs a gate and a drain (Source meter)",

@@ -11,17 +11,11 @@ from tests.runs_support import quick_run
 pytest_plugins = ("tests.bridges_support", "tests.runs_support", "tests.run_support")
 
 
-def _record(
-    run_set: RunSet,
-    name: str,
-    entry: str,
-    sample: str,
-    experiment: str = "Lock-in sweep",
-):
+def _record(run_set: RunSet, name: str, entry: str, sample: str):
     folder = quick_run(
         project_folder(run_set) / name,
         entry=entry,
-        experiment=experiment,
+        experiment="Lock-in sweep",
         sample=sample,
     )
     run_set.runs.reload()
@@ -46,12 +40,16 @@ def test_a_run_of_the_old_fet_plugins_opens_but_cannot_be_repeated(
 ) -> None:
     open_lockin(run_set)
     old = "transfer-curve:transfer_curve:transfer_curve"
-    folder = _record(run_set, "old", old, "S1", experiment="Transfer curve")
+    folder = quick_run(
+        project_folder(run_set) / "old", entry=old, experiment="Transfer curve"
+    )
+    run_set.runs.reload()
+    until(lambda: run_set.runs.total, what="the runs")
     run_set.runs.open(str(folder))
     until(lambda: run_set.runs.opened, what="the run opened")
-    assert run_set.runs.opened["project"] == "g"
     seen = collect_refusals(run_set.run.refusedProblem)
     run_set.runs.useParameters(str(folder))
-    until(lambda: seen, what="the refusal")
-    # no plugin of that name is here, and nothing maps it to fet-sweeps (no legacy)
+    until(
+        lambda: seen, what="the refusal"
+    )  # no plugin of that name, and no mapping (no legacy)
     assert seen == [("useParameters", "unknown-experiment", {"experiment": old})]

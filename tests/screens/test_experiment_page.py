@@ -477,7 +477,7 @@ BLOCKERS = [
     ),
     (
         "preparing",
-        {"plugin": "fet-sweeps"},
+        {"plugin": "transfer-curve"},
         "Plugin not prepared yet (first time only)",
         "Prepare",
     ),
@@ -557,12 +557,12 @@ def test_a_run_going_leads_to_that_runs_page_and_preparing_builds_the_plugin(
 def test_preparing_asks_the_bridge_to_prepare(experiments_screen: Make) -> None:
     screen, page = opened_form(
         experiments_screen,
-        form_offer(blockers=(Problem("preparing", {"plugin": "fet-sweeps"}),)),
+        form_offer(blockers=(Problem("preparing", {"plugin": "transfer-curve"}),)),
     )
     until(lambda: page.run.blocker.get("code") == "preparing", what="the blocker")
     screen.shown.settle()
     screen.click(page.visible("header.startAction"))
-    until(lambda: screen.builds == ["fet-sweeps"], what="the build")
+    until(lambda: screen.builds == ["transfer-curve"], what="the build")
 
 
 # 5. focus order, the form kept, geometry

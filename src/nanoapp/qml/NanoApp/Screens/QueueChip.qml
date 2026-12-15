@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import NanoApp.Theme
+import NanoApp.Controls
 import NanoApp.Bridge
 
 // The runs-queue chip of the title line, while a queue exists: "Runs queue · 2 of 5 · 3 waiting ▾". A click, Enter or

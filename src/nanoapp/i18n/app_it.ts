@@ -1441,43 +1441,43 @@
     </message>
     <message>
         <source>Resolving packages…</source>
-        <translation type="unfinished"></translation>
+        <translation>Ricerca dei pacchetti…</translation>
     </message>
     <message>
         <source>Fetching packages…</source>
-        <translation type="unfinished"></translation>
+        <translation>Recupero dei pacchetti…</translation>
     </message>
     <message>
         <source>Downloading Python (%1)</source>
-        <translation type="unfinished"></translation>
+        <translation>Download di Python (%1)</translation>
     </message>
     <message>
         <source>Downloading Python…</source>
-        <translation type="unfinished"></translation>
+        <translation>Download di Python…</translation>
     </message>
     <message>
         <source>%1 of %2 downloaded</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 di %2 scaricati</translation>
     </message>
     <message>
         <source>Downloading %1 (%2) · %3 of %4 done</source>
-        <translation type="unfinished"></translation>
+        <translation>Download di %1 (%2) · %3 di %4 fatti</translation>
     </message>
     <message>
         <source>Downloading %1 (%2)</source>
-        <translation type="unfinished"></translation>
+        <translation>Download di %1 (%2)</translation>
     </message>
     <message>
         <source>Installing packages…</source>
-        <translation type="unfinished"></translation>
+        <translation>Installazione dei pacchetti…</translation>
     </message>
     <message>
         <source>Finishing…</source>
-        <translation type="unfinished"></translation>
+        <translation>Completamento…</translation>
     </message>
     <message>
         <source>Preparing plugin (first time only)</source>
-        <translation type="unfinished"></translation>
+        <translation>Preparazione del plugin (solo la prima volta)</translation>
     </message>
     <message>
         <source>The plugin “%1” could not be prepared. %2</source>
@@ -2087,7 +2087,7 @@
     </message>
     <message>
         <source>What is connected</source>
-        <translation type="unfinished"></translation>
+        <translation>Cosa è collegato</translation>
     </message>
     <message>
         <source>Section menu</source>
@@ -2099,7 +2099,7 @@
     </message>
     <message>
         <source>Set up and measure</source>
-        <translation type="unfinished"></translation>
+        <translation>Imposta e misura</translation>
     </message>
     <message>
         <source>Runs</source>
@@ -2123,7 +2123,7 @@
     </message>
     <message>
         <source>Results and notes</source>
-        <translation type="unfinished"></translation>
+        <translation>Risultati e note</translation>
     </message>
     <message>
         <source>Settings</source>
@@ -2169,19 +2169,19 @@
     <name>NextRunSheet</name>
     <message>
         <source>Next run · %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Prossima misura · %1</translation>
     </message>
     <message>
         <source>Experiment</source>
-        <translation type="unfinished">Esperimento</translation>
+        <translation>Esperimento</translation>
     </message>
     <message>
         <source>Close</source>
-        <translation type="unfinished">Chiudi</translation>
+        <translation>Chiudi</translation>
     </message>
     <message>
         <source>Add to runs queue</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi alla coda misure</translation>
     </message>
 </context>
 <context>
@@ -2463,7 +2463,7 @@
     <name>QueueCard</name>
     <message>
         <source>Runs queue</source>
-        <translation type="unfinished"></translation>
+        <translation>Coda misure</translation>
     </message>
     <message numerus="yes">
         <source>%n waiting</source>
@@ -2512,15 +2512,15 @@
     <name>QueueList</name>
     <message>
         <source>Runs queue</source>
-        <translation type="unfinished"></translation>
+        <translation>Coda misure</translation>
     </message>
     <message>
         <source>Hold after this run</source>
-        <translation type="unfinished">Attendi dopo questa misura</translation>
+        <translation>Attendi dopo questa misura</translation>
     </message>
     <message>
         <source>Add another run…</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi un&apos;altra misura…</translation>
     </message>
 </context>
 <context>
@@ -2549,15 +2549,15 @@
     <name>QueueWords</name>
     <message>
         <source>%1 of %2</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 di %2</translation>
     </message>
     <message>
         <source>Runs queue</source>
-        <translation type="unfinished"></translation>
+        <translation>Coda misure</translation>
     </message>
     <message numerus="yes">
         <source>%n waiting</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%n&#xa0;in attesa</numerusform>
             <numerusform>%n&#xa0;in attesa</numerusform>
         </translation>

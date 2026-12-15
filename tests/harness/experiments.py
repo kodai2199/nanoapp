@@ -26,6 +26,7 @@ from tools.fakes import run as run_fake
 from nanoapp.bridges import experiments as experiments_module
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.experiments import Offer
+from nanoapp_core.wiring import Candidate
 from nanoapp_sdk.problem import Problem
 
 from nanoapp_core.datafolder import DataFolder
@@ -262,6 +263,10 @@ def experiments_screen(
 
         def prepare(live: FakeLive) -> None:
             live.current = bench_fake.STATES[bench]()
+            # the channels that fit each kind: the ones the view's roles hold
+            for role in live.current.roles:
+                if role.channel and role.kind:
+                    live.fits.setdefault(role.kind, []).append(Candidate(role.channel))
 
         fake.setup = prepare
         context = make_context(tmp_path, fake)

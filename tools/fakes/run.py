@@ -326,6 +326,7 @@ def lockin_offer(blockers: tuple[Problem, ...] = ()) -> Offer:
         plots=(("gate", "X"),),
         in_name=(),
         blockers=blockers,
+        kind_labels={"DCSource": "DC source"},
     )
 
 

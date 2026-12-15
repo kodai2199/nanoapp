@@ -231,7 +231,7 @@ Item {
 
                         sourceComponent: HeaderChips.queue
                         // `visible` of a child follows its parent's: the slot is shown by this, not by that.
-                        readonly property bool wanted: item?.shown ?? false
+                        readonly property bool wanted: status === Loader.Ready
                         visible: wanted
                         // It gives way to the title before the chip is cut.
                         Layout.minimumWidth: Math.min(implicitWidth, Theme.queueChipMinWidth)

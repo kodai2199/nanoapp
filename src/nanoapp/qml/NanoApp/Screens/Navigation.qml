@@ -286,7 +286,7 @@ AppSidebar {
         visible: root.inProject && QueueWords.exists
         small: true
         titleRole: "detail"
-        title: QueueWords.line(root.folded)
+        title: QueueWords.dock(root.folded)
         Accessible.name: QueueWords.line(false)
         onClicked: Navigator.open("queue", {})  // lint-ok: a name or a code, not shown
         onActivated: Navigator.open("queue", {})  // lint-ok: a name or a code, not shown

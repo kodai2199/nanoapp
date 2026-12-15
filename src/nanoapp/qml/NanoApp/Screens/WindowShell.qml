@@ -36,7 +36,8 @@ Item {
         QueueChip {}
     }
 
-    Component.onCompleted: HeaderChips.queue = queueChip
+    // The chip is there while a queue exists, and not otherwise (the headers hold no room for it then).
+    Component.onCompleted: HeaderChips.queue = Qt.binding(() => QueueWords.exists ? queueChip : null)
 
     FocusScope {
         id: frame

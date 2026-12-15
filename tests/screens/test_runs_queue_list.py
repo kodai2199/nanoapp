@@ -108,7 +108,7 @@ def test_the_chip_and_the_dock_are_on_every_page(
     page.screen.shown.settle()
     assert chip_text(page) == "Runs queue · 2 of 5 · 3 waiting"
     assert dock(page).property("visible")
-    assert dock(page).property("title") == "Runs queue · 2 of 5 · 3 waiting"
+    assert dock(page).property("title") == "Runs queue · 2 of 5"
 
 
 def test_the_chip_and_the_dock_follow_the_queue_live(
@@ -117,7 +117,7 @@ def test_the_chip_and_the_dock_follow_the_queue_live(
     page = open_run(experiments_screen, "queue-idle")
     core_says(page, on=True, position=1, total=4)
     until(lambda: chip_text(page) == "Runs queue · 1 of 4 · 3 waiting", what="the chip")
-    assert dock(page).property("title") == "Runs queue · 1 of 4 · 3 waiting"
+    assert dock(page).property("title") == "Runs queue · 1 of 4"
     core_says(page, entries=(), on=False, position=None, total=None)
     until(lambda: chips(page) == [], what="the chip gone")
     assert not dock(page).property("visible")

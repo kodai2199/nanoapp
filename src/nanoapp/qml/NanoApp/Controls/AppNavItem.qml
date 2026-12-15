@@ -64,6 +64,17 @@ AppRow {
             border.color: root.selected ? Theme.accent : Theme.dividerStrong
             Layout.alignment: Qt.AlignVCenter
 
+            // Folded, the title and its dot are gone: the dot sits on the number.
+            Rectangle {
+                visible: root.running && root.folded
+                width: Theme.stateDotSize
+                height: Theme.stateDotSize
+                radius: width / 2
+                color: Theme.accent
+                anchors.right: parent.right
+                anchors.top: parent.top
+            }
+
             AppLabel {
                 anchors.centerIn: parent
                 text: root.number
@@ -92,12 +103,29 @@ AppRow {
             Layout.minimumWidth: 0
             Layout.alignment: Qt.AlignVCenter
 
-            AppLabel {
-                text: root.title
-                role: root.titleRole
-                font.weight: root.small ? Theme.weightMedium : Theme.weightBold
-                color: !root.enabled ? Theme.textDisabled : root.small && !root.selected ? Theme.textSecondary : Theme.text
+            RowLayout {
+                spacing: Theme.space2
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
+
+                AppLabel {
+                    text: root.title
+                    role: root.titleRole
+                    font.weight: root.small ? Theme.weightMedium : Theme.weightBold
+                    color: !root.enabled ? Theme.textDisabled : root.small && !root.selected ? Theme.textSecondary : Theme.text
+                    Layout.fillWidth: true
+                }
+                // A run goes: the dot is by the title, not a column of its own (that would cut the line under it).
+                Rectangle {
+                    id: runningDotMark
+
+                    visible: root.running && !root.folded
+                    implicitWidth: Theme.stateDotSize
+                    implicitHeight: Theme.stateDotSize
+                    radius: width / 2
+                    color: Theme.accent
+                    Layout.alignment: Qt.AlignVCenter
+                }
             }
             AppLabel {
                 visible: root.subtitle !== ""
@@ -115,15 +143,6 @@ AppRow {
             // The "more" button sits over this text while it is shown.
             opacity: root.menuVisible ? 0 : 1
             Layout.maximumWidth: root.width * 0.3
-            Layout.alignment: Qt.AlignVCenter
-        }
-        Rectangle {
-            id: runningDotMark
-            visible: root.running
-            implicitWidth: Theme.stateDotSize
-            implicitHeight: Theme.stateDotSize
-            radius: width / 2
-            color: Theme.accent
             Layout.alignment: Qt.AlignVCenter
         }
         AppKeys {

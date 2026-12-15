@@ -21,4 +21,12 @@ QtObject {
         parts.push(qsTr("%n waiting", "", Queue.waiting))
         return parts.join(" · ")
     }
+
+    // The line in the side bar, short enough to stay whole there (the tooltip has the whole `line`): "Runs queue · 2 of 5",
+    // or "Runs queue · 3 waiting" while no run is at its place. Folded: the same as `line(true)`.
+    function dock(folded: bool): string {
+        if (folded)
+            return line(true)
+        return qsTr("Runs queue") + " · " + (place !== "" ? place : qsTr("%n waiting", "", Queue.waiting))
+    }
 }

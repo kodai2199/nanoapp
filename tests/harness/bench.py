@@ -149,6 +149,7 @@ class BenchScreen(Screen):
         hold a kept value."""
         return self._reading_lines(self.rows(), "readingLabel", kept)
 
+    @staticmethod
     def _reading_lines(holders: list[Handle], part: str, kept: bool) -> list[Handle]:
         """The shown `part` of each holder that does (`kept`) or does not hold a kept
         value."""

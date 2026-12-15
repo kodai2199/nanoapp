@@ -112,6 +112,30 @@ def test_the_sheet_hosts_the_set_up_of_the_experiment_page(
     assert str(setup.part("previewCount").property("text")) != ""
 
 
+def test_the_preview_is_drawn_from_the_plan_with_its_points_and_time(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue-idle")
+    page.run._set(
+        plan={
+            "levels": {"gate": [-1.0, 0.0, 1.0, 0.0, -1.0]},
+            "points": 5,
+            "seconds": 70.0,
+        }
+    )
+    draw(page)
+    assert page.visible("form.previewBox").property("visible")
+    assert page.says("form.previewCount") == "5 points · about 01:10"
+    line = page.handle("form.previewBox").named_below("previewLine")
+    assert str(line.property("text")) == "gate −1 → 1 → −1"
+    page.run._set(plan={"levels": {"gate": [0.0, 1.0]}, "points": 2, "seconds": None})
+    draw(page)
+    assert page.says("form.previewCount") == "2 points"
+    page.run._set(plan={})
+    draw(page)
+    assert page.present("form.previewBox") == []
+
+
 def test_a_run_added_in_the_sheet_takes_the_values_edited_there(
     experiments_screen: Make,
 ) -> None:

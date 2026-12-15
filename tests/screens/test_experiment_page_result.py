@@ -382,3 +382,17 @@ def test_the_result_line_wraps_the_kept_and_zeroed_part_instead_of_cutting_it(
     assert label.height() + 1 >= label.property("contentHeight"), size
     assert label.property("contentWidth") <= label.width() + 1, size
     assert page.visible("plotCard.runResult").contains(label.item()), size
+
+
+def test_done_shows_the_chip_start_again_and_open_in_runs_and_start_again_starts(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "done")
+    assert page.says("header.stateTag") == "Done"
+    assert page.visible("header.openInRunsButton").property("text") == "Open in Runs"
+    again = page.visible("header.startButton")
+    assert again.property("text") == "Start again" and again.property("enabled")
+    assert page.present("form.startButton") == []
+    until(lambda: page.run.canStart, what="the form checked")
+    page.screen.click(again)
+    until(lambda: calls(page, "start") == 1, what="the start")

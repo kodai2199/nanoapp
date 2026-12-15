@@ -420,3 +420,17 @@ def test_ctrl_full_stop_works_from_the_notes_too(experiments_screen: Make) -> No
     page.screen.shown.key(Qt.Key.Key_Period, Qt.KeyboardModifier.ControlModifier)
     until(lambda: calls(page, "stop") == 1, what="stop")
     assert page.visible("details.notesField.field").property("text") == "x"
+
+
+def test_a_run_folds_the_set_up_sections_and_their_open_form_is_read_only(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "running")
+    sections = [page.handle(f"form.{name}") for name in ("connections", "setup")]
+    assert all(s.property("folded") and not s.property("opened") for s in sections)
+    assert not any(s.property("open") for s in sections)
+    unfold(page)
+    assert all(s.property("opened") and s.property("open") for s in sections)
+    # opened, they only show: nothing in them takes an edit
+    assert not any(h.property("enabled") for h in page.inputs())
+    assert page.run.locked

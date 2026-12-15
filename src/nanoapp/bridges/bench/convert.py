@@ -48,7 +48,6 @@ def _empty() -> dict[str, Any]:
         "notSafe": [],
         "canZero": False,
         "lent": False,
-        "lists": {},
         "noLimits": {},
         "suggestions": [],
         "kept": [],
@@ -160,7 +159,6 @@ def convert(
             r.channel or r.name: _readings(r, language, view.lent) for r in view.roles
         },
         "held": [_held(r, view, language) for r in view.roles if r.channel],
-        "lists": {},
         "noLimits": {
             r.name: {
                 "accepted": r.accepted,

@@ -806,7 +806,7 @@
     </message>
     <message>
         <source>Channels</source>
-        <translation type="unfinished"></translation>
+        <translation>Canali</translation>
     </message>
     <message>
         <source>%1: no limits, accepted</source>
@@ -2373,7 +2373,7 @@
     </message>
     <message>
         <source>No limits</source>
-        <translation type="unfinished">Senza limiti</translation>
+        <translation>Senza limiti</translation>
     </message>
     <message>
         <source>Open bench</source>

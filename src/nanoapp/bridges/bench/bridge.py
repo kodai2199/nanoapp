@@ -92,7 +92,6 @@ class Bench(Bridge):
     # list roles, by role name: {kind, kindLabel, min, max (-1: no limit), neededBy, count, order
     # (from 0: the place the experiments' declaration gives it), choices: the channels the list may still take};
     # its channels are in `roles` as entries with `role` and an `index` from 0.
-    lists = state("QVariantMap", {})
     # channels a run left on and the bench has not taken back, the question asked when
     # leaving: [{instrument, channel, role, value, unit, run}].
     kept = state("QVariantList", [])

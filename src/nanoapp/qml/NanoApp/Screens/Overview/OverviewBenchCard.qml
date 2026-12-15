@@ -90,12 +90,15 @@ OverviewCard {
             AppLabel {
                 text: roleRow.modelData.label
                 role: "strong"
+                Layout.alignment: Qt.AlignTop
             }
+            // the limits are long: they wrap onto a second line rather than being cut
             AppLabel {
                 text: roleRow.modelData.line
                 role: "detail"
-                elide: Text.ElideRight
+                wrap: true
                 Layout.fillWidth: true
+                Layout.preferredWidth: 0
                 Layout.minimumWidth: 0
             }
         }

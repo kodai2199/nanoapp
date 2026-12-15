@@ -158,6 +158,10 @@ class FakeLive:
     def pids(self) -> list[int]:
         return list(self.worker_pids)
 
+    def peek(self, scope: str, roles: Any) -> BenchView:
+        """What the view would say with `scope` bound: the fake's own view says what it says."""
+        return self.view()
+
     def view(self) -> BenchView:
         view = self.dynamic() if self.dynamic is not None else self.current
         if self._zero is None or view.zero != ZeroView("idle"):

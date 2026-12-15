@@ -1,12 +1,15 @@
 """The Run bridge's plan (M8.2 B, R9): an experiment that declares `plan` has the levels its run
 will set asked of the control as the form changes, and the page gets them thinned, counted and
-timed. Fake control; no real instrument."""
+timed; the headings (R8) of fet-sweeps come with the form. Fake control; no real instrument."""
 
 from __future__ import annotations
 
 import threading
+from pathlib import Path
 from typing import Any
 
+from nanoapp_core import plugins
+from nanoapp_core.experiments import offers
 from nanoapp_core.formcheck import PlanResult
 from nanoapp_core.runcontrol import Request
 
@@ -15,6 +18,10 @@ from tests.run_support import RunSet, open_project
 from tools.fakes import run as run_fake
 from tools.fakes.run import make_offer
 
+from nanoapp.bridges.run.fields import _experiment_map
+
+
+REAL_PLUGINS = Path(__file__).parents[2] / "plugins"
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 
@@ -140,3 +147,48 @@ def test_another_experiment_clears_the_plan(run_set: RunSet) -> None:
     until(lambda: run_set.run.plan, what="the plan")
     run_set.experiments.open("plug:mod:other")
     until(lambda: run_set.run.plan == {}, what="no plan")
+
+
+# --- headings (R8): what the form carries of them ----------------------------------------
+
+
+def fet_map(name: str) -> dict[str, Any]:
+    """The experiment map the bridge builds for a fet-sweeps experiment, from its real manifest."""
+    ref = f"fet-sweeps:fet_sweeps:{name}"
+    offer = next(o for o in offers([REAL_PLUGINS], None) if o.ref == ref)
+    entry = plugins.find_experiment([REAL_PLUGINS], ref)[1]
+    return _experiment_map(offer, "it", entry.spec)
+
+
+HEADINGS = {
+    "transfer_curve": [
+        ("Drain", "Drain", ["vds"]),
+        ("Gate sweep", "Sweep del gate", ["vg_start", "vg_stop", "step"]),
+        ("Direction", "Direzione", ["sweep_back", "cycles"]),
+        ("Timing", "Tempi", ["settle"]),
+    ],
+    "output_curve": [
+        ("Drain", "Drain", ["vds_start", "vds_stop", "vds_step"]),
+        ("Gate sweep", "Sweep del gate", ["gate_voltages"]),
+        ("Direction", "Direzione", ["sweep_back", "cycles"]),
+        ("Timing", "Tempi", ["settle"]),
+    ],
+    "gate_drain_map": [
+        ("Gate", "Gate", ["vg_start", "vg_stop", "vg_step"]),
+        ("Drain", "Drain", ["vds_start", "vds_stop", "vds_step"]),
+        ("Lines", "Linee", ["lines"]),
+        ("Timing", "Tempi", ["settle", "line_settle"]),
+    ],
+}
+
+
+def test_every_fet_sweeps_field_sits_under_a_heading_in_the_declared_order() -> None:
+    for name, wanted in HEADINGS.items():
+        shown = fet_map(name)
+        assert [(g["name"]) for g in shown["groups"]] == [w[0] for w in wanted], name
+        assert [g["label"] for g in shown["groups"]] == [w[1] for w in wanted], name
+        assert not any(g["folded"] for g in shown["groups"])
+        for heading, _label, fields in wanted:
+            under = [p["name"] for p in shown["parameters"] if p["group"] == heading]
+            assert under == fields, (name, heading)
+        assert shown["plans"] is True

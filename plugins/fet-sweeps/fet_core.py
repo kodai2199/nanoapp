@@ -33,6 +33,20 @@ def legs(start, stop, step, back=False, cycles=1):
     return there + way_back[1:] + (there[1:] + way_back[1:]) * (cycles - 1)
 
 
+def sets(levels, sweep, serpentine=False, walk_back=False):
+    """``(stepped, swept)``: the voltages ``walk`` sets the stepper and the swept source to, in order.
+
+    The swept source is set to each value of ``sweep`` on every line (the other way on every second
+    line when ``serpentine``), and with ``walk_back`` to the start of ``sweep`` between lines.
+    """
+    swept = []
+    for line in range(len(levels)):
+        swept += sweep[::-1] if serpentine and line % 2 else sweep
+        if walk_back and line < len(levels) - 1:
+            swept.append(sweep[0])
+    return list(levels), swept
+
+
 def walk(
     run,
     stepper,

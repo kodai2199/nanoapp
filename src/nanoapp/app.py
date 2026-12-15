@@ -437,6 +437,16 @@ def _load_window(engine: Any) -> list[Any]:
     return list(engine.rootObjects())
 
 
+def _await_screens(app: Any, window: Any) -> None:
+    """Let the window make every screen (QML does it in the turn after the window): a whole window."""
+    from PySide6.QtCore import QElapsedTimer
+
+    clock = QElapsedTimer()
+    clock.start()
+    while not window.property("screensBuilt") and not clock.hasExpired(10_000):
+        app.processEvents()
+
+
 def _create(
     context: AppContext | None = None,
     *,
@@ -515,6 +525,8 @@ def _create(
     window = roots[0] if roots else None
     if early and window is not None:
         window.setProperty("live", True)  # the bridges are there: the screens are made
+    elif window is not None:
+        _await_screens(app, window)
     running = Running(app, engine, bridges, window, warnings, log_handler)
     if real_start and running.window is not None:
         _name_window(running.window)

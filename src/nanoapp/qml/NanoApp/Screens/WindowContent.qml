@@ -38,11 +38,15 @@ Item {
     Wiring {
         win: root.win
     }
-    property bool overlaysOn: !root.win.staged
+    property bool overlaysOn: false
     // The sheets and the screens are made.
     readonly property bool built: root.overlays !== null && shell.built
 
     // After the window's first frame: the sheets, then one screen a turn.
+    function buildAll() {
+        root.overlaysOn = true
+        while (shell.buildOne()) {}
+    }
     function buildNext() {
         if (!root.overlaysOn)
             root.overlaysOn = true
@@ -61,5 +65,8 @@ Item {
     Component.onCompleted: {
         commands.register()
         root.win.changed()
+        // Not staged: all at once, but not inside this item's own making (see `WindowShell`).
+        if (!root.win.staged)
+            Qt.callLater(root.buildAll)
     }
 }

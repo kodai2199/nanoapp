@@ -27,14 +27,14 @@ Item {
     readonly property alias statusLine: statusLine
     readonly property alias notSafeBanner: notSafeBanner
     // The screens after the start and the users are made after the window's first frame, one a turn
-    // (`staged`, driven by `WindowContent`), or all at once (not staged). A screen shown before its turn is
+    // (`staged`, driven by `WindowContent`), or all in the turn after the window is made. A screen shown before is
     // made at once.
     property bool staged: false
-    property bool overviewOn: !root.staged
-    property bool benchOn: !root.staged
-    property bool runsOn: !root.staged
-    property bool experimentsOn: !root.staged
-    property bool pageOn: !root.staged
+    property bool overviewOn: false
+    property bool benchOn: false
+    property bool runsOn: false
+    property bool experimentsOn: false
+    property bool pageOn: false
     // Every screen is made.
     readonly property bool built: overviewLoader.item !== null && benchLoader.item !== null && runsLoader.item !== null
         && experimentsLoader.item !== null && experimentPageLoader.item !== null
@@ -72,9 +72,11 @@ Item {
     }
 
     // The chip is there while a queue exists, and not otherwise (the headers hold no room for it then).
+    // Never while the window's own parts are being made: a screen made in the middle of that (a Loader
+    // inside a Loader's item) loses its keys to the collector, so the first one waits a turn.
     Component.onCompleted: {
         HeaderChips.queue = Qt.binding(() => QueueWords.exists ? queueChip : null)
-        need(root.showing)
+        Qt.callLater(() => root.need(root.showing))
     }
 
     // Make the next screen not yet made; false when every one is.

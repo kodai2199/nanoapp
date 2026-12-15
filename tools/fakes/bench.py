@@ -556,7 +556,12 @@ def incomplete_view() -> BenchView:
         LimitView("max_step", "V", None),
         LimitView("step_delay", "s", None),
     )
+    open_ends = tuple(
+        replace(item, value=None) if item.name != "max_voltage" else item
+        for item in GATE_CHANNEL
+    )
     return view(
+        instruments=(instrument(channel_limits=(("a", open_ends), ("b", DRAIN_CHANNEL))),),
         roles=(
             role("gate", "smu1:a", limits=partial, limits_state="incomplete",
                  can_set=False, cannot_set_why="no-limits"),
@@ -873,7 +878,15 @@ def lockin_form_view() -> BenchView:
     """What the lock-in sweep's form is drawn against: the `lists` bench with the voltmeter its optional
     meter may take."""
     base = lists_view()
-    return replace(base, roles=(*base.roles, voltmeter()))
+    wired = (
+        ("ref", "reference"),
+        ("aux1", "inner"),
+        ("aux2", "outer"),
+        ("in1", "meter"),
+    )
+    return replace(
+        base, instruments=(lockin(wired_to=wired),), roles=(*base.roles, voltmeter())
+    )
 
 
 def lists_empty_view() -> BenchView:

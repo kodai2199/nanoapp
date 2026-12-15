@@ -143,9 +143,6 @@ VIEWS: dict[str, AppView] = {
         "full", ("enter", "ctrl+i"), "addInstrumentSheet", bench="add"
     ),
     "bench-menu": AppView("full", ("enter", "enter"), "instrumentMenu", bench="ready"),
-    "bench-accepted": AppView("full", ("enter",), bench="accepted"),
-    "bench-walking": AppView("full", ("enter",), bench="walking"),
-    "bench-missing": AppView("full", ("enter",), bench="missing"),
     "bench-zeroing": AppView(
         "full", ("enter", "escape", "escape"), "zeroingSheet", bench="zeroing"
     ),
@@ -162,7 +159,6 @@ VIEWS: dict[str, AppView] = {
         bench="stuck",
         ready="stuck",
     ),
-    "bench-away": AppView("full", ("enter",), bench="away"),
     "bench-problem": AppView("full", ("enter",), bench="problem"),
     "bench-incomplete": AppView("full", ("enter",), bench="incomplete"),
     "bench-preparing": AppView("full", ("enter",), bench="preparing"),
@@ -171,11 +167,9 @@ VIEWS: dict[str, AppView] = {
     "bench-needs": AppView(
         "full", ("enter", "ctrl+i"), "addInstrumentSheet", bench="needs"
     ),
-    "bench-sim-off": AppView("full", ("enter",), bench="sim-off", simulated=False),
     "bench-lists": AppView("full", ("enter",), bench="lists", height=1300),
     "bench-lists-empty": AppView("full", ("enter",), bench="lists-empty", height=1200),
     "bench-lockin-form": AppView("full", ("enter",), bench="lockin-form", height=1300),
-    "bench-zero-kind": AppView("full", ("enter",), bench="zero-kind"),
     "runs": AppView("full", ("enter", "3"), runs="list"),
     "runs-empty": AppView("full", ("enter", "3"), runs="empty"),
     "runs-loading": AppView("full", ("enter", "3"), runs="loading"),

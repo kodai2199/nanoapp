@@ -61,7 +61,6 @@ def _kind_label(label: Any, name: str, language: str) -> str:
 def convert(
     view: BenchView,
     typed_limits: Mapping[tuple[str, str], tuple[str, Problem]],
-    typed_sets: Mapping[str, tuple[str, Problem]],
     language: str = "en",
     kept: Sequence[KeptChannel] = (),
 ) -> dict[str, Any]:

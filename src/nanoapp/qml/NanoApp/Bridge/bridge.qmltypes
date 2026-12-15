@@ -286,24 +286,23 @@ Module {
         Property { name: "stuck"; type: "bool"; notify: "stuckChanged"; index: 3; isReadonly: true }
         Property { name: "ready"; type: "bool"; notify: "readyChanged"; index: 4; isReadonly: true }
         Property { name: "todo"; type: "QVariantMap"; notify: "todoChanged"; index: 5; isReadonly: true }
-        Property { name: "steps"; type: "QVariantList"; notify: "stepsChanged"; index: 6; isReadonly: true }
-        Property { name: "waiting"; type: "QVariantList"; notify: "waitingChanged"; index: 7; isReadonly: true }
-        Property { name: "problems"; type: "QVariantList"; notify: "problemsChanged"; index: 8; isReadonly: true }
-        Property { name: "instruments"; type: "QVariantList"; notify: "instrumentsChanged"; index: 9; isReadonly: true }
-        Property { name: "suggestions"; type: "QVariantList"; notify: "suggestionsChanged"; index: 10; isReadonly: true }
-        Property { name: "statusItems"; type: "QVariantList"; notify: "statusItemsChanged"; index: 11; isReadonly: true }
-        Property { name: "searching"; type: "bool"; notify: "searchingChanged"; index: 12; isReadonly: true }
-        Property { name: "found"; type: "QVariantList"; notify: "foundChanged"; index: 13; isReadonly: true }
-        Property { name: "searched"; type: "QVariantList"; notify: "searchedChanged"; index: 14; isReadonly: true }
-        Property { name: "drivers"; type: "QVariantList"; notify: "driversChanged"; index: 15; isReadonly: true }
-        Property { name: "zeroing"; type: "bool"; notify: "zeroingChanged"; index: 16; isReadonly: true }
-        Property { name: "canZero"; type: "bool"; notify: "canZeroChanged"; index: 17; isReadonly: true }
-        Property { name: "lent"; type: "bool"; notify: "lentChanged"; index: 18; isReadonly: true }
-        Property { name: "lists"; type: "QVariantMap"; notify: "listsChanged"; index: 19; isReadonly: true }
-        Property { name: "kept"; type: "QVariantList"; notify: "keptChanged"; index: 20; isReadonly: true }
-        Property { name: "zeroRemaining"; type: "int"; notify: "zeroRemainingChanged"; index: 21; isReadonly: true }
-        Property { name: "notSafe"; type: "QVariantList"; notify: "notSafeChanged"; index: 22; isReadonly: true }
-        Property { name: "pluginFolders"; type: "QVariantList"; index: 23; isReadonly: true; isConstant: true }
+        Property { name: "waiting"; type: "QVariantList"; notify: "waitingChanged"; index: 6; isReadonly: true }
+        Property { name: "problems"; type: "QVariantList"; notify: "problemsChanged"; index: 7; isReadonly: true }
+        Property { name: "instruments"; type: "QVariantList"; notify: "instrumentsChanged"; index: 8; isReadonly: true }
+        Property { name: "suggestions"; type: "QVariantList"; notify: "suggestionsChanged"; index: 9; isReadonly: true }
+        Property { name: "statusItems"; type: "QVariantList"; notify: "statusItemsChanged"; index: 10; isReadonly: true }
+        Property { name: "searching"; type: "bool"; notify: "searchingChanged"; index: 11; isReadonly: true }
+        Property { name: "found"; type: "QVariantList"; notify: "foundChanged"; index: 12; isReadonly: true }
+        Property { name: "searched"; type: "QVariantList"; notify: "searchedChanged"; index: 13; isReadonly: true }
+        Property { name: "drivers"; type: "QVariantList"; notify: "driversChanged"; index: 14; isReadonly: true }
+        Property { name: "zeroing"; type: "bool"; notify: "zeroingChanged"; index: 15; isReadonly: true }
+        Property { name: "canZero"; type: "bool"; notify: "canZeroChanged"; index: 16; isReadonly: true }
+        Property { name: "lent"; type: "bool"; notify: "lentChanged"; index: 17; isReadonly: true }
+        Property { name: "lists"; type: "QVariantMap"; notify: "listsChanged"; index: 18; isReadonly: true }
+        Property { name: "kept"; type: "QVariantList"; notify: "keptChanged"; index: 19; isReadonly: true }
+        Property { name: "zeroRemaining"; type: "int"; notify: "zeroRemainingChanged"; index: 20; isReadonly: true }
+        Property { name: "notSafe"; type: "QVariantList"; notify: "notSafeChanged"; index: 21; isReadonly: true }
+        Property { name: "pluginFolders"; type: "QVariantList"; index: 22; isReadonly: true; isConstant: true }
         Signal {
             name: "done"
             Parameter { name: "arg1"; type: "QString" }
@@ -316,7 +315,6 @@ Module {
         Signal { name: "stuckChanged" }
         Signal { name: "readyChanged" }
         Signal { name: "todoChanged" }
-        Signal { name: "stepsChanged" }
         Signal { name: "waitingChanged" }
         Signal { name: "problemsChanged" }
         Signal { name: "instrumentsChanged" }
@@ -389,12 +387,6 @@ Module {
             Parameter { name: "text"; type: "QString" }
         }
         Method {
-            name: "setLimit"
-            Parameter { name: "role"; type: "QString" }
-            Parameter { name: "limit"; type: "QString" }
-            Parameter { name: "text"; type: "QString" }
-        }
-        Method {
             name: "warn"
             Parameter { name: "role"; type: "QString" }
         }
@@ -407,18 +399,9 @@ Module {
             Parameter { name: "role"; type: "QString" }
         }
         Method {
-            name: "setValue"
-            Parameter { name: "role"; type: "QString" }
-            Parameter { name: "text"; type: "QString" }
-        }
-        Method {
             name: "discardLimit"
             Parameter { name: "role"; type: "QString" }
             Parameter { name: "limit"; type: "QString" }
-        }
-        Method {
-            name: "discardSet"
-            Parameter { name: "role"; type: "QString" }
         }
         Method {
             name: "stop"

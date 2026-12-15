@@ -46,19 +46,19 @@ def test_what_could_not_be_made_safe_is_shown_in_the_unit_core_names() -> None:
             "failed", (NotSafe("gate", "smu1:a", Problem("lost"), 1500.0, "Hz"),)
         ),
     )
-    (entry,) = convert(view, {}, {})["notSafe"]
+    (entry,) = convert(view, {})["notSafe"]
     assert (entry["value"], entry["unit"]) == ("1.50", "kHz")
     gone = NotSafe(
         "gone", "x:a", Problem("lost"), 0.5, "V"
     )  # a role the view no longer has
     view = blank_view(zero=ZeroView("failed", (gone,)))
-    (entry,) = convert(view, {}, {})["notSafe"]
+    (entry,) = convert(view, {})["notSafe"]
     assert (entry["value"], entry["unit"]) == ("0.500", "V")
     bare = blank_view(
         roles=(role(setting=None),),
         zero=ZeroView("failed", (NotSafe("gate", "smu1:a", Problem("lost"), 2.0),)),
     )
-    (entry,) = convert(bare, {}, {})["notSafe"]
+    (entry,) = convert(bare, {})["notSafe"]
     assert entry["unit"] == ""  # a kind that declares no unit: none
 
 
@@ -66,7 +66,7 @@ def test_what_could_not_be_made_safe_is_shown_in_the_unit_core_names() -> None:
 
 
 def test_an_instrument_lists_its_channels_with_their_kinds() -> None:
-    (shown,) = convert(fake.lists_view(), {}, {}, "it")["instruments"]
+    (shown,) = convert(fake.lists_view(), {}, "it")["instruments"]
     assert shown["channels"][0] == "ref"  # the names stay as they were
     kinds = {c["name"]: c["kinds"] for c in shown["channelKinds"]}
     assert [c["name"] for c in shown["channelKinds"]] == shown["channels"]
@@ -77,11 +77,16 @@ def test_an_instrument_lists_its_channels_with_their_kinds() -> None:
     assert kinds["aux2"] == [{"name": "DCSource", "label": "Sorgente DC"}]
     assert kinds["in4"] == [{"name": "Voltmeter", "label": "Voltmetro"}]
     plain = instrument(channels=("a",), channel_kinds=(("a", ("SourceMeter",)),))
-    (shown,) = convert(blank_view(instruments=(plain,)), {}, {})["instruments"]
+    (shown,) = convert(blank_view(instruments=(plain,)), {})["instruments"]
     assert shown["channelKinds"] == [  # no label given: the kind's name
-        {"name": "a", "kinds": [{"name": "SourceMeter", "label": "SourceMeter"}]}
+        {
+            "name": "a",
+            "kinds": [{"name": "SourceMeter", "label": "SourceMeter"}],
+            "wiredTo": "",
+            "limits": [],
+        }
     ]
-    (none,) = convert(blank_view(instruments=(instrument(channels=("a",)),)), {}, {})[
+    (none,) = convert(blank_view(instruments=(instrument(channels=("a",)),)), {})[
         "instruments"
     ]
     assert none["channelKinds"] == []
@@ -143,7 +148,7 @@ def test_the_found_instruments_and_the_searches_are_sorted_for_the_sheet() -> No
             ),
         )
     )
-    data = convert(view, {}, {})
+    data = convert(view, {})
     assert [(f["driverName"], f["address"]) for f in data["found"]] == [
         ("Alpha", "ADDR::1"),
         ("Alpha", "ADDR::9"),

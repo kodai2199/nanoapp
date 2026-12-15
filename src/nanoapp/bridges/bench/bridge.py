@@ -5,8 +5,7 @@ opening, closing) runs on a thread of the bridge; the core calls `on_change` on 
 threads, and that is forwarded to the GUI thread by a queued signal, where the view is read,
 converted, compared with what QML holds and only what changed is announced. Numbers are
 formatted here, by `formatting.reading_parts` and `short_number`. A refusal of the core is the
-signal `refusedProblem(action, problem)`, except where a field shows it in place (`setLimit`,
-`setValue`); the detail is text, or JSON for `kept`: `[role, channel, value or null, unit]`.
+signal `refusedProblem(action, problem)`, except where a field shows it in place (`setChannelLimit`); the detail is text, or JSON for `kept`: `[role, channel, value or null, unit]`.
 
 The parts, each a plain object that owns its state: `Life` (the live bench and the ways in and
 out of it), `Feed` (the view read and shown), `Typed` (refused texts), `Instruments` (since when,
@@ -386,38 +385,20 @@ class Bench(Bridge):
     def cancelWarning(self, role: str) -> None:
         self._calls.act("cancelWarning", "channels.cancel_warning", role)
 
-    @action("setValue", str, str)
-    def setValue(self, role: str, text: str) -> None:
-        failure = self._calls.attempt("walks.set", role, text)
-        if failure is None:
-            self._typed.clear_set(role)
-            self.done.emit("setValue")
-        else:
-            self._typed.set_refused(role, text, failure)
-        self._refresh()
-
     def _refuse(self, name: str, problem: Problem) -> None:
         """A refusal of the core, told with the roles in the screen's words."""
         self.refusedProblem.emit(name, _told(problem, self._feed.view))
 
     @action("discardLimit", str, str)
     def discardLimit(self, role: str, limit: str) -> None:
-        """Forget the text (and the refusal) a refused `setLimit` left; asks the bench nothing."""
+        """Forget the text (and the refusal) a refused `setChannelLimit` left; asks the bench nothing."""
         self._typed.discard_limit(role, limit)
-        self._refresh()
-
-    @action("discardSet", str)
-    def discardSet(self, role: str) -> None:
-        """Forget the text (and the refusal) a refused `setValue` left; asks the bench nothing."""
-        self._typed.clear_set(role)
         self._refresh()
 
     @action("stop", str)
     def stop(self, role: str) -> None:
-        self._calls.act(
-            "stop", "walks.stop", role, done=lambda: self._typed.clear_set(role)
-        )
+        self._calls.act("stop", "walks.stop", role)
 
     @action("zero")
     def zero(self) -> None:
-        self._calls.act("zero", "zeroing.zero", done=self._typed.clear_set)
+        self._calls.act("zero", "zeroing.zero")

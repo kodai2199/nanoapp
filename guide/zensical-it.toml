@@ -16,6 +16,7 @@ nav = [
       { "Installare e aggiornare" = "use/install.md" },
       { "Primi passi" = "use/start.md" },
       { "Il banco di misura" = "use/bench.md" },
+      { "Source meter Keithley" = "use/keithley.md" },
       { "Esperimenti" = "use/experiments.md" },
       { "Eseguire una misura" = "use/run.md" },
       { "Le misure" = "use/runs.md" },

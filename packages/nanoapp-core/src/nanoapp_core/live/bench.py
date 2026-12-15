@@ -103,8 +103,9 @@ class LiveBench:
         self._wire_parts()
 
     def open(self) -> None:
-        """Load the instruments file (a damaged one is kept as `.damaged`) and connect what
-        the roles use. Returns at once; connecting goes on behind."""
+        """Load the instruments file (a damaged one is kept as `.damaged`) and connect every
+        instrument in it. Returns at once; connecting goes on behind. Connecting opens the
+        link and asks the identity: no driver resets the instrument or switches an output on."""
         self._life.begin_open()
         try:
             self._open()
@@ -118,7 +119,7 @@ class LiveBench:
         self._notify.start()
         for name in shown:
             self.walks.start_agent(name)
-        for name in self.channels.used_instruments():
+        for name in shown:
             self.connections.want_connected(self.walks.agents[name])
         self._notify.mark("instruments", "roles", "ready", "problems")
 

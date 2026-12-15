@@ -90,16 +90,16 @@ def test_two_experiments_that_declare_different_kinds_for_a_role_are_a_problem(
     assert rig.role("gate").kind == "SourceMeter"  # the first one counts
 
 
-def test_instruments_in_use_connect_by_themselves_and_others_do_not(make_rig, tmp_path):
+def test_every_instrument_connects_by_itself_on_open_in_use_or_not(make_rig, tmp_path):
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1"), instrument(tmp_path, "m2")],
         roles=project(gate="m1:a"),
     ).open()
     assert rig.instrument_view("m1").in_use and not rig.instrument_view("m2").in_use
     view = rig.connected("m1")
-    assert rig.instrument_view("m2").state == "not connected"
-    assert len(rig.live.pids()) == 1
-    assert support.filemeter.connects(tmp_path / "m2") == 0
+    rig.connected("m2")  # not in use, connected all the same
+    assert len(rig.live.pids()) == 2
+    assert support.filemeter.connects(tmp_path / "m2") == 1
     assert view.instruments[0].identity == "File source meter m1"
     assert view.instruments[0].driver_name == "File source meter"
     assert view.instruments[0].channels == ("a", "b")

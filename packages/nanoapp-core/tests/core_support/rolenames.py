@@ -89,7 +89,21 @@ def role_view(live, view, name):
     found = [r for r in view.roles if r.name == key]
     if not found:
         return RoleView(
-            name, "", (), None, (), None, (), "none", False, None, (), None, False,
-            None, None, role=name,
+            name,
+            "",
+            (),
+            None,
+            (),
+            None,
+            (),
+            "none",
+            False,
+            None,
+            (),
+            None,
+            False,
+            None,
+            None,
+            role=name,
         )
     return dataclasses.replace(found[0], name=name, role=name)

@@ -18,7 +18,6 @@ from nanoapp_core.live.limits import (
 )
 from nanoapp_core.live.records import _Entry, _Held, _Kept, _RoleInfo, _Target
 from nanoapp_core.live.views import KeptChannel
-from nanoapp_core.live.walk import _Agent
 from nanoapp_core.names import plain_text
 from nanoapp_core.wiring import Candidate, fitting
 from nanoapp_sdk.problem import Problem

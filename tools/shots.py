@@ -671,7 +671,14 @@ def _fake_bench(name: str) -> tuple[Any, list[Any]]:
             live.current.roles
         ):  # the channels that fit each kind: the ones its roles hold
             if role.channel and role.kind:
-                live.fits.setdefault(role.kind, []).append(Candidate(role.channel))
+                name, _, channel = role.channel.partition(":")
+                wired = {
+                    channel: label
+                    for item in live.current.instruments
+                    if item.name == name
+                    for channel, label in item.wired_to
+                }
+                live.fits.setdefault(role.kind, []).append(Candidate(role.channel, wired.get(channel, "")))
         if name == "opening":
             live.open_gate = threading.Event()
         if name in ("zeroing", "zeroing-long"):
@@ -1248,6 +1255,8 @@ def _after_run_step(window, running, view: AppView, seams, step: str) -> None:  
             lambda: run.experiment.get("ref") == scene.opened, "the page did not open"
         )
         _wait(lambda: run.folderName != "", "the first check did not come")
+        if run.experiment.get("plans"): # the preview of what the run will do
+            _wait(lambda: bool(run.plan), "the plan did not come")
         _wait(
             lambda: _find(window, "experimentPage", visible=True) is not None,
             "no experiment page",

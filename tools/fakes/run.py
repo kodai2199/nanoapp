@@ -54,6 +54,8 @@ VALUES: dict[str, object] = {
     "vg_start": -20.0,
     "vg_stop": 20.0,
     "step": 0.5,
+    "sweep_back": True,
+    "cycles": 1,
 }
 COLUMNS = {"vg": "V", "vds": "V", "ids": "A", "ig": "A"}
 UNSAFE = "smu1 did not answer while gate was at 3.000 V"
@@ -62,20 +64,68 @@ UNSAVED = "The data could not be saved: no space left on the disk. The points up
 
 
 def parameters(vds: float = 0.1) -> tuple[dict[str, Any], ...]:
-    """The transfer curve's parameters, as `plugins/fet-sweeps/fet_sweeps.py` declares them
-    (`vds` default as asked)."""
+    """The transfer curve's parameters, as `plugins/fet-sweeps/fet_sweeps.py` declares them, under the same
+    headings (`vds` default as asked; `sweep_back` on, so the pictures draw the way back)."""
+    drain = {"en": "Drain", "it": "Drain"}
+    sweep = {"en": "Gate sweep", "it": "Sweep del gate"}
+    direction = {"en": "Direction", "it": "Direzione"}
+    timing = {"en": "Timing", "it": "Tempi"}
     return (
         {"name": "vds", "label": {"en": "Drain voltage Vds", "it": "Tensione di drain Vds"},
-         "type": "float", "unit": "V", "default": vds, "min": -1.0, "max": 1.0},
+         "type": "float", "unit": "V", "default": vds, "min": -1.0, "max": 1.0, "group": drain},
         {"name": "vg_start", "label": {"en": "Gate from", "it": "Gate da"},
-         "type": "float", "unit": "V", "default": -20.0},
+         "type": "float", "unit": "V", "default": -20.0, "group": sweep},
         {"name": "vg_stop", "label": {"en": "Gate to", "it": "Gate a"},
-         "type": "float", "unit": "V", "default": 20.0},
+         "type": "float", "unit": "V", "default": 20.0, "group": sweep},
         {"name": "step", "label": {"en": "Gate step", "it": "Passo del gate"},
-         "type": "float", "unit": "V", "default": 0.5, "min": 0.001},
+         "type": "float", "unit": "V", "default": 0.5, "min": 0.001, "group": sweep},
+        {"name": "sweep_back", "label": {"en": "Sweep back", "it": "Ritorno"},
+         "type": "bool", "default": True, "group": direction,
+         "help": {"en": "After the gate reaches its end, sweep it back to where it started.",
+                  "it": "Dopo l'arrivo del gate, lo riporta al punto di partenza."}},
+        {"name": "cycles", "label": {"en": "Cycles", "it": "Cicli"},
+         "type": "int", "default": 1, "min": 1, "max": 50, "group": direction,
+         "when": {"name": "sweep_back", "values": [True]},
+         "help": {"en": "How many times the gate goes there and back.",
+                  "it": "Quante volte il gate va e torna."}},
         {"name": "settle", "label": {"en": "Settling time", "it": "Tempo di assestamento"},
-         "type": "float", "unit": "s", "default": 0.02, "min": 0.0},
+         "type": "float", "unit": "s", "default": 0.02, "min": 0.0, "group": timing},
     )  # fmt: skip
+
+
+def transfer_spec() -> ExperimentSpec:
+    """The manifest spec of the transfer curve: its roles and parameters, and a `plan`."""
+    return ExperimentSpec.from_data({
+        "entry": "fet_sweeps:transfer_curve",
+        "kind": "experiment",
+        "name": {"en": "Transfer curve", "it": "Curva di trasferimento"},
+        "roles": [
+            {"name": "gate", "kind": "SourceMeter", "methods": ["set_voltage"]},
+            {"name": "drain", "kind": "SourceMeter", "methods": ["set_voltage"]},
+        ],
+        "columns": [{"name": name, "unit": unit} for name, unit in COLUMNS.items()],
+        "plan": True,
+        "parameters": list(parameters()),
+    })  # fmt: skip
+
+
+def transfer_plan(request: Request) -> PlanResult:
+    """What `plan_transfer` in fet-sweeps says: the gate's path, the drain's level, points and settling time."""
+    values = request.values
+    start, stop, step = (float(values[name]) for name in ("vg_start", "vg_stop", "step"))
+    count = int(abs(stop - start) / step) + 1
+    up = [start + (stop - start) * at / (count - 1) for at in range(count)]
+    path = [*up]
+    if values["sweep_back"]:
+        path = [level for _ in range(int(values["cycles"])) for level in (*up, *reversed(up))]
+    points = len(path)
+    return PlanResult(
+        {"drain": (float(values["vds"]),), "gate": tuple(path)},
+        {"drain": 1, "gate": points},
+        points * (float(values["settle"]) + 0.41),
+        points,
+        request=request,
+    )
 
 
 def specs(tables: tuple[dict[str, Any], ...]) -> tuple[ParamSpec, ...]:
@@ -1271,9 +1321,15 @@ class StillControl(FakeControl):
                 problems[name] = problem
         return dict(request.values), problems, tuple(found.blockers)
 
+    def plan(self, request: Request) -> PlanResult:
+        if request.experiment == REF and self.plan_hook is None:
+            self._do("plan", request)
+            return transfer_plan(request)
+        return super().plan(request)
+
     def spec(self, ref: str) -> ExperimentSpec | None:
         """The scene's manifest, or the roles alone of the offer (the connections open on a spec)."""
-        found = self.scene.specs.get(ref)
+        found = self.scene.specs.get(ref) or (transfer_spec() if ref == REF else None)
         offer = next((o for o in self.scene.offers if o.ref == ref), None)
         if found is not None or offer is None or not offer.roles:
             return found

@@ -373,7 +373,12 @@ def _run_views() -> dict[str, AppView]:
         elif (
             state == "lockin-form"
         ):  # the second source on an axis, the optional meter left out
-            views[name] = view(state, "pick:sources:1:use=inner", "none:meter")
+            views[name] = view(
+                state,
+                "add:sources:lockin1:aux2",
+                "pick:sources:1:use=inner",
+                "none:meter",
+            )
         else:
             views[name] = view(state)
     views["experiments-filter"] = view("list", "f3", "type:res")
@@ -518,7 +523,7 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
     from PySide6.QtTest import QTest
 
     if step.startswith(
-        ("pick:", "none:")
+        ("pick:", "none:", "add:")
     ):  # done by `_after_run_step`: the form's picks
         return
     if step in ("page", "leave"):  # done by `_after_run_step`, not by a key
@@ -648,6 +653,7 @@ def _fake_bench(name: str) -> tuple[Any, list[Any]]:
     (the open waits), "zeroing" (a zero that runs), "zeroing-long" (one that says it takes 12 s),
     "stuck" (a zero that cannot finish) and "inrun" (the ready bench lent to a run).
     """
+    from nanoapp_core.wiring import Candidate
     from tools.fakes import bench as bench_fake
 
     state = {
@@ -661,6 +667,11 @@ def _fake_bench(name: str) -> tuple[Any, list[Any]]:
 
     def factory(**kwargs: Any) -> Any:
         live = bench_fake.StillLive(bench_fake.STATES[state](), **kwargs)
+        for role in (
+            live.current.roles
+        ):  # the channels that fit each kind: the ones its roles hold
+            if role.channel and role.kind:
+                live.fits.setdefault(role.kind, []).append(Candidate(role.channel))
         if name == "opening":
             live.open_gate = threading.Event()
         if name in ("zeroing", "zeroing-long"):
@@ -1267,6 +1278,15 @@ def _after_run_step(window, running, view: AppView, seams, step: str) -> None:  
         role = step[5:]
         run.setPickChannel(role, 0, "")
         _wait(lambda: run.picks.get(role) == [], f"the form did not leave {role} out")
+    elif step.startswith(
+        "add:"
+    ):  # a pick added to a list role: "add:sources:lockin1:aux2"
+        _, role, channel = step.split(":", 2)
+        run.addPick(role, channel)
+        _wait(
+            lambda: any(p["channel"] == channel for p in run.picks.get(role, [])),
+            f"the form did not take {step}",
+        )
     elif step.startswith("pick:"):  # a setting of a pick: "pick:sources:1:use=inner"
         role, index, setting = step[5:].split(":")
         name, _, value = setting.partition("=")

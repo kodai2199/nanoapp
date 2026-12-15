@@ -992,10 +992,6 @@
 <context>
     <name>ExperimentForm</name>
     <message>
-        <source>Locked while measuring</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>%1 → %2</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1013,26 +1009,6 @@
     </message>
     <message>
         <source>Set up the run</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>About this run</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>in this project, named with your parameters when the run starts</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Notes stay editable</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Optional</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>What it will do</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1220,6 +1196,37 @@
     </message>
     <message>
         <source>Show</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>ExperimentSetup</name>
+    <message>
+        <source>Locked while measuring</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>About this run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>in this project, named with your parameters when the run starts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Notes stay editable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Optional</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>What it will do</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 %2</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

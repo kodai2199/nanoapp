@@ -39,7 +39,7 @@ Item {
     readonly property bool built: overviewLoader.item !== null && benchLoader.item !== null && runsLoader.item !== null
         && experimentsLoader.item !== null && experimentPageLoader.item !== null
     // The screen on show, by the name `need` takes.
-    readonly property string showing: root.win.inProject ? (Shell.section === "experiments" && root.win.showsExperimentPage ? "experimentPage" : Shell.section) : ""
+    readonly property string showing: root.win.inProject ? (Shell.section === "experiments" && root.win.showsExperimentPage ? "experimentPage" : Shell.section) : ""  // lint-ok: a screen name, not shown
     // The window's other parts a test reaches from here.
     readonly property QtObject finder: root.win?.overlays?.finder ?? null
     readonly property QtObject settings: root.win?.overlays?.settings ?? null
@@ -81,7 +81,7 @@ Item {
 
     // Make the next screen not yet made; false when every one is.
     function buildOne() {
-        const next = ["overview", "bench", "experiments", "runs", "experimentPage"].find(name => !root.screen(name))
+        const next = ["overview", "bench", "experiments", "runs", "experimentPage"].find(name => !root.screen(name))  // lint-ok: a screen name, not shown
         if (next)
             root.need(next)
         return next !== undefined
@@ -218,7 +218,7 @@ Item {
                                 onGoTo: name => root.win.chooseSection(name)
                                 // The experiment's page, its last parameters in the form, Start in focus.
                                 onRunAgainAsked: ref => {
-                                    root.need("experimentPage").startOnOpen(ref)
+                                    root.need("experimentPage").startOnOpen(ref)  // lint-ok: a screen name, not shown
                                     Experiments.open(ref)
                                 }
                                 onShowRunAsked: root.win.showRun()

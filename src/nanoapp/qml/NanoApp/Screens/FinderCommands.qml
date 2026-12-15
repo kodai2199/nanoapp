@@ -51,7 +51,7 @@ QtObject {
     function runRunCommand(id) {
         if (id.startsWith("experiment-start:")) {
             Experiments.open(id.substring(17))
-            root.win.shell.need("experimentPage").start()
+            root.win.shell.need("experimentPage").start()  // lint-ok: a screen name, not shown
         } else if (id.startsWith("experiment-open:")) {
             Experiments.open(id.substring(16))
         } else if (id === "run-stop") {
@@ -63,7 +63,7 @@ QtObject {
         } else if (id === "queue-add") {
             Navigator.showPage()
             root.win.changed()
-            root.win.shell.need("experimentPage").addToQueue()
+            root.win.shell.need("experimentPage").addToQueue()  // lint-ok: a screen name, not shown
         } else if (id === "queue-run") {
             Queue.run()
         } else if (id.startsWith("export-")) {
@@ -92,9 +92,9 @@ QtObject {
         } else if (id === "help") {
             Navigator.open("help", {}) // lint-ok: a name or a code, not shown
         } else if (id === "bench-add") {
-            root.win.shell.need("bench").openAdd()
+            root.win.shell.need("bench").openAdd()  // lint-ok: a screen name, not shown
         } else if (id === "bench-search") {
-            root.win.shell.need("bench").searchInstruments()
+            root.win.shell.need("bench").searchInstruments()  // lint-ok: a screen name, not shown
         } else if (id === "bench-connect") {
             Bench.connectAll()
         } else if (id === "bench-disconnect") {

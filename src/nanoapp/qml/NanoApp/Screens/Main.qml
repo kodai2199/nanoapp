@@ -262,7 +262,7 @@ ApplicationWindow {
     visible: true
     color: Theme.surfaceCanvas
     title: win.live ? RunWords.titlePrefix(Queue.held, Run.view.state, Run.view.busy, Queue.on, Queue.position, Queue.total)
-           + (win.inProject ? qsTr("NanoApp - %1").arg(Shell.project) : qsTr("NanoApp")) : "NanoApp"
+           + (win.inProject ? qsTr("NanoApp - %1").arg(Shell.project) : qsTr("NanoApp")) : qsTr("NanoApp")
 
 
     onActiveChanged: if (active && win.live) win.readAgain()

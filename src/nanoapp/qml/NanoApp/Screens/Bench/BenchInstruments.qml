@@ -30,7 +30,7 @@ ColumnLayout {
 
     // A "Wired to" box's list is open (`item`: the focused item): its keys are the only ones that act.
     function choosing(item: Item): bool {
-        const part = "listOpen"
+        const part = "listOpen" // lint-ok: a member name, not text
         for (let found = item; found; found = found.parent) {
             if (found.objectName === "wiredBox")
                 return found[part]
@@ -44,8 +44,8 @@ ColumnLayout {
 
     // The controls of the channel rows of card `index`, in Tab order.
     function stopsOf(index: int): var {
-        const rows = "rowsItem"
-        const call = "stops"
+        const rows = "rowsItem" // lint-ok: a member name, not text
+        const call = "stops" // lint-ok: a member name, not text
         const card = grid.cardAt(index)
         const lines = card ? card[rows] : null
         return lines ? lines[call]() : []

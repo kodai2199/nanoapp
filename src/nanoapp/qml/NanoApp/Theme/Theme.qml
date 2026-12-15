@@ -100,8 +100,6 @@ QtObject {
     readonly property int textName: 14
     readonly property int textNumber: 18
     readonly property int textCardTitle: 16
-    // One large reading of an instrument (the bench).
-    readonly property int textReading: 22
     readonly property int textTitle: 28
     // Letter spacing of the small capitals, in pixels.
     readonly property real letterSpacingCaps: 0.6

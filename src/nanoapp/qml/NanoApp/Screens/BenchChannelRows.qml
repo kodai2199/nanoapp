@@ -22,7 +22,7 @@ ColumnLayout {
     // Every control of every row, in Tab order.
     function stops(): var {
         let found = []
-        const call = "stops"
+        const call = "stops" // lint-ok: a member name, not text
         for (let i = 0; i < rowRepeater.count; i++) {
             const line = rowRepeater.itemAt(i)
             if (line)

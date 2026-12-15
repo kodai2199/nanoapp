@@ -2,6 +2,7 @@
 
 import threading
 from collections.abc import Mapping, Sequence
+from typing import Any
 
 from nanoapp_sdk.problem import Problem
 from nanoapp_core import bench
@@ -206,7 +207,32 @@ class Viewing(Part):
                 ("", tuple(item.limits.items())),
                 *((k, tuple(v.items())) for k, v in item.channel_limits.items()),
             ),
+            channel_limits=self._channel_limits(item, offer),
         )
+
+    def _channel_limits(
+        self, item: Instrument, offer: Any
+    ) -> tuple[tuple[str, tuple[LimitView, ...]], ...]:
+        """What each channel of `item` may be limited in: the limits its kinds declare."""
+        found = []
+        for channel in offer.channels if offer else ():
+            values = item.limits_for(channel.name)
+            shown: dict[str, LimitView] = {}
+            for kind in (offer.kind_named(k) for k in channel.kinds):
+                for name, unit in kind.limit_pairs if kind else ():
+                    shown.setdefault(
+                        name,
+                        LimitView(
+                            name,
+                            unit,
+                            values.get(name),
+                            _limit_error(name, values.get(name)),
+                            kind.default_limits.get(name),
+                            kind.field_labels.get(name),
+                        ),
+                    )
+            found.append((channel.name, tuple(shown.values())))
+        return tuple(found)
 
     def _choices(
         self,

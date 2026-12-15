@@ -67,7 +67,6 @@ class Bench(Bridge):
     stuck = state(bool, False)
     ready = state(bool, False)
     todo = state("QVariantMap", {"code": "", "name": ""})
-    steps = state("QVariantList", [])
     waiting = state("QVariantList", [])
     problems = state("QVariantList", [])
     instruments = state("QVariantList", [])
@@ -362,24 +361,17 @@ class Bench(Bridge):
     def setChannelLimit(
         self, instrument: str, channel: str, limit: str, text: str
     ) -> None:
-        """Set one limit of a channel ("" for the whole instrument); empty clears it."""
-        self._calls.act(
-            "setChannelLimit",
-            "channels.set_channel_limit",
-            instrument,
-            channel or None,
-            limit,
-            text,
+        """Set one limit of a channel; empty clears it. A refusal stays in the field (as
+        `discardLimit` forgets it), not in the banner."""
+        key = f"{instrument}:{channel}"
+        failure = self._calls.attempt(
+            "channels.set_channel_limit", instrument, channel or None, limit, text
         )
-
-    @action("setLimit", str, str, str)
-    def setLimit(self, role: str, limit: str, text: str) -> None:
-        failure = self._calls.attempt("channels.set_limit", role, limit, text)
         if failure is None:
-            self._typed.discard_limit(role, limit)
-            self.done.emit("setLimit")
+            self._typed.discard_limit(key, limit)
+            self.done.emit("setChannelLimit")
         else:
-            self._typed.limit_refused(role, limit, text, failure)
+            self._typed.limit_refused(key, limit, text, failure)
         self._refresh()
 
     @action("warn", str)

@@ -48,71 +48,30 @@ def _can_zero(view: BenchView) -> bool:
     )
 
 
-def _bound_ok(role: RoleView) -> bool:
-    return role.channel is not None and role.missing is None
-
-
-def _limits_ok(role: RoleView) -> bool:
-    return role.accepted or role.limits_state in ("set", "not-needed")
-
-
-def _needed(view: BenchView) -> tuple[RoleView, ...]:
-    """The roles the next step looks at: those of the experiments with every role bound.
-
-    A role only an unfinished experiment needs waits until that experiment is chosen; if no
-    experiment is finished (or none declared) every role counts. A list role with no
-    channel yet counts only when the experiments ask for one (its `min`)."""
-    asks: dict[str, int] = {}
-    roles = tuple(
-        r
-        for r in view.roles
-        if not (r.index is None and r.channel is None and not asks.get(r.name, 1))
-    )
-    names = {name for role in roles for name in role.needed_by}
-    done = {
-        name
-        for name in names
-        if all(_bound_ok(r) for r in roles if name in r.needed_by)
-    }
-    if not done:
-        return roles
-    return tuple(r for r in roles if done.intersection(r.needed_by))
-
-
-def _steps(view: BenchView) -> list[dict[str, Any]]:
-    """The set-up in three steps, each done or not, from the view's facts."""
-    used = [i for i in view.instruments if i.in_use]
-    instruments = bool(view.instruments) and all(i.state == "connected" for i in used)
-    needed = _needed(view)
-    roles = bool(view.roles) and all(_bound_ok(r) for r in needed)
-    limits = roles and all(_limits_ok(r) for r in needed)
-    return [
-        {"name": "instruments", "done": instruments},
-        {"name": "roles", "done": roles},
-        {"name": "limits", "done": limits},
-    ]
+def _waiting_now(view: BenchView) -> list[Problem]:
+    """What keeps the bench from being ready: the instruments not connected, and what a zero or a run
+    says. Roles belong to the experiments, so none is asked here."""
+    skip = {"no-channel", "missing", "no-limits", "limits-incomplete"}
+    skip |= {"not-connected", "connecting"}
+    found = [w for w in view.waiting if w.code not in skip]
+    for item in view.instruments:
+        if item.state in ("connecting", "preparing"):
+            found.append(Problem("connecting", {"instrument": item.name}))
+        elif item.state != "connected":
+            found.append(Problem("not-connected", {"instrument": item.name}))
+    return found
 
 
 def _todo(view: BenchView) -> dict[str, str]:
-    """What to do next on the bench: a code, and the instrument or role it is about ("" when none)."""
+    """What to do next on the bench: a code, and the instrument it is about ("" when none)."""
     if not view.instruments:
         return {"code": "add-instrument", "name": ""}
-    needed = _needed(view)
-    for role in needed:
-        if not _bound_ok(role):
-            return {"code": "choose-channel", "name": role.name}
-    if not view.roles:
-        return {"code": "choose-channel", "name": ""}
-    used = [i for i in view.instruments if i.in_use]
-    if any(i.state in ("connecting", "preparing") for i in used):
+    if any(i.state in ("connecting", "preparing") for i in view.instruments):
         return {"code": "", "name": ""}
-    for item in used:
+    for item in view.instruments:
         if item.state != "connected":
             return {"code": "connect", "name": item.name}
-    for role in needed:
-        if not _limits_ok(role):
-            return {"code": "set-limits", "name": role.name}
-    return {"code": "experiments" if view.ready else "", "name": ""}
+    return {"code": "experiments" if not _waiting_now(view) else "", "name": ""}
 
 
 def _role_names(view: BenchView | None) -> Callable[[str], dict[str, str]]:

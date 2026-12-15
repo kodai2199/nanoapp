@@ -16,7 +16,14 @@ from tools.fakes import run as run_fake
 from nanoapp_sdk.problem import Problem
 from nanoapp.bridges.base import said
 from tests.bridges_support import until
-from tests.harness.page import open_run, PageScreen, queue_card
+from tests.harness.page import (
+    open_run,
+    PageScreen,
+    queue_card,
+    queue_cards,
+    queue_chips,
+    queue_popup,
+)
 from tests.harness.experiments import Make
 
 pytest_plugins = (
@@ -120,8 +127,8 @@ def test_a_form_with_nothing_waiting_has_no_queue_chip_but_the_two_buttons(
     experiments_screen: Make,
 ) -> None:
     page = form_page(experiments_screen)
-    assert page.screen.items("queueChip") == []
-    assert page.screen.items("queueCard") == []
+    assert queue_chips(page.screen) == []
+    assert queue_cards(page.screen) == []
     add = page.visible("form.addToQueueButton")
     series = page.visible("form.addSeriesButton")
     assert add.property("text") == "Add to runs queue"
@@ -134,7 +141,7 @@ def test_the_card_lists_the_entries_with_what_differs_and_next_on_the_first(
 ) -> None:
     page = form_page(experiments_screen, "queue-idle")
     draw(page)
-    assert page.screen.items("queueCard") == []  # only the closed list has the card
+    assert queue_cards(page.screen) == []  # only the closed list has the card
     assert rows(page) == [
         (1, "Transfer curve", "vds = 0.2 V", "next"),
         (2, "Transfer curve", "vds = 0.5 V", ""),
@@ -373,7 +380,7 @@ def test_focus_goes_to_add_another_run_when_the_last_entry_goes_in_a_going_queue
     page.screen.shown.key(Qt.Key.Key_Delete)
     core_says(page, entries=())
     until(
-        lambda: page.has_focus(page.screen.find("queueList").part("addButton")),
+        lambda: page.has_focus(queue_popup(page.screen).part("addButton")),
         what="the add another run button",
     )
 
@@ -387,10 +394,10 @@ def test_the_list_closes_when_the_last_entry_goes_and_nothing_goes(
     page.screen.shown.key(Qt.Key.Key_Delete)
     core_says(page, entries=())
     until(
-        lambda: not page.screen.find("queueList").property("opened"),
+        lambda: not queue_popup(page.screen).property("opened"),
         what="the list closed",
     )
-    assert page.screen.items("queueChip") == []
+    assert queue_chips(page.screen) == []
 
 
 def many(page: PageScreen, count: int) -> None:
@@ -404,7 +411,7 @@ def test_fifty_entries_scroll_inside_the_list_and_neither_it_nor_the_page_grows(
     page = form_page(experiments_screen, "queue-idle")
     many(page, 12)
     queue_card(page)
-    popup = page.screen.find("queueList")
+    popup = queue_popup(page.screen)
     body = float(page.visible("body").property("contentHeight"))
     many(page, 50)
     assert count_text(page) == "50 waiting"

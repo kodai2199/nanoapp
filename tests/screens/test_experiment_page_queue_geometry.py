@@ -10,7 +10,15 @@ from typing import Any
 import pytest
 from PySide6.QtCore import QRectF
 
-from tests.harness.page import form_offer, open_page, open_run, PageScreen, queue_card
+from tests.harness.page import (
+    form_offer,
+    open_page,
+    open_run,
+    PageScreen,
+    queue_card,
+    queue_cards,
+    queue_popup,
+)
 from tests.harness.experiments import Make
 from tests.screens.test_experiment_page import OTHER, inside_window
 from tests.screens.test_experiment_page_layout import LANGUAGES, speak
@@ -63,7 +71,7 @@ def test_the_queue_states_overlap_and_clip_nothing(
     screen = page.screen
     inside_window(screen)
     # the page has no queue card of its own: its blocks stay clear of each other
-    assert screen.items("queueCard") == []
+    assert queue_cards(screen) == []
     blocks = {
         name: rect_of(page, name)
         for name in (
@@ -80,7 +88,7 @@ def test_the_queue_states_overlap_and_clip_nothing(
     queue_card(page)
     draw(page)
     window = QRectF(0, 0, size[0], size[1])
-    popup = screen.find("queueList")
+    popup = queue_popup(screen)
     shell = QRectF(*(float(popup.property(p)) for p in ("x", "y", "width", "height")))
     assert window.adjusted(-1, -1, 1, 1).contains(shell), (shell, window)
     card = listed_rect(queue_card(page))

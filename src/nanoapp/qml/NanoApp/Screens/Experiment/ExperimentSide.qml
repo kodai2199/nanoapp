@@ -97,7 +97,7 @@ ColumnLayout {
             objectName: "liveReadings"
             visible: root.showGoing && root.readingRows.length > 0
             // StyledText: each number in bold, the words around it as they are
-            text: root.readingRows.map(row => qsTr("%1 %2").arg(row.role).arg(row.items.map(item => (item.label !== "" ? item.label + " " : "") + "<b>" + item.value + "</b> " + item.unit).join(" · "))).join("   ")
+            text: root.readingRows.map(row => qsTr("%1 %2").arg(row.role).arg(row.items.map(item => (item.label !== "" ? item.label + " " : "") + "<b>" + item.value + "</b> " + item.unit).join(" · "))).join("   ") // lint-ok: markup around numbers, not words
             textFormat: Text.StyledText
             role: "detail"
             font.features: Theme.tabularDigits

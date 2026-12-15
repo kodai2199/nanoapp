@@ -76,7 +76,7 @@ Rectangle {
             was: root.was
             hidden: Run.hidden
             files: Run.files
-            ref: root.ref + "\nnext"
+            ref: root.ref + "\nnext" // lint-ok: a key, not shown
             onValueEdited: (name, text) => Run.setValue(name, text)
             onSwitchEdited: (name, on) => Run.setValue(name, on)
             onFileChosen: (name, url) => Run.chooseFile(name, url)

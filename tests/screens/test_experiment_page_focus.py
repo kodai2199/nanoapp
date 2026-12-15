@@ -13,7 +13,7 @@ from PySide6.QtCore import QMetaObject, Qt
 
 from nanoapp.bridges.run import check as check_module
 from tests.bridges_support import until
-from tests.harness.page import PageScreen, go, open_run, ready_other, unfold
+from tests.harness.page import PageScreen, foot_row, go, open_run, ready_other, unfold
 from tests.harness.experiments import Make
 from tests.screens.test_experiment_page_belongs import other_page
 
@@ -191,10 +191,7 @@ def test_tab_from_the_plot_goes_on_to_the_foot_while_there_is_no_log(
     assert walk(page, page.visible("side.plotCard.plotItem"), Qt.Key.Key_Tab, 1) == [
         "settingsRow"
     ]
-    assert (
-        walk(page, page.screen.find("settingsRow"), Qt.Key.Key_Backtab, 1)[0]
-        == "runPlot"
-    )
+    assert walk(page, foot_row(page.screen), Qt.Key.Key_Backtab, 1)[0] == "runPlot"
 
 
 @pytest.mark.parametrize("state", ["running", "done"])
@@ -209,7 +206,7 @@ def test_tab_from_the_plot_goes_through_the_log_to_the_foot_and_back(
         "onlyProblems",
         "settingsRow",
     ]
-    foot = page.screen.find("settingsRow")
+    foot = foot_row(page.screen)
     assert walk(page, foot, Qt.Key.Key_Backtab, 3) == [
         "onlyProblems",
         "lines",

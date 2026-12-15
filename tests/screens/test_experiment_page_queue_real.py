@@ -11,6 +11,7 @@ from typing import Any
 
 from PySide6.QtCore import Qt
 
+from tests.harness.page import queue_popup
 from tests.harness.screen import Screen
 
 from tests.bridges_support import gone, until, worker_token  # noqa: F401
@@ -64,7 +65,7 @@ def tab_to(keys: Keys, path: str) -> None:
 
 def list_part(keys: Keys, part: str) -> Any:
     """A part of the runs queue's card in the drop-down list."""
-    return Page(keys.shown).find("queueList").part(f"card.{part}")
+    return queue_popup(Page(keys.shown)).part(f"card.{part}")
 
 
 def open_list(keys: Keys) -> None:
@@ -79,7 +80,7 @@ def open_list(keys: Keys) -> None:
         raise AssertionError(f"Shift+Tab never reached the chip; focus {trail}")
     keys.key(Qt.Key.Key_Return)
     keys.wait(
-        lambda: bool(Page(keys.shown).find("queueList").property("opened")),
+        lambda: bool(queue_popup(Page(keys.shown)).property("opened")),
         "the list opened",
     )
 

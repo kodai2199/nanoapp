@@ -302,12 +302,32 @@ def unfold(page: PageScreen) -> None:
             )
 
 
+def queue_chips(screen: Any) -> list[Any]:
+    """The title line's runs-queue chips (none while nothing waits and no run goes)."""
+    return screen.items("queueChip")
+
+
+def queue_cards(screen: Any) -> list[Any]:
+    """The runs-queue cards in the window (the list's, while it is built)."""
+    return screen.items("queueCard")
+
+
+def queue_popup(screen: Any) -> Any:
+    """The drop-down list of the runs queue."""
+    return screen.find("queueList")
+
+
+def foot_row(screen: Any) -> Any:
+    """The settings row at the foot of the side bar."""
+    return screen.find("settingsRow")
+
+
 def queue_card(page_: PageScreen, part: str = "") -> Handle:
     """The runs queue's card (or its `part`) in the list the title-line chip opens: the list
     is opened as a person opens it, by a click on the chip, if it is not open."""
-    found = page_.screen.find("queueList")
+    found = queue_popup(page_.screen)
     if not found.property("opened"):
-        chip = page_.screen.items("queueChip")
+        chip = queue_chips(page_.screen)
         assert len(chip) == 1, "no chip: nothing waits and no run goes"
         for _ in range(3):  # the chip sits where the layout put it only once drawn
             page_.screen.shown.window.grabWindow()

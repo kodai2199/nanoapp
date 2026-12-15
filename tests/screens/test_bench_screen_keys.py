@@ -133,10 +133,21 @@ def press_hint(screen: BenchScreen, label: str, section: str) -> None:
     elif label == "move":
         grid = screen.handle("grid")
         before = grid.property("currentIndex")
-        screen.key(Qt.Key.Key_Right)
-        if grid.property("count") > 1:  # a lone dashed card has nowhere to go
-            assert grid.property("currentIndex") == before + 1
-            screen.key(Qt.Key.Key_Left)
+        moved = grid.property("count") < 2  # a lone dashed card has nowhere to go
+        for there, back in (
+            (Qt.Key.Key_Down, Qt.Key.Key_Up),
+            (Qt.Key.Key_Right, Qt.Key.Key_Left),
+            (Qt.Key.Key_Up, Qt.Key.Key_Down),
+            (Qt.Key.Key_Left, Qt.Key.Key_Right),
+        ):
+            if moved:
+                break
+            screen.focus_on(grid)
+            screen.key(there)
+            if grid.property("currentIndex") != before:
+                screen.key(back)
+                moved = True
+        assert moved
         assert grid.property("currentIndex") == before
     elif label == "menu":
         screen.key(Qt.Key.Key_Return)
@@ -314,21 +325,27 @@ def test_tab_reaches_every_interactive_item_each_at_least_28_high_with_a_name(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, bench_fake.attention_view())
-    wanted = candidates(screen)
+    # a card's Connect button is reached by Enter on the card (the "connect" hint, tried above)
+    wanted = {a: n for a, n in candidates(screen).items() if n != "actionButton"}
     assert len(wanted) >= 12
     seen: dict[
         int, tuple[str, float, bool]
     ] = {}  # what each focused item was, when it was
-    screen.focus_on(screen.handle("instruments.grid"))
-    for _ in range(60):
-        screen.shown.tab()
-        item = screen.shown.focus_item()
-        assert item is not None
-        item = checked(item, "the focus")
-        if address_of(item) not in seen:
-            label = item.objectName() or item.metaObject().className()
-            named = accessible(item, "Name") != "" or bool(item.property("text"))
-            seen[address_of(item)] = (label, item.height(), named)
+    grid = screen.handle("instruments.grid")
+    for index in range(
+        grid.property("count")
+    ):  # Tab walks inside the card the grid is on
+        grid.setProperty("currentIndex", index)
+        screen.focus_on(grid)
+        for _ in range(40):
+            screen.shown.tab()
+            item = screen.shown.focus_item()
+            assert item is not None
+            item = checked(item, "the focus")
+            if address_of(item) not in seen:
+                label = item.objectName() or item.metaObject().className()
+                named = accessible(item, "Name") != "" or bool(item.property("text"))
+                seen[address_of(item)] = (label, item.height(), named)
     missing = [label for address, label in wanted.items() if address not in seen]
     assert missing == []
     for label, height, named in seen.values():

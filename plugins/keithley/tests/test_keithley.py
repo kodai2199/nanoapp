@@ -224,7 +224,7 @@ def test_a_run_that_only_looks_reads_nothing_while_the_output_is_off(connect, mo
     meter, fake = connect(model)
     result = run(meter, CHANNEL[model], look)
     assert result.points[0]["v"] == 0.0 and result.points[0]["i"] == 0.0
-    # the SDK's walk back to 0 V ends the run with set_voltage(0), which switches the output on
+    # the SDK's walk back to 0 V ends the run with set_voltage(0), which leaves the output off
     lines = " ".join(fake.all_lines())
     assert (
         ":READ?" not in lines
@@ -232,6 +232,18 @@ def test_a_run_that_only_looks_reads_nothing_while_the_output_is_off(connect, mo
         and "measure.v(" not in lines
         and "measure.i(" not in lines
     )
+
+
+@pytest.mark.parametrize("model", ALL)
+def test_zero_volts_does_not_switch_an_output_that_is_off(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    meter.set_current_limit(channel, 1e-6)
+    meter.set_voltage(channel, 0.0)  # the walk back to zero of a run that only measured
+    assert not fake.output[channel]
+    assert not any("OUTP ON" in line or "OUTPUT_ON" in line for line in fake.writes)
+    meter.set_voltage(channel, 1.0)  # a real level still switches it on
+    assert fake.output[channel]
 
 
 @pytest.mark.parametrize("model", ALL)

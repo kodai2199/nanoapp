@@ -2,8 +2,8 @@
 
 The rules, from the lab's old app. Nothing here resets the instrument, switches an output off
 or switches one on by itself: ``connect`` and ``identify`` only read, ``set_voltage`` alone
-switches the output on, after the level is set, and ``disconnect`` only closes the link. A
-subclass supplies the command language (its ``_`` methods).
+switches the output on (a level other than 0 V), after the level is set, and ``disconnect``
+only closes the link. A subclass supplies the command language (its ``_`` methods).
 """
 
 from nanoapp_sdk import kinds
@@ -94,7 +94,8 @@ class Keithley(kinds.SourceMeter):
             volts, self._limit.get(channel, self._model.limit_range[1])
         )
         self._set_level(channel, volts)
-        if not self._on.get(channel):
+        if not self._on.get(channel) and volts != 0.0:
+            # 0 V on an output that is off is the walk back of a run that only measured
             self._output_on(channel)
             self._on[channel] = True
 

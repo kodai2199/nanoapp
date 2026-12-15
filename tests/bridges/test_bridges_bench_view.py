@@ -186,6 +186,28 @@ def test_the_instruments_and_the_status_items() -> None:
     }
 
 
+def test_an_instrument_carries_its_channels_labels_limits_and_the_suggestions() -> None:
+    wired = instrument(
+        wired_to=(("a", "gate"), ("", "meter")),
+        limits=(
+            ("", (("step_delay", 0.01),)),
+            ("a", (("max_voltage", 10.0), ("max_step", 0.5))),
+        ),
+    )
+    shown = convert(
+        blank_view(instruments=(wired,), suggestions=("gate", "drain")), {}, {}
+    )
+    (one,) = shown["instruments"]
+    assert one["wiredTo"] == {"a": "gate", "": "meter"}
+    assert one["limits"] == {
+        "": {"step_delay": 0.01},
+        "a": {"max_voltage": 10.0, "max_step": 0.5},
+    }
+    assert shown["suggestions"] == ["gate", "drain"]
+    (bare,) = convert(blank_view(instruments=(instrument(),)), {}, {})["instruments"]
+    assert bare["wiredTo"] == {} and bare["limits"] == {}
+
+
 def test_waiting_problems_zero_and_the_rest() -> None:
     view = blank_view(
         ready=True,

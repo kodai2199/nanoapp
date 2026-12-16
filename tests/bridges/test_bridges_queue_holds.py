@@ -74,7 +74,7 @@ def test_add_series_passes_wait_between(queue_set: QueueSet) -> None:
     queue_set.queue.addSeries("vds", "1,2,3", True)
     until(lambda: seen, what="the series added")
     (call,) = queue_set.fake.called("add_series")
-    assert call[1:] == ("vds", "1,2,3", True)
+    assert call[1:] == ("vds", "1,2,3", True, None)
     assert seen == [("addSeries", 3)]
     until(
         lambda: (

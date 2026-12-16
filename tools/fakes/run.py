@@ -1509,9 +1509,14 @@ class FakeQueue:
         self._changed()
         return entry
 
-    def series_values(self, request: Request, parameter: str, text: str) -> tuple:
-        self._do("series_values", request, parameter, text)
+    def series_values(
+        self, request: Request, parameter: str, text: str, settle: Any = None
+    ) -> tuple:
+        self._do("series_values", request, parameter, text, settle)
         return self.series
+
+    def sets_temperature(self, request: Request, parameter: str) -> bool:
+        return parameter == "temperature"
 
     def add_series(
         self,
@@ -1520,8 +1525,9 @@ class FakeQueue:
         text: str,
         *,
         wait_between: bool = False,
+        settle: Any = None,
     ) -> tuple[QueueEntry, ...]:
-        self._do("add_series", request, parameter, text, wait_between)
+        self._do("add_series", request, parameter, text, wait_between, settle)
         entries = tuple(
             make_entry(next(self._ids), value, request.experiment)
             for value in self.series[0]
@@ -1542,8 +1548,7 @@ class FakeQueue:
     def series_runs(
         self, requests: Sequence[Request], parameter: str, steps: int
     ) -> int:
-        """Runs in all: a series over the temperature adds one to each step."""
-        return steps * (len(requests) + (parameter == "temperature"))
+        return steps * len(requests)
 
     def series_note(self, parameter: str) -> Problem | None:
         self._do("series_note", parameter)
@@ -1556,9 +1561,10 @@ class FakeQueue:
         text: str,
         *,
         wait_between: bool = False,
+        settle: Any = None,
     ) -> tuple[QueueEntry, ...]:
         """The runs `ids` become one block per value of `series`, at the first one's place."""
-        self._do("repeat_series", tuple(ids), parameter, text, wait_between)
+        self._do("repeat_series", tuple(ids), parameter, text, wait_between, settle)
         chosen = [e for e in self._entries() if e.id in ids]
         entries = tuple(
             make_entry(next(self._ids), value, e.request.experiment)
@@ -1698,18 +1704,20 @@ class StillQueue:
         self.calls.append(("add", request))
         return entries(float(request.values.get("vds", 0.1)))[0]  # type: ignore[arg-type]
 
-    def series_values(self, request: Request, parameter: str, text: str) -> tuple:
+    def series_values(
+        self, request: Request, parameter: str, text: str, settle: Any = None
+    ) -> tuple:
         """What the core says of the text: its own `RunQueue.series_values`, which only
         needs the experiment's parameters (`_spec_of`, here from the scene's offers)."""
-        self.calls.append(("series_values", request, parameter, text))
-        return RunQueue.series_values(self, request, parameter, text)  # type: ignore[arg-type]
+        self.calls.append(("series_values", request, parameter, text, settle))
+        return RunQueue.series_values(self, request, parameter, text, settle)  # type: ignore[arg-type]
 
     # the pure series functions are the core's own (they read the experiment's parameters
     # through `_spec_of`, the instruments' controllers through `_control`)
     _series_spec = RunQueue._series_spec
     _setting_spec = RunQueue._setting_spec
     _over_temperature = RunQueue._over_temperature
-    _set_temperature = RunQueue._set_temperature
+    sets_temperature = RunQueue.sets_temperature
     controllers = RunQueue.controllers
     series_runs = RunQueue.series_runs
 
@@ -1724,9 +1732,17 @@ class StillQueue:
         )
 
     def add_series(
-        self, request: Request, parameter: str, text: str, *, wait_between: bool = False
+        self,
+        request: Request,
+        parameter: str,
+        text: str,
+        *,
+        wait_between: bool = False,
+        settle: Any = None,
     ) -> tuple:
-        self.calls.append(("add_series", request, parameter, text, wait_between))
+        self.calls.append(
+            ("add_series", request, parameter, text, wait_between, settle)
+        )
         return ()
 
     def shared_targets(self, ids: Sequence[int]) -> tuple[str, ...]:
@@ -1743,8 +1759,9 @@ class StillQueue:
         text: str,
         *,
         wait_between: bool = False,
+        settle: Any = None,
     ) -> tuple:
-        self._record("repeat_series", tuple(ids), parameter, text, wait_between)
+        self._record("repeat_series", tuple(ids), parameter, text, wait_between, settle)
         return ()
 
     def remove_series(self, series: str) -> int:

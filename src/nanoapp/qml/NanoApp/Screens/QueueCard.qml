@@ -43,6 +43,7 @@ AppCard {
     readonly property alias countTag: countTag
     readonly property alias heldBlock: heldBlock
     readonly property alias heldText: heldText
+    readonly property alias settlingText: settlingText
     readonly property alias heldLines: heldLines
     readonly property alias continueButton: continueButton
     readonly property alias clearButton: clearButton
@@ -227,6 +228,19 @@ AppCard {
     // an empty queue shows only for the runs it starts itself (not while it waits for a run begun with Start)
     visible: root.listed || QueueWords.exists
 
+
+    // A step of a series over the temperature waits for it ("Reaching 80 K: 79.6 K now"): Stop and
+    // Hold work as they do between two runs.
+    AppLabel {
+        id: settlingText
+        objectName: "queueSettlingText"
+        visible: Messages.has(Queue.settling)
+        text: Messages.said(Queue.settling)
+        color: Theme.textSecondary
+        wrap: true
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+    }
 
     // Why the queue waits, in amber, and the two ways on.
     ColumnLayout {

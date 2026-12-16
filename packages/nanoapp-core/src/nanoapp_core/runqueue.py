@@ -68,7 +68,7 @@ _SETTLE_EVERY = 1.0  # seconds between two readings of the temperature
 # what a step waits for, by name: default, lowest, unit, and the name in each language
 _SETTLE = (
     ("tolerance", 0.1, 0, "K", {"en": "Tolerance", "it": "Tolleranza"}),
-    ("dwell", 60.0, 0, "s", {"en": "Dwell", "it": "Tempo di permanenza"}),
+    ("dwell", 60.0, 0, "s", {"en": "Dwell", "it": "Permanenza"}),
     ("timeout", 1800.0, 1, "s", {"en": "Time limit", "it": "Tempo massimo"}),
 )
 _SETTLING = "settling"  # what `_try` answers for a step that waits for the temperature

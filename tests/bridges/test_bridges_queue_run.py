@@ -74,12 +74,13 @@ def test_add_series_adds_one_entry_per_value_off_the_window_thread(
     seen = dones(queue_set.queue)
     queue_set.queue.addSeries("vds", "1,2,3")
     until(lambda: seen, what="the series added")
-    (request, parameter, text, wait) = queue_set.fake.called("add_series")[0]
-    assert (request.experiment, parameter, text, wait) == (
+    (request, parameter, text, wait, settle) = queue_set.fake.called("add_series")[0]
+    assert (request.experiment, parameter, text, wait, settle) == (
         FORM_REF,
         "vds",
         "1,2,3",
         False,
+        None,
     )
     assert queue_set.fake.threads["add_series"] != threading.current_thread().name
     assert seen == [("addSeries", 3)]

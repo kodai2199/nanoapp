@@ -668,9 +668,13 @@ def test_clear_does_not_ask_when_one_entry_waits(experiments_screen: Make) -> No
 
 def series_says(page: PageScreen, series: tuple[tuple[Any, ...], Any]) -> None:
     """The core now reads any series as `series` ((values, problem), as `RunQueue` gives)."""
-    page.screen.seams.queues[-1].series_values = lambda request, parameter, text: (
-        page.screen.seams.queues[-1].calls.append(("series_values", parameter, text))
-        or series
+    page.screen.seams.queues[-1].series_values = (
+        lambda request, parameter, text, settle=None: (
+            page.screen.seams.queues[-1].calls.append(
+                ("series_values", parameter, text)
+            )
+            or series
+        )
     )
 
 
@@ -1000,6 +1004,69 @@ def test_the_checkbox_goes_to_the_queue_with_the_series(
     page.screen.click(page.handle("dialogs.seriesDialog.submitButton"))
     until(lambda: queue_calls(page, "add_series"), what="the series added")
     assert queue_calls(page, "add_series")[0][4] is True
+
+
+def test_the_series_sheet_asks_for_the_three_settings_only_over_the_temperature(
+    experiments_screen: Make,
+) -> None:
+    page = form_page(experiments_screen)
+    series_says(page, ((0.1, 0.2), None))
+    open_series(page)
+    type_series(page, "0.1, 0.2")
+    fields = ("tolerance", "dwell", "timeout")
+    for name in fields:
+        assert not page.handle(f"dialogs.seriesDialog.{name}Field").property("visible")
+    page.screen.seams.queues[-1].sets_temperature = lambda request, parameter: True
+    type_series(page, "0.1, 0.3")
+    for name in fields:
+        until(
+            lambda name=name: page.handle(f"dialogs.seriesDialog.{name}Field").property(
+                "visible"
+            ),
+            what=f"the {name} field",
+        )
+    texts = [
+        page.handle(f"dialogs.seriesDialog.{name}Field").property("text")
+        for name in fields
+    ]
+    assert texts == ["0.1", "60", "1800"]
+
+
+def test_the_settings_typed_for_the_temperature_go_to_the_queue_with_the_series(
+    experiments_screen: Make,
+) -> None:
+    page = form_page(experiments_screen)
+    series_says(page, ((80.0, 120.0), None))
+    page.screen.seams.queues[-1].sets_temperature = lambda request, parameter: True
+    open_series(page)
+    type_series(page, "80, 120")
+    dwell = page.handle("dialogs.seriesDialog.dwellField.field")
+    page.screen.click(dwell)
+    type_series(page, "30")
+    page.screen.click(page.handle("dialogs.seriesDialog.submitButton"))
+    until(lambda: queue_calls(page, "add_series"), what="the series added")
+    assert queue_calls(page, "add_series")[0][5] == {
+        "tolerance": "0.1",
+        "dwell": "30",
+        "timeout": "1800",
+    }
+
+
+def test_a_step_waiting_for_the_temperature_is_said_on_the_queue_card(
+    experiments_screen: Make,
+) -> None:
+    page = form_page(experiments_screen, "queue-idle")
+    queue_card(page)
+    assert not queue_card(page, "settlingText").shown()
+    core_says(
+        page,
+        entries=waiting_ids(1, 2),
+        on=True,
+        position=1,
+        total=2,
+        settling=Problem("settling", {"target": 80.0, "temperature": 79.6}),
+    )
+    assert text_of(page, "queueCard.settlingText") == "Reaching 80 K: 79.6 K now"
 
 
 def test_a_queue_held_after_a_run_that_was_not_safe_has_a_red_hold_and_a_plain_continue(

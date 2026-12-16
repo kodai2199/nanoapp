@@ -153,6 +153,6 @@ Popup {
 
     SeriesDialog {
         id: seriesDialog
-        onRepeated: (ids, parameter, text, waitBetween) => Queue.repeatSeries(ids, parameter, text, waitBetween)
+        onRepeated: (ids, parameter, text, waitBetween, settle) => Queue.repeatSeries(ids, parameter, text, waitBetween, settle)
     }
 }

@@ -14,16 +14,17 @@
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
 
 <header class="space-y-5">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M9.1</span><span class="badge badge-success">Version 0.2</span><span class="badge badge-outline">Draft</span><span class="badge badge-outline">Needs M9, M8.2</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M9.1</span><span class="badge badge-success">Version 0.3</span><span class="badge badge-outline">Draft</span><span class="badge badge-outline">Needs M9, M8.2</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M9.1 · Lock-in</h1>
-  <p class="text-xl opacity-90 max-w-3xl">Drivers for the SR830 lock-in and the Agilent 34401A, two meter modes for the Keithleys, and one lock-in experiment that does everything the old app's "Lock-in and DC sources" panel does: any mix of SINE OUT, AUX OUT, the reference frequency and Keithley channels as sources; any mix of lock-in, AUX IN, Keithley and multimeter readings, named by you and converted for the SR570 or a divider; a single point, a 1D sweep or a serpentine map.</p>
-  <div class="alert alert-info max-w-4xl"><span><b>Version 0.2</b>: your notes on 0.1 (no compatibility code in G1; answer controls for the questions). A draft from the old code (<code class="p">old/NanoAppBase2/Measure</code>: <code class="p">LockinPanel.py</code>, <code class="p">FET_lockin.py</code>, <code class="p">SignalConversions.py</code>, <code class="p">LockinViewer.py</code>, <code class="p">Instruments.py</code>) and the review of the old panel of 16 December. Seven questions at the end, each with its answer.</span></div>
+  <p class="text-xl opacity-90 max-w-3xl">First, experiments declared as classes, for experiments with many parameters (Part A). Then, built with it, drivers for the SR830 lock-in and the Agilent 34401A, two meter modes for the Keithleys, and one lock-in experiment that does everything the old app's "Lock-in and DC sources" panel does: any mix of SINE OUT, AUX OUT, the reference frequency and Keithley channels as sources; any mix of lock-in, AUX IN, Keithley and multimeter readings, named by you and converted for the SR570 or a divider; a single point, a 1D sweep or a serpentine map.</p>
+  <div class="alert alert-info max-w-4xl"><span><b>Version 0.3</b>: Part A, experiments as classes, added before the lock-in, with four questions (QA1 to QA4). 0.2 had your notes on 0.1 (no compatibility code in G1; answer controls). A draft from the old code (<code class="p">old/NanoAppBase2/Measure</code>: <code class="p">LockinPanel.py</code>, <code class="p">FET_lockin.py</code>, <code class="p">SignalConversions.py</code>, <code class="p">LockinViewer.py</code>, <code class="p">Instruments.py</code>) and the review of the old panel of 16 December. Eleven questions at the end, each with its answer.</span></div>
 </header>
 
-<section class="space-y-4" id="idea"><h2 class="text-2xl font-bold">The idea in three lines</h2>
+<section class="space-y-4" id="idea"><h2 class="text-2xl font-bold">The idea in four lines</h2>
   <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table">
     <thead><tr><th></th><th>What it is</th><th>New code</th><th>Built on</th></tr></thead>
     <tbody>
+      <tr><th>Part A · Classes</th><td><code class="p">@experiment</code> on a class as well as on a function: parameters and instruments as class attributes, headings as objects, parameters made by a loop, hooks as methods.</td><td>one form in the SDK</td><td><code class="p">Settings</code>, <code class="p">Param</code>, the hooks (M6.4, M8.2)</td></tr>
       <tr><th>Drivers</th><td><code class="p">plugins/sr830</code> (lock-in, reference, SINE OUT, AUX OUT 1–4, AUX IN 1–4) and <code class="p">plugins/hp34401a</code> (DC or AC voltage, NPLC, AC bandwidth), PyVISA like the Keithley plugin.</td><td>two plugins</td><td>the plugin kinds of M6.4, the Keithley plugin's link and no-reset rule (M9)</td></tr>
       <tr><th>Meter modes</th><td>A Keithley channel can also be a voltmeter (0 A source), an ammeter (0 V source) or be read as it is, without changing it.</td><td>one kind in the Keithley plugin</td><td>the Keithley driver (M9)</td></tr>
       <tr><th>Experiment</th><td><code class="p">plugins/lock-in</code>: one experiment, "Lock-in measurement", whose Connections hold the sources and readings of the old panel's tabs 1 and 2, and whose set-up holds tab 3.</td><td>one plugin</td><td>roles with settings, list roles, <code class="p">check</code>, <code class="p">layout</code>, <code class="p">plan</code>, <code class="p">confirm</code>, maps (M6.4, M8.1, M8.2)</td></tr>
@@ -33,7 +34,15 @@
 </section>
 
 <section class="space-y-4" id="why"><h2 class="text-2xl font-bold">Why</h2>
-  <p class="max-w-4xl">The lab switches only when the new app does all the old one does, lock-in and pulses included (decided 28 November and 1 December). Today the new app has a simulated lock-in and a test-only "Lock-in sweep" with DC outputs as fixed, inner or outer sources and X, Y, R and phase as readings. The old panel offers much more, and the lab's lock-in uses are "not known from outside the lab" (roadmap, 1 December): so the new app offers every use the old code offers, and the lab checks them at the instruments.</p>
+  <p class="max-w-4xl"><b>Part A.</b> Giulio asked for it, while thinking about the lock-in:</p>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>keep <code class="p">@experiment</code> and <code class="p">@analysis</code> on functions, the easy way for an experiment with few parameters;</li>
+    <li>a large experiment, with tens of parameters, several options that interact and several settings, is not idiomatic as a long list of function arguments: let it be a class, its headings and settings as class attributes and methods that use them;</li>
+    <li>parameters must be definable by a program, for example a for loop that makes "Input 1" to "Input 8" (in Italian "Ingresso 1" to "Ingresso 8"), instead of writing each by hand;</li>
+    <li>the class form must suit easy experiments too: parameters written one after another as class attributes show in that order, exactly as a function's arguments do;</li>
+    <li>a heading is an object of its own, made in two ways, both supported because he is not sure which he prefers: passed to each parameter, or made afterwards from a list of parameters already declared, <code class="p">Heading("Reference", [frequency, harmonic, slope])</code>, which places them under it at once.</li>
+  </ul>
+  <p class="max-w-4xl"><b>Part B.</b> The lab switches only when the new app does all the old one does, lock-in and pulses included (decided 28 November and 1 December). Today the new app has a simulated lock-in and a test-only "Lock-in sweep" with DC outputs as fixed, inner or outer sources and X, Y, R and phase as readings. The old panel offers much more, and the lab's lock-in uses are "not known from outside the lab" (roadmap, 1 December): so the new app offers every use the old code offers, and the lab checks them at the instruments.</p>
 </section>
 
 <section class="space-y-4" id="rules"><h2 class="text-2xl font-bold">Rules for this milestone</h2>
@@ -47,7 +56,90 @@
   </ol>
 </section>
 
-<section class="space-y-4" id="req"><h2 class="text-2xl font-bold">Requirements</h2>
+<section class="space-y-4" id="part-a"><h2 class="text-2xl font-bold"><span class="badge badge-primary mr-2">Part A</span>Experiments as classes (SDK)</h2>
+  <p class="max-w-4xl">Comes first, because the lock-in experiment (Part B) is the first one too large for a function: about thirty parameters, several sets of settings, options that depend on each other. Part B is written in this form.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th></th><th>What</th><th>Details</th></tr></thead>
+    <tbody>
+      <tr><th>A1</th><td>Two forms, one result</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li><code class="p">@experiment</code> on a function stays as it is: the easy form for few parameters.</li>
+          <li><code class="p">@experiment</code> also takes a class, a subclass of <code class="p">Experiment</code>.</li>
+          <li>Both forms make the same declaration: the same parameter, role and heading specs in the manifest. The app, the form, the checks, the run record and the queue do not know which form a plugin used.</li>
+        </ul></td></tr>
+      <tr><th>A2</th><td>Parameters and instruments as class attributes</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li><code class="p">vds: float = Param(0.1, unit="V")</code> as a class attribute is a parameter; <code class="p">gate: kinds.SourceMeter = Role()</code> (or <code class="p">Roles(...)</code>) is an instrument. In the class form an instrument always has its <code class="p">Role()</code>, so it has its place in the order.</li>
+          <li>The form shows them in the order written in the class body, exactly as a function's arguments: an easy experiment reads the same in both forms.</li>
+          <li>Inheritance works as for <code class="p">Settings</code> today: a base class's attributes first, in their order.</li>
+        </ul></td></tr>
+      <tr><th>A3</th><td>Methods</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li><code class="p">measure(self, run)</code> is the body, what the function's body is today (QA4). The hooks become methods of the same name: <code class="p">check(self)</code>, <code class="p">layout(self)</code>, <code class="p">plan(self)</code>, <code class="p">confirm(self)</code>. A hook not written is a hook not given.</li>
+          <li>Values are attributes: <code class="p">self.vds</code>, <code class="p">self.reference.frequency</code>, <code class="p">self.lockin</code>. In the hooks <code class="p">self</code> is the form (values and picks, as <code class="p">form</code> today); in <code class="p">measure</code> the instruments are live. Helper methods of the author's own are allowed.</li>
+          <li>The values are read-only, as <code class="p">Settings</code> are today.</li>
+        </ul></td></tr>
+      <tr><th>A4</th><td>Headings, two ways, both supported</td><td>
+        <p class="mb-1">A heading is an object of its own, <code class="p">Heading("SR830 reference", folded=False)</code> (QA1). Giulio was not sure which way he prefers, so both work, and can be mixed in one class:</p>
+<pre class="code">reference = Heading({"en": "SR830 reference", "it": "Riferimento SR830"})
+frequency: float = Param(137.0, unit="Hz", heading=reference)   # 1: per parameter
+harmonic: int = Param(1, min=1, max=19999, heading=reference)
+
+slope: int = Param(12, choices=(6, 12, 18, 24))
+tau: float = Param(0.1, unit="s")
+filter = Heading("Filter", [slope, tau])                          # 2: after, from a list</pre>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>A heading's place in the form is where its first parameter is. Parameters without a heading come first, as today.</li>
+          <li>Refused when the class is loaded: a parameter under two headings; a list holding something that is not a parameter of this class.</li>
+          <li>The function form takes the same <code class="p">Heading</code> object through <code class="p">heading=</code>; text alone still works for a heading used once.</li>
+        </ul></td></tr>
+      <tr><th>A5</th><td>Parameters made by a loop</td><td>
+        <p class="mb-1"><code class="p">Params(mapping)</code> as a class attribute puts each entry in place, in the mapping's order, the key as the parameter's name. The mapping can come from a comprehension or from a loop in a helper function:</p>
+<pre class="code">inputs = Params(
+    {f"in{i}": Param(False, label={"en": f"Input {i}", "it": f"Ingresso {i}"}, heading=readings)
+     for i in range(1, 9)}
+)   # self.in1 ... self.in8, also self.inputs["in3"]</pre>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>Keys must be names Python allows and unique in the experiment; a clash is refused at load, naming both places.</li>
+          <li>What a loop builds is written into the manifest by <code class="p">sync</code>, so it must be the same at every import: no files, clock, environment or randomness. <code class="p">check</code> rebuilds the declaration and refuses a manifest that differs, as it does today.</li>
+        </ul></td></tr>
+      <tr><th>A6</th><td>Reusable blocks</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>A <code class="p">Settings</code> subclass, the class a role's settings use today, placed with <code class="p">reference = Reference.under(heading)</code> puts its fields under one heading, reached as <code class="p">self.reference.frequency</code>.</li>
+          <li>The same block can serve two experiments, or a role's settings and a heading. Its fields' names in the manifest: QA2.</li>
+        </ul></td></tr>
+      <tr><th>A7</th><td>Analyses</td><td>QA3: the same class form for <code class="p">@analysis</code> (an <code class="p">Analysis</code> base, <code class="p">analyse(self, run, runs)</code>), now or when an analysis grows.</td></tr>
+      <tr><th>A8</th><td>The SDK's own rules</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>Standard library only; runs on Python 3.11 and newer (class body order and annotations are kept in order on every version from 3.11).</li>
+          <li>A minor SDK version; every first-party plugin re-locked in the same change, and no older SDK is supported.</li>
+          <li>Every mistake is a <code class="p">DeclarationError</code> when the file is loaded, with the file, the line and the fix, as today.</li>
+          <li>The author guide, in English and Italian, gets a page "Experiments as classes": when to choose which form, headings both ways, a loop, a block, with the Part B experiment as the worked example. Its snippets are tested like the others.</li>
+          <li>Tests: an experiment written in both forms gives the same manifest and the same run; both heading ways; a loop; a block; each refusal of A4 and A5.</li>
+        </ul></td></tr>
+    </tbody>
+  </table></div>
+  <h3 class="text-lg font-semibold">The lock-in experiment in this form (sketch)</h3>
+<pre class="code">class LockinMeasurement(Experiment):
+    lockin: LockIn | None = Role(each=LockinReading)
+    sine: SineOut | None = Role(each=Source)
+    aux: list[DCSource] = Roles(max=4, each=Source)
+    ...                                    # the other roles of R4
+
+    sequence: str = Param("single", choices=("single", "sweep", "map"))
+    wait: float = Param(1.0, unit="s", min=0.0)
+    reference = Reference.under({"en": "Lock-in reference", "it": "Riferimento lock-in"})
+
+    def check(self): ...                   # R6
+    def layout(self): ...                  # R9
+    def plan(self): ...                    # R10
+    def confirm(self): ...                 # R10
+    def measure(self, run): ...            # R7
+
+experiment(name={"en": "Lock-in measurement", "it": "Misura lock-in"})(LockinMeasurement)</pre>
+</section>
+
+<section class="space-y-4" id="req"><h2 class="text-2xl font-bold"><span class="badge badge-primary mr-2">Part B</span>The lock-in: requirements</h2>
   <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
     <thead><tr><th></th><th>What</th><th>Details</th></tr></thead>
     <tbody>
@@ -81,7 +173,7 @@
           <li>In one run a channel is either a source or a meter.</li>
         </ul></td></tr>
       <tr><th>R4</th><td>1 Connections</td><td>
-        <p class="mb-1">Every role is optional. Each pick carries its own settings, under its row.</p>
+        <p class="mb-1">Every role is optional. Each pick carries its own settings, under its row. The experiment is written in the class form of Part A.</p>
         <div class="overflow-x-auto"><table class="table table-xs">
           <thead><tr><th>Role</th><th>Kind</th><th>Picks</th><th>Settings of each pick</th><th>At the end</th></tr></thead>
           <tbody>
@@ -257,6 +349,7 @@
 
 <section class="space-y-4" id="done"><h2 class="text-2xl font-bold">Done when</h2>
   <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>Part A: the tests of A8 pass on Python 3.11 and 3.14, and the author guide's page "Experiments as classes" is in English and Italian.</li>
     <li>The tests of R12 pass in CI, the drivers and the experiment on Python 3.11 and 3.14 like the other plugins.</li>
     <li>The guide has the lock-in measurement page and pictures in English and Italian, in place of the test-only "Lock-in sweep".</li>
     <li><b>The lab check</b>, at the instruments, from an installed app, side by side with the old app's results for the same settings:
@@ -276,7 +369,25 @@
 
 <section class="space-y-4" id="questions"><h2 class="text-2xl font-bold">Questions for you</h2>
 <p class="max-w-4xl">Each question has its proposal chosen; change what you want, add a note, then queue the answers.</p>
-<form id="answers" class="space-y-4 max-w-4xl" onsubmit="event.preventDefault(); const f=new FormData(event.currentTarget); const out=[]; for (const q of ['Q1','Q2','Q3','Q4','Q5','Q6','Q7']) { const a=f.get(q); const n=(f.get(q+'-note')||'').trim(); out.push(q+': '+(a||'(no answer)')+(n?' | note: '+n:'')); } window.lavish.queuePrompt('M9.1 answers:\n'+out.join('\n'), { tag: 'choice', text: 'M9.1 answers Q1-Q7', element: event.currentTarget, queueKey: 'm91-answers', data: { answers: out } });">
+<form id="answers" class="space-y-4 max-w-4xl" onsubmit="event.preventDefault(); const f=new FormData(event.currentTarget); const out=[]; for (const q of ['QA1','QA2','QA3','QA4','Q1','Q2','Q3','Q4','Q5','Q6','Q7']) { const a=f.get(q); const n=(f.get(q+'-note')||'').trim(); out.push(q+': '+(a||'(no answer)')+(n?' | note: '+n:'')); } window.lavish.queuePrompt('M9.1 answers:\n'+out.join('\n'), { tag: 'choice', text: 'M9.1 answers QA1-QA4, Q1-Q7', element: event.currentTarget, queueKey: 'm91-answers', data: { answers: out } });">
+<h3 class="text-lg font-semibold">Part A</h3>
+<fieldset class="card card-border bg-base-200 p-4 space-y-2" data-lavish-question="QA1"><legend class="font-semibold">QA1 · The SDK still names a heading with the glossary&#39;s retired word for a project (its class, the <code class="p">Param</code> argument and the manifest key, in <code class="p">declare/params.py</code>); M8.2 R8 already wrote <code class="p">heading=</code>.</legend>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="QA1" value="Rename it everywhere to Heading, heading= and the key heading, in the same change; no old name kept" checked><span>Rename it everywhere to Heading, heading= and the key heading, in the same change; no old name kept <span class='badge badge-sm badge-success'>proposed</span></span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="QA1" value="Keep the SDK&#39;s present name"><span>Keep the present name</span></label>
+<textarea class="textarea textarea-sm w-full" name="QA1-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
+<fieldset class="card card-border bg-base-200 p-4 space-y-2" data-lavish-question="QA2"><legend class="font-semibold">QA2 · The fields of a reusable block (A6): their names in the manifest and the run record.</legend>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="QA2" value="Their own names (frequency), unique in the experiment; a block used twice takes a prefix= and a clash is refused" checked><span>Their own names (frequency), unique in the experiment; a block used twice takes a prefix= and a clash is refused <span class='badge badge-sm badge-success'>proposed</span></span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="QA2" value="Always prefixed with the attribute (reference_frequency)"><span>Always prefixed with the attribute (reference_frequency)</span></label>
+<textarea class="textarea textarea-sm w-full" name="QA2-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
+<fieldset class="card card-border bg-base-200 p-4 space-y-2" data-lavish-question="QA3"><legend class="font-semibold">QA3 · The class form for analyses (A7).</legend>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="QA3" value="Now, in the same change: the declaration code is shared, and one form for experiments but not analyses would trip authors" checked><span>Now, in the same change: the declaration code is shared, and one form for experiments but not analyses would trip authors <span class='badge badge-sm badge-success'>proposed</span></span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="QA3" value="Later, when an analysis grows too large for a function"><span>Later, when an analysis grows too large for a function</span></label>
+<textarea class="textarea textarea-sm w-full" name="QA3-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
+<fieldset class="card card-border bg-base-200 p-4 space-y-2" data-lavish-question="QA4"><legend class="font-semibold">QA4 · The name of the body method of the class form (A3).</legend>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="QA4" value="measure(self, run), and analyse(self, run, runs) for an analysis" checked><span>measure(self, run), and analyse(self, run, runs) for an analysis <span class='badge badge-sm badge-success'>proposed</span></span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="QA4" value="run(self, run), as the decorator calls it today"><span>run(self, run), as the decorator calls it today</span></label>
+<textarea class="textarea textarea-sm w-full" name="QA4-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
+<h3 class="text-lg font-semibold">Part B</h3>
 <fieldset class="card card-border bg-base-200 p-4 space-y-2" data-lavish-question="Q1"><legend class="font-semibold">Q1 · How each channel ends a run. The old panel asked per source; since M8.2 (C7) the page asks no "At the end" and each pick keeps its default.</legend>
 <label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q1" value="Ask it on the pick&#x27;s row, only where the role offers both (AUX OUT, Keithley sources and meters): &quot;At the end: to 0 V · left on&quot;; the default stays to 0 V" checked><span>Ask it on the pick's row, only where the role offers both (AUX OUT, Keithley sources and meters): "At the end: to 0 V · left on"; the default stays to 0 V <span class='badge badge-sm badge-success'>proposed</span></span></label>
 <label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q1" value="Ask it on the pick&#x27;s row, with left on as the default, as the old panel"><span>Ask it on the pick's row, with left on as the default, as the old panel</span></label>
@@ -339,7 +450,8 @@
 <section class="space-y-4" id="versions"><h2 class="text-2xl font-bold">Versions</h2>
   <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
     <thead><tr><th>Version</th><th>Date</th><th>What changed</th></tr></thead>
-    <tbody><tr><td>0.2</td><td>2026-12-16</td><td>Your notes: G1 without compatibility (the one plan shape, older plugins refused); the questions get answer controls.</td></tr>
+    <tbody><tr><td>0.3</td><td>2026-12-16</td><td>Part A, experiments as classes, from Giulio's request: two forms with one manifest, headings two ways, parameters made by a loop, reusable blocks; QA1 to QA4. The lock-in becomes Part B and is written in the class form.</td></tr>
+    <tr><td>0.2</td><td>2026-12-16</td><td>Your notes: G1 without compatibility (the one plan shape, older plugins refused); the questions get answer controls.</td></tr>
     <tr><td>0.1</td><td>2026-12-16</td><td>First draft, from the old code and the review of the old panel.</td></tr></tbody>
   </table></div>
 </section>

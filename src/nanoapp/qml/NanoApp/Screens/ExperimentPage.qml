@@ -75,7 +75,7 @@ FocusScope {
     readonly property bool inField: root.focused !== null && root.focused.cursorPosition !== undefined
     readonly property int pad: Theme.space2
     // What the status line says: Esc and the sections are the window's keys, the others this page's.
-    readonly property var hints: keys.hints
+    readonly property var hints: root.keys.hints
     // The window's keys, to name them in `keys`.
     property var windowActions
 
@@ -417,8 +417,7 @@ FocusScope {
     // in the Notes is text. A key held down repeats: its repeats are taken and do nothing (a held
     // Ctrl+Enter must not start runs). Ctrl+H and Alt+1 .. Alt+9 (a plot) work also in a text field (Notes,
     // which would type the digit): shortcuts, not keys.
-    AppActions {
-        id: keys
+    readonly property AppActions keys: AppActions {
         objectName: "experimentPageActions"
         inherit: root.windowActions
         actions: [
@@ -443,7 +442,7 @@ FocusScope {
                       { ids: ["section-1", "section-2", "section-3"], label: qsTr("sections") }] // lint-ok: keys and ids, not shown: section-1, section-2, section-3
         })
     }
-    Keys.onPressed: event => { event.accepted = keys.handle(event) }
+    Keys.onPressed: event => { event.accepted = root.keys.handle(event) }
 
     Keys.onTabPressed: event => {
         const next = root.focused ? root.focused.nextItemInFocusChain(true) : null

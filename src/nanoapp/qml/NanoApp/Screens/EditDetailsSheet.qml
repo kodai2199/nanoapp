@@ -41,8 +41,7 @@ AppFormDialog {
     }
 
     // Ctrl+Enter in the Notes field saves.
-    AppActions {
-        id: keys
+    readonly property AppActions keys: AppActions {
         actions: [{ id: "save", key: "Ctrl+Return", silent: true, run: () => root.save() }] // lint-ok: a key sequence, not shown
     }
 
@@ -100,7 +99,7 @@ AppFormDialog {
         label: qsTr("Notes")
         minLines: 3
         maxLines: 6
-        field.Keys.onPressed: event => { event.accepted = keys.handle(event) }
+        field.Keys.onPressed: event => { event.accepted = root.keys.handle(event) }
         Layout.fillWidth: true
     }
 }

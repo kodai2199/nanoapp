@@ -187,3 +187,17 @@ def test_a_half_pick_alone_keeps_half_the_width(experiments_screen: Make) -> Non
     wait_picks(page, "sources", ["lockin1:aux1"])
     draw(page)
     assert rect(rows(screen, "sources")[0]).width() == pytest.approx(width, abs=1)
+
+
+def test_a_pick_label_past_its_cell_wraps_and_is_not_cut(
+    experiments_screen: Make,
+) -> None:
+    # L1: a label longer than its cells wraps onto a second line (Italian "Tempo di assestamento")
+    screen = experiments_screen(state="lockin-real", real_open=True, size=WINDOW)
+    page = open_page(screen, run_fake.REAL_LOCKIN, confirm=False)
+    page.handle("shell.nav.languageSwitch").activated.emit("it")
+    draw(page)
+    label = setting(rows(screen, "aux")[0], "settle").part("label")
+    assert label.property("text") == "Tempo di assestamento"
+    assert label.property("lineCount") > 1
+    assert label.property("truncated") is False

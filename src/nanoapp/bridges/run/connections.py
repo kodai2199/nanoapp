@@ -3,7 +3,7 @@ each, and the one chosen.
 
 `roles` is `[{name, kind, kindLabel, label, shape, choice, how, candidates}]`: `choice` is
 `"instrument:channel"` or `""` (a list role: its saved channels joined by `, `), `how` says where
-it came from (`saved`, `label`, `last` or `""`), and `candidates` is `[{channel, label, limits}]`,
+it came from (`saved`, `label`, `last` or `""`), and `candidates` is `[{channel, label, limits, atEnds}]`,
 the channels that can play the role (`label` is what the channel is wired to, `limits` the
 `{name: value}` it carries). `olderRolesNote` is true once for a project that still holds the
 `bench.toml` of an older NanoApp. `open(ref)` resolves the roles of the experiment and binds them
@@ -72,6 +72,7 @@ class ExperimentConnections(Bridge):
             names += [
                 c["channel"] for c in role["candidates"] if c["channel"] not in names
             ]
+            ends = {c["channel"]: c["atEnds"] for c in role["candidates"]}
             for place, channel in enumerate(names):
                 listed = role["shape"] == "list"
                 row = {
@@ -79,6 +80,8 @@ class ExperimentConnections(Bridge):
                     "role": role["name"],
                     "channel": channel,
                     "kindLabel": role["kindLabel"],
+                    "atEnds": ends.get(channel, []),
+                    "keepOnly": bool(ends.get(channel)) and "zero" not in ends[channel],
                 }
                 if kept:  # a saved list: only its channels start picked
                     row["saved"] = channel in chosen
@@ -216,6 +219,7 @@ class ExperimentConnections(Bridge):
                     "channel": c.channel,
                     "label": c.wired_to,
                     "limits": _limits_of(limits, c),
+                    "atEnds": list(c.at_end),
                 }
                 for c in self._instruments.fitting(decl.kind)
             ]

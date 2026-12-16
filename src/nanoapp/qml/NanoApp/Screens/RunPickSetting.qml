@@ -36,6 +36,8 @@ ColumnLayout {
         text: blank ? "\u00a0" : item.spec.label
         Accessible.ignored: blank
         role: "muted"
+        // a label past its cells takes a second line, never cut (form_layout L1)
+        wrap: true
         Layout.fillWidth: true
         Layout.minimumWidth: 0
     }

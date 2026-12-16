@@ -45,10 +45,12 @@ Chosen = str | list[str]
 
 @dataclass(frozen=True)
 class Candidate:
-    """A channel that fits a role: ``"instrument:channel"`` and the label it is wired to."""
+    """A channel that fits a role: ``"instrument:channel"``, the label it is wired to and the
+    ways its kind may end (``at_end``: ``"zero"``, ``"keep"``)."""
 
     channel: str
     wired_to: str = ""
+    at_end: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -195,10 +197,16 @@ def fitting(
             continue
         if declared.whole_instrument:
             if spec.plays(None, kind, ()) is None:
-                items.append(Candidate(name, item.wired_to.get("", "")))
+                items.append(
+                    Candidate(name, item.wired_to.get("", ""), declared.at_end)
+                )
             continue
         items.extend(
-            Candidate(f"{name}:{channel.name}", item.wired_to.get(channel.name, ""))
+            Candidate(
+                f"{name}:{channel.name}",
+                item.wired_to.get(channel.name, ""),
+                declared.at_end,
+            )
             for channel in spec.channels
             if kind in channel.kinds
         )

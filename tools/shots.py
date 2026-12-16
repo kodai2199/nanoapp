@@ -143,8 +143,11 @@ VIEWS: dict[str, AppView] = {
     "instruments-empty": AppView("full", ("enter",), instruments="empty"),
     "instruments-nodriver": AppView("full", ("enter",), instruments="nodriver"),
     "instruments-opening": AppView("full", ("enter",), instruments="opening"),
-    "instruments-add": AppView(
-        "full", ("enter", "ctrl+i"), "addInstrumentSheet", instruments="add"
+    "instruments-add": AppView(  # the first Found row chosen, as Enter or a click does: it fills Model and Address
+        "full",
+        ("enter", "ctrl+i", "press:foundRow"),
+        "addInstrumentSheet",
+        instruments="add",
     ),
     "search-details": AppView(
         "full",
@@ -761,7 +764,7 @@ def _fake_instruments(name: str) -> tuple[Any, list[Any]]:
                     for channel, label in item.wired_to
                 }
                 live.fits.setdefault(role.kind, []).append(
-                    Candidate(role.channel, wired.get(channel, ""))
+                    Candidate(role.channel, wired.get(channel, ""), role.at_ends)
                 )
         if name == "opening":
             live.open_gate = threading.Event()

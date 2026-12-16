@@ -286,7 +286,9 @@ def experiments_screen(
             # the channels that fit each kind: the ones the view's roles hold
             for role in live.current.roles:
                 if role.channel and role.kind:
-                    live.fits.setdefault(role.kind, []).append(Candidate(role.channel))
+                    live.fits.setdefault(role.kind, []).append(
+                        Candidate(role.channel, "", role.at_ends)
+                    )
 
         fake.setup = prepare
         context = make_context(tmp_path, fake)

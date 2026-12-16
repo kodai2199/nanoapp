@@ -162,6 +162,9 @@ VIEWS: dict[str, AppView] = {
     "bench-problem": AppView("full", ("enter",), bench="problem"),
     "bench-incomplete": AppView("full", ("enter",), bench="incomplete"),
     "bench-preparing": AppView("full", ("enter",), bench="preparing"),
+    "bench-connecting": AppView("full", ("enter",), bench="connecting"),
+    "bench-failed": AppView("full", ("enter",), bench="failed"),
+    "bench-disconnected": AppView("full", ("enter",), bench="disconnected"),
     "bench-notsafe": AppView("full", ("enter",), bench="notsafe", height=800),
     "bench-back": AppView("full", ("enter",), bench="back", height=800),
     "bench-needs": AppView(

@@ -589,6 +589,45 @@ def preparing_view() -> BenchView:
     )  # fmt: skip
 
 
+def lost_view(state: str, reason: Problem | None = None, **changes: Any) -> BenchView:
+    """smu1 is not connected (`state`: connecting, not reachable, not connected...): its channels
+    show all the same, editable, with nothing read."""
+    lost = instrument(state=state, reason=reason, **changes)
+    return view(
+        instruments=(lost,),
+        roles=(
+            role("gate", "smu1:a", readings=DEAD, can_set=False,
+                 cannot_set_why="not-connected"),
+            role("drain", "smu1:b", readings=DEAD, can_set=False,
+                 cannot_set_why="not-connected"),
+        ),
+        ready=False,
+        next="" if state == "connecting" else "connect",
+        waiting=(Problem("connecting" if state == "connecting" else "not-connected",
+                         {"instrument": "smu1"}),),
+    )  # fmt: skip
+
+
+def connecting_view() -> BenchView:
+    """smu1 is being connected, as every instrument is when the app opens."""
+    return lost_view("connecting")
+
+
+def failed_view() -> BenchView:
+    """smu1 did not answer: the reason in words, and Connect again."""
+    return lost_view(
+        "not reachable",
+        Problem("error", {"detail": "No answer at GPIB0::24"}),
+        address="GPIB0::24",
+        simulated=False,
+    )
+
+
+def disconnected_view() -> BenchView:
+    """smu1 was disconnected by the person: Not connected, and Connect."""
+    return lost_view("not connected")
+
+
 NEEDS = ("NI-VISA: the vendor driver (https://www.ni.com/visa)",)
 
 
@@ -944,6 +983,9 @@ STATES: dict[str, Callable[[], BenchView]] = {
     "missing": missing_view,
     "incomplete": incomplete_view,
     "preparing": preparing_view,
+    "connecting": connecting_view,
+    "failed": failed_view,
+    "disconnected": disconnected_view,
     "needs": needs_view,
     "sim-off": sim_off_view,
     "notsafe": not_safe_view,

@@ -145,6 +145,7 @@ class Read(NamedTuple):
     items: list
     hooks: dict
     func: object
+    drawings: list  # (heading, function(form)): each ``Heading(drawing=)``, ``@drawn``
 
 
 def read(cls, kind: str, given: dict) -> Read:
@@ -228,6 +229,20 @@ def read(cls, kind: str, given: dict) -> Read:
                 "(a parameter) or '= Role()' (an instrument)"
             )
     _place_headings(entries, headings)
+    drawings = [(h, h.drawing) for h, _ in headings.values() if h.drawing is not None]
+    for name, (klass, value) in attrs.items():
+        mine = getattr(value, "_nanoapp_drawn", None)
+        if mine is None:
+            continue
+        at = refuser(_where(klass, name))
+        if not any(mine is h for h, _ in headings.values()):
+            at(
+                f"@drawn({plain(mine.text)!r}): write the heading in the class body "
+                "before the method, 'sweep = Heading(...)'"
+            )
+        if not takes_form(value):
+            at(f"a drawn method takes only self: write 'def {name}(self): ...'")
+        drawings.append((mine, _Hook(cls, info, name)))
     items = [e[2] if isinstance(e[2], ParamSpec) else tuple(e[:3]) for e in entries]
     info.names = [e[0] for e in entries if not isinstance(e[2], ParamSpec)]
     method, extra = _body(cls, body, refuse)
@@ -249,7 +264,9 @@ def read(cls, kind: str, given: dict) -> Read:
             refuse(f"{hook} takes only self: write 'def {hook}(self): ...'")
         hooks[hook] = None if found is None else _Hook(cls, info, hook)
     cls._nanoapp_names = frozenset(owners) | frozenset(info.names)
-    return Read(_where(cls), items, hooks, _runner(cls, info, method, argument, items))
+    return Read(
+        _where(cls), items, hooks, _runner(cls, info, method, argument, items), drawings
+    )
 
 
 def _place_headings(entries, headings):

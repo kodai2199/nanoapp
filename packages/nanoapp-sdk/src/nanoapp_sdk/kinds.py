@@ -18,7 +18,9 @@ __all__ = [
 ]
 
 _SENTINEL = 9.9e37  # SCPI's "infinity"; 9.91e37 is its "not a number"
-MAX_STEPS = 10_000  # the most steps one walk may take; more is refused before it starts
+MAX_STEPS = (
+    1_000_000  # the most steps one walk may take; more is refused before it starts
+)
 
 
 class _TooManySteps(LimitError):

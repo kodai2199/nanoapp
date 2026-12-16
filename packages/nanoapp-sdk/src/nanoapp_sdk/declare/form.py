@@ -441,6 +441,15 @@ def run_confirm(decl, form: Form) -> list:
 PLAN_POINTS = 20_000
 
 
+def _picked(entry) -> list:
+    """The picks of one role's form value: none, one, or a list."""
+    return [
+        one
+        for one in (entry if isinstance(entry, list) else [entry])
+        if one is not None
+    ]
+
+
 def _levels_of(decl, given) -> list:
     """The checked ``levels`` of a role's plan: floats, or a ``TypeError`` that says why not."""
     levels = []
@@ -460,14 +469,15 @@ def _levels_of(decl, given) -> list:
 
 
 def run_plan(decl, form: Form) -> dict:
-    """What ``decl.plan(form)`` says the run sets: ``{"levels": {role: [float, ...]}, "seconds", "points"}``.
+    """What ``decl.plan(form)`` says the run sets: ``{"levels": {key: [float, ...]}, "seconds", "points"}``.
 
-    ``plan`` returns either ``{role: [level, ...]}`` (each role's set levels, in the order the
-    run sets them) or ``{"levels": {role: [...]}, "seconds": 90.0}``, which adds the time the run
-    is expected to take and ``"points": 861`` the number of points it measures (a role's longest
-    list when not given); ``seconds`` and ``points`` are None for the first shape. The second shape is the one
-    whose ``"levels"`` is itself a dict (a role may be called ``levels``). Roles must be the
-    experiment's own. No ``plan`` (or None returned) has no levels.
+    ``plan`` returns either ``{key: [level, ...]}`` (the levels the run sets, in order) or
+    ``{"levels": {key: [...]}, "seconds": 90.0}``, which adds the time the run is expected to take
+    and ``"points": 861``, the number of points it measures (the longest list when not given);
+    ``seconds`` and ``points`` are None for the first shape. The second shape is the one whose
+    ``"levels"`` is itself a dict (a parameter may be called ``levels``). A key is a pick
+    (``"sine"``, or ``"aux[1]"`` in a list of instruments) or a parameter's name; any other is
+    refused, a whole list of instruments too. No ``plan`` (or None returned) has no levels.
     """
     empty = {"levels": {}, "seconds": None, "points": None}
     if decl.plan is None:
@@ -507,18 +517,24 @@ def run_plan(decl, form: Form) -> dict:
         ):
             raise refuse(f"'points' as a whole number, 0 or more; got {points!r}")
         returned = returned["levels"]
-    roles = {role.name for role in decl.spec.roles}
+    names = [p.name for p in decl.spec.parameters]
+    picks = [
+        one.field()
+        for role in decl.spec.roles
+        for one in _picked(form._values[role.name])
+    ]
     levels = {}
-    for role, given in returned.items():
-        if not isinstance(role, str):
-            raise refuse(f"role names as keys; got {role!r}")
-        if role not in roles:
+    for key, given in returned.items():
+        if not isinstance(key, str):
+            raise refuse(f"keys that are picks or parameters; got {key!r}")
+        if key not in picks and key not in names:
             raise refuse(
-                f"the experiment's roles ({', '.join(sorted(roles))}); got unknown role '{role}'"
+                f"keys that are picks ({', '.join(picks) or 'none'}) or parameters "
+                f"({', '.join(names) or 'none'}); got '{key}'"
             )
         if not isinstance(given, (list, tuple)):
-            raise refuse(f"a list of numbers for '{role}'; got {given!r}")
-        levels[role] = _levels_of(decl, given)
+            raise refuse(f"a list of numbers for '{key}'; got {given!r}")
+        levels[key] = _levels_of(decl, given)
     return {"levels": levels, "seconds": seconds, "points": points}
 
 

@@ -16,6 +16,7 @@ from nanoapp_sdk.declare._signature import (
     takes_form,
     where_of,
 )
+from nanoapp_sdk.declare.drawing import collect
 from nanoapp_sdk.declare.experiment import (
     _check_columns,
     _check_in_name,
@@ -432,16 +433,17 @@ def analysis(
         if isinstance(target, type):
             from nanoapp_sdk.declare.classes import read
 
-            where, items, found, run_func = read(target, "analysis", hooks)
+            where, items, found, run_func, drawn_by = read(target, "analysis", hooks)
             refuse, hooks = refuser(where), found
             namespace = vars(sys.modules[target.__module__])
         else:
             where, run_func, namespace = where_of(target), target, target.__globals__
             refuse = refuser(where)
-            items = (
+            drawn_by = []
+            items = [
                 (arg.name, arg.annotation, arg.default)
                 for arg in arguments_after_run(target, refuse, "parameter")
-            )
+            ]
 
         text = checked_name(refuse, name, "the analysis's name", '"Threshold voltage"')
         for option, given in hooks.items():
@@ -527,6 +529,8 @@ def analysis(
             _check_folding(parameters, where.rstrip(":"))
         except DeclarationError as error:
             refuse(str(error).removeprefix(where.rstrip(":") + ": "))
+        if collect(items, drawn_by, refuse):
+            refuse("a drawing is for an experiment's form; an analysis has none")
         listed = _check_in_name(in_name, parameters, refuse)
         target.__nanoapp__ = DeclaredAnalysis(
             spec=AnalysisSpec(

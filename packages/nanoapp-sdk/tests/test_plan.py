@@ -2,7 +2,7 @@
 
 import pytest
 
-from nanoapp_sdk import Param, experiment, kinds, testing
+from nanoapp_sdk import Param, Roles, experiment, kinds, testing
 from nanoapp_sdk.declare.form import (
     PLAN_POINTS,
     PluginError,
@@ -106,13 +106,13 @@ def test_no_plan_or_a_plan_that_gives_none_has_no_levels():
     "returned, wanted",
     [
         ([1, 2], "dict"),
-        ({"nowhere": [1]}, "unknown role 'nowhere'"),
+        ({"nowhere": [1]}, "'nowhere'"),
         ({"gate": 3}, "list of numbers"),
         ({"gate": [1, "a"]}, "level 2"),
         ({"gate": [1, True]}, "level 2"),
         ({"gate": [1, float("nan")]}, "level 2"),
         ({"gate": [1, float("inf")]}, "level 2"),
-        ({3: [1]}, "role name"),
+        ({3: [1]}, "keys"),
         ({"levels": {"gate": [1]}, "seconds": "soon"}, "seconds"),
         ({"levels": {"gate": [1]}, "seconds": -1}, "seconds"),
         ({"levels": {"gate": [1]}, "seconds": float("nan")}, "seconds"),
@@ -158,6 +158,58 @@ def test_testing_plan_gives_the_full_levels_and_raises_what_the_author_raised():
     with pytest.raises(testing.FormError) as caught:
         testing.plan(meter(lambda form: [1]))
     assert caught.value.what == "plan"
+
+
+# --- keys: a pick or a parameter ---------------------------------------------------------------
+
+
+def many(plan):
+    @experiment(name="Many", columns={"x": "V"}, plan=plan)
+    def many_sources(
+        run,
+        sine: DC,
+        aux: list[DC] = Roles(min=0, max=3),
+        frequency: float = Param(1000.0, unit="Hz"),
+    ):
+        pass
+
+    return many_sources.__nanoapp__
+
+
+MANY = {
+    "sine": {"channel": "R:1", "kind": "DC"},
+    "aux": [{"channel": "R:2", "kind": "DC"}, {"channel": "R:3", "kind": "DC"}],
+}
+
+
+def planned_many(spec):
+    return run_plan(spec, build_form(spec, None, MANY))
+
+
+def test_levels_keyed_by_pick():
+    spec = many(lambda form: {"sine": [0, 1], "aux[1]": [2, 3], "aux[0]": [4]})
+    assert planned_many(spec)["levels"] == {
+        "sine": [0.0, 1.0],
+        "aux[1]": [2.0, 3.0],
+        "aux[0]": [4.0],
+    }
+
+
+def test_levels_keyed_by_parameter():
+    spec = many(lambda form: {"levels": {"frequency": [10, 20, 40]}, "points": 3})
+    found = planned_many(spec)
+    assert found["levels"] == {"frequency": [10.0, 20.0, 40.0]}
+    assert found["points"] == 3
+
+
+@pytest.mark.parametrize("key", ["nowhere", "aux", "aux[2]", "sine.level", "Frequency"])
+def test_unknown_key_refused(key):
+    spec = many(lambda form: {key: [1]})
+    with pytest.raises(PluginError) as caught:
+        planned_many(spec)
+    message = str(caught.value)
+    assert f"'{key}'" in message and "plan" in message
+    assert "sine" in message and "aux[1]" in message and "frequency" in message
 
 
 # --- thinning ----------------------------------------------------------------------------

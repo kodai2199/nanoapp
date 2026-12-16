@@ -14,6 +14,7 @@ from nanoapp_sdk.declare.experiment import (
     experiment,
 )
 from nanoapp_sdk.declare.classes import Analysis, Experiment
+from nanoapp_sdk.declare.drawing import Path, drawn
 from nanoapp_sdk.declare.params import File, Heading, Param, Params, Settings
 
 __version__ = "0.12.0"
@@ -35,12 +36,14 @@ __all__ = [
     "Param",
     "ParameterError",
     "Params",
+    "Path",
     "Plot",
     "Role",
     "Roles",
     "Settings",
     "analysis",
     "device",
+    "drawn",
     "driver",
     "experiment",
     "kinds",

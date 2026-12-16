@@ -246,10 +246,10 @@ def test_search_finds_the_simulated_meters_only_when_they_are_on(make_rig):
     on.live.connections.search()
     assert on.view().search.searching
     view = on.wait_until(
-        lambda v: not v.search.searching and len(_meters(v)) == 2,
-        what="the search to find both meters",
+        lambda v: not v.search.searching and len(_meters(v)) == 1,
+        what="the search to find the meter",
     )
-    assert sorted(f.address for f in _meters(view)) == ["SIM::1", "SIM::2"]
+    assert [f.address for f in _meters(view)] == ["SIM::1"]
     assert all(f.simulated for f in view.search.found)
     count = len(view.search.found)  # the simulated lock-in answers too
     on.live.connections.search()  # again: a new search, the old results are replaced

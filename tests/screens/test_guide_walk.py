@@ -146,7 +146,7 @@ def test_the_guide_walk(
         )
         me.press("Add instrument")
         me.see("Found")
-        # "Each instrument it finds appears under Found... SIM::1 and SIM::2. Choose one."
+        # "Each instrument it finds appears under Found... SIM::1. Choose it."
         me.see("SIM::1", "the found meter SIM::1", 30_000)
         me.press("SIM::1")
         me.wait(lambda: me.focus_prop("text") is not None or True, "settled")

@@ -47,7 +47,7 @@ def test_the_sheet_searches_when_it_opens_and_lists_what_is_found(
     open_add(screen)
     assert calls(screen, "search") != []
     rows = screen.shown_in("popups.addSheet.found")
-    assert [accessible(r, "Name") for r in rows] == ["SIM::1", "SIM::2"]
+    assert [accessible(r, "Name") for r in rows] == ["SIM::1", "USB::2"]
     assert [r.property("enabled") for r in rows] == [False, True]
     assert "already here" in accessible(rows[0], "Description")
     lines = [x.property("text") for x in screen.shown_in("popups.addSheet.searched")]
@@ -63,7 +63,7 @@ def test_choosing_a_found_row_fills_the_fields_and_selects_the_row(
     row = screen.shown_in("popups.addSheet.found")[1]
     assert screen.shown.selection_ring(row) is None
     screen.shown.click(row)
-    assert screen.handle("popups.addSheet.addressField").property("text") == "SIM::2"
+    assert screen.handle("popups.addSheet.addressField").property("text") == "USB::2"
     assert (
         screen.handle("popups.addSheet.driverChoice").property("currentValue")
         == "sim-source-meter"
@@ -86,7 +86,7 @@ def test_editing_the_address_or_the_driver_by_hand_clears_the_selection(
     screen.shown.click(row)
     assert screen.shown.selection_ring(row) is not None
     screen.type_into(screen.visible("popups.addSheet.addressField"), "x", replace=False)
-    assert screen.handle("popups.addSheet.addressField").property("text") == "SIM::2x"
+    assert screen.handle("popups.addSheet.addressField").property("text") == "USB::2x"
     assert screen.shown.selection_ring(row) is None
     screen.shown.click(row)
     assert screen.shown.selection_ring(row) is not None
@@ -113,7 +113,7 @@ def test_add_sends_the_three_fields_closes_the_sheet_and_focuses_the_new_card(
     assert calls(screen, "add_instrument")[0][1:] == (
         "smu7",
         "sim-source-meter",
-        "SIM::2",
+        "USB::2",
     )
     sheet = screen.handle("popups.addSheet")
     until(lambda: not sheet.property("opened"), what="the sheet closing")

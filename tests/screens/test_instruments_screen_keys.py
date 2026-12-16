@@ -524,7 +524,7 @@ def test_the_hints_of_the_add_sheet_are_true_for_the_focused_item(
         until(
             lambda: (
                 screen.visible("popups.addSheet.addressField").property("text")
-                == "SIM::2"
+                == "USB::2"
             ),
             what="the row chosen",
         )

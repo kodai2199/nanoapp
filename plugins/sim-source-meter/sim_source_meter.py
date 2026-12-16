@@ -1,4 +1,4 @@
-"""The simulated source meter as a driver plugin: a seeded, three-channel fake.
+"""The simulated source meter as a driver plugin: a seeded, three-channel fake at one address.
 
 This example leans on the SDK's ready-made simulator, ``testing.SimSourceMeter``, which
 supplies every kind method; it only adds an address, ``discover`` and a seed. A real
@@ -9,7 +9,7 @@ example of that, see ``help(nanoapp_sdk.declare.driver)``.
 
 from nanoapp_sdk import driver, testing
 
-_ANSWERING = {f"SIM::{n}" for n in range(1, 5)}
+_ADDRESS = "SIM::1"
 
 
 @driver(
@@ -18,20 +18,17 @@ _ANSWERING = {f"SIM::{n}" for n in range(1, 5)}
     simulated=True,
 )
 class SimSourceMeter(testing.SimSourceMeter):
-    """The SDK's simulated source meter, seeded by its address ``SIM::<n>``.
+    """The SDK's simulated source meter, at the one address ``SIM::1``.
 
-    ``SIM::1`` to ``SIM::4`` answer; any other address finds nothing.
+    Any other address finds nothing.
     """
 
     def discover(self):
-        return [
-            ("SIM::1", "Simulated source meter 1"),
-            ("SIM::2", "Simulated source meter 2"),
-        ]
+        return [(_ADDRESS, "Simulated source meter")]
 
     def connect(self, address=None):
-        if address not in _ANSWERING:
+        if address != _ADDRESS:
             raise ConnectionError(f"nothing answers at {address}")
-        # The worker builds the class with no arguments, then connects: the seed
-        # comes from the address, so the same address gives the same numbers.
-        testing.SimSourceMeter.__init__(self, seed=int(address.rpartition("::")[2]))
+        # The worker builds the class with no arguments, then connects: a fixed
+        # seed, so every session gives the same numbers.
+        testing.SimSourceMeter.__init__(self, seed=1)

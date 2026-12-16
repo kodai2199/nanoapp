@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import NanoApp.Theme
 import NanoApp.Controls
 import NanoApp.Screens
+import NanoApp.Bridge
 
 // The channels of the experiment's roles, in its Connections section: a row for each role. A role of one
 // channel has a box of the channels the instruments offer, named by what each is wired to, and that channel's limits
@@ -61,6 +62,15 @@ ColumnLayout {
         return root.choicesFor(role, null)[0]?.channel ?? ""
     }
 
+    // the plan of the picks' settings (`Run.picksLayout`) at this width; the bridge reads `hidden`, `picks` and `roles` for it
+    function planFor(width: int, ...follows): var {
+        return Run.picksLayout(width)
+    }
+    readonly property var plan: root.planFor(Math.max(0, Math.floor(root.width)), root.hidden, root.picks, root.roles)
+    // each pick's heading of it by field name (`aux[0]`, or the role's name), and its column when a row holds two
+    readonly property var planOf: root.plan.rows.reduce((found, row) => Object.assign(found, ...row.map(heading => ({ [heading.name]: heading }))), {})
+    readonly property var columnOf: root.plan.rows.filter(row => row.length > 1).reduce((found, row) => Object.assign(found, ...row.map((heading, at) => ({ [heading.name]: at }))), {})
+
     function candidatesOf(role) {
         return root.wiring.find(item => item.name === role.name)?.candidates ?? []
     }
@@ -93,6 +103,17 @@ ColumnLayout {
             readonly property var problem: block.listed ? root.problems[block.role.name] : undefined
             // a list has room while it is below its largest count (no largest: always)
             readonly property bool below: block.listed && (block.role.max === null || block.role.max < 0 || block.mine.length < block.role.max)
+            // where each pick stands in the grid: its line, and its column when it shares the line
+            readonly property var spots: {
+                const found = []
+                let row = -1
+                for (let i = 0; i < (block.listed ? block.mine.length : 1); i++) {
+                    const column = root.columnOf[block.listed ? block.roleName + "[" + i + "]" : block.roleName] ?? -1
+                    row += column === 1 ? 0 : 1
+                    found.push({ row: row, column: column })
+                }
+                return found
+            }
             // ... and "Add" works while a channel is free; with none free, it stays and says why
             readonly property bool room: block.below && root.freeChannel(block.role) !== ""
 
@@ -108,40 +129,78 @@ ColumnLayout {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
             }
+        // picks in rows: two side by side when their plans are half (`Run.picksLayout`), the hairline between
+        GridLayout {
+            id: pickGrid
+            columns: 3
+            columnSpacing: 0
+            rowSpacing: Theme.space2
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+
+                Repeater {
+                    id: rowViews
+                    // one row for each pick of a list; one row, picked or not, for a role of one channel
+                    model: block.listed ? block.mine.length : 1
+
+                    RunPickRow {
+                        id: row
+
+                        // its column when it shares a line with another pick (0 or 1), else -1
+                        readonly property int column: block.spots[row.index]?.column ?? -1
+                        plan: root.planOf[row.field] ?? ({ cells: 0, lines: [], drawing: null })
+                        Layout.row: block.spots[row.index]?.row ?? row.index
+                        Layout.column: row.column === 1 ? 2 : 0
+                        Layout.columnSpan: row.column < 0 ? 3 : 1
+                        Layout.preferredWidth: row.column < 0 ? -1 : (pickGrid.width - Theme.space7) / 2
+                        Layout.alignment: Qt.AlignTop
+                        role: block.role
+                        pick: block.mine[row.index] ?? null
+                        choices: root.choicesFor(block.role, row.pick)
+                        candidates: root.candidatesOf(block.role)
+                        hidden: root.hidden
+                        problems: root.problems
+                        kept: root.keptOf(row.pick)
+                        noLimits: row.pick ? (root.noLimits[row.pick.channel] ?? null) : null
+                        locked: root.locked
+                        count: block.mine.length
+                        onChannelChosen: channel => root.channelChosen(block.role.name, row.index, channel)
+                        onNoLimitsRequested: root.noLimitsRequested(row.channel)
+                        onRemoveRequested: {
+                            const at = row.index
+                            root.removeRequested(block.role.name, at)
+                            Qt.callLater(block.settleAfterRemove, at)
+                        }
+                        onMoveRequested: by => {
+                            const at = row.index
+                            root.moveRequested(block.role.name, at, at + by)
+                            Qt.callLater(block.focusRow, at + by)
+                        }
+                        onSettingEdited: (name, value) => root.settingEdited(block.role.name, row.index, name, value)
+                        onAtEndEdited: value => root.atEndEdited(block.role.name, row.index, value)
+                    }
+                }
+
             Repeater {
-                id: rowViews
-                // one row for each pick of a list; one row, picked or not, for a role of one channel
-                model: block.listed ? block.mine.length : 1
+                model: block.spots.filter(spot => spot.column === 1)
 
-                RunPickRow {
-                    id: row
+                Item {
+                    required property var modelData
 
-                    role: block.role
-                    pick: block.mine[row.index] ?? null
-                    choices: root.choicesFor(block.role, row.pick)
-                    candidates: root.candidatesOf(block.role)
-                    hidden: root.hidden
-                    problems: root.problems
-                    kept: root.keptOf(row.pick)
-                    noLimits: row.pick ? (root.noLimits[row.pick.channel] ?? null) : null
-                    locked: root.locked
-                    count: block.mine.length
-                    onChannelChosen: channel => root.channelChosen(block.role.name, row.index, channel)
-                    onNoLimitsRequested: root.noLimitsRequested(row.channel)
-                    onRemoveRequested: {
-                        const at = row.index
-                        root.removeRequested(block.role.name, at)
-                        Qt.callLater(block.settleAfterRemove, at)
+                    implicitWidth: Theme.space7
+                    Layout.row: modelData.row
+                    Layout.column: 1
+                    Layout.fillHeight: true
+
+                    Rectangle {
+                        width: Theme.borderWidth
+                        height: parent.height
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        color: Theme.divider
                     }
-                    onMoveRequested: by => {
-                        const at = row.index
-                        root.moveRequested(block.role.name, at, at + by)
-                        Qt.callLater(block.focusRow, at + by)
-                    }
-                    onSettingEdited: (name, value) => root.settingEdited(block.role.name, row.index, name, value)
-                    onAtEndEdited: value => root.atEndEdited(block.role.name, row.index, value)
                 }
             }
+        }
             AppLabel {
                 id: listProblemLabel
                 objectName: "listProblem"
@@ -196,7 +255,7 @@ ColumnLayout {
 
             function rows() {
                 const found = []
-                for (const child of block.children) {
+                for (const child of pickGrid.children) {
                     if (child.objectName === "pickRow" && child.visible)
                         found.push(child)
                 }

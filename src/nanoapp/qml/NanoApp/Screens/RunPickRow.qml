@@ -26,6 +26,8 @@ FocusScope {
     // names of the fields the form hides (`Run.hidden`), problems by field (`Run.problems`)
     property var hidden: []
     property var problems: ({})
+    // this pick's heading of `Run.picksLayout` (its lines, in cells): where each setting goes
+    property var plan: ({ cells: 0, lines: [], drawing: null })
     // what the instruments say this pick's channel is kept at (`{value, unit}`), or null
     property var kept: null
     // the instruments' word on this channel's missing limits (`{accepted, remaining}`), or null
@@ -61,7 +63,7 @@ FocusScope {
     readonly property alias roleLabel: roleLabel
     readonly property alias removeButton: removeButton
     readonly property alias atEndChoice: atEndChoice
-    readonly property alias settingViews: settingsRepeater
+    readonly property alias settingViews: settings.fields
     readonly property alias keptLine: keptLine
     readonly property Item limitsLine: root.listed ? limitsBelow : limitsInline
     readonly property alias noLimitsLine: noLimitsLine
@@ -168,36 +170,12 @@ FocusScope {
                 Layout.minimumWidth: 0
             }
         }
-        Flow {
+        PlanLines {
             id: settings
-            visible: root.pick !== null && settingsRepeater.count > 0
-            spacing: Theme.space3
-            Layout.fillWidth: true
-            Layout.preferredWidth: 0
-            Layout.minimumWidth: 0
-
-            Repeater {
-                id: settingsRepeater
-                model: root.pick ? root.role.settings : []
-
-                RunPickSetting {
-                    id: setting
-
-                    required property var modelData
-
-                    spec: setting.modelData
-                    visible: !root.hidden.includes(root.field + "." + setting.modelData.name)
-                    held: root.pick ? root.pick.settings[setting.modelData.name] : undefined
-                    problem: {
-                        const found = root.problems[root.field + "." + setting.modelData.name]
-                        return found !== undefined ? Messages.said(found) : ""
-                    }
-                    locked: root.locked
-                    property string settingName: setting.modelData.name
-                    width: Math.min(settings.width, Math.max(implicitWidth, Theme.compactFieldWidth))
-                    onEdited: (name, value) => root.settingEdited(name, value)
-                }
-            }
+            visible: root.pick !== null && settings.fields.count > 0
+            plan: root.plan
+            members: root.pick ? root.role.settings : []
+            delegate: settingDelegate
         }
         RowLayout {
             visible: root.pick !== null && root.atEndChoices.length > 1
@@ -278,6 +256,27 @@ FocusScope {
                 Layout.preferredWidth: 0
                 Layout.minimumWidth: 0
             }
+        }
+    }
+
+    Component {
+        id: settingDelegate
+
+        RunPickSetting {
+            id: setting
+
+            required property var modelData
+            property string settingName: setting.modelData.name
+
+            spec: setting.modelData
+            visible: !root.hidden.includes(root.field + "." + setting.modelData.name)
+            held: root.pick ? root.pick.settings[setting.modelData.name] : undefined
+            problem: {
+                const found = root.problems[root.field + "." + setting.modelData.name]
+                return found !== undefined ? Messages.said(found) : ""
+            }
+            locked: root.locked
+            onEdited: (name, value) => root.settingEdited(name, value)
         }
     }
 }

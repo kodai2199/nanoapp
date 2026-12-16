@@ -22,7 +22,13 @@ def test_the_underscore_takes_the_letters_and_digits_after_it(text, shown):
 
 @pytest.mark.parametrize(
     ("text", "plain"),
-    [("V_ds", "Vds"), ("V_", "V"), ("V__g", "Vg"), ("_ x", " x"), ("i_g, i_ds", "ig, ids")],
+    [
+        ("V_ds", "Vds"),
+        ("V_", "V"),
+        ("V__g", "Vg"),
+        ("_ x", " x"),
+        ("i_g, i_ds", "ig, ids"),
+    ],
 )
 def test_plain_writes_the_letters_and_never_an_underscore(text, plain):
     assert quantity.plain(text) == plain
@@ -30,7 +36,12 @@ def test_plain_writes_the_letters_and_never_an_underscore(text, plain):
 
 
 def test_a_subscript_stops_at_the_first_other_character():
-    assert quantity.parts("V_ds-x_ab") == [("V", False), ("ds", True), ("-x", False), ("ab", True)]
+    assert quantity.parts("V_ds-x_ab") == [
+        ("V", False),
+        ("ds", True),
+        ("-x", False),
+        ("ab", True),
+    ]
 
 
 def test_mathtext_draws_an_upright_subscript_and_keeps_dollars_literal():

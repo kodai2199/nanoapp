@@ -410,10 +410,16 @@ class MapModel:
 
 
 def column_title(
-    name: str, units: Mapping[str, str], absolute: bool = False, prefix: str = ""
+    name: str,
+    units: Mapping[str, str],
+    absolute: bool = False,
+    prefix: str = "",
+    names: Mapping[str, str] | None = None,
 ) -> str:
-    """A column as an axis names it: ``Vg [mV]`` (``|I| [µA]`` on a log axis)."""
-    shown = f"|{name}|" if absolute else name
+    """A column as an axis names it: ``Vg [mV]`` (``|I| [µA]`` on a log axis); ``names`` gives
+    the text a column goes by instead of its id (its label)."""
+    text = (names or {}).get(name, name)
+    shown = f"|{text}|" if absolute else text
     return f"{shown} [{prefix}{units[name]}]" if units.get(name) else shown
 
 
@@ -445,6 +451,7 @@ def lines_model(
     log_x: bool,
     log_y: bool,
     directions: bool,
+    names: Mapping[str, str] | None = None,
 ) -> LinesModel:
     """The pieces and axes of ``curves`` (label, x, y, colour and optionally a ``Part`` list).
 
@@ -494,12 +501,17 @@ def lines_model(
     )
     y_title = None
     if len(y_names) == 1:
-        y_title = column_title(y_names[0], units, log_y, y_prefix)
+        y_title = column_title(y_names[0], units, log_y, y_prefix, names)
     elif len(y_units) == 1 and (unit := next(iter(y_units))):
         y_title = f"[{y_prefix}{unit}]"
     return LinesModel(
         tuple(pieces),
-        Axis(column_title(x_name, units, log_x, x_prefix), x_prefix, x_factor, log_x),
+        Axis(
+            column_title(x_name, units, log_x, x_prefix, names),
+            x_prefix,
+            x_factor,
+            log_x,
+        ),
         Axis(y_title, y_prefix, y_factor, log_y),
         len(curves),
         dropped,
@@ -510,6 +522,7 @@ def map_model(
     spec: MapSpec,
     columns: Sequence[Sequence[float]],
     units: Mapping[str, str],
+    names: Mapping[str, str] | None = None,
 ) -> MapModel:
     """The map of ``spec`` from its x, y and z columns.
 
@@ -548,7 +561,7 @@ def map_model(
         raise ValueError(
             f"Map of {spec.z} has nothing to draw on a {spec.scale} scale."
         )
-    z_title = column_title(spec.z, units)
+    z_title = column_title(spec.z, units, names=names)
     if any(math.isnan(v) for row in cells for v in row):
         z_title += "\n(grey: no point)"
     x_at, x_labels = grid_ticks(grid_x)
@@ -562,8 +575,8 @@ def map_model(
         hi,
         hidden,
         off,
-        column_title(spec.x, units),
-        column_title(spec.y, units),
+        column_title(spec.x, units, names=names),
+        column_title(spec.y, units, names=names),
         z_title,
         tuple(x_at),
         tuple(x_labels),

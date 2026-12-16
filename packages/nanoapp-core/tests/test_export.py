@@ -102,6 +102,34 @@ def test_csv(tmp_path: Path) -> None:
     ]
 
 
+def test_files_keep_the_column_ids_whatever_the_labels_say(tmp_path: Path) -> None:
+    """A label's subscript is for the screen and pictures: the files keep ids (spec Q2)."""
+    names = {"vg": "V_g", "vds": "V_ds", "ids": "i_ds", "ig": "i_g"}
+    units = {"vg": "V", "vds": "V", "ids": "A", "ig": "A"}
+    columns = [{"name": n, "unit": units[n], "label": names[n]} for n in names]
+    record = {
+        "run": "r1",
+        "name": "S12",
+        "made_by": {"kind": "experiment", "name": "Gate-drain map"},
+        "source": {"bench": {}},
+        "columns": columns,
+        "plots": [],
+        "started": STARTED,
+        "safe": True,
+    }
+    folder = tmp_path / "run"
+    folder.mkdir()
+    writer = RecordWriter(folder, record)
+    writer.points([dict.fromkeys(names, 1.0)])
+    writer.close(state="done", ended=STARTED, safe=True)
+    seal(folder, writer.record)
+    csv_path, feather_path = export(open_run(folder), ["csv", "feather"])
+    assert csv_path.read_text("utf-8-sig").splitlines()[0] == (
+        "vg [V],vds [V],ids [A],ig [A]"
+    )
+    assert feather.read_table(feather_path).schema.names == list(names)
+
+
 def test_feather(tmp_path: Path) -> None:
     run = make(tmp_path / "run")
     (path,) = export(run, ["feather"])

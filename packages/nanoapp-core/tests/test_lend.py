@@ -137,7 +137,7 @@ def test_a_role_with_incomplete_limits_has_none_and_one_accepted_without_is_name
 
 
 def test_the_simulated_instruments_of_a_loan_are_named(make_rig, tmp_path, lend):
-    sim = support.instruments.Instrument(
+    sim = support.instrument_files.Instrument(
         "sim", "sim-source-meter", "SIM::1", {}, {}, check_every=0.0
     )
     roles = project(gate=("sim:a", FULL), drain=("m:b", FULL))

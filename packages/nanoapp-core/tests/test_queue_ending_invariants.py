@@ -153,7 +153,7 @@ def test_a_run_with_no_result_ends_failed_and_not_safe_and_names_every_instrumen
     view = b.rc.view()
     assert (view.state, view.safe) == ("failed", False)
     assert view.not_safe and view.error
-    names = tuple(sorted(b.spy.lent[0].instruments.instruments))
+    names = tuple(sorted(b.spy.lent[0].instrument_set.instruments))
     assert names and b.spy.kwargs == [{"not_safe_unknown": names}]
     assert b.spy.given == [None]
     until(lambda: not b.rig.view().lent, "the loan to end")

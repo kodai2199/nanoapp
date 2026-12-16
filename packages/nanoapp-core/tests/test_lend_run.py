@@ -284,7 +284,7 @@ def test_a_role_accepted_with_incomplete_limits_runs_under_the_limits_it_has(
 def test_the_run_record_says_which_instruments_are_simulated(
     make_rig, tmp_path, borrow
 ):
-    sim = support.instruments.Instrument(
+    sim = support.instrument_files.Instrument(
         "sim", "sim-source-meter", "SIM::1", {}, {}, check_every=0.0
     )
     rig = make_rig(

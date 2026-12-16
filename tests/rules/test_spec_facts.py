@@ -32,6 +32,7 @@ import nanoapp_sdk
 import nanoapp_sdk.wire
 import pytest
 from nanoapp_core import (
+    instruments,
     datafolder,
     export,
     instruments,

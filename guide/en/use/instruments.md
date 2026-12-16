@@ -81,7 +81,8 @@ experiments that used the instrument ask for a channel again. Nothing can be cha
     and press **Add**{.ui}. A name takes letters, digits, - and _, at most 40, and is unique on the PC ignoring case. The same
     address may be used by instruments of different models, but not twice by the same model.
 
-    An instrument already on the page is marked **already here**{.ui} in the sheet; **Search again**{.ui} repeats the search.
+    An instrument already on the page is marked **already here**{.ui} in the sheet; **Search again**{.ui} repeats the search, and
+    **Search details**{.ui} says what each driver found.
     When a driver needs software on the computer (for example NI-VISA), the card adds a line, "Needs NI-VISA: …", with the reason and a link.
 
 ## Connecting, and what a card says {#states}

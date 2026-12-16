@@ -90,7 +90,7 @@ usa gli strumenti non si può cambiare nulla.
     non due volte dallo stesso modello.
 
     Uno strumento già presente nella pagina è segnato **già presente**{.ui} nel pannello; **Cerca di nuovo**{.ui} ripete la
-    ricerca. Quando un driver richiede un software sul computer (ad esempio NI-VISA), la scheda aggiunge una riga, «Richiede
+    ricerca e **Dettagli della ricerca**{.ui} dice che cosa ha trovato ogni driver. Quando un driver richiede un software sul computer (ad esempio NI-VISA), la scheda aggiunge una riga, «Richiede
     NI-VISA: …», con il motivo e un collegamento.
 
 ## Connessione e stati della scheda {#states}

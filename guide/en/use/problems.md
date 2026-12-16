@@ -22,9 +22,11 @@ was connected stopped answering; the reason follows the label, in a few words so
 pointer on the line, or open the card's menu (the three dots, or the <kbd>Menu</kbd> key) and read the end of it. NanoApp
 does not try again by itself: fix the cause, then press **Connect again**{.ui} on the card.
 
-A search that ends in "%1: nothing found" ran, and no instrument of that model answered. Check the cable, the power and that the
-instrument's interface is switched on, then **Search again**{.ui}, or add it **By address**{.ui}. The **Add instrument**{.ui}
-sheet says under each field what is missing or not allowed.
+A search that ends in "No instruments found" ran, and no instrument answered. Press **Search details**{.ui} to see what each
+driver found (**Nothing found**{.ui}, **Not searched**{.ui} with the reason, or **Could not search**{.ui} with the cause; the sheet
+counts the drivers that could not search). Check the cable, the power and that the instrument's interface is switched on, then
+**Search again**{.ui}, or add it **By address**{.ui}. The **Add instrument**{.ui} sheet says under each field what is missing or not
+allowed.
 
 ??? note "Details: the messages"
     | Message | What happened | What to do |

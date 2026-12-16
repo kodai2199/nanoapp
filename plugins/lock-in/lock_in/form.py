@@ -36,7 +36,7 @@ TIME_CONSTANTS = tuple(float(f"{m}e{e}") for e in range(-5, 5) for m in (1, 3))
 START = t("Start", "Inizio")
 STOP = t("Stop", "Fine")
 POINTS = t("Points", "Punti")
-NAME = t("Name", "Nome")
+NAME = t("Column name", "Nome della colonna")
 NAME_HELP = t(
     "The column's name; left empty, the channel's own name.",
     "Il nome della colonna; se vuoto, il nome del canale.",
@@ -51,7 +51,7 @@ class Source(Settings):
         "fixed",
         choices=USE,
         choice_labels=USE_LABELS,
-        label=t("Use", "Uso"),
+        label=t("Use as", "Usa come"),
         help=USE_HELP,
     )
     value: float = Param(
@@ -125,7 +125,7 @@ class Conversion(Settings):
             "sr570": t("SR570 current amplifier", "Amplificatore di corrente SR570"),
             "voltage": t("Voltage divider or gain", "Partitore o guadagno di tensione"),
         },
-        label=t("Conversion", "Conversione"),
+        label=t("Convert the reading", "Converti la lettura"),
         help=t(
             "The SR570 and the divider are typed here, never controlled.",
             "L'SR570 e il partitore si scrivono qui, non si controllano.",
@@ -142,17 +142,19 @@ class Conversion(Settings):
     polarity: int = Param(
         1,
         choices=(1, -1),
-        label=t("Polarity", "Polarità"),
+        label=t("SR570 polarity", "Polarità SR570"),
         when=("conversion", "sr570"),
     )
     multiplier: float = Param(
         1.0,
         min=0.0,
-        label=t("Multiplier", "Moltiplicatore"),
+        label=t("Gain multiplier", "Moltiplicatore di guadagno"),
         when=("conversion", "voltage"),
     )
     notes: str = Param(
-        "", label=t("Notes", "Note"), when=("conversion", ["sr570", "voltage"])
+        "",
+        label=t("Conversion notes", "Note sulla conversione"),
+        when=("conversion", ["sr570", "voltage"]),
     )
 
 
@@ -179,7 +181,7 @@ class LockinBase(Named):
         choices=("X", "Y", "R", "phase"),
         choice_labels={"phase": "θ"},
         min=1,
-        label=t("Quantities", "Grandezze"),
+        label=t("Read", "Leggi"),
         help=t(
             "One SNAP? reads X and Y together; the ones not ticked are not columns.",
             "Uno SNAP? legge X e Y insieme; quelle senza spunta non sono colonne.",
@@ -199,14 +201,14 @@ class KeithleyReads(Source):
     read_i: bool = Param(True, label=t("Read the current", "Leggi la corrente"))
     i_name: str = Param(
         "",
-        label=t("Current name", "Nome della corrente"),
+        label=t("Current column name", "Nome della colonna della corrente"),
         help=NAME_HELP,
         when=("read_i", True),
     )
     read_v: bool = Param(True, label=t("Read the voltage", "Leggi la tensione"))
     v_name: str = Param(
         "",
-        label=t("Voltage name", "Nome della tensione"),
+        label=t("Voltage column name", "Nome della colonna della tensione"),
         help=NAME_HELP,
         when=("read_v", True),
     )
@@ -225,7 +227,7 @@ class MeterBase(Settings):
             "ammeter": t("Ammeter (sources 0 V)", "Amperometro (sorgente 0 V)"),
             "as_is": t("Read it as it is", "Leggi com'è"),
         },
-        label=t("Mode", "Modo"),
+        label=t("Meter mode", "Modo del misuratore"),
     )
     limit: float = Param(
         10.0,
@@ -236,13 +238,13 @@ class MeterBase(Settings):
     )
     i_name: str = Param(
         "",
-        label=t("Current name", "Nome della corrente"),
+        label=t("Current column name", "Nome della colonna della corrente"),
         help=NAME_HELP,
         when=("mode", ["ammeter", "as_is"]),
     )
     v_name: str = Param(
         "",
-        label=t("Voltage name", "Nome della tensione"),
+        label=t("Voltage column name", "Nome della colonna della tensione"),
         help=NAME_HELP,
         when=("mode", ["voltmeter", "as_is"]),
     )
@@ -260,7 +262,7 @@ class MultimeterBase(Named):
             "dc": t("DC voltage", "Tensione DC"),
             "ac": t("AC voltage (rms)", "Tensione AC (rms)"),
         },
-        label=t("Mode", "Modo"),
+        label=t("Measure", "Misura"),
     )
     nplc: float = Param(
         1.0,
@@ -272,7 +274,7 @@ class MultimeterBase(Named):
         20.0,
         unit="Hz",
         choices=(3.0, 20.0, 200.0),
-        label=t("Bandwidth", "Banda"),
+        label=t("AC bandwidth", "Banda AC"),
         when=("mode", "ac"),
     )
 
@@ -289,7 +291,7 @@ class Reference(Settings):
         "fixed",
         choices=USE,
         choice_labels=USE_LABELS,
-        label=t("Frequency", "Frequenza"),
+        label=t("Frequency use", "Uso della frequenza"),
         help=USE_HELP,
     )
     frequency: float = Param(
@@ -319,7 +321,7 @@ class Reference(Settings):
             "I 1M": t("I (1 MΩ)", "I (1 MΩ)"),
             "I 100M": t("I (100 MΩ)", "I (100 MΩ)"),
         },
-        label=t("Input", "Ingresso"),
+        label=t("Lock-in input", "Ingresso del lock-in"),
         help=t(
             "A current input reads on connector A, bandwidth about 70 kHz (1 MΩ) or 700 Hz "
             "(100 MΩ); X, Y and R are then in amperes, AUX IN stays in volts.",

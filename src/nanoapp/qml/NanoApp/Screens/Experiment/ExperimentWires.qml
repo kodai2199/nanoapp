@@ -6,7 +6,7 @@ import NanoApp.Controls
 import NanoApp.Screens
 
 // The channels of the experiment's roles, in its Connections section: a row for each role. A role of one
-// channel has a box of the channels the bench offers, named by what each is wired to, and that channel's limits
+// channel has a box of the channels the instruments offer, named by what each is wired to, and that channel's limits
 // under it; an optional one offers "None" first; a list has its heading ("Sources (0 to 6)"), a row for each
 // pick with its settings, how it ends and a remove button, and "Add a <kind>" under it while there is room and
 // a channel is free. One channel never fills two roles: a box offers only what no other pick has. Draws what
@@ -23,9 +23,9 @@ ColumnLayout {
     property var problems: ({})
     // `ExperimentConnections.roles`: the channels that fit each role, with their label and limits
     property var wiring: []
-    // the channels a run left on (`Bench.kept`): `[{channel, kept: {value, unit}}]`
-    property var benchRoles: []
-    // `Bench.noLimits`: channel -> {accepted, remaining} for channels without limits their kind needs
+    // the channels a run left on (`Instruments.kept`): `[{channel, kept: {value, unit}}]`
+    property var instrumentsRoles: []
+    // `Instruments.noLimits`: channel -> {accepted, remaining} for channels without limits their kind needs
     property var noLimits: ({})
     property bool locked: false
     // every channel a pick takes now, whichever role it is in
@@ -67,7 +67,7 @@ ColumnLayout {
     function keptOf(pick) {
         if (!pick)
             return null
-        return root.benchRoles.find(item => item.channel === pick.channel && item.kept)?.kept ?? null
+        return root.instrumentsRoles.find(item => item.channel === pick.channel && item.kept)?.kept ?? null
     }
 
     Repeater {
@@ -143,7 +143,7 @@ ColumnLayout {
             AppLabel {
                 id: listProblemLabel
                 objectName: "listProblem"
-                visible: block.problem !== undefined && block.problem.code !== "not-on-bench"
+                visible: block.problem !== undefined && block.problem.code !== "not-on-instruments"
                 text: block.problem !== undefined ? Messages.said(block.problem) : ""
                 role: "small"
                 color: Theme.danger

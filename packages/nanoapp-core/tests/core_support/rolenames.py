@@ -1,5 +1,5 @@
-"""Tests name roles, the bench names channels: bind roles (for every experiment), and let
-the bench's parts take a role's name for the channel it is bound to."""
+"""Tests name roles, the instruments name channels: bind roles (for every experiment), and let
+the instruments' parts take a role's name for the channel it is bound to."""
 
 import dataclasses
 import functools
@@ -11,7 +11,7 @@ _PARTS = ("channels", "connections", "loans", "walks", "zeroing")
 
 
 class _Names:
-    """Role -> the key the bench holds its channel under now (an instrument renamed
+    """Role -> the key the instruments hold its channel under now (an instrument renamed
     since the bind is followed)."""
 
     def __init__(self, live):

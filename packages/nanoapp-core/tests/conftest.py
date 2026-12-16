@@ -15,10 +15,10 @@ from core_support.kept import Outcome
 from core_support.lend import BOTH, until
 from core_support.lend_run import two_rig
 from core_support.live import FOLDERS, processes_with
-from core_support.roles import BenchRig
+from core_support.roles import InstrumentsRig
 from core_support.queue_rig import FakeControl
 from core_support.runcontrol_rig import Bundle
-from core_support.runner import WAIT, RunnerRig, alive, bench_data
+from core_support.runner import WAIT, RunnerRig, alive, instruments_data
 from nanoapp_core import instruments
 from nanoapp_core import runcontrol
 from nanoapp_core import runner as runner_module
@@ -47,7 +47,9 @@ def make(tmp_path, monkeypatch):
     monkeypatch.setattr(instruments, "WorkerProcess", Recorded)
 
     def build(data=None, **kwargs):
-        rig = RunnerRig(bench_data(tmp_path) if data is None else data, pids, **kwargs)
+        rig = RunnerRig(
+            instruments_data(tmp_path) if data is None else data, pids, **kwargs
+        )
         rigs.append(rig)
         return rig
 
@@ -81,7 +83,7 @@ def make_rig(tmp_path, token):
     made = []
 
     def make(**kwargs):
-        rig = support.LiveBenchRig(kwargs.pop("tmp_path", tmp_path), **kwargs)
+        rig = support.LiveInstrumentsRig(kwargs.pop("tmp_path", tmp_path), **kwargs)
         made.append(rig)
         return rig
 
@@ -107,7 +109,7 @@ def run(tmp_path):
         loans.append(loan)
         runner = Runner(
             FOLDERS,
-            loan.bench,
+            loan.instrument_set,
             on_event=lambda e: (e.run and loan.expect(e.run), out.events.append(e)),
             instruments=loan.instruments,
             settings=RunSettings(env=support.ENV),
@@ -166,7 +168,7 @@ def rig_for(monkeypatch):
     monkeypatch.setattr(instruments, "WorkerProcess", Recorded)
 
     def build(built, folders, **settings):
-        rig = BenchRig(built, pids, folders, protocols, **settings)
+        rig = InstrumentsRig(built, pids, folders, protocols, **settings)
         rigs.append(rig)
         return rig
 
@@ -226,13 +228,13 @@ def requests(monkeypatch):
 
 
 @pytest.fixture
-def bench_traffic(monkeypatch):
-    """Every (instrument, method) the bench's own runs (`bench-N`) send from now on."""
+def instruments_traffic(monkeypatch):
+    """Every (instrument, method) the instruments' own runs (`instruments-N`) send from now on."""
     made = []
     real = Instruments.request
 
     def request(self, name, method, /, **params):
-        if str(params.get("run", "")).startswith("bench-"):
+        if str(params.get("run", "")).startswith("instruments-"):
             made.append((name, method))
         return real(self, name, method, **params)
 
@@ -260,7 +262,7 @@ def borrow(make_rig, lend):
         loan = lend(rig, roles, expect=None)
         runner = Runner(
             [support.REPO / "plugins", support.PLUGINS],
-            loan.bench,
+            loan.instrument_set,
             on_event=lambda event: event.run and loan.expect(event.run),
             instruments=loan.instruments,
             settings=RunSettings(env=support.ENV, **settings),

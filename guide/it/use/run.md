@@ -26,8 +26,8 @@ cartella con quel nome, al nome si aggiunge ` (2)`.
 ## Avviare, mettere in pausa e fermare {#start-pause-stop}
 
 1. Compilare il modulo. Se la misura non può partire, una riga rossa sotto **Avvia**{.ui} ne spiega il motivo e, a seconda del
-   caso, propone **Vai al banco di misura**{.ui}, **Tutte le uscite a 0 V**{.ui}, **Vai alla misura**{.ui} o **Prepara**{.ui}.
-   Anche un canale [lasciato acceso](bench.md#kept) da una misura precedente impedisce la partenza, a meno che l’esperimento
+   caso, propone **Vai agli strumenti**{.ui}, **Tutte le uscite a 0 V**{.ui}, **Vai alla misura**{.ui} o **Prepara**{.ui}.
+   Anche un canale [lasciato acceso](instruments.md#kept) da una misura precedente impedisce la partenza, a meno che l’esperimento
    non usi proprio quel canale: in tal caso la misura lo riprende e parte dal valore che ha.
 2. Premere **Avvia**{.ui} o <kbd>Ctrl ↵</kbd>, che funziona anche mentre si scrive nelle **Note**{.ui}. Se l’esperimento
    prevede un riepilogo, compare per prima cosa la finestra **Prima di questa misura**{.ui}, descritta in
@@ -39,13 +39,13 @@ cartella con quel nome, al nome si aggiunge ` (2)`.
 Finché la misura è in corso, il suo modulo resta bloccato (**Bloccato durante la misura**{.ui}) e si possono modificare
 solo le note. Il modulo di un altro esperimento resta libero, per preparare la misura successiva: **Avvia**{.ui} aspetta la
 fine di quella in corso, mentre **Aggiungi alla coda**{.ui} (o <kbd>Ctrl ↵</kbd>) la mette in coda con i parametri mostrati.
-È bloccato anche il banco, che mostra **In una misura**{.ui}, e in ogni sezione la riga di stato riporta lo stato della
+Sono bloccati anche gli strumenti, che mostrano **In una misura**{.ui}, e in ogni sezione la riga di stato riporta lo stato della
 misura e il tempo ("In corso: 00:38").
 
 Comunque finisca una misura (l’esperimento arriva in fondo, si preme **Ferma**{.ui} o c’è un errore), NanoApp porta a zero tutte
 le uscite. Fa eccezione il canale la cui opzione **Alla fine**{.ui} è **Lascia acceso**{.ui}: resta acceso così com’è dopo
 una misura **Completata**{.ui} o **Fermata**{.ui}, e la riga del risultato lo nomina ("gate
-lasciato acceso a 1.200 V"). Per azzerarlo in seguito si usa **Tutte le uscite a 0 V**{.ui} sul banco. Dopo una misura
+lasciato acceso a 1.200 V"). Per azzerarlo in seguito si usa **Tutte le uscite a 0 V**{.ui} sugli strumenti. Dopo una misura
 **Fallita**{.ui} non ci sono eccezioni: NanoApp prova a portare a zero tutti i canali, anche quelli lasciati accesi.
 
 ```mermaid
@@ -169,7 +169,7 @@ che non riesce a raggiungere risulta **NON in sicurezza**{.ui}. L’etichetta de
 negli appunti, così da poterli passare a chi ha scritto l’esperimento.
 
 Se un’uscita non è stata portata a zero, l’etichetta diventa "Fallita · NON in sicurezza" e **NON in sicurezza**{.ui} compare
-in rosso nella riga del risultato, in un avviso e sul banco. In questo caso occorre controllare prima lo strumento e solo dopo
+in rosso nella riga del risultato, in un avviso e sugli strumenti. In questo caso occorre controllare prima lo strumento e solo dopo
 premere **Tutte le uscite a 0 V**{.ui}, come spiegato in [Quando qualcosa va storto](problems.md#run-problems). Dopo un
 fallimento o un arresto si può modificare il modulo e premere di nuovo **Avvia**{.ui}.
 
@@ -246,7 +246,7 @@ flowchart LR
    esattamente: `0.1:0.5:0.15` dà 0.1, 0.25 e 0.4. La riga sotto il campo indica quante misure se ne ottengono (al massimo 200),
    oppure che cosa non va.
 3. Premere **Aggiungi**{.ui}, attivo solo finché la riga sotto il campo non segnala problemi. La finestra si chiude. Se
-   l’esperimento o il banco rifiutano comunque un valore, la pagina mostra "Non è stato possibile aggiungere la serie: …" e
+   l’esperimento o gli strumenti rifiutano comunque un valore, la pagina mostra "Non è stato possibile aggiungere la serie: …" e
    non viene aggiunto niente: una serie entra per intero o per niente.
 
 **Attesa tra una misura e l’altra**{.ui}, inizialmente spento, inserisce un punto di attesa fra ogni coppia di misure
@@ -267,14 +267,14 @@ quindi non si apre un secondo modulo.
 2. Premere <kbd>S</kbd>, oppure scegliere **Ripeti come serie…**{.ui} nel menu **⋯** di una voce scelta. Senza una scelta si
    ripete la voce su cui ci si trova.
 3. La finestra è quella di **Aggiungi una serie…**{.ui}. L’elenco **Parametro**{.ui} offre i valori che hanno tutte le voci
-   scelte (per esempio `vds` per una curva di uscita e una curva di trasferimento), e **Temperatura** quando il banco ha
+   scelte (per esempio `vds` per una curva di uscita e una curva di trasferimento), e **Temperatura** quando gli strumenti hanno
    un controllore di temperatura. **Valori**{.ui} e **Aggiungi**{.ui} funzionano come sopra.
 4. Le voci scelte vengono sostituite da un blocco per ogni valore, nel loro ordine: le voci A e B su 0.1 e 0.2 diventano A a
    0.1, B a 0.1, A a 0.2, B a 0.2. La riga sotto il campo conta entrambi ("Sono 4 misure in 2 passi: 0.1, 0.2") e la serie
    contiene al massimo 200 misure in tutto.
 
 **Attesa tra un passo e l’altro**{.ui} inserisce un punto di attesa tra i blocchi (si legge **Attesa tra una misura e l’altra**{.ui}
-quando ogni blocco è una sola voce). Se il banco ha più controllori di temperatura, una riga ambra avverte che la serie usa il primo; non
+quando ogni blocco è una sola voce). Se gli strumenti hanno più controllori di temperatura, una riga ambra avverte che la serie usa il primo; non
 impedisce di premere **Aggiungi**{.ui}.
 
 In coda le righe restano righe come le altre (si spostano, si modificano, si rimuovono, con i punti di attesa). Ogni serie ha
@@ -286,7 +286,7 @@ dell’intestazione toglie le righe di quella serie che stanno ancora aspettando
 Con **Temperatura** come parametro, ogni passo comincia con una misura [Imposta la temperatura](experiments.md#set-temperature)
 che porta il controllore al valore del passo e aspetta che si sia stabilizzato; poi vengono le misure del passo. Il controllore
 resta acceso su quel valore durante le misure del passo, con la coda in attesa o fermata e dopo la serie, finché un’altra
-misura non lo cambia o non lo si azzera dal banco (si veda [Un canale lasciato acceso](bench.md#kept)).
+misura non lo cambia o non lo si azzera dagli strumenti (si veda [Un canale lasciato acceso](instruments.md#kept)).
 
 Se la temperatura non si stabilizza in tempo, quella misura **Imposta la temperatura** fallisce ("79.2 K, non entro 0.1 K da
 80 K dopo 30 min") e la coda aspetta come per ogni misura fallita (si veda [Quando la coda aspetta](#hold)); le misure del
@@ -298,12 +298,12 @@ e premendo <kbd>C</kbd> le si [confronta](analyse.md#compare): una curva per pas
 ### Quando la coda aspetta {#hold}
 
 La coda va avanti solo se la misura precedente si è conclusa con esito **Completata**. Quando arriva il turno di una voce,
-controlla che il banco sia pronto, che il modulo sia ancora valido e che il riepilogo coincida con quello conservato al momento
+controlla che gli strumenti siano pronti, che il modulo sia ancora valido e che il riepilogo coincida con quello conservato al momento
 dell’aggiunta.
 
 ```mermaid
 flowchart LR
-  T["Turno della voce"] --> B{"Banco pronto, modulo valido?"}
+  T["Turno della voce"] --> B{"Strumenti pronti, modulo valido?"}
   B -- sì --> S{"Riepilogo invariato?"}
   S -- sì --> G["La misura parte"]
   B -- no --> W["La coda aspetta"]:::queue
@@ -320,7 +320,7 @@ La coda si ferma, e ne spiega il motivo in ambra o in rosso, nei casi seguenti:
   dalle righe "Prima: …" e "Ora: …").
 
 In nessuno di questi casi si perde una voce. Mentre la coda aspetta, la scheda offre **Continua**{.ui} e
-**Svuota la coda**{.ui}. **Continua**{.ui} ricontrolla il banco e avvia la voce successiva; se però il riepilogo è ancora
+**Svuota la coda**{.ui}. **Continua**{.ui} ricontrolla gli strumenti e avvia la voce successiva; se però il riepilogo è ancora
 diverso, la voce va ripresa con **Modifica**{.ui} e aggiunta di nuovo. **Svuota la coda**{.ui} scarta tutto ciò che è in
 attesa, punti di attesa compresi: se le misure in attesa sono più d’una chiede prima conferma ("2 misure in attesa verranno
 scartate."; **Tienila**{.ui} annulla), con una sola svuota subito. Una misura già in corso non viene toccata, e la coda si

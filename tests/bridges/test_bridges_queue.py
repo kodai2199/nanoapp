@@ -141,7 +141,7 @@ def test_the_properties_empty_when_the_project_is_left(queue_set: QueueSet) -> N
     queue_set.rs.base.shell.leaveProject()
     assert queue_set.rs.run.leaving == "asking"  # entries wait: asked first
     queue_set.rs.run.leaveConfirm()
-    # The queue is cleared at once (`on` goes off); the hub drops it when the bench closes, a
+    # The queue is cleared at once (`on` goes off); the hub drops it when the instruments close, a
     # step later (zero phase, then close phase).
     until(
         lambda: not queue_set.queue.on and queue_set.queue._hub.queue is None,
@@ -377,7 +377,7 @@ def test_edit_of_an_experiment_that_is_gone_keeps_the_entry(
     assert queue_set.queue.waiting == 1
 
 
-# A form that cannot run is not lined up; a run going, or the bench moving, passes.
+# A form that cannot run is not lined up; a run going, or the instruments moving, passes.
 
 
 def test_a_form_that_cannot_run_is_not_added_but_a_run_going_does_not_refuse(
@@ -388,7 +388,7 @@ def test_a_form_that_cannot_run_is_not_added_but_a_run_going_does_not_refuse(
     seen = refusals(queue_set.queue)
     control.blockers = (
         Problem("run-active", {"experiment": "Sweep"}),
-        Problem("bench-busy"),
+        Problem("instruments-busy"),
         Problem("missing-role", {"role": "probe", "kind": "SourceMeter"}),
     )
     run.setName("a")
@@ -404,7 +404,7 @@ def test_a_form_that_cannot_run_is_not_added_but_a_run_going_does_not_refuse(
     assert queue_set.fake.called("add") == []
     control.blockers = (
         Problem("run-active", {"experiment": "Sweep"}),
-        Problem("bench-busy"),
+        Problem("instruments-busy"),
     )
     run.setName("b")
     until(lambda: run.ownBlocker == {}, what="nothing of the form's own in the way")

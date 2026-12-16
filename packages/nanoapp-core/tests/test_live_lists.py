@@ -1,11 +1,11 @@
-"""List roles on the bench (M6.4 D1): add, remove and move a channel, each saved at once
-in the project's bench.toml; a limit per channel; the kinds each channel plays."""
+"""List roles on the instruments (M6.4 D1): add, remove and move a channel, each saved at once
+in the project's instruments.toml; a limit per channel; the kinds each channel plays."""
 
 import dataclasses
 import threading
 
 import pytest
-from nanoapp_core import bench
+from nanoapp_core import instrument_files
 from nanoapp_core.live.views import NotSafe
 from nanoapp_sdk.problem import Problem
 
@@ -53,9 +53,9 @@ def test_a_limit_is_set_per_channel_of_a_list_and_saved(make_rig):
     assert levels["sources[1]"] == 1.25 and levels["sources[0]"] != 1.25
     assert limits_at(rig, saved(rig)[1])["max_level"] == 1.25
     assert (
-        bench.load_instruments(rig.instruments_path)["lockin1"].channel_limits["aux2"][
-            "max_level"
-        ]
+        instrument_files.load_instruments(rig.instruments_path)[
+            "lockin1"
+        ].channel_limits["aux2"]["max_level"]
         == 1.25
     )  # saved with the instrument
     rig.live.channels.set_limit("sources[1]", "max_level", None)

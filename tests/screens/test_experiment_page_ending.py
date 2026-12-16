@@ -17,7 +17,7 @@ from nanoapp_sdk.problem import Problem
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 
@@ -46,7 +46,7 @@ def stopped_not_safe() -> run_fake.Scene:
         safe=False,
         not_safe=(run_fake.UNSAFE,),
         blockers=(Problem("not-safe", {"role": "gate", "channel": "smu1:a"}),),
-        bench="notsafe",
+        instruments="notsafe",
     )
 
 
@@ -73,7 +73,7 @@ def test_a_run_that_ended_not_safe_says_so_in_its_tag_in_the_danger_tone(
     assert tag_of(page) == (text, "danger")
 
 
-@pytest.mark.parametrize("section", ["experiments", "runs", "bench"])
+@pytest.mark.parametrize("section", ["experiments", "runs", "instruments"])
 def test_the_status_lines_item_of_a_role_not_safe_is_in_the_danger_tone(
     experiments_screen: Make, section: str
 ) -> None:

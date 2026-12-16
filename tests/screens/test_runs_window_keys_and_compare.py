@@ -38,7 +38,7 @@ from tests.screens.test_runs_screen_scope_and_moves import (
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.runs",
     "tests.runs_support",
 )

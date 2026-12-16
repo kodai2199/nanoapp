@@ -20,7 +20,7 @@ from tests.runs_support import quick_run, stamp
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.runs",
     "tests.runs_support",
 )

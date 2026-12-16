@@ -1,4 +1,4 @@
-"""M8 4a: an analysis run end to end through a real worker process, no bench."""
+"""M8 4a: an analysis run end to end through a real worker process, no instruments."""
 
 import time
 

@@ -15,15 +15,15 @@ from tests.runs_support import make_record_run, stamp
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.runs",
     "tests.runs_support",
 )
 
-SENTENCE = "Instrument smu1 is not on this bench."
+SENTENCE = "Instrument smu1 is not on these instruments."
 FACTS = {"instrument": "smu1"}
-ENGLISH = "smu1 is not on this bench"
-ITALIAN = "smu1 non è su questo banco di misura"
+ENGLISH = "smu1 is not on these instruments"
+ITALIAN = "smu1 non è tra gli strumenti"
 
 
 def written(project: Path) -> None:

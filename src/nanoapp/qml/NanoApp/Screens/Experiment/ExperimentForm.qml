@@ -48,7 +48,7 @@ ColumnLayout {
         return { role: role.label, channels: (Run.picks[role.name] ?? []).map(pick => ({ channel: pick.channel, label: candidates.find(item => item.channel === pick.channel)?.label })) }
     }))
     // complete: every role has the channels it needs and the project's connections hold them (a channel
-    // the bench suggested but nobody chose is not saved yet)
+    // the instruments suggested but nobody chose is not saved yet)
     readonly property bool wiresReady: root.roles.every(role => {
         const picked = (Run.picks[role.name] ?? []).map(pick => pick.channel)
         if (picked.length < (role.shape === "optional" ? 0 : Math.max(1, role.min ?? 1)))
@@ -79,7 +79,7 @@ ColumnLayout {
     function unconfirm() {
         root.confirmMode = "no" // lint-ok: internal mode name, not shown
     }
-    // the choices are kept for the project (also the ones the bench only suggested), then the card folds
+    // the choices are kept for the project (also the ones the instruments only suggested), then the card folds
     function confirm() {
         for (const role of root.roles) {
             if (role.shape === "list")
@@ -157,8 +157,8 @@ ColumnLayout {
             hidden: Run.hidden
             problems: Run.problems
             wiring: root.wiring
-            noLimits: Bench.noLimits
-            benchRoles: Bench.kept.map(item => ({ channel: item.instrument + ":" + item.channel, kept: { value: item.value, unit: item.unit } }))
+            noLimits: Instruments.noLimits
+            instrumentsRoles: Instruments.kept.map(item => ({ channel: item.instrument + ":" + item.channel, kept: { value: item.value, unit: item.unit } }))
             locked: root.formLocked
             onAddRequested: (role, channel) => {
             root.unconfirm()

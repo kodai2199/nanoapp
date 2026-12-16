@@ -66,14 +66,14 @@
       <tr><td>R6</td><td><b>Words</b></td><td>Six wording mechanisms: Qt <code class="p">.ts</code>, the logic in the QML <code class="p">*Words</code> files, Python wording in bridges, core sentences with codes, plugin <code class="p">strings.toml</code>, and inline <code class="p">{en, it}</code> maps. 88 Python call sites translate, and 9 bridges re-word themselves when the language changes.</td><td>Two routes. Static labels stay in QML with <code class="p">qsTr</code>. Every sentence built from facts (problems, states, counts, units) comes from the R2 catalog. For plugins, the author's <code class="p">{en, it}</code> map reaches QML as is and QML picks the language, so the bridges stop re-wording. <code class="p">strings.toml</code> also covers kind labels, and is the plugins' single route. The Italian register guard stays.</td><td>QML 1–2k, bridge 0.5–0.7k, tests 2–3k</td></tr>
       <tr><td>R7</td><td><b>A plot and a number</b></td><td><code class="p">export.py</code> repeats the app's plot-spec parser, ticks, SI prefix and number text. There are three duration helpers, three number-text helpers and two axis-prefix helpers across the core, the bridge and QML. <code class="p">AppMap</code> and <code class="p">AppPlot</code> each draw their own chart frame.</td><td>The core owns a pure <code class="p">PlotModel</code>: curves, families, map grid, ticks and labels as data. The Qt item and the PNG exporter only paint it. One <code class="p">formatting</code> module serves everything, and the QML has one chart frame.</td><td>core/app 0.8–1.2k, QML 0.1k, tests 1–2k</td></tr>
       <tr><td>R8</td><td><b>A file we keep</b></td><td>7 atomic writers and 5 routines that set a damaged file aside. There are two settings stores, and both hold <code class="p">language</code>. Five bridges write settings.</td><td>One <code class="p">Store(path, version)</code> does the atomic write, the set-aside and the version refusal. Settings become one document with app, user and project scopes, and one bridge writes them.</td><td>core 0.6–1k, bridge 0.5k, tests 1–2k</td></tr>
-      <tr><td>R9</td><td><b>The live bench</b></td><td><code class="p">live/</code> is ten wired parts (4.8k lines) with forwarders and a lock-order essay. The safe-state walk exists both in the SDK's <code class="p">Kind</code> and in the core's <code class="p">live/walk.py</code> and <code class="p">zero.py</code>.</td><td>About four parts along real seams: instruments, channels and levels, loans to a run, and readings. One walk lives in the SDK and the core calls it; the core may import <code class="p">nanoapp_sdk</code>.</td><td>core 1–1.5k, tests 1–2k</td></tr>
+      <tr><td>R9</td><td><b>The live instruments</b></td><td><code class="p">live/</code> is ten wired parts (4.8k lines) with forwarders and a lock-order essay. The safe-state walk exists both in the SDK's <code class="p">Kind</code> and in the core's <code class="p">live/walk.py</code> and <code class="p">zero.py</code>.</td><td>About four parts along real seams: instruments, channels and levels, loans to a run, and readings. One walk lives in the SDK and the core calls it; the core may import <code class="p">nanoapp_sdk</code>.</td><td>core 1–1.5k, tests 1–2k</td></tr>
       <tr><td>R10</td><td><b>One word per concept</b></td><td><i>at_end</i>, <i>ending</i>, <i>zero</i> and <i>keep</i> name one concept. <i>Ending</i> also means how a run ended. <i>Hold</i> still means three things. The core says <i>aborted</i> where the UI says <i>stopped</i>.</td><td>
         <ul class="list-disc pl-4">
           <li>The channel's choice at the end of a run is <code class="p">at_end</code>: "zero" or "keep".</li>
           <li>How a run ended is <code class="p">outcome</code>: done, stopped or failed.</li>
           <li>A run waiting at a checkpoint is <i>paused</i>.</li>
           <li>The queue is <i>held</i>.</li>
-          <li>A bench lent to a run is <i>lent</i>.</li>
+          <li>A set of instruments lent to a run is <i>lent</i>.</li>
         </ul>
         The same words hold in every layer.</td><td>(clarity; enables R1, R2)</td></tr>
     </tbody>
@@ -153,7 +153,7 @@
           <li><code class="p">Dev/Gallery.qml</code> (1,307 lines, plus 910 lines in each <code class="p">.ts</code> file) leaves the shipped app. Its pictures and tests use the real screens.</li>
           <li>110 object names nothing reads.</li>
           <li>About 85 dead aliases and properties.</li>
-          <li>The limit editor copied in two Bench files.</li>
+          <li>The limit editor copied in two Instruments files.</li>
           <li>The test-only <code class="p">AppActions.problems</code>.</li>
           <li>Handles that only deleted tests used go with those tests.</li>
         </ul></td></tr>
@@ -173,7 +173,7 @@
     <li><b>Test code is importable.</b> <code class="p">--import-mode=importlib</code> is the reason 28 files carry their own <code class="p">load()</code> helper, and why <code class="p">test_runner.py</code> is loaded under 8 aliases. Shared helpers move into packages, and the tests import them.</li>
     <li><b>One fake system.</b> <code class="p">tools/fakes</code> and the tests' <code class="p">FakeLive</code>, <code class="p">FakeControl</code> and <code class="p">FakeQueue</code> become one package. The same goes for the six <code class="p">Rig</code> classes, the three <code class="p">FakeAwake</code> copies, and the per-file <code class="p">refused</code> (21 copies), <code class="p">make</code> (17) and <code class="p">sweep</code> (10) helpers.</li>
     <li><b>Files grown by review round are folded</b> into one file per behaviour, keeping the strongest test of each fact. That covers the "after review", "second look", "mutation found" and "exploratory" files of the <code class="p">lend</code>, <code class="p">live_*</code>, <code class="p">runner_*</code>, <code class="p">runcontrol*</code> and <code class="p">runqueue*</code> families. The stress test keeps the control walk and the queue walk, and the runner-only walk, a subset of them, goes.</li>
-    <li><b>Bridge tests prove the mapping only.</b> Plugins, updates, queue holds and the live bench already have core tests, so the bridge tests that repeat them (about 1.7k lines) go. Three behaviours shared by every bridge are tested once, as one table over all the bridges:
+    <li><b>Bridge tests prove the mapping only.</b> Plugins, updates, queue holds and the live instruments already have core tests, so the bridge tests that repeat them (about 1.7k lines) go. Three behaviours shared by every bridge are tested once, as one table over all the bridges:
       <ul class="list-disc pl-6">
         <li>a released bridge does nothing;</li>
         <li>jobs run off the GUI thread;</li>
@@ -212,8 +212,8 @@
       <tr><td rowspan="3">3</td><td><b>V · Run</b></td><td>R1, plus the queue out of the machine</td><td>S</td></tr>
       <tr><td><b>W · Form</b></td><td>R5</td><td>S, T</td></tr>
       <tr><td><b>X · Plot and numbers</b></td><td>R7</td><td>—</td></tr>
-      <tr><td rowspan="2">4</td><td><b>Y · Live bench</b></td><td>R9</td><td>T</td></tr>
-      <tr><td><b>Z · Snapshots on screen</b></td><td>R4 one domain at a time, smallest first (settings, shell, plugins, experiments, runs, queue, bench, run), plus the rest of R6. Each domain's QML moves to the snapshot in the same change. There is a speed check on the 4 Hz readings and the live plot.</td><td>V, W</td></tr>
+      <tr><td rowspan="2">4</td><td><b>Y · Live instruments</b></td><td>R9</td><td>T</td></tr>
+      <tr><td><b>Z · Snapshots on screen</b></td><td>R4 one domain at a time, smallest first (settings, shell, plugins, experiments, runs, queue, instruments, run), plus the rest of R6. Each domain's QML moves to the snapshot in the same change. There is a speed check on the 4 Hz readings and the live plot.</td><td>V, W</td></tr>
       <tr><td>5</td><td><b>F · Features</b></td><td>F1–F4, F6 and F9 as decided, each one path instead of several, built on the new shapes</td><td>Z</td></tr>
       <tr><td>6</td><td><b>M · Measure</b></td><td>The numbers below, measured on the branch, and a review against the seven rules</td><td>all</td></tr>
     </tbody>
@@ -256,7 +256,7 @@
   <p class="max-w-4xl"><b>Estimate of 12 Dec, kept for the record:</b> this milestone brings the total down by about 38–44%, with every feature kept. That still sits well above the owner's estimate of ~50k. The gap is mostly tests (still about half the lines), together with the breadth of features:
     <ul class="list-disc pl-6">
       <li>a declared-form engine;</li>
-      <li>a live bench with limits;</li>
+      <li>a live instruments with limits;</li>
       <li>queue, series, analyses, compare, finder;</li>
       <li>two languages;</li>
       <li>three systems and five channels.</li>

@@ -353,13 +353,13 @@ def late(screen: ExperimentsScreen, clock: list[float]) -> None:
 
 
 def readings(screen: ExperimentsScreen) -> dict[str, str]:
-    """What the bench says each channel it holds reads, as the sheet writes it."""
+    """What the instruments say each channel it holds reads, as the sheet writes it."""
     bridges = screen.shown.bridges
     out: dict[str, str] = {}
-    for entry in bridges.bench.held:
+    for entry in bridges.instruments.held:
         out[entry["channel"]] = " · ".join(
             f"{r['value']} {r['unit']}"
-            for r in bridges.bench.readings[entry["channel"]]
+            for r in bridges.instruments.readings[entry["channel"]]
             if r["value"] != "–"
         )
     return out

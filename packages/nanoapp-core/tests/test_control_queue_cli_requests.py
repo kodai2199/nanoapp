@@ -23,7 +23,7 @@ from nanoapp_sdk.spec import RoleSpec
 from nanoapp_core.errors import RunRefused
 
 from core_support import live
-from core_support.cli_rig import LOCK_IN_LIMITS, lock_in_bench, save_args
+from core_support.cli_rig import LOCK_IN_LIMITS, lock_in_instruments, save_args
 from core_support.queue_requests import Control, lockin_sweep_spec, request
 from core_support.roles import ENV, REAL_PLUGINS, SWEEP, TEST_PLUGINS, sweep
 from core_support.runner import alive
@@ -144,7 +144,9 @@ def _codes(decl, offered, roles, **keys):
 
 def test_pick_problems_carry_a_stable_code():
     one = _role(shape="list", min=2, max=3)
-    assert _codes(one, ["a:1", "a:2"], (Pick("a:9"), Pick("a:1"))) == ["not-on-bench"]
+    assert _codes(one, ["a:1", "a:2"], (Pick("a:9"), Pick("a:1"))) == [
+        "not-on-instruments"
+    ]
     assert _codes(one, ["a:1", "a:2"], (Pick("a:1"), Pick("a:1"))) == ["used-twice"]
     assert _codes(one, ["a:1", "a:2"], (Pick("a:1"),)) == ["too-few"]
     many = tuple(Pick(f"a:{i}") for i in range(4))
@@ -269,7 +271,7 @@ def test_an_at_end_or_setting_on_a_list_role_needs_an_index(extra):
 
 def test_the_run_command_refuses_them_as_one_error_line(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("UV_OFFLINE", "1")
-    cfg = lock_in_bench(tmp_path)
+    cfg = lock_in_instruments(tmp_path)
     plugins_args = [str(arg) for p in live.FOLDERS for arg in ("--plugins", p)]
     for args, wanted in (
         (["--at-end", "sources=keep"], "give an index: sources[0]"),
@@ -307,10 +309,10 @@ def test_a_kept_channel_reads_plainly_in_a_reason():
 # F4: a list item bound to an instrument this PC lacks
 
 
-def _ghost_bench(tmp_path):
+def _ghost_instruments(tmp_path):
     from core_support.cli_rig import files
     from core_support.rolespec import Role, RoleChannel
-    from nanoapp_core.bench import Instrument
+    from nanoapp_core.instrument_files import Instrument
 
     instruments = {
         "lockin1": Instrument(
@@ -333,7 +335,7 @@ def test_a_run_that_uses_a_missing_list_item_is_refused_and_one_that_skips_it_is
     tmp_path, monkeypatch, capsys
 ):
     monkeypatch.setenv("UV_OFFLINE", "1")
-    cfg = _ghost_bench(tmp_path)
+    cfg = _ghost_instruments(tmp_path)
     plugins_args = [str(a) for p in live.FOLDERS for a in ("--plugins", p)]
 
     def run(*extra):
@@ -352,7 +354,7 @@ def test_a_run_that_uses_a_missing_list_item_is_refused_and_one_that_skips_it_is
         )
         return code, capsys.readouterr().err
 
-    code, err = run()  # every bench channel: the missing one included
+    code, err = run()  # every instruments channel: the missing one included
     assert code != 0 and "sources[1] is bound to ghost" in err
     code, err = run("--pick", "sources=ghost:aux1")
     assert code != 0 and "sources[1]" in err

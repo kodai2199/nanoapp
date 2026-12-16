@@ -84,7 +84,7 @@ def test_a_worker_that_dies_is_not_responding_and_connect_brings_it_back(
     assert view.next == "connect" and not view.ready
     assert view.instruments[0].reason
     rig.live.connections.connect("m1")
-    rig.wait_until(lambda v: v.ready, what="the bench to be ready again")
+    rig.wait_until(lambda v: v.ready, what="the instruments to be ready again")
 
 
 def test_no_limits_waits_and_names_the_role(make_rig, tmp_path):

@@ -32,7 +32,7 @@ A plugin can declare more kinds (lock-in, voltmeter): see [A kind of your own](#
 
 The driver class builds on a kind and writes its methods with `channel` first, because one instrument
 often has several channels: `set_voltage(self, channel, volts)`. The experiment writes the call without
-it; the bench already chose it. `@driver` takes:
+it; the instruments already chose it. `@driver` takes:
 
 - `name`: what the app shows, as text or one text per language ([Labels in several languages](languages.md)).
 - `channels`: the names of the instrument's channels, for example `("a", "b")`, all different. The user
@@ -124,7 +124,7 @@ changing a driver, run `sync` as for an experiment ([Sync, run, see it in the ap
 ## A kind of your own {#own-kind}
 
 A kind is a small class on `kinds.Kind`. It runs nothing: it says what an instrument can do, so
-experiments, the bench and forms can talk about it. This is the DC source of the simulated lock-in,
+experiments, the instruments and forms can talk about it. This is the DC source of the simulated lock-in,
 `plugins/sim-lock-in`:
 
 ```python
@@ -133,15 +133,15 @@ experiments, the bench and forms can talk about it. This is the DC source of the
 
 Every attribute is optional except `methods`:
 
-- `label`: the name the app shows, as text or one text per language (`"en"` required). The bench and
+- `label`: the name the app shows, as text or one text per language (`"en"` required). The instruments and
   forms draw a kind from its label; no kind is written into the app, not even the source meter.
 - `field_labels`: `{name: text}` for the readings, limits and settings of the kind, each a text or one
   text per language (`"en"` required). A name without one is shown in the app's own words or as written.
 - `methods`: the calls an experiment may make, by name. The driver writes them with `channel` first.
-- `readings`: what the bench can read, as `(name, unit, method)`; shown beside the channel.
-- `limits` and `limit_units`: the safety limits the kind understands and the unit of each, so the bench
+- `readings`: what the instruments can read, as `(name, unit, method)`; shown beside the channel.
+- `limits` and `limit_units`: the safety limits the kind understands and the unit of each, so the instruments
   can draw the limits form.
-- `setting`: what can be set by hand, as `(name, unit, method)`; the bench shows a field for it.
+- `setting`: what can be set by hand, as `(name, unit, method)`; the instruments show a field for it.
 - `at_end`: the values a run may give the channel, the first being the default: `"zero"`, `"keep"` or
   both. Default `("zero",)`. See [Roles and settings](roles.md#at-end).
 
@@ -174,7 +174,7 @@ the class on all of them:
 --8<-- "plugins/sim-lock-in/sim_lock_in.py:driver"
 ```
 
-- The bench shows the instrument once, each channel under it with its kinds.
+- The instruments show the instrument once, each channel under it with its kinds.
 - A channel can be picked only for a role of a kind it plays: `aux1` for a DC source, not a voltmeter.
 - `name` can be one text per language.
 

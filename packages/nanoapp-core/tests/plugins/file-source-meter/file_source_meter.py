@@ -109,7 +109,7 @@ class FileSourceMeter(kinds.SourceMeter):
         flags = self._flags("measure_voltage")
         if flags.get(
             "log_reads"
-        ):  # tests count the bench's reads: no experiment asks this
+        ):  # tests count the instruments' reads: no experiment asks this
             self._append("reads.jsonl", {"channel": self._channel(channel)})
         return self._last()[self._channel(channel)]
 

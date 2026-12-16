@@ -1,5 +1,5 @@
 """What a run shows on the other sections (M6 step 9, part C): the running dot, the status
-line's right side, nothing lost on a trip to Bench or Runs, the bench's words for a run."""
+line's right side, nothing lost on a trip to Instruments or Runs, the instruments' words for a run."""
 
 from __future__ import annotations
 
@@ -11,12 +11,12 @@ from tests.harness.experiments import Make
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 
-SECTIONS = ["experiments", "bench", "runs"]
-ROWS = ["benchRow", "experimentsRow", "runsRow"]
+SECTIONS = ["experiments", "instruments", "runs"]
+ROWS = ["instrumentsRow", "experimentsRow", "runsRow"]
 STATUS = {
     "starting": "Starting…",
     "running": "Running 00:38",
@@ -51,7 +51,7 @@ def test_the_status_line_follows_the_run_from_running_to_its_end(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "running")
-    to(page.screen, "bench")
+    to(page.screen, "instruments")
     go(page, "stopping")
     assert status(page.screen) == "Stopping…"
     go(page, "stopped")

@@ -54,8 +54,8 @@ cestino o non si trova più, il collegamento appare attenuato e porta l’indica
 **Riusa i parametri**{.ui}, disponibile sia su una misura aperta sia su una riga selezionata, passa alla sezione
 **Esperimenti**{.ui} e apre l’esperimento della misura con il modulo compilato con gli stessi valori dei parametri e lo stesso
 campione. I parametri di tipo file non vengono ripristinati (il modulo mantiene il proprio file), e lo stesso vale per nome e
-note. Per ogni ruolo il cui canale esiste ancora sul banco di misura si ripristinano il canale, le sue impostazioni e ciò che
-deve succedere al canale a fine misura; un canale che il banco non ha più viene lasciato vuoto, e il modulo lo segnala finché
+note. Per ogni ruolo il cui canale esiste ancora sugli strumenti si ripristinano il canale, le sue impostazioni e ciò che
+deve succedere al canale a fine misura; un canale che gli strumenti non hanno più viene lasciato vuoto, e il modulo lo segnala finché
 non se ne sceglie un altro. A quel punto basta cambiare quello che serve e premere **Avvia**{.ui}. Se nel modulo è in corso una
 misura, il modulo non si può cambiare e il comando viene rifiutato.
 

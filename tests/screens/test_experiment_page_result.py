@@ -21,7 +21,7 @@ from tests.screens.test_experiment_page import inside_window, type_over
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 
@@ -283,11 +283,11 @@ def test_the_banner_action_brings_the_outputs_to_zero_from_the_page(
     screen.click(page.visible("shell.notSafeBanner.actionButton"))
     until(
         lambda: len([c for c in screen.fake.live.calls if c[0] == "zero"]) > before,
-        what="Bench.zero",
+        what="Instruments.zero",
     )
 
 
-def test_start_is_off_with_its_reason_while_the_bench_is_not_safe(
+def test_start_is_off_with_its_reason_while_the_instruments_are_not_safe(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "notsafe")
@@ -296,7 +296,9 @@ def test_start_is_off_with_its_reason_while_the_bench_is_not_safe(
         page.visible("header.startLine").property("text")
         == "NOT safe: gate may still be live"
     )
-    assert page.visible("header.startAction").property("text") == "Go to the bench"
+    assert (
+        page.visible("header.startAction").property("text") == "Go to the instruments"
+    )
     assert calls(page, "start") == 0 and not page.run.view["busy"]
 
 

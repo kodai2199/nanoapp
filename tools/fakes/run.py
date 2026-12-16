@@ -4,7 +4,7 @@ tests only; the app never imports it.
 Fixed views and no worker. Nothing here opens an instrument or starts a process; every view is plain
 data from `nanoapp_core` (`Offer`, `RunSnapshot`, `QueueView`), each one a view the core could produce
 (`tests/core/test_run_fake.py`). A state is a `Scene`; `seams(name)` turns one into what the context takes
-(`control_factory`, `queue_factory`) and names the `tools.fakes.bench` state that goes with it.
+(`control_factory`, `queue_factory`) and names the `tools.fakes.instruments` state that goes with it.
 
 `FakeControl` and `FakeQueue` are the other kind: bridge tests drive them (`show`, `end`, gates, refusals)
 and read what the bridge asked. `StillControl` and `StillQueue` are the frozen kind: they only replay
@@ -618,7 +618,7 @@ def make_queue_view(**changes: Any) -> QueueView:
 @dataclass(frozen=True)
 class Scene:
     """One state: what the control offers and shows, what the queue shows, the points and log
-    lines the control tells the window, the `tools.fakes.bench` state that goes with it and the
+    lines the control tells the window, the `tools.fakes.instruments` state that goes with it and the
     experiment (`opened`, a ref or "") a screen test opens to see its page."""
 
     offers: tuple[Offer, ...]
@@ -626,7 +626,7 @@ class Scene:
     points: tuple[dict[str, float], ...] = ()
     log: tuple[dict[str, str], ...] = ()
     queue: QueueView = field(default_factory=make_queue_view)
-    bench: str = "ready"
+    instruments: str = "ready"
     opened: str = ""
     leaving: str = (
         ""  # what `Run.leaving` says after `Seams.drive`: asking, stopping, stuck
@@ -671,7 +671,7 @@ def _ended(
     count: int,
     *after: dict,
     blockers: tuple[Problem, ...] = (),
-    bench: str = "ready",
+    instruments: str = "ready",
     **changes: Any,
 ) -> Scene:
     base: dict[str, Any] = {
@@ -686,7 +686,7 @@ def _ended(
         view=view,
         points=curve(count),
         log=log_of(count, *after),
-        bench=bench,
+        instruments=instruments,
         opened=REF,
     )
 
@@ -736,7 +736,7 @@ def _lost() -> Scene:
     )
     return _ended(
         "failed", 46, line(38, error, "error"), line(39, "State: failed"),
-        error=error, elapsed=39.0, blockers=blockers, bench="attention",
+        error=error, elapsed=39.0, blockers=blockers, instruments="attention",
         error_detail={"type": "InstrumentLost", "message": error},
     )  # fmt: skip
 
@@ -749,7 +749,7 @@ def _notsafe() -> Scene:
         line(39, f"NOT safe: {UNSAFE}", "error"), line(39, "State: failed"),
         error=error, safe=False, not_safe=(UNSAFE,), elapsed=39.0,
         error_detail={"type": "InstrumentLost", "message": error},
-        blockers=(Problem("not-safe", {"role": "gate", "channel": "smu1:a"}),), bench="notsafe",
+        blockers=(Problem("not-safe", {"role": "gate", "channel": "smu1:a"}),), instruments="notsafe",
     )  # fmt: skip
 
 
@@ -814,7 +814,7 @@ def _held(scene: Scene, held: Problem, **view: Any) -> Scene:
 def _refused_at_turn() -> Scene:
     block = Problem("output-not-zero", {"role": "gate", "value": 2.0})
     ended = _ended(
-        "done", TOTAL, done=TOTAL, elapsed=64.0, blockers=(block,), bench="away"
+        "done", TOTAL, done=TOTAL, elapsed=64.0, blockers=(block,), instruments="away"
     )
     return _held(
         ended, Problem("held-refused", {"blockers": [block.to_json()], "problems": {}})
@@ -970,7 +970,7 @@ def _mapped(first: str, count: int = 7 * len(MAP_GATES) + 14) -> Scene:
              line(0.8 * count, text, source="experiment")),
         opened=LOCKIN,
         specs={LOCKIN: lockin_spec()},
-        bench="lockin-form",
+        instruments="lockin-form",
     )  # fmt: skip
 
 
@@ -986,7 +986,7 @@ STATES: dict[str, Callable[[], Scene]] = {
         opened=LOCKIN,
         specs={LOCKIN: lockin_spec()},
         layout=lockin_layout(),
-        bench="lockin-form",  # the lock-in, a list of two sources (one kept on) and the voltmeter its meter may take
+        instruments="lockin-form",  # the lock-in, a list of two sources (one kept on) and the voltmeter its meter may take
     ),
     "confirm-form": lambda: Scene(
         (pulses_offer(), transfer_offer()),
@@ -997,10 +997,11 @@ STATES: dict[str, Callable[[], Scene]] = {
     ),
     "form-wrong": lambda: _form(vds=2.0),
     "form-blocked": lambda: _form(
-        (Problem("no-limits", {"role": "gate"}),), bench="warning"
+        (Problem("no-limits", {"role": "gate"}),), instruments="warning"
     ),
     "form-away": lambda: _form(
-        (Problem("output-not-zero", {"role": "gate", "value": 2.0}),), bench="away"
+        (Problem("output-not-zero", {"role": "gate", "value": 2.0}),),
+        instruments="away",
     ),
     "starting": lambda: _going(
         "starting",
@@ -1062,14 +1063,14 @@ STATES: dict[str, Callable[[], Scene]] = {
         hold_after=True,
     ),
     "leaving-run": lambda: replace(_going(), leaving="asking"),
-    # the bench holds a channel a run left (`tools.fakes.bench`'s lists state): leaving brings it to zero
+    # the instruments hold a channel a run left (`tools.fakes.instruments`'s lists state): leaving brings it to zero
     "leaving-kept": lambda: replace(
         Scene(
             (lockin_offer(), resistance_offer()),
             opened=LOCKIN,
             specs={LOCKIN: lockin_spec()},
             layout=lockin_layout(),
-            bench="lists",
+            instruments="lists",
         ),
         leaving="asking",
     ),
@@ -1675,7 +1676,7 @@ class StillQueue:
         return RunQueue.series_values(self, request, parameter, text)  # type: ignore[arg-type]
 
     # the pure series functions are the core's own (they read the experiment's parameters
-    # through `_spec_of`, the bench's controllers through `_control`)
+    # through `_spec_of`, the instruments' controllers through `_control`)
     _series_spec = RunQueue._series_spec
     _setting_spec = RunQueue._setting_spec
     _over_temperature = RunQueue._over_temperature
@@ -1769,7 +1770,7 @@ class StillQueue:
 @dataclass
 class Seams:
     """What a state gives the context: `control_factory` and `queue_factory` (set them on the
-    `AppContext`), the `tools.fakes.bench` state to show beside them (`bench`), the experiment to
+    `AppContext`), the `tools.fakes.instruments` state to show beside them (`instruments`), the experiment to
     open (`opened`) and `replay()`, which tells the bridges the points, log and queue once the
     project is open and the offers read. `controls` and `queues` are what the factories made."""
 
@@ -1779,8 +1780,8 @@ class Seams:
     queues: list[StillQueue] = field(default_factory=list)
 
     @property
-    def bench(self) -> str:
-        return self.scene.bench
+    def instruments(self) -> str:
+        return self.scene.instruments
 
     @property
     def opened(self) -> str:

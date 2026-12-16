@@ -21,8 +21,8 @@ taken, the folder gets ` (2)` after it.
 
 ## Start, pause and stop {#start-pause-stop}
 
-1. Fill in the form. If the run cannot start, a red line under **Start**{.ui} says why and may offer **Go to the bench**{.ui},
-   **All outputs to 0 V**{.ui}, **Go to the run**{.ui} or **Prepare**{.ui}. A channel [kept on](bench.md#kept) by an earlier
+1. Fill in the form. If the run cannot start, a red line under **Start**{.ui} says why and may offer **Go to the instruments**{.ui},
+   **All outputs to 0 V**{.ui}, **Go to the run**{.ui} or **Prepare**{.ui}. A channel [kept on](instruments.md#kept) by an earlier
    run also refuses it, unless the experiment uses that channel: the run then takes it over and starts from the value it has.
 2. Press **Start**{.ui} or <kbd>Ctrl ↵</kbd> (also in **Notes**{.ui}). An experiment with a summary opens
    **Before this run**{.ui} (see [Confirm before the run](experiments.md#before-run)) first. While the [queue](#queue) is on,
@@ -30,13 +30,13 @@ taken, the folder gets ` (2)` after it.
 
 ![A run going](../assets/pictures/run-running.png)
 
-While it runs, its form is locked (**Locked while measuring**{.ui}; only the notes stay editable) and so is the bench
+While it runs, its form is locked (**Locked while measuring**{.ui}; only the notes stay editable) and so is the instruments
 (**In a run**{.ui}); the status line shows the state and the time on every section ("Running 00:38").
 
 However a run ends (the experiment reaches its end, **Stop**{.ui} or an error), NanoApp then brings every output to zero.
 The one exception is a channel whose **At the end**{.ui} is **Keep on**{.ui}: it stays on, as it is, after **Done**{.ui}
 and after **Stopped**{.ui}, and the result line names it ("gate kept on at 1.200 V"). **All outputs to 0 V**{.ui}
-on the bench zeroes it afterwards. After **Failed**{.ui} there is no exception: NanoApp tries to bring every channel to
+on the instruments zero it afterwards. After **Failed**{.ui} there is no exception: NanoApp tries to bring every channel to
 zero, kept ones included.
 
 The form of any other experiment stays free, so the next measurement can be set up meanwhile. Its **Start**{.ui} waits
@@ -150,7 +150,7 @@ set to **Keep on**{.ui} included. An instrument it cannot reach is reported **NO
 author of the experiment.
 
 If an output could not be brought to zero, the tag says "Failed · NOT safe" and **NOT safe**{.ui} shows in red on the result
-line, in a banner and on the bench. Look at the instrument first, then press **All outputs to 0 V**{.ui}; see [When something goes wrong](problems.md#run-problems).
+line, in a banner and on the instruments. Look at the instrument first, then press **All outputs to 0 V**{.ui}; see [When something goes wrong](problems.md#run-problems).
 After a failure or a stop, change the form and press **Start**{.ui} again.
 
 ## After a run {#after}
@@ -221,7 +221,7 @@ flowchart LR
 2. Type the **Values**{.ui}: a list, `0.1, 0.2, 0.5` (separated by `;` where the decimal comma is used), or a range
    `0.1:0.5:0.1` (from, to, step). The last value is included when the steps reach it exactly: `0.1:0.5:0.15` gives 0.1, 0.25
    and 0.4. The line under the field says how many runs that makes (at most 200), or what is wrong.
-3. Press **Add**{.ui}, which is on only while that line shows no problem. The dialog closes. If the experiment or the bench
+3. Press **Add**{.ui}, which is on only while that line shows no problem. The dialog closes. If the experiment or the instruments
    still refuses a value, the page shows "Could not add the series: …" and nothing is added: a series goes in whole or not at all.
 
 **Wait for me between runs**{.ui} (off at first) puts a hold point between each two runs: run, hold, run, hold, run.
@@ -240,7 +240,7 @@ opens.
 2. Press <kbd>S</kbd>, or choose **Repeat as a series…**{.ui} in the **⋯** menu of a chosen run. With no choice, it repeats
    the run you are on.
 3. The dialog is the one of **Add a series…**{.ui}. The **Parameter**{.ui} list offers the values every chosen run has (for
-   example `vds` for an output curve and a transfer curve), and **Temperature** when the bench has a temperature
+   example `vds` for an output curve and a transfer curve), and **Temperature** when the instruments have a temperature
    controller. **Values**{.ui} and **Add**{.ui} work as above.
 4. The chosen runs are replaced by one block of them for each value, in their order: runs A and B over 0.1 and 0.2 become A at
    0.1, B at 0.1, A at 0.2, B at 0.2. The line under the field counts both ("That makes 4 runs in 2 steps: 0.1, 0.2"), and
@@ -248,7 +248,7 @@ opens.
 
 **Wait for me between steps**{.ui} puts a hold point between the blocks (it reads **Wait for me between runs**{.ui} when each
 block is one run).
-When the bench has several temperature controllers, an amber line says that the series uses the first; it does not stop the
+When the instruments have several temperature controllers, an amber line says that the series uses the first; it does not stop the
 **Add**{.ui}.
 
 In the queue the rows stay ordinary rows (move, edit, remove, hold points). Each series has a band beside its rows and a
@@ -260,7 +260,7 @@ that series that are still waiting; a run that is going is not touched.
 With **Temperature** as the parameter, each step begins with a [Set temperature](experiments.md#set-temperature) run
 that sets the controller to the step's value and waits until it has settled; then come the step's runs. The controller
 stays on at that value through the step's runs, through a held or stopped queue and after the series, until another run sets
-it or you zero it on the bench (see [A channel kept on](bench.md#kept)).
+it or you zero it on the instruments (see [A channel kept on](instruments.md#kept)).
 
 If the temperature does not settle in time, that **Set temperature** run fails ("79.2 K, not within 0.1 K of 80 K after 30
 min") and the queue waits as for any failed run (see [When the queue waits](#hold)); the runs of the step stay behind it.
@@ -271,12 +271,12 @@ press <kbd>C</kbd> to [compare](analyse.md#compare) them: one curve per step, co
 
 ### When the queue waits {#hold}
 
-The queue goes on only after a run that ended **Done**. At each entry's turn it checks that the bench is ready, that the form is
+The queue goes on only after a run that ended **Done**. At each entry's turn it checks that the instruments are ready, that the form is
 still valid, and that the summary is the one kept when the entry was added.
 
 ```mermaid
 flowchart LR
-  T["Entry's turn"] --> B{"Bench ready, form valid?"}
+  T["Entry's turn"] --> B{"Instruments ready, form valid?"}
   B -- yes --> S{"Summary the same?"}
   S -- yes --> G["Run starts"]
   B -- no --> W["Queue waits"]:::queue
@@ -289,7 +289,7 @@ The queue waits, and says why in amber or red, after a run stopped (**Stopped by
 the summary differs from the kept one (**What it would run changed since it was queued**, with "Was: …" and "Now: …" lines).
 
 Nothing is dropped. While the queue waits, the card offers **Continue**{.ui} and **Clear the queue**{.ui}. **Continue**{.ui}
-checks the bench again and starts the next entry; if the summary still differs, take the entry back with **Edit**{.ui} and add
+checks the instruments again and starts the next entry; if the summary still differs, take the entry back with **Edit**{.ui} and add
 it again. **Clear the queue**{.ui} drops what waits and the hold points. When more than one run waits it asks first ("2 runs
 waiting will be dropped"; **Keep it**{.ui} cancels); with one it clears at once. A run that is going is not touched, and the
 queue switches off when it ends. Leaving the project switches the queue off and drops its entries.

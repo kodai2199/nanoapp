@@ -1,7 +1,7 @@
 """An experiment and a driver from different plugins, with list and optional roles (R1, R4)."""
 
 from core_support.rolespec import Role, RoleChannel
-from nanoapp_core import bench
+from nanoapp_core import instrument_files
 from nanoapp_core.runstate import RunState
 from nanoapp_sdk.wire import PROTOCOL
 
@@ -13,8 +13,8 @@ SWEEP = "lockin-sweep:lockin_sweep:lockin_sweep"
 FOLDERS = (TEST_PLUGINS, REAL_PLUGINS)
 
 
-def lockin_bench(sources=("lockin1:aux1", "lockin1:aux2"), meter=None):
-    instrument = bench.Instrument(
+def lockin_instruments(sources=("lockin1:aux1", "lockin1:aux2"), meter=None):
+    instrument = instrument_files.Instrument(
         "lockin1", "sim-lock-in", "SIM830::1", {}, {}, check_every=0.0
     )
     roles = {
@@ -34,7 +34,7 @@ def run(rig_for, built, **kwargs):
 
 
 def test_the_lock_in_sweep_runs_on_the_simulated_lock_in(rig_for):
-    rig = run(rig_for, lockin_bench())
+    rig = run(rig_for, lockin_instruments())
     (point,) = rig.points()
     assert list(point) == ["aux1", "aux2", "X", "Y", "R", "phase"]
     assert len(rig.experiment_pids()) == 1
@@ -46,21 +46,21 @@ def test_the_lock_in_sweep_runs_on_the_simulated_lock_in(rig_for):
 
 
 def test_a_list_of_no_sources_is_a_point_with_the_lock_in_alone(rig_for):
-    rig = run(rig_for, lockin_bench(sources=()))
+    rig = run(rig_for, lockin_instruments(sources=()))
     (point,) = rig.points()
     assert list(point) == ["X", "Y", "R", "phase"]
 
 
 def test_the_optional_meter_left_out_and_given(rig_for):
-    (point,) = run(rig_for, lockin_bench()).points()
+    (point,) = run(rig_for, lockin_instruments()).points()
     assert "meter" not in point
-    built = lockin_bench(meter="lockin1:in1")
+    built = lockin_instruments(meter="lockin1:in1")
     rig = run(rig_for, built, accept_no_limits={"meter"})
     (point,) = rig.points()
     assert "meter" in point
 
 
 def test_a_list_of_two_sources_sets_each(rig_for):
-    rig = run(rig_for, lockin_bench())
+    rig = run(rig_for, lockin_instruments())
     (point,) = rig.points()
     assert point["aux1"] == 0.0 and point["aux2"] == 0.0

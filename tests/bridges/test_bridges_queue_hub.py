@@ -12,7 +12,7 @@ from tests.bridges_support import until
 from tests.queue_support import QueueSet, ready
 from tools.fakes.run import FORM_REF
 from tests.run_support import open_project
-from tests.bridges.test_bridges_bench_notifier import reaches_qobject
+from tests.bridges.test_bridges_instruments_notifier import reaches_qobject
 from tests.bridges.test_bridges_queue import dones, refusals
 from nanoapp_sdk.problem import Problem
 
@@ -53,7 +53,7 @@ def test_the_queue_is_made_after_the_control_and_closed_before_it(
 
 def test_quitting_closes_the_queue_before_the_control(queue_set: QueueSet) -> None:
     ready(queue_set)
-    queue_set.rs.base.bench.shutdown(30.0)
+    queue_set.rs.base.instruments.shutdown(30.0)
     order = queue_set.rs.controls.order
     assert order.index("queue closed") < order.index("control closed")
     assert order.index("control closed") < order.index("live closing")

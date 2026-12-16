@@ -1,4 +1,4 @@
-"""The Experiments bridge: what the open project's bench can run (M6 step 8a)."""
+"""The Experiments bridge: what the open project's instruments can run (M6 step 8a)."""
 
 import threading
 from pathlib import Path
@@ -96,13 +96,13 @@ def test_last_used_is_the_experiment_of_the_projects_newest_run(
     until(lambda: run_set.experiments.lastUsed == "p:m:b", what="the last used")
 
 
-def test_the_list_is_read_again_when_the_bench_changes_and_after_reload(
+def test_the_list_is_read_again_when_the_instruments_changes_and_after_reload(
     run_set: RunSet,
 ) -> None:
     control = open_project(run_set)
     before = len(control.called("offers"))
-    run_set.base.bench.readyChanged.emit()
-    until(lambda: len(control.called("offers")) > before, what="the bench change")
+    run_set.base.instruments.readyChanged.emit()
+    until(lambda: len(control.called("offers")) > before, what="the instruments change")
     before = len(control.called("offers"))
     control.offer_list = [make_offer("Other", "q", "m:o")]
     run_set.experiments.reload()

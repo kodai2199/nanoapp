@@ -2,7 +2,7 @@
 
 `FakeQueue` (`tools/fakes/run.py`) stands in for the core's `RunQueue` through
 `AppContext.queue_factory`; `FakeQueues` makes them and writes into the `order` list the fake
-control and the fake bench write to. `queue_set` is the bridges on a fake bench and control with
+control and the fake instruments write to. `queue_set` is the bridges on a fake instruments and control with
 a `FakeQueue`; `real_queue_set` is the same with the core's own `RunQueue` over the fake control.
 """
 
@@ -48,7 +48,7 @@ class FakeQueues:
 
 @dataclass
 class QueueSet:
-    """The run bridges and the Queue bridge of a project on a fake bench and control."""
+    """The run bridges and the Queue bridge of a project on a fake instruments and control."""
 
     rs: RunSet
     queues: FakeQueues
@@ -64,14 +64,14 @@ class QueueSet:
 
 @pytest.fixture
 def queue_set(run_set: RunSet) -> Any:
-    """Bridges on a fake bench and control; `context.queue_factory` makes `FakeQueue`s."""
+    """Bridges on a fake instruments and control; `context.queue_factory` makes `FakeQueue`s."""
     queues = FakeQueues(run_set.controls.order)
     run_set.base.context.queue_factory = queues
-    bench = run_set.base.bench
+    instruments = run_set.base.instruments
     queue = Queue(
         run_set.base.context,
         run_set.base.shell,
-        bench,
+        instruments,
         run_set.experiments,
         run_set.run,
     )
@@ -83,11 +83,11 @@ def queue_set(run_set: RunSet) -> Any:
 @pytest.fixture
 def real_queue_set(run_set: RunSet) -> Any:
     """The same with the core's own `RunQueue` over the fake control."""
-    bench = run_set.base.bench
+    instruments = run_set.base.instruments
     queue = Queue(
         run_set.base.context,
         run_set.base.shell,
-        bench,
+        instruments,
         run_set.experiments,
         run_set.run,
     )
@@ -97,7 +97,7 @@ def real_queue_set(run_set: RunSet) -> Any:
 
 
 def ready(qs: QueueSet, experiment: str | None = FORM_REF) -> FakeControl:
-    """Enter a project, wait for the bench, control and queue, open `experiment` in the form."""
+    """Enter a project, wait for the instruments, control and queue, open `experiment` in the form."""
     control = open_project(qs.rs)
     until(lambda: qs.queue._hub.queue is not None, what="the queue")
     if experiment is not None:

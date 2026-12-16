@@ -142,7 +142,7 @@ def test_the_finder_has_a_help_command(start_app: Start, tmp_path: Path) -> None
 _ENGLISH = {
     "User": "User",
     "Project": "Project",
-    "Bench": "Bench",
+    "Instruments": "Instruments",
     "Experiment": "Experiment",
     "Run": "Run",
 }
@@ -156,7 +156,7 @@ _ENGLISH_LINES = [
 _ITALIAN = {
     "User": "Utente",
     "Project": "Progetto",
-    "Bench": "Banco",
+    "Instruments": "Strumenti",
     "Experiment": "Esperimento",
     "Run": "Misura",
 }
@@ -252,7 +252,7 @@ def test_the_guide_row_opens_the_guide_that_ships(
 
 
 # --- G4: the guide page of the screen in hand ----------------------------------------------------
-PAGES = ("start", "bench", "experiments", "run", "runs", "settings")
+PAGES = ("start", "instruments", "experiments", "run", "runs", "settings")
 
 
 def guide_tree(root: Path, italian: tuple[str, ...]) -> Path:
@@ -298,8 +298,8 @@ def open_guide(make_set, asked: list[Path], language: str, page: str) -> list[Pa
         (PAGES, "it", "start", "it"),
         ((), "it", "start", "en"),
         ((), "de", "start", "en"),
-        (("bench",), "it", "bench", "it"),
-        (("bench",), "it", "runs", "en"),
+        (("instruments",), "it", "instruments", "it"),
+        (("instruments",), "it", "runs", "en"),
     ],
 )
 def test_open_guide_opens_the_page_of_the_language_or_the_english_one(
@@ -312,7 +312,7 @@ def test_open_guide_opens_the_page_of_the_language_or_the_english_one(
     ]
 
 
-@pytest.mark.parametrize("page", ["", "nowhere", "../x", "use/bench"])
+@pytest.mark.parametrize("page", ["", "nowhere", "../x", "use/instruments"])
 def test_open_guide_opens_the_index_for_an_unknown_page(
     make_set, tmp_path, monkeypatch, asked, page: str
 ) -> None:
@@ -349,7 +349,7 @@ def test_help_opens_the_guide_page_of_the_screen_in_hand(
     app.click(cards(app)[0])
     app.wait_until(lambda: app.bridges.shell.project != "", "a project")
     app.settle()
-    for section in ("bench", "experiments", "runs"):
+    for section in ("instruments", "experiments", "runs"):
         app.bridges.shell.setSection(section)
         app.settle()
         assert ask() == en / f"{section}.html"

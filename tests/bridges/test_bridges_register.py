@@ -20,7 +20,7 @@ NAMES = (
     "Settings",
     "Language",
     "Finder",
-    "Bench",
+    "Instruments",
     "Runs",
     "Experiments",
     "Run",
@@ -361,7 +361,7 @@ ALLOWED: dict[tuple[str, str], set[str]] = {
     ("bridges/plugins.py", "clear_incoming"): {"rmtree"},
     ("bridges/health.py", ""): {"shutil"},
     ("bridges/health.py", "_discard_work"): {"rmtree"},
-    # the self-test writes its bench into a temporary folder it removes itself.
+    # the self-test writes its instruments into a temporary folder it removes itself.
     ("selftest.py", "_execute"): {"write_text"},
 }
 

@@ -1,4 +1,4 @@
-"""What the tests of a loan's endings share: the readings a bench is told, and a spy on the holds a loan makes."""
+"""What the tests of a loan's endings share: the readings a set of instruments is told, and a spy on the holds a loan makes."""
 
 from nanoapp_core.runstate import RunResult, RunState
 

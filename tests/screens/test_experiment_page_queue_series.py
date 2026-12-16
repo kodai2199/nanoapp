@@ -31,7 +31,7 @@ from tools.fakes import run as run_fake
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 

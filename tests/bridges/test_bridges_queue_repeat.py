@@ -145,7 +145,7 @@ def test_remove_series_drops_the_waiting_rows_of_one_series(
     assert [r[:2] for r in refused] == [("removeSeries", "unknown-entry")]
 
 
-def test_the_bench_temperature_is_offered_with_its_label_in_the_apps_language(
+def test_the_instruments_temperature_is_offered_with_its_label_in_the_apps_language(
     queue_set: QueueSet,
 ) -> None:
     two_waiting(queue_set)

@@ -1,4 +1,4 @@
-"""The picks of an experiment's roles: which bench channels the form's roles run on, with their
+"""The picks of an experiment's roles: which instruments channels the form's roles run on, with their
 settings, and how they are put in a request."""
 
 from __future__ import annotations
@@ -28,8 +28,8 @@ from nanoapp.bridges.run.fields import (
 
 class RunPicks:
     """The form's picks: the lists live in the form (`_Form.picks`); this fits them to the
-    bench, edits them and reads them as a request. It knows the form on show, the offer and the
-    bench's roles only through the callables it is given."""
+    instruments, edits them and reads them as a request. It knows the form on show, the offer and the
+    instruments' roles only through the callables it is given."""
 
     def __init__(
         self,
@@ -37,14 +37,14 @@ class RunPicks:
         form: Callable[[], _Form | None],
         offer: Callable[[], Offer | None],
         spec: Callable[[Offer | None], ExperimentSpec | None],
-        bench_roles: Callable[[], list[Mapping[str, Any]]],
+        instruments_roles: Callable[[], list[Mapping[str, Any]]],
         not_locked: Callable[..., None],
         changed: Callable[..., None],
     ) -> None:
         self._form = form
         self._offer = offer
         self._spec = spec
-        self._bench_roles = bench_roles
+        self._instruments_roles = instruments_roles
         self._not_locked = not_locked
         self._changed = changed
 
@@ -56,17 +56,17 @@ class RunPicks:
         return _decls(offer, self._spec(offer)) if offer is not None else ()
 
     def offered(self, decl: RoleSpec) -> list[dict[str, Any]]:
-        return _offered(decl, self._bench_roles())
+        return _offered(decl, self._instruments_roles())
 
     def _new_pick(self, decl: RoleSpec, channel: dict[str, Any]) -> _Pick:
         return _Pick(channel["channel"], _defaults_of(decl.settings), None)
 
     def _initial(self, decl: RoleSpec, taken: Collection[str] = ()) -> list[_Pick]:
-        """The picks a form starts with: the bench's channel of a role of one (or an optional
-        one), every bench channel of a list up to its largest (or the list the project saved)."""
+        """The picks a form starts with: the instruments' channel of a role of one (or an optional
+        one), every instruments channel of a list up to its largest (or the list the project saved)."""
         offered = self.offered(decl)
         if decl.shape == "list":
-            rows = [r for r in self._bench_roles() if r.get("role") == decl.name]
+            rows = [r for r in self._instruments_roles() if r.get("role") == decl.name]
             if any("saved" in r for r in rows):  # the project's saved list
                 kept = {r["channel"] for r in rows if r["saved"]}
                 offered = [o for o in offered if o["channel"] in kept]
@@ -83,8 +83,8 @@ class RunPicks:
         return found
 
     def fit(self, form: _Form) -> None:
-        """Make the form's picks fit the bench: made anew while nobody chose, else a pick whose
-        channel the bench no longer has stays (the check says `not-on-bench`) and a role never seen
+        """Make the form's picks fit the instruments: made anew while nobody chose, else a pick whose
+        channel the instruments no longer has stays (the check says `not-on-instruments`) and a role never seen
         starts."""
         decls = self.specs()
         old = form.picks
@@ -109,8 +109,8 @@ class RunPicks:
                     pick.at_end = None
         form.picks = fitted
 
-    def off_bench(self, form: _Form) -> dict[str, list[str]]:
-        """The channels picked that the bench does not offer now, by role."""
+    def off_instruments(self, form: _Form) -> dict[str, list[str]]:
+        """The channels picked that the instruments do not offer now, by role."""
         found: dict[str, list[str]] = {}
         for decl in self.specs():
             offered = {o["channel"] for o in self.offered(decl)}
@@ -152,7 +152,7 @@ class RunPicks:
         roles: dict[str, Any] = {}
         for decl in decls:
             offered = {o["channel"] for o in self.offered(decl)}
-            # a pick off the bench stays in the form, unsent: Start is blocked
+            # a pick off the instruments stays in the form, unsent: Start is blocked
             picks = [
                 _native(decl, p)
                 for p in (form.picks or {}).get(decl.name, ())
@@ -180,12 +180,12 @@ class RunPicks:
         return form, decl
 
     def add(self, role: str, channel: str) -> None:
-        """Pick one more bench channel for `role`: at the end of a list, or the only place of an
+        """Pick one more instruments channel for `role`: at the end of a list, or the only place of an
         optional role left empty. The check says when it is too many, or one channel twice."""
         form, decl = self._on_role(role)
         offered = {o["channel"]: o for o in self.offered(decl)}
         if channel not in offered:
-            raise Refused(Problem("not-on-bench", {"channels": [channel]}))
+            raise Refused(Problem("not-on-instruments", {"channels": [channel]}))
         picks = form.picks[role]  # type: ignore[index]
         if decl.shape != "list" and picks:
             raise Refused(Problem("full", {"role": role}))
@@ -226,7 +226,7 @@ class RunPicks:
             return
         offered = {o["channel"]: o for o in self.offered(decl)}
         if channel not in offered:
-            raise Refused(Problem("not-on-bench", {"channels": [channel]}))
+            raise Refused(Problem("not-on-instruments", {"channels": [channel]}))
         if index == len(picks):
             picks.append(self._new_pick(decl, offered[channel]))
         else:
@@ -264,10 +264,10 @@ class RunPicks:
         self, offer: Offer, form: _Form, roles: Mapping[str, Any] | None
     ) -> None:
         """The picks of a request in the form: their settings and at_end as given. A channel the
-        bench no longer has is dropped, and the form says so (`problems`) until the person picks."""
+        instruments no longer has is dropped, and the form says so (`problems`) until the person picks."""
         form.dropped = {}
         form.error, form.columns = None, []
-        if roles is None:  # no picks asked: the bench's
+        if roles is None:  # no picks asked: the instruments'
             form.picks, form.picked = None, False
             return
         picks: dict[str, list[_Pick]] = {}

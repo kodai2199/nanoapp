@@ -97,7 +97,7 @@ class Settings(Bridge):
         self._exports_shown = self._exports()
         self.changed.connect(self._follow)
         context.write_setting = self.write
-        # Where a refusal the Bench can show goes: (action, problem); the Bench sets it.
+        # Where a refusal the Instruments can show goes: (action, problem); the Instruments sets it.
         self.report: Callable[[str, Problem], None] | None = None
 
     def release(self) -> None:
@@ -115,7 +115,7 @@ class Settings(Bridge):
     problem = Property(str, lambda self: self._problem[0], notify=problemChanged)
     problemDetail = Property(str, lambda self: self._problem[1], notify=problemChanged)
     isDefault = Property(bool, _get_is_default, notify=dataFolderChanged)
-    # Whether simulated instruments are offered; the open bench reopens when it changes.
+    # Whether simulated instruments are offered; the open instruments reopens when it changes.
     showSimulated = Property(
         bool, lambda self: self._context.settings.simulated, notify=showSimulatedChanged
     )
@@ -217,8 +217,8 @@ class Settings(Bridge):
     def setShowSimulated(self, value: bool) -> None:
         """Offer simulated instruments (or not); saved in the app settings first.
 
-        With a bench open it closes first (see `Shell.gated`) and reopens with the new value.
-        If the save fails nothing changes and it is reported as ``refused`` to the Bench.
+        With a set of instruments open it closes first (see `Shell.gated`) and reopens with the new value.
+        If the save fails nothing changes and it is reported as ``refused`` to the Instruments.
         """
         if value == self._context.settings.simulated:
             return
@@ -255,7 +255,7 @@ class Settings(Bridge):
         except OSError as error:
             refuse("not-writable", reason=reason(error))
         if not same and self._shell.gated(lambda: self._switch(folder, chosen)):
-            return True  # the open bench closes first
+            return True  # the open instruments close first
         self.write("app", "data_folder", chosen)
         if same:
             self.refreshProblem()

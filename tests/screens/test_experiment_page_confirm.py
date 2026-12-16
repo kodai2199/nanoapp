@@ -20,7 +20,7 @@ from tests.harness.experiments import ExperimentsScreen, Make
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 

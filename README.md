@@ -30,7 +30,7 @@ A desktop app that drives your instruments, runs your experiments and keeps ever
   form, draws the curves and stores the data.
 - **Safe by default.** Channels carry safety limits and NanoApp refuses an experiment that asks for more;
   outputs go back to zero when a run ends, however it ends.
-- **Nothing gets lost.** Each run is kept with its parameters, bench settings and log, ready to export as CSV or PNG.
+- **Nothing gets lost.** Each run is kept with its parameters, instruments settings and log, ready to export as CSV or PNG.
 - **Plugins stay apart.** Instruments, experiments and analyses run in their own environments and processes,
   so one plugin cannot break another, or the app.
 - **Keyboard first**, light and dark, in English and Italian.

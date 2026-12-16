@@ -1,4 +1,4 @@
-"""A test-only driver with kinds the live bench must walk by the driver's declaration.
+"""A test-only driver with kinds the live instruments must walk by the driver's declaration.
 
 ``ref`` plays a frequency source that only keeps (its setter refuses zero), ``aux`` a DC
 source that can be zeroed, ``odd`` a source whose level and reading are named unlike its
@@ -52,7 +52,7 @@ class OddSource(kinds.Kind):
 
 @driver(
     name="Kind probe",
-    simulated=True,  # off unless the bench shows simulated instruments: no search finds it
+    simulated=True,  # off unless the instruments show simulated instruments: no search finds it
     channels={"ref": (FrequencySource,), "aux": (DCSource,), "odd": (OddSource,)},
 )
 class KindProbe(FrequencySource, DCSource, OddSource):

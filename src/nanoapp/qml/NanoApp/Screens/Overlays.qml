@@ -209,7 +209,7 @@ Item {
             return "list" // lint-ok: an icon name, not shown
         if (entry.kind === "project")
             return "folder"  // lint-ok: a code or a format, not shown
-        const icons = { "bench-add": "plus", "bench-search": "search", "bench-connect": "circle-check", "bench-disconnect": "x", "bench-zero": "circle-alert", "new-project": "folder-plus", "new-user": "user-plus", "switch-user": "users", "settings": "settings", "help": "circle-question-mark", "section-overview": "folder-open", "section-bench": "cable", "section-experiments": "flask-conical", "section-runs": "list", "scheme-light": "sun", "scheme-dark": "moon", "scheme-system": "monitor" }  // lint-ok: command ids and icon names, not shown
+        const icons = { "instruments-add": "plus", "instruments-search": "search", "instruments-connect": "circle-check", "instruments-disconnect": "x", "instruments-zero": "circle-alert", "new-project": "folder-plus", "new-user": "user-plus", "switch-user": "users", "settings": "settings", "help": "circle-question-mark", "section-overview": "folder-open", "section-instruments": "cable", "section-experiments": "flask-conical", "section-runs": "list", "scheme-light": "sun", "scheme-dark": "moon", "scheme-system": "monitor" }  // lint-ok: command ids and icon names, not shown
         return icons[entry.command] ?? "languages"  // lint-ok: a code or a format, not shown
     }
 

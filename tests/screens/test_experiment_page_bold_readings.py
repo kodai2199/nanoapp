@@ -1,6 +1,6 @@
 """The Live section sets its numbers apart: each reading's number is bold, the words around it
 (X, Phase), the dots between readings and the units stay regular. Drawn on the page
-in the real window, on the fake bench, in English and Italian, at the default size and at 960x600."""
+in the real window, on the fake instruments, in English and Italian, at the default size and at 960x600."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 from PySide6.QtCore import QRectF
 from PySide6.QtGui import QImage
-from tools.fakes import bench as bench_fake
+from tools.fakes import instruments as instruments_fake
 
 from nanoapp_core.live.views import ReadingView
 from tests.harness.page import open_run
@@ -19,7 +19,7 @@ from tests.harness.experiments import ExperimentsScreen, Make
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 
@@ -38,16 +38,16 @@ def switch(screen: ExperimentsScreen, language: str) -> None:
 
 
 def gate_at(volts: float) -> object:
-    gate = bench_fake.role(
+    gate = instruments_fake.role(
         "gate",
         "smu1:a",
         accepted=True,
         readings=(
-            ReadingView("voltage", "V", volts, bench_fake.READ_AT),
-            ReadingView("current", "A", 1e-9, bench_fake.READ_AT),
+            ReadingView("voltage", "V", volts, instruments_fake.READ_AT),
+            ReadingView("current", "A", 1e-9, instruments_fake.READ_AT),
         ),
     )
-    return bench_fake.view(roles=(gate, bench_fake.role("drain", "smu1:b")))
+    return instruments_fake.view(roles=(gate, instruments_fake.role("drain", "smu1:b")))
 
 
 def raw_readings(screen: ExperimentsScreen) -> list[str]:
@@ -103,7 +103,7 @@ def assert_drawn_bold(screen: ExperimentsScreen) -> None:
 def test_the_set_and_measured_numbers_are_bold_and_a_change_draws_bold_again(
     experiments_screen: Make, language: str, size: tuple[int, int]
 ) -> None:
-    page = open_run(experiments_screen, "running", bench="accepted", size=size)
+    page = open_run(experiments_screen, "running", instruments="accepted", size=size)
     screen = page.screen
     switch(screen, language)
     units = ("pA", "nA")

@@ -34,11 +34,11 @@ AppDialog {
 // The plugin a Git job is changing while the window is being closed ("" when none).
 readonly property string changing: root.facts.changing ?? ""
     readonly property bool needed: Run.leaving !== "" || root.behindOpen
-    // The channels the bench holds, which the leave makes safe, with the readings going down.
-    readonly property var used: Bench.held
+    // The channels the instruments hold, which the leave makes safe, with the readings going down.
+    readonly property var used: Instruments.held
 
     function reading(entry): string {
-        return (Bench.readings[entry.channel] ?? []).filter(item => item.value !== "–").map(item => item.value + " " + item.unit).join(" · ")
+        return (Instruments.readings[entry.channel] ?? []).filter(item => item.value !== "–").map(item => item.value + " " + item.unit).join(" · ")
     }
 
     function show() {
@@ -188,7 +188,7 @@ readonly property string changing: root.facts.changing ?? ""
             Layout.fillWidth: true
             AppStateDot {
                 status: "idle"
-                text: BenchWords.heldName(row.modelData)
+                text: InstrumentsWords.heldName(row.modelData)
                 Layout.fillWidth: true
             }
             AppLabel {

@@ -40,11 +40,13 @@ class AppView:
     dialog: str = ""
     width: int = 1120
     height: int = 720
-    bench: str = ""  # a fake live bench (`bench_fake`) the project opens with
+    instruments: str = (
+        ""  # a fake live instruments (`instruments_fake`) the project opens with
+    )
     runs: str = (
         ""  # fake runs (`tools.fakes.runs`) written in the project the person opens
     )
-    run: str = ""  # a state of `tools.fakes.run` (its bench goes with it unless `bench` is given)
+    run: str = ""  # a state of `tools.fakes.run` (its instruments go with it unless `instruments` is given)
     simulated: bool = True  # the setting "show simulated instruments"
     ready: str = (
         "opened"  # the property of the dialog that must be true before the picture
@@ -56,8 +58,8 @@ class AppView:
     # Stay on the screen of users the app opens on; else the last user is chosen first, so the steps
     # start on the Projects as they always did.
     select: bool = False
-    # The section the project shows once opened: the views are of the bench unless they say otherwise.
-    section: str = "bench"
+    # The section the project shows once opened: the views are of the instruments unless they say otherwise.
+    section: str = "instruments"
 
 
 VIEWS: dict[str, AppView] = {
@@ -76,7 +78,7 @@ VIEWS: dict[str, AppView] = {
     "settings": AppView("full", ("ctrl+,",), "settingsSheet"),
     "settings-landing": AppView("full", ("ctrl+,",), "settingsSheet"),
     "help": AppView("full", ("f1",), "helpSheet"),
-    "help-project": AppView("full", ("enter", "f1"), "helpSheet", bench="ready"),
+    "help-project": AppView("full", ("enter", "f1"), "helpSheet", instruments="ready"),
     "new-project": AppView(
         "full", ("ctrl+n", "set:newProjectNameInput=Hall bars"), "newProjectDialog"
     ),
@@ -135,45 +137,53 @@ VIEWS: dict[str, AppView] = {
         settings="health",
     ),
     "warning": AppView("warning"),
-    "bench": AppView("full", ("enter",), bench="ready"),
-    "bench-attention": AppView("full", ("enter",), bench="attention"),
-    "bench-empty": AppView("full", ("enter",), bench="empty"),
-    "bench-nodriver": AppView("full", ("enter",), bench="nodriver"),
-    "bench-opening": AppView("full", ("enter",), bench="opening"),
-    "bench-add": AppView(
-        "full", ("enter", "ctrl+i"), "addInstrumentSheet", bench="add"
+    "instruments": AppView("full", ("enter",), instruments="ready"),
+    "instruments-attention": AppView("full", ("enter",), instruments="attention"),
+    "instruments-empty": AppView("full", ("enter",), instruments="empty"),
+    "instruments-nodriver": AppView("full", ("enter",), instruments="nodriver"),
+    "instruments-opening": AppView("full", ("enter",), instruments="opening"),
+    "instruments-add": AppView(
+        "full", ("enter", "ctrl+i"), "addInstrumentSheet", instruments="add"
     ),
-    "bench-menu": AppView("full", ("enter", "enter"), "instrumentMenu", bench="ready"),
-    "bench-zeroing": AppView(
-        "full", ("enter", "escape", "escape"), "zeroingSheet", bench="zeroing"
+    "instruments-menu": AppView(
+        "full", ("enter", "enter"), "instrumentMenu", instruments="ready"
     ),
-    "bench-zeroing-long": AppView(
+    "instruments-zeroing": AppView(
+        "full", ("enter", "escape", "escape"), "zeroingSheet", instruments="zeroing"
+    ),
+    "instruments-zeroing-long": AppView(
         "full",
         ("enter", "escape", "escape", "late"),
         "zeroingSheet",
-        bench="zeroing-long",
+        instruments="zeroing-long",
     ),
-    "bench-stuck": AppView(
+    "instruments-stuck": AppView(
         "full",
         ("enter", "escape", "escape"),
         "zeroingSheet",
-        bench="stuck",
+        instruments="stuck",
         ready="stuck",
     ),
-    "bench-problem": AppView("full", ("enter",), bench="problem"),
-    "bench-incomplete": AppView("full", ("enter",), bench="incomplete"),
-    "bench-preparing": AppView("full", ("enter",), bench="preparing"),
-    "bench-connecting": AppView("full", ("enter",), bench="connecting"),
-    "bench-failed": AppView("full", ("enter",), bench="failed"),
-    "bench-disconnected": AppView("full", ("enter",), bench="disconnected"),
-    "bench-notsafe": AppView("full", ("enter",), bench="notsafe", height=800),
-    "bench-back": AppView("full", ("enter",), bench="back", height=800),
-    "bench-needs": AppView(
-        "full", ("enter", "ctrl+i"), "addInstrumentSheet", bench="needs"
+    "instruments-problem": AppView("full", ("enter",), instruments="problem"),
+    "instruments-incomplete": AppView("full", ("enter",), instruments="incomplete"),
+    "instruments-preparing": AppView("full", ("enter",), instruments="preparing"),
+    "instruments-connecting": AppView("full", ("enter",), instruments="connecting"),
+    "instruments-failed": AppView("full", ("enter",), instruments="failed"),
+    "instruments-disconnected": AppView("full", ("enter",), instruments="disconnected"),
+    "instruments-notsafe": AppView(
+        "full", ("enter",), instruments="notsafe", height=800
     ),
-    "bench-lists": AppView("full", ("enter",), bench="lists", height=1300),
-    "bench-lists-empty": AppView("full", ("enter",), bench="lists-empty", height=1200),
-    "bench-lockin-form": AppView("full", ("enter",), bench="lockin-form", height=1300),
+    "instruments-back": AppView("full", ("enter",), instruments="back", height=800),
+    "instruments-needs": AppView(
+        "full", ("enter", "ctrl+i"), "addInstrumentSheet", instruments="needs"
+    ),
+    "instruments-lists": AppView("full", ("enter",), instruments="lists", height=1300),
+    "instruments-lists-empty": AppView(
+        "full", ("enter",), instruments="lists-empty", height=1200
+    ),
+    "instruments-lockin-form": AppView(
+        "full", ("enter",), instruments="lockin-form", height=1300
+    ),
     "runs": AppView("full", ("enter", "3"), runs="list"),
     "runs-empty": AppView("full", ("enter", "3"), runs="empty"),
     "runs-loading": AppView("full", ("enter", "3"), runs="loading"),
@@ -411,13 +421,13 @@ def _run_views() -> dict[str, AppView]:
 
 
 VIEWS.update(_run_views())
-# The run bar: the run goes and the person is on the Bench section, not on the run's page.
+# The run bar: the run goes and the person is on the Instruments section, not on the run's page.
 VIEWS["run-bar"] = AppView(
     "full", ("enter", "2", "page", "ctrl+1"), width=1120, height=720, run="running"
 )
-# The bench during a run: its controls are off and it says "In a run" (the run fake's `running` state).
-VIEWS["bench-inrun"] = AppView(
-    "full", ("enter",), run="running", bench="inrun", height=800
+# The instruments during a run: its controls are off and it says "In a run" (the run fake's `running` state).
+VIEWS["instruments-inrun"] = AppView(
+    "full", ("enter",), run="running", instruments="inrun", height=800
 )
 
 # The project's Overview: after the run views, which own the fake's states (a test keeps them first).
@@ -426,9 +436,9 @@ VIEWS.update(
         "overview": AppView(
             "full", ("enter",), section="overview", runs="list", run="list"
         ),
-        # a new project: nothing on its bench, no run; then one with its bench set and no run yet
+        # a new project: nothing on its instruments, no run; then one with its instruments set and no run yet
         "overview-new": AppView("full", ("enter",), section="overview", runs="empty"),
-        "overview-bench-set": AppView(
+        "overview-instruments-set": AppView(
             "full", ("enter",), section="overview", runs="empty", run="list"
         ),
         "overview-narrow": AppView(
@@ -661,15 +671,15 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
     QGuiApplication.processEvents()
 
 
-def _fake_bench(name: str) -> tuple[Any, list[Any]]:
-    """A live factory showing the fake bench `name`, and the list that will hold its benches.
+def _fake_instruments(name: str) -> tuple[Any, list[Any]]:
+    """A live factory showing the fake instruments `name`, and the list that will hold its sets of instruments.
 
-    The names are those of `bench_fake.STATES`, and five more that act on a state: "opening"
+    The names are those of `instruments_fake.STATES`, and five more that act on a state: "opening"
     (the open waits), "zeroing" (a zero that runs), "zeroing-long" (one that says it takes 12 s),
-    "stuck" (a zero that cannot finish) and "inrun" (the ready bench lent to a run).
+    "stuck" (a zero that cannot finish) and "inrun" (the ready instruments lent to a run).
     """
     from nanoapp_core.wiring import Candidate
-    from tools.fakes import bench as bench_fake
+    from tools.fakes import instruments as instruments_fake
 
     state = {
         "opening": "ready",
@@ -681,7 +691,7 @@ def _fake_bench(name: str) -> tuple[Any, list[Any]]:
     stopped = threading.Event()
 
     def factory(**kwargs: Any) -> Any:
-        live = bench_fake.StillLive(bench_fake.STATES[state](), **kwargs)
+        live = instruments_fake.StillLive(instruments_fake.STATES[state](), **kwargs)
         for role in (
             live.current.roles
         ):  # the channels that fit each kind: the ones its roles hold
@@ -705,11 +715,11 @@ def _fake_bench(name: str) -> tuple[Any, list[Any]]:
         if name == "inrun":
             live.current = replace(live.current, lent=True)
         if name == "stuck":
-            live.zero_not_safe = bench_fake.stuck_notes()
+            live.zero_not_safe = instruments_fake.stuck_notes()
         made.append(live)
         if (
             stopped.is_set()
-        ):  # the picture is over before the bench was made: nothing may hold it
+        ):  # the picture is over before the instruments were made: nothing may hold it
             _release(live)
         return live
 
@@ -781,8 +791,8 @@ def _find(window, name: str, visible: bool = False):  # noqa: ANN001, ANN202
     return None
 
 
-def _in_bench(window, screen: str = "benchScreen") -> bool:  # noqa: ANN001
-    """The keyboard focus is inside the bench screen (or the screen called `screen`)."""
+def _in_instruments(window, screen: str = "instrumentsScreen") -> bool:  # noqa: ANN001
+    """The keyboard focus is inside the instruments screen (or the screen called `screen`)."""
     item = window.activeFocusItem()
     while item is not None:
         import shiboken6
@@ -910,18 +920,22 @@ def _draw_steps(
         (work / "cfg" / "plugins").mkdir(parents=True, exist_ok=True)
     context = AppContext(folders, settings, app_root=None)
     seams = run_fake.seams(view.run) if view.run else None
-    if seams is not None:  # the control and the queue show the state; so does the bench
+    if (
+        seams is not None
+    ):  # the control and the queue show the state; so does the instruments
         context.control_factory = seams.control_factory
         context.queue_factory = seams.queue_factory
-    bench_name = view.bench or (seams.bench if seams is not None else "")
-    benches: list[Any] = []
-    running_bench: list[Any] = []  # the Bench bridge, once there is one
-    if bench_name:
+    instruments_name = view.instruments or (
+        seams.instruments if seams is not None else ""
+    )
+    live_sets: list[Any] = []
+    running_instruments: list[Any] = []  # the Instruments bridge, once there is one
+    if instruments_name:
         context.settings = replace(
-            settings, simulated=view.simulated and bench_name != "nodriver"
+            settings, simulated=view.simulated and instruments_name != "nodriver"
         )
-        context.live_factory, benches = _fake_bench(bench_name)
-        if bench_name == "preparing":
+        context.live_factory, live_sets = _fake_instruments(instruments_name)
+        if instruments_name == "preparing":
             # The time of the picture is fixed: the driver has been preparing for 42 seconds. The
             # bridge stamps an instrument with the time it first saw it (`_since`); the clock moves on
             # once it has, whatever order the bridge fills its other properties in.
@@ -929,7 +943,7 @@ def _draw_steps(
                 1000.0
                 + (
                     42.0
-                    if running_bench and running_bench[0]._instruments.since
+                    if running_instruments and running_instruments[0]._instruments.since
                     else 0.0
                 )
             )
@@ -943,7 +957,7 @@ def _draw_steps(
     finally:
         if undo_install is not None:
             undo_install()
-    running_bench.append(running.bridges.bench)
+    running_instruments.append(running.bridges.instruments)
     if view.update:
         _show_update(running.bridges.health, view.update, work)
     if view.settings:
@@ -976,7 +990,7 @@ def _draw_steps(
                 ),
                 "the Projects did not show after the user was chosen",
             )
-        bench = running.bridges.bench
+        instruments = running.bridges.instruments
         entered = False
         landed = False
         for step in view.steps:
@@ -988,18 +1002,23 @@ def _draw_steps(
                 _after_runs_step(window, running, view, step)
             if seams is not None:
                 _after_run_step(window, running, view, seams, step)
-            if bench_name and step == "enter" and not entered:  # the project opens
+            if (
+                instruments_name and step == "enter" and not entered
+            ):  # the project opens
                 entered = True
-                if bench_name == "opening":
-                    _wait(lambda: bench.opening, "the bench did not start opening")
-                else:
-                    _wait(lambda: bench.active, "the bench did not open")
+                if instruments_name == "opening":
                     _wait(
-                        lambda: _in_bench(
+                        lambda: instruments.opening,
+                        "the instruments did not start opening",
+                    )
+                else:
+                    _wait(lambda: instruments.active, "the instruments did not open")
+                    _wait(
+                        lambda: _in_instruments(
                             window,
                             "overviewScreen"
                             if view.section == "overview"
-                            else "benchScreen",
+                            else "instrumentsScreen",
                         ),
                         f"the focus did not reach the {view.section}",
                     )
@@ -1015,7 +1034,7 @@ def _draw_steps(
                 lambda: dialog.property("opened") and dialog.property(view.ready),
                 f"the dialog {view.dialog} did not become {view.ready}",
             )
-        if bench_name == "preparing":
+        if instruments_name == "preparing":
             _wait(
                 lambda: _preparing_shown(window),
                 "the elapsed time of the preparing driver did not show",
@@ -1036,16 +1055,18 @@ def _draw_steps(
             # A layout is arranged when the window draws: a popup opened since the last draw (a menu)
             # would be read half laid out, its rows at their own width, and look cut off.
             window.grabWindow()
-            inspect(window, running, lambda: _recorded(benches, seams))
+            inspect(window, running, lambda: _recorded(live_sets, seams))
         return _grab_still(window)
     finally:
         if undo_runs is not None:
             undo_runs()
         if (
             context.live_factory is not None
-        ):  # a bench made from now on is not held either
+        ):  # a set of instruments made from now on is not held either
             context.live_factory.stopped.set()
-        for live in benches:  # a bench held open or closed must end before the app does
+        for live in (
+            live_sets
+        ):  # a set of instruments held open or closed must end before the app does
             _release(live)
         running.bridges.language.setLanguage("en")
         running.close()
@@ -1207,9 +1228,9 @@ def _fake_settings(bridges: Any, work: Path) -> None:
     (work / "update").mkdir(exist_ok=True)
 
 
-def _recorded(benches: list[Any], seams: Any) -> int:
-    """How many calls the fakes have recorded so far: the benches', the controls' and the queues'."""
-    fakes = [*benches]
+def _recorded(live_sets: list[Any], seams: Any) -> int:
+    """How many calls the fakes have recorded so far: the sets of instruments', the controls' and the queues'."""
+    fakes = [*live_sets]
     if seams is not None:
         fakes += [*seams.controls, *seams.queues]
     return sum(len(getattr(fake, "calls", ())) for fake in fakes)

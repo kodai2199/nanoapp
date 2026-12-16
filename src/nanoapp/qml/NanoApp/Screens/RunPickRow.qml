@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import NanoApp.Theme
 import NanoApp.Controls
 
-// One pick of a role in the form: the channel it takes (a box of the channels the bench offers, with "None" first
+// One pick of a role in the form: the channel it takes (a box of the channels the instruments offer, with "None" first
 // for an optional role), its settings, and the problems and the kept value under it. A role of one channel is one
 // line: its name, the box, the channel's limits read-only. How a pick ends is not asked here: it keeps its
 // default (`atEndDefault`; the bridge still takes `Run.setPickAtEnd`). A list role's pick is a row of its own with a
@@ -21,14 +21,14 @@ FocusScope {
     property var pick: null
     // the channels this pick may take: the offered ones no other pick has
     property var choices: []
-    // the bench's channels that fit the role, with what each is wired to and its limits (`[{channel, label, limits}]`)
+    // the instruments' channels that fit the role, with what each is wired to and its limits (`[{channel, label, limits}]`)
     property var candidates: []
     // names of the fields the form hides (`Run.hidden`), problems by field (`Run.problems`)
     property var hidden: []
     property var problems: ({})
-    // what the bench says this pick's channel is kept at (`{value, unit}`), or null
+    // what the instruments say this pick's channel is kept at (`{value, unit}`), or null
     property var kept: null
-    // the bench's word on this channel's missing limits (`{accepted, remaining}`), or null
+    // the instruments' word on this channel's missing limits (`{accepted, remaining}`), or null
     property var noLimits: null
     property bool locked: false
     // the first pick of a list is not the last: where Alt+Up and Alt+Down may go
@@ -40,18 +40,18 @@ FocusScope {
     readonly property string field: root.listed ? root.role.name + "[" + root.index + "]" : root.role.name
     readonly property string channel: root.pick ? root.pick.channel : ""
     readonly property var candidate: root.candidateOf(root.channel)
-    readonly property bool onBench: root.pick === null || root.role.offered.some(item => item.channel === root.channel)
+    readonly property bool onInstruments: root.pick === null || root.role.offered.some(item => item.channel === root.channel)
     readonly property var problem: {
         const found = root.problems[root.field]
-        if (found !== undefined && !(root.listed && found.code === "not-on-bench"))
+        if (found !== undefined && !(root.listed && found.code === "not-on-instruments"))
             return found
-        return root.onBench ? undefined : { code: "not-on-bench" } // lint-ok: a code, not shown; the bridge said nothing for this pick, the row words it
+        return root.onInstruments ? undefined : { code: "not-on-instruments" } // lint-ok: a code, not shown; the bridge said nothing for this pick, the row words it
     }
     readonly property var channelModel: {
         const items = root.role.shape === "optional" ? [{ value: "", text: ExperimentWords.noPick() }] : []
         for (const item of root.choices)
             items.push({ value: item.channel, text: ExperimentWords.channelText(item.channel, root.candidateOf(item.channel).label) })
-        if (!root.onBench)
+        if (!root.onInstruments)
             items.push({ value: root.channel, text: ExperimentWords.channelText(root.channel, root.candidateOf(root.channel).label) })
         return items
     }
@@ -248,7 +248,7 @@ FocusScope {
             AppLabel {
                 id: problemLine
                 visible: root.problem !== undefined
-                text: root.problem === undefined ? "" : root.problem.words !== undefined ? Messages.said(root.problem) : ExperimentWords.notOnBench(root.channel)
+                text: root.problem === undefined ? "" : root.problem.words !== undefined ? Messages.said(root.problem) : ExperimentWords.notOnInstruments(root.channel)
                 role: "small"
                 color: Theme.danger
                 wrap: true

@@ -1,11 +1,11 @@
-"""The live bench opening: the instruments file, a damaged one, roles, simulated off."""
+"""The live instruments opening: the instruments file, a damaged one, roles, simulated off."""
 
 import dataclasses
 import time
 from pathlib import Path
 
 import pytest
-from nanoapp_core import bench
+from nanoapp_core import instrument_files
 from nanoapp_sdk.problem import Problem
 from nanoapp_sdk.spec import RoleSpec
 
@@ -13,7 +13,7 @@ from core_support import live as support
 from core_support.live import bound, instrument, project
 
 
-def test_empty_files_give_an_empty_usable_bench(make_rig):
+def test_empty_files_give_an_empty_usable_instruments(make_rig):
     # the roles come from the plugins' experiments: these two, whatever else is in `plugins/`
     chosen = [p for p in support.all_plugins() if p.name in ("scenarios", "fet-sweeps")]
     rig = make_rig(plugins_=chosen).open()
@@ -133,7 +133,7 @@ def test_opening_starts_every_connect_and_waits_for_none(make_rig, tmp_path):
     assert rig.instrument_view("m1").state == "connecting"
 
 
-def test_a_damaged_instruments_file_is_kept_and_the_bench_starts_empty(
+def test_a_damaged_instruments_file_is_kept_and_the_instruments_starts_empty(
     make_rig, tmp_path
 ):
     path = tmp_path / "settings" / "instruments.toml"
@@ -149,11 +149,11 @@ def test_a_damaged_instruments_file_is_kept_and_the_bench_starts_empty(
     rig.live.connections.add_instrument(
         "m9", "file-source-meter", str(tmp_path / "m9")
     )  # usable
-    assert "m9" in bench.load_instruments(path)
+    assert "m9" in instrument_files.load_instruments(path)
 
 
 def test_simulated_instruments_are_hidden_while_the_setting_is_off(make_rig, tmp_path):
-    sim = bench.Instrument("sim1", "sim-source-meter", "SIM::1", {}, {})
+    sim = instrument_files.Instrument("sim1", "sim-source-meter", "SIM::1", {}, {})
     rig_files = [instrument(tmp_path, "m1"), sim]
     rig = make_rig(instruments=rig_files, roles=project(gate="sim1:a", drain="m1:b"))
     before = rig.instruments_path.read_bytes()
@@ -175,7 +175,7 @@ def test_simulated_instruments_are_hidden_while_the_setting_is_off(make_rig, tmp
 def test_simulated_instruments_show_with_a_tag_while_the_setting_is_on(
     make_rig, tmp_path
 ):
-    sim = bench.Instrument("sim1", "sim-source-meter", "SIM::1", {}, {})
+    sim = instrument_files.Instrument("sim1", "sim-source-meter", "SIM::1", {}, {})
     rig = make_rig(
         instruments=[sim], roles=project(gate="sim1:a"), simulated=True
     ).open()
@@ -218,7 +218,7 @@ def test_a_role_in_the_file_no_experiment_asks_for_is_kept_and_not_shown(
 
 
 def test_a_driver_not_installed_is_a_problem_on_its_instrument(make_rig, tmp_path):
-    ghost = bench.Instrument("old", "vendor-driver", "GPIB0::1", {}, {})
+    ghost = instrument_files.Instrument("old", "vendor-driver", "GPIB0::1", {}, {})
     rig = make_rig(instruments=[ghost], roles=project(gate="old:a")).open()
     shown = rig.instrument_view("old")
     assert shown.problem.code == "no-plugin"
@@ -267,8 +267,8 @@ def _entry(path, name):
     return "\n".join(lines).strip()
 
 
-def _hidden_bench(tmp_path):
-    sim = bench.Instrument("sim1", "sim-source-meter", "SIM::1", {}, {})
+def _hidden_instruments(tmp_path):
+    sim = instrument_files.Instrument("sim1", "sim-source-meter", "SIM::1", {}, {})
     return dict(
         instruments=[
             instrument(tmp_path, "m1"),
@@ -320,7 +320,7 @@ WRITES = {
 def test_a_write_while_simulated_ones_are_hidden_keeps_their_entries_and_bindings(
     make_rig, tmp_path, write
 ):
-    rig = make_rig(**_hidden_bench(tmp_path))
+    rig = make_rig(**_hidden_instruments(tmp_path))
     entry = _entry(rig.instruments_path, "sim1")
     assert entry.startswith("[instruments.sim1]") and "SIM::1" in entry
     rig.open()
@@ -332,7 +332,7 @@ def test_a_write_while_simulated_ones_are_hidden_keeps_their_entries_and_binding
     act(rig, tmp_path)
     assert _entry(rig.instruments_path, "sim1") == entry
     assert (
-        bench.load_instruments(rig.instruments_path)["sim1"].driver
+        instrument_files.load_instruments(rig.instruments_path)["sim1"].driver
         == "sim-source-meter"
     )
     roles_after = dict(rig.live.channels.scopes.get("", {}))
@@ -351,7 +351,7 @@ def test_a_write_while_simulated_ones_are_hidden_keeps_their_entries_and_binding
 def test_a_hidden_binding_can_go_to_a_visible_channel_and_back_to_none(
     make_rig, tmp_path
 ):
-    rig = make_rig(**_hidden_bench(tmp_path)).open()
+    rig = make_rig(**_hidden_instruments(tmp_path)).open()
     entry = _entry(rig.instruments_path, "sim1")
     rig.bind("gate", "m1:b")
     rig.bind("gate", None)

@@ -10,7 +10,7 @@ from tests.screens.test_run_bar import bar_shown
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 

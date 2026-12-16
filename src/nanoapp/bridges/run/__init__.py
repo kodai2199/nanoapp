@@ -37,7 +37,7 @@ from nanoapp.bridges.base import (
     one_line,
     state,
 )
-from nanoapp.bridges.bench import Bench
+from nanoapp.bridges.instruments import Instruments
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.experiments import Experiments
 from nanoapp.bridges.run.ask import RunAsk
@@ -77,7 +77,7 @@ class Run(Bridge):
     Form: `experiment`, `values`, `problems` (name -> problem), `name`, `sample`, `notes`,
     `folderName`, `nextOpen` (the running form open for edits, for the next run), `plan` (`{levels, counts, points, seconds}` of the levels the run will set, `{}`
     when the experiment declares none), `canStart`, `blocker` (a problem; a wrong field is code "field", facts {field},
-    before a bench blocker), `ownBlocker` (the same without a run going or the bench moving: what is
+    before a set of instruments blocker), `ownBlocker` (the same without a run going or the instruments moving: what is
     wrong with the form itself, which the queue will not take), `locked`. Run: `view` (the run's snapshot, as `RunSnapshot.to_json` says it, with
     `name`, `errorFacts`, `exported` and `kept` as rows), `usedRoles`, `plots`, `plot`, `log`. The run is one,
     whatever experiment is shown: `runRef` (the experiment it started from, kept after its end until
@@ -131,15 +131,15 @@ class Run(Bridge):
         self,
         context: AppContext,
         shell: Shell,
-        bench: Bench,
+        instruments: Instruments,
         experiments: Experiments,
         runs: Runs,
         parent: QObject | None = None,
     ) -> None:
         super().__init__(context, parent)
         self._shell = shell
-        self._bench: Any = bench
-        self._hub = bench.hub
+        self._instruments: Any = instruments
+        self._hub = instruments.hub
         self._experiments = experiments
         self._runs = runs
         self._connections: Any = (
@@ -172,7 +172,7 @@ class Run(Bridge):
             fail=lambda: self._check.fail(),
             sync_shown=self._sync_shown,
             used_roles=self._used_roles,
-            bench_roles=lambda: self._bench_roles(),
+            instruments_roles=lambda: self._instruments_roles(),
             spec=self._spec,
             not_locked=self._not_locked,
             locked_for=self._locked_for,
@@ -189,12 +189,12 @@ class Run(Bridge):
             hub=self._hub,
             experiments=experiments,
             face=face,
-            bench=lambda: self._bench,
-            bench_roles=lambda: self._bench_roles(),
+            instruments=lambda: self._instruments,
+            instruments_roles=lambda: self._instruments_roles(),
             form=lambda: self._form,
             offer=lambda: self._offer,
             request=self._edit.request,
-            off_bench=self._edit.picks.off_bench,
+            off_instruments=self._edit.picks.off_instruments,
             refresh_roles=self._edit.refresh_roles,
             launch=self.launch,
             launching=self.launching,
@@ -232,7 +232,7 @@ class Run(Bridge):
         self._leave = RunLeave(
             self,
             hub=self._hub,
-            bench=lambda: self._bench,
+            instruments=lambda: self._instruments,
             face=face,
             launch=self.launch,
             refused=self._refuse,
@@ -298,7 +298,7 @@ class Run(Bridge):
         self._feed.queue.connect(self._leave.refresh, queued)
         shell.gate = (
             self.gate
-        )  # every way out of a project asks here first, then the bench
+        )  # every way out of a project asks here first, then the instruments
         experiments.on_open = self._edit.open
         experiments.on_listed = self._edit.resolve_wanted
         experiments.offersChanged.connect(self._edit.offers_changed)
@@ -306,19 +306,19 @@ class Run(Bridge):
         runs.parametersWanted.connect(self.useParametersWithRoles)
         self._hub.subscribe(self._watch.control_moved)
         self._hub.on_changing = self._leave.refresh
-        closing = getattr(bench, "closingChanged", None)
-        if closing is not None:  # the bench zeroing or closing: nothing may start
+        closing = getattr(instruments, "closingChanged", None)
+        if closing is not None:  # the instruments zeroing or closing: nothing may start
             closing.connect(self._sync_can_start)
         shell.projectChanged.connect(self._project_moved)
         shell.userChanged.connect(self._project_moved)
         for signal in (
-            bench.instrumentsChanged,
-            bench.zeroingChanged,
-            bench.notSafeChanged,
-            bench.readyChanged,
-            bench.noLimitsChanged,
+            instruments.instrumentsChanged,
+            instruments.zeroingChanged,
+            instruments.notSafeChanged,
+            instruments.readyChanged,
+            instruments.noLimitsChanged,
         ):
-            signal.connect(self._check.bench_moved)
+            signal.connect(self._check.instruments_moved)
 
     def _schedule(self) -> None:
         """The form changed: check it, and ask its plan."""
@@ -400,12 +400,12 @@ class Run(Bridge):
         """Take the channels each role is offered from `connections` (the bridge of the open
         experiment's roles) and look again at the form when they change."""
         self._connections = connections
-        connections.rolesChanged.connect(self._check.bench_moved)
+        connections.rolesChanged.connect(self._check.instruments_moved)
         self.experimentChanged.connect(self._follow_experiment)
 
     def _follow_experiment(self) -> None:
         """The form opened another experiment (or none): its roles are resolved and bound on
-        the bench page, and the last one's let go."""
+        the instruments page, and the last one's let go."""
         ref = str(self.experiment.get("ref", ""))
         if self._connections is not None and ref != self._connections.experiment:
             if ref:
@@ -413,7 +413,7 @@ class Run(Bridge):
             else:
                 self._connections.close()
 
-    def _bench_roles(self) -> list[Mapping[str, Any]]:
+    def _instruments_roles(self) -> list[Mapping[str, Any]]:
         """The channels that fit each role of the open experiment (one per role and channel,
         `role[i]` per place of a list): what the connections bridge offers."""
         return self._connections.rows() if self._connections is not None else []
@@ -423,7 +423,7 @@ class Run(Bridge):
 
     @action("addPick", str, str)
     def addPick(self, role: str, channel: str) -> None:
-        """Pick one more bench channel for `role`: at the end of a list, or in the only place of an
+        """Pick one more instruments channel for `role`: at the end of a list, or in the only place of an
         optional role left empty. The check says when it is too many, or one channel twice."""
         self._edit.picks.add(role, channel)
 
@@ -537,8 +537,8 @@ class Run(Bridge):
         self, ref: str, values: Mapping, sample: str, roles: Mapping | None
     ) -> None:
         """`useParameters`, and the picks of the run too: role -> [{channel, settings, atEnd}]
-        (the form's `picks` shape). A channel the bench no longer has is dropped and the form
-        says `not-on-bench`. None or empty leaves the picks as they are."""
+        (the form's `picks` shape). A channel the instruments no longer has is dropped and the form
+        says `not-on-instruments`. None or empty leaves the picks as they are."""
         self._edit.use_parameters(ref, values, sample, roles)
 
     def relabel(self) -> None:
@@ -729,7 +729,7 @@ class Run(Bridge):
         self._shut = True
         self.release_launches()
         self._cut()
-        self._bench = None
+        self._instruments = None
         for part in (
             self._edit,
             self._check,
@@ -754,21 +754,21 @@ class Run(Bridge):
         cut(self._experiments.loadingChanged, self._edit.resolve_wanted)
         cut(self._runs.parametersWanted, self.useParametersWithRoles)
         if self._connections is not None:
-            cut(self._connections.rolesChanged, self._check.bench_moved)
+            cut(self._connections.rolesChanged, self._check.instruments_moved)
             cut(self.experimentChanged, self._follow_experiment)
-        closing = getattr(self._bench, "closingChanged", None)
+        closing = getattr(self._instruments, "closingChanged", None)
         if closing is not None:
             cut(closing, self._sync_can_start)
         cut(self._shell.projectChanged, self._project_moved)
         cut(self._shell.userChanged, self._project_moved)
         for signal in (
-            self._bench.instrumentsChanged,
-            self._bench.zeroingChanged,
-            self._bench.notSafeChanged,
-            self._bench.readyChanged,
-            self._bench.noLimitsChanged,
+            self._instruments.instrumentsChanged,
+            self._instruments.zeroingChanged,
+            self._instruments.notSafeChanged,
+            self._instruments.readyChanged,
+            self._instruments.noLimitsChanged,
         ):
-            cut(signal, self._check.bench_moved)
+            cut(signal, self._check.instruments_moved)
 
 
 def _never() -> bool:

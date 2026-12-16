@@ -9,7 +9,7 @@ from core_support.rolespec import Role, RoleChannel
 import pytest
 from nanoapp_sdk.problem import Problem
 from core_support.roles import FOLDERS, LIMITS, SWEEP, ghost_rig, fake_run
-from nanoapp_core import bench
+from nanoapp_core import instrument_files
 from nanoapp_core.errors import Refused
 from nanoapp_core.formcheck import Pick
 from nanoapp_core.runstate import RunState
@@ -17,7 +17,7 @@ from core_support.roles import compose
 
 
 def test_each_pick_of_a_list_role_reaches_its_own_channel(rig_for):
-    instrument = bench.Instrument(
+    instrument = instrument_files.Instrument(
         "lockin1", "sim-lock-in", "SIM830::1", {}, {}, check_every=0.0
     )
     roles = {
@@ -91,7 +91,7 @@ def test_only_the_first_layout_before_any_point_is_accepted():
 
 
 def test_a_kept_channel_no_role_uses_names_its_list_item(rig_for):
-    instrument = bench.Instrument(
+    instrument = instrument_files.Instrument(
         "lockin1", "sim-lock-in", "SIM830::1", {}, {}, check_every=0.0
     )
     roles = {

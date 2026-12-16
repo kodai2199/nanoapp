@@ -11,8 +11,8 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from nanoapp_core.bench import (
-    BenchError,
+from nanoapp_core.instrument_files import (
+    InstrumentsError,
     Instrument,
     _key,
     _read_toml,
@@ -61,7 +61,7 @@ class Choice:
 
 
 def load_connections(path: Path) -> dict[str, dict[str, Chosen]]:
-    """Read a project's `connections.toml`; ``{}`` when it does not exist. Raise `BenchError`."""
+    """Read a project's `connections.toml`; ``{}`` when it does not exist. Raise `InstrumentsError`."""
     return _read(Path(path))[0]
 
 
@@ -69,23 +69,25 @@ def _read(path: Path) -> tuple[dict[str, dict[str, Chosen]], bool]:
     """The choices and whether the older-roles note was already given."""
     try:
         data = _read_toml(path)
-    except BenchError:
+    except InstrumentsError:
         if path.exists():
             raise
         return {}, False
     source = str(path)
     for key in data:
         if key not in _TOP_KEYS:
-            raise BenchError(f"{source}: unknown key {key}")
+            raise InstrumentsError(f"{source}: unknown key {key}")
     if data.get("format") != CONNECTIONS_FORMAT or isinstance(data.get("format"), bool):
-        raise BenchError(f"{source}: format must be {CONNECTIONS_FORMAT}")
+        raise InstrumentsError(f"{source}: format must be {CONNECTIONS_FORMAT}")
     found: dict[str, dict[str, Chosen]] = {}
     experiments = data.get("experiments", {})
     if not isinstance(experiments, Mapping):
-        raise BenchError(f"{source}: experiments must be a table")
+        raise InstrumentsError(f"{source}: experiments must be a table")
     for experiment, roles in experiments.items():
         if not isinstance(roles, Mapping):
-            raise BenchError(f"{source}: experiments.{experiment} must be a table")
+            raise InstrumentsError(
+                f"{source}: experiments.{experiment} must be a table"
+            )
         found[str(experiment)] = {}
         for role, value in roles.items():
             if isinstance(value, list) and all(isinstance(v, str) for v in value):
@@ -93,7 +95,7 @@ def _read(path: Path) -> tuple[dict[str, dict[str, Chosen]], bool]:
             elif isinstance(value, str) and value:
                 found[str(experiment)][str(role)] = value
             else:
-                raise BenchError(
+                raise InstrumentsError(
                     f"{source}: experiments.{experiment}.{role} must be "
                     f'"instrument:channel" or a list of them'
                 )
@@ -244,7 +246,7 @@ def resolve_picks(
     last: Mapping[str, str],
 ) -> dict[str, Choice]:
     """`resolve_roles` with the channels given by ``candidates(kind)`` and a channel's
-    text brought up to date by ``current`` (the live bench has both, not the instruments)."""
+    text brought up to date by ``current`` (the live instruments have both, not the instruments)."""
     chosen: dict[str, Choice] = {}
     taken: list[str] = []
     for item in roles:

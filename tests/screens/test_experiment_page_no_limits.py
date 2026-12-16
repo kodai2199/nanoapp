@@ -1,6 +1,6 @@
 """A channel without the limits its kind needs, on the experiment page's Connections: the
 row warns and offers "Work without limits…", the 10-second dialog follows, accepting lets the
-run start, cancelling keeps it refused, and nothing is written to disk. Real bench, simulated
+run start, cancelling keeps it refused, and nothing is written to disk. Real instruments, simulated
 source meter, short warning."""
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ Start = Callable[..., ShownApp]
 
 
 def open_without_limits(start_app: Start, tmp_path: Path) -> tuple[Keys, Any]:
-    """The experiment page open on a bench whose two channels have no limits."""
+    """The experiment page open on a set of instruments whose two channels have no limits."""
     from types import SimpleNamespace
 
     ctx = make_context(tmp_path)
@@ -41,12 +41,15 @@ def open_without_limits(start_app: Start, tmp_path: Path) -> tuple[Keys, Any]:
             projects=bridges.projects,
         )  # type: ignore[arg-type]
     )
-    bench = bridges.bench
-    until(lambda: bench.active and bench.hub.control is not None, what="the bench")
-    bench.addInstrument("smu1", "sim-source-meter", "SIM::1")
-    until(lambda: bench.todo["code"] == "connect", what="the next step")
-    bench.setChannelLabel("smu1", "a", "gate")
-    bench.setChannelLabel("smu1", "b", "drain")
+    instruments = bridges.instruments
+    until(
+        lambda: instruments.active and instruments.hub.control is not None,
+        what="the instruments",
+    )
+    instruments.addInstrument("smu1", "sim-source-meter", "SIM::1")
+    until(lambda: instruments.todo["code"] == "connect", what="the next step")
+    instruments.setChannelLabel("smu1", "a", "gate")
+    instruments.setChannelLabel("smu1", "b", "drain")
     until(
         lambda: any(o["ref"] == REF for o in bridges.experiments.offers),
         what="the experiment",
@@ -55,16 +58,16 @@ def open_without_limits(start_app: Start, tmp_path: Path) -> tuple[Keys, Any]:
     keys = Keys(shown)
     keys.wait(lambda: keys.run.experiment.get("ref") == REF, "the page opens")
     keys.wait(lambda: keys.page_shown(), "the page")
-    until(lambda: bench.instruments[0]["state"] == "connected", what="connected")
+    until(lambda: instruments.instruments[0]["state"] == "connected", what="connected")
     return keys, ctx
 
 
 def finish(keys: Keys) -> None:
     """Leave the project and see no worker process left."""
-    bench = keys.bridges.bench
-    pids = set(bench._life.live.pids())
+    instruments = keys.bridges.instruments
+    pids = set(instruments._life.live.pids())
     keys.bridges.shell.leaveProject()
-    until(lambda: not bench.active, what="left")
+    until(lambda: not instruments.active, what="left")
     assert gone(sorted(pids)), f"workers left: {sorted(pids)}"
 
 
@@ -97,7 +100,7 @@ def test_the_row_warns_and_work_without_limits_lets_the_run_start(
         keys.shown.click(keys.handle("form.noLimitsDialog.confirmButton").item())
         keys.wait(lambda: not keys.handle("form.noLimitsDialog").shown(), "closed")
     keys.wait(lambda: run.canStart, "Start allowed")
-    # the acceptance is the bench's for this session: nothing of it is on disk
+    # the acceptance is the instruments' for this session: nothing of it is on disk
     for found in (tmp_path / "data").rglob("*"):
         if found.is_file() and found.suffix in (".toml", ".json"):
             assert "accept" not in found.read_text(errors="ignore").lower()
@@ -136,20 +139,27 @@ def test_reopening_the_project_forgets_the_acceptance(
     worker_token: str,  # noqa: F811
 ) -> None:
     keys, ctx = open_without_limits(start_app, tmp_path)
-    bench, shell = keys.bridges.bench, keys.bridges.shell
+    instruments, shell = keys.bridges.instruments, keys.bridges.shell
     for channel in ("smu1:a", "smu1:b"):
-        bench.warn(channel)
+        instruments.warn(channel)
     until(
-        lambda: all(v["remaining"] == 0 for v in bench.noLimits.values()), what="over"
+        lambda: all(v["remaining"] == 0 for v in instruments.noLimits.values()),
+        what="over",
     )
     for channel in ("smu1:a", "smu1:b"):
-        bench.acceptNoLimits(channel)
-    until(lambda: all(v["accepted"] for v in bench.noLimits.values()), what="accepted")
+        instruments.acceptNoLimits(channel)
+    until(
+        lambda: all(v["accepted"] for v in instruments.noLimits.values()),
+        what="accepted",
+    )
     keys.wait(lambda: keys.run.canStart, "Start allowed")
     path = shell.project
     finish(keys)
     assert shell.chooseProject(path)
-    until(lambda: bench.active and bench.hub.control is not None, what="the bench")
+    until(
+        lambda: instruments.active and instruments.hub.control is not None,
+        what="the instruments",
+    )
     keys.bridges.experiments.open(REF)
     until(
         lambda: any(o["ref"] == REF for o in keys.bridges.experiments.offers),
@@ -168,8 +178,8 @@ def test_a_channel_with_limits_shows_them_read_only_under_its_box(
     worker_token: str,  # noqa: F811
 ) -> None:
     keys, ctx = open_without_limits(start_app, tmp_path)
-    bench = keys.bridges.bench
-    bench.setChannelLimit("smu1", "a", "max_voltage", "1")
+    instruments = keys.bridges.instruments
+    instruments.setChannelLimit("smu1", "a", "max_voltage", "1")
 
     def lines() -> list[str]:
         rows = [

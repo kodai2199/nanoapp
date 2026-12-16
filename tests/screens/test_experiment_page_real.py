@@ -1,6 +1,6 @@
 """One real run, by keys, on the page of an experiment (M6 step 9, part C): the simulated source
 meter and the core's test plugin `scenarios`, off-screen, a real worker process each. The project is
-opened and the bench made ready through the bridges (the bench screen's flow has its own test);
+opened and the instruments made ready through the bridges (the instruments screen's flow has its own test);
 from the Experiments section on, only keys. Waits are on properties, never fixed sleeps."""
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ def make_context(tmp_path: Path) -> AppContext:
     return made
 
 
-def ready_bench(shown: ShownApp, ctx: AppContext) -> Any:
+def ready_instruments(shown: ShownApp, ctx: AppContext) -> Any:
     bridges = shown.bridges
     enter_project(
         SimpleNamespace(
@@ -47,27 +47,33 @@ def ready_bench(shown: ShownApp, ctx: AppContext) -> Any:
             projects=bridges.projects,
         )  # type: ignore[arg-type]
     )
-    bench = bridges.bench
-    until(lambda: bench.active and bench.hub.control is not None, what="the bench")
-    bench.addInstrument("smu1", "sim-source-meter", "SIM::1")
-    until(lambda: bench.todo["code"] == "connect", what="the next step")
-    bench.setChannelLabel(
+    instruments = bridges.instruments
+    until(
+        lambda: instruments.active and instruments.hub.control is not None,
+        what="the instruments",
+    )
+    instruments.addInstrument("smu1", "sim-source-meter", "SIM::1")
+    until(lambda: instruments.todo["code"] == "connect", what="the next step")
+    instruments.setChannelLabel(
         "smu1", "a", "gate"
     )  # the experiment finds its roles by label
-    bench.setChannelLabel("smu1", "b", "drain")
+    instruments.setChannelLabel("smu1", "b", "drain")
     until(
         lambda: any(o["ref"] == REF for o in bridges.experiments.offers),
         what="the experiment",
     )
     connections = bridges.experimentconnections
     connections.open(REF)  # binds its roles, which connects the meter
-    until(lambda: bench.instruments[0]["state"] == "connected", what="the connection")
+    until(
+        lambda: instruments.instruments[0]["state"] == "connected",
+        what="the connection",
+    )
     for channel in ("a", "b"):
         for limit, text in LIMITS.items():
-            bench.setChannelLimit("smu1", channel, limit, text)
+            instruments.setChannelLimit("smu1", channel, limit, text)
     connections.close()
-    until(lambda: bench.ready, what="ready", timeout=60)
-    return bench
+    until(lambda: instruments.ready, what="ready", timeout=60)
+    return instruments
 
 
 def focus_card(keys: Keys, name: str) -> None:
@@ -99,8 +105,8 @@ def test_a_real_run_by_keys_from_the_list_to_a_stop(
     ctx = make_context(tmp_path)
     shown = start_app(context=ctx)
     keys = Keys(shown)
-    bench = ready_bench(shown, ctx)
-    pids = set(bench._life.live.pids())
+    instruments = ready_instruments(shown, ctx)
+    pids = set(instruments._life.live.pids())
     run = keys.run
 
     # the list: key 2, the experiment's card, Enter
@@ -194,8 +200,8 @@ def test_a_real_run_by_keys_from_the_list_to_a_stop(
     )
     assert keys.points() > 0
 
-    pids |= set(bench._life.live.pids())
+    pids |= set(instruments._life.live.pids())
     shown.bridges.shell.leaveProject()
-    until(lambda: not bench.active, what="left")
+    until(lambda: not instruments.active, what="left")
     assert gone(sorted(pids)), f"workers left: {sorted(pids)}"
     assert shown.warnings == []

@@ -1,6 +1,6 @@
 """The app owns the garbage collector while it runs: only the GUI thread collects.
 
-A PySide wrapper is destroyed when the cyclic collector frees it; on a bench thread that can deadlock with
+A PySide wrapper is destroyed when the cyclic collector frees it; on a set of instruments thread that can deadlock with
 the GUI thread. So `create()` turns the automatic collector off and a timer collects on the GUI thread.
 """
 
@@ -174,7 +174,7 @@ def test_a_close_that_raises_still_gives_the_collector_back(
     running = make(tmp_path)
 
     def broken() -> None:
-        raise RuntimeError("the bench would not close")
+        raise RuntimeError("the instruments would not close")
 
     monkeypatch.setattr(running.bridges, "close", broken)
     assert not gc.isenabled()
@@ -194,7 +194,15 @@ def test_close_frees_every_bridge_by_reference_counting_on_the_gui_thread(
 ) -> None:
     """No cyclic collection is needed to free the bridges: they are gone before the first one close() runs."""
     running = make(tmp_path)
-    names = ("shell", "users", "projects", "settings", "language", "finder", "bench")
+    names = (
+        "shell",
+        "users",
+        "projects",
+        "settings",
+        "language",
+        "finder",
+        "instruments",
+    )
     refs = {n: weakref.ref(getattr(running.bridges, n)) for n in names}
     died: dict[str, int] = {}
     for name in names:

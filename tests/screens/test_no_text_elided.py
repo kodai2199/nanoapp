@@ -23,7 +23,7 @@ APP_VIEWS = sorted(
 )
 
 # Long data, cut on purpose with an ellipsis (its full text is the accessible name): a project name
-# in the bench breadcrumb, an experiment name in the Runs table, a run's settings line, a path.
+# in the instruments breadcrumb, an experiment name in the Runs table, a run's settings line, a path.
 MEANT_TO_ELIDE_PREFIXES = (
     "Project: ",
     "Progetto: ",

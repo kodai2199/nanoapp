@@ -25,7 +25,7 @@ from nanoapp_core.runcontrol import RunControl
 from nanoapp_core.runner import RunSettings
 from tests.bridges_support import gone, until, worker_token  # noqa: F401
 from tests.conftest import ShownApp
-from tests.screens.test_bench_screen_flow import SLOW, Start, fresh_context
+from tests.screens.test_instruments_screen_flow import SLOW, Start, fresh_context
 from tests.screens.test_whole_flow import Whole
 
 pytest_plugins = ("tests.bridges_support",)
@@ -143,7 +143,7 @@ def test_an_author_changes_an_experiment_and_sees_it_after_a_reload(
     flow.turn_on_simulated(keys=True)
     flow.add_instrument(keys=True)
     flow.wire()
-    flow.wait(lambda: flow.bench.ready, "the bench ready", SLOW)
+    flow.wait(lambda: flow.instruments.ready, "the instruments ready", SLOW)
     flow.wait(lambda: offer(shown) is not None, "the offer of the copy")
     first = offer(shown)
     assert first is not None
@@ -240,7 +240,7 @@ def test_an_author_changes_an_experiment_and_sees_it_after_a_reload(
     assert flow.run.view["points"] == 5
 
     flow.leave(keys=True)
-    until(lambda: not flow.bench.active, what="left")
+    until(lambda: not flow.instruments.active, what="left")
     flow.track()
     assert seen and gone(sorted(seen)), f"workers left: {sorted(seen)}"
     assert shown.warnings == []

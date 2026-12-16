@@ -16,7 +16,7 @@ from tests.screens.test_experiment_page_queue import CTRL_SHIFT, queue_calls
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 

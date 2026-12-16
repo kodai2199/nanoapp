@@ -1,4 +1,4 @@
-"""The Experiments bridge: what the open project's bench can run, and what is in the way of each."""
+"""The Experiments bridge: what the open project's instruments can run, and what is in the way of each."""
 
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ from nanoapp.bridges.base import (
     said,
     state,
 )
-from nanoapp.bridges.bench import Bench
+from nanoapp.bridges.instruments import Instruments
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.finder import fold_words
 from nanoapp.bridges.runs.wording import _choice_label, _labelled, _value_and_unit
@@ -39,9 +39,7 @@ from nanoapp.bridges.shell import Shell
 
 log = logging.getLogger("nanoapp.experiments")
 
-REFRESH_MS = (
-    300  # the offers are worked out at most this often (the bench changes all the time)
-)
+REFRESH_MS = 300  # the offers are worked out at most this often (the instruments change all the time)
 # what a run going shows that its end takes away: the run itself, and the outputs it moved (zero again)
 _WITH_THE_RUN = ("run-active", "output-not-zero")
 JOIN_WAIT = 5.0  # seconds a closing app waits for a job
@@ -222,13 +220,13 @@ class Experiments(Bridge):
         self,
         context: AppContext,
         shell: Shell,
-        bench: Bench,
+        instruments: Instruments,
         parent: QObject | None = None,
     ) -> None:
         super().__init__(context, parent)
         self._shell = shell
-        self._bench = bench
-        self._hub = bench.hub
+        self._instruments = instruments
+        self._hub = instruments.hub
         self._filter = ""
         self._found: dict[str, Offer] = {}
         self._specs: dict[str, ExperimentSpec] = {}
@@ -252,10 +250,10 @@ class Experiments(Bridge):
         self._timer.setInterval(REFRESH_MS)
         self._timer.timeout.connect(self._recompute)
         self._hub.subscribe(self._control_moved)
-        bench.instrumentsChanged.connect(self.refresh)
-        bench.zeroingChanged.connect(self.refresh)
-        bench.notSafeChanged.connect(self.refresh)
-        bench.readyChanged.connect(self.refresh)
+        instruments.instrumentsChanged.connect(self.refresh)
+        instruments.zeroingChanged.connect(self.refresh)
+        instruments.notSafeChanged.connect(self.refresh)
+        instruments.readyChanged.connect(self.refresh)
         shell.projectChanged.connect(self._control_moved)
         shell.projectChanged.connect(self._clear_filter)
 
@@ -313,7 +311,7 @@ class Experiments(Bridge):
         Python side, for the Run bridge: the form's roles, settings and groups)."""
         return self._specs.get(ref)
 
-    # Following the bench.
+    # Following the instruments.
 
     def _control_moved(self, *unused: object) -> None:
         self._listed = False
@@ -327,7 +325,7 @@ class Experiments(Bridge):
 
     @Slot()
     def refresh(self) -> None:
-        """The bench or a run changed: read the offers again soon (once per `REFRESH_MS`)."""
+        """The instruments or a run changed: read the offers again soon (once per `REFRESH_MS`)."""
         if (
             self._hub.control is not None
             and not self._shut
@@ -402,7 +400,7 @@ class Experiments(Bridge):
         project = self._shell.project
         folder = user.folder / project if user is not None and project else None
         data_folder = self._context.data_folder
-        # "Reading" shows only until the first read: a later one (the bench changed) keeps the
+        # "Reading" shows only until the first read: a later one (the instruments changed) keeps the
         # empty state, which would otherwise flicker away under the user's click
         self.loading = not self.offers and not self._listed
         self._reads += 1
@@ -422,7 +420,7 @@ class Experiments(Bridge):
         user's last) and its saved lists. Read only; the page binds them when it opens."""
         if user is None or not project:
             return None
-        data, bench = self._context.data_folder, self._bench
+        data, instruments = self._context.data_folder, self._instruments
         try:
             saved = wiring.load_connections(data.connections_path(user, project))
         except (ValueError, OSError) as error:
@@ -433,7 +431,11 @@ class Experiments(Bridge):
         def picks(scope: str, roles: Any) -> dict[str, Any]:
             mine, used = saved.get(scope, {}), last.get(scope, {})
             chosen = wiring.resolve_picks(
-                roles, lambda kind: bench.fitting(kind), bench.channel_key, mine, used
+                roles,
+                lambda kind: instruments.fitting(kind),
+                instruments.channel_key,
+                mine,
+                used,
             )
             found: dict[str, Any] = {n: c.channel for n, c in chosen.items()}
             found.update({n: v for n, v in mine.items() if isinstance(v, list)})

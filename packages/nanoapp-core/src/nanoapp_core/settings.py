@@ -35,7 +35,7 @@ _LANGUAGE = re.compile(r"[A-Za-z_-]{2,8}")
 FONTS = ("inter", "system")
 THEMES = ("system", "light", "dark")
 # Where a project opens: the overview, a section, or where the person left it ("last").
-LANDINGS = ("overview", "bench", "experiments", "runs", "last")
+LANDINGS = ("overview", "instruments", "experiments", "runs", "last")
 
 log = logging.getLogger("nanoapp.core.settings")
 

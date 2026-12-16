@@ -1,10 +1,10 @@
-"""M8.1 R8: the bench shows the temperature controller kind like any other, with its
+"""M8.1 R8: the instruments show the temperature controller kind like any other, with its
 reading, its set point and its two limits, and walks a set point by hand at `max_rate`.
 A real worker on the simulated cryostat and a fake clock; no real sleeping."""
 
 import pytest
 
-from nanoapp_core import bench
+from nanoapp_core import instrument_files
 from nanoapp_sdk.problem import Problem
 from core_support.lend import refused
 from core_support.live import finished, project
@@ -14,7 +14,7 @@ COLD = {"max_temperature": 400.0, "max_rate": 60.0}  # 60 K/min: 1 K every secon
 
 @pytest.fixture
 def rig(make_rig):
-    cryostat = bench.Instrument(
+    cryostat = instrument_files.Instrument(
         "cryo", "sim-cryostat", "CRYO::0", {}, {}, check_every=0.0
     )
     built = make_rig(

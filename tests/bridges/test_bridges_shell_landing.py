@@ -27,7 +27,7 @@ def open_project(bridges: Set, path: str) -> str:
     return bridges.shell.section
 
 
-@pytest.mark.parametrize("landing", ["overview", "bench", "experiments", "runs"])
+@pytest.mark.parametrize("landing", ["overview", "instruments", "experiments", "runs"])
 def test_a_project_opens_on_the_chosen_section(
     bridges: Set, user: str, landing: str
 ) -> None:
@@ -64,12 +64,12 @@ def test_last_is_kept_for_each_user_and_not_after_a_restart(
     assert (
         open_project(bridges, "g") == "overview"
     )  # the first user's memory is not this one's
-    assert shell.setSection("bench")
+    assert shell.setSection("instruments")
     shell.leaveProject()
     assert shell.chooseUser(user)
     assert open_project(bridges, "g") == "runs"
     assert shell.chooseUser(other)
-    assert open_project(bridges, "g") == "bench"
+    assert open_project(bridges, "g") == "instruments"
     # A restart: a new bridge on the same folder remembers the choice, not the section.
     restarted = Shell(bridges.context)
     assert restarted.chooseUser(user)
@@ -80,13 +80,13 @@ def test_last_is_kept_for_each_user_and_not_after_a_restart(
 
 def test_another_value_is_refused_and_changes_nothing(bridges: Set, user: str) -> None:
     shell = bridges.shell
-    assert shell.setLanding("bench")
+    assert shell.setLanding("instruments")
     failures = collect(shell)
-    for value in ("", "Bench", "settings", "bench ", "last "):
+    for value in ("", "Instruments", "settings", "instruments ", "last "):
         assert not shell.setLanding(value)
-    assert shell.landing == "bench"
+    assert shell.landing == "instruments"
     assert [code for code, _ in failures] == ["invalid-value"] * 5
-    assert set(LANDINGS) == {"overview", "bench", "experiments", "runs", "last"}
+    assert set(LANDINGS) == {"overview", "instruments", "experiments", "runs", "last"}
 
 
 def test_it_is_saved_in_the_users_settings_and_only_theirs(

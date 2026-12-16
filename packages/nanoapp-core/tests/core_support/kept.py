@@ -1,4 +1,4 @@
-"""What the tests of kept channels share: a run on a loan from a live bench of file meters."""
+"""What the tests of kept channels share: a run on a loan from a live instruments of file meters."""
 
 
 def exp(name):

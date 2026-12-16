@@ -1,4 +1,4 @@
-"""A plugin is not changed while runs, the queue, a check or the bench use it, and is not run while
+"""A plugin is not changed while runs, the queue, a check or the instruments use it, and is not run while
 it is changed (M7 review fixes: Plugins, Experiments, Run and Queue share the run hub)."""
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from nanoapp_core.sources import Source
 from nanoapp.bridges import trash
 from nanoapp.bridges.queue import Queue
 from tests.bridges_support import until
-from tools.fakes.bench import blank_view
+from tools.fakes.instruments import blank_view
 from tests.plugins_support import PluginsSet, fake_ensure, make_plugin
 from tools.fakes.run import FORM_REF, make_entry, make_queue_view
 from tests.run_support import open_project
@@ -34,13 +34,17 @@ def ready(ps: PluginsSet) -> tuple[Queue, list[Any]]:
     make_plugin(ps.shipped / "plug", "plug")
     ps.plugins.refresh()
     open_project(ps.rs)
-    until(lambda: ps.rs.base.bench.hub.queue is not None, what="the queue")
+    until(lambda: ps.rs.base.instruments.hub.queue is not None, what="the queue")
     ps.rs.experiments.open(FORM_REF)
     until(lambda: ps.rs.run.folderName, what="the first check")
     # the answer is shown a moment before the check's job is marked done: a slow system sees it
-    until(lambda: ps.rs.base.bench.hub.checking is None, what="the check job's end")
+    until(
+        lambda: ps.rs.base.instruments.hub.checking is None, what="the check job's end"
+    )
     rs = ps.rs
-    queue = Queue(rs.base.context, rs.base.shell, rs.base.bench, rs.experiments, rs.run)
+    queue = Queue(
+        rs.base.context, rs.base.shell, rs.base.instruments, rs.experiments, rs.run
+    )
     return queue, refusals(queue)
 
 
@@ -78,7 +82,7 @@ def test_a_queue_with_an_entry_of_the_changing_plugin_does_not_start(
     fake_ensure(monkeypatch, gate=gate)
     queue, queued = ready(ps)
     try:
-        hub = ps.rs.base.bench.hub
+        hub = ps.rs.base.instruments.hub
         hub.set_changing("plug", True)  # as a Plugins job does
         hub.queue.current = make_queue_view(entries=(make_entry(1),))
         queue.run()
@@ -104,7 +108,7 @@ def test_plugins_and_experiments_refuse_each_other_for_one_plugin(
     fake_ensure(monkeypatch, gate=gate)
     queue, _ = ready(ps)
     try:
-        hub = ps.rs.base.bench.hub
+        hub = ps.rs.base.instruments.hub
         asked = refusals(ps.rs.experiments)
         ps.rs.experiments.prepare(FORM_REF)
         assert hub.building("plug")
@@ -135,7 +139,7 @@ def test_a_folder_added_during_a_check_is_read_when_the_check_ends(
     queue, _ = ready(ps)
     gate = threading.Event()
     try:
-        hub = ps.rs.base.bench.hub
+        hub = ps.rs.base.instruments.hub
         first = ps.rs.controls.control
         real = first.form
 
@@ -157,7 +161,7 @@ def test_a_folder_added_during_a_check_is_read_when_the_check_ends(
         queue.shutdown()
 
 
-def test_a_plugin_whose_driver_the_bench_runs_is_in_use(
+def test_a_plugin_whose_driver_the_instruments_runs_is_in_use(
     plugins_set: PluginsSet,
 ) -> None:
     ps = plugins_set
@@ -166,7 +170,7 @@ def test_a_plugin_whose_driver_the_bench_runs_is_in_use(
         live = ps.rs.live.live
         running = _instrument("smu1", "plug:sim:Meter")
         live.current = blank_view(instruments=(running,))
-        path, hub = ps.item("plug")["path"], ps.rs.base.bench.hub
+        path, hub = ps.item("plug")["path"], ps.rs.base.instruments.hub
         for slot, args in (
             (ps.plugins.update, ()),
             (ps.plugins.prepare, ()),
@@ -205,7 +209,7 @@ def test_remove_asks_again_whether_the_plugin_is_in_use_when_the_job_runs(
     monkeypatch.setattr(
         trash, "move_to_trash", lambda path: (moved.append(path), (True, ""))[1]
     )
-    hub = ps.rs.base.bench.hub
+    hub = ps.rs.base.instruments.hub
     asked = iter(
         [False, True]
     )  # free when the slot asks, used by the time the job asks
@@ -228,7 +232,7 @@ def test_the_leftovers_of_a_cut_short_add_are_removed_when_the_bridge_starts(
     (half / "pack").chmod(0o444)
     kept = make_plugin(ps.settings / "plugins" / "kept", "kept")
     rs = ps.rs
-    Plugins(rs.base.context, rs.base.bench, rs.experiments).release()
+    Plugins(rs.base.context, rs.base.instruments, rs.experiments).release()
     assert not (ps.settings / "plugins" / ".incoming").exists()
     assert kept.is_dir()  # only .incoming is touched
 

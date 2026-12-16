@@ -1,11 +1,11 @@
 # NanoApp guide
 
 NanoApp is a desktop app for lab measurements. It drives instruments, runs experiments and analyses written as plugins, and keeps
-every run with the bench settings that produced it.
+every run with the instruments settings that produced it.
 
 ## How NanoApp fits together {#fits}
 
-What lives where: plugins and instruments belong to the computer; the bench and the runs belong to a project, which belongs to a user.
+What lives where: plugins and instruments belong to the computer; the instruments and the runs belong to a project, which belongs to a user.
 
 ```mermaid
 flowchart TB
@@ -20,11 +20,11 @@ flowchart TB
     end
     subgraph U["User · Anna Rossi"]
       subgraph P1["Project · Graphene FETs"]
-        B1["Bench"]:::project
+        B1["Instruments"]:::project
         R1["Runs"]:::project
       end
       subgraph P2["Project · MoS2 diodes"]
-        B2["Bench"]:::project
+        B2["Instruments"]:::project
         R2["Runs"]:::project
       end
     end
@@ -42,7 +42,7 @@ flowchart LR
   exp[Experiment]:::plugin --> val[Parameters]
   val -- Start --> run[Run]:::made
   val -- Add to queue --> que[Queue]:::queue --> run
-  bench[Bench]:::project --> run
+  instruments[Instruments]:::project --> run
   run --> ana[Analysis]:::plugin
   run --> cmp[Compare]
   classDef plugin fill:#8b3fd926,stroke:#8b3fd9
@@ -57,7 +57,7 @@ them for later. The queue runs its entries one after
 another, and can stop at a [hold](use/run.md#hold-points) until told to go on. A [series](use/run.md#series) adds one entry for
 each value of a number parameter.
 
-A [run](use/run.md) is what comes out: the parameters, the data, the log, and the [bench](use/bench.md) as it was, kept in the
+A [run](use/run.md) is what comes out: the parameters, the data, the log, and the [instruments](use/instruments.md) as it was, kept in the
 project. An [analysis](use/analyse.md#analyse) is any plugin's fit or computation on one or more runs, and its result is a new
 run. [Compare](use/analyse.md#compare) draws the plots of several runs on one figure.
 
@@ -65,7 +65,7 @@ run. [Compare](use/analyse.md#compare) draws the plots of several runs on one fi
 
 - [Install and update](use/install.md)
 - [First run](use/start.md)
-- [The bench](use/bench.md)
+- [The instruments](use/instruments.md)
 - [Experiments](use/experiments.md)
 - [A run](use/run.md)
 - [Comparing and analysing runs](use/analyse.md)

@@ -40,7 +40,7 @@ ColumnLayout {
     // unit a role sets its channel in (the set reading's, "" while unknown)
     function unitOf(role) {
         const channel = (Run.picks[role] ?? [])[0]?.channel ?? ""
-        return (Bench.readings[channel] ?? []).find(item => item.set)?.unit ?? ""
+        return (Instruments.readings[channel] ?? []).find(item => item.set)?.unit ?? ""
     }
     signal startRequested
     signal addRequested

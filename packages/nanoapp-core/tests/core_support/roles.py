@@ -1,6 +1,6 @@
 """Helpers for the tests that run list and optional roles through real workers.
 
-A rig over a composed bench, and the
+A rig over a composed instruments, and the
 fixture that waits for every worker process to be gone.
 """
 
@@ -11,7 +11,7 @@ from pathlib import Path
 
 from core_support import rolespec
 from core_support.runner import RunnerRig
-from nanoapp_core import bench, plugins
+from nanoapp_core import instrument_files, plugins
 from nanoapp_core.runcontrol import Request
 from nanoapp_core import runner as runner_module
 from nanoapp_core.runner import Runner, RunSettings
@@ -26,8 +26,8 @@ LIMITS = {"max_level": 5.0, "max_step": 0.5, "step_delay": 0.0}
 FOLDERS = (TEST_PLUGINS, REAL_PLUGINS)
 
 
-class BenchRig(RunnerRig):
-    """A runner over a bench that is already composed."""
+class InstrumentsRig(RunnerRig):
+    """A runner over a set of instruments that is already composed."""
 
     def __init__(self, built, pids, folders, protocols=None, **settings):
         self.protocols = protocols if protocols is not None else []
@@ -44,13 +44,15 @@ class BenchRig(RunnerRig):
 
 
 def compose(instrument_list, project):
-    """The bench for `{name: Instrument}` and `{role: ProjectRole}`."""
-    return rolespec.compose(instrument_list, Roles(project)).bench
+    """The instruments for `{name: Instrument}` and `{role: ProjectRole}`."""
+    return rolespec.compose(instrument_list, Roles(project)).instruments
 
 
 def lockin(**keys):
     keys = {"check_every": 0.0, "connect_timeout": 5.0, **keys}
-    return bench.Instrument("lockin1", "sim-lock-in", "SIM830::1", {}, {}, **keys)
+    return instrument_files.Instrument(
+        "lockin1", "sim-lock-in", "SIM830::1", {}, {}, **keys
+    )
 
 
 def found(*folders, only=None):
@@ -68,8 +70,8 @@ def sweep(roles=None, **values):
 
 
 def ghost_rig(rig_for):
-    """A lock-in sweep bench whose second source is on an instrument this PC lacks."""
-    instrument = bench.Instrument(
+    """A lock-in sweep instruments whose second source is on an instrument this PC lacks."""
+    instrument = instrument_files.Instrument(
         "lockin1", "sim-lock-in", "SIM830::1", {}, {}, check_every=0.0
     )
     roles = {

@@ -43,7 +43,9 @@ class Checker:
 def doctor(plugins_set: PluginsSet, monkeypatch: pytest.MonkeyPatch) -> Any:
     monkeypatch.setattr(health_module, "shipped_plugins", lambda: plugins_set.shipped)
     bridge = Health(
-        plugins_set.rs.base.context, plugins_set.plugins, plugins_set.rs.base.bench
+        plugins_set.rs.base.context,
+        plugins_set.plugins,
+        plugins_set.rs.base.instruments,
     )
     bridge.checker = Checker()
     bridge.find_uv = lambda: "/fake/uv"

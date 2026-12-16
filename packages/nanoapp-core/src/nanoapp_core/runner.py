@@ -1,7 +1,7 @@
 """One run of an experiment through real worker processes: the runner.
 
 The runner is the single object a command line (or a window) talks to. It checks a
-request against the manifests and the bench, connects the instruments the run uses, starts
+request against the manifests and the instruments, connects the instruments the run uses, starts
 a new experiment worker for the run, carries the experiment's calls to the drivers, turns
 what the workers tell into events, and always makes the instruments safe at the end.
 Nothing of a plugin is imported here.
@@ -41,7 +41,7 @@ from nanoapp_sdk.wire import (
 
 from nanoapp_core import environments, experiments, names, plugins, table
 from nanoapp_core.actor import Actor, Lane, LaneEffectors
-from nanoapp_core.bench import Bench
+from nanoapp_core.instrument_files import InstrumentSet
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.errors import Refused, StoppedBeforeStart
 from nanoapp_core.formcheck import Chosen, Pick, check_roles, roles_payload
@@ -55,7 +55,7 @@ from nanoapp_core.record import (
     Inputs,
     RecordError,
     RecordWriter,
-    bench_changed,
+    instruments_changed,
     local_offset,
     now_iso,
 )
@@ -225,13 +225,15 @@ def _problem(item: Mapping) -> dict:
     return found
 
 
-def _bench_targets(item, bench) -> list[tuple[str, tuple[str, str | None]]]:
-    """`(binding name, (instrument, channel))` the bench gives the declared role `item`:
-    a single role bound as its own name, a list role as "role[i]" in bench order, an
-    optional role left without a channel not at all. Raises `Refused` when the bench has
+def _instruments_targets(
+    item, instrument_set
+) -> list[tuple[str, tuple[str, str | None]]]:
+    """`(binding name, (instrument, channel))` the instruments give the declared role `item`:
+    a single role bound as its own name, a list role as "role[i]" in instruments order, an
+    optional role left without a channel not at all. Raises `Refused` when the instruments have
     no such role, gives the wrong shape of it, or a list of the wrong length."""
     name = item.name
-    found = _offered(item, bench)
+    found = _offered(item, instrument_set)
     if item.shape == "list":
         if len(found) < item.min:
             raise Refused(
@@ -254,18 +256,18 @@ def _bench_targets(item, bench) -> list[tuple[str, tuple[str, str | None]]]:
     return [(name, found[0])]
 
 
-def _offered(item, bench) -> list[tuple[str, str | None]]:
-    """`(instrument, channel)` the bench offers declared role `item`, in bench order: the
+def _offered(item, instrument_set) -> list[tuple[str, str | None]]:
+    """`(instrument, channel)` the instruments offer declared role `item`, in instruments order: the
     one channel of a single or optional role, every channel of a list role. Raises `Refused`
-    when the bench gives the wrong shape."""
+    when the instruments give the wrong shape."""
     name = item.name
     if item.shape == "list":
-        if name in bench.roles:
+        if name in instrument_set.roles:
             raise Refused(Problem("wrong-shape", {"role": name, "shape": "list"}))
-        return list(bench.lists.get(name, ()))
-    if name in bench.lists:
+        return list(instrument_set.lists.get(name, ()))
+    if name in instrument_set.lists:
         raise Refused(Problem("wrong-shape", {"role": name, "shape": item.shape}))
-    return [bench.roles[name]] if name in bench.roles else []
+    return [instrument_set.roles[name]] if name in instrument_set.roles else []
 
 
 def _picks(entry, roles: Mapping[str, object]) -> list[tuple[object, list[str]]]:
@@ -404,7 +406,7 @@ class _Run:
         self.layout_seen = False  # a `run.layout` notice was taken
         self.points_seen = False  # a `run.points` notice came
         self.layout_run = False  # the columns and plots come with the worker's layout
-        self.used = list(used)  # instruments, in bench order
+        self.used = list(used)  # instruments, in instruments order
         self.reached = False  # the run model has this run (`Reached` was sent)
         self.worker: WorkerProcess | None = None
         self.live = False  # the experiment accepted its start
@@ -477,7 +479,7 @@ class _Run:
 
 
 class Runner:
-    """Runs one experiment at a time on the bench. Methods may be called from any thread.
+    """Runs one experiment at a time on the instruments. Methods may be called from any thread.
 
     Events reach `on_event` one at a time, in order, on one thread of the runner; an
     exception in `on_event` is swallowed.
@@ -486,7 +488,7 @@ class Runner:
     def __init__(
         self,
         plugin_folders: Sequence[Path],
-        bench: Bench,
+        instrument_set: InstrumentSet,
         *,
         on_event: Callable[[Event], None] | None = None,
         settings: RunSettings = RunSettings(),
@@ -497,7 +499,7 @@ class Runner:
     ) -> None:
         if steps is not None and actor is None:
             raise ValueError("steps need an actor to share")
-        self._bench = bench
+        self._instrument_set = instrument_set
         self._settings = settings
         self._on_event = on_event
         self.plugins: list[Plugin] = plugins.find(plugin_folders)
@@ -540,7 +542,7 @@ class Runner:
             )
         else:
             self._instruments = Instruments(
-                bench,
+                instrument_set,
                 self.plugins,
                 on_change=self._instrument_changed,
                 on_notice=lambda name, method, params: self._notice(
@@ -717,9 +719,9 @@ class Runner:
         """Check, connect and begin the run; returns its id once the experiment is going.
 
         `roles` are the request's picks: a role's `Pick` (a list role: a tuple of them, in
-        run order; an optional role: None or a `Pick`), each of a channel the bench gives that
-        role, with the role's settings and at_end. None: every bench channel of a list role,
-        the bench channel of any other, default settings and at_end values. A pick that does not
+        run order; an optional role: None or a `Pick`), each of a channel the instruments give that
+        role, with the role's settings and at_end. None: every instruments channel of a list role,
+        the instruments channel of any other, default settings and at_end values. A pick that does not
         fit refuses the start (`Refused.problems`).
 
         From the first instrument's `run.begin` on, whatever ends the start (an error, a
@@ -758,7 +760,7 @@ class Runner:
     ) -> str:
         """Begin an analysis of finished runs; returns its id once the worker is going.
 
-        The runner path of `start` with no bench: no instrument is asked, lent or made safe.
+        The runner path of `start` with no instruments: no instrument is asked, lent or made safe.
         `inputs` is what `start` carries to the analysis (see `analyses.prepare`), `sources`
         the record's `source.inputs`; the record is saved as `save` says (an analysis is
         always saved). `by_sample` is `{field: {sample: value}}` for a sample field the samples
@@ -846,12 +848,12 @@ class Runner:
             raise outcome from None
 
     def _take_over(self, roles, kept: Mapping) -> tuple[str, ...]:
-        """The bindings on a channel the bench keeps on (`start`'s `kept`, by `instrument:channel`
+        """The bindings on a channel the instruments keep on (`start`'s `kept`, by `instrument:channel`
         text); a kept channel no role binds refuses the start."""
         bound = {_channel_text(i, c): name for name, (i, c) in roles.items()}
         for text, (value, unit) in kept.items():
             if text not in bound:
-                role = self._bench_role(text)
+                role = self._instruments_role(text)
                 raise Refused(
                     Problem(
                         "kept",
@@ -867,20 +869,20 @@ class Runner:
 
     def _refuse_absent(self, label: str) -> None:
         """Refuse a run that uses a list item bound to an instrument this PC lacks."""
-        if label in self._bench.absent:
+        if label in self._instrument_set.absent:
             raise Refused(
                 Problem(
                     "instrument-absent",
-                    {"label": label, "instrument": self._bench.absent[label]},
+                    {"label": label, "instrument": self._instrument_set.absent[label]},
                 )
             )
 
-    def _bench_role(self, text: str) -> str | None:
-        """The bench role (a list role by its name) on the channel `text`, if any."""
-        for name, (instrument, channel) in self._bench.roles.items():
+    def _instruments_role(self, text: str) -> str | None:
+        """The instruments role (a list role by its name) on the channel `text`, if any."""
+        for name, (instrument, channel) in self._instrument_set.roles.items():
             if _channel_text(instrument, channel) == text:
                 return name
-        for name, targets in self._bench.lists.items():
+        for name, targets in self._instrument_set.lists.items():
             for index, target in enumerate(targets):
                 if _channel_text(*target) == text:
                     return f"{name}[{index}]"
@@ -904,13 +906,13 @@ class Runner:
             values = fill_values(entry.spec.parameters, dict(params or {}))
         except ParameterError as exc:
             raise Refused(Problem("error", {"detail": str(exc)})) from None
-        bench = self._bench
+        instrument_set = self._instrument_set
         roles: dict[str, tuple[str, str | None]] = {}
         chosen: dict[str, Chosen] = {}
         if picked is None:
             for item in entry.spec.roles:
                 for index, (name, (instrument, channel)) in enumerate(
-                    _bench_targets(item, bench)
+                    _instruments_targets(item, instrument_set)
                 ):
                     self._refuse_absent(name)
                     self._check_pick(item, name, instrument, channel, warned)
@@ -925,7 +927,7 @@ class Runner:
                     )
         else:
             decls = entry.spec.roles
-            offered = {item.name: _offered(item, bench) for item in decls}
+            offered = {item.name: _offered(item, instrument_set) for item in decls}
             found, problems = check_roles(
                 decls,
                 {
@@ -943,7 +945,7 @@ class Runner:
                 target = next(
                     t for t in offered[pick.role] if _channel_text(*t) == pick.channel
                 )
-                if item.shape == "list":  # the bench's own label of this channel
+                if item.shape == "list":  # the instruments' own label of this channel
                     try:
                         self._refuse_absent(
                             f"{item.name}[{offered[item.name].index(target)}]"
@@ -967,7 +969,7 @@ class Runner:
             accepted = set()  # a string is not a collection of names
         else:
             accepted = set(accept_no_limits)
-        missing = bench.without_limits_at(
+        missing = instrument_set.without_limits_at(
             target
             for name, target in roles.items()
             if target[1] is not None
@@ -977,12 +979,14 @@ class Runner:
         if missing:
             raise Refused(Problem("no-limits", {"role": ", ".join(missing)}))
         used = [
-            name for name in bench.instruments if name in {i for i, _ in roles.values()}
+            name
+            for name in instrument_set.instruments
+            if name in {i for i, _ in roles.values()}
         ]
         return entry, roles, used, values, chosen
 
     def _check_analysis(self, analysis, params):
-        """`_check` of an analysis: no roles, no bench, nothing touched."""
+        """`_check` of an analysis: no roles, no instruments, nothing touched."""
         try:
             entry = plugins.resolve(self.plugins, analysis, "analysis")
         except PluginNotFound as exc:
@@ -997,7 +1001,7 @@ class Runner:
     def _allowed_at_ends(self, item, channel: str) -> tuple[str, ...]:
         """The at_end values the driver bound to `channel` declares for the role's kind."""
         try:
-            driver = self._bench.instruments[channel.partition(":")[0]].driver
+            driver = self._instrument_set.instruments[channel.partition(":")[0]].driver
             offer = plugins.resolve(self.plugins, driver, "driver").spec
         except KeyError, PluginNotFound:
             return ("zero", "keep")  # `_check_pick` says what is wrong with the binding
@@ -1014,9 +1018,9 @@ class Runner:
     ) -> None:
         """Refuse when the channel bound to `name` (a role, or "role[i]" of a list role)
         cannot play what the experiment declares for it."""
-        bench = self._bench
+        instrument_set = self._instrument_set
         kind = item.kind
-        driver = bench.instruments[instrument].driver
+        driver = instrument_set.instruments[instrument].driver
         try:
             driver_entry = plugins.resolve(self.plugins, driver, "driver")
         except PluginNotFound as exc:
@@ -1074,7 +1078,7 @@ class Runner:
         those with none at all, and any role named in `accept_no_limits` (a loan
         applies the part of its limits the user did set, the role is still named)."""
         channeled = {name: target for name, target in roles.items() if target[1]}
-        found = set(self._bench.without_limits_at(channeled.values()))
+        found = set(self._instrument_set.without_limits_at(channeled.values()))
         if not isinstance(accept_no_limits, bool | str):
             for name, target in channeled.items():
                 text = f"{target[0]}:{target[1]}"
@@ -1152,7 +1156,7 @@ class Runner:
                     "kind": kinds[argument],
                     # a whole-instrument role has no limits of its own to give
                     "limits": (
-                        self._bench.instruments[name].limits_for(channel)
+                        self._instrument_set.instruments[name].limits_for(channel)
                         if channel is not None
                         else {}
                     ),
@@ -1366,7 +1370,7 @@ class Runner:
         plugin = self._plugin(entry.plugin)
         kinds = _binding_kinds(entry, run.roles)
         for name in run.used:
-            instrument = self._bench.instruments[name]
+            instrument = self._instrument_set.instruments[name]
             driver = plugins.resolve(self.plugins, instrument.driver, "driver")
             limits = {
                 argument: instrument.limits_for(channel)
@@ -1426,7 +1430,7 @@ class Runner:
         # the English `name` stays for the command line and older readers
         if save.name_parts:
             record["name_parts"] = dict(save.name_parts)
-        bench = {
+        instruments = {
             "roles": self._record_roles(entry, run, kinds),
             "started_kept": list(run.started_kept),
             "instruments": run.instrument_rows,
@@ -1435,8 +1439,8 @@ class Runner:
             "no_limits": None,
         }
         if run.inputs is None:
-            record["source"] = {"bench": bench}
-        else:  # an analysis read runs: its source is them, no bench is described
+            record["source"] = {"bench": instruments}
+        else:  # an analysis read runs: its source is them, no instruments are described
             record["source"] = {"inputs": Inputs(tuple(run.sources)).to_json()}
         if run.layout_run:
             record["layout"] = True
@@ -1445,7 +1449,7 @@ class Runner:
         if run.series:
             record["series"] = dict(run.series)
         if missing:
-            bench["no_limits"] = {
+            instruments["no_limits"] = {
                 "accepted": started,
                 "instruments": list(missing),
                 "text": _NO_LIMITS,
@@ -1520,7 +1524,7 @@ class Runner:
         at_end; `kept` comes at the end."""
         try:
             decls = self._kind_decls(entry, run.roles, run.picks)
-        except Exception:  # the checks passed: only a stale bench gets here
+        except Exception:  # the checks passed: only a stale instruments get here
             decls = {}
         items = {
             name: item for item, bound in _picks(entry, run.roles) for name in bound
@@ -1532,7 +1536,7 @@ class Runner:
                 settings = dict(chosen.settings)
             else:
                 settings = shown_values(items[argument].settings, {}, form=False)
-            wired = self._bench.instruments.get(owner)
+            wired = self._instrument_set.instruments.get(owner)
             kind_decl = decls.get(argument)
             at_end = kind_decl[1] if kind_decl is not None else None
             if chosen is not None and chosen.at_end is not None:
@@ -1566,7 +1570,9 @@ class Runner:
             row["simulated"] = self._simulated(row["name"])
         try:
             run.writer.update(
-                source=bench_changed(run.writer.record, instruments=run.instrument_rows)
+                source=instruments_changed(
+                    run.writer.record, instruments=run.instrument_rows
+                )
             )
         except RecordError as exc:
             raise Refused(Problem("save-record", {"why": str(exc)})) from None
@@ -1574,7 +1580,7 @@ class Runner:
     def _simulated(self, name: str) -> bool:
         """Whether the driver of instrument `name` is a simulated one (its manifest says)."""
         try:
-            driver = self._bench.instruments[name].driver
+            driver = self._instrument_set.instruments[name].driver
             return plugins.resolve(self.plugins, driver, "driver").simulated
         except KeyError, PluginNotFound:
             return False
@@ -1736,12 +1742,12 @@ class Runner:
         if writer is None or run.record_closed:
             return
         run.record_closed = True
-        # an analysis has no bench to close: its source stays as it was opened
+        # an analysis has no instruments to close: its source stays as it was opened
         closing = (
             {}
             if run.inputs is not None
             else {
-                "source": bench_changed(
+                "source": instruments_changed(
                     writer.record,
                     safe=safe,
                     not_safe=[
@@ -1812,7 +1818,7 @@ class Runner:
             return self._instruments.ask(
                 instrument,
                 Call(run=run.id, name=name, method=message.method, args=message.args),
-                quiet=self._bench.instruments[instrument].call_timeout,
+                quiet=self._instrument_set.instruments[instrument].call_timeout,
             )
         except InstrumentLost as exc:
             lost = self._note_lost(run, instrument, exc)
@@ -2164,7 +2170,7 @@ class Runner:
         for item, bound in _picks(entry, roles):
             for name in bound:
                 instrument, _channel = roles[name]
-                driver = self._bench.instruments[instrument].driver
+                driver = self._instrument_set.instruments[instrument].driver
                 offer = plugins.resolve(self.plugins, driver, "driver").spec
                 decl = offer.kind_named(item.kind)
                 if decl is None:
@@ -2254,7 +2260,7 @@ class Runner:
                 run=run.id,
                 failed=self._ends_failed(run),  # a kept channel goes to zero too
             ),
-            quiet=self._bench.instruments[name].call_timeout,
+            quiet=self._instrument_set.instruments[name].call_timeout,
         )
         results = reply.get("results") if isinstance(reply, dict) else None
         if isinstance(reply, dict):  # channels the driver left as they are (step 3b-2)
@@ -2519,7 +2525,7 @@ class Runner:
         self.close()
 
 
-_BORROWED = "The instruments are on loan from the bench: connect them there."
+_BORROWED = "The instruments are on loan from the Instruments page: connect them there."
 
 _NO_LIMITS = (
     "The user accepted a run without limits and takes responsibility for any damage."

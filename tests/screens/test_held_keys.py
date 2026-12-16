@@ -30,7 +30,7 @@ from tests.screens.test_leaving_screen import (
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 

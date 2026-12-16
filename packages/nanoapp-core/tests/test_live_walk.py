@@ -1,4 +1,4 @@
-"""The live bench's hand set, walk, stop and zero: steps stay within the limits, the step
+"""The live instruments' hand set, walk, stop and zero: steps stay within the limits, the step
 delay holds whatever wakes the walk, outputs are never detached away from zero, a zero
 never sticks, and a lost instrument is reported until zeroed. Real workers on file
 meters and a fake clock; no real sleeping."""
@@ -15,7 +15,7 @@ from core_support.live import (
     FULL,
     instrument,
     project,
-    bench_on_m1,
+    instruments_on_m1,
     finished,
     volts,
     step_limits,
@@ -28,7 +28,7 @@ from nanoapp_core.errors import Refused
 
 
 def test_from_zero_to_two_volts_in_half_volt_steps_and_nothing_else(make_rig, tmp_path):
-    rig = bench_on_m1(make_rig, tmp_path)
+    rig = instruments_on_m1(make_rig, tmp_path)
     rig.live.walks.set("gate", "2")
     finished(rig)
     assert rig.voltages("m1") == [("a", 0.5), ("a", 1.0), ("a", 1.5), ("a", 2.0)], (
@@ -39,7 +39,7 @@ def test_from_zero_to_two_volts_in_half_volt_steps_and_nothing_else(make_rig, tm
 
 
 def test_a_voltage_beyond_the_maximum_never_reaches_the_instrument(make_rig, tmp_path):
-    rig = bench_on_m1(make_rig, tmp_path)
+    rig = instruments_on_m1(make_rig, tmp_path)
     assert refused(rig.live.walks.set, "gate", "10.5") == Problem(
         "beyond-limit", {"value": 10.0}
     )
@@ -60,7 +60,7 @@ def test_a_voltage_beyond_the_maximum_never_reaches_the_instrument(make_rig, tmp
 
 
 def test_a_new_target_in_the_middle_replaces_the_old_one(make_rig, tmp_path):
-    rig = bench_on_m1(make_rig, tmp_path)
+    rig = instruments_on_m1(make_rig, tmp_path)
     rig.waits.hold(2)
     rig.live.walks.set("gate", "2")
     rig.waits.wait_for_steps(2)
@@ -75,7 +75,7 @@ def test_a_new_target_in_the_middle_replaces_the_old_one(make_rig, tmp_path):
 
 
 def test_stop_brings_the_channel_back_to_zero_in_steps(make_rig, tmp_path):
-    rig = bench_on_m1(make_rig, tmp_path)
+    rig = instruments_on_m1(make_rig, tmp_path)
     rig.waits.hold(3)
     rig.live.walks.set("gate", "2")
     rig.waits.wait_for_steps(3)
@@ -92,7 +92,7 @@ def test_stop_brings_the_channel_back_to_zero_in_steps(make_rig, tmp_path):
 def test_without_limits_it_is_refused_and_acceptance_allows_one_jump(
     make_rig, tmp_path
 ):
-    rig = bench_on_m1(
+    rig = instruments_on_m1(
         make_rig, tmp_path, roles=project(gate="m1:a"), warning_seconds=10.0
     )
     role = rig.role("gate")
@@ -114,7 +114,7 @@ def test_without_limits_it_is_refused_and_acceptance_allows_one_jump(
 def test_an_accepted_role_with_only_a_maximum_still_cannot_go_beyond_it(
     make_rig, tmp_path
 ):
-    rig = bench_on_m1(
+    rig = instruments_on_m1(
         make_rig, tmp_path, roles=project(gate=("m1:a", {"max_voltage": 1.0}))
     )
     rig.live.channels.warn("gate")
@@ -127,8 +127,10 @@ def test_an_accepted_role_with_only_a_maximum_still_cannot_go_beyond_it(
 
 
 def test_set_says_why_it_cannot(make_rig, tmp_path):
-    rig = bench_on_m1(make_rig, tmp_path, roles=project(gate=("m1:a", FULL), inst="m1"))
-    # a role bound to nothing is not on the bench at all
+    rig = instruments_on_m1(
+        make_rig, tmp_path, roles=project(gate=("m1:a", FULL), inst="m1")
+    )
+    # a role bound to nothing is not on the instruments at all
     assert refused(rig.live.walks.set, "drain", "1").code == "not-found"
     assert refused(rig.live.walks.set, "inst", "1").code == "no-setting"
     assert refused(rig.live.walks.set, "nothing", "1").code == "not-found"
@@ -142,7 +144,7 @@ def test_set_says_why_it_cannot(make_rig, tmp_path):
 
 
 def test_set_and_stop_are_refused_while_zeroing(make_rig, tmp_path):
-    rig = bench_on_m1(make_rig, tmp_path)
+    rig = instruments_on_m1(make_rig, tmp_path)
     rig.live.walks.set("gate", "1")
     finished(rig)
     done = rig.waits.steps
@@ -207,7 +209,7 @@ def test_a_channel_that_cannot_be_made_safe_is_reported_and_the_others_still_go_
 def test_a_lost_instrument_with_an_output_away_from_zero_is_reported_until_zeroed(
     make_rig, tmp_path
 ):
-    rig = bench_on_m1(make_rig, tmp_path)
+    rig = instruments_on_m1(make_rig, tmp_path)
     rig.live.walks.set("gate", "1")
     finished(rig)
     (pid,) = rig.live.pids()
@@ -235,7 +237,7 @@ def test_a_lost_instrument_with_an_output_away_from_zero_is_reported_until_zeroe
 
 
 def test_a_lost_instrument_that_set_nothing_is_not_reported(make_rig, tmp_path):
-    rig = bench_on_m1(make_rig, tmp_path)
+    rig = instruments_on_m1(make_rig, tmp_path)
     support.kill(rig.live.pids()[0])
     rig.wait_until(lambda v: rig.instrument_view("m1").state == "not responding")
     rig.live.zeroing.zero()
@@ -264,7 +266,7 @@ def spacings(calls, role):
 def test_a_flood_of_set_stop_and_wakes_never_shortens_the_step_delay(
     make_rig, tmp_path, monkeypatch
 ):
-    rig = bench_on_m1(
+    rig = instruments_on_m1(
         make_rig,
         tmp_path,
         roles=project(gate=("m1:a", SLOW), drain=("m1:b", FULL)),
@@ -295,7 +297,7 @@ def test_a_flood_of_set_stop_and_wakes_never_shortens_the_step_delay(
 def test_the_delay_holds_for_stop_zero_and_close_walks_too(
     make_rig, tmp_path, monkeypatch
 ):
-    rig = bench_on_m1(make_rig, tmp_path, roles=project(gate=("m1:a", SLOW)))
+    rig = instruments_on_m1(make_rig, tmp_path, roles=project(gate=("m1:a", SLOW)))
     calls = spy(rig, monkeypatch)
     rig.live.walks.set("gate", "2")
     finished(rig)
@@ -321,7 +323,7 @@ def test_the_delay_holds_for_stop_zero_and_close_walks_too(
 def test_limits_channels_and_the_rule_are_refused_while_a_role_walks(
     make_rig, tmp_path
 ):
-    rig = bench_on_m1(make_rig, tmp_path)
+    rig = instruments_on_m1(make_rig, tmp_path)
     rig.waits.hold(2)
     rig.live.walks.set("gate", "5")
     rig.waits.wait_for_steps(2)
@@ -348,7 +350,7 @@ def test_limits_channels_and_the_rule_are_refused_while_a_role_walks(
 def test_a_maximum_under_the_present_voltage_and_a_clear_are_refused(
     make_rig, tmp_path
 ):
-    rig = bench_on_m1(make_rig, tmp_path)
+    rig = instruments_on_m1(make_rig, tmp_path)
     rig.live.walks.set("gate", "6")
     finished(rig)
     assert refused(rig.live.channels.set_limit, "gate", "max_voltage", "5") == Problem(
@@ -416,7 +418,7 @@ def test_nothing_detaches_an_output_that_is_not_at_zero(make_rig, tmp_path):
 def test_an_acceptance_does_not_survive_a_remove_and_an_add_of_the_name(
     make_rig, tmp_path
 ):
-    rig = bench_on_m1(make_rig, tmp_path, roles=project(gate="m1:a"))
+    rig = instruments_on_m1(make_rig, tmp_path, roles=project(gate="m1:a"))
     rig.live.channels.warn("gate")
     rig.now = 10.0
     rig.live.channels.accept("gate")
@@ -435,7 +437,7 @@ def test_an_acceptance_does_not_survive_a_remove_and_an_add_of_the_name(
 
 
 def test_warn_after_accept_changes_nothing(make_rig, tmp_path):
-    rig = bench_on_m1(make_rig, tmp_path, roles=project(gate="m1:a"))
+    rig = instruments_on_m1(make_rig, tmp_path, roles=project(gate="m1:a"))
     rig.live.channels.warn("gate")
     rig.now = 10.0
     rig.live.channels.accept("gate")
@@ -447,7 +449,7 @@ def test_warn_after_accept_changes_nothing(make_rig, tmp_path):
 
 
 def test_stop_without_a_walk_brings_a_channel_away_from_zero_back(make_rig, tmp_path):
-    rig = bench_on_m1(make_rig, tmp_path)
+    rig = instruments_on_m1(make_rig, tmp_path)
     rig.live.walks.set("gate", "2")
     finished(rig)
     rig.live.walks.stop("gate")
@@ -464,7 +466,7 @@ def test_stop_without_a_walk_brings_a_channel_away_from_zero_back(make_rig, tmp_
 
 
 def test_a_zero_ends_when_the_instrument_is_lost_in_the_middle(make_rig, tmp_path):
-    rig = bench_on_m1(make_rig, tmp_path, roles=project(gate=("m1:a", FULL)))
+    rig = instruments_on_m1(make_rig, tmp_path, roles=project(gate=("m1:a", FULL)))
     rig.live.walks.set("gate", "3")
     finished(rig)
     rig.waits.hold(rig.waits.steps + 2)
@@ -482,7 +484,7 @@ def test_a_zero_ends_when_the_instrument_is_lost_in_the_middle(make_rig, tmp_pat
 def test_zero_and_actions_are_refused_while_zeroing_and_set_cannot_slip_in(
     make_rig, tmp_path
 ):
-    rig = bench_on_m1(make_rig, tmp_path)
+    rig = instruments_on_m1(make_rig, tmp_path)
     rig.live.walks.set("gate", "2")
     finished(rig)
     rig.waits.hold(rig.waits.steps + 1)
@@ -551,7 +553,7 @@ def test_an_unexpected_error_in_an_instrument_thread_is_shown_and_can_be_tried_a
 
 
 def test_the_other_channels_keep_reading_while_one_walks(make_rig, tmp_path):
-    rig = bench_on_m1(make_rig, tmp_path)
+    rig = instruments_on_m1(make_rig, tmp_path)
     rig.wait_until(lambda v: rig.role("drain").readings[0].value is not None)
     rig.waits.hold(2)
     rig.live.walks.set("gate", "5")
@@ -567,7 +569,7 @@ def test_the_other_channels_keep_reading_while_one_walks(make_rig, tmp_path):
 
 
 def spy(rig, monkeypatch, raises=None):
-    """Every request the bench makes: (fake clock, method, arguments). `raises(method,
+    """Every request the instruments make: (fake clock, method, arguments). `raises(method,
     arguments)` gives the text of an error to raise instead of making the request."""
     calls = []
     instruments = rig.live.instruments
@@ -585,7 +587,7 @@ def spy(rig, monkeypatch, raises=None):
 
 
 def sets(calls, role):
-    """The voltages the bench's walks sent to this role, in order."""
+    """The voltages the instruments' walks sent to this role, in order."""
     return [
         k["args"][0]
         for _, m, k in calls
@@ -612,7 +614,7 @@ def set_times(calls, role=None):
 def test_a_walk_goes_on_from_the_last_voltage_it_set_and_does_not_measure_again(
     make_rig, tmp_path
 ):
-    rig = bench_on_m1(make_rig, tmp_path, project(gate=("m1:a", step_limits())))
+    rig = instruments_on_m1(make_rig, tmp_path, project(gate=("m1:a", step_limits())))
     rig.live.walks.set("gate", "1")
     finished(rig)
     # the only way to tell a walk asked the instrument: now the instrument cannot answer
@@ -626,7 +628,7 @@ def test_a_walk_goes_on_from_the_last_voltage_it_set_and_does_not_measure_again(
 def test_the_final_safe_of_a_zero_waits_for_the_step_delay(
     make_rig, tmp_path, monkeypatch
 ):
-    rig = bench_on_m1(
+    rig = instruments_on_m1(
         make_rig, tmp_path, project(gate=("m1:a", step_limits(delay=4.0)))
     )
     rig.live.walks.set("gate", "1")
@@ -649,7 +651,7 @@ def test_the_final_safe_of_a_zero_waits_for_the_step_delay(
 def test_disconnect_remove_and_a_new_address_are_refused_busy_during_a_walk(
     make_rig, tmp_path
 ):
-    rig = bench_on_m1(
+    rig = instruments_on_m1(
         make_rig,
         tmp_path,
         project(gate=("m1:a", step_limits(delay=4.0)), drain=("m1:b", FULL)),
@@ -688,7 +690,7 @@ def test_disconnect_remove_and_a_new_address_are_refused_busy_during_a_walk(
 def test_a_zero_walks_every_bound_channel_of_one_instrument(
     make_rig, tmp_path, monkeypatch
 ):
-    rig = bench_on_m1(
+    rig = instruments_on_m1(
         make_rig, tmp_path, project(gate=("m1:a", FULL), drain=("m1:b", FULL))
     )
     rig.live.walks.set("gate", "1")
@@ -698,7 +700,7 @@ def test_a_zero_walks_every_bound_channel_of_one_instrument(
     calls = spy(rig, monkeypatch)
     rig.live.zeroing.zero()
     rig.wait_until(lambda v: v.zero.state == "idle", what="the zero")
-    # the bench itself walks each channel, in steps; not only the driver's safe state
+    # the instruments itself walks each channel, in steps; not only the driver's safe state
     assert sets(calls, "m1:a") == [0.5, 0.0]
     assert sets(calls, "m1:b") == [1.5, 1.0, 0.5, 0.0]
     assert rig.role("gate").output == 0.0 and rig.role("drain").output == 0.0
@@ -706,7 +708,7 @@ def test_a_zero_walks_every_bound_channel_of_one_instrument(
 
 def failing_zero(make_rig, tmp_path, monkeypatch):
     """Gate and drain at 1 V; in the zero, the step of gate from 0.5 to 0 V raises."""
-    rig = bench_on_m1(
+    rig = instruments_on_m1(
         make_rig, tmp_path, project(gate=("m1:a", FULL), drain=("m1:b", FULL))
     )
     rig.live.walks.set("gate", "1")
@@ -753,7 +755,7 @@ def test_a_walk_step_that_fails_in_a_zero_is_reported_not_safe(
 def test_a_safe_request_that_raises_marks_every_bound_role_not_safe(
     make_rig, tmp_path, monkeypatch
 ):
-    rig = bench_on_m1(
+    rig = instruments_on_m1(
         make_rig, tmp_path, project(gate=("m1:a", FULL), drain=("m1:b", FULL))
     )
     rig.live.walks.set("gate", "1")
@@ -773,7 +775,7 @@ def test_a_safe_request_that_raises_marks_every_bound_role_not_safe(
 def test_a_zero_where_no_run_could_be_begun_is_a_failure_not_a_success(
     make_rig, tmp_path, monkeypatch
 ):
-    rig = bench_on_m1(
+    rig = instruments_on_m1(
         make_rig, tmp_path, project(gate=("m1:a", FULL), drain=("m1:b", FULL))
     )
     rig.live.connections.disconnect("m1")

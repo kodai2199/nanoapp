@@ -16,7 +16,7 @@ Item {
     property string subtitle
     // The end of the subtitle (a date) that stays whole while the rest of the line elides.
     property string subtitleTail
-    // The title and the line under it wrap instead of eliding (the bench, whose line is long).
+    // The title and the line under it wrap instead of eliding (the instruments, whose line is long).
     property bool wrapTexts: false
     // The most of the header's width the buttons may take (the title and the lines under it wrap in the rest).
     property real actionShare: 0.6

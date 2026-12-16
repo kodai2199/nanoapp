@@ -104,7 +104,7 @@ kit_quits: list[int] = []  # what the fake quitter saw; the kit fixture empties 
 
 
 def make_bridge(ps: PluginsSet, net: Net, handover: Handover, tmp: Path) -> Health:
-    bridge = Health(ps.rs.base.context, ps.plugins, ps.rs.base.bench)
+    bridge = Health(ps.rs.base.context, ps.plugins, ps.rs.base.instruments)
     bridge.fetch = net.fetch
     bridge.fetch_text = net.fetch_text
     bridge.today = lambda: TODAY
@@ -255,7 +255,9 @@ def test_how_the_install_updates_is_read_from_the_prefix_it_runs_in(
         (prefix / "install.toml").write_text(text)
     monkeypatch.setattr(health_module.sys, "prefix", str(prefix))
     bridge = Health(
-        plugins_set.rs.base.context, plugins_set.plugins, plugins_set.rs.base.bench
+        plugins_set.rs.base.context,
+        plugins_set.plugins,
+        plugins_set.rs.base.instruments,
     )
     assert (bridge.how, bridge.command) == (how, command)
     bridge.release()
@@ -376,7 +378,7 @@ def test_update_is_refused_while_a_run_goes_or_an_entry_waits(
     from tests.run_support import open_project
 
     open_project(kit.ps.rs)
-    until(lambda: kit.ps.rs.base.bench.hub.queue is not None, what="the queue")
+    until(lambda: kit.ps.rs.base.instruments.hub.queue is not None, what="the queue")
     use(kit.ps.rs, "plug:mod:exp", queued=queued)
     kit.bridge.update()
     assert kit.seen == [("update-busy", {})] and kit.net.asked == [] and kit.leave == []
@@ -390,7 +392,7 @@ def test_a_run_that_begins_while_the_files_are_fetched_stops_the_update(
 
     offered(kit)
     open_project(kit.ps.rs)
-    until(lambda: kit.ps.rs.base.bench.hub.queue is not None, what="the queue")
+    until(lambda: kit.ps.rs.base.instruments.hub.queue is not None, what="the queue")
     kit.net.gate = threading.Event()
     kit.bridge.update()
     use(kit.ps.rs, "plug:mod:exp")
@@ -480,7 +482,7 @@ def test_a_run_started_between_prepare_and_leave_refuses_leave(kit: Kit) -> None
 
     script = prepared(kit)
     open_project(kit.ps.rs)
-    until(lambda: kit.ps.rs.base.bench.hub.queue is not None, what="the queue")
+    until(lambda: kit.ps.rs.base.instruments.hub.queue is not None, what="the queue")
     use(kit.ps.rs, "plug:mod:exp")
     kit.bridge.leave()
     assert (
@@ -533,7 +535,7 @@ def test_the_real_gate_asks_the_leaving_question_for_a_run(kit: Kit) -> None:
     run = kit.ps.rs.run
     kit.bridge.gate = run.gate
     open_project(kit.ps.rs)
-    until(lambda: kit.ps.rs.base.bench.hub.queue is not None, what="the queue")
+    until(lambda: kit.ps.rs.base.instruments.hub.queue is not None, what="the queue")
     use(kit.ps.rs, "plug:mod:exp")
     kit.bridge.askToLeave()
     assert run.leaving == "asking" and kit.quit == []

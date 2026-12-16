@@ -1,5 +1,5 @@
 """Leaving in the app itself: the window's close event with a run going, and `Running.close` with a
-run going stay within their budget and keep the order (queue, control, bench). M6 step 8b."""
+run going stay within their budget and keep the order (queue, control, instruments). M6 step 8b."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from typing import Any
 
 from nanoapp.bridges import AppContext
 from nanoapp.bridges._hub import ABANDON_REASON
-from nanoapp.bridges.bench.bridge import RUN_WAIT
+from nanoapp.bridges.instruments.bridge import RUN_WAIT
 from nanoapp_core.names import SystemFolders
 from nanoapp_core.settings import AppSettings
 from tests.bridges_support import FakeFactory, until
@@ -56,7 +56,7 @@ def opened(start_app: Any, tmp_path: Path) -> tuple[Any, FakeControls, Any]:
     bridges.projects.refresh()
     assert bridges.shell.chooseProject(made.relative_to(user.folder).as_posix())
     until(
-        lambda: bridges.bench.active and controls.made and queues.made,
+        lambda: bridges.instruments.active and controls.made and queues.made,
         what="the project",
     )
     controls.control.show(
@@ -98,7 +98,7 @@ def test_running_close_with_a_run_going_keeps_its_budget_and_order(
     qapp: Any, start_app: Any, tmp_path: Path
 ) -> None:
     """The run does not end and the control's `close` blocks: `close(run_wait)` waits `run_wait`
-    s for the control, abandons the run by force and closes the bench after it."""
+    s for the control, abandons the run by force and closes the instruments after it."""
     shown, controls, fake = opened(start_app, tmp_path)
     block = threading.Event()
     controls.control.close_gate = block

@@ -16,7 +16,7 @@
 <header class="space-y-5">
   <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M9 plan</span><span class="badge badge-success">Version 1.0</span><span class="badge badge-outline">Approved</span><span class="badge badge-outline">15 Dec 2026</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M9 · Plan</h1>
-  <p class="text-xl opacity-90 max-w-3xl">How the agreed spec (<a class="link" href="m9_keithley.html">m9_keithley</a>, version 0.3, Q1 to Q5) is built: five parts, each with its failing tests first, then the code. Branch <code class="p">m9-keithley</code>, one pull request. The milestone is done only after the lab's bench check.</p>
+  <p class="text-xl opacity-90 max-w-3xl">How the agreed spec (<a class="link" href="m9_keithley.html">m9_keithley</a>, version 0.3, Q1 to Q5) is built: five parts, each with its failing tests first, then the code. Branch <code class="p">m9-keithley</code>, one pull request. The milestone is done only after the lab's lab check.</p>
 </header>
 
 <section class="space-y-4" id="today"><h2 class="text-2xl font-bold">What the code says today</h2>
@@ -26,7 +26,7 @@
         <li>A missing limit is no limit.</li>
         <li>The walk starts from <code class="p">measure_voltage</code>.</li>
         <li><code class="p">at_end</code> is <code class="p">("zero", "keep")</code>, so keeping the voltage is already a run's choice.</li>
-        <li>The core and the app show any kind's limits generically. Labels come from <code class="p">field_labels</code> or <code class="p">BenchWords.qml</code>; units from <code class="p">limit_units</code> and <code class="p">bridges/runs/reading.py</code>.</li>
+        <li>The core and the app show any kind's limits generically. Labels come from <code class="p">field_labels</code> or <code class="p">InstrumentsWords.qml</code>; units from <code class="p">limit_units</code> and <code class="p">bridges/runs/reading.py</code>.</li>
       </ul></li>
     <li><b>FET plugins.</b> <code class="p">transfer-curve</code>, <code class="p">output-curve</code> and <code class="p">gate-drain-map</code>: 3 projects, 18 files, 758 lines of Python. Their names appear in about 50 files outside <code class="p">plugins/</code>:
       <ul class="list-disc pl-6 space-y-1">
@@ -35,13 +35,13 @@
         <li>packaging and CI scripts;</li>
         <li><code class="p">plugins-index.toml</code>, <code class="p">tools/fakes</code> and <code class="p">selftest.py</code>.</li>
       </ul></li>
-    <li><b>Instruments.</b> No plugin imports PyVISA. The only real-instrument path is the raw VISA driver in <code class="p">tools/fakes/bench.py</code>, which needs NI-VISA.</li>
+    <li><b>Instruments.</b> No plugin imports PyVISA. The only real-instrument path is the raw VISA driver in <code class="p">tools/fakes/instruments.py</code>, which needs NI-VISA.</li>
   </ul>
 </section>
 
 <section class="space-y-4" id="decisions"><h2 class="text-2xl font-bold">Decisions this plan takes</h2>
   <ul class="list-disc pl-6 space-y-2 max-w-4xl">
-    <li><b>P1.</b> <code class="p">Kind.default_limits</code> travels in the manifest, like <code class="p">limits</code>. At run start the SDK fills every unset limit from it, so it is the kind's promise and never the core's. The bench shows a default as a greyed value until it is set, through the same generic limit rows.</li>
+    <li><b>P1.</b> <code class="p">Kind.default_limits</code> travels in the manifest, like <code class="p">limits</code>. At run start the SDK fills every unset limit from it, so it is the kind's promise and never the core's. The instruments show a default as a greyed value until it is set, through the same generic limit rows.</li>
     <li><b>P2.</b> The kind sends <code class="p">set_current_limit(channel, amps)</code> on the first call that touches a channel in a run, before any level. It does not send it again for the walk back to zero.</li>
     <li><b>P3.</b> The Keithley driver opens its link only through <code class="p">keithley.link.open_link(address)</code>, which returns an object with <code class="p">write</code>, <code class="p">query</code> and <code class="p">close</code>. Tests replace it with <code class="p">ScriptedKeithley(model)</code>, a model of each instrument's command set kept in the plugin's tests. It holds the output state, the source function, the terminals and the error queue, and records every line.</li>
     <li><b>P4.</b> No auto output-on. On a 2400-family instrument, <code class="p">:READ?</code> or <code class="p">:MEAS?</code> switches the output on by itself. So:
@@ -49,7 +49,7 @@
         <li>while the output is off, <code class="p">measure_voltage</code> returns the programmed level (<code class="p">:SOUR:VOLT?</code> or <code class="p">smuX.source.levelv</code>);</li>
         <li>the output is switched on only by the first <code class="p">set_voltage</code>, after the source level is set to the walk's start.</li>
       </ul></li>
-    <li><b>P5.</b> After the walk to 0 V at the end of a run, the output stays on at 0 V. Switching it off would leave the gate floating. <code class="p">disconnect</code> only closes the link. The bench check confirms this with the lab.</li>
+    <li><b>P5.</b> After the walk to 0 V at the end of a run, the output stays on at 0 V. Switching it off would leave the gate floating. <code class="p">disconnect</code> only closes the link. The lab check confirms this with the lab.</li>
     <li><b>P6.</b> The FET experiments are named <code class="p">fet-sweeps:transfer_curve</code>, <code class="p">fet-sweeps:output_curve</code> and <code class="p">fet-sweeps:gate_drain_map</code>. Runs recorded under the old plugin names open and compare, but cannot be repeated (no legacy). The three old plugin folders are deleted.</li>
     <li><b>P7.</b> <code class="p">plugins/keithley</code> ships with the installer and is listed in <code class="p">plugins-index.toml</code>. Its tests run in the plugin CI job on the three systems, on Python 3.11 and 3.14, with no VISA backend installed. Its dependencies are <code class="p">pyvisa</code> and <code class="p">pyvisa-py</code>.</li>
   </ul>
@@ -68,13 +68,13 @@
           <li>SDK 0.10.0, with every <code class="p">uv.lock</code> re-locked.</li>
           <li>The method added to every source meter in <code class="p">sim-source-meter</code>, <code class="p">tools/fakes</code> and the core's test plugins.</li>
         </ul></td><td>SDK <code class="p">kinds</code>, <code class="p">declare</code>, <code class="p">testing</code>; fakes; test plugins</td><td>1</td></tr>
-      <tr><th>B · Bench and app</th><td>
+      <tr><th>B · Instruments and app</th><td>
         <ul class="list-disc pl-4 space-y-1">
-          <li>Defaults shown greyed on the bench.</li>
-          <li>"Current limit (compliance)" and "Limite di corrente (compliance)" in <code class="p">BenchWords</code>, with the unit A in <code class="p">reading.py</code>.</li>
-          <li>The bench refuses a current limit ≤ 0.</li>
+          <li>Defaults shown greyed on the instruments.</li>
+          <li>"Current limit (compliance)" and "Limite di corrente (compliance)" in <code class="p">InstrumentsWords</code>, with the unit A in <code class="p">reading.py</code>.</li>
+          <li>The instruments refuse a current limit ≤ 0.</li>
           <li>The limit shown in the run record and in Compare.</li>
-        </ul></td><td><code class="p">bench.py</code>, <code class="p">live/limits.py</code>, bench QML, <code class="p">reading.py</code></td><td>2</td></tr>
+        </ul></td><td><code class="p">instruments.py</code>, <code class="p">live/limits.py</code>, instruments QML, <code class="p">reading.py</code></td><td>2</td></tr>
       <tr><th>C · Keithley plugin</th><td>
         <ul class="list-disc pl-4 space-y-1">
           <li><code class="p">plugins/keithley</code>: <code class="p">KeithleySCPI</code> and <code class="p">Keithley2612</code>.</li>
@@ -94,8 +94,8 @@
         </ul></td><td>the new plugin; the ~50 referencing files except the guide</td><td>2</td></tr>
       <tr><th>E · Guide</th><td>
         <ul class="list-disc pl-4 space-y-1">
-          <li>A Keithley page (connect, the current limit, the safety rules, what the bench check covers).</li>
-          <li>The current limit on the bench page.</li>
+          <li>A Keithley page (connect, the current limit, the safety rules, what the lab check covers).</li>
+          <li>The current limit on the instruments page.</li>
           <li><code class="p">fet-sweeps</code> in the plugin and writing pages.</li>
           <li>All of it in en and it, with the pictures remade.</li>
         </ul></td><td><code class="p">guide/en</code>, <code class="p">guide/it</code>, pictures</td><td>3</td></tr>
@@ -116,7 +116,7 @@
       </ul></li>
     <li><b>B:</b>
       <ul class="list-disc pl-6 space-y-1">
-        <li>The bench row shows 1 µA greyed, then the typed value.</li>
+        <li>The instruments row shows 1 µA greyed, then the typed value.</li>
         <li>Zero or a negative limit is refused with a message.</li>
         <li>The run record carries the limit used.</li>
       </ul></li>
@@ -147,7 +147,7 @@
   <ul class="list-disc pl-6 space-y-1 max-w-4xl">
     <li>Locally: the full suite passes (offscreen, in parallel as usual), the SDK passes on 3.11, and every plugin passes in its own environment.</li>
     <li>CI is green on the three systems, and the PR merges.</li>
-    <li>Then the lab's bench check (spec, "The bench check"). M9 is closed only after it.</li>
+    <li>Then the lab's lab check (spec, "The lab check"). M9 is closed only after it.</li>
   </ul>
 </section>
 

@@ -1,4 +1,4 @@
-"""What the bench keeps about a role: a channel a run left on, a role's facts, where its saved
+"""What the instruments keep about a role: a channel a run left on, a role's facts, where its saved
 channel leads on this PC."""
 
 from collections.abc import Mapping
@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 
 @dataclass(frozen=True)
 class _Kept:
-    """A channel a run left on, as the bench remembers it."""
+    """A channel a run left on, as the instruments remember it."""
 
     role: str
     instrument: str
@@ -20,7 +20,7 @@ class _Kept:
 
 @dataclass(frozen=True)
 class _RoleInfo:
-    """One channel the bench holds: its name is the channel text, `uses` the roles of
+    """One channel the instruments hold: its name is the channel text, `uses` the roles of
     the experiments (and runs) it is bound for."""
 
     name: str

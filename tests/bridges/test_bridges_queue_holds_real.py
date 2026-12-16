@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from tests.bridges.bench_roles_support import reading
+from tests.bridges.instruments_roles_support import reading
 from tests.bridges_support import (
     gone,
     until,
@@ -48,11 +48,11 @@ def records(run: Any) -> list[dict[str, Any]]:
     return [json.loads(p.read_text(encoding="utf-8")) for p in folders]
 
 
-def at_zero(bench: Any) -> None:
-    """Wait until the bench reads both outputs at 0 V (it reads every 50 ms)."""
+def at_zero(instruments: Any) -> None:
+    """Wait until the instruments read both outputs at 0 V (it reads every 50 ms)."""
 
     def zero(channel: str) -> bool:
-        return reading(bench, channel).value == 0.0
+        return reading(instruments, channel).value == 0.0
 
     until(lambda: zero("smu1:a") and zero("smu1:b"), what="the outputs at zero")
 
@@ -60,11 +60,11 @@ def at_zero(bench: Any) -> None:
 def finish(qs: QueueSet, pids: list[int]) -> None:
     """Leave the project (a waiting entry is asked about first) and check no worker is left."""
     rs = qs.rs
-    bench = rs.base.bench
+    instruments = rs.base.instruments
     rs.base.shell.leaveProject()
     if rs.run.leaving == "asking":
         rs.run.leaveConfirm()
-    until(lambda: not bench.active, timeout=60, what="the project left")
+    until(lambda: not instruments.active, timeout=60, what="the project left")
     assert gone(pids), f"workers left: {pids}"
     assert rs.base.context.active_runs() == []
 
@@ -74,7 +74,7 @@ def test_stopped_holds_the_next_run_back_and_continue_runs_it(
 ) -> None:
     qs = real_queue_set
     rs, queue, run = qs.rs, qs.queue, qs.rs.run
-    bench = rig(rs)
+    instruments = rig(rs)
     pids = list(rs.base.context.live_factory.live.pids())
     line_up(qs, REF, **LONG)
     line_up(qs, REF, **SHORT)
@@ -92,7 +92,7 @@ def test_stopped_holds_the_next_run_back_and_continue_runs_it(
     until(lambda: not run.view["busy"], what="the run over")
     assert ended == ["stopped"] and run.view["safe"] is True
     assert not queue.on and queue.waiting == 1 and not run.view["busy"]
-    at_zero(bench)
+    at_zero(instruments)
     (first,) = records(run)  # the second run never started
     assert first["state"] == "stopped" and first["source"]["bench"]["safe"] is True
     assert first["source"]["bench"]["not_safe"] == []
@@ -103,5 +103,5 @@ def test_stopped_holds_the_next_run_back_and_continue_runs_it(
     assert queue.waiting == 0 and run.view["points"] == 3
     states = [(r["state"], r["source"]["bench"]["safe"]) for r in records(run)]
     assert states == [("stopped", True), ("done", True)]
-    at_zero(bench)
+    at_zero(instruments)
     finish(qs, pids)

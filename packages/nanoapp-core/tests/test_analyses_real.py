@@ -6,7 +6,7 @@ import faulthandler
 
 import pytest
 
-from nanoapp_core import analyses, bench, table
+from nanoapp_core import analyses, instrument_files, table
 from nanoapp_core.record import Inputs, read_record
 from nanoapp_core.runner import Runner, SaveTo, RunSettings
 from nanoapp_core.runstate import RunState
@@ -47,7 +47,7 @@ def real_runner():
         }
         runner = Runner(
             [REAL],
-            bench.parse(data),
+            instrument_files.parse(data),
             settings=RunSettings(env={"offline": False}, hello_timeout=120.0),
         )
         made.append(runner)

@@ -19,7 +19,7 @@ from tests.screens.test_experiment_page_queue import queue_calls
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 
@@ -73,13 +73,13 @@ def test_the_sheet_opens_over_any_page_and_leaves_the_page_as_it_was(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "queue-idle")
-    go_to(page, "bench")
+    go_to(page, "instruments")
     page.screen.shown.settle()
     open_sheet(page)
-    assert page.screen.shown.bridges.shell.section == "bench"
+    assert page.screen.shown.bridges.shell.section == "instruments"
     page.screen.shown.key(Qt.Key.Key_Escape)
     until(lambda: not is_open(page), what="the sheet closed")
-    assert page.screen.shown.bridges.shell.section == "bench"
+    assert page.screen.shown.bridges.shell.section == "instruments"
 
 
 def field_labels(card: Any) -> list[str]:

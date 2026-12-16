@@ -1,7 +1,7 @@
 """F24, the milestone's acceptance test: the whole example flow by keys only, on the real
 simulated source meter and the first-party `plugins/fet-sweeps` (M6 step 10, part A).
 
-Start screen, user, project, bench ready, section Experiments, open Transfer curve, type its
+Start screen, user, project, instruments ready, section Experiments, open Transfer curve, type its
 values, Ctrl+Enter, Done, the run's folder, section Runs, leave. No bridge slot is called by
 the test and no mouse is used. Workers are real processes: waits are on properties."""
 
@@ -16,7 +16,7 @@ from PySide6.QtCore import Qt
 from tests.bridges_support import gone, worker_token  # noqa: F401
 from tests.conftest import ShownApp
 from tests.harness.items import items_named
-from tests.screens.test_bench_screen_flow import SLOW, Flow, Start, fresh_context
+from tests.screens.test_instruments_screen_flow import SLOW, Flow, Start, fresh_context
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -24,7 +24,7 @@ POINTS = 5  # 0 to 2 V in 0.5 V steps
 
 
 class Whole(Flow):
-    """The bench's driver of the M5 test, with the Experiments pages added."""
+    """The instruments' driver of the M5 test, with the Experiments pages added."""
 
     @property
     def run(self) -> Any:
@@ -110,8 +110,8 @@ def drive(start_app: Start, tmp_path: Path) -> None:
         flow.turn_on_simulated(keys=True)
         flow.add_instrument(keys=True)
         flow.wire()
-        flow.wait(lambda: flow.bench.ready, "the bench ready", SLOW)
-        assert shown.find("benchStatus").property("text").startswith("Ready")
+        flow.wait(lambda: flow.instruments.ready, "the instruments ready", SLOW)
+        assert shown.find("instrumentsStatus").property("text").startswith("Ready")
         flow.track()
         flow.open_transfer_curve()
         flow.wait(lambda: flow.prop("startButton", "enabled"), "Start allowed")
@@ -182,7 +182,7 @@ def drive(start_app: Start, tmp_path: Path) -> None:
         if shown.bridges.shell.project:
             flow.leave(keys=True)
         flow.track()
-    assert seen, "the bench reported no worker"
+    assert seen, "the instruments reported no worker"
     assert gone(sorted(seen)), f"workers left: {sorted(seen)}"
     assert shown.warnings == []
     shown.running.close()

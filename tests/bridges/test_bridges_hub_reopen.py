@@ -19,7 +19,7 @@ def test_the_run_bridge_shows_nothing_going_once_the_control_is_gone(
     control.show(busy=True, state="running", title="T", started=1.0, run="r1")
     until(lambda: run_set.run.view["busy"], what="the run going")
     assert run_set.run.locked
-    run_set.base.bench.hub.closing()  # the bench is closing: nobody sees the control
+    run_set.base.instruments.hub.closing()  # the instruments are closing: nobody sees the control
     assert run_set.run.view["busy"] is False and run_set.run.locked is False
     assert run_set.run.view["state"] == "idle" and run_set.run.canStart is False
 
@@ -27,8 +27,8 @@ def test_the_run_bridge_shows_nothing_going_once_the_control_is_gone(
 def test_a_project_reopened_while_the_old_control_closes_gets_a_new_one(
     run_set: RunSet,
 ) -> None:
-    """The bench's close timed out while the old control was still closing: the next project's
-    control is another one, on another live bench, and the old control is not touched."""
+    """The instruments' close timed out while the old control was still closing: the next project's
+    control is another one, on another live instruments, and the old control is not touched."""
     old = open_project(run_set, "g")
     make_project(run_set.base, "h")
     old_live = run_set.live.live
@@ -36,18 +36,18 @@ def test_a_project_reopened_while_the_old_control_closes_gets_a_new_one(
     old.close_gate = gate
     run_set.base.shell.leaveProject()
     until(lambda: old.called("close"), what="the old control closing")
-    run_set.base.bench._life._close_timed_out()  # declared closed, the job goes on
-    until(lambda: not run_set.base.bench.closing, what="the bench closed")
+    run_set.base.instruments._life._close_timed_out()  # declared closed, the job goes on
+    until(lambda: not run_set.base.instruments.closing, what="the instruments closed")
     assert not old.closed_with[1:] and old.called("abandon") == []
-    assert run_set.base.bench.hub.control is None
+    assert run_set.base.instruments.hub.control is None
     enter_project(run_set.base, "h")
     until(lambda: len(run_set.controls.made) == 2, what="the new control")
     new = run_set.controls.control
     assert new is not old and new.live is not old_live
-    assert run_set.base.bench.hub.control is new and not new.closed
+    assert run_set.base.instruments.hub.control is new and not new.closed
     gate.set()  # the old one ends later, on its own thread
     settle()
-    assert run_set.base.bench.hub.control is new and not new.closed
+    assert run_set.base.instruments.hub.control is new and not new.closed
     assert new.called("close") == [] and new.called("abandon") == []
 
 
@@ -58,7 +58,7 @@ def test_the_old_controls_late_callbacks_reach_nothing(run_set: RunSet) -> None:
     make_project(run_set.base, "h")
     run_set.base.shell.leaveProject()
     until(lambda: old.called("close"), what="the old control closing")
-    until(lambda: not run_set.base.bench.closing, what="the bench closed")
+    until(lambda: not run_set.base.instruments.closing, what="the instruments closed")
     enter_project(run_set.base, "h")
     until(lambda: len(run_set.controls.made) == 2, what="the new control")
     new = run_set.controls.control

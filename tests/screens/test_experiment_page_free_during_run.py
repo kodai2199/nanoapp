@@ -14,7 +14,7 @@ from tests.screens.test_experiment_page_belongs import other_page, running_lines
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 

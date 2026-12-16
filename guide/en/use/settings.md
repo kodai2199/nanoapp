@@ -18,20 +18,20 @@ Open the sheet with **Settings**{.ui} in the side bar or <kbd>Ctrl ,</kbd>; clos
 |---|---|
 | **Language**{.ui} | The language of the app; see [Languages](#languages). |
 | **Appearance**{.ui} | **System**{.ui} follows the computer; **Light**{.ui} and **Dark**{.ui} stay as chosen. Per user. |
-| **When a project opens**{.ui} | The section a project opens on: **Overview**{.ui}, **Bench**{.ui}, **Experiments**{.ui}, **Runs**{.ui} or **The section I left**{.ui}. Per user; the row is shown once a user is chosen. |
+| **When a project opens**{.ui} | The section a project opens on: **Overview**{.ui}, **Instruments**{.ui}, **Experiments**{.ui}, **Runs**{.ui} or **The section I left**{.ui}. Per user; the row is shown once a user is chosen. |
 | **Font**{.ui} | **Inter**{.ui} ships with NanoApp and looks the same everywhere; **System**{.ui} uses the computer's. |
-| **Simulated instruments**{.ui} | **On**{.ui} lets the bench add the simulated source meter, to train or to try an experiment before touching a sample. Everything made with it is tagged **Simulated**{.ui}. **Off**{.ui} hides it. |
+| **Simulated instruments**{.ui} | **On**{.ui} lets the instruments add the simulated source meter, to train or to try an experiment before touching a sample. Everything made with it is tagged **Simulated**{.ui}. **Off**{.ui} hides it. |
 | **After each run also write**{.ui} | **CSV**{.ui} and **PNG**{.ui}, both on for a new user. When on, each run that ends gets that file in its `exports` folder. Per user. |
 | **Queue**{.ui} | **Tell me when the queue holds or ends**{.ui}, on at first: a notification when the queue waits or ends and the NanoApp window is not the one in front (see [When you are away from the window](run.md#queue-tells)). Off, the window title and the taskbar still change. |
 
 ??? note "Details: opening section, theme switch, simulated instruments"
     - **The section I left**{.ui} is the section you were in when you last left a project, while NanoApp stays open; after a restart
-      the project opens on the Overview. The same choice is in the side bar: right click **Bench**{.ui}, **Experiments**{.ui} or
+      the project opens on the Overview. The same choice is in the side bar: right click **Instruments**{.ui}, **Experiments**{.ui} or
       **Runs**{.ui} and choose **Open this when a project opens**{.ui}; on the section already chosen, the same entry goes back to
       the Overview.
     - The sun and moon switch at the bottom of the side bar is a shortcut for **Light**{.ui} and **Dark**{.ui}; the finder
       (<kbd>Ctrl F</kbd>) has a command for each appearance.
-    - **Simulated instruments** belongs to the computer, not to a user or a project. Changing it reopens the bench of an open
+    - **Simulated instruments** belongs to the computer, not to a user or a project. Changing it reopens the instruments of an open
       project, after bringing any instrument that is away from zero volts to zero. If an output cannot be brought to zero, the
       **Some outputs are not at zero**{.ui} sheet asks whether to **Stay**{.ui}, **Try again**{.ui} or **Leave anyway**{.ui}; the change
       waits for the answer.
@@ -49,7 +49,7 @@ user's Documents folder.
 
 A new folder starts with its own users and projects. The old one is neither copied nor moved: choose it again to see it. After a
 change NanoApp leaves the current user and shows the start screen, where a user is chosen again. Changing the folder with a
-project open closes the bench first, after bringing the outputs to zero; if an output cannot be brought to zero, the
+project open closes the instruments first, after bringing the outputs to zero; if an output cannot be brought to zero, the
 **Some outputs are not at zero**{.ui} sheet asks whether to **Stay**{.ui}, **Try again**{.ui} or **Leave anyway**{.ui}, and the
 change waits.
 

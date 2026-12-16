@@ -145,7 +145,7 @@ class Kind:
     ``field_labels``
         What people call a reading, a limit or a setting of the kind: ``{name: text}``,
         a text or one text per language (``"en"`` required) each. Names are the
-        kind's readings, limits and setting name; the forms and the bench show them.
+        kind's readings, limits and setting name; the forms and the instruments show them.
     ``level``
         A method (one of ``methods``) that reads the setting's present value back. A
         kind with a ``setting`` must have one; it gets one generic *walk*: ``max_step``
@@ -604,7 +604,7 @@ class SourceMeter(Kind):
     starts from the last voltage set on this channel in this run; before the first one
     the driver is asked with ``measure_voltage``. Each step is a checkpoint.
 
-    ``current_limit`` (largest current the instrument lets through, either sign; the bench sets
+    ``current_limit`` (largest current the instrument lets through, either sign; the instruments set
     it per channel, 1 uA when it does not) is not a refusal: the kind sends
     ``set_current_limit(amps)`` once per run per channel, on the first call that touches the
     channel and before any voltage. The driver checks it against its own instrument's range.

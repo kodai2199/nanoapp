@@ -1,7 +1,7 @@
-"""One reading, one text: the bench, the QML `Format` singleton and the plots all write a value the same way.
+"""One reading, one text: the instruments, the QML `Format` singleton and the plots all write a value the same way.
 
 Ties round away from zero on the decimal as written (the shortest text that reads back to the float), so
-9.995 A is "10.0 A" and 0.0625 V is "0.063 V" on the bench, in a plot's tooltip and on an axis.
+9.995 A is "10.0 A" and 0.0625 V is "0.063 V" on the instruments, in a plot's tooltip and on an axis.
 """
 
 import math
@@ -45,7 +45,9 @@ def test_every_path_writes_a_reading_the_same(value: float | None, unit: str) ->
 
 @pytest.mark.parametrize("unit", ["A", "Ohm", "m", "s"])
 @pytest.mark.parametrize("value", VALUES)
-def test_a_plot_scales_the_way_the_bench_does(value: float | None, unit: str) -> None:
+def test_a_plot_scales_the_way_the_instruments_do(
+    value: float | None, unit: str
+) -> None:
     """The unscaled-volts variant (a lock-in's 3 µV on a map) is the same function with a flag."""
     assert numbers.reading_parts(value, unit, fixed_volts=False) == (
         numbers.reading_parts(value, unit)

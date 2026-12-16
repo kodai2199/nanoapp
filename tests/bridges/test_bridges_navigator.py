@@ -22,7 +22,7 @@ def nav(run_set: RunSet) -> Navigator:
         base.shell,
         base.users,
         base.settings,
-        base.bench,
+        base.instruments,
         run_set.run,
         run_set.experiments,
         run_set.runs,
@@ -57,7 +57,7 @@ def test_the_screen_follows_user_project_and_section(
     assert (nav.screen, nav.selecting) == ("start", False)
     in_project(run_set)
     assert (nav.screen, nav.inProject) == ("overview", True)
-    for section in ("bench", "runs", "experiments"):
+    for section in ("instruments", "runs", "experiments"):
         assert nav.chooseSection(section)
         assert nav.screen == section
     run_set.shell.leaveProject()
@@ -138,19 +138,21 @@ def test_back_steps_by_where_the_window_is(nav: Navigator, run_set: RunSet) -> N
     assert nav.sidebarStep() == "leave"
 
 
-def test_leaving_goes_through_the_bench_and_remembers_where_to(
+def test_leaving_goes_through_the_instruments_and_remembers_where_to(
     nav: Navigator, run_set: RunSet, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     in_project(run_set)
     left: list[str] = []
-    monkeypatch.setattr(run_set.bench, "leave", lambda: left.append("bench"))
+    monkeypatch.setattr(
+        run_set.instruments, "leave", lambda: left.append("instruments")
+    )
     nav.leaveProject(True)
-    assert (left, nav.toUsers) == (["bench"], True)
-    assert run_set.shell.project  # the bench has not let go: the project stays
+    assert (left, nav.toUsers) == (["instruments"], True)
+    assert run_set.shell.project  # the instruments have not let go: the project stays
     nav.clearToUsers()
     assert not nav.toUsers
     nav.leaveProject(False)
-    assert (left, nav.toUsers) == (["bench", "bench"], False)
+    assert (left, nav.toUsers) == (["instruments", "instruments"], False)
 
 
 def test_switching_user_needs_a_user_outside_a_project_and_no_slide(
@@ -190,7 +192,7 @@ def test_show_run_opens_the_experiment_the_run_came_from(
     nav.showRun()  # outside a project: nothing
     assert nav.screen == "start"
     open_page(run_set)
-    nav.chooseSection("bench")
+    nav.chooseSection("instruments")
     nav.closePage()
     nav.showRun()
     assert (run_set.shell.section, nav.screen) == ("experiments", "experiment")

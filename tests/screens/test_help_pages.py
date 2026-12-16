@@ -9,7 +9,7 @@ from tests.harness.experiments import Make, offer
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 

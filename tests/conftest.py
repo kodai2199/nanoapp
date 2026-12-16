@@ -542,7 +542,7 @@ def start_app(
     from nanoapp_core.names import SystemFolders
     from nanoapp_core.settings import AppSettings
 
-    # The Keithley driver is a real one: with it a bench is never "without a driver" and its
+    # The Keithley driver is a real one: with it a set of instruments is never "without a driver" and its
     # search asks the host's VISA. These tests are about the app, so the PC has none.
     find = plugins.find
     monkeypatch.setattr(

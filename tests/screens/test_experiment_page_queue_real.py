@@ -1,7 +1,7 @@
 """One real queue flow, by keys, on an experiment's page (M6 step 9, part D): a series of three
 values from "Add a series…", run one after another from the queue on the simulated source
 meter and the core's test plugin `scenarios`, off-screen, a real worker process each. The
-project is opened and the bench made ready through the bridges; the rest is keys. Waits are on
+project is opened and the instruments made ready through the bridges; the rest is keys. Waits are on
 properties, never fixed sleeps."""
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from tests.screens.test_experiment_page_real import (
     focus_card,
     Start,
     make_context,
-    ready_bench,
+    ready_instruments,
 )
 
 pytest_plugins = ("tests.bridges_support",)
@@ -204,8 +204,8 @@ def test_a_series_that_waits_for_me_holds_between_its_runs_and_goes_on_by_keys(
     ctx = make_context(tmp_path)
     shown = start_app(context=ctx)
     keys = Keys(shown)
-    bench = ready_bench(shown, ctx)
-    pids = set(bench._life.live.pids())
+    instruments = ready_instruments(shown, ctx)
+    pids = set(instruments._life.live.pids())
     try:
         run = keys.run
         queue = shown.bridges.queue
@@ -237,8 +237,8 @@ def test_a_series_that_waits_for_me_holds_between_its_runs_and_goes_on_by_keys(
         assert queue.waiting == 0 and not queue.held
         assert queue.entries == []
     finally:
-        pids |= set(bench._life.live.pids())
+        pids |= set(instruments._life.live.pids())
         shown.bridges.shell.leaveProject()
-        until(lambda: not bench.active, what="left")
+        until(lambda: not instruments.active, what="left")
         assert gone(sorted(pids)), f"workers left: {sorted(pids)}"
     assert shown.warnings == []

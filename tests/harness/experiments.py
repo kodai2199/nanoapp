@@ -1,5 +1,5 @@
 """Helpers for the tests of the Experiments section (M6 step 9, part A): the app's window, off-screen, on
-a fake control that offers the experiments a test chooses (`tools.fakes.run`), and a bench that is ready.
+a fake control that offers the experiments a test chooses (`tools.fakes.run`), and a set of instruments that is ready.
 
 `experiments_screen(offers, last=...)` makes the user and the project, writes one run of the experiment
 named `last` (the list's "last used"), starts the app, opens the project and shows the section. What the
@@ -21,7 +21,7 @@ from typing import Any
 
 import pytest
 
-from tools.fakes import bench as bench_fake
+from tools.fakes import instruments as instruments_fake
 from tools.fakes import run as run_fake
 from nanoapp.bridges import experiments as experiments_module
 from nanoapp_core.environments import EnvironmentProblem
@@ -31,9 +31,9 @@ from nanoapp_core.wiring import Candidate
 from nanoapp_sdk.problem import Problem
 
 from nanoapp_core.datafolder import DataFolder
-from tests.harness.bench import BenchScreen, enter, make_context
+from tests.harness.instruments import InstrumentsScreen, enter, make_context
 from tests.bridges_support import FakeFactory, until
-from tools.fakes.bench import FakeLive
+from tools.fakes.instruments import FakeLive
 from tests.conftest import ShownApp
 from tests.harness.items import Handle, in_rows
 from tests.runs_support import quick_run
@@ -83,7 +83,7 @@ def blocked(
     return offer(name or f"Blocked by {code}", blockers=(Problem(code, facts or {}),))
 
 
-class ExperimentsScreen(BenchScreen):
+class ExperimentsScreen(InstrumentsScreen):
     """The app in a project, on the Experiments section."""
 
     root_name = "experimentsScreen"
@@ -214,7 +214,7 @@ def experiments_screen(
     def make(
         offers: tuple[Offer, ...] | None = None,
         last: str = "",
-        bench: str = "ready",
+        instruments: str = "ready",
         section: str | None = "experiments",
         size: tuple[int, int] | None = None,
         slow: bool = False,
@@ -223,13 +223,13 @@ def experiments_screen(
     ) -> ExperimentsScreen:
         if state:  # one of the fake's states, as `run_fake.seams(state)` builds it
             scene = run_fake.STATES[state]()
-            bench = scene.bench
+            instruments = scene.instruments
         else:
             scene = run_fake.Scene(
                 tuple(offers)
                 if offers is not None
                 else run_fake.STATES["list"]().offers,
-                bench=bench,
+                instruments=instruments,
             )
         seams = run_fake.Seams(state or "list", scene)
         data_folder = DataFolder(tmp_path / "data")
@@ -238,7 +238,9 @@ def experiments_screen(
         if last:
             quick_run(project / "run000", experiment=last)
             # a project that ran has confirmed its connections: they are saved
-            wired = {r.name: r.channel for r in bench_fake.STATES[bench]().roles}
+            wired = {
+                r.name: r.channel for r in instruments_fake.STATES[instruments]().roles
+            }
             for offer in scene.offers:
                 for role, _kind in offer.roles:
                     if wired.get(role):
@@ -280,7 +282,7 @@ def experiments_screen(
         fake = FakeFactory()
 
         def prepare(live: FakeLive) -> None:
-            live.current = bench_fake.STATES[bench]()
+            live.current = instruments_fake.STATES[instruments]()
             # the channels that fit each kind: the ones the view's roles hold
             for role in live.current.roles:
                 if role.channel and role.kind:
@@ -300,7 +302,7 @@ def experiments_screen(
             shown, fake, seams, tuple(scene.offers), opened, builds, release
         )
         enter(shown, PROJECT, PERSON)
-        screen.wait_shown("benchScreen", "the bench screen")
+        screen.wait_shown("instrumentsScreen", "the instruments screen")
         experiments = shown.bridges.experiments
         previous = (
             experiments.on_open

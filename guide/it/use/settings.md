@@ -19,22 +19,22 @@ Il pannello si apre dalla voce **Impostazioni**{.ui} della barra laterale o con 
 |---|---|
 | **Lingua**{.ui} | La lingua dell’app, come spiegato in [Lingue](#languages). |
 | **Aspetto**{.ui} | Con **Sistema**{.ui} l’app segue il computer, mentre **Chiaro**{.ui} e **Scuro**{.ui} restano fissi. Vale per il singolo utente. |
-| **Quando si apre un progetto**{.ui} | La sezione da cui parte un progetto appena aperto: **Panoramica**{.ui}, **Banco di misura**{.ui}, **Esperimenti**{.ui}, **Misure**{.ui} oppure **La sezione lasciata**{.ui}. Vale per il singolo utente; la riga compare solo dopo aver scelto un utente. |
+| **Quando si apre un progetto**{.ui} | La sezione da cui parte un progetto appena aperto: **Panoramica**{.ui}, **Strumenti**{.ui}, **Esperimenti**{.ui}, **Misure**{.ui} oppure **La sezione lasciata**{.ui}. Vale per il singolo utente; la riga compare solo dopo aver scelto un utente. |
 | **Carattere**{.ui} | **Inter**{.ui} viene installato insieme a NanoApp e appare identico su ogni computer; **Sistema**{.ui} usa il carattere del computer. |
-| **Strumenti simulati**{.ui} | Con **Attivo**{.ui} si può aggiungere al banco il source meter simulato, utile per fare pratica o per provare un esperimento prima di toccare un campione; tutto ciò che si fa con questo strumento porta l’etichetta **Simulato**{.ui}. **Disattivo**{.ui} lo nasconde. |
+| **Strumenti simulati**{.ui} | Con **Attivo**{.ui} si può aggiungere agli strumenti il source meter simulato, utile per fare pratica o per provare un esperimento prima di toccare un campione; tutto ciò che si fa con questo strumento porta l’etichetta **Simulato**{.ui}. **Disattivo**{.ui} lo nasconde. |
 | **Dopo ogni misura si scrive anche**{.ui} | **CSV**{.ui} e **PNG**{.ui}, entrambi attivi per un nuovo utente. Per ogni formato attivo, al termine di ogni misura il file corrispondente viene scritto nella cartella `exports` della misura. Vale per il singolo utente. |
 | **Coda**{.ui} | **Avviso quando la coda si mette in attesa o finisce**{.ui}, attivo all’inizio, manda una notifica quando la coda si ferma ad aspettare o arriva alla fine, ma solo se la finestra di NanoApp non è quella in primo piano (si veda [Accorgersi che la coda si è fermata](run.md#queue-tells)). Se lo si spegne, il titolo della finestra e la barra delle applicazioni cambiano comunque. |
 
 ??? note "Dettagli: sezione di apertura, tema e strumenti simulati"
     - **La sezione lasciata**{.ui} è quella in cui ci si trovava l’ultima volta che si è lasciato il progetto, purché NanoApp sia
       rimasto aperto: dopo un riavvio il progetto si apre sulla Panoramica. La stessa scelta si fa dalla barra laterale, con un
-      clic destro su **Banco di misura**{.ui}, **Esperimenti**{.ui} o **Misure**{.ui} e poi
+      clic destro su **Strumenti**{.ui}, **Esperimenti**{.ui} o **Misure**{.ui} e poi
       **Aprire questa sezione all'apertura di un progetto**{.ui}; la stessa voce, scelta sulla sezione già impostata, riporta
       alla Panoramica.
     - L’interruttore con il sole e la luna, in fondo alla barra laterale, è una scorciatoia per passare da **Chiaro**{.ui} a
       **Scuro**{.ui}; nel campo di ricerca (<kbd>Ctrl F</kbd>) c’è inoltre un comando per ciascun aspetto.
     - **Strumenti simulati** è un’impostazione del computer, non di un utente o di un progetto. Se la si cambia mentre un progetto
-      è aperto, il banco di misura viene riaperto, dopo aver riportato a zero volt gli strumenti che non lo erano. Se un’uscita non si riesce a portare a zero, un pannello
+      è aperto, gli strumenti vengono riaperti, dopo aver riportato a zero volt gli strumenti che non lo erano. Se un’uscita non si riesce a portare a zero, un pannello
       (**Alcune uscite non sono a zero**{.ui}) chiede se **Resta**{.ui}, **Riprova**{.ui} o **Esci comunque**{.ui}, e la modifica
       aspetta la risposta.
 
@@ -54,7 +54,7 @@ Documenti dell’utente.
 In una nuova cartella si trovano solo gli utenti e i progetti che contiene: quella vecchia non viene né copiata né spostata, e
 per ritrovarne il contenuto basta sceglierla di nuovo. Dopo il cambio NanoApp esce dall’utente corrente e mostra la schermata
 iniziale, dove si sceglie di nuovo l’utente. Se si cambia cartella con un progetto aperto, NanoApp porta prima le uscite a zero
-e chiude il banco di misura; se un’uscita non si riesce a portare a zero, il pannello **Alcune uscite non sono a zero**{.ui}
+e chiude gli strumenti; se un’uscita non si riesce a portare a zero, il pannello **Alcune uscite non sono a zero**{.ui}
 chiede se **Resta**{.ui}, **Riprova**{.ui} o **Esci comunque**{.ui}, e il cambio aspetta la risposta.
 
 ??? note "Dettagli: se la cartella non si può usare"

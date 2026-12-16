@@ -1,9 +1,9 @@
-"""The live bench with list and optional roles, and the kind each role's driver declares."""
+"""The live instruments with list and optional roles, and the kind each role's driver declares."""
 
 from core_support.rolespec import Role, RoleChannel, Roles
 import copy
 
-from nanoapp_core import bench
+from nanoapp_core import instrument_files
 from nanoapp_sdk.tooling import manifest
 
 from core_support.roles import LIMITS, REAL_PLUGINS, TEST_PLUGINS, found, lockin
@@ -71,7 +71,7 @@ def two_drivers(tmp_path):
 
 def test_the_kind_of_a_role_comes_from_the_driver_it_is_bound_to(make_rig, tmp_path):
     root = two_drivers(tmp_path)
-    instrument = bench.Instrument(
+    instrument = instrument_files.Instrument(
         "x", "drv-b", "SIM830::1", {}, {}, check_every=0.0, connect_timeout=1.0
     )
     rig = make_rig(

@@ -15,7 +15,7 @@ import sys
 import time
 from pathlib import Path
 
-from nanoapp_core import bench
+from nanoapp_core import instrument_files
 from nanoapp_core.runstate import RunState
 from nanoapp_core.runner import Runner
 
@@ -24,7 +24,7 @@ PLUGINS = [REPO / "plugins", Path(__file__).resolve().parent / "plugins"]
 POINTS = 200
 STEP = 0.01
 # Generous limits: no move is larger than max_step, so no ramp steps are added.
-BENCH = {
+INSTRUMENTS = {
     "instruments": {
         "smu": {
             "plugin": "sim-source-meter",
@@ -40,7 +40,7 @@ def main() -> int:
     points = []
     runner = Runner(
         PLUGINS,
-        bench.parse(BENCH),
+        instrument_files.parse(INSTRUMENTS),
         on_event=lambda event: (
             points.extend(event.data["points"]) if event.kind == "points" else None
         ),

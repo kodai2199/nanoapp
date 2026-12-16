@@ -1,10 +1,10 @@
-"""A queue of runs for one bench: entries, their order, the next one started after a
+"""A queue of runs for one instruments: entries, their order, the next one started after a
 clean ending, and a hold with its reason when it must not go on.
 
 `RunQueue` sits on a `RunControl` and starts nothing itself that the control would
 refuse: every start goes through `control.check` and `control.start`. It starts the
 next entry only after a run that ended "done"; a stop, a failure, a refusal at the
-entry's turn, a bench that is not safe or a hold point holds the queue with a
+entry's turn, a set of instruments that is not safe or a hold point holds the queue with a
 reason, and no run is ever dropped by a hold. Standard library only; no Qt.
 
 `on_change()` is called on core threads (the caller's, or the thread that ended a run):
@@ -58,8 +58,8 @@ from nanoapp_sdk.problem import Problem
 __all__ = ["QueueEntry", "QueueView", "RunQueue"]
 
 MAX_SERIES = 200
-# a series over the bench's temperature: each step starts with a run of the plugin of this
-# manifest name (by name only), on the first bench channel of this kind
+# a series over the instruments' temperature: each step starts with a run of the plugin of this
+# manifest name (by name only), on the first instruments channel of this kind
 TEMPERATURE = "temperature"
 _HEAT_PLUGIN = "temperature"
 _CONTROLLER = "TemperatureController"
@@ -193,8 +193,8 @@ class RunQueue:
 
     def add(self, request: Request) -> QueueEntry:
         """Line a request up at the end. RunRefused (with `problems`, or the
-        blocker `unknown-experiment`) when it could not run on whatever bench; what the
-        bench lacks does not refuse."""
+        blocker `unknown-experiment`) when it could not run on whatever instruments; what the
+        instruments lack does not refuse."""
         self._accept(request)
         request = replace(request, confirmation=self._confirm(request))
         last = self._control.view().request
@@ -311,7 +311,7 @@ class RunQueue:
         return tuple(shared or ())
 
     def controllers(self) -> tuple[str, ...]:
-        """The bench's temperature-controller channels, in bench order: a series over the
+        """The instruments' temperature-controller channels, in instruments order: a series over the
         temperature uses the first."""
         look = getattr(self._control, "channels_of", None)
         return tuple(look(_CONTROLLER)) if look is not None else ()
@@ -334,8 +334,8 @@ class RunQueue:
         return steps * (len(requests) + bool(extra))
 
     def _over_temperature(self, parameters, parameter: str) -> bool:
-        """Whether `parameter` means the bench's temperature (the run has no parameter of
-        that name, and the bench has a controller)."""
+        """Whether `parameter` means the instruments' temperature (the run has no parameter of
+        that name, and the instruments have a controller)."""
         return (
             parameter == TEMPERATURE
             and bool(self.controllers())
@@ -485,7 +485,7 @@ class RunQueue:
     def _confirm(self, request: Request) -> tuple:
         """The lines `RunControl.confirm` gives for `request`, asked once; () without asking
         when the control cannot confirm or the experiment's manifest block does not declare
-        `confirm` (nothing is started for it, and a pick the bench cannot take yet is the
+        `confirm` (nothing is started for it, and a pick the instruments cannot take yet is the
         queue's blocker to hold at, not a refusal). An experiment the control has no block
         for is asked. RunRefused with the reason (`problems` "" or the field, code
         `confirm-failed`, `confirm-error` or `confirm-problem`) when the summary raises, times
@@ -641,7 +641,7 @@ class RunQueue:
 
     def proceed(self) -> None:
         """ "Continue" after a hold: clear it, remove the hold point at the top, and start
-        the next entry if nothing is going. The bench is looked at again: not safe holds
+        the next entry if nothing is going. The instruments are looked at again: not safe holds
         it again."""
         before = self._actor.snapshot()
         self._ask(QProceed(settle=False))

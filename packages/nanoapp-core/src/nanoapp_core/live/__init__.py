@@ -1,5 +1,5 @@
-"""The live bench: what the window shows and does while a project is open (`bench.py`)."""
+"""The live instruments: what the window shows and does while a project is open (`instruments.py`)."""
 
-from nanoapp_core.live.bench import LiveBench
+from nanoapp_core.live.live_instruments import LiveInstruments
 
-__all__ = ["LiveBench"]
+__all__ = ["LiveInstruments"]

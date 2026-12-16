@@ -18,18 +18,24 @@ def wired(rs: RunSet, labels: dict[str, str]) -> Any:
     context.live_factory = real_factory()
     context.control_factory = real_control
     enter_project(rs.base)
-    bench = rs.base.bench
-    until(lambda: bench.active and bench.hub.control is not None, what="the bench")
+    instruments = rs.base.instruments
+    until(
+        lambda: instruments.active and instruments.hub.control is not None,
+        what="the instruments",
+    )
     until(lambda: rs.experiments.offers, what="the offers")
-    bench.addInstrument("smu1", "sim-source-meter", "SIM::1")
-    until(lambda: bench.todo["code"] == "connect", what="the next step")
+    instruments.addInstrument("smu1", "sim-source-meter", "SIM::1")
+    until(lambda: instruments.todo["code"] == "connect", what="the next step")
     for channel, label in labels.items():
-        bench.setChannelLabel("smu1", channel, label)
+        instruments.setChannelLabel("smu1", channel, label)
         for limit, text in LIMITS.items():
-            bench.setChannelLimit("smu1", channel, limit, text)
-    bench.connectAll()
-    until(lambda: bench.instruments[0]["state"] == "connected", what="the connection")
-    return bench
+            instruments.setChannelLimit("smu1", channel, limit, text)
+    instruments.connectAll()
+    until(
+        lambda: instruments.instruments[0]["state"] == "connected",
+        what="the connection",
+    )
+    return instruments
 
 
 def offer(rs: RunSet) -> dict[str, Any]:
@@ -44,7 +50,7 @@ def roles_missing(rs: RunSet) -> list[str]:
 
 def leave(rs: RunSet, pids: list[int]) -> None:
     rs.base.shell.leaveProject()
-    until(lambda: not rs.base.bench.active, what="the bench closing")
+    until(lambda: not rs.base.instruments.active, what="the instruments closing")
     assert gone(pids)
 
 
@@ -87,7 +93,7 @@ def test_opening_and_closing_the_page_does_not_change_what_the_list_says(
     until(lambda: offer(run_set) == before, what="the list as before")
     assert offer(run_set)["canStart"]
     # the page lets go (the bridge itself opens again at once while the form shows it)
-    assert run_set.base.bench.attempt("channels.unbind_scope", REF) is None
+    assert run_set.base.instruments.attempt("channels.unbind_scope", REF) is None
     until(lambda: not bound(run_set), what="the page unbound")
     until(lambda: offer(run_set) == before, what="the list as before")
     settle(10)

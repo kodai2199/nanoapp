@@ -459,7 +459,7 @@ from nanoapp_core.cli import main
 from nanoapp_core.environments import keep_outside
 shipped = shipped_plugins()
 keep_outside(shipped, envs_folder())
-sys.exit(main(["run", "fet-sweeps:fet_sweeps:transfer_curve", "--plugins", str(shipped), "--bench", sys.argv[1], "--set", "step=5"]))
+sys.exit(main(["run", "fet-sweeps:fet_sweeps:transfer_curve", "--plugins", str(shipped), "--instruments", sys.argv[1], "--set", "step=5"]))
 """
 
 
@@ -560,7 +560,8 @@ def test_a_transfer_curve_runs_on_the_simulated_source_meter_from_the_moved_zip(
 ):
     before = _snapshot(moved)
     command, env = _offline(
-        [str(_app_python(moved)), "-c", _RUN, str(REPO / "bench.example.toml")], _env()
+        [str(_app_python(moved)), "-c", _RUN, str(REPO / "instruments.example.toml")],
+        _env(),
     )
     done = subprocess.run(
         command, env=env, capture_output=True, text=True, timeout=300, check=False

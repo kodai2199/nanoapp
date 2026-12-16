@@ -1,5 +1,5 @@
-"""What can run on a bench: the experiments found in plugin folders, each with the first
-thing in its way, and the check of a form's parameters. Manifests and the bench's view only:
+"""What can run on a set of instruments: the experiments found in plugin folders, each with the first
+thing in its way, and the check of a form's parameters. Manifests and the instruments' view only:
 nothing is imported, connected or started.
 """
 
@@ -20,7 +20,7 @@ from nanoapp_sdk.kinds import by_name
 from nanoapp_core import environments, plugins
 
 from nanoapp_core.instruments import State
-from nanoapp_core.live.views import BenchView
+from nanoapp_core.live.views import InstrumentsView
 from nanoapp_core.plugins import PluginEntry
 from nanoapp_sdk.problem import Problem
 
@@ -49,7 +49,7 @@ _ORDER = (
     "no-limits",
     "kept",
     "output-not-zero",
-    "bench-busy",
+    "instruments-busy",
 )
 
 
@@ -110,18 +110,18 @@ def driver_kind_labels(
 
 def offers(
     plugin_folders: Iterable[Path],
-    view: BenchView | None,
+    view: InstrumentsView | None,
     *,
     running: str | None = None,
     prepared: Callable[[str], bool] | None = None,
-    trial: Callable[[str, Sequence[object]], BenchView] | None = None,
+    trial: Callable[[str, Sequence[object]], InstrumentsView] | None = None,
 ) -> list[Offer]:
     """The experiments in the plugin folders, in the order of `plugins.find`.
 
     A plugin that cannot be read is an `Offer` with its `problem` and nothing else.
-    `view` None means there is no bench; `running` names the experiment going now;
+    `view` None means there is no instruments; `running` names the experiment going now;
     `prepared(plugin)` says whether a plugin's environment is built (default: look at
-    the plugin's folder with `environments.is_ready`). `trial(scope, roles)` is the bench as
+    the plugin's folder with `environments.is_ready`). `trial(scope, roles)` is the instruments as
     it would read with that experiment's roles bound: used for an experiment no scope binds
     now, so its blockers do not wait for its page to open.
     """
@@ -177,7 +177,9 @@ def offers(
     return found
 
 
-def _seen_for(entry: PluginEntry, view: BenchView | None, trial) -> BenchView | None:
+def _seen_for(
+    entry: PluginEntry, view: InstrumentsView | None, trial
+) -> InstrumentsView | None:
     """`view`, or what `trial` makes of it when no scope binds `entry`'s experiment."""
     scope = f"{entry.plugin}:{entry.ref}"
     if trial is None or view is None or scoped_roles(view, scope):
@@ -195,7 +197,7 @@ def _roles(entry: PluginEntry) -> tuple[tuple[str, str], ...]:
 
 def blockers(
     entry: PluginEntry,
-    view: BenchView | None,
+    view: InstrumentsView | None,
     *,
     running: str | None = None,
     prepared: Callable[[str], bool] | None = None,
@@ -207,7 +209,7 @@ def blockers(
     (a `PluginEntry` does not know its folder; `offers` supplies it). `roles` is the request's
     `roles` (role -> None, a pick or a tuple of picks, read by their `.channel`): a kept
     channel blocks unless the request would use it; `None`, or a role it does not name,
-    means every bench channel of the role.
+    means every instruments channel of the role.
     """
     found: list[Problem] = []
     if running is not None or getattr(view, "lent", False):
@@ -250,12 +252,12 @@ def blockers(
         or view.paused
         or any(role.walk is not None for role in view.roles)
     ):
-        found.append(Problem("bench-busy"))
+        found.append(Problem("instruments-busy"))
     return tuple(sorted(found, key=lambda item: _ORDER.index(item.code)))
 
 
-def scoped_roles(view: BenchView | None, scope: str) -> list:
-    """The bench's channels as the roles `scope` (an experiment id) binds them to: one view
+def scoped_roles(view: InstrumentsView | None, scope: str) -> list:
+    """The instruments' channels as the roles `scope` (an experiment id) binds them to: one view
     per use, its `role` and `index` the experiment's own. A use bound for scope "" is
     every experiment's."""
     return [
@@ -268,14 +270,16 @@ def scoped_roles(view: BenchView | None, scope: str) -> list:
     ]
 
 
-def _used_channels(entry: PluginEntry, view: BenchView, roles, scope: str) -> set[str]:
-    """The bench channels a start of `entry` with these `roles` would use."""
+def _used_channels(
+    entry: PluginEntry, view: InstrumentsView, roles, scope: str
+) -> set[str]:
+    """The instruments channels a start of `entry` with these `roles` would use."""
     used: set[str] = set()
     for wanted in entry.spec.roles:
         given = roles[wanted.name] if roles and wanted.name in roles else ...
         if given is None:
             continue  # an optional role left out
-        if given is ...:  # no pick: every channel the bench has for it
+        if given is ...:  # no pick: every channel the instruments have for it
             used.update(
                 item.channel
                 for item in scoped_roles(view, scope)
@@ -287,8 +291,8 @@ def _used_channels(entry: PluginEntry, view: BenchView, roles, scope: str) -> se
     return used
 
 
-def _role_blockers(wanted, views: list, view: BenchView | None) -> list[Problem]:
-    """What stops one declared role: its shape against the bench's, then each pick."""
+def _role_blockers(wanted, views: list, view: InstrumentsView | None) -> list[Problem]:
+    """What stops one declared role: its shape against the instruments', then each pick."""
     name, kind = wanted.name, wanted.kind
     listed = [item for item in views if item.index is not None]
     single = [item for item in views if item.index is None]
@@ -328,7 +332,7 @@ def _role_blockers(wanted, views: list, view: BenchView | None) -> list[Problem]
     return found
 
 
-def _pick_blockers(wanted, role, view: BenchView | None) -> list[Problem]:
+def _pick_blockers(wanted, role, view: InstrumentsView | None) -> list[Problem]:
     """What stops one channel playing a role: kind, methods, connection, limits, output."""
     name, kind = wanted.name, wanted.kind
     if role.channel is None:
@@ -373,7 +377,7 @@ def _instrument_of(role) -> str:
     return str(role.channel).partition(":")[0]
 
 
-def _state_of(view: BenchView, name: str) -> str | None:
+def _state_of(view: InstrumentsView, name: str) -> str | None:
     for item in view.instruments:
         if item.name == name:
             return item.state

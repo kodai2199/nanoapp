@@ -1,5 +1,5 @@
 """The Run bridge's form of M6.4: roles and their picks, settings, groups, `when`, the plugin's own
-problems and error, the Writes line (step 6a). Fake control and bench roles; one test on the real
+problems and error, the Writes line (step 6a). Fake control and instruments roles; one test on the real
 core with the lock-in sweep test plugin."""
 
 from __future__ import annotations
@@ -16,9 +16,9 @@ from nanoapp_core.runner import RunSettings
 from tests.bridges_support import enter_project, until
 from tests.run_support import (
     collect_refusals,
-    LOCKIN_BENCH,
+    LOCKIN_INSTRUMENTS,
     RunSet,
-    bench_role,
+    instruments_role,
     open_lockin,
     open_project,
 )
@@ -77,14 +77,18 @@ def test_the_experiment_gives_roles_with_their_settings_and_offered_channels(
     assert lockin["settings"] == [] and meter["offered"][0]["channel"] == "dmm:v"
 
 
-def test_a_role_offers_only_the_channels_the_bench_has_usable(run_set: RunSet) -> None:
-    bench = (
-        *LOCKIN_BENCH[:2],
-        bench_role("sources[1]", "sr830:aux1", "DCSource", missing="not-on-this-pc"),
-        bench_role("meter", "", "Voltmeter"),  # not bound
-        LOCKIN_BENCH[0] | {"name": "other", "role": "other"},
+def test_a_role_offers_only_the_channels_the_instruments_have_usable(
+    run_set: RunSet,
+) -> None:
+    instruments = (
+        *LOCKIN_INSTRUMENTS[:2],
+        instruments_role(
+            "sources[1]", "sr830:aux1", "DCSource", missing="not-on-this-pc"
+        ),
+        instruments_role("meter", "", "Voltmeter"),  # not bound
+        LOCKIN_INSTRUMENTS[0] | {"name": "other", "role": "other"},
     )
-    open_lockin(run_set, bench)
+    open_lockin(run_set, instruments)
     roles = {r["name"]: r for r in run_set.run.experiment["roles"]}
     assert [o["channel"] for o in roles["sources"]["offered"]] == ["smu1:a"]
     assert roles["meter"]["offered"] == []
@@ -168,7 +172,10 @@ def test_a_form_without_roles_to_pick_sends_none(run_set: RunSet) -> None:
     control = open_project(run_set)
     run_set.experiments.open("plug:mod:exp")
     until(lambda: run_set.run.folderName, what="the check")
-    assert run_set.run.picks == {"gate": [], "drain": []}  # no channel on the bench
+    assert run_set.run.picks == {
+        "gate": [],
+        "drain": [],
+    }  # no channel on the instruments
     assert requests(control)[-1].roles is None
 
 
@@ -189,7 +196,7 @@ def test_add_remove_and_move_a_pick_re_check_the_form(run_set: RunSet) -> None:
     request = change(run_set, control, lambda: run.removePick("sources", 0))
     assert (
         run.picks["sources"] == [] and request.roles["sources"] == ()
-    )  # not the bench's
+    )  # not the instruments'
 
 
 def test_a_slot_that_cannot_do_it_says_why_and_changes_nothing(run_set: RunSet) -> None:
@@ -197,7 +204,7 @@ def test_a_slot_that_cannot_do_it_says_why_and_changes_nothing(run_set: RunSet) 
     run = run_set.run
     seen = collect_refusals(run.refusedProblem)
     before = dict(run.picks)
-    run.addPick("sources", "nowhere:x")  # not a bench channel of the role
+    run.addPick("sources", "nowhere:x")  # not a set of instruments channel of the role
     run.addPick("lockin", "sr830:ref")  # a one-channel role already has it
     run.addPick("nothing", "sr830:ref")
     run.removePick("sources", 5)
@@ -207,7 +214,7 @@ def test_a_slot_that_cannot_do_it_says_why_and_changes_nothing(run_set: RunSet) 
     run.setPickAtEnd("lockin", 0, "zero")  # the lock-in only keeps
     run.setPickAtEnd("sources", 0, "sideways")
     assert [(a, c) for a, c, _ in seen] == [
-        ("addPick", "not-on-bench"),
+        ("addPick", "not-on-instruments"),
         ("addPick", "full"),
         ("addPick", "not-found"),
         ("removePick", "not-found"),
@@ -337,19 +344,20 @@ def test_an_answer_to_an_older_request_is_dropped(run_set: RunSet) -> None:
 # putting a request back
 
 
-def test_the_bench_moving_gives_an_untouched_form_the_new_channels(
+def test_the_instruments_moving_gives_an_untouched_form_the_new_channels(
     run_set: RunSet,
 ) -> None:
-    from tests.run_support import set_bench_roles
+    from tests.run_support import set_instruments_roles
 
     open_lockin(run_set)
-    set_bench_roles(
-        run_set, (*LOCKIN_BENCH, bench_role("sources[2]", "smu2:a", "DCSource"))
+    set_instruments_roles(
+        run_set,
+        (*LOCKIN_INSTRUMENTS, instruments_role("sources[2]", "smu2:a", "DCSource")),
     )
     assert [p["channel"] for p in run_set.run.picks["sources"]][-1] == "smu2:a"
     run_set.run.removePick("sources", 0)
-    set_bench_roles(
-        run_set, LOCKIN_BENCH[:1]
+    set_instruments_roles(
+        run_set, LOCKIN_INSTRUMENTS[:1]
     )  # the person chose: what is gone stays, flagged
     assert [p["channel"] for p in run_set.run.picks["sources"]] == [
         "sr830:aux1",
@@ -358,7 +366,7 @@ def test_the_bench_moving_gives_an_untouched_form_the_new_channels(
     until(lambda: "sources" in run_set.run.problems, what="the problem")
     problem = run_set.run.problems["sources"]
     assert (problem["code"], problem["facts"]) == (
-        "not-on-bench",
+        "not-on-instruments",
         {"channels": ["sr830:aux1", "smu2:a"]},
     )
     offered = [r for r in run_set.run.experiment["roles"] if r["name"] == "sources"]
@@ -378,7 +386,7 @@ def test_the_form_on_the_real_core_and_the_lockin_sweep_plugin(
         **kwargs,
     )
     enter_project(run_set.base)
-    until(lambda: run_set.base.bench.hub.control is not None, what="the control")
+    until(lambda: run_set.base.instruments.hub.control is not None, what="the control")
     until(lambda: run_set.experiments.offers, what="the offers")
     (offer,) = [o for o in run_set.experiments.offers if o["name"] == "Lock-in sweep"]
     run_set.experiments.open(offer["ref"])
@@ -399,7 +407,7 @@ def test_the_form_on_the_real_core_and_the_lockin_sweep_plugin(
         "points",
     }
     assert [g["name"] for g in experiment["groups"]] == ["Reference", "Timing"]
-    # no instrument on this bench: the core says so on the role, and no worker starts
+    # no instrument on these instruments: the core says so on the role, and no worker starts
     until(lambda: run_set.run.problems, what="the core's problems")
     assert run_set.run.problems["lockin"]["code"] == "not-picked"
     assert not run_set.run.canStart

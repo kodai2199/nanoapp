@@ -1,10 +1,10 @@
 # First run
 
-NanoApp keeps work on four levels: a **user**, a **project**, the project's **bench** and its **runs**. A first run needs the
-first two, then the [bench](bench.md).
+NanoApp keeps work on four levels: a **user**, a **project**, the project's **instruments** and its **runs**. A first run needs the
+first two, then the [instruments](instruments.md).
 
 The first start opens **Welcome to NanoApp**{.ui}. **Three steps to your first run.** lists them: **Add yourself**{.ui},
-**Make a project**{.ui} and **Set up the bench**{.ui}.
+**Make a project**{.ui} and **Set up the instruments**{.ui}.
 
 ![The welcome screen](../assets/pictures/start-empty.png)
 
@@ -35,7 +35,7 @@ anything outright.
 
 ## Make a project {#project}
 
-A project is a line of work: its bench and every run made in it, in one folder. Make one for each study, for example "Transfer curves".
+A project is a line of work: its instruments and every run made in it, in one folder. Make one for each study, for example "Transfer curves".
 
 1. Press **New project**{.ui} (<kbd>Ctrl N</kbd>).
 2. Type a name in **Name**{.ui}. It needs a letter or a digit, no slash or backslash, and may not repeat another project of the same user.
@@ -51,14 +51,14 @@ opening it.
 Click the card, or move to it with the arrow keys and press <kbd>↵</kbd>. The project opens on its **Overview**{.ui}.
 
 The Overview is the project itself, not a fourth section. A line under the name gives the number of runs and when the last one
-was. Three cards follow, **Bench**{.ui}, **Experiments**{.ui} and **Runs**{.ui}, in the order of work, each with its state
-and its main action: **Open bench**{.ui}, **Use these parameters**{.ui} or **Choose experiment**{.ui}, **Open runs**{.ui}. The button at top right does the next
+was. Three cards follow, **Instruments**{.ui}, **Experiments**{.ui} and **Runs**{.ui}, in the order of work, each with its state
+and its main action: **Open instruments**{.ui}, **Use these parameters**{.ui} or **Choose experiment**{.ui}, **Open runs**{.ui}. The button at top right does the next
 step, and so does <kbd>↵</kbd>: **Open Transfer curve**, for instance, opens that experiment with the parameters of its last run and
 the focus on **Start**{.ui}. <kbd>←</kbd> <kbd>→</kbd> move between the cards.
 
 ![The Overview of a project](../assets/pictures/overview.png)
 
-A project with no run shows the same cards as a checklist, **Set up the bench**{.ui}, **Pick an experiment**{.ui} and
+A project with no run shows the same cards as a checklist, **Set up the instruments**{.ui}, **Pick an experiment**{.ui} and
 **Your runs appear here**{.ui}. The step to take is lit; the others wait.
 
 ![The Overview of a new project](../assets/pictures/overview-new.png)
@@ -71,23 +71,23 @@ by name in **Find a project**{.ui}, and <kbd>Esc</kbd> clears the filter.
     **Show in the file manager**{.ui} and **Move to trash**{.ui} (<kbd>Del</kbd>). Rename only works while the project is closed. A
     project goes to the system's trash, like a user.
 
-    Inside a project the side bar has **Bench**{.ui} (<kbd>1</kbd>), **Experiments**{.ui} (<kbd>2</kbd>) and **Runs**{.ui}
+    Inside a project the side bar has **Instruments**{.ui} (<kbd>1</kbd>), **Experiments**{.ui} (<kbd>2</kbd>) and **Runs**{.ui}
     (<kbd>3</kbd>) under **In this project**{.ui}. Its last row goes back: **Overview**{.ui} from a section, **All projects**{.ui}
     from the Overview. <kbd>Esc</kbd> does the same one step at a time (the chain is in [Keys](keys.md#by-screen)). If an
     instrument is not at zero volts when the project closes, NanoApp brings it to zero first; see
-    [All outputs to 0 V](bench.md#zero).
+    [All outputs to 0 V](instruments.md#zero).
 
-    A project opens on the Overview. To change that, right-click **Bench**{.ui}, **Experiments**{.ui} or **Runs**{.ui} in the side
+    A project opens on the Overview. To change that, right-click **Instruments**{.ui}, **Experiments**{.ui} or **Runs**{.ui} in the side
     bar and choose **Open this when a project opens**{.ui}, or set **When a project opens**{.ui} in
-    [Settings](settings.md#general): **Overview**{.ui}, **Bench**{.ui}, **Experiments**{.ui}, **Runs**{.ui} or **The section I left**{.ui}.
+    [Settings](settings.md#general): **Overview**{.ui}, **Instruments**{.ui}, **Experiments**{.ui}, **Runs**{.ui} or **The section I left**{.ui}.
     Each user has their own choice.
 
 ## Run without instruments {#simulated}
 
-With no hardware at hand, the bench can add a simulated source meter and the whole path from bench to plot works with it. The bench
-page says how to turn them on ([simulated instruments](bench.md#simulated)). Where the work is kept: [Data folder](settings.md#data-folder).
+With no hardware at hand, the instruments can add a simulated source meter and the whole path from instruments to plot works with it. The instruments
+page says how to turn them on ([simulated instruments](instruments.md#simulated)). Where the work is kept: [Data folder](settings.md#data-folder).
 
 The **?** button in the side bar (<kbd>F1</kbd>) opens **Help**{.ui}: the keys of the current screen, and **Open guide**{.ui} for
 its page here.
 
-Next: [set up the bench](bench.md).
+Next: [set up the instruments](instruments.md).

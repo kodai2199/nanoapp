@@ -1,4 +1,4 @@
-"""The record's source block (bench or inputs) is read by two places only (M8 R5).
+"""The record's source block (instruments or inputs) is read by two places only (M8 R5).
 
 Table, exporters, tidy, the run list and its search work on the common part of a record
 and never ask where a run's data came from. A source scan: no string literal naming a key
@@ -57,8 +57,8 @@ SOURCE_KEYS = {
 # fills the source) and the CLI `show` are not in MODULES at all.
 ALLOWED = {
     # the one place that asks a record for its source, for the run view's instruments card
-    # (`_roles`) and the "use these parameters" picks (`_picks_of`); it hands back a Bench
-    "reading.py:_bench_of",
+    # (`_roles`) and the "use these parameters" picks (`_picks_of`); it hands back a Instruments
+    "reading.py:_instruments_of",
     # and one place asks it for an analysis, the view's input card (`_inputs_of`): whether the
     # record has inputs to look up; the lookup itself is the core's `resolve_inputs`
     "reading.py:_inputs_of",

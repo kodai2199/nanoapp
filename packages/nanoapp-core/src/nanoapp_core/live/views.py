@@ -1,4 +1,4 @@
-"""The frozen views the bench shows its owner: what the window draws, read-only."""
+"""The frozen views the instruments show its owner: what the window draws, read-only."""
 
 import dataclasses
 from collections.abc import Callable, Mapping
@@ -7,7 +7,7 @@ from typing import Any
 
 from nanoapp_sdk.problem import Problem
 
-from nanoapp_core import bench, search
+from nanoapp_core import instrument_files, search
 from nanoapp_core.instruments import Instruments
 
 # what the owner sees
@@ -92,7 +92,9 @@ class LimitView:
     name: str
     unit: str
     value: float | None
-    error: str | None = None  # "too-large": a file's value the bench refuses to use
+    error: str | None = (
+        None  # "too-large": a file's value the instruments refuse to use
+    )
     default: float | None = None  # what the kind uses while none is set
     label: str | dict | None = (
         None  # the kind's own words for it (a text or one per language)
@@ -131,7 +133,7 @@ class RoleView:
     """One role of the experiment as the window shows it: its channel, limits, readings and state.
 
     `missing` says why a bound channel is not usable; `limits_state` is "set", "none" (accepted
-    without limits), "incomplete" or "not-needed"; `output` is the last voltage the bench set."""
+    without limits), "incomplete" or "not-needed"; `output` is the last voltage the instruments set."""
 
     name: str
     kind: str
@@ -148,7 +150,9 @@ class RoleView:
     can_set: bool
     cannot_set_why: str | None
     walk: WalkView | None
-    output: float | None = None  # the last voltage the bench set; None if it set none
+    output: float | None = (
+        None  # the last voltage the instruments set; None if it set none
+    )
     # the methods the bound driver's declaration of the kind has; None when none is bound
     kind_methods: tuple[str, ...] | None = None
     # the experiment's role this belongs to, and its place when the role is a list
@@ -172,7 +176,7 @@ class RoleView:
 
 @dataclass(frozen=True)
 class KeptChannel:
-    """A channel a run left on and the bench has not taken back (for the quit question)."""
+    """A channel a run left on and the instruments have not taken back (for the quit question)."""
 
     instrument: str
     channel: str | None
@@ -183,8 +187,8 @@ class KeptChannel:
 
 
 @dataclass(frozen=True)
-class BenchView:
-    """Everything the window shows of the bench at one moment; a snapshot, never changed.
+class InstrumentsView:
+    """Everything the window shows of the instruments at one moment; a snapshot, never changed.
 
     `ready` is the core's verdict, `next` the one thing to do next and `waiting` why it is not ready."""
 
@@ -199,21 +203,23 @@ class BenchView:
     problems: tuple[Problem, ...]
     suggestions: tuple[str, ...] = ()  # the labels a channel may be wired to
     paused: bool = False
-    lent: bool = False  # the instruments are on loan to a run: see `LiveBench.lend`
+    lent: bool = (
+        False  # the instruments are on loan to a run: see `LiveInstruments.lend`
+    )
 
 
 @dataclass(frozen=True)
 class Loan:
-    """The bench's instruments on loan to one run, and the way to give them back.
+    """The instruments on loan to one run, and the way to give them back.
 
-    `bench` is composed for the roles lent (their instruments and channels; the limits as
-    the bench would send them, none for a role whose limits are invalid or incomplete);
-    `instruments` is the bench's own object, its workers already connected; `accepted`
+    `instruments` is composed for the roles lent (their instruments and channels; the limits as
+    the instruments would send them, none for a role whose limits are invalid or incomplete);
+    `instruments` is the instruments' own object, its workers already connected; `accepted`
     names the lent roles the user accepted without limits (the 10-second warning);
     `simulated` the lent instruments whose driver is a simulated one.
     `give_back(result=None, *, not_safe_unknown=())` ends the loan, at most once and never
-    raising, and always: the bench reads again whatever else fails. A `result` that says
-    not safe goes into the bench's not-safe list; one that says safe makes the bench
+    raising, and always: the instruments read again whatever else fails. A `result` that says
+    not safe goes into the instruments' not-safe list; one that says safe makes the instruments
     believe the lent roles are at their safe state (the last value the run sent after it
     asked `safe`, else zero). `not_safe_unknown` names the instruments a refused start
     could not tell were made safe (`Refused.not_safe_unknown`): their lent roles go into
@@ -223,7 +229,7 @@ class Loan:
     stays; `give_back` and `reclaim` forget it.
     """
 
-    bench: bench.Bench
+    instrument_set: instrument_files.InstrumentSet
     instruments: Instruments
     accepted: frozenset[str]
     simulated: frozenset[str]

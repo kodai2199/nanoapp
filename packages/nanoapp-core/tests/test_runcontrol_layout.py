@@ -1,5 +1,5 @@
 """`RunControl` and the layout of a run: the runner announces it and the control forwards it
-to `on_layout` and on the view, the kept channel is the one the run bound (not the bench's
+to `on_layout` and on the view, the kept channel is the one the run bound (not the instruments'
 list order), the view says what the run left kept, and the layout is not shared mutably.
 Real workers on file meters."""
 
@@ -56,9 +56,9 @@ def test_the_view_says_what_the_run_left_kept(control):
     until(lambda: not b.rig.view().lent, "the loan to end")
 
 
-def test_the_kept_channel_is_the_one_the_run_bound_not_the_benchs_list_order():
-    bench = SimpleNamespace(roles={}, lists={"sources": (("a", "1"), ("b", "2"))})
-    go = SimpleNamespace(loan=SimpleNamespace(bench=bench))
+def test_the_kept_channel_is_the_one_the_run_bound_not_the_instruments_list_order():
+    instruments = SimpleNamespace(roles={}, lists={"sources": (("a", "1"), ("b", "2"))})
+    go = SimpleNamespace(loan=SimpleNamespace(instrument_set=instruments))
     result = RunResult(
         "r",
         RunState.DONE,

@@ -1,7 +1,7 @@
-"""Leaving the project, or closing the window, while the bench holds a channel a run left
+"""Leaving the project, or closing the window, while the instruments hold a channel a run left
 (M6.4 D6, step 7c): the sheet asks, lists the kept channels and says leaving brings them to
 zero (the core's close does); Stay keeps everything, Leave goes on. Fake state `leaving-kept`
-(`tools.fakes.run`: the lock-in bench whose first source is kept on at 0.500 V)."""
+(`tools.fakes.run`: the lock-in instruments whose first source is kept on at 0.500 V)."""
 
 from __future__ import annotations
 
@@ -32,14 +32,16 @@ def kept_screen(make: Make) -> ExperimentsScreen:
     screen = going(make, "leaving-kept")
     live = (
         screen.fake.live
-    )  # the fake bench remembers what its roles show kept (as StillLive)
+    )  # the fake instruments remember what its roles show kept (as StillLive)
     live.kept_channels = [
         KeptChannel(*role.channel.partition(":")[::2], *role.kept, "r1", role.name)
         for role in live.current.roles
         if role.kept is not None and role.channel
     ]
     live.fire("roles")
-    until(lambda: len(screen.shown.bridges.bench.kept) == 1, what="the kept channel")
+    until(
+        lambda: len(screen.shown.bridges.instruments.kept) == 1, what="the kept channel"
+    )
     return screen
 
 
@@ -69,10 +71,12 @@ def test_every_way_out_asks_about_a_kept_channel_and_stay_keeps_it(
     until(lambda: closed(screen), what="the sheet to close")
     assert run_of(screen).leaving == ""
     assert in_project(screen) and screen.shown.window.isVisible()
-    assert len(screen.shown.bridges.bench.kept) == 1  # Stay changed nothing
+    assert len(screen.shown.bridges.instruments.kept) == 1  # Stay changed nothing
 
 
-def test_leave_by_keys_goes_on_through_the_bench(experiments_screen: Make) -> None:
+def test_leave_by_keys_goes_on_through_the_instruments(
+    experiments_screen: Make,
+) -> None:
     screen = kept_screen(experiments_screen)
     way_escape(screen)
     shown_sheet(screen)
@@ -95,7 +99,9 @@ def test_a_run_going_and_a_kept_channel_say_both(experiments_screen: Make) -> No
     live = screen.fake.live
     live.kept_channels = [KeptChannel("smu1", "b", 0.05, "V", "r0", "drain")]
     live.fire("roles")
-    until(lambda: len(screen.shown.bridges.bench.kept) == 1, what="the kept channel")
+    until(
+        lambda: len(screen.shown.bridges.instruments.kept) == 1, what="the kept channel"
+    )
     way_escape(screen)
     shown_sheet(screen)
     assert present(screen, "leavingRun") and present(screen, "leavingKept")

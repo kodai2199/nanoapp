@@ -46,13 +46,13 @@ def test_one_click_on_a_project_card_opens_it(start_app: Start, tmp_path: Path) 
 
 
 def inside(app: ShownApp) -> None:
-    """Open the first project (Alice's Curves) and wait for its bench."""
+    """Open the first project (Alice's Curves) and wait for its instruments."""
     app.click(cards(app)[0])
     wait_project(app, "Curves")
-    app.bridges.shell.setSection("bench")  # a project opens on its overview
+    app.bridges.shell.setSection("instruments")  # a project opens on its overview
     app.wait_until(
         lambda: app.focus_name() in ("emptyAdd", "instrumentGrid", "experimentsButton"),
-        "the bench's focus",
+        "the instruments' focus",
     )
 
 
@@ -135,7 +135,7 @@ def test_mouse_back_leaves_the_project_as_esc_does(
 ) -> None:
     app = alice(start_app, tmp_path)
     inside(app)
-    mouse_back(app)  # from the bench to the overview, as Esc does
+    mouse_back(app)  # from the instruments to the overview, as Esc does
     app.wait_until(lambda: app.bridges.shell.section == "overview", "the overview")
     mouse_back(app)
     app.wait_until(lambda: app.bridges.shell.project == "", "out of the project")
@@ -143,7 +143,7 @@ def test_mouse_back_leaves_the_project_as_esc_does(
 
 # --- U21: crumbs are links -------------------------------------------------------------------------
 HEADERS = {
-    "bench": "benchHeader",
+    "instruments": "instrumentsHeader",
     "experiments": "experimentsHeader",
     "runs": "runsHeader",
 }
@@ -159,13 +159,13 @@ def go_to(app: ShownApp, section: str) -> None:
     app.wait_until(lambda: app.bridges.shell.section == section, f"section {section}")
 
 
-@pytest.mark.parametrize("section", ["bench", "experiments", "runs"])
+@pytest.mark.parametrize("section", ["instruments", "experiments", "runs"])
 def test_the_user_crumb_is_a_link_to_the_projects(
     start_app: Start, tmp_path: Path, section: str
 ) -> None:
     app = alice(start_app, tmp_path)
     inside(app)
-    if section != "bench":
+    if section != "instruments":
         go_to(app, section)
     link = crumb(app, section, 0)
     assert link.property("activeFocusOnTab") is True

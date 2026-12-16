@@ -16,7 +16,7 @@ from tests.screens.test_leaving_screen import ends
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 
@@ -33,8 +33,8 @@ def running(make: Make) -> ExperimentsScreen:
 
 
 def elsewhere(screen: ExperimentsScreen) -> ExperimentsScreen:
-    """On the Bench section: not the run's page."""
-    screen.shown.bridges.shell.setSection("bench")
+    """On the Instruments section: not the run's page."""
+    screen.shown.bridges.shell.setSection("instruments")
     screen.shown.wait_until(lambda: bar_shown(screen), "the bar")
     laid_out(screen)
     return screen
@@ -63,7 +63,7 @@ def test_the_bar_hides_on_the_runs_page_only_not_on_another_experiments(
     open_page(screen, run_fake.RESISTANCE)
     screen.shown.wait_until(lambda: bar_shown(screen), "another experiment's page")
     shell = screen.shown.bridges.shell
-    for section in ("bench", "runs"):
+    for section in ("instruments", "runs"):
         shell.setSection(section)
         screen.shown.wait_until(lambda: bar_shown(screen), f"the bar on {section}")
     shell.setSection("experiments")
@@ -103,7 +103,7 @@ def test_show_opens_the_runs_page_by_mouse_and_by_keys(
     screen = elsewhere(running(experiments_screen))
     shell = screen.shown.bridges.shell
     for how in ("mouse", "enter", "space"):
-        shell.setSection("bench")
+        shell.setSection("instruments")
         screen.shown.wait_until(lambda: bar_shown(screen), "the bar")
         screen.shown.settle()
         if how == "mouse":
@@ -146,7 +146,7 @@ def test_a_queue_that_is_on_keeps_the_bar_between_two_runs(
     queue = screen.shown.bridges.queue
     screen.shown.wait_until(lambda: queue.on, "the queue is on")
     assert not screen.shown.bridges.run.view["busy"], "between two runs"
-    screen.shown.bridges.shell.setSection("bench")
+    screen.shown.bridges.shell.setSection("instruments")
     screen.shown.wait_until(lambda: bar_shown(screen), "the bar")
     laid_out(screen)
     assert f"{queue.position} of {queue.total}" in text(screen, "runBarTitle")

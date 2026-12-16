@@ -35,7 +35,7 @@ class RunFiles:
     """The file fields of the form on show: a file is read in a launch (`chooseFile`,
     `readFileAgain`), what was read is kept in the form (`values`, `disk`, `changed`,
     `file_problems`) and shown as `files`; a timer looks at the disk. It owns the timer and
-    knows the forms, the bench's state and the bridge only through the callables it is given."""
+    knows the forms, the instruments' state and the bridge only through the callables it is given."""
 
     def __init__(
         self,

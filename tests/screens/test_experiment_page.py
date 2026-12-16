@@ -19,7 +19,7 @@ from nanoapp_sdk.problem import Problem
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 
@@ -62,7 +62,9 @@ def test_the_section_keys_still_work_off_a_field(experiments_screen: Make) -> No
     open_page(screen, FORM.ref)
     screen.focus_on(PageScreen(screen).visible("header.backButton"))
     screen.shown.key(Qt.Key.Key_1)
-    screen.shown.wait_until(lambda: screen.section() == "bench", "the bench")
+    screen.shown.wait_until(
+        lambda: screen.section() == "instruments", "the instruments"
+    )
     screen.shown.key(Qt.Key.Key_2)
     screen.shown.wait_until(lambda: screen.section() == "experiments", "Experiments")
     assert (
@@ -87,7 +89,9 @@ def test_ctrl_and_a_digit_change_the_section_from_a_field_of_the_page(
     item = focus_target(screen, focus)
     screen.focus_on(item)
     screen.shown.key(Qt.Key.Key_1, Qt.KeyboardModifier.ControlModifier)
-    screen.shown.wait_until(lambda: screen.section() == "bench", "the bench")
+    screen.shown.wait_until(
+        lambda: screen.section() == "instruments", "the instruments"
+    )
     screen.shown.key(Qt.Key.Key_2, Qt.KeyboardModifier.ControlModifier)
     screen.shown.wait_until(lambda: screen.section() == "experiments", "Experiments")
 
@@ -414,7 +418,7 @@ BLOCKERS = [
         "missing-role",
         {"role": "drain", "kind": "SourceMeter"},
         "drain needs a channel",
-        "Go to the bench",
+        "Go to the instruments",
     ),
     (
         "output-not-zero",
@@ -434,7 +438,7 @@ BLOCKERS = [
         "Plugin not prepared yet (first time only)",
         "Prepare",
     ),
-    ("closed", {}, "The bench is not open.", ""),
+    ("closed", {}, "The instruments are not open.", ""),
 ]
 
 
@@ -469,7 +473,7 @@ def test_a_wrong_field_is_the_line_by_its_label(
     assert page.parameter_texts("errorLine") == ["a whole number"]
 
 
-def test_outputs_to_zero_calls_the_benchs_zero(experiments_screen: Make) -> None:
+def test_outputs_to_zero_calls_the_instruments_zero(experiments_screen: Make) -> None:
     screen, page = opened_form(
         experiments_screen,
         form_offer(
@@ -479,10 +483,12 @@ def test_outputs_to_zero_calls_the_benchs_zero(experiments_screen: Make) -> None
     until(lambda: page.run.blocker.get("code") == "output-not-zero", what="the blocker")
     screen.shown.settle()
     screen.click(page.visible("header.startAction"))
-    until(lambda: ("zero",) in screen.live.calls, what="the bench's zero")
+    until(lambda: ("zero",) in screen.live.calls, what="the instruments' zero")
 
 
-def test_go_to_the_bench_goes_to_the_bench(experiments_screen: Make) -> None:
+def test_go_to_the_instruments_goes_to_the_instruments(
+    experiments_screen: Make,
+) -> None:
     screen, page = opened_form(
         experiments_screen,
         form_offer(blockers=(Problem("no-limits", {"role": "gate"}),)),
@@ -490,7 +496,9 @@ def test_go_to_the_bench_goes_to_the_bench(experiments_screen: Make) -> None:
     until(lambda: page.run.blocker.get("code") == "no-limits", what="the blocker")
     screen.shown.settle()
     screen.click(page.visible("header.startAction"))
-    screen.shown.wait_until(lambda: screen.section() == "bench", "the bench")
+    screen.shown.wait_until(
+        lambda: screen.section() == "instruments", "the instruments"
+    )
 
 
 def test_a_run_going_leads_to_that_runs_page_and_preparing_builds_the_plugin(
@@ -570,7 +578,9 @@ def test_the_form_is_kept_when_leaving_the_section_and_coming_back(
     until(lambda: page.run.notes == "kept", what="the notes")
     screen.focus_on(page.visible("header.backButton"))
     screen.shown.key(Qt.Key.Key_1)
-    screen.shown.wait_until(lambda: screen.section() == "bench", "the bench")
+    screen.shown.wait_until(
+        lambda: screen.section() == "instruments", "the instruments"
+    )
     screen.shown.key(Qt.Key.Key_2)
     screen.shown.wait_until(lambda: screen.section() == "experiments", "Experiments")
     screen.shown.wait_until(lambda: page.shows(), "the page")

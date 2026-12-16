@@ -4,7 +4,7 @@ are given, the run of one, and the links between a run and the analyses of it.
 An analysis is an entry of a plugin that reads finished runs. Which ones fit a selection is
 decided from manifests and the runs' records alone (``offers``): no worker is started. The
 inputs (``prepare``) are read from each run's Parquet table in SI units, and ``run_analysis``
-hands them to a ``Runner``, which runs the analysis as it runs an experiment, with no bench.
+hands them to a ``Runner``, which runs the analysis as it runs an experiment, with no instruments.
 The result is a record like a run's whose ``source`` is the runs it read (``record.Inputs``).
 
 Standard library, ``pyarrow``, the core's own modules (never a plugin's code).
@@ -628,7 +628,7 @@ def run_analysis(
     user_folder: Path | str | None = None,
     sample_values: Mapping[str, Mapping[str, object]] | None = None,
 ) -> str:
-    """Start the analysis `ref` on `runs` through `runner` (no bench); returns the run id.
+    """Start the analysis `ref` on `runs` through `runner` (no instruments); returns the run id.
 
     `runs` are folders (or ``RunSummary`` / ``StoredRun``) of finished runs. `params` are
     the analysis's form parameters; `mapping` the run column for each input column (default:

@@ -393,485 +393,6 @@
     </message>
 </context>
 <context>
-    <name>BenchBanners</name>
-    <message>
-        <source>Close</source>
-        <translation>Chiudi</translation>
-    </message>
-    <message>
-        <source>All outputs to 0 V</source>
-        <translation>Tutte le uscite a 0 V</translation>
-    </message>
-    <message>
-        <source>Try again</source>
-        <translation>Riprova</translation>
-    </message>
-    <message>
-        <source>Opening the bench…</source>
-        <translation>Apertura del banco di misura…</translation>
-    </message>
-    <message>
-        <source>No instrument models to choose from</source>
-        <translation>Nessun modello di strumento tra cui scegliere</translation>
-    </message>
-    <message>
-        <source>Instrument models come in plugins. NanoApp looks for plugins in %1.</source>
-        <translation>I modelli di strumento arrivano con i plugin. NanoApp cerca i plugin in %1.</translation>
-    </message>
-    <message>
-        <source>Refresh</source>
-        <translation>Aggiorna</translation>
-    </message>
-    <message>
-        <source>Show simulated instruments</source>
-        <translation>Mostra gli strumenti simulati</translation>
-    </message>
-</context>
-<context>
-    <name>BenchChannelRows</name>
-    <message>
-        <source>Zero</source>
-        <translation>Azzera</translation>
-    </message>
-    <message>
-        <source>Zero %1</source>
-        <translation>Azzera %1</translation>
-    </message>
-</context>
-<context>
-    <name>BenchConfirmLimits</name>
-    <message>
-        <source>Confirm limits</source>
-        <translation>Conferma i limiti</translation>
-    </message>
-</context>
-<context>
-    <name>BenchHeader</name>
-    <message>
-        <source>Bench</source>
-        <translation>Banco di misura</translation>
-    </message>
-    <message>
-        <source>Opening the bench…</source>
-        <translation>Apertura del banco di misura…</translation>
-    </message>
-    <message>
-        <source>Not ready · %1</source>
-        <translation>Non pronto · %1</translation>
-    </message>
-    <message>
-        <source>Not ready</source>
-        <translation>Non pronto</translation>
-    </message>
-    <message>
-        <source>All outputs to 0 V · %1</source>
-        <translation>Tutte le uscite a 0 V · %1</translation>
-    </message>
-    <message>
-        <source>All outputs to 0 V</source>
-        <translation>Tutte le uscite a 0 V</translation>
-    </message>
-    <message>
-        <source>Go to experiments</source>
-        <translation>Vai agli esperimenti</translation>
-    </message>
-    <message>
-        <source>Add instrument</source>
-        <translation>Aggiungi strumento</translation>
-    </message>
-</context>
-<context>
-    <name>BenchInstruments</name>
-    <message numerus="yes">
-        <source>%n connected</source>
-        <translation>
-            <numerusform>%n&#xa0;connesso</numerusform>
-            <numerusform>%n&#xa0;connessi</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n channel(s)</source>
-        <translation>
-            <numerusform>%n&#xa0;canale</numerusform>
-            <numerusform>%n&#xa0;canali</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>Instruments</source>
-        <translation>Strumenti</translation>
-    </message>
-    <message>
-        <source>“Wired to” is your own word for what a channel is connected to, typed once (empty means the channel&apos;s name). Experiments offer channels by it. The limits belong to the channel because they protect what is wired to it.</source>
-        <translation>«Collegato a» è la parola con cui si indica ciò a cui è collegato un canale, scritta una volta (vuoto significa il nome del canale). Gli esperimenti offrono i canali con quel nome. I limiti appartengono al canale perché proteggono ciò che vi è collegato.</translation>
-    </message>
-    <message>
-        <source>Simulated</source>
-        <translation>Simulato</translation>
-    </message>
-    <message>
-        <source>Find instruments</source>
-        <translation>Cerca strumenti</translation>
-    </message>
-    <message>
-        <source>Instrument menu</source>
-        <translation>Menu dello strumento</translation>
-    </message>
-    <message>
-        <source>No instrument yet</source>
-        <translation>Ancora nessuno strumento</translation>
-    </message>
-    <message>
-        <source>An instrument is a device on your bench that NanoApp talks to, such as a source meter. Add one by its address, or let NanoApp look for the ones it can reach.</source>
-        <translation>Uno strumento è un apparecchio del banco con cui NanoApp comunica, per esempio un source meter. Lo si aggiunge dal suo indirizzo, oppure si fa cercare a NanoApp quelli che riesce a raggiungere.</translation>
-    </message>
-    <message>
-        <source>Add instrument</source>
-        <translation>Aggiungi strumento</translation>
-    </message>
-</context>
-<context>
-    <name>BenchScreen</name>
-    <message>
-        <source>find</source>
-        <translation>cerca</translation>
-    </message>
-    <message>
-        <source>add instrument</source>
-        <translation>aggiungi strumento</translation>
-    </message>
-    <message>
-        <source>next</source>
-        <translation>avanti</translation>
-    </message>
-    <message>
-        <source>choose</source>
-        <translation>scegli</translation>
-    </message>
-    <message>
-        <source>next field</source>
-        <translation>campo successivo</translation>
-    </message>
-    <message>
-        <source>add</source>
-        <translation>aggiungi</translation>
-    </message>
-    <message>
-        <source>close</source>
-        <translation>chiudi</translation>
-    </message>
-    <message>
-        <source>cancel</source>
-        <translation>annulla</translation>
-    </message>
-    <message>
-        <source>move</source>
-        <translation>muovi</translation>
-    </message>
-    <message>
-        <source>menu</source>
-        <translation>menu</translation>
-    </message>
-    <message>
-        <source>connect</source>
-        <translation>connetti</translation>
-    </message>
-    <message>
-        <source>remove</source>
-        <translation>rimuovi</translation>
-    </message>
-    <message>
-        <source>apply</source>
-        <translation>applica</translation>
-    </message>
-    <message>
-        <source>zero</source>
-        <translation>azzera</translation>
-    </message>
-    <message>
-        <source>open</source>
-        <translation>apri</translation>
-    </message>
-    <message>
-        <source>search</source>
-        <translation>cerca</translation>
-    </message>
-    <message>
-        <source>overview</source>
-        <translation>panoramica</translation>
-    </message>
-</context>
-<context>
-    <name>BenchWiredBox</name>
-    <message>
-        <source>Wired to</source>
-        <translation>Collegato a</translation>
-    </message>
-    <message>
-        <source>Your own word for what this channel is connected to. Experiments offer the channel by it.</source>
-        <translation>La parola con cui si indica ciò a cui è collegato questo canale. Gli esperimenti offrono il canale con quel nome.</translation>
-    </message>
-</context>
-<context>
-    <name>BenchWords</name>
-    <message>
-        <source>Maximum voltage</source>
-        <translation>Tensione massima</translation>
-    </message>
-    <message>
-        <source>Delay between steps</source>
-        <translation>Ritardo tra i passi</translation>
-    </message>
-    <message>
-        <source>kept on at %1</source>
-        <translation>lasciato acceso a %1</translation>
-    </message>
-    <message>
-        <source>Connected</source>
-        <translation>Connesso</translation>
-    </message>
-    <message>
-        <source>Not reachable: %1</source>
-        <translation>Non raggiungibile: %1</translation>
-    </message>
-    <message>
-        <source>Not reachable</source>
-        <translation>Non raggiungibile</translation>
-    </message>
-    <message>
-        <source>Not responding: %1</source>
-        <translation>Non risponde: %1</translation>
-    </message>
-    <message>
-        <source>Not responding</source>
-        <translation>Non risponde</translation>
-    </message>
-    <message>
-        <source>Not connected</source>
-        <translation>Non connesso</translation>
-    </message>
-    <message>
-        <source>Needs %1</source>
-        <translation>Richiede %1</translation>
-    </message>
-    <message>
-        <source>%1 not connected</source>
-        <translation>Nessuna connessione con %1</translation>
-    </message>
-    <message>
-        <source>%1 connecting</source>
-        <translation>%1: connessione in corso</translation>
-    </message>
-    <message>
-        <source>%1 %2</source>
-        <translation>%1 %2</translation>
-    </message>
-    <message>
-        <source>In a run</source>
-        <translation>In una misura</translation>
-    </message>
-    <message>
-        <source>set</source>
-        <translation>impostato</translation>
-    </message>
-    <message>
-        <source>measured</source>
-        <translation>misurato</translation>
-    </message>
-    <message>
-        <source>No instrument connected</source>
-        <translation>Nessuno strumento connesso</translation>
-    </message>
-    <message>
-        <source>Current limit (compliance)</source>
-        <translation>Limite di corrente (compliance)</translation>
-    </message>
-    <message>
-        <source>Largest jump</source>
-        <translation>Salto massimo</translation>
-    </message>
-    <message>
-        <source>Wait between steps</source>
-        <translation>Attesa tra i passi</translation>
-    </message>
-    <message>
-        <source>Maximum temperature</source>
-        <translation>Temperatura massima</translation>
-    </message>
-    <message>
-        <source>Maximum rate</source>
-        <translation>Velocità massima</translation>
-    </message>
-    <message>
-        <source>Ready</source>
-        <translation>Pronto</translation>
-    </message>
-    <message>
-        <source>Next: add an instrument.</source>
-        <translation>Prossimo passo: aggiungere uno strumento.</translation>
-    </message>
-    <message>
-        <source>Next: connect %1.</source>
-        <translation>Prossimo passo: connettere %1.</translation>
-    </message>
-    <message>
-        <source>Next: choose the channel for %1.</source>
-        <translation>Prossimo passo: scegliere il canale per %1.</translation>
-    </message>
-    <message>
-        <source>Next: choose a channel for each role.</source>
-        <translation>Prossimo passo: scegliere il canale per ogni ruolo.</translation>
-    </message>
-    <message>
-        <source>Next: set the safety limits for %1.</source>
-        <translation>Prossimo passo: impostare i limiti di sicurezza di %1.</translation>
-    </message>
-    <message>
-        <source>Bench ready. Next: choose an experiment.</source>
-        <translation>Banco pronto. Prossimo passo: scegliere un esperimento.</translation>
-    </message>
-    <message>
-        <source>Add instrument</source>
-        <translation>Aggiungi strumento</translation>
-    </message>
-    <message>
-        <source>Connect</source>
-        <translation>Connetti</translation>
-    </message>
-    <message>
-        <source>Choose channel</source>
-        <translation>Scegli il canale</translation>
-    </message>
-    <message>
-        <source>Set limits</source>
-        <translation>Imposta i limiti</translation>
-    </message>
-    <message>
-        <source>Choose experiment</source>
-        <translation>Scegli un esperimento</translation>
-    </message>
-    <message>
-        <source>Instruments</source>
-        <translation>Strumenti</translation>
-    </message>
-    <message>
-        <source>Safety limits</source>
-        <translation>Limiti di sicurezza</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Annulla</translation>
-    </message>
-    <message>
-        <source>Connect again</source>
-        <translation>Connetti di nuovo</translation>
-    </message>
-    <message>
-        <source>Preparing (first time only) · %1</source>
-        <translation>Preparazione (solo la prima volta) · %1</translation>
-    </message>
-    <message>
-        <source>Connecting…</source>
-        <translation>Connessione in corso…</translation>
-    </message>
-    <message>
-        <source>now %1</source>
-        <translation>ora %1</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n instrument(s) not responding</source>
-        <translation>
-            <numerusform>%n&#xa0;strumento non risponde</numerusform>
-            <numerusform>%n&#xa0;strumenti non rispondono</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n instrument(s) not reachable</source>
-        <translation>
-            <numerusform>%n&#xa0;strumento non raggiungibile</numerusform>
-            <numerusform>%n&#xa0;strumenti non raggiungibili</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>%1 connected</source>
-        <translation>%1: connessione attiva</translation>
-    </message>
-    <message>
-        <source>%1 not reachable</source>
-        <translation>Impossibile raggiungere %1</translation>
-    </message>
-    <message>
-        <source>%1 · Simulated</source>
-        <translation>%1 · Simulato</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n channel(s) kept on</source>
-        <translation>
-            <numerusform>%n&#xa0;canale lasciato acceso</numerusform>
-            <numerusform>%n&#xa0;canali lasciati accesi</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>%1: nothing found</source>
-        <translation>%1: nessun risultato</translation>
-    </message>
-    <message>
-        <source>%1: %2</source>
-        <translation>%1: %2</translation>
-    </message>
-    <message>
-        <source>%1 not responding</source>
-        <translation>%1 non risponde</translation>
-    </message>
-    <message>
-        <source>Channels</source>
-        <translation>Canali</translation>
-    </message>
-    <message>
-        <source>%1: no limits, accepted</source>
-        <translation>%1: senza limiti (accettato)</translation>
-    </message>
-    <message>
-        <source>%1 at %2 %3</source>
-        <translation>%1 a %2 %3</translation>
-    </message>
-    <message>
-        <source>about %1 s</source>
-        <translation>circa %1 s</translation>
-    </message>
-    <message>
-        <source>%1 is back.</source>
-        <translation>%1 è di nuovo qui.</translation>
-    </message>
-    <message>
-        <source>Bring outputs to zero to clear this.</source>
-        <translation>Portare le uscite a zero per toglierlo.</translation>
-    </message>
-    <message>
-        <source>Opening the bench…</source>
-        <translation>Apertura del banco di misura…</translation>
-    </message>
-    <message>
-        <source>Not ready · %1</source>
-        <translation>Non pronto · %1</translation>
-    </message>
-    <message>
-        <source>Not ready</source>
-        <translation>Non pronto</translation>
-    </message>
-    <message>
-        <source>GPIB and USB instruments cannot be searched: type the address</source>
-        <translation>Gli strumenti GPIB e USB non si possono cercare: scrivere l’indirizzo</translation>
-    </message>
-    <message>
-        <source>%1: not searched</source>
-        <translation>%1: non cercato</translation>
-    </message>
-    <message>
-        <source>%1: could not search</source>
-        <translation>%1: ricerca non riuscita</translation>
-    </message>
-</context>
-<context>
     <name>ComparePlotCard</name>
     <message>
         <source>Y axis</source>
@@ -1119,8 +640,8 @@
         <translation>Lavorare senza limiti su %1?</translation>
     </message>
     <message>
-        <source>NanoApp will send %1 whatever voltage an experiment asks, in one jump. Set the limits on the Bench to keep it safe.</source>
-        <translation>NanoApp invierà a %1 qualsiasi tensione richiesta da un esperimento, in un solo salto. Imposta i limiti nel Banco per lavorare in sicurezza.</translation>
+        <source>NanoApp will send %1 whatever voltage an experiment asks, in one jump. Set the limits on the Instruments to keep it safe.</source>
+        <translation>NanoApp invierà a %1 qualsiasi tensione richiesta da un esperimento, in un solo salto. Imposta i limiti negli Strumenti per lavorare in sicurezza.</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -1347,8 +868,8 @@
         <translation>La cartella dei plugin non esiste ancora</translation>
     </message>
     <message>
-        <source>Go to the bench</source>
-        <translation>Vai al banco di misura</translation>
+        <source>Go to the instruments</source>
+        <translation>Vai agli strumenti</translation>
     </message>
     <message>
         <source>Go to the run</source>
@@ -1427,8 +948,8 @@
         <translation>Scrive: %1</translation>
     </message>
     <message>
-        <source>%1 is not on the bench</source>
-        <translation>%1 non è sul banco</translation>
+        <source>%1 is not on the instruments</source>
+        <translation>%1 non è tra gli strumenti</translation>
     </message>
     <message>
         <source>Could not start: %1</source>
@@ -1928,8 +1449,8 @@
         <translation>Vai alla panoramica</translation>
     </message>
     <message>
-        <source>Go to the bench</source>
-        <translation>Vai al banco di misura</translation>
+        <source>Go to the instruments</source>
+        <translation>Vai agli strumenti</translation>
     </message>
     <message>
         <source>Go to experiments</source>
@@ -1955,12 +1476,12 @@
         <translation>Progetto</translation>
     </message>
     <message>
-        <source>One line of work: its bench and every run made in it, kept together in one folder.</source>
-        <translation>Una linea di lavoro: il suo banco e ogni misura fatta al suo interno, riuniti in una sola cartella.</translation>
+        <source>One line of work: its instruments and every run made in it, kept together in one folder.</source>
+        <translation>Una linea di lavoro: i suoi strumenti e ogni misura fatta al suo interno, riuniti in una sola cartella.</translation>
     </message>
     <message>
-        <source>Bench</source>
-        <translation>Banco</translation>
+        <source>Instruments</source>
+        <translation>Strumenti</translation>
     </message>
     <message>
         <source>Experiment</source>
@@ -1979,8 +1500,8 @@
         <translation>Come stanno insieme le cose</translation>
     </message>
     <message>
-        <source>User → Project → Bench + Experiments → Runs</source>
-        <translation>Utente → Progetto → Banco + Esperimenti → Misure</translation>
+        <source>User → Project → Instruments + Experiments → Runs</source>
+        <translation>Utente → Progetto → Strumenti + Esperimenti → Misure</translation>
     </message>
     <message>
         <source>Keys here</source>
@@ -2067,6 +1588,485 @@
     <message>
         <source>Cancel</source>
         <translation>Annulla</translation>
+    </message>
+</context>
+<context>
+    <name>InstrumentsBanners</name>
+    <message>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+    <message>
+        <source>All outputs to 0 V</source>
+        <translation>Tutte le uscite a 0 V</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Riprova</translation>
+    </message>
+    <message>
+        <source>Opening the instruments…</source>
+        <translation>Apertura degli strumenti…</translation>
+    </message>
+    <message>
+        <source>No instrument models to choose from</source>
+        <translation>Nessun modello di strumento tra cui scegliere</translation>
+    </message>
+    <message>
+        <source>Instrument models come in plugins. NanoApp looks for plugins in %1.</source>
+        <translation>I modelli di strumento arrivano con i plugin. NanoApp cerca i plugin in %1.</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Aggiorna</translation>
+    </message>
+    <message>
+        <source>Show simulated instruments</source>
+        <translation>Mostra gli strumenti simulati</translation>
+    </message>
+</context>
+<context>
+    <name>InstrumentsChannelRows</name>
+    <message>
+        <source>Zero</source>
+        <translation>Azzera</translation>
+    </message>
+    <message>
+        <source>Zero %1</source>
+        <translation>Azzera %1</translation>
+    </message>
+</context>
+<context>
+    <name>InstrumentsConfirmLimits</name>
+    <message>
+        <source>Confirm limits</source>
+        <translation>Conferma i limiti</translation>
+    </message>
+</context>
+<context>
+    <name>InstrumentsHeader</name>
+    <message>
+        <source>Instruments</source>
+        <translation>Strumenti</translation>
+    </message>
+    <message>
+        <source>Opening the instruments…</source>
+        <translation>Apertura degli strumenti…</translation>
+    </message>
+    <message>
+        <source>Not ready · %1</source>
+        <translation>Non pronto · %1</translation>
+    </message>
+    <message>
+        <source>Not ready</source>
+        <translation>Non pronto</translation>
+    </message>
+    <message>
+        <source>All outputs to 0 V · %1</source>
+        <translation>Tutte le uscite a 0 V · %1</translation>
+    </message>
+    <message>
+        <source>All outputs to 0 V</source>
+        <translation>Tutte le uscite a 0 V</translation>
+    </message>
+    <message>
+        <source>Go to experiments</source>
+        <translation>Vai agli esperimenti</translation>
+    </message>
+    <message>
+        <source>Add instrument</source>
+        <translation>Aggiungi strumento</translation>
+    </message>
+</context>
+<context>
+    <name>InstrumentsList</name>
+    <message numerus="yes">
+        <source>%n connected</source>
+        <translation>
+            <numerusform>%n&#xa0;connesso</numerusform>
+            <numerusform>%n&#xa0;connessi</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n channel(s)</source>
+        <translation>
+            <numerusform>%n&#xa0;canale</numerusform>
+            <numerusform>%n&#xa0;canali</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Instruments</source>
+        <translation>Strumenti</translation>
+    </message>
+    <message>
+        <source>“Wired to” is your own word for what a channel is connected to, typed once (empty means the channel&apos;s name). Experiments offer channels by it. The limits belong to the channel because they protect what is wired to it.</source>
+        <translation>«Collegato a» è la parola con cui si indica ciò a cui è collegato un canale, scritta una volta (vuoto significa il nome del canale). Gli esperimenti offrono i canali con quel nome. I limiti appartengono al canale perché proteggono ciò che vi è collegato.</translation>
+    </message>
+    <message>
+        <source>Simulated</source>
+        <translation>Simulato</translation>
+    </message>
+    <message>
+        <source>Find instruments</source>
+        <translation>Cerca strumenti</translation>
+    </message>
+    <message>
+        <source>Instrument menu</source>
+        <translation>Menu dello strumento</translation>
+    </message>
+    <message>
+        <source>No instrument yet</source>
+        <translation>Ancora nessuno strumento</translation>
+    </message>
+    <message>
+        <source>An instrument is a device that NanoApp talks to, such as a source meter. Add one by its address, or let NanoApp look for the ones it can reach.</source>
+        <translation>Uno strumento è un apparecchio con cui NanoApp comunica, per esempio un source meter. Lo si aggiunge dal suo indirizzo, oppure si fa cercare a NanoApp quelli che riesce a raggiungere.</translation>
+    </message>
+    <message>
+        <source>Add instrument</source>
+        <translation>Aggiungi strumento</translation>
+    </message>
+</context>
+<context>
+    <name>InstrumentsScreen</name>
+    <message>
+        <source>find</source>
+        <translation>cerca</translation>
+    </message>
+    <message>
+        <source>add instrument</source>
+        <translation>aggiungi strumento</translation>
+    </message>
+    <message>
+        <source>next</source>
+        <translation>avanti</translation>
+    </message>
+    <message>
+        <source>choose</source>
+        <translation>scegli</translation>
+    </message>
+    <message>
+        <source>next field</source>
+        <translation>campo successivo</translation>
+    </message>
+    <message>
+        <source>add</source>
+        <translation>aggiungi</translation>
+    </message>
+    <message>
+        <source>close</source>
+        <translation>chiudi</translation>
+    </message>
+    <message>
+        <source>cancel</source>
+        <translation>annulla</translation>
+    </message>
+    <message>
+        <source>move</source>
+        <translation>muovi</translation>
+    </message>
+    <message>
+        <source>menu</source>
+        <translation>menu</translation>
+    </message>
+    <message>
+        <source>connect</source>
+        <translation>connetti</translation>
+    </message>
+    <message>
+        <source>remove</source>
+        <translation>rimuovi</translation>
+    </message>
+    <message>
+        <source>apply</source>
+        <translation>applica</translation>
+    </message>
+    <message>
+        <source>zero</source>
+        <translation>azzera</translation>
+    </message>
+    <message>
+        <source>open</source>
+        <translation>apri</translation>
+    </message>
+    <message>
+        <source>search</source>
+        <translation>cerca</translation>
+    </message>
+    <message>
+        <source>overview</source>
+        <translation>panoramica</translation>
+    </message>
+</context>
+<context>
+    <name>InstrumentsWiredBox</name>
+    <message>
+        <source>Wired to</source>
+        <translation>Collegato a</translation>
+    </message>
+    <message>
+        <source>Your own word for what this channel is connected to. Experiments offer the channel by it.</source>
+        <translation>La parola con cui si indica ciò a cui è collegato questo canale. Gli esperimenti offrono il canale con quel nome.</translation>
+    </message>
+</context>
+<context>
+    <name>InstrumentsWords</name>
+    <message>
+        <source>Maximum voltage</source>
+        <translation>Tensione massima</translation>
+    </message>
+    <message>
+        <source>Delay between steps</source>
+        <translation>Ritardo tra i passi</translation>
+    </message>
+    <message>
+        <source>kept on at %1</source>
+        <translation>lasciato acceso a %1</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Connesso</translation>
+    </message>
+    <message>
+        <source>Not reachable: %1</source>
+        <translation>Non raggiungibile: %1</translation>
+    </message>
+    <message>
+        <source>Not reachable</source>
+        <translation>Non raggiungibile</translation>
+    </message>
+    <message>
+        <source>Not responding: %1</source>
+        <translation>Non risponde: %1</translation>
+    </message>
+    <message>
+        <source>Not responding</source>
+        <translation>Non risponde</translation>
+    </message>
+    <message>
+        <source>Not connected</source>
+        <translation>Non connesso</translation>
+    </message>
+    <message>
+        <source>Needs %1</source>
+        <translation>Richiede %1</translation>
+    </message>
+    <message>
+        <source>%1 not connected</source>
+        <translation>Nessuna connessione con %1</translation>
+    </message>
+    <message>
+        <source>%1 connecting</source>
+        <translation>%1: connessione in corso</translation>
+    </message>
+    <message>
+        <source>%1 %2</source>
+        <translation>%1 %2</translation>
+    </message>
+    <message>
+        <source>In a run</source>
+        <translation>In una misura</translation>
+    </message>
+    <message>
+        <source>set</source>
+        <translation>impostato</translation>
+    </message>
+    <message>
+        <source>measured</source>
+        <translation>misurato</translation>
+    </message>
+    <message>
+        <source>No instrument connected</source>
+        <translation>Nessuno strumento connesso</translation>
+    </message>
+    <message>
+        <source>Current limit (compliance)</source>
+        <translation>Limite di corrente (compliance)</translation>
+    </message>
+    <message>
+        <source>Largest jump</source>
+        <translation>Salto massimo</translation>
+    </message>
+    <message>
+        <source>Wait between steps</source>
+        <translation>Attesa tra i passi</translation>
+    </message>
+    <message>
+        <source>Maximum temperature</source>
+        <translation>Temperatura massima</translation>
+    </message>
+    <message>
+        <source>Maximum rate</source>
+        <translation>Velocità massima</translation>
+    </message>
+    <message>
+        <source>Ready</source>
+        <translation>Pronto</translation>
+    </message>
+    <message>
+        <source>Next: add an instrument.</source>
+        <translation>Prossimo passo: aggiungere uno strumento.</translation>
+    </message>
+    <message>
+        <source>Next: connect %1.</source>
+        <translation>Prossimo passo: connettere %1.</translation>
+    </message>
+    <message>
+        <source>Next: choose the channel for %1.</source>
+        <translation>Prossimo passo: scegliere il canale per %1.</translation>
+    </message>
+    <message>
+        <source>Next: choose a channel for each role.</source>
+        <translation>Prossimo passo: scegliere il canale per ogni ruolo.</translation>
+    </message>
+    <message>
+        <source>Next: set the safety limits for %1.</source>
+        <translation>Prossimo passo: impostare i limiti di sicurezza di %1.</translation>
+    </message>
+    <message>
+        <source>Instruments ready. Next: choose an experiment.</source>
+        <translation>Strumenti pronti. Prossimo passo: scegliere un esperimento.</translation>
+    </message>
+    <message>
+        <source>Add instrument</source>
+        <translation>Aggiungi strumento</translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation>Connetti</translation>
+    </message>
+    <message>
+        <source>Choose channel</source>
+        <translation>Scegli il canale</translation>
+    </message>
+    <message>
+        <source>Set limits</source>
+        <translation>Imposta i limiti</translation>
+    </message>
+    <message>
+        <source>Choose experiment</source>
+        <translation>Scegli un esperimento</translation>
+    </message>
+    <message>
+        <source>Instruments</source>
+        <translation>Strumenti</translation>
+    </message>
+    <message>
+        <source>Safety limits</source>
+        <translation>Limiti di sicurezza</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Connect again</source>
+        <translation>Connetti di nuovo</translation>
+    </message>
+    <message>
+        <source>Preparing (first time only) · %1</source>
+        <translation>Preparazione (solo la prima volta) · %1</translation>
+    </message>
+    <message>
+        <source>Connecting…</source>
+        <translation>Connessione in corso…</translation>
+    </message>
+    <message>
+        <source>now %1</source>
+        <translation>ora %1</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n instrument(s) not responding</source>
+        <translation>
+            <numerusform>%n&#xa0;strumento non risponde</numerusform>
+            <numerusform>%n&#xa0;strumenti non rispondono</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n instrument(s) not reachable</source>
+        <translation>
+            <numerusform>%n&#xa0;strumento non raggiungibile</numerusform>
+            <numerusform>%n&#xa0;strumenti non raggiungibili</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1 connected</source>
+        <translation>%1: connessione attiva</translation>
+    </message>
+    <message>
+        <source>%1 not reachable</source>
+        <translation>Impossibile raggiungere %1</translation>
+    </message>
+    <message>
+        <source>%1 · Simulated</source>
+        <translation>%1 · Simulato</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n channel(s) kept on</source>
+        <translation>
+            <numerusform>%n&#xa0;canale lasciato acceso</numerusform>
+            <numerusform>%n&#xa0;canali lasciati accesi</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1: nothing found</source>
+        <translation>%1: nessun risultato</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation>%1: %2</translation>
+    </message>
+    <message>
+        <source>%1 not responding</source>
+        <translation>%1 non risponde</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Canali</translation>
+    </message>
+    <message>
+        <source>%1: no limits, accepted</source>
+        <translation>%1: senza limiti (accettato)</translation>
+    </message>
+    <message>
+        <source>%1 at %2 %3</source>
+        <translation>%1 a %2 %3</translation>
+    </message>
+    <message>
+        <source>about %1 s</source>
+        <translation>circa %1 s</translation>
+    </message>
+    <message>
+        <source>%1 is back.</source>
+        <translation>%1 è di nuovo qui.</translation>
+    </message>
+    <message>
+        <source>Bring outputs to zero to clear this.</source>
+        <translation>Portare le uscite a zero per toglierlo.</translation>
+    </message>
+    <message>
+        <source>Opening the instruments…</source>
+        <translation>Apertura degli strumenti…</translation>
+    </message>
+    <message>
+        <source>Not ready · %1</source>
+        <translation>Non pronto · %1</translation>
+    </message>
+    <message>
+        <source>Not ready</source>
+        <translation>Non pronto</translation>
+    </message>
+    <message>
+        <source>GPIB and USB instruments cannot be searched: type the address</source>
+        <translation>Gli strumenti GPIB e USB non si possono cercare: scrivere l’indirizzo</translation>
+    </message>
+    <message>
+        <source>%1: not searched</source>
+        <translation>%1: non cercato</translation>
+    </message>
+    <message>
+        <source>%1: could not search</source>
+        <translation>%1: ricerca non riuscita</translation>
     </message>
 </context>
 <context>
@@ -2260,8 +2260,8 @@
         <translation>In questo progetto</translation>
     </message>
     <message>
-        <source>Bench</source>
-        <translation>Banco di misura</translation>
+        <source>Instruments</source>
+        <translation>Strumenti</translation>
     </message>
     <message>
         <source>All projects</source>
@@ -2444,25 +2444,6 @@
     </message>
 </context>
 <context>
-    <name>OverviewBenchCard</name>
-    <message>
-        <source>Bench</source>
-        <translation>Banco di misura</translation>
-    </message>
-    <message>
-        <source>%1 · %2</source>
-        <translation>%1 · %2</translation>
-    </message>
-    <message>
-        <source>No limits</source>
-        <translation>Senza limiti</translation>
-    </message>
-    <message>
-        <source>Open bench</source>
-        <translation>Apri il banco</translation>
-    </message>
-</context>
-<context>
     <name>OverviewExperimentsCard</name>
     <message>
         <source>Experiments</source>
@@ -2479,6 +2460,25 @@
     <message>
         <source>Choose experiment</source>
         <translation>Scegli un esperimento</translation>
+    </message>
+</context>
+<context>
+    <name>OverviewInstrumentsCard</name>
+    <message>
+        <source>Instruments</source>
+        <translation>Strumenti</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>No limits</source>
+        <translation>Senza limiti</translation>
+    </message>
+    <message>
+        <source>Open instruments</source>
+        <translation>Apri gli strumenti</translation>
     </message>
 </context>
 <context>
@@ -2550,8 +2550,8 @@
         <translation>Apri %1</translation>
     </message>
     <message>
-        <source>Set up the bench</source>
-        <translation>Imposta il banco</translation>
+        <source>Set up the instruments</source>
+        <translation>Imposta gli strumenti</translation>
     </message>
     <message>
         <source>Show the run</source>
@@ -2574,8 +2574,8 @@
         <translation>Aggiungere gli strumenti collegati a questo PC, poi scegliere quale canale svolge ogni ruolo e i suoi limiti di sicurezza.</translation>
     </message>
     <message>
-        <source>Choose what to measure: each experiment says what it needs from the bench, and its form starts from the last parameters used.</source>
-        <translation>Scegliere cosa misurare: ogni esperimento dice cosa gli serve dal banco e il suo modulo parte dagli ultimi parametri usati.</translation>
+        <source>Choose what to measure: each experiment says what it needs from the instruments, and its form starts from the last parameters used.</source>
+        <translation>Scegliere cosa misurare: ogni esperimento dice cosa gli serve dagli strumenti e il suo modulo parte dagli ultimi parametri usati.</translation>
     </message>
     <message>
         <source>Every run is saved in this project with its parameters, data, plot and log.</source>
@@ -2881,8 +2881,8 @@
         <translation>%1 · canale %2</translation>
     </message>
     <message>
-        <source>Go to the bench</source>
-        <translation>Vai al banco di misura</translation>
+        <source>Go to the instruments</source>
+        <translation>Vai agli strumenti</translation>
     </message>
     <message>
         <source>No limits, accepted</source>
@@ -3776,8 +3776,8 @@
         <translation>Panoramica</translation>
     </message>
     <message>
-        <source>Bench</source>
-        <translation>Banco di misura</translation>
+        <source>Instruments</source>
+        <translation>Strumenti</translation>
     </message>
     <message>
         <source>Experiments</source>
@@ -4495,8 +4495,8 @@
         <translation>Aggiungi un utente</translation>
     </message>
     <message>
-        <source>Set up the bench</source>
-        <translation>Prepara il banco di misura</translation>
+        <source>Set up the instruments</source>
+        <translation>Prepara gli strumenti</translation>
     </message>
     <message>
         <source>Instruments, channels and safety limits.</source>
@@ -4735,16 +4735,16 @@
         <translation>NanoApp non è riuscito a mettere in sicurezza questi canali. Controllare gli strumenti.</translation>
     </message>
     <message>
-        <source>It is taking long. “Stay” goes back to the bench, where the outputs keep going to zero; “Leave anyway” lets the instruments go: each makes one last attempt at zero.</source>
-        <translation>Ci vuole tempo. “Resta” torna al banco di misura, dove le uscite continuano ad andare a zero; “Esci comunque” lascia andare gli strumenti: ognuno fa un ultimo tentativo di andare a zero.</translation>
+        <source>It is taking long. “Stay” goes back to the instruments, where the outputs keep going to zero; “Leave anyway” lets the instruments go: each makes one last attempt at zero.</source>
+        <translation>Ci vuole tempo. “Resta” torna agli strumenti, dove le uscite continuano ad andare a zero; “Esci comunque” lascia andare gli strumenti: ognuno fa un ultimo tentativo di andare a zero.</translation>
     </message>
     <message>
-        <source>“Stay” goes back to the bench: the outputs keep going to zero there.</source>
-        <translation>“Resta” torna al banco di misura: le uscite continuano ad andare a zero lì.</translation>
+        <source>“Stay” goes back to the instruments: the outputs keep going to zero there.</source>
+        <translation>“Resta” torna agli strumenti: le uscite continuano ad andare a zero lì.</translation>
     </message>
     <message>
-        <source>The instruments are still connected. “Try again” brings the outputs to zero once more, “Stay” goes back to the bench, and “Leave anyway” lets the instruments go: each one makes its own last attempt at zero.</source>
-        <translation>Gli strumenti sono ancora connessi. “Riprova” porta di nuovo le uscite a zero, “Resta” torna al banco di misura e “Esci comunque” si scollega dagli strumenti: ciascuno tenterà un’ultima volta di portarsi a zero.</translation>
+        <source>The instruments are still connected. “Try again” brings the outputs to zero once more, “Stay” goes back to the instruments, and “Leave anyway” lets the instruments go: each one makes its own last attempt at zero.</source>
+        <translation>Gli strumenti sono ancora connessi. “Riprova” porta di nuovo le uscite a zero, “Resta” torna agli strumenti e “Esci comunque” si scollega dagli strumenti: ciascuno tenterà un’ultima volta di portarsi a zero.</translation>
     </message>
     <message>
         <source>Stay</source>

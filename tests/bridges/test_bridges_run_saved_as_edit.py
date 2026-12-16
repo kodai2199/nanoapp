@@ -56,4 +56,6 @@ def test_an_edit_before_the_exports_end_stays_the_users_form(
     assert name not in shown and run.folderName != name
     assert START_STAMP in run.folderName
     run_set.base.shell.leaveProject()
-    until(lambda: not run_set.base.bench.active, timeout=30, what="the project left")
+    until(
+        lambda: not run_set.base.instruments.active, timeout=30, what="the project left"
+    )

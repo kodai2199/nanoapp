@@ -25,7 +25,7 @@ from tests.screens.test_screens import (
     wait_project,
 )
 
-pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
+pytest_plugins = ("tests.bridges_support", "tests.harness.instruments")
 
 OVERLAYS = (
     "newUserDialog",
@@ -88,32 +88,32 @@ def settled(app: ShownApp, what: str) -> None:
     check(app, what)
 
 
-def bench_main(app: ShownApp) -> str:
-    """The item an open bench puts the focus on: its grid when it shows one, else its main action, else the Bench row."""
-    bench = app.bridges.bench
+def instruments_main(app: ShownApp) -> str:
+    """The item an open instruments puts the focus on: its grid when it shows one, else its main action, else the Instruments row."""
+    instruments = app.bridges.instruments
     if app.find("instrumentGrid").isVisible():
         return "instrumentGrid"
     if app.find("emptyAdd").isVisible():
         return "emptyAdd"
-    return "experimentsButton" if bench.active else "benchRow"
+    return "experimentsButton" if instruments.active else "instrumentsRow"
 
 
 def in_the_project(app: ShownApp, what: str) -> None:
-    """A project was opened: once its bench has finished opening, the focus is on the bench's main item.
+    """A project was opened: once its instruments have finished opening, the focus is on the instruments' main item.
 
-    The bench opens on a thread, so before that the focus is on the Bench row and after it on the main
-    action (when the bench has one): both orders end on the same item, which is what this waits for.
+    The instruments open on a thread, so before that the focus is on the Instruments row and after it on the main
+    action (when the instruments have one): both orders end on the same item, which is what this waits for.
     """
-    bench = app.bridges.bench
-    app.bridges.shell.setSection("bench")  # a project opens on its overview
+    instruments = app.bridges.instruments
+    app.bridges.shell.setSection("instruments")  # a project opens on its overview
     app.wait_until(
         lambda: (
-            bench.active
-            and not bench.opening
-            and not bench.closing
-            and app.focus_name() == bench_main(app)
+            instruments.active
+            and not instruments.opening
+            and not instruments.closing
+            and app.focus_name() == instruments_main(app)
         ),
-        f"the focus on {bench_main(app)} once the bench opened, after: {what} "
+        f"the focus on {instruments_main(app)} once the instruments opened, after: {what} "
         f"(on {app.focus_names()})",
     )
 
@@ -148,7 +148,7 @@ def walk(app: ShownApp, folder_opened: list[Path], round_: int) -> None:
 
     def leave() -> None:
         if shell.project != "":
-            app.key(Key.Key_Escape)  # the bench goes back to the overview
+            app.key(Key.Key_Escape)  # the instruments go back to the overview
             app.wait_until(lambda: shell.section == "overview", "the overview")
             app.key(Key.Key_Escape)
             app.wait_until(lambda: shell.project == "", "out of the project")
@@ -352,48 +352,51 @@ def test_every_action_leaves_the_focus_on_the_main_item_of_the_state(
     assert DataFolder(data).users()
 
 
-def test_the_focus_ends_on_the_bench_item_when_the_bench_opens_first(
-    bench_screen,  # noqa: ANN001
+def test_the_focus_ends_on_the_instruments_item_when_the_instruments_open_first(
+    instruments_screen,  # noqa: ANN001
 ) -> None:
-    from tools.fakes import bench as bench_fake
+    from tools.fakes import instruments as instruments_fake
     from tests.bridges_support import until
 
-    screen = bench_screen(bench_fake.empty_view())
-    until(lambda: screen.bench.active, what="the bench opened")
+    screen = instruments_screen(instruments_fake.empty_view())
+    until(lambda: screen.instruments.active, what="the instruments opened")
     screen.shown.wait_until(
         lambda: screen.shown.focus_name() == "emptyAdd", "the empty card's button"
     )
     assert screen.shown.warnings == []
 
 
-def test_the_focus_ends_on_the_bench_item_when_the_bench_opens_after(
-    bench_screen,  # noqa: ANN001
+def test_the_focus_ends_on_the_instruments_item_when_the_instruments_open_after(
+    instruments_screen,  # noqa: ANN001
 ) -> None:
-    """The open is held until the focus has settled on the Bench row, then it ends."""
+    """The open is held until the focus has settled on the Instruments row, then it ends."""
     import threading
 
-    from tools.fakes import bench as bench_fake
+    from tools.fakes import instruments as instruments_fake
     from tests.bridges_support import until
 
     released = threading.Event()
-    screen = bench_screen(bench_fake.empty_view(), setup=lambda live: released.wait(10))
+    screen = instruments_screen(
+        instruments_fake.empty_view(), setup=lambda live: released.wait(10)
+    )
     try:
         screen.shown.wait_until(
-            lambda: screen.shown.focus_name() == "benchRow", "the Bench row first"
+            lambda: screen.shown.focus_name() == "instrumentsRow",
+            "the Instruments row first",
         )
-        assert not screen.bench.active
+        assert not screen.instruments.active
     finally:
         released.set()
-    until(lambda: screen.bench.active, what="the bench opened")
+    until(lambda: screen.instruments.active, what="the instruments opened")
     screen.shown.wait_until(
         lambda: screen.shown.focus_name() == "emptyAdd", "the empty card's button"
     )
     assert screen.shown.warnings == []
 
 
-# --- the bench screen (M5 step 7) ------------------------------------------------------------------
+# --- the instruments screen (M5 step 7) ------------------------------------------------------------------
 
-BENCH_OVERLAYS = (
+INSTRUMENTS_OVERLAYS = (
     "addInstrumentSheet",
     "removeInstrumentDialog",
     "renameDialog",
@@ -404,16 +407,16 @@ BENCH_OVERLAYS = (
 )
 
 
-def test_the_focus_is_always_usable_walking_the_bench_and_its_overlays(
-    bench_screen,
+def test_the_focus_is_always_usable_walking_the_instruments_and_its_overlays(
+    instruments_screen,
 ) -> None:  # noqa: ANN001
     from PySide6.QtCore import Qt
 
-    from tools.fakes import bench as bench_fake
+    from tools.fakes import instruments as instruments_fake
     from tests.bridges_support import until
 
-    screen = bench_screen(bench_fake.attention_view())
-    until(lambda: screen.bench.active, what="the bench")
+    screen = instruments_screen(instruments_fake.attention_view())
+    until(lambda: screen.instruments.active, what="the instruments")
     app = screen.shown
     app.settle()
 
@@ -449,7 +452,8 @@ def test_the_focus_is_always_usable_walking_the_bench_and_its_overlays(
             good(f"{name}: Tab {step}")
         app.key(Qt.Key.Key_Escape)
         app.wait_until(
-            lambda: not any(app.opened(n) for n in BENCH_OVERLAYS), f"{name} closed"
+            lambda: not any(app.opened(n) for n in INSTRUMENTS_OVERLAYS),
+            f"{name} closed",
         )
         good(f"{name} closed")
         assert "instrumentGrid" in app.focus_names() or app.focus_item() is not None

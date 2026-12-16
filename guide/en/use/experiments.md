@@ -19,33 +19,33 @@ A card shows:
 
 - the experiment's name, and its plugin with the version;
 - **Needs**: the roles it uses, grouped by kind, for example "Needs a gate and a drain (Source meter)". They are the roles you
-  gave channels on the [bench](bench.md#roles);
+  gave channels on the [instruments](instruments.md#roles);
 - whether it can start: green **Ready**{.ui}, or the first reason it cannot, in amber (in red for **NOT safe**{.ui} and for a plugin
-  that cannot be read, **Not listed as an experiment**{.ui}), with a button to put it right: **Go to the bench**{.ui}, **Go to the run**{.ui} or **Prepare**{.ui}.
+  that cannot be read, **Not listed as an experiment**{.ui}), with a button to put it right: **Go to the instruments**{.ui}, **Go to the run**{.ui} or **Prepare**{.ui}.
   While the plugin is being prepared the card shows the time passed and **Cancel**{.ui};
 - the tag **Last run**{.ui} on the experiment you ran last in this project. The list opens with that card selected, or with
   the first one when the project has no run yet.
 
 Click a card, or move with <kbd>↑</kbd> <kbd>↓</kbd> and press <kbd>↵</kbd>. The big button at the top says what <kbd>↵</kbd>
 does: **Open**{.ui} or **Prepare**{.ui}, with the experiment's name. A card that cannot start still opens; its page says why.
-**Go to the bench**{.ui} (or <kbd>1</kbd>) takes you to the bench.
+**Go to the instruments**{.ui} (or <kbd>1</kbd>) takes you to the instruments.
 
 ??? note "Details: why a card cannot start"
     The card names the first reason only; the page of the experiment says the same under **Start**{.ui}.
 
     | Message | What happened | What to do |
     |---|---|---|
-    | **gate needs a channel** | No channel has been given to the role. | **Go to the bench**{.ui} and choose a channel for the role. |
-    | **gate needs this kind of instrument: Source meter (not Lock-in)** | The channel of the role belongs to another kind of instrument than the experiment asks for. If both kinds are the same, the instrument's driver lacks a function the experiment uses. | Choose on the bench a channel of the right kind, or another instrument. |
-    | **smu1 is not connected** | The instrument of the role is not connected. | Connect it on the bench. |
-    | **gate has no limits** or **gate has incomplete limits** | The channel of the role has no safety limits, or not all three. | Set the three limits on the bench, or accept working without limits. |
-    | **gate is at 2.000 V: bring outputs to zero first** | The channel is not at zero, and it is not a kept channel that the run would take over. | **Go to the bench**{.ui} and bring the channel to zero. On the experiment's page, under **Start**{.ui}, **All outputs to 0 V**{.ui} does it for every channel. |
-    | **Sources 1 kept on at 0.500 V: zero it on the bench** | An earlier run left that channel on, and this experiment does not use it. A channel the experiment uses is taken over: the run starts from the value it has. | Press **Zero**{.ui} on the channel's row on the bench (see [A channel kept on](bench.md#kept)), or use that channel in the run. |
-    | **A run is going: Transfer curve** | The bench is lent to another run. | Wait, or press **Go to the run**{.ui}. |
-    | **NOT safe: smu1 may still be live** | An output could not be confirmed at zero. The card is red. | Look at the instrument and bring it to zero from the bench (see [When something goes wrong](problems.md#not-at-zero)). |
+    | **gate needs a channel** | No channel has been given to the role. | **Go to the instruments**{.ui} and choose a channel for the role. |
+    | **gate needs this kind of instrument: Source meter (not Lock-in)** | The channel of the role belongs to another kind of instrument than the experiment asks for. If both kinds are the same, the instrument's driver lacks a function the experiment uses. | Choose on the instruments a channel of the right kind, or another instrument. |
+    | **smu1 is not connected** | The instrument of the role is not connected. | Connect it on the instruments. |
+    | **gate has no limits** or **gate has incomplete limits** | The channel of the role has no safety limits, or not all three. | Set the three limits on the instruments, or accept working without limits. |
+    | **gate is at 2.000 V: bring outputs to zero first** | The channel is not at zero, and it is not a kept channel that the run would take over. | **Go to the instruments**{.ui} and bring the channel to zero. On the experiment's page, under **Start**{.ui}, **All outputs to 0 V**{.ui} does it for every channel. |
+    | **Sources 1 kept on at 0.500 V: zero it on the instruments** | An earlier run left that channel on, and this experiment does not use it. A channel the experiment uses is taken over: the run starts from the value it has. | Press **Zero**{.ui} on the channel's row on the instruments (see [A channel kept on](instruments.md#kept)), or use that channel in the run. |
+    | **A run is going: Transfer curve** | The instruments are lent to another run. | Wait, or press **Go to the run**{.ui}. |
+    | **NOT safe: smu1 may still be live** | An output could not be confirmed at zero. The card is red. | Look at the instrument and bring it to zero from the instruments (see [When something goes wrong](problems.md#not-at-zero)). |
     | **Plugin not prepared yet (first time only)** | The plugin's environment has not been built yet. | Press **Prepare**{.ui}; see [below](#prepare). |
-    | **The bench is busy** | The bench is moving outputs: **All outputs to 0 V**{.ui} is running, a channel is being stepped to its value, or a ramp is paused. | Wait until it has finished, or resume the paused one on the bench; **Go to the bench**{.ui} shows it. |
-    | **Cannot start** | The channels given to the roles do not fit what the experiment needs, for example too few or too many for a list. | Check the channels of its roles on the bench. |
+    | **The instruments are busy** | The instruments are moving outputs: **All outputs to 0 V**{.ui} is running, a channel is being stepped to its value, or a ramp is paused. | Wait until it has finished, or resume the paused one on the instruments; **Go to the instruments**{.ui} shows it. |
+    | **Cannot start** | The channels given to the roles do not fit what the experiment needs, for example too few or too many for a list. | Check the channels of its roles on the instruments. |
 
     Under **Start**{.ui} three more reasons can appear: **This experiment is not there any more** (its plugin was moved or removed
     since the list was read: put it back and open the list again), **The project is closing** (nothing to do; the project is being
@@ -105,7 +105,7 @@ A wrong value is explained under its field, and **Start**{.ui} stays off with a 
     | **changed on disk: read it again** | The file changed after it was read. | Press **Read again**{.ui}. |
     | **choose a channel**, **this channel is already used** | A role has no channel, or the same channel is chosen twice. | Choose a different channel for it. |
     | **pick at least 2** / **pick at most 4** | A list role holds fewer or more channels than the experiment accepts. | Add or remove blocks. |
-    | **smu1 · ch1 is not on the bench**, **this channel cannot end that way** | A channel chosen earlier is no longer on the bench; or the experiment does not allow the At end choice made. | Choose the channel again, or another At end choice. |
+    | **smu1 · ch1 is not on the instruments**, **this channel cannot end that way** | A channel chosen earlier is no longer on the instruments; or the experiment does not allow the At end choice made. | Choose the channel again, or another At end choice. |
 
     The line under **Start**{.ui} names the first wrong field ("Vds is not valid"); the reason is under the field itself.
 
@@ -115,7 +115,7 @@ Below **Parameters**{.ui}, **More than one run?**{.ui} holds **Add to queue**{.u
 ### Choose the channels {#roles-card}
 
 An experiment that works with instruments of several kinds, such as the lock-in sweep, has a card **Channels**{.ui} above
-**Parameters**{.ui}, with one block per role. A role offers the channels you gave it on the [bench](bench.md#roles), with their
+**Parameters**{.ui}, with one block per role. A role offers the channels you gave it on the [instruments](instruments.md#roles), with their
 limits; here you pick which ones this run uses. A channel never serves two roles, so one taken by another role is not offered.
 
 ![The form of the lock-in sweep: the Channels card above the parameters](../assets/pictures/run-lockin-form.png)
@@ -138,7 +138,7 @@ When the experiment lets you choose what happens to a channel at the end, the bl
 
 - **Zero**{.ui} brings the channel to 0 V when the run ends;
 - **Keep on**{.ui} leaves it at its voltage with the output on, after **Done**{.ui} and after **Stopped**{.ui}. After **Failed**{.ui}
-  NanoApp tries to bring it to zero like every other channel. The result line says so ("gate kept on at 1.200 V") and the bench shows the channel as [kept on](bench.md#kept).
+  NanoApp tries to bring it to zero like every other channel. The result line says so ("gate kept on at 1.200 V") and the instruments show the channel as [kept on](instruments.md#kept).
 
 Every other channel is brought to zero at the end of the run.
 
@@ -197,7 +197,7 @@ entry starts; see [when the queue waits](run.md#hold).
 
 ## The experiments that ship with NanoApp {#shipped}
 
-NanoApp brings the [transfer curve and the output curve](bench.md#roles), the FET analyses ([Analyse a run](analyse.md)) and three more things, described here: a
+NanoApp brings the [transfer curve and the output curve](instruments.md#roles), the FET analyses ([Analyse a run](analyse.md)) and three more things, described here: a
 map of the drain current, an experiment that waits for a temperature, and a cryostat that is simulated.
 
 ### Gate–drain map {#map}
@@ -225,7 +225,7 @@ fills point by point as they arrive, even at 2000 × 2000 cells, and the window 
 run goes, and all of them when it ends. In the record and in Compare, the family follows the usual rule.
 
 **Stop**{.ui} works at every point, not only between lines: the run ends within one point, and each channel then goes where its **At end**
-says, **Zero**{.ui} or **Keep on**{.ui} (see [A channel kept on](bench.md#kept)).
+says, **Zero**{.ui} or **Keep on**{.ui} (see [A channel kept on](instruments.md#kept)).
 
 ### Set temperature {#set-temperature}
 
@@ -244,12 +244,12 @@ dwell. If it has not by the timeout, the run fails with a sentence that says how
 A queue holds on a failed run (see [when the queue waits](run.md#hold)).
 
 The controller is kept on at the end, at the target, whether the run ends well or not: the temperature stays for the runs that
-follow. It leaves that value only when another run sets it or when you zero it on the bench (see [A channel kept on](bench.md#kept)).
+follow. It leaves that value only when another run sets it or when you zero it on the instruments (see [A channel kept on](instruments.md#kept)).
 
 ### The simulated cryostat {#cryostat}
 
 Like the simulated source meter, the **Simulated cryostat** lets you try **Set temperature** with no hardware, and appears with **Simulated instruments**{.ui}
-**On**{.ui} (see [Try it with simulated instruments](bench.md#simulated)). Its one channel, `sample`, starts at 300 K and follows the set point with a lag,
+**On**{.ui} (see [Try it with simulated instruments](instruments.md#simulated)). Its one channel, `sample`, starts at 300 K and follows the set point with a lag,
 and some noise: `CRYO::5` lags by 5 s and `CRYO::1` by 1 s. Its limits are those of any temperature controller: **Max temperature**, in K, which
 no set point may pass, and **Max rate**, in K/min, at which the set point is walked towards a far target.
 

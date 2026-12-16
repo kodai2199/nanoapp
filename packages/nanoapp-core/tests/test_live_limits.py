@@ -1,4 +1,4 @@
-"""The live bench limits: the step-delay bound, a maximum, what an acceptance does and
+"""The live instruments limits: the step-delay bound, a maximum, what an acceptance does and
 what cannot change while a role walks."""
 
 from __future__ import annotations
@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 from core_support.live import saved_limits, files, instrument, project
 from core_support.lend import refused
-from core_support.live import bench_on_m1, finished, volts, step_limits
+from core_support.live import instruments_on_m1, finished, volts, step_limits
 import tomllib
 from core_support.live import FULL
 from nanoapp_sdk.problem import Problem
@@ -16,7 +16,7 @@ def slow(delay=4.0):
     return {"max_voltage": 10.0, "max_step": 0.5, "step_delay": delay}
 
 
-def bench_with_delay(make_rig, tmp_path, delay=4.0, **kwargs):
+def instruments_with_delay(make_rig, tmp_path, delay=4.0, **kwargs):
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1")],
         roles=project(gate=("m1:a", slow(delay)), drain=("m1:b", slow(delay))),
@@ -33,7 +33,7 @@ def move_clock(rig, seconds):
 
 @pytest.mark.parametrize("text", ["60", "60.0", "0", "59,9"])
 def test_a_delay_up_to_the_bound_is_accepted(make_rig, tmp_path, text):
-    rig = bench_with_delay(make_rig, tmp_path)
+    rig = instruments_with_delay(make_rig, tmp_path)
     rig.live.channels.set_limit("gate", "step_delay", text)
     saved = saved_limits(rig, "gate")["step_delay"]
     assert saved == float(text.replace(",", "."))
@@ -43,7 +43,7 @@ def test_a_delay_up_to_the_bound_is_accepted(make_rig, tmp_path, text):
 def test_a_delay_over_the_bound_is_refused_with_the_bound_and_nothing_is_saved(
     make_rig, tmp_path, text
 ):
-    rig = bench_with_delay(make_rig, tmp_path)
+    rig = instruments_with_delay(make_rig, tmp_path)
     before = files(rig)
     assert refused(rig.live.channels.set_limit, "gate", "step_delay", text) == Problem(
         "invalid", {"reason": "too-large", "max": 60.0}
@@ -110,7 +110,7 @@ def test_correcting_the_delay_frees_the_role(make_rig, tmp_path):
 
 
 def test_a_walk_says_how_long_it_will_still_take(make_rig, tmp_path):
-    rig = bench_with_delay(make_rig, tmp_path)
+    rig = instruments_with_delay(make_rig, tmp_path)
     assert rig.role("gate").walk is None
     rig.waits.hold(1)
     rig.live.walks.set("gate", "2")  # four steps of 0.5 V, 4 s apart
@@ -126,13 +126,13 @@ def test_a_walk_says_how_long_it_will_still_take(make_rig, tmp_path):
 
 
 def test_a_walk_with_a_zero_delay_has_nothing_left_to_wait_for(make_rig, tmp_path):
-    rig = bench_with_delay(make_rig, tmp_path, delay=0.0)
+    rig = instruments_with_delay(make_rig, tmp_path, delay=0.0)
     rig.live.walks.set("gate", "2")
     rig.wait_until(lambda v: rig.role("gate").walk is None, what="the walk ends")
 
 
 def test_a_zero_says_how_long_it_will_still_take(make_rig, tmp_path):
-    rig = bench_with_delay(make_rig, tmp_path)
+    rig = instruments_with_delay(make_rig, tmp_path)
     assert rig.view().zero.remaining_seconds is None
     rig.live.walks.set("gate", "2")
     rig.wait_until(
@@ -159,7 +159,7 @@ def test_a_zero_says_how_long_it_will_still_take(make_rig, tmp_path):
 
 
 def test_a_zero_over_several_channels_says_the_longest(make_rig, tmp_path):
-    rig = bench_with_delay(make_rig, tmp_path, delay=1.0)
+    rig = instruments_with_delay(make_rig, tmp_path, delay=1.0)
     rig.live.walks.set("gate", "1")  # two steps
     rig.live.walks.set("drain", "2")  # four steps
     rig.wait_until(
@@ -178,7 +178,9 @@ def test_a_zero_over_several_channels_says_the_longest(make_rig, tmp_path):
 def test_the_maximum_voltage_itself_is_allowed_and_a_little_beyond_it_is_not(
     make_rig, tmp_path
 ):
-    rig = bench_on_m1(make_rig, tmp_path, project(gate=("m1:a", step_limits(top=2.0))))
+    rig = instruments_on_m1(
+        make_rig, tmp_path, project(gate=("m1:a", step_limits(top=2.0)))
+    )
     assert refused(rig.live.walks.set, "gate", "2.0001") == Problem(
         "beyond-limit", {"value": 2.0}
     )
@@ -196,7 +198,9 @@ def test_the_maximum_voltage_itself_is_allowed_and_a_little_beyond_it_is_not(
 def test_set_is_refused_with_incomplete_limits_until_they_are_accepted(
     make_rig, tmp_path
 ):
-    rig = bench_on_m1(make_rig, tmp_path, project(gate=("m1:a", {"max_voltage": 5.0})))
+    rig = instruments_on_m1(
+        make_rig, tmp_path, project(gate=("m1:a", {"max_voltage": 5.0}))
+    )
     assert rig.role("gate").limits_state == "incomplete"
     assert refused(rig.live.walks.set, "gate", "1") == Problem(
         "no-limits", {"role": "m1:a"}
@@ -233,7 +237,9 @@ def accepts(node, folder):
 
 
 def test_an_acceptance_is_never_written_to_disk(make_rig, tmp_path):
-    rig = bench_on_m1(make_rig, tmp_path, project(gate="m1:a", drain=("m1:b", FULL)))
+    rig = instruments_on_m1(
+        make_rig, tmp_path, project(gate="m1:a", drain=("m1:b", FULL))
+    )
     before = snapshot(tmp_path)
     rig.live.channels.warn("gate")
     rig.now = 10.0

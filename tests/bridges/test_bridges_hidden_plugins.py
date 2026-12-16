@@ -1,4 +1,4 @@
-"""A hidden plugin is not offered to the bench, but stays in the Plugins list (M7 step 6b; R6)."""
+"""A hidden plugin is not offered to the instruments, but stays in the Plugins list (M7 step 6b; R6)."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ def names_of(folders: list) -> list[str]:
     return [p.name for p in core_plugins.find(folders)]
 
 
-def test_the_bench_is_given_no_hidden_plugin_and_the_list_still_has_it(
+def test_the_instruments_are_given_no_hidden_plugin_and_the_list_still_has_it(
     plugins_set: PluginsSet,
 ) -> None:
     ps = plugins_set
@@ -27,7 +27,7 @@ def test_the_bench_is_given_no_hidden_plugin_and_the_list_still_has_it(
     assert ps.item("beta")["hidden"] is False
 
     open_project(ps.rs)
-    until(lambda: ps.rs.live.made, what="the live bench")
+    until(lambda: ps.rs.live.made, what="the live instruments")
     assert [p.name for p in ps.rs.live.live.kwargs["plugins"]] == ["beta"]
     assert names_of(ps.rs.controls.control.folders) == ["beta"]
     assert [item["name"] for item in ps.plugins.items] == ["alpha", "beta"]

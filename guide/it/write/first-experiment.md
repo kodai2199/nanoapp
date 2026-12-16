@@ -5,7 +5,7 @@ un elenco di tensioni, mentre l’app disegna la corrente in funzione della tens
 L’esperimento è una sola funzione, con un ciclo di quattro righe.
 Per eseguirlo da riga di comando servono otto idee: una cartella, una funzione, i parametri, un ruolo, le colonne, i
 grafici, un manifest e un’esecuzione; per vederlo nell’app ne servono altre due, aggiungere il plugin e assegnare un
-canale al suo ruolo nel banco di misura. I comandi di questa pagina si danno da un terminale aperto nella cartella del
+canale al suo ruolo negli strumenti. I comandi di questa pagina si danno da un terminale aperto nella cartella del
 plugin e richiedono `uv` e `git` (si veda [Installare uv](index.md#uv)).
 
 ## Preparare la cartella {#folder}
@@ -73,10 +73,10 @@ Dentro la funzione un parametro è un valore come un altro. Le firme complete so
 
 Un esperimento dichiara ciò di cui ha bisogno, non quale strumento usare. `smu: kinds.SourceMeter` è un **ruolo**,
 cioè un canale che imposta una tensione e legge tensione e corrente. Quale canale faccia da `smu` lo decide
-l’utente nella schermata **Banco di misura**{.ui} (si veda [Il banco di misura](../use/bench.md)), e così
+l’utente nella schermata **Strumenti**{.ui} (si veda [Gli strumenti](../use/instruments.md)), e così
 l’esperimento funziona con qualsiasi source meter. Un argomento di ruolo non ha valore predefinito.
 
-L’SDK applica i limiti di sicurezza del banco a ogni chiamata e, quando l’esperimento finisce, in qualunque modo
+L’SDK applica i limiti di sicurezza degli strumenti a ogni chiamata e, quando l’esperimento finisce, in qualunque modo
 finisca, riporta il canale a 0 V. Per questo la funzione si chiude soltanto con un commento. Gli altri tipi, i ruoli
 facoltativi e gli elenchi di canali sono descritti in [Ruoli e impostazioni](roles.md) e nel
 [riferimento](reference.md#kinds).
@@ -154,14 +154,13 @@ done: 20 points
 
 C’è una riga per ogni punto e, in fondo, una riga che dice come si è conclusa l’esecuzione. Sotto circa 0,3 V la
 corrente è soltanto il rumore del simulatore, intorno a 1 nA; poi sale ripidamente. Da 0,5 V in poi la colonna
-mostra `1e-06` e non cresce più: un source meter tiene la corrente entro il suo **limite di corrente**, 1 µA se il
-banco non ne imposta un altro, e il diodo simulato ne assorbirebbe di più. Su un banco vero il limite si imposta per
-canale ([Il banco](../use/bench.md#limits)).
+mostra `1e-06` e non cresce più: un source meter tiene la corrente entro il suo **limite di corrente**, 1 µA se gli strumenti non ne imposta un altro, e il diodo simulato ne assorbirebbe di più. Su un insieme di strumenti vero il limite si imposta per
+canale ([Gli strumenti](../use/instruments.md#limits)).
 
 Il source meter simulato ha tre canali indipendenti: `a` e `b` sono gate e drain di un transistor fittizio, mentre
 `c` è un diodo verso massa. Senza `--role`, a `smu` viene assegnato `a`, cioè il gate, che perde soltanto circa
 10 pA per volt, e la tabella mostra quindi solo rumore. Il simulatore e i suoi limiti sono descritti in
-[Test](testing.md); per una curva vera serve un source meter vero sul banco.
+[Test](testing.md); per una curva vera serve un source meter vero sugli strumenti.
 
 Anche qui i valori che il modulo non accetterebbe vengono rifiutati, prima che parta qualsiasi cosa. Ctrl+C equivale a
 Ferma ([Ferma, Pausa e tempo](pacing.md)).
@@ -173,10 +172,10 @@ In alternativa si può copiare la cartella, senza `.venv` ma con `uv.lock`, nell
 [Dove l’app cerca i plugin](index.md#where)). A quel punto l’esperimento compare nella schermata **Esperimenti**{.ui}
 come `IV curve`: il nome, come le etichette dei parametri e delle colonne, resta in inglese finché non c’è un
 `strings.toml` ([Etichette in più lingue](languages.md)). La prima volta che lo si apre l’app prepara l’ambiente, e
-serve qualche istante. Resta solo da assegnare un canale a `smu` nella schermata **Banco di misura**{.ui} e avviare
+serve qualche istante. Resta solo da assegnare un canale a `smu` nella schermata **Strumenti**{.ui} e avviare
 l’esperimento come qualsiasi altro, come spiegato in [Eseguire una misura](../use/run.md). Senza strumenti veri si
 attivano lì gli strumenti simulati e si assegna a `smu` il canale `c` del source meter simulato, il diodo usato in
-questa pagina ([Provare con gli strumenti simulati](../use/bench.md#simulated)).
+questa pagina ([Provare con gli strumenti simulati](../use/instruments.md#simulated)).
 
 Se la schermata segnala che un plugin non può essere letto, il comando `check` lanciato nella sua cartella dice che
 cosa manca; una volta corretto il problema si preme **Aggiorna**{.ui}.

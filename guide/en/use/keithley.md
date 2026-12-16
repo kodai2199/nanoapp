@@ -1,12 +1,12 @@
 # Keithley source meters
 
 NanoApp drives the Keithley 2400, 2420, 6430 and 2612 source meters over GPIB, through the `keithley` plugin that ships
-with the app. This page is for the person who wires one to the bench: how to connect it, the current limit every run
+with the app. This page is for the person who wires one to the instruments: how to connect it, the current limit every run
 sends it, what each model allows, and the rules the driver keeps so that a device on the instrument is never surprised.
 
 !!! abstract "In short"
     Connect over GPIB with a VISA library installed, set the **Current limit (compliance)**{.ui} of each channel on
-    the bench (it is **1 µA** until you do), and know that NanoApp never resets the instrument: a run leaves the output
+    the instruments (it is **1 µA** until you do), and know that NanoApp never resets the instrument: a run leaves the output
     on at 0 V.
 
 ## Connect a Keithley {#connect}
@@ -17,11 +17,11 @@ GPIB adapter only where its own GPIB support is installed (on Linux, linux-gpib)
 instrument and says nothing else is wrong.
 
 1. Switch the instrument on and check its GPIB address on its front panel.
-2. On the bench, press **Add instrument**{.ui}. The search lists the GPIB instruments VISA sees and keeps the Keithleys
+2. On the instruments, press **Add instrument**{.ui}. The search lists the GPIB instruments VISA sees and keeps the Keithleys
    the plugin knows, each as "Keithley 2400, serial 1234567". Choose one.
 3. A Keithley that is not found (a USB or LAN link, a search that found nothing) is added **By address**{.ui}:
    pick **Model**{.ui}, type the VISA address as it is written (`GPIB0::24::INSTR`) and press **Add**{.ui}
-   ([Add an instrument](bench.md#add-instrument)).
+   ([Add an instrument](instruments.md#add-instrument)).
 
 A 2400, 2420 or 6430 has one channel, `out`; a 2612 has two, `a` and `b`, which are configured and limited
 independently.
@@ -33,13 +33,13 @@ A 2400-family instrument can answer in two languages: **SCPI**, which the driver
 SCPI in MENU › COMMUNICATION)". Do as it says on the instrument's front panel, switch it off and on again if the menu
 asks, and press **Search again**{.ui}.
 
-If the instrument does not answer at all, see [An instrument is missing or does not answer](problems.md#bench-instruments).
+If the instrument does not answer at all, see [An instrument is missing or does not answer](problems.md#instruments-instruments).
 
 ## The current limit {#limit}
 
 Every run sends each source-meter channel its **Current limit (compliance)**{.ui} before the first voltage, so the
-instrument itself keeps the current under that value whatever the experiment does ([The bench](bench.md#current-limit)).
-The limit is set per channel on the bench, with the other [safety limits](bench.md#limits), and **is 1 µA until you
+instrument itself keeps the current under that value whatever the experiment does ([The instruments](instruments.md#current-limit)).
+The limit is set per channel on the instruments, with the other [safety limits](instruments.md#limits), and **is 1 µA until you
 change it**. That is safe for a gate and too small for a channel that carries a current: a drain at tens of microamperes
 reads a flat 1 µA, not a wrong number, and the cure is a higher limit. Choose it a little above the largest current you
 expect, not the largest the instrument can give.
@@ -62,9 +62,9 @@ refused, and nothing is sent.
 
 !!! warning "The 6430 row is not confirmed"
     The 6430's datasheet could not be fetched when the driver was written, so its figures are still to be checked
-    against the manual. The lab's [bench check](#bench-check) confirms or corrects them.
+    against the manual. The lab's [lab check](#lab-check) confirms or corrects them.
 
-The table caps the instrument, not the experiment. The bench's **Maximum voltage**{.ui} is 200 V by default (the rule of
+The table caps the instrument, not the experiment. The instruments' **Maximum voltage**{.ui} is 200 V by default (the rule of
 the old app for a back gate) and you can lower it, or raise it up to the model's range.
 
 ## The safety rules {#safety}
@@ -75,8 +75,8 @@ The driver keeps the rules of the lab's old app, and keeps them one step further
   purpose; a jump through a gate can damage the device. Connecting and identifying only read. The first use of a
   channel in a run sets the source to voltage, the current reading to automatic range and the current limit, all
   explicitly, so a reset is not needed to reach a known state.
-- **The output stays on at 0 V after a run.** The run walks the voltage back to 0 V in steps, under the bench's limits,
-  and leaves the output switched on; it never switches an output off. A channel [kept on](bench.md#kept) is kept
+- **The output stays on at 0 V after a run.** The run walks the voltage back to 0 V in steps, under the instruments' limits,
+  and leaves the output switched on; it never switches an output off. A channel [kept on](instruments.md#kept) is kept
   at the voltage you chose.
 - **A value the instrument cannot give is refused before it is sent.** A voltage beyond the model's range, a current limit
   outside its table, and a voltage that the current limit in force does not allow all end the run with a message that
@@ -89,7 +89,7 @@ The driver keeps the rules of the lab's old app, and keeps them one step further
 
 The driver does not switch between the front and the rear terminals: they stay as the instrument has them.
 
-## What the bench check will confirm {#bench-check}
+## What the lab check will confirm {#lab-check}
 
 The tests of the plugin run on a scripted instrument, never on a real one. What they cannot show is checked in the lab, on
 the installed app, with a real Keithley:

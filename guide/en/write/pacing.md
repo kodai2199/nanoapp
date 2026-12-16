@@ -24,7 +24,7 @@ Two things to see in the loop:
   ([Readings paced in time](#time)).
 
 `run.log(...)` writes a line in the run's log. A source meter holds the current to its **Current limit (compliance)**{.ui}
-([The bench](../use/bench.md#limits)); a loop that must stop at a current of its own checks every reading,
+([The instruments](../use/instruments.md#limits)); a loop that must stop at a current of its own checks every reading,
 logs and `break`s. The output still goes back to 0 V.
 
 ## Stop and Pause checkpoints {#checkpoints}

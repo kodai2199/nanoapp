@@ -7,7 +7,7 @@ it came from (`saved`, `label`, `last` or `""`), and `candidates` is `[{channel,
 the channels that can play the role (`label` is what the channel is wired to, `limits` the
 `{name: value}` it carries). `olderRolesNote` is true once for a project that still holds the
 `bench.toml` of an older NanoApp. `open(ref)` resolves the roles of the experiment and binds them
-on the live bench for the page, `choose(role, channel)` saves the choice (the project's
+on the live instruments for the page, `choose(role, channel)` saves the choice (the project's
 `connections.toml` and the user's last choice) and binds it, `close()` unbinds the page.
 """
 
@@ -17,7 +17,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from nanoapp_core import wiring
-from nanoapp_core.datafolder import OLD_BENCH_FILE
+from nanoapp_core.datafolder import OLD_ROLES_FILE
 from nanoapp_core.errors import Refused
 from nanoapp_core.problems import Problem
 from nanoapp_core.wiring import Candidate
@@ -41,13 +41,13 @@ class ExperimentConnections(Bridge):
         self,
         context: AppContext,
         shell: Shell,
-        bench: Any,
+        instruments: Any,
         experiments: Any,
         parent: QObject | None = None,
     ) -> None:
         super().__init__(context, parent)
         self._shell = shell
-        self._bench = bench
+        self._instruments = instruments
         self._experiments = experiments
         self._choices: dict[str, wiring.Choice] = {}
         self._lists: dict[str, list[str]] = {}
@@ -57,7 +57,7 @@ class ExperimentConnections(Bridge):
         self._scope = ""
         shell.projectChanged.connect(self.close)
         shell.userChanged.connect(self.close)
-        bench.instrumentsChanged.connect(self._show)
+        instruments.instrumentsChanged.connect(self._show)
 
     # Python side, for the Run bridge.
 
@@ -89,7 +89,7 @@ class ExperimentConnections(Bridge):
 
     @action("open", str)
     def open(self, ref: str) -> None:
-        """Resolve the roles of experiment `ref` and bind them on the bench for the page."""
+        """Resolve the roles of experiment `ref` and bind them on the instruments for the page."""
         self.close()
         offer, spec = self._experiments.offer(ref), self._experiments.spec(ref)
         if offer is None or spec is None:
@@ -107,7 +107,7 @@ class ExperimentConnections(Bridge):
                 continue
             choice = wiring.resolve(
                 decl.name,
-                self._bench.fitting(decl.kind),
+                self._instruments.fitting(decl.kind),
                 self._current(saved.get(decl.name)),
                 self._current(last.get(decl.name)),
                 taken,
@@ -122,7 +122,7 @@ class ExperimentConnections(Bridge):
     @action("choose", str, str)
     def choose(self, role: str, channel: str) -> None:
         """Choose `channel` ("instrument:channel"; "" for none) for `role`: saved for the project,
-        remembered as the user's last choice and bound on the bench. A list role takes channels
+        remembered as the user's last choice and bound on the instruments. A list role takes channels
         joined by `, `."""
         decl = next((d for d in self._decls if d.name == role), None)
         user, project = self._shell.current_user(), self._shell.project
@@ -157,7 +157,7 @@ class ExperimentConnections(Bridge):
         scope, self._scope, self._decls = self._scope, "", ()
         self._choices, self._lists, self._kept = {}, {}, set()
         if scope:
-            self._bench.attempt("channels.unbind_scope", scope)
+            self._instruments.attempt("channels.unbind_scope", scope)
         self.assign(roles=[], experiment="", olderRolesNote=False)
 
     # Inside.
@@ -178,7 +178,7 @@ class ExperimentConnections(Bridge):
         return user.settings.last_channels.get(self._scope, {}) if user else {}
 
     def _current(self, text: str | None) -> str | None:
-        return self._bench.channel_key(text) if text else None
+        return self._instruments.channel_key(text) if text else None
 
     def _note(self) -> bool:
         user, project = self._shell.current_user(), self._shell.project
@@ -189,17 +189,17 @@ class ExperimentConnections(Bridge):
             return wiring.take_older_roles_note(
                 data.project_folder(user, project),
                 data.connections_path(user, project),
-                OLD_BENCH_FILE,
+                OLD_ROLES_FILE,
             )
         except (ValueError, OSError) as error:
             log.warning("Older roles note not read: %s", error)
             return False
 
     def _bind(self) -> None:
-        """What the page chose is what the live bench holds for it."""
+        """What the page chose is what the live instruments hold for it."""
         roles: dict[str, Any] = {n: c.channel for n, c in self._choices.items()}
         roles.update(self._lists)
-        failure = self._bench.attempt("channels.bind_scope", self._scope, roles)
+        failure = self._instruments.attempt("channels.bind_scope", self._scope, roles)
         if failure is not None:
             raise Refused(failure)
 
@@ -208,7 +208,7 @@ class ExperimentConnections(Bridge):
         if not self._scope:
             return
         language = self._context.language
-        limits = {i["name"]: i.get("limits", {}) for i in self._bench.instruments}
+        limits = {i["name"]: i.get("limits", {}) for i in self._instruments.instruments}
         shown = []
         for decl in self._decls:
             candidates = [
@@ -217,7 +217,7 @@ class ExperimentConnections(Bridge):
                     "label": c.wired_to,
                     "limits": _limits_of(limits, c),
                 }
-                for c in self._bench.fitting(decl.kind)
+                for c in self._instruments.fitting(decl.kind)
             ]
             if decl.shape == "list":
                 choice, how = ", ".join(self._lists.get(decl.name, ())), "saved"

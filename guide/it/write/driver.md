@@ -34,7 +34,7 @@ Un plugin può dichiarare altri tipi (un lock-in, un voltmetro), come spiegato i
 
 Poiché uno strumento ha spesso più canali, la classe del driver deriva da un tipo e scrive i propri metodi con
 `channel` come primo argomento: `set_voltage(self, channel, volts)`. Nell’esperimento, invece, la chiamata si scrive
-senza canale, perché lo ha già scelto il banco. `@driver` accetta questi argomenti:
+senza canale, perché lo ha già scelto gli strumenti. `@driver` accetta questi argomenti:
 
 - `name`: il nome che l’app mostra, come testo unico o come un testo per lingua
   ([Etichette in più lingue](languages.md)).
@@ -128,7 +128,7 @@ Dopo ogni modifica a un driver si esegue `sync`, come per un esperimento (si ved
 ## Dichiarare un tipo nuovo {#own-kind}
 
 Un tipo è una piccola classe che deriva da `kinds.Kind`. Non esegue nulla: descrive che cosa sa fare uno strumento,
-in modo che esperimenti, banco e moduli possano farvi riferimento. Ecco ad esempio la sorgente DC del lock-in
+in modo che esperimenti, strumenti e moduli possano farvi riferimento. Ecco ad esempio la sorgente DC del lock-in
 simulato, `plugins/sim-lock-in`:
 
 ```python
@@ -137,7 +137,7 @@ simulato, `plugins/sim-lock-in`:
 
 Tutti gli attributi sono facoltativi, tranne `methods`:
 
-- `label`: il nome che l’app mostra, come testo unico o come un testo per lingua (con `"en"` obbligatorio). Il banco
+- `label`: il nome che l’app mostra, come testo unico o come un testo per lingua (con `"en"` obbligatorio). Gli strumenti
   e i moduli rappresentano un tipo a partire dalla sua etichetta: nell’app non c’è nessun tipo scritto nel codice,
   nemmeno il source meter.
 - `field_labels`: `{nome: testo}` per le letture, i limiti e le impostazioni del tipo, ciascuna come testo unico o
@@ -145,10 +145,10 @@ Tutti gli attributi sono facoltativi, tranne `methods`:
   oppure così com’è scritto.
 - `methods`: i nomi delle chiamate che un esperimento può fare. Il driver le scrive con `channel` come primo
   argomento.
-- `readings`: le grandezze che il banco può leggere, come `(nome, unità, metodo)`; compaiono accanto al canale.
-- `limits` e `limit_units`: i limiti di sicurezza che il tipo prevede e l’unità di ciascuno, che servono al banco
+- `readings`: le grandezze che gli strumenti può leggere, come `(nome, unità, metodo)`; compaiono accanto al canale.
+- `limits` e `limit_units`: i limiti di sicurezza che il tipo prevede e l’unità di ciascuno, che servono agli strumenti
   per costruire il modulo dei limiti.
-- `setting`: la grandezza che si può impostare a mano, come `(nome, unità, metodo)`; il banco mostra un campo per
+- `setting`: la grandezza che si può impostare a mano, come `(nome, unità, metodo)`; gli strumenti mostrano un campo per
   impostarla.
 - `at_end`: come una misura può lasciare il canale alla fine, cioè `"zero"`, `"keep"` o entrambi; la prima voce è
   quella predefinita. Se manca vale `("zero",)`. Maggiori dettagli in [Ruoli e impostazioni](roles.md#at-end).
@@ -183,7 +183,7 @@ ogni canale i suoi tipi, e la classe deriva da tutti questi tipi:
 --8<-- "plugins/sim-lock-in/sim_lock_in.py:driver"
 ```
 
-- Il banco mostra lo strumento una sola volta, con sotto ciascun canale e i suoi tipi.
+- Gli strumenti mostrano lo strumento una sola volta, con sotto ciascun canale e i suoi tipi.
 - Un canale si può scegliere solo per un ruolo il cui tipo è tra quelli del canale: `aux1` va bene per una sorgente
   DC, non per un voltmetro.
 - `name` può essere un testo per lingua.

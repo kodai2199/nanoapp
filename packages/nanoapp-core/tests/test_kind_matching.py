@@ -1,11 +1,11 @@
 """A role is played by a channel when the driver declares the kind with every method the role lists."""
 
 import pytest
-from nanoapp_core import bench, experiments
+from nanoapp_core import instrument_files, experiments
 from nanoapp_core.errors import Refused
 from nanoapp_sdk.problem import Problem
 from nanoapp_core.live.views import (
-    BenchView,
+    InstrumentsView,
     Choice,
     InstrumentView,
     RoleView,
@@ -81,7 +81,7 @@ def start(tmp_path):
         }
         runner = Runner(
             [tmp_path],
-            bench.parse(data),
+            instrument_files.parse(data),
             settings=RunSettings(env={"offline": True}),
         )
         runners.append(runner)
@@ -125,7 +125,7 @@ def test_blockers_name_the_missing_methods():
     assert (
         experiments.blockers(entry, view(roles=[bound]), prepared=lambda _: True) == ()
     )
-    # A bench that cannot say which methods the bound driver has asks nothing of them.
+    # A set of instruments that cannot say which methods the bound driver has asks nothing of them.
     unknown = role(name="src", kind="DCSource")
     assert (
         experiments.blockers(entry, view(roles=[unknown]), prepared=lambda _: True)
@@ -158,7 +158,7 @@ def role(name, kind, **kwargs):
 
 
 def view(roles):
-    return BenchView(
+    return InstrumentsView(
         instruments=(
             InstrumentView(
                 "m",

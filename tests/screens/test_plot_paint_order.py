@@ -14,7 +14,7 @@ from tests.screens.test_plot_curves import PLOT, give
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 

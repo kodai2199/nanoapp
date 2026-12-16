@@ -19,7 +19,7 @@ from tests.screens.test_controls_frame import child_named
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 

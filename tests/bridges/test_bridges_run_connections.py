@@ -1,5 +1,5 @@
 """The connections bridge: the open experiment's roles, the channels that fit each, the choice
-and where it came from, and what choosing saves and binds. Fake bench and control."""
+and where it came from, and what choosing saves and binds. Fake instruments and control."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ def open_wired(
     fits: dict[str, list[Candidate]] | None = None,
     before: Callable[[], None] | None = None,
 ) -> Any:
-    """A project whose bench has `fits`, with the lock-in sweep open on its form."""
+    """A project whose instruments have `fits`, with the lock-in sweep open on its form."""
 
     def setup(control: Any) -> None:
         control.offer_list = [run_fake.lockin_offer()]
@@ -60,7 +60,7 @@ def roles(rs: RunSet) -> dict[str, dict[str, Any]]:
 
 
 def bound(live: Any) -> dict[str, Any]:
-    """The roles the last `bind_scope` call asked the bench to hold."""
+    """The roles the last `bind_scope` call asked the instruments to hold."""
     scope, held = live.called("bind_scope")[-1]
     assert scope == LOCKIN
     return held
@@ -93,7 +93,7 @@ def test_a_candidate_carries_the_limits_of_its_instrument_and_channel(
     run_set: RunSet,
 ) -> None:
     open_wired(run_set)
-    run_set.bench.instruments = [
+    run_set.instruments.instruments = [
         {
             "name": "sr830",
             "limits": {"": {"max_voltage": 10.0}, "ref": {"max_step": 1.0}},
@@ -185,7 +185,7 @@ def test_a_role_the_experiment_does_not_have_is_refused(run_set: RunSet) -> None
     assert run_set.connections.roles  # nothing else moved
 
 
-def test_a_refusal_of_the_bench_is_told_and_the_choice_is_not_shown(
+def test_a_refusal_of_the_instruments_is_told_and_the_choice_is_not_shown(
     run_set: RunSet,
 ) -> None:
     live = open_wired(run_set)
@@ -212,7 +212,7 @@ def test_the_form_closing_closes_the_connections(run_set: RunSet) -> None:
     until(lambda: run_set.connections.experiment == "", what="the page closed")
 
 
-def test_the_older_roles_note_comes_once_when_the_project_still_holds_bench_toml(
+def test_the_older_roles_note_comes_once_when_the_project_still_holds_instruments_toml(
     run_set: RunSet,
 ) -> None:
     def old_file() -> None:

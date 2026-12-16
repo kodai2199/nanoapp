@@ -1,13 +1,13 @@
 # Source meter Keithley
 
 NanoApp pilota i source meter Keithley 2400, 2420, 6430 e 2612 via GPIB, con il plugin `keithley` che si installa
-insieme all’app. La pagina è per chi collega uno di questi strumenti al banco: come connetterlo, il limite di corrente
+insieme all’app. La pagina è per chi collega uno di questi strumenti agli strumenti: come connetterlo, il limite di corrente
 che ogni misura gli invia, che cosa consente ciascun modello e le regole che il driver rispetta perché un dispositivo
 collegato allo strumento non abbia mai sorprese.
 
 !!! abstract "In breve"
     Si connette via GPIB, con una libreria VISA installata. Il **Limite di corrente (compliance)**{.ui} di ogni canale si
-    imposta sul banco ed è **1 µA** finché non lo si cambia. NanoApp non esegue mai il reset dello strumento: dopo una
+    imposta sugli strumenti ed è **1 µA** finché non lo si cambia. NanoApp non esegue mai il reset dello strumento: dopo una
     misura l’uscita resta accesa a 0 V.
 
 ## Connettere un Keithley {#connect}
@@ -18,11 +18,11 @@ un adattatore GPIB solo se è installato il suo supporto GPIB (su Linux, linux-g
 l’altro non trova alcuno strumento, e non segnala altri problemi.
 
 1. Accendere lo strumento e controllarne l’indirizzo GPIB sul pannello frontale.
-2. Sul banco, premere **Aggiungi strumento**{.ui}. La ricerca elenca gli strumenti GPIB che VISA vede e tiene i Keithley
+2. Sugli strumenti, premere **Aggiungi strumento**{.ui}. La ricerca elenca gli strumenti GPIB che VISA vede e tiene i Keithley
    che il plugin conosce, ciascuno nella forma «Keithley 2400, serial 1234567». Selezionarne uno.
 3. Un Keithley che non si trova (collegamento USB o LAN, ricerca senza risultati) si aggiunge **Per indirizzo**{.ui}:
    scegliere il **Modello**{.ui}, scrivere l’indirizzo VISA come lo si scrive di solito (`GPIB0::24::INSTR`) e premere
-   **Aggiungi**{.ui} ([Aggiungere uno strumento](bench.md#add-instrument)).
+   **Aggiungi**{.ui} ([Aggiungere uno strumento](instruments.md#add-instrument)).
 
 Un 2400, un 2420 o un 6430 ha un solo canale, `out`; un 2612 ne ha due, `a` e `b`, configurati e limitati in modo
 indipendente.
@@ -34,14 +34,14 @@ vecchio. In modo 488.1 la ricerca lo trova comunque, ma lo segnala come inutiliz
 (488.1 mode: switch it to SCPI in MENU › COMMUNICATION)». Si fa come dice, dal pannello frontale dello strumento, lo si
 spegne e riaccende se il menu lo chiede, e si preme **Cerca di nuovo**{.ui}.
 
-Se lo strumento non risponde affatto, si veda [Uno strumento non si trova o non risponde](problems.md#bench-instruments).
+Se lo strumento non risponde affatto, si veda [Uno strumento non si trova o non risponde](problems.md#instruments-instruments).
 
 ## Il limite di corrente {#limit}
 
 Ogni misura invia a ogni canale del source meter il suo **Limite di corrente (compliance)**{.ui} prima della prima
 tensione, così è lo strumento stesso a tenere la corrente sotto quel valore, qualunque cosa faccia l’esperimento
-([Il banco](bench.md#current-limit)). Il limite si imposta per canale sul banco, insieme agli altri
-[limiti di sicurezza](bench.md#limits), e **vale 1 µA finché non lo si cambia**. Va bene per un gate e troppo poco per un
+([Gli strumenti](instruments.md#current-limit)). Il limite si imposta per canale sugli strumenti, insieme agli altri
+[limiti di sicurezza](instruments.md#limits), e **vale 1 µA finché non lo si cambia**. Va bene per un gate e troppo poco per un
 canale che porta corrente: un drain a decine di microampere legge una riga piatta a 1 µA, non un numero sbagliato, e il
 rimedio è un limite più alto. Conviene sceglierlo poco sopra la corrente massima che ci si aspetta, non la massima che lo
 strumento può dare.
@@ -65,9 +65,9 @@ questi valori viene rifiutato e non si invia nulla.
 
 !!! warning "La riga del 6430 non è confermata"
     Il foglio dati del 6430 non si è potuto recuperare quando il driver è stato scritto, quindi le sue cifre vanno
-    ancora controllate sul manuale. La [verifica sul banco](#bench-check) del laboratorio li conferma o li corregge.
+    ancora controllate sul manuale. La [verifica sugli strumenti](#lab-check) del laboratorio li conferma o li corregge.
 
-La tabella limita lo strumento, non l’esperimento. La **Tensione massima**{.ui} del banco è 200 V per impostazione
+La tabella limita lo strumento, non l’esperimento. La **Tensione massima**{.ui} degli strumenti è 200 V per impostazione
 predefinita (la regola della vecchia app per un back gate): si può abbassare, o alzare fino al limite del modello.
 
 ## Le regole di sicurezza {#safety}
@@ -79,8 +79,8 @@ Il driver rispetta le regole della vecchia app del laboratorio, e le porta un pa
   significa solo leggere. Il primo uso di un canale in una misura imposta la sorgente su tensione, la lettura di corrente
   sulla portata automatica e il limite di corrente, tutto in modo esplicito, così il reset non serve per arrivare a uno
   stato noto.
-- **Dopo una misura l’uscita resta accesa a 0 V.** La misura riporta la tensione a 0 V a passi, entro i limiti del banco,
-  e lascia l’uscita accesa; non spegne mai un’uscita. Un canale [lasciato acceso](bench.md#kept) resta alla tensione
+- **Dopo una misura l’uscita resta accesa a 0 V.** La misura riporta la tensione a 0 V a passi, entro i limiti degli strumenti,
+  e lascia l’uscita accesa; non spegne mai un’uscita. Un canale [lasciato acceso](instruments.md#kept) resta alla tensione
   scelta.
 - **Un valore che lo strumento non sa dare viene rifiutato prima di inviarlo.** Una tensione oltre il campo del modello,
   un limite di corrente fuori dalla sua tabella e una tensione che il limite di corrente in uso non consente fanno
@@ -93,7 +93,7 @@ Il driver rispetta le regole della vecchia app del laboratorio, e le porta un pa
 
 Il driver non passa dai morsetti frontali a quelli posteriori e viceversa: restano come li ha lo strumento.
 
-## Che cosa confermerà la verifica sul banco {#bench-check}
+## Che cosa confermerà la verifica sugli strumenti {#lab-check}
 
 I test del plugin girano su uno strumento simulato da uno script, mai su uno vero. Quello che non possono mostrare si
 controlla in laboratorio, con l’app installata e un Keithley vero:

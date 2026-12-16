@@ -57,11 +57,11 @@ APP_VIEWS = (
 ).split()
 
 
-BENCH_VIEWS = (
-    "bench bench-attention bench-empty bench-nodriver bench-opening bench-add bench-menu "
-    "bench-zeroing bench-zeroing-long bench-stuck "
-    "bench-problem bench-incomplete bench-preparing bench-notsafe bench-back bench-needs "
-    "bench-lists bench-lists-empty bench-lockin-form bench-inrun "
+INSTRUMENTS_VIEWS = (
+    "instruments instruments-attention instruments-empty instruments-nodriver instruments-opening instruments-add instruments-menu "
+    "instruments-zeroing instruments-zeroing-long instruments-stuck "
+    "instruments-problem instruments-incomplete instruments-preparing instruments-notsafe instruments-back instruments-needs "
+    "instruments-lists instruments-lists-empty instruments-lockin-form instruments-inrun "
     "settings"
 ).split()
 
@@ -87,7 +87,7 @@ RUN_VIEWS = (
 # (views, window size or None for the tool's own, timeout): the pictures are slow, a shared runner more so
 VIEW_SETS = {
     "app": (APP_VIEWS, "1024x768", 600),
-    "bench": (BENCH_VIEWS, "1280x800", 900),
+    "instruments": (INSTRUMENTS_VIEWS, "1280x800", 900),
     "runs": (RUNS_VIEWS, None, 2400),
     "run": (RUN_VIEWS, None, 3000),
 }

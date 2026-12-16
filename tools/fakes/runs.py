@@ -62,7 +62,7 @@ def _record(
     no_limits: tuple[str, ...] = (),
     plots: tuple[tuple[str, str], ...] = (("vg", "i"),),
 ) -> dict[str, Any]:
-    bench: dict[str, Any] = {
+    instruments: dict[str, Any] = {
         "roles": [
             {
                 "name": "gate",
@@ -117,7 +117,7 @@ def _record(
         "state": state,
         "ended": ended,
         "error": error,
-        "source": {"bench": bench},
+        "source": {"bench": instruments},
     }
 
 

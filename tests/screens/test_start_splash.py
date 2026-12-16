@@ -19,7 +19,7 @@ from nanoapp_core.names import SystemFolders
 from nanoapp_core.settings import AppSettings, read_settings
 
 Start = Callable[..., Any]
-SCREENS = ("overview", "bench", "experiments", "runsScreen", "experimentPage")
+SCREENS = ("overview", "instruments", "experiments", "runsScreen", "experimentPage")
 
 
 @pytest.fixture
@@ -138,15 +138,15 @@ def test_the_other_screens_are_made_after_the_first_frame_one_by_one(
     assert shell is not None and window.property("drawn") is False
     assert not built(running) and not any(
         shell.property(f"{n}On")
-        for n in ("overview", "bench", "runs", "experiments", "page")
+        for n in ("overview", "instruments", "runs", "experiments", "page")
     )
     order: list[str] = []
     window.drawnChanged.connect(lambda: order.append("drawn"))
-    for name in ("overview", "bench", "runs", "experiments", "page"):
+    for name in ("overview", "instruments", "runs", "experiments", "page"):
         getattr(shell, f"{name}OnChanged").connect(lambda n=name: order.append(n))
     until(lambda: built(running), "the screens were never all made")
     assert order[0] == "drawn" and sorted(order[1:]) == sorted(
-        ["overview", "bench", "runs", "experiments", "page"]
+        ["overview", "instruments", "runs", "experiments", "page"]
     )
     assert all(shell.property(name) is not None for name in SCREENS)
 
@@ -158,11 +158,11 @@ def test_a_screen_shown_before_its_turn_is_made_at_once(start: Start) -> None:
         running.window.property("shell"),
         running.bridges,
     )
-    assert shell.property("overview") is None and shell.property("bench") is None
+    assert shell.property("overview") is None and shell.property("instruments") is None
     assert bridges.shell.chooseUser(bridges.users.create("u"))
     assert bridges.shell.chooseProject(bridges.projects.create("p"))
     assert shell.property("overview") is not None  # the project's first screen
-    assert shell.property("bench") is None and window.property("drawn") is False
+    assert shell.property("instruments") is None and window.property("drawn") is False
     until(lambda: built(running), "the screens were never all made")
 
 

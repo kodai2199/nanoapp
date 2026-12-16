@@ -20,7 +20,7 @@ from nanoapp_sdk.problem import Problem
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 
@@ -223,7 +223,7 @@ def test_one_click_on_a_card_opens_the_experiment_and_the_card_has_no_open_link(
 ) -> None:
     screen = experiments_screen(LISTED)
     assert screen.action(0) == ""  # the card is the button
-    assert screen.action(1) != ""  # a way out to the bench stays
+    assert screen.action(1) != ""  # a way out to the instruments stays
     screen.click(screen.card(1))
     assert screen.opened == [RESISTANCE.ref]
     assert screen.section() == "experiments"
@@ -374,14 +374,14 @@ def test_the_prepare_link_prepares_without_moving_the_focus(
         ),
     ],
 )
-def test_a_blocker_that_the_bench_can_clear_says_it_and_leads_to_the_bench(
+def test_a_blocker_that_the_instruments_can_clear_says_it_and_leads_to_the_instruments(
     experiments_screen: Make, code: str, facts: dict[str, Any], text: str
 ) -> None:
     screen = experiments_screen((blocked(code, facts),))
     assert screen.status(0) == text
-    assert screen.action(0) == "Go to the bench"
+    assert screen.action(0) == "Go to the instruments"
     screen.click(screen.part(0, "actionButton"))
-    screen.wait(lambda: screen.section() == "bench", "the Bench section")
+    screen.wait(lambda: screen.section() == "instruments", "the Instruments section")
 
 
 def test_a_run_going_leads_to_the_page_of_that_run(experiments_screen: Make) -> None:

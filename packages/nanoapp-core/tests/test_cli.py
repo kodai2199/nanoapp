@@ -1,4 +1,4 @@
-"""``python -m nanoapp_core``: plugins, bench and run, as a user starts them."""
+"""``python -m nanoapp_core``: plugins, instruments and run, as a user starts them."""
 
 import csv
 import json
@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from nanoapp_core import cli
-from nanoapp_core.bench import Instrument, save_instruments
+from nanoapp_core.instrument_files import Instrument, save_instruments
 from nanoapp_core.record import RUN_FILE
 from nanoapp_core.store import read_json
 from nanoapp_core.runstate import RunState, RunResult
@@ -29,7 +29,7 @@ from core_support.cli_rig import (
     instrument,
     save_args,
     spawn,
-    write_bench,
+    write_instruments,
 )
 from core_support.live import PLUGINS, REPO
 from core_support.rolespec import Role
@@ -130,12 +130,12 @@ def test_plugins_on_an_empty_folder_says_so(env, tmp_path):
     assert out.strip() == f"no plugins found in {empty}"
 
 
-# bench
+# instruments
 
 
-def test_bench_connects_an_instrument_and_shows_its_identity(env, tmp_path):
-    path = write_bench(tmp_path)
-    code, out, err = cli_run(env, "bench", path, "--plugins", PLUGINS)
+def test_instruments_connects_an_instrument_and_shows_its_identity(env, tmp_path):
+    path = write_instruments(tmp_path)
+    code, out, err = cli_run(env, "instruments", path, "--plugins", PLUGINS)
     assert code == 0, err
     (line,) = out.splitlines()
     words = line.split()
@@ -147,26 +147,26 @@ def test_bench_connects_an_instrument_and_shows_its_identity(env, tmp_path):
     assert filemeter.connects(tmp_path / "m") == 1
 
 
-def test_bench_shows_an_instrument_that_never_answers_and_the_other_connected(
+def test_instruments_show_an_instrument_that_never_answers_and_the_other_connected(
     env, tmp_path
 ):
     (tmp_path / "h").mkdir()
     filemeter.set_flags(tmp_path / "h", hang=["connect"])
     extra = instrument(tmp_path, "h", connect_timeout=0.5)
-    path = write_bench(tmp_path, extra=extra)
-    code, out, err = cli_run(env, "bench", path, "--plugins", PLUGINS)
+    path = write_instruments(tmp_path, extra=extra)
+    code, out, err = cli_run(env, "instruments", path, "--plugins", PLUGINS)
     assert code == 1, err
     by_name = {line.split()[0]: line for line in out.splitlines()}
-    assert list(by_name) == ["m", "h"]  # the order of the bench
+    assert list(by_name) == ["m", "h"]  # the order of the instruments
     assert " connected " in by_name["m"] + " "
     assert "not reachable" in by_name["h"]
     assert "did not answer within 0.5 s" in by_name["h"]
 
 
-def test_bench_without_instruments_says_so(env, tmp_path):
+def test_instruments_without_instruments_says_so(env, tmp_path):
     path = tmp_path / "empty.toml"
     path.write_text("", encoding="utf-8")
-    code, out, err = cli_run(env, "bench", path, "--plugins", PLUGINS)
+    code, out, err = cli_run(env, "instruments", path, "--plugins", PLUGINS)
     assert code == 0, err
     assert out.strip() == f"no instruments in {path}"
 
@@ -175,7 +175,7 @@ def test_bench_without_instruments_says_so(env, tmp_path):
 
 
 def test_run_prints_the_header_and_the_rows_and_ends_at_zero_volts(env, tmp_path):
-    path = write_bench(tmp_path)
+    path = write_instruments(tmp_path)
     code, out, err = cli_run(env, "run", "scenarios:scenarios:sweep", *common(path))
     assert code == 0, err
     header, points = rows(out)
@@ -188,7 +188,7 @@ def test_run_prints_the_header_and_the_rows_and_ends_at_zero_volts(env, tmp_path
 
 
 def test_run_names_the_authors_file_and_line_when_the_experiment_fails(env, tmp_path):
-    path = write_bench(tmp_path)
+    path = write_instruments(tmp_path)
     code, out, err = cli_run(env, "run", "scenarios:scenarios:divides", *common(path))
     assert code == 1
     source = PLUGINS / "scenarios" / "scenarios.py"
@@ -233,7 +233,7 @@ def press_after_first_row(proc, presses, pause=0.0, group=False):
 def test_run_stopped_with_ctrl_c_ends_stopped_at_zero_volts(env, tmp_path, group):
     # A terminal sends SIGINT to the whole foreground process group: the command and
     # its workers. The workers ignore it; the command stops the run cleanly.
-    path = write_bench(tmp_path, limits=SLOW)
+    path = write_instruments(tmp_path, limits=SLOW)
     extra = {"start_new_session": True} if group else {}
     proc = spawn(env, "run", *LONG_SWEEP, *common(path), **SIGINT_DEFAULT, **extra)
     out, err = press_after_first_row(proc, 1, group=group)
@@ -320,7 +320,7 @@ sys.exit(cli.main())
 
 
 def child(env, tmp_path, script, mode, *args, **extra):
-    path = write_bench(tmp_path, limits=SLOW)
+    path = write_instruments(tmp_path, limits=SLOW)
     return subprocess.Popen(
         [
             sys.executable,
@@ -385,7 +385,7 @@ def test_the_second_ctrl_c_says_the_instruments_are_still_being_made_safe(
 ):
     # An experiment that ignores Stop is killed after the grace (5 s): the run is still
     # being ended when the second press comes, and the press changes nothing.
-    path = write_bench(tmp_path, limits=SLOW)
+    path = write_instruments(tmp_path, limits=SLOW)
     proc = spawn(
         env,
         "run",
@@ -406,7 +406,7 @@ def test_the_second_ctrl_c_says_the_instruments_are_still_being_made_safe(
 def test_the_third_ctrl_c_gives_up_and_the_drivers_zero_their_own_outputs(
     env, tmp_path
 ):
-    path = write_bench(tmp_path, limits=SLOW)
+    path = write_instruments(tmp_path, limits=SLOW)
     proc = spawn(
         env,
         "run",
@@ -467,7 +467,7 @@ def test_a_start_that_fails_after_the_instruments_began_says_how_they_ended(
 
 
 def test_run_without_limits_needs_the_flag(env, tmp_path):
-    path = write_bench(tmp_path, limits={})
+    path = write_instruments(tmp_path, limits={})
     code, out, err = cli_run(env, "run", "scenarios:scenarios:sweep", *common(path))
     assert code == 1
     assert err.startswith("error: ")
@@ -492,7 +492,7 @@ def test_a_refused_run_never_asks_to_keep_the_pc_awake(env, tmp_path):
     inhibit.write_text("#!/bin/sh\necho refused >&2\nexit 1\n")
     inhibit.chmod(0o755)
     env = {**env, "PATH": f"{fake}{os.pathsep}{env.get('PATH', '')}"}
-    path = write_bench(tmp_path, limits={})
+    path = write_instruments(tmp_path, limits={})
     code, out, err = cli_run(env, "run", "scenarios:scenarios:sweep", *common(path))
     assert code == 1
     assert err.startswith("error: "), err
@@ -510,7 +510,7 @@ def test_a_refused_run_never_asks_to_keep_the_pc_awake(env, tmp_path):
     ],
 )
 def test_run_refused_is_one_error_line_and_exit_1(env, tmp_path, argv, words):
-    path = write_bench(tmp_path)
+    path = write_instruments(tmp_path)
     code, out, err = cli_run(env, *argv, *common(path))
     assert code == 1
     assert err.startswith("error: ")
@@ -519,11 +519,11 @@ def test_run_refused_is_one_error_line_and_exit_1(env, tmp_path, argv, words):
     assert out == ""
 
 
-def test_run_without_a_bench_option_is_an_error(env):
+def test_run_without_a_set_of_instruments_option_is_an_error(env):
     code, out, err = cli_run(env, "run", "scenarios", "--plugins", PLUGINS)
     assert code == 1
     assert err.startswith("error: ")
-    assert "--bench" in err
+    assert "--instruments" in err
 
 
 # no command, unknown command
@@ -533,7 +533,7 @@ def test_no_command_prints_the_usage_and_exits_1(env):
     code, out, err = cli_run(env)
     assert code == 1
     assert "usage:" in out
-    for command in ("plugins", "bench", "run"):
+    for command in ("plugins", "instruments", "run"):
         assert command in out
 
 
@@ -544,11 +544,11 @@ def test_an_unknown_command_is_an_error_and_exits_1(env):
     assert "dance" in err
 
 
-# the repository's own plugins and example bench
+# the repository's own plugins and example instruments
 
 
-def test_the_example_bench_shows_the_simulated_source_meter_connected(env):
-    code, out, err = cli_run(env, "bench", "bench.example.toml", cwd=REPO)
+def test_the_example_instruments_show_the_simulated_source_meter_connected(env):
+    code, out, err = cli_run(env, "instruments", "instruments.example.toml", cwd=REPO)
     assert code == 0, err
     (line,) = out.splitlines()
     assert line.split()[:3] == ["smu1", "sim-source-meter", "SIM::1"]
@@ -591,7 +591,7 @@ SWEEP = "scenarios:scenarios:sweep"
 
 def saved_run(env, tmp_path, *more):
     """Run the sweep saved; return its folder and what it printed."""
-    path = write_bench(tmp_path)
+    path = write_instruments(tmp_path)
     code, out, err = cli_run(
         env, "run", SWEEP, *common(path), *save_args(tmp_path), *more
     )
@@ -613,8 +613,8 @@ def test_the_roadmap_example_saves_shows_exports_and_lists_the_transfer_curve(
         env,
         "run",
         "fet-sweeps:fet_sweeps:transfer_curve",
-        "--bench",
-        "bench.example.toml",
+        "--instruments",
+        "instruments.example.toml",
         "--data",
         data,
         "--user",
@@ -661,7 +661,7 @@ def test_run_with_data_saves_the_run_and_prints_its_folder_and_exports(env, tmp_
 
 
 def test_run_with_data_needs_a_user_and_a_project(env, tmp_path):
-    path = write_bench(tmp_path)
+    path = write_instruments(tmp_path)
     for missing in ("--user", "--project"):
         args = list(save_args(tmp_path))
         at = args.index(missing)
@@ -735,11 +735,11 @@ def test_run_with_data_and_a_damaged_instruments_file_is_one_error_line(env, tmp
     assert (cfg / "instruments.toml").exists()  # nothing is moved
 
 
-def test_bench_with_data_connects_the_instruments_of_this_pc(env, tmp_path):
+def test_instruments_with_data_connects_the_instruments_of_this_pc(env, tmp_path):
     cfg = write_files(tmp_path)
     code, out, err = cli_run(
         env,
-        "bench",
+        "instruments",
         "--data",
         tmp_path / "data",
         "--user",
@@ -761,10 +761,10 @@ def test_bench_with_data_connects_the_instruments_of_this_pc(env, tmp_path):
     ]
 
 
-def test_bench_without_a_file_or_data_is_an_error(env):
-    code, out, err = cli_run(env, "bench")
+def test_instruments_without_a_file_or_data_is_an_error(env):
+    code, out, err = cli_run(env, "instruments")
     assert code == 1 and err.startswith("error: ") and "--data" in err
-    code, out, err = cli_run(env, "bench", "--data", "x")
+    code, out, err = cli_run(env, "instruments", "--data", "x")
     assert code == 2 and "--user" in err
 
 
@@ -845,7 +845,7 @@ def test_a_failed_export_is_printed_and_logged_and_leaves_the_exit_code(env, tmp
 def test_runs_lists_the_newest_first_one_line_each_and_exports_the_list(env, tmp_path):
     first, _, _ = saved_run(env, tmp_path, "--name", "first")
     time.sleep(1.1)
-    path = write_bench(tmp_path)
+    path = write_instruments(tmp_path)
     code, out, err = cli_run(
         env, "run", SWEEP, *common(path), *save_args(tmp_path), "--name", "second"
     )

@@ -273,10 +273,10 @@ Module {
         }
     }
     Component {
-        name: "Bench"
+        name: "Instruments"
         accessSemantics: "reference"
         prototype: "Bridge"
-        exports: ["NanoApp.Bridge/Bench 1.0"]
+        exports: ["NanoApp.Bridge/Instruments 1.0"]
         isCreatable: false
         isSingleton: true
         exportMetaObjectRevisions: [256]

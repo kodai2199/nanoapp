@@ -25,7 +25,7 @@ from nanoapp_core.numbers import axis_prefix
         (True, "A", "–"),
     ],
 )
-def test_a_reading_is_written_as_the_bench_writes_it(
+def test_a_reading_is_written_as_the_instruments_write_it(
     value: object, unit: str, text: str
 ) -> None:
     assert numbers.reading(value, unit) == text

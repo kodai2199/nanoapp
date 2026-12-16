@@ -334,7 +334,9 @@ class Finder(Bridge):
         if (self._shell.user != folder or self._shell.project != path) and (
             self._shell.project and self._shell.gated(lambda: self.go(result))
         ):
-            return True  # the open bench closes first, then both steps below follow
+            return (
+                True  # the open instruments close first, then both steps below follow
+            )
         if self._shell.user != folder and not self._shell.chooseUser(folder):
             return False
         return self._shell.chooseProject(path)

@@ -1,5 +1,5 @@
 """The one screen harness: load a screen (the per-screen modules do), find items by handle, press keys,
-wait for a condition. Every mechanic a screen test needs lives here once; `bench.py`, `runs.py`,
+wait for a condition. Every mechanic a screen test needs lives here once; `instruments.py`, `runs.py`,
 `experiments.py`, `page.py` and `compare.py` add only what is true of their own screen.
 
 No helper keeps a wrapper of a QML item across an event-loop turn (see `tests/harness/items.py`):
@@ -233,7 +233,11 @@ class Screen:
 
     def open_section(self, section: str) -> None:
         """Press the number of `section` in the project and wait for the app to say so."""
-        key = {"bench": Qt.Key.Key_1, "experiments": Qt.Key.Key_2, "runs": Qt.Key.Key_3}
+        key = {
+            "instruments": Qt.Key.Key_1,
+            "experiments": Qt.Key.Key_2,
+            "runs": Qt.Key.Key_3,
+        }
         self.key(key[section])
         self.wait(lambda: self.section() == section, "the section", timeout=30_000)
 

@@ -21,8 +21,8 @@ PLUGINS = (
 LIMITS = {"max_voltage": 10, "max_step": 0.5}
 
 
-def write_bench(tmp_path: Path) -> Path:
-    path = tmp_path / "bench.toml"
+def write_instruments(tmp_path: Path) -> Path:
+    path = tmp_path / "instruments.toml"
     text = [
         "[instruments.m]",
         'plugin = "file-source-meter"',
@@ -51,8 +51,8 @@ def test_a_run_the_core_made_is_listed_and_opened_with_its_table_plots_and_log(
             "nanoapp_core",
             "run",
             "scenarios:scenarios:tagged",
-            "--bench",
-            str(write_bench(tmp_path)),
+            "--instruments",
+            str(write_instruments(tmp_path)),
             "--plugins",
             str(PLUGINS),
             "--data",

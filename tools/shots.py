@@ -378,6 +378,7 @@ def _run_views() -> dict[str, AppView]:
             else 2200
             if state
             in (
+                "lockin-real",
                 "done",
                 "done-kept",
                 "curves",
@@ -421,11 +422,26 @@ def _run_views() -> dict[str, AppView]:
         elif (
             state == "lockin-form"
         ):  # the second source on an axis, the optional meter left out
-            views[name] = view(
+            views["run-lockin-sweep"] = view(
                 state,
                 "add:sources:lockin1:aux2",
                 "pick:sources:1:use=inner",
                 "none:meter",
+            )
+        elif (
+            state == "lockin-real"
+        ):  # the real lock-in experiment: its form, then its wires
+            views["run-lockin-form"] = view(
+                state,
+                "value:sequence=sweep",
+                "value:frequency_use=inner",
+                "scroll:runParametersCard",
+            )
+            views["run-lockin-wires"] = view(
+                state,
+                "pick:lockin:0:conversion=sr570",
+                "pick:aux:0:use=inner",
+                "scroll:connectionsNote",
             )
         elif state in (
             "done",
@@ -577,7 +593,7 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
     from PySide6.QtTest import QTest
 
     if step.startswith(
-        ("pick:", "none:", "add:")
+        ("pick:", "none:", "add:", "value:")
     ):  # done by `_after_run_step`: the form's picks
         return
     if step in ("page", "leave"):  # done by `_after_run_step`, not by a key
@@ -1393,6 +1409,10 @@ def _after_run_step(window, running, view: AppView, seams, step: str) -> None:  
             lambda: run.picks[role][int(index)]["settings"].get(name) == value,
             f"the form did not take {step}",
         )
+    elif step.startswith("value:"):  # a field of the form: "value:frequency_use=inner"
+        name, _, value = step[6:].partition("=")
+        run.setValue(name, value)
+        _wait(lambda: run.values.get(name) == value, f"the form did not take {step}")
     elif step == "press:addSeriesButton":
         dialog = window.findChild(QObject, "seriesDialog")
         _wait(lambda: dialog.property("opened"), "the series dialog did not open")

@@ -75,7 +75,7 @@ RUNS_VIEWS = (
 
 RUN_VIEWS = (
     "experiments experiments-none experiments-preparing run-form run-form-wrong run-form-blocked "
-    "run-form-away run-lockin-form run-confirm-form run-starting run-running run-running-noprogress "
+    "run-form-away run-lockin-form run-lockin-wires run-lockin-sweep run-confirm-form run-starting run-running run-running-noprogress "
     "run-paused run-stopping run-making-safe run-done run-stopped run-failed run-notsafe run-lost "
     "run-awake run-nosave queue queue-holds queue-idle queue-held-stopped queue-held-failed queue-"
     "held-refused queue-held-notsafe queue-held-point series series-wait leaving-run leaving-queue "

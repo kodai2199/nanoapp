@@ -20,6 +20,7 @@ import itertools
 import math
 import threading
 import time
+import tomllib
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
@@ -381,6 +382,69 @@ def lockin_offer(blockers: tuple[Problem, ...] = ()) -> Offer:
         parameters=specs(lockin_parameters()),
         columns={"gate": "V", "X": "V", "Y": "V"},
         plots=(("gate", "X"),),
+        in_name=(),
+        blockers=blockers,
+        kind_labels={"DCSource": "DC source"},
+    )
+
+
+REAL_LOCKIN = "lock-in:lock_in.form:LockinMeasurement"
+
+
+def real_lockin_spec() -> ExperimentSpec:
+    """The manifest spec of the real lock-in plugin: its generated declaration, read as it stands."""
+    path = Path(__file__).parents[2] / "plugins" / "lock-in" / "pyproject.toml"
+    declared = tomllib.loads(path.read_text(encoding="utf-8"))["tool"]["nanoapp"][
+        "declared"
+    ]
+    return ExperimentSpec.from_data(declared[0])
+
+
+def real_lockin_layout() -> dict[str, Any]:
+    """What `lock_in.layout` gives, in short: the frequency, the four readings and a plot."""
+    return {
+        "columns": [
+            {"name": "frequency", "unit": "Hz"},
+            {"name": "X", "unit": "V"},
+            {"name": "Y", "unit": "V"},
+            {"name": "R", "unit": "V"},
+            {"name": "phase", "unit": "deg", "label": {"en": "θ", "it": "θ"}},
+        ],
+        "plots": [("frequency", "X"), ("frequency", "R")],
+    }
+
+
+def real_lockin_plan(request: Request) -> PlanResult:
+    """What `lock_in.summary` says of the default run: a frequency sweep on the reference, as a few levels."""
+    values = request.values
+    points = int(values.get("freq_points", 21))
+    start, stop = (
+        float(values.get("freq_start", 10.0)),
+        float(values.get("freq_stop", 1000.0)),
+    )
+    levels = tuple(start + (stop - start) * at / (points - 1) for at in range(points))
+    return PlanResult(
+        {"frequency": levels},
+        {"frequency": points},
+        points * 1.6,
+        points,
+        request=request,
+    )
+
+
+def real_lockin_offer(blockers: tuple[Problem, ...] = ()) -> Offer:
+    """The real lock-in experiment as the core offers it, its roles read from the declaration."""
+    spec = real_lockin_spec()
+    return Offer(
+        ref=REAL_LOCKIN,
+        name={"en": "Lock-in measurement", "it": "Misura lock-in"},
+        plugin="lock-in",
+        version="0.1.0",
+        folder=Path("/plugins/lock-in"),
+        roles=tuple((r.name, r.kind) for r in spec.roles),
+        parameters=spec.parameters,
+        columns={"frequency": "Hz", "X": "V", "Y": "V", "R": "V", "phase": "deg"},
+        plots=(("frequency", "X"), ("frequency", "R")),
         in_name=(),
         blockers=blockers,
         kind_labels={"DCSource": "DC source"},
@@ -1015,6 +1079,13 @@ STATES: dict[str, Callable[[], Scene]] = {
         layout=lockin_layout(),
         instruments="lockin-form",  # the lock-in, a list of two sources (one kept on) and the voltmeter its meter may take
     ),
+    "lockin-real": lambda: Scene(
+        (real_lockin_offer(), resistance_offer()),
+        opened=REAL_LOCKIN,
+        specs={REAL_LOCKIN: real_lockin_spec()},
+        layout=real_lockin_layout(),
+        instruments="lockin-wires",
+    ),
     "confirm-form": lambda: Scene(
         (pulses_offer(), transfer_offer()),
         opened=PULSES,
@@ -1362,6 +1433,9 @@ class StillControl(FakeControl):
         if request.experiment == REF and self.plan_hook is None:
             self._do("plan", request)
             return transfer_plan(request)
+        if request.experiment == REAL_LOCKIN and self.plan_hook is None:
+            self._do("plan", request)
+            return real_lockin_plan(request)
         return super().plan(request)
 
     def spec(self, ref: str) -> ExperimentSpec | None:

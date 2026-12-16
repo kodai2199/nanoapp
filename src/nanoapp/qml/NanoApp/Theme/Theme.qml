@@ -188,6 +188,11 @@ QtObject {
     readonly property int headingGap: 56
     // The share of the window's height the plot's card aims at, live and when the run is done (less in a window too short for the Live card).
     readonly property real plotShare: 0.7
+    // The height of a plot's card: `plotShare` of the window's height `windowHeight`, less when the view that scrolls it
+    // (`viewHeight` high) could not show the card with `chrome` (what lies around it in the view) too; never under `cardMinWidth`.
+    function plotCardHeight(windowHeight: real, viewHeight: real, chrome: real): real {
+        return Math.max(cardMinWidth, Math.min(plotShare * windowHeight, viewHeight - chrome))
+    }
     // The most of a number field its unit may take (a longer unit elides).
     readonly property real unitMaxShare: 0.3
     // The dot of a state, and its soft halo.

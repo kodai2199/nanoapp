@@ -215,11 +215,24 @@ def _held(role: RoleView, view: InstrumentsView, language: str) -> dict[str, Any
         "accepted": role.accepted,
         "kept": _kept(role.kept),
         "keepOnly": role.keep_only,
+        "zeroFloor": _floor(role),
         "walking": role.walk is not None,
         "walkTarget": short_number(role.walk.target) if role.walk is not None else "",
         "walkRemaining": _seconds_left(
             role.walk.remaining_seconds if role.walk else None
         ),
+    }
+
+
+def _floor(role: RoleView) -> dict[str, str]:
+    """Where "All outputs to 0 V" stops a channel that only keeps and cannot be 0 (the SINE OUT's
+    4 mV, its kind's zero), as `{value, unit}`; empty for any other channel."""
+    if not role.keep_only or role.zero == 0 or role.setting is None:
+        return {}
+    step = si_step(role.zero, None, role.setting.unit)
+    return {
+        "value": si_number(role.zero, step),
+        "unit": si_unit(role.setting.unit, step),
     }
 
 

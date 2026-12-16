@@ -1937,6 +1937,10 @@
         <translation>misurato</translation>
     </message>
     <message>
+        <source>%1 goes to %2 %3, its smallest: it cannot be 0</source>
+        <translation>%1 va a %2 %3, il minimo: non può essere 0</translation>
+    </message>
+    <message>
         <source>No instrument connected</source>
         <translation>Nessuno strumento connesso</translation>
     </message>

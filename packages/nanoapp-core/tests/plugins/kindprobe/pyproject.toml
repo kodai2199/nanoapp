@@ -14,7 +14,7 @@ package = false
 nanoapp-sdk = { path = "../../../../nanoapp-sdk", editable = true }
 
 [tool.nanoapp]
-entries = ["kindprobe:KindProbe", "kindprobe:probe", "kindprobe:odd_probe"]
+entries = ["kindprobe:KindProbe", "kindprobe:probe", "kindprobe:odd_probe", "kindprobe:floor_probe"]
 
 # >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.
 [[tool.nanoapp.declared]]
@@ -26,11 +26,13 @@ kinds = [
   { name = "FrequencySource", label = { en = "Frequency source", it = "Sorgente di frequenza" }, methods = ["set_frequency", "frequency"], limits = ["max_frequency"], limit_units = { max_frequency = "Hz" }, readings = [["frequency", "Hz", "frequency"]], setting = ["frequency", "Hz", "set_frequency"], level = "frequency", bound = "max_frequency", zero = 0.0, at_end = ["keep"] },
   { name = "DCSource", label = { en = "DC source", it = "Sorgente DC" }, methods = ["set_level", "level"], limits = ["max_level", "max_step", "step_delay"], limit_units = { max_level = "V", max_step = "V", step_delay = "s" }, readings = [["level", "V", "level"]], setting = ["level", "V", "set_level"], level = "level", bound = "max_level", zero = 0.0, at_end = ["zero", "keep"] },
   { name = "OddSource", label = { en = "Odd source", it = "Sorgente strana" }, methods = ["set_v", "get_v"], limits = ["max_v", "max_step", "step_delay"], limit_units = { max_v = "V", max_step = "V", step_delay = "s" }, readings = [["v_meas", "V", "get_v"]], setting = ["voltage", "V", "set_v"], level = "get_v", bound = "max_v", zero = 0.0, at_end = ["zero", "keep"] },
+  { name = "FloorSource", label = { en = "Floor source", it = "Sorgente con minimo" }, methods = ["set_amp", "get_amp"], limits = ["max_step", "step_delay"], limit_units = { max_step = "V", step_delay = "s" }, readings = [["amp", "V", "get_amp"]], setting = ["amp", "V", "set_amp"], level = "get_amp", zero = 0.004, at_end = ["keep"] },
 ]
 channels = [
   { name = "ref", kinds = ["FrequencySource"] },
   { name = "aux", kinds = ["DCSource"] },
   { name = "odd", kinds = ["OddSource"] },
+  { name = "floor", kinds = ["FloorSource"] },
 ]
 simulated = true
 
@@ -59,6 +61,20 @@ roles = [
 ]
 columns = [
   { name = "v", unit = "V", label = "V" },
+]
+plots = []
+parameters = []
+
+[[tool.nanoapp.declared]]
+entry = "kindprobe:floor_probe"
+kind = "experiment"
+format = 3
+name = "Floor probe"
+roles = [
+  { name = "sine", kind = "FloorSource", methods = ["set_amp", "get_amp"] },
+]
+columns = [
+  { name = "a", unit = "V", label = "A" },
 ]
 plots = []
 parameters = []

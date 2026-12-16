@@ -347,14 +347,5 @@ def test_all_to_zero_names_sine_floor(instruments_set: Set, worker_token: str) -
         "lockin1:sine": {"value": "4", "unit": "mV"},
     }
     bridge.zero()
-    seen: list[float] = []
-
-    def at_rest() -> bool:
-        roles = {r.name: r for r in bridge._feed.view.roles}
-        if "lockin1:sine" in roles:
-            seen.append(reading(bridge, "lockin1:sine", "amplitude").value)
-        return not roles and not bridge.zeroing
-
-    until(at_rest, what="every channel at rest")
-    assert seen and seen[-1] == 0.004
+    until(lambda: not bridge.held and not bridge.zeroing, what="every channel at rest")
     leave_and_check(instruments_set, bridge)

@@ -80,8 +80,7 @@ Rectangle {
             hidden: Run.hidden
             files: Run.files
             ref: root.ref + "\nnext" // lint-ok: a key, not shown
-            onValueEdited: (name, text) => Run.setValue(name, text)
-            onSwitchEdited: (name, on) => Run.setValue(name, on)
+            onEdited: (name, value) => Run.setValue(name, value)
             onFileChosen: (name, url) => Run.chooseFile(name, url)
             onFileAgain: name => Run.readFileAgain(name)
         }

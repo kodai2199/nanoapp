@@ -68,8 +68,7 @@ ColumnLayout {
         ref: root.ref
         onFileChosen: (name, url) => Run.chooseFile(name, url)
         onFileAgain: name => Run.readFileAgain(name)
-        onValueEdited: (name, text) => Run.setValue(name, text)
-        onSwitchEdited: (name, on) => Run.setValue(name, on)
+        onEdited: (name, value) => Run.setValue(name, value)
         Layout.fillWidth: true
         Layout.preferredWidth: 0
         Layout.minimumWidth: 0

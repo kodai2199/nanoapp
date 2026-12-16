@@ -79,6 +79,7 @@ def save_args(tmp_path, *more):
 
 
 LOCK_IN_LIMITS = {"max_level": 5.0, "max_step": 0.5, "step_delay": 0.0}
+REF_LIMITS = {"max_frequency": 102000.0}
 SMU_LIMITS = {"max_voltage": 10.0, "max_step": 0.5, "step_delay": 0.0}
 
 
@@ -89,7 +90,7 @@ def lock_in_instruments(tmp_path):
         )
     }
     roles = {
-        "lockin": Role("lockin1:ref"),
+        "lockin": Role("lockin1:ref", REF_LIMITS),
         "sources": Role(
             channels=tuple(
                 RoleChannel(f"lockin1:aux{i}", LOCK_IN_LIMITS) for i in (1, 2, 3)

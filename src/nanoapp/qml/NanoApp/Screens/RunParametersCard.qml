@@ -18,7 +18,7 @@ AppCard {
     property bool editable: false
     // the title row (title, Defaults, corner) shows; the experiment page draws its own
     property bool titled: true
-    // an editable form's fields sit side by side, each its own width, and a switch reads "Off | label"
+    // an editable form's fields sit side by side, each its own width
     property bool compact: false
     // `Run.plan`: its path is drawn beside the "sweep_back" switch
     property var plan: ({})
@@ -36,10 +36,8 @@ property var headings: []
 property var hidden: []
 property var files: ({})
 property string ref
-    // A field was changed (an editable card): the parameter's name and the text typed.
-    signal valueEdited(string name, string text)
-    // a switch was turned.
-    signal switchEdited(string name, bool on)
+    // A field was changed (an editable card): the parameter's name and what it now holds (text; true or false for a switch; the ticked options of a multi-select).
+    signal edited(string name, var value)
     // "Defaults" in the corner of an editable card.
     signal defaultsClicked
     // "Choose..." accepted a file for the parameter: its name and the URL the dialog gave.
@@ -80,7 +78,7 @@ property string ref
         const heading = root.headings.find(g => g.name === param.heading)
         return heading !== undefined && String(heading.label ?? "").trim().toLowerCase() === String(param.label ?? "").trim().toLowerCase()
     }
-    // a choice drawn as a row of segments (`RunParameter.segments` is the most it draws so)
+    // a choice drawn as a row of segments (`ParamInput.segments` is the most it draws so)
     function segmented(param): bool {
         return param.kind === "choice" && param.choices.length <= 4
     }
@@ -148,13 +146,15 @@ property string ref
     }
     // width of a field beside others: a number as wide as its label needs (one line), from `compactFieldWidth` to `compactFieldMaxWidth`
     function fieldWidth(param): real {
+        const label = Math.ceil(labelFont.advanceWidth(param.label ?? ""))
         if (param.kind === "switch")
-            return Theme.compactFieldWidth * 2
+            return Math.max(Theme.compactFieldWidth, Theme.space6 + Theme.space2 + label)
         if (root.segmented(param))
             return root.choiceWidth(param)
         if (param.kind !== "number" && param.kind !== "integer")
             return Theme.compactFieldWidth
-        return Math.min(Theme.compactFieldMaxWidth, Math.max(Theme.compactFieldWidth, Math.ceil(labelFont.advanceWidth(param.label ?? ""))))
+        // a slider sits beside the field
+        return Math.min(Theme.compactFieldMaxWidth, Math.max(Theme.compactFieldWidth, label)) + ((param.slider ?? "") !== "" ? Theme.space3 + Theme.sliderWidth : 0)
     }
     FontMetrics {
         id: segmentFont
@@ -189,7 +189,7 @@ property string ref
     readonly property var sweptLevels: ExperimentWords.planPaths(root.plan).find(item => item.swept)?.levels ?? []
     // what the fields beside each other say (their help), as one line under them
     function helpOf(members): string {
-        return members.filter(p => root.compact && p.kind !== "text" && p.kind !== "choice" && p.kind !== "file" && !root.hiddenNames.includes(p.name))
+        return members.filter(p => root.compact && p.kind !== "text" && p.kind !== "choice" && p.kind !== "multi" && p.kind !== "file" && !root.hiddenNames.includes(p.name))
             .map(p => p.help ?? "").filter(text => text !== "").join(" ")
     }
     function fold(heading): void {
@@ -390,8 +390,8 @@ property string ref
 
             param: modelData
             visible: !root.hiddenNames.includes(modelData.name)
-            span: modelData.kind === "file" ? Math.max(1, (parent as GridLayout)?.columns ?? 1) : 1
-            asChoice: root.compact
+            span: modelData.kind === "file" || modelData.kind === "multi" ? Math.max(1, (parent as GridLayout)?.columns ?? 1) : 1
+            sideBySide: root.compact
             fieldWidth: root.fieldWidth(modelData)
             nameless: root.isHeading(modelData)
             compact: root.compact && ["number", "integer", "switch"].includes(modelData.kind) // lint-ok: field kinds, not shown
@@ -401,8 +401,7 @@ property string ref
             entry: root.files[modelData.name] ?? ({})
             editable: root.editable
             locked: root.locked
-            onValueEdited: (name, text) => root.valueEdited(name, text)
-            onSwitchEdited: (name, on) => root.switchEdited(name, on)
+            onEdited: (name, value) => root.edited(name, value)
             onFileChosen: (name, url) => root.fileChosen(name, url)
             onFileAgain: name => root.fileAgain(name)
         }

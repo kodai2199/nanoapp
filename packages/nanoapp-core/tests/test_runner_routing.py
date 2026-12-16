@@ -8,7 +8,7 @@ from core_support.rolespec import Role, RoleChannel
 
 import pytest
 from nanoapp_sdk.problem import Problem
-from core_support.roles import FOLDERS, LIMITS, SWEEP, ghost_rig, fake_run
+from core_support.roles import FOLDERS, LIMITS, REF_LIMITS, SWEEP, ghost_rig, fake_run
 from nanoapp_core import instrument_files
 from nanoapp_core.errors import Refused
 from nanoapp_core.formcheck import Pick
@@ -21,7 +21,7 @@ def test_each_pick_of_a_list_role_reaches_its_own_channel(rig_for):
         "lockin1", "sim-lock-in", "SIM830::1", {}, {}, check_every=0.0
     )
     roles = {
-        "lockin": Role("lockin1:ref"),
+        "lockin": Role("lockin1:ref", REF_LIMITS),
         "sources": Role(
             channels=tuple(
                 RoleChannel(c, LIMITS)

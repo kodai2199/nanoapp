@@ -23,7 +23,12 @@ from nanoapp_sdk.spec import RoleSpec
 from nanoapp_core.errors import RunRefused
 
 from core_support import live
-from core_support.cli_rig import LOCK_IN_LIMITS, lock_in_instruments, save_args
+from core_support.cli_rig import (
+    LOCK_IN_LIMITS,
+    REF_LIMITS,
+    lock_in_instruments,
+    save_args,
+)
 from core_support.queue_requests import Control, lockin_sweep_spec, request
 from core_support.roles import ENV, REAL_PLUGINS, SWEEP, TEST_PLUGINS, sweep
 from core_support.runner import alive
@@ -320,7 +325,7 @@ def _ghost_instruments(tmp_path):
         )
     }
     roles = {
-        "lockin": Role("lockin1:ref"),
+        "lockin": Role("lockin1:ref", REF_LIMITS),
         "sources": Role(
             channels=(
                 RoleChannel("lockin1:aux1", LOCK_IN_LIMITS),

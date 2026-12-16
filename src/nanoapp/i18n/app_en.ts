@@ -2971,10 +2971,6 @@
         <source>was %1</source>
         <translation type="unfinished"></translation>
     </message>
-    <message>
-        <source>Off</source>
-        <translation type="unfinished"></translation>
-    </message>
 </context>
 <context>
     <name>RunParametersCard</name>
@@ -3329,6 +3325,14 @@
     </message>
     <message>
         <source>do that</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tick at least %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tick at most %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

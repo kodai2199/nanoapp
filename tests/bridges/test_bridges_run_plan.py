@@ -163,21 +163,21 @@ def fet_map(name: str) -> dict[str, Any]:
 HEADINGS = {
     "transfer_curve": [
         ("Drain", "Drain", ["vds"]),
-        ("Gate sweep", "Sweep del gate", ["vg_start", "vg_stop", "step"]),
-        ("Direction", "Direzione", ["sweep_back", "cycles"]),
         ("Timing", "Tempi", ["settle"]),
+        ("Direction", "Direzione", ["sweep_back", "cycles"]),
+        ("Gate sweep", "Sweep del gate", ["vg_start", "vg_stop", "step"]),
     ],
     "output_curve": [
+        ("Timing", "Tempi", ["settle"]),
+        ("Direction", "Direzione", ["sweep_back", "cycles"]),
         ("Drain", "Drain", ["vds_start", "vds_stop", "vds_step"]),
         ("Gate sweep", "Sweep del gate", ["gate_voltages"]),
-        ("Direction", "Direzione", ["sweep_back", "cycles"]),
-        ("Timing", "Tempi", ["settle"]),
     ],
     "gate_drain_map": [
-        ("Gate", "Gate", ["vg_start", "vg_stop", "vg_step"]),
-        ("Drain", "Drain", ["vds_start", "vds_stop", "vds_step"]),
         ("Lines", "Linee", ["lines"]),
         ("Timing", "Tempi", ["settle", "line_settle"]),
+        ("Gate", "Gate", ["vg_start", "vg_stop", "vg_step"]),
+        ("Drain", "Drain", ["vds_start", "vds_stop", "vds_step"]),
     ],
 }
 

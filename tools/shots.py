@@ -831,12 +831,21 @@ def _freeze_busy(window) -> None:  # noqa: ANN001
             item.setProperty("phase", 0.0)
 
 
+def _fit_columns(window) -> None:  # noqa: ANN001
+    """The offscreen screen is always 800 px tall, and a page's column takes its default width from the
+    screen's height (`AppColumn`): tell it the window's height is the screen's, as on a maximised window."""
+    for item in _items(window.contentItem()):
+        if "AppColumn" in item.metaObject().className():
+            item.setProperty("screenHeight", window.height())
+
+
 def _grab_still(window):  # noqa: ANN001, ANN202
     """Grab the window once nothing moves: the loading marks stopped, then two grabs
     `_STILL_AFTER` apart the same, so a switch or a panel that is still sliding has arrived."""
     from PySide6.QtGui import QGuiApplication
 
     _freeze_busy(window)
+    _fit_columns(window)
     image = window.grabWindow()
     deadline = time.monotonic() + READY_TIMEOUT
     while True:

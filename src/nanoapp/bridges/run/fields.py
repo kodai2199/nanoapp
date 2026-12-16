@@ -18,6 +18,7 @@ from nanoapp_core.plugins import ExperimentSpec, ParamSpec, RoleSpec, When
 from nanoapp_core.problems import Problem
 
 from nanoapp.bridges._text import column_label, heading_name, in_language
+from nanoapp.bridges.run import layout
 from nanoapp.bridges.run.files import _is_file
 from nanoapp_core.plotmodel import MapSpec, plot_spec
 from nanoapp.plot import title_ids
@@ -94,6 +95,7 @@ def _parameter(spec: ParamSpec, language: str) -> dict[str, Any]:
         "when": _when(spec.when),
         "line": spec.line,
     }
+    found["segmented"] = found["kind"] == "choice" and layout.segmented(found)
     if found["kind"] == "file":
         found["suffixes"] = list(spec.suffixes or ())
         found["maxKb"] = spec.max_kb

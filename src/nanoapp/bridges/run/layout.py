@@ -15,7 +15,8 @@ def _labels(field: Field) -> list[str]:
     return field["choiceLabels"] or field["choices"]
 
 
-def _segmented(field: Field) -> bool:
+def segmented(field: Field) -> bool:
+    """A choice or multi-select whose options fit two cells as buttons (P18)."""
     labels = _labels(field)
     return (
         field["kind"] in ("choice", "multi")
@@ -27,9 +28,9 @@ def _segmented(field: Field) -> bool:
 def _span(field: Field, cells: int) -> int:
     """The cells a field takes in a heading of `cells`; a whole line is all of them."""
     kind = field["kind"]
-    if kind == "file" or (kind == "multi" and not _segmented(field)):
+    if kind == "file" or (kind == "multi" and not segmented(field)):
         return cells
-    if kind == "multi" or (kind == "choice" and _segmented(field)):
+    if kind == "multi" or (kind == "choice" and segmented(field)):
         return min(2, cells)
     if kind == "choice":
         return min(2 if max(map(len, _labels(field)), default=0) > 16 else 1, cells)
@@ -105,7 +106,7 @@ class _Lines:
                 self.used = 0
             self.lines[-1]["items"].append({
                 "name": f["name"], "cell": self.used, "span": span,
-                "segmented": f["kind"] == "choice" and _segmented(f),
+                "segmented": f["kind"] == "choice" and segmented(f),
                 "hidden": f["name"] in self.hidden,
             })  # fmt: skip
             self.used += span

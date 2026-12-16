@@ -32,7 +32,7 @@ Loader {
     function ticked(choice: string): bool {
         return Array.from(root.held ?? []).some(one => String(one) === choice)
     }
-    sourceComponent: root.param.kind === "choice" ? (root.param.choices.length <= root.segments ? segmentedField : choiceField)
+    sourceComponent: root.param.kind === "choice" ? (root.param.segmented ? segmentedField : choiceField)
         : root.param.kind === "multi" ? multiField
         : root.param.kind === "switch" ? switchField
         : root.param.kind === "text" ? textField

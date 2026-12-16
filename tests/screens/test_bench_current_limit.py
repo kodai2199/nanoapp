@@ -30,7 +30,7 @@ def test_the_current_limit_has_its_words_in_both_languages(bench_screen: Make) -
         "Maximum voltage",
         "Current limit (compliance)",
     ]
-    assert fields[1].property("unit") == "A"
+    assert fields[1].property("unit") == "µA" and fields[1].property("text") == "2"
     switch(screen, "it")
     assert [f.property("label") for f in screen.limits("smu1:a")][1] == (
         "Limite di corrente (compliance)"

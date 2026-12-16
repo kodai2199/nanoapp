@@ -234,7 +234,7 @@ class Flow:
         if keys:
             self.ctrl(Qt.Key.Key_I)
         else:
-            self.click("addInstrumentCard")
+            self.click("addInstrumentButton")
         self.wait(lambda: self.opened("addInstrumentSheet"), "the add sheet")
         self.wait(
             lambda: (

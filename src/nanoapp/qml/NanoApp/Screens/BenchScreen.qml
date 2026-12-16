@@ -166,8 +166,12 @@ FocusScope {
             grid.forceActiveFocus(how)
             return true
         }
-        if (header.mainButton.visible) {
-            header.mainButton.forceActiveFocus(how)
+        if (instruments.emptyAdd.visible) {
+            instruments.emptyAdd.forceActiveFocus(how)
+            return true
+        }
+        if (Bench.active && header.afterLinks) {
+            header.afterLinks.forceActiveFocus(how)
             return true
         }
         return false
@@ -191,22 +195,12 @@ FocusScope {
             Bench.connectInstrument(item.name)
     }
 
-    function mainAction() {
-        const code = Bench.todo.code
-        if (code === "experiments")
-            Shell.setSection("experiments") // lint-ok: a code, not shown
-        else if (code === "add-instrument")
-            root.openAdd()
-        else if (code === "connect")
-            Bench.connectAll()
-    }
-
     function usable(item) {
         return item && item.visible && item.enabled
     }
 
     function findLast() {
-        return instruments.lastStop() ?? (grid.visible ? grid : root.firstItem)
+        return instruments.lastStop() ?? (grid.visible ? grid : instruments.emptyLast.visible ? instruments.emptyLast : root.firstItem)
     }
 
     // The body shows the focused control: the page scrolls to it.
@@ -308,9 +302,9 @@ FocusScope {
             prevItem: root.prevItem
             inRun: root.inRun
             reasons: root.reasons
-            gridItem: root.grid
             onOverviewRequested: root.goTo("overview") // lint-ok: code, not shown
-            onMainActionRequested: root.mainAction()
+            onExperimentsRequested: Shell.setSection("experiments") // lint-ok: a screen name, not shown
+            onAddRequested: root.openAdd()
             Layout.fillWidth: true
             Layout.bottomMargin: Theme.space5
         }
@@ -349,6 +343,7 @@ FocusScope {
                     onRemoveAsked: index => popups.dialogs.askRemove(Bench.instruments[index])
                     onMenuAsked: (index, where) => popups.dialogs.openMenu(Bench.instruments[index], instruments.grid.cardAt(index), where)
                     onAddRequested: root.openAdd()
+                    onFindRequested: root.searchInstruments()
                     onLeftEdge: root.enterSidebar()
                     onDownEdge: instruments.focusBelow()
                     Layout.fillWidth: true

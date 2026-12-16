@@ -7,7 +7,7 @@ import NanoApp.Bridge
 import NanoApp.Screens
 
 // What the bench says above its instruments: the problems, the last refusal, the outputs that are not safe, the
-// opening line, the empty states (no driver, a bench with no instrument yet). The screen holds the refusal.
+// opening line, the empty state of no driver (the one of no instrument is in `BenchInstruments`). The screen holds the refusal.
 ColumnLayout {
     id: root
     readonly property Item problems: problemRepeater
@@ -17,7 +17,6 @@ ColumnLayout {
     readonly property alias noDriverState: noDriverState
     readonly property alias refreshButton: refreshButton
     readonly property alias showSimulated: showSimulated
-    readonly property alias steps: firstSteps
 
     // The last refusal's sentence; "" when none.
     required property string message
@@ -99,17 +98,5 @@ ColumnLayout {
             text: qsTr("Show simulated instruments")
             onClicked: Settings.setShowSimulated(true)
         }
-    }
-
-    AppSteps {
-        id: firstSteps
-        visible: Bench.active && !root.noDriver && Bench.instruments.length === 0
-        Layout.fillWidth: true
-        Layout.maximumWidth: Theme.finderWidth
-        steps: [
-            { title: qsTr("Add an instrument"), text: qsTr("Find one, or give its address."), state: "current" },
-            { title: qsTr("Choose channels"), text: qsTr("Say which channel each role of the project uses."), state: "todo" },
-            { title: qsTr("Set limits"), text: qsTr("The most each channel may be asked for."), state: "todo" }
-        ]
     }
 }

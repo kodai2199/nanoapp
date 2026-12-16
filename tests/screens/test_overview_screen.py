@@ -99,6 +99,7 @@ def test_the_cards_of_a_project_in_use(overview: Overview) -> None:
     bench = says(screen, "benchState")
     assert bench.startswith("Ready")
     assert len(screen.items("benchInstrument")) >= 1
+    assert len(screen.items("benchChannel")) == 2  # back gate and drain
     assert says(screen, "experimentName") == TRANSFER
     assert says(screen, "experimentState") == "Ready"
     chips = [str(h.property("modelData")) for h in screen.items("experimentChip")]
@@ -235,10 +236,6 @@ def test_run_again_opens_the_page_with_the_focus_on_start(overview: Overview) ->
     shown = screen.shown
     shown.wait_until(lambda: page(screen).shows(), "the experiment's page")
     on_section(screen, "experiments")
-    # the connections are not saved in the fake: Start is off until they are confirmed
-    asked = page(screen).present("form.confirmButton")
-    if asked:
-        screen.click(asked[0])
     shown.wait_until(lambda: shown.focus_name() == "startButton", "Start in focus")
     assert shown.bridges.run.experiment.get("ref") == screen.offers[0].ref
     # one more Enter would run it: nothing has started

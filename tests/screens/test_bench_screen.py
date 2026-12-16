@@ -40,12 +40,11 @@ def two_lost() -> object:
 
 # name, view, status text, main action (a ready bench points on to the experiments), zero button enabled, status line entries
 STATES = [
-    ("ready", bench_fake.view, READY, "Choose experiment", True, [SMU1]),
+    ("ready", bench_fake.view, READY, True, [SMU1]),
     (
         "attention",
         bench_fake.attention_view,
         "Not ready · 1 instrument not reachable",
-        "Connect",
         True,
         [SMU1, ("bad", "smu2 not reachable · Simulated")],
     ),
@@ -53,7 +52,6 @@ STATES = [
         "two lost",
         two_lost,
         "Not ready · 2 instruments not reachable",
-        "Connect",
         True,
         [
             SMU1,
@@ -65,7 +63,6 @@ STATES = [
         "empty",
         bench_fake.empty_view,
         "Not ready · no instrument",
-        "Add instrument",
         False,
         [],
     ),
@@ -73,7 +70,6 @@ STATES = [
         "missing",
         bench_fake.missing_view,
         "Not ready · no instrument",
-        "Add instrument",
         False,
         [],
     ),
@@ -81,23 +77,21 @@ STATES = [
         "accepted",
         bench_fake.accepted_view,
         "Ready",
-        "Choose experiment",
         True,
-        [SMU1],
+        [SMU1, ("warn", "back gate: no limits, accepted")],
     ),
     (
         "walking",
         bench_fake.walking_view,
-        "Ready",
-        "Choose experiment",
+        "Ready · back gate at 0.800 V",
         True,
-        [SMU1],
+        [SMU1, ("warn", "back gate at 0.800 V")],
     ),
 ]
 
 
 @pytest.mark.parametrize(
-    ("view", "status", "main", "zero", "entries"),
+    ("view", "status", "zero", "entries"),
     [s[1:] for s in STATES],
     ids=[s[0] for s in STATES],
 )
@@ -105,16 +99,17 @@ def test_each_state_shows_its_header_main_action_and_status_line(
     bench_screen: Make,
     view: Callable[[], object],
     status: str,
-    main: str | None,
     zero: bool,
     entries: list[tuple[str, str]],
 ) -> None:
     screen = ready(bench_screen, view())
     assert screen.handle("header.status").property("text") == status
-    if main is None:
-        assert not screen.handle("header.mainButton").shown()
-    else:
-        assert screen.handle("header.mainButton").property("text") == main
+    # the title line holds the same buttons whatever the bench says
+    assert (
+        screen.handle("header.experimentsButton").property("text")
+        == "Go to experiments"
+    )
+    assert screen.handle("header.addButton").property("text") == "Add instrument"
     assert screen.handle("header.zeroButton").property("text") == "All outputs to 0 V"
     assert screen.handle("header.zeroButton").property("enabled") is zero
     assert screen.entries() == entries
@@ -137,26 +132,31 @@ def test_the_ready_bench_shows_its_instruments_channels_and_limits(
     assert [r.property("value") for r in screen.rows()] == ["smu1:a", "smu1:b"]
     assert [f.property("text") for f in screen.limits("smu1:a")] == [
         "25",
-        "0.000001",
+        "1",  # µA
         "1",
         "0.3",
     ]
     assert [f.property("text") for f in screen.limits("smu1:b")] == [
         "1",
-        "0.0001",
+        "100",  # µA
         "0.1",
         "0.3",
     ]
-    assert [f.property("unit") for f in screen.limits("smu1:a")] == ["V", "A", "V", "s"]
+    assert [f.property("unit") for f in screen.limits("smu1:a")] == [
+        "V",
+        "µA",
+        "V",
+        "s",
+    ]
 
 
-def test_the_body_without_an_instrument_shows_only_the_dashed_card(
+def test_the_body_without_an_instrument_shows_only_the_empty_card(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, bench_fake.empty_view())
     assert screen.rows() == [] and screen.instrument_cards() == []
-    assert screen.handle("instruments.tile").shown()
-    assert screen.handle("header.mainButton").property("text") == "Add instrument"
+    assert screen.handle("instruments.emptyCard").shown()
+    assert screen.handle("header.addButton").property("text") == "Add instrument"
 
 
 def test_with_no_driver_the_body_explains_and_offers_the_simulated_ones(
@@ -195,7 +195,7 @@ def test_the_bench_that_is_opening_shows_a_quiet_line_and_no_cards(
         assert screen.handle("header.status").property("status") == "busy"
         assert screen.handle("banners.openingLine").shown()
         assert screen.instrument_cards() == [] and screen.rows() == []
-        assert not screen.handle("header.mainButton").shown()
+        assert not screen.handle("instruments.emptyCard").shown()
         assert screen.shown.warnings == []
     finally:
         gate.set()
@@ -457,7 +457,7 @@ def test_at_the_narrowest_window_the_longest_right_side_is_cut_not_dropped(
     screen.shown.wait_until(lambda: window.width() == wide, "the width")
     screen.shown.settle()
     window.grabWindow()
-    assert len(entry_boxes(screen).entries) == 2  # there is room, all show
+    assert len(entry_boxes(screen).entries) == 3  # there is room, all show
 
 
 # --- the elapsed-time timer ---------------------------------------------------------------------

@@ -33,7 +33,7 @@ def held_for(code: str, facts: dict) -> Problem:
 
 
 def lines_of(page: Any) -> list[str]:
-    visible_one(page, "queueCard.heldText")  # draws the page
+    visible_one(page, "queueCard.heldText")  # opens the list
     return [str(i.property("text")) for i in page.screen.items("queueHeldLine")]
 
 

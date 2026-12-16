@@ -19,7 +19,13 @@ from nanoapp.bridges.bench.readiness import (
     _todo,
     _waiting,
 )
-from nanoapp.bridges.bench.words import _needs, _seconds_left, short_number
+from nanoapp.bridges.bench.words import (
+    _needs,
+    _seconds_left,
+    si_number,
+    si_step,
+    si_unit,
+)
 from nanoapp_core.numbers import reading_parts
 
 _LOOK = {
@@ -48,12 +54,11 @@ def _empty() -> dict[str, Any]:
         "notSafe": [],
         "canZero": False,
         "lent": False,
-        "lists": {},
         "noLimits": {},
         "suggestions": [],
         "kept": [],
         "readings": {},
-        "bound": [],
+        "held": [],
     }
 
 
@@ -159,17 +164,7 @@ def convert(
         "readings": {
             r.channel or r.name: _readings(r, language, view.lent) for r in view.roles
         },
-        "bound": [
-            {
-                "name": r.name,
-                "role": r.role or r.name,
-                "index": -1 if r.index is None else r.index,
-                "channel": r.channel,
-            }
-            for r in view.roles
-            if r.channel
-        ],
-        "lists": {},
+        "held": [_held(r, view, language) for r in view.roles if r.channel],
         "noLimits": {
             r.name: {
                 "accepted": r.accepted,
@@ -180,6 +175,41 @@ def convert(
         },
         "suggestions": list(view.suggestions),
         "kept": [_kept_channel(item) for item in kept],
+    }
+
+
+def _kept(found: tuple[float | None, str] | None) -> dict[str, str] | None:
+    """What a run left a channel at, shown like a reading; None when it is not kept."""
+    if found is None:
+        return None
+    value, unit = reading_parts(found[0], found[1])
+    return {"value": value, "unit": unit}
+
+
+def _held(role: RoleView, view: BenchView, language: str) -> dict[str, Any]:
+    """A channel the bench holds: the label it is wired to ("" none), whether the bench set it
+    away from zero (a keep-only kind has no way back, so never away) and the level it set."""
+    label = next(
+        (
+            wired
+            for i in view.instruments
+            for channel, wired in i.wired_to
+            if channel and f"{i.name}:{channel}" == role.channel
+        ),
+        "",
+    )
+    unit = role.setting.unit if role.setting is not None else ""
+    value, shown = reading_parts(role.output, unit)
+    return {
+        "channel": role.channel,
+        "label": label,
+        "away": not role.keep_only
+        and role.output is not None
+        and role.output != role.zero,
+        "output": {"value": value, "unit": shown},
+        "accepted": role.accepted,
+        "kept": _kept(role.kept),
+        "keepOnly": role.keep_only,
     }
 
 
@@ -232,18 +262,20 @@ def _limit(
     typed: Mapping[tuple[str, str], tuple[str, Problem]],
     language: str,
 ) -> dict[str, Any]:
-    """One limit field of a channel: its value, what is used when empty, and why a text was refused."""
+    """One limit field of a channel: its value, what is used when empty, and why a text was
+    refused. Number and unit carry an SI prefix when small ("1" with "µA", not "0.000001" "A")."""
+    step = si_step(limit.value, limit.default, limit.unit)
     refused = typed.get((key, limit.name))
     problem = refused[1] if refused else None
     if problem is None and limit.error:
         problem = Problem("invalid", {"reason": limit.error, "max": _MAX_STEP_DELAY})
     return {
         "name": limit.name,
-        "unit": limit.unit,
+        "unit": si_unit(limit.unit, step),
         "label": in_language(limit.label, language),
-        "text": refused[0] if refused else short_number(limit.value),
-        "defaultText": short_number(limit.default),
-        "good": short_number(limit.value),
+        "text": refused[0] if refused else si_number(limit.value, step),
+        "defaultText": si_number(limit.default, step),
+        "good": si_number(limit.value, step),
         "error": _told(problem, None) if problem is not None else {},
         "fromFile": not refused and bool(limit.error),
     }

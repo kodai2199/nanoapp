@@ -34,14 +34,11 @@ AppDialog {
 // The plugin a Git job is changing while the window is being closed ("" when none).
 readonly property string changing: root.facts.changing ?? ""
     readonly property bool needed: Run.leaving !== "" || root.behindOpen
-    // The roles the run uses that hold a channel (each place of a list role), with the readings going down.
-    readonly property var used: Bench.bound.filter(item => Run.usedRoles.includes(item.role)).map(item => Object.assign({}, item, {
-        label: ExperimentConnections.roles.find(declared => declared.name === item.role)?.label ?? item.role.charAt(0).toUpperCase() + item.role.slice(1),
-        readings: Bench.readings[item.channel] ?? []
-    }))
+    // The channels the bench holds, which the leave makes safe, with the readings going down.
+    readonly property var used: Bench.held
 
     function reading(entry): string {
-        return (entry.readings ?? []).filter(item => item.value !== "–").map(item => item.value + " " + item.unit).join(" · ")
+        return (Bench.readings[entry.channel] ?? []).filter(item => item.value !== "–").map(item => item.value + " " + item.unit).join(" · ")
     }
 
     function show() {
@@ -191,7 +188,7 @@ readonly property string changing: root.facts.changing ?? ""
             Layout.fillWidth: true
             AppStateDot {
                 status: "idle"
-                text: BenchWords.roleName(row.modelData)
+                text: BenchWords.heldName(row.modelData)
                 Layout.fillWidth: true
             }
             AppLabel {

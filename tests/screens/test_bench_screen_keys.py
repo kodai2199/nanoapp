@@ -79,24 +79,28 @@ def usable(screen: BenchScreen) -> bool:
     [
         (bench_fake.view, "instrumentGrid"),
         (bench_fake.attention_view, "instrumentGrid"),
-        (bench_fake.empty_view, "instrumentGrid"),
-        (bench_fake.missing_view, "instrumentGrid"),
+        (bench_fake.empty_view, "emptyAdd"),
+        (bench_fake.missing_view, "emptyAdd"),
     ],
 )
-def test_the_focus_on_entering_is_the_first_instrument_card_or_the_dashed_card(
+def test_the_focus_on_entering_is_the_first_instrument_card_or_the_empty_cards_button(
     bench_screen: Make, view: Callable[[], Any], where: str
 ) -> None:
     screen = ready(bench_screen, view())
     until(lambda: screen.shown.focus_name() == where, what="focus on the grid")
-    assert screen.handle("instruments.grid").property("currentIndex") == 0
+    if where == "instrumentGrid":
+        assert screen.handle("instruments.grid").property("currentIndex") == 0
     assert usable(screen)
 
 
-def test_with_nothing_to_choose_from_the_focus_is_on_the_main_button(
+def test_with_nothing_to_choose_from_the_focus_is_on_the_first_title_button(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, bench_fake.nodriver_view(), simulated=False)
-    until(lambda: screen.shown.focus_name() == "mainButton", what="the main button")
+    until(
+        lambda: screen.shown.focus_name() == "experimentsButton",
+        what="the first title button",
+    )
 
 
 def test_the_focus_is_usable_after_every_action(bench_screen: Make) -> None:

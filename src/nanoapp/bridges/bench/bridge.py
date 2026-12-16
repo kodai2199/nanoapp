@@ -31,6 +31,7 @@ from nanoapp.bridges.bench.problems import Problems
 from nanoapp.bridges.bench.readiness import _told
 from nanoapp.bridges.bench.relay import _Notifier, _Relay
 from nanoapp.bridges.bench.typed import Typed
+from nanoapp.bridges.bench.words import in_shown_unit, si_step
 from nanoapp.bridges.context import AppContext, _no_runs
 from nanoapp.bridges.settings import Settings
 from nanoapp.bridges.shell import Shell
@@ -83,15 +84,15 @@ class Bench(Bridge):
     # what each channel reads now, by "instrument:channel": [{label, value, unit, set}], for the
     # live readings of a run's page
     readings = state("QVariantMap", {})
-    # the roles holding a channel, one per place of a list: [{name, role, index (-1: not a list), channel}]
-    bound = state("QVariantList", [])
+    # the channels the bench holds, [{channel "instrument:channel", label wired to ("" none), away
+    # (set away from zero), output {value, unit}}]: the status line, leaving sheet and overview
+    held = state("QVariantList", [])
     # channels bound without the limits their kind needs, by "instrument:channel":
     # {accepted, remaining: seconds the 10-second warning still takes, -1 none open}
     noLimits = state("QVariantMap", {})
     # list roles, by role name: {kind, kindLabel, min, max (-1: no limit), neededBy, count, order
     # (from 0: the place the experiments' declaration gives it), choices: the channels the list may still take};
     # its channels are in `roles` as entries with `role` and an `index` from 0.
-    lists = state("QVariantMap", {})
     # channels a run left on and the bench has not taken back, the question asked when
     # leaving: [{instrument, channel, role, value, unit, run}].
     kept = state("QVariantList", [])
@@ -372,7 +373,11 @@ class Bench(Bridge):
         `discardLimit` forgets it), not in the banner."""
         key = f"{instrument}:{channel}"
         failure = self._calls.attempt(
-            "channels.set_channel_limit", instrument, channel or None, limit, text
+            "channels.set_channel_limit",
+            instrument,
+            channel or None,
+            limit,
+            in_shown_unit(text, self._shown_step(instrument, channel, limit)),
         )
         if failure is None:
             self._typed.discard_limit(key, limit)
@@ -380,6 +385,17 @@ class Bench(Bridge):
         else:
             self._typed.limit_refused(key, limit, text, failure)
         self._refresh()
+
+    def _shown_step(self, instrument: str, channel: str, limit: str) -> int:
+        """The power of ten the limit's field is showing, from the view the screen has."""
+        view = self._feed.view
+        for item in view.instruments if view else ():
+            if item.name == instrument:
+                for name, limits in item.channel_limits:
+                    for shown in limits if name == channel else ():
+                        if shown.name == limit:
+                            return si_step(shown.value, shown.default, shown.unit)
+        return 0
 
     @action("warn", str)
     def warn(self, role: str) -> None:

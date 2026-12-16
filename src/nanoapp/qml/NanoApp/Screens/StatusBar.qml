@@ -22,7 +22,7 @@ AppStatusLine {
     readonly property alias entryRows: entryRepeater
     readonly property alias runLabel: runLabel
     readonly property alias awakeLabel: awakeLabel
-    readonly property var entries: BenchWords.statusTexts(Bench.statusItems, [], Bench.notSafe)
+    readonly property var entries: BenchWords.statusTexts(Bench.statusItems, Bench.held, Bench.notSafe)
     readonly property bool entriesShown: statusLine.win.inProject && entries.length > 0
     trailingShown: entriesShown || statusLine.notice !== ""
     stateText: entriesShown || !statusLine.win.inProject ? "" : qsTr("No instruments in use")

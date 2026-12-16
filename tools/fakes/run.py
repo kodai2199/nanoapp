@@ -1169,7 +1169,7 @@ class FakeControl:
     def called(self, name: str) -> list[tuple[Any, ...]]:
         return [call[1:] for call in self.calls if call[0] == name]
 
-    def offers(self) -> list[Offer]:
+    def offers(self, picks: Any = None) -> list[Offer]:
         self._do("offers")
         return list(self.offer_list)
 
@@ -1311,7 +1311,7 @@ class StillControl(FakeControl):
     def _find(self, ref: str) -> Offer | None:
         return next((o for o in self.scene.offers if o.ref == ref), None)
 
-    def offers(self) -> list[Offer]:
+    def offers(self, picks: Any = None) -> list[Offer]:
         self._do("offers")
         return list(self.scene.offers)
 

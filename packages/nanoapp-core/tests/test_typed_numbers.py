@@ -95,3 +95,34 @@ def test_the_live_bench_uses_it_and_says_why_not(text, code) -> None:
 
 def test_the_live_bench_reads_what_it_reads() -> None:
     assert limits._typed("0,5") == 0.5 and limits._typed("1,000") == 1.0
+
+
+@pytest.mark.parametrize(
+    ("text", "value"),
+    [
+        ("1 µA", 1e-6),
+        ("1µA", 1e-6),
+        ("1u", 1e-6),
+        ("1 uA", 1e-6),
+        ("1e-6", 1e-6),  # a plain number is in amps
+        ("100 µA", 1e-4),  # exact, not 9.999999999999999e-05
+        ("2,5 mA", 2.5e-3),
+        ("5 A", 5.0),
+        ("0.1", 0.1),
+        ("10 nA", 1e-8),
+    ],
+)
+def test_a_current_limit_takes_an_si_prefix_and_saves_amps(text, value) -> None:
+    assert limits._parse_limit("current_limit", text, "A") == value
+
+
+@pytest.mark.parametrize("text", ["5 V", "1 mm", "1 kA", "µ", "1 µ µA"])
+def test_a_limit_refuses_the_wrong_unit_so_volts_never_become_amps(text) -> None:
+    with pytest.raises(limits._Invalid):
+        limits._parse_limit("current_limit", text, "A")
+
+
+def test_a_limit_with_no_simple_unit_takes_the_plain_number_only() -> None:
+    assert limits._parse_limit("max_rate", "2", "V/s") == 2.0
+    with pytest.raises(limits._Invalid):
+        limits._parse_limit("max_rate", "2 m", "V/s")

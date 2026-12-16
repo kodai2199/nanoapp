@@ -243,9 +243,9 @@ def experiments_screen(
         if slow:
             original = run_fake.StillControl.offers
 
-            def offers_late(self: Any) -> Any:
+            def offers_late(self: Any, picks: Any = None) -> Any:
                 release.wait(20)
-                return original(self)
+                return original(self, picks)
 
             monkeypatch.setattr(run_fake.StillControl, "offers", offers_late)
         for folder in (tmp_path / "app" / "plugins", tmp_path / "cfg" / "plugins"):

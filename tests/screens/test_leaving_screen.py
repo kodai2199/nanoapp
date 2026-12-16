@@ -353,18 +353,16 @@ def late(screen: ExperimentsScreen, clock: list[float]) -> None:
 
 
 def readings(screen: ExperimentsScreen) -> dict[str, str]:
-    """What the bridges say each used role's channel reads, as the sheet writes it."""
+    """What the bench says each channel it holds reads, as the sheet writes it."""
     bridges = screen.shown.bridges
-    used = set(bridges.run.usedRoles)
-    return {
-        r["name"]: " · ".join(
-            f"{x['value']} {x['unit']}"
-            for x in bridges.bench.readings.get(r["channel"], [])
-            if x["value"] != "–"
+    out: dict[str, str] = {}
+    for entry in bridges.bench.held:
+        out[entry["channel"]] = " · ".join(
+            f"{r['value']} {r['unit']}"
+            for r in bridges.bench.readings[entry["channel"]]
+            if r["value"] != "–"
         )
-        for r in bridges.bench.bound
-        if r["role"] in used
-    }
+    return out
 
 
 def test_stopping_says_it_with_the_runs_state_and_no_stay(
@@ -384,7 +382,7 @@ def test_stopping_says_it_with_the_runs_state_and_no_stay(
     assert sheet(screen).property("opened") is True
 
 
-def test_stopping_shows_the_used_roles_and_their_readings(
+def test_stopping_shows_the_held_channels_and_their_readings(
     experiments_screen: Make,
 ) -> None:
     screen, _ = stopping(experiments_screen, "running")
@@ -590,7 +588,7 @@ def test_the_left_behind_sheet_closes_with_esc(experiments_screen: Make) -> None
 
 
 @pytest.mark.parametrize("phase", ["stopping", "stuck"])
-def test_stopping_and_stuck_list_the_roles_without_a_spinner(
+def test_stopping_and_stuck_list_the_channels_without_a_spinner(
     experiments_screen: Make, phase: str
 ) -> None:
     screen = (stopping if phase == "stopping" else stuck)(experiments_screen)[0]

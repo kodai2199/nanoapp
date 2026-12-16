@@ -47,21 +47,56 @@ Popup {
     width: parent ? Math.min(Theme.finderWidth, parent.width - Theme.space4 * 2) : Theme.finderWidth
     height: parent ? Math.min(implicitHeight, parent.height - y - Theme.space4) : implicitHeight
 
-    onAboutToShow: {
-        root.previousFocus = root.parent.Window.activeFocusItem
-        root.place()
-    }
-    onOpened: {
+    function focusFirst(): void {
         if (card.entries.length > 0)
             card.focusRow(0)
         else
             addButton.forceActiveFocus(Qt.TabFocusReason)
+    }
+
+    function keepFocus(): void {
+        const now = root.parent.Window.activeFocusItem
+        for (let item = now; item; item = item.parent) {
+            if (item === root.contentItem)
+                return
+        }
+        if (!root.opened)
+            return
+        const target = card.continueButton.visible ? card.continueButton : card.entries.length > 0 ? null : addButton
+        if (target)
+            target.forceActiveFocus(Qt.TabFocusReason)
+        else
+            card.focusRow(0)
+    }
+
+    onAboutToShow: {
+        root.previousFocus = root.parent.Window.activeFocusItem
+        root.place()
+        // the rows are made with it: the first takes the focus once they are, before it is opened
+        Qt.callLater(root.focusFirst)
     }
     onClosed: {
         const back = root.previousFocus
         root.previousFocus = null
         if (back && back.visible)
             back.forceActiveFocus(Qt.TabFocusReason)
+    }
+
+    // "Run the queue" hides when the run starts, and a held queue shows Continue: the focus is kept in the list, not
+    // let go to the page.
+    Connections {
+        target: card.runQueueButton
+        function onVisibleChanged() {
+            if (!card.runQueueButton.visible && root.opened)
+                Qt.callLater(root.keepFocus)
+        }
+    }
+    Connections {
+        target: card.continueButton
+        function onVisibleChanged() {
+            if (card.continueButton.visible && root.opened)
+                Qt.callLater(root.keepFocus)
+        }
     }
 
     // The last run went (and no run goes): nothing is left to list.

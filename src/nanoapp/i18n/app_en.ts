@@ -426,30 +426,6 @@
         <source>Show simulated instruments</source>
         <translation type="unfinished"></translation>
     </message>
-    <message>
-        <source>Add an instrument</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Find one, or give its address.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Choose channels</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Say which channel each role of the project uses.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Set limits</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The most each channel may be asked for.</source>
-        <translation type="unfinished"></translation>
-    </message>
 </context>
 <context>
     <name>BenchChannelRows</name>
@@ -495,9 +471,31 @@
         <source>All outputs to 0 V</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Go to experiments</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add instrument</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>BenchInstruments</name>
+    <message numerus="yes">
+        <source>%n connected</source>
+        <translation>
+            <numerusform>%n connected</numerusform>
+            <numerusform>%n connected</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n channel(s)</source>
+        <translation>
+            <numerusform>%n channel</numerusform>
+            <numerusform>%n channels</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Instruments</source>
         <translation type="unfinished"></translation>
@@ -511,11 +509,19 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Try again</source>
+        <source>Find instruments</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Instrument menu</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No instrument yet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>An instrument is a device on your bench that NanoApp talks to, such as a source meter. Add one by its address, or let NanoApp look for the ones it can reach.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -616,27 +622,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>No limits, accepted</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Limits set</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No limits</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>kept on at %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Limits incomplete</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Connecting</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -665,10 +651,6 @@
     </message>
     <message>
         <source>Needs %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>no channel chosen</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -772,15 +754,27 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Roles</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Safety limits</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Cancel</source>
+        <translation type="unfinished">Cancel</translation>
+    </message>
+    <message>
+        <source>Connect again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Preparing (first time only) · %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Connecting…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>now %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
@@ -829,6 +823,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Channels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1: no limits, accepted</source>
         <translation type="unfinished"></translation>
     </message>
@@ -849,18 +847,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>limits set</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>no limits, accepted</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 without limits</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Opening the bench…</source>
         <translation type="unfinished"></translation>
     </message>
@@ -870,10 +856,6 @@
     </message>
     <message>
         <source>Not ready</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 · %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2469,6 +2451,10 @@
     </message>
     <message>
         <source>%1 · %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No limits</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

@@ -1,6 +1,7 @@
 """The live bench opening: the instruments file, a damaged one, roles, simulated off."""
 
 import dataclasses
+import time
 from pathlib import Path
 
 import pytest
@@ -90,20 +91,46 @@ def test_two_experiments_that_declare_different_kinds_for_a_role_are_a_problem(
     assert rig.role("gate").kind == "SourceMeter"  # the first one counts
 
 
-def test_instruments_in_use_connect_by_themselves_and_others_do_not(make_rig, tmp_path):
+def test_every_instrument_connects_by_itself_on_open_in_use_or_not(make_rig, tmp_path):
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1"), instrument(tmp_path, "m2")],
         roles=project(gate="m1:a"),
     ).open()
     assert rig.instrument_view("m1").in_use and not rig.instrument_view("m2").in_use
     view = rig.connected("m1")
-    assert rig.instrument_view("m2").state == "not connected"
-    assert len(rig.live.pids()) == 1
-    assert support.filemeter.connects(tmp_path / "m2") == 0
+    rig.connected("m2")  # not in use, connected all the same
+    assert len(rig.live.pids()) == 2
+    assert support.filemeter.connects(tmp_path / "m2") == 1
     assert view.instruments[0].identity == "File source meter m1"
     assert view.instruments[0].driver_name == "File source meter"
     assert view.instruments[0].channels == ("a", "b")
     assert not view.instruments[0].simulated and view.instruments[0].problem is None
+
+
+def test_opening_starts_every_connect_and_waits_for_none(make_rig, tmp_path):
+    """One instrument that never answers its connect holds back neither the open nor the others'."""
+    (tmp_path / "m1").mkdir()
+    support.filemeter.set_flags(tmp_path / "m1", hang=["connect"])
+    rig = make_rig(
+        instruments=[
+            instrument(tmp_path, "m1", connect_timeout=30.0),
+            instrument(tmp_path, "m2"),
+            instrument(tmp_path, "m3"),
+        ],
+        roles=project(
+            gate="m2:a"
+        ),  # m1 and m3 are in no role: they connect all the same
+    )
+    began = time.monotonic()
+    rig.open()
+    assert time.monotonic() - began < 2.0
+    rig.wait_until(
+        lambda v: rig.instrument_view("m1").state == "connecting",
+        what="the first connect",
+    )
+    rig.connected("m2")
+    rig.connected("m3")
+    assert rig.instrument_view("m1").state == "connecting"
 
 
 def test_a_damaged_instruments_file_is_kept_and_the_bench_starts_empty(

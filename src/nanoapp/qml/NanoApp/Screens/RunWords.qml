@@ -257,14 +257,14 @@ QtObject {
         return code === "time" ? (Format.clock(value, Language.language) || value) : value
     }
 
-    // What a kept channel is called: its role as the experiment names it ("Gate", "Sources 1"), never the binding name.
-    function keptName(role) {
-        return BenchWords.roleNameOf(ExperimentConnections.roles, String(role))
+    // What a kept channel is called: its role as the bench names it ("Gate", "Sources 1"), never the binding name.
+    function keptName(role, channel) {
+        return BenchWords.wiredLabel(String(channel ?? "")) || BenchWords.roleNameOf([], String(role))
     }
 
     // "gate kept on at 1.200 V" (a value the instrument would not tell: "gate kept on").
-    function keptText(role, value, unit, midLine) {
-        const name = keptName(role)
+    function keptText(role, value, unit, midLine, channel) {
+        const name = keptName(role, channel)
         const mid = midLine === true
         // Italian says "Canale gate ..." at a line start and "canale gate ..." after a "·" or a ","
         const withValue = typeof value === "number" && isFinite(value)
@@ -285,9 +285,9 @@ QtObject {
         case "outputs-zeroed":
             if (typeof facts.outputs?.map !== "function")
                 return text
-            return qsTr("Outputs brought to zero: %1").arg(facts.outputs.map(item => keptName(item.name) + " " + Format.reading(item.value, item.unit ?? "")).join(", "))
+            return qsTr("Outputs brought to zero: %1").arg(facts.outputs.map(item => keptName(item.name, item.channel) + " " + Format.reading(item.value, item.unit ?? "")).join(", "))
         case "kept-on":
-            return facts.name !== undefined ? keptText(facts.name, facts.value, facts.unit) : text
+            return facts.name !== undefined ? keptText(facts.name, facts.value, facts.unit, false, facts.channel) : text
         case "restarted":
             return facts.name !== undefined ? qsTr("%1 was started again and reconnected").arg(facts.name) : text
         case "safe":
@@ -320,7 +320,7 @@ QtObject {
     // The channels a run left on (`Run.view.kept`), as the result line says them; `midLine` when the line
     // has something before them (the later ones always follow a comma).
     function keptList(kept, midLine) {
-        return (kept ?? []).map((item, i) => keptText(item.role, item.value, item.unit, midLine === true || i > 0)).join(", ")
+        return (kept ?? []).map((item, i) => keptText(item.role, item.value, item.unit, midLine === true || i > 0, item.channel)).join(", ")
     }
 
     // Channels meant to stay on (`Run.view.keepZeroed`) that the ending brought to zero instead, for the result line.

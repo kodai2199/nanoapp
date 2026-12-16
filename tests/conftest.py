@@ -384,7 +384,11 @@ class ShownWindow:
         from PySide6.QtCore import QPointF
 
         area = item.parentItem()
-        while area is not None and area.property("contentY") is None:
+        # the nearest area that has more to show than its height (a grid that holds all its cards does not scroll)
+        while area is not None and (
+            area.property("contentY") is None
+            or area.property("contentHeight") <= area.height()
+        ):
             area = area.parentItem()
         if area is None:
             return

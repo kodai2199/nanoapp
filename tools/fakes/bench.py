@@ -158,6 +158,10 @@ class FakeLive:
     def pids(self) -> list[int]:
         return list(self.worker_pids)
 
+    def peek(self, scope: str, roles: Any) -> BenchView:
+        """What the view would say with `scope` bound: the fake's own view says what it says."""
+        return self.view()
+
     def view(self) -> BenchView:
         view = self.dynamic() if self.dynamic is not None else self.current
         if self._zero is None or view.zero != ZeroView("idle"):
@@ -597,6 +601,45 @@ def preparing_view() -> BenchView:
     )  # fmt: skip
 
 
+def lost_view(state: str, reason: Problem | None = None, **changes: Any) -> BenchView:
+    """smu1 is not connected (`state`: connecting, not reachable, not connected...): its channels
+    show all the same, editable, with nothing read."""
+    lost = instrument(state=state, reason=reason, **changes)
+    return view(
+        instruments=(lost,),
+        roles=(
+            role("gate", "smu1:a", readings=DEAD, can_set=False,
+                 cannot_set_why="not-connected"),
+            role("drain", "smu1:b", readings=DEAD, can_set=False,
+                 cannot_set_why="not-connected"),
+        ),
+        ready=False,
+        next="" if state == "connecting" else "connect",
+        waiting=(Problem("connecting" if state == "connecting" else "not-connected",
+                         {"instrument": "smu1"}),),
+    )  # fmt: skip
+
+
+def connecting_view() -> BenchView:
+    """smu1 is being connected, as every instrument is when the app opens."""
+    return lost_view("connecting")
+
+
+def failed_view() -> BenchView:
+    """smu1 did not answer: the reason in words, and Connect again."""
+    return lost_view(
+        "not reachable",
+        Problem("error", {"detail": "No answer at GPIB0::24"}),
+        address="GPIB0::24",
+        simulated=False,
+    )
+
+
+def disconnected_view() -> BenchView:
+    """smu1 was disconnected by the person: Not connected, and Connect."""
+    return lost_view("not connected")
+
+
 NEEDS = ("NI-VISA: the vendor driver (https://www.ni.com/visa)",)
 
 
@@ -840,7 +883,15 @@ def lists_view() -> BenchView:
         readings=(ReadingView("level", "V", 0.5, READ_AT),),
     )
     return view(
-        instruments=(lockin(),),
+        instruments=(
+            lockin(
+                wired_to=(
+                    ("ref", "Lock-in"),
+                    ("aux1", "Sources 1"),
+                    ("aux2", "Sources 2"),
+                )
+            ),
+        ),
         roles=(lockin_ref(), kept, source(1)),
         drivers=(
             driver(
@@ -952,6 +1003,9 @@ STATES: dict[str, Callable[[], BenchView]] = {
     "missing": missing_view,
     "incomplete": incomplete_view,
     "preparing": preparing_view,
+    "connecting": connecting_view,
+    "failed": failed_view,
+    "disconnected": disconnected_view,
     "needs": needs_view,
     "sim-off": sim_off_view,
     "notsafe": not_safe_view,

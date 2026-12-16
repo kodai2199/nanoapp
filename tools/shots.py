@@ -11,6 +11,7 @@ import argparse
 import contextlib
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -162,6 +163,9 @@ VIEWS: dict[str, AppView] = {
     "bench-problem": AppView("full", ("enter",), bench="problem"),
     "bench-incomplete": AppView("full", ("enter",), bench="incomplete"),
     "bench-preparing": AppView("full", ("enter",), bench="preparing"),
+    "bench-connecting": AppView("full", ("enter",), bench="connecting"),
+    "bench-failed": AppView("full", ("enter",), bench="failed"),
+    "bench-disconnected": AppView("full", ("enter",), bench="disconnected"),
     "bench-notsafe": AppView("full", ("enter",), bench="notsafe", height=800),
     "bench-back": AppView("full", ("enter",), bench="back", height=800),
     "bench-needs": AppView(
@@ -338,7 +342,13 @@ def _run_views() -> dict[str, AppView]:
             height=1200
             if state.startswith("queue")
             else 1500
-            if state == "lockin-form"  # the parameters are under the roles
+            if state
+            in (
+                "lockin-form",
+                "done",
+                "done-kept",
+                "curves",
+            )  # the form, then the result
             else 1000
             if state
             in (
@@ -368,6 +378,11 @@ def _run_views() -> dict[str, AppView]:
             views[name] = view(state, "leave", dialog="leavingSheet")
         elif state == "confirm-form":  # Start pressed: Before this run open
             views[name] = view(state, "leave", dialog="beforeRunDialog")
+        elif state in (
+            "queue-idle",
+            "queue-confirm",
+        ):  # the list, which hangs on the chip
+            views[name] = view(state, "click:queueChip")
         elif state == "failed":  # Details open
             views[name] = view(state, "click:detailsButton")
         elif (
@@ -1451,15 +1466,112 @@ def _sample_folder(steady: bool):  # noqa: ANN202
             work.mkdir()
             break
         except FileExistsError:
+            if _lock_is_stale(work):
+                _remove_stale_lock(work)
+                continue
             if time.monotonic() > deadline:
                 raise ShotTimeout(
                     f"{work} is held by another picture tool (or left by one that was killed: remove it)"
                 ) from None
             time.sleep(0.2)
     try:
+        (work / _OWNER_FILE).write_text(
+            f"{os.getpid()} {_process_start(os.getpid()) or ''}", "utf-8"
+        )
         yield work
     finally:
         shutil.rmtree(work, ignore_errors=True)
+
+
+_OWNER_FILE = ".owner"  # in the steady folder: "<pid> <start time>" of the picture tool that holds it
+
+
+def _process_start(pid: int) -> str | None:
+    """A token for when process `pid` started: None if it is gone, "" if it lives but the token is unknown."""
+    if sys.platform == "win32":
+        import ctypes  # noqa: PLC0415
+        from ctypes import wintypes  # noqa: PLC0415
+
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.OpenProcess.restype = wintypes.HANDLE
+        handle = kernel.OpenProcess(
+            0x1000, False, pid
+        )  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return (
+                "" if ctypes.get_last_error() == 5 else None
+            )  # access denied: it lives
+        try:
+            code = wintypes.DWORD()
+            if (
+                kernel.GetExitCodeProcess(handle, ctypes.byref(code))
+                and code.value != 259
+            ):  # STILL_ACTIVE
+                return None
+            created, other = (wintypes.FILETIME() for _ in range(2))
+            if not kernel.GetProcessTimes(
+                handle, ctypes.byref(created), *(ctypes.byref(other),) * 3
+            ):
+                return ""
+            return str((created.dwHighDateTime << 32) | created.dwLowDateTime)
+        finally:
+            kernel.CloseHandle(handle)
+    proc = Path(f"/proc/{pid}/stat")
+    if proc.parent.parent.is_dir() and Path("/proc/self/stat").exists():  # Linux
+        try:
+            fields = proc.read_text("utf-8").rpartition(")")[2].split()
+        except OSError:
+            return None
+        return (
+            None if fields[0] == "Z" else fields[19]
+        )  # state; start time, in clock ticks
+    try:  # macOS and the other Unixes
+        out = subprocess.run(
+            ["ps", "-o", "lstart=", "-p", str(pid)],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        ).stdout.strip()
+    except OSError, subprocess.SubprocessError:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return None
+        except OSError:
+            pass
+        return ""
+    return out or None
+
+
+def _lock_is_stale(work: Path) -> bool:
+    """The steady folder's owner is gone (or, with no owner file, the folder is older than the wait)."""
+    try:
+        pid, _, start = (work / _OWNER_FILE).read_text("utf-8").partition(" ")
+        now = _process_start(int(pid))
+    except FileNotFoundError:
+        try:
+            return time.time() - work.stat().st_mtime > _STEADY_WAIT
+        except OSError:
+            return False
+    except OSError, ValueError:
+        return True  # an owner file that cannot be read or understood
+    return now is None or bool(
+        start and now and now != start
+    )  # a different start: the pid was reused
+
+
+def _remove_stale_lock(work: Path) -> None:
+    """Clear a dead owner's folder. It is renamed away first, so of two tools only one clears it."""
+    gone = work.with_name(f"{work.name}.stale-{os.getpid()}")
+    try:
+        work.rename(gone)
+    except OSError:
+        return
+    if gone.is_symlink():
+        gone.unlink(missing_ok=True)
+    else:
+        shutil.rmtree(gone, ignore_errors=True)
 
 
 def _save(image, out_dir: Path, label: str, problems: list[str]) -> None:  # noqa: ANN001

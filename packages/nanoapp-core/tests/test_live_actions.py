@@ -129,7 +129,8 @@ def test_rename_refuses_and_saves_nothing(make_rig, tmp_path, name, new, code):
 def test_set_address_reconnects_at_the_new_address(make_rig, tmp_path):
     rig = two_meters(make_rig, tmp_path, roles=project(gate="m1:a"))
     rig.connected("m1")
-    (old,) = rig.live.pids()
+    rig.connected("m2")  # every instrument connects by itself on open
+    old = rig.live.pids()
     other = tmp_path / "elsewhere"
     rig.live.connections.set_address("m1", str(other))
     rig.wait_until(
@@ -141,8 +142,8 @@ def test_set_address_reconnects_at_the_new_address(make_rig, tmp_path):
     )
     assert rig.instrument_view("m1").address == str(other)
     assert bench.load_instruments(rig.instruments_path)["m1"].address == str(other)
-    assert not support.alive(old)
-    assert rig.instrument_view("m2").state == "not connected"
+    assert len([pid for pid in old if support.alive(pid)]) == 1  # m2's worker stays
+    assert rig.instrument_view("m2").state == "connected"
 
 
 def test_set_address_refuses(make_rig, tmp_path):
@@ -183,8 +184,10 @@ def test_connect_and_disconnect_one_instrument_or_all(make_rig, tmp_path):
     rig.live.connections.disconnect("m1")
     rig.wait_until(lambda v: rig.instrument_view("m1").state == "not connected")
     assert rig.instrument_view("m2").state == "connected"
-    rig.live.connections.connect()  # all in use: m1
-    rig.connected("m1")
+    rig.live.connections.disconnect("m2")
+    rig.wait_until(lambda v: rig.instrument_view("m2").state == "not connected")
+    rig.live.connections.connect()  # all of them, in use or not (m2 has no channel bound)
+    rig.connected("m1", "m2")
     rig.live.connections.disconnect()
     rig.wait_until(
         lambda v: (
@@ -218,8 +221,8 @@ def test_bind_saves_connects_and_refuses(make_rig, tmp_path):
     rig.bind("gate", "m1:a")
     assert rig.role("gate").channel == "m1:a"
     assert bound(rig, "gate") == "m1:a"
-    rig.connected("m1")  # binding connected it
-    assert rig.instrument_view("m2").state == "not connected"
+    rig.connected("m1")
+    rig.connected("m2")  # every instrument connects by itself on open
     before = files(rig)
     assert files(rig) == before
 

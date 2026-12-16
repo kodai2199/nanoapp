@@ -443,10 +443,22 @@ class RunControl:
 
     # what a window asks before it starts
 
-    def offers(self) -> list[Offer]:
-        """The experiments on this bench, each with what is in its way."""
+    def offers(
+        self,
+        picks: Callable[[str, Sequence[object]], Mapping[str, str | Sequence[str]]]
+        | None = None,
+    ) -> list[Offer]:
+        """The experiments on this bench, each with what is in its way.
+
+        An experiment no scope binds reads as if it had bound `picks(scope, roles)` (its
+        roles' channels as the caller resolves them); nothing is bound."""
         return experiments.offers(
-            self._folders, self._live.view(), running=self._running_name()
+            self._folders,
+            self._live.view(),
+            running=self._running_name(),
+            trial=None
+            if picks is None
+            else lambda scope, roles: self._live.peek(scope, picks(scope, roles)),
         )
 
     def check(

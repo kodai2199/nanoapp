@@ -50,7 +50,10 @@ def inside(app: ShownApp) -> None:
     app.click(cards(app)[0])
     wait_project(app, "Curves")
     app.bridges.shell.setSection("bench")  # a project opens on its overview
-    app.wait_until(lambda: app.focus_name() == "mainButton", "the bench's focus")
+    app.wait_until(
+        lambda: app.focus_name() in ("emptyAdd", "instrumentGrid", "experimentsButton"),
+        "the bench's focus",
+    )
 
 
 def menu_ids(app: ShownApp) -> list[str]:

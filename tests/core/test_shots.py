@@ -1,8 +1,10 @@
 """`python -m tools.shots` draws named views off-screen to PNG files (M4 spec, F11)."""
 
 import os
+import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -84,7 +86,7 @@ RUN_VIEWS = (
 
 # (views, window size or None for the tool's own, timeout): the pictures are slow, a shared runner more so
 VIEW_SETS = {
-    "app": (APP_VIEWS, "960x600", 600),
+    "app": (APP_VIEWS, "1024x768", 600),
     "bench": (BENCH_VIEWS, "1280x800", 900),
     "runs": (RUNS_VIEWS, None, 2400),
     "run": (RUN_VIEWS, None, 3000),
@@ -125,3 +127,77 @@ def test_every_view_is_drawn_in_each_scheme_and_language(
     for scheme in ("light", "dark"):  # every view shows something of its own
         shown = [images[view, scheme] for view in views]
         assert all(a != b for i, a in enumerate(shown) for b in shown[i + 1 :])
+
+
+@pytest.fixture
+def steady_tmp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A temp folder of its own, and a short wait, for the steady sample folder's lock."""
+    from tools import shots
+
+    monkeypatch.setattr("tempfile.tempdir", str(tmp_path))
+    monkeypatch.setattr(shots, "_STEADY_WAIT", 0.6)
+    return tmp_path / "nanoapp-sample"
+
+
+def _leave_lock(work: Path, owner: str | None) -> None:
+    work.mkdir()
+    (work / "left-over.txt").write_text("sample data")
+    (work / "sub").mkdir()
+    (work / "sub" / "deep.txt").write_text("more")
+    if owner is not None:
+        (work / ".owner").write_text(owner)
+
+
+def _dead_pid() -> int:
+    child = subprocess.Popen([sys.executable, "-c", "pass"])
+    child.wait()
+    return child.pid
+
+
+def test_a_steady_folder_left_by_a_dead_tool_is_taken_over(steady_tmp: Path) -> None:
+    from tools import shots
+
+    _leave_lock(steady_tmp, f"{_dead_pid()} 12345")
+    with shots._sample_folder(True) as work:
+        assert work == steady_tmp
+        assert sorted(p.name for p in work.iterdir()) == [".owner"]
+    assert not steady_tmp.exists()
+
+
+def test_a_steady_folder_whose_pid_was_reused_is_taken_over(steady_tmp: Path) -> None:
+    from tools import shots
+
+    _leave_lock(steady_tmp, f"{os.getppid()} not-its-start")
+    with shots._sample_folder(True) as work:
+        assert not (work / "left-over.txt").exists()
+
+
+def test_a_steady_folder_of_a_live_tool_makes_the_next_one_wait(
+    steady_tmp: Path,
+) -> None:
+    from tools import shots
+
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    try:
+        for pid in (os.getppid(), child.pid):
+            _leave_lock(steady_tmp, f"{pid} {shots._process_start(pid)}")
+            with pytest.raises(shots.ShotTimeout, match="held by another picture tool"):
+                shots._sample_folder(True).__enter__()
+            assert (steady_tmp / "left-over.txt").exists()
+            shutil.rmtree(steady_tmp)
+    finally:
+        child.kill()
+        child.wait()
+
+
+def test_a_steady_folder_with_no_owner_is_taken_over_once_older_than_the_wait(
+    steady_tmp: Path,
+) -> None:
+    from tools import shots
+
+    _leave_lock(steady_tmp, None)
+    assert not shots._lock_is_stale(steady_tmp)  # young: its tool may still be starting
+    old = time.time() - 10
+    os.utime(steady_tmp, (old, old))
+    with shots._sample_folder(True) as work:
+        assert not (work / "left-over.txt").exists()

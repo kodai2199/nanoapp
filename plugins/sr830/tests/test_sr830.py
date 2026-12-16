@@ -128,7 +128,14 @@ def test_harmonic_one_before_frequency(connect):
     lockin, fake = connect()
     lockin.set_reference("ref", 3)
     lockin.set_frequency("ref", 5000.0)
-    assert fake.writes == ["OUTX 1", "FMOD 1", "HARM 3", "HARM 1", "FREQ 5000", "HARM 3"]
+    assert fake.writes == [
+        "OUTX 1",
+        "FMOD 1",
+        "HARM 3",
+        "HARM 1",
+        "FREQ 5000",
+        "HARM 3",
+    ]
     assert (fake.fmod, fake.harmonic, fake.frequency) == (1, 3, 5000.0)
     lockin.set_reference("ref", 1)
     lockin.set_frequency("ref", 6000.0)
@@ -194,7 +201,7 @@ def test_one_snap_for_xy(connect):
     assert fake.writes == ["OUTX 1"]
 
 
-@pytest.mark.parametrize("index, seconds", enumerate(TIME_CONSTANTS))
+@pytest.mark.parametrize("index, seconds", list(enumerate(TIME_CONSTANTS)))
 def test_time_constant_table(connect, index, seconds):
     lockin, fake = connect()
     lockin.set_filter("ref", seconds, 24)
@@ -324,10 +331,14 @@ def test_discover_lists_only_the_sr830s(monkeypatch):
         "GPIB0::5::INSTR": ScriptedSR830(),
         "GPIB0::6::INSTR": ScriptedSR830(idn="Stanford_Research_Systems,SR844,s/n1,v"),
         "GPIB0::7::INSTR": OSError("timeout"),
-        "GPIB0::8::INSTR": ScriptedSR830(idn="KEITHLEY INSTRUMENTS INC.,MODEL 2400,1,C"),
+        "GPIB0::8::INSTR": ScriptedSR830(
+            idn="KEITHLEY INSTRUMENTS INC.,MODEL 2400,1,C"
+        ),
     }
     _bus(monkeypatch, bus)
-    assert dict(SR830().discover()) == {"GPIB0::5::INSTR": "Stanford SR830, serial 41234"}
+    assert dict(SR830().discover()) == {
+        "GPIB0::5::INSTR": "Stanford SR830, serial 41234"
+    }
     assert all(fake.closed for fake in bus.values() if hasattr(fake, "closed"))
     assert all(fake.writes == [] for fake in bus.values() if hasattr(fake, "writes"))
 

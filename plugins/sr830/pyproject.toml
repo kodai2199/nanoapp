@@ -26,3 +26,31 @@ pythonpath = ["."]
 [tool.nanoapp]
 entries = ["sr830.driver:SR830"]
 
+
+# >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.
+[[tool.nanoapp.declared]]
+entry = "sr830.driver:SR830"
+kind = "driver"
+format = 3
+name = { en = "SR830 lock-in", it = "Lock-in SR830" }
+kinds = [
+  { name = "LockIn", label = { en = "Lock-in", it = "Lock-in" }, methods = ["set_reference", "set_input", "input", "set_filter", "read_xy", "overloads", "state"], zero = 0.0, at_end = ["keep"] },
+  { name = "FrequencySource", label = { en = "Frequency source", it = "Sorgente di frequenza" }, field_labels = { frequency = { en = "Frequency", it = "Frequenza" }, max_frequency = { en = "Largest frequency", it = "Frequenza massima" } }, methods = ["set_frequency", "frequency"], limits = ["max_frequency"], limit_units = { max_frequency = "Hz" }, readings = [["frequency", "Hz", "frequency"]], setting = ["frequency", "Hz", "set_frequency"], level = "frequency", bound = "max_frequency", zero = 0.0, at_end = ["keep"] },
+  { name = "SineOutput", label = { en = "Sine output", it = "Uscita sinusoidale" }, field_labels = { amplitude = { en = "Amplitude", it = "Ampiezza" }, max_step = { en = "Largest jump", it = "Salto massimo" }, step_delay = { en = "Wait between steps", it = "Attesa tra i passi" } }, methods = ["set_amplitude", "amplitude"], limits = ["max_step", "step_delay"], limit_units = { max_step = "V", step_delay = "s" }, default_limits = { max_step = 0.002, step_delay = 0.1 }, readings = [["amplitude", "V", "amplitude"]], setting = ["amplitude", "V", "set_amplitude"], level = "amplitude", zero = 0.004, at_end = ["keep"] },
+  { name = "DCSource", label = { en = "DC source", it = "Sorgente DC" }, field_labels = { level = { en = "Level", it = "Livello" }, max_level = { en = "Largest level", it = "Livello massimo" }, max_step = { en = "Largest jump", it = "Salto massimo" }, step_delay = { en = "Wait between steps", it = "Attesa tra i passi" } }, methods = ["set_level", "level"], limits = ["max_level", "max_step", "step_delay"], limit_units = { max_level = "V", max_step = "V", step_delay = "s" }, default_limits = { max_step = 0.001, step_delay = 0.1 }, readings = [["level", "V", "level"]], setting = ["level", "V", "set_level"], level = "level", bound = "max_level", zero = 0.0, at_end = ["zero", "keep"] },
+  { name = "Voltmeter", label = { en = "Voltmeter", it = "Voltmetro" }, field_labels = { voltage = { en = "Voltage", it = "Tensione" } }, methods = ["read_voltage"], readings = [["voltage", "V", "read_voltage"]], zero = 0.0, at_end = ["keep"] },
+]
+channels = [
+  { name = "ref", kinds = ["LockIn", "FrequencySource"] },
+  { name = "sine", kinds = ["SineOutput"] },
+  { name = "aux1", kinds = ["DCSource"] },
+  { name = "aux2", kinds = ["DCSource"] },
+  { name = "aux3", kinds = ["DCSource"] },
+  { name = "aux4", kinds = ["DCSource"] },
+  { name = "in1", kinds = ["Voltmeter"] },
+  { name = "in2", kinds = ["Voltmeter"] },
+  { name = "in3", kinds = ["Voltmeter"] },
+  { name = "in4", kinds = ["Voltmeter"] },
+]
+discover = true
+# <<< nanoapp

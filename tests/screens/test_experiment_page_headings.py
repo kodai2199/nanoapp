@@ -24,27 +24,27 @@ MARGIN = 12  # Theme.space3
 SIZES = [(1920, 1080), (1280, 800)]
 
 
-def number(name: str, label: str, group: str) -> dict[str, Any]:
+def number(name: str, label: str, heading: str) -> dict[str, Any]:
     return {
         "name": name,
         "label": label,
         "type": "float",
         "unit": "V",
         "default": 0.0,
-        "group": group,
+        "heading": heading,
     }
 
 
-def trio(group: str, long: bool = False) -> tuple[dict[str, Any], ...]:
+def trio(heading: str, long: bool = False) -> tuple[dict[str, Any], ...]:
     tail = " of the whole sweep, volts" if long else ""
     first = {
-        **number(f"{group}0", f"{group} from{tail}", group),
+        **number(f"{heading}0", f"{heading} from{tail}", heading),
         "help": "Where the sweep starts.",
     }
     return (
         first,
         *(
-            number(f"{group}{i}", f"{group} {word}{tail}", group)
+            number(f"{heading}{i}", f"{heading} {word}{tail}", heading)
             for i, word in ((1, "to"), (2, "step"))
         ),
     )
@@ -56,12 +56,12 @@ LINES = {
     "type": "str",
     "choices": ["raster", "serpentine"],
     "default": "raster",
-    "group": "Lines",
+    "heading": "Lines",
     "help": "Raster goes the same way every line.",
 }
 TIMING = (
-    {"name": "settle", "label": "Settling time", "type": "float", "unit": "s", "default": 0.02, "group": "Timing"},
-    {"name": "line", "label": "Settling time per line", "type": "float", "unit": "s", "default": 0.5, "group": "Timing"},
+    {"name": "settle", "label": "Settling time", "type": "float", "unit": "s", "default": 0.02, "heading": "Timing"},
+    {"name": "line", "label": "Settling time per line", "type": "float", "unit": "s", "default": 0.5, "heading": "Timing"},
 )  # fmt: skip
 SMALL = (*trio("Gate"), LINES, *TIMING)
 
@@ -163,7 +163,7 @@ def test_a_choice_whose_buttons_need_more_takes_its_heading_a_row(
             "serpentine, back and forth on the lines",
         ],
         "default": "raster, every line the same way",
-        "group": "Lines",
+        "heading": "Lines",
     }
     page = opened(experiments_screen, (*trio("Gate"), wide, *TIMING), (1280, 800))
     gate, lines, timing = sections(page)

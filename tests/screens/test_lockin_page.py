@@ -18,7 +18,7 @@ pytest_plugins = ("tests.bridges_support",)
 
 Start = Callable[..., ShownApp]
 REF = "lock-in:lock_in.form:LockinMeasurement"
-ROLES = ["lockin", "sine", "aux", "sources", "meters", "aux_in", "multimeters"]
+ROLES = ["lockin", "sine", "aux", "keithley_sources", "keithley_meters", "aux_in", "multimeters"]
 HEADINGS = ["Sequence", "Lock-in reference"]
 
 

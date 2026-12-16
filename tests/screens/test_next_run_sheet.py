@@ -140,6 +140,37 @@ def test_the_preview_is_drawn_from_the_plan_with_its_points_and_time(
     assert page.present("form.previewBox") == []
 
 
+@pytest.mark.parametrize(
+    ("levels", "said"),
+    [
+        (
+            [0.0, 0.5, 1.0, 0.5] * 6 + [0.0],
+            "gate 0 → 1 → 0 (×6) V",
+        ),  # a sweep back, row after row
+        (
+            [0.0, 0.5, 1.0] * 5,
+            "gate 0 → 1 (×5) V",
+        ),  # one way, back to the start each time
+        ([2.0] + [0.0, 1.0] * 5 + [-1.0], "gate 2 → 0 → 1 (×5) → −1 V"),
+        (
+            [0.0, 1.0] * 4 + [0.0],
+            "gate 0 → 1 → 0 → 1 → 0 → 1 → 0 → 1 → 0 V",
+        ),  # four times: said in full
+    ],
+)
+def test_a_pattern_said_five_times_or_more_is_said_once_with_its_count(
+    experiments_screen: Make, levels: list[float], said: str
+) -> None:
+    page = open_run(experiments_screen, "queue-idle")
+    until(lambda: page.run.plan, what="the page's own plan")
+    page.run._set(
+        plan={"levels": {"gate": levels}, "points": len(levels), "seconds": None}
+    )
+    draw(page)
+    line = page.handle("form.previewBox").named_below("previewLine")
+    assert str(line.property("text")) == said
+
+
 def test_a_run_added_in_the_sheet_takes_the_values_edited_there(
     experiments_screen: Make,
 ) -> None:

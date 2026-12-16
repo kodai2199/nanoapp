@@ -17,7 +17,7 @@
   <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M9.1</span><span class="badge badge-success">Version 0.3</span><span class="badge badge-outline">Draft</span><span class="badge badge-outline">Needs M9, M8.2</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M9.1 · Lock-in</h1>
   <p class="text-xl opacity-90 max-w-3xl">First, experiments declared as classes, for experiments with many parameters (Part A). Then, built with it, drivers for the SR830 lock-in and the Agilent 34401A, two meter modes for the Keithleys, and one lock-in experiment that does everything the old app's "Lock-in and DC sources" panel does: any mix of SINE OUT, AUX OUT, the reference frequency and Keithley channels as sources; any mix of lock-in, AUX IN, Keithley and multimeter readings, named by you and converted for the SR570 or a divider; a single point, a 1D sweep or a serpentine map.</p>
-  <div class="alert alert-info max-w-4xl"><span><b>Version 0.3</b>: Part A, experiments as classes, added before the lock-in, with four questions (QA1 to QA4). 0.2 had your notes on 0.1 (no compatibility code in G1; answer controls). A draft from the old code (<code class="p">old/NanoAppBase2/Measure</code>: <code class="p">LockinPanel.py</code>, <code class="p">FET_lockin.py</code>, <code class="p">SignalConversions.py</code>, <code class="p">LockinViewer.py</code>, <code class="p">Instruments.py</code>) and the review of the old panel of 16 December. Eleven questions at the end, each with its answer.</span></div>
+  <div class="alert alert-info max-w-4xl"><span><b>Version 0.4</b>: Part A gets the form inputs (A9 to A13, QA5 to QA9). 0.3 added Part A, experiments as classes, before the lock-in (QA1 to QA4). 0.2 had your notes on 0.1 (no compatibility code in G1; answer controls). A draft from the old code (<code class="p">old/NanoAppBase2/Measure</code>: <code class="p">LockinPanel.py</code>, <code class="p">FET_lockin.py</code>, <code class="p">SignalConversions.py</code>, <code class="p">LockinViewer.py</code>, <code class="p">Instruments.py</code>) and the review of the old panel of 16 December. Sixteen questions at the end, each with its answer.</span></div>
 </header>
 
 <section class="space-y-4" id="idea"><h2 class="text-2xl font-bold">The idea in four lines</h2>
@@ -42,6 +42,7 @@
     <li>the class form must suit easy experiments too: parameters written one after another as class attributes show in that order, exactly as a function's arguments do;</li>
     <li>a heading is an object of its own, made in two ways, both supported because he is not sure which he prefers: passed to each parameter, or made afterwards from a list of parameters already declared, <code class="p">Heading("Reference", [frequency, harmonic, slope])</code>, which places them under it at once.</li>
   </ul>
+  <p class="max-w-4xl">And, the same day, about the form's inputs (A9 to A13): multi-select check boxes; on/off buttons; an optional slider beside a number's field; up and down arrows with a step chosen in the SDK; and the small drawing beside "Sweep back", which either every plugin can use and shape, beside any heading or outside one, or none can and it goes.</p>
   <p class="max-w-4xl"><b>Part B.</b> The lab switches only when the new app does all the old one does, lock-in and pulses included (decided 28 November and 1 December). Today the new app has a simulated lock-in and a test-only "Lock-in sweep" with DC outputs as fixed, inner or outer sources and X, Y, R and phase as readings. The old panel offers much more, and the lab's lock-in uses are "not known from outside the lab" (roadmap, 1 December): so the new app offers every use the old code offers, and the lab checks them at the instruments.</p>
 </section>
 
@@ -116,6 +117,72 @@ filter = Heading("Filter", [slope, tau])                          # 2: after, fr
           <li>Every mistake is a <code class="p">DeclarationError</code> when the file is loaded, with the file, the line and the fix, as today.</li>
           <li>The author guide, in English and Italian, gets a page "Experiments as classes": when to choose which form, headings both ways, a loop, a block, with the Part B experiment as the worked example. Its snippets are tested like the others.</li>
           <li>Tests: an experiment written in both forms gives the same manifest and the same run; both heading ways; a loop; a block; each refusal of A4 and A5.</li>
+        </ul></td></tr>
+    </tbody>
+  </table></div>
+  <h3 class="text-lg font-semibold" id="inputs">Form inputs</h3>
+  <p class="max-w-4xl">Giulio's questions of 16 December, each now a requirement. They hold for both forms, for a role's settings (<code class="p">each=</code>) and for an analysis's form. As today, every option ends in the parameter's spec in the manifest, which the app reads without loading the plugin; only the drawing of A13 runs code, in the plugin's worker, as <code class="p">plan</code> does. A8's rules (stdlib, Python 3.11, <code class="p">DeclarationError</code>, the guide in both languages) hold here too.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th></th><th>What</th><th>Details</th></tr></thead>
+    <tbody>
+      <tr><th>A9</th><td>Multi-select: several choices, as check boxes<div class="text-xs opacity-70">"does the sdk also support multi-select checkboxes as input type?" No, today.</div></td><td>
+<pre class="code">quantities: list[str] = Param(
+    ("X", "Y", "R", "theta"),                 # ticked at first
+    choices=("X", "Y", "R", "theta"),
+    choice_labels=("X", "Y", "R", "θ"),
+    min=1,                                    # at least one ticked
+)   # self.quantities == ["X", "R"]</pre>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>Declared by the annotation (QA5): <code class="p">list[str]</code>, <code class="p">list[int]</code> or <code class="p">list[float]</code> with <code class="p">choices=</code>, which it must have. The default is the choices ticked at first, possibly none.</li>
+          <li>Drawn as one check box per choice, in the choices' order, wrapping to the field's width; no dropdown however many choices there are.</li>
+          <li>Its value is a list in the choices' order, whatever order the boxes were ticked in. Saved as that list in the run's record and in the queue.</li>
+          <li><code class="p">min=</code> and <code class="p">max=</code> count the ticked boxes. The field says it when the count is out: "Tick at least one" / "Tick at most 2", and the run cannot start, like any field in error.</li>
+          <li><code class="p">when=</code> on another field can name it: the other field shows when any of the listed values is ticked.</li>
+          <li>Not a series parameter: the series dialog does not offer it.</li>
+          <li>Part B uses it for the lock-in's quantities (the map, "Quantity").</li>
+        </ul></td></tr>
+      <tr><th>A10</th><td>On/off: a switch or two buttons<div class="text-xs opacity-70">"and boolean on/off buttons?" Yes, today.</div></td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>A <code class="p">bool</code> is drawn today by the page, not by the author: two buttons "Off | <i>label</i>" on the experiment page's form, a switch elsewhere (a pick's settings, the analysis form, the queue's editor).</li>
+          <li>Whether the author can choose, and whether the two buttons can carry words of the author's: QA6. With the proposal, nothing changes but the guide, which says it.</li>
+        </ul></td></tr>
+      <tr><th>A11</th><td>Slider beside a number<div class="text-xs opacity-70">"optional sliders for number input (number can still be inserted by keyboard in the field next to the slider)?" No, today.</div></td><td>
+<pre class="code">amplitude: float = Param(0.004, unit="V", min=0.004, max=5.0, slider=True)
+frequency: float = Param(137.0, unit="Hz", min=0.001, max=102000.0, slider="log")</pre>
+        <ul class="list-disc pl-4 space-y-1">
+          <li><code class="p">slider=True</code> (QA7) on a <code class="p">float</code> or <code class="p">int</code> with both <code class="p">min=</code> and <code class="p">max=</code>; without either it is refused at load. <code class="p">slider="log"</code> spaces it by decades and needs <code class="p">min</code> above 0.</li>
+          <li>The field stays, beside the slider, and both show the same value at all times: dragging writes the field, typing moves the slider once the value is valid. A typed value is not rounded to the slider's positions.</li>
+          <li>With <code class="p">step=</code> (A12) the slider moves by that step; without, an <code class="p">int</code> moves by 1 and a <code class="p">float</code> freely, shown with the field's digits.</li>
+          <li>On a narrow form the slider goes under the field rather than squeezing it.</li>
+        </ul></td></tr>
+      <tr><th>A12</th><td>Up and down arrows with a step<div class="text-xs opacity-70">"up/down arrows for number inputs, with step selectable in the sdk?" No, today.</div></td><td>
+<pre class="code">points: int = Param(21, min=2, max=10001)              # arrows, step 1
+wait: float = Param(1.0, unit="s", min=0.0, step=0.1)  # arrows, step 0.1 s</pre>
+        <ul class="list-disc pl-4 space-y-1">
+          <li><code class="p">step=</code> on a <code class="p">float</code> or <code class="p">int</code>: an <code class="p">int</code>'s step is a whole number, any step is above 0. Which number fields get the arrows without <code class="p">step=</code>: QA8.</li>
+          <li>The field shows two small arrow buttons; the Up and Down keys in the field and the mouse wheel over a focused field do the same. Each press adds or takes off one step from the value shown, stopping at <code class="p">min</code> and <code class="p">max</code>; holding a button repeats.</li>
+          <li>The value is not snapped to multiples of the step: 0.13 and one step of 0.1 up is 0.23. Typed values stay free.</li>
+          <li>The result is rounded to the step's decimals, so 0.1 + 0.2 shows 0.3.</li>
+        </ul></td></tr>
+      <tr><th>A13</th><td>A small drawing of the author's, beside a heading or the form<div class="text-xs opacity-70">Today: drawn only beside a parameter named exactly <code class="p">sweep_back</code>, from the plan (<code class="p">RunParametersCard.qml</code>, <code class="p">drawn</code>). Giulio: all plugins can use and customise it, or none and it goes (QA9).</div></td><td>
+        <p class="mb-1">The proposal, all can:</p>
+<pre class="code">def sweep_path(form):                     # runs in the plugin, like plan
+    return [Path(levels_of(form)), Path(back_of(form), dashed=True)]
+
+sweep = Heading("Sweep", drawing=sweep_path)          # beside this heading's fields
+@experiment(name=..., drawing=overview)               # or beside the fields with no heading
+
+class LockinMeasurement(Experiment):
+    reference = Heading("Lock-in reference")
+    @drawn(reference)                                 # the class form: a method
+    def reference_path(self): ...</pre>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>A function of the parameters, as <code class="p">plan</code> is, returns up to 8 <code class="p">Path(levels, dashed=False)</code>, each up to 10 000 levels; the app draws them small, in order, the levels evenly spaced, with its own colours.</li>
+          <li>Declared on a heading, it is drawn beside that heading's fields; on the experiment, beside the fields that have no heading. Any heading can have one, and several headings each their own.</li>
+          <li>The manifest says only that a heading, or the form, has a drawing, so the app keeps its place without loading the plugin. The worker runs the function after a change settles, as it fetches the plan today; the app redraws.</li>
+          <li>A function that raises, is too slow (1 s) or returns another shape: no drawing, one line in the log naming the plugin and the error; the form works on.</li>
+          <li>fet-sweeps' "Sweep back" drawing becomes such a declaration on its heading. The name rule (<code class="p">p.name === "sweep_back"</code>) and the app's own drawing from the plan go, with their tests.</li>
+          <li>If Giulio answers "none" in QA9: the drawing, its name rule and <code class="p">RunPlanDrawing</code>'s use on the form are removed, and the guide's picture of it.</li>
         </ul></td></tr>
     </tbody>
   </table></div>
@@ -279,7 +346,7 @@ experiment(name={"en": "Lock-in measurement", "it": "Misura lock-in"})(LockinMea
       <tr><td>SMU limit in V, voltmeter mode</td><td>1 · Sources</td><td>The meter pick's voltmeter limit</td></tr>
       <tr><td>Sample/source voltage ratio</td><td>1 · Sources</td><td>The pick's settings</td></tr>
       <tr><td>Acquire (one checkbox per reading)</td><td>2 · Readings</td><td>Picking the channel; for a Keithley source, its read V and read I</td></tr>
-      <tr><td>Quantity: X, Y, R, phase</td><td>2 · Readings</td><td>The Lock-in role: all four, always</td></tr>
+      <tr><td>Quantity: X, Y, R, phase</td><td>2 · Readings</td><td>The Lock-in role's setting Quantities, a multi-select (A9), all four ticked by default; one <code class="p">SNAP?</code> reads them all, the unticked ones are not columns</td></tr>
       <tr><td>Quantity: AUX IN 1–4</td><td>2 · Readings</td><td>The AUX IN role</td></tr>
       <tr><td>Quantity: each Keithley's V and I</td><td>2 · Readings</td><td>A Keithley source's read V and read I, or a meter pick</td></tr>
       <tr><td>Quantity: 34401A DC or AC rms</td><td>2 · Readings</td><td>The Multimeters role, its mode</td></tr>
@@ -350,6 +417,7 @@ experiment(name={"en": "Lock-in measurement", "it": "Misura lock-in"})(LockinMea
 <section class="space-y-4" id="done"><h2 class="text-2xl font-bold">Done when</h2>
   <ul class="list-disc pl-6 space-y-1 max-w-4xl">
     <li>Part A: the tests of A8 pass on Python 3.11 and 3.14, and the author guide's page "Experiments as classes" is in English and Italian.</li>
+    <li>Form inputs: each of A9 to A13 has an SDK test (its spec in the manifest, each refusal), a bridge test and a screen test with drawing on (ticking, dragging, typing, arrows, keys, a drawing redrawn after a change, a drawing that raises); the author guide's parameters page shows each, and the user guide has their pictures, in English and Italian.</li>
     <li>The tests of R12 pass in CI, the drivers and the experiment on Python 3.11 and 3.14 like the other plugins.</li>
     <li>The guide has the lock-in measurement page and pictures in English and Italian, in place of the test-only "Lock-in sweep".</li>
     <li><b>The lab check</b>, at the instruments, from an installed app, side by side with the old app's results for the same settings:
@@ -369,7 +437,7 @@ experiment(name={"en": "Lock-in measurement", "it": "Misura lock-in"})(LockinMea
 
 <section class="space-y-4" id="questions"><h2 class="text-2xl font-bold">Questions for you</h2>
 <p class="max-w-4xl">Each question has its proposal chosen; change what you want, add a note, then queue the answers.</p>
-<form id="answers" class="space-y-4 max-w-4xl" onsubmit="event.preventDefault(); const f=new FormData(event.currentTarget); const out=[]; for (const q of ['QA1','QA2','QA3','QA4','Q1','Q2','Q3','Q4','Q5','Q6','Q7']) { const a=f.get(q); const n=(f.get(q+'-note')||'').trim(); out.push(q+': '+(a||'(no answer)')+(n?' | note: '+n:'')); } window.lavish.queuePrompt('M9.1 answers:\n'+out.join('\n'), { tag: 'choice', text: 'M9.1 answers QA1-QA4, Q1-Q7', element: event.currentTarget, queueKey: 'm91-answers', data: { answers: out } });">
+<form id="answers" class="space-y-4 max-w-4xl" onsubmit="event.preventDefault(); const f=new FormData(event.currentTarget); const out=[]; for (const q of ['QA1','QA2','QA3','QA4','QA5','QA6','QA7','QA8','QA9','Q1','Q2','Q3','Q4','Q5','Q6','Q7']) { const a=f.get(q); const n=(f.get(q+'-note')||'').trim(); out.push(q+': '+(a||'(no answer)')+(n?' | note: '+n:'')); } window.lavish.queuePrompt('M9.1 answers:\n'+out.join('\n'), { tag: 'choice', text: 'M9.1 answers QA1-QA9, Q1-Q7', element: event.currentTarget, queueKey: 'm91-answers', data: { answers: out } });">
 <h3 class="text-lg font-semibold">Part A</h3>
 <fieldset class="card card-border bg-base-200 p-4 space-y-2" data-lavish-question="QA1"><legend class="font-semibold">QA1 · The SDK still names a heading with the glossary&#39;s retired word for a project (its class, the <code class="p">Param</code> argument and the manifest key, in <code class="p">declare/params.py</code>); M8.2 R8 already wrote <code class="p">heading=</code>.</legend>
 <label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="QA1" value="Rename it everywhere to Heading, heading= and the key heading, in the same change; no old name kept" checked><span>Rename it everywhere to Heading, heading= and the key heading, in the same change; no old name kept <span class='badge badge-sm badge-success'>proposed</span></span></label>
@@ -387,6 +455,28 @@ experiment(name={"en": "Lock-in measurement", "it": "Misura lock-in"})(LockinMea
 <label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="QA4" value="measure(self, run), and analyse(self, run, runs) for an analysis" checked><span>measure(self, run), and analyse(self, run, runs) for an analysis <span class='badge badge-sm badge-success'>proposed</span></span></label>
 <label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="QA4" value="run(self, run), as the decorator calls it today"><span>run(self, run), as the decorator calls it today</span></label>
 <textarea class="textarea textarea-sm w-full" name="QA4-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
+<fieldset class="card card-border bg-base-200 p-4 space-y-2" data-lavish-question="QA5"><legend class="font-semibold">QA5 · How an author declares a multi-select (A9).</legend>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="QA5" value="By the annotation: list[str], list[int] or list[float] with choices=; min= and max= count the ticked boxes" checked><span>By the annotation: list[str], list[int] or list[float] with choices=; min= and max= count the ticked boxes <span class='badge badge-sm badge-success'>proposed</span></span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="QA5" value="A flag on a plain parameter: x: str = Param(..., choices=..., many=True)"><span>A flag on a plain parameter: x: str = Param(..., choices=..., many=True)</span></label>
+<textarea class="textarea textarea-sm w-full" name="QA5-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
+<fieldset class="card card-border bg-base-200 p-4 space-y-2" data-lavish-question="QA6"><legend class="font-semibold">QA6 · On/off (A10): today the page picks the look, two buttons "Off | label" on the experiment page and a switch elsewhere.</legend>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="QA6" value="Keep it: the page picks, the same look for every plugin; the guide says so" checked><span>Keep it: the page picks, the same look for every plugin; the guide says so <span class='badge badge-sm badge-success'>proposed</span></span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="QA6" value="The page picks, and the author may name the two buttons: choice_labels=(&quot;Forward only&quot;, &quot;Forward and back&quot;)"><span>The page picks, and the author may name the two buttons: choice_labels=("Forward only", "Forward and back")</span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="QA6" value="The author picks per parameter: look=&quot;switch&quot; or look=&quot;buttons&quot;"><span>The author picks per parameter: look="switch" or look="buttons"</span></label>
+<textarea class="textarea textarea-sm w-full" name="QA6-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
+<fieldset class="card card-border bg-base-200 p-4 space-y-2" data-lavish-question="QA7"><legend class="font-semibold">QA7 · Which sliders (A11).</legend>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="QA7" value="slider=True (even steps) and slider=&quot;log&quot; (by decades, for frequencies and time constants)" checked><span>slider=True (even steps) and slider="log" (by decades, for frequencies and time constants) <span class='badge badge-sm badge-success'>proposed</span></span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="QA7" value="slider=True only, even steps"><span>slider=True only, even steps</span></label>
+<textarea class="textarea textarea-sm w-full" name="QA7-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
+<fieldset class="card card-border bg-base-200 p-4 space-y-2" data-lavish-question="QA8"><legend class="font-semibold">QA8 · Which number fields get the up and down arrows (A12).</legend>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="QA8" value="Every int, step 1 unless step= says otherwise; a float only with step=" checked><span>Every int, step 1 unless step= says otherwise; a float only with step= <span class='badge badge-sm badge-success'>proposed</span></span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="QA8" value="Only a field with step=, int or float"><span>Only a field with step=, int or float</span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="QA8" value="Every number field; a float without step= moves by its last shown digit"><span>Every number field; a float without step= moves by its last shown digit</span></label>
+<textarea class="textarea textarea-sm w-full" name="QA8-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
+<fieldset class="card card-border bg-base-200 p-4 space-y-2" data-lavish-question="QA9"><legend class="font-semibold">QA9 · The small drawing beside "Sweep back" (A13): today only a parameter named sweep_back gets it.</legend>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="QA9" value="All can: an author declares a drawing on a heading or on the form, a function of the parameters, run in the plugin; fet-sweeps uses it, the name rule goes" checked><span>All can: an author declares a drawing on a heading or on the form, a function of the parameters, run in the plugin; fet-sweeps uses it, the name rule goes <span class='badge badge-sm badge-success'>proposed</span></span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="QA9" value="None can: remove the drawing and its name rule"><span>None can: remove the drawing and its name rule</span></label>
+<textarea class="textarea textarea-sm w-full" name="QA9-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
 <h3 class="text-lg font-semibold">Part B</h3>
 <fieldset class="card card-border bg-base-200 p-4 space-y-2" data-lavish-question="Q1"><legend class="font-semibold">Q1 · How each channel ends a run. The old panel asked per source; since M8.2 (C7) the page asks no "At the end" and each pick keeps its default.</legend>
 <label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q1" value="Ask it on the pick&#x27;s row, only where the role offers both (AUX OUT, Keithley sources and meters): &quot;At the end: to 0 V · left on&quot;; the default stays to 0 V" checked><span>Ask it on the pick's row, only where the role offers both (AUX OUT, Keithley sources and meters): "At the end: to 0 V · left on"; the default stays to 0 V <span class='badge badge-sm badge-success'>proposed</span></span></label>
@@ -450,7 +540,8 @@ experiment(name={"en": "Lock-in measurement", "it": "Misura lock-in"})(LockinMea
 <section class="space-y-4" id="versions"><h2 class="text-2xl font-bold">Versions</h2>
   <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
     <thead><tr><th>Version</th><th>Date</th><th>What changed</th></tr></thead>
-    <tbody><tr><td>0.3</td><td>2026-12-16</td><td>Part A, experiments as classes, from Giulio's request: two forms with one manifest, headings two ways, parameters made by a loop, reusable blocks; QA1 to QA4. The lock-in becomes Part B and is written in the class form.</td></tr>
+    <tbody><tr><td>0.4</td><td>2026-12-16</td><td>Giulio's questions on form inputs: multi-select (A9), on/off (A10), slider (A11), arrows with a step (A12), the author's drawing beside a heading (A13); QA5 to QA9. The lock-in's quantities become a multi-select.</td></tr>
+    <tr><td>0.3</td><td>2026-12-16</td><td>Part A, experiments as classes, from Giulio's request: two forms with one manifest, headings two ways, parameters made by a loop, reusable blocks; QA1 to QA4. The lock-in becomes Part B and is written in the class form.</td></tr>
     <tr><td>0.2</td><td>2026-12-16</td><td>Your notes: G1 without compatibility (the one plan shape, older plugins refused); the questions get answer controls.</td></tr>
     <tr><td>0.1</td><td>2026-12-16</td><td>First draft, from the old code and the review of the old panel.</td></tr></tbody>
   </table></div>

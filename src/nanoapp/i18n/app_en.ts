@@ -825,6 +825,13 @@
 </context>
 <context>
     <name>ExperimentState</name>
+    <message numerus="yes">
+        <source>%n value(s) to fix</source>
+        <translation>
+            <numerusform>%n value to fix</numerusform>
+            <numerusform>%n values to fix</numerusform>
+        </translation>
+    </message>
     <message>
         <source>%1 · %2</source>
         <translation type="unfinished"></translation>

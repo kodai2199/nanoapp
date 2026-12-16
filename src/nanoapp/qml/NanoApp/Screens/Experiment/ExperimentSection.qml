@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Layouts
 import NanoApp.Theme
 import NanoApp.Controls
+import NanoApp.Screens
 
 // One numbered card of the experiment's page: its number in a circle, its title, the grey summary
 // only while it is folded (never while it is being filled in), and a tick once it is complete. A
@@ -20,6 +21,10 @@ Rectangle {
     property bool ready: false
     // what keeps the step from being ready (a step before it): a warning tag says it, instead of "Ready"
     property string held
+    // what keeps Start off, when this card holds it: the tag says it in red (before `held` and "Ready"); `reasonAction`
+    // is its way out, a button beside the tag
+    property string reason
+    property string reasonAction
     property bool folded: false
     // the folded row asks to be opened with Edit, not Show
     property bool editable: false
@@ -33,6 +38,7 @@ Rectangle {
     readonly property alias titleLabel: titleLabel
     readonly property alias summaryLabel: summaryLabel
     readonly property alias readyTag: readyTag
+    readonly property alias reasonButton: reasonButton
     readonly property alias toggle: toggle
     readonly property alias editButton: editButton
     readonly property alias body: body
@@ -48,6 +54,7 @@ Rectangle {
     readonly property real padY: root.folded && !root.opened ? Theme.space2 : root.pad
 
     signal editRequested
+    signal reasonActionRequested(string action)
 
     onFoldedChanged: root.opened = false
     implicitHeight: column.implicitHeight + root.padY * 2
@@ -119,9 +126,19 @@ Rectangle {
             AppTag {
                 id: readyTag
                 objectName: "sectionReady"
-                visible: (root.ready || root.held !== "") && !root.folded
-                text: root.held !== "" ? root.held : qsTr("✓ Ready")
-                tone: root.held !== "" ? "warning" : "success"
+                visible: root.reason !== "" || ((root.ready || root.held !== "") && !root.folded)
+                text: root.reason !== "" ? root.reason : root.held !== "" ? root.held : qsTr("✓ Ready")
+                tone: root.reason !== "" ? "danger" : root.held !== "" ? "warning" : "success"
+            }
+            AppButton {
+                id: reasonButton
+                objectName: "sectionReason"
+                visible: root.reason !== "" && root.reasonAction !== ""
+                text: ExperimentWords.actionText(root.reasonAction)
+                variant: "quiet"
+                small: true
+                Layout.fillWidth: false
+                onClicked: root.reasonActionRequested(root.reasonAction)
             }
             RowLayout {
                 id: actions

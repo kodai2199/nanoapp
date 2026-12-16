@@ -104,7 +104,8 @@ once more, **Leave anyway**{.ui} lets the instruments go after each driver's las
 
 ### The run does not start {#no-start}
 
-The line under **Start**{.ui} says why, and often offers the button that fixes it. Its sentences are those of the
+The reason is a red tag on the card that holds it (**Connections**{.ui} for a channel, an instrument or its limits, **Set up the run**{.ui} for a value), with the button that fixes it beside the tag; a reason no card holds (a run going elsewhere, a plugin
+not prepared) is a line under **Start**{.ui}. Its sentences are those of the
 [experiments list](experiments.md#choose): no channel, an instrument not connected, limits missing, an output not at zero, a run
 already going, a plugin not prepared, or the instruments busy. A refused start changes nothing: no instrument is taken, no run folder is
 made.
@@ -127,8 +128,7 @@ made.
 
 ### A parameter is refused {#wrong-value}
 
-The message is under the parameter's field, and **Start**{.ui} stays off while any field is wrong; the line under **Start**{.ui}
-names the first one ("%1 is not valid"). The messages say what the field takes: "enter a value", "a whole number", "at least %1",
+The message is under the parameter's field, and **Start**{.ui} stays off while any field is wrong; the **Set up the run**{.ui} tag turns red and says the reason, or how many values to fix. The messages say what the field takes: "enter a value", "a whole number", "at least %1",
 "choose one of the list". For channels: "choose a channel", "this channel is already used", "pick at least %1". See
 [Connections](experiments.md#connections).
 

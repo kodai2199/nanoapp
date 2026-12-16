@@ -538,6 +538,9 @@ FocusScope {
                     queueable: pageInfo.queueable
                     going: root.going
                     ended: pageInfo.ended
+                    setupReason: pageInfo.setupReason
+                    wiresReason: pageInfo.wiresReason
+                    wiresAction: pageInfo.wiresAction
                     seriesEnabled: dialogs.seriesDialog.numeric.length > 0
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
@@ -545,6 +548,7 @@ FocusScope {
                     onStartRequested: root.start()
                     onAddToQueueRequested: root.addToQueue()
                     onStartReadyRequested: root.startReady()
+                    onActionRequested: action => root.act(action)
                     onSeriesRequested: dialogs.askSeries([])
                     // the Confirm button folds away: the first field takes the focus (Start, when it has it)
                     onConnectionsConfirmed: Qt.callLater(() => {

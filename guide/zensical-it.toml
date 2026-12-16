@@ -33,6 +33,7 @@ nav = [
       { "Scrivere un driver" = "write/driver.md" },
       { "Ruoli e impostazioni" = "write/roles.md" },
       { "Il modulo" = "write/form.md" },
+      { "Esperimenti come classi" = "write/classes.md" },
       { "Colonne e grafici dai parametri" = "write/layout.md" },
       { "Scrivere un'analisi" = "write/analysis.md" },
       { "Test" = "write/testing.md" },

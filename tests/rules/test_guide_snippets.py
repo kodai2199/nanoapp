@@ -7,6 +7,8 @@ tests; only the code written in the page itself is run here.
 from __future__ import annotations
 
 import re
+import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -29,3 +31,35 @@ def test_the_python_of_writing_an_analysis_runs(page: Path) -> None:
     for number, block in enumerate(code, 1):
         exec(compile(block, f"{page.name} block {number}", "exec"), namespace)  # noqa: S102
     assert "peak" in namespace
+
+
+CLASS_PAGES = [
+    GUIDE / lang / "write" / name
+    for name in ("classes.md", "form.md")
+    for lang in ("en", "it")
+]
+
+
+@pytest.mark.parametrize(
+    "page", CLASS_PAGES, ids=lambda page: f"{page.parent.parent.name}-{page.name}"
+)
+def test_the_python_of_the_class_form_and_the_form_runs(
+    page: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each page's own blocks run in order, in one namespace that starts with the SDK's names.
+
+    Compiled without this file's `from __future__ import annotations`: a class's annotations
+    must be the objects themselves, as in a plugin file, for the SDK to read them."""
+    code = blocks(page)
+    assert len(code) >= 3, "the page lost examples"
+    module = types.ModuleType(
+        "guide_snippet"
+    )  # a class's module must be one `sys.modules` has
+    monkeypatch.setitem(sys.modules, module.__name__, module)
+    namespace = module.__dict__
+    exec("from nanoapp_sdk import *", namespace)  # noqa: S102
+    for number, block in enumerate(code, 1):
+        source = compile(
+            block, f"{page.name} block {number}", "exec", dont_inherit=True
+        )
+        exec(source, namespace)  # noqa: S102

@@ -200,10 +200,13 @@ def test_changing_the_family_reaches_every_text_of_the_window_and_its_popups(
         assert shown.window.contentItem().isAncestorOf(content), popup
     assert len(texts) >= 20
     family = fonts.system_family()
+    # the wordmark keeps the logo's own face (Space Grotesk) whatever the family
+    brand = shown.find("brandWord")
     wrong = [
         (item.property("text")[:20], item.property("font").family())
         for item in texts
         if item.property("font").family() != family
+        and not (brand and brand.isAncestorOf(item))
     ]
     assert wrong == []
 

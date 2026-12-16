@@ -78,7 +78,7 @@ Item {
             // The band: the area the path sweeps, faint, and its two edges dotted.
             ShapePath {
                 strokeColor: Theme.clear
-                fillColor: shape.band ? Qt.rgba(shape.modelData.color.r, shape.modelData.color.g, shape.modelData.color.b, 0.14) : Theme.clear
+                fillColor: shape.band ? Qt.alpha(shape.modelData.color, 0.14) : Theme.clear
 
                 PathPolyline {
                     path: shape.band ? [Qt.point(shape.x0, shape.y0), Qt.point(shape.x1, shape.y0), Qt.point(shape.x1, shape.y1), Qt.point(shape.x0, shape.y1)] : []

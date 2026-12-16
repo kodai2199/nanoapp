@@ -82,6 +82,9 @@ QtObject {
     readonly property int space6: 32
     readonly property int space7: 48
 
+    // The form layout's cell: a field's width, one cell, in pixels
+    readonly property int cellWidth: 136
+
     // Radii and borders
     readonly property int radiusSmall: 6
     readonly property int radiusFull: 999

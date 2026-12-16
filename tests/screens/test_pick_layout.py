@@ -218,3 +218,13 @@ def test_a_list_with_no_largest_count_offers_add(experiments_screen: Make) -> No
     # with no channel of its kind, a role still names the kind, never its code name
     texts = [b.part("addButton").property("text") for b in blocks(screen) if b.property("listed")]
     assert "Add a Source meter" in texts and "Add a DC meter" in texts, texts
+
+
+def test_a_list_starts_empty_until_channels_are_added(experiments_screen: Make) -> None:
+    # Giulio, 17 December: a list role starts with no pick unless the project saved its list;
+    # a channel is driven only once someone added it
+    screen = experiments_screen(state="lockin-real", real_open=True, size=WINDOW)
+    page = open_page(screen, run_fake.REAL_LOCKIN, confirm=False)
+    draw(page)
+    assert rows(screen, "aux") == [] and rows(screen, "aux_in") == []
+    assert rows(screen, "lockin")  # a role of one still takes its channel

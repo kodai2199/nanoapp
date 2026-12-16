@@ -34,7 +34,7 @@ class Rig:
         # the test plugin first: it is `temperature`, the first-party one a duplicate
         roots = [PLUGINS.parent / "temperature_plugins", REPO / "plugins"]
         monkeypatch.setattr(runcontrol_rig, "FOLDERS", roots)
-        # only what the series uses: another first-party plugin (keithley) needs packages that
+        # only what the series uses: a first-party VISA plugin (keithley, ...) needs packages that
         # an offline build cannot fetch
         found = [
             p for p in plugins.find(roots) if p.name in ("temperature", "sim-cryostat")

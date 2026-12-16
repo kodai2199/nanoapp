@@ -44,7 +44,7 @@ __all__ = [
 FORMAT = 3  # the format of the blocks written and the only one read
 SHAPES = ("one", "optional", "list")
 _AT_ENDS = ("zero", "keep")
-_TYPES = ("float", "int", "bool", "str", "file")
+_TYPES = ("float", "int", "bool", "str", "file", *values.LIST_OF)
 
 
 class ManifestError(ValueError):
@@ -297,8 +297,9 @@ class When(_Data):
 class ParamSpec(_Data):
     """One parameter of an experiment, an analysis or a role's settings.
 
-    `type` is "float", "int", "bool", "str" or "file". A file has `suffixes` and
-    `max_kb` and no default; `optional` says the value may be None. `label`, `help` and
+    `type` is "float", "int", "bool", "str", "file" or "list[str]" (also int, float: a
+    multi-select, `min` and `max` count what is ticked). `slider` and `step` draw a
+    number's slider and arrows. A file has `suffixes` and `max_kb` and no default; `optional` says the value may be None. `label`, `help` and
     `heading` are text, or one text per language. `to_data` is the table the manifest and
     the protocol hold; `from_data` reads it back.
     """
@@ -312,6 +313,8 @@ class ParamSpec(_Data):
     optional: bool = False
     min: float | None = None
     max: float | None = None
+    slider: str | None = None  # "linear" or "log"; needs min and max
+    step: float | None = None  # arrows move by it
     choices: tuple | None = None
     choice_labels: Mapping[str, Any] | None = None
     label: str | dict | None = None
@@ -332,6 +335,8 @@ class ParamSpec(_Data):
         "optional": _flag,
         "min": _number,
         "max": _number,
+        "slider": _one_of(("linear", "log")),
+        "step": _number,
         "choices": lambda value, what: tuple(_any(_list(value, what), what)),
         "choice_labels": _table,
         "label": _label,
@@ -341,6 +346,12 @@ class ParamSpec(_Data):
         "when": _one(When),
         "remember": _text,
     }
+
+    def _check(self) -> None:
+        if self.step is not None and self.step <= 0:
+            raise ManifestError(f"parameter {self.name} step must be above 0")
+        if self.slider and (self.min is None or self.max is None):
+            raise ManifestError(f"parameter {self.name} slider needs min and max")
 
     def convert(
         self, value: object, *, form: bool = False

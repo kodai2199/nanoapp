@@ -11,11 +11,11 @@ refuses any other name.
 
 Example:
 
->>> from nanoapp_sdk import Runs, analysis, device
+>>> from nanoapp_sdk import Inputs, analysis, device
 >>> @analysis(name="Width", columns={"w": "m"})
 ... def width(
 ...     run,
-...     runs=Runs(vg="V"),
+...     runs=Inputs(vg="V"),
 ...     channel_width: float | None = device.channel_width(),
 ... ):
 ...     pass

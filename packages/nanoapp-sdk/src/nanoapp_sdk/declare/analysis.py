@@ -27,13 +27,13 @@ from nanoapp_sdk.declare.experiment import (
 from nanoapp_sdk.declare.params import Param, _check_folding, _check_when
 from nanoapp_sdk.spec import AnalysisSpec, RunsSpec
 
-__all__ = ["DeclaredAnalysis", "InputRun", "Runs", "Segment", "analysis"]
+__all__ = ["DeclaredAnalysis", "InputRun", "Inputs", "Segment", "analysis"]
 
 
-class Runs:
-    """The runs an analysis reads: ``runs=Runs(vg="V", ids="A", vds=("V", None))``.
+class Inputs:
+    """The runs an analysis reads: ``runs=Inputs(vg="V", ids="A", vds=("V", None))``.
 
-    ``Runs(min=1, max=None, **columns)``: each keyword names an input column and
+    ``Inputs(min=1, max=None, **columns)``: each keyword names an input column and
     gives its unit (``"V"``; ``""`` for none), or ``(unit, None)`` when the column
     may be missing from a run. ``min`` and ``max`` bound how many runs a person
     picks (``max=None`` no upper bound). Refused: no columns, a unit that is not
@@ -41,18 +41,18 @@ class Runs:
 
     Example:
 
-    >>> from nanoapp_sdk import Runs
-    >>> runs = Runs(vg="V", ids="A", vds=("V", None), min=1)
+    >>> from nanoapp_sdk import Inputs
+    >>> runs = Inputs(vg="V", ids="A", vds=("V", None), min=1)
     >>> runs.columns, runs.optional
     ({'vg': 'V', 'ids': 'A', 'vds': 'V'}, ('vds',))
     >>> runs
-    Runs(vg='V', ids='A', vds=('V', None), min=1)
+    Inputs(vg='V', ids='A', vds=('V', None), min=1)
     """
 
     def __init__(self, min=1, max=None, **columns):
         if not columns:
             raise DeclarationError(
-                'Runs needs at least one column: write Runs(vg="V", ids="A")'
+                'Inputs needs at least one column: write Inputs(vg="V", ids="A")'
             )
         units, optional = {}, []
         for name, unit in columns.items():
@@ -61,22 +61,22 @@ class Runs:
                 optional.append(name)
             if not isinstance(unit, str):
                 raise DeclarationError(
-                    f"Runs column '{name}' needs a unit as text, for example "
+                    f"Inputs column '{name}' needs a unit as text, for example "
                     f'{name}="V" ("" for none), or ("V", None) when optional; '
                     f"got {columns[name]!r}"
                 )
             units[name] = unit
         if isinstance(min, bool) or not isinstance(min, int) or min < 1:
             raise DeclarationError(
-                f"Runs min must be a whole number, 1 or more; got {min!r}"
+                f"Inputs min must be a whole number, 1 or more; got {min!r}"
             )
         if max is not None and (isinstance(max, bool) or not isinstance(max, int)):
             raise DeclarationError(
-                f"Runs max must be a whole number or None; got {max!r}"
+                f"Inputs max must be a whole number or None; got {max!r}"
             )
         if max is not None and max < min:
             raise DeclarationError(
-                f"Runs min {min} is above max {max}; write min <= max"
+                f"Inputs min {min} is above max {max}; write min <= max"
             )
         self.min, self.max = min, max
         self.columns = units
@@ -90,7 +90,7 @@ class Runs:
         shown.append(f"min={self.min!r}")
         if self.max is not None:
             shown.append(f"max={self.max!r}")
-        return f"Runs({', '.join(shown)})"
+        return f"Inputs({', '.join(shown)})"
 
 
 @dataclass(frozen=True)
@@ -263,14 +263,14 @@ def _numbers(values, where):
         raise ParameterError(f"{where}: the values must be numbers") from None
 
 
-def input_sets(runs: Runs, inputs) -> list:
+def input_sets(runs: Inputs, inputs) -> list:
     """The ``[(fields, [InputRun])]`` of the ``inputs`` of ``start`` (see ``_protocol``).
 
     The runs are split by their ``fields`` (the values of the analysis's sample fields for
     the run's sample), sets in first-seen order and runs in the order given: the analysis
     is called once per set. Refused with ``ParameterError``: inputs not a list, an input
     without ``columns`` or ``fields``, a run without a needed column, columns of different
-    lengths, or a number of runs outside ``Runs(min=, max=)`` (counted per set; when the
+    lengths, or a number of runs outside ``Inputs(min=, max=)`` (counted per set; when the
     runs hold several sets the message names the samples).
     """
     if not isinstance(inputs, list):
@@ -333,8 +333,8 @@ def _who(members) -> tuple:
     return f"samples {', '.join(samples)}", "have", "the same"
 
 
-def _check_counts(runs: Runs, sets: list, count: int) -> None:
-    """Refuse a number of runs outside ``Runs(min, max)``: of all (one set) or of each set."""
+def _check_counts(runs: Inputs, sets: list, count: int) -> None:
+    """Refuse a number of runs outside ``Inputs(min, max)``: of all (one set) or of each set."""
     if len(sets) <= 1:
         if count < runs.min:
             raise ParameterError(
@@ -387,7 +387,7 @@ def analysis(
 
     Like ``@experiment``, but the inputs are finished runs, not instruments: the
     first argument is ``run`` (to emit result rows), then exactly one argument with
-    a ``Runs(...)`` default (any name) and ``Param`` fields. An instrument argument
+    a ``Inputs(...)`` default (any name) and ``Param`` fields. An instrument argument
     is refused. ``columns``, ``plots``, ``in_name``, ``check`` and ``layout`` mean
     what they mean for ``@experiment``; the columns are those of the result.
 
@@ -400,12 +400,12 @@ def analysis(
 
     Example:
 
-    >>> from nanoapp_sdk import Param, Runs, analysis
+    >>> from nanoapp_sdk import Param, Inputs, analysis
     >>> @analysis(
     ...     name="Peak",
     ...     columns={"run": "", "peak": "A"},
     ... )
-    ... def peak(run, runs=Runs(vg="V", ids="A"), top: int = Param(1, min=1)):
+    ... def peak(run, runs=Inputs(vg="V", ids="A"), top: int = Param(1, min=1)):
     ...     pass
     >>> peak.__nanoapp__.spec.kind, peak.__nanoapp__.spec.runs.argument
     ('analysis', 'runs')
@@ -443,10 +443,10 @@ def analysis(
         runs_argument, runs, parameters = None, None, []
         for arg in arguments_after_run(func, refuse, "parameter"):
             arg_name, annotation, default = arg.name, arg.annotation, arg.default
-            if isinstance(default, Runs):
+            if isinstance(default, Inputs):
                 if runs is not None:
                     refuse(
-                        f"'{arg_name}': a second Runs(...); an analysis reads one "
+                        f"'{arg_name}': a second Inputs(...); an analysis reads one "
                         f"set of runs, already in '{runs_argument}'"
                     )
                 runs_argument, runs = arg_name, default
@@ -477,17 +477,17 @@ def analysis(
             if role is not None:
                 refuse(
                     f"'{arg_name}': an analysis has no instruments; it reads "
-                    f'finished runs: write \'{arg_name}=Runs(vg="V", ids="A")\' '
+                    f'finished runs: write \'{arg_name}=Inputs(vg="V", ids="A")\' '
                     "for the input"
                 )
             refuse(
-                f"'{arg_name}': write it as '{arg_name}=Runs(vg=\"V\")' for the "
+                f"'{arg_name}': write it as '{arg_name}=Inputs(vg=\"V\")' for the "
                 f"input runs, or '{arg_name}: float = Param(0.5, unit=\"V\")'"
             )
         if runs is None:
             refuse(
-                "an analysis needs one argument with a Runs(...) default for its "
-                'input runs: write def f(run, runs=Runs(vg="V", ids="A"), ...)'
+                "an analysis needs one argument with an Inputs(...) default for its "
+                'input runs: write def f(run, runs=Inputs(vg="V", ids="A"), ...)'
             )
 
         try:

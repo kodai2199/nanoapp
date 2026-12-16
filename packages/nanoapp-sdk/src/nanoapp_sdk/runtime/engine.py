@@ -730,7 +730,7 @@ def execute(
     layout was refused or raised), no ending runs at all: no channel was touched.
 
     An analysis passes ``inputs``, the ``[(fields, [InputRun])]`` of ``input_sets``: the
-    function is called once per set, gets the runs by the name of its ``Runs`` argument and
+    function is called once per set, gets the runs by the name of its ``Inputs`` argument and
     the ``fields`` over ``params``, and there is no instrument.
 
     ``on_event``, if given, is called as ``on_event(kind, payload)`` with kind

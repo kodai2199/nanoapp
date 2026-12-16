@@ -1,4 +1,4 @@
-"""M8 R3: declaring an analysis: ``@analysis``, ``Runs``, device fields, ``remember``, manifest."""
+"""M8 R3: declaring an analysis: ``@analysis``, ``Inputs``, device fields, ``remember``, manifest."""
 
 import tomllib
 
@@ -9,7 +9,7 @@ from nanoapp_sdk import (
     Param,
     Plot,
     Role,
-    Runs,
+    Inputs,
     analysis,
     device,
     experiment,
@@ -20,25 +20,25 @@ from nanoapp_sdk.spec import FORMAT, ManifestError
 from nanoapp_sdk.manifest import read_table
 from nanoapp_sdk.tooling import manifest
 
-# -- Runs --------------------------------------------------------------------------
+# -- Inputs --------------------------------------------------------------------------
 
 
 def test_runs_keeps_columns_units_optional_and_bounds():
-    runs = Runs(vg="V", ids="A", vds=("V", None), min=2, max=5)
+    runs = Inputs(vg="V", ids="A", vds=("V", None), min=2, max=5)
     assert runs.columns == {"vg": "V", "ids": "A", "vds": "V"}
     assert runs.optional == ("vds",)
     assert (runs.min, runs.max) == (2, 5)
-    assert Runs(vg="V").max is None and Runs(vg="V").min == 1
+    assert Inputs(vg="V").max is None and Inputs(vg="V").min == 1
 
 
 @pytest.mark.parametrize(
     "make, words",
     [
-        (lambda: Runs(), "at least one column"),
-        (lambda: Runs(vg=5), "'vg' needs a unit as text"),
-        (lambda: Runs(vg="V", min=0), "min must be a whole number, 1 or more"),
-        (lambda: Runs(vg="V", max=1.5), "max must be a whole number"),
-        (lambda: Runs(vg="V", min=3, max=2), "min 3 is above max 2"),
+        (lambda: Inputs(), "at least one column"),
+        (lambda: Inputs(vg=5), "'vg' needs a unit as text"),
+        (lambda: Inputs(vg="V", min=0), "min must be a whole number, 1 or more"),
+        (lambda: Inputs(vg="V", max=1.5), "max must be a whole number"),
+        (lambda: Inputs(vg="V", min=3, max=2), "min 3 is above max 2"),
     ],
 )
 def test_runs_refuses_what_cannot_work(make, words):
@@ -61,7 +61,7 @@ def declare(**options):
 
 def test_the_runs_argument_may_have_any_name():
     @declare()
-    def peak(run, curves=Runs(vg="V")):
+    def peak(run, curves=Inputs(vg="V")):
         pass
 
     assert peak.__nanoapp__.spec.runs.argument == "curves"
@@ -69,14 +69,14 @@ def test_the_runs_argument_may_have_any_name():
 
 def test_an_analysis_with_a_layout_keeps_no_fixed_columns():
     @analysis(name="Peak", layout=lambda form: None)
-    def peak(run, runs=Runs(vg="V")):
+    def peak(run, runs=Inputs(vg="V")):
         pass
 
     assert peak.__nanoapp__.spec.units == {} and peak.__nanoapp__.layout is not None
 
 
 def test_an_analysis_without_a_runs_argument_is_refused():
-    with pytest.raises(DeclarationError, match="needs one argument with a Runs"):
+    with pytest.raises(DeclarationError, match="needs one argument with an Inputs"):
 
         @declare()
         def peak(run, window: int = Param(5)):
@@ -84,10 +84,10 @@ def test_an_analysis_without_a_runs_argument_is_refused():
 
 
 def test_an_analysis_with_two_runs_arguments_is_refused():
-    with pytest.raises(DeclarationError, match="'more': a second Runs"):
+    with pytest.raises(DeclarationError, match="'more': a second Inputs"):
 
         @declare()
-        def peak(run, runs=Runs(vg="V"), more=Runs(vg="V")):
+        def peak(run, runs=Inputs(vg="V"), more=Inputs(vg="V")):
             pass
 
 
@@ -97,7 +97,7 @@ def test_an_instrument_argument_is_refused_readably():
     ):
 
         @declare()
-        def peak(run, gate: kinds.SourceMeter, runs=Runs(vg="V")):
+        def peak(run, gate: kinds.SourceMeter, runs=Inputs(vg="V")):
             pass
 
     with pytest.raises(
@@ -105,7 +105,7 @@ def test_an_instrument_argument_is_refused_readably():
     ):
 
         @declare()
-        def other(run, runs=Runs(vg="V"), gate: kinds.SourceMeter = Role()):
+        def other(run, runs=Inputs(vg="V"), gate: kinds.SourceMeter = Role()):
             pass
 
 
@@ -113,7 +113,7 @@ def test_a_plain_argument_without_param_is_refused():
     with pytest.raises(DeclarationError, match="'window': write it as"):
 
         @declare()
-        def peak(run, runs=Runs(vg="V"), window=3):
+        def peak(run, runs=Inputs(vg="V"), window=3):
             pass
 
 
@@ -121,27 +121,27 @@ def test_the_first_argument_must_be_run_and_the_name_is_checked():
     with pytest.raises(DeclarationError, match="first argument must be called 'run'"):
 
         @declare()
-        def peak(runs=Runs(vg="V")):
+        def peak(runs=Inputs(vg="V")):
             pass
 
     with pytest.raises(DeclarationError, match="name"):
-        analysis(name="", columns={"x": "V"})(lambda run, runs=Runs(vg="V"): None)
+        analysis(name="", columns={"x": "V"})(lambda run, runs=Inputs(vg="V"): None)
 
 
 def test_columns_plots_and_in_name_are_checked_as_for_an_experiment():
     with pytest.raises(DeclarationError, match="not both|needs one of them"):
-        analysis(name="P")(lambda run, runs=Runs(vg="V"): None)
+        analysis(name="P")(lambda run, runs=Inputs(vg="V"): None)
     with pytest.raises(DeclarationError, match="not in columns|which is not in"):
         analysis(name="P", columns={"a": "V"}, plots=[("a", "b")])(
-            lambda run, runs=Runs(vg="V"): None
+            lambda run, runs=Inputs(vg="V"): None
         )
     with pytest.raises(DeclarationError, match="in_name 'nope' is not a parameter"):
         analysis(name="P", columns={"a": "V"}, in_name=("nope",))(
-            lambda run, runs=Runs(vg="V"): None
+            lambda run, runs=Inputs(vg="V"): None
         )
     with pytest.raises(DeclarationError, match="'elapsed' is reserved"):
         analysis(name="P", columns={"elapsed": "s"})(
-            lambda run, runs=Runs(vg="V"): None
+            lambda run, runs=Inputs(vg="V"): None
         )
 
 
@@ -234,7 +234,7 @@ def test_device_fields_work_in_an_analysis_under_their_own_names():
     @declare()
     def peak(
         run,
-        runs=Runs(vg="V"),
+        runs=Inputs(vg="V"),
         channel_length: float | None = device.channel_length(),
         channel_width: float | None = device.channel_width(),
         oxide_capacitance: float | None = device.oxide_capacitance(),
@@ -251,7 +251,7 @@ def test_a_device_field_under_another_name_is_refused():
 
         @declare()
         def peak(
-            run, runs=Runs(vg="V"), length: float | None = device.channel_length()
+            run, runs=Inputs(vg="V"), length: float | None = device.channel_length()
         ):
             pass
 
@@ -262,7 +262,7 @@ def test_a_device_field_under_another_name_is_refused():
         @declare()
         def other(
             run,
-            runs=Runs(vg="V"),
+            runs=Inputs(vg="V"),
             channel_width: float | None = device.oxide_capacitance(),
         ):
             pass
@@ -314,7 +314,7 @@ entries = ["demo_plugin:measure", "demo_plugin:threshold"]
 """
 
 CODE = """\
-from nanoapp_sdk import Param, Plot, Runs, analysis, device, experiment
+from nanoapp_sdk import Param, Plot, Inputs, analysis, device, experiment
 
 
 @experiment(
@@ -334,7 +334,7 @@ def measure(run):
 )
 def threshold(
     run,
-    runs=Runs(vg="V", ids="A", vds=("V", None), max=9),
+    runs=Inputs(vg="V", ids="A", vds=("V", None), max=9),
     window: int = Param(5, min=3, label="Fit window"),
     channel_length: float | None = device.channel_length(),
 ):

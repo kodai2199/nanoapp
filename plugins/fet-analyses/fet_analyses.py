@@ -4,7 +4,7 @@ Thin wrappers: the numbers come from ``fet_methods``, which works on arrays.
 """
 
 import numpy as np
-from nanoapp_sdk import Column, Param, Plot, Runs, analysis, device
+from nanoapp_sdk import Column, Param, Plot, Inputs, analysis, device
 
 import fet_methods as fm
 
@@ -65,7 +65,7 @@ def _log_geometry(run, length, width, cox):
 )
 def threshold_voltage(
     run,
-    runs=Runs(vg="V", ids="A", vds=("V", None), min=1),
+    runs=Inputs(vg="V", ids="A", vds=("V", None), min=1),
     window: int = WINDOW,
     regime: str = Param(
         "auto",
@@ -150,7 +150,7 @@ def threshold_voltage(
 )
 def transconductance(
     run,
-    runs=Runs(vg="V", ids="A", vds=("V", None), min=1),
+    runs=Inputs(vg="V", ids="A", vds=("V", None), min=1),
     window: int = WINDOW,
     channel_length: float | None = device.channel_length(),
     channel_width: float | None = device.channel_width(),
@@ -188,7 +188,7 @@ def transconductance(
 )
 def output_resistance(
     run,
-    runs=Runs(vds="V", ids="A", vg="V", min=1),
+    runs=Inputs(vds="V", ids="A", vg="V", min=1),
     range: float = Param(
         0.1,
         min=0.01,
@@ -215,7 +215,7 @@ def output_resistance(
     columns={"run": "", "vds": "V", "ig_max": "A", "ratio": ""},
     plots=[Plot("vds", "ig_max")],
 )
-def gate_leakage(run, runs=Runs(vg="V", ids="A", ig="A", min=1)):
+def gate_leakage(run, runs=Inputs(vg="V", ids="A", ig="A", min=1)):
     for r in runs:
         ids, ig = np.abs(r["ids"]), np.abs(r["ig"])
         if not len(ids):

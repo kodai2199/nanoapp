@@ -2,7 +2,7 @@
 
 import pytest
 
-from nanoapp_sdk import Column, Layout, Param, Runs, analysis, experiment, kinds
+from nanoapp_sdk import Column, Layout, Param, Inputs, analysis, experiment, kinds
 from nanoapp_sdk.declare.form import layout_parts
 
 
@@ -34,7 +34,7 @@ def test_a_parameters_label_defaults_to_its_readable_name():
 
 def test_an_analysis_parameters_label_defaults_too():
     @analysis(name="A", columns={"x": ""})
-    def ana(run, runs=Runs(vg="V"), channel_length: float = Param(1e-6, unit="m")):
+    def ana(run, runs=Inputs(vg="V"), channel_length: float = Param(1e-6, unit="m")):
         pass
 
     assert _labels(ana) == {"channel_length": "Channel length"}
@@ -63,7 +63,7 @@ def test_a_columns_label_defaults_to_its_readable_name():
 
 def test_an_analysis_columns_default_too_and_so_does_a_layout():
     @analysis(name="A", columns={"vth_fit": "V"})
-    def ana(run, runs=Runs(vg="V")):
+    def ana(run, runs=Inputs(vg="V")):
         pass
 
     assert {c.name: c.label for c in ana.__nanoapp__.spec.columns} == {

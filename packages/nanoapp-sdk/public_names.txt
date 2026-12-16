@@ -24,7 +24,7 @@ nanoapp_sdk.ParameterError
 nanoapp_sdk.Plot
 nanoapp_sdk.Role
 nanoapp_sdk.Roles
-nanoapp_sdk.Runs
+nanoapp_sdk.Inputs
 nanoapp_sdk.Settings
 nanoapp_sdk.analysis
 nanoapp_sdk.declare.params.File

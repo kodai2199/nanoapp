@@ -15,7 +15,7 @@ same way but is a module, not a name in this list.
 | Name | What it is |
 |---|---|
 | `experiment(*, name, columns=None, plots=(), in_name=(), check=None, layout=None, confirm=None, plan=None, analyses=())` | Decorator for an experiment; returns the function unchanged. `run` comes first, then instruments (`gate: kinds.SourceMeter`) and parameters (`step: float = Param(0.5)`). Give `columns` or `layout`, not both. `plan=` is a function of the form that returns the levels each instrument is set to, `{"gate": [0, 0.5, 1]}`, or `{"levels": {...}, "seconds": 90}` to add the time: the page draws it before the run. A mistake raises `DeclarationError` at load. See [Your first experiment](first-experiment.md). |
-| `analysis(*, name, columns=None, plots=(), in_name=(), check=None, layout=None)` | Decorator for an analysis: an experiment whose inputs are finished runs, one argument of which is `Runs(...)`. See [Writing an analysis](analysis.md). |
+| `analysis(*, name, columns=None, plots=(), in_name=(), check=None, layout=None)` | Decorator for an analysis: an experiment whose inputs are finished runs, one argument of which is `Inputs(...)`. See [Writing an analysis](analysis.md). |
 | `driver(*, name, channels, simulated=False)` | Decorator for an instrument driver class. See [A driver](driver.md). |
 | `Param(default, *, unit, min, max, choices, choice_labels, label, help, heading, when, remember, suffixes, max_kb)` | One field of the form, the default of an argument; the annotation gives the type: `float`, `int`, `bool`, `str` or `File`. See [The form](form.md). |
 | `Heading(text, folded=False)` | A heading for `Param(heading=...)`. |
@@ -23,7 +23,7 @@ same way but is a module, not a name in this list.
 | `Role(*, each, at_end, label, help)`, `Roles(*, min=0, max, each, at_end, label, help)` | Options of one instrument argument, or of a list of channels. `Settings` is the class of fields a role carries for each channel. See [Roles](roles.md). |
 | `Column(unit, *, label=None)` | A column's unit and label for `columns=`. A bare `"A"` means `Column("A")`. |
 | `Plot(x, y, *, log_x, log_y, by, directions)`, `Map(x, y, z, *, xs, ys, scale, label)` | A plot of columns, a map of a value over two columns. `Layout(columns, plots=())` is what a `layout` function returns. See [Layout](layout.md). |
-| `Runs(min=1, max=None, **columns)` | The runs an analysis reads, and the units of the columns it needs. See [The input columns](analysis.md#columns). |
+| `Inputs(min=1, max=None, **columns)` | The runs an analysis reads, and the units of the columns it needs. See [The input columns](analysis.md#columns). |
 | `device` | Ready fields remembered by sample: `channel_length()`, `channel_width()`, `oxide_capacitance()`. |
 | `kinds` | What an experiment can ask of an instrument; see [Kinds](#kinds). |
 | `Aborted` | Raised at the next checkpoint after Stop. A `BaseException`: `finally` runs, `except Exception` does not catch it. Never raise or catch it. |

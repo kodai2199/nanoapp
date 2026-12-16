@@ -18,7 +18,7 @@ entries = ["demo_plugin:measure", "demo_plugin:threshold"]
 """
 
 CODE = """\
-from nanoapp_sdk import Column, Heading, Param, Plot, Role, Runs, analysis, experiment, kinds
+from nanoapp_sdk import Column, Heading, Param, Plot, Role, Inputs, analysis, experiment, kinds
 
 
 @experiment(
@@ -39,7 +39,7 @@ def measure(
 
 
 @analysis(name="Threshold", columns={"vth": "V"})
-def threshold(run, runs=Runs(vg="V")):
+def threshold(run, runs=Inputs(vg="V")):
     pass
 """
 

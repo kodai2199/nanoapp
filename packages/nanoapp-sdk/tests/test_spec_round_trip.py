@@ -9,7 +9,7 @@ from nanoapp_sdk import (
     Plot,
     Role,
     Roles,
-    Runs,
+    Inputs,
     Settings,
     analysis,
     driver,
@@ -93,7 +93,7 @@ class Two(DC, Volt):
 
 
 @analysis(name="Peak", columns={"peak": "A"}, plots=[("peak", "peak")])
-def peak(run, runs=Runs(vg="V", id=("A", None)), cut: float = Param(1.0)):
+def peak(run, runs=Inputs(vg="V", id=("A", None)), cut: float = Param(1.0)):
     pass
 
 

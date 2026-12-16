@@ -74,7 +74,7 @@ chiesta e come riletta (la seconda colonna finisce con `_read`), la tensione sul
 suo nome: quelle del lock-in con il nome seguito da `_X`, `_Y`, `_R` e `_phase`, quelle di un Keithley con `_V` o `_I`. Una lettura
 convertita ha anche la sua colonna `_raw`.
 
-- Un **punto singolo** non ha grafico: i suoi valori stanno nella riga delle letture.
+- Un **punto singolo** non ha grafico: le sue letture stanno nella riga delle letture.
 - Uno **sweep 1D** disegna ogni lettura rispetto all’asse interno: X e Y insieme, poi R e θ, poi le altre.
 - Una **mappa** disegna una mappa di R, X e θ (e di ogni altra lettura) sui due assi, riempiendola cella per cella.
 

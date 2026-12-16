@@ -59,3 +59,11 @@ description = {en = "Drivers for the Keithley 2400, 2420, 6430 and 2612 source m
 git = "https://github.com/kodai2199/nanoapp"
 first_party = true
 min_app = "0.2.0"
+
+[[plugin]]
+id = "hp34401a"
+name = {en = "HP / Agilent 34401A multimeter", it = "Multimetro HP / Agilent 34401A"}
+description = {en = "Driver for the HP, Agilent and Keysight 34401A multimeter: DC or AC voltage, over GPIB with PyVISA.", it = "Driver per il multimetro HP, Agilent e Keysight 34401A: tensione DC o AC, su GPIB con PyVISA."}
+git = "https://github.com/kodai2199/nanoapp"
+first_party = true
+min_app = "0.2.0"

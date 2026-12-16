@@ -541,14 +541,15 @@ def start_app(
     from nanoapp_core import plugins
     from nanoapp_core.names import SystemFolders
     from nanoapp_core.settings import AppSettings
+    from core_support.live import VISA_PLUGINS
 
-    # The Keithley driver is a real one: with it a set of instruments is never "without a driver" and its
+    # The VISA drivers are real ones: with them a set of instruments is never "without a driver" and its
     # search asks the host's VISA. These tests are about the app, so the PC has none.
     find = plugins.find
     monkeypatch.setattr(
         plugins,
         "find",
-        lambda *a, **k: [p for p in find(*a, **k) if p.name != "keithley"],
+        lambda *a, **k: [p for p in find(*a, **k) if p.name not in VISA_PLUGINS],
     )
     started: list[Any] = []
 

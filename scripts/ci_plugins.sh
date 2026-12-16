@@ -3,7 +3,7 @@
 # the way its author tests it. The manifest must match the code. usage: ci_plugins.sh PYTHON
 set -eo pipefail
 py="$1"
-for plugin in keithley fet-sweeps sim-source-meter sim-lock-in sim-cryostat temperature fet-analyses; do
+for plugin in hp34401a keithley fet-sweeps sim-source-meter sim-lock-in sim-cryostat temperature fet-analyses; do
   echo "::group::$plugin"
   cd "plugins/$plugin"
   uv sync --locked --python "$py"

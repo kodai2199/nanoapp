@@ -220,6 +220,7 @@ def test_the_build_writes_three_wheel_lines_and_the_wheels_carry_plugins_and_gui
     for plugin in (
         "fet-analyses",
         "fet-sweeps",
+        "hp34401a",
         "keithley",
         "sim-cryostat",
         "sim-lock-in",
@@ -317,6 +318,7 @@ def test_sh_installs_the_built_wheels_and_a_second_run_repairs(
     assert found["plugins"] == [
         "fet-analyses",
         "fet-sweeps",
+        "hp34401a",
         "keithley",
         "sim-cryostat",
         "sim-lock-in",

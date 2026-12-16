@@ -47,7 +47,7 @@ from nanoapp_sdk.values import (
     kind_of,
 )
 
-__all__ = ["File", "Heading", "Param", "Settings"]
+__all__ = ["File", "Heading", "Param", "Params", "Settings"]
 
 _MISSING = object()  # Param(...) written without a default
 
@@ -55,11 +55,14 @@ _MISSING = object()  # Param(...) written without a default
 class Heading:
     """A heading of the form that says whether its fields start folded.
 
-    ``Heading(text, folded=False)``; ``text`` is the heading (text, or one text per
+    ``Heading(text, members=None, folded=False)``; ``text`` is the heading (text, or one text per
     language, as ``Param(heading=...)`` takes it). Give it as ``heading=`` of a ``Param``
     or of a role's settings. A heading written as plain text starts open; a ``Heading``
     with ``folded=True`` starts folded, and the operator can open it. Every field of
     one experiment that names the same heading must agree on ``folded``.
+
+    In a class, ``members`` lists its own parameters, ``Heading("Filter", [slope, tau])``,
+    as ``heading=`` on each would; a parameter has one heading. Functions have no use for it.
 
     Example:
 
@@ -69,10 +72,11 @@ class Heading:
         ('Advanced', True)
     """
 
-    __slots__ = ("text", "folded")
+    __slots__ = ("text", "members", "folded")
 
-    def __init__(self, text, folded: bool = False):
+    def __init__(self, text, members=None, folded: bool = False):
         self.text = text
+        self.members = members
         self.folded = folded
 
     def __eq__(self, other):
@@ -126,6 +130,11 @@ class Param:
         >>> testing.start(offset, params={"level": 0.5}).wait().points
         [{'x': 0.5}]
     """
+
+    def __new__(cls, *args, **kwargs) -> typing.Any:
+        return super().__new__(
+            cls
+        )  # typed Any: editors read ``x: float = Param()`` as float
 
     def __init__(
         self,
@@ -194,6 +203,11 @@ class Param:
                 refuse(
                     "folded",
                     f'must be True or False, for example Heading("Advanced", folded=True); got {heading.folded!r}',
+                )
+            if heading.members:
+                refuse(
+                    "heading",
+                    "lists members, which only a class can; give heading= to each parameter",
                 )
             heading, folded = heading.text, heading.folded
         label = readable(name) if self.label is None else self.label
@@ -483,6 +497,63 @@ def _check_when(specs: list, where: str) -> list:
     return checked
 
 
+class Params:
+    """Parameters made by a loop: ``flags = Params({"in1": Param(False), ...})``.
+
+    Each entry becomes a parameter of the class, in the mapping's order, the key as its
+    name and the type of its default. The mapping must be the same at every import. Read
+    as ``self.in1`` and as ``self.flags["in1"]``.
+
+    Example:
+
+        >>> from nanoapp_sdk import Experiment, Param, Params, experiment
+        >>> @experiment(name="Many", columns={"x": ""})
+        ... class Many(Experiment):
+        ...     flags = Params({f"in{i}": Param(False) for i in (1, 2)})
+        ...     def measure(self, run): ...
+        >>> [p.name for p in Many.__nanoapp__.spec.parameters]
+        ['in1', 'in2']
+    """
+
+    def __init__(self, mapping):
+        if not isinstance(mapping, dict) or not all(
+            isinstance(param, Param) for param in mapping.values()
+        ):
+            raise DeclarationError(
+                'Params needs a dict of Param(...): {"in1": Param(False)}'
+            )
+        self.mapping = dict(mapping)
+
+
+class _Block:
+    """What ``Settings.under`` returns: a settings class placed in a class's body."""
+
+    def __init__(self, settings, heading, prefix):
+        self.settings, self.heading, self.prefix = settings, heading, prefix
+
+    def specs(self) -> list:
+        """The settings' fields as parameters: renamed by the prefix, under the heading."""
+        heading = (
+            self.heading if isinstance(self.heading, Heading) else Heading(self.heading)
+        )
+        text = check_text(heading.text, "heading", '"Reference"', blank_ok=False)
+        found = self.settings.describe()
+
+        def named(name):
+            return f"{self.prefix}_{name}" if self.prefix else name
+
+        return [
+            replace(
+                spec,
+                name=named(spec.name),
+                heading=text if spec.heading is None else spec.heading,
+                folded=heading.folded if spec.heading is None else spec.folded,
+                when=spec.when and When(named(spec.when.name), spec.when.values),
+            )
+            for spec in found
+        ]
+
+
 class Settings:
     """A class of ``Param`` fields that a role carries: its own settings.
 
@@ -559,6 +630,19 @@ class Settings:
             except DeclarationError as error:
                 raise DeclarationError(f"{where}: {error}") from None
         return _check_when(specs, where)
+
+    @classmethod
+    def under(cls, heading, prefix: str | None = None) -> _Block:
+        """Place these fields in a class's body under ``heading`` (a ``Heading`` or text).
+
+        ``reference = Reference.under("Reference")`` puts the fields into the experiment
+        as parameters, read as ``self.reference.frequency``. The fields keep their names,
+        which must be unique in the experiment; a block used twice takes ``prefix="b"``
+        (the fields become ``b_frequency``...).
+        """
+        if prefix is not None and not str(prefix).isidentifier():
+            raise DeclarationError(f'prefix must be a name like "b"; got {prefix!r}')
+        return _Block(cls, heading, prefix)
 
     @classmethod
     def from_values(cls, values: dict | None = None):

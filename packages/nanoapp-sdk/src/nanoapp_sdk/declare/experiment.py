@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import copy
+import inspect
 import math
 import re
+import sys
 import types
 import typing
 from collections.abc import Mapping
@@ -21,7 +23,7 @@ from nanoapp_sdk.declare._signature import (
     where_of,
 )
 from nanoapp_sdk.declare.params import Param, Settings, _check_folding, _check_when
-from nanoapp_sdk.spec import ColumnSpec, ExperimentSpec, RoleSpec
+from nanoapp_sdk.spec import ColumnSpec, ExperimentSpec, ParamSpec, RoleSpec
 
 __all__ = [
     "Column",
@@ -482,30 +484,40 @@ def experiment(
     (['swept up to 1.0 V'], (2, 2))
     """
 
-    def decorate(func):
-        where = where_of(func)
-        refuse = refuser(where)
+    def decorate(target):
+        hooks = {"check": check, "layout": layout, "confirm": confirm, "plan": plan}
+        if isinstance(target, type):
+            from nanoapp_sdk.declare.classes import read
+
+            where, items, found, run_func = read(target, "experiment", hooks)
+            refuse, hooks = refuser(where), found
+            namespace = vars(sys.modules[target.__module__])
+        else:
+            where, run_func, namespace = where_of(target), target, target.__globals__
+            refuse = refuser(where)
+            items = (
+                (arg.name, arg.annotation, arg.default)
+                for arg in arguments_after_run(
+                    target, refuse, "parameter or instrument"
+                )
+            )
 
         text = checked_name(refuse, name, "the experiment's name", '"Transfer curve"')
-        for option, given in (
-            ("check", check),
-            ("layout", layout),
-            ("confirm", confirm),
-            ("plan", plan),
-        ):
+        for option, given in hooks.items():
             if given is not None and not takes_form(given):
                 refuse(
                     f"{option} must be a function of one argument, the form: "
                     f"write 'def {option}(form): ...'; got {given!r}"
                 )
-        if columns is not None and layout is not None:
+        shown_layout = hooks["layout"]
+        if columns is not None and shown_layout is not None:
             refuse("give columns={...} or layout=..., not both")
-        if columns is None and layout is None:
+        if columns is None and shown_layout is None:
             refuse(
-                "give columns={...} or layout=...; the experiment needs one of them "
+                "give columns={...} or layout=...; the experiment needs one of them, "
                 'for example columns={"v": "V"}'
             )
-        if layout is not None:
+        if shown_layout is not None:
             if plots:
                 refuse(
                     "plots must be empty with layout=...: the layout returns the "
@@ -517,8 +529,11 @@ def experiment(
             plot_list = _check_plots(plots, units, refuse)
 
         roles, kinds, parameters = [], {}, []
-        for arg in arguments_after_run(func, refuse, "parameter or instrument"):
-            arg_name, annotation, default = arg.name, arg.annotation, arg.default
+        for item in items:
+            if isinstance(item, ParamSpec):  # a field of a block, described already
+                parameters.append(item)
+                continue
+            arg_name, annotation, default = item
             if isinstance(default, Param):
                 try:
                     parameters.append(default.describe(arg_name, annotation))
@@ -526,7 +541,12 @@ def experiment(
                     refuse(str(error))
                 continue
             role = _role(
-                arg_name, annotation, default, arg.empty, refuse, func.__globals__
+                arg_name,
+                annotation,
+                default,
+                inspect.Parameter.empty,
+                refuse,
+                namespace,
             )
             if role is None:
                 refuse(
@@ -551,30 +571,30 @@ def experiment(
             refuse(str(error).removeprefix(where.rstrip(":") + ": "))
         listed = _check_in_name(in_name, parameters, refuse)
         listed_analyses = _check_analyses(analyses, refuse)
-        func.__nanoapp__ = DeclaredExperiment(
+        target.__nanoapp__ = DeclaredExperiment(
             spec=ExperimentSpec(
-                entry=f"{func.__module__}:{func.__name__}",
+                entry=f"{target.__module__}:{target.__name__}",
                 name=text,
                 roles=tuple(roles),
                 columns=_column_specs(units, labels),
                 plots=_plot_blocks(plot_list),
                 parameters=tuple(parameters),
-                layout=layout is not None,
-                check=check is not None,
-                confirm=confirm is not None,
-                plan=plan is not None,
+                layout=shown_layout is not None,
+                check=hooks["check"] is not None,
+                confirm=hooks["confirm"] is not None,
+                plan=hooks["plan"] is not None,
                 in_name=tuple(listed),
                 analyses=tuple(listed_analyses),
             ),
-            func=func,
+            func=run_func,
             kinds=kinds,
-            check=check,
-            layout=layout,
-            confirm=confirm,
-            plan=plan,
+            check=hooks["check"],
+            layout=shown_layout,
+            confirm=hooks["confirm"],
+            plan=hooks["plan"],
             log_columns=log_columns_of(plot_list),
         )
-        return func
+        return target
 
     return decorate
 

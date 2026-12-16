@@ -13,14 +13,17 @@ from nanoapp_sdk.declare.experiment import (
     Roles,
     experiment,
 )
-from nanoapp_sdk.declare.params import File, Heading, Param, Settings
+from nanoapp_sdk.declare.classes import Analysis, Experiment
+from nanoapp_sdk.declare.params import File, Heading, Param, Params, Settings
 
 __version__ = "0.12.0"
 
 __all__ = [
     "Aborted",
+    "Analysis",
     "Column",
     "DeclarationError",
+    "Experiment",
     "File",
     "Heading",
     "Input",
@@ -31,6 +34,7 @@ __all__ = [
     "Map",
     "Param",
     "ParameterError",
+    "Params",
     "Plot",
     "Role",
     "Roles",

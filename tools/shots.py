@@ -671,11 +671,11 @@ def _fake_bench(name: str) -> tuple[Any, list[Any]]:
             live.current.roles
         ):  # the channels that fit each kind: the ones its roles hold
             if role.channel and role.kind:
-                name, _, channel = role.channel.partition(":")
+                instrument, _, channel = role.channel.partition(":")
                 wired = {
                     channel: label
                     for item in live.current.instruments
-                    if item.name == name
+                    if item.name == instrument
                     for channel, label in item.wired_to
                 }
                 live.fits.setdefault(role.kind, []).append(Candidate(role.channel, wired.get(channel, "")))

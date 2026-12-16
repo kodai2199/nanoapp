@@ -66,8 +66,8 @@ ColumnLayout {
     function planFor(width: int, ...follows): var {
         return Run.picksLayout(width)
     }
-    // planned for what a pick's box leaves inside it: two boxes a row, each padded space3 a side
-    readonly property var plan: root.planFor(Math.max(0, Math.floor(root.width) - Theme.space3 * 4), root.hidden, root.picks, root.roles)
+    // planned for what a pick's box leaves inside it: two boxes a row, each padded space2 a side
+    readonly property var plan: root.planFor(Math.max(0, Math.floor(root.width) - Theme.space2 * 4), root.hidden, root.picks, root.roles)
     // each pick's heading of it by field name (`aux[0]`, or the role's name), and its column when a row holds two
     readonly property var planOf: root.plan.rows.reduce((found, row) => Object.assign(found, ...row.map(heading => ({ [heading.name]: heading }))), {})
     readonly property var columnOf: root.plan.rows.filter(row => row.length > 1).reduce((found, row) => Object.assign(found, ...row.map((heading, at) => ({ [heading.name]: at }))), {})

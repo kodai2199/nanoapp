@@ -117,9 +117,10 @@ FocusScope {
 
         ColumnLayout {
             id: column
-            x: root.listed ? Theme.space3 : 0
+            // space2 a side, not space3: a half pick of a 952 px card then holds three cells (L3)
+            x: root.listed ? Theme.space2 : 0
             y: root.listed ? Theme.space3 : 0
-            width: parent.width - (root.listed ? Theme.space3 * 2 : 0)
+            width: parent.width - (root.listed ? Theme.space2 * 2 : 0)
             spacing: Theme.space2
 
         RowLayout {

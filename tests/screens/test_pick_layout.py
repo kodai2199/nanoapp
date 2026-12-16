@@ -54,6 +54,8 @@ def test_aux_outs_side_by_side(experiments_screen: Make) -> None:
     first, second = rows(screen, "sources")
     plan = page.run.picksLayout(int(page.handle("wiresCard").property("width")))
     assert [h["half"] for r in plan["rows"] for h in r] == [True, True]
+    # three cells a half, as the spec's mockup at 952 px: the boxes' padding leaves room for them
+    assert [h["cells"] for r in plan["rows"] for h in r] == [3, 3]
     a, b = rect(first), rect(second)
     assert a.top() == pytest.approx(b.top(), abs=1)
     assert a.width() == pytest.approx(b.width(), abs=1)

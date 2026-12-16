@@ -99,7 +99,7 @@ class Finder(FileMeter):
 '''
 
 EXPERIMENTS = """
-from nanoapp_sdk import LimitError, Param, experiment, kinds
+from nanoapp_sdk import Experiment, LimitError, Param, Role, experiment, kinds
 
 
 @experiment(name="Sweep", columns={"x": "V", "y": "V"}, plots=[("x", "y")])
@@ -107,6 +107,17 @@ def sweep(run, out: kinds.SourceMeter, top: float = Param(1.0, unit="V", min=0.1
     for x in run.sweep(0, top, top / 20):
         out.set_voltage(x)
         run.emit(x=x, y=out.measure_voltage())
+
+
+@experiment(name="Sweep", columns={"x": "V", "y": "V"}, plots=[("x", "y")])
+class SweepClass(Experiment):
+    out: kinds.SourceMeter = Role()
+    top: float = Param(1.0, unit="V", min=0.1)
+
+    def measure(self, run):
+        for x in run.sweep(0, self.top, self.top / 20):
+            self.out.set_voltage(x)
+            run.emit(x=x, y=self.out.measure_voltage())
 
 
 @experiment(name="Spin", columns={"n": ""})
@@ -585,6 +596,19 @@ def test_a_sweep_sends_points_progress_and_the_state_last(start, folder):
     assert progress == [(i, 21) for i in range(1, 22)]
     calls = core.on_call.calls
     assert {c["name"] for c in calls} == {"out"} and {c["run"] for c in calls} == {1}
+
+
+def test_class_experiment_runs(start, folder):
+    core = start("exps:SweepClass")
+    core.hello()
+    core.on_call = Meter()
+    state = run_to_the_end(core, {"top": 0.5})
+    assert state == {"run": 1, "state": "done", "error": None, "started": True}
+    batches = [p["points"] for m, p in core.notices if m == "run.points"]
+    points = [without_time(pt) for batch in batches for pt in batch]
+    assert points == reference(folder, {"top": 0.5})
+    assert len(points) == 21 and points[-1] == {"x": 0.5, "y": 0.5}
+    assert {c["name"] for c in core.on_call.calls} == {"out"}
 
 
 def test_bad_parameters_are_refused_before_anything_happens(start):

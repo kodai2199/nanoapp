@@ -151,7 +151,7 @@ def test_one_field_per_declared_parameter_by_kind_with_label_help_and_unit(
         "TextField"
     )  # number, integer
     assert kinds[2].startswith("AppSegmented")  # choice of up to four
-    assert not kinds[3].startswith(("TextField", "ComboBox", "AppSegmented"))  # switch
+    assert kinds[3].startswith("AppSegmented")  # switch, drawn as Off | its label
     assert kinds[4].startswith("TextField")  # text
     # the switch carries its label itself; the others are labelled above
     assert page.parameter_texts("label") == [
@@ -161,14 +161,18 @@ def test_one_field_per_declared_parameter_by_kind_with_label_help_and_unit(
         "\u00a0",
         "Tag",
     ]
-    assert sorted(page.parameter_texts("help")) == sorted(
-        ["Held while the gate sweeps", "How the sweep goes", "Skips the settle time"]
-    )
+    # the choice's help is under it; the number's and the switch's make one line under the row
+    assert page.parameter_texts("help") == ["How the sweep goes"]
+    from tests.harness.items import items_named
+
+    assert [
+        str(h.property("text")) for h in items_named(screen.root(), "looseHelp")
+    ] == ["Held while the gate sweeps Skips the settle time"]
     assert "V" in accessible(page.inputs()[0], "Description")
     assert [str(h.property("text")) for h in page.inputs()[:2]] == ["0.1", "3"]
     assert str(page.inputs()[4].property("text")) == ""
     assert page.inputs()[2].property("currentValue") == "a"
-    assert page.visible("paramsCard.defaultsButton").property("text") == "Defaults"
+    assert page.visible("form.resetButton").property("text") == "↺ Reset to defaults"
 
 
 def test_typing_a_number_reaches_set_value_and_keeps_the_caret_through_wrong_steps(
@@ -219,14 +223,14 @@ def test_an_integer_a_choice_a_switch_and_a_text_reach_the_bridge(
     screen.shown.settle()
     assert page.inputs()[2].property("currentValue") == "b"
     screen.focus_on(page.inputs()[3])
-    screen.shown.key(Qt.Key.Key_Space)
+    screen.shown.key(Qt.Key.Key_Right)
     until(lambda: page.run.values["fast"] is True, what="the switch on")
     screen.shown.settle()
-    assert page.inputs()[3].property("checked") is True
-    screen.shown.key(Qt.Key.Key_Space)
+    assert page.inputs()[3].property("currentValue") is True
+    screen.shown.key(Qt.Key.Key_Left)
     until(lambda: page.run.values["fast"] is False, what="the switch off")
     screen.shown.settle()
-    assert page.inputs()[3].property("checked") is False
+    assert page.inputs()[3].property("currentValue") is False
 
 
 PROBLEMS = {
@@ -269,7 +273,7 @@ def test_defaults_puts_the_declared_values_back(experiments_screen: Make) -> Non
     type_over(page, 0, "0.5")
     type_over(page, 4, "zz")
     settled_on(page, "tag", "zz")
-    screen.click(page.visible("paramsCard.defaultsButton"))
+    screen.click(page.visible("form.resetButton"))
     until(
         lambda: page.run.values["vds"] == "0.1" and page.run.values["tag"] == "",
         what="the defaults",

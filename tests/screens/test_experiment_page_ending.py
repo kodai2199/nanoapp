@@ -74,7 +74,7 @@ def test_a_run_that_ended_not_safe_says_so_in_its_tag_in_the_danger_tone(
 
 
 @pytest.mark.parametrize("section", ["experiments", "runs", "bench"])
-def test_the_status_lines_item_of_a_role_not_safe_is_in_the_danger_tone(
+def test_the_status_lines_item_of_an_instrument_not_safe_is_in_the_danger_tone(
     experiments_screen: Make, section: str
 ) -> None:
     page = open_run(experiments_screen, "notsafe")
@@ -82,15 +82,16 @@ def test_the_status_lines_item_of_a_role_not_safe_is_in_the_danger_tone(
     screen.shown.bridges.shell.setSection(section)
     screen.shown.settle()
     entries = status_entries(page)
-    assert entries["gate at 2.000 V"] == "bad", entries
+    # a role is no longer a status item: the instrument that could not be made safe is
+    assert entries == {"smu1 not responding · Simulated": "bad"}, entries
 
 
-def test_the_status_lines_item_of_a_role_away_but_safe_stays_amber(
+def test_the_status_lines_item_of_an_instrument_away_but_safe_is_not_in_the_danger_tone(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "form-away")
     entries = status_entries(page)
-    assert entries["gate at 2.000 V"] == "warn", entries
+    assert "bad" not in entries.values(), entries  # away, but safe: no danger tone
 
 
 # 3. while a run stops, no estimate

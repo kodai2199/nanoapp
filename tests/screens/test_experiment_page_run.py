@@ -61,10 +61,9 @@ def test_the_parameters_and_name_and_sample_are_locked_and_the_card_says_so(
     assert not any(h.property("enabled") for h in inputs)
     assert not page.visible("details.nameField.field").property("enabled")
     assert not page.visible("details.sampleField.field").property("enabled")
-    assert page.texts_at("paramsCard.parametersCorner") == ["Locked while measuring"]
-    assert (
-        page.present("paramsCard.defaultsButton") == []
-    )  # nothing to put back in a run
+    # the untitled card has no corner: the lock shows as the fields being off, and the card folded
+    assert page.texts_at("paramsCard.parametersCorner") == []
+    assert page.present("form.resetButton") == []  # nothing to put back in a run
 
 
 def test_nothing_typed_in_a_locked_field_reaches_the_bridge(

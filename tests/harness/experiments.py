@@ -34,7 +34,7 @@ from tests.harness.bench import BenchScreen, enter, make_context
 from tests.bridges_support import FakeFactory, until
 from tools.fakes.bench import FakeLive
 from tests.conftest import ShownApp
-from tests.harness.items import Handle
+from tests.harness.items import Handle, in_rows
 from tests.runs_support import quick_run
 
 pytest_plugins = ("tests.bridges_support",)
@@ -138,7 +138,7 @@ class ExperimentsScreen(BenchScreen):
 
     def reading_lines(self) -> list[Handle]:
         """The Live section's readings, one label per role (the roles' groups are set apart)."""
-        return self.items("liveReading")
+        return in_rows(self.items("liveReading"))
 
     def reading_rows(self) -> list[str]:
         """The readings, role by role (the numbers in `<b>`)."""

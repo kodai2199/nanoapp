@@ -54,8 +54,8 @@ ColumnLayout {
     spacing: Theme.space1
     Layout.columnSpan: item.span
     Layout.fillWidth: !item.compact
-    Layout.preferredWidth: item.compact && (item.param.kind === "number" || item.param.kind === "integer") ? Theme.compactFieldWidth : -1
-    Layout.minimumWidth: 0
+    Layout.preferredWidth: !item.compact ? -1 : item.param.kind === "switch" ? Theme.compactFieldWidth * 2 : Theme.compactFieldWidth
+    Layout.minimumWidth: item.asChoice ? Theme.compactFieldWidth : 0
     Layout.alignment: Qt.AlignTop
 
     AppLabel {

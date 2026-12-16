@@ -14,7 +14,7 @@ from nanoapp_core.experiments import Offer
 
 from tests.bridges_support import until
 from tests.harness.experiments import ExperimentsScreen, Make, offer
-from tests.harness.items import Handle, address_of, position
+from tests.harness.items import Handle, address_of, in_rows
 from tests.harness.screen import Screen
 from nanoapp_sdk.problem import Problem
 
@@ -174,7 +174,7 @@ def card_fields(screen: Screen, card: str) -> list[Handle]:
 
 def shown_in_order(found: list[Handle]) -> list[Handle]:
     """The handles of `found` that are shown, top to bottom, left to right."""
-    return sorted((h for h in found if h.shown()), key=lambda h: position(h.item()))
+    return in_rows([h for h in found if h.shown()])
 
 
 def page(screen: ExperimentsScreen) -> PageScreen:
@@ -206,7 +206,7 @@ def open_page(
         screen.click(asked[0])
         screen.settle()
         # the click took the focus: the page puts it back where it opens (the first field)
-        QMetaObject.invokeMethod(found.handle("").item(), "focusMain")
+        QMetaObject.invokeMethod(screen.shown.window, "focusMain")
         screen.settle()
     return found
 

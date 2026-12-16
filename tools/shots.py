@@ -834,10 +834,11 @@ def _freeze_busy(window) -> None:  # noqa: ANN001
 
 def _fit_columns(window) -> None:  # noqa: ANN001
     """The offscreen screen is always 800 px tall, and a page's column takes its default width from the
-    screen's height (`AppColumn`): tell it the window's height is the screen's, as on a maximised window."""
+    screen's height (`AppColumn`): tell it the height of a 16:9 screen as wide as the window, as on a
+    maximised window (1920 wide: 1080; a tall picture of a narrow window keeps the whole width)."""
     for item in _items(window.contentItem()):
         if "AppColumn" in item.metaObject().className():
-            item.setProperty("screenHeight", window.height())
+            item.setProperty("screenHeight", window.width() * 9 // 16)
 
 
 def _grab_still(window):  # noqa: ANN001, ANN202

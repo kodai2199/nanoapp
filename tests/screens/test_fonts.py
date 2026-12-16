@@ -132,13 +132,15 @@ def test_the_system_family_is_a_name_and_ignores_the_application_font(
 
 
 def _text_families(shown) -> set[str]:
-    """Font families of the visible texts of a running window."""
+    """Font families of the visible texts of a running window, but the wordmark's, which keeps the logo's face."""
+    brand = shown.find("brandWord")
     families = set()
     for item in walk(shown.window.contentItem(), "the texts of the window"):
         if (
             item.isVisible()
             and item.property("text")
             and item.property("font") is not None
+            and not (brand and brand.isAncestorOf(item))
         ):
             families.add(item.property("font").family())
     return families

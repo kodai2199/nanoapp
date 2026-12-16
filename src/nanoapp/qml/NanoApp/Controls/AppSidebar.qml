@@ -102,6 +102,7 @@ Rectangle {
                         role: "name"
                         color: index === 0 ? Theme.text : Theme.textMuted
                         font.family: LogoSpec.fontFamily
+                        font.pixelSize: Theme.brandWordSize
                         font.weight: weight
                         font.variableAxes: ({ "wght": weight }) // lint-ok: a font axis tag, not text
                     }

@@ -167,7 +167,8 @@ QtObject {
     readonly property int icon: 20
     readonly property int iconTiny: 14
     readonly property int iconMedium: 18
-    readonly property int markSize: 24
+    readonly property int markSize: 32
+    readonly property int brandWordSize: 22
     readonly property int avatarSize: 32
     readonly property int avatarSizeSmall: 20
     readonly property int keyHeight: 20

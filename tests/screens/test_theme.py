@@ -50,7 +50,7 @@ TOKENS = {
     "sidebarWidth": 232, "sidebarFoldBelow": 1100, "sidebarFoldedWidth": 84, "queueChipMinWidth": 144, "sheetMaxWidth": 880, "contentPadding": 28, "gridGap": 16, "cardMinWidth": 280,
     "gridMaxColumns": 4, "columnMinWidth": 800, "columnEdgeWidth": 12, "windowMinWidth": 1024, "windowMinHeight": 768, "settingChoiceWidth": 216,
     "shadowOffset": 12, "shadowSpread": 32,
-    "iconTiny": 14, "iconMedium": 18, "markSize": 24, "avatarSize": 32, "avatarSizeSmall": 20,
+    "iconTiny": 14, "iconMedium": 18, "markSize": 32, "brandWordSize": 22, "avatarSize": 32, "avatarSizeSmall": 20,
     "keyHeight": 20, "keyHeightSmall": 18, "tagHeight": 20, "statusLineHeight": 32,
     "segmentedHeight": 32, "cardHeight": 120, "menuWidth": 264, "menuItemHeight": 32,
     "finderWidth": 560, "selectionRingWidth": 3, "dotSize": 3, "letterSpacingCaps": 0.6,

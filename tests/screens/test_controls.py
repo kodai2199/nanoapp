@@ -117,7 +117,7 @@ COMPONENTS: dict[str, str] = {
     ),
     "AppSwitch": 'AppSwitch { label: "Hold after this run"; checked: true }',
     "AppCheckBox": 'AppCheckBox { label: "Quantity X" }',
-    "AppSlider": 'AppSlider { width: 200; lo: 0; hi: 10; number: 4 }',
+    "AppSlider": "AppSlider { width: 200; lo: 0; hi: 10; number: 4 }",
     "AppTextArea": 'AppTextArea { label: "Notes"; optionalText: "optional"; width: 300 }',
     "AppBanner": 'AppBanner { width: 600; text: "NOT safe"; actionLabel: "All outputs 0 V" }',
     "AppResultLine": 'AppResultLine { width: 400; tone: "done"; text: "Done"; detail: "81 points" }',

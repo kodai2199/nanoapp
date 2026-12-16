@@ -353,7 +353,7 @@ def _run_views() -> dict[str, AppView]:
             height=1200
             if state.startswith("queue")
             else 1500
-            if state == "lockin-form"
+            if state in ("lockin-form", "inputs-form")
             else 2200
             if state
             in (

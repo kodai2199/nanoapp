@@ -974,6 +974,31 @@ def _mapped(first: str, count: int = 7 * len(MAP_GATES) + 14) -> Scene:
     )  # fmt: skip
 
 
+INPUTS = "lockin-sweep:lockin_sweep:inputs"
+
+
+def inputs_offer() -> Offer:
+    """A form holding each input M9.1 adds, beside a plain number and a choice, for the pictures."""
+    tables = (
+        {"name": "quantities", "type": "list[str]", "choices": ["X", "Y", "R", "theta"],
+         "choice_labels": {"theta": "θ"}, "default": ["X", "Y"], "min": 1, "max": 3,
+         "label": "Quantities"},
+        {"name": "amplitude", "type": "float", "unit": "V", "default": 0.5, "min": 0.01,
+         "max": 5.0, "slider": "linear", "label": "Amplitude"},
+        {"name": "frequency", "type": "float", "unit": "Hz", "default": 137.0, "min": 1.0,
+         "max": 100000.0, "slider": "log", "label": "Frequency"},
+        {"name": "wait", "type": "float", "unit": "s", "default": 0.2, "min": 0.0, "max": 10.0,
+         "step": 0.1, "label": "Wait"},
+        {"name": "averages", "type": "int", "default": 4, "min": 1, "max": 100, "slider": "linear",
+         "label": "Averages"},
+        {"name": "autorange", "type": "bool", "default": True, "label": "Autorange"},
+        {"name": "mode", "type": "str", "choices": ["a", "b"], "default": "a", "label": "Mode"},
+    )  # fmt: skip
+    return make_offer(
+        "Inputs", "lockin-sweep", "lockin_sweep:inputs", parameters=tables
+    )
+
+
 STATES: dict[str, Callable[[], Scene]] = {
     "none": lambda: Scene(()),
     "list": lambda: Scene(_listed(transfer_offer())),
@@ -981,6 +1006,7 @@ STATES: dict[str, Callable[[], Scene]] = {
         (transfer_offer((Problem("preparing", {"plugin": "fet-sweeps"}),)),)
     ),
     "form": lambda: _form(),
+    "inputs-form": lambda: Scene((inputs_offer(), resistance_offer()), opened=INPUTS),
     "lockin-form": lambda: Scene(
         (lockin_offer(), resistance_offer()),
         opened=LOCKIN,

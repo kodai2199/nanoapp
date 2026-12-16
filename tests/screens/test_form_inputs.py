@@ -139,7 +139,11 @@ def test_typed_value_not_rounded(experiments_screen: Make) -> None:
 
 def arrow(page: PageScreen, index: int, which: str) -> Handle:
     """The up or down arrow of a number field (a repeater of two, not shown without a step)."""
-    return page.fields()[index].part("made.numberField.arrows").at(0 if which == "up" else 1)
+    return (
+        page.fields()[index]
+        .part("made.numberField.arrows")
+        .at(0 if which == "up" else 1)
+    )
 
 
 def test_arrows_keys_step_and_clamp(experiments_screen: Make) -> None:

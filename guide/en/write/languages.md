@@ -29,7 +29,7 @@ columns.i = "Corrente"
 | `params.<argument>` | the label of a parameter, or `{ label, help, choices.<value> }` for its label, its help and the label of each choice |
 | `columns.<column>` | the label of a column |
 | `roles.<role>` | the label of a role, or `{ label, help }` |
-| `groups.<group>` | a group heading, named by its English text |
+| `headings.<heading>` | a heading heading, named by its English text |
 
 A translation needs the text it translates. A parameter without a `label` shows its argument's name made readable
 (`vg_start` shows as "Vg start"), and that is the English text; give the other texts (`help`, a role's `label`) in the
@@ -42,7 +42,7 @@ declaration, or in the table under `[en."<entry>"]`, which holds long English he
 /home/ada/transfer-curve/strings.toml: [it."transfer_curve:transfer_curve"] params: 'vg_strat' names nothing declared; the nearest param is 'vg_start'
 ```
 
-- A key that names nothing declared: an entry, argument, column, role, group or choice that the declaration does not
+- A key that names nothing declared: an entry, argument, column, role, heading or choice that the declaration does not
   have. The line gives the nearest name.
 - The same text given twice: the `it` label of a parameter written in the declaration and in the table. Keep one.
 
@@ -51,7 +51,7 @@ A plugin with only English works in every language, in English. A unit is not tr
 ## Inline tables {#labels}
 
 Every text in a declaration also takes a table, `{"en": "Voltage", "it": "Tensione"}`, with the app's short codes
-`en` and `it`: `name`, `label`, `help`, `choice_labels`, a `Group(...)` heading. A language given inline cannot be given
+`en` and `it`: `name`, `label`, `help`, `choice_labels`, a `Heading(...)` heading. A language given inline cannot be given
 again in `strings.toml`. The strings table does not reach the texts of the code itself, which stay inline:
 
 - `label` and `field_labels` of a kind of your own, and the `label` of a `Map(...)`.

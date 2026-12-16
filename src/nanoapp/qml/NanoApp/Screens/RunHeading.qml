@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import NanoApp.Theme
 import NanoApp.Controls
-// The heading of a group of parameters: its name, and "Show more" while it is folded or "Show less"
+// The heading of a heading of parameters: its name, and "Show more" while it is folded or "Show less"
 // while it is open. Space or Enter on the button (or a click) asks for the change; the card folds.
 ColumnLayout {
     id: root
@@ -29,7 +29,7 @@ ColumnLayout {
 
         AppLabel {
             id: headingLabel
-            objectName: "groupHeading"
+            objectName: "headingLabel"
             text: root.label
             role: "strong"
             elide: Text.ElideRight
@@ -38,9 +38,9 @@ ColumnLayout {
         }
         AppButton {
             id: toggleButton
-            // quiet while the group is open and not pointed at (the mockup has none); still a Tab stop
+            // quiet while the heading is open and not pointed at (the mockup has none); still a Tab stop
             opacity: root.open && !hover.hovered && !activeFocus ? 0 : 1
-            objectName: "groupToggle"
+            objectName: "headingToggle"
             text: root.open ? qsTr("Show less") : qsTr("Show more")
             Accessible.description: root.label
             variant: "quiet"

@@ -144,7 +144,7 @@ A page whose connections all have a saved choice opens already confirmed.
 
 The parameters are the experiment's settings for one run (sweep range, step, wait…). Each field has the unit beside its value, and
 often a line of help under it. Most are numbers; a few are a list of choices, or a switch. A plugin's author sorts them under
-**headings** (see [Group the fields](../write/form.md#groups)): the transfer curve has **Drain**, **Gate sweep**, **Direction** and
+**headings** (see [Heading the fields](../write/form.md#headings)): the transfer curve has **Drain**, **Gate sweep**, **Direction** and
 **Timing**. Fields without a heading come first, under no title; fields under one heading share a row when there is room.
 
 The fields start from the parameters of your last run of this experiment in the project (the sample of the project's newest

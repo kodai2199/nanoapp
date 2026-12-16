@@ -26,11 +26,11 @@ ColumnLayout {
     property bool asChoice: false
     // the width beside other fields (compact): as wide as the label needs, so it stays one line
     property real fieldWidth: Theme.compactFieldWidth
-    // the label is the group's heading: no line of its own (the control keeps it as its name)
+    // the label is the heading's heading: no line of its own (the control keeps it as its name)
     property bool nameless: false
     // a choice drawn as a row of segments: beside others it takes its natural width, at the left
     readonly property bool segmentedRow: item.asChoice && item.param.kind === "choice" && item.param.choices.length <= item.segments
-    // a field its own short width, beside the others of its group (numbers, choices, switches)
+    // a field its own short width, beside the others of its heading (numbers, choices, switches)
     property bool compact: false
     // how many columns of the card's grid it takes (a file field takes the row)
     property int span: 1

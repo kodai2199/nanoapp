@@ -29,10 +29,10 @@ AppCard {
     // an editable copy: what each field held when it opened (`was` is said beside a field that changed)
     property var was: ({})
     property var problems: ({})
-// editable: the declared groups (`Run.experiment.groups`: `{name, label, folded}`), the names a `when`
+// editable: the declared headings (`Run.experiment.headings`: `{name, label, folded}`), the names a `when`
 // hides (`Run.hidden`), a file parameter's chosen file by name (`Run.files`), and the experiment's ref
-// (a group's fold is remembered for it).
-property var groups: []
+// (a heading's fold is remembered for it).
+property var headings: []
 property var hidden: []
 property var files: ({})
 property string ref
@@ -47,38 +47,38 @@ property string ref
     // "Read again" on a file that changed on disk.
     signal fileAgain(string name)
 
-    // A group's fold is view state, kept per experiment while the app runs: `"<ref>\n<group>"` -> open.
-    // A group not in it is as declared.
+    // A heading's fold is view state, kept per experiment while the app runs: `"<ref>\n<heading>"` -> open.
+    // A heading not in it is as declared.
     property var folds: ({})
     readonly property alias looseFields: looseFields
-    readonly property alias groupViews: groupViews
+    readonly property alias headingViews: headingViews
     readonly property alias defaultsButton: defaultsButton
     readonly property alias parametersCorner: corner
     readonly property int columns: width - Theme.space4 * 2 >= Theme.space7 * 5 ? 2 : 1
     // The names a `when` hides: their fields stay made (focus and caret are not lost when another
     // field swaps them) but are not visible, so the layout leaves no gap.
     readonly property var hiddenNames: Array.from(root.hidden ?? [])
-    readonly property var loose: root.parameters.filter(p => (p.group ?? "") === "")
-    readonly property var sections: root.groups
-        .map(g => ({ group: g, members: root.parameters.filter(p => p.group === g.name) }))
+    readonly property var loose: root.parameters.filter(p => (p.heading ?? "") === "")
+    readonly property var sections: root.headings
+        .map(g => ({ heading: g, members: root.parameters.filter(p => p.heading === g.name) }))
         .filter(s => s.members.length > 0)
 
-    function foldKey(group): string {
-        return root.ref + "\n" + group.name
+    function foldKey(heading): string {
+        return root.ref + "\n" + heading.name
     }
-    function isOpen(group): bool {
-        const key = root.foldKey(group)
-        return key in root.folds ? root.folds[key] : !group.folded
+    function isOpen(heading): bool {
+        const key = root.foldKey(heading)
+        return key in root.folds ? root.folds[key] : !heading.folded
     }
-    function setOpen(group, open: bool): void {
+    function setOpen(heading, open: bool): void {
         const next = Object.assign({}, root.folds)
-        next[root.foldKey(group)] = open
+        next[root.foldKey(heading)] = open
         root.folds = next
     }
-    // a field labelled as its group's heading (ignoring case and spaces) says it already: no label line of its own
+    // a field labelled as its heading's heading (ignoring case and spaces) says it already: no label line of its own
     function isHeading(param): bool {
-        const group = root.groups.find(g => g.name === param.group)
-        return group !== undefined && String(group.label ?? "").trim().toLowerCase() === String(param.label ?? "").trim().toLowerCase()
+        const heading = root.headings.find(g => g.name === param.heading)
+        return heading !== undefined && String(heading.label ?? "").trim().toLowerCase() === String(param.label ?? "").trim().toLowerCase()
     }
     // a choice drawn as a row of segments (`RunParameter.segments` is the most it draws so)
     function segmented(param): bool {
@@ -150,28 +150,28 @@ property string ref
         return members.filter(p => root.compact && p.kind !== "text" && p.kind !== "choice" && p.kind !== "file" && !root.hiddenNames.includes(p.name))
             .map(p => p.help ?? "").filter(text => text !== "").join(" ")
     }
-    function fold(group): void {
-        root.setOpen(group, !root.isOpen(group))
+    function fold(heading): void {
+        root.setOpen(heading, !root.isOpen(heading))
     }
-    // The fields that were wrong when the groups were last looked at.
+    // The fields that were wrong when the headings were last looked at.
     property var knownWrong: []
-    // A folded group opens when a field in it turns wrong (the set of wrong fields gains a member), so the
-    // reason is seen; a group the person folded again stays folded while the same fields stay wrong.
+    // A folded heading opens when a field in it turns wrong (the set of wrong fields gains a member), so the
+    // reason is seen; a heading the person folded again stays folded while the same fields stay wrong.
     function openWrong(fresh: bool): void {
         const wrong = root.problems ?? ({})
         const names = Object.keys(wrong).filter(name => (wrong[name] ?? "") !== "")
         const known = fresh ? [] : root.knownWrong
         root.knownWrong = names
         for (const section of Array.from(root.sections ?? [])) {
-            if (root.isOpen(section.group))
+            if (root.isOpen(section.heading))
                 continue
             if (section.members.some(p => names.includes(p.name) && !known.includes(p.name)))
-                root.setOpen(section.group, true)
+                root.setOpen(section.heading, true)
         }
     }
     onProblemsChanged: root.openWrong(false)
     onParametersChanged: root.openWrong(true)
-    onGroupsChanged: root.openWrong(true)
+    onHeadingsChanged: root.openWrong(true)
     onRefChanged: root.openWrong(true)
 
 
@@ -210,7 +210,7 @@ property string ref
             Layout.minimumWidth: 0
         }
     }
-    // parameters without a group, as they were declared; then each group under its heading
+    // parameters without a heading, as they were declared; then each heading under its heading
     GridLayout {
         columns: root.columnsFor(root.loose, 0)
         columnSpacing: Theme.space3
@@ -235,7 +235,7 @@ property string ref
         Layout.preferredWidth: 0
     }
     Repeater {
-        id: groupViews
+        id: headingViews
         model: root.sections
 
         ColumnLayout {
@@ -243,25 +243,25 @@ property string ref
 
             required property var modelData
             required property int index
-            readonly property bool open: root.isOpen(section.modelData.group)
+            readonly property bool open: root.isOpen(section.modelData.heading)
             // the path of a sweep and back, small, beside the switch that asks for it
             readonly property bool drawn: root.drawsPath(section.modelData.members)
             readonly property alias fields: memberFields
-            readonly property alias heading: groupHeading.heading
-            readonly property alias headingRow: groupHeading
+            readonly property alias heading: runHeading.heading
+            readonly property alias headingRow: runHeading
 
-            // a group whose fields a `when` all hides is not drawn
+            // a heading whose fields a `when` all hides is not drawn
             visible: section.modelData.members.some(p => !root.hiddenNames.includes(p.name))
 
             spacing: Theme.space3
             Layout.fillWidth: true
             Layout.minimumWidth: 0
 
-            RunGroupHeading {
-            id: groupHeading
-                label: section.modelData.group.label
+            RunHeading {
+            id: runHeading
+                label: section.modelData.heading.label
                 open: section.open
-                onFoldAsked: root.fold(section.modelData.group)
+                onFoldAsked: root.fold(section.modelData.heading)
             }
             GridLayout {
                 columns: root.columnsFor(section.modelData.members, section.drawn ? 1 : 0)
@@ -286,7 +286,7 @@ property string ref
                 }
             }
             AppLabel {
-                objectName: "groupHelp"
+                objectName: "headingHelp"
                 visible: section.open && text !== ""
                 text: root.helpOf(section.modelData.members)
                 role: "small"

@@ -13,9 +13,9 @@ class Source(Settings):
     use: str = Param("fixed", choices=("fixed", "inner", "outer"))
     value: float = Param(0.0, unit="V", when=("use", "fixed"))
     start: float = Param(
-        -1.0, unit="V", when=("use", ["inner", "outer"]), group="Sweep"
+        -1.0, unit="V", when=("use", ["inner", "outer"]), heading="Sweep"
     )
-    points: int = Param(11, min=2, when=("use", ["inner", "outer"]), group="Sweep")
+    points: int = Param(11, min=2, when=("use", ["inner", "outer"]), heading="Sweep")
 
 
 def test_describe_lists_the_fields_in_class_order_as_plain_data():
@@ -31,7 +31,7 @@ def test_describe_lists_the_fields_in_class_order_as_plain_data():
         }
     )
     assert specs[1].when == When("use", ("fixed",))
-    assert specs[2].group == "Sweep" and specs[2].unit == "V"
+    assert specs[2].heading == "Sweep" and specs[2].unit == "V"
 
 
 def test_from_values_gives_attributes_and_as_dict_for_the_fields_that_show():

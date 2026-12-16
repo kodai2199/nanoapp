@@ -12,7 +12,7 @@ import NanoApp.Screens
 Rectangle {
     id: root
     required property var parameters
-    required property var groups
+    required property var headings
     required property string ref
     // what is wrong with each field, in words
     required property var problems
@@ -72,7 +72,7 @@ Rectangle {
             border.width: 0
             color: Theme.clear
             parameters: root.parameters
-        groups: root.groups
+        headings: root.headings
         compact: true
             values: Run.values
             problems: root.problems

@@ -262,28 +262,28 @@ def lockin_sweep(
         min=0.001,
         max=102000,
         label={"en": "Frequency", "it": "Frequenza"},
-        group={"en": "Reference", "it": "Riferimento"},
+        heading={"en": "Reference", "it": "Riferimento"},
     ),
     harmonic: int = Param(
         1,
         min=1,
         max=19999,
         label={"en": "Harmonic", "it": "Armonica"},
-        group={"en": "Reference", "it": "Riferimento"},
+        heading={"en": "Reference", "it": "Riferimento"},
     ),
     tau: float = Param(
         0.1,
         unit="s",
         min=0.0,
         label={"en": "Time constant", "it": "Costante di tempo"},
-        group="Timing",
+        heading="Timing",
     ),
     wait: float = Param(
         0.0,
         unit="s",
         min=0.0,
         label={"en": "Wait at each point", "it": "Attesa a ogni punto"},
-        group="Timing",
+        heading="Timing",
     ),
 ):
     # --8<-- [end:declaration]

@@ -1,11 +1,11 @@
-"""M6.4 F10: a group the author says starts folded; the manifest key `folded`."""
+"""M6.4 F10: a heading the author says starts folded; the manifest key `folded`."""
 
 import pytest
 
 from nanoapp_sdk import (
     DeclarationError,
     File,
-    Group,
+    Heading,
     Param,
     Roles,
     Settings,
@@ -22,56 +22,56 @@ class DC(kinds.Kind):
     at_end = ("zero",)
 
 
-def test_a_folded_group_gives_the_key_right_after_group():
+def test_a_folded_heading_gives_the_key_right_after_heading():
     spec = (
-        Param(1.0, label="X", group=Group("Advanced", folded=True), when=("u", 1))
+        Param(1.0, label="X", heading=Heading("Advanced", folded=True), when=("u", 1))
         .describe("x", float)
         .to_data()
     )
-    assert spec["group"] == "Advanced" and spec["folded"] is True
-    assert list(spec) == ["name", "type", "default", "label", "group", "folded", "when"]
+    assert spec["heading"] == "Advanced" and spec["folded"] is True
+    assert list(spec) == ["name", "type", "default", "label", "heading", "folded", "when"]
 
 
-def test_a_file_parameter_takes_a_group():
+def test_a_file_parameter_takes_a_heading():
     spec = (
-        Param(suffixes=(".csv",), group=Group("Files", folded=True))
+        Param(suffixes=(".csv",), heading=Heading("Files", folded=True))
         .describe("v", File)
         .to_data()
     )
-    assert list(spec)[-2:] == ["group", "folded"]
+    assert list(spec)[-2:] == ["heading", "folded"]
 
 
-def test_a_role_setting_takes_a_group():
+def test_a_role_setting_takes_a_heading():
     class Source(Settings):
-        level: float = Param(0.0, group=Group("Advanced", folded=True))
+        level: float = Param(0.0, heading=Heading("Advanced", folded=True))
 
     (spec,) = Source.describe()
-    assert spec.group == "Advanced" and spec.folded is True
+    assert spec.heading == "Advanced" and spec.folded is True
 
 
 @pytest.mark.parametrize(
-    ("group", "word"),
+    ("heading", "word"),
     [
-        (lambda: Group("", folded=True), "group"),
-        (lambda: Group(3), "group"),
-        (lambda: Group({"it": "x"}), "group"),
-        (lambda: Group("A", folded="yes"), "folded"),
+        (lambda: Heading("", folded=True), "heading"),
+        (lambda: Heading(3), "heading"),
+        (lambda: Heading({"it": "x"}), "heading"),
+        (lambda: Heading("A", folded="yes"), "folded"),
     ],
 )
-def test_a_wrong_group_is_refused(group, word):
+def test_a_wrong_heading_is_refused(heading, word):
     with pytest.raises(DeclarationError, match="argument 'x'") as caught:
-        Param(1.0, group=group()).describe("x", float).to_data()
+        Param(1.0, heading=heading()).describe("x", float).to_data()
     assert word in str(caught.value)
 
 
-def test_the_same_group_folded_and_not_in_one_experiment_is_refused_naming_it():
-    with pytest.raises(DeclarationError, match="group 'Advanced'") as caught:
+def test_the_same_heading_folded_and_not_in_one_experiment_is_refused_naming_it():
+    with pytest.raises(DeclarationError, match="heading 'Advanced'") as caught:
 
         @experiment(name="A", columns={"x": ""})
         def one(
             run,
-            a: float = Param(1.0, group=Group("Advanced", folded=True)),
-            b: float = Param(1.0, group="Advanced"),
+            a: float = Param(1.0, heading=Heading("Advanced", folded=True)),
+            b: float = Param(1.0, heading="Advanced"),
         ):
             pass
 
@@ -80,29 +80,29 @@ def test_the_same_group_folded_and_not_in_one_experiment_is_refused_naming_it():
 
 def test_a_parameter_and_a_role_setting_must_agree_too():
     class Source(Settings):
-        level: float = Param(0.0, group="Advanced")
+        level: float = Param(0.0, heading="Advanced")
 
-    with pytest.raises(DeclarationError, match="group 'Advanced'"):
+    with pytest.raises(DeclarationError, match="heading 'Advanced'"):
 
         @experiment(name="A", columns={"x": ""})
         def one(
             run,
             sources: list[DC] = Roles(each=Source),
-            a: float = Param(1.0, group=Group("Advanced", folded=True)),
+            a: float = Param(1.0, heading=Heading("Advanced", folded=True)),
         ):
             pass
 
 
 CODE = """
-from nanoapp_sdk import Group, Param, experiment
+from nanoapp_sdk import Heading, Param, experiment
 
 
 # --8<-- [start:folded]
 @experiment(name="Folded", columns={"x": ""})
 def folded(
     run,
-    a: float = Param(1.0, group=Group("Advanced", folded=True)),
-    b: float = Param(1.0, group="Basic"),
+    a: float = Param(1.0, heading=Heading("Advanced", folded=True)),
+    b: float = Param(1.0, heading="Basic"),
 ):
     pass
 # --8<-- [end:folded]
@@ -138,5 +138,5 @@ def test_heading_key_in_manifest():
         .describe("x", float)
         .to_data()
     )
-    assert spec["heading"] == "Advanced" and "group" not in spec
+    assert spec["heading"] == "Advanced" and "heading" not in spec
     assert list(spec) == ["name", "type", "default", "label", "heading", "folded"]

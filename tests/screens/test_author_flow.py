@@ -84,10 +84,10 @@ def author_changes(copy: Path) -> None:
     )
     edit(
         source,
-        '    settle: float = Param(0.02, unit="s", min=0, label="Settling time", group="Timing"),\n'
+        '    settle: float = Param(0.02, unit="s", min=0, label="Settling time", heading="Timing"),\n'
         "):\n    sweep = legs(vg_start",
-        '    settle: float = Param(0.02, unit="s", min=0, label="Settling time", group="Timing"),\n'
-        '    offset: float = Param(0.0, unit="V", min=-1, max=1, label="Gate offset", group="Timing"),\n'
+        '    settle: float = Param(0.02, unit="s", min=0, label="Settling time", heading="Timing"),\n'
+        '    offset: float = Param(0.0, unit="V", min=-1, max=1, label="Gate offset", heading="Timing"),\n'
         "):\n    sweep = legs(vg_start",
     )
 

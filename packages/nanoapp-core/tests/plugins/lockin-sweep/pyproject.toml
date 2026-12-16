@@ -30,9 +30,9 @@ layout = true
 check = true
 confirm = true
 parameters = [
-  { name = "frequency", type = "float", unit = "Hz", default = 137.0, min = 0.001, max = 102000.0, label = { en = "Frequency", it = "Frequenza" }, group = { en = "Reference", it = "Riferimento" } },
-  { name = "harmonic", type = "int", default = 1, min = 1, max = 19999, label = { en = "Harmonic", it = "Armonica" }, group = { en = "Reference", it = "Riferimento" } },
-  { name = "tau", type = "float", unit = "s", default = 0.1, min = 0.0, label = { en = "Time constant", it = "Costante di tempo" }, group = "Timing" },
-  { name = "wait", type = "float", unit = "s", default = 0.0, min = 0.0, label = { en = "Wait at each point", it = "Attesa a ogni punto" }, group = "Timing" },
+  { name = "frequency", type = "float", unit = "Hz", default = 137.0, min = 0.001, max = 102000.0, label = { en = "Frequency", it = "Frequenza" }, heading = { en = "Reference", it = "Riferimento" } },
+  { name = "harmonic", type = "int", default = 1, min = 1, max = 19999, label = { en = "Harmonic", it = "Armonica" }, heading = { en = "Reference", it = "Riferimento" } },
+  { name = "tau", type = "float", unit = "s", default = 0.1, min = 0.0, label = { en = "Time constant", it = "Costante di tempo" }, heading = "Timing" },
+  { name = "wait", type = "float", unit = "s", default = 0.0, min = 0.0, label = { en = "Wait at each point", it = "Attesa a ogni punto" }, heading = "Timing" },
 ]
 # <<< nanoapp

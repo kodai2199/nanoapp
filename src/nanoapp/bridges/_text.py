@@ -26,11 +26,11 @@ def every_text(value: object) -> list[str]:
     return [str(value)]
 
 
-def group_name(group: object) -> str:
-    """A group's name: its text, or (one text per language) the English one."""
-    if isinstance(group, Mapping):
-        return str(group.get("en") or next(iter(group.values()), ""))
-    return "" if group is None else str(group)
+def heading_name(heading: object) -> str:
+    """A heading's name: its text, or (one text per language) the English one."""
+    if isinstance(heading, Mapping):
+        return str(heading.get("en") or next(iter(heading.values()), ""))
+    return "" if heading is None else str(heading)
 
 
 def column_label(labels: Mapping[str, object], name: str, language: str) -> str:

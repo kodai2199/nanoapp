@@ -9,7 +9,7 @@ from typing import Any
 from PySide6.QtCore import QObject
 
 from nanoapp_core.plugins import ParamSpec
-from nanoapp.bridges._text import analysis_name, group_name, in_language
+from nanoapp.bridges._text import analysis_name, heading_name, in_language
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.runs.common import _nothing
 from nanoapp.bridges.runs.reading import _exports_of, _worded_choice
@@ -198,11 +198,11 @@ class OpenedRun:
             "title": self._shown_title(),
             "analyses": self._shown_analyses(),
             "parameters": self._shown_parameters(),
-            **self._shown_groups(),
+            **self._shown_headings(),
         }
 
     def _shown_parameters(self) -> list[dict[str, Any]]:
-        """The parameters card: labels and groups (`_labelled_parameters`), a recorded choice
+        """The parameters card: labels and headings (`_labelled_parameters`), a recorded choice
         worded as its declared label in the app's language."""
         language = self._context.language
         return [
@@ -211,7 +211,7 @@ class OpenedRun:
         ]
 
     def _labelled_parameters(self) -> list[dict[str, Any]]:
-        """The opened run's parameters; an analysis result's carry the labels and groups its
+        """The opened run's parameters; an analysis result's carry the labels and headings its
         analysis declares, in the app's language (an experiment's are labelled by the screen)."""
         language = self._context.language
         specs = {spec.name: spec for spec in self._declared}
@@ -220,29 +220,29 @@ class OpenedRun:
                 **item,
                 "label": in_language(specs[item["name"]].label, language)
                 or item["name"],
-                "group": group_name(specs[item["name"]].group),
+                "heading": heading_name(specs[item["name"]].heading),
             }
             if item["name"] in specs
             else item
             for item in self._parameters
         ]
 
-    def _shown_groups(self) -> dict[str, list[dict[str, Any]]]:
-        """`{"groups": ...}` of an opened analysis result's parameters, as its form has them
+    def _shown_headings(self) -> dict[str, list[dict[str, Any]]]:
+        """`{"headings": ...}` of an opened analysis result's parameters, as its form has them
         (nothing for a run that has none: an experiment's card is flat)."""
         language = self._context.language
         found: dict[str, dict[str, Any]] = {}
         for spec in self._declared:
-            name = group_name(spec.group)
+            name = heading_name(spec.heading)
             if name and name not in found:
                 found[name] = {
                     "name": name,
-                    "label": in_language(spec.group, language) or name,
+                    "label": in_language(spec.heading, language) or name,
                     "folded": False,
                 }
             if name and spec.folded:
                 found[name]["folded"] = True
-        return {"groups": list(found.values())} if found else {}
+        return {"headings": list(found.values())} if found else {}
 
     def _shown_name(self) -> str:
         """The opened run's name: an analysis result's in the app's language."""

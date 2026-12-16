@@ -15,7 +15,7 @@ from nanoapp_core.formcheck import Pick
 from nanoapp_core.plugins import ExperimentSpec, ParamSpec, RoleSpec, When
 from nanoapp_core.problems import Problem
 
-from nanoapp.bridges._text import column_label, group_name, in_language
+from nanoapp.bridges._text import column_label, heading_name, in_language
 from nanoapp.bridges.run.files import _is_file
 from nanoapp_core.plotmodel import MapSpec, plot_spec
 from nanoapp.plot import title_ids
@@ -73,7 +73,7 @@ def _parameter(spec: ParamSpec, language: str) -> dict[str, Any]:
         "choices": [_text(c) for c in spec.choices or ()],
         "choiceLabels": _choice_labels(spec, language),
         "default": _typed(spec, spec.default),
-        "group": group_name(spec.group),
+        "heading": heading_name(spec.heading),
         "when": _when(spec.when),
     }
     if found["kind"] == "file":
@@ -171,19 +171,19 @@ def _role_map(
     }
 
 
-def _groups(
+def _headings(
     parameters: Sequence[ParamSpec],
     decls: Sequence[RoleSpec],
     language: str,
 ) -> list[dict[str, Any]]:
-    """The groups of the form in declared order (parameters first); a group starts open
+    """The headings of the form in declared order (parameters first); a heading starts open
     unless the author's specs flag it `"folded": true`."""
     found: dict[str, Any] = {}
     folded: dict[str, bool] = {}
     for spec in (*parameters, *(s for decl in decls for s in decl.settings)):
-        name = group_name(spec.group)
+        name = heading_name(spec.heading)
         if name and name not in found:
-            found[name] = in_language(spec.group, language) or name
+            found[name] = in_language(spec.heading, language) or name
         if name and spec.folded:
             folded[name] = True
     return [
@@ -241,7 +241,7 @@ def _experiment_map(
         "roles": [_role_map(decl, instruments, language) for decl in decls],
         "confirms": bool(found and found.confirm),
         "plans": bool(found and found.plan),
-        "groups": _groups(offer.parameters, decls, language),
+        "headings": _headings(offer.parameters, decls, language),
         "plots": plots,
         # the plots' columns by id, named in the language (the plugin gives no label)
         "columns": {

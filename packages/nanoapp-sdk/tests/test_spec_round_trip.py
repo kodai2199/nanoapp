@@ -2,7 +2,7 @@
 
 from nanoapp_sdk import (
     File,
-    Group,
+    Heading,
     Layout,
     Map,
     Param,
@@ -53,7 +53,7 @@ def everything(
     run,
     meter: Volt | None = Role(label="Meter", help="Optional."),
     sources: list[DC] = Roles(min=1, max=6, each=Source, at_end=("keep", "zero")),
-    tau: float = Param(0.1, unit="s", group=Group("Timing", folded=True)),
+    tau: float = Param(0.1, unit="s", heading=Heading("Timing", folded=True)),
     steps: int | None = Param(None, min=1, max=9),
     mode: str = Param(
         "up", choices=["up", "down"], choice_labels={"up": {"en": "Up", "it": "Su"}}

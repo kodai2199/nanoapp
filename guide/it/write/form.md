@@ -1,32 +1,32 @@
 # Il modulo
 
 !!! abstract "In breve"
-    Il modulo viene costruito a partire dalle dichiarazioni `Param`, senza scrivere codice per la finestra. Con `group`
+    Il modulo viene costruito a partire dalle dichiarazioni `Param`, senza scrivere codice per la finestra. Con `heading`
     i campi si raccolgono sotto un titolo, con `when` un campo compare solo quando serve, `choice_labels` dà un nome
     alle scelte e un parametro `File` accetta un file. Ci sono poi due funzioni facoltative: `check` controlla i campi
     l’uno rispetto all’altro, mentre `confirm` riassume la misura prima che parta. Le firme sono nel [riferimento delle
     API](api.md).
 
-## Raggruppare i campi {#groups}
+## Raggruppare i campi {#headings}
 
-Se si assegna un `group` a ogni `Param`, il modulo raccoglie i campi sotto un titolo, nell’ordine in cui sono scritti.
+Se si assegna un `heading` a ogni `Param`, il modulo raccoglie i campi sotto un titolo, nell’ordine in cui sono scritti.
 Il lock-in sweep, ad esempio, ha un gruppo **Reference** e un gruppo **Timing**:
 
 ```python
 --8<-- "packages/nanoapp-core/tests/plugins/lockin-sweep/lockin_sweep.py:declaration"
 ```
 
-`group="Reference"` è un semplice titolo, scritto come testo oppure come un testo per lingua. Un gruppo indicato come
-testo è aperto all’inizio; `Group(testo, folded=True)` invece lo fa partire chiuso, cioè come un titolo con
+`heading="Reference"` è un semplice titolo, scritto come testo oppure come un testo per lingua. Un gruppo indicato come
+testo è aperto all’inizio; `Heading(testo, folded=True)` invece lo fa partire chiuso, cioè come un titolo con
 **Mostra altro**{.ui}, che diventa **Mostra meno**{.ui} una volta aperto. È la scelta giusta per le impostazioni che la
 maggior parte degli utenti non tocca.
 
 ```python
---8<-- "packages/nanoapp-sdk/tests/test_group_folded.py:folded"
+--8<-- "packages/nanoapp-sdk/tests/test_heading_folded.py:folded"
 ```
 
 Tutti i campi che indicano lo stesso gruppo devono avere lo stesso `folded`, altrimenti il file viene rifiutato al
-caricamento. `Group` si può usare anche per le impostazioni di un ruolo e per un `File`.
+caricamento. `Heading` si può usare anche per le impostazioni di un ruolo e per un `File`.
 
 ## Mostrare un campo solo quando serve {#when}
 
@@ -175,5 +175,5 @@ disegna al massimo 20 000 punti di una lista di livelli, diradati in modo unifor
 non mostra il riquadro. Si prova con `testing.plan(experiment, params=...)`; il plugin fet-sweeps ne dichiara uno per ciascuno dei suoi tre
 esperimenti, e un test verifica che il piano coincida con ciò che una misura vera imposta.
 
-I titoli dei `group` delle sezioni precedenti vengono disegnati nella pagina come righe con titolo della scheda di impostazione, nell’ordine
+I titoli dei `heading` delle sezioni precedenti vengono disegnati nella pagina come righe con titolo della scheda di impostazione, nell’ordine
 in cui sono scritti; i campi senza gruppo vengono per primi, senza titolo, e quelli sotto lo stesso titolo stanno sulla stessa riga quando c’è posto.

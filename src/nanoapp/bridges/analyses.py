@@ -32,7 +32,7 @@ from nanoapp._shipped import shipped_plugins
 from nanoapp.bridges._text import in_language
 from nanoapp.bridges.base import Bridge, action, one_line, refuse, said, state
 from nanoapp.bridges.context import AppContext
-from nanoapp.bridges.run.fields import _groups, _parameter, _text, _typed
+from nanoapp.bridges.run.fields import _headings, _parameter, _text, _typed
 from nanoapp.bridges.runs.common import outcome_of
 from nanoapp.bridges.runs.wording import _local
 from nanoapp.bridges.shell import Shell
@@ -192,7 +192,7 @@ class Analyses(Bridge):
     candidates, pick}]}`), then the ones that do not, each with why (`problem`, said:
     `few-runs`, `many-runs` or `column`). `formFor(ref, runIds)` is the form's
     description: `{ref, name, plugin, count, columns, parameters (the experiment form's, each with
-    `sample`: a field remembered per sample), groups, values (text), samples, sampleValues}`; for
+    `sample`: a field remembered per sample), headings, values (text), samples, sampleValues}`; for
     runs of several samples a sample field's value is `{sample: text}`. `check(ref, runIds, values,
     mapping)` is `{ok, problems: {field: said problem}}`; `start(ref, runIds, values, mapping)` runs the
     analysis in a job and `finished(folder, state, error)` says how it ended (`error` is a said problem, `{}` for none;
@@ -314,7 +314,7 @@ class Analyses(Bridge):
             "parameters": [
                 {**_parameter(s, language), "sample": s.name in fields} for s in specs
             ],
-            "groups": _groups(specs, (), language),
+            "headings": _headings(specs, (), language),
             "values": values,
             "samples": names,
         }

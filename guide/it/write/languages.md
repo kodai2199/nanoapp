@@ -29,7 +29,7 @@ columns.i = "Corrente"
 | `params.<argomento>` | l’etichetta di un parametro, oppure `{ label, help, choices.<valore> }` per etichetta, aiuto ed etichetta di ogni scelta |
 | `columns.<colonna>` | l’etichetta di una colonna |
 | `roles.<ruolo>` | l’etichetta di un ruolo, oppure `{ label, help }` |
-| `groups.<gruppo>` | il titolo di un gruppo, indicato con il suo testo inglese |
+| `headings.<gruppo>` | il titolo di un gruppo, indicato con il suo testo inglese |
 
 Una traduzione ha bisogno del testo che traduce. Un parametro senza `label` mostra il nome del suo argomento reso
 leggibile (`vg_start` compare come «Vg start»), e quello è il testo inglese; gli altri testi (`help`, l’etichetta di un
@@ -54,7 +54,7 @@ resta `"V"` in ogni lingua.
 ## Le tabelle nel codice {#labels}
 
 Ogni testo di una dichiarazione accetta anche una tabella, `{"en": "Voltage", "it": "Tensione"}`, con i codici brevi
-dell’app, `en` e `it`: `name`, `label`, `help`, `choice_labels` e il titolo di un `Group(...)`. Una lingua data nel
+dell’app, `en` e `it`: `name`, `label`, `help`, `choice_labels` e il titolo di un `Heading(...)`. Una lingua data nel
 codice non si può dare di nuovo in `strings.toml`. La tabella dei testi non arriva ai testi del codice vero e proprio,
 che restano nel codice:
 

@@ -157,7 +157,7 @@ Cambiare un canale toglie la conferma. Una pagina i cui collegamenti hanno tutti
 
 I parametri sono le impostazioni dell’esperimento per una misura (intervallo dello sweep, passo, attesa…). Ogni campo ha accanto
 l’unità di misura e, spesso, una riga di spiegazione sotto. Quasi tutti sono numeri; alcuni si scelgono da un elenco, altri sono
-interruttori. L’autore del plugin li ordina sotto dei **titoli** (si veda [Raggruppare i campi](../write/form.md#groups)): la
+interruttori. L’autore del plugin li ordina sotto dei **titoli** (si veda [Raggruppare i campi](../write/form.md#headings)): la
 curva di trasferimento ha **Drain**, **Sweep del gate**, **Direzione** e **Tempi**. I campi senza titolo vengono per primi, senza
 intestazione; quelli sotto lo stesso titolo stanno sulla stessa riga quando c’è posto.
 

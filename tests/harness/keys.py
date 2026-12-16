@@ -62,9 +62,9 @@ class Keys(Screen):
     def inputs(self) -> list[Handle]:
         """The parameter inputs now shown, top to bottom."""
         views = [self.handle("paramsCard.looseFields")]
-        for group in self.handle("paramsCard.groupViews").all():
-            if group.exists():
-                views.append(group.part("fields"))
+        for heading in self.handle("paramsCard.headingViews").all():
+            if heading.exists():
+                views.append(heading.part("fields"))
         found = [
             row.part("input")
             for view in views

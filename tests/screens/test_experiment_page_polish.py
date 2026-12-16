@@ -28,8 +28,8 @@ SPACE3 = 12
 SIZES = [(2560, 1440), (1920, 1080), (1280, 800)]
 
 TIMING = (
-    {"name": "settle", "label": "Settling time", "type": "float", "unit": "s", "default": 0.02, "min": 0.0, "group": "Timing"},
-    {"name": "line", "label": "Settling time per line", "type": "float", "unit": "s", "default": 0.5, "min": 0.0, "group": "Timing"},
+    {"name": "settle", "label": "Settling time", "type": "float", "unit": "s", "default": 0.02, "min": 0.0, "heading": "Timing"},
+    {"name": "line", "label": "Settling time per line", "type": "float", "unit": "s", "default": 0.5, "min": 0.0, "heading": "Timing"},
 )  # fmt: skip
 LONG = "Settling time per line, before the first point of each leg of the sweep"
 ITALIAN = (
@@ -186,16 +186,16 @@ def test_a_map_says_the_line_and_the_inner_roles_way(
 
 
 LINES = (
-    {"name": "order", "label": "Lines", "type": "str", "choices": ["raster", "serpentine"], "default": "raster", "group": "Lines"},
+    {"name": "order", "label": "Lines", "type": "str", "choices": ["raster", "serpentine"], "default": "raster", "heading": "Lines"},
     {"name": "mode", "label": "Mode", "type": "str", "choices": ["a", "b"], "default": "a"},
 )  # fmt: skip
 
 
 MAP = (
-    {"name": "x0", "label": "Gate from", "type": "float", "unit": "V", "default": -1.0, "group": "Gate"},
-    {"name": "x1", "label": "Gate to", "type": "float", "unit": "V", "default": 1.0, "group": "Gate"},
-    {"name": "dx", "label": "Gate step", "type": "float", "unit": "V", "default": 0.5, "group": "Gate"},
-    {"name": "order", "label": "Lines", "help": "Raster goes the same way every line, serpentine turns round at each end.", "type": "str", "choices": ["raster", "serpentine"], "default": "raster", "group": "Lines"},
+    {"name": "x0", "label": "Gate from", "type": "float", "unit": "V", "default": -1.0, "heading": "Gate"},
+    {"name": "x1", "label": "Gate to", "type": "float", "unit": "V", "default": 1.0, "heading": "Gate"},
+    {"name": "dx", "label": "Gate step", "type": "float", "unit": "V", "default": 0.5, "heading": "Gate"},
+    {"name": "order", "label": "Lines", "help": "Raster goes the same way every line, serpentine turns round at each end.", "type": "str", "choices": ["raster", "serpentine"], "default": "raster", "heading": "Lines"},
 )  # fmt: skip
 
 
@@ -228,7 +228,7 @@ def test_a_segmented_choice_is_as_wide_as_the_widest_row_of_fields(
     assert help_.top() >= choice.bottom() - 1
 
 
-def test_a_field_named_like_its_group_draws_no_label_of_its_own(
+def test_a_field_named_like_its_heading_draws_no_label_of_its_own(
     experiments_screen: Make,
 ) -> None:
     page = opened(experiments_screen, LINES)

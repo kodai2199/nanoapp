@@ -167,25 +167,25 @@ def test_an_unknown_parameter_is_refused_listing_the_real_ones():
     )
 
 
-# M6.4 F10: group and when -----------------------------------------------------------
+# M6.4 F10: heading and when -----------------------------------------------------------
 
 
-def test_group_and_when_are_plain_data_after_the_label_and_help():
+def test_heading_and_when_are_plain_data_after_the_label_and_help():
     spec = (
-        Param(1.0, label="Start", group="Sweep", when=("use", ["inner", "outer"]))
+        Param(1.0, label="Start", heading="Sweep", when=("use", ["inner", "outer"]))
         .describe("start", float)
         .to_data()
     )
-    assert spec["group"] == "Sweep"
+    assert spec["heading"] == "Sweep"
     assert spec["when"] == {"name": "use", "values": ["inner", "outer"]}
-    assert list(spec) == ["name", "type", "default", "label", "group", "when"]
+    assert list(spec) == ["name", "type", "default", "label", "heading", "when"]
 
 
 @pytest.mark.parametrize(
     ("change", "word"),
     [
-        ({"group": 3}, "group"),
-        ({"group": {"it": "x"}}, "group"),
+        ({"heading": 3}, "heading"),
+        ({"heading": {"it": "x"}}, "heading"),
         ({"when": "use"}, "when"),
         ({"when": ("use",)}, "when"),
         ({"when": (3, "a")}, "when"),
@@ -195,7 +195,7 @@ def test_group_and_when_are_plain_data_after_the_label_and_help():
         ({"when": ("x", "a")}, "itself"),
     ],
 )
-def test_a_wrong_group_or_when_is_refused_naming_the_argument(change, word):
+def test_a_wrong_heading_or_when_is_refused_naming_the_argument(change, word):
     with pytest.raises(DeclarationError, match="argument 'x'") as caught:
         Param(1.0, **change).describe("x", float).to_data()
     assert word in str(caught.value)
@@ -315,7 +315,7 @@ def test_when_still_matches_a_whole_float_given_as_an_int_on_plain_data():
     assert "x" in fill_values([gain, dependent], None)
 
 
-@pytest.mark.parametrize("group", ["", "   ", {"en": " "}])
-def test_an_empty_group_is_refused_like_an_empty_name(group):
-    with pytest.raises(DeclarationError, match="argument 'x': group"):
-        Param(1.0, group=group).describe("x", float).to_data()
+@pytest.mark.parametrize("heading", ["", "   ", {"en": " "}])
+def test_an_empty_heading_is_refused_like_an_empty_name(heading):
+    with pytest.raises(DeclarationError, match="argument 'x': heading"):
+        Param(1.0, heading=heading).describe("x", float).to_data()

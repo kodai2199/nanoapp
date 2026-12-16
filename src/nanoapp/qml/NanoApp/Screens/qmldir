@@ -42,7 +42,7 @@ RunsDialogs 1.0 Runs/RunsDialogs.qml
 RunView 1.0 RunView.qml
 RunParametersCard 1.0 RunParametersCard.qml
 RunParameter 1.0 RunParameter.qml
-RunGroupHeading 1.0 RunGroupHeading.qml
+RunHeading 1.0 RunHeading.qml
 RunPlanDrawing 1.0 RunPlanDrawing.qml
 RunFileField 1.0 RunFileField.qml
 RunPickRow 1.0 RunPickRow.qml

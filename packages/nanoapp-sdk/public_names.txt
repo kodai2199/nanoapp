@@ -14,7 +14,7 @@ nanoapp_sdk.Aborted
 nanoapp_sdk.Column
 nanoapp_sdk.DeclarationError
 nanoapp_sdk.File
-nanoapp_sdk.Group
+nanoapp_sdk.Heading
 nanoapp_sdk.InputRun
 nanoapp_sdk.Layout
 nanoapp_sdk.LimitError
@@ -28,7 +28,7 @@ nanoapp_sdk.Runs
 nanoapp_sdk.Settings
 nanoapp_sdk.analysis
 nanoapp_sdk.declare.params.File
-nanoapp_sdk.declare.params.Group
+nanoapp_sdk.declare.params.Heading
 nanoapp_sdk.declare.params.Param
 nanoapp_sdk.declare.params.Settings
 nanoapp_sdk.device

@@ -13,7 +13,7 @@ from nanoapp_sdk.declare.experiment import (
     Roles,
     experiment,
 )
-from nanoapp_sdk.declare.params import File, Group, Param, Settings
+from nanoapp_sdk.declare.params import File, Heading, Param, Settings
 
 __version__ = "0.11.0"
 
@@ -22,7 +22,7 @@ __all__ = [
     "Column",
     "DeclarationError",
     "File",
-    "Group",
+    "Heading",
     "InputRun",
     "Layout",
     "LimitError",

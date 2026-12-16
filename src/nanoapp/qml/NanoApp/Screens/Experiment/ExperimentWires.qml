@@ -103,7 +103,7 @@ ColumnLayout {
             readonly property var mine: root.picksOf(block.role)
             readonly property var problem: block.listed ? root.problems[block.role.name] : undefined
             // a list has room while it is below its largest count (no largest: always)
-            readonly property bool below: block.listed && (block.role.max === null || block.role.max < 0 || block.mine.length < block.role.max)
+            readonly property bool below: block.listed && ((block.role.max ?? -1) < 0 || block.mine.length < block.role.max)
             // where each pick stands in the grid: its line, and its column when it shares the line
             readonly property var spots: {
                 const found = []

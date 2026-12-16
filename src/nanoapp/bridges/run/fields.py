@@ -18,6 +18,7 @@ from nanoapp_core.plugins import ExperimentSpec, ParamSpec, RoleSpec, When
 from nanoapp_core.problems import Problem
 
 from nanoapp.bridges._text import column_label, heading_name, in_language
+from nanoapp.bridges.experiments import _kind_label
 from nanoapp.bridges.run import layout
 from nanoapp.bridges.run.files import _is_file
 from nanoapp_core.plotmodel import MapSpec, plot_spec
@@ -164,8 +165,13 @@ def _offered(
 
 
 def _role_map(
-    decl: RoleSpec, instruments: Sequence[Mapping[str, Any]], language: str
+    decl: RoleSpec,
+    instruments: Sequence[Mapping[str, Any]],
+    language: str,
+    labels: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
+    """A role of the form; `labels` are the offer's kind labels, so a role with no channel
+    still names its kind ("Add a source meter", never the kind's code name)."""
     offered = _offered(decl, instruments)
     base = decl.at_end if decl.at_end is not None else ("zero", "keep")
     at_ends = (
@@ -176,12 +182,11 @@ def _role_map(
     low, high = {"one": (1, 1), "optional": (0, 1)}.get(
         decl.shape, (decl.min, decl.max)
     )
-    entry = next((e for e in instruments if _base(str(e.get("name"))) == decl.name), {})
     return {
         "name": decl.name,
         "label": in_language(decl.label, language) or decl.name,
         "kind": decl.kind,
-        "kindLabel": in_language(entry.get("kindLabel"), language) or decl.kind,
+        "kindLabel": _kind_label(decl.kind, language, labels),
         "shape": decl.shape,
         "min": low,
         "max": high,
@@ -258,7 +263,9 @@ def _experiment_map(
         "name": in_language(offer.name, language),
         "plugin": offer.plugin,
         "parameters": [_parameter(spec, language) for spec in offer.parameters],
-        "roles": [_role_map(decl, instruments, language) for decl in decls],
+        "roles": [
+            _role_map(decl, instruments, language, offer.kind_labels) for decl in decls
+        ],
         "confirms": bool(found and found.confirm),
         "plans": bool(found and found.plan),
         "headings": _headings(offer.parameters, decls, language),

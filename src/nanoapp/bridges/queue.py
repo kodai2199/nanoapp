@@ -335,7 +335,7 @@ class Queue(Bridge):
             {
                 str(r["name"]): r
                 for r in (
-                    _role_map(decl, (), language)
+                    _role_map(decl, (), language, offer.kind_labels)
                     for decl in _decls(offer, self._experiments.spec(offer.ref))
                 )
             }

@@ -203,3 +203,18 @@ def test_a_pick_label_past_its_cell_wraps_and_is_not_cut(
     assert label.property("text") == "Tempo di assestamento"
     assert label.property("lineCount") > 1
     assert label.property("truncated") is False
+
+
+def test_a_list_with_no_largest_count_offers_add(experiments_screen: Make) -> None:
+    # "0 or more" has no largest count: the bridge leaves `max` out, and Add must still show
+    from tests.screens.test_experiment_page_roles import blocks
+
+    screen = experiments_screen(state="lockin-real", real_open=True, size=WINDOW)
+    page = open_page(screen, run_fake.REAL_LOCKIN, confirm=False)
+    draw(page)
+    for role in ("keithley_sources", "keithley_meters", "multimeters"):
+        (block,) = [b for b in blocks(screen) if b.property("roleName") == role]
+        assert block.part("addButton").property("visible"), role
+    # with no channel of its kind, a role still names the kind, never its code name
+    texts = [b.part("addButton").property("text") for b in blocks(screen) if b.property("listed")]
+    assert "Add a Source meter" in texts and "Add a DC meter" in texts, texts

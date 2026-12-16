@@ -2,8 +2,7 @@
 
 One experiment for the old app's "Lock-in and DC sources" panel: any mix of sources (SINE OUT, AUX OUT,
 the reference frequency, Keithley channels) and readings (lock-in, AUX IN, Keithley, multimeter), in a
-single point, a 1D sweep or a serpentine map. ``checks`` and ``summary`` are its hooks; ``measure`` and
-``layout`` come in G2.
+single point, a 1D sweep or a serpentine map. ``checks``, ``summary`` and ``layout`` are its hooks; ``measure`` is the run.
 """
 
 from nanoapp_sdk import Experiment, Heading, Param, Role, Roles, Settings, experiment

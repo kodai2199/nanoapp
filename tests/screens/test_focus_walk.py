@@ -93,7 +93,9 @@ def bench_main(app: ShownApp) -> str:
     bench = app.bridges.bench
     if app.find("instrumentGrid").isVisible():
         return "instrumentGrid"
-    return "mainButton" if bench.todo["code"] != "" or bench.ready else "benchRow"
+    if app.find("emptyAdd").isVisible():
+        return "emptyAdd"
+    return "experimentsButton" if bench.active else "benchRow"
 
 
 def in_the_project(app: ShownApp, what: str) -> None:
@@ -359,7 +361,7 @@ def test_the_focus_ends_on_the_bench_item_when_the_bench_opens_first(
     screen = bench_screen(bench_fake.empty_view())
     until(lambda: screen.bench.active, what="the bench opened")
     screen.shown.wait_until(
-        lambda: screen.shown.focus_name() == "instrumentGrid", "the grid"
+        lambda: screen.shown.focus_name() == "emptyAdd", "the empty card's button"
     )
     assert screen.shown.warnings == []
 
@@ -384,7 +386,7 @@ def test_the_focus_ends_on_the_bench_item_when_the_bench_opens_after(
         released.set()
     until(lambda: screen.bench.active, what="the bench opened")
     screen.shown.wait_until(
-        lambda: screen.shown.focus_name() == "instrumentGrid", "the grid"
+        lambda: screen.shown.focus_name() == "emptyAdd", "the empty card's button"
     )
     assert screen.shown.warnings == []
 

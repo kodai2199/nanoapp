@@ -18,6 +18,8 @@ Item {
     property string subtitleTail
     // The title and the line under it wrap instead of eliding (the bench, whose line is long).
     property bool wrapTexts: false
+    // The most of the header's width the buttons may take (the title and the lines under it wrap in the rest).
+    property real actionShare: 0.6
     default property alias action: actionSlot.data
     // Under the title: a line that is more than text (a state with its dot).
     property alias detail: detailSlot.data
@@ -309,8 +311,8 @@ Item {
             Layout.alignment: Qt.AlignTop
             Layout.topMargin: Theme.space4 + Theme.space1
             // buttons never elide: the slot keeps the width they ask for (up to 0.6 of the header, so the title keeps room); the title and the line under it wrap.
-            Layout.maximumWidth: root.width * 0.6
-            Layout.minimumWidth: Math.min(implicitWidth, root.width * 0.6)
+            Layout.maximumWidth: root.width * root.actionShare
+            Layout.minimumWidth: Math.min(implicitWidth, root.width * root.actionShare)
         }
     }
 }

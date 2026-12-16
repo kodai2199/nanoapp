@@ -102,13 +102,22 @@ def check_each(screen: BenchScreen, wanted: int, kinds: list[Kind]) -> None:
     for kind in kinds:
         card, status, _ = card_parts(screen, kind.name)
         text = card.property("statusText")
-        assert text == (kind.short or kind.full)[wanted], kind.name
-        assert kind.elided or status.property("truncated") is False, (kind.name, text)
+        # the state at the right of the first line, the reason in words on a line of its own
+        state, _, why = kind.full[wanted].partition(": ")
+        assert text == state, kind.name
+        assert status.property("truncated") is False, (kind.name, text)
+        reason = card.named_below("instrumentReason")
+        assert reason.property("text") == why, kind.name
+        assert kind.elided or reason.property("truncated") is False, kind.name
+        assert reason.rect_in(card).bottom() <= card.item().height(), (kind.name, text)
         assert status.rect_in(card).bottom() <= card.item().height(), (kind.name, text)
         if card.property("actionText"):
             button = card.part("actionButton")
+            # side by side on the first line, in either order
             assert (
                 status.rect_in(card).right() <= button.rect_in(card).left() + TEXT_SLACK
+                or button.rect_in(card).right()
+                <= status.rect_in(card).left() + TEXT_SLACK
             ), (kind.name, text)
             assert button.rect_in(card).right() <= card.item().width() + TEXT_SLACK, (
                 kind.name

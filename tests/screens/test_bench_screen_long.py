@@ -99,7 +99,7 @@ def problems(screen: BenchScreen) -> list[str]:
     cards = {
         "instrumentCard": screen.instrument_cards(),
         "channelRow": screen.rows(),
-        "addInstrumentCard": screen.shown_at("instruments.tile"),
+        "emptyCard": screen.shown_at("instruments.emptyCard"),
     }
     for name, found_cards in cards.items():
         for card in found_cards:

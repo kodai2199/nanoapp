@@ -9,7 +9,8 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtTest import QTest
 
 from tests.harness.bench import Make, ready
 from tests.bridges_support import until
@@ -116,9 +117,18 @@ def test_a_long_tooltip_does_not_hold_back_the_next_card_s(
     ]  # as many cards as fit the window
     kinds = [crash, *same, *[replace(k, name=f"{k.name}-2") for k in same]]
     screen = ready(bench_screen, bench_of(kinds))
+    shown_tip = None
     for kind in kinds:
         _, status, _ = card_parts(screen, kind.name)
         tip = status.object_below("instrumentStatusTip")
+        if shown_tip is not None:
+            # the cards are one under the other: the tall tooltip of the one above hangs over this one
+            # until it has faded, as it does for a person's hand
+            QTest.mouseMove(screen.shown.window, QPoint(0, 0))
+            screen.shown.wait_until(
+                lambda: shown_tip.property("visible") is False, "the tooltip gone"
+            )
+        shown_tip = tip
         screen.shown.scroll_into_view(status.item())
         screen.shown.hover(status)
         screen.shown.wait_until(

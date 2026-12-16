@@ -177,16 +177,16 @@ def test_closing_the_sheet_cancels_the_search_and_esc_closes_it(
     until(lambda: screen.shown.focus_item() is not None, what="a focus")
 
 
-def test_the_dashed_card_the_main_action_and_the_finder_open_the_sheet(
+def test_the_empty_card_the_title_button_and_the_finder_open_the_sheet(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, bench_fake.empty_view())
     sheet = screen.handle("popups.addSheet")
-    screen.shown.click(screen.handle("instruments.tile"))
+    screen.shown.click(screen.handle("instruments.emptyAdd"))
     screen.open_at("popups.addSheet")
     screen.key(Qt.Key.Key_Escape)
     until(lambda: not sheet.property("visible"), what="closing")
-    screen.shown.click(screen.handle("header.mainButton"))
+    screen.shown.click(screen.handle("header.addButton"))
     screen.open_at("popups.addSheet")
     screen.key(Qt.Key.Key_Escape)
     until(lambda: not sheet.property("visible"), what="closing")

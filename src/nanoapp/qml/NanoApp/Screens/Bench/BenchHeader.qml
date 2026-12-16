@@ -17,18 +17,19 @@ AppContentHeader {
     required property bool inRun
     // What the state line says: why the bench is not ready.
     required property var reasons
-    // The instruments' grid: where Tab goes from the last button.
-    required property Item gridItem
     readonly property alias zeroButton: zeroButton
-    readonly property alias mainButton: mainButton
+    readonly property alias experimentsButton: experimentsButton
+    readonly property alias addButton: addButton
     // The first stop after the crumbs.
     readonly property Item afterLinks: zeroButton.visible && zeroButton.enabled ? zeroButton
-        : mainButton.visible ? mainButton : root.gridItem.visible ? root.gridItem : null
+        : experimentsButton
 
     signal overviewRequested
-    signal mainActionRequested
+    signal experimentsRequested
+    signal addRequested
 
     wrapTexts: true
+    actionShare: 0.85 // three buttons
     nextItem: root.afterLinks
     initials: Users.users.find(user => user.folder === Shell.user)?.initials ?? ""
     crumbs: [Shell.userName, Messages.projectCrumb(Shell.project)]
@@ -70,14 +71,21 @@ AppContentHeader {
         KeyNavigation.backtab: root.lastLink ?? root.prevItem
         onClicked: Bench.zero()
     }
+    // "Go to experiments" is white (plain), like "All outputs to 0 V"; "Add instrument" is beside it.
     AppButton {
-        id: mainButton
-        objectName: "mainButton"
-        visible: Bench.todo.code !== ""
-        text: BenchWords.nextVerb(Bench.todo.code)
-        variant: "accent"
+        id: experimentsButton
+        objectName: "experimentsButton"
+        text: qsTr("Go to experiments")
         large: true
-        keys: Bench.todo.code === "experiments" || Bench.todo.code === "connect" ? [KeyLabels.enter] : Bench.todo.code === "add-instrument" ? [KeyLabels.ctrlI] : []
-        onClicked: root.mainActionRequested()
+        onClicked: root.experimentsRequested()
+    }
+    AppButton {
+        id: addButton
+        objectName: "addInstrumentButton"
+        text: qsTr("Add instrument")
+        large: true
+        enabled: !root.inRun
+        keys: [KeyLabels.ctrlI]
+        onClicked: root.addRequested()
     }
 }

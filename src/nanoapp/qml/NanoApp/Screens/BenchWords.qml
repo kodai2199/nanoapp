@@ -217,6 +217,39 @@ QtObject {
         return statusOf(item, now, true)
     }
 
+    // The card's state: a failure says only that it failed ("Not reachable"); why is `instrumentReason`.
+    function instrumentState(item, now) {
+        if (!Messages.has(item.problem) && item.state === "not reachable")
+            return qsTr("Not reachable")
+        if (!Messages.has(item.problem) && item.state === "not responding")
+            return qsTr("Not responding")
+        return statusOf(item, now, true)
+    }
+
+    // The reason a connect failed, in words, on a line of its own ("" when it did not fail or none is known).
+    function instrumentReason(item) {
+        const failed = item.state === "not reachable" || item.state === "not responding"
+        return failed && !Messages.has(item.problem) && Messages.has(item.reason) ? Messages.said(item.reason) : ""
+    }
+
+    // The next step on the card: stop a connect in progress, try a failed one again, or connect
+    // one left not connected; none while connected, or when the driver itself is missing.
+    function instrumentAction(item) {
+        if (Messages.has(item.problem))
+            return ""
+        switch (item.state) {
+        case "connecting":
+        case "preparing":
+            return qsTr("Cancel")
+        case "not reachable":
+        case "not responding":
+            return qsTr("Connect again")
+        case "not connected":
+            return qsTr("Connect")
+        }
+        return ""
+    }
+
     // The whole sentence of the same line (the card's tooltip and the instrument's menu).
     function instrumentStatusFull(item, now) {
         return statusOf(item, now, false)
@@ -235,7 +268,7 @@ QtObject {
         case "preparing":
             return qsTr("Preparing (first time only) · %1").arg(Format.elapsed(now - item.since))
         case "connecting":
-            return qsTr("Connecting")
+            return qsTr("Connecting…")
         case "connected":
             return qsTr("Connected")
         case "not reachable":
@@ -245,6 +278,13 @@ QtObject {
         default:
             return qsTr("Not connected")
         }
+    }
+
+    // "now 0.000 V": what a channel reads now (`readings` is `Bench.readings[channel]`: the set quantity
+    // first), "" when it reads nothing (not connected, or no value).
+    function nowText(readings) {
+        const found = (readings ?? []).find(item => item.set && item.value !== "–") ?? (readings ?? []).find(item => item.value !== "–")
+        return found ? qsTr("now %1").arg(found.unit !== "" ? found.value + " " + found.unit : found.value) : ""
     }
 
     // What a driver needs, in the plugin's own words and link: "Needs NI-VISA: the vendor driver https://...".

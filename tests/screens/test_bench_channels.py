@@ -45,7 +45,7 @@ def test_each_channel_row_shows_its_label_and_its_limits(bench_screen: Make) -> 
         "Wait between steps",
     ]
     assert fields[0].property("text") == "25"
-    assert [f.property("unit") for f in fields] == ["V", "A", "V", "s"]
+    assert [f.property("unit") for f in fields] == ["V", "µA", "V", "s"]
     assert screen.limits("smu1:b")[0].property("text") == "1"
 
 

@@ -51,6 +51,7 @@ ColumnLayout {
             readonly property alias nameLabel: channelId
             readonly property alias kindsLabel: kinds
             readonly property alias readingLabel: reading
+            readonly property alias nowLabel: now
             readonly property alias zeroKept: zeroKept
             readonly property alias wired: wired
             readonly property alias confirm: confirm
@@ -99,6 +100,18 @@ ColumnLayout {
                     role: "detail"
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
+                    Layout.alignment: Qt.AlignVCenter
+                }
+                // What the channel reads now ("now 0.000 V"), at the end of its row.
+                AppLabel {
+                    id: now
+
+                    objectName: "channelNow"
+                    visible: text !== ""
+                    text: root.instrument.state === "connected" ? BenchWords.nowText(Bench.readings[line.value]) : ""
+                    role: "detail"
+                    font.features: Theme.tabularDigits
+                    horizontalAlignment: Text.AlignRight
                     Layout.alignment: Qt.AlignVCenter
                 }
                 AppLabel {

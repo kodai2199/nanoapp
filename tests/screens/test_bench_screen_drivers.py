@@ -83,7 +83,11 @@ def test_an_instrument_that_is_not_reachable_says_what_its_driver_needs(
 ) -> None:
     screen = ready(bench_screen, bench_fake.needs_view())
     card = screen.instrument("smu2")
-    assert card.property("statusText") == "Not reachable: NI-VISA is not installed"
+    assert card.property("statusText") == "Not reachable"
+    assert (
+        card.named_below("instrumentReason").property("text")
+        == "NI-VISA is not installed"
+    )
     assert card.property("statusNote") == f"Needs {NEED}"
     description = accessible(card, "Description")
     assert "Not reachable: NI-VISA is not installed" in description

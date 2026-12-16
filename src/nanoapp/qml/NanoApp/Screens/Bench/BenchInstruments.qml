@@ -18,13 +18,23 @@ ColumnLayout {
     // The core finds no driver at all: the banners say so, there is nothing to show here.
     required property bool noDriver
     readonly property alias grid: grid
+    readonly property alias titleLabel: titleLabel
+    readonly property alias countsLabel: countsLabel
+    readonly property alias emptyCard: empty
+    readonly property alias emptyAdd: emptyAdd
+    readonly property alias emptyFind: emptyFind
+    // The last stop when there is no instrument: the empty card's second button.
+    readonly property Item emptyLast: emptyFind
+    // "2 connected · 3 channels": what the section line adds to its title.
+    readonly property string counts: qsTr("%n connected", "", Bench.instruments.filter(item => item.state === "connected").length)
+        + " · " + qsTr("%n channel(s)", "", Bench.instruments.reduce((sum, item) => sum + item.channelKinds.length, 0))
     readonly property Item cards: grid.cards
-    readonly property QtObject tile: grid.tile
 
     signal activated(int index)
     signal removeAsked(int index)
     signal menuAsked(int index, point where)
     signal addRequested
+    signal findRequested
     signal leftEdge
     signal downEdge
 
@@ -88,13 +98,31 @@ ColumnLayout {
         }
     }
 
-    AppLabel {
-        text: qsTr("Instruments")
-        role: "caps"
+    // The section line: "Instruments · 2 connected · 3 channels".
+    RowLayout {
+        visible: Bench.instruments.length > 0
+        spacing: Theme.space2
         Layout.fillWidth: true
+
+        AppLabel {
+            id: titleLabel
+
+            objectName: "instrumentsTitle"
+            text: qsTr("Instruments")
+            role: "card"
+        }
+        AppLabel {
+            id: countsLabel
+
+            objectName: "instrumentCounts"
+            text: root.counts
+            role: "detail"
+            Layout.fillWidth: true
+        }
     }
     AppLabel {
         objectName: "wiredHint"
+        visible: Bench.instruments.length > 0
         text: qsTr("“Wired to” is your own word for what a channel is connected to, typed once (empty means the channel's name). Experiments offer channels by it. The limits belong to the channel because they protect what is wired to it.")
         role: "detail"
         wrap: true
@@ -103,7 +131,7 @@ ColumnLayout {
     AppCardGrid {
         id: grid
         objectName: "instrumentGrid"
-        visible: Bench.active && !root.noDriver
+        visible: Bench.active && !root.noDriver && Bench.instruments.length > 0
         label: qsTr("Instruments")
         model: root.names
         keyRole: "name"  // lint-ok: the name of a field of the instrument, not text
@@ -160,15 +188,19 @@ ColumnLayout {
             description: BenchWords.instrumentDescription(card.safe)
             address: card.safe.address
             status: card.safe.status
-            statusText: BenchWords.instrumentStatus(card.safe, root.now)
+            statusText: BenchWords.instrumentState(card.safe, root.now)
+            reason: BenchWords.instrumentReason(card.safe)
             statusFull: BenchWords.instrumentStatusFull(card.safe, root.now)
             statusNote: card.safe.needs.length > 0 && (card.safe.status === "bad" || Messages.has(card.safe.problem))
                 ? BenchWords.needsText(card.safe.needs) : ""
-            channels: card.safe.state === "connected" && card.safe.channelKinds.length === 0 ? card.safe.channels.map(item => item.split(":").pop()) : []
-            actionText: card.safe.state === "not reachable" || card.safe.state === "not responding" ? qsTr("Try again") : ""
+            actionText: BenchWords.instrumentAction(card.safe)
             hasMenu: !root.inRun
-            fullWidth: card.safe.state === "connected" && card.safe.channelKinds.length > 0
-            rows: Component {
+            fullWidth: true
+            // Every channel shows, connected or not: the driver declares them.
+            rows: card.safe.channelKinds.length > 0 ? channelRows : null
+            Component {
+                id: channelRows
+
                 BenchChannelRows {
                     instrument: card.safe
                     locked: root.inRun
@@ -176,16 +208,66 @@ ColumnLayout {
             }
             enabled: !root.inRun
             menuLabel: qsTr("Instrument menu")
-            onActionClicked: Bench.connectInstrument(modelData.name)
+            onActionClicked: card.safe.state === "connecting" || card.safe.state === "preparing"
+                ? Bench.disconnectInstrument(card.key) : Bench.connectInstrument(card.key)
         }
-        trailing: AppDashedCard {
-            objectName: "addInstrumentCard"
-            text: qsTr("Add instrument")
-            keys: [KeyLabels.ctrlI]
-            enabled: !root.inRun
-            // After a full-width card the tile is one line, as wide as it.
-            implicitHeight: grid.trailingWide ? Theme.controlHeight + Theme.space4 : Theme.instrumentCardHeight
-            onClicked: root.addRequested()
+    }
+
+    // No instrument yet: an empty card that says so and offers the two ways in.
+    Rectangle {
+        id: empty
+
+        objectName: "noInstruments"
+        visible: Bench.active && !root.noDriver && Bench.instruments.length === 0
+        radius: Theme.radiusLarge
+        color: Theme.surfaceCard
+        border.width: Theme.borderWidth
+        border.color: Theme.divider
+        implicitHeight: emptyColumn.implicitHeight + Theme.space5 * 2
+        Layout.fillWidth: true
+
+        ColumnLayout {
+            id: emptyColumn
+
+            anchors.fill: parent
+            anchors.margins: Theme.space5
+            spacing: Theme.space3
+
+            AppLabel {
+                text: qsTr("No instrument yet")
+                role: "card"
+            }
+            AppLabel {
+                objectName: "noInstrumentsHint"
+                text: qsTr("An instrument is a device on your bench that NanoApp talks to, such as a source meter. Add one by its address, or let NanoApp look for the ones it can reach.")
+                role: "detail"
+                wrap: true
+                Layout.fillWidth: true
+            }
+            RowLayout {
+                spacing: Theme.space3
+
+                AppButton {
+                    id: emptyAdd
+
+                    objectName: "emptyAdd"
+                    text: qsTr("Add instrument")
+                    variant: "accent"
+                    keys: [KeyLabels.ctrlI]
+                    enabled: !root.inRun
+                    KeyNavigation.tab: emptyFind
+                    onClicked: root.addRequested()
+                }
+                AppButton {
+                    id: emptyFind
+
+                    objectName: "emptyFind"
+                    text: qsTr("Find instruments")
+                    enabled: !root.inRun
+                    KeyNavigation.backtab: emptyAdd
+                    onClicked: root.findRequested()
+                }
+            }
         }
     }
 }

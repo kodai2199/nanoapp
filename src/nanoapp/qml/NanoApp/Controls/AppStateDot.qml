@@ -26,6 +26,8 @@ RowLayout {
         : status === "warn" ? Theme.warning
         : status === "bad" ? Theme.danger : Theme.textFaint
     readonly property bool busy: status === "busy"
+    // The busy sign's size (the logo, drawn by `AppBusy`).
+    property real busySize: Theme.iconTiny
     readonly property real dotSize: quiet ? Theme.stateDotSize * 3 / 4 : Theme.stateDotSize
     readonly property real halo: quiet ? 0 : Theme.stateDotHalo
     // The width it wants on one line, whatever width it is given (`implicitWidth` shrinks with the text's room).
@@ -40,8 +42,8 @@ RowLayout {
     Item {
         id: cell
 
-        implicitWidth: root.busy ? Theme.iconTiny : root.dotSize
-        implicitHeight: root.busy ? Theme.iconTiny : root.dotSize + root.halo * 2
+        implicitWidth: root.busy ? root.busySize : root.dotSize
+        implicitHeight: root.busy ? root.busySize : root.dotSize + root.halo * 2
         Layout.alignment: Qt.AlignTop
         Layout.leftMargin: root.halo
         Layout.topMargin: Math.max(0, (root.firstLine - implicitHeight) / 2)

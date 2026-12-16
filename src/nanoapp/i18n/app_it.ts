@@ -426,30 +426,6 @@
         <source>Show simulated instruments</source>
         <translation>Mostra gli strumenti simulati</translation>
     </message>
-    <message>
-        <source>Add an instrument</source>
-        <translation>Aggiungi uno strumento</translation>
-    </message>
-    <message>
-        <source>Find one, or give its address.</source>
-        <translation>Cercarlo, oppure indicare il suo indirizzo.</translation>
-    </message>
-    <message>
-        <source>Choose channels</source>
-        <translation>Scegli i canali</translation>
-    </message>
-    <message>
-        <source>Say which channel each role of the project uses.</source>
-        <translation>Indicare quale canale usa ogni ruolo del progetto.</translation>
-    </message>
-    <message>
-        <source>Set limits</source>
-        <translation>Imposta limiti</translation>
-    </message>
-    <message>
-        <source>The most each channel may be asked for.</source>
-        <translation>Il massimo che si può chiedere a ogni canale.</translation>
-    </message>
 </context>
 <context>
     <name>BenchChannelRows</name>
@@ -495,9 +471,31 @@
         <source>All outputs to 0 V</source>
         <translation>Tutte le uscite a 0 V</translation>
     </message>
+    <message>
+        <source>Go to experiments</source>
+        <translation>Vai agli esperimenti</translation>
+    </message>
+    <message>
+        <source>Add instrument</source>
+        <translation>Aggiungi strumento</translation>
+    </message>
 </context>
 <context>
     <name>BenchInstruments</name>
+    <message numerus="yes">
+        <source>%n connected</source>
+        <translation>
+            <numerusform>%n connesso</numerusform>
+            <numerusform>%n connessi</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n channel(s)</source>
+        <translation>
+            <numerusform>%n canale</numerusform>
+            <numerusform>%n canali</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Instruments</source>
         <translation>Strumenti</translation>
@@ -511,12 +509,20 @@
         <translation>Simulato</translation>
     </message>
     <message>
-        <source>Try again</source>
-        <translation>Riprova</translation>
+        <source>Find instruments</source>
+        <translation>Cerca strumenti</translation>
     </message>
     <message>
         <source>Instrument menu</source>
         <translation>Menu dello strumento</translation>
+    </message>
+    <message>
+        <source>No instrument yet</source>
+        <translation>Ancora nessuno strumento</translation>
+    </message>
+    <message>
+        <source>An instrument is a device on your bench that NanoApp talks to, such as a source meter. Add one by its address, or let NanoApp look for the ones it can reach.</source>
+        <translation>Uno strumento è un apparecchio del tuo banco con cui NanoApp comunica, per esempio un source meter. Aggiungine uno dal suo indirizzo, oppure lascia che NanoApp cerchi quelli che riesce a raggiungere.</translation>
     </message>
     <message>
         <source>Add instrument</source>
@@ -634,10 +640,6 @@
     <message>
         <source>Limits incomplete</source>
         <translation>Limiti incompleti</translation>
-    </message>
-    <message>
-        <source>Connecting</source>
-        <translation>Connessione in corso</translation>
     </message>
     <message>
         <source>Connected</source>
@@ -780,8 +782,24 @@
         <translation>Limiti di sicurezza</translation>
     </message>
     <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Connect again</source>
+        <translation>Connetti di nuovo</translation>
+    </message>
+    <message>
         <source>Preparing (first time only) · %1</source>
         <translation>Preparazione (solo la prima volta) · %1</translation>
+    </message>
+    <message>
+        <source>Connecting…</source>
+        <translation>Connessione in corso…</translation>
+    </message>
+    <message>
+        <source>now %1</source>
+        <translation>ora %1</translation>
     </message>
     <message numerus="yes">
         <source>%n instrument(s) not responding</source>

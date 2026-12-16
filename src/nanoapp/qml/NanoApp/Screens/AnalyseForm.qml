@@ -57,7 +57,7 @@ AppDialog {
         const filled = Object.assign({}, found.values)
         for (const field of found.parameters ?? []) {
             if (!field.sample && given && given[field.name] !== undefined && given[field.name] !== null)
-                filled[field.name] = field.kind === "switch" ? given[field.name] === true : String(given[field.name])
+                filled[field.name] = field.kind === "switch" ? given[field.name] === true : field.kind === "multi" ? given[field.name] : String(given[field.name])
         }
         root.values = filled
         const picked = {}
@@ -244,8 +244,7 @@ AppDialog {
         headings: root.form.headings ?? []
         values: root.values
         problems: root.problems
-        onValueEdited: (name, text) => root.setValue(name, text)
-        onSwitchEdited: (name, on) => root.setValue(name, on)
+        onEdited: (name, value) => root.setValue(name, value)
         onDefaultsClicked: root.defaults()
     }
 
@@ -263,7 +262,7 @@ AppDialog {
             headings: root.form.headings ?? []
             values: root.several ? root.valuesOf(each.modelData) : root.values
             problems: root.sentences(root.several ? each.modelData : "")
-            onValueEdited: (name, text) => root.several ? root.setSampleValue(each.modelData, name, text) : root.setValue(name, text)
+            onEdited: (name, value) => root.several ? root.setSampleValue(each.modelData, name, value) : root.setValue(name, value)
         }
     }
 

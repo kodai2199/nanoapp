@@ -7,6 +7,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from PySide6.QtQml import QJSValue
+
 from nanoapp_core.experiments import (
     Offer,
     check_parameter_specs,
@@ -51,6 +53,8 @@ def _typed(spec: ParamSpec, value: object) -> object:
     if _kind(spec) == "switch":
         return bool(value)
     if _kind(spec) == "multi":
+        if isinstance(value, QJSValue):  # a list typed in QML
+            value = value.toVariant()
         # the ticked choices as the core takes them, in the choices' order; one that is none
         # of them stays last, for the core to refuse
         given = list(value) if isinstance(value, (list, tuple)) else []

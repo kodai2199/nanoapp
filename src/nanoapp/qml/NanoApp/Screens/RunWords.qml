@@ -225,6 +225,14 @@ QtObject {
         }
     }
 
+    // What a multi-select says when fewer or more options are ticked than it allows (`held` the ticked ones,
+    // `param.min` and `max` their count), else the problem as it came.
+    function ticks(param, held, problem) {
+        const count = (held ?? []).length
+        return count < (param.min ?? 0) ? qsTr("Tick at least %1").arg(param.min)
+            : count > (param.max ?? Infinity) ? qsTr("Tick at most %1").arg(param.max) : problem
+    }
+
     // A switch parameter's value, as a person reads it.
     function yesNo(on) {
         return on ? qsTr("yes") : qsTr("no")

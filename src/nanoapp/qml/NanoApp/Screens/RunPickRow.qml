@@ -191,8 +191,7 @@ FocusScope {
                     locked: root.locked
                     property string settingName: setting.modelData.name
                     width: Math.min(settings.width, Math.max(implicitWidth, Theme.compactFieldWidth))
-                    onValueEdited: (name, text) => root.settingEdited(name, text)
-                    onSwitchEdited: (name, on) => root.settingEdited(name, on)
+                    onEdited: (name, value) => root.settingEdited(name, value)
                 }
             }
         }

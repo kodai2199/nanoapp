@@ -94,7 +94,7 @@ def test_check_boxes_tick(experiments_screen: Make) -> None:
 def test_slider_and_field_in_step(experiments_screen: Make) -> None:
     screen, page = opened(experiments_screen)
     slider, field = made(page, AMP, "slider"), page.fields()[AMP].part("input")
-    assert slider.property("value") == 1.0 and text_of(page, AMP) == "1"
+    assert slider.property("number") == 1.0 and text_of(page, AMP) == "1"
     # dragging writes the field (and the form): the right end is the maximum
     item = slider.item()
     window = screen.shown.window
@@ -111,16 +111,16 @@ def test_slider_and_field_in_step(experiments_screen: Make) -> None:
     assert float(text_of(page, AMP)) == float(values(page)["amp"])
     # typing moves the slider once the value is valid
     type_in(screen, page, AMP, "2.5")
-    until(lambda: slider.property("value") == 2.5, what="the slider follows")
+    until(lambda: slider.property("number") == 2.5, what="the slider follows")
     type_in(
         screen, page, AMP, "55"
     )  # out of range: the slider holds at its end, the field says so
-    until(lambda: slider.property("value") == 10.0, what="the slider at the end")
+    until(lambda: slider.property("position") == 1.0, what="the slider at the end")
     assert "amp" in page.run.problems
     assert field.property("text") == "55"
     # a whole number's slider moves by one
     pts = made(page, PTS, "slider")
-    assert pts.property("stepSize") == 1
+    assert pts.property("step") == 1
 
 
 def test_typed_value_not_rounded(experiments_screen: Make) -> None:
@@ -131,14 +131,15 @@ def test_typed_value_not_rounded(experiments_screen: Make) -> None:
     assert (
         text_of(page, AMP) == "3.14159"
     )  # the slider's own positions never write back
-    assert abs(made(page, AMP, "slider").property("value") - 3.14159) < 1e-9
+    assert abs(made(page, AMP, "slider").property("number") - 3.14159) < 1e-9
     type_in(screen, page, PTS, "37")
     until(lambda: values(page)["pts"] == "37", what="a whole number")
-    assert made(page, PTS, "slider").property("value") == 37
+    assert made(page, PTS, "slider").property("number") == 37
 
 
 def arrow(page: PageScreen, index: int, which: str) -> Handle:
-    return page.fields()[index].part(f"made.numberField.{which}")
+    """The up or down arrow of a number field (a repeater of two, not shown without a step)."""
+    return page.fields()[index].part("made.numberField.arrows").at(0 if which == "up" else 1)
 
 
 def test_arrows_keys_step_and_clamp(experiments_screen: Make) -> None:

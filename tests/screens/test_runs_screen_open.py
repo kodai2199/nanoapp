@@ -903,3 +903,20 @@ def test_a_focused_control_is_always_scrolled_into_the_body_at_the_smallest_size
         name = screen.focus_name()
         assert rect.top() >= view.top() - 2 or rect.height() > view.height(), name
         assert rect.bottom() <= view.bottom() + 2 or rect.height() > view.height(), name
+
+
+@pytest.mark.parametrize("size", [(1920, 1080), (2560, 1440)])
+def test_a_finished_runs_plot_card_takes_the_plot_share_of_the_window(
+    runs_screen: Make, size: tuple[int, int]
+) -> None:
+    screen = runs_screen(written)
+    screen.shown.window.resize(*size)
+    screen.settle()
+    screen.open_run("r-done")
+    screen.wait(lambda: screen.present("view.runResult"), "the result line")
+    screen.shown.settle()
+    card = screen.visible("view.plotCard")
+    assert card.item().height() == pytest.approx(0.7 * size[1], abs=1.5)
+    plot = screen.visible("view.runPlot")
+    box = plot.rect_in(card)
+    assert 0 <= box.top() and box.bottom() <= card.item().height() + 0.5

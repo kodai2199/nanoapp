@@ -365,9 +365,9 @@ def test_a_zero_whose_read_back_after_safe_is_not_zero_ends_failed_and_not_safe(
 @pytest.mark.parametrize(
     "limits, target",
     [
-        # driver level 1.0 V beyond the bound of 0.5 V; and a walk of 100000 steps
+        # driver level 1.0 V beyond the bound of 0.5 V; and a walk of 10 million steps
         (dict(max_v=0.5, max_step=0.5, step_delay=0.0), "0.2"),
-        (dict(max_v=5.0, max_step=1e-5, step_delay=0.0), "2.0"),
+        (dict(max_v=5.0, max_step=1e-7, step_delay=0.0), "2.0"),
     ],
     ids=["beyond-the-bound", "too-many-steps"],
 )

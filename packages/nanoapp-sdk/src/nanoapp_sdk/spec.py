@@ -321,6 +321,7 @@ class ParamSpec(_Data):
     help: str | dict | None = None
     heading: str | dict | None = None
     folded: bool = False
+    drawing: bool = False  # the heading has a drawing beside its fields
     when: When | None = None
     remember: str | None = None
 
@@ -343,6 +344,7 @@ class ParamSpec(_Data):
         "help": _label,
         "heading": _label,
         "folded": _flag,
+        "drawing": _flag,
         "when": _one(When),
         "remember": _text,
     }
@@ -594,6 +596,7 @@ class ExperimentSpec(_Measured):
     check: bool = False
     confirm: bool = False
     plan: bool = False
+    drawing: bool = False  # a drawing beside the fields with no heading
     in_name: tuple[str, ...] = ()
     analyses: tuple[str, ...] = ()
     parameters: tuple[ParamSpec, ...] = ()
@@ -607,6 +610,7 @@ class ExperimentSpec(_Measured):
         "roles": _each(RoleSpec),
         "confirm": _flag,
         "plan": _flag,
+        "drawing": _flag,
         "analyses": _strings,
     }
 

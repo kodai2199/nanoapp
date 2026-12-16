@@ -26,6 +26,7 @@ nanoapp_sdk.Map
 nanoapp_sdk.Param
 nanoapp_sdk.ParameterError
 nanoapp_sdk.Params
+nanoapp_sdk.Path
 nanoapp_sdk.Plot
 nanoapp_sdk.Role
 nanoapp_sdk.Roles
@@ -37,6 +38,7 @@ nanoapp_sdk.declare.params.Param
 nanoapp_sdk.declare.params.Params
 nanoapp_sdk.declare.params.Settings
 nanoapp_sdk.device
+nanoapp_sdk.drawn
 nanoapp_sdk.driver
 nanoapp_sdk.experiment
 nanoapp_sdk.file.File

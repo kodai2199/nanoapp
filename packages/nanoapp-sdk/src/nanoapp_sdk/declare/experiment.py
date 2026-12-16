@@ -10,10 +10,10 @@ import sys
 import types
 import typing
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from nanoapp_sdk import kinds as _kinds
-from nanoapp_sdk._text import check_text, readable
+from nanoapp_sdk._text import check_text, plain, readable
 from nanoapp_sdk.errors import DeclarationError
 from nanoapp_sdk.declare._signature import (
     arguments_after_run,
@@ -22,6 +22,7 @@ from nanoapp_sdk.declare._signature import (
     takes_form,
     where_of,
 )
+from nanoapp_sdk.declare.drawing import collect
 from nanoapp_sdk.declare.params import Param, Settings, _check_folding, _check_when
 from nanoapp_sdk.spec import ColumnSpec, ExperimentSpec, ParamSpec, RoleSpec
 
@@ -279,7 +280,9 @@ class DeclaredExperiment:
     check: object = None  # check(form), if given
     layout: object = None  # layout(form), if given: returns columns and plots
     confirm: object = None  # confirm(form), if given
-    plan: object = None  # plan(form), if given: each role's levels, in the order set
+    plan: object = None  # plan(form), if given: each pick's levels, in the order set
+    drawing: object = None  # drawing(form), if given: beside the fields with no heading
+    drawings: Mapping = field(default_factory=dict)  # heading text -> drawing(form)
     log_columns: frozenset = frozenset()
 
     def at_end_of(self, role: RoleSpec) -> tuple:
@@ -402,6 +405,7 @@ def experiment(
     layout=None,
     confirm=None,
     plan=None,
+    drawing=None,
     analyses=(),
 ):
     """Mark a function as an experiment and return it unchanged, with ``__nanoapp__`` set.
@@ -427,9 +431,11 @@ def experiment(
     form that returns a ``Layout`` with the columns and plots for these parameters and
     roles. ``check`` (the form's own problems) and ``confirm`` (the summary shown before
     the start) are functions of the form too, and so is ``plan``: it returns what the
-    run will set, ``{role: [level, ...]}`` with each role's levels in the order the run
-    sets them (or ``{"levels": {...}, "seconds": 90.0, "points": 861}``, which adds the time the
+    run will set, ``{key: [level, ...]}`` with the levels of each pick (``"sine"``, ``"aux[1]"``)
+    or parameter, in the order the run sets them (or ``{"levels": {...}, "seconds": 90.0, "points": 861}``, which adds the time the
     run is expected to take and the points it measures). The window draws it as a preview from the form, before the run.
+    ``drawing=fn`` (``fn(form)`` returns a list of ``Path``) draws a small picture beside the
+    fields that have no heading; ``Heading("Sweep", drawing=fn)`` does so beside a heading.
 
     ``in_name`` lists the parameters (``in_name=("vds",)``) whose values go into the name
     of the run's folder; each must be a parameter of the function (not a ``File``), and
@@ -489,18 +495,19 @@ def experiment(
         if isinstance(target, type):
             from nanoapp_sdk.declare.classes import read
 
-            where, items, found, run_func = read(target, "experiment", hooks)
+            where, items, found, run_func, drawn_by = read(target, "experiment", hooks)
             refuse, hooks = refuser(where), found
             namespace = vars(sys.modules[target.__module__])
         else:
             where, run_func, namespace = where_of(target), target, target.__globals__
+            drawn_by = []
             refuse = refuser(where)
-            items = (
+            items = [
                 (arg.name, arg.annotation, arg.default)
                 for arg in arguments_after_run(
                     target, refuse, "parameter or instrument"
                 )
-            )
+            ]
 
         text = checked_name(refuse, name, "the experiment's name", '"Transfer curve"')
         for option, given in hooks.items():
@@ -569,6 +576,13 @@ def experiment(
             )
         except DeclarationError as error:
             refuse(str(error).removeprefix(where.rstrip(":") + ": "))
+        drawings = collect(items, drawn_by, refuse)
+        if drawing is not None and not takes_form(drawing):
+            refuse(
+                "drawing must be a function of one argument, form: "
+                f"write 'def overview(form): ...'; got {drawing!r}"
+            )
+        parameters = _with_drawings(parameters, drawings, refuse)
         listed = _check_in_name(in_name, parameters, refuse)
         listed_analyses = _check_analyses(analyses, refuse)
         target.__nanoapp__ = DeclaredExperiment(
@@ -583,6 +597,7 @@ def experiment(
                 check=hooks["check"] is not None,
                 confirm=hooks["confirm"] is not None,
                 plan=hooks["plan"] is not None,
+                drawing=drawing is not None,
                 in_name=tuple(listed),
                 analyses=tuple(listed_analyses),
             ),
@@ -592,11 +607,29 @@ def experiment(
             layout=shown_layout,
             confirm=hooks["confirm"],
             plan=hooks["plan"],
+            drawing=drawing,
+            drawings=drawings,
             log_columns=log_columns_of(plot_list),
         )
         return target
 
     return decorate
+
+
+def _with_drawings(parameters, drawings, refuse) -> list:
+    """``parameters`` with ``drawing`` set on every field under a heading that has one."""
+    heads = {plain(p.heading) for p in parameters if p.heading is not None}
+    for name in drawings:
+        if name not in heads:
+            refuse(
+                f"heading '{name}' is drawn (drawing=, @drawn) but no parameter is under it"
+            )
+    return [
+        replace(p, drawing=True)
+        if p.heading is not None and plain(p.heading) in drawings
+        else p
+        for p in parameters
+    ]
 
 
 def _check_in_name(in_name, parameters, refuse) -> list:

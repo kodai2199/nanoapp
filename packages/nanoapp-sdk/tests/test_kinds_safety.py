@@ -265,7 +265,7 @@ def test_a_keep_only_kind_is_not_zeroed_but_still_calls_safe():
 
 
 def test_a_walk_of_too_many_steps_to_safety_is_not_a_jump():
-    link = Link({"max_step": 0.001}, read=20.0)
+    link = Link({"max_step": 0.00001}, read=20.0)
     with pytest.raises(LimitError, match="max_step"):
         Safe.make_safe(link)
     assert link.sent == []

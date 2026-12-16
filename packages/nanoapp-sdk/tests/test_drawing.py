@@ -172,6 +172,22 @@ def test_a_heading_with_both_drawing_and_drawn_refused():
     assert "Sweep" in message and "drawing" in message
 
 
+def test_an_analysis_has_no_drawing():
+    from nanoapp_sdk import Input, analysis
+
+    def make():
+        @analysis(name="A", columns={"y": "A"})
+        def peak(
+            run,
+            source=Input(x="V"),
+            top: float = Param(1.0, heading=Heading("Sweep", drawing=sweep_path)),
+        ):
+            pass
+
+    message = refused(make)
+    assert "drawing" in message and "analysis" in message
+
+
 # --- running them ------------------------------------------------------------------------
 
 

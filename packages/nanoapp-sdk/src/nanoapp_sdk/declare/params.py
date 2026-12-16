@@ -60,11 +60,14 @@ _MISSING = object()  # Param(...) written without a default
 class Heading:
     """A heading of the form that says whether its fields start folded.
 
-    ``Heading(text, members=None, folded=False)``; ``text`` is the heading (text, or one text per
-    language, as ``Param(heading=...)`` takes it). Give it as ``heading=`` of a ``Param``
-    or of a role's settings. A heading written as plain text starts open; a ``Heading``
+    ``Heading(text, members=None, folded=False, drawing=None)``; ``text`` is the heading (text,
+    or one text per language, as ``Param(heading=...)`` takes it). Give it as ``heading=`` of a
+    ``Param`` or of a role's settings. A heading written as plain text starts open; a ``Heading``
     with ``folded=True`` starts folded, and the operator can open it. Every field of
     one experiment that names the same heading must agree on ``folded``.
+
+    ``drawing=fn`` (``fn(form)`` returns a list of ``Path``) puts a small drawing beside the
+    heading's fields; naming the same heading elsewhere, as text, shares it.
 
     In a class, ``members`` lists its own parameters, ``Heading("Filter", [slope, tau])``,
     as ``heading=`` on each would; a parameter has one heading. Functions have no use for it.
@@ -77,12 +80,13 @@ class Heading:
         ('Advanced', True)
     """
 
-    __slots__ = ("text", "members", "folded")
+    __slots__ = ("text", "members", "folded", "drawing")
 
-    def __init__(self, text, members=None, folded: bool = False):
+    def __init__(self, text, members=None, folded: bool = False, drawing=None):
         self.text = text
         self.members = members
         self.folded = folded
+        self.drawing = drawing
 
     def __eq__(self, other):
         if not isinstance(other, Heading):

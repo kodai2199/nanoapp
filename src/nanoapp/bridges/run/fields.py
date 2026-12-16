@@ -35,6 +35,8 @@ def _text(value: object) -> str:
 def _kind(spec: ParamSpec) -> str:
     if spec.type == "file":
         return "file"
+    if spec.type.startswith("list["):
+        return "multi"
     if spec.choices:
         return "choice"
     return {"float": "number", "int": "integer", "bool": "switch"}.get(
@@ -48,6 +50,15 @@ def _typed(spec: ParamSpec, value: object) -> object:
         return dict(value) if _is_file(value) else None
     if _kind(spec) == "switch":
         return bool(value)
+    if _kind(spec) == "multi":
+        # the ticked choices as the core takes them, in the choices' order; one that is none
+        # of them stays last, for the core to refuse
+        given = list(value) if isinstance(value, (list, tuple)) else []
+        known = {_text(c): c for c in spec.choices or ()}
+        ticked = {_text(v) for v in given}
+        return [c for t, c in known.items() if t in ticked] + [
+            v for v in given if _text(v) not in known
+        ]
     return value if isinstance(value, str) else _text(value)
 
 
@@ -70,6 +81,8 @@ def _parameter(spec: ParamSpec, language: str) -> dict[str, Any]:
         "unit": spec.unit or "",
         "min": spec.min,
         "max": spec.max,
+        "slider": spec.slider or "",
+        "step": spec.step or 0,
         "choices": [_text(c) for c in spec.choices or ()],
         "choiceLabels": _choice_labels(spec, language),
         "default": _typed(spec, spec.default),

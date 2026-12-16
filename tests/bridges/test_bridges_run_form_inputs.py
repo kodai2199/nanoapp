@@ -27,7 +27,7 @@ AMPLITUDE = {
     "slider": "linear", "step": 0.1, "label": "Amplitude",
 }  # fmt: skip
 FREQUENCY = {
-    "name": "freq", "type": "float", "unit": "Hz", "default": 137.0, "min": 0.001, "max": 100.0,
+    "name": "freq", "type": "float", "unit": "Hz", "default": 137.0, "min": 0.001, "max": 1000.0,
     "slider": "log", "label": "Frequency",
 }  # fmt: skip
 PLAIN = {"name": "n", "type": "int", "default": 3, "label": "Points"}

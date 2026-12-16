@@ -155,7 +155,9 @@ def map_plan(lines: int = 4, per: int = 5) -> dict[str, Any]:
     return {
         "levels": {
             "gate": [-1.0 + 0.5 * n for n in range(lines) for _ in range(per)],
-            "drain": [v for n in range(lines) for v in (drain if n % 2 == 0 else drain[::-1])],
+            "drain": [
+                v for n in range(lines) for v in (drain if n % 2 == 0 else drain[::-1])
+            ],
         },
         "points": lines * per,
         "seconds": 40.0,
@@ -167,7 +169,12 @@ def test_a_map_says_the_line_and_the_inner_roles_way(
 ) -> None:
     page = open_run(experiments_screen, "running", instruments="accepted")
     legs = []
-    for points in (2, 7, 12, 18):  # the plan with each, as the form's own answer may come between
+    for points in (
+        2,
+        7,
+        12,
+        18,
+    ):  # the plan with each, as the form's own answer may come between
         page.run._set(plan=map_plan(), view={**page.run.view, "points": points})
         legs.append(" ".join(page.texts("liveLeg")))
     assert legs == [

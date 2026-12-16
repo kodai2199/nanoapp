@@ -295,8 +295,8 @@ numeri e i tempi di assestamento.
 Il grafico è fatto di due mappe, la corrente di drain e quella di gate, con una scala dei colori simmetrica (la corrente cambia segno attorno
 alla tensione di drain zero), e della corrente di drain in funzione della tensione di drain, con una curva per ogni valore del gate (si veda
 [Una famiglia di curve](run.md#families)). La mappa si riempie punto per punto man mano che arrivano, anche a 2000 × 2000 celle, e la finestra resta
-utilizzabile; le curve mostrano le ultime 20 linee mentre la misura va, e tutte quando finisce. Nella scheda della misura e nel confronto la
-famiglia segue la regola solita.
+utilizzabile; le curve tengono ogni linea,
+mentre la misura va e dopo.
 
 **Ferma**{.ui} funziona a ogni punto, non solo tra una linea e l’altra: la misura termina entro un punto e ogni canale torna poi a zero (si veda [Un canale lasciato acceso](instruments.md#kept)).
 

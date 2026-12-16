@@ -111,8 +111,7 @@ tensione di drain, una curva per ogni tensione di gate. NanoApp disegna una curv
 
 ![Una caratteristica di uscita: una curva per ogni tensione di gate, disegnata mentre la misura va](../assets/pictures/run-family.png)
 
-Una famiglia mostra al massimo 24 curve; le altre vengono raccolte in un’unica curva grigia, **Altri**. Mentre la misura va, una famiglia con più di 24 valori mostra solo le ultime 20 curve, così la linea
-in corso di misura resta in vista; quando la misura finisce il grafico torna alla regola di sopra, con ogni curva misurata.
+Una famiglia tiene disegnata ogni curva, mentre la misura va e dopo (fino a 200; le altre vengono raccolte in un’unica curva grigia, **Altri**). Oltre le otto curve i colori ritornano, prima più scuri e poi più chiari.
 
 ### Una mappa {#maps}
 

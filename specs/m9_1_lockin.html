@@ -14,10 +14,10 @@
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
 
 <header class="space-y-5">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M9.1</span><span class="badge badge-success">Version 0.1</span><span class="badge badge-outline">Draft</span><span class="badge badge-outline">Needs M9, M8.2</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M9.1</span><span class="badge badge-success">Version 0.2</span><span class="badge badge-outline">Draft</span><span class="badge badge-outline">Needs M9, M8.2</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M9.1 · Lock-in</h1>
   <p class="text-xl opacity-90 max-w-3xl">Drivers for the SR830 lock-in and the Agilent 34401A, two meter modes for the Keithleys, and one lock-in experiment that does everything the old app's "Lock-in and DC sources" panel does: any mix of SINE OUT, AUX OUT, the reference frequency and Keithley channels as sources; any mix of lock-in, AUX IN, Keithley and multimeter readings, named by you and converted for the SR570 or a divider; a single point, a 1D sweep or a serpentine map.</p>
-  <div class="alert alert-info max-w-4xl"><span><b>Version 0.1</b>, a draft from the old code (<code class="p">old/NanoAppBase2/Measure</code>: <code class="p">LockinPanel.py</code>, <code class="p">FET_lockin.py</code>, <code class="p">SignalConversions.py</code>, <code class="p">LockinViewer.py</code>, <code class="p">Instruments.py</code>) and the review of the old panel of 16 December. Seven questions at the end.</span></div>
+  <div class="alert alert-info max-w-4xl"><span><b>Version 0.2</b>: your notes on 0.1 (no compatibility code in G1; answer controls for the questions). A draft from the old code (<code class="p">old/NanoAppBase2/Measure</code>: <code class="p">LockinPanel.py</code>, <code class="p">FET_lockin.py</code>, <code class="p">SignalConversions.py</code>, <code class="p">LockinViewer.py</code>, <code class="p">Instruments.py</code>) and the review of the old panel of 16 December. Seven questions at the end, each with its answer.</span></div>
 </header>
 
 <section class="space-y-4" id="idea"><h2 class="text-2xl font-bold">The idea in three lines</h2>
@@ -158,7 +158,7 @@
         </ul></td></tr>
       <tr><th>R12</th><td>Simulators and tests</td><td>
         <ul class="list-disc pl-4 space-y-1">
-          <li><code class="p">sim-lock-in</code> gets the real driver's channels and methods (the <code class="p">sine</code> channel, input, slope, one reading of X and Y, the outputs' state) and a simulated 34401A beside it. Its input in a current mode reads amperes. The test-only "Lock-in sweep" stays for the core's tests.</li>
+          <li><code class="p">sim-lock-in</code> gets the real driver's channels and methods (the <code class="p">sine</code> channel, input, slope, one reading of X and Y, the outputs' state) and a simulated 34401A beside it. Its input in a current mode reads amperes. The test-only "Lock-in sweep" moves to the new methods with it; nothing keeps the old ones.</li>
           <li>The SR830 and 34401A drivers are tested against scripted instruments, as M9 F4: no reset; only <code class="p">OUTX 1</code> written at connect; harmonic 1 before the frequency; an input the SR830 refuses is reported; an input changed mid-run stops the run; overrange stops the run; error queues are raised with their text.</li>
           <li>The experiment is tested on the simulators for each sequence, each source and reading kind, the frequency as either axis, every check of R6, each conversion's numbers against <code class="p">SignalConversions.py</code>'s, and the serpentine order.</li>
         </ul></td></tr>
@@ -214,7 +214,7 @@
   <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
     <thead><tr><th></th><th>Gap</th><th>Proposal</th></tr></thead>
     <tbody>
-      <tr><th>G1</th><td><b>SDK:</b> <code class="p">plan</code> keys levels by role, one list per role. A list role with two AUX OUTs gets one line, and the frequency, a parameter, gets none.</td><td><code class="p">plan</code> also takes <code class="p">"aux[1]"</code> for one pick of a list role, and a parameter's name for a level the run sets that is not a role. An addition: plans written today keep working. SDK minor version, every plugin re-locked.</td></tr>
+      <tr><th>G1</th><td><b>SDK:</b> <code class="p">plan</code> keys levels by role, one list per role. A list role with two AUX OUTs gets one line, and the frequency, a parameter, gets none.</td><td><code class="p">plan</code> keys levels by pick: <code class="p">"sine"</code> for a single role, <code class="p">"aux[1]"</code> for one pick of a list role, and a parameter's name for a level the run sets that is not a role. That is the only shape: a whole list role as one key is refused. The SDK version goes up and every plugin moves to it in the same change (<code class="p">fet-sweeps</code> is the one with a <code class="p">plan</code> today). A plugin built on an earlier SDK is refused at load with the existing "not supported" message. No old shape is read: there is no compatibility code before 1.0.0.</td></tr>
       <tr><th>G2</th><td><b>App:</b> since M8.2 the page does not ask how a pick ends (C7); each keeps its default. The old panel asked per source.</td><td>Q1.</td></tr>
       <tr><th>G3</th><td><b>Keithley plugin:</b> a source meter only sources volts; no 0 A source, no reading without configuring.</td><td>The DC meter kind (R3), in the plugin: no Keithley detail goes into the SDK (M9 Q2).</td></tr>
     </tbody>
@@ -275,19 +275,42 @@
 </section>
 
 <section class="space-y-4" id="questions"><h2 class="text-2xl font-bold">Questions for you</h2>
-  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table">
-    <thead><tr><th></th><th>Question</th><th>Proposal</th></tr></thead>
-    <tbody>
-      <tr><th>Q1</th><td>The old panel asked, per source, how it ends. Since M8.2 (C7) the page asks no "At the end" and each pick keeps its default. Should the lock-in page ask it?</td><td><b>Yes, on the pick's row, only where the role offers both</b> (AUX OUT, Keithley sources and meters): "At the end: to 0 V · left on". The default stays the kind's: to 0 V. The old default was to leave it on.</td></tr>
-      <tr><th>Q2</th><td>"Zero" in the old app walked a Keithley to 0 V and switched its output off. M9's driver never switches an output off.</td><td><b>Off only for a meter</b>, whose output the run itself switched on: 0 A or 0 V, then off. A source keeps M9's rule: walked to 0 V and left on.</td></tr>
-      <tr><th>Q3</th><td>The default step of AUX OUT and SINE OUT. The old panel took 1 mV (AUX) and 2 mV (SINE) every 0.1 s: 10 V of AUX OUT is then 10 000 steps and 17 minutes, and the SDK refuses a walk of more than 10 000 steps.</td><td><b>AUX OUT 10 mV every 0.1 s</b> (10 V in 100 s), <b>SINE OUT 2 mV every 0.1 s</b> (5 V in 250 s), changed per channel on the Instruments page.</td></tr>
-      <tr><th>Q4</th><td>Your reading name: the column's name in the files, or only its label on screen (the old app kept fixed column names and stored the name beside them)?</td><td><b>The column's name</b>, so the CSV reads <code class="p">Ids</code>, <code class="p">Ids_raw</code>, <code class="p">lockin_X</code> as you named them. Left empty, it is the channel's Wired-to label.</td></tr>
-      <tr><th>Q5</th><td>Where the drivers live.</td><td><b>Two driver plugins</b>, <code class="p">sr830</code> and <code class="p">hp34401a</code>, each with its own lock file, and the experiment in <code class="p">lock-in</code>, as M9 did for the Keithleys and fet-sweeps.</td></tr>
-      <tr><th>Q6</th><td>New: the SR830 reports overloads (input, filter, output) that the old app never read.</td><td><b>Log them</b>, one line per point that has one, without stopping the run.</td></tr>
-      <tr><th>Q7</th><td>The old "Associated output" of a reading was saved with the run and used nowhere: not in the plots, not in the files' columns.</td><td><b>Keep its meaning in the reading's notes</b> rather than a field that does nothing. Say if the lab uses it for something the code does not show.</td></tr>
-    </tbody>
-  </table></div>
-</section>
+<p class="max-w-4xl">Each question has its proposal chosen; change what you want, add a note, then queue the answers.</p>
+<form id="answers" class="space-y-4 max-w-4xl" onsubmit="event.preventDefault(); const f=new FormData(event.currentTarget); const out=[]; for (const q of ['Q1','Q2','Q3','Q4','Q5','Q6','Q7']) { const a=f.get(q); const n=(f.get(q+'-note')||'').trim(); out.push(q+': '+(a||'(no answer)')+(n?' | note: '+n:'')); } window.lavish.queuePrompt('M9.1 answers:\n'+out.join('\n'), { tag: 'choice', text: 'M9.1 answers Q1-Q7', element: event.currentTarget, queueKey: 'm91-answers', data: { answers: out } });">
+<fieldset class="card card-border bg-base-200 p-4 space-y-2" data-lavish-question="Q1"><legend class="font-semibold">Q1 · How each channel ends a run. The old panel asked per source; since M8.2 (C7) the page asks no "At the end" and each pick keeps its default.</legend>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q1" value="Ask it on the pick&#x27;s row, only where the role offers both (AUX OUT, Keithley sources and meters): &quot;At the end: to 0 V · left on&quot;; the default stays to 0 V" checked><span>Ask it on the pick's row, only where the role offers both (AUX OUT, Keithley sources and meters): "At the end: to 0 V · left on"; the default stays to 0 V <span class='badge badge-sm badge-success'>proposed</span></span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q1" value="Ask it on the pick&#x27;s row, with left on as the default, as the old panel"><span>Ask it on the pick's row, with left on as the default, as the old panel</span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q1" value="Do not ask (M8.2 C7): each pick keeps its default, to 0 V"><span>Do not ask (M8.2 C7): each pick keeps its default, to 0 V</span></label>
+<textarea class="textarea textarea-sm w-full" name="Q1-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
+<fieldset class="card card-border bg-base-200 p-4 space-y-2" data-lavish-question="Q2"><legend class="font-semibold">Q2 · "Zero" in the old app walked a Keithley to 0 V and switched its output off. M9's driver never switches an output off.</legend>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q2" value="Off only for a meter, whose output the run itself switched on (0 A or 0 V, then off); a source keeps M9&#x27;s rule: walked to 0 V and left on" checked><span>Off only for a meter, whose output the run itself switched on (0 A or 0 V, then off); a source keeps M9's rule: walked to 0 V and left on <span class='badge badge-sm badge-success'>proposed</span></span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q2" value="Off for every Keithley the run ends at zero, as the old app"><span>Off for every Keithley the run ends at zero, as the old app</span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q2" value="Never off, as M9"><span>Never off, as M9</span></label>
+<textarea class="textarea textarea-sm w-full" name="Q2-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
+<fieldset class="card card-border bg-base-200 p-4 space-y-2" data-lavish-question="Q3"><legend class="font-semibold">Q3 · The default step of AUX OUT and SINE OUT. The old 1 mV (AUX) and 2 mV (SINE) every 0.1 s make 10 V of AUX OUT 10 000 steps and 17 minutes, and the SDK refuses a walk of more than 10 000 steps.</legend>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q3" value="AUX OUT 10 mV every 0.1 s (10 V in 100 s); SINE OUT 2 mV every 0.1 s (5 V in 250 s); changed per channel on the Instruments page" checked><span>AUX OUT 10 mV every 0.1 s (10 V in 100 s); SINE OUT 2 mV every 0.1 s (5 V in 250 s); changed per channel on the Instruments page <span class='badge badge-sm badge-success'>proposed</span></span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q3" value="The old values, AUX OUT 1 mV and SINE OUT 2 mV every 0.1 s (AUX walks over 10 V refused)"><span>The old values, AUX OUT 1 mV and SINE OUT 2 mV every 0.1 s (AUX walks over 10 V refused)</span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q3" value="Other values (write them in the note)"><span>Other values (write them in the note)</span></label>
+<textarea class="textarea textarea-sm w-full" name="Q3-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
+<fieldset class="card card-border bg-base-200 p-4 space-y-2" data-lavish-question="Q4"><legend class="font-semibold">Q4 · Your reading name: the column's name in the files, or only its label on screen (the old app kept fixed column names and stored the name beside them)?</legend>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q4" value="The column&#x27;s name (Ids, Ids_raw, lockin_X); left empty, the channel&#x27;s Wired-to label" checked><span>The column's name (Ids, Ids_raw, lockin_X); left empty, the channel's Wired-to label <span class='badge badge-sm badge-success'>proposed</span></span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q4" value="A label only; the columns keep fixed names from the channel"><span>A label only; the columns keep fixed names from the channel</span></label>
+<textarea class="textarea textarea-sm w-full" name="Q4-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
+<fieldset class="card card-border bg-base-200 p-4 space-y-2" data-lavish-question="Q5"><legend class="font-semibold">Q5 · Where the drivers and the experiment live.</legend>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q5" value="Two driver plugins, sr830 and hp34401a, and the experiment in lock-in, as M9 did for the Keithleys and fet-sweeps" checked><span>Two driver plugins, sr830 and hp34401a, and the experiment in lock-in, as M9 did for the Keithleys and fet-sweeps <span class='badge badge-sm badge-success'>proposed</span></span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q5" value="One driver plugin for the SR830 and the 34401A, and the experiment in lock-in"><span>One driver plugin for the SR830 and the 34401A, and the experiment in lock-in</span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q5" value="Drivers and experiment in one lock-in plugin"><span>Drivers and experiment in one lock-in plugin</span></label>
+<textarea class="textarea textarea-sm w-full" name="Q5-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
+<fieldset class="card card-border bg-base-200 p-4 space-y-2" data-lavish-question="Q6"><legend class="font-semibold">Q6 · New: the SR830 reports overloads (input, filter, output) that the old app never read.</legend>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q6" value="Log them, one line per point that has one, without stopping the run" checked><span>Log them, one line per point that has one, without stopping the run <span class='badge badge-sm badge-success'>proposed</span></span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q6" value="Stop the run on an overload"><span>Stop the run on an overload</span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q6" value="Do not read them, as the old app"><span>Do not read them, as the old app</span></label>
+<textarea class="textarea textarea-sm w-full" name="Q6-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
+<fieldset class="card card-border bg-base-200 p-4 space-y-2" data-lavish-question="Q7"><legend class="font-semibold">Q7 · The old "Associated output" of a reading was saved with the run and used nowhere: not in the plots, not in the files' columns.</legend>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q7" value="Drop the field; write it in the reading&#x27;s notes if wanted" checked><span>Drop the field; write it in the reading's notes if wanted <span class='badge badge-sm badge-success'>proposed</span></span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q7" value="Keep it: a choice of source per reading, saved with the run"><span>Keep it: a choice of source per reading, saved with the run</span></label>
+<textarea class="textarea textarea-sm w-full" name="Q7-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
+<button type="submit" class="btn btn-primary">Queue all answers</button></form></section>
 
 <section class="space-y-4" id="not"><h2 class="text-2xl font-bold">Not in this milestone</h2>
   <ul class="list-disc pl-6 space-y-1 max-w-4xl">
@@ -307,6 +330,7 @@
       <tr><td>1 Dec 2026</td><td>Lock-in uses</td><td>Every use the old code offers; the lab checks them at the instruments (roadmap)</td></tr>
       <tr><td>1 Dec 2026</td><td>SR570 and dividers</td><td>"SR570 and divider conversions are typed by hand in the form"; the SR570 is not controlled (roadmap)</td></tr>
       <tr><td>1 Dec 2026</td><td>Live plots</td><td>The app's live plot replaces plottr (roadmap)</td></tr>
+      <tr><td>16 Dec 2026</td><td>Compatibility</td><td>"before 1.0.0, there should be exactly 0 legacy or compatibility code. only the very latest version is supported": an older plugin, file or API is refused with the existing generic message, and no old name or shape is kept anywhere</td></tr>
       <tr><td>15 Dec 2026</td><td>Link to the instruments</td><td>PyVISA, pyvisa-py as fallback, no QCoDeS (M9 Q1)</td></tr>
     </tbody>
   </table></div>
@@ -315,7 +339,8 @@
 <section class="space-y-4" id="versions"><h2 class="text-2xl font-bold">Versions</h2>
   <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
     <thead><tr><th>Version</th><th>Date</th><th>What changed</th></tr></thead>
-    <tbody><tr><td>0.1</td><td>2026-12-16</td><td>First draft, from the old code and the review of the old panel.</td></tr></tbody>
+    <tbody><tr><td>0.2</td><td>2026-12-16</td><td>Your notes: G1 without compatibility (the one plan shape, older plugins refused); the questions get answer controls.</td></tr>
+    <tr><td>0.1</td><td>2026-12-16</td><td>First draft, from the old code and the review of the old panel.</td></tr></tbody>
   </table></div>
 </section>
 

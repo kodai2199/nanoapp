@@ -75,3 +75,11 @@ description = {en = "Driver for the HP, Agilent and Keysight 34401A multimeter: 
 git = "https://github.com/kodai2199/nanoapp"
 first_party = true
 min_app = "0.2.0"
+
+[[plugin]]
+id = "lock-in"
+name = {en = "Lock-in measurement", it = "Misura lock-in"}
+description = {en = "One experiment for the SR830 lock-in with any mix of SINE OUT, AUX OUT, frequency and Keithley sources, and lock-in, AUX IN, Keithley and multimeter readings: a single point, a 1D sweep or a serpentine map.", it = "Un esperimento per il lock-in SR830 con qualsiasi mix di sorgenti SINE OUT, AUX OUT, frequenza e Keithley, e letture di lock-in, AUX IN, Keithley e multimetro: un punto, uno sweep 1D o una mappa a serpentina."}
+git = "https://github.com/kodai2199/nanoapp"
+first_party = true
+min_app = "0.2.0"

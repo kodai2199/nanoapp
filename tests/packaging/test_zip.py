@@ -28,6 +28,7 @@ SHIPPED = [
     "fet-sweeps",
     "hp34401a",
     "keithley",
+    "lock-in",
     "sim-cryostat",
     "sim-lock-in",
     "sim-source-meter",

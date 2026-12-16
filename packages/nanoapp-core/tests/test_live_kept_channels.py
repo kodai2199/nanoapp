@@ -320,8 +320,11 @@ def test_a_kept_third_channel_picked_first_lands_on_the_third_channel(
     assert b.rc.check(request)[1:] == ({}, ())
     result = run_through_control(b, request)
     assert result.state == RunState.DONE and result.safe, result
-    assert result.kept == {"sources[0]": {"value": 0.7, "unit": "V"}}
-    (kept,) = rig.live.channels.kept()
+    assert result.kept == {
+        "sources[0]": {"value": 0.7, "unit": "V"},
+        "lockin": {"value": 137.0, "unit": "Hz"},  # the frequency it left
+    }
+    (kept,) = [k for k in rig.live.channels.kept() if k.channel == "aux3"]
     assert (kept.instrument, kept.channel, kept.value, kept.unit) == (
         "lockin1",
         "aux3",

@@ -103,8 +103,8 @@ ColumnLayout {
             plotHeight: Theme.cardHeight + Theme.space7
             belowPlot: 0
         Layout.fillHeight: true
-        Layout.preferredHeight: plotCard.idle || plotCard.isMap ? -1 : root.plotCardHeight
-        Layout.maximumHeight: plotCard.idle || plotCard.isMap ? Number.POSITIVE_INFINITY : root.plotCardHeight
+        Layout.preferredHeight: plotCard.idle && !root.showGoing ? -1 : root.plotCardHeight
+        Layout.maximumHeight: plotCard.idle && !root.showGoing ? Number.POSITIVE_INFINITY : root.plotCardHeight
         padding: 0
         border.width: 0
         color: Theme.clear

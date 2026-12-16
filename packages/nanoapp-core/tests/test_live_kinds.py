@@ -218,16 +218,16 @@ def test_zero_walks_a_keep_only_kind_that_cannot_be_zero_to_its_floor(
     make_rig, tmp_path
 ):
     """The SINE OUT only keeps, but 0 is not a level it can have: Zero takes it to its smallest."""
-    floored = {"sine": Role("probe:floor", {"max_step": 0.25, "step_delay": 0.0})}
+    floored = {"floored": Role("probe:floor", {"max_step": 0.25, "step_delay": 0.0})}
     instruments_ = probe_rig(make_rig, tmp_path, floored)
-    instruments_.live.walks.set("sine", "0.5")
+    instruments_.live.walks.set("floored", "0.5")
     instruments_.wait_until(
-        lambda v: instruments_.role("sine").output == 0.5, what="sine set"
+        lambda v: instruments_.role("floored").output == 0.5, what="floored set"
     )
     instruments_.live.zeroing.zero()
     view = instruments_.wait_until(zero_ended, what="the zero to end")
     assert view.zero.state == "idle" and not view.zero.not_safe
-    assert instruments_.role("sine").output == 0.004
+    assert instruments_.role("floored").output == 0.004
     assert sent(tmp_path)[-1] == ("floor", "set_amp", 0.004)
 
 

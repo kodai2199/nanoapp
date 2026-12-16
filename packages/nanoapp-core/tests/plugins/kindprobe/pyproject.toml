@@ -71,7 +71,7 @@ kind = "experiment"
 format = 3
 name = "Floor probe"
 roles = [
-  { name = "sine", kind = "FloorSource", methods = ["set_amp", "get_amp"] },
+  { name = "floored", kind = "FloorSource", methods = ["set_amp", "get_amp"] },
 ]
 columns = [
   { name = "a", unit = "V", label = "A" },

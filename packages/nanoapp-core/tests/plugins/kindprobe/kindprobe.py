@@ -139,5 +139,5 @@ def odd_probe(run, odd: OddSource):
 
 
 @experiment(name="Floor probe", columns={"a": "V"})
-def floor_probe(run, sine: FloorSource):
+def floor_probe(run, floored: FloorSource):
     run.emit(a=1.0)

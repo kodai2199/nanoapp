@@ -151,3 +151,29 @@ Entrambe le funzioni si collegano nel decoratore, come fa la dichiarazione degli
 `confirm=summary`.
 
 Avanti: [colonne e grafici dai parametri](layout.md).
+
+## Anteprima di ciò che farà la misura {#plan}
+
+Una funzione facoltativa `plan` su `@experiment` dice alla pagina che cosa imposterà la misura, così la scheda di impostazione può
+disegnare **Cosa farà** accanto ai campi: ogni livello, in ordine, con il numero di punti e il tempo. Riceve il modulo, come `check` e
+`confirm`, e restituisce i livelli impostati per ogni collegamento, nell’ordine in cui la misura li imposta:
+
+```python
+@experiment(
+    name="Up",
+    columns={"x": "V"},
+    plan=lambda form: {"out": [0, form.top]},
+)
+def up(run, out: kinds.SourceMeter, top: float = Param(1.0)):
+    ...
+```
+
+Per aggiungere il tempo che la misura dovrebbe richiedere e i punti che misura si restituisce invece
+`{"levels": {...}, "seconds": 90.0, "points": 861}` (`points` vale per impostazione predefinita la lista più lunga). I ruoli devono essere
+quelli dell’esperimento, i livelli numeri finiti, e un piano che restituisce altro viene rifiutato con un `TypeError` che lo dice. La pagina
+disegna al massimo 20 000 punti di una lista di livelli, diradati in modo uniforme, e conta punti e tempo sull’intera lista. Un esperimento senza `plan`
+non mostra il riquadro. Si prova con `testing.plan(experiment, params=...)`; il plugin fet-sweeps ne dichiara uno per ciascuno dei suoi tre
+esperimenti, e un test verifica che il piano coincida con ciò che una misura vera imposta.
+
+I titoli dei `group` delle sezioni precedenti vengono disegnati nella pagina come righe con titolo della scheda di impostazione, nell’ordine
+in cui sono scritti; i campi senza gruppo vengono per primi, senza titolo, e quelli sotto lo stesso titolo stanno sulla stessa riga quando c’è posto.

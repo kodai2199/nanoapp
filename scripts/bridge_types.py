@@ -118,7 +118,8 @@ def build() -> dict[str, str]:
     """The text of each file of the module, by file name."""
     from nanoapp.bridges import (
         Analyses,
-        Bench,
+        Instruments,
+        ExperimentConnections,
         Experiments,
         Finder,
         Health,
@@ -153,9 +154,10 @@ def build() -> dict[str, str]:
         Settings,
         Language,
         Finder,
-        Bench,
+        Instruments,
         Runs,
         Experiments,
+        ExperimentConnections,
         Run,
         Queue,
         Plugins,

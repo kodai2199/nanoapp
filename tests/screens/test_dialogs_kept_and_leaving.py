@@ -1,6 +1,6 @@
 """Review fixes of M6.4 steps 7-8, batch B: Before this run, the leaving sheet, kept words, the queue
 row's summary. A summary the plugin leaves empty is a ready one; a dialog never pushes its buttons off
-the window; the sheet lists the channels of a list role; kept channels are named as the bench names
+the window; the sheet lists the channels of a list role; kept channels are named as the instruments name
 them; the refusal "kept" is a list; "Show more" is a button; plugin lines are plain text."""
 
 from __future__ import annotations
@@ -10,15 +10,11 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
-from nanoapp_core.errors import Refused
 from nanoapp_core.formcheck import ConfirmResult
 from PySide6.QtCore import Qt
 from PySide6.QtQml import QQmlEngine, QQmlExpression
 
-from tools.fakes import bench as bench_fake
 from tools.fakes import run as run_fake
-from tests.harness.bench import Make as BenchMake
-from tests.harness.bench import ready
 from tests.bridges_support import until
 from tests.harness.page import open_run
 from tests.harness.experiments import Make
@@ -36,11 +32,10 @@ from tests.screens.test_leaving_screen import (
     stopping,
 )
 from tests.screens.test_queue_summary import FIRST, more, queue_page, shown
-from nanoapp_sdk.problem import Problem
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
     "tests.run_support",
 )
@@ -150,26 +145,20 @@ def lists_running(monkeypatch: pytest.MonkeyPatch) -> str:
             opened=run_fake.LOCKIN,
             specs={run_fake.LOCKIN: run_fake.lockin_spec()},
             layout=run_fake.lockin_layout(),
-            bench="lists",
+            instruments="lists",
         )
 
     monkeypatch.setitem(run_fake.STATES, "lists-running", scene)
     return "lists-running"
 
 
-def test_the_stopping_sheet_lists_the_channels_of_a_list_role(
+def test_the_stopping_sheet_lists_every_channel_the_instruments_hold_by_its_label(
     experiments_screen: Make, lists_running: str
 ) -> None:
     screen, _ = stopping(experiments_screen, lists_running)
-    bridges = screen.shown.bridges
-    used = set(bridges.run.usedRoles)
-    want = [
-        r
-        for r in bridges.bench.roles
-        if (r["role"] in used or r["name"] in used) and r["channel"] != ""
-    ]
-    assert {r["name"] for r in want} >= {"sources[0]", "sources[1]"}
-    assert len(screen.items("leavingRow")) == len(want)
+    held = screen.shown.bridges.instruments.held
+    assert {r["label"] for r in held} >= {"Sources 1", "Sources 2"}
+    assert len(screen.items("leavingRow")) == len(held)
     readings = [str(h.property("text")) for h in screen.items("leavingReading")]
     assert "0.500 V" in readings  # the kept source's reading
 
@@ -187,7 +176,7 @@ def test_an_idle_map_plot_has_the_title_it_has_when_it_runs(
             opened=run_fake.LOCKIN,
             specs={run_fake.LOCKIN: run_fake.lockin_spec()},
             layout=run_fake.lockin_layout(),
-            bench="lockin-form",
+            instruments="lockin-form",
         )
 
     monkeypatch.setitem(run_fake.STATES, "map-idle", scene)
@@ -195,7 +184,7 @@ def test_an_idle_map_plot_has_the_title_it_has_when_it_runs(
     assert page.screen.one("idleTitle").property("text") == "R against Gate and bias"
 
 
-# --- B5: kept words name the role as the bench does -----------------------------------------------
+# --- B5: kept words name the role as the instruments do -----------------------------------------------
 
 
 @pytest.fixture
@@ -203,12 +192,12 @@ def kept_on_lists(monkeypatch: pytest.MonkeyPatch) -> str:
     monkeypatch.setitem(
         run_fake.STATES,
         "done-kept-lists",
-        lambda: replace(run_fake.STATES["done-kept"](), bench="lists"),
+        lambda: replace(run_fake.STATES["done-kept"](), instruments="lists"),
     )
     return "done-kept-lists"
 
 
-def test_the_result_line_names_a_kept_role_by_its_label(
+def test_the_result_line_names_a_kept_channel_by_its_label(
     experiments_screen: Make, kept_on_lists: str
 ) -> None:
     page = open_run(experiments_screen, kept_on_lists)
@@ -223,45 +212,6 @@ def test_the_result_line_names_a_kept_role_by_its_label(
     assert (
         "Lock-in kept on at 1.000 V, Sources 2 kept on at 0.500 V, Sources 6 kept on"
         in detail(page)
-    )
-
-
-# --- B6: the refusal "kept" is a list -------------------------------------------------------------
-
-
-def test_a_kept_refusal_is_worded_from_its_parts(bench_screen: BenchMake) -> None:
-    screen = ready(bench_screen, bench_fake.lists_view())
-    screen.live.refuse["remove_channel"] = Refused(
-        Problem(
-            "kept",
-            {
-                "role": "sources[0]",
-                "channel": "lockin1:aux1",
-                "value": 0.5,
-                "unit": "V",
-            },
-        )
-    )
-    seen: list[Any] = []
-    screen.bench.refusedProblem.connect(
-        lambda action, problem: seen.append((problem["code"], problem["facts"]))
-    )
-    screen.shown.click(screen.items("removeChannel")[0])
-    until(lambda: screen.items("benchMessage") != [], what="the reason")
-    assert seen == [
-        (
-            "kept",
-            {
-                "role": "sources[0]",
-                "channel": "lockin1:aux1",
-                "value": 0.5,
-                "unit": "V",
-            },
-        )
-    ]
-    assert (
-        screen.one("benchMessage").property("text")
-        == "Sources 1 is kept on at 0.500 V: zero it on the bench first."
     )
 
 

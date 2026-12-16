@@ -1,9 +1,9 @@
 """Leaving a project, or closing the app, during a run or with entries waiting (M6 step 8b, part 2).
 
 Every way out of a project (leave, another project, another user, the window's close event) goes
-through `Run.gate` first: nothing going and nothing waiting goes straight to the bench; else
+through `Run.gate` first: nothing going and nothing waiting goes straight to the instruments; else
 `Run.leaving` asks (Stay / Leave), and "Leave" clears the queue, asks the run to end and hands the
-way out to the bench once nothing is busy. Fakes record the order of calls.
+way out to the instruments once nothing is busy. Fakes record the order of calls.
 """
 
 from __future__ import annotations
@@ -50,7 +50,7 @@ class Leave:
     window: Window
     gate: Any
     other: str
-    live: Any  # the live bench of project g (a later project has another)
+    live: Any  # the live instruments of project g (a later project has another)
 
     @property
     def fake(self) -> FakeQueue:
@@ -86,7 +86,7 @@ class Leave:
 
 @pytest.fixture
 def leave(queue_set: QueueSet) -> Any:
-    """A user in project `g` with a second user and project, the bench, control and queue open."""
+    """A user in project `g` with a second user and project, the instruments, control and queue open."""
     control = ready(queue_set)
     base = queue_set.rs.base
     other = base.users.create("second")
@@ -119,7 +119,7 @@ def _shell(leave: Leave) -> Any:
 WAYS = [
     Way(
         "leave",
-        lambda lv: lv.qs.rs.base.bench.leave(),
+        lambda lv: lv.qs.rs.base.instruments.leave(),
         lambda lv: _shell(lv).project == "",
     ),
     Way(
@@ -160,11 +160,11 @@ def not_made(leave: Leave, way: Way) -> bool:
     return not way.made(leave)
 
 
-# Nothing going, nothing waiting: straight to the bench.
+# Nothing going, nothing waiting: straight to the instruments.
 
 
 @pytest.mark.parametrize("way", WAYS, ids=repr)
-def test_nothing_going_goes_straight_to_the_bench(leave: Leave, way: Way) -> None:
+def test_nothing_going_goes_straight_to_the_instruments(leave: Leave, way: Way) -> None:
     way.ask(leave)
     assert leave.run.leaving == "" and leave.run.leaveFacts == {}
     until(lambda: way.made(leave), what="the way out")
@@ -188,7 +188,7 @@ def test_a_run_or_entries_ask_first_and_nothing_is_done(
     assert leave.run.leaveFacts == facts(scene)
     assert leaving == [()]
     assert not_made(leave, way)
-    assert not leave.qs.rs.base.bench.closing
+    assert not leave.qs.rs.base.instruments.closing
     assert "queue cleared" not in leave.order
     assert (
         leave.control.called("begin_close") == [] and leave.fake.called("clear") == []
@@ -208,7 +208,7 @@ def test_stay_drops_the_change_and_changes_nothing(
     assert not_made(leave, way)
     assert leave.control.called("begin_close") == []
     assert leave.fake.called("clear") == []
-    assert not leave.qs.rs.base.bench.closing
+    assert not leave.qs.rs.base.instruments.closing
     leave.run.leaveConfirm()  # nothing is kept: refused
     assert leave.run.leaving == ""
     # asking again asks again
@@ -218,7 +218,7 @@ def test_stay_drops_the_change_and_changes_nothing(
 
 @pytest.mark.parametrize("scene", [RUN, BOTH])
 @pytest.mark.parametrize("way", WAYS, ids=repr)
-def test_confirm_with_a_run_that_ends_goes_on_through_the_bench(
+def test_confirm_with_a_run_that_ends_goes_on_through_the_instruments(
     leave: Leave, way: Way, scene: str
 ) -> None:
     arrange(leave, scene)
@@ -231,7 +231,7 @@ def test_confirm_with_a_run_that_ends_goes_on_through_the_bench(
         assert order.index("queue cleared") < order.index("control stop")
     assert leave.fake.called("clear") == [()]
     assert not_made(leave, way)
-    assert leave.live.called("zero") == []  # the bench is asked only afterwards
+    assert leave.live.called("zero") == []  # the instruments are asked only afterwards
     leave.ends()
     until(lambda: way.made(leave), what="the way out")
     assert leave.run.leaving == "" and leave.run.leaveFacts == {}
@@ -249,7 +249,7 @@ def test_confirm_with_entries_only_has_nobody_to_wait_for(
     arrange(leave, ENTRIES)
     way.ask(leave)
     leave.run.leaveConfirm()
-    assert leave.run.leaving == ""  # nothing busy: handed to the bench at once
+    assert leave.run.leaving == ""  # nothing busy: handed to the instruments at once
     until(lambda: way.made(leave), what="the way out")
     order = leave.order
     assert order.index("queue cleared") < order.index("control stop")
@@ -408,13 +408,13 @@ def test_an_abandon_that_fails_is_stuck_and_a_second_leave_anyway_goes_through(
     assert leave.run.leaveReason["code"] == "abandon-failed"
     assert leave.run.leaveCanForce  # "Leave anyway" stays possible
     assert _shell(leave).project == "g" and not leave.live.called("close")
-    leave.run.leaveAnyway()  # the second time: through the bench's own "Leave anyway"
+    leave.run.leaveAnyway()  # the second time: through the instruments' own "Leave anyway"
     until(lambda: _shell(leave).project == "", what="the project left regardless")
     ((action, code, facts),) = refused
     assert (action, code, facts) == ("leaveAnyway", "abandoned", WHAT_WAS_LEFT)
     assert leave.run.leaving == "" and leave.run.leaveReason == {}
     assert leave.live.closed.is_set()
-    # the second one forces it, off the window's thread, and the bench's close waits for nothing
+    # the second one forces it, off the window's thread, and the instruments' close waits for nothing
     assert leave.control.called("abandon") == [(app_reason(),), (app_reason(), "force")]
     assert leave.control.threads["abandon"] != threading.current_thread().name
     assert leave.control.closed_with == [0.0]
@@ -430,7 +430,7 @@ def stuck_zero(leave: Leave) -> None:
 
 def leave_and_cancel(leave: Leave, *, run: bool = True) -> None:
     """Leave the project (with a run going), confirm, the run ends, the zero sticks, cancel."""
-    bench = leave.qs.rs.base.bench
+    instruments = leave.qs.rs.base.instruments
     if run:
         leave.going()
     _shell(leave).leaveProject()
@@ -439,10 +439,13 @@ def leave_and_cancel(leave: Leave, *, run: bool = True) -> None:
         leave.run.leaveConfirm()
         assert leave.run.leaving == "stopping"
         leave.ends()
-    until(lambda: bench.stuck, what="the zero stuck")
-    bench.cancelLeave()
-    until(lambda: not bench.stuck and not bench.closing, what="the sheet cancelled")
-    assert _shell(leave).project == "g" and bench.active
+    until(lambda: instruments.stuck, what="the zero stuck")
+    instruments.cancelLeave()
+    until(
+        lambda: not instruments.stuck and not instruments.closing,
+        what="the sheet cancelled",
+    )
+    assert _shell(leave).project == "g" and instruments.active
 
 
 def a_run_starts_and_ends(leave: Leave, name: str) -> None:
@@ -499,35 +502,40 @@ def test_the_question_follows_what_goes_and_what_waits(leave: Leave) -> None:
 
 
 # After a first "Leave anyway" the control is closed for good: a cancel at the zero sheet keeps
-# the project, so the hub makes another control and queue on the same live bench (M6 step 8 fix X6).
+# the project, so the hub makes another control and queue on the same live instruments (M6 step 8 fix X6).
 
 
 def test_cancel_at_the_zero_sheet_after_leave_anyway_gives_a_fresh_control_and_queue(
     leave: Leave,
 ) -> None:
     controls, queues = leave.qs.rs.controls, leave.qs.queues
-    bench = leave.qs.rs.base.bench
+    instruments = leave.qs.rs.base.instruments
     stuck_zero(leave)
     now = stopping(leave)
     now[0] += 10
     leave.run._leave.tick()
     leave.run.leaveAnyway()
-    until(lambda: bench.stuck, what="the zero stuck")
+    until(lambda: instruments.stuck, what="the zero stuck")
     old, old_queue = leave.control, leave.fake
-    assert old.closed and bench.hub.control is old
+    assert old.closed and instruments.hub.control is old
     unavailable = collect_pairs(leave.run.unavailableChanged, 0)
-    bench.cancelLeave()
+    instruments.cancelLeave()
     until(lambda: len(controls.made) == 2, what="the new control")
     new = controls.control
     assert new is not old and new.live is old.live and not new.closed
-    assert bench.hub.control is new and bench.hub.queue is queues.queue is not old_queue
+    assert (
+        instruments.hub.control is new
+        and instruments.hub.queue is queues.queue is not old_queue
+    )
     order = controls.order
     second = [i for i, name in enumerate(order) if name == "control made"][1]
     assert order.index("queue closed") < second  # the old queue, first
     assert order.index("control abandoned") < second
     assert order.index("queue made", second) > second
     assert leave.run.unavailable == "" and unavailable == []
-    assert _shell(leave).project == "g" and bench.active and leave.run.leaving == ""
+    assert (
+        _shell(leave).project == "g" and instruments.active and leave.run.leaving == ""
+    )
     # Start and the queue work again, on the new ones, without leaving the project.
     until(lambda: new.called("offers"), what="the offers")
     until(lambda: leave.run.folderName, what="the form checked")
@@ -542,7 +550,7 @@ def test_cancel_at_the_zero_sheet_after_leave_anyway_gives_a_fresh_control_and_q
 
 
 # The queue is on but between two runs (M6 step 10, S3): the question is asked, and once
-# the bench is leaving nothing starts.
+# the instruments are leaving nothing starts.
 
 
 @pytest.mark.parametrize("way", WAYS, ids=repr)
@@ -565,15 +573,15 @@ def test_a_queue_that_is_on_between_two_runs_asks_before_leaving(
     until(lambda: way.made(leave), what="the way out")
 
 
-def test_nothing_starts_once_the_bench_is_closing(leave: Leave) -> None:
+def test_nothing_starts_once_the_instruments_are_closing(leave: Leave) -> None:
     gate = threading.Event()
-    leave.live.zero_gate = gate  # the zero waits: the bench is closing meanwhile
+    leave.live.zero_gate = gate  # the zero waits: the instruments are closing meanwhile
     run_refused = collect_codes(leave.run.refusedProblem)
     queue_refused = collect_codes(leave.qs.queue.refusedProblem)
     _shell(
         leave
-    ).leaveProject()  # nothing going, nothing waiting: straight to the bench
-    until(lambda: leave.qs.rs.base.bench.closing, what="the bench closing")
+    ).leaveProject()  # nothing going, nothing waiting: straight to the instruments
+    until(lambda: leave.qs.rs.base.instruments.closing, what="the instruments closing")
     assert leave.run.leaving == "" and not leave.run.canStart
     leave.run.start()
     leave.qs.queue.add()
@@ -639,23 +647,23 @@ def test_leaving_while_the_queue_checks_its_next_entry_starts_nothing(
     assert control.called("start") == []
 
 
-# Bench.reload is a way out too (M6 step 10, S5): refused while a run goes or the queue is on.
+# Instruments.reload is a way out too (M6 step 10, S5): refused while a run goes or the queue is on.
 
 
 @pytest.mark.parametrize("scene", [RUN, ENTRIES, "gap"])
 def test_reload_is_refused_in_run_while_a_run_goes_or_the_queue_is_on(
     leave: Leave, scene: str
 ) -> None:
-    bench = leave.qs.rs.base.bench
-    refused = collect_codes(bench.refusedProblem)
+    instruments = leave.qs.rs.base.instruments
+    refused = collect_codes(instruments.refusedProblem)
     if scene == "gap":
         leave.fake.show(entries=(), on=True, position=1, total=2)
     else:
         arrange(leave, scene)
-    bench.reload()
+    instruments.reload()
     settle()
     assert ("reload", "in-run") in refused
-    assert leave.live.called("zero") == [] and not bench.closing
+    assert leave.live.called("zero") == [] and not instruments.closing
     assert len(leave.qs.rs.live.made) == 1  # nothing was reopened
     assert leave.run.leaving == ""  # and no question took the place of the person's own
 

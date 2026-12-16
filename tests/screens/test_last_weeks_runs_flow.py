@@ -1,7 +1,7 @@
 """M6.1's acceptance walk, "tidy last week's runs", by keys and mouse in the whole window.
 
 A user with two projects: Graphene (one run made for real on the simulated source meter and
-the first-party `plugins/transfer-curve`, three written as the core writes them) and MoS2 (one
+the first-party `plugins/fet-sweeps`, three written as the core writes them) and MoS2 (one
 written). All projects, filter "0.1", three runs selected by Shift+Down and moved to MoS2,
 one renamed through Edit details, found by the finder, then the project renamed to
 "MoS₂ pilot" and reopened. Asserts on screen and on disk; waits are on properties. Workers are
@@ -25,7 +25,7 @@ from tests.bridges_support import gone, worker_token  # noqa: F401
 from tests.conftest import ShownApp
 from tests.harness.items import checked, items_named
 from tests.runs_support import make_record_run, stamp
-from tests.screens.test_bench_screen_flow import SLOW, Start, fresh_context
+from tests.screens.test_instruments_screen_flow import SLOW, Start, fresh_context
 from tests.screens.test_runs_screen import cell
 from tests.screens.test_whole_flow import Whole
 
@@ -233,20 +233,13 @@ def test_tidy_last_weeks_runs_by_keys_and_mouse(
         flow.open_project(keys=True)
         flow.turn_on_simulated(keys=True)
         flow.add_instrument(keys=True)
-        flow.bind("gate", keys=True)
-        flow.bind("drain", keys=True)
-        flow.set_limits("gate", keys=True)
-        flow.set_limits("drain", keys=True)
-        flow.wait(lambda: flow.bench.ready, "the bench ready", SLOW)
+        flow.wire()
+        flow.wait(lambda: flow.instruments.ready, "the instruments ready", SLOW)
         flow.track()
         flow.open_transfer_curve()
-        flow.wait(lambda: flow.text("stateTag") == "Ready to configure", "the form")
-        flow.tab_name(
-            "parameterInput"
-        )  # Vds: the default 0.1 stays, the sweep is short
-        for text in ("0.1", "0", "2", "0.5"):
-            flow.type_over(text)
-            flow.key(Qt.Key.Key_Tab)
+        flow.wait(lambda: flow.prop("startButton", "enabled"), "Start allowed")
+        # Vds: the default 0.1 stays, the sweep is short
+        flow.type_fields("0.1", "0", "2", "0.5")
         flow.wait(lambda: flow.run.canStart, "the values checked")
         flow.ctrl(Qt.Key.Key_Return)
         flow.wait(
@@ -436,7 +429,7 @@ def test_tidy_last_weeks_runs_by_keys_and_mouse(
             shown.key(Qt.Key.Key_Escape)
         flow.wait(lambda: shown.bridges.shell.project == "", "out of the project", SLOW)
         flow.track()
-    assert seen, "the bench reported no worker"
+    assert seen, "the instruments reported no worker"
     assert gone(sorted(seen)), f"workers left: {sorted(seen)}"
     assert shown.warnings == []
     shown.running.close()

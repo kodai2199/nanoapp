@@ -1,8 +1,9 @@
-"""The live bench with list and optional roles, and the kind each role's driver declares."""
+"""The live instruments with list and optional roles, and the kind each role's driver declares."""
 
+from core_support.rolespec import Role, RoleChannel, Roles
 import copy
 
-from nanoapp_core import bench
+from nanoapp_core import instrument_files
 from nanoapp_sdk.tooling import manifest
 
 from core_support.roles import LIMITS, REAL_PLUGINS, TEST_PLUGINS, found, lockin
@@ -11,13 +12,13 @@ from core_support.roles import LIMITS, REAL_PLUGINS, TEST_PLUGINS, found, lockin
 def test_a_list_role_is_one_view_per_channel_and_an_optional_one_is_not_missing(
     make_rig,
 ):
-    roles = bench.ProjectBench(
+    roles = Roles(
         {
-            "lockin": bench.ProjectRole("lockin1:ref", {"max_frequency": 1000.0}),
-            "sources": bench.ProjectRole(
+            "lockin": Role("lockin1:ref", {"max_frequency": 1000.0}),
+            "sources": Role(
                 channels=(
-                    bench.ProjectChannel("lockin1:aux1", LIMITS),
-                    bench.ProjectChannel("lockin1:aux2", LIMITS),
+                    RoleChannel("lockin1:aux1", LIMITS),
+                    RoleChannel("lockin1:aux2", LIMITS),
                 )
             ),
         }
@@ -31,11 +32,10 @@ def test_a_list_role_is_one_view_per_channel_and_an_optional_one_is_not_missing(
         ),
     ).open()
     views = {r.name: r for r in rig.view().roles}
-    assert set(views) == {"lockin", "sources[0]", "sources[1]", "meter"}
-    assert (views["sources[1]"].role, views["sources[1]"].index) == ("sources", 1)
-    assert views["sources[1]"].channel == "lockin1:aux2"
-    assert (views["lockin"].role, views["lockin"].index) == ("lockin", None)
-    assert views["meter"].channel is None and views["meter"].missing is None
+    assert set(views) == {"lockin1:ref", "lockin1:aux1", "lockin1:aux2"}
+    assert views["lockin1:aux2"].uses == (("", "sources", 1),)
+    assert views["lockin1:aux2"].channel == "lockin1:aux2"
+    assert views["lockin1:ref"].uses == (("", "lockin", None),)
     rig.connected("lockin1")
     view = rig.view()
     (offer,) = [o for o in _offers(view) if o.plugin == "lockin-sweep"]
@@ -71,16 +71,14 @@ def two_drivers(tmp_path):
 
 def test_the_kind_of_a_role_comes_from_the_driver_it_is_bound_to(make_rig, tmp_path):
     root = two_drivers(tmp_path)
-    instrument = bench.Instrument(
+    instrument = instrument_files.Instrument(
         "x", "drv-b", "SIM830::1", {}, {}, check_every=0.0, connect_timeout=1.0
     )
     rig = make_rig(
         instruments=[instrument],
-        roles=bench.ProjectBench(
-            {"sources": bench.ProjectRole(channels=(bench.ProjectChannel("x:aux1"),))}
-        ),
+        roles=Roles({"sources": Role(channels=(RoleChannel("x:aux1"),))}),
         simulated=True,
         plugins_=found(root, TEST_PLUGINS, only=("drv-a", "drv-b", "lockin-sweep")),
     ).open()
-    (view,) = [r for r in rig.view().roles if r.name == "sources[0]"]
+    (view,) = [r for r in rig.view().roles if r.name == "x:aux1"]
     assert view.setting.unit == "mV"

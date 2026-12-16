@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from nanoapp_sdk.values import convert_values, sentences, shown_values
-from nanoapp_sdk.wire import Confirm, Form, RemoteError
+from nanoapp_sdk.wire import Confirm, Form, Plan, RemoteError
 from nanoapp_sdk.spec import RoleSpec
 
 from nanoapp_core import environments, experiments, plugins
@@ -38,6 +38,7 @@ __all__ = [
     "FormCheck",
     "FormResult",
     "Pick",
+    "PlanResult",
     "check_roles",
     "roles_payload",
 ]
@@ -54,7 +55,7 @@ class Pick:
     """One channel chosen for a role.
 
     `channel` is "instrument:channel", or "instrument" for a whole-instrument role, as the
-    bench names it. `settings` are the role's settings by name; `at_end` is "zero", "keep" or
+    instruments names it. `settings` are the role's settings by name; `at_end` is "zero", "keep" or
     None (the role's default at_end).
     """
 
@@ -105,14 +106,14 @@ def check_roles(
     *,
     at_ends: Callable[[RoleSpec, str], Sequence[str]] | None = None,
 ) -> tuple[list[Chosen], list[dict]]:
-    """`(chosen, problems)`: the request's `roles` against what the bench offers.
+    """`(chosen, problems)`: the request's `roles` against what the instruments offer.
 
-    `offered` is each role's bench channels (texts), in bench order; `at_ends(role, channel)`
+    `offered` is each role's instruments channels (texts), in instruments order; `at_ends(role, channel)`
     gives the at_end values the bound driver's kind allows when the role names none (None: not
-    checked here). A single role omitted takes the bench channel with defaults, an optional
-    one too; a list role omitted takes every bench channel. `problems` is a list of
+    checked here). A single role omitted takes the instruments channel with defaults, an optional
+    one too; a list role omitted takes every instruments channel. `problems` is a list of
     `{"field", "message", "code"}`, each on the field the SDK names; `chosen` is every pick
-    that fits. A role's `code`: `unknown-role`, `not-a-pick`, `not-on-bench`, `used-twice`,
+    that fits. A role's `code`: `unknown-role`, `not-a-pick`, `not-on-instruments`, `used-twice`,
     `bad-at-end`, `too-few`, `too-many`, `not-a-list`, `not-one`, `not-picked`,
     `not-picked`; a setting's: `bad-settings` (not an object), `no-settings`,
     `unknown-setting`, and the parameter code of the fault (`not-a-number`, `below-min`, ...).
@@ -151,9 +152,9 @@ def check_roles(
             problems.append(
                 _flaw(
                     label,
-                    f"'{label}': {pick.channel} is not one of this instrument's bench "
+                    f"'{label}': {pick.channel} is not one of this instrument's instruments "
                     f"channels ({', '.join(here) or 'none'})",
-                    "not-on-bench",
+                    "not-on-instruments",
                     channels=[pick.channel],
                 )
             )
@@ -250,7 +251,7 @@ def check_roles(
                     problems.append(
                         _flaw(
                             role.name,
-                            f"instrument '{role.name}' has no bench channel; "
+                            f"instrument '{role.name}' has no instruments channel; "
                             f"pick a channel for it",
                             "not-picked",
                             role=role.name,
@@ -401,6 +402,23 @@ class ConfirmResult:
     request: object | None = None
 
 
+@dataclass(frozen=True)
+class PlanResult:
+    """What the run will set, for the form's preview: each role's `levels` in the order the run
+    sets them (thinned by the worker to 20,000 numbers), the full `counts` of them, and the
+    `seconds` the run is expected to take and the `points` it measures (None when the plan does
+    not say; the longest count is the page's guess then). No levels, with
+    `problems` or an `error`, when the form does not fit or the plan failed."""
+
+    levels: Mapping[str, tuple] = field(default_factory=dict)
+    counts: Mapping[str, int] = field(default_factory=dict)
+    seconds: float | None = None
+    points: int | None = None
+    problems: tuple[Mapping, ...] = ()
+    error: Mapping | None = None
+    request: object | None = None
+
+
 @dataclass
 class _Held:
     worker: WorkerProcess
@@ -422,7 +440,7 @@ class _Slot:
 class FormCheck:
     """One long-lived experiment worker per entry, for `form` and `confirm`.
 
-    `folders` are the plugin folders; `offered()` gives each role's bench channels
+    `folders` are the plugin folders; `offered()` gives each role's instruments channels
     (`{role: [channel text, ...]}`) for the picks' check; `at_ends(role, channel)` the at_end values
     the bound driver's kind allows. Workers start on first use, are reused, and are killed by
     `close()` and when the plugin's environment changes. A call may block up to `timeout`
@@ -521,7 +539,7 @@ class FormCheck:
     @staticmethod
     def _without_unbound(request, entry, chosen, problems: tuple) -> tuple:
         """The worker's problems, less those on a role nobody picked when no picks were
-        asked for: the bench leaves it unbound, and the bench's blocker tells, not a flaw
+        asked for: the instruments leave it unbound, and the instruments' blocker tells, not a flaw
         the worker would name."""
         if getattr(request, "roles", None) is not None:
             return problems
@@ -583,7 +601,7 @@ class FormCheck:
         decls = entry.spec.roles
         if roles is None:
             offered = self._offered() if self._offered is not None else {}
-            # no picks asked for: every bench channel, and the bench's blockers speak
+            # no picks asked for: every instruments channel, and the instruments' blockers speak
             chosen, _ = check_roles(decls, offered, {}, at_ends=self._at_ends)
             problems = []
         else:
@@ -596,8 +614,43 @@ class FormCheck:
             chosen, problems = check_roles(decls, offered, roles, at_ends=self._at_ends)
         return chosen, parameters + problems
 
+    def plan(self, request) -> PlanResult:
+        """The levels the run would set for `request`, asked of the experiment's worker like
+        `confirm`; the same problems and errors, and none for an experiment without a plan."""
+        found = plugins.find_experiment(self._folders, request.experiment)
+        if found is None:
+            return PlanResult(
+                problems=(
+                    _flaw(
+                        "",
+                        f"unknown experiment {request.experiment}",
+                        "unknown-experiment",
+                        experiment=request.experiment,
+                    ),
+                ),
+                request=request,
+            )
+        plugin, entry = found
+        chosen, problems = self._core(entry, request)
+        if problems:
+            return PlanResult(problems=tuple(problems), request=request)
+        answer, error = self._ask(plugin, entry, Plan, request, chosen)
+        if error is not None:
+            return PlanResult(error=error, request=request)
+        return PlanResult(
+            {role: tuple(each) for role, each in (answer.get("levels") or {}).items()},
+            dict(answer.get("counts") or {}),
+            answer.get("seconds"),
+            answer.get("points"),
+            self._without_unbound(
+                request, entry, chosen, tuple(answer.get("problems") or ())
+            ),
+            answer.get("error"),
+            request,
+        )
+
     def _ask(
-        self, plugin, entry, message: type[Form | Confirm], request, chosen
+        self, plugin, entry, message: type[Form | Confirm | Plan], request, chosen
     ) -> tuple[dict, dict | None]:
         """`(answer, error)`: the worker's reply, or the error that kept one from coming."""
         key = f"{plugin.name}:{entry.ref}"

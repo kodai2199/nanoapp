@@ -21,7 +21,7 @@ from nanoapp.plot import CurvesFeed
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 

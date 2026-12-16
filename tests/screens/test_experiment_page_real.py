@@ -1,6 +1,6 @@
 """One real run, by keys, on the page of an experiment (M6 step 9, part C): the simulated source
 meter and the core's test plugin `scenarios`, off-screen, a real worker process each. The project is
-opened and the bench made ready through the bridges (the bench screen's flow has its own test);
+opened and the instruments made ready through the bridges (the instruments screen's flow has its own test);
 from the Experiments section on, only keys. Waits are on properties, never fixed sleeps."""
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ def make_context(tmp_path: Path) -> AppContext:
     return made
 
 
-def ready_bench(shown: ShownApp, ctx: AppContext) -> Any:
+def ready_instruments(shown: ShownApp, ctx: AppContext) -> Any:
     bridges = shown.bridges
     enter_project(
         SimpleNamespace(
@@ -47,18 +47,33 @@ def ready_bench(shown: ShownApp, ctx: AppContext) -> Any:
             projects=bridges.projects,
         )  # type: ignore[arg-type]
     )
-    bench = bridges.bench
-    until(lambda: bench.active and bench.hub.control is not None, what="the bench")
-    bench.addInstrument("smu1", "sim-source-meter", "SIM::1")
-    until(lambda: bench.todo["code"] == "choose-channel", what="the next step")
-    bench.bind("gate", "smu1:a")
-    bench.bind("drain", "smu1:b")
-    until(lambda: bench.instruments[0]["state"] == "connected", what="the connection")
-    for name in ("gate", "drain"):
+    instruments = bridges.instruments
+    until(
+        lambda: instruments.active and instruments.hub.control is not None,
+        what="the instruments",
+    )
+    instruments.addInstrument("smu1", "sim-source-meter", "SIM::1")
+    until(lambda: instruments.todo["code"] == "connect", what="the next step")
+    instruments.setChannelLabel(
+        "smu1", "a", "gate"
+    )  # the experiment finds its roles by label
+    instruments.setChannelLabel("smu1", "b", "drain")
+    until(
+        lambda: any(o["ref"] == REF for o in bridges.experiments.offers),
+        what="the experiment",
+    )
+    connections = bridges.experimentconnections
+    connections.open(REF)  # binds its roles, which connects the meter
+    until(
+        lambda: instruments.instruments[0]["state"] == "connected",
+        what="the connection",
+    )
+    for channel in ("a", "b"):
         for limit, text in LIMITS.items():
-            bench.setLimit(name, limit, text)
-    until(lambda: bench.ready, what="ready", timeout=60)
-    return bench
+            instruments.setChannelLimit("smu1", channel, limit, text)
+    connections.close()
+    until(lambda: instruments.ready, what="ready", timeout=60)
+    return instruments
 
 
 def focus_card(keys: Keys, name: str) -> None:
@@ -90,15 +105,9 @@ def test_a_real_run_by_keys_from_the_list_to_a_stop(
     ctx = make_context(tmp_path)
     shown = start_app(context=ctx)
     keys = Keys(shown)
-    bench = ready_bench(shown, ctx)
-    pids = set(bench._life.live.pids())
+    instruments = ready_instruments(shown, ctx)
+    pids = set(instruments._life.live.pids())
     run = keys.run
-    until(
-        lambda: any(
-            o["ref"] == REF and o["canStart"] for o in shown.bridges.experiments.offers
-        ),
-        what="startable",
-    )
 
     # the list: key 2, the experiment's card, Enter
     keys.key(Qt.Key.Key_2)
@@ -111,7 +120,8 @@ def test_a_real_run_by_keys_from_the_list_to_a_stop(
     keys.wait(lambda: run.experiment.get("ref") == REF, "the page opens")
     keys.wait(lambda: keys.page_shown(), "the page")
     keys.wait(lambda: run.canStart, "the form checked")
-    assert keys.said("header.stateTag") == "Ready to configure"
+    keys.confirm_connections()
+    keys.wait(lambda: keys.reading("form.startButton", "enabled"), "Start allowed")
 
     # a short run (the defaults: 0 to 2 V in 0.5 V steps, five points)
     keys.ctrl(Qt.Key.Key_Return)
@@ -136,7 +146,7 @@ def test_a_real_run_by_keys_from_the_list_to_a_stop(
     first = run.view["folder"]
 
     # Start again, unchanged: once the form is checked again, Tab to the button, Enter
-    keys.wait(lambda: keys.reading("header.startButton", "enabled"), "Start on")
+    keys.wait(lambda: keys.reading("header.startButton", "enabled"), "Start again on")
     keys.tab_to("header.startButton")
     keys.key(Qt.Key.Key_Return)
     keys.wait(
@@ -190,8 +200,8 @@ def test_a_real_run_by_keys_from_the_list_to_a_stop(
     )
     assert keys.points() > 0
 
-    pids |= set(bench._life.live.pids())
+    pids |= set(instruments._life.live.pids())
     shown.bridges.shell.leaveProject()
-    until(lambda: not bench.active, what="left")
+    until(lambda: not instruments.active, what="left")
     assert gone(sorted(pids)), f"workers left: {sorted(pids)}"
     assert shown.warnings == []

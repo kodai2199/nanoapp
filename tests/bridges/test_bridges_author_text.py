@@ -44,7 +44,7 @@ def _enter(
             made.settings,
             made.language,
             made.finder,
-            made.bench,
+            made.instruments,
         )
     )
     until(lambda: made.experiments.offers, what="the offers")

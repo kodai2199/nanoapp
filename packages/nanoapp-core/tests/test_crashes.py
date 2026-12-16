@@ -20,7 +20,7 @@ from core_support.crashes import (
     WAIT,
     ZERO,
     assert_safe_story,
-    bench,
+    instruments,
     core_logs,
     driver_pid,
     force_kill,
@@ -34,7 +34,7 @@ from core_support.runner import PLUGINS, SLOW, alive, exp, linux_only, steps_wit
 
 @linux_only
 def test_a_killed_driver_is_started_again_and_made_safe(make, tmp_path):
-    rig = make(bench(tmp_path))
+    rig = make(instruments(tmp_path))
     directory = tmp_path / "m"
     start_slow(rig)
     pids = rig.runner.worker_pids()
@@ -62,7 +62,7 @@ def test_a_killed_driver_is_started_again_and_made_safe(make, tmp_path):
 
 @linux_only
 def test_a_driver_that_cannot_be_reconnected_is_reported_not_safe(make, tmp_path):
-    rig = make(bench(tmp_path, second=True))
+    rig = make(instruments(tmp_path, second=True))
     directory = tmp_path / "m"
     directory.mkdir()
     filemeter.set_flags(directory, fail_connect_from=2)
@@ -90,7 +90,7 @@ def test_a_driver_that_cannot_be_reconnected_is_reported_not_safe(make, tmp_path
 @linux_only
 def test_the_other_instrument_is_made_safe_when_one_is_lost(make, tmp_path):
     roles = {"gate": "m:a", "drain": "n:a", "inst": "m"}
-    rig = make(bench(tmp_path, roles=roles, second=True))
+    rig = make(instruments(tmp_path, roles=roles, second=True))
     (tmp_path / "m").mkdir()
     filemeter.set_flags(tmp_path / "m", fail_connect_from=2)
     start_slow(rig)
@@ -115,7 +115,7 @@ def test_a_driver_lost_while_made_safe_is_started_again(make, tmp_path):
         if event.kind == "run" and event.data["state"] == "making safe":
             filemeter.set_flags(directory, hang=["set_voltage"], only_on_connect=1)
 
-    rig = make(bench(tmp_path), hook=hang_in_safe)
+    rig = make(instruments(tmp_path), hook=hang_in_safe)
     result = rig.run(exp("sweep"), {"stop": 1, "step": 0.5})
     assert filemeter.connects(directory) == 2, "the driver never hung"
     assert (
@@ -132,14 +132,14 @@ def test_a_driver_lost_while_made_safe_is_started_again(make, tmp_path):
 HOST = """
 import json, sys, threading, time
 from pathlib import Path
-from nanoapp_core import bench
+from nanoapp_core import instrument_files
 from nanoapp_core.runner import SaveTo, Runner, RunSettings
 
 data, folders, params, mode, project = (json.loads(a) for a in sys.argv[1:6])
 first = threading.Event()
 runner = Runner(
     [Path(p) for p in folders],
-    bench.parse(data),
+    instrument_files.parse(data),
     on_event=lambda e: first.set() if e.kind == "points" else None,
     settings=RunSettings(env={"offline": True, "python": sys.executable}),
 )
@@ -160,7 +160,7 @@ def start_host(tmp_path, params, mode, project=None):
             sys.executable,
             "-c",
             HOST,
-            json.dumps(bench(tmp_path)),
+            json.dumps(instruments(tmp_path)),
             json.dumps([str(PLUGINS)]),
             json.dumps(params),
             json.dumps(mode),
@@ -259,7 +259,7 @@ def test_killing_the_app_with_an_idle_instrument_ends_its_worker(host_pids, tmp_
 
 
 def test_a_hung_driver_is_killed_started_again_and_made_safe(make, tmp_path):
-    rig = make(bench(tmp_path))
+    rig = make(instruments(tmp_path))
     directory = tmp_path / "m"
     start_slow(rig)
     old = driver_pid(rig)
@@ -277,7 +277,7 @@ def test_a_hung_driver_is_killed_started_again_and_made_safe(make, tmp_path):
 
 
 def test_a_hung_driver_that_cannot_be_reconnected_is_reported_not_safe(make, tmp_path):
-    rig = make(bench(tmp_path))
+    rig = make(instruments(tmp_path))
     directory = tmp_path / "m"
     directory.mkdir()
     filemeter.set_flags(directory, fail_connect_from=2)

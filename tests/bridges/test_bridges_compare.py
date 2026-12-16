@@ -203,9 +203,9 @@ def test_the_legend_labels_the_parameters_of_an_experiment_run(compare) -> None:
     bridge, one = compare
     made = {
         "kind": "experiment",
-        "plugin": "transfer-curve",
+        "plugin": "fet-sweeps",
         "version": "0.1.0",
-        "entry": "transfer_curve:transfer_curve",
+        "entry": "fet_sweeps:transfer_curve",
         "name": "Transfer curve",
     }
     a = _made_by(
@@ -221,6 +221,25 @@ def test_the_legend_labels_the_parameters_of_an_experiment_run(compare) -> None:
     opened(bridge, a, b)
     shown = [s["label"] for s in bridge.plots[0]["series"] if s["legend"]]
     assert shown == ["Drain voltage Vds = 0.1 V", "Drain voltage Vds = 0.5 V"]
+
+
+def test_a_run_of_the_old_plugin_names_compares_beside_one_of_fet_sweeps(
+    compare,
+) -> None:
+    bridge, one = compare
+    old = {"kind": "experiment", "plugin": "transfer-curve", "name": "Transfer curve"}
+    old["entry"] = "transfer_curve:transfer_curve"
+    new = {**old, "plugin": "fet-sweeps", "entry": "fet_sweeps:transfer_curve"}
+    a = _made_by(
+        compare_run(one.project / "a", "A"), old, [{"name": "vds", "value": 0.1}]
+    )
+    b = _made_by(
+        compare_run(one.project / "b", "B"), new, [{"name": "vds", "value": 0.5}]
+    )
+    assert opened(bridge, a, b)[0] == []
+    # the old plugin is not here: its run keeps the record's words, the new one has the manifest's
+    shown = [s["label"] for s in bridge.plots[0]["series"] if s["legend"]]
+    assert shown == ["vds = 0.1", "Drain voltage Vds = 0.5"]
 
 
 def test_a_run_still_recording_is_refused_with_the_core_code_and_the_run(

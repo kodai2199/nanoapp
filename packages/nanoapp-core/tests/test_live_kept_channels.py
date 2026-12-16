@@ -1,4 +1,4 @@
-"""The live bench's kept channels and the keep of a lend: the list is a subset, not-safe
+"""The live instruments' kept channels and the keep of a lend: the list is a subset, not-safe
 shows before a kept channel, renames and zero keep the binding, a kept blocker names
 the picks, the keep lands on the channel picked, two locks keep one order, a hand set
 leaves the channel kept until its first step, and a refused lend carries its own detail."""
@@ -28,11 +28,11 @@ from nanoapp_sdk.problem import Problem
 
 
 def kept_gate(make_rig, tmp_path, run, level=0.5):
-    """A bench gate (m:a) kept at `level` by a finished run."""
-    bench_ = two_rig(make_rig, tmp_path)
-    out = run(bench_, BOTH, exp("keeps_gate"), {"level": level})
-    assert bench_.role("gate").kept == (level, "V")
-    return bench_, out
+    """A set of instruments gate (m:a) kept at `level` by a finished run."""
+    instruments_ = two_rig(make_rig, tmp_path)
+    out = run(instruments_, BOTH, exp("keeps_gate"), {"level": level})
+    assert instruments_.role("gate").kept == (level, "V")
+    return instruments_, out
 
 
 def sweep_entry():
@@ -62,40 +62,42 @@ def pick(channel):
     return SimpleNamespace(channel=channel)
 
 
-# 1: the run's binding names are not the bench's
+# 1: the run's binding names are not the instruments'
 
 
 @pytest.mark.parametrize(
     "asked", [["sources[2]", "sources[0]"], ["sources[0]", "sources[2]"]]
 )
 def test_a_list_subset_keeps_the_channel_the_run_meant(make_rig, asked):
-    bench_ = lock_rig(make_rig)
-    loan = bench_.live.loans.lend(asked)
+    instruments_ = lock_rig(make_rig)
+    loan = instruments_.live.loans.lend(asked)
     # the run numbers its own list from zero, in the order the loan was composed
     run_name = f"sources[{asked.index('sources[2]')}]"
-    finish(bench_, loan, result({run_name: {"value": 0.7, "unit": "V"}}))
-    (kept,) = bench_.live.channels.kept()
+    finish(instruments_, loan, result({run_name: {"value": 0.7, "unit": "V"}}))
+    (kept,) = instruments_.live.channels.kept()
     assert (kept.instrument, kept.channel, kept.value, kept.unit) == (
         "lockin1",
         "aux3",
         0.7,
         "V",
     )
-    assert kept.role == "sources[2]"
-    views = {r.name: r for r in bench_.view().roles}
-    assert views["sources[2]"].kept == (0.7, "V") and views["sources[2]"].output == 0.7
-    assert views["sources[0]"].kept is None and views["sources[0]"].output != 0.7
-    assert views["sources[1]"].kept is None
-    assert not views["sources[2]"].keep_only
+    assert kept.role == "lockin1:aux3"
+    views = {r.name: r for r in instruments_.view().roles}
+    assert (
+        views["lockin1:aux3"].kept == (0.7, "V") and views["lockin1:aux3"].output == 0.7
+    )
+    assert views["lockin1:aux1"].kept is None and views["lockin1:aux1"].output != 0.7
+    assert views["lockin1:aux2"].kept is None
+    assert not views["lockin1:aux3"].keep_only
 
 
 def test_a_single_role_still_keeps_by_its_own_name(make_rig):
-    bench_ = lock_rig(make_rig)
-    loan = bench_.live.loans.lend(["sources[1]"])
-    finish(bench_, loan, result({"sources[0]": {"value": 0.3, "unit": "V"}}))
-    (kept,) = bench_.live.channels.kept()
-    assert kept.channel == "aux2" and kept.role == "sources[1]"
-    assert bench_.role("sources[1]").kept == (0.3, "V")
+    instruments_ = lock_rig(make_rig)
+    loan = instruments_.live.loans.lend(["sources[1]"])
+    finish(instruments_, loan, result({"sources[0]": {"value": 0.3, "unit": "V"}}))
+    (kept,) = instruments_.live.channels.kept()
+    assert kept.channel == "aux2" and kept.role == "lockin1:aux2"
+    assert instruments_.role("sources[1]").kept == (0.3, "V")
 
 
 # 2: not safe beats kept
@@ -104,27 +106,27 @@ def test_a_single_role_still_keeps_by_its_own_name(make_rig):
 def test_a_reclaimed_loan_that_took_a_kept_channel_cannot_take_it_again(
     make_rig, tmp_path, run
 ):
-    bench_, _ = kept_gate(make_rig, tmp_path, run)
-    loan = bench_.live.loans.lend(["gate"])  # takes the kept gate over
+    instruments_, _ = kept_gate(make_rig, tmp_path, run)
+    loan = instruments_.live.loans.lend(["gate"])  # takes the kept gate over
     assert loan.kept == {"m:a": (0.5, "V")}
-    assert bench_.live.loans.reclaim("owner died")
-    assert [n.role for n in bench_.view().zero.not_safe] == ["gate"]
+    assert instruments_.live.loans.reclaim("owner died")
+    assert [n.role for n in instruments_.view().zero.not_safe] == ["m:a"]
     with pytest.raises(Refused) as caught:
-        bench_.live.loans.lend(["gate"])
+        instruments_.live.loans.lend(["gate"])
     assert caught.value.problem.code == "output-not-zero"
-    assert not bench_.view().lent
+    assert not instruments_.view().lent
 
 
 def test_a_refused_start_that_left_a_kept_channel_unknown_is_not_taken_over(
     make_rig, tmp_path, run
 ):
-    bench_, _ = kept_gate(make_rig, tmp_path, run)
-    loan = bench_.live.loans.lend(["gate"])
+    instruments_, _ = kept_gate(make_rig, tmp_path, run)
+    loan = instruments_.live.loans.lend(["gate"])
     loan.give_back(None, not_safe_unknown=("m",))
-    until(lambda: not bench_.view().lent, "the loan to end")
-    assert [n.role for n in bench_.view().zero.not_safe] == ["gate"]
+    until(lambda: not instruments_.view().lent, "the loan to end")
+    assert [n.role for n in instruments_.view().zero.not_safe] == ["m:a"]
     with pytest.raises(Refused) as caught:
-        bench_.live.loans.lend(["gate"])
+        instruments_.live.loans.lend(["gate"])
     assert caught.value.problem.code == "output-not-zero"
 
 
@@ -132,52 +134,57 @@ def test_a_refused_start_that_left_a_kept_channel_unknown_is_not_taken_over(
 
 
 def test_renaming_the_instrument_keeps_the_channel_kept(make_rig, tmp_path, run):
-    bench_, out = kept_gate(make_rig, tmp_path, run)
-    bench_.live.connections.rename_instrument("m", "mm")
-    bench_.wait_until(
-        lambda v: (bench_.role("gate").channel or "").startswith("mm"),
+    instruments_, out = kept_gate(make_rig, tmp_path, run)
+    instruments_.live.connections.rename_instrument("m", "mm")
+    instruments_.wait_until(
+        lambda v: (instruments_.role("gate").channel or "").startswith("mm"),
         what="the rename",
     )
-    assert bench_.role("gate").kept == (0.5, "V")
-    (kept,) = bench_.live.channels.kept()
+    assert instruments_.role("gate").kept == (0.5, "V")
+    (kept,) = instruments_.live.channels.kept()
     assert (kept.instrument, kept.channel, kept.value) == ("mm", "a", 0.5)
     assert kept.run == out.result.run
-    found = experiments.offers([live.PLUGINS], bench_.view(), prepared=lambda _: True)
+    found = experiments.offers(
+        [live.PLUGINS], instruments_.view(), prepared=lambda _: True
+    )
     (offer,) = [o for o in found if o.ref == exp("uses_drain")]
-    assert kept_problem("gate", "mm:a", 0.5, "V") in offer.blockers
+    assert kept_problem("mm:a", "mm:a", 0.5, "V") in offer.blockers
 
 
 # 4: stopping a channel that is kept at zero
 
 
 def test_stop_clears_a_kept_channel_at_exactly_zero(make_rig, tmp_path, run):
-    bench_, _ = kept_gate(make_rig, tmp_path, run, level=0.0)
-    assert bench_.role("gate").output == 0.0
-    bench_.live.walks.stop("gate")
-    assert bench_.role("gate").kept is None and bench_.live.channels.kept() == []
-    loan = bench_.live.loans.lend(["drain"])  # nothing kept any more: not refused
+    instruments_, _ = kept_gate(make_rig, tmp_path, run, level=0.0)
+    assert instruments_.role("gate").output == 0.0
+    instruments_.live.walks.stop("gate")
+    assert (
+        instruments_.role("gate").kept is None
+        and instruments_.live.channels.kept() == []
+    )
+    loan = instruments_.live.loans.lend(["drain"])  # nothing kept any more: not refused
     loan.give_back(None)
-    until(lambda: not bench_.view().lent, "the loan to end")
+    until(lambda: not instruments_.view().lent, "the loan to end")
 
 
 def test_a_kept_channel_whose_value_is_not_known_is_kept_as_such(make_rig):
-    bench_ = lock_rig(make_rig)
-    loan = bench_.live.loans.lend(["sources[0]"])
-    finish(bench_, loan, result({"sources[0]": {"value": None, "unit": "V"}}))
-    assert bench_.role("sources[0]").kept == (None, "V")
+    instruments_ = lock_rig(make_rig)
+    loan = instruments_.live.loans.lend(["sources[0]"])
+    finish(instruments_, loan, result({"sources[0]": {"value": None, "unit": "V"}}))
+    assert instruments_.role("sources[0]").kept == (None, "V")
 
 
 # 5: the kept blocker follows the request's picks
 
 
 def test_a_kept_channel_the_request_leaves_out_blocks_by_role_and_channel(make_rig):
-    bench_ = lock_rig(make_rig)
-    loan = bench_.live.loans.lend(["sources[2]"])
-    finish(bench_, loan, result({"sources[0]": {"value": 0.7, "unit": "V"}}))
-    entry, view = sweep_entry(), bench_.view()
+    instruments_ = lock_rig(make_rig)
+    loan = instruments_.live.loans.lend(["lockin1:aux3"])
+    finish(instruments_, loan, result({"sources[0]": {"value": 0.7, "unit": "V"}}))
+    entry, view = sweep_entry(), instruments_.view()
     left_out = {"sources": (pick("lockin1:aux1"),)}
     (blocker,) = kept_codes(view, entry, roles=left_out)
-    assert blocker == kept_problem("sources[2]", "lockin1:aux3", 0.7, "V")
+    assert blocker == kept_problem("lockin1:aux3", "lockin1:aux3", 0.7, "V")
     both = {"sources": (pick("lockin1:aux1"), pick("lockin1:aux3"))}
     assert kept_codes(view, entry, roles=both) == []
     assert kept_codes(view, entry, roles=None) == []  # today's default: every channel
@@ -189,11 +196,13 @@ def test_a_kept_channel_the_request_leaves_out_blocks_by_role_and_channel(make_r
 def test_a_single_kept_role_the_request_leaves_out_still_blocks(
     make_rig, tmp_path, run
 ):
-    bench_, _ = kept_gate(make_rig, tmp_path, run)
-    found = experiments.offers([live.PLUGINS], bench_.view(), prepared=lambda _: True)
+    instruments_, _ = kept_gate(make_rig, tmp_path, run)
+    found = experiments.offers(
+        [live.PLUGINS], instruments_.view(), prepared=lambda _: True
+    )
     (offer,) = [o for o in found if o.ref == exp("uses_drain")]
     assert [b for b in offer.blockers if b.code == "kept"] == [
-        kept_problem("gate", "m:a", 0.5, "V")
+        kept_problem("m:a", "m:a", 0.5, "V")
     ]
 
 
@@ -208,26 +217,28 @@ def test_zero_walks_to_the_kinds_own_zero(make_rig, tmp_path, monkeypatch):
             return dataclasses.replace(_real(self, *args), zero=0.25)
 
         monkeypatch.setattr(Channels, name, own_zero)
-    bench_ = two_rig(make_rig, tmp_path)
-    assert bench_.role("gate").zero == 0.25
-    bench_.live.walks.set("gate", "1.0")
-    bench_.wait_until(lambda v: bench_.role("gate").output == 1.0, what="the set")
-    bench_.live.zeroing.zero()
-    bench_.wait_until(
-        lambda v: v.zero.state == "idle" and bench_.role("gate").output == 0.25,
+    instruments_ = two_rig(make_rig, tmp_path)
+    assert instruments_.role("gate").zero == 0.25
+    instruments_.live.walks.set("gate", "1.0")
+    instruments_.wait_until(
+        lambda v: instruments_.role("gate").output == 1.0, what="the set"
+    )
+    instruments_.live.zeroing.zero()
+    instruments_.wait_until(
+        lambda v: v.zero.state == "idle" and instruments_.role("gate").output == 0.25,
         what="the zero to end",
     )
-    assert bench_.view().zero.not_safe == ()
-    assert bench_.role("gate").zero == 0.25
+    assert instruments_.view().zero.not_safe == ()
+    assert instruments_.role("gate").zero == 0.25
 
 
 def test_an_unknown_role_or_binding_has_no_zero(make_rig):
-    bench_ = lock_rig(make_rig)
-    assert bench_.role("lockin").zero == 0.0
+    instruments_ = lock_rig(make_rig)
+    assert instruments_.role("lockin").zero == 0.0
     with pytest.raises(Refused):
-        bench_.live.channels.zero_of("nothing")
+        instruments_.live.channels.zero_of("nothing")
     with pytest.raises(KeyError):
-        bench_.live.channels.zero_of("nothing", "NoSuchKind")
+        instruments_.live.channels.zero_of("nothing", "NoSuchKind")
 
 
 # 7: the model is read under its lock
@@ -237,20 +248,20 @@ def test_an_unknown_role_or_binding_has_no_zero(make_rig):
 
 
 def test_a_keep_only_channel_is_kept_for_display_and_blocks_nothing(make_rig):
-    bench_ = lock_rig(make_rig)
-    loan = bench_.live.loans.lend(["lockin", "sources[0]"])
-    finish(bench_, loan, result({"lockin": {"value": 1000.0, "unit": "Hz"}}))
-    lockin = bench_.role("lockin")
+    instruments_ = lock_rig(make_rig)
+    loan = instruments_.live.loans.lend(["lockin", "sources[0]"])
+    finish(instruments_, loan, result({"lockin": {"value": 1000.0, "unit": "Hz"}}))
+    lockin = instruments_.role("lockin")
     assert lockin.kept == (1000.0, "Hz") and lockin.keep_only
-    assert bench_.live.channels.kept() == []  # the quit question never lists it
-    entry, view = sweep_entry(), bench_.view()
+    assert instruments_.live.channels.kept() == []  # the quit question never lists it
+    entry, view = sweep_entry(), instruments_.view()
     assert kept_codes(view, entry, roles={"lockin": None}) == []  # left out: no blocker
-    loan = bench_.live.loans.lend(
+    loan = instruments_.live.loans.lend(
         ["sources[0]"]
     )  # a later start not using it: not refused
     loan.give_back(None)
-    until(lambda: not bench_.view().lent, "the loan to end")
-    assert bench_.role("lockin").kept == (1000.0, "Hz")
+    until(lambda: not instruments_.view().lent, "the loan to end")
+    assert instruments_.role("lockin").kept == (1000.0, "Hz")
 
 
 @pytest.mark.parametrize(
@@ -259,28 +270,28 @@ def test_a_keep_only_channel_is_kept_for_display_and_blocks_nothing(make_rig):
 def test_a_never_started_result_changes_only_the_roles_of_the_instruments_it_made_safe(
     make_rig, tmp_path, run, safed, gate_kept
 ):
-    bench_, _ = kept_gate(make_rig, tmp_path, run)
-    loan = bench_.live.loans.lend(["gate", "drain"])
+    instruments_, _ = kept_gate(make_rig, tmp_path, run)
+    loan = instruments_.live.loans.lend(["gate", "drain"])
     outcome = dataclasses.replace(result({}), started=False, safed=safed)
-    finish(bench_, loan, outcome)
-    assert bench_.role("gate").kept == gate_kept
+    finish(instruments_, loan, outcome)
+    assert instruments_.role("gate").kept == gate_kept
 
 
 def test_a_run_not_safe_for_one_instrument_still_keeps_the_channels_of_another(
     make_rig, tmp_path
 ):
-    bench_ = two_rig(make_rig, tmp_path)
-    loan = bench_.live.loans.lend(["gate", "drain"])
+    instruments_ = two_rig(make_rig, tmp_path)
+    loan = instruments_.live.loans.lend(["gate", "drain"])
     outcome = dataclasses.replace(
         result({"gate": {"value": 0.5, "unit": "V"}}, safe=False),
         not_safe=("n: the output was left up",),
     )
-    finish(bench_, loan, outcome)
-    assert [(h.instrument, h.channel) for h in bench_.live.channels.kept()] == [
+    finish(instruments_, loan, outcome)
+    assert [(h.instrument, h.channel) for h in instruments_.live.channels.kept()] == [
         ("m", "a")
     ]
-    assert bench_.role("gate").kept == (0.5, "V")
-    assert [n.role for n in bench_.view().zero.not_safe] == ["drain"]
+    assert instruments_.role("gate").kept == (0.5, "V")
+    assert [n.role for n in instruments_.view().zero.not_safe] == ["n:a"]
 
 
 def run_through_control(b, request):
@@ -317,11 +328,13 @@ def test_a_kept_third_channel_picked_first_lands_on_the_third_channel(
         0.7,
         "V",
     )
-    assert kept.role == "sources[2]"
+    assert kept.role == "lockin1:aux3"
     views = {r.name: r for r in rig.view().roles}
-    assert views["sources[2]"].kept == (0.7, "V") and views["sources[2]"].output == 0.7
-    assert views["sources[0]"].kept is None and views["sources[1]"].kept is None
-    assert views["sources[0]"].output != 0.7
+    assert (
+        views["lockin1:aux3"].kept == (0.7, "V") and views["lockin1:aux3"].output == 0.7
+    )
+    assert views["lockin1:aux1"].kept is None and views["lockin1:aux2"].kept is None
+    assert views["lockin1:aux1"].output != 0.7
     # the kept blocker names the same channel: a run that leaves it out is refused
     (found,) = [e for p, e in [b.rc._find(SWEEP)]]
     blockers = experiments.blockers(
@@ -331,7 +344,7 @@ def test_a_kept_third_channel_picked_first_lands_on_the_third_channel(
         roles={"sources": (Pick("lockin1:aux1"),)},
     )
     assert [x for x in blockers if x.code == "kept"] == [
-        kept_problem("sources[2]", "lockin1:aux3", 0.7, "V")
+        kept_problem("lockin1:aux3", "lockin1:aux3", 0.7, "V")
     ]
 
 
@@ -341,18 +354,22 @@ def test_the_lent_roles_follow_the_picks_and_single_and_optional_roles_are_uncha
     b = control(lock_rig(make_rig))
     _, entry = b.rc._find(SWEEP)
     picked = (Pick("lockin1:aux3"), Pick("lockin1:aux1"))
-    names = b.rc._lend_names(entry, sweep({"sources": picked}))
-    assert names == ["lockin", "sources[2]", "sources[0]"]  # pick order, not bench's
+    names = b.rc._lend_names(
+        f"{entry.plugin}:{entry.ref}", entry, sweep({"sources": picked})
+    )
+    assert names == ["lockin1:ref", "lockin1:aux3", "lockin1:aux1"]  # pick order
     more = {"lockin": Pick("lockin1:ref"), "sources": picked, "meter": None}
-    assert b.rc._lend_names(entry, sweep(more)) == names
-    assert b.rc._lend_names(entry, sweep(None)) == [
-        "lockin",
-        "sources[0]",
-        "sources[1]",
-        "sources[2]",
-    ]
+    assert b.rc._lend_names(f"{entry.plugin}:{entry.ref}", entry, sweep(more)) == names
+    assert b.rc._lend_names(f"{entry.plugin}:{entry.ref}", entry, sweep(None)) == [
+        "lockin1:ref",
+        "lockin1:aux3",
+        "lockin1:aux1",
+    ]  # no picks: what the experiment has bound, as the last picks left it
     one = {"sources": (Pick("lockin1:aux2"),)}
-    assert b.rc._lend_names(entry, sweep(one)) == ["lockin", "sources[1]"]
+    assert b.rc._lend_names(f"{entry.plugin}:{entry.ref}", entry, sweep(one)) == [
+        "lockin1:ref",
+        "lockin1:aux2",
+    ]
 
 
 # 2: one lock order, `_lock` before `plock`
@@ -396,12 +413,12 @@ def test_a_kept_binding_that_cannot_be_matched_marks_the_lent_roles_lost(
     make_rig, caplog
 ):
     rig = lock_rig(make_rig)
-    loan = rig.live.loans.lend(["sources[1]", "sources[2]"])
+    loan = rig.live.loans.lend(["lockin1:aux2", "lockin1:aux3"])
     with caplog.at_level(logging.WARNING, logger="nanoapp.core.live"):
         finish(rig, loan, result({"sources[9]": {"value": 0.7, "unit": "V"}}))
     assert rig.live.channels.kept() == []
     lost = sorted(n.role for n in rig.view().zero.not_safe)
-    assert lost == ["sources[1]", "sources[2]"]
+    assert lost == ["lockin1:aux2", "lockin1:aux3"]
     assert "sources[9]" in caplog.text
 
 
@@ -426,14 +443,14 @@ def test_a_set_whose_first_step_fails_leaves_the_channel_kept(make_rig, monkeypa
     keep_third(rig)
     broken = _fail_sets(monkeypatch, rig.live)
     agent = rig.live.walks.agents["lockin1"]
-    rig.live.walks.set("sources[2]", "0.1")
-    assert rig.role("sources[2]").kept == (0.7, "V")  # not before the walk begins
-    until(lambda: "sources[2]" in agent.walk_errors, "the first step to fail")
-    assert rig.role("sources[2]").kept == (0.7, "V")
+    rig.live.walks.set("lockin1:aux3", "0.1")
+    assert rig.role("lockin1:aux3").kept == (0.7, "V")  # not before the walk begins
+    until(lambda: "lockin1:aux3" in agent.walk_errors, "the first step to fail")
+    assert rig.role("lockin1:aux3").kept == (0.7, "V")
     assert [h.channel for h in rig.live.channels.kept()] == ["aux3"]
     broken.set()  # the instrument answers now
-    rig.live.walks.set("sources[2]", "0.1")
-    until(lambda: rig.role("sources[2]").kept is None, "the kept channel to be taken")
+    rig.live.walks.set("lockin1:aux3", "0.1")
+    until(lambda: rig.role("lockin1:aux3").kept is None, "the kept channel to be taken")
     assert rig.live.channels.kept() == []
 
 
@@ -446,18 +463,18 @@ def test_a_zero_walk_that_failed_but_whose_safe_succeeded_clears_the_kept_channe
     rig = lock_rig(make_rig)
     keep_third(rig)
     _fail_sets(monkeypatch, rig.live)
-    rig.live.walks.agents["lockin1"].last_set["sources[2]"] = (
+    rig.live.walks.agents["lockin1"].last_set["lockin1:aux3"] = (
         0.7  # the run left it there
     )
     rig.live.zeroing.zero()
     assert rig.live.zeroing.idle.wait(WAIT)
     assert rig.live.channels.kept() == []
-    assert rig.role("sources[2]").kept is None
+    assert rig.role("lockin1:aux3").kept is None
     # the failed walk stays flagged, with its real output (see test_live_walk)
     (entry,) = rig.view().zero.not_safe
     # the failed step may have been applied: the level is not known
-    assert (entry.role, entry.value) == ("sources[2]", None)
-    assert rig.role("sources[2]").output is None
+    assert (entry.role, entry.value) == ("lockin1:aux3", None)
+    assert rig.role("lockin1:aux3").output is None
 
 
 # 6: a refused lend carries its own detail
@@ -467,19 +484,19 @@ def test_a_zero_walk_that_failed_but_whose_safe_succeeded_clears_the_kept_channe
     "refusal, blocker",
     [
         (
-            Refused(Problem("output-not-zero", {"role": "gate", "value": 0.3})),
-            Problem("output-not-zero", {"role": "gate", "value": 0.3}),
+            Refused(Problem("output-not-zero", {"role": "m1:a", "value": 0.3})),
+            Problem("output-not-zero", {"role": "m1:a", "value": 0.3}),
         ),
         (
-            Refused(Problem("output-not-zero", {"role": "gate", "value": None})),
-            Problem("output-not-zero", {"role": "gate", "value": None}),
+            Refused(Problem("output-not-zero", {"role": "m1:a", "value": None})),
+            Problem("output-not-zero", {"role": "m1:a", "value": None}),
         ),
         (
-            Refused(Problem("not-bound", {"role": "drain"})),
-            Problem("not-bound", {"role": "drain"}),
+            Refused(Problem("not-bound", {"role": "m1:b"})),
+            Problem("not-bound", {"role": "m1:b"}),
         ),
         (Refused(Problem("closed")), Problem("closed")),
-        (Refused(Problem("lent")), Problem("bench-busy")),
+        (Refused(Problem("lent")), Problem("instruments-busy")),
     ],
 )
 def test_every_refused_lend_is_a_blocker_with_the_refusals_own_facts(

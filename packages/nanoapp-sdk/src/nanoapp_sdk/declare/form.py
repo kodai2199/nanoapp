@@ -1,7 +1,7 @@
-"""The form an experiment's ``check``, ``layout`` and ``confirm`` see. Private.
+"""The form an experiment's ``check``, ``layout``, ``confirm`` and ``plan`` see. Private.
 
 ``build_form`` turns parameter values and the picked channels (plain data, as they come
-over the wire) into a ``Form``; ``run_check``, ``run_layout`` and ``run_confirm`` call the
+over the wire) into a ``Form``; ``run_check``, ``run_layout``, ``run_confirm`` and ``run_plan`` call the
 author's functions on it and check what they return. A mistake in what the author wrote
 comes out as ``PluginError`` (carrying a ``RunError`` that points at the author's file and
 line); a value that does not fit the declaration is a ``ParameterError`` naming it.
@@ -26,6 +26,7 @@ Example:
 from __future__ import annotations
 
 import inspect
+import math
 
 from nanoapp_sdk._text import check_text
 from nanoapp_sdk.errors import DeclarationError, ParameterError
@@ -434,6 +435,107 @@ def run_confirm(decl, form: Form) -> list:
         except DeclarationError as error:
             raise _misuse(decl.confirm, "TypeError", str(error)) from None
     return lines
+
+
+# the most levels of a role a worker sends for a preview; the core keeps the full count
+PLAN_POINTS = 20_000
+
+
+def _levels_of(decl, given) -> list:
+    """The checked ``levels`` of a role's plan: floats, or a ``TypeError`` that says why not."""
+    levels = []
+    for number, level in enumerate(given, 1):
+        if (
+            isinstance(level, bool)
+            or not isinstance(level, (int, float))
+            or not math.isfinite(level)
+        ):
+            raise _misuse(
+                decl.plan,
+                "TypeError",
+                f"plan: level {number} must be a finite number; got {level!r}",
+            )
+        levels.append(float(level))
+    return levels
+
+
+def run_plan(decl, form: Form) -> dict:
+    """What ``decl.plan(form)`` says the run sets: ``{"levels": {role: [float, ...]}, "seconds", "points"}``.
+
+    ``plan`` returns either ``{role: [level, ...]}`` (each role's set levels, in the order the
+    run sets them) or ``{"levels": {role: [...]}, "seconds": 90.0}``, which adds the time the run
+    is expected to take and ``"points": 861`` the number of points it measures (a role's longest
+    list when not given); ``seconds`` and ``points`` are None for the first shape. The second shape is the one
+    whose ``"levels"`` is itself a dict (a role may be called ``levels``). Roles must be the
+    experiment's own. No ``plan`` (or None returned) has no levels.
+    """
+    empty = {"levels": {}, "seconds": None, "points": None}
+    if decl.plan is None:
+        return empty
+    returned = _call(decl.plan, form)
+    if returned is None:
+        return empty
+
+    def refuse(message):
+        return _misuse(decl.plan, "TypeError", f"plan must return {message}")
+
+    if not isinstance(returned, dict):
+        raise refuse(
+            f'a dict {{role: [levels]}} or {{"levels": ..., "seconds": ...}}; got {returned!r}'
+        )
+    seconds = points = None
+    if isinstance(returned.get("levels"), dict):
+        extra = sorted(set(returned) - {"levels", "seconds", "points"}, key=str)
+        if extra:
+            raise refuse(
+                f"only 'levels', 'seconds' and 'points'; got '{extra[0]}' as well"
+            )
+        seconds = returned.get("seconds")
+        if seconds is not None and (
+            isinstance(seconds, bool)
+            or not isinstance(seconds, (int, float))
+            or not math.isfinite(seconds)
+            or seconds < 0
+        ):
+            raise refuse(
+                f"'seconds' as a number of seconds, 0 or more; got {seconds!r}"
+            )
+        seconds = None if seconds is None else float(seconds)
+        points = returned.get("points")
+        if points is not None and (
+            isinstance(points, bool) or not isinstance(points, int) or points < 0
+        ):
+            raise refuse(f"'points' as a whole number, 0 or more; got {points!r}")
+        returned = returned["levels"]
+    roles = {role.name for role in decl.spec.roles}
+    levels = {}
+    for role, given in returned.items():
+        if not isinstance(role, str):
+            raise refuse(f"role names as keys; got {role!r}")
+        if role not in roles:
+            raise refuse(
+                f"the experiment's roles ({', '.join(sorted(roles))}); got unknown role '{role}'"
+            )
+        if not isinstance(given, (list, tuple)):
+            raise refuse(f"a list of numbers for '{role}'; got {given!r}")
+        levels[role] = _levels_of(decl, given)
+    return {"levels": levels, "seconds": seconds, "points": points}
+
+
+def thin_levels(levels: dict, limit: int = PLAN_POINTS) -> tuple:
+    """``(thinned, counts)``: each role's levels spread evenly down to ``limit`` points, ends
+    kept, and the full length of each (what the page counts points from)."""
+    thinned, counts = {}, {}
+    for role, found in levels.items():
+        counts[role] = len(found)
+        if len(found) <= limit:
+            thinned[role] = list(found)
+        elif limit <= 1:
+            thinned[role] = list(found[:limit])
+        else:
+            last = len(found) - 1
+            thinned[role] = [found[n * last // (limit - 1)] for n in range(limit)]
+    return thinned, counts
 
 
 def layout_parts(layout: Layout) -> tuple:

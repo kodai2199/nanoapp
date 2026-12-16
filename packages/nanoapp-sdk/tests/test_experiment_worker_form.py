@@ -49,7 +49,20 @@ def confirmed(form):
     return [f"Sweep to {form.top} V", {"en": "Two sources", "it": "Due sorgenti"}]
 
 
-@experiment(name="Rich", layout=laid, check=checked, confirm=confirmed)
+def planned(form):
+    if form.boom:
+        raise RuntimeError("boom in plan")
+    if form.badplan:
+        return ["not", "a plan"]
+    steps = int(form.top * 10)
+    return {
+        "levels": {"gate": [0.1 * n for n in range(steps)], "sources": [1, 2]},
+        "seconds": steps * 0.5,
+        "points": steps,
+    }
+
+
+@experiment(name="Rich", layout=laid, check=checked, confirm=confirmed, plan=planned)
 def rich(
     run,
     sources: list[kinds.SourceMeter] = Roles(min=1, max=3, each=Source),
@@ -57,6 +70,7 @@ def rich(
     top: float = Param(2.0, min=0.0, max=10.0),
     boom: bool = Param(False),
     wrong: bool = Param(False),
+    badplan: bool = Param(False),
     badlayout: bool = Param(False),
 ):
     run.emit(x=top, y=1.0)
@@ -220,3 +234,50 @@ def test_an_exception_in_confirm_comes_back_as_an_error(start):
     assert reply["lines"] == []
     assert reply["error"]["type"] == "RuntimeError"
     assert reply["error"]["file"].endswith("form_plugin.py")
+
+
+def test_plan_returns_the_levels_with_their_full_counts_and_the_time(start):
+    core = start("form_plugin:rich")
+    reply = core.request("plan", params={"top": 3}, roles=GOOD)
+    assert reply["counts"] == {"gate": 30, "sources": 2}
+    assert reply["levels"]["sources"] == [1.0, 2.0]
+    assert reply["levels"]["gate"][:3] == [0.0, 0.1, 0.2]
+    assert reply["seconds"] == 15.0 and reply["points"] == 30 and "error" not in reply
+
+
+def test_plan_thins_what_it_sends_and_keeps_the_count(start):
+    core = start("form_plugin:rich")
+    reply = core.request("plan", params={"top": 10.0}, roles=GOOD)
+    assert reply["counts"]["gate"] == 100 and len(reply["levels"]["gate"]) == 100
+
+
+def test_plan_gives_problems_when_the_form_does_not_fit(start):
+    core = start("form_plugin:rich")
+    reply = core.request("plan", params={"top": 99}, roles=GOOD)
+    assert reply["levels"] == {} and reply["seconds"] is None
+    assert [p["field"] for p in reply["problems"]] == ["top"]
+
+
+def test_an_exception_or_a_bad_return_in_plan_comes_back_as_an_error(start):
+    core = start("form_plugin:rich")
+    for name, kind, text in (
+        ("boom", "RuntimeError", "boom in plan"),
+        ("badplan", "TypeError", "plan"),
+    ):
+        reply = core.request("plan", params={name: True}, roles=GOOD)
+        assert reply["levels"] == {} and reply["error"]["type"] == kind
+        assert text in reply["error"]["message"]
+        assert reply["error"]["file"].endswith("form_plugin.py")
+
+
+def test_an_experiment_without_a_plan_answers_with_no_levels(start):
+    core = start("p3_plain:plain")
+    reply = core.request("plan", params={})
+    assert reply == {"levels": {}, "counts": {}, "seconds": None, "points": None}
+
+
+def test_plan_is_answered_while_a_run_is_in_progress(start):
+    core = start("form_plugin:rich")
+    core.request("start", run=1, params={}, roles=GOOD)
+    core.wait_notice("run.state", state="done")
+    assert core.request("plan", params={}, roles=GOOD)["levels"]

@@ -13,19 +13,9 @@ from PySide6.QtCore import Qt
 
 from tests.bridges_support import gone, worker_token  # noqa: F401
 from tests.harness.items import walk
-from tests.screens.test_bench_screen_flow import SLOW, Flow, Start, fresh_context
+from tests.screens.test_instruments_screen_flow import SLOW, Flow, Start, fresh_context
 
 pytest_plugins = ("tests.bridges_support",)
-
-
-def on_a_role_card(item: Any) -> bool:
-    """The item sits in a role's card. The instrument's channel rows name the role that holds a
-    channel too (a tag), but that is not the card the guide says to look at."""
-    while item is not None:
-        if item.property("objectName") == "channelCard":
-            return True
-        item = item.parentItem()
-    return False
 
 
 class Walker(Flow):
@@ -71,46 +61,28 @@ class Walker(Flow):
 
         return sorted(found, key=at)
 
-    def below(self, role: str, text: str) -> Any:
-        """The item `text` nearest under the card titled `role` (same column)."""
+    def under(self, label: str, place: int, texts: tuple[str, ...]) -> Any:
+        """The box under the `place`-th (from the top) label `label`: the item among `texts`
+        (an empty box shows its placeholder) that sits just below it, in the same column."""
         from PySide6.QtCore import QPointF
 
-        (title,) = [t for t in self.items_with(role) if on_a_role_card(t)][:1]
-        top = title.mapToScene(QPointF(0, 0))
+        self.wait(lambda: len(self.items_with(label)) > place, f"the label {label!r}")
+        top = self.items_with(label)[place].mapToScene(QPointF(0, 0))
         best = None
-        for item in self.items_with(text):
-            at = item.mapToScene(QPointF(0, 0))
-            near = -40 < at.x() - top.x() < 380 and at.y() > top.y()
-            if near and (best is None or at.y() < best[0]):
-                best = (at.y(), item)
-        assert best is not None, f"no {text!r} under the card {role!r}"
+        for text in texts:
+            for item in self.items_with(text):
+                at = item.mapToScene(QPointF(0, 0))
+                if 0 < at.y() - top.y() < 80 and abs(at.x() - top.x()) < 40:
+                    if best is None or at.y() < best[0]:
+                        best = (at.y(), item)
+        assert best is not None, f"no box under the {place}-th {label!r}"
         return best[1]
 
-    def pick_channel(self, role: str, choice: str) -> None:
-        """Open the Channel list (the box that says None) of `role`; choose `choice`."""
-        self.wait(
-            lambda: self.items_with(role) and self.items_with("None"), "the role card"
-        )
-        it = self.below(role, "None")
-        # the box around the word None is the list; click the word, as a person would
-        self.shown.click(it)
-        self.see(choice, f"the entry {choice!r}")
-        self.shown.click(self.items_with(choice)[-1])
-        self.wait(lambda: self.sees(choice.split(" · ", 1)[1]), "the choice shown")
-
-    def set_limit(self, role: str, field: str, value: str) -> None:
-        """Click the box under the label `field` on the card of `role`, type, press Enter."""
-        label = self.below(role, field)
-        from PySide6.QtCore import QPointF
-
-        top = label.mapToScene(QPointF(0, 0))
-        best = None
-        for item in self.items_with("–"):
-            at = item.mapToScene(QPointF(0, 0))
-            if 0 < at.y() - top.y() < 60 and abs(at.x() - top.x()) < 40:
-                best = item
-        assert best is not None, f"no box under {field!r} of {role!r}"
-        self.shown.click(best)
+    def type_under(
+        self, label: str, place: int, texts: tuple[str, ...], value: str
+    ) -> None:
+        """Click the box under a label, type, press Enter."""
+        self.shown.click(self.under(label, place, texts))
         self.type_over(value)
         self.key(Qt.Key.Key_Return)
 
@@ -156,11 +128,11 @@ def test_the_guide_walk(
         # Open project: "Click the project's card".
         me.press("Transfer curves")
         me.wait(lambda: bool(shown.bridges.shell.project), "the project open")
-        # It opens on its overview: "press Bench in the side bar, or press 1."
+        # It opens on its overview: "press Instruments in the side bar, or press 1."
         me.wait(lambda: shown.bridges.shell.section == "overview", "the overview")
-        me.press("Bench")
-        me.wait(lambda: shown.bridges.shell.section == "bench", "the Bench")
-        # Turn on simulated instruments: "press Show simulated instruments on empty bench".
+        me.press("Instruments")
+        me.wait(lambda: shown.bridges.shell.section == "instruments", "the Instruments")
+        # Turn on simulated instruments: "press Show simulated instruments on empty instruments".
         me.press("Show simulated instruments")
         me.wait(
             lambda: (
@@ -169,6 +141,9 @@ def test_the_guide_walk(
             "the switch on",
         )
         # Add an instrument: "Press Add instrument (Ctrl I)."
+        me.wait(
+            lambda: shown.bridges.instruments.active, "the instruments open", 30_000
+        )
         me.press("Add instrument")
         me.see("Found")
         # "Each instrument it finds appears under Found... SIM::1 and SIM::2. Choose one."
@@ -181,20 +156,18 @@ def test_the_guide_walk(
             lambda: me.sees("Not connected") or me.sees("Connected"),
             "the instrument card",
         )
-        # Give roles channels: "set gate smu1 · channel a and drain smu1 · channel b".
-        me.pick_channel("gate", "smu1 · channel a · Simulated")
-        me.pick_channel("drain", "smu1 · channel b · Simulated")
+        # "A new instrument says Not connected until it is connected": the header's Connect.
+        me.press("Connect")
         me.see("Connected", "the instrument Connected", 60_000)
-        # Set safety limits (the guide's table).
-        for role, limits in (
-            ("gate", ("25", "1", "0.01")),
-            ("drain", ("1", "0.1", "0.01")),
-        ):
+        # Wire the channels: "type gate in the Wired to box of channel a and drain in channel b".
+        me.type_under("Wired to", 0, ("a",), "gate")
+        me.type_under("Wired to", 1, ("b",), "drain")
+        # Set the safety limits (the guide's table), channel by channel.
+        for place, limits in enumerate((("25", "1", "0.01"), ("1", "0.1", "0.01"))):
             for field, value in zip(
                 ("Maximum voltage", "Largest jump", "Wait between steps"), limits
             ):
-                me.set_limit(role, field, value)
-        me.wait(lambda: me.sees("Limits set"), "Limits set")
+                me.type_under(field, place, ("–", "200 V"), value)
         # Choose experiment: "Press Experiments in the side bar, or press 2."
         me.press("Experiments")
         me.see("Transfer curve", "the Transfer curve card")
@@ -202,9 +175,15 @@ def test_the_guide_walk(
         me.wait(
             lambda: me.sees("Ready") or me.sees("Prepare"), "the card state", 60_000
         )
+
         me.press("Transfer curve")
         me.see("Start", "the Start button")
-        me.see("Ready to configure", "the tag Ready to configure", 60_000)
+        me.see("Confirm connections", "the Confirm connections button", 60_000)
+        me.press("Confirm connections")
+        me.wait(
+            lambda: not me.sees("Confirm connections first"),
+            "the connections confirmed",
+        )
         # (the form is checked for a moment first: Start does nothing until then)
         me.wait(lambda: shown.bridges.run.canStart, "the Start button live", 30_000)
         me.press("Start")

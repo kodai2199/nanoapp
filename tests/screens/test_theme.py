@@ -47,14 +47,14 @@ TOKENS = {
     "textTitle": 28, "textCardTitle": 16, "controlHeightLarge": 40, "findFieldWidth": 320,
     "radiusMedium": 10, "radiusLarge": 14,
     "controlHeight": 34, "navRowHeight": 52, "navRowHeightSmall": 34,
-    "sidebarWidth": 232, "contentPadding": 28, "gridGap": 16, "cardMinWidth": 280,
-    "gridMaxColumns": 4, "contentMaxWidth": 1280, "windowMinWidth": 960, "windowMinHeight": 600, "settingChoiceWidth": 216,
+    "sidebarWidth": 232, "sidebarFoldBelow": 1100, "sidebarFoldedWidth": 84, "queueChipMinWidth": 144, "sheetMaxWidth": 880, "contentPadding": 28, "gridGap": 16, "cardMinWidth": 280,
+    "gridMaxColumns": 4, "contentMaxWidth": 1280, "windowMinWidth": 1024, "windowMinHeight": 768, "settingChoiceWidth": 216,
     "shadowOffset": 12, "shadowSpread": 32,
     "iconTiny": 14, "iconMedium": 18, "markSize": 24, "avatarSize": 32, "avatarSizeSmall": 20,
     "keyHeight": 20, "keyHeightSmall": 18, "tagHeight": 20, "statusLineHeight": 32,
     "segmentedHeight": 32, "cardHeight": 120, "menuWidth": 264, "menuItemHeight": 32,
     "finderWidth": 560, "selectionRingWidth": 3, "dotSize": 3, "letterSpacingCaps": 0.6,
-    "textReading": 22, "instrumentCardHeight": 148, "channelCardMinWidth": 400, "chipMinWidth": 24, "stateDotSize": 8, "stateDotHalo": 3, "compactFieldWidth": 112, "unitMaxShare": 0.3,
+    "instrumentCardHeight": 148, "chipMinWidth": 24, "stateDotSize": 8, "stateDotHalo": 3, "compactFieldWidth": 112, "unitMaxShare": 0.3,
 }  # fmt: skip
 
 SCHEMES = ["light", "dark"]
@@ -71,7 +71,7 @@ AT_LEAST_4_5 = (
     + [("dangerFillText", "dangerFill")]
     + [(fg, "surfaceCard") for fg in ("danger", "success", "accentText")]
     + [("danger", "surfaceOverlay"), ("text", "segmentThumb"), ("textMuted", "surfaceSunken")]
-    # The bench: tags and buttons in the two new tones, state text on a card and on a selected one.
+    # The instruments: tags and buttons in the two new tones, state text on a card and on a selected one.
     + [("warning", "surfaceCard"), ("warning", "surfaceOverlay"), ("success", "surfaceOverlay")]
     + [("textSecondary", "surfaceCard"), ("textSecondary", "accentSoft"), ("danger", "accentSoft")]
     + [("warning", "accentSoft"), ("success", "accentSoft")]

@@ -15,7 +15,8 @@ from typing import IO
 
 from nanoapp_core.store import Store, read_json
 
-RECORD_FORMAT = 4
+RECORD_FORMAT = 5
+PREVIOUS_FORMAT = 4  # still read: its role rows lack `wired_to`
 RUN_FILE = "run.json"
 JOURNAL = "points.jsonl"
 LOG = "log.jsonl"
@@ -76,7 +77,7 @@ def local_offset() -> str:
 
 # The record as the rest of the program reads it: the common part, and one source block.
 
-_BENCH_KEYS = (
+_INSTRUMENTS_KEYS = (
     "roles",
     "started_kept",
     "instruments",
@@ -91,8 +92,8 @@ def _list(value: object) -> list:
 
 
 @dataclass(frozen=True)
-class BenchSnapshot:
-    """Where an experiment's data came from: the bench it ran on (`source.bench`)."""
+class InstrumentsSnapshot:
+    """Where an experiment's data came from: the instruments it ran on (`source.bench`)."""
 
     roles: list = field(default_factory=list)
     started_kept: list = field(default_factory=list)
@@ -102,7 +103,7 @@ class BenchSnapshot:
     no_limits: Mapping | None = None
 
     @classmethod
-    def from_json(cls, data: object) -> BenchSnapshot:
+    def from_json(cls, data: object) -> InstrumentsSnapshot:
         data = data if isinstance(data, Mapping) else {}
         safe = data.get("safe")
         no_limits = data.get("no_limits")
@@ -116,7 +117,7 @@ class BenchSnapshot:
         )
 
     def to_json(self) -> dict:
-        return {key: getattr(self, key) for key in _BENCH_KEYS}
+        return {key: getattr(self, key) for key in _INSTRUMENTS_KEYS}
 
     @property
     def simulated(self) -> bool:
@@ -186,21 +187,21 @@ class Inputs:
         return [item.to_json() for item in self.items]
 
 
-def bench_changed(record: Mapping, **fields: object) -> dict:
-    """The `source` block of a bench record with `fields` of the bench replaced."""
+def instruments_changed(record: Mapping, **fields: object) -> dict:
+    """The `source` block of a set of instruments record with `fields` of the instruments replaced."""
     source = record.get("source")
-    bench = source.get("bench") if isinstance(source, Mapping) else None
-    return {"bench": {**(bench or BenchSnapshot().to_json()), **fields}}
+    instruments = source.get("bench") if isinstance(source, Mapping) else None
+    return {"bench": {**(instruments or InstrumentsSnapshot().to_json()), **fields}}
 
 
 @dataclass(frozen=True)
 class Record:
     """A run's record, in format 4. The common part is read the same
-    way for every kind; `source` is a `BenchSnapshot` or an `Inputs` and only the few places that
+    way for every kind; `source` is a `InstrumentsSnapshot` or an `Inputs` and only the few places that
     show it should ask. `raw` is the format-4 dict, to write back or to read other keys."""
 
     raw: dict
-    source: BenchSnapshot | Inputs
+    source: InstrumentsSnapshot | Inputs
 
     def get(self, key: str, default: object = None) -> object:
         return self.raw.get(key, default)
@@ -232,21 +233,27 @@ class Record:
 
     @property
     def simulated(self) -> bool:
-        return isinstance(self.source, BenchSnapshot) and self.source.simulated
+        return isinstance(self.source, InstrumentsSnapshot) and self.source.simulated
 
     @property
     def safe(self) -> bool | None:
-        return self.source.safe if isinstance(self.source, BenchSnapshot) else None
+        return (
+            self.source.safe if isinstance(self.source, InstrumentsSnapshot) else None
+        )
 
     @property
     def not_safe(self) -> tuple[str, ...]:
-        if isinstance(self.source, BenchSnapshot):
+        if isinstance(self.source, InstrumentsSnapshot):
             return tuple(str(item) for item in self.source.not_safe)
         return ()
 
     @property
     def unlimited(self) -> tuple[str, ...]:
-        return self.source.unlimited if isinstance(self.source, BenchSnapshot) else ()
+        return (
+            self.source.unlimited
+            if isinstance(self.source, InstrumentsSnapshot)
+            else ()
+        )
 
 
 class RecordFormatError(ValueError):
@@ -268,7 +275,7 @@ class RecordFormatError(ValueError):
 def check_format(data: Mapping) -> None:
     """RecordFormatError unless `data` is a record in the current format."""
     found = data.get("format")
-    if found != RECORD_FORMAT or isinstance(found, bool):
+    if found not in (PREVIOUS_FORMAT, RECORD_FORMAT) or isinstance(found, bool):
         raise RecordFormatError(found)
 
 
@@ -281,7 +288,7 @@ def read_record(source: Path | str | Mapping) -> Record:
     check_format(data)
     raw = dict(data)
     block = raw.get("source")
-    # format 4 carries one source block, in full: the bench, or the runs an analysis read
+    # formats 4 and 5 carry one source block, in full: the instruments, or the runs an analysis read
     if (
         not isinstance(block, Mapping)
         or ("bench" in block) == ("inputs" in block)
@@ -294,9 +301,9 @@ def read_record(source: Path | str | Mapping) -> Record:
             data.get("format"), "its record has no complete source block"
         )
     if "inputs" in block:
-        found: BenchSnapshot | Inputs = Inputs.from_json(block["inputs"])
+        found: InstrumentsSnapshot | Inputs = Inputs.from_json(block["inputs"])
     else:
-        found = BenchSnapshot.from_json(block["bench"])
+        found = InstrumentsSnapshot.from_json(block["bench"])
     return Record(raw, found)
 
 

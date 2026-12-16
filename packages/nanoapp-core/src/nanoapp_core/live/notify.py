@@ -1,4 +1,4 @@
-"""The bench's change notices: a version, the parts changed since the last call, and the thread that calls `on_change`."""
+"""The instruments' change notices: a version, the parts changed since the last call, and the thread that calls `on_change`."""
 
 import threading
 import time
@@ -9,7 +9,7 @@ _GAP = 0.05  # least time between two `on_change` calls: at most 20 a second
 
 
 class Notifier:
-    """Counts the changes, collects which parts of the view changed, and tells the owner from its own thread (never under the bench's lock)."""
+    """Counts the changes, collects which parts of the view changed, and tells the owner from its own thread (never under the instruments' lock)."""
 
     def __init__(self, lock: threading.RLock, on_change):
         self._lock = lock
@@ -29,7 +29,7 @@ class Notifier:
 
     def start(self) -> None:
         """Start the notifying thread."""
-        self._thread = Service(self._loop, name="livebench-notify")
+        self._thread = Service(self._loop, name="liveinstruments-notify")
         self._thread.start()
 
     def on_thread(self) -> bool:

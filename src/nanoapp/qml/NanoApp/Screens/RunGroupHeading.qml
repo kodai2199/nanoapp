@@ -18,13 +18,12 @@ ColumnLayout {
     Layout.fillWidth: true
     Layout.minimumWidth: 0
 
-    Rectangle {
-        implicitHeight: Theme.borderWidth
-        color: Theme.divider
-        Layout.fillWidth: true
-    }
     RowLayout {
         spacing: Theme.space2
+
+        HoverHandler {
+            id: hover
+        }
         Layout.fillWidth: true
         Layout.minimumWidth: 0
 
@@ -39,6 +38,8 @@ ColumnLayout {
         }
         AppButton {
             id: toggleButton
+            // quiet while the group is open and not pointed at (the mockup has none); still a Tab stop
+            opacity: root.open && !hover.hovered && !activeFocus ? 0 : 1
             objectName: "groupToggle"
             text: root.open ? qsTr("Show less") : qsTr("Show more")
             Accessible.description: root.label

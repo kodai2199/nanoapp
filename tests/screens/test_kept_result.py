@@ -1,5 +1,5 @@
 """Kept channels on the experiment page (M6.4 F8, D6, step 7c): the result line says where a run left a
-channel, and the start blocker `kept` and its refusal are worded with the way out to the bench. Fake state:
+channel, and the start blocker `kept` and its refusal are worded with the way out to the instruments. Fake state:
 `done-kept` (`tools.fakes.run`)."""
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from nanoapp_sdk.problem import Problem
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 
@@ -64,14 +64,14 @@ KEPT_LINES = [
     (
         (("sources[1]", "lockin1:aux2", 0.5, "V"),),
         "Sources 2 kept on at 0.500 V",
-    ),  # a list's role: its place, as the bench says it
+    ),  # a list's role: its place, as the instruments say it
     ((("freq", "g:out", 1500.0, "Hz"),), "freq kept on at 1.50 kHz"),
     ((("gate", "smu1:a", None, "V"),), "gate kept"),
 ]
 
 
 @pytest.mark.parametrize(("kept", "text"), KEPT_LINES)
-def test_each_kept_channel_is_worded_as_the_bench_words_a_reading(
+def test_each_kept_channel_is_worded_as_the_instruments_words_a_reading(
     experiments_screen: Make, kept: tuple, text: str
 ) -> None:
     page = open_run(experiments_screen, "done-kept")
@@ -101,17 +101,17 @@ def opened(
 BLOCKERS = [
     (
         ("aux1", "lockin1:aux1", 0.5, "V"),
-        "aux1 is kept on at 0.500 V: zero it on the bench first.",
+        "aux1 is kept on at 0.500 V: zero it on the instruments first.",
     ),
     (
         ("aux1", "lockin1:aux1", None, "V"),
-        "aux1 is kept on: zero it on the bench first.",
+        "aux1 is kept on: zero it on the instruments first.",
     ),
 ]
 
 
 @pytest.mark.parametrize(("detail_", "text"), BLOCKERS)
-def test_the_line_under_start_names_the_kept_channel_and_offers_the_bench(
+def test_the_line_under_start_names_the_kept_channel_and_offers_the_instruments(
     experiments_screen: Make, detail_: tuple, text: str
 ) -> None:
     screen, page = opened(
@@ -120,5 +120,5 @@ def test_the_line_under_start_names_the_kept_channel_and_offers_the_bench(
     )
     until(lambda: page.run.blocker.get("code") == "kept", what="the blocker")
     screen.shown.settle()
-    assert under_start(screen) == (text, "Go to the bench")
+    assert under_start(screen) == (text, "Go to the instruments")
     assert screen.one("startButton").property("enabled") is False

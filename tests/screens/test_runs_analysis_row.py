@@ -12,7 +12,7 @@ from tests.screens.test_run_source_card import analysis_of, run_of
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.runs",
     "tests.runs_support",
 )

@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 
 import pytest
-from nanoapp_core import bench, environments, instruments, plugins
+from nanoapp_core import instrument_files, environments, instruments, plugins
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.instruments import (
     InstrumentBusy,
@@ -41,7 +41,7 @@ def late(status):
 
 
 class InstrumentsRig:
-    """Instruments over a bench of file source meters, recording what they report."""
+    """Instruments over a set of instruments of file source meters, recording what they report."""
 
     def __init__(self, tmp_path, specs, **kwargs):
         self.tmp_path = tmp_path
@@ -59,7 +59,7 @@ class InstrumentsRig:
         self.pids = []
         self._cond = threading.Condition()
         self.instruments = Instruments(
-            bench.parse({"instruments": data}),
+            instrument_files.parse({"instruments": data}),
             plugins.find([PLUGINS]),
             on_change=self._changed,
             on_notice=self._noticed,
@@ -90,7 +90,7 @@ class InstrumentsRig:
             **DEFAULTS,
             **extra,
         }
-        return bench.parse({"instruments": {name: spec}}).instruments[name]
+        return instrument_files.parse({"instruments": {name: spec}}).instruments[name]
 
     def flags(self, name, **flags):
         self.directory(name).mkdir(parents=True, exist_ok=True)
@@ -202,7 +202,7 @@ def test_a_relative_plugins_folder_connects_an_instrument(tmp_path, monkeypatch)
     found = plugins.find([Path("plugins")])
     assert not Path("plugins").is_absolute()
     rig = Instruments(
-        bench.parse({"instruments": {"m": spec}}),
+        instrument_files.parse({"instruments": {"m": spec}}),
         found,
         on_change=lambda status: None,
         on_notice=lambda name, method, params: None,
@@ -436,7 +436,7 @@ def test_callbacks_that_raise_change_nothing(make, tmp_path):
     }
     rig = make()  # records the pids and closes at the end
     quiet = Instruments(
-        bench.parse(data),
+        instrument_files.parse(data),
         plugins.find([PLUGINS]),
         on_change=boom,
         on_notice=boom,

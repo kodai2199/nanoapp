@@ -1,4 +1,4 @@
-"""M8 4a: an analysis run end to end through a real worker process, no bench."""
+"""M8 4a: an analysis run end to end through a real worker process, no instruments."""
 
 import time
 
@@ -235,7 +235,7 @@ def test_the_sample_fields_and_the_columns_are_remembered_and_filled_next_time(
     r = rig()
     run_to_the_end(r, MEAN, list(runs), {"length": 2e-5}, user_folder=user)
     assert samples.remembered(user, "chip 4") == {"length": 2e-5}
-    exp = "transfer-curve:transfer_curve:transfer_curve"
+    exp = "fet-sweeps:fet_sweeps:transfer_curve"
     assert samples.last_mapping(user, exp, MEAN) == {"vg": "vg", "ids": "ids"}
 
     r2 = rig()

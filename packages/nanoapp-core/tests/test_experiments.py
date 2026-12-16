@@ -1,4 +1,4 @@
-"""What can run on a bench: offers, the first thing in the way, and the form's parameters."""
+"""What can run on a set of instruments: offers, the first thing in the way, and the form's parameters."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from nanoapp_sdk.errors import ParameterError
 from nanoapp_sdk.values import fill_values
 from nanoapp_sdk.spec import FORMAT
 
-from core_support.bench_views import declare, instrument, make, role, view
+from core_support.instruments_views import declare, instrument, make, role, view
 from nanoapp_sdk.problem import Problem
 
 PARAMETERS = [
@@ -50,7 +50,7 @@ def codes(entry, v, **kw) -> list[str]:
     return [b.code for b in blockers(entry, v, prepared=lambda _: True, **kw)]
 
 
-def test_no_bench_means_every_role_is_missing(entry) -> None:
+def test_no_instruments_means_every_role_is_missing(entry) -> None:
     assert blockers(entry, None, prepared=lambda _: True) == (
         Problem("missing-role", {"role": "gate", "kind": "SourceMeter"}),
     )
@@ -120,19 +120,19 @@ def test_an_output_away_from_zero_blocks_with_its_value(entry) -> None:
     assert codes(entry, view(roles=[role(output=0.0)])) == []
 
 
-def test_a_walk_a_zero_or_a_pause_makes_the_bench_busy(entry) -> None:
+def test_a_walk_a_zero_or_a_pause_makes_the_instruments_busy(entry) -> None:
     walk = WalkView(0.0, "walking", 1.0)
-    assert codes(entry, view(roles=[role(walk=walk)])) == ["bench-busy"]
-    assert codes(entry, view(zero=ZeroView("running"))) == ["bench-busy"]
-    assert codes(entry, view(paused=True)) == ["bench-busy"]
+    assert codes(entry, view(roles=[role(walk=walk)])) == ["instruments-busy"]
+    assert codes(entry, view(zero=ZeroView("running"))) == ["instruments-busy"]
+    assert codes(entry, view(paused=True)) == ["instruments-busy"]
 
 
-def test_a_walk_on_a_role_the_experiment_does_not_use_still_makes_the_bench_busy(
+def test_a_walk_on_a_role_the_experiment_does_not_use_still_makes_the_instruments_busy(
     entry,
 ) -> None:
     walk = WalkView(0.0, "walking", 1.0)
     v = view(roles=[role(), role(name="spare", channel="smu1:b", walk=walk)])
-    assert codes(entry, v) == ["bench-busy"]
+    assert codes(entry, v) == ["instruments-busy"]
 
 
 def test_a_not_safe_item_of_a_role_the_experiment_does_not_use_blocks(entry) -> None:
@@ -145,7 +145,7 @@ def test_a_not_safe_item_of_a_role_the_experiment_does_not_use_blocks(entry) -> 
     )
 
 
-def test_a_lent_bench_is_run_active_with_the_name_given_or_empty(entry) -> None:
+def test_a_lent_instruments_are_run_active_with_the_name_given_or_empty(entry) -> None:
     lent = view(lent=True)
     found = blockers(entry, lent, running="Transfer curve", prepared=lambda _: True)
     assert found == (Problem("run-active", {"experiment": "Transfer curve"}),)
@@ -169,7 +169,7 @@ def test_the_reasons_come_in_the_order_of_priority(entry) -> None:
         "not-connected",
         "no-limits",
         "output-not-zero",
-        "bench-busy",
+        "instruments-busy",
     ]
 
 

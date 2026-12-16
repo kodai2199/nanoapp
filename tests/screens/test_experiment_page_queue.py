@@ -1,4 +1,4 @@
-"""The queue on the experiment's page (M6 step 9, part D): "Add to queue" and its keys, the
+"""The queue on the experiment's page (M6 step 9, part D): "Add to runs queue" and its keys, the
 queue card (entries, count), its keys, running the queue, the held states in words and the
 series dialog. Built on the fake's queue states (`tools.fakes.run`: `queue`, `queue-idle`,
 `queue-held-*`), whose queue shows one view and does nothing asked (its calls are recorded;
@@ -16,12 +16,19 @@ from tools.fakes import run as run_fake
 from nanoapp_sdk.problem import Problem
 from nanoapp.bridges.base import said
 from tests.bridges_support import until
-from tests.harness.page import open_run, PageScreen
+from tests.harness.page import (
+    open_run,
+    PageScreen,
+    queue_card,
+    queue_cards,
+    queue_chips,
+    queue_popup,
+)
 from tests.harness.experiments import Make
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 
@@ -81,7 +88,7 @@ def rows(page: PageScreen) -> list[tuple[int, str, str, str]]:
 
 def slots(page: PageScreen, hold: bool) -> list[Any]:
     """The shown rows (`hold` False) or hold points of the queue card, in order."""
-    view = page.handle("queueCard.rows")
+    view = queue_card(page, "rows")
     found = []
     for i in range(view.count()):
         slot = view.at(i)
@@ -98,7 +105,7 @@ def draw(page: PageScreen) -> None:
 
 
 def count_text(page: PageScreen) -> str:
-    return str(page.visible("queueCard.countTag").property("text"))
+    return str(queue_card(page, "countTag").property("text"))
 
 
 AMBER = "#9a5b00"
@@ -113,18 +120,19 @@ def add_by_keys(page: PageScreen) -> None:
     page.screen.shown.key(Qt.Key.Key_Return, CTRL_SHIFT)
 
 
-# 1. "Add to queue" and the queue card
+# 1. "Add to runs queue" and the queue card
 
 
-def test_a_form_with_nothing_waiting_has_no_queue_card_but_the_two_buttons(
+def test_a_form_with_nothing_waiting_has_no_queue_chip_but_the_two_buttons(
     experiments_screen: Make,
 ) -> None:
     page = form_page(experiments_screen)
-    assert page.present("queueCard") == []
+    assert queue_chips(page.screen) == []
+    assert queue_cards(page.screen) == []
     add = page.visible("form.addToQueueButton")
     series = page.visible("form.addSeriesButton")
-    assert add.property("text") == "Add to queue"
-    assert series.property("text") == "Add a series…"
+    assert add.property("text") == "Add to runs queue"
+    assert series.property("text") == "Repeat as a series…"
     assert add.property("enabled") and series.property("enabled")
 
 
@@ -133,7 +141,7 @@ def test_the_card_lists_the_entries_with_what_differs_and_next_on_the_first(
 ) -> None:
     page = form_page(experiments_screen, "queue-idle")
     draw(page)
-    assert page.present("queueCard") != []
+    assert queue_cards(page.screen) == []  # only the closed list has the card
     assert rows(page) == [
         (1, "Transfer curve", "vds = 0.2 V", "next"),
         (2, "Transfer curve", "vds = 0.5 V", ""),
@@ -177,7 +185,7 @@ def test_ctrl_shift_enter_adds_from_anywhere_on_the_page_once_each(
         page.visible("details.nameField.field"),
         page.visible("details.notesField.field"),
         page.visible("header.backButton"),
-        page.visible("header.startButton"),
+        page.visible("form.startButton"),
         page.visible("form.addSeriesButton"),
     ]
     for turn, place in enumerate(places, start=1):
@@ -363,7 +371,21 @@ def test_focus_stays_in_place_after_a_remove_and_on_the_last_one_after_the_last(
     focus_on_row(page, 1)
 
 
-def test_focus_goes_to_add_to_queue_when_the_last_entry_goes(
+def test_focus_goes_to_add_another_run_when_the_last_entry_goes_in_a_going_queue(
+    experiments_screen: Make,
+) -> None:
+    page = form_page(experiments_screen, "queue")
+    core_says(page, entries=waiting_ids(1))
+    focus_row(page, 1)
+    page.screen.shown.key(Qt.Key.Key_Delete)
+    core_says(page, entries=())
+    until(
+        lambda: page.has_focus(queue_popup(page.screen).part("addButton")),
+        what="the add another run button",
+    )
+
+
+def test_the_list_closes_when_the_last_entry_goes_and_nothing_goes(
     experiments_screen: Make,
 ) -> None:
     page = form_page(experiments_screen, "queue-idle")
@@ -371,7 +393,11 @@ def test_focus_goes_to_add_to_queue_when_the_last_entry_goes(
     focus_row(page, 1)
     page.screen.shown.key(Qt.Key.Key_Delete)
     core_says(page, entries=())
-    until(lambda: page.has_focus("form.addToQueueButton"), what="the add button")
+    until(
+        lambda: not queue_popup(page.screen).property("opened"),
+        what="the list closed",
+    )
+    assert queue_chips(page.screen) == []
 
 
 def many(page: PageScreen, count: int) -> None:
@@ -379,22 +405,22 @@ def many(page: PageScreen, count: int) -> None:
     draw(page)
 
 
-def test_fifty_entries_scroll_inside_the_card_and_the_page_does_not_grow(
+def test_fifty_entries_scroll_inside_the_list_and_neither_it_nor_the_page_grows(
     experiments_screen: Make,
 ) -> None:
     page = form_page(experiments_screen, "queue-idle")
     many(page, 12)
-    card = float(page.visible("queueCard").property("height"))
+    queue_card(page)
+    popup = queue_popup(page.screen)
     body = float(page.visible("body").property("contentHeight"))
     many(page, 50)
     assert count_text(page) == "50 waiting"
-    assert float(page.visible("queueCard").property("height")) == pytest.approx(
-        card, abs=2
-    )
+    window = float(page.screen.shown.window.height())
+    assert float(popup.property("height")) <= window
     assert float(page.visible("body").property("contentHeight")) == pytest.approx(
         body, abs=2
     )
-    listing = page.visible("queueCard.list")
+    listing = queue_card(page, "list")
     assert listing.property("contentHeight") > listing.property("height") * 2
 
 
@@ -402,6 +428,12 @@ def test_fifty_entries_scroll_inside_the_card_and_the_page_does_not_grow(
 
 
 def visible_one(page: PageScreen, name: str) -> Any:
+    """`name` on the page, or `queueCard.<part>` in the queue's list (opened first)."""
+    if name.startswith("queueCard."):
+        found = queue_card(page, name.removeprefix("queueCard."))
+        draw(page)
+        assert found.shown(), f"{name!r} not shown"
+        return found
     draw(page)
     return page.visible(name)
 
@@ -497,13 +529,11 @@ def test_the_header_and_the_status_line_say_which_run_while_the_queue_is_on(
 
 def test_start_comes_back_when_the_queue_is_off(experiments_screen: Make) -> None:
     page = form_page(experiments_screen, "queue-idle")
-    assert text_of(page, "form.addToQueueNote") == "Run several, one after the other"
-    assert page.present("header.startButton") != []
+    assert page.present("form.startButton") != []
     core_says(page, on=True, position=1, total=3)
-    assert page.present("header.startButton") == []
-    assert text_of(page, "form.addToQueueNote") == "Adds to the running queue"
+    assert page.present("form.startButton") == []
     core_says(page, on=False, position=None, total=None)
-    assert page.present("header.startButton") != []
+    assert page.present("form.startButton") != []
 
 
 @pytest.mark.parametrize(
@@ -547,7 +577,7 @@ def test_a_hold_that_the_core_sets_shows_and_clears_with_the_queue(
     core_says(page, held=Problem("held-stopped"))
     assert text_of(page, "queueCard.heldText") == "Stopped by you"
     core_says(page, held=None)
-    assert page.present("queueCard.heldText") == []
+    assert not queue_card(page, "heldText").shown()
 
 
 @pytest.mark.parametrize(
@@ -596,7 +626,7 @@ def test_clear_asks_first_when_more_than_one_entry_waits(
     page = form_page(experiments_screen, "queue-held-stopped")
     click_on(page, "queueCard.clearButton")
     until(
-        lambda: page.handle("queueCard.clearDialog").property("opened"),
+        lambda: queue_card(page, "clearDialog").property("opened"),
         what="the question",
     )
     assert queue_calls(page, "clear") == []
@@ -611,16 +641,18 @@ def test_clear_asked_and_answered_no_leaves_the_queue_alone(
     page = form_page(experiments_screen, "queue-held-stopped")
     click_on(page, "queueCard.clearButton")
     until(
-        lambda: page.handle("queueCard.clearDialog").property("opened"),
+        lambda: queue_card(page, "clearDialog").property("opened"),
         what="the question",
     )
     page.screen.shown.key(Qt.Key.Key_Escape)
     until(
-        lambda: not page.handle("queueCard.clearDialog").property("opened"),
+        lambda: not queue_card(page, "clearDialog").property("opened"),
         what="the question closed",
     )
     assert queue_calls(page, "clear") == []
-    until(lambda: page.has_focus("queueCard.clearButton"), what="the focus back")
+    until(
+        lambda: page.has_focus(queue_card(page, "clearButton")), what="the focus back"
+    )
 
 
 def test_clear_does_not_ask_when_one_entry_waits(experiments_screen: Make) -> None:
@@ -628,7 +660,7 @@ def test_clear_does_not_ask_when_one_entry_waits(experiments_screen: Make) -> No
     core_says(page, entries=run_fake.entries(0.3))
     click_on(page, "queueCard.clearButton")
     until(lambda: queue_calls(page, "clear"), what="a clear")
-    assert not page.handle("queueCard.clearDialog").property("opened")
+    assert not queue_card(page, "clearDialog").property("opened")
 
 
 # 4. the series dialog

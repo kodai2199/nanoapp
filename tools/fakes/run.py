@@ -4,7 +4,7 @@ tests only; the app never imports it.
 Fixed views and no worker. Nothing here opens an instrument or starts a process; every view is plain
 data from `nanoapp_core` (`Offer`, `RunSnapshot`, `QueueView`), each one a view the core could produce
 (`tests/core/test_run_fake.py`). A state is a `Scene`; `seams(name)` turns one into what the context takes
-(`control_factory`, `queue_factory`) and names the `tools.fakes.bench` state that goes with it.
+(`control_factory`, `queue_factory`) and names the `tools.fakes.instruments` state that goes with it.
 
 `FakeControl` and `FakeQueue` are the other kind: bridge tests drive them (`show`, `end`, gates, refusals)
 and read what the bridge asked. `StillControl` and `StillQueue` are the frozen kind: they only replay
@@ -29,7 +29,7 @@ from typing import Any
 from nanoapp_core import names
 from nanoapp_core.errors import RunRefused
 from nanoapp_core.experiments import Offer
-from nanoapp_core.formcheck import ConfirmResult, FormResult
+from nanoapp_core.formcheck import ConfirmResult, FormResult, PlanResult
 from nanoapp_core.runcontrol import LeftBehind, Request
 from nanoapp_core.runsnapshot import RunSnapshot
 from nanoapp_core.runqueue import QueueEntry, QueueView, RunQueue
@@ -38,7 +38,7 @@ from nanoapp_core.problems import sentence
 from nanoapp_sdk.problem import Problem
 
 STARTED = time.mktime(datetime(2026, 5, 21, 14, 2, 13).timetuple())
-REF = "transfer-curve:transfer_curve:transfer_curve"
+REF = "fet-sweeps:fet_sweeps:transfer_curve"
 RESISTANCE = "resistance-time:resistance:resistance"
 LOCKIN = "lockin-sweep:lockin_sweep:lockin_sweep"
 PULSES = "gate-pulses:gate_pulses:gate_pulses"
@@ -54,6 +54,8 @@ VALUES: dict[str, object] = {
     "vg_start": -20.0,
     "vg_stop": 20.0,
     "step": 0.5,
+    "sweep_back": True,
+    "cycles": 1,
 }
 COLUMNS = {"vg": "V", "vds": "V", "ids": "A", "ig": "A"}
 UNSAFE = "smu1 did not answer while gate was at 3.000 V"
@@ -62,20 +64,74 @@ UNSAVED = "The data could not be saved: no space left on the disk. The points up
 
 
 def parameters(vds: float = 0.1) -> tuple[dict[str, Any], ...]:
-    """The transfer curve's parameters, as `plugins/transfer-curve/transfer_curve.py` declares them
-    (`vds` default as asked)."""
+    """The transfer curve's parameters, as `plugins/fet-sweeps/fet_sweeps.py` declares them, under the same
+    headings (`vds` default as asked; `sweep_back` on, so the pictures draw the way back)."""
+    drain = {"en": "Drain", "it": "Drain"}
+    sweep = {"en": "Gate sweep", "it": "Sweep del gate"}
+    direction = {"en": "Direction", "it": "Direzione"}
+    timing = {"en": "Timing", "it": "Tempi"}
     return (
         {"name": "vds", "label": {"en": "Drain voltage Vds", "it": "Tensione di drain Vds"},
-         "type": "float", "unit": "V", "default": vds, "min": -1.0, "max": 1.0},
+         "type": "float", "unit": "V", "default": vds, "min": -1.0, "max": 1.0, "group": drain},
         {"name": "vg_start", "label": {"en": "Gate from", "it": "Gate da"},
-         "type": "float", "unit": "V", "default": -20.0},
+         "type": "float", "unit": "V", "default": -20.0, "group": sweep},
         {"name": "vg_stop", "label": {"en": "Gate to", "it": "Gate a"},
-         "type": "float", "unit": "V", "default": 20.0},
+         "type": "float", "unit": "V", "default": 20.0, "group": sweep},
         {"name": "step", "label": {"en": "Gate step", "it": "Passo del gate"},
-         "type": "float", "unit": "V", "default": 0.5, "min": 0.001},
+         "type": "float", "unit": "V", "default": 0.5, "min": 0.001, "group": sweep},
+        {"name": "sweep_back", "label": {"en": "Sweep back", "it": "Ritorno"},
+         "type": "bool", "default": True, "group": direction,
+         "help": {"en": "After the gate reaches its end, sweep it back to where it started.",
+                  "it": "Dopo l'arrivo del gate, lo riporta al punto di partenza."}},
+        {"name": "cycles", "label": {"en": "Cycles", "it": "Cicli"},
+         "type": "int", "default": 1, "min": 1, "max": 50, "group": direction,
+         "when": {"name": "sweep_back", "values": [True]},
+         "help": {"en": "How many times the gate goes there and back.",
+                  "it": "Quante volte il gate va e torna."}},
         {"name": "settle", "label": {"en": "Settling time", "it": "Tempo di assestamento"},
-         "type": "float", "unit": "s", "default": 0.02, "min": 0.0},
+         "type": "float", "unit": "s", "default": 0.02, "min": 0.0, "group": timing},
     )  # fmt: skip
+
+
+def transfer_spec() -> ExperimentSpec:
+    """The manifest spec of the transfer curve: its roles and parameters, and a `plan`."""
+    return ExperimentSpec.from_data({
+        "entry": "fet_sweeps:transfer_curve",
+        "kind": "experiment",
+        "name": {"en": "Transfer curve", "it": "Curva di trasferimento"},
+        "roles": [
+            {"name": "gate", "kind": "SourceMeter", "methods": ["set_voltage"]},
+            {"name": "drain", "kind": "SourceMeter", "methods": ["set_voltage"]},
+        ],
+        "columns": [{"name": name, "unit": unit} for name, unit in COLUMNS.items()],
+        "plan": True,
+        "parameters": list(parameters()),
+    })  # fmt: skip
+
+
+def transfer_plan(request: Request) -> PlanResult:
+    """What `plan_transfer` in fet-sweeps says: the gate's path, the drain's level, points and settling time."""
+    values = request.values
+    start, stop, step = (
+        float(values[name]) for name in ("vg_start", "vg_stop", "step")
+    )
+    count = int(abs(stop - start) / step) + 1
+    up = [start + (stop - start) * at / (count - 1) for at in range(count)]
+    path = [*up]
+    if values["sweep_back"]:
+        path = [
+            level
+            for _ in range(int(values["cycles"]))
+            for level in (*up, *reversed(up))
+        ]
+    points = len(path)
+    return PlanResult(
+        {"drain": (float(values["vds"]),), "gate": tuple(path)},
+        {"drain": 1, "gate": points},
+        points * (float(values["settle"]) + 0.41),
+        points,
+        request=request,
+    )
 
 
 def specs(tables: tuple[dict[str, Any], ...]) -> tuple[ParamSpec, ...]:
@@ -87,9 +143,9 @@ def transfer_offer(blockers: tuple[Problem, ...] = (), vds: float = 0.1) -> Offe
     return Offer(
         ref=REF,
         name={"en": "Transfer curve", "it": "Curva di trasferimento"},
-        plugin="transfer-curve",
+        plugin="fet-sweeps",
         version="0.3.1",
-        folder=Path("/plugins/transfer-curve"),
+        folder=Path("/plugins/fet-sweeps"),
         roles=(("gate", "SourceMeter"), ("drain", "SourceMeter")),
         parameters=specs(parameters(vds)),
         columns=COLUMNS,
@@ -326,6 +382,7 @@ def lockin_offer(blockers: tuple[Problem, ...] = ()) -> Offer:
         plots=(("gate", "X"),),
         in_name=(),
         blockers=blockers,
+        kind_labels={"DCSource": "DC source"},
     )
 
 
@@ -394,6 +451,22 @@ FORM_PARAMETERS = (
     {"name": "fast", "type": "bool", "default": False},
     {"name": "tag", "type": "str", "default": ""},
 )
+
+
+def plan_spec(entry: str = "mod:exp") -> ExperimentSpec:
+    """The manifest spec of `make_offer`'s experiment when it declares a `plan`."""
+    return ExperimentSpec.from_data({
+        "entry": entry,
+        "kind": "experiment",
+        "name": "Transfer curve",
+        "roles": [
+            {"name": "gate", "kind": "SourceMeter", "methods": ["set_voltage"]},
+            {"name": "drain", "kind": "SourceMeter", "methods": ["set_voltage"]},
+        ],
+        "columns": [{"name": "vg", "unit": "V"}, {"name": "ids", "unit": "A"}],
+        "plan": True,
+        "parameters": list(FORM_PARAMETERS),
+    })  # fmt: skip
 
 
 def make_offer(
@@ -545,7 +618,7 @@ def make_queue_view(**changes: Any) -> QueueView:
 @dataclass(frozen=True)
 class Scene:
     """One state: what the control offers and shows, what the queue shows, the points and log
-    lines the control tells the window, the `tools.fakes.bench` state that goes with it and the
+    lines the control tells the window, the `tools.fakes.instruments` state that goes with it and the
     experiment (`opened`, a ref or "") a screen test opens to see its page."""
 
     offers: tuple[Offer, ...]
@@ -553,7 +626,7 @@ class Scene:
     points: tuple[dict[str, float], ...] = ()
     log: tuple[dict[str, str], ...] = ()
     queue: QueueView = field(default_factory=make_queue_view)
-    bench: str = "ready"
+    instruments: str = "ready"
     opened: str = ""
     leaving: str = (
         ""  # what `Run.leaving` says after `Seams.drive`: asking, stopping, stuck
@@ -598,7 +671,7 @@ def _ended(
     count: int,
     *after: dict,
     blockers: tuple[Problem, ...] = (),
-    bench: str = "ready",
+    instruments: str = "ready",
     **changes: Any,
 ) -> Scene:
     base: dict[str, Any] = {
@@ -613,7 +686,7 @@ def _ended(
         view=view,
         points=curve(count),
         log=log_of(count, *after),
-        bench=bench,
+        instruments=instruments,
         opened=REF,
     )
 
@@ -643,7 +716,7 @@ def _stopped() -> Scene:
 
 def _raised(**changes: Any) -> Scene:
     detail = {"type": "ZeroDivisionError", "message": "division by zero",
-              "file": "transfer_curve.py", "line": 12}  # fmt: skip
+              "file": "fet_sweeps.py", "line": 12}  # fmt: skip
     return _ended(
         "failed", 47, line(38.5, RAISED, "error", "experiment"), line(39, "State: failed"),
         error=RAISED, error_detail=detail, elapsed=39.0, **changes,
@@ -663,7 +736,7 @@ def _lost() -> Scene:
     )
     return _ended(
         "failed", 46, line(38, error, "error"), line(39, "State: failed"),
-        error=error, elapsed=39.0, blockers=blockers, bench="attention",
+        error=error, elapsed=39.0, blockers=blockers, instruments="attention",
         error_detail={"type": "InstrumentLost", "message": error},
     )  # fmt: skip
 
@@ -676,7 +749,7 @@ def _notsafe() -> Scene:
         line(39, f"NOT safe: {UNSAFE}", "error"), line(39, "State: failed"),
         error=error, safe=False, not_safe=(UNSAFE,), elapsed=39.0,
         error_detail={"type": "InstrumentLost", "message": error},
-        blockers=(Problem("not-safe", {"role": "gate", "channel": "smu1:a"}),), bench="notsafe",
+        blockers=(Problem("not-safe", {"role": "gate", "channel": "smu1:a"}),), instruments="notsafe",
     )  # fmt: skip
 
 
@@ -741,14 +814,14 @@ def _held(scene: Scene, held: Problem, **view: Any) -> Scene:
 def _refused_at_turn() -> Scene:
     block = Problem("output-not-zero", {"role": "gate", "value": 2.0})
     ended = _ended(
-        "done", TOTAL, done=TOTAL, elapsed=64.0, blockers=(block,), bench="away"
+        "done", TOTAL, done=TOTAL, elapsed=64.0, blockers=(block,), instruments="away"
     )
     return _held(
         ended, Problem("held-refused", {"blockers": [block.to_json()], "problems": {}})
     )
 
 
-OUTPUT = "output-curve:output_curve:output_curve"
+OUTPUT = "fet-sweeps:fet_sweeps:output_curve"
 OUTPUT_GATES = (-10.0, -5.0, 0.0, 5.0, 10.0)
 OUTPUT_SWEEP = 41  # the drain from 0 V to 4 V by 0.1 V, once for each gate value
 OUTPUT_TOTAL = OUTPUT_SWEEP * len(OUTPUT_GATES)
@@ -761,9 +834,9 @@ def output_offer(blockers: tuple[Problem, ...] = ()) -> Offer:
     return Offer(
         ref=OUTPUT,
         name={"en": "Output characteristic", "it": "Caratteristica di uscita"},
-        plugin="output-curve",
+        plugin="fet-sweeps",
         version="0.1.0",
-        folder=Path("/plugins/output-curve"),
+        folder=Path("/plugins/fet-sweeps"),
         roles=(("gate", "SourceMeter"), ("drain", "SourceMeter")),
         parameters=specs((
             {"name": "vds_stop", "label": {"en": "Drain to", "it": "Drain a"},
@@ -897,7 +970,7 @@ def _mapped(first: str, count: int = 7 * len(MAP_GATES) + 14) -> Scene:
              line(0.8 * count, text, source="experiment")),
         opened=LOCKIN,
         specs={LOCKIN: lockin_spec()},
-        bench="lockin-form",
+        instruments="lockin-form",
     )  # fmt: skip
 
 
@@ -905,7 +978,7 @@ STATES: dict[str, Callable[[], Scene]] = {
     "none": lambda: Scene(()),
     "list": lambda: Scene(_listed(transfer_offer())),
     "preparing": lambda: Scene(
-        (transfer_offer((Problem("preparing", {"plugin": "transfer-curve"}),)),)
+        (transfer_offer((Problem("preparing", {"plugin": "fet-sweeps"}),)),)
     ),
     "form": lambda: _form(),
     "lockin-form": lambda: Scene(
@@ -913,7 +986,7 @@ STATES: dict[str, Callable[[], Scene]] = {
         opened=LOCKIN,
         specs={LOCKIN: lockin_spec()},
         layout=lockin_layout(),
-        bench="lockin-form",  # the lock-in, a list of two sources (one kept on) and the voltmeter its meter may take
+        instruments="lockin-form",  # the lock-in, a list of two sources (one kept on) and the voltmeter its meter may take
     ),
     "confirm-form": lambda: Scene(
         (pulses_offer(), transfer_offer()),
@@ -924,10 +997,11 @@ STATES: dict[str, Callable[[], Scene]] = {
     ),
     "form-wrong": lambda: _form(vds=2.0),
     "form-blocked": lambda: _form(
-        (Problem("no-limits", {"role": "gate"}),), bench="warning"
+        (Problem("no-limits", {"role": "gate"}),), instruments="warning"
     ),
     "form-away": lambda: _form(
-        (Problem("output-not-zero", {"role": "gate", "value": 2.0}),), bench="away"
+        (Problem("output-not-zero", {"role": "gate", "value": 2.0}),),
+        instruments="away",
     ),
     "starting": lambda: _going(
         "starting",
@@ -989,14 +1063,14 @@ STATES: dict[str, Callable[[], Scene]] = {
         hold_after=True,
     ),
     "leaving-run": lambda: replace(_going(), leaving="asking"),
-    # the bench holds a channel a run left (`tools.fakes.bench`'s lists state): leaving brings it to zero
+    # the instruments hold a channel a run left (`tools.fakes.instruments`'s lists state): leaving brings it to zero
     "leaving-kept": lambda: replace(
         Scene(
             (lockin_offer(), resistance_offer()),
             opened=LOCKIN,
             specs={LOCKIN: lockin_spec()},
             layout=lockin_layout(),
-            bench="lists",
+            instruments="lists",
         ),
         leaving="asking",
     ),
@@ -1082,6 +1156,10 @@ class FakeControl:
         self.confirm_lines: tuple = ("Will apply 3 points",)
         self.confirm_hook: Callable[[Request], ConfirmResult] | None = None
         self.confirm_gate: threading.Event | None = None
+        # plan's answer (M8.2 B): `plan_hook` makes it from the request (none: no levels),
+        # `plan_gate` holds the answer back
+        self.plan_hook: Callable[[Request], PlanResult] | None = None
+        self.plan_gate: threading.Event | None = None
 
     def _do(self, name: str, *args: Any) -> None:
         self.threads[name] = threading.current_thread().name
@@ -1092,7 +1170,7 @@ class FakeControl:
     def called(self, name: str) -> list[tuple[Any, ...]]:
         return [call[1:] for call in self.calls if call[0] == name]
 
-    def offers(self) -> list[Offer]:
+    def offers(self, picks: Any = None) -> list[Offer]:
         self._do("offers")
         return list(self.offer_list)
 
@@ -1122,6 +1200,14 @@ class FakeControl:
         if self.confirm_hook is not None:
             return self.confirm_hook(request)
         return ConfirmResult(tuple(self.confirm_lines), request=request)
+
+    def plan(self, request: Request) -> PlanResult:
+        self._do("plan", request)
+        if self.plan_gate is not None:
+            assert self.plan_gate.wait(30)
+        if self.plan_hook is not None:
+            return self.plan_hook(request)
+        return PlanResult(request=request)
 
     def folder_name(self, request: Request) -> str:
         self._do("folder_name", request)
@@ -1226,7 +1312,7 @@ class StillControl(FakeControl):
     def _find(self, ref: str) -> Offer | None:
         return next((o for o in self.scene.offers if o.ref == ref), None)
 
-    def offers(self) -> list[Offer]:
+    def offers(self, picks: Any = None) -> list[Offer]:
         self._do("offers")
         return list(self.scene.offers)
 
@@ -1242,8 +1328,24 @@ class StillControl(FakeControl):
                 problems[name] = problem
         return dict(request.values), problems, tuple(found.blockers)
 
+    def plan(self, request: Request) -> PlanResult:
+        if request.experiment == REF and self.plan_hook is None:
+            self._do("plan", request)
+            return transfer_plan(request)
+        return super().plan(request)
+
     def spec(self, ref: str) -> ExperimentSpec | None:
-        return self.scene.specs.get(ref)
+        """The scene's manifest, or the roles alone of the offer (the connections open on a spec)."""
+        found = self.scene.specs.get(ref) or (transfer_spec() if ref == REF else None)
+        offer = next((o for o in self.scene.offers if o.ref == ref), None)
+        if found is not None or offer is None or not offer.roles:
+            return found
+        return ExperimentSpec.from_data({
+            "entry": "mod:exp",
+            "kind": "experiment",
+            "name": "Transfer curve",
+            "roles": [{"name": n, "kind": k, "methods": []} for n, k in offer.roles],
+        })  # fmt: skip
 
     def form(self, request: Request) -> FormResult:
         """What the form shows: the problems `check` finds (one per field), and the scene's layout."""
@@ -1574,7 +1676,7 @@ class StillQueue:
         return RunQueue.series_values(self, request, parameter, text)  # type: ignore[arg-type]
 
     # the pure series functions are the core's own (they read the experiment's parameters
-    # through `_spec_of`, the bench's controllers through `_control`)
+    # through `_spec_of`, the instruments' controllers through `_control`)
     _series_spec = RunQueue._series_spec
     _setting_spec = RunQueue._setting_spec
     _over_temperature = RunQueue._over_temperature
@@ -1668,7 +1770,7 @@ class StillQueue:
 @dataclass
 class Seams:
     """What a state gives the context: `control_factory` and `queue_factory` (set them on the
-    `AppContext`), the `tools.fakes.bench` state to show beside them (`bench`), the experiment to
+    `AppContext`), the `tools.fakes.instruments` state to show beside them (`instruments`), the experiment to
     open (`opened`) and `replay()`, which tells the bridges the points, log and queue once the
     project is open and the offers read. `controls` and `queues` are what the factories made."""
 
@@ -1678,8 +1780,8 @@ class Seams:
     queues: list[StillQueue] = field(default_factory=list)
 
     @property
-    def bench(self) -> str:
-        return self.scene.bench
+    def instruments(self) -> str:
+        return self.scene.instruments
 
     @property
     def opened(self) -> str:

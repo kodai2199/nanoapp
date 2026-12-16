@@ -13,7 +13,7 @@ from nanoapp_core.record import (
     LOG,
     RECORD_FORMAT,
     RUN_FILE,
-    BenchSnapshot,
+    InstrumentsSnapshot,
     RecordWriter,
     read_log,
 )
@@ -39,7 +39,7 @@ RECORD = {
     "columns": COLUMNS,
     "made_by": {"kind": "experiment"},
     "started": STARTED,
-    "source": {"bench": BenchSnapshot(safe=True).to_json()},
+    "source": {"bench": InstrumentsSnapshot(safe=True).to_json()},
 }
 INTERRUPTED = (
     "The run was interrupted: the app stopped before it ended. "
@@ -315,6 +315,6 @@ def test_a_folder_without_run_json_is_not_a_run(tmp_path):
 
 
 def test_an_interrupted_run_without_a_known_safety_gets_none(tmp_path):
-    record = {**RECORD, "source": {"bench": BenchSnapshot().to_json()}}
+    record = {**RECORD, "source": {"bench": InstrumentsSnapshot().to_json()}}
     make_run(tmp_path, [{"vg": 1.0}], crash=True, record=record)
     assert open_run(tmp_path).record["source"]["bench"]["safe"] is None

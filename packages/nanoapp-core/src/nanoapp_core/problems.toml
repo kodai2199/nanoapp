@@ -68,17 +68,17 @@ some = "Below what the channel is at now ({value:short})."
 none = "Sotto il valore attuale del canale."
 some = "Sotto il valore attuale del canale ({value:short})."
 
-[bench-busy]
-en = "The bench is busy"
-it = "Il banco di misura è occupato"
+[instruments-busy]
+en = "The instruments are busy"
+it = "Gli strumenti sono occupati"
 
 [beyond-limit]
 en = "Beyond the safety limit ({value:short})."
 it = "Oltre il limite di sicurezza ({value:short})."
 
 [borrowed]
-en = "The instruments are on loan from the bench: connect them there"
-it = "Gli strumenti sono prestati dal banco di misura: si collegano da lì"
+en = "The instruments are on loan from the Instruments page: connect them there"
+it = "Gli strumenti sono prestati dalla pagina Strumenti: si collegano da lì"
 
 [busy]
 en = "Wait for the channel to arrive."
@@ -117,8 +117,8 @@ en = "changed on disk: read it again"
 it = "cambiato sul disco: rileggerlo"
 
 [closed]
-en = "The bench is not open."
-it = "Il banco di misura non è aperto."
+en = "The instruments are not open."
+it = "Gli strumenti non sono aperti."
 
 [closing]
 en = "The instruments are being closed."
@@ -254,6 +254,10 @@ lock-missing = "The plugin has no lock file. Ask its author for one, or run “u
 uv-missing = "uv is not installed, and NanoApp needs it to prepare a plugin."
 build-timeout = "Building the plugin’s environment took too long and was stopped."
 "build-timeout+some" = "Building the plugin’s environment took too long and was stopped. uv says: “{detail:tool}”"
+no-connection = "No connection to the package index."
+"no-connection+some" = "No connection to the package index. uv says: “{detail:tool}”"
+network-timeout = "The download timed out."
+"network-timeout+some" = "The download timed out. uv says: “{detail:tool}”"
 build-failed = "The plugin’s environment could not be built."
 "build-failed+some" = "The plugin’s environment could not be built. uv says: “{detail:tool}”"
 cancelled = "Preparing was stopped."
@@ -265,6 +269,10 @@ lock-missing = "Il plugin non ha un file di blocco. Chiederlo al suo autore, opp
 uv-missing = "uv non è installato, e NanoApp ne ha bisogno per preparare un plugin."
 build-timeout = "La costruzione dell’ambiente del plugin è durata troppo ed è stata interrotta."
 "build-timeout+some" = "La costruzione dell’ambiente del plugin è durata troppo ed è stata interrotta. uv riporta: “{detail:tool}”"
+no-connection = "Nessuna connessione all’indice dei pacchetti."
+"no-connection+some" = "Nessuna connessione all’indice dei pacchetti. uv riporta: “{detail:tool}”"
+network-timeout = "Il download è scaduto."
+"network-timeout+some" = "Il download è scaduto. uv riporta: “{detail:tool}”"
 build-failed = "Non si è potuto costruire l’ambiente del plugin."
 "build-failed+some" = "Non si è potuto costruire l’ambiente del plugin. uv riporta: “{detail:tool}”"
 cancelled = "Preparazione interrotta."
@@ -275,6 +283,8 @@ uv-missing = "uv is not installed"
 lock-outdated = "Lock file out of date"
 lock-missing = "No lock file"
 build-timeout = "Build took too long"
+no-connection = "No connection to the package index"
+network-timeout = "The download timed out"
 other = "Environment not built"
 
 [environment.short_it]
@@ -282,6 +292,8 @@ uv-missing = "uv non è installato"
 lock-outdated = "File di blocco non aggiornato"
 lock-missing = "Manca il file di blocco"
 build-timeout = "Costruzione troppo lunga"
+no-connection = "Nessuna connessione all’indice dei pacchetti"
+network-timeout = "Il download è scaduto"
 other = "Ambiente non costruito"
 
 [error]
@@ -390,8 +402,8 @@ en = "{instrument} is in use by the run that is going"
 it = "{instrument} è in uso nella misura in corso"
 
 [instrument-missing]
-en = "{instrument} is not on this bench"
-it = "{instrument} non è su questo banco di misura"
+en = "{instrument} is not on these instruments"
+it = "{instrument} non è tra gli strumenti"
 
 [instrument-not-connected]
 by = "reason"
@@ -433,12 +445,12 @@ other = "Serve un numero."
 by = "value"
 
 [kept.en]
-none = "{role} is kept on: zero it on the bench first."
-some = "{role} is kept on at {value:.3f} {unit}: zero it on the bench first."
+none = "{role} is kept on: zero it on the instruments first."
+some = "{role} is kept on at {value:.3f} {unit}: zero it on the instruments first."
 
 [kept.it]
-none = "Il canale {role} è lasciato acceso: azzerarlo prima dal banco."
-some = "Il canale {role} è lasciato acceso a {value:.3f} {unit}: azzerarlo prima dal banco."
+none = "Il canale {role} è lasciato acceso: azzerarlo prima dagli strumenti."
+some = "Il canale {role} è lasciato acceso a {value:.3f} {unit}: azzerarlo prima dagli strumenti."
 
 [language]
 by = "languages"
@@ -452,8 +464,8 @@ one = "Alcuni testi sono in {languages:quoted}, una lingua che l’app non ha (h
 some = "Alcuni testi sono in {languages:quoted}, lingue che l’app non ha (ha {app:quoted}). Quei testi non vengono mai mostrati."
 
 [lent]
-en = "The bench is on loan to a run."
-it = "Il banco di misura è prestato a una misura."
+en = "The instruments are on loan to a run."
+it = "Gli strumenti sono prestati a una misura."
 
 [limits-incomplete]
 en = "{role} has incomplete limits"
@@ -468,12 +480,12 @@ en = "Experiments disagree on how many channels {role} takes ({low} to {high}). 
 it = "Gli esperimenti non concordano su quanti canali prende {role} (da {low} a {high}). Cambiare uno dei due."
 
 [list-too-long]
-en = "{role} takes at most {max} channels; the bench gives {have}"
-it = "{role} accetta al massimo {max} canali; il banco di misura ne dà {have}"
+en = "{role} takes at most {max} channels; the instruments give {have}"
+it = "{role} accetta al massimo {max} canali; gli strumenti ne danno {have}"
 
 [list-too-short]
-en = "{role} needs at least {min} channels; the bench gives {have}"
-it = "{role} richiede almeno {min} canali; il banco di misura ne dà {have}"
+en = "{role} needs at least {min} channels; the instruments give {have}"
+it = "{role} richiede almeno {min} canali; gli strumenti ne danno {have}"
 
 [lost]
 en = "Its instrument was lost while it was not at zero."
@@ -638,9 +650,6 @@ it = "Non è stata indicata nessuna misura da analizzare."
 en = "{role} has nothing to set"
 it = "{role} non ha nulla da impostare"
 
-[no-such-channel]
-en = "There is no such channel ({channel})."
-it = "Il canale ({channel}) non esiste."
 
 [not-a-choice]
 en = "choose one of the list"
@@ -722,9 +731,6 @@ it = "NON in sicurezza: {role} potrebbe essere ancora sotto tensione"
 en = "Nothing was changed: the file could not be written ({detail})."
 it = "Non è stato modificato nulla: non è stato possibile scrivere il file ({detail})."
 
-[not-this-kind]
-en = "That instrument cannot do this role."
-it = "Quello strumento non può svolgere questo ruolo."
 
 [not-warned]
 en = "Read the warning first."
@@ -750,8 +756,8 @@ none = "Portare prima le uscite a zero."
 some = "{role} è a {value:.3f} V: portare prima le uscite a zero"
 
 [paused]
-en = "The bench is paused for a run."
-it = "Il banco di misura è in pausa per una misura."
+en = "The instruments are paused for a run."
+it = "Gli strumenti sono in pausa per una misura."
 
 [picks]
 en = "The channels chosen do not fit: see the form"
@@ -949,9 +955,6 @@ it = "La misura viene ancora portata allo stato sicuro e gli strumenti potrebber
 en = "{name} stopped answering: {reason}"
 it = "Strumento {name} non risponde più: {reason}"
 
-[taken]
-en = "That channel is used by {role}."
-it = "Quel canale è usato da {role}."
 
 [text-column]
 en = "The column “{column}” holds text, not numbers."
@@ -962,8 +965,8 @@ en = "{instrument} stopped answering: {detail}"
 it = "{instrument} ha smesso di rispondere: {detail}"
 
 [timeout]
-en = "The bench did not become free within {seconds} s."
-it = "Il banco di misura non si è liberato entro {seconds} s."
+en = "The instruments did not become free within {seconds} s."
+it = "Gli strumenti non si sono liberati entro {seconds} s."
 
 [too-early]
 en = "Not yet: wait for the countdown."
@@ -978,8 +981,8 @@ en = "A series over the temperature needs the Temperature plugin, which is not i
 it = "Una serie sulla temperatura richiede il plugin Temperature, che non è installato"
 
 [temperature-first-controller]
-en = "The bench has several temperature controllers: the series uses {channel}"
-it = "Il banco ha più controllori di temperatura: la serie usa {channel}"
+en = "The instruments have several temperature controllers: the series uses {channel}"
+it = "Gli strumenti hanno più controllori di temperatura: la serie usa {channel}"
 
 [series-too-many]
 en = "That makes {count} runs: too many for one series"
@@ -1076,12 +1079,12 @@ some = "Allo strumento per {role} manca quanto serve all’esperimento: {lacking
 by = "shape"
 
 [wrong-shape.en]
-list = "{role} is a list of channels in this experiment; the bench gives it one"
-other = "{role} is one channel in this experiment; the bench gives it a list"
+list = "{role} is a list of channels in this experiment; the instruments give it one"
+other = "{role} is one channel in this experiment; the instruments give it a list"
 
 [wrong-shape.it]
-list = "{role} è un elenco di canali in questo esperimento; il banco di misura ne dà uno solo"
-other = "{role} è un solo canale in questo esperimento; il banco di misura ne dà un elenco"
+list = "{role} è un elenco di canali in questo esperimento; gli strumenti ne danno uno solo"
+other = "{role} è un solo canale in questo esperimento; gli strumenti ne danno un elenco"
 
 [wrong-state]
 en = "{run}: cannot {action} while {state}"
@@ -1119,7 +1122,7 @@ it = "NanoApp non può scrivere lì ({reason}). Scegliere un’altra cartella o 
 en = "“{value}” cannot be used here. A name needs at least one letter or digit, and a folder must be given with its full path."
 it = "“{value}” non può essere usato qui. Un nome richiede almeno una lettera o una cifra e una cartella va indicata con il percorso completo."
 
-# The bench's screens.
+# The instruments' screens.
 
 [waiting-not-connected]
 en = "{instrument} not connected"
@@ -1161,24 +1164,20 @@ it = "{instrument} non è su questo PC"
 en = "{instrument} is simulated, turned off in Settings"
 it = "{instrument} è uno strumento simulato: gli strumenti simulati sono disattivati nelle Impostazioni"
 
-[cannot-set-busy]
-en = "wait for the bench to finish"
-it = "attendere che il banco di misura finisca"
-
 [close-still-running]
-en = "The bench was still closing. Check the instruments."
-it = "Il banco di misura si stava ancora chiudendo. Controllare gli strumenti."
+en = "The instruments were still closing. Check the instruments."
+it = "Gli strumenti si stavano ancora chiudendo. Controllare gli strumenti."
 
 [close-failed]
 by = "detail"
 
 [close-failed.en]
-none = "The bench did not close cleanly: check the instruments."
-some = "The bench did not close: {detail}"
+none = "The instruments did not close cleanly: check the instruments."
+some = "The instruments did not close: {detail}"
 
 [close-failed.it]
-none = "Il banco di misura non si è chiuso bene: controllare gli strumenti."
-some = "Il banco di misura non si è chiuso: {detail}"
+none = "Gli strumenti non si sono chiusi bene: controllare gli strumenti."
+some = "Gli strumenti non si sono chiusi: {detail}"
 
 [close-unconfirmed]
 en = "NanoApp could not confirm these channels at zero: {channels:channels}. Check the instruments."
@@ -1218,13 +1217,9 @@ some = "Non è stato possibile portare {role} a zero: {reason}"
 en = "The list of instruments could not be read. A copy is kept in {moved}."
 it = "Non è stato possibile leggere l’elenco degli strumenti. Una copia è conservata in {moved}."
 
-[damaged-bench]
-en = "The bench file of this project could not be read. A copy is kept in {moved}."
-it = "Non è stato possibile leggere il file del banco di misura di questo progetto. Una copia è conservata in {moved}."
-
 [open-failed]
-en = "The bench could not be opened: {detail}"
-it = "Non è stato possibile aprire il banco di misura: {detail}"
+en = "The instruments could not be opened: {detail}"
+it = "Non è stato possibile aprire gli strumenti: {detail}"
 
 [late]
 en = "did not finish in time"
@@ -1334,16 +1329,16 @@ other = "{label} is not valid"
 "not-picked" = "Per {label} serve un canale"
 other = "{label}: valore non valido"
 
-[not-on-bench]
+[not-on-instruments]
 by = "channels"
 
-[not-on-bench.en]
-none = "not on the bench"
-some = "{channels:channels} is not on the bench"
+[not-on-instruments.en]
+none = "not on the instruments"
+some = "{channels:channels} is not on the instruments"
 
-[not-on-bench.it]
-none = "non è sul banco"
-some = "{channels:channels} non è sul banco"
+[not-on-instruments.it]
+none = "non è tra gli strumenti"
+some = "{channels:channels} non è tra gli strumenti"
 
 [unknown-role]
 by = "roles"

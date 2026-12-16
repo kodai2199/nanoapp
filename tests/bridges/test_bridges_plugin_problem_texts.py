@@ -8,14 +8,14 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
-from tools.fakes import bench as bench_fake
+from tools.fakes import instruments as instruments_fake
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.plugins import environment_problem
 from nanoapp_core.search import Searched
 
 from nanoapp.bridges.base import said
 
-from tests.harness.bench import BenchScreen, Make, open_add, ready
+from tests.harness.instruments import InstrumentsScreen, Make, open_add, ready
 from tests.bridges_support import until
 from tests.screens.test_core_texts_app import open_plugins, switch
 from tests.screens.test_settings_pages import Pages, row
@@ -23,7 +23,7 @@ from nanoapp_sdk.problem import Problem
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.screens.test_settings_pages",
 )
 
@@ -33,7 +33,7 @@ def failed_build(cause: str, detail: str = "", timeout: float | None = None) -> 
     return environment_problem(error)
 
 
-def language(screen: BenchScreen, code: str) -> None:
+def language(screen: InstrumentsScreen, code: str) -> None:
     screen.shown.bridges.language.setLanguage(code)
     until(lambda: screen.shown.bridges.language.language == code, what=code)
     screen.shown.settle()
@@ -42,7 +42,7 @@ def language(screen: BenchScreen, code: str) -> None:
 # the core carries the cause and uv's words apart
 
 
-# F2: the bench says why an instrument cannot connect, in the app's language
+# F2: the instruments say why an instrument cannot connect, in the app's language
 
 CAUSES = {
     "lock-outdated": (
@@ -65,18 +65,19 @@ CAUSES = {
 
 @pytest.mark.parametrize("cause", list(CAUSES))
 def test_an_instrument_whose_environment_cannot_be_built_says_so_in_both_languages(
-    bench_screen: Make, cause: str
+    instruments_screen: Make, cause: str
 ) -> None:
     detail, english, italian = CAUSES[cause]
     timeout = 30 if cause == "build-timeout" else None
     why_not = failed_build(
         "build-failed" if cause == "build-timeout" else cause, detail, timeout
     )
-    instrument = bench_fake.instrument(
+    instrument = instruments_fake.instrument(
         state="not reachable", reason=why_not, in_use=False
     )
     screen = ready(
-        bench_screen, replace(bench_fake.add_view(), instruments=(instrument,))
+        instruments_screen,
+        replace(instruments_fake.add_view(), instruments=(instrument,)),
     )
     assert screen.instrument("smu1").property("statusFull") == english
     language(screen, "it")
@@ -85,12 +86,12 @@ def test_an_instrument_whose_environment_cannot_be_built_says_so_in_both_languag
     assert screen.instrument("smu1").property("statusFull") == english
 
 
-def searched_lines(screen: BenchScreen) -> list[str]:
+def searched_lines(screen: InstrumentsScreen) -> list[str]:
     return [str(x.property("text")) for x in screen.items("searchedLine")]
 
 
 def sheet_view(*searched: Searched, drivers: tuple[Any, ...] = ()) -> Any:
-    base = bench_fake.add_view()
+    base = instruments_fake.add_view()
     return replace(
         base,
         search=replace(base.search, searched=searched),
@@ -99,7 +100,7 @@ def sheet_view(*searched: Searched, drivers: tuple[Any, ...] = ()) -> Any:
 
 
 def test_a_problem_the_model_list_already_says_is_not_said_again(
-    bench_screen: Make,
+    instruments_screen: Make,
 ) -> None:
     manifest = Problem("manifest", {"detail": "entries must be a list"})
     wrong = Problem(
@@ -109,14 +110,14 @@ def test_a_problem_the_model_list_already_says_is_not_said_again(
         Searched("broken", "broken", "failed", manifest),
         Searched("ghost", "ghost", "unsupported-system", wrong),
         drivers=(
-            bench_fake.driver(
+            instruments_fake.driver(
                 driver="broken",
                 name="broken",
                 problem=manifest,
                 can_search=False,
                 simulated=False,
             ),
-            bench_fake.driver(
+            instruments_fake.driver(
                 driver="ghost",
                 name="ghost",
                 problem=wrong,
@@ -125,7 +126,7 @@ def test_a_problem_the_model_list_already_says_is_not_said_again(
             ),
         ),
     )
-    screen = ready(bench_screen, view)
+    screen = ready(instruments_screen, view)
     open_add(screen)
     assert searched_lines(screen) == ["broken: not searched", "ghost: not searched"]
     language(screen, "it")

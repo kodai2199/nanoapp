@@ -6,7 +6,7 @@ import NanoApp.Controls
 import NanoApp.Bridge
 
 // The project itself: where it opens. The header names it and says what to do next (the main button, Enter);
-// under it stand three connected cards, Bench -> Experiments -> Runs. A new project shows them as a checklist:
+// under it stand three connected cards, Instruments -> Experiments -> Runs. A new project shows them as a checklist:
 // the step to do now is ringed, the others dimmed but usable, and each becomes its live card once done. Below
 // `stackWidth` of content the cards stand over each other, the arrows point down and the page scrolls. The way
 // back from every section ends here, and Esc here leaves the project.
@@ -30,10 +30,10 @@ FocusScope {
     }
 
     // The card the next step belongs to.
-    readonly property Item nextCard: pageInfo.step === "bench" ? benchCard : pageInfo.step === "show" ? runsCard : experimentsCard
-    readonly property var cards: [benchCard, experimentsCard, runsCard]
+    readonly property Item nextCard: pageInfo.step === "instruments" ? instrumentsCard : pageInfo.step === "show" ? runsCard : experimentsCard
+    readonly property var cards: [instrumentsCard, experimentsCard, runsCard]
     // Every stop of Tab, in order.
-    readonly property var stops: [header.firstLink, mainButton, benchCard, benchCard.zeroButton, benchCard.openButton, experimentsCard, experimentsCard.runAgainButton, experimentsCard.chooseButton, runsCard, runsCard.showButton, runsCard.openButton]
+    readonly property var stops: [header.firstLink, mainButton, instrumentsCard, instrumentsCard.zeroButton, instrumentsCard.openButton, experimentsCard, experimentsCard.runAgainButton, experimentsCard.chooseButton, runsCard, runsCard.showButton, runsCard.openButton]
         .filter(item => item && item.visible && item.enabled)
     readonly property Item focused: Window.window ? Window.window.activeFocusItem : null
     // The card the focus is in (null: elsewhere).
@@ -41,7 +41,7 @@ FocusScope {
     // What the status line says: Esc and the sections are the window's keys, the cards' arrows and Enter their own.
     readonly property var hints: keys.hints
     // What Enter does on the focused card, in words.
-    readonly property string cardActionText: root.cardFocused === benchCard ? benchCard.actionText
+    readonly property string cardActionText: root.cardFocused === instrumentsCard ? instrumentsCard.actionText
         : root.cardFocused === experimentsCard ? experimentsCard.actionText : runsCard.actionText
     // The window's keys, to name them in `keys`.
     property var windowActions
@@ -65,7 +65,7 @@ FocusScope {
     }
 
     signal enterSidebar
-    // A section is wanted: "bench", "experiments" or "runs".
+    // A section is wanted: "instruments", "experiments" or "runs".
     signal goTo(string section)
     // The last experiment is to run again: its page opens with Start in focus.
     signal runAgainAsked(string ref)
@@ -87,16 +87,16 @@ FocusScope {
         else if (pageInfo.step === "show")
             root.showRunAsked()
         else
-            root.goTo(pageInfo.step === "bench" ? "bench" : "experiments") // lint-ok: codes, not shown
+            root.goTo(pageInfo.step === "instruments" ? "instruments" : "experiments") // lint-ok: codes, not shown
     }
 
     // Enter on a card: the first action it names.
     function cardAction(card) {
-        if (card === benchCard) {
-            if (benchCard.zeroButton.visible && benchCard.zeroButton.enabled)
-                Bench.zero()
+        if (card === instrumentsCard) {
+            if (instrumentsCard.zeroButton.visible && instrumentsCard.zeroButton.enabled)
+                Instruments.zero()
             else
-                root.goTo("bench") // lint-ok: code, not shown
+                root.goTo("instruments") // lint-ok: code, not shown
         } else if (card === experimentsCard) {
             if (experimentsCard.runAgainButton.visible)
                 root.runAgainAsked(pageInfo.offer.ref)
@@ -180,7 +180,7 @@ FocusScope {
             initials: Users.users.find(user => user.folder === Shell.user)?.initials ?? ""
             crumbs: [Shell.userName]
             linkedCrumbs: [0]
-            onCrumbPicked: Bench.leave()
+            onCrumbPicked: Instruments.leave()
             title: Shell.project
             subtitle: OverviewWords.subtitle(Runs.runCount, Runs.latest.length > 0 ? Format.day(Runs.latest[0].when, true, Language.language) : "")
             Layout.fillWidth: true
@@ -214,8 +214,8 @@ FocusScope {
                 columnSpacing: 0
                 rowSpacing: root.stacked ? 0 : Theme.space1
 
-                OverviewBenchCard {
-                    id: benchCard
+                OverviewInstrumentsCard {
+                    id: instrumentsCard
                     info: pageInfo
                     neighbour: root.neighbour
                     stacked: root.stacked
@@ -223,8 +223,8 @@ FocusScope {
                     Layout.fillHeight: true
                     Layout.preferredWidth: 100
                     Layout.minimumHeight: root.stacked ? 0 : Theme.instrumentCardHeight * 2
-                    onActivated: root.cardAction(benchCard)
-                    onArrowPressed: key => root.arrow(benchCard, key)
+                    onActivated: root.cardAction(instrumentsCard)
+                    onArrowPressed: key => root.arrow(instrumentsCard, key)
                     onGoTo: section => root.goTo(section)
                 }
 
@@ -280,7 +280,7 @@ FocusScope {
 
                 // Under each card, side by side: the sentence Help says of it (stacked, the cards carry it).
                 Repeater {
-                    model: root.stacked ? [] : ["bench", "", "experiment", "", "run"] // lint-ok: codes, not shown
+                    model: root.stacked ? [] : ["instruments", "", "experiment", "", "run"] // lint-ok: codes, not shown
                     AppLabel {
                         required property string modelData
                         objectName: modelData !== "" ? "overviewHelp" : ""

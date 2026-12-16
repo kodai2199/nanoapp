@@ -1,4 +1,4 @@
-"""What the bench's parts have in common: how each reaches the others."""
+"""What the instruments' parts have in common: how each reaches the others."""
 
 from typing import TYPE_CHECKING
 
@@ -14,9 +14,9 @@ if TYPE_CHECKING:
 
 
 class Part:
-    """One part of the live bench, owning its own state under the bench's lock.
+    """One part of the live instruments, owning its own state under the instruments' lock.
 
-    The bench calls `wire` once, before `open`, with every other part; a part calls them as
+    The instruments call `wire` once, before `open`, with every other part; a part calls them as
     `self._channels`, `self._walks`, and so on.
     """
 

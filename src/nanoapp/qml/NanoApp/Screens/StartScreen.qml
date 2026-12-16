@@ -315,7 +315,7 @@ FocusScope {
             keys: [KeyLabels.enter]
             tabTarget: root.nextItem
             backtabTarget: root.headerLast
-            // Each step that can be done is a button doing it; "Set up the bench" needs a project.
+            // Each step that can be done is a button doing it; "Set up the instruments" needs a project.
             onStepActivated: index => {
                 if (root.blocked)
                     root.openSettings()
@@ -332,7 +332,7 @@ FocusScope {
                   state: root.welcome ? "current" : "done", enabled: true },
                 { title: qsTr("Make a project"), text: qsTr("One for each line of work."),
                   state: root.welcome ? "todo" : "current", enabled: !root.welcome },
-                { title: qsTr("Set up the bench"), text: qsTr("Instruments, channels and safety limits."), state: "todo", enabled: false }
+                { title: qsTr("Set up the instruments"), text: qsTr("Instruments, channels and safety limits."), state: "todo", enabled: false }
             ]
         }
 

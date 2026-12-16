@@ -4,7 +4,7 @@ An IV curve: set a voltage, read the current, repeat over a list of voltages. Th
 current against voltage as the points arrive. The experiment is one function with a loop of four lines.
 Running it on the command line takes eight ideas: a folder, a function, parameters, a role, columns, plots, a
 manifest and a run; seeing it in the app takes two more, adding the plugin and giving its role a channel on
-the Bench. Commands run in a terminal inside the plugin folder; `uv` and `git` must be installed
+the Instruments. Commands run in a terminal inside the plugin folder; `uv` and `git` must be installed
 ([A plugin is a folder](index.md#uv)).
 
 ## Make the folder {#folder}
@@ -70,11 +70,11 @@ Inside the function a parameter is an ordinary value. Every signature is in the 
 ## Roles {#roles}
 
 An experiment names what it needs, not an instrument. `smu: kinds.SourceMeter` is a **role**: one
-channel that sets a voltage and reads voltage and current. On the **Bench**{.ui} screen the user
-decides which channel plays `smu` ([The bench](../use/bench.md)), so the experiment works on any
+channel that sets a voltage and reads voltage and current. On the **Instruments**{.ui} screen the user
+decides which channel plays `smu` ([The instruments](../use/instruments.md)), so the experiment works on any
 source meter. A role argument has no default.
 
-The SDK applies the bench's safety limits to every call, and when the experiment ends, however it
+The SDK applies the instruments' safety limits to every call, and when the experiment ends, however it
 ends, the channel returns to 0 V. That is why the function ends with a comment. Other kinds, optional
 roles and lists of channels: [Roles and their settings](roles.md) and the [reference](reference.md#kinds).
 
@@ -140,22 +140,23 @@ uv run python -m nanoapp_sdk run --role smu=c --set points=20
          0.2  -3.10763e-10
          0.3   2.74256e-09
          0.4   5.19436e-08
-         0.5   2.50086e-06
-         0.6   9.92971e-05
-         0.7   0.000938185
-         0.8    0.00244333
-         0.9     0.0041673
+         0.5         1e-06
+         0.6         1e-06
+         0.7         1e-06
+         0.8         1e-06
+         0.9         1e-06
 done: 20 points
 ```
 
 One row per point, and a last line saying how it ended. Below about 0.3 V the current is the
-simulator's noise, around 1 nA; then it turns on steeply and above 0.7 V bends toward a straight line,
-the 50 ohm series resistance of the made-up diode.
+simulator's noise, around 1 nA; then it turns on steeply. From 0.5 V the column reads `1e-06` and goes no
+higher: a source meter holds the current to its **current limit**, 1 µA unless the instruments set another, and the
+simulated diode would draw more. On a real instruments you set the limit per channel ([The instruments](../use/instruments.md#limits)).
 
 The simulated meter has three independent channels: `a` and `b` are the gate and drain of a made-up
 transistor, `c` a diode to ground. Without `--role`, `smu` gets `a`, the gate, which only leaks about
 10 pA per volt, so the table shows noise. The simulator and its limits are described in
-[Testing](testing.md); a real curve needs a real source meter on the bench.
+[Testing](testing.md); a real curve needs a real source meter on the instruments.
 
 A value the form would refuse is refused here, and nothing runs. Ctrl+C is Stop ([Stop, Pause and time](pacing.md)).
 
@@ -165,10 +166,10 @@ choose the folder: it is used where it is, so edits take effect after **Refresh*
 and with `uv.lock`, into the `plugins` folder ([Where the app looks](index.md#where)). `IV curve`
 appears on the **Experiments**{.ui} screen, in English whatever the app's language until a `strings.toml`
 adds translations ([Labels in languages](languages.md)). The first opening prepares the environment, which
-takes a moment. Then give `smu` a channel on the **Bench**{.ui} screen and run it like any experiment
+takes a moment. Then give `smu` a channel on the **Instruments**{.ui} screen and run it like any experiment
 ([A run](../use/run.md)). Without hardware, turn on the simulated instruments there and give `smu` the
 channel `c` of the simulated source meter, the diode used above ([Try it with simulated
-instruments](../use/bench.md#simulated)).
+instruments](../use/instruments.md#simulated)).
 
 If the screen says a plugin cannot be read, `check` in its folder says what is missing; press
 **Refresh**{.ui} after fixing it.

@@ -19,7 +19,11 @@ from tests.harness.screen import ctrl_cap
 from tests.harness.runs import Make as RunsMake
 from tests.runs_support import make_record_run, stamp
 from tests.screens.test_experiment_page_belongs import other_page
-from tests.screens.test_bench_screen_drivers import TOKEN, check_packed, hint_boxes
+from tests.screens.test_instruments_screen_drivers import (
+    TOKEN,
+    check_packed,
+    hint_boxes,
+)
 from tests.harness.experiments import ExperimentsScreen, Make
 
 pytest_plugins = (
@@ -145,7 +149,7 @@ def test_the_commands_follow_the_run_when_its_state_changes(
 def test_a_project_not_open_has_none_of_them(experiments_screen: Make) -> None:
     screen = experiments_screen(state="list")
     assert commands(screen)
-    screen.shown.bridges.bench.leave()
+    screen.shown.bridges.instruments.leave()
     until(lambda: screen.shown.bridges.shell.project == "", what="the projects")
     until(lambda: commands(screen) == [], what="no run commands")
 
@@ -171,11 +175,22 @@ def test_start_from_the_list_opens_the_experiments_page_first(
     screen = experiments_screen(state="list", real_open=True)
     ready = names(screen)[0]
     choose(screen, f"Start {ready}")
-    until(lambda: len(calls(screen, "start")) == 1, what="the run to start")
-    assert (
-        screen.shown.bridges.run.experiment["ref"] == screen.seams.scene.offers[0].ref
+    until(
+        lambda: (
+            screen.shown.bridges.run.experiment.get("ref")
+            == screen.seams.scene.offers[0].ref
+        ),
+        what="the page",
     )
     assert screen.opened == [screen.seams.scene.offers[0].ref]
+    # the connections are not confirmed yet: the command opens the page and nothing starts
+    page = open_page(screen, screen.seams.scene.offers[0].ref, confirm=False)
+    assert calls(screen, "start") == []
+    assert page.present("form.confirmButton")
+    screen.click(page.present("form.confirmButton")[0])
+    until(lambda: not page.present("form.confirmButton"), what="confirmed")
+    choose(screen, f"Start {ready}")
+    until(lambda: len(calls(screen, "start")) == 1, what="the run to start")
 
 
 def test_open_opens_the_page_without_starting(experiments_screen: Make) -> None:

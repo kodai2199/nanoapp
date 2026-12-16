@@ -16,10 +16,16 @@ ColumnLayout {
     property var held
     // why it is wrong (a sentence; none when right)
     property string problem
+    // the value it had before an edit (a copy for the next run): "was 0.1"
+    property string was
     // a file parameter's `Run.files[name]`
     property var entry: ({})
     property bool editable: false
     property bool locked: false
+    // an editable switch drawn as "Off | <label>" (the experiment page's form)
+    property bool asChoice: false
+    // a field its own short width, beside the others of its group (numbers, choices, switches)
+    property bool compact: false
     // how many columns of the card's grid it takes (a file field takes the row)
     property int span: 1
     readonly property alias label: labelLine
@@ -27,6 +33,7 @@ ColumnLayout {
     readonly property alias unit: unitLine
     readonly property alias help: helpLine
     readonly property alias errorLine: errorLine
+    readonly property alias wasLine: wasLine
     // the control that takes the value: its text field, box or button when it has one, else itself
     readonly property var made: fieldLoader.item
     readonly property Item input: made ? (made.field ?? made) : null
@@ -46,8 +53,9 @@ ColumnLayout {
 
     spacing: Theme.space1
     Layout.columnSpan: item.span
-    Layout.fillWidth: true
-    Layout.minimumWidth: 0
+    Layout.fillWidth: !item.compact
+    Layout.preferredWidth: !item.compact ? -1 : item.param.kind === "switch" ? Theme.compactFieldWidth * 2 : Theme.compactFieldWidth
+    Layout.minimumWidth: item.asChoice ? Theme.compactFieldWidth : 0
     Layout.alignment: Qt.AlignTop
 
     AppLabel {
@@ -107,7 +115,7 @@ ColumnLayout {
         active: item.editable
         visible: active
         sourceComponent: item.param.kind === "choice" ? (item.param.choices.length <= item.segments ? segmentedField : choiceField)
-            : item.param.kind === "switch" ? switchField
+            : item.param.kind === "switch" ? (item.asChoice ? switchChoice : switchField)
             : item.param.kind === "text" ? textField
             : item.param.kind === "file" ? fileField : numberField
         Layout.fillWidth: true
@@ -127,12 +135,21 @@ ColumnLayout {
     }
     AppLabel {
         id: helpLine
-        visible: item.editable && (item.param.help ?? "") !== ""
+        visible: item.editable && !item.compact && (item.param.help ?? "") !== ""
         text: item.param.help ?? ""
         role: "small"
         wrap: true
         Layout.fillWidth: true
         Layout.minimumWidth: 0
+    }
+    AppLabel {
+        id: wasLine
+        objectName: "wasLine"
+        visible: item.was !== ""
+        text: qsTr("was %1").arg(item.was)
+        role: "small"
+        color: Theme.warning
+        Layout.fillWidth: true
     }
     Component {
         id: numberField
@@ -180,6 +197,18 @@ ColumnLayout {
             model: item.param.choices.map((choice, at) => ({ value: String(choice), text: item.param.choiceLabels?.[at] ?? String(choice) }))
             currentValue: item.current
             onActivated: value => item.valueEdited(item.param.name, String(value))
+        }
+    }
+    Component {
+        id: switchChoice
+
+        AppSegmented {
+            enabled: !item.locked
+            objectName: "parameterInput"
+            label: item.param.label
+            model: [{ value: false, text: qsTr("Off") }, { value: true, text: item.param.label }]
+            currentValue: item.held === true
+            onActivated: value => item.switchEdited(item.param.name, value === true)
         }
     }
     Component {

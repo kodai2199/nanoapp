@@ -22,7 +22,7 @@ from tests.bridges.test_bridges_run_run import going, ready
 pytest_plugins = (
     "tests.bridges_support",
     "tests.run_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.runs",
     "tests.runs_support",
     "tests.harness.experiments",

@@ -3,7 +3,7 @@ pictures never show a state the app cannot reach."""
 
 import pytest
 
-from tools.fakes import bench as bench_fake
+from tools.fakes import instruments as instruments_fake
 from tools.fakes import run as run_fake
 
 PROMISED = (
@@ -32,7 +32,7 @@ def test_every_state_the_spec_names_is_there() -> None:
 def test_a_state_is_a_view_the_core_could_produce(name: str) -> None:
     scene = run_fake.STATES[name]()
     view, queue = scene.view, scene.queue
-    assert scene.bench in bench_fake.STATES
+    assert scene.instruments in instruments_fake.STATES
     assert view.busy == (view.state in GOING)
     assert (view.state == "idle") == (view.started is None)
     assert (view.state in FINAL) == (view.safe is not None)

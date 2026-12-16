@@ -19,13 +19,12 @@ pytestmark = pytest.mark.xdist_group("packaging")
 REPO = Path(__file__).resolve().parent.parent.parent
 SHIPPED = [
     "fet-analyses",
-    "gate-drain-map",
-    "output-curve",
+    "fet-sweeps",
+    "keithley",
     "sim-cryostat",
     "sim-lock-in",
     "sim-source-meter",
     "temperature",
-    "transfer-curve",
 ]
 # What a plugin needs next to its sources to run, and what must stay behind.
 NEEDED = ["pyproject.toml", "uv.lock", "LICENSE"]

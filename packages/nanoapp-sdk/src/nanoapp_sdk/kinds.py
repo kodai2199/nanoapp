@@ -125,6 +125,10 @@ class Kind:
         The names of the safety limits this kind understands.
     ``limit_units``
         One unit (text) for each name in ``limits``, so that a window can draw a form.
+    ``default_limits``
+        ``{name: number}``: the value of a limit (one of ``limits``, a finite number above 0)
+        that a run leaves unset. The SDK fills these in at the start of a run, so ``link.limits``
+        holds them; the manifest carries them.
     ``readings``
         What can be read: ``(name, unit, method)`` for each, the method one of ``methods``.
     ``setting``
@@ -141,7 +145,7 @@ class Kind:
     ``field_labels``
         What people call a reading, a limit or a setting of the kind: ``{name: text}``,
         a text or one text per language (``"en"`` required) each. Names are the
-        kind's readings, limits and setting name; the forms and the bench show them.
+        kind's readings, limits and setting name; the forms and the instruments show them.
     ``level``
         A method (one of ``methods``) that reads the setting's present value back. A
         kind with a ``setting`` must have one; it gets one generic *walk*: ``max_step``
@@ -163,7 +167,7 @@ class Kind:
     ``call`` and ``make_safe`` receive a *link*, the SDK's line to one bound channel:
 
     ``link.send(method, *args)``  one call of the driver's own method
-    ``link.limits``               the limits of this run, as a dict; a missing key is no limit
+    ``link.limits``               the limits of this run, as a dict (``default_limits`` filled in); a missing key is no limit
     ``link.name``                 the experiment's argument name, for messages
     ``link.state``                a dict the kind may use; empty at the start of each run
     ``link.sleep(seconds)``       a wait between two instructions
@@ -191,6 +195,7 @@ class Kind:
     methods: tuple = ()
     limits: tuple = ()
     limit_units: dict = {}
+    default_limits: dict = {}
     readings: tuple = ()
     setting: tuple | None = None
     whole_instrument: bool = False
@@ -218,6 +223,7 @@ class Kind:
                     f"got {len(args)}"
                 )
             return cls._walk(link, args[0])
+        cls._first_touch(link)
         return link.send(method, *args)
 
     @classmethod
@@ -252,6 +258,10 @@ class Kind:
                 first = first or error
         if first is not None:
             raise first
+
+    @classmethod
+    def _first_touch(cls, link):
+        """Hook: the first call of a run that reaches a channel, before anything is sent."""
 
     @classmethod
     def _refuse_unwalkable(cls):
@@ -317,6 +327,7 @@ class Kind:
                 f"{link.name}: {value} {unit} is beyond the limit of {largest} {unit} "
                 f"({cls.bound})"
             )
+        cls._first_touch(link)
         start = link.state.get(name)
         if start is None:
             start = cls._read_back(link, bounded)
@@ -341,7 +352,7 @@ class Kind:
 
     @classmethod
     def _check_shapes(cls, refuse):
-        """The shapes of ``methods``, ``limits``, ``limit_units`` and ``readings``."""
+        """The shapes of ``methods``, ``limits``, ``limit_units``, ``default_limits`` and ``readings``."""
 
         def names(field, value):
             if isinstance(value, str):
@@ -370,6 +381,31 @@ class Kind:
                     "limit_units",
                     f"gives a unit to {key!r}, which is not one of the limits "
                     f"{list(cls.limits)}; remove it or add the limit",
+                )
+        defaults = cls.default_limits
+        if not isinstance(defaults, dict) or not all(
+            isinstance(k, str) for k in defaults
+        ):
+            refuse(
+                "default_limits",
+                f'must map limit names to numbers, example {{"max_voltage": 200.0}}; got {defaults!r}',
+            )
+        for key, value in defaults.items():
+            if key not in cls.limits:
+                refuse(
+                    "default_limits",
+                    f"gives a value for {key!r}, not one of the limits "
+                    f"{list(cls.limits)}; remove it or add the limit",
+                )
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(value)
+                or value <= 0
+            ):
+                refuse(
+                    "default_limits",
+                    f"{key!r} must be a finite number above 0; got {value!r}",
                 )
         readings = cls.readings
         if isinstance(readings, str):
@@ -435,7 +471,7 @@ class Kind:
         The error starts with ``file.py:LINE:`` of the kind's ``class`` statement.
 
         Keys, in this order: ``name``, ``label``, ``field_labels``, ``methods``, ``limits``,
-        ``limit_units``, ``readings``, ``setting``, ``level``, ``bound``, ``zero``,
+        ``limit_units``, ``default_limits``, ``readings``, ``setting``, ``level``, ``bound``, ``zero``,
         ``safe``, ``at_end``, ``whole_instrument``, ``by_methods``. Empty ones are
         left out, except ``name``, ``methods``, ``zero`` and ``at_end``. ``from_data``
         builds the kind back.
@@ -541,6 +577,7 @@ class Kind:
             methods=tuple(cls.methods),
             limits=tuple(cls.limits),
             limit_units=dict(cls.limit_units),
+            default_limits={k: float(v) for k, v in cls.default_limits.items()},
             readings=tuple(tuple(r) for r in cls.readings),
             setting=None if cls.setting is None else tuple(cls.setting),
             level=cls.level,
@@ -557,7 +594,8 @@ class SourceMeter(Kind):
     """One channel that sets a voltage and reads voltage and current.
 
     The experiment calls ``set_voltage(volts)``, ``measure_voltage()`` and
-    ``measure_current()``. The driver writes the same three with ``channel`` first.
+    ``measure_current()``. The driver writes these, and ``set_current_limit(amps)``, with
+    ``channel`` first.
 
     Limits: ``max_voltage`` (largest voltage, either sign; beyond it ``LimitError`` and
     nothing is sent), ``max_step`` (largest single change; a larger one is walked in
@@ -565,6 +603,11 @@ class SourceMeter(Kind):
     between two steps of a walk; none before the first or after the last). The walk
     starts from the last voltage set on this channel in this run; before the first one
     the driver is asked with ``measure_voltage``. Each step is a checkpoint.
+
+    ``current_limit`` (largest current the instrument lets through, either sign; the instruments set
+    it per channel, 1 uA when it does not) is not a refusal: the kind sends
+    ``set_current_limit(amps)`` once per run per channel, on the first call that touches the
+    channel and before any voltage. The driver checks it against its own instrument's range.
 
     Safe state: the channel walks back to 0 V, under the same limits.
 
@@ -580,9 +623,21 @@ class SourceMeter(Kind):
         [('a', 1.0), ('a', 2.0), ('a', 1.0), ('a', 0.0)]
     """
 
-    methods = ("set_voltage", "measure_voltage", "measure_current")
-    limits = ("max_voltage", "max_step", "step_delay")
-    limit_units = {"max_voltage": "V", "max_step": "V", "step_delay": "s"}
+    methods = ("set_voltage", "measure_voltage", "measure_current", "set_current_limit")
+    limits = ("max_voltage", "max_step", "step_delay", "current_limit")
+    limit_units = {
+        "max_voltage": "V",
+        "max_step": "V",
+        "step_delay": "s",
+        "current_limit": "A",
+    }
+    default_limits = {"current_limit": 1e-6, "max_voltage": 200.0}
+    field_labels = {
+        "current_limit": {
+            "en": "Current limit (compliance)",
+            "it": "Limite di corrente (compliance)",
+        }
+    }
     readings = (
         ("voltage", "V", "measure_voltage"),
         ("current", "A", "measure_current"),
@@ -592,6 +647,14 @@ class SourceMeter(Kind):
     bound = "max_voltage"
     label = {"en": "Source meter", "it": "Source meter"}
     at_end = ("zero", "keep")
+
+    @classmethod
+    def _first_touch(cls, link):
+        """Send ``set_current_limit`` once per run, before the first level or reading."""
+        amps = link.limits.get("current_limit")
+        if amps is not None and not link.state.get("current_limit_sent"):
+            link.send("set_current_limit", amps)
+            link.state["current_limit_sent"] = True
 
 
 class TemperatureController(Kind):
@@ -703,7 +766,7 @@ def by_name(name: str) -> type[Kind]:
 
 
 _KEYS = frozenset(
-    "name label field_labels methods limits limit_units readings setting level bound zero safe "
+    "name label field_labels methods limits limit_units default_limits readings setting level bound zero safe "
     "at_end whole_instrument by_methods".split()
 )
 
@@ -771,6 +834,10 @@ def from_data(data: dict) -> type[Kind]:
     ):
         bad("limit_units", "must map limit names to unit texts", units)
     space["limit_units"] = dict(units)
+    defaults = data.get("default_limits", {})
+    if not isinstance(defaults, dict) or not all(isinstance(k, str) for k in defaults):
+        bad("default_limits", "must map limit names to numbers", defaults)
+    space["default_limits"] = dict(defaults)
     readings = data.get("readings", [])
     if not isinstance(readings, (list, tuple)) or not all(
         isinstance(r, (list, tuple))

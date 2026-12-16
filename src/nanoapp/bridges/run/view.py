@@ -228,7 +228,7 @@ class RunView:
     def _release_awaited(self) -> bool:
         """The last check named a run still holding the control, and the view says it is over:
         the core lets the control go next and sends a notice, which is the one to check again
-        on. A `run-active` with no run named (the bench lent to someone else) is not waiting
+        on. A `run-active` with no run named (the instruments lent to someone else) is not waiting
         for this run's ending: no notice of ours ends it."""
         blocker = self._get("blocker")
         return (
@@ -398,7 +398,7 @@ class RunView:
         self._tell_ends()
 
     def _gone(self, before: Any = None) -> None:
-        """The control went (the bench is closing): nothing here is going or can start, whatever
+        """The control went (the instruments are closing): nothing here is going or can start, whatever
         the last view said; the last result stays until the project moves."""
         self._last_view(before)
         self.tick_timer.stop()

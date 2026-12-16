@@ -6,15 +6,14 @@ import NanoApp.Controls
 import NanoApp.Bridge
 import NanoApp.Screens
 
-// The right column of the experiment's page: the plot, with the result and its actions, the instruments
-// the run uses and the log. Reads `Run`; what only the page can do goes out as a signal.
+// The Live section of the experiment's page, 3: the plot, with the result, its actions and the readings of the
+// channels the run uses, and the log after it. Reads `Run`; what only the page can do goes out as a signal.
 ColumnLayout {
     id: root
     required property ExperimentState info
     required property var experiment
     required property bool showGoing
     required property string exportNote
-    required property var roleRows
     readonly property string resultText: root.info.failed ? qsTr("Stopped by an error") : RunWords.outcomeText(root.info.outcome)
     // points, time (a finished run only), safe or not, then what was exported (or why not)
     readonly property string resultDetail: {
@@ -49,73 +48,121 @@ ColumnLayout {
             parts.push(problem)
         return parts.join(" · ")
     }
+    // What each channel the form picks reads now, one line each: "gate -1.000 V · 1.24 pA".
+    readonly property var readingRows: {
+        const found = []
+        for (const role of ExperimentConnections.roles) {
+            for (const channel of (Run.picks[role.name] ?? []).map(pick => pick.channel)) {
+                const items = Instruments.readings[channel] ?? []
+                if (items.length > 0)
+                    found.push({ role: role.label, items: items })
+            }
+        }
+        return found
+    }
+    // Where the outputs of a paused run stay: each channel it uses, with its first reading that has a number.
+    readonly property var pausedRoles: root.readingRows.map(row => {
+        const reading = row.items.find(item => !isNaN(parseFloat(item.value)))
+        return reading ? { role: row.role, value: reading.value, unit: reading.unit } : null
+    }).filter(item => item !== null)
     readonly property alias plotCard: plotCard
+    readonly property alias readingsLine: readingsLine
+    // which way the swept role goes and which leg of its path this is ("going up · leg 1 of 2")
+    readonly property string legText: ExperimentWords.legText(Run.plan, Run.view.points)
+    readonly property alias liveCard: liveCard
+    readonly property alias liveNumber: liveCard.numberLabel
+    property int number: 3
     readonly property alias exportButton: exportButton
     readonly property alias showButton: showButton
-    readonly property alias openInRunsButton: openInRunsButton
-    readonly property alias instrumentsCard: instrumentsCard
     readonly property alias logCard: logCard
     signal exportRequested
-    signal openInRunsRequested
-    signal benchRequested
     signal copyRequested(string text)
 
     spacing: Theme.gridGap
 
-    RunPlotCard {
-        id: plotCard
+    // 3 Live: the plot with its readings under it, in a card of its own
+    ExperimentSection {
+        id: liveCard
+        number: root.number
+        title: qsTr("Live")
+        tone: root.showGoing || root.info.ended ? "accent" : "muted"
         Layout.fillHeight: true
-        onCurrentPlotChanged: if (root.info.mine && Run.plot !== plotCard.currentPlot) Run.setPlot(plotCard.currentPlot)
-        idle: root.info.runPlots.length === 0 && !root.info.ended
-        going: root.showGoing
-        progressLeft: RunWords.progressText(Run.view)
-        progressMiddle: qsTr("%1 elapsed").arg(Format.duration(Run.view.elapsed))
-        progressRight: RunWords.progress(Run.view) >= 0 && Run.view.remaining !== null && Run.view.state !== "stopping" && Run.view.state !== "making safe" ? qsTr("about %1 left").arg(Format.duration(Run.view.remaining)) : ""
-        progressValue: RunWords.progress(Run.view)
-        idleText: qsTr("Not started")
-        emptyText: root.info.ended ? qsTr("No points saved") : qsTr("The plot appears when the run starts")
-        resultTone: root.info.notSafe ? "notsafe" : RunWords.resultTone(root.info.outcome) // lint-ok: code, not shown
-        resultText: root.resultText
-        resultDetail: root.resultDetail
-        details: root.info.failed ? [Run.view.error, Run.view.errorDetail].filter(part => part !== "").join("\n") : ""
-        detailFacts: root.info.failed ? Run.view.errorFacts : []
-        noteText: root.exportNote
-        noteAction: qsTr("Show")
-        onNoteActivated: Run.showFolder()
-        onCopyDetails: Run.copyDetails()
-        plots: root.info.runPlots.length > 0 ? root.info.runPlots
-            : (root.experiment.plots ?? []).map(item => ({ title: item.kind === "map" ? RunWords.mapTitle(item.titleLabels?.ys[0] ?? item.z, item.titleLabels?.x ?? item.x, item.y) : RunWords.plotTitle(item.titleLabels?.ys ?? item.y, item.titleLabels?.x ?? item.x), feed: null, logY: false }))
-        AppButton {
-            id: exportButton
-            objectName: "exportButton"
-            text: qsTr("Export as…")
-            iconName: "external-link"
-            small: true
-            keys: [KeyLabels.ctrlE]
-            onClicked: root.exportRequested()
+        Layout.minimumHeight: Theme.cardMinWidth
+        RunPlotCard {
+            id: plotCard
+            // the log's lines come after the plot, and the sidebar's foot comes only after the log
+            tabTarget: logCard.visible ? logCard.view.lineView : null
+            plotHeight: Theme.cardHeight + Theme.space7
+        Layout.fillHeight: true
+        padding: 0
+        border.width: 0
+        color: Theme.clear
+            onCurrentPlotChanged: if (root.info.mine && Run.plot !== plotCard.currentPlot) Run.setPlot(plotCard.currentPlot)
+            idle: root.info.runPlots.length === 0 && !root.info.ended
+            going: root.showGoing
+            progressLeft: RunWords.progressText(Run.view)
+            progressMiddle: qsTr("%1 elapsed").arg(Format.duration(Run.view.elapsed))
+            progressRight: RunWords.progress(Run.view) >= 0 && Run.view.remaining !== null && Run.view.state !== "stopping" && Run.view.state !== "making safe" ? qsTr("about %1 left").arg(Format.duration(Run.view.remaining)) : ""
+            progressValue: RunWords.progress(Run.view)
+            idleText: qsTr("Not started")
+            emptyText: root.info.ended ? qsTr("No points saved") : qsTr("The plot appears when the run starts")
+            resultTone: root.info.notSafe ? "notsafe" : RunWords.resultTone(root.info.outcome) // lint-ok: code, not shown
+            resultText: root.resultText
+            resultDetail: root.resultDetail
+            details: root.info.failed ? [Run.view.error, Run.view.errorDetail].filter(part => part !== "").join("\n") : ""
+            detailFacts: root.info.failed ? Run.view.errorFacts : []
+            noteText: root.exportNote
+            noteAction: qsTr("Show")
+            onNoteActivated: Run.showFolder()
+            onCopyDetails: Run.copyDetails()
+            plots: root.info.runPlots.length > 0 ? root.info.runPlots
+                : (root.experiment.plots ?? []).map(item => ({ title: item.kind === "map" ? RunWords.mapTitle(item.titleLabels?.ys[0] ?? item.z, item.titleLabels?.x ?? item.x, item.y) : RunWords.plotTitle(item.titleLabels?.ys ?? item.y, item.titleLabels?.x ?? item.x), feed: null, logY: false }))
+            AppButton {
+                id: exportButton
+                objectName: "exportButton"
+                text: qsTr("Export as…")
+                iconName: "external-link"
+                small: true
+                keys: [KeyLabels.ctrlE]
+                onClicked: root.exportRequested()
+            }
+            AppButton {
+                id: showButton
+                objectName: "showButton"
+                text: qsTr("Show in the file manager")
+                iconName: "folder"
+                small: true
+                onClicked: Run.showFolder()
+            }
         }
-        AppButton {
-            id: showButton
-            objectName: "showButton"
-            text: qsTr("Show in the file manager")
-            iconName: "folder"
-            small: true
-            onClicked: Run.showFolder()
+        // what each channel reads now, under the plot (one group per role, set apart), and which leg of the sweep this is
+        Flow {
+            id: readingsLine
+            objectName: "liveReadings"
+            visible: root.showGoing && root.readingRows.length > 0
+            spacing: Theme.space5
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Repeater {
+                model: root.readingRows
+                AppLabel {
+                    required property var modelData
+                    objectName: "liveReading"
+                    // StyledText: each number in bold, the words around it as they are
+                    text: qsTr("%1 %2").arg(modelData.role).arg(modelData.items.map(item => (item.label !== "" ? item.label + " " : "") + "<b>" + item.value + "</b> " + item.unit).join(" · ")) // lint-ok: markup around numbers, not words
+                    textFormat: Text.StyledText
+                    role: "detail"
+                    font.features: Theme.tabularDigits
+                }
+            }
+            AppLabel {
+                objectName: "liveLeg"
+                visible: root.legText !== ""
+                text: root.legText
+                role: "detail"
+                color: Theme.textMuted
+            }
         }
-        AppButton {
-            id: openInRunsButton
-            objectName: "openInRunsButton"
-            text: qsTr("Open in Runs")
-            iconName: "list"
-            small: true
-            onClicked: root.openInRunsRequested()
-        }
-    }
-    RunInstrumentsCard {
-        id: instrumentsCard
-        roles: root.roleRows
-        inRun: root.info.going || Bench.lent // a run has the bench: another page's channels are in it too
-        onGoToBench: root.benchRequested()
     }
     RunLogCard {
         id: logCard

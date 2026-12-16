@@ -13,7 +13,7 @@ pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_sup
 
 
 def running(qs: QueueSet) -> FakeControl:
-    """Experiment A runs; the form shown is B's (`OTHER`), valid, and the bench says busy."""
+    """Experiment A runs; the form shown is B's (`OTHER`), valid, and the instruments say busy."""
     qs.rs.controls.setup = lambda control: setattr(
         control,
         "offer_list",
@@ -24,7 +24,7 @@ def running(qs: QueueSet) -> FakeControl:
     show(qs.rs, OTHER)
     until(lambda: qs.rs.run.folderName, what="the other form's check")
     control.blockers = (Problem("run-active", {"experiment": "Transfer curve"}),)
-    qs.rs.run.setSample("")  # a check that sees the bench busy
+    qs.rs.run.setSample("")  # a check that sees the instruments busy
     until(lambda: qs.rs.run.blocker.get("code") == "run-active", what="the blocker")
     return control
 

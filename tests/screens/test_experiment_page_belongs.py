@@ -10,7 +10,7 @@ from tests.screens.test_run_bar import bar_shown
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 
@@ -33,7 +33,7 @@ def test_another_experiments_page_is_its_own_form_and_the_run_bar_leads_to_the_r
     screen = page.screen
     assert not bar_shown(screen), "the run's own page: no bar"
     other = other_page(page)
-    assert other.says("header.stateTag") == "Ready to configure"
+    assert other.present("header.stateTag") == [], "no chip before a run"
     assert other.present("header.stopButton") == []
     assert other.present("header.pauseButton") == []
     assert other.present("plotCard.runProgress") == []

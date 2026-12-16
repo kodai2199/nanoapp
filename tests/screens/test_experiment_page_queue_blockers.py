@@ -1,5 +1,5 @@
 """Another experiment's page while a run goes: a form that cannot run says why and is not queued (the
-form's own reason comes before "a run is going"), one "Add to queue" only, and once the form waits in the
+form's own reason comes before "a run is going"), one "Add to runs queue" only, and once the form waits in the
 queue the line says so. The fake core says `run-active` first among the other experiment's blockers, as
 the real one does."""
 
@@ -16,7 +16,7 @@ from tests.screens.test_experiment_page_queue import CTRL_SHIFT, queue_calls
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 
@@ -75,5 +75,5 @@ def test_there_is_one_add_to_queue_while_another_experiment_runs(
         for h in other.present(path)
         if h.property("visible")
     ]
-    assert [str(h.property("text")) for h in shown] == ["Add to queue"]
+    assert [str(h.property("text")) for h in shown] == ["Add to runs queue"]
     assert other.visible("header.queueNextButton").property("visible")

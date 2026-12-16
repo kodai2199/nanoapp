@@ -5,8 +5,8 @@ One document, a scope for each owner, and every setting lives in one scope:
 - ``AppSettings``: this computer (``<settings folder>/settings.json``);
 - ``UserSettings``: one lab user (``<user folder>/settings.json``, in the data folder).
 
-There is no project scope: no setting sits in a project's files today (``bench.toml`` is the
-bench, not a setting).
+There is no project scope: no setting sits in a project's files (``connections.toml`` is the
+project's choice of channels, not a setting).
 
 Each scope has one declaration (a frozen dataclass with its defaults and one check per field),
 one reader (``read_settings``) and one writer (``write_settings``), both through ``Store``.
@@ -19,7 +19,7 @@ import logging
 import logging.handlers
 import re
 from collections.abc import Callable
-from dataclasses import dataclass, fields, replace
+from dataclasses import dataclass, field, fields, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import ClassVar, Self
@@ -35,7 +35,7 @@ _LANGUAGE = re.compile(r"[A-Za-z_-]{2,8}")
 FONTS = ("inter", "system")
 THEMES = ("system", "light", "dark")
 # Where a project opens: the overview, a section, or where the person left it ("last").
-LANDINGS = ("overview", "bench", "experiments", "runs", "last")
+LANDINGS = ("overview", "instruments", "experiments", "runs", "last")
 
 log = logging.getLogger("nanoapp.core.settings")
 
@@ -108,6 +108,17 @@ def _kinds(value: object) -> tuple[str, ...]:
     raise ValueError("a list of texts")
 
 
+def _last_channels(value: object) -> dict[str, dict[str, str]]:
+    if isinstance(value, dict) and all(
+        isinstance(key, str)
+        and isinstance(roles, dict)
+        and all(isinstance(k, str) and isinstance(v, str) for k, v in roles.items())
+        for key, roles in value.items()
+    ):
+        return {key: dict(roles) for key, roles in value.items()}
+    raise ValueError("a table of experiments, each a table of role and channel")
+
+
 class _Scope:
     """What the scopes share: a check per field (``checks``), the way a field is changed
     (``with_value``) and the file's content (``to_json``)."""
@@ -129,13 +140,13 @@ class _Scope:
     def to_json(self) -> dict:
         """The file's content: every field, paths as text and tuples as lists."""
         data: dict = {}
-        for field in fields(self):
-            value = getattr(self, field.name)
+        for item in fields(self):
+            value = getattr(self, item.name)
             if isinstance(value, Path):
                 value = str(value)
             elif isinstance(value, tuple):
                 value = list(value)
-            data[field.name] = value
+            data[item.name] = value
         return data
 
 
@@ -182,7 +193,8 @@ class UserSettings(_Scope):
     """One lab user's choices, which follow them: ``name`` as typed (the folder's name until
     one is typed), ``language`` and ``other_language`` (the last one other than English, for the
     side bar's switch), ``theme`` (one of ``THEMES``), ``last_project``, ``export_after_run``
-    (the kinds written after a run) and ``landing`` (one of ``LANDINGS``)."""
+    (the kinds written after a run), ``landing`` (one of ``LANDINGS``) and ``last_channels``
+    (per experiment id, the channel last chosen for each role: a new project starts from it)."""
 
     name: str
     language: str = "en"
@@ -191,6 +203,7 @@ class UserSettings(_Scope):
     last_project: str | None = None
     export_after_run: tuple[str, ...] = ("csv", "png")
     landing: str = "overview"
+    last_channels: dict[str, dict[str, str]] = field(default_factory=dict)
 
     format: ClassVar[int] = USER_FORMAT
     checks: ClassVar[dict[str, Callable[[object], object]]] = {
@@ -201,6 +214,7 @@ class UserSettings(_Scope):
         "last_project": _text_or_none,
         "export_after_run": _kinds,
         "landing": _one_of(*LANDINGS),
+        "last_channels": _last_channels,
     }
 
 

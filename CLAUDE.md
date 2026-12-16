@@ -11,7 +11,7 @@ and plan of the milestone in hand (`specs/m<N>_*.html`).
 - The SDK holds the plugin author's interface (`declare/`, `kinds`, `testing`) and the worker that runs
   inside a plugin's environment (`runtime/`, `transport/`); `tooling/` is the `sync | check | run` command.
 - The core finds plugins, builds their environments, starts and watches the workers and runs experiments,
-  queues and analyses: `plugins`, `environments`, `worker`, `live/` (the bench), `runner`, `runcontrol`,
+  queues and analyses: `plugins`, `environments`, `worker`, `live/` (the instruments), `runner`, `runcontrol`,
   `runqueue`, `runstate`, `actor`, `cli`.
 - Plugins are NOT workspace members: each is a standalone project with its own lock file and environment.
   First-party: `plugins/transfer-curve`, `output-curve`, `fet-analyses`, `sim-source-meter`, `sim-lock-in`.
@@ -42,8 +42,8 @@ and plan of the milestone in hand (`specs/m<N>_*.html`).
 - Plugin tests: `uv run pytest` inside `plugins/<name>/` (its own environment, not the workspace's). A test
   runs an experiment with `testing.start(...).wait()`.
 - SDK command, inside a plugin folder: `uv run python -m nanoapp_sdk sync | check | run`.
-- Core command: `uv run python -m nanoapp_core plugins | bench <bench.toml> | run <experiment> --bench
-  <bench.toml>`. `bench.example.toml` uses the simulated source meter.
+- Core command: `uv run python -m nanoapp_core plugins | instruments <instruments.toml> | run <experiment> --instruments
+  <instruments.toml>`. `instruments.example.toml` uses the simulated source meter.
 - Lint / format: `uv run ruff check` and `uv run ruff format`. QML: `pyside6-qmllint --max-warnings 0`;
   translations: `uv run python scripts/translations.py --check`; guide: `uv run python scripts/guide.py
   check` (pictures: `guide.py pictures`, once per milestone).

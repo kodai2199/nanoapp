@@ -293,15 +293,6 @@ Control {
             }
         }
 
-        // the curves are drawn over the plot area, in its pixels
-        Item {
-            id: curveLayer
-            x: root.area.x
-            y: root.area.y
-            width: root.area.width
-            height: root.area.height
-        }
-
         AppChartFrame {
             id: frame
             area: root.area
@@ -309,6 +300,15 @@ Control {
             yTicks: root.feed ? root.feed.yTicks : []
             xTitle: root.feed ? root.feed.xTitle : ""
             yTitle: root.feed ? root.feed.yTitle : ""
+        }
+
+        // the curves, drawn over the grid and axes (above), in the plot area's pixels
+        Item {
+            id: curveLayer
+            x: root.area.x
+            y: root.area.y
+            width: root.area.width
+            height: root.area.height
         }
 
         // a mark on each point, while few are drawn

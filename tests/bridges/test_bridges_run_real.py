@@ -34,30 +34,35 @@ def rig(rs: RunSet, limits: bool = True) -> Any:
     context.live_factory = real_factory()
     context.control_factory = real_control
     enter_project(rs.base)
-    bench = rs.base.bench
+    instruments = rs.base.instruments
     until(
-        lambda: bench.active and rs.base.bench.hub.control is not None, what="the bench"
+        lambda: instruments.active and rs.base.instruments.hub.control is not None,
+        what="the instruments",
     )
     until(lambda: rs.experiments.offers, what="the offers")
     if limits:
-        bench.addInstrument("smu1", "sim-source-meter", "SIM::1")
-        until(lambda: bench.todo["code"] == "choose-channel", what="the next step")
-        bench.bind("gate", "smu1:a")
-        bench.bind("drain", "smu1:b")
+        instruments.addInstrument("smu1", "sim-source-meter", "SIM::1")
+        until(lambda: instruments.todo["code"] == "connect", what="the next step")
+        instruments.setChannelLabel(
+            "smu1", "a", "gate"
+        )  # the experiment finds its roles by label
+        instruments.setChannelLabel("smu1", "b", "drain")
+        rs.experiments.open(REF)  # opening it binds its roles, which connects the meter
         until(
-            lambda: bench.instruments[0]["state"] == "connected", what="the connection"
+            lambda: instruments.instruments[0]["state"] == "connected",
+            what="the connection",
         )
-        for name in ("gate", "drain"):
+        for channel in ("a", "b"):
             for limit, text in LIMITS.items():
-                bench.setLimit(name, limit, text)
-        until(lambda: bench.ready, what="ready")
+                instruments.setChannelLimit("smu1", channel, limit, text)
+        until(lambda: instruments.ready, what="ready")
         until(
             lambda: next(o for o in rs.experiments.offers if o["ref"] == REF)[
                 "canStart"
             ],
             what="startable",
         )
-    return bench
+    return instruments
 
 
 def fill(rs: RunSet, **values: str) -> None:
@@ -69,7 +74,7 @@ def fill(rs: RunSet, **values: str) -> None:
 def test_a_run_from_the_form_to_the_record_with_exports_following_the_settings(
     run_set: RunSet, worker_token: str
 ) -> None:
-    bench = rig(run_set)
+    instruments = rig(run_set)
     pids = list(run_set.base.context.live_factory.live.pids())
     run_set.base.settings.exportPng = False
     run_set.experiments.open(REF)
@@ -116,7 +121,7 @@ def test_a_run_from_the_form_to_the_record_with_exports_following_the_settings(
         what="Runs lists it",
     )
     until(lambda: run_set.experiments.lastUsed == REF, what="last used")
-    assert bench.active
+    assert instruments.active
     run_set.base.shell.leaveProject()
-    until(lambda: not bench.active, what="left")
+    until(lambda: not instruments.active, what="left")
     assert gone(pids)

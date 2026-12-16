@@ -22,8 +22,8 @@ kind = "experiment"
 format = 2
 name = { en = "Pulses", it = "Impulsi" }
 roles = [
-  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
-  { name = "bias", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
+  { name = "bias", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
 ]
 columns = [
   { name = "gate", unit = "V", label = "Gate" },

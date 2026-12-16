@@ -1,6 +1,6 @@
 """Fixtures and helpers for the Plugins bridge tests (M7 step 6a).
 
-`plugins_set` is the Plugins bridge on the fake bench and fake control (`run_set`), with the shipped
+`plugins_set` is the Plugins bridge on the fake instruments and fake control (`run_set`), with the shipped
 folder, the settings folder and the system's trash all inside `tmp_path`. A plugin here is a copy of
 the core's test plugin `pulses` under another name; its environment is never built: `environments`
 is faked where a test needs it to be.
@@ -21,7 +21,7 @@ from nanoapp_core import environments
 from nanoapp_core.runcontrol import Request
 
 from nanoapp.bridges import _hub, experiments
-from nanoapp.bridges.bench import jobs as bench
+from nanoapp.bridges.instruments import jobs as instruments
 from nanoapp.bridges import plugins as plugins_module
 from nanoapp.bridges.plugins import Plugins
 from tests.queue_support import FakeQueues
@@ -147,10 +147,12 @@ def plugins_set(
 ) -> Any:
     shipped = tmp_path / "shipped"
     shipped.mkdir()
-    for module in (plugins_module, _hub, experiments, bench):
+    for module in (plugins_module, _hub, experiments, instruments):
         monkeypatch.setattr(module, "shipped_plugins", lambda: shipped)
     run_set.base.context.queue_factory = FakeQueues(run_set.controls.order)
-    bridge = Plugins(run_set.base.context, run_set.base.bench, run_set.experiments)
+    bridge = Plugins(
+        run_set.base.context, run_set.base.instruments, run_set.experiments
+    )
     made = PluginsSet(run_set, bridge, shipped, collect(bridge), [])
     bridge.done.connect(lambda action, detail: made.done.append((action, detail)))
     yield made
@@ -194,7 +196,7 @@ def fake_ensure(
 def use(rs: RunSet, experiment: str, *, queued: bool = False) -> None:
     """A run goes on `experiment` (or, with `queued`, an entry waits for it)."""
     if queued:
-        queue = rs.base.bench.hub.queue
+        queue = rs.base.instruments.hub.queue
         assert isinstance(queue, FakeQueue)
         queue.current = make_queue_view(entries=(make_entry(1, ref=experiment),))
     else:

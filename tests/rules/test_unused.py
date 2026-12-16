@@ -60,8 +60,10 @@ for _member in ("unavailable runTitle noLimits simulated ended useParameters").s
         "the experiment page and the leaving question use it (step 9)"
     )
 
+MEMBERS["Run.usedRoles"] = "the bridge tests read which roles a run used"
+
 for _member in (
-    "Run.pluginError Run.useParametersWithRoles Queue.busy Queue.seriesTargets"
+    "Run.pluginError Run.useParametersWithRoles Queue.seriesTargets"
 ).split():
     MEMBERS[_member] = "M6.4 step 7 (QML) reads it"
 
@@ -83,6 +85,14 @@ for _member in (
 MEMBERS["Shell.restore"] = (
     "the app opens on the user-select screen now (m4_shell 1.1); the tests' start helper picks the last user "
     "with it without writing the settings"
+)
+for _member in ("experiment", "open", "close"):
+    MEMBERS[f"ExperimentConnections.{_member}"] = (
+        "the connections bridge follows the experiment page itself (Experiments.opened); tests drive it"
+    )
+MEMBERS["Settings.introSeen"] = (
+    "the window opens before the bridges: `app.py` hands the logo `firstStart` as an initial property; "
+    "tests read it"
 )
 MEMBERS["MapBar.colourScale"] = (
     "MapBar is made in QML by AppMap, which sets it (M6.4 step 8)"

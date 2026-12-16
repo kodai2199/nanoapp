@@ -1,4 +1,4 @@
-"""What the runner's tests share: a rig over a real runner, recording its events, and the bench
+"""What the runner's tests share: a rig over a real runner, recording its events, and the instruments
 that goes with it."""
 
 import os
@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from nanoapp_core import bench
+from nanoapp_core import instrument_files
 from nanoapp_core.runner import Runner, RunSettings
 
 TESTS = Path(__file__).resolve().parents[1]
@@ -45,7 +45,7 @@ def alive(pid):
     return True
 
 
-def bench_data(tmp_path, limits=LIMITS, roles=None, extra=None, **instrument):
+def instruments_data(tmp_path, limits=LIMITS, roles=None, extra=None, **instrument):
     meter = {
         "plugin": "file-source-meter",
         "address": str(tmp_path / "m"),
@@ -70,7 +70,7 @@ class RunnerRig:
         self._cond = threading.Condition()
         self.runner = Runner(
             list(folders),
-            bench.parse(data),
+            instrument_files.parse(data),
             on_event=self._on_event,
             settings=RunSettings(env={**ENV, **settings.pop("env", {})}, **settings),
         )

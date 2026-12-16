@@ -13,14 +13,6 @@ first_party = true
 min_app = "0.2.0"
 
 [[plugin]]
-id = "output-curve"
-name = {en = "Output curve", it = "Curva di uscita"}
-description = {en = "Drain current against drain voltage, one curve per gate voltage.", it = "Corrente di drain contro tensione di drain, una curva per ogni tensione di gate."}
-git = "https://github.com/kodai2199/nanoapp"
-first_party = true
-min_app = "0.2.0"
-
-[[plugin]]
 id = "sim-lock-in"
 name = {en = "Simulated lock-in", it = "Lock-in simulato"}
 description = {en = "A simulated SR830 lock-in amplifier, to try the app without an instrument.", it = "Un lock-in SR830 simulato, per provare l'app senza uno strumento."}
@@ -37,17 +29,9 @@ first_party = true
 min_app = "0.2.0"
 
 [[plugin]]
-id = "transfer-curve"
-name = {en = "Transfer curve", it = "Curva di trasferimento"}
-description = {en = "Drain current against gate voltage of a transistor.", it = "Corrente di drain contro tensione di gate di un transistor."}
-git = "https://github.com/kodai2199/nanoapp"
-first_party = true
-min_app = "0.2.0"
-
-[[plugin]]
-id = "gate-drain-map"
-name = {en = "Gate–drain map", it = "Mappa gate–drain"}
-description = {en = "Drain and gate current over a grid of gate and drain voltages, drawn as a map while it fills.", it = "Corrente di drain e di gate su una griglia di tensioni di gate e di drain, disegnata come mappa mentre si riempie."}
+id = "fet-sweeps"
+name = {en = "FET sweeps", it = "Sweep di FET"}
+description = {en = "Transfer curve, output curve and gate–drain map of a transistor, with sweep back and cycles.", it = "Curva di trasferimento, curva di uscita e mappa gate–drain di un transistor, con ritorno e cicli."}
 git = "https://github.com/kodai2199/nanoapp"
 first_party = true
 min_app = "0.2.0"
@@ -64,6 +48,14 @@ min_app = "0.2.0"
 id = "temperature"
 name = {en = "Set temperature", it = "Imposta la temperatura"}
 description = {en = "Sets a temperature controller and waits until the temperature is stable.", it = "Imposta un controllore di temperatura e attende che la temperatura sia stabile."}
+git = "https://github.com/kodai2199/nanoapp"
+first_party = true
+min_app = "0.2.0"
+
+[[plugin]]
+id = "keithley"
+name = {en = "Keithley source meters", it = "Source meter Keithley"}
+description = {en = "Drivers for the Keithley 2400, 2420, 6430 and 2612 source meters, over GPIB with PyVISA.", it = "Driver per i source meter Keithley 2400, 2420, 6430 e 2612, su GPIB con PyVISA."}
 git = "https://github.com/kodai2199/nanoapp"
 first_party = true
 min_app = "0.2.0"

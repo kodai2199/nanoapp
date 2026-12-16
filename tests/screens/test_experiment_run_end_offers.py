@@ -1,6 +1,6 @@
-"""A run ends: the core keeps control a moment (the ending listeners make the bench safe), then
+"""A run ends: the core keeps control a moment (the ending listeners make the instruments safe), then
 lets it go. The other experiments' offers say "a run is going" until then, and must be read again
-once it has let go, not at the next bench signal."""
+once it has let go, not at the next instruments signal."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from tests.screens.test_experiment_page_belongs import other_page
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 
@@ -35,7 +35,7 @@ def holding(page: PageScreen) -> None:
 
 
 def let_go(page: PageScreen) -> None:
-    """The core lets control go and sends its change notice (no bench signal with it)."""
+    """The core lets control go and sends its change notice (no instruments signal with it)."""
     control = page.screen.seams.controls[-1]
     free = tuple(replace(o, blockers=()) for o in control.scene.offers)
     control.scene = replace(control.scene, offers=free)

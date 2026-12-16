@@ -24,6 +24,8 @@ AppRow {
     property string statusFull
     // More about the state (what the driver needs): in the tooltip and in the accessible description.
     property string statusNote
+    // Why a connect failed, in words, on a line of its own (full-width card); empty: no line.
+    property string reason
     property var channels: []
     property string actionText
     // True: the card takes a whole row of its grid and shows `rows` (a component, the instrument's channels) below its
@@ -107,6 +109,17 @@ AppRow {
             Layout.preferredHeight: Theme.tagHeight
         }
         AppLabel {
+            objectName: "instrumentReason"
+            visible: root.fullWidth && root.reason !== ""
+            text: root.reason
+            color: root.enabled ? Theme.danger : Theme.textDisabled
+            wrap: true
+            // Three lines at most; the tooltip of the state has the whole sentence.
+            maximumLineCount: 3
+            elide: Text.ElideRight
+            Layout.fillWidth: true
+        }
+        AppLabel {
             visible: !root.fullWidth
             text: root.address
             role: "detail"
@@ -121,7 +134,7 @@ AppRow {
         RowLayout {
             id: statusRow
 
-            visible: !root.fullWidth || root.actionText !== ""
+            visible: !root.fullWidth
             spacing: Theme.space2
             Layout.fillWidth: true
             Layout.minimumHeight: Theme.space5
@@ -133,6 +146,8 @@ AppRow {
                 tooltip: false
                 // Room for a reason of some length: the card is tall enough for three lines, not for four.
                 maxLines: 3
+                // Connecting: the logo's busy sign, larger on a full-width card.
+                busySize: root.fullWidth ? Theme.icon : Theme.iconTiny
                 status: root.status
                 text: root.statusText
                 Layout.fillWidth: !root.fullWidth
@@ -195,12 +210,14 @@ AppRow {
             AppButton {
                 id: actionButton
                 objectName: "actionButton"
+                // A full-width card has its button right of the first line, after the state.
+                parent: root.fullWidth ? headerRow : statusRow
                 visible: root.actionText !== ""
                 text: root.actionText
                 small: true
                 // It keeps its text; the state text gives way (and wraps).
                 Layout.minimumWidth: Math.min(implicitWidth, Math.floor(root.availableWidth / 2))
-                Layout.alignment: Qt.AlignBottom
+                Layout.alignment: root.fullWidth ? Qt.AlignVCenter : Qt.AlignBottom
                 onClicked: root.actionClicked()
             }
         }

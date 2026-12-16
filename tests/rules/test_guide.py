@@ -34,10 +34,10 @@ def write(path: Path, text: str) -> Path:
 
 def tiny_sources(root: Path) -> Path:
     """A guide source tree with two pages in both languages, ids matching."""
-    for lang, title in (("en", "Bench"), ("it", "Banco")):
+    for lang, title in (("en", "Instruments"), ("it", "Strumenti")):
         write(root / lang / "index.md", f"# {title}\n\n## One {{#one}}\n\ntext\n")
         write(
-            root / lang / "use" / "bench.md",
+            root / lang / "use" / "instruments.md",
             f"# {title}\n\n## A {{#a}}\n\n### B {{#b}}\n",
         )
     return root
@@ -67,32 +67,36 @@ def test_sources_with_matching_pages_and_ids_pass(tmp_path: Path) -> None:
 
 def test_sources_missing_page_fails(tmp_path: Path) -> None:
     tiny_sources(tmp_path)
-    (tmp_path / "it" / "use" / "bench.md").unlink()
+    (tmp_path / "it" / "use" / "instruments.md").unlink()
     problems = guide.check_sources(tmp_path)
-    assert any("use/bench.md" in p and "it" in p for p in problems)
+    assert any("use/instruments.md" in p and "it" in p for p in problems)
 
 
 def test_sources_heading_without_id_fails(tmp_path: Path) -> None:
     tiny_sources(tmp_path)
-    write(tmp_path / "en" / "use" / "bench.md", "# Bench\n\n## A {#a}\n\n### B\n")
+    write(
+        tmp_path / "en" / "use" / "instruments.md",
+        "# Instruments\n\n## A {#a}\n\n### B\n",
+    )
     problems = guide.check_sources(tmp_path)
-    assert any("en/use/bench.md" in p and "B" in p for p in problems)
+    assert any("en/use/instruments.md" in p and "B" in p for p in problems)
 
 
 def test_sources_different_ids_fail(tmp_path: Path) -> None:
     tiny_sources(tmp_path)
     write(
-        tmp_path / "it" / "use" / "bench.md", "# Banco\n\n## A {#a}\n\n### B {#other}\n"
+        tmp_path / "it" / "use" / "instruments.md",
+        "# Strumenti\n\n## A {#a}\n\n### B {#other}\n",
     )
     problems = guide.check_sources(tmp_path)
-    assert any("use/bench.md" in p and "other" in p for p in problems)
+    assert any("use/instruments.md" in p and "other" in p for p in problems)
 
 
 def test_sources_ignore_hashes_inside_code_blocks(tmp_path: Path) -> None:
     tiny_sources(tmp_path)
     for lang in ("en", "it"):
         write(
-            tmp_path / lang / "use" / "bench.md",
+            tmp_path / lang / "use" / "instruments.md",
             "# T\n\n## A {#a}\n\n```toml\n## not a heading\n```\n",
         )
     assert guide.check_sources(tmp_path) == []
@@ -249,7 +253,7 @@ def built(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def test_the_real_guide_builds_and_passes_every_check(built: Path) -> None:
     assert (built / "index.html").is_file()
     assert (built / "en" / "index.html").is_file()
-    assert (built / "it" / "use" / "bench.html").is_file()
+    assert (built / "it" / "use" / "instruments.html").is_file()
     assert guide.check_links(built) == []
     assert guide.check_offline(built) == []
 
@@ -310,7 +314,7 @@ def test_the_guide_carries_the_app_mark_and_every_font_its_css_names(
 ) -> None:
     for lang in ("en", "it"):
         assets = built / lang / "assets"
-        page = (built / lang / "use" / "bench.html").read_text(encoding="utf-8")
+        page = (built / lang / "use" / "instruments.html").read_text(encoding="utf-8")
         assert 'src="../assets/brand/mark.svg"' in page
         assert (assets / "brand" / "mark.svg").is_file()
         css = (assets / "guide.css").read_text(encoding="utf-8")
@@ -344,7 +348,7 @@ def test_built_pages_use_the_local_shim_and_not_unpkg(built: Path) -> None:
     pages = list(built.rglob("*.html"))
     assert pages
     assert not [p for p in pages if "unpkg" in p.read_text(encoding="utf-8")]
-    page = (built / "en" / "use" / "bench.html").read_text(encoding="utf-8")
+    page = (built / "en" / "use" / "instruments.html").read_text(encoding="utf-8")
     shim = re.search(r'src="([^"]*iframe-worker[^"]*)"', page)
     assert shim, "the page does not load the iframe-worker shim"
     assert (built / "en" / "use" / shim.group(1)).resolve().is_file()
@@ -502,21 +506,27 @@ def test_link_anchor_with_escapes_is_unquoted(tmp_path: Path) -> None:
 
 def test_duplicate_ids_in_a_page_fail(tmp_path: Path) -> None:
     tiny_sources(tmp_path)
-    write(tmp_path / "en" / "use" / "bench.md", "# T\n\n## A {#a}\n\n### B {#a}\n")
-    write(tmp_path / "it" / "use" / "bench.md", "# T\n\n## A {#a}\n\n### B {#b}\n")
+    write(
+        tmp_path / "en" / "use" / "instruments.md", "# T\n\n## A {#a}\n\n### B {#a}\n"
+    )
+    write(
+        tmp_path / "it" / "use" / "instruments.md", "# T\n\n## A {#a}\n\n### B {#b}\n"
+    )
     problems = guide.check_sources(tmp_path)
-    assert any("en/use/bench.md" in p and "'a'" in p and "twice" in p for p in problems)
+    assert any(
+        "en/use/instruments.md" in p and "'a'" in p and "twice" in p for p in problems
+    )
 
 
-NAV = (
-    'nav = [ {{ "Home" = "index.md" }}, {{ "Use" = [ {{ "Bench" = "{bench}" }} ] }} ]\n'
-)
+NAV = 'nav = [ {{ "Home" = "index.md" }}, {{ "Use" = [ {{ "Instruments" = "{instruments}" }} ] }} ]\n'
 
 
-def tiny_nav(root: Path, en: str = "use/bench.md", it: str = "use/bench.md") -> Path:
+def tiny_nav(
+    root: Path, en: str = "use/instruments.md", it: str = "use/instruments.md"
+) -> Path:
     tiny_sources(root)
-    write(root / "zensical-en.toml", "[project]\n" + NAV.format(bench=en))
-    write(root / "zensical-it.toml", "[project]\n" + NAV.format(bench=it))
+    write(root / "zensical-en.toml", "[project]\n" + NAV.format(instruments=en))
+    write(root / "zensical-it.toml", "[project]\n" + NAV.format(instruments=it))
     return root
 
 
@@ -704,7 +714,7 @@ SWITCH = (
 def fake_version(root: Path, label: str) -> Path:
     """A built tree as `build_language` leaves it: `en/` and `it/`, each with a front page and a sub page."""
     for lang in ("en", "it"):
-        for name in ("index.html", "use/bench.html"):
+        for name in ("index.html", "use/instruments.html"):
             write(root / lang / name, f"<p>{label} {lang} {name}</p>" + SWITCH)
     return root
 
@@ -740,8 +750,8 @@ def test_versions_json_lists_releases_newest_first_then_master(tmp_path: Path) -
 
 def test_latest_is_a_copy_of_the_newest_release(tmp_path: Path) -> None:
     out = published(tmp_path, ["0.9.0", "0.10.0", "master"])
-    page = out / "en" / "latest" / "use" / "bench.html"
-    assert "0.10.0 en use/bench.html" in page.read_text(encoding="utf-8")
+    page = out / "en" / "latest" / "use" / "instruments.html"
+    assert "0.10.0 en use/instruments.html" in page.read_text(encoding="utf-8")
     assert (out / "it" / "latest" / "index.html").is_file()
     assert "master en index.html" in (out / "en" / "master" / "index.html").read_text(
         encoding="utf-8"
@@ -761,12 +771,12 @@ def test_language_links_stay_inside_their_version(tmp_path: Path) -> None:
     out = published(tmp_path, ["0.1.0", "master"])
     for version in ("0.1.0", "master", "latest"):
         for lang, other in (("en", "it"), ("it", "en")):
-            page = out / lang / version / "use" / "bench.html"
+            page = out / lang / version / "use" / "instruments.html"
             links = {
                 to: href
                 for href, to in LANGUAGE_LINK.findall(page.read_text(encoding="utf-8"))
             }
-            same = out / other / version / "use" / "bench.html"
+            same = out / other / version / "use" / "instruments.html"
             assert (page.parent / links[other]).resolve() == same.resolve()
             assert (page.parent / links[lang]).resolve() == page.resolve()
 

@@ -1,4 +1,4 @@
-"""`Shell.section`: Overview, Bench, Experiments or Runs of the open project (M6 step 7a)."""
+"""`Shell.section`: Overview, Instruments, Experiments or Runs of the open project (M6 step 7a)."""
 
 import pytest
 
@@ -19,13 +19,13 @@ def test_each_section_can_be_chosen_and_the_change_is_told_once(inside: Set) -> 
     shell = inside.shell
     seen: list[str] = []
     shell.sectionChanged.connect(lambda: seen.append(shell.section))
-    for name in ("experiments", "runs", "runs", "bench"):
+    for name in ("experiments", "runs", "runs", "instruments"):
         assert shell.setSection(name)
         assert shell.section == name
     assert seen == [
         "experiments",
         "runs",
-        "bench",
+        "instruments",
     ]  # choosing the same one says nothing
 
 
@@ -33,7 +33,7 @@ def test_another_name_is_refused_and_changes_nothing(inside: Set) -> None:
     shell = inside.shell
     failures = collect(shell)
     assert shell.setSection("runs")
-    for name in ("", "Runs", "settings", "bench "):
+    for name in ("", "Runs", "settings", "instruments "):
         assert not shell.setSection(name)
     assert shell.section == "runs"
     assert [code for code, _ in failures] == ["invalid-value"] * 4

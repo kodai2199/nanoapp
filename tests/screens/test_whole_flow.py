@@ -1,7 +1,7 @@
 """F24, the milestone's acceptance test: the whole example flow by keys only, on the real
-simulated source meter and the first-party `plugins/transfer-curve` (M6 step 10, part A).
+simulated source meter and the first-party `plugins/fet-sweeps` (M6 step 10, part A).
 
-Start screen, user, project, bench ready, section Experiments, open Transfer curve, type its
+Start screen, user, project, instruments ready, section Experiments, open Transfer curve, type its
 values, Ctrl+Enter, Done, the run's folder, section Runs, leave. No bridge slot is called by
 the test and no mouse is used. Workers are real processes: waits are on properties."""
 
@@ -16,7 +16,7 @@ from PySide6.QtCore import Qt
 from tests.bridges_support import gone, worker_token  # noqa: F401
 from tests.conftest import ShownApp
 from tests.harness.items import items_named
-from tests.screens.test_bench_screen_flow import SLOW, Flow, Start, fresh_context
+from tests.screens.test_instruments_screen_flow import SLOW, Flow, Start, fresh_context
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -24,7 +24,7 @@ POINTS = 5  # 0 to 2 V in 0.5 V steps
 
 
 class Whole(Flow):
-    """The bench's driver of the M5 test, with the Experiments pages added."""
+    """The instruments' driver of the M5 test, with the Experiments pages added."""
 
     @property
     def run(self) -> Any:
@@ -49,12 +49,16 @@ class Whole(Flow):
             trail.append(self.shown.focus_name())
         raise AssertionError(f"Tab never reached {name}; focus {trail}")
 
+    def type_fields(self, *texts: str) -> None:
+        """Type each text over the next field. The group headings are Tab stops too, so
+        Tab alone would land on a heading's button."""
+        for text in texts:
+            self.tab_name("parameterInput")
+            self.type_over(text)
+            self.key(Qt.Key.Key_Tab)
+
     def open_transfer_curve(self) -> None:
-        # A limit field has the focus and takes digits: a plain 2 stays in it (and is taken back),
-        # Ctrl+2 changes the section from there.
-        self.key(Qt.Key.Key_2)
-        assert self.bridges.shell.section == "bench"
-        self.key(Qt.Key.Key_Backspace)
+        # Ctrl+2 changes the section from wherever the focus is.
         self.ctrl(Qt.Key.Key_2)
         self.wait(lambda: self.bridges.shell.section == "experiments", "Experiments")
         self.wait(lambda: self.focus_in("experimentGrid"), "the focus on the list")
@@ -66,17 +70,23 @@ class Whole(Flow):
             if self.text("mainButton") == before:  # the end of a row: the next row
                 self.key(Qt.Key.Key_Down)
         assert "Transfer curve" in self.text("mainButton")
-        self.wait(
-            lambda: any(o["canStart"] for o in self.bridges.experiments.offers),
-            "the experiment startable (its environment built)",
-            SLOW,
-        )
         self.key(Qt.Key.Key_Return)
         self.wait(
             lambda: self.run.experiment.get("name") == "Transfer curve", "the page"
         )
         self.wait(lambda: self.prop("experimentPage", "visible"), "the page shows")
         self.wait(lambda: self.run.canStart, "the form checked")
+        self.confirm_connections()
+
+    def confirm_connections(self) -> None:
+        """Press Confirm connections by keys when the page asks for it: Start is off until then."""
+        asked = lambda: [  # noqa: E731
+            i for i in self.named("confirmConnectionsButton") if i.isVisible()
+        ]
+        if asked():
+            self.tab_name("confirmConnectionsButton")
+            self.key(Qt.Key.Key_Return)
+            self.wait(lambda: not asked(), "the connections confirmed")
 
 
 def check_csv(path: Path) -> None:
@@ -99,18 +109,12 @@ def drive(start_app: Start, tmp_path: Path) -> None:
         flow.open_project(keys=True)
         flow.turn_on_simulated(keys=True)
         flow.add_instrument(keys=True)
-        flow.bind("gate", keys=True)
-        flow.bind("drain", keys=True)
-        flow.set_limits("gate", keys=True)
-        flow.set_limits("drain", keys=True)
-        flow.wait(lambda: flow.bench.ready, "the bench ready", SLOW)
-        assert shown.find("benchStatus").property("text").startswith("Ready")
+        flow.wire()
+        flow.wait(lambda: flow.instruments.ready, "the instruments ready", SLOW)
+        assert shown.find("instrumentsStatus").property("text").startswith("Ready")
         flow.track()
         flow.open_transfer_curve()
-        flow.wait(
-            lambda: flow.text("stateTag") == "Ready to configure",
-            "Ready to configure",
-        )
+        flow.wait(lambda: flow.prop("startButton", "enabled"), "Start allowed")
         # the plot is named from the plugin's column labels, in the app's language
         (chooser,) = flow.named("plotChooser")
         titles = [str(e["text"]) for e in chooser.property("model").toVariant()]
@@ -122,10 +126,7 @@ def drive(start_app: Start, tmp_path: Path) -> None:
             "Gate to",
             "Gate step",
         ]
-        flow.tab_name("parameterInput")  # the first field: VDS
-        for text in ("0.2", "0", "2", "0.5"):
-            flow.type_over(text)
-            flow.key(Qt.Key.Key_Tab)
+        flow.type_fields("0.2", "0", "2", "0.5")  # VDS, then the gate's three
         flow.wait(lambda: flow.run.canStart, "the new values checked")
         assert flow.run.values["vds"] == "0.2"
         flow.ctrl(Qt.Key.Key_Return)
@@ -181,7 +182,7 @@ def drive(start_app: Start, tmp_path: Path) -> None:
         if shown.bridges.shell.project:
             flow.leave(keys=True)
         flow.track()
-    assert seen, "the bench reported no worker"
+    assert seen, "the instruments reported no worker"
     assert gone(sorted(seen)), f"workers left: {sorted(seen)}"
     assert shown.warnings == []
     shown.running.close()

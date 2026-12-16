@@ -3,7 +3,7 @@
 name = "iv-curve"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["nanoapp-sdk>=0.9,<0.10"]
+dependencies = ["nanoapp-sdk>=0.11,<0.12"]
 
 [dependency-groups]
 dev = ["pytest>=8"]
@@ -28,7 +28,7 @@ kind = "experiment"
 format = 2
 name = "IV curve"
 roles = [
-  { name = "smu", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+  { name = "smu", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
 ]
 columns = [
   { name = "v", unit = "V", label = "Voltage" },

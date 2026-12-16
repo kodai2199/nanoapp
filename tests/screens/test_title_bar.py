@@ -264,7 +264,7 @@ def _under_buttons(screen: Any) -> list[str]:
 
 
 @pytest.mark.parametrize("state", ["form", "running"])
-@pytest.mark.parametrize("section", ["bench", "experiments", "runs"])
+@pytest.mark.parametrize("section", ["instruments", "experiments", "runs"])
 def test_no_control_sits_under_the_buttons(
     experiments_screen: Make, section: str, state: str
 ) -> None:

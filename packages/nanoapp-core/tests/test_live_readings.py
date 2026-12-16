@@ -15,7 +15,7 @@ def put_voltage(folder, channel, volts):
 
 
 def values(view, role):
-    (found,) = [r for r in view.roles if r.name == role]
+    (found,) = [r for r in view.roles if r.role == role]
     return {r.name: (r.value, r.at) for r in found.readings}
 
 

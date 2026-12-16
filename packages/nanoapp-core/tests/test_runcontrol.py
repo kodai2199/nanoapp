@@ -1,7 +1,7 @@
-"""One run, controlled: `RunControl` on a live bench over file meters, with real workers.
+"""One run, controlled: `RunControl` on a live instruments over file meters, with real workers.
 
 Every ending owes the same: the loan back exactly once with the run's result, the PC
-released exactly once, the runner closed (in that order), the bench reading again, and a
+released exactly once, the runner closed (in that order), the instruments reading again, and a
 view that tells the truth. The keep-awake and the sleep watch are fakes; the clock is a
 variable the tests move.
 """
@@ -243,7 +243,7 @@ def test_instruments_that_may_not_be_safe_are_told_to_the_loan(control, monkeypa
 # 3. not safe
 
 
-def test_a_run_that_could_not_be_made_safe_reaches_the_view_and_the_bench(
+def test_a_run_that_could_not_be_made_safe_reaches_the_view_and_the_instruments(
     control, monkeypatch
 ):
     b = control()
@@ -265,10 +265,10 @@ def test_a_run_that_could_not_be_made_safe_reaches_the_view_and_the_bench(
     view = b.rc.view()
     assert view.safe is False and view.not_safe == result.not_safe
     assert b.spy.given == [result]
-    bench = b.rig.view()
-    assert not bench.lent
-    assert [(e.role, e.reason) for e in bench.zero.not_safe] == [
-        ("drain", Problem("lost"))
+    instruments = b.rig.view()
+    assert not instruments.lent
+    assert [(e.role, e.reason) for e in instruments.zero.not_safe] == [
+        ("n:a", Problem("lost"))
     ]
 
 
@@ -396,7 +396,7 @@ def test_abandon_kills_the_experiment_then_reclaims_while_the_runner_hangs(
     assert [h.released for h in b.awake.holds] == [1]
     assert b.rc.close(WAIT) is True  # nothing left to wait for
     until(lambda: not support.alive(experiment[0]), "the experiment to be gone")
-    assert drivers == b.rig.live.pids()  # the bench's drivers were not touched
+    assert drivers == b.rig.live.pids()  # the instruments' drivers were not touched
     hang.set()  # the runner's own ending goes on, and finds nothing left to do
 
 
@@ -454,7 +454,9 @@ def test_a_forced_abandon_reclaims_even_when_the_kill_cannot_be_confirmed(
     assert all(isinstance(name, str) for name in left.instruments)
     assert left.not_safe == tuple(view.not_safe)
     monkeypatch.setattr(Runner, "kill_experiment", real)
-    assert real(b.rc._go.runner)  # the worker the abandon left alive: the bench's close
+    assert real(
+        b.rc._go.runner
+    )  # the worker the abandon left alive: the instruments' close
     hang.set()
     b.rc.close(WAIT)
     assert len(told) == 1
@@ -474,10 +476,10 @@ def test_a_start_after_the_close_is_refused_with_the_code_closed(control):
 
 
 def test_a_runner_without_a_run_refuses_notes_and_log_lines_and_a_bad_level():
-    from nanoapp_core.bench import Bench
+    from nanoapp_core.instrument_files import InstrumentSet
 
     with Runner(
-        FOLDERS, Bench({}, {}), settings=RunSettings(env=support.ENV)
+        FOLDERS, InstrumentSet({}, {}), settings=RunSettings(env=support.ENV)
     ) as runner:
         with pytest.raises(Refused):
             runner.set_notes("nothing going")

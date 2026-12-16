@@ -1,10 +1,10 @@
-"""What the tests of an early stop share: a watch on the calls an instrument gets in a run's life, a Ctrl+C raised on purpose, and a bench with two meters."""
+"""What the tests of an early stop share: a watch on the calls an instrument gets in a run's life, a Ctrl+C raised on purpose, and a set of instruments with two meters."""
 
 import threading
 import time
 from nanoapp_core.actor import Actor
 from core_support import filemeter
-from core_support.runner import SLOW, WAIT, alive, bench_data
+from core_support.runner import SLOW, WAIT, alive, instruments_data
 
 
 def wait_for_voltage(directory):
@@ -82,7 +82,7 @@ TWO = {"gate": "m:a", "drain": "n:a", "inst": "m"}
 
 
 def two(make, tmp_path):
-    data = bench_data(
+    data = instruments_data(
         tmp_path,
         limits=SLOW,
         roles=TWO,

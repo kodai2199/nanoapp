@@ -27,11 +27,11 @@ def test_an_opened_record_hands_over_its_code_and_facts(rig: Any) -> None:
     folder = project.real(
         "r",
         state="failed",
-        error="Instrument smu1 is not on this bench.",
+        error="Instrument smu1 is not on these instruments.",
         error_code="instrument-missing",
         error_facts={"instrument": "smu1"},
         log=(
-            ("error", "core", "Instrument smu1 is not on this bench."),
+            ("error", "core", "Instrument smu1 is not on these instruments."),
             ("info", "core", "State: failed"),
         ),
     )
@@ -40,8 +40,8 @@ def test_an_opened_record_hands_over_its_code_and_facts(rig: Any) -> None:
     opened = project.runs.opened
     assert opened["reason"]["code"] == "instrument-missing"
     assert opened["reason"]["facts"] == {"instrument": "smu1"}
-    assert opened["reason"]["words"]["en"] == "smu1 is not on this bench"
-    assert opened["error"] == "Instrument smu1 is not on this bench."
+    assert opened["reason"]["words"]["en"] == "smu1 is not on these instruments"
+    assert opened["error"] == "Instrument smu1 is not on these instruments."
     assert "State: failed" in opened["errorDetail"]
 
 

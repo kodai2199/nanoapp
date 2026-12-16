@@ -26,6 +26,9 @@ class Meter(kinds.SourceMeter):
     def connect(self, address):
         self.address = address
 
+    def set_current_limit(self, channel, amps):
+        pass
+
     def set_voltage(self, channel, volts):
         pass
 
@@ -240,6 +243,9 @@ class Gentle(kinds.SourceMeter):
 
 class GentleMeter(Gentle):
     def connect(self, address):
+        pass
+
+    def set_current_limit(self, channel, amps):
         pass
 
     def set_voltage(self, channel, volts):

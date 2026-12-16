@@ -1,7 +1,7 @@
 """Review fixes of the Run bridge's form (M6.4 step 6, batch A): files in flight, optional-role
-picks, a manifest-only reload, picks off the bench, the core's own at_end, refused files,
+picks, a manifest-only reload, picks off the instruments, the core's own at_end, refused files,
 fill_form's typing, choices as text, a waiting `useParameters` and a stale confirmation. Fake
-control and bench roles; files under tmp_path only."""
+control and instruments roles; files under tmp_path only."""
 
 from __future__ import annotations
 
@@ -18,11 +18,11 @@ from nanoapp_sdk.spec import spec_from_data
 from nanoapp.bridges.run import filereads as runmod
 from tests.bridges_support import until
 from tests.run_support import (
-    LOCKIN_BENCH,
+    LOCKIN_INSTRUMENTS,
     RunSet,
     open_lockin,
     open_project,
-    set_bench_roles,
+    set_instruments_roles,
 )
 from tools.fakes.run import make_offer
 from tests.bridges.test_bridges_run_file import REF, opened, write
@@ -123,18 +123,18 @@ def test_a_manifest_only_reload_reaches_the_form(run_set: RunSet) -> None:
     assert sources["settings"][1]["default"] == "2.5"
 
 
-# A4: a bench change never deletes a pick
+# A4: a set of instruments change never deletes a pick
 
 
 def without(*names: str) -> tuple[dict[str, Any], ...]:
-    """The lock-in bench with these roles' channels missing."""
+    """The lock-in instruments with these roles' channels missing."""
     return tuple(
         r | {"missingCode": "not-on-this-pc"} if r["name"] in names else r
-        for r in LOCKIN_BENCH
+        for r in LOCKIN_INSTRUMENTS
     )
 
 
-def test_a_pick_off_the_bench_stays_blocks_start_and_comes_back(
+def test_a_pick_off_the_instruments_stays_blocks_start_and_comes_back(
     run_set: RunSet,
 ) -> None:
     control = open_lockin(run_set)
@@ -143,11 +143,11 @@ def test_a_pick_off_the_bench_stays_blocks_start_and_comes_back(
     run.setPickAtEnd("sources", 0, "keep")
     until(lambda: run.canStart, what="Start on")
     mine = run.picks["sources"][0]
-    set_bench_roles(run_set, without("sources[0]"))
+    set_instruments_roles(run_set, without("sources[0]"))
     assert run.picks["sources"][0] == mine  # settings and at_end kept
     until(
         lambda: (
-            run.problems.get("sources", {}).get("code") == "not-on-bench"
+            run.problems.get("sources", {}).get("code") == "not-on-instruments"
             and run.problems["sources"]["facts"] == {"channels": ["smu1:a"]}
         ),
         what="the problem",
@@ -155,7 +155,7 @@ def test_a_pick_off_the_bench_stays_blocks_start_and_comes_back(
     until(lambda: not run.canStart, what="Start off")
     assert run.blocker["code"] == "field" and run.blocker["facts"]["field"] == "sources"
     assert [p.channel for p in requests(control)[-1].roles["sources"]] == ["sr830:aux1"]
-    set_bench_roles(run_set, LOCKIN_BENCH)
+    set_instruments_roles(run_set, LOCKIN_INSTRUMENTS)
     until(lambda: "sources" not in run.problems and run.canStart, what="cleared")
     assert run.picks["sources"][0] == mine
     assert [p.channel for p in requests(control)[-1].roles["sources"]] == [

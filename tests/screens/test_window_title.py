@@ -13,7 +13,7 @@ from tests.screens.test_experiment_page_queue import core_says
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 

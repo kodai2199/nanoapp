@@ -113,7 +113,7 @@ def span_words(seconds: float) -> str:
 def reading_parts(
     value: object, unit: str, fixed_volts: bool = True
 ) -> tuple[str, str]:
-    """``(number, unit)`` of a reading as the bench writes it; the decimal mark is always a point.
+    """``(number, unit)`` of a reading as the instruments write it; the decimal mark is always a point.
 
     Volts are fixed, three decimals ("0.100"), unless `fixed_volts` is off (then they scale like
     anything else: "1.20 mV"); anything else gets three significant digits and an SI prefix from f to G

@@ -10,7 +10,7 @@ from nanoapp_core import table
 from nanoapp_core.runstate import RunState
 from nanoapp_core.runner import SaveTo
 
-from core_support.crashes import bench, wait_gone
+from core_support.crashes import instruments, wait_gone
 from core_support.runner import exp
 
 
@@ -19,7 +19,7 @@ BATCH = 1_000
 
 
 def test_every_point_of_a_long_run_reaches_the_saved_table_in_order(make, tmp_path):
-    rig = make(bench(tmp_path))
+    rig = make(instruments(tmp_path))
     save = SaveTo(
         tmp_path / "data" / "Graphene FETs",
         user={"folder": "Giulio", "name": "Giulio"},

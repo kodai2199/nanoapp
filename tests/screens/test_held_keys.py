@@ -30,7 +30,7 @@ from tests.screens.test_leaving_screen import (
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 
@@ -164,7 +164,7 @@ def test_a_held_enter_on_run_the_queue_does_not_run_it_and_a_plain_one_does(
     experiments_screen: Make,
 ) -> None:
     page = form_page(experiments_screen, "queue-idle")
-    visible_one(page, "runQueueButton").item().forceActiveFocus(
+    visible_one(page, "queueCard.runQueueButton").item().forceActiveFocus(
         Qt.FocusReason.TabFocusReason
     )
     page.screen.shown.settle()

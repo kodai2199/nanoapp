@@ -1,4 +1,4 @@
-"""The Experiments bridge: what the open project's bench can run, and what is in the way of each."""
+"""The Experiments bridge: what the open project's instruments can run, and what is in the way of each."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from nanoapp_core import environments
+from nanoapp_core import environments, wiring
 from nanoapp_core.datafolder import last_parameters
 from nanoapp_core.errors import Refused
 from nanoapp_core.experiments import Offer, sdk_kind_label
@@ -27,10 +27,11 @@ from nanoapp.bridges.base import (
     Bridge,
     action,
     problem_of,
+    progress_map,
     said,
     state,
 )
-from nanoapp.bridges.bench import Bench
+from nanoapp.bridges.instruments import Instruments
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.finder import fold_words
 from nanoapp.bridges.runs.wording import _choice_label, _labelled, _value_and_unit
@@ -38,9 +39,7 @@ from nanoapp.bridges.shell import Shell
 
 log = logging.getLogger("nanoapp.experiments")
 
-REFRESH_MS = (
-    300  # the offers are worked out at most this often (the bench changes all the time)
-)
+REFRESH_MS = 300  # the offers are worked out at most this often (the instruments change all the time)
 # what a run going shows that its end takes away: the run itself, and the outputs it moved (zero again)
 _WITH_THE_RUN = ("run-active", "output-not-zero")
 JOIN_WAIT = 5.0  # seconds a closing app waits for a job
@@ -165,12 +164,12 @@ def _haystack(offer: Mapping[str, Any]) -> list[str]:
 
 
 def _read(
-    control: Any, project_folder: Path | None, data_folder: Any
+    control: Any, project_folder: Path | None, data_folder: Any, picks: Any = None
 ) -> tuple[list, str, dict[str, Mapping], Mapping | None]:
     """The offers, the experiment of the project's newest run, as a name ("" when none), the
     manifest block of each experiment that can be read (the form's roles, settings and groups)
     and the parameters of that experiment's last run (what its page starts from; None for none)."""
-    offers = list(control.offers())
+    offers = list(control.offers() if picks is None else control.offers(picks))
     newest = ""
     values = None
     if project_folder is not None:
@@ -200,12 +199,15 @@ class Experiments(Bridge):
     environment. `refusedProblem(action, problem)` says why a slot did nothing (the problem as `said`
     gives it: `unknown-experiment`, `plugin-damaged`, `plugin-changing`, an environment's own,
     `internal`); `done(action, detail)` did; `prepareFailed(plugin, problem)` building the
-    plugin's environment failed.
+    plugin's environment failed. `prepareProgress` says how each build is going, by plugin name (what
+    `Plugins.prepareProgress` says: `step`, `name`, `size`, `done`, `total`, `fraction`), while the offer is
+    `preparing`.
     """
 
     offers = state("QVariantList", [])
     shown = state("QVariantList", [])
     lastUsed = state(str, "")
+    prepareProgress = state("QVariantMap", {})
     lastParameters = state("QVariantMap", {})
     loading = state(bool, False)
     filterChanged = Signal()
@@ -218,12 +220,13 @@ class Experiments(Bridge):
         self,
         context: AppContext,
         shell: Shell,
-        bench: Bench,
+        instruments: Instruments,
         parent: QObject | None = None,
     ) -> None:
         super().__init__(context, parent)
         self._shell = shell
-        self._hub = bench.hub
+        self._instruments = instruments
+        self._hub = instruments.hub
         self._filter = ""
         self._found: dict[str, Offer] = {}
         self._specs: dict[str, ExperimentSpec] = {}
@@ -247,11 +250,10 @@ class Experiments(Bridge):
         self._timer.setInterval(REFRESH_MS)
         self._timer.timeout.connect(self._recompute)
         self._hub.subscribe(self._control_moved)
-        bench.rolesChanged.connect(self.refresh)
-        bench.instrumentsChanged.connect(self.refresh)
-        bench.zeroingChanged.connect(self.refresh)
-        bench.notSafeChanged.connect(self.refresh)
-        bench.readyChanged.connect(self.refresh)
+        instruments.instrumentsChanged.connect(self.refresh)
+        instruments.zeroingChanged.connect(self.refresh)
+        instruments.notSafeChanged.connect(self.refresh)
+        instruments.readyChanged.connect(self.refresh)
         shell.projectChanged.connect(self._control_moved)
         shell.projectChanged.connect(self._clear_filter)
 
@@ -309,7 +311,7 @@ class Experiments(Bridge):
         Python side, for the Run bridge: the form's roles, settings and groups)."""
         return self._specs.get(ref)
 
-    # Following the bench.
+    # Following the instruments.
 
     def _control_moved(self, *unused: object) -> None:
         self._listed = False
@@ -323,7 +325,7 @@ class Experiments(Bridge):
 
     @Slot()
     def refresh(self) -> None:
-        """The bench or a run changed: read the offers again soon (once per `REFRESH_MS`)."""
+        """The instruments or a run changed: read the offers again soon (once per `REFRESH_MS`)."""
         if (
             self._hub.control is not None
             and not self._shut
@@ -398,17 +400,48 @@ class Experiments(Bridge):
         project = self._shell.project
         folder = user.folder / project if user is not None and project else None
         data_folder = self._context.data_folder
-        # "Reading" shows only until the first read: a later one (the bench changed) keeps the
+        # "Reading" shows only until the first read: a later one (the instruments changed) keeps the
         # empty state, which would otherwise flicker away under the user's click
         self.loading = not self.offers and not self._listed
         self._reads += 1
         number = self._reads
         self.launch(
             "reload",
-            lambda: _read(control, folder, data_folder),
+            lambda: _read(control, folder, data_folder, self._picks_of(user, project)),
             lambda outcome: self._read_done(outcome, number),
             self._read_failed,
         )
+
+    def _picks_of(
+        self, user: Any, project: str
+    ) -> Callable[..., dict[str, Any]] | None:
+        """What the list reads an experiment's roles as before its page binds them: the
+        channels `wiring.resolve_picks` gives (saved choice, then the label match, then the
+        user's last) and its saved lists. Read only; the page binds them when it opens."""
+        if user is None or not project:
+            return None
+        data, instruments = self._context.data_folder, self._instruments
+        try:
+            saved = wiring.load_connections(data.connections_path(user, project))
+        except (ValueError, OSError) as error:
+            log.warning("Connections not read: %s", error)
+            saved = {}
+        last = user.settings.last_channels
+
+        def picks(scope: str, roles: Any) -> dict[str, Any]:
+            mine, used = saved.get(scope, {}), last.get(scope, {})
+            chosen = wiring.resolve_picks(
+                roles,
+                lambda kind: instruments.fitting(kind),
+                instruments.channel_key,
+                mine,
+                used,
+            )
+            found: dict[str, Any] = {n: c.channel for n, c in chosen.items()}
+            found.update({n: v for n, v in mine.items() if isinstance(v, list)})
+            return found
+
+        return picks
 
     def relabel(self) -> None:
         """The app's language changed: the offers again, their texts in it."""
@@ -481,9 +514,7 @@ class Experiments(Bridge):
 
     # Opening and preparing.
 
-    @action("open", str)
-    def open(self, ref: str) -> None:
-        """Make `ref` the experiment of the Run bridge and show its page."""
+    def _enter(self, ref: str) -> None:
         offer = self._found.get(ref)
         if offer is None:
             raise Refused(Problem("unknown-experiment", {"experiment": ref}))
@@ -491,8 +522,20 @@ class Experiments(Bridge):
             raise Refused(Problem("plugin-damaged", {"experiment": ref}))
         if self.on_open is not None:
             self.on_open(offer)
+
+    @action("open", str)
+    def open(self, ref: str) -> None:
+        """Make `ref` the experiment of the Run bridge and show its page."""
+        self._enter(ref)
         self._shell.setSection("experiments")
         self.done.emit("open", ref)
+
+    @action("choose", str)
+    def choose(self, ref: str) -> None:
+        """Make `ref` the experiment of the Run bridge and stay on the page in hand (the queue's
+        side sheet sets up its next run)."""
+        self._enter(ref)
+        self.done.emit("choose", ref)
 
     @action("prepare", str)
     def prepare(self, ref: str) -> None:
@@ -514,10 +557,16 @@ class Experiments(Bridge):
         )
         self.launch(
             f"prepare:{plugin}",  # one key a plugin: builds of other plugins run side by side
-            lambda: environments.ensure(plugin, folder, stop=stop),
+            lambda: environments.ensure(
+                plugin, folder, stop=stop, progress=self.reporter(plugin)
+            ),
             lambda _: self._built(plugin, ref, None),
             lambda error: self._built(plugin, ref, error),
         )
+
+    def on_progress(self, key: str, event: Any) -> None:
+        if key in self._preparing:  # not a late word of a build that is over
+            self.prepareProgress = {**self.prepareProgress, key: progress_map(event)}
 
     def _last_used_name(self) -> str:
         found = self._found.get(self.lastUsed)
@@ -535,6 +584,9 @@ class Experiments(Bridge):
     def _built(self, plugin: str, ref: str, error: BaseException | None) -> None:
         cancelled = self._stops.pop(plugin, None)
         self._preparing.pop(plugin, None)
+        self.prepareProgress = {
+            key: one for key, one in self.prepareProgress.items() if key != plugin
+        }
         self._hub.set_building(plugin, False)
         cause = getattr(error, "cause", "")
         if error is None:

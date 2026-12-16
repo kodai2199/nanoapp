@@ -10,18 +10,18 @@ import pytest
 from nanoapp_core.live.views import ReadingView
 from PySide6.QtCore import Qt
 
-from tools.fakes import bench as bench_fake
+from tools.fakes import instruments as instruments_fake
 from tools.fakes import run as run_fake
 from tests.harness.screen import accessible
 from tests.bridges_support import until
-from tests.harness.page import go, open_run, PageScreen
+from tests.harness.page import go, open_run, PageScreen, unfold
 from tests.harness.experiments import Make
 from tests.harness.screen import ctrl_cap
 from tests.screens.test_experiment_page import inside_window
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 
@@ -55,21 +55,22 @@ def test_the_parameters_and_name_and_sample_are_locked_and_the_card_says_so(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "running")
+    unfold(page)
     inputs = page.inputs()
     assert len(inputs) >= 5
     assert not any(h.property("enabled") for h in inputs)
     assert not page.visible("details.nameField.field").property("enabled")
     assert not page.visible("details.sampleField.field").property("enabled")
-    assert page.texts_at("paramsCard.parametersCorner") == ["Locked while measuring"]
-    assert (
-        page.present("paramsCard.defaultsButton") == []
-    )  # nothing to put back in a run
+    # the untitled card has no corner: the lock shows as the fields being off, and the card folded
+    assert page.texts_at("paramsCard.parametersCorner") == []
+    assert page.present("form.resetButton") == []  # nothing to put back in a run
 
 
 def test_nothing_typed_in_a_locked_field_reaches_the_bridge(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "running")
+    unfold(page)
     screen = page.screen
     before = (dict(page.run.values), page.run.name, page.run.sample)
     screen.focus_on(page.inputs()[0])
@@ -80,6 +81,7 @@ def test_nothing_typed_in_a_locked_field_reaches_the_bridge(
 
 def test_the_notes_stay_editable_and_reach_the_bridge(experiments_screen: Make) -> None:
     page = open_run(experiments_screen, "running")
+    unfold(page)
     screen = page.screen
     notes = page.visible("details.notesField.field")
     assert notes.property("enabled") and not notes.property("readOnly")
@@ -94,6 +96,7 @@ def test_pause_is_a_plain_button_stop_the_strong_one_and_notes_look_live(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "running")
+    unfold(page)
     pause, stop = page.visible("header.pauseButton"), page.visible("header.stopButton")
     assert pause.property("variant") == "plain" and not pause.property("large")
     assert stop.property("variant") == "danger" and stop.property("large")
@@ -129,7 +132,7 @@ def test_start_is_replaced_by_pause_and_stop_and_stop_works_in_every_state(
     experiments_screen: Make, state: str
 ) -> None:
     page = open_run(experiments_screen, state)
-    assert page.present("header.startButton") == []
+    assert page.present("form.startButton") == []
     assert page.present("header.startLine") == []
     pause = page.visible("header.pauseButton")
     assert pause.property("text") == ("Resume" if state == "paused" else "Pause")
@@ -170,6 +173,7 @@ def test_space_pauses_and_resumes_when_no_text_field_has_the_focus(
 
 def test_a_space_typed_in_the_notes_does_not_pause(experiments_screen: Make) -> None:
     page = open_run(experiments_screen, "running")
+    unfold(page)
     screen = page.screen
     type_in(page, NOTES, "a")
     screen.shown.key(Qt.Key.Key_Space)
@@ -357,29 +361,28 @@ def test_only_warnings_and_errors_keeps_the_problems(experiments_screen: Make) -
 
 
 def gate_at(volts: float) -> object:
-    """The bench picture with the gate's output at `volts` (what the run last set and read)."""
-    gate = bench_fake.role(
+    """The instruments picture with the gate's output at `volts` (what the run last set and read)."""
+    gate = instruments_fake.role(
         "gate",
         "smu1:a",
         accepted=True,
         readings=(
-            ReadingView("voltage", "V", volts, bench_fake.READ_AT),
-            ReadingView("current", "A", 1e-9, bench_fake.READ_AT),
+            ReadingView("voltage", "V", volts, instruments_fake.READ_AT),
+            ReadingView("current", "A", 1e-9, instruments_fake.READ_AT),
         ),
     )
-    return bench_fake.view(roles=(gate, bench_fake.role("drain", "smu1:b")))
+    return instruments_fake.view(roles=(gate, instruments_fake.role("drain", "smu1:b")))
 
 
-def test_the_readings_follow_the_bench_while_the_run_goes(
+def test_the_readings_follow_the_instruments_while_the_run_goes(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "running")
     screen = page.screen
     screen.show(
         gate_at(2.5),
-        lambda: screen.readings()[0] == "set 2.500 V · measured 1.00 nA",
+        lambda: screen.readings()[0] == "gate 2.500 V · 1.00 nA",
     )
-    assert page.role_texts("roleName") == ["gate", "drain"]
 
 
 # 6. focus through the state changes, and geometry
@@ -391,16 +394,14 @@ def test_a_run_going_fits_the_window(
     experiments_screen: Make, state: str, size: tuple[int, int]
 ) -> None:
     page = open_run(experiments_screen, state, size=size)
+    unfold(page)
     screen = page.screen
     inside_window(screen)
     body = page.visible("body")
     plot = page.visible("plotCard").rect_in(body)
-    instruments = page.visible("instrumentsCard").rect_in(body)
-    params = page.visible("paramsCard").rect_in(body)
-    assert (
-        params.right() <= plot.left() + 1 and params.right() <= instruments.left() + 1
-    )
-    assert plot.bottom() <= instruments.top() + 1  # the right column does not overlap
+    setup = page.visible("form.setup").rect_in(body)
+    assert setup.bottom() <= plot.top() + 1  # one column: the form, then the plot
+    assert plot.right() <= body.width() + 1
     for name in ("pauseButton", "stopButton"):
         button = page.visible(f"header.{name}")
         assert button.property("implicitWidth") <= button.width() + 2
@@ -413,7 +414,22 @@ def test_a_run_going_fits_the_window(
 
 def test_ctrl_full_stop_works_from_the_notes_too(experiments_screen: Make) -> None:
     page = open_run(experiments_screen, "running")
+    unfold(page)
     type_in(page, NOTES, "x")
     page.screen.shown.key(Qt.Key.Key_Period, Qt.KeyboardModifier.ControlModifier)
     until(lambda: calls(page, "stop") == 1, what="stop")
     assert page.visible("details.notesField.field").property("text") == "x"
+
+
+def test_a_run_folds_the_set_up_sections_and_their_open_form_is_read_only(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "running")
+    sections = [page.handle(f"form.{name}") for name in ("connections", "setup")]
+    assert all(s.property("folded") and not s.property("opened") for s in sections)
+    assert not any(s.property("open") for s in sections)
+    unfold(page)
+    assert all(s.property("opened") and s.property("open") for s in sections)
+    # opened, they only show: nothing in them takes an edit
+    assert not any(h.property("enabled") for h in page.inputs())
+    assert page.run.locked

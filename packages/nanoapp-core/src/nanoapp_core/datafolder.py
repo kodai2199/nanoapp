@@ -42,7 +42,8 @@ __all__ = [
     "set_notes",
 ]
 
-_BENCH_FILE = "bench.toml"
+CONNECTIONS_FILE = "connections.toml"
+OLD_ROLES_FILE = "bench.toml"  # an older NanoApp's roles: never read or written
 log = logging.getLogger("nanoapp.core.datafolder")
 
 
@@ -358,27 +359,9 @@ class DataFolder:
         folder.mkdir(parents=True, exist_ok=True)
         return folder
 
-    def bench_path(self, user: User, project: str) -> Path:
-        """The project's ``bench.toml``; nothing is made. ValueError as for ``project_folder``."""
-        return self._project_path(user, project) / _BENCH_FILE
-
-    def bench_candidates(self, user: User, project: str) -> list[Path]:
-        """The benches a new project can start from: the user's last project's, when it is
-        another project than ``project``.
-
-        Paths only: they may not exist.
-        """
-        found: list[Path] = []
-        target = self.bench_path(user, project)
-        last = user.settings.last_project
-        if last:
-            try:
-                path = self.bench_path(user, last)
-            except ValueError:
-                return found
-            if path != target:
-                found.append(path)
-        return found
+    def connections_path(self, user: User, project: str) -> Path:
+        """The project's ``connections.toml``; nothing is made. ValueError as for ``project_folder``."""
+        return self._project_path(user, project) / CONNECTIONS_FILE
 
     def _project_path(self, user: User, project: str) -> Path:
         """The folder of ``project`` in ``user``; nothing made.

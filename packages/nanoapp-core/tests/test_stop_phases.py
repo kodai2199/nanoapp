@@ -21,7 +21,7 @@ from core_support import filemeter
 from core_support.analyses_run import MEAN
 from core_support.crashes import ZERO
 from core_support.early_stop import assert_no_experiment, watch
-from core_support.runner import SLOW, WAIT, bench_data, exp
+from core_support.runner import SLOW, WAIT, instruments_data, exp
 from core_support.saving import USER
 
 
@@ -131,7 +131,7 @@ def assert_ended_cleanly(result, fired):
 
 @pytest.mark.parametrize("phase", PHASES)
 def test_a_stop_at_every_phase_ends_an_experiment(make, tmp_path, monkeypatch, phase):
-    rig = make(bench_data(tmp_path, limits=SLOW))
+    rig = make(instruments_data(tmp_path, limits=SLOW))
     runner = rig.runner
     calls = watch(runner)
     fired = arm(runner, monkeypatch, phase)

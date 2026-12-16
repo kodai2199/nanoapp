@@ -12,7 +12,7 @@ import pytest
 from nanoapp.app import _release_bridges
 from nanoapp.bridges import Bridges, register
 from nanoapp.bridges.base import Bridge, action, state
-from nanoapp.bridges.bench import Bench
+from nanoapp.bridges.instruments import Instruments
 from nanoapp.bridges.compare import Compare
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.experiments import Experiments
@@ -192,7 +192,7 @@ def test_renew_notifies_even_when_the_value_is_equal(probe: Probe) -> None:
 RELEASED = (
     "health",
     "plugins",
-    "bench",
+    "instruments",
     "runs",
     "experiments",
     "run",
@@ -211,7 +211,7 @@ SLOT_ARGUMENTS: dict[str, Any] = {
     "QVariant": "",
 }
 RE_WORDING = {
-    "bench": Bench,
+    "instruments": Instruments,
     "runs": Runs,
     "experiments": Experiments,
     "run": Run,
@@ -222,7 +222,7 @@ RE_WORDING = {
 
 @pytest.fixture
 def shared(qapp: Any, tmp_path: Path, context: AppContext, fake_live: Any) -> Bridges:
-    """Every bridge, built and wired as the app does, with no engine and a fake live bench."""
+    """Every bridge, built and wired as the app does, with no engine and a fake live instruments."""
     context.live_factory, context.app_root = fake_live, None
     (tmp_path / "i18n").mkdir()
     made = register(context, tmp_path / "i18n")
@@ -235,10 +235,10 @@ def shared(qapp: Any, tmp_path: Path, context: AppContext, fake_live: Any) -> Br
             made.settings,
             made.language,
             made.finder,
-            made.bench,
+            made.instruments,
         )
     )
-    until(lambda: made.bench.active, what="the bench")
+    until(lambda: made.instruments.active, what="the instruments")
     return made
 
 

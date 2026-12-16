@@ -1,5 +1,5 @@
 """The queue asks for a confirmation only of an experiment that declares `confirm`: any
-other is added with () and nothing is asked, so a bench that cannot take it yet holds the
+other is added with () and nothing is asked, so a set of instruments that cannot take it yet holds the
 queue at its blocker instead of refusing the add."""
 
 import dataclasses
@@ -13,7 +13,7 @@ from nanoapp_sdk.problem import Problem
 
 class Control(queue_requests.Control):
     """The sweep's manifest block, with or without `confirm`; a confirm that reports a pick
-    problem, as the core does for a role the bench has no channel for."""
+    problem, as the core does for a role the instruments have no channel for."""
 
     def __init__(self, confirms: bool):
         super().__init__()

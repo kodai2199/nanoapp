@@ -9,8 +9,9 @@ from dataclasses import replace
 from PySide6.QtCore import Qt
 
 from nanoapp.bridges.base import said
+from nanoapp_core.live.views import KeptChannel
 from nanoapp_sdk.problem import Problem
-from tools.fakes import bench as bench_fake
+from tools.fakes import instruments as instruments_fake
 from tools.fakes import run as run_fake
 from tests.harness.page import open_page, PageScreen
 from tests.harness.experiments import ExperimentsScreen, Make
@@ -18,23 +19,23 @@ from tests.harness.items import Handle
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 
 
 def lockin(make: Make) -> tuple[ExperimentsScreen, PageScreen]:
     screen = make(state="lockin-form", real_open=True)
-    return screen, open_page(screen, run_fake.LOCKIN)
+    return screen, open_page(screen, run_fake.LOCKIN, confirm=False)
 
 
 def blocks(screen: ExperimentsScreen) -> list[Handle]:
     """The role blocks of the roles card."""
-    return PageScreen(screen).handle("rolesCard.blocks").all()
+    return PageScreen(screen).handle("wiresCard.blocks").all()
 
 
 def rows(screen: ExperimentsScreen, role: str) -> list[Handle]:
-    block = PageScreen(screen).handle("rolesCard.blocks").where(roleName=role)
+    block = PageScreen(screen).handle("wiresCard.blocks").where(roleName=role)
     found = block.part("pickRows").all() if block.exists() else []
     return [r for r in found if r.shown()]
 
@@ -65,12 +66,6 @@ def pick_problems(screen: ExperimentsScreen) -> list[Handle]:
 
 def list_problems(screen: ExperimentsScreen) -> list[Handle]:
     return shown_of([b.part("listProblem") for b in blocks(screen)])
-
-
-def role_names(page: PageScreen) -> list[str]:
-    """The role names the instruments card lists, in order."""
-    found = [d.part("roleName") for d in page.handle("instrumentsCard.list").all()]
-    return [str(h.property("text")) for h in shown_of(found)]
 
 
 def box(row: Handle) -> Handle:
@@ -116,7 +111,7 @@ def test_a_role_of_one_channel_is_its_label_over_a_box_of_its_channel(
     experiments_screen: Make,
 ) -> None:
     screen, page = lockin(experiments_screen)
-    assert PageScreen(screen).visible("rolesCard")
+    assert PageScreen(screen).visible("wiresCard")
     (row,) = rows(screen, "lockin")
     assert row.part("roleLabel").property("text") == "Lock-in"
     assert box(row).property("currentText") == "lockin1 · ref"
@@ -129,7 +124,7 @@ def test_a_list_has_its_heading_and_a_row_for_each_pick(
     screen, page = lockin(experiments_screen)
     assert [
         h.property("text")
-        for h in shown_of([b.part("heading") for b in blocks(screen)])
+        for h in shown_of([b.part("headingLabel") for b in blocks(screen)])
     ] == ["Sources (0 to 6)"]
     found = rows(screen, "sources")
     assert [box(r).property("currentText") for r in found] == [
@@ -186,37 +181,15 @@ def test_a_pick_shows_the_settings_its_use_leaves_visible(
 # 3. how a pick ends, and what is kept on
 
 
-def test_a_pick_that_can_end_two_ways_asks_and_a_keep_only_one_does_not(
-    experiments_screen: Make,
-) -> None:
-    screen, page = lockin(experiments_screen)
-    (lock,) = rows(screen, "lockin")
-    assert not lock.part("atEndChoice").shown()  # a reference only keeps (R10)
-    first, second = rows(screen, "sources")
-    at_end = first.part("atEndChoice")
-    assert (
-        at_end.property("currentValue") == "zero"
-    )  # the default while the form says nothing
-    segment(screen, at_end, 0.75)
-    screen.shown.wait_until(
-        lambda: page.run.picks["sources"][0]["atEnd"] == "keep", "keep"
-    )
-    assert (
-        rows(screen, "sources")[0].part("atEndChoice").property("currentValue")
-        == "keep"
-    )
-    assert second.part("atEndChoice").property("currentValue") == "zero"
-    # keys: Left on the focused row goes back to Zero
-    screen.focus_on(rows(screen, "sources")[0].part("atEndChoice"))
-    screen.shown.key(Qt.Key.Key_Left)
-    screen.shown.wait_until(
-        lambda: page.run.picks["sources"][0]["atEnd"] == "zero", "zero"
-    )
-
-
 def test_a_kept_channel_says_where_it_is_kept(experiments_screen: Make) -> None:
     screen, _ = lockin(experiments_screen)
     first, second = rows(screen, "sources")
+    assert not first.part("keptLine").shown()
+    screen.live.kept_channels = [
+        KeptChannel("lockin1", "aux1", 0.5, "V", "r11", "sources[0]")
+    ]
+    screen.live.fire()
+    screen.shown.wait_until(lambda: first.part("keptLine").shown(), "the kept line")
     assert first.part("keptLine").property("text") == "kept on at 0.500 V"
     assert not second.part("keptLine").shown()
 
@@ -302,22 +275,25 @@ def test_a_problem_of_a_pick_and_of_a_list_shows_under_it(
     assert [p.property("text") for p in list_problems(screen)] == ["pick at most 6"]
 
 
-def test_a_pick_the_bench_lost_says_it_is_not_on_the_bench(
+def test_a_pick_the_instruments_lost_says_it_is_not_on_the_instruments(
     experiments_screen: Make,
 ) -> None:
     screen, page = lockin(experiments_screen)
     first, _ = rows(screen, "sources")
     segment(screen, setting(first, "use").part("input"), 0.5)  # a pick was made by hand
-    view = bench_fake.lockin_form_view()
+    view = instruments_fake.lockin_form_view()
     kept = tuple(r for r in view.roles if r.name != "sources[1]")
+    fits = screen.live.fits["DCSource"]
+    fits[:] = [c for c in fits if c.channel != "lockin1:aux2"]
     screen.show(replace(view, roles=kept), lambda: len(rows(screen, "sources")) == 2)
+    screen.shown.bridges.instruments.instrumentsChanged.emit()  # the instruments were read again
     second = rows(screen, "sources")[1]
     screen.shown.wait_until(
         lambda: second.part("problemLine").isVisible(), "the problem"
     )
     assert (
         second.part("problemLine").property("text")
-        == "lockin1 · aux2 is not on the bench"
+        == "lockin1 · aux2 is not on the instruments"
     )
     assert box(second).property("currentText") == "lockin1 · aux2"
     assert [p.property("text") for p in list_problems(screen)] == []
@@ -335,28 +311,6 @@ def test_the_row_is_locked_while_the_form_is(experiments_screen: Make) -> None:
     assert len(channels(page, "sources")) == 2
 
 
-def test_the_instruments_card_lists_only_the_channels_the_form_picks(
-    experiments_screen: Make,
-) -> None:
-    screen, page = lockin(experiments_screen)
-    assert role_names(page) == ["Lock-in", "Sources 1", "Sources 2", "Meter"]
-    page.run.setPickChannel("meter", 0, "")
-    screen.shown.wait_until(
-        lambda: role_names(page) == ["Lock-in", "Sources 1", "Sources 2"],
-        "no Meter",
-    )
-    page.run.removePick("sources", 0)
-    screen.shown.wait_until(
-        lambda: role_names(page) == ["Lock-in", "Sources 2"], "one source"
-    )
-    page.run.removePick("sources", 0)
-    screen.shown.wait_until(lambda: role_names(page) == ["Lock-in"], "none")
-    page.run.addPick("sources", "lockin1:aux2")
-    screen.shown.wait_until(
-        lambda: role_names(page) == ["Lock-in", "Sources 2"], "a source back"
-    )
-
-
 # 6. the columns line, and the form that has nothing to choose
 
 
@@ -366,13 +320,3 @@ def test_the_run_says_the_columns_it_writes(experiments_screen: Make) -> None:
         PageScreen(screen).visible("form.writesLine").property("text")
         == "Writes: gate, X, Y"
     )
-
-
-def test_the_instruments_card_words_a_reading_channel_with_the_kinds_labels(
-    experiments_screen: Make,
-) -> None:
-    screen, page = lockin(experiments_screen)
-    names = role_names(page)
-    lines = dict(zip(names, screen.readings(), strict=True))
-    assert lines["Lock-in"] == "X 1.20 mV · Y 300 µV · R 1.20 mV · Phase 14.0 deg"
-    assert lines["Sources 1"] == "set 0.500 V"  # a channel that is set keeps its words

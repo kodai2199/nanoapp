@@ -23,7 +23,7 @@ from nanoapp_core.record import RECORD_FORMAT
 from nanoapp_core.store import Store
 
 from nanoapp.bridges import trash
-from nanoapp.bridges.bench import Bench
+from nanoapp.bridges.instruments import Instruments
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.finder import Finder
 from nanoapp.bridges.language import Language
@@ -31,7 +31,7 @@ from nanoapp.bridges.projects import Projects
 from nanoapp.bridges.settings import Settings
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import Users
-from tools.fakes.bench import FakeLive
+from tools.fakes.instruments import FakeLive
 
 
 @dataclass
@@ -43,7 +43,7 @@ class Set:
     settings: Settings
     language: Language
     finder: Finder
-    bench: Bench | None = None
+    instruments: Instruments | None = None
 
 
 def make_run(folder: Path, started: str = "2026-05-01T10:00:00+02:00") -> Path:
@@ -98,7 +98,7 @@ def make_set(qapp: Any, tmp_path: Path, folders: SystemFolders) -> Callable[...,
     def build(
         context: AppContext | None = None,
         i18n: Path | None = None,
-        bench: bool = False,
+        instruments: bool = False,
     ) -> Set:
         context = context or AppContext.load(folders)
         shell = Shell(context)
@@ -107,7 +107,7 @@ def make_set(qapp: Any, tmp_path: Path, folders: SystemFolders) -> Callable[...,
         settings = Settings(context, shell, users)
         language = Language(context, shell, i18n or tmp_path / "no-i18n")
         finder = Finder(context, shell, users, projects)
-        live = Bench(context, shell, settings) if bench else None
+        live = Instruments(context, shell, settings) if instruments else None
         made.append(
             Set(context, shell, users, projects, settings, language, finder, live)
         )
@@ -115,8 +115,8 @@ def make_set(qapp: Any, tmp_path: Path, folders: SystemFolders) -> Callable[...,
 
     yield build
     for one in made:  # a set handed to an app's close() is deleted there already
-        if one.bench is not None and shiboken6.isValid(one.bench):
-            one.bench.shutdown()
+        if one.instruments is not None and shiboken6.isValid(one.instruments):
+            one.instruments.shutdown()
         if shiboken6.isValid(one.language):
             one.language.setLanguage("en")
 
@@ -166,7 +166,7 @@ def folder_opened(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
     return asked
 
 
-# The live bench, faked, is `FakeLive` in `tools/fakes/bench.py`; its factory is here.
+# The live instruments, faked, is `FakeLive` in `tools/fakes/instruments.py`; its factory is here.
 
 
 class FakeFactory:
@@ -216,17 +216,17 @@ def fake_live() -> FakeFactory:
 
 
 @pytest.fixture
-def bench_set(
+def instruments_set(
     make_set: Callable[..., Set], context: AppContext, fake_live: FakeFactory
 ) -> Set:
-    """The bridges on a context whose live bench is `fake_live` and that finds no plugin."""
+    """The bridges on a context whose live instruments are `fake_live` and that finds no plugin."""
     context.live_factory = fake_live
     context.app_root = None
-    return make_set(context, bench=True)
+    return make_set(context, instruments=True)
 
 
 def enter_project(bridges: Set, name: str = "g") -> str:
-    """Work as a (new) user in project `name`; the Bench bridge starts opening."""
+    """Work as a (new) user in project `name`; the Instruments bridge starts opening."""
     if not bridges.shell.user:
         known = bridges.context.data_folder.users()
         folder = known[0].folder.name if known else bridges.users.create("u")
@@ -274,7 +274,7 @@ def max_gap(until_done: Callable[[], Any], timeout: float = 30.0) -> float:
 
 
 class RealFactory:
-    """A live_factory making the core's `LiveBench` with the test plugins, an offline
+    """A live_factory making the core's `LiveInstruments` with the test plugins, an offline
     environment and `fixed` options (read_every, wait, clock ...); keeps what it made."""
 
     def __init__(self, **fixed: Any) -> None:
@@ -283,7 +283,7 @@ class RealFactory:
         self.make = None
 
     def __call__(self, **kwargs: Any) -> Any:
-        from nanoapp_core.live import LiveBench
+        from nanoapp_core.live import LiveInstruments
 
         options = {
             **kwargs,
@@ -292,7 +292,7 @@ class RealFactory:
             "read_every": 0.05,
             **self.fixed,
         }
-        made = (self.make or LiveBench)(**options)
+        made = (self.make or LiveInstruments)(**options)
         self.made.append(made)
         return made
 

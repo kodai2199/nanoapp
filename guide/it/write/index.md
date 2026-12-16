@@ -40,14 +40,14 @@ Ciò che un plugin offre è elencato in `entries`, dentro `pyproject.toml`, e og
 
 Un esperimento non nomina mai uno strumento: dichiara invece dei **ruoli**, ognuno di un certo **tipo** (ad esempio
 `SourceMeter`). Il driver, dal canto suo, indica di quali tipi è ciascun canale del suo strumento. Nella schermata
-**Banco di misura**{.ui} l’utente assegna a ogni ruolo un canale del tipo giusto, e così lo stesso esperimento
+**Strumenti**{.ui} l’utente assegna a ogni ruolo un canale del tipo giusto, e così lo stesso esperimento
 funziona su qualunque strumento abbia i canali adatti (si veda [Ruoli](roles.md)).
 
 ```mermaid
 flowchart LR
   EX["Esperimento"]:::plugin --> R["Ruolo · SourceMeter"]:::project
   DR["Driver"]:::plugin --> CH["Canale · di tipo SourceMeter"]:::hw
-  CH -- "banco" --> R
+  CH -- "strumenti" --> R
   classDef hw fill:#12926a26,stroke:#12926a
   classDef plugin fill:#8b3fd926,stroke:#8b3fd9
   classDef project fill:#2563eb1f,stroke:#2563eb

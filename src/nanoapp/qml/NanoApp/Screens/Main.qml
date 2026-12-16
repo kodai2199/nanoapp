@@ -8,17 +8,29 @@ import NanoApp.Bridge
 
 // The window: one frame in every state. The side bar on the left, the header, the body and the status line
 // on the right; the finder, the menus, the sheet and the dialogs float above it. What is on screen follows
-// `Shell`: a project in it means the bench, none means the start.
+// `Shell`: a project in it means the instruments, none means the start.
 ApplicationWindow {
     id: win
 
-    // Set by `app.main` (not by tests and pictures): show startup screen over window.
+    // Set by `app.main` (not by tests and pictures): show the logo over the window.
     property bool splash: false
+    // The bridges are registered: until then the window touches none and shows the logo only (`app.main`
+    // sets it once they are).
+    property bool live: true
+    // The screens other than the first are built after the first frame, a turn each (`WindowShell`).
+    property bool staged: false
+    // The size the window opens at, read before the bridges are there (then `Shell` keeps it).
+    property int startWidth: 1280
+    property int startHeight: 800
+    // The first start ever: the logo plays its whole opening.
+    property bool firstStart: false
+    // Every screen is built: what a test, `--check` and the staged build's end wait for.
+    readonly property bool screensBuilt: win.parts?.built ?? false
     // The window drew its frame: the startup screen may go.
     property bool drawn: false
-    readonly property bool inProject: Navigator.inProject
+    readonly property bool inProject: win.live && Navigator.inProject
     // The screen of users: no project, no user chosen, and users to choose from (none: welcome).
-    readonly property bool selecting: Navigator.selecting
+    readonly property bool selecting: win.live && Navigator.selecting
     // User last chosen in this session: the screen of users shows it highlighted when it comes back.
     property string previousUser
     // The window draws its own title bar and frame (Windows, Linux). On macOS the system keeps
@@ -27,36 +39,37 @@ ApplicationWindow {
     readonly property bool ownFrame: !(Qt.platform.os === "osx" || Qt.platform.os === "macos")
     // The height of the system's title bar over our content, as Qt reports it (0 off macOS, or when it knows none).
     readonly property int safeTop: SafeArea.margins.top
-    readonly property bool overlayOpen: Navigator.overlayOpen || shell.bench.overlayOpen
-        || shell.runsScreen.overlayOpen || shell.experimentPage.overlayOpen
+    readonly property bool overlayOpen: win.live && (Navigator.overlayOpen || (shell.instruments?.overlayOpen ?? false)
+        || (shell.runsScreen?.overlayOpen ?? false) || (shell.experimentPage?.overlayOpen ?? false))
     // The data folder cannot be used: nothing can be made in it.
-    readonly property bool blocked: Navigator.blocked
+    readonly property bool blocked: win.live && Navigator.blocked
     // A failure outside a dialog, as a sentence.
     property string message
     // The window's parts, for the files that make them up.
-    readonly property alias shell: shell
-    readonly property alias overlays: overlays
-    readonly property alias commands: commands
-    readonly property alias actions: actions
+    readonly property WindowContent parts: content.item as WindowContent
+    readonly property var shell: win.parts?.shell ?? null
+    readonly property var overlays: win.parts?.overlays ?? null
+    readonly property var commands: win.parts?.commands ?? null
+    readonly property var actions: win.parts?.actions ?? null
 
     // The keys the status line shows now: the screen's own in a project, the window's outside one.
     readonly property var hintsNow: win.inProject
-        ? (shell.bench.leaving ? shell.bench.hints : win.sectionScreen.hints) // the leave sheet, wherever it began
-        : actions.hints
+        ? (shell.instruments.leaving ? shell.instruments.hints : (win.sectionScreen?.hints ?? [])) // the leave sheet, wherever it began
+        : (actions?.hints ?? [])
 
     // Whether the Experiments section shows the experiment's page instead of its list.
-    readonly property bool showsExperimentPage: Navigator.showsExperimentPage
+    readonly property bool showsExperimentPage: win.live && Navigator.showsExperimentPage
     // A run goes or the queue is on: the run bar shows then, on every screen but the run's own page.
-    readonly property bool runGoing: Run.view.busy || Queue.on
-    readonly property bool onRunPage: win.inProject && Shell.section === "experiments" && win.showsExperimentPage && Run.runShown
+    readonly property bool runGoing: win.live && (Run.view.busy || Queue.on)
+    readonly property bool onRunPage: win.live && win.inProject && Shell.section === "experiments" && win.showsExperimentPage && Run.runShown
 
     // The screen of the section the project shows.
-    readonly property var sectionScreen: Shell.section === "overview" ? shell.overview
+    readonly property var sectionScreen: !win.live ? null : Shell.section === "overview" ? shell.overview
         : Shell.section === "runs" ? shell.runsScreen
-        : Shell.section === "experiments" ? (win.showsExperimentPage ? shell.experimentPage : shell.experiments) : shell.bench
+        : Shell.section === "experiments" ? (win.showsExperimentPage ? shell.experimentPage : shell.experiments) : shell.instruments
 
     // The guide page of the screen in hand (what Help's Open guide opens).
-    readonly property string guidePage: Navigator.guidePage
+    readonly property string guidePage: win.live ? Navigator.guidePage : ""
 
     // Where a failure shows: the sheet that asked, else the screen.
     function fail(problem, own) {
@@ -77,7 +90,7 @@ ApplicationWindow {
 
     // The rule of the focus: after every change of state (a user or project chosen or left, an
     // overlay closed, a list changed, the data folder changed, a row or card removed) it goes to
-    // the main item of the state now shown: the current card of the projects, the Bench row inside
+    // the main item of the state now shown: the current card of the projects, the Instruments row inside
     // a project, the main button of the welcome; with a ring when the focus last came by keyboard.
     property bool byKeyboard: true
 
@@ -100,8 +113,8 @@ ApplicationWindow {
                 shell.nav.focusSection(reason)
         } else if (win.inProject) {
             // Behind the sheet that brings outputs to zero nothing takes the focus.
-            if (!shell.bench.leaving && !shell.bench.focusMain(reason))
-                shell.nav.focusBench(reason)
+            if (!shell.instruments.leaving && !shell.instruments.focusMain(reason))
+                shell.nav.focusInstruments(reason)
         } else if (Navigator.toUsers) {
             shell.nav.focusChosen(reason)
         } else if (!shell.start.entering)
@@ -147,7 +160,7 @@ ApplicationWindow {
             win.chooseSection("overview") // lint-ok: code, not shown
     }
 
-    // Always through the bench: it brings the outputs to zero first, and the sheet shows it.
+    // Always through the instruments: it brings the outputs to zero first, and the sheet shows it.
     function leaveProject(toUsers) {
         Navigator.leaveProject(toUsers === true)
     }
@@ -240,23 +253,19 @@ ApplicationWindow {
         win.changed()
     }
 
-    width: Shell.windowWidth
-    height: Shell.windowHeight
+    width: win.live ? Shell.windowWidth : win.startWidth
+    height: win.live ? Shell.windowHeight : win.startHeight
     minimumWidth: Theme.windowMinWidth
     minimumHeight: Theme.windowMinHeight
     flags: win.ownFrame ? Qt.Window | Qt.FramelessWindowHint
         : Qt.Window | Qt.ExpandedClientAreaHint | Qt.NoTitleBarBackgroundHint
     visible: true
     color: Theme.surfaceCanvas
-    title: RunWords.titlePrefix(Queue.held, Run.view.state, Run.view.busy, Queue.on, Queue.position, Queue.total)
-           + (win.inProject ? qsTr("NanoApp - %1").arg(Shell.project) : qsTr("NanoApp"))
+    title: win.live ? RunWords.titlePrefix(Queue.held, Run.view.state, Run.view.busy, Queue.on, Queue.position, Queue.total)
+           + (win.inProject ? qsTr("NanoApp - %1").arg(Shell.project) : qsTr("NanoApp")) : qsTr("NanoApp")
 
-    Component.onCompleted: {
-        commands.register()
-        win.changed()
-    }
 
-    onActiveChanged: if (active) win.readAgain()
+    onActiveChanged: if (active && win.live) win.readAgain()
     onActiveFocusItemChanged: {
         const control = win.activeFocusItem as Control
         if (control)
@@ -269,7 +278,7 @@ ApplicationWindow {
     }
     onOverlayOpenChanged: Qt.callLater(win.settle)
     onInProjectChanged: {
-        commands.register()
+        win.commands?.register()
         // Out of the project the focus moves now, not a turn later: it still sits on the screen
         // being left (or on the sheet that closes after it), and a deferred move can come after
         // whatever looks at where the focus is, or after an overlay the next key opens.
@@ -295,24 +304,56 @@ ApplicationWindow {
     onWidthChanged: sizeTimer.restart()
     onHeightChanged: sizeTimer.restart()
 
-    WindowShell {
-        id: shell
+    // The frame, the screens, the sheets and the keys: made once the bridges are registered.
+    Loader {
+        id: content
         anchors.fill: parent
-        win: win
+        active: win.live
+        sourceComponent: WindowContent {
+            win: win
+        }
     }
-    Overlays {
-        id: overlays
-        win: win
+    // The logo over everything, in the window itself from its first frame: the whole opening on the
+    // first start, the settled mark later, and the busy sign beside it while the window is still being made.
+    Loader {
+        id: splashLoader
+        objectName: "splashLoader"
+        parent: Overlay.overlay
+        anchors.fill: parent
+        z: 1000
+        active: win.splash
+        // An empty loader is not a popup: tests count the visible children of the overlay.
+        visible: active
+        sourceComponent: Item {
+            AppSplash {
+                objectName: "splash"
+                id: logo
+                anchors.fill: parent
+                full: LogoSpec.introAlways || win.firstStart
+                ready: win.drawn
+                onFinished: {
+                    if (full && win.live)
+                        Settings.set("app", "intro_seen", true) // lint-ok: a setting name, not shown
+                    splashLoader.active = false
+                }
+            }
+            AppBusy {
+                objectName: "loading"
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: (parent.height + LogoSpec.splashMark) / 2 + LogoSpec.splashMark / 4
+                size: 32 // the smallest size that builds the letter
+                color: LogoSpec.dot
+                visible: logo.settled && !logo.fading
+                running: visible
+            }
+        }
     }
-    FinderCommands {
-        id: commands
-        win: win
-    }
-    WindowActions {
-        id: actions
-        win: win
-    }
-    Wiring {
-        win: win
+    // The first frame with the screens in it: the logo may fade.
+    Connections {
+        target: win
+        enabled: win.splash && !win.drawn && win.shell !== null
+        function onFrameSwapped() {
+            win.drawn = true
+        }
     }
 }

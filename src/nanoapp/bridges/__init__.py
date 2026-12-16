@@ -16,7 +16,7 @@ from PySide6.QtCore import QObject
 from PySide6.QtQml import QJSValue, QQmlEngine, qmlRegisterSingletonType
 
 from nanoapp.bridges.analyses import Analyses
-from nanoapp.bridges.bench import Bench
+from nanoapp.bridges.instruments import Instruments
 from nanoapp.bridges.compare import Compare
 from nanoapp.bridges.context import AppContext, log
 from nanoapp.bridges.experiments import Experiments
@@ -29,6 +29,7 @@ from nanoapp.bridges.plugins import Plugins
 from nanoapp.bridges.projects import Projects
 from nanoapp.bridges.queue import Queue
 from nanoapp.bridges.run import Run
+from nanoapp.bridges.run.connections import ExperimentConnections
 from nanoapp.bridges.runs import Runs
 from nanoapp.bridges.settings import Settings
 from nanoapp.bridges.shell import Shell
@@ -40,7 +41,7 @@ from nanoapp.plot import PlotFeed, register_type
 __all__ = [
     "Analyses",
     "AppContext",
-    "Bench",
+    "Instruments",
     "Bridges",
     "Experiments",
     "PlotFeed",
@@ -77,7 +78,7 @@ class Bridges:
     settings: Settings
     language: Language
     finder: Finder
-    bench: Bench
+    instruments: Instruments
     runs: Runs
     experiments: Experiments
     run: Run
@@ -88,10 +89,11 @@ class Bridges:
     analyses: Analyses | None = None
     compare: Compare | None = None
     navigator: Navigator | None = None
+    experimentconnections: ExperimentConnections | None = None
 
     def close(self, run_wait: float | None = None) -> None:
         """Wait for the runs' jobs, end a going run (for about `run_wait` seconds at most), close the
-        live bench and wait for it: no worker process outlives the app."""
+        live instruments and wait for it: no worker process outlives the app."""
         if self.health is not None:
             self.health.shutdown()
         if self.plugins is not None:
@@ -102,9 +104,9 @@ class Bridges:
             self.compare.shutdown()
         self.runs.shutdown()
         if run_wait is None:
-            self.bench.shutdown()
+            self.instruments.shutdown()
         else:
-            self.bench.shutdown(run_wait)
+            self.instruments.shutdown(run_wait)
         self.experiments.shutdown()
         self.run.shutdown()
         self.queue.shutdown()
@@ -153,7 +155,7 @@ _NAMES = (
     "Settings",
     "Language",
     "Finder",
-    "Bench",
+    "Instruments",
     "Runs",
     "Experiments",
     "Run",
@@ -164,6 +166,7 @@ _NAMES = (
     "Analyses",
     "Compare",
     "Navigator",
+    "ExperimentConnections",
 )
 
 
@@ -205,19 +208,21 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
     settings = Settings(context, shell, users)
     language = Language(context, shell, Path(i18n_dir))
     finder = Finder(context, shell, users, projects)
-    bench = Bench(context, shell, settings)
+    instruments = Instruments(context, shell, settings)
     runs = Runs(context, shell)
-    experiments = Experiments(context, shell, bench)
+    experiments = Experiments(context, shell, instruments)
     runs.declared_from(experiments)
-    run = Run(context, shell, bench, experiments, runs)
-    queue = Queue(context, shell, bench, experiments, run)
+    run = Run(context, shell, instruments, experiments, runs)
+    connections = ExperimentConnections(context, shell, instruments, experiments)
+    run.use_connections(connections)
+    queue = Queue(context, shell, instruments, experiments, run)
     notifier = Notifier(lambda: context.settings)
-    plugins = Plugins(context, bench, experiments)
-    health = Health(context, plugins, bench)
+    plugins = Plugins(context, instruments, experiments)
+    health = Health(context, plugins, instruments)
     analyses = Analyses(context, shell)
     compare = Compare(context, shell)
     navigator = Navigator(
-        context, shell, users, settings, bench, run, experiments, runs
+        context, shell, users, settings, instruments, run, experiments, runs
     )
     health.gate = run.gate  # the update leaves through the same question as any way out
     _follow_tidying(projects, runs, finder, language)
@@ -226,7 +231,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
     )  # the result is a record in the list
     language.engine = engine
     # the author texts they show, the compare view's axes and legend
-    for shown in (bench, runs, experiments, run, queue, compare):
+    for shown in (instruments, runs, experiments, run, queue, compare, connections):
         if shown is runs:  # this one is cut loose when it is released
             runs.listen(language.languageChanged, runs.relabel)
         else:
@@ -238,7 +243,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
         settings,
         language,
         finder,
-        bench,
+        instruments,
         runs,
         experiments,
         run,
@@ -249,6 +254,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
         analyses,
         compare,
         navigator,
+        connections,
     )
     if engine is not None:
         _register_types()
@@ -262,7 +268,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
                     settings,
                     language,
                     finder,
-                    bench,
+                    instruments,
                     runs,
                     experiments,
                     run,
@@ -273,6 +279,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
                     analyses,
                     compare,
                     navigator,
+                    connections,
                 ),
                 strict=True,
             )

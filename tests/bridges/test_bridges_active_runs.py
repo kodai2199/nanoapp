@@ -27,7 +27,7 @@ def test_active_runs_names_the_folder_while_the_run_goes_and_nothing_after(
     run_set: RunSet,
 ) -> None:
     control = open_project(run_set)
-    hub = run_set.base.bench.hub
+    hub = run_set.base.instruments.hub
     assert hub.active_runs() == []
     _going(control)
     assert hub.active_runs() == [FOLDER]
@@ -39,7 +39,7 @@ def test_the_run_stays_active_while_the_closing_waits_for_its_ending(
     run_set: RunSet,
 ) -> None:
     control = open_project(run_set)
-    hub = run_set.base.bench.hub
+    hub = run_set.base.instruments.hub
     _going(control)
     gate = threading.Event()
     control.close_gate = gate
@@ -109,5 +109,5 @@ def test_a_real_run_going_is_shown_read_only_by_runs_and_ends_done(
     assert read_json(folder / "run.json")["state"] == "stopped"
     assert run_set.base.context.active_runs() == []
     run_set.base.shell.leaveProject()
-    until(lambda: not run_set.base.bench.active, what="left")
+    until(lambda: not run_set.base.instruments.active, what="left")
     assert gone(pids)

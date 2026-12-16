@@ -10,14 +10,20 @@ from types import SimpleNamespace
 
 import pytest
 from nanoapp_core import cli, formcheck, plugins, runqueue
-from nanoapp_core.formcheck import ConfirmResult, FormCheck, FormResult, check_roles
+from nanoapp_core.formcheck import (
+    ConfirmResult,
+    FormCheck,
+    FormResult,
+    PlanResult,
+    check_roles,
+)
 from nanoapp_core.runcontrol import Pick, Request
 from nanoapp_core.runqueue import RunQueue
 from nanoapp_sdk.spec import RoleSpec
 from nanoapp_core.errors import RunRefused
 
 from core_support import live
-from core_support.cli_rig import LOCK_IN_LIMITS, lock_in_bench, save_args
+from core_support.cli_rig import LOCK_IN_LIMITS, lock_in_instruments, save_args
 from core_support.queue_requests import Control, lockin_sweep_spec, request
 from core_support.roles import ENV, REAL_PLUGINS, SWEEP, TEST_PLUGINS, sweep
 from core_support.runner import alive
@@ -121,6 +127,7 @@ def test_form_and_confirm_carry_the_request_they_answer(make):
     assert check.form(unknown).request is unknown
     assert check.confirm(unknown).request is unknown
     assert FormResult().request is None and ConfirmResult().request is None
+    assert PlanResult().request is None and PlanResult().levels == {}
 
 
 # 7, 8: pick problem codes, at_end values of the driver's kind
@@ -137,7 +144,9 @@ def _codes(decl, offered, roles, **keys):
 
 def test_pick_problems_carry_a_stable_code():
     one = _role(shape="list", min=2, max=3)
-    assert _codes(one, ["a:1", "a:2"], (Pick("a:9"), Pick("a:1"))) == ["not-on-bench"]
+    assert _codes(one, ["a:1", "a:2"], (Pick("a:9"), Pick("a:1"))) == [
+        "not-on-instruments"
+    ]
     assert _codes(one, ["a:1", "a:2"], (Pick("a:1"), Pick("a:1"))) == ["used-twice"]
     assert _codes(one, ["a:1", "a:2"], (Pick("a:1"),)) == ["too-few"]
     many = tuple(Pick(f"a:{i}") for i in range(4))
@@ -262,7 +271,7 @@ def test_an_at_end_or_setting_on_a_list_role_needs_an_index(extra):
 
 def test_the_run_command_refuses_them_as_one_error_line(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("UV_OFFLINE", "1")
-    cfg = lock_in_bench(tmp_path)
+    cfg = lock_in_instruments(tmp_path)
     plugins_args = [str(arg) for p in live.FOLDERS for arg in ("--plugins", p)]
     for args, wanted in (
         (["--at-end", "sources=keep"], "give an index: sources[0]"),
@@ -300,44 +309,33 @@ def test_a_kept_channel_reads_plainly_in_a_reason():
 # F4: a list item bound to an instrument this PC lacks
 
 
-def _ghost_bench(tmp_path):
-    from nanoapp_core.bench import (
-        Instrument,
-        ProjectBench,
-        ProjectChannel,
-        ProjectRole,
-        save_instruments,
-        save_project,
-    )
+def _ghost_instruments(tmp_path):
+    from core_support.cli_rig import files
+    from core_support.rolespec import Role, RoleChannel
+    from nanoapp_core.instrument_files import Instrument
 
-    limits = LOCK_IN_LIMITS
     instruments = {
         "lockin1": Instrument(
             "lockin1", "sim-lock-in", "SIM830::1", {}, {}, check_every=0.0
         )
     }
     roles = {
-        "lockin": ProjectRole("lockin1:ref", {"max_frequency": 102000.0}),
-        "sources": ProjectRole(
+        "lockin": Role("lockin1:ref", {"max_frequency": 102000.0}),
+        "sources": Role(
             channels=(
-                ProjectChannel("lockin1:aux1", limits),
-                ProjectChannel("ghost:aux1", limits),
+                RoleChannel("lockin1:aux1", LOCK_IN_LIMITS),
+                RoleChannel("ghost:aux1", LOCK_IN_LIMITS),
             )
         ),
     }
-    cfg = tmp_path / "cfg"
-    save_instruments(cfg / "instruments.toml", instruments)
-    save_project(
-        tmp_path / "data" / "Giulio" / "FETs" / "bench.toml", ProjectBench(roles)
-    )
-    return cfg
+    return files(tmp_path, instruments, roles)
 
 
 def test_a_run_that_uses_a_missing_list_item_is_refused_and_one_that_skips_it_is_not(
     tmp_path, monkeypatch, capsys
 ):
     monkeypatch.setenv("UV_OFFLINE", "1")
-    cfg = _ghost_bench(tmp_path)
+    cfg = _ghost_instruments(tmp_path)
     plugins_args = [str(a) for p in live.FOLDERS for a in ("--plugins", p)]
 
     def run(*extra):
@@ -356,7 +354,7 @@ def test_a_run_that_uses_a_missing_list_item_is_refused_and_one_that_skips_it_is
         )
         return code, capsys.readouterr().err
 
-    code, err = run()  # every bench channel: the missing one included
+    code, err = run()  # every instruments channel: the missing one included
     assert code != 0 and "sources[1] is bound to ghost" in err
     code, err = run("--pick", "sources=ghost:aux1")
     assert code != 0 and "sources[1]" in err

@@ -127,9 +127,11 @@ def runs_screen(
         assert bridges.shell.chooseUser(user.folder.name)
         bridges.projects.refresh()
         assert bridges.shell.chooseProject(PROJECT)
-        assert bridges.shell.setSection("bench")  # a project opens on its overview
+        assert bridges.shell.setSection(
+            "instruments"
+        )  # a project opens on its overview
         screen = RunsScreen(shown, project)
-        screen.wait_shown("benchScreen", "the bench screen")
+        screen.wait_shown("instrumentsScreen", "the instruments screen")
         if section is not None:
             screen.open_section(section)
             if section == "runs" and wait_rows:

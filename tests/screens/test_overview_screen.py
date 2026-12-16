@@ -1,6 +1,6 @@
 """The project's Overview (M6.5, O2, O3, O4 and O6): its three cards on the fakes, the checklist of a new
 project, the header's next step, "Use these parameters" landing on Start, the way NOT safe is answered, the layout by
-width and the keys between cards. Off-screen, real window; the control, the queue and the bench are the
+width and the keys between cards. Off-screen, real window; the control, the queue and the instruments are the
 fakes of `tests/harness/experiments.py`, never a real instrument."""
 
 from __future__ import annotations
@@ -19,12 +19,12 @@ from tests.runs_support import quick_run
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 
 TRANSFER = "Transfer curve"
-CARDS = ["benchCard", "experimentsCard", "runsCard"]
+CARDS = ["instrumentsCard", "experimentsCard", "runsCard"]
 Overview = Callable[..., ExperimentsScreen]
 
 
@@ -47,6 +47,17 @@ def overview(experiments_screen: Make) -> Overview:
         return screen
 
     return make
+
+
+def narrow(screen: ExperimentsScreen) -> ExperimentsScreen:
+    """The page where its cards stack: under the smallest window the app allows (1,024 wide, the side bar folded, a
+    column of 884), so the window's minimum is lowered for it."""
+    window = screen.shown.window
+    window.setProperty("minimumWidth", 600)
+    window.resize(800, 768)
+    screen.wait(lambda: window.width() == 800, "the size")
+    screen.shown.settle()
+    return screen
 
 
 def says(screen: ExperimentsScreen, name: str) -> str:
@@ -85,10 +96,10 @@ def test_the_cards_of_a_project_in_use(overview: Overview) -> None:
     assert main_text(screen) == "Open Transfer curve"
     header = screen.find("overviewHeader")
     assert str(header.property("subtitle")).startswith("Project · 1 run · last ")
-    bench = says(screen, "benchState")
-    assert bench.startswith("Ready")
-    assert len(screen.items("benchInstrument")) >= 1
-    assert len(screen.items("benchRole")) == 2  # gate and drain
+    instruments = says(screen, "instrumentsState")
+    assert instruments.startswith("Ready")
+    assert len(screen.items("instrumentsInstrument")) >= 1
+    assert len(screen.items("instrumentsChannel")) == 2  # back gate and drain
     assert says(screen, "experimentName") == TRANSFER
     assert says(screen, "experimentState") == "Ready"
     chips = [str(h.property("modelData")) for h in screen.items("experimentChip")]
@@ -98,7 +109,7 @@ def test_the_cards_of_a_project_in_use(overview: Overview) -> None:
     assert says(screen, "runsState") == "Nothing running · queue empty"
     assert len(screen.items("latestRun")) == 1
     assert shown_(screen, "runAgain") and shown_(screen, "openRuns")
-    assert not shown_(screen, "benchStep") and not shown_(screen, "showRun")
+    assert not shown_(screen, "instrumentsStep") and not shown_(screen, "showRun")
     for card in CARDS:  # a card in use has no step number and is not dimmed
         assert screen.find(card).property("number") == 0
         assert screen.find(card).property("opacity") == 1
@@ -106,7 +117,11 @@ def test_the_cards_of_a_project_in_use(overview: Overview) -> None:
 
 @pytest.mark.parametrize(
     ("button", "section"),
-    [("benchOpen", "bench"), ("chooseExperiment", "experiments"), ("openRuns", "runs")],
+    [
+        ("instrumentsOpen", "instruments"),
+        ("chooseExperiment", "experiments"),
+        ("openRuns", "runs"),
+    ],
 )
 def test_the_buttons_of_the_cards_open_their_section(
     overview: Overview, button: str, section: str
@@ -118,7 +133,7 @@ def test_the_buttons_of_the_cards_open_their_section(
 
 @pytest.mark.parametrize(
     ("card", "section"),
-    [("benchCard", "bench"), ("runsCard", "runs")],
+    [("instrumentsCard", "instruments"), ("runsCard", "runs")],
 )
 def test_enter_on_a_card_does_its_action(
     overview: Overview, card: str, section: str
@@ -132,17 +147,19 @@ def test_enter_on_a_card_does_its_action(
 # The header's next step.
 
 
-def test_a_bench_set_and_no_run_asks_for_an_experiment(overview: Overview) -> None:
+def test_a_set_of_instruments_set_and_no_run_asks_for_an_experiment(
+    overview: Overview,
+) -> None:
     screen = overview(last="")
     assert main_text(screen) == "Choose experiment"
     click(screen, "overviewMain")
     on_section(screen, "experiments")
 
 
-def test_the_header_s_main_action_sets_up_the_bench(overview: Overview) -> None:
-    screen = overview(last="", bench="empty")
+def test_the_header_s_main_action_sets_up_the_instruments(overview: Overview) -> None:
+    screen = overview(last="", instruments="empty")
     click(screen, "overviewMain")
-    on_section(screen, "bench")
+    on_section(screen, "instruments")
 
 
 def test_the_main_action_follows_a_run_going(experiments_screen: Make) -> None:
@@ -162,7 +179,7 @@ def test_the_main_action_follows_a_run_going(experiments_screen: Make) -> None:
 def test_a_new_project_is_a_checklist_with_its_first_step_ringed(
     overview: Overview,
 ) -> None:
-    screen = overview(last="", bench="empty")
+    screen = overview(last="", instruments="empty")
     assert [screen.find(card).property("number") for card in CARDS] == [1, 2, 3]
     assert [bool(screen.find(card).property("ringed")) for card in CARDS] == [
         True,
@@ -177,9 +194,9 @@ def test_a_new_project_is_a_checklist_with_its_first_step_ringed(
     assert str(screen.find("overviewHeader").property("subtitle")).startswith(
         "Project · new"
     )
-    assert shown_(screen, "benchStep") and shown_(screen, "runsPlaceholder")
-    assert not screen.items("latestRun") and not screen.items("benchInstrument")
-    assert screen.find("benchCard").property("title") == "Set up the bench"
+    assert shown_(screen, "instrumentsStep") and shown_(screen, "runsPlaceholder")
+    assert not screen.items("latestRun") and not screen.items("instrumentsInstrument")
+    assert screen.find("instrumentsCard").property("title") == "Set up the instruments"
     # dimmed does not mean off: the other steps still work
     click(screen, "chooseExperiment")
     on_section(screen, "experiments")
@@ -236,25 +253,25 @@ def test_run_again_opens_the_page_with_the_focus_on_start(overview: Overview) ->
 
 
 def test_not_safe_offers_the_zero_and_zero_is_called(overview: Overview) -> None:
-    screen = overview(bench="back")
-    assert shown_(screen, "benchZero")
-    assert says(screen, "benchZero") == "All outputs to 0 V"
-    assert says(screen, "benchState") != "Ready · limits set"
-    click(screen, "benchZero")
+    screen = overview(instruments="back")
+    assert shown_(screen, "instrumentsZero")
+    assert says(screen, "instrumentsZero") == "All outputs to 0 V"
+    assert says(screen, "instrumentsState") != "Ready · limits set"
+    click(screen, "instrumentsZero")
     until(lambda: ("zero",) in screen.live.calls, what="the zero started")
 
 
-def test_enter_on_the_bench_card_zeroes_when_not_safe(overview: Overview) -> None:
-    screen = overview(bench="back")
-    focus_card(screen, "benchCard")
+def test_enter_on_the_instruments_card_zeroes_when_not_safe(overview: Overview) -> None:
+    screen = overview(instruments="back")
+    focus_card(screen, "instrumentsCard")
     screen.key(Qt.Key.Key_Return)
     until(lambda: ("zero",) in screen.live.calls, what="the zero started")
     assert screen.shown.bridges.shell.section == "overview"
 
 
-def test_a_safe_bench_has_no_zero_button(overview: Overview) -> None:
+def test_a_safe_instruments_have_no_zero_button(overview: Overview) -> None:
     screen = overview()
-    assert not shown_(screen, "benchZero")
+    assert not shown_(screen, "instrumentsZero")
 
 
 # Stacked or side by side.
@@ -279,7 +296,7 @@ def test_wide_the_cards_stand_side_by_side(overview: Overview) -> None:
 
 
 def test_narrow_the_cards_stack_and_the_page_scrolls(overview: Overview) -> None:
-    screen = overview(size=(960, 600))
+    screen = narrow(overview())
     assert screen.find("overviewScreen").property("stacked")
     assert screen.find("overviewCards").property("columns") == 1
     cards = [screen.find(card).item() for card in CARDS]
@@ -295,7 +312,7 @@ def test_narrow_the_cards_stack_and_the_page_scrolls(overview: Overview) -> None
 
 
 def test_the_stacked_page_follows_the_focus(overview: Overview) -> None:
-    screen = overview(size=(960, 600))
+    screen = narrow(overview())
     scroller = screen.find("overviewScroller")
     focus_card(screen, "runsCard")
     screen.shown.wait_until(
@@ -317,30 +334,30 @@ def test_left_and_right_move_between_the_cards_side_by_side(
     overview: Overview,
 ) -> None:
     screen = overview(size=(1120, 720))
-    focus_card(screen, "benchCard")
+    focus_card(screen, "instrumentsCard")
     for key, want in [
         (Qt.Key.Key_Right, "experimentsCard"),
         (Qt.Key.Key_Right, "runsCard"),
         (Qt.Key.Key_Right, "runsCard"),  # no card after the last
         (Qt.Key.Key_Left, "experimentsCard"),
-        (Qt.Key.Key_Left, "benchCard"),
+        (Qt.Key.Key_Left, "instrumentsCard"),
     ]:
         screen.key(key)
         assert screen.shown.focus_name() == want
     screen.key(Qt.Key.Key_Down)  # up and down mean nothing side by side
-    assert screen.shown.focus_name() == "benchCard"
+    assert screen.shown.focus_name() == "instrumentsCard"
 
 
 def test_left_of_the_first_card_goes_to_the_side_bar(overview: Overview) -> None:
     screen = overview(size=(1120, 720))
-    focus_card(screen, "benchCard")
+    focus_card(screen, "instrumentsCard")
     screen.key(Qt.Key.Key_Left)
     assert "overviewScreen" not in screen.shown.focus_names()
 
 
 def test_up_and_down_move_between_the_stacked_cards(overview: Overview) -> None:
-    screen = overview(size=(960, 600))
-    focus_card(screen, "benchCard")
+    screen = narrow(overview())
+    focus_card(screen, "instrumentsCard")
     for key, want in [
         (Qt.Key.Key_Down, "experimentsCard"),
         (Qt.Key.Key_Down, "runsCard"),

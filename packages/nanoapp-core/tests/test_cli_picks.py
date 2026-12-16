@@ -8,9 +8,9 @@ from core_support.cli_rig import (
     PULSES,
     SWEEP,
     cli_run,
-    lock_in_bench,
+    lock_in_instruments,
     save_args,
-    source_meter_bench,
+    source_meter_instruments,
 )
 from core_support.live import FOLDERS
 
@@ -65,7 +65,7 @@ def test_a_run_picks_channels_in_order_with_settings_and_prints_the_layouts_colu
     tmp_path, inside
 ):
     code, header, points, err = inside(
-        lock_in_bench(tmp_path),
+        lock_in_instruments(tmp_path),
         SWEEP,
         "--set",
         "tau=0.01",
@@ -88,7 +88,7 @@ def test_a_run_picks_channels_in_order_with_settings_and_prints_the_layouts_colu
 def test_an_at_end_the_role_does_not_allow_is_one_error_line(env, tmp_path):
     code, out, err = run(
         env,
-        lock_in_bench(tmp_path),
+        lock_in_instruments(tmp_path),
         tmp_path,
         SWEEP,
         "--set",
@@ -101,7 +101,7 @@ def test_an_at_end_the_role_does_not_allow_is_one_error_line(env, tmp_path):
     assert code == 1 and err.startswith("error: ") and len(err.splitlines()) == 1
     code, out, err = run(
         env,
-        lock_in_bench(tmp_path),
+        lock_in_instruments(tmp_path),
         tmp_path,
         SWEEP,
         "--pick",
@@ -114,7 +114,7 @@ def test_a_file_parameter_is_read_from_a_path_and_the_run_follows_it(tmp_path, i
     voltages = tmp_path / "volts.csv"
     voltages.write_text("gate\n0.0\n1.0\n", encoding="utf-8")
     code, header, points, err = inside(
-        source_meter_bench(tmp_path),
+        source_meter_instruments(tmp_path),
         PULSES,
         "--set",
         f"voltages=@{voltages}",
@@ -129,7 +129,7 @@ def test_a_file_parameter_is_read_from_a_path_and_the_run_follows_it(tmp_path, i
 
 
 def test_a_missing_or_wrong_file_is_one_error_line(env, tmp_path):
-    cfg = source_meter_bench(tmp_path)
+    cfg = source_meter_instruments(tmp_path)
     code, out, err = run(env, cfg, tmp_path, PULSES, "--set", "voltages=@/no/such.csv")
     assert code == 1 and err.startswith("error: cannot read") and out == ""
     code, out, err = run(env, cfg, tmp_path, PULSES, "--set", "voltages=1.0")

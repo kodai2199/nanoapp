@@ -16,13 +16,18 @@ Item {
     property string subtitle
     // The end of the subtitle (a date) that stays whole while the rest of the line elides.
     property string subtitleTail
-    // The title and the line under it wrap instead of eliding (the bench, whose line is long).
+    // The title and the line under it wrap instead of eliding (the instruments, whose line is long).
     property bool wrapTexts: false
+    // The most of the header's width the buttons may take (the title and the lines under it wrap in the rest).
+    property real actionShare: 0.6
     default property alias action: actionSlot.data
     // Under the title: a line that is more than text (a state with its dot).
     property alias detail: detailSlot.data
     // Beside the title: a tag with the state.
     property alias beside: besideSlot.data
+    // Beside the title, after the tag: more chips of the page's status. The shell puts the runs-queue chip first
+    // (`HeaderChips`), so it shows on every page while a queue exists.
+    property alias chips: chipSlot.data
     readonly property alias subtitleHead: subtitleLabel
     // The crumb that goes somewhere (-1: none): focusable, Enter and click send `crumbClicked`; `linkName` is
     // its objectName and `linkItem` the item itself.
@@ -208,6 +213,8 @@ Item {
                     wrap: root.wrapTexts
                     Layout.fillWidth: true
                     Layout.maximumWidth: Math.ceil(implicitWidth)
+                    // The title keeps its text (up to 40% of the header) while the chip is there: the chip gives way first.
+                    Layout.minimumWidth: chipLoader.wanted ? Math.min(Math.ceil(implicitWidth), Math.round(root.width * 0.4)) : 0
                 }
                 RowLayout {
                     id: besideSlot
@@ -215,8 +222,31 @@ Item {
                     spacing: Theme.space2
                     Layout.alignment: Qt.AlignVCenter
                 }
+                RowLayout {
+                    id: chipSlot
+
+                    spacing: Theme.space2
+                    // Empty, it takes no room: the loader (its first child) shows, or a page put a chip of its own.
+                    visible: chipLoader.wanted || children.length > 1
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: Math.ceil(implicitWidth)
+                    Layout.alignment: Qt.AlignVCenter
+
+                    Loader {
+                        id: chipLoader
+
+                        sourceComponent: HeaderChips.queue
+                        // `visible` of a child follows its parent's: the slot is shown by this, not by that.
+                        readonly property bool wanted: status === Loader.Ready
+                        visible: wanted
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: Math.ceil(implicitWidth)
+                        // It gives way to the title before the chip is cut.
+                        Layout.minimumWidth: Math.min(implicitWidth, Theme.queueChipMinWidth)
+                    }
+                }
                 Item {
-                    visible: besideSlot.children.length > 0
+                    visible: besideSlot.children.length > 0 || chipSlot.visible
                     Layout.fillWidth: true
                 }
             }
@@ -281,8 +311,8 @@ Item {
             Layout.alignment: Qt.AlignTop
             Layout.topMargin: Theme.space4 + Theme.space1
             // buttons never elide: the slot keeps the width they ask for (up to 0.6 of the header, so the title keeps room); the title and the line under it wrap.
-            Layout.maximumWidth: root.width * 0.6
-            Layout.minimumWidth: Math.min(implicitWidth, root.width * 0.6)
+            Layout.maximumWidth: root.width * root.actionShare
+            Layout.minimumWidth: Math.min(implicitWidth, root.width * root.actionShare)
         }
     }
 }

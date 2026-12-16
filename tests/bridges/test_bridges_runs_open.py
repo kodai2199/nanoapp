@@ -499,3 +499,13 @@ def test_an_old_record_without_limit_units_falls_back_to_the_table() -> None:
 
     [role] = _roles(_record_of_roles(None), set())
     assert [i["unit"] for i in role["limitItems"]] == ["", "V", ""]
+
+
+def test_the_current_limit_of_an_old_record_is_in_amperes() -> None:
+    from nanoapp.bridges.runs.reading import _roles
+
+    record = _record_of_roles(None)
+    limits = record["source"]["bench"]["instruments"][0]["limits"]["source"]
+    limits["current_limit"] = 1e-6
+    [role] = _roles(record, set())
+    assert {i["name"]: i["unit"] for i in role["limitItems"]}["current_limit"] == "A"

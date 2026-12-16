@@ -1,10 +1,12 @@
-"""The picture the bench gives its owner: `view()` built from the parts, and the call to `on_change`."""
+"""The picture the instruments give its owner: `view()` built from the parts, and the call to `on_change`."""
 
 import threading
 from collections.abc import Mapping, Sequence
+from typing import Any
 
 from nanoapp_sdk.problem import Problem
-from nanoapp_core.bench import Instrument
+from nanoapp_core import instrument_files
+from nanoapp_core.instrument_files import Instrument
 from nanoapp_core.instruments import State
 from nanoapp_core.live.parts import Part
 from nanoapp_core.live.limits import (
@@ -12,11 +14,10 @@ from nanoapp_core.live.limits import (
 )
 from nanoapp_core.live.records import _RoleInfo
 from nanoapp_core.live.views import (
-    BenchView,
+    InstrumentsView,
     Choice,
     InstrumentView,
     LimitView,
-    ListView,
     ReadingView,
     RoleView,
     SearchView,
@@ -27,15 +28,15 @@ from nanoapp_core.live.views import (
 
 
 class Viewing(Part):
-    """The picture of the bench. It owns the cached picture and the version it was built at; everything else it reads from the other parts."""
+    """The picture of the instruments. It owns the cached picture and the version it was built at; everything else it reads from the other parts."""
 
     def __init__(self, lock: threading.RLock):
         self._lock = lock
-        self.cache: BenchView | None = None
+        self.cache: InstrumentsView | None = None
         self.cache_version = -1
 
-    def view(self) -> BenchView:
-        """An immutable picture of the whole bench; cheap, from any thread."""
+    def view(self) -> InstrumentsView:
+        """An immutable picture of the whole instruments; cheap, from any thread."""
         with self._lock:
             if (
                 self.cache is None
@@ -47,13 +48,20 @@ class Viewing(Part):
                 self.cache_version = self._notify.version
             return self.cache
 
+    def peek(self, scope: str, roles: Mapping[str, Any]) -> InstrumentsView:
+        """The picture the instruments would give with `scope` bound to `roles`, built apart:
+        nothing binds, connects or is cached."""
+        with self._lock, self._channels.trying(scope, roles):
+            return self._build()
+
     def _timed(self) -> bool:
         """A walk or a zero goes on: the view tells how long it still takes, so it ages."""
         return self._zeroing.running or any(
             a.walks for a in self._walks.agents.values()
         )
 
-    def _build(self) -> BenchView:
+    def _build(self) -> InstrumentsView:
+        self._channels.release_settled()
         bound = self._channels.bound()
         used = {target.instrument for target in bound.values()}
         owners: dict[tuple[str, str | None], str] = {}
@@ -94,10 +102,6 @@ class Viewing(Part):
                 waiting.append(Problem("no-limits", {"role": view.name}))
             elif view.limits_state == "incomplete":
                 waiting.append(Problem("limits-incomplete", {"role": view.name}))
-        lists = self._list_views()
-        for item in lists:
-            if item.count < item.min:
-                waiting.append(Problem("short", {"role": item.role}))
         not_safe = self._zeroing.not_safe()
         for entry in not_safe:
             waiting.append(Problem("not-safe", {"role": entry.role}))
@@ -122,7 +126,7 @@ class Viewing(Part):
             zero_state = "running"
         else:
             zero_state = "failed" if not_safe else "idle"
-        return BenchView(
+        return InstrumentsView(
             instruments=instruments,
             roles=roles,
             ready=bool(bound) and not waiting,
@@ -136,59 +140,14 @@ class Viewing(Part):
             drivers=self._connections.drivers,
             zero=ZeroView(zero_state, tuple(not_safe), self._zeroing.zero_left()),
             problems=tuple(self._connections.problems) + tuple(self._live_problems()),
+            suggestions=tuple(
+                instrument_files.label_suggestions(
+                    self._connections.plugins, self._connections.file
+                )
+            ),
             paused=self._loans.paused and self._loans.loan is None,
             lent=self._loans.loan is not None,
-            lists=lists,
         )
-
-    def _kind_label(self, role: str, kind: str) -> str | dict | None:
-        """The label the driver of the role's first channel gives its kind, else the first
-        installed declaration's."""
-        names = self._channels.list_names(role)
-        return self._channels.kind_for(names[0] if names else role, kind).label
-
-    def _whole_players(self, role: str, kind: str) -> tuple[str, ...]:
-        """The instruments that play `kind` as a whole, when the kind is one a whole
-        instrument takes; none for a kind that channels play."""
-        names = self._channels.list_names(role)
-        if not self._channels.kind_for(
-            names[0] if names else role, kind
-        ).whole_instrument:
-            return ()
-        found = []
-        for item in self._connections.file.values():
-            offer = self._connections.declares(self._connections.lookup(item.driver)[0])
-            if (
-                not self._connections.hidden(item)
-                and offer is not None
-                and offer.plays(None, kind, ()) is None
-            ):
-                found.append(item.name)
-        return tuple(found)
-
-    def _list_views(self) -> tuple[ListView, ...]:
-        """The list roles: those the experiments declare as lists, and any with channels."""
-        found = []
-        for name, (kind, needed) in self._channels.declared.items():
-            held = self._channels.project.get(name)
-            count = len(held.channels) if held is not None else 0
-            if name not in self._channels.shapes and not count:
-                continue
-            low, high = self._channels.shapes.get(name, (0, None))
-            found.append(
-                ListView(
-                    name,
-                    kind,
-                    low,
-                    high,
-                    needed,
-                    count,
-                    self._kind_label(name, kind),
-                    self._whole_players(name, kind),
-                    self._channels.labels.get(name),
-                )
-            )
-        return tuple(found)
 
     def _live_problems(self) -> list[Problem]:
         found = []
@@ -249,7 +208,37 @@ class Viewing(Part):
             channel_kinds=(
                 tuple((c.name, c.kinds) for c in offer.channels) if offer else ()
             ),
+            wired_to=tuple(item.wired_to.items()),
+            limits=(
+                ("", tuple(item.limits.items())),
+                *((k, tuple(v.items())) for k, v in item.channel_limits.items()),
+            ),
+            channel_limits=self._channel_limits(item, offer),
         )
+
+    def _channel_limits(
+        self, item: Instrument, offer: Any
+    ) -> tuple[tuple[str, tuple[LimitView, ...]], ...]:
+        """What each channel of `item` may be limited in: the limits its kinds declare."""
+        found = []
+        for channel in offer.channels if offer else ():
+            values = item.limits_for(channel.name)
+            shown: dict[str, LimitView] = {}
+            for kind in (offer.kind_named(k) for k in channel.kinds):
+                for name, unit in kind.limit_pairs if kind else ():
+                    shown.setdefault(
+                        name,
+                        LimitView(
+                            name,
+                            unit,
+                            values.get(name),
+                            _limit_error(name, values.get(name)),
+                            kind.default_limits.get(name),
+                            kind.field_labels.get(name),
+                        ),
+                    )
+            found.append((channel.name, tuple(shown.values())))
+        return tuple(found)
 
     def _choices(
         self,
@@ -288,7 +277,11 @@ class Viewing(Part):
         values = saved.limits if saved is not None else {}
         limits = tuple(
             LimitView(
-                name, unit, values.get(name), _limit_error(name, values.get(name))
+                name,
+                unit,
+                values.get(name),
+                _limit_error(name, values.get(name)),
+                kind.default_limits.get(name),
             )
             for name, unit in kind.limit_pairs
         )
@@ -297,8 +290,10 @@ class Viewing(Part):
         have = [limit.value is not None for limit in limits]
         if any(limit.error for limit in limits):
             return limits, "incomplete"  # until corrected
-        if all(have):
-            return limits, "set"
+        if all(
+            h or limit.name in kind.default_limits for h, limit in zip(have, limits)
+        ):
+            return limits, "set"  # a limit the kind defaults needs no value
         return limits, "incomplete" if any(have) else "none"
 
     def _role_view(
@@ -373,13 +368,13 @@ class Viewing(Part):
             kind_methods=self._channels.bound_methods(info, target)
             if channel
             else None,
-            role=info.role or info.name,
-            index=info.index,
+            role=info.uses[0][1] if info.uses else None,
+            uses=info.uses,
             kept=None if kept is None else (kept.value, kept.unit),
             keep_only=self._channels.keep_only(info.name),
             zero=kind.zero,
             kind_label=kind.label,
             at_ends=tuple(kind.at_end or ()),
             field_labels=dict(kind.field_labels),
-            label=self._channels.labels.get(info.role or info.name),
+            label=self._channels.labels.get(info.uses[0][1]) if info.uses else None,
         )

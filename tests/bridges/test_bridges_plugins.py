@@ -242,7 +242,7 @@ def test_nothing_changes_while_a_run_or_a_queued_entry_uses_the_plugin(
     )
     ps.plugins.refresh()
     open_project(ps.rs)
-    until(lambda: ps.rs.base.bench.hub.queue is not None, what="the queue")
+    until(lambda: ps.rs.base.instruments.hub.queue is not None, what="the queue")
     use(ps.rs, "plug:mod:exp", queued=queued)
     for name, slot, args in (
         ("plug", ps.plugins.hide, (True,)),
@@ -320,12 +320,14 @@ def test_a_control_is_kept_while_a_run_goes_or_an_entry_waits(
 ) -> None:
     ps = plugins_set
     open_project(ps.rs)
-    until(lambda: ps.rs.base.bench.hub.queue is not None, what="the queue")
+    until(lambda: ps.rs.base.instruments.hub.queue is not None, what="the queue")
     use(ps.rs, "plug:mod:exp", queued=True)
     ps.plugins.addFolder(str(make_plugin(tmp_path / "one", "one")))
     assert len(ps.rs.controls.made) == 1 and ps.names() == ["one"]
     use(ps.rs, "plug:mod:exp")
-    ps.rs.base.bench.hub.queue.current = make_queue_view()  # none waits, a run goes
+    ps.rs.base.instruments.hub.queue.current = (
+        make_queue_view()
+    )  # none waits, a run goes
     ps.plugins.addFolder(str(make_plugin(tmp_path / "two", "two")))
     assert len(ps.rs.controls.made) == 1 and ps.names() == ["one", "two"]
 

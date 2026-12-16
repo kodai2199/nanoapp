@@ -81,7 +81,7 @@ QtObject {
         return Messages.said(ended && blocker.ending ? blocker.ending : blocker)
     }
 
-    // The way out of a blocker: "bench" (the Bench section), "run" (the page of the run that goes),
+    // The way out of a blocker: "instruments" (the Instruments section), "run" (the page of the run that goes),
     // "prepare" (build the plugin's environment) or "" (none).
     function blockerAction(blocker, ended) {
         switch (blocker.code) {
@@ -93,8 +93,8 @@ QtObject {
         case "no-limits":
         case "output-not-zero":
         case "kept":
-        case "bench-busy":
-            return "bench" // lint-ok: a code, not shown
+        case "instruments-busy":
+            return "instruments" // lint-ok: a code, not shown
         case "run-active":
             return ended ? "" : "run" // lint-ok: a code, not shown (a run that is over has nowhere to go to)
         case "preparing":
@@ -112,8 +112,8 @@ QtObject {
     // The name of a way out, on its button or link.
     function actionText(action) {
         switch (action) {
-        case "bench":
-            return qsTr("Go to the bench")
+        case "instruments":
+            return qsTr("Go to the instruments")
         case "run":
             return qsTr("Go to the run")
         case "prepare":
@@ -129,14 +129,46 @@ QtObject {
         }
     }
 
+    // What a build is doing, in a few words: `progress` is `prepareProgress` of a plugin (`step`, `name`,
+    // `size`, `done`, `total`); "" when it says nothing yet.
+    function prepareLine(progress) {
+        if (progress === undefined)
+            return ""
+        switch (progress.step) {
+        case "resolving":
+            return qsTr("Resolving packages…")
+        case "fetching":
+            return qsTr("Fetching packages…")
+        case "python":
+            return progress.size !== "" ? qsTr("Downloading Python (%1)").arg(progress.size) : qsTr("Downloading Python…")
+        case "downloading":
+            if (progress.name === "")
+                return qsTr("%1 of %2 downloaded").arg(progress.done).arg(progress.total)
+            return progress.total > 1 ? qsTr("Downloading %1 (%2) · %3 of %4 done").arg(progress.name).arg(progress.size)
+                .arg(progress.done).arg(progress.total) : qsTr("Downloading %1 (%2)").arg(progress.name).arg(progress.size)
+        case "installing":
+            return qsTr("Installing packages…")
+        case "installed":
+            return qsTr("Finishing…")
+        default:
+            return ""
+        }
+    }
+
+    // A "preparing" word with what the build is doing, if it says, and `extra` after it (the time it took).
+    function preparing(progress, word, extra) {
+        return [word, prepareLine(progress), extra].filter(part => part !== "").join(" · ")
+    }
+
     // The one line that says whether an experiment can start: {tone, text, action}. `tone` is an
     // AppStateDot status; `action` a way out (see `blockerAction`, or "cancel" while preparing). `now`
-    // is the clock in seconds, as `offer.since` is.
-    function status(offer, now, ended) {
+    // is the clock in seconds, as `offer.since` is. `progress` says how the build goes (`Experiments.prepareProgress`
+    // of the offer's plugin), when it is known.
+    function status(offer, now, ended, progress) {
         if (Messages.has(offer.problem))
             return { tone: "bad", text: qsTr("Not listed as an experiment"), action: "" }
         if (offer.preparing)
-            return { tone: "busy", text: qsTr("Preparing plugin (first time only) · %1").arg(Format.elapsed(now - offer.since)), action: "cancel" } // lint-ok: cancel is a code, not shown
+            return { tone: "busy", text: preparing(progress, qsTr("Preparing plugin (first time only)"), Format.elapsed(now - offer.since)), action: "cancel" } // lint-ok: cancel is a code, not shown
         const first = offer.blocker ?? {}
         if (first.code === undefined)
             return { tone: "ok", text: qsTr("Ready"), action: "" }
@@ -166,14 +198,41 @@ QtObject {
     // ---- the form's roles (Run.experiment.roles, Run.picks): channels, picks, at_end.
 
     // "lockin1 · ref": a channel ("instrument:channel") as people read it.
-    function channelText(channel) {
+    function channelText(channel, label) {
         const at = String(channel ?? "").indexOf(":")
-        return at < 0 ? String(channel ?? "") : qsTr("%1 · %2").arg(channel.slice(0, at)).arg(channel.slice(at + 1))
+        const plain = at < 0 ? String(channel ?? "") : qsTr("%1 · %2").arg(channel.slice(0, at)).arg(channel.slice(at + 1))
+        return (label ?? "") !== "" ? qsTr("%1 — %2").arg(plain).arg(label) : plain
     }
 
-    // A pick whose channel the bench no longer offers, under its row: the row knows it, the bridge does not.
-    function notOnBench(channel) {
-        return qsTr("%1 is not on the bench").arg(channelText(channel))
+    // What a channel is held to, read-only under its box: "Maximum voltage 25 V · Largest jump 1 V" (`{name: value}`).
+    function limitsLine(limits) {
+        const units = { max_voltage: "V", current_limit: "A", max_step: "V", step_delay: "s" } // lint-ok: limit names and units, not shown
+        return Object.keys(limits ?? ({})).map(name => qsTr("%1 %2").arg(InstrumentsWords.limitLabel(name, "")).arg(name in units
+            ? Format.quantity(limits[name], units[name]) : String(limits[name]))).join(" · ")
+    }
+
+    // The levels one role sets in order, as its path: the first, each turn and the last ("-20 → 20 → -20").
+    function planPath(levels, unit) {
+        const keep = []
+        levels = levels ?? []
+        for (let at = 0; at < levels.length; at++) {
+            const before = at > 0 ? levels[at] - levels[at - 1] : 0
+            const after = at < levels.length - 1 ? levels[at + 1] - levels[at] : 0
+            if (at === 0 || at === levels.length - 1 || (before > 0) !== (after > 0) || (before === 0) !== (after === 0))
+                keep.push(Format.minus(String(Number(Number(levels[at]).toPrecision(6)))))
+        }
+        return keep.filter((text, at) => at === 0 || text !== keep[at - 1]).join(" → ") + ((unit ?? "") !== "" ? " " + unit : "")
+    }
+
+    // "162 points · about 1 min 10 s" (the time only when the plan says it).
+    function planCount(plan) {
+        const count = qsTr("%n point(s)", "", plan.points ?? 0)
+        return plan.seconds === null || plan.seconds === undefined ? count : qsTr("%1 · about %2").arg(count).arg(Format.duration(plan.seconds))
+    }
+
+    // A pick whose channel the instruments no longer offers, under its row: the row knows it, the bridge does not.
+    function notOnInstruments(channel) {
+        return qsTr("%1 is not on the instruments").arg(channelText(channel))
     }
 
     // The heading of a list role: "Sources (0 to 6)"; no largest count: "Sources (2 or more)".
@@ -191,7 +250,7 @@ QtObject {
         return qsTr("Add a %1").arg(role.kindLabel)
     }
 
-    // Under "Add a DC source" while the bench has no channel of the role left.
+    // Under "Add a DC source" while the instruments have no channel of the role left.
     function noFreeChannel() {
         return qsTr("No free channel.")
     }
@@ -221,7 +280,7 @@ QtObject {
         }
     }
 
-    // A channel a run left on, on the bench: "kept on at 0.50 V".
+    // A channel a run left on, on the instruments: "kept on at 0.50 V".
     function keptAt(kept) {
         return (kept.unit ?? "") !== "" ? qsTr("kept on at %1 %2").arg(kept.value).arg(kept.unit) : qsTr("kept on at %1").arg(kept.value)
     }
@@ -394,14 +453,14 @@ QtObject {
         return qsTr("The queue is on; leaving switches it off.")
     }
 
-    // Channels a run left on (`Run.leaveFacts.kept`): leaving closes the bench, which brings every output to zero.
+    // Channels a run left on (`Run.leaveFacts.kept`): leaving closes the instruments, which brings every output to zero.
     function leaveKept(count) {
         return qsTr("%n channel(s) are kept on by a run. Leaving brings them to zero.", "", count)
     }
 
-    // One of them, as the bench words it: "gate kept on at 1.200 V" (`item` from `Bench.kept`, its value already text).
+    // One of them, as the instruments words it: "gate kept on at 1.200 V" (`item` from `Instruments.kept`, its value already text).
     function leaveKeptRow(item) {
-        const name = RunWords.keptName(item.role)
+        const name = RunWords.keptName(item.role, item.instrument + ":" + item.channel)
         return item.value !== "\u2013" ? qsTr("%1 kept on at %2").arg(name).arg(item.unit !== "" ? item.value + " " + item.unit : item.value)
             : qsTr("%1 kept on").arg(name)
     }
@@ -431,5 +490,74 @@ QtObject {
 
     function leftInstruments(names) {
         return qsTr("Instruments lent to the run and not given back: %1.").arg(names.join(", "))
+    }
+
+    // What a channel's limits allow, one line, read-only beside its box: "25 V · 1 µA · steps of 1 V every 0.3 s".
+    function limitsShort(limits) {
+        const found = []
+        const have = limits ?? ({})
+        const wait = qsTr("%1 s").arg(String(Number(Number(have.step_delay).toPrecision(6))))
+        if (have.max_voltage !== undefined)
+            found.push(Format.quantity(have.max_voltage, "V")) // lint-ok: unit symbol V, same in every language
+        if (have.current_limit !== undefined)
+            found.push(Format.quantity(have.current_limit, "A")) // lint-ok: unit symbol A, same in every language
+        if (have.max_step !== undefined && have.step_delay !== undefined)
+            found.push(qsTr("steps of %1 every %2").arg(Format.quantity(have.max_step, "V")).arg(wait)) // lint-ok: unit symbol V, same in every language
+        else if (have.max_step !== undefined)
+            found.push(qsTr("steps of %1").arg(Format.quantity(have.max_step, "V"))) // lint-ok: unit symbol V, same in every language
+        else if (have.step_delay !== undefined)
+            found.push(qsTr("every %1").arg(wait))
+        return found.join(" · ")
+    }
+
+    // The folded Connections row: "gate → smu1 a (back gate) · drain → smu1 b (drain)" (`parts`: `[{role, channels: [{channel, label}]}]`).
+    function wiresSummary(parts) {
+        return parts.map(part => {
+            const text = part.channels.map(item => {
+                const at = String(item.channel).indexOf(":")
+                const plain = at < 0 ? String(item.channel) : qsTr("%1 %2").arg(item.channel.slice(0, at)).arg(item.channel.slice(at + 1))
+                return (item.label ?? "") !== "" ? qsTr("%1 (%2)").arg(plain).arg(item.label) : plain
+            }).join(", ")
+            return qsTr("%1 → %2").arg(part.role).arg(text !== "" ? text : noPick())
+        }).join(" · ")
+    }
+
+    function confirmFirst() {
+        return qsTr("Confirm the connections first")
+    }
+
+    // The role a plan sweeps (the one with most different levels) first, then the others, each `{role, levels, swept}`.
+    function planPaths(plan) {
+        const levels = plan?.levels ?? ({})
+        const found = Object.keys(levels).map(role => ({ role: role, levels: levels[role], swept: false, distinct: new Set(levels[role]).size }))
+        found.sort((a, b) => b.distinct - a.distinct)
+        if (found.length > 0 && found[0].distinct > 1)
+            found[0].swept = true
+        return found
+    }
+
+    // Under the plot while a run goes: which way the swept role goes and which leg of the path it is on
+    // ("going up · leg 1 of 2"), read from the plan's path and how many points came; "" without a plan.
+    function legText(plan, points) {
+        const path = planPaths(plan).find(item => item.swept)?.levels ?? []
+        if (path.length < 2 || !(plan.points > 0))
+            return ""
+        const legs = []
+        for (let at = 1; at < path.length; at++) {
+            const sign = Math.sign(path[at] - path[at - 1])
+            if (sign === 0)
+                continue
+            if (legs.length === 0 || legs[legs.length - 1].sign !== sign)
+                legs.push({ sign: sign, last: at })
+            else
+                legs[legs.length - 1].last = at
+        }
+        if (legs.length === 0)
+            return ""
+        const here = Math.min(path.length - 1, Math.max(0, Math.round((points ?? 0) / plan.points * (path.length - 1))))
+        let leg = legs.findIndex(item => here <= item.last)
+        leg = leg < 0 ? legs.length - 1 : leg
+        const way = legs[leg].sign > 0 ? qsTr("going up") : qsTr("going down")
+        return legs.length > 1 ? qsTr("%1 · leg %2 of %3").arg(way).arg(leg + 1).arg(legs.length) : way
     }
 }

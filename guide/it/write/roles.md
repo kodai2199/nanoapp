@@ -121,14 +121,14 @@ Dal punto di vista dell’utente le cose vanno così:
 
 - **Azzera** porta il canale a passi fino al suo valore sicuro, come sempre.
 - Con **Lascia acceso** il canale resta dov’è. Il risultato della misura lo segnala (ad esempio "gate lasciato acceso a
-  1.20 V"), la registrazione della misura lo conserva e il banco di misura mostra il canale come lasciato acceso, con un
+  1.20 V"), la registrazione della misura lo conserva e gli strumenti mostrano il canale come lasciato acceso, con un
   pulsante **Azzera**{.ui}.
 - Un canale resta acceso solo se la misura si conclude o l’utente la ferma. Se la misura fallisce (un errore, un programma
   che si chiude, uno strumento che smette di rispondere), NanoApp prova a portare a zero tutti i canali, anche quelli
   lasciati accesi, e segnala come non in sicurezza lo strumento che non riesce a raggiungere.
 - Un canale lasciato acceso spetta alla prima misura successiva che lo sceglie: questa parte dal valore a cui il canale
   era rimasto, e la sua registrazione lo riporta. Qualsiasi altra misura che voglia usare quel canale viene invece
-  rifiutata ("aux1 lasciato acceso a 0.50 V: azzerarlo dal banco"), e la coda si mette in attesa indicandone il motivo.
+  rifiutata ("aux1 lasciato acceso a 0.50 V: azzerarlo dagli strumenti"), e la coda si mette in attesa indicandone il motivo.
 
 Nelle misure con lock-in capita spesso che il gate debba restare acceso tra una misura e l’altra, e un rifiuto è
 comunque più sicuro di una tensione inattesa. Nell’esperimento non va scritto nulla di tutto questo: è l’SDK ad applicare

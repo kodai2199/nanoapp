@@ -1,18 +1,20 @@
 """Helpers for the page of an experiment before a run (M6 step 9, part B): an offer with one parameter of
 every kind, opening it through the bridge and reading the page's items by name. Built on
-`tests/harness/experiments.py` (the fake control, the live bench, the plugin folders)."""
+`tests/harness/experiments.py` (the fake control, the live instruments, the plugin folders)."""
 
 from __future__ import annotations
 
 from dataclasses import replace
 from typing import Any
 
+from PySide6.QtCore import QMetaObject, QPointF
+
 from tools.fakes import run as run_fake
 from nanoapp_core.experiments import Offer
 
 from tests.bridges_support import until
 from tests.harness.experiments import ExperimentsScreen, Make, offer
-from tests.harness.items import Handle, address_of, position
+from tests.harness.items import Handle, address_of, in_rows
 from tests.harness.screen import Screen
 from nanoapp_sdk.problem import Problem
 
@@ -25,6 +27,7 @@ __all__ = [
     "open_page",
     "open_run",
     "page",
+    "queue_card",
     "ready_other",
 ]
 
@@ -163,23 +166,32 @@ class PageScreen(Screen):
 def card_fields(screen: Screen, card: str) -> list[Handle]:
     """Every parameter field of the card at `card` (the page's `paramsCard`, a run's
     `view.parametersCard`): the loose ones first, then each group's."""
-    found = screen.handle(f"{card}.looseFields").all()
-    for group in screen.handle(f"{card}.groupViews").all():
+    return fields_of(screen.handle(card))
+
+
+def fields_of(card: Handle) -> list[Handle]:
+    """Every parameter field of a parameters card handle: the loose ones, then each group's."""
+    found = card.part("looseFields").all()
+    for group in card.part("groupViews").all():
         found += group.part("fields").all()
     return found
 
 
 def shown_in_order(found: list[Handle]) -> list[Handle]:
     """The handles of `found` that are shown, top to bottom, left to right."""
-    return sorted((h for h in found if h.shown()), key=lambda h: position(h.item()))
+    return in_rows([h for h in found if h.shown()])
 
 
 def page(screen: ExperimentsScreen) -> PageScreen:
     return PageScreen(screen)
 
 
-def open_page(screen: ExperimentsScreen, ref: str) -> PageScreen:
-    """Open `ref` the way the list does and wait for the page to be up with its first check done."""
+def open_page(
+    screen: ExperimentsScreen, ref: str, *, confirm: bool = True
+) -> PageScreen:
+    """Open `ref` the way the list does and wait for the page to be up with its first check done.
+    `confirm`: press Confirm connections when the page asks for it (Start stays off until then),
+    as a person does before the run; `confirm=False` leaves the page as it opens."""
     screen.experiments.open(ref)
     screen.wait(
         lambda: screen.shown.bridges.run.experiment.get("ref") == ref,
@@ -193,7 +205,15 @@ def open_page(screen: ExperimentsScreen, ref: str) -> PageScreen:
     )
     screen.wait(lambda: page(screen).shows(), "the page", timeout=30_000)
     screen.settle()
-    return page(screen)
+    found = page(screen)
+    asked = found.present("form.confirmButton")
+    if confirm and asked and asked[0].property("enabled"):
+        screen.click(asked[0])
+        screen.settle()
+        # the click took the focus: the page puts it back where it opens (the first field)
+        QMetaObject.invokeMethod(screen.shown.window, "focusMain")
+        screen.settle()
+    return found
 
 
 def drawn(page_: PageScreen) -> bool:
@@ -262,3 +282,74 @@ def ready_other(found: PageScreen) -> None:
     )
     control.scene = replace(control.scene, offers=offers)
     control.on_change()
+
+
+def press(page: PageScreen, path: str) -> None:
+    """Click a control of the one-column page: focus brings it into view, as Tab does."""
+    page.screen.focus_on(page.visible(path))
+    body = page.visible("body")
+
+    def in_view() -> bool:
+        rect = page.visible(path).rect_in(body)
+        return rect.top() >= -1 and rect.bottom() <= body.height() + 1
+
+    page.screen.shown.wait_until(in_view, f"{path} in view")
+    page.screen.click(page.visible(path))
+
+
+def reveal(page: PageScreen, item: Any) -> None:
+    """Scroll the page so that `item` (a Handle or an item) is in the window: a click
+    outside it goes nowhere (the queue card is far down the one column)."""
+    body = page.visible("body").item()
+    target = item.item() if hasattr(item, "item") else item
+    top = target.mapToItem(body, QPointF(0, 0)).y()
+    if top < 0 or top + target.height() > body.height():
+        body.setProperty("contentY", max(0.0, body.property("contentY") + top - 40))
+    page.screen.shown.settle()
+
+
+def unfold(page: PageScreen) -> None:
+    """Open the sections a run going has folded (read-only), by their Show buttons."""
+    for name in ("connections", "setup"):
+        section = page.handle(f"form.{name}")
+        if section.property("folded") and not section.property("opened"):
+            press(page, f"form.{name}.toggle")
+            page.screen.shown.wait_until(
+                lambda s=section: bool(s.property("opened")), f"{name} open"
+            )
+
+
+def queue_chips(screen: Any) -> list[Any]:
+    """The title line's runs-queue chips (none while nothing waits and no run goes)."""
+    return screen.items("queueChip")
+
+
+def queue_cards(screen: Any) -> list[Any]:
+    """The runs-queue cards in the window (the list's, while it is built)."""
+    return screen.items("queueCard")
+
+
+def queue_popup(screen: Any) -> Any:
+    """The drop-down list of the runs queue."""
+    return screen.find("queueList")
+
+
+def foot_row(screen: Any) -> Any:
+    """The settings row at the foot of the side bar."""
+    return screen.find("settingsRow")
+
+
+def queue_card(page_: PageScreen, part: str = "") -> Handle:
+    """The runs queue's card (or its `part`) in the list the title-line chip opens: the list
+    is opened as a person opens it, by a click on the chip, if it is not open."""
+    found = queue_popup(page_.screen)
+    if not found.property("opened"):
+        chip = queue_chips(page_.screen)
+        assert len(chip) == 1, "no chip: nothing waits and no run goes"
+        for _ in range(3):  # the chip sits where the layout put it only once drawn
+            page_.screen.shown.window.grabWindow()
+            page_.screen.shown.settle()
+        page_.screen.click(chip[0])
+        until(lambda: bool(found.property("opened")), what="the queue list opened")
+        page_.screen.shown.settle()
+    return found.part("card" + (f".{part}" if part else ""))

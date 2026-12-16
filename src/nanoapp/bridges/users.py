@@ -153,7 +153,7 @@ class Users(Bridge):
         if self._shell.user == folder and self._shell.gated(
             lambda: self.remove(folder, expectedRuns)
         ):
-            return True  # the open bench closes first
+            return True  # the open instruments close first
         moved, why = trash.move_to_trash(user.folder)
         if not moved:
             refuse("no-trash", reason=why)

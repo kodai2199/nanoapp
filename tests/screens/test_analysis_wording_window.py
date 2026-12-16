@@ -16,7 +16,7 @@ from PySide6.QtCore import Qt
 
 from nanoapp.bridges import analyses as analyses_module
 from nanoapp.bridges.base import said
-from nanoapp_core.bench import Bench as CoreBench
+from nanoapp_core.instrument_files import InstrumentSet as CoreInstrumentSet
 from nanoapp_core.problems import Problem
 from nanoapp_core.runner import Runner, RunSettings
 from core_support import analyses as support
@@ -27,7 +27,7 @@ from tests.screens.test_runs_screen_scope_and_moves import SHIFT, click_row
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.runs",
     "tests.runs_support",
 )
@@ -105,7 +105,7 @@ def real(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
         "_runner",
         lambda found: Runner(
             found,
-            CoreBench({}, {}),
+            CoreInstrumentSet({}, {}),
             settings=RunSettings(env=support.ENV, stop_grace=2.0),
         ),
     )

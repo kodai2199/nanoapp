@@ -279,7 +279,7 @@ def test_a_second_ending_of_the_same_run_tells_nothing_and_gives_nothing_back(tm
     given, told = [], []
 
     class Loan:
-        bench = type("B", (), {"instruments": {}})()
+        instruments = type("B", (), {"instruments": {}})()
 
         def give_back(self, result=None, **kwargs):
             given.append(result)

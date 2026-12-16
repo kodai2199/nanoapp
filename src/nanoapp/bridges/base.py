@@ -23,6 +23,7 @@ from nanoapp_core.plugins import environment_problem
 from nanoapp_core.problems import CODES as CATALOG
 from nanoapp_core.problems import LANGUAGES, Problem, short, words
 from nanoapp_core.sources import SourceError
+from nanoapp_core.uvprogress import Progress
 from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
 
 from nanoapp.bridges.context import AppContext
@@ -256,6 +257,7 @@ class Bridge(QObject, metaclass=_Kit):
 
     refusedProblem = Signal(str, "QVariantMap")
     _landed = Signal(object)
+    _reported = Signal(str, object)
 
     def __init__(self, context: AppContext, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -267,6 +269,7 @@ class Bridge(QObject, metaclass=_Kit):
         # a launch -> what lands it; held here, never by the thread, which must not keep the bridge
         self._flying: dict[_Launch, tuple[Any, Any]] = {}
         self._landed.connect(self._land, Qt.ConnectionType.QueuedConnection)
+        self._reported.connect(self._hear, Qt.ConnectionType.QueuedConnection)
 
     def __setattr__(self, name: str, value: Any) -> None:
         if name in self._states:
@@ -310,6 +313,28 @@ class Bridge(QObject, metaclass=_Kit):
             daemon=True,
         )
         job.thread.start()
+
+    def reporter(self, key: str) -> Callable[[Any], None]:
+        """A function for a launch's thread to call with progress; the bridge hears it on the GUI thread
+        (`on_progress(key, event)`). It holds the bridge weakly, as the thread must not keep it alive."""
+        relay = weakref.ref(self)
+
+        def say(event: Any) -> None:
+            bridge = relay()
+            if bridge is not None:
+                try:
+                    bridge._reported.emit(key, event)
+                except RuntimeError:  # the bridge is gone
+                    pass
+
+        return say
+
+    def on_progress(self, key: str, event: Any) -> None:
+        """What a launch's `reporter` said, on the GUI thread; a bridge that launches such work replaces it."""
+
+    @Slot(str, object)
+    def _hear(self, key: str, event: Any) -> None:
+        self.on_progress(key, event)
 
     def drop_launches(self, *keys: str) -> None:
         """Forget what is in flight under ``keys`` (any key if none): no result lands."""
@@ -358,3 +383,16 @@ class Bridge(QObject, metaclass=_Kit):
             Exception
         ) as error:  # a slot's exception is only printed: tell the window
             self.refusedProblem.emit(job.key, said(problem_of(error, (), job.key)))
+
+
+def progress_map(event: Progress) -> dict[str, Any]:
+    """A build's progress as QML reads it: `step`, `name`, `size` (as uv wrote it), `done`, `total` and
+    `fraction` (0 to 1, -1 when it cannot be told)."""
+    return {
+        "step": event.step,
+        "name": event.name,
+        "size": event.size,
+        "done": event.done,
+        "total": event.total,
+        "fraction": event.fraction,
+    }

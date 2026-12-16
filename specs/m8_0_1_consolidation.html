@@ -46,8 +46,8 @@
       <tr><td rowspan="3">3</td><td><b>G · One run state machine</b></td><td>P8</td><td>core <code class="p">runner</code>, <code class="p">runcontrol</code>, <code class="p">runqueue</code>, <code class="p">runstate</code></td></tr>
       <tr><td><b>H · SDK structure and authoring</b></td><td>P10, P7 (<code class="p">_worker</code>)</td><td>SDK, first-party plugins</td></tr>
       <tr><td><b>I · Screens: actions and shell</b></td><td>P9, P7 (Main.qml)</td><td>Main.qml, screens, Hints</td></tr>
-      <tr><td rowspan="3">4</td><td><b>J · Bench model split</b></td><td>P7 (<code class="p">live.py</code>), review core 5, 7, 9</td><td>core <code class="p">live/</code>, views, threads, small utilities</td></tr>
-      <tr><td><b>K · Run bridge and big screens split</b></td><td>P7 (<code class="p">run.py</code>, Runs, Bench, Experiment)</td><td>bridges, screens</td></tr>
+      <tr><td rowspan="3">4</td><td><b>J · Instruments model split</b></td><td>P7 (<code class="p">live.py</code>), review core 5, 7, 9</td><td>core <code class="p">live/</code>, views, threads, small utilities</td></tr>
+      <tr><td><b>K · Run bridge and big screens split</b></td><td>P7 (<code class="p">run.py</code>, Runs, Instruments, Experiment)</td><td>bridges, screens</td></tr>
       <tr><td><b>L · Tests by behaviour</b></td><td>P6</td><td><code class="p">tests/</code>, fakes out of <code class="p">src/nanoapp</code></td></tr>
       <tr><td>5</td><td><b>M · Review again</b></td><td>all</td><td>the same five lenses as on 9 December; the numbers below must hold</td></tr>
     </tbody>
@@ -77,9 +77,9 @@
 
   <div class="space-y-2"><h3 class="text-lg font-bold">C · Core names and errors (P5)</h3>
   <ul class="list-disc pl-6 space-y-1 max-w-4xl">
-    <li><code class="p">record.Bench</code> → <code class="p">BenchSnapshot</code>; <code class="p">runqueue.Entry</code> → <code class="p">QueueEntry</code>; <code class="p">plugins.Entry</code> → <code class="p">PluginEntry</code>; <code class="p">runner.Settings</code> → <code class="p">RunSettings</code>.</li>
-    <li><code class="p">nanoapp_core.errors</code>: one <code class="p">Refused</code> family (<code class="p">BenchRefused</code>, <code class="p">RunRefused</code>, <code class="p">StoppedBeforeStart</code> as subclasses with a <code class="p">code</code> and a <code class="p">detail</code>); the soft import cycle live → runner → runcontrol → live goes.</li>
-    <li>No import aliases left in the core (<code class="p">bench_module</code> and the like).</li>
+    <li><code class="p">record.Instruments</code> → <code class="p">InstrumentsSnapshot</code>; <code class="p">runqueue.Entry</code> → <code class="p">QueueEntry</code>; <code class="p">plugins.Entry</code> → <code class="p">PluginEntry</code>; <code class="p">runner.Settings</code> → <code class="p">RunSettings</code>.</li>
+    <li><code class="p">nanoapp_core.errors</code>: one <code class="p">Refused</code> family (<code class="p">InstrumentsRefused</code>, <code class="p">RunRefused</code>, <code class="p">StoppedBeforeStart</code> as subclasses with a <code class="p">code</code> and a <code class="p">detail</code>); the soft import cycle live → runner → runcontrol → live goes.</li>
+    <li>No import aliases left in the core (<code class="p">instrument_files_module</code> and the like).</li>
   </ul></div>
 
   <div class="space-y-2"><h3 class="text-lg font-bold">D · One manifest model (P4)</h3>
@@ -100,7 +100,7 @@
                     done=self._started)</pre>
   <ul class="list-disc pl-6 space-y-1 max-w-4xl">
     <li><code class="p">bridges/base.py</code>: <code class="p">state(type, default)</code>, <code class="p">@action(name)</code>, <code class="p">launch(key, work, done)</code> with "latest wins per key" (no more <code class="p">_token</code>, <code class="p">_seq</code>, <code class="p">epoch</code>), one <code class="p">refused(action, code, detail)</code> signal with a string detail, one <code class="p">one_line</code>.</li>
-    <li>Every bridge moves to it; bench's and runs' <code class="p">_Job</code>, the six <code class="p">_one_line</code>s, <code class="p">run._safely</code> and the <code class="p">failed</code> signal go. QML handles one error signal.</li>
+    <li>Every bridge moves to it; instruments' and runs' <code class="p">_Job</code>, the six <code class="p">_one_line</code>s, <code class="p">run._safely</code> and the <code class="p">failed</code> signal go. QML handles one error signal.</li>
     <li>Done when: no bridge declares a signal by hand for a plain property; <code class="p">except Exception</code> appears only inside the kit.</li>
   </ul></div>
 
@@ -114,7 +114,7 @@
   <div class="space-y-2"><h3 class="text-lg font-bold">G · One run state machine (P8)</h3>
   <ul class="list-disc pl-6 space-y-1 max-w-4xl">
     <li><code class="p">runstate.py</code> becomes the one owner of a run's and the queue's state: a pure transition function <code class="p">(state, event) → (state, effects)</code>, tested exhaustively without threads. The state is a frozen <code class="p">RunStatus</code> per run inside a <code class="p">Machine</code> (the enum <code class="p">RunState</code> keeps its name and meaning).</li>
-    <li>One actor thread applies events in order and carries out effects; <code class="p">Runner</code>, <code class="p">RunControl</code> and <code class="p">RunQueue</code> send it events and read snapshots. Their own locks go; the worker's pipe reader and the bench's walk thread stay, and talk to it by events.</li>
+    <li>One actor thread applies events in order and carries out effects; <code class="p">Runner</code>, <code class="p">RunControl</code> and <code class="p">RunQueue</code> send it events and read snapshots. Their own locks go; the worker's pipe reader and the instruments' walk thread stay, and talk to it by events.</li>
     <li>Done when: no mutex guards the run, control or queue state (one inbox; <code class="p">Guard</code> holds an OS resource and stays), lock-order comments are gone, and a stress test (start, stop, queue, close, worker crash, in random order, 10 000 times) never deadlocks or leaks a worker.</li>
   </ul></div>
 
@@ -131,23 +131,23 @@
     <li>Main.qml splits into <code class="p">Shell</code> (frame, side bar, screen stack), <code class="p">Overlays</code> (one host for sheets and dialogs, opened by name) and the actions; its decisions (which sheet, leave guards) move to a <code class="p">Navigator</code> bridge.</li>
   </ul></div>
 
-  <div class="space-y-2"><h3 class="text-lg font-bold">J · Bench model split (P7 and the core's smaller smells)</h3>
+  <div class="space-y-2"><h3 class="text-lg font-bold">J · Instruments model split (P7 and the core's smaller smells)</h3>
   <ul class="list-disc pl-6 space-y-1 max-w-4xl">
-    <li><code class="p">live.py</code> becomes <code class="p">live/</code>: <code class="p">views.py</code> (the frozen views), <code class="p">limits.py</code> (pure parsing and rules), <code class="p">walk.py</code> (the stepping thread), <code class="p">bench.py</code> (the façade the app uses).</li>
+    <li><code class="p">live.py</code> becomes <code class="p">live/</code>: <code class="p">views.py</code> (the frozen views), <code class="p">limits.py</code> (pure parsing and rules), <code class="p">walk.py</code> (the stepping thread), <code class="p">instruments.py</code> (the façade the app uses).</li>
     <li>One small <code class="p">Service</code> helper for the core's threads (start, stop, join, named); a run request's checks at each gate it passes, because each reads state that moves between them (added to the queue, started, handed to the runner): not one validation at the entry; <code class="p">jsonio</code> for reading and writing JSON; <code class="p">_now</code> and <code class="p">_plain</code> once.</li>
   </ul></div>
 
   <div class="space-y-2"><h3 class="text-lg font-bold">K · Run bridge and big screens split (P7)</h3>
   <ul class="list-disc pl-6 space-y-1 max-w-4xl">
-    <li>The Run bridge splits into <code class="p">RunForm</code>, <code class="p">RunConfirm</code> and <code class="p">RunLog</code> behind one small façade; Runs and Bench bridges likewise along their seams.</li>
-    <li>RunsScreen, BenchScreen, ExperimentPage and OverviewScreen become regions of at most ~400 lines each, on the QML kit.</li>
+    <li>The Run bridge splits into <code class="p">RunForm</code>, <code class="p">RunConfirm</code> and <code class="p">RunLog</code> behind one small façade; Runs and Instruments bridges likewise along their seams.</li>
+    <li>RunsScreen, InstrumentsScreen, ExperimentPage and OverviewScreen become regions of at most ~400 lines each, on the QML kit.</li>
   </ul></div>
 
   <div class="space-y-2"><h3 class="text-lg font-bold">L · Tests by behaviour (P6)</h3>
   <ul class="list-disc pl-6 space-y-1 max-w-4xl">
     <li>Test files named for what they prove, in folders by area (<code class="p">tests/sdk</code>, <code class="p">tests/core</code>, <code class="p">tests/bridges</code>, <code class="p">tests/screens</code>, <code class="p">tests/packaging</code>); the <code class="p">_fix</code>, <code class="p">_final</code>, <code class="p">_polish</code>, <code class="p">_m64</code> files merged into them.</li>
     <li>One screen harness (load a screen with fakes, find by handle, press keys, wait for a condition) replaces the nine <code class="p">*_support.py</code>; tests reach screens through declared handles (<code class="p">readonly property alias</code>), not discovered <code class="p">objectName</code>s.</li>
-    <li>The fakes (<code class="p">_run_fake</code>, <code class="p">_bench_fake</code>, <code class="p">_runs_fake</code>) and <code class="p">shots.py</code> leave the app package for <code class="p">tools/</code>.</li>
+    <li>The fakes (<code class="p">_run_fake</code>, <code class="p">_instruments_fake</code>, <code class="p">_runs_fake</code>) and <code class="p">shots.py</code> leave the app package for <code class="p">tools/</code>.</li>
     <li>Done when: <code class="p">pytest --quick</code> takes under 2 minutes on 8 workers; no test file is named after a change.</li>
   </ul></div>
 </section>

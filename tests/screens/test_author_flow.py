@@ -1,4 +1,4 @@
-"""F25, the author's way (M6 step 10, part A): copy the first-party `plugins/transfer-curve`
+"""F25, the author's way (M6 step 10, part A): copy the first-party `plugins/fet-sweeps`
 into a temporary plugin folder given through the app's context, change its `@experiment`
 declaration (a default and a maximum, a new parameter, a fourth Plot), run
 `python -m nanoapp_sdk sync` in the copy's own environment, `Experiments.reload()`: the page
@@ -25,7 +25,7 @@ from nanoapp_core.runcontrol import RunControl
 from nanoapp_core.runner import RunSettings
 from tests.bridges_support import gone, until, worker_token  # noqa: F401
 from tests.conftest import ShownApp
-from tests.screens.test_bench_screen_flow import SLOW, Start, fresh_context
+from tests.screens.test_instruments_screen_flow import SLOW, Start, fresh_context
 from tests.screens.test_whole_flow import Whole
 
 pytest_plugins = ("tests.bridges_support",)
@@ -45,9 +45,9 @@ def author_context(root: Path) -> tuple[AppContext, Path]:
     (root / "app" / "packages" / "nanoapp-sdk").symlink_to(
         REPO / "packages" / "nanoapp-sdk"
     )
-    copy = plugins / "transfer-curve"
+    copy = plugins / "fet-sweeps"
     shutil.copytree(
-        REPO / "plugins" / "transfer-curve",
+        REPO / "plugins" / "fet-sweeps",
         copy,
         ignore=shutil.ignore_patterns(".venv", ".pytest_cache", "__pycache__"),
     )
@@ -71,7 +71,7 @@ def edit(path: Path, old: str, new: str) -> None:
 
 def author_changes(copy: Path) -> None:
     """(a) a default, a maximum and a new parameter; (b) a fourth Plot. One file."""
-    source = copy / "transfer_curve.py"
+    source = copy / "fet_sweeps.py"
     edit(
         source,
         '        Plot("vg", "ig", directions=True),\n    ],',
@@ -79,21 +79,23 @@ def author_changes(copy: Path) -> None:
     )
     edit(
         source,
-        'Param(0.1, unit="V", min=-40, max=40,',
-        'Param(0.2, unit="V", min=-40, max=0.5,',
+        '0.1, unit="V", min=-40, max=40,',
+        '0.2, unit="V", min=-40, max=0.5,',
     )
     edit(
         source,
-        '    settle: float = Param(0.02, unit="s", min=0, label="Settling time"),\n',
-        '    settle: float = Param(0.02, unit="s", min=0, label="Settling time"),\n'
-        '    offset: float = Param(0.0, unit="V", min=-1, max=1, label="Gate offset"),\n',
+        '    settle: float = Param(0.02, unit="s", min=0, label="Settling time", group="Timing"),\n'
+        "):\n    sweep = legs(vg_start",
+        '    settle: float = Param(0.02, unit="s", min=0, label="Settling time", group="Timing"),\n'
+        '    offset: float = Param(0.0, unit="V", min=-1, max=1, label="Gate offset", group="Timing"),\n'
+        "):\n    sweep = legs(vg_start",
     )
 
 
 def sync_in_own_environment(copy: Path) -> None:
     """`python -m nanoapp_sdk sync` with the copy's own interpreter (built offline here)."""
     python = environments.ensure(
-        "transfer-curve", copy, python=core_live.ENV["python"], offline=True
+        "fet-sweeps", copy, python=core_live.ENV["python"], offline=True
     )
     done = subprocess.run(
         [str(python), "-m", "nanoapp_sdk", "sync"],
@@ -107,7 +109,7 @@ def sync_in_own_environment(copy: Path) -> None:
     # sync rewrote pyproject.toml, which the environment's stamp hashes: the author's
     # next `uv run` (here, the same offline build) makes the environment current again.
     environments.ensure(
-        "transfer-curve", copy, python=core_live.ENV["python"], offline=True
+        "fet-sweeps", copy, python=core_live.ENV["python"], offline=True
     )
 
 
@@ -135,15 +137,13 @@ def test_an_author_changes_an_experiment_and_sees_it_after_a_reload(
     seen: set[int] = set()
     shown = start_app(context=context)
     flow = Whole(shown, seen)
+
     flow.new_user_and_project(keys=True)
     flow.open_project(keys=True)
     flow.turn_on_simulated(keys=True)
     flow.add_instrument(keys=True)
-    flow.bind("gate", keys=True)
-    flow.bind("drain", keys=True)
-    flow.set_limits("gate", keys=True)
-    flow.set_limits("drain", keys=True)
-    flow.wait(lambda: flow.bench.ready, "the bench ready", SLOW)
+    flow.wire()
+    flow.wait(lambda: flow.instruments.ready, "the instruments ready", SLOW)
     flow.wait(lambda: offer(shown) is not None, "the offer of the copy")
     first = offer(shown)
     assert first is not None
@@ -156,7 +156,7 @@ def test_an_author_changes_an_experiment_and_sees_it_after_a_reload(
     assert {
         n for n in changed if n in before and (copy / n).read_bytes() != before[n]
     } == {
-        "transfer_curve.py",
+        "fet_sweeps.py",
         "pyproject.toml",  # written by sync, not by the author
     }
     shown.bridges.experiments.reload()
@@ -172,9 +172,7 @@ def test_an_author_changes_an_experiment_and_sees_it_after_a_reload(
 
     # The page: the new field with its label, the new default, the limit, four plots.
     flow.open_transfer_curve()
-    flow.wait(
-        lambda: flow.text("stateTag") == "Ready to configure", "Ready to configure"
-    )
+    flow.wait(lambda: flow.prop("startButton", "enabled"), "Start allowed")
     labels = [str(i.property("text")) for i in flow.named("parameterLabel")]
     assert labels == [
         "Drain voltage Vds",
@@ -195,7 +193,8 @@ def test_an_author_changes_an_experiment_and_sees_it_after_a_reload(
         ]
         for f in fields
     ]
-    assert units == [["V"], ["V"], ["V"], ["V"], ["Sweep back"], ["s"], ["V"]], units
+    # Sweep back is the Off | Sweep back switch: its words are its segments, it has no unit
+    assert units == [["V"], ["V"], ["V"], ["V"], [], ["s"], ["V"]], units
     assert len(fields) == 7 and str(fields[0].property("text")) == "0.2"
     chooser = flow.named("plotChooser")
     assert chooser and chooser[0].property("visible")
@@ -218,14 +217,12 @@ def test_an_author_changes_an_experiment_and_sees_it_after_a_reload(
     flow.key(Qt.Key.Key_Backtab, Qt.KeyboardModifier.ShiftModifier)  # back to VDS
     assert flow.shown.focus_name() == "parameterInput"
     flow.type_over("0.2")
-    for text in ("0", "2", "0.5"):
-        flow.key(Qt.Key.Key_Tab)
-        flow.type_over(text)
-    flow.key(Qt.Key.Key_Tab)  # the Sweep back box
-    flow.key(Qt.Key.Key_Tab)  # settle
-    flow.key(Qt.Key.Key_Tab)  # the new field
-    flow.type_over("0.3")
     flow.key(Qt.Key.Key_Tab)
+    flow.type_fields("0", "2", "0.5")
+    for _ in ("the Sweep back box", "settle"):
+        flow.tab_name("parameterInput")
+        flow.key(Qt.Key.Key_Tab)
+    flow.type_fields("0.3")  # the new field
     flow.wait(lambda: flow.run.canStart, "the new values checked")
     assert flow.run.values["offset"] == "0.3"
     flow.ctrl(Qt.Key.Key_Return)
@@ -243,7 +240,7 @@ def test_an_author_changes_an_experiment_and_sees_it_after_a_reload(
     assert flow.run.view["points"] == 5
 
     flow.leave(keys=True)
-    until(lambda: not flow.bench.active, what="left")
+    until(lambda: not flow.instruments.active, what="left")
     flow.track()
     assert seen and gone(sorted(seen)), f"workers left: {sorted(seen)}"
     assert shown.warnings == []

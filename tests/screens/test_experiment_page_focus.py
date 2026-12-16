@@ -9,17 +9,17 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from PySide6.QtCore import QMetaObject
+from PySide6.QtCore import QMetaObject, Qt
 
 from nanoapp.bridges.run import check as check_module
 from tests.bridges_support import until
-from tests.harness.page import PageScreen, go, open_run, ready_other
+from tests.harness.page import PageScreen, foot_row, go, open_run, ready_other, unfold
 from tests.harness.experiments import Make
 from tests.screens.test_experiment_page_belongs import other_page
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 
@@ -98,6 +98,7 @@ def test_the_notes_keep_the_focus_through_the_ending(
     experiments_screen: Make, gate: threading.Event
 ) -> None:
     page = open_run(experiments_screen, "running")
+    unfold(page)
     focus(page, "runNotesInput")
     end_without_start(page, gate)
     assert where(page) == "runNotesInput"
@@ -112,7 +113,7 @@ def test_the_gap_between_two_runs_of_the_queue_gives_the_focus_back_to_stop(
     assert page.screen.shown.bridges.queue.on
     focus(page, "stopButton")
     go(page, "done")
-    assert page.present("header.startButton") == []
+    assert page.present("form.startButton") == []
     assert where(page) == PARK
     go(page, "running")
     assert where(page) == "stopButton"
@@ -164,3 +165,66 @@ def test_the_page_of_another_experiment_opens_on_its_first_field(
     settle_late(other)  # the window's rule of the focus: the main item of the page
     assert where(other) == "parameterInput"
     assert not other.visible("").property("focusPending")
+
+
+# Keyboard reach: what follows the plot on the page (the sidebar's foot is Tab's next stop only after it)
+
+
+def walk(page: PageScreen, start: Any, key: Qt.Key, steps: int) -> list[str]:
+    """The names of the items the focus visits, `steps` presses of `key` from `start`."""
+    shown = page.screen.shown
+    page.screen.focus_on(start)
+    shown.settle()
+    seen = []
+    for _ in range(steps):
+        shown.key(key)
+        shown.settle()
+        seen.append(shown.focus_name())
+    return seen
+
+
+def test_tab_from_the_plot_goes_on_to_the_foot_while_there_is_no_log(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "form")
+    assert not page.handle("logCard").property("visible")
+    assert walk(page, page.visible("side.plotCard.plotItem"), Qt.Key.Key_Tab, 1) == [
+        "settingsRow"
+    ]
+    assert walk(page, foot_row(page.screen), Qt.Key.Key_Backtab, 1)[0] == "runPlot"
+
+
+@pytest.mark.parametrize("state", ["running", "done"])
+def test_tab_from_the_plot_goes_through_the_log_to_the_foot_and_back(
+    experiments_screen: Make, state: str
+) -> None:
+    page = open_run(experiments_screen, state)
+    assert page.handle("logCard").property("visible")
+    plot = page.visible("side.plotCard.plotItem")
+    assert walk(page, plot, Qt.Key.Key_Tab, 3) == [
+        "lines",
+        "onlyProblems",
+        "settingsRow",
+    ]
+    foot = foot_row(page.screen)
+    assert walk(page, foot, Qt.Key.Key_Backtab, 3) == [
+        "onlyProblems",
+        "lines",
+        "runPlot",
+    ]
+
+
+def test_the_log_appearing_after_the_first_run_starts_does_not_skip_it(
+    experiments_screen: Make,
+) -> None:
+    """The page's last stop moves from the plot to the log; the plot must not keep
+    Tab pointed at the foot, as the foot's own back link set when it came first."""
+    page = open_run(experiments_screen, "form")
+    go(page, "running")
+    assert page.handle("logCard").property("visible")
+    plot = page.visible("side.plotCard.plotItem")
+    assert walk(page, plot, Qt.Key.Key_Tab, 3) == [
+        "lines",
+        "onlyProblems",
+        "settingsRow",
+    ]

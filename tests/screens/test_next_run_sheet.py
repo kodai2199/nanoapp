@@ -1,0 +1,261 @@
+"""The side sheet of the next run (M8.2 part E, R6 B): "Add another run…" in the runs queue's list, on any page,
+opens a drawer from the right that hosts the set-up of the experiment chosen in it and adds the run to the queue
+without leaving the page. The set-up is a component given to it (`setup`)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+from PySide6.QtCore import Qt, QUrl
+from PySide6.QtQml import QQmlComponent, qmlEngine
+
+from nanoapp.bridges.base import said
+from nanoapp_sdk.problem import Problem
+from tests.bridges_support import until
+from tests.harness.experiments import Make
+from tests.harness.page import PageScreen, fields_of, open_run, queue_card
+from tests.screens.test_experiment_page_queue import queue_calls
+
+pytest_plugins = (
+    "tests.bridges_support",
+    "tests.harness.instruments",
+    "tests.harness.experiments",
+)
+
+SIZES = [(1024, 768), (1280, 800), (2560, 1440)]
+
+
+def sheet(page: PageScreen) -> Any:
+    return page.screen.find("nextRunSheet")
+
+
+def is_open(page: PageScreen) -> bool:
+    return bool(sheet(page).property("opened"))
+
+
+def go_to(page: PageScreen, section: str) -> None:
+    page.screen.shown.bridges.shell.setSection(section)
+    page.screen.wait(lambda: page.screen.section() == section, "the section")
+
+
+def draw(page: PageScreen) -> None:
+    for _ in range(3):
+        page.screen.shown.window.grabWindow()
+        page.screen.shown.settle()
+
+
+def open_sheet(page: PageScreen) -> Any:
+    queue_card(page)  # clicks the chip once drawn, waits for the list
+    page.screen.click(page.screen.find("queueList").part("addButton"))
+    until(lambda: is_open(page), what="the sheet")
+    until(
+        lambda: not page.screen.find("queueList").property("opened"),
+        what="the list closed",
+    )
+    draw(page)
+    return sheet(page)
+
+
+def test_add_another_run_in_the_list_opens_the_side_sheet(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue-idle")
+    open_sheet(page)
+    assert sheet(page).part("body").shown()
+    assert (
+        str(sheet(page).part("titleLabel").property("text"))
+        == "Next run · Transfer curve"
+    )
+
+
+def test_the_sheet_opens_over_any_page_and_leaves_the_page_as_it_was(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue-idle")
+    go_to(page, "instruments")
+    page.screen.shown.settle()
+    open_sheet(page)
+    assert page.screen.shown.bridges.shell.section == "instruments"
+    page.screen.shown.key(Qt.Key.Key_Escape)
+    until(lambda: not is_open(page), what="the sheet closed")
+    assert page.screen.shown.bridges.shell.section == "instruments"
+
+
+def field_labels(card: Any) -> list[str]:
+    """The labels of the parameter fields a card shows, loose ones first, then each group's."""
+    return [str(f.part("label").property("text")) for f in fields_of(card) if f.shown()]
+
+
+def test_the_sheet_hosts_the_set_up_of_the_experiment_page(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue-idle")
+    page.run._set(
+        plan={"levels": {"gate": [0.0, 0.5, 1.0]}, "points": 3, "seconds": 6.0}
+    )
+    draw(page)
+    on_page = field_labels(page.handle("form.paramsCard"))
+    count = page.says("form.previewCount")
+    assert on_page and count != ""
+    open_sheet(page)
+    # opening the sheet checks the copy's values afresh: the same plan as the page's goes back in
+    page.run._set(
+        plan={"levels": {"gate": [0.0, 0.5, 1.0]}, "points": 3, "seconds": 6.0}
+    )
+    draw(page)
+    setup = sheet(page).part("host.item")
+    assert str(setup.item().objectName()) == "experimentSetup"
+    # the same headings, fields and preview as the page's
+    assert field_labels(setup.part("paramsCard")) == on_page
+    assert setup.part("detailsCard").shown()
+    assert setup.part("previewBox").shown()
+    assert str(setup.part("previewCount").property("text")) == count
+    assert str(setup.part("previewCount").property("text")) != ""
+
+
+def test_the_preview_is_drawn_from_the_plan_with_its_points_and_time(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue-idle")
+    # the page asks its own plan in the background: let that answer land before setting one
+    until(lambda: page.run.plan, what="the page's own plan")
+    page.run._set(
+        plan={
+            "levels": {"gate": [-1.0, 0.0, 1.0, 0.0, -1.0]},
+            "points": 5,
+            "seconds": 70.0,
+        }
+    )
+    draw(page)
+    assert page.visible("form.previewBox").property("visible")
+    assert page.says("form.previewCount") == "5 points · about 01:10"
+    line = page.handle("form.previewBox").named_below("previewLine")
+    assert str(line.property("text")) == "gate −1 → 1 → −1 V"
+    page.run._set(plan={"levels": {"gate": [0.0, 1.0]}, "points": 2, "seconds": None})
+    draw(page)
+    assert page.says("form.previewCount") == "2 points"
+    page.run._set(plan={})
+    draw(page)
+    assert page.present("form.previewBox") == []
+
+
+def test_a_run_added_in_the_sheet_takes_the_values_edited_there(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue-idle")
+    open_sheet(page)
+    setup = sheet(page).part("host.item")
+    field = fields_of(setup.part("paramsCard"))[0].part("made.field")
+    page.screen.focus_on(field)
+    page.screen.shown.key(Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
+    page.screen.shown.type("0.7")
+    page.screen.shown.settle()
+    page.screen.click(sheet(page).part("addButton"))
+    until(lambda: queue_calls(page, "add"), what="the add")
+    assert float(queue_calls(page, "add")[0][1].values["vds"]) == 0.7
+    page.screen.shown.bridges.queue.done.emit("add", None)
+    until(lambda: not is_open(page), what="the sheet closed")
+
+
+def test_a_run_added_in_the_sheet_while_one_goes_leaves_the_running_form_as_it_was(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue")
+    assert page.run.locked
+    before = dict(page.run.values)
+    open_sheet(page)
+    assert page.run.nextOpen  # the running form is open for the copy
+    setup = sheet(page).part("host.item")
+    field = fields_of(setup.part("paramsCard"))[0].part("made.field")
+    page.screen.focus_on(field)
+    page.screen.shown.key(Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
+    page.screen.shown.type("0.7")
+    page.screen.shown.settle()
+    page.screen.click(sheet(page).part("addButton"))
+    until(lambda: queue_calls(page, "add"), what="the add")
+    assert float(queue_calls(page, "add")[0][1].values["vds"]) == 0.7
+    page.screen.shown.bridges.queue.done.emit("add", None)
+    until(lambda: not is_open(page), what="the sheet closed")
+    until(lambda: not page.run.nextOpen, what="the form shut again")
+    assert dict(page.run.values) == before
+
+
+def test_the_setup_it_hosts_is_a_component_it_is_given(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue-idle")
+    source = b'import QtQuick\nRectangle { objectName: "givenSetup"; implicitHeight: 40; color: "red" }'
+    component = QQmlComponent(qmlEngine(sheet(page).item()))
+    component.setData(source, QUrl("given.qml"))
+    assert component.status() == QQmlComponent.Status.Ready, component.errorString()
+    sheet(page).item().setProperty("setup", component)
+    open_sheet(page)
+    assert (
+        str(sheet(page).part("host").item().property("item").objectName())
+        == "givenSetup"
+    )
+
+
+def test_add_to_runs_queue_adds_and_closes_the_sheet(experiments_screen: Make) -> None:
+    page = open_run(experiments_screen, "queue-idle")
+    open_sheet(page)
+    add = sheet(page).part("addButton")
+    assert add.property("text") == "Add to runs queue"
+    page.screen.click(add)
+    until(lambda: queue_calls(page, "add"), what="the add")
+    page.screen.shown.bridges.queue.done.emit("add", None)
+    until(lambda: not is_open(page), what="the sheet closed")
+
+
+def test_a_refusal_is_said_in_the_sheet_and_it_stays_open(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue-idle")
+    open_sheet(page)
+    page.screen.shown.bridges.queue.refusedProblem.emit(
+        "add", said(Problem("no-experiment", {}))
+    )
+    page.screen.shown.settle()
+    line = sheet(page).part("errorLine")
+    assert line.shown() and str(line.property("text")).startswith(
+        "Could not add to the queue"
+    )
+    assert is_open(page)
+
+
+def test_the_experiment_is_chosen_in_the_sheet_without_leaving_the_page(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "lockin-form")
+    go_to(page, "runs")
+    page.screen.shown.bridges.navigator.open("nextRun", {})
+    until(lambda: is_open(page), what="the sheet")
+    draw(page)
+    box = sheet(page).part("experimentBox")
+    choices = box.property("model").toVariant()
+    assert len(choices) == 2
+    other = next(c for c in choices if c["value"] != page.run.experiment["ref"])
+    box.item().activated.emit(other["value"])
+    until(lambda: page.run.experiment["ref"] == other["value"], what="the experiment")
+    assert page.screen.shown.bridges.shell.section == "runs"
+    assert other["text"] in str(sheet(page).part("titleLabel").property("text"))
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_the_sheet_takes_the_right_half_and_covers_the_page_on_a_narrow_window(
+    experiments_screen: Make, size: tuple[int, int]
+) -> None:
+    page = open_run(experiments_screen, "queue-idle", size=size)
+    open_sheet(page)
+    popup = sheet(page)
+    width, height = size
+    assert popup.property("height") == height
+    assert popup.property("x") + popup.property("width") == width
+    if width < 1100:
+        assert popup.property("width") == width
+    else:
+        assert popup.property("width") == min(width // 2, 880)
+    add = popup.part("addButton").item().mapToItem(None, 0, 0)
+    assert add.y() + popup.part("addButton").item().height() <= height
+    assert popup.part("body").shown()

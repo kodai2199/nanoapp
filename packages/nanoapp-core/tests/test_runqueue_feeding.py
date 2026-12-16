@@ -2,7 +2,7 @@
 
 Each entry is a run like any other (own record, own folder, own safe ending); the next
 starts only after a run that ended done; every other way out holds the queue with its
-reason and `proceed` goes on. The PC's hold is a fake and the bench reads zero in
+reason and `proceed` goes on. The PC's hold is a fake and the instruments read zero in
 between, counted on the fake meter.
 """
 
@@ -38,7 +38,7 @@ def short_waits(monkeypatch):
 
 
 class QueueOverControlRig:
-    """A real control on the bench plus a queue on it, and what both told."""
+    """A real control on the instruments plus a queue on it, and what both told."""
 
     def __init__(self, bundle):
         self.b = bundle
@@ -96,7 +96,7 @@ class QueueOverControlRig:
         until(lambda: len(self.b.spy.given) == runs, f"{runs} runs given back")
         until(lambda: self.b.order[-1:] == ["runner closed"], "the last ending")
         assert self.b.order == ["loan back", "released", "runner closed"] * runs
-        until(lambda: not self.b.rig.view().lent, "the bench not to be lent")
+        until(lambda: not self.b.rig.view().lent, "the instruments not to be lent")
         self.effects_done()
 
     def proceed(self):
@@ -124,9 +124,9 @@ class QueueOverControlRig:
 def rig(make_rig, tmp_path, monkeypatch, token):
     made = []
 
-    def build(bench=None, hook=None, **kwargs):
+    def build(instruments=None, hook=None, **kwargs):
         bundle = Bundle(
-            bench or two_rig(make_rig, tmp_path), tmp_path, monkeypatch, **kwargs
+            instruments or two_rig(make_rig, tmp_path), tmp_path, monkeypatch, **kwargs
         )
         if hook is not None:
             hook(bundle)  # listens to the control before the queue does
@@ -186,7 +186,7 @@ def test_a_run_that_failed_holds_the_queue_with_its_sentence(rig):
 def test_an_entry_the_core_refuses_at_its_turn_holds_the_queue_and_stays_first(
     make_rig, tmp_path, rig
 ):
-    bench = two_rig(make_rig, tmp_path)
+    instruments = two_rig(make_rig, tmp_path)
     drain = "drain"
     stop = []
 
@@ -195,11 +195,13 @@ def test_an_entry_the_core_refuses_at_its_turn_holds_the_queue_and_stays_first(
     ):  # a limit is cleared as the first run ends, before the queue looks
         stop.append(
             bundle.rc.on_ended(
-                lambda result: bench.live.channels.set_limit(drain, "max_voltage", None)
+                lambda result: instruments.live.channels.set_limit(
+                    drain, "max_step", None
+                )
             )
         )
 
-    r = rig(bench, hook=hook)
+    r = rig(instruments, hook=hook)
     r.q.add(tagged(drain_v="0,1"))
     second = r.q.add(tagged(drain_v="0,2"))
     r.q.run()
@@ -217,18 +219,20 @@ def test_an_entry_the_core_refuses_at_its_turn_holds_the_queue_and_stays_first(
     view = r.held("refused")
     assert [e.id for e in view.entries] == [second.id] and len(r.b.spy.lent) == 1
     stop[0]()
-    bench.live.channels.set_limit(drain, "max_voltage", "30")
-    bench.wait_until(lambda v: bench.role(drain).limits_state == "set", what="limit")
+    instruments.live.channels.set_limit(drain, "max_step", "30")
+    instruments.wait_until(
+        lambda v: instruments.role(drain).limits_state == "set", what="limit"
+    )
     r.proceed()
     r.over(2)
     assert r.b.spy.given[1].state is RunState.DONE
 
 
-def test_a_bench_that_is_not_safe_holds_the_queue_and_nothing_starts(
+def test_a_set_of_instruments_that_is_not_safe_holds_the_queue_and_nothing_starts(
     make_rig, tmp_path, rig, monkeypatch
 ):
-    bench = two_rig(make_rig, tmp_path)
-    r = rig(bench)
+    instruments = two_rig(make_rig, tmp_path)
+    r = rig(instruments)
     real = Runner._ask_safe
 
     def ask_safe(self, run, name):
@@ -248,18 +252,18 @@ def test_a_bench_that_is_not_safe_holds_the_queue_and_nothing_starts(
     )
     assert [e.id for e in view.entries] == [second.id]
     monkeypatch.setattr(Runner, "_ask_safe", real)
-    until(lambda: bool(bench.view().zero.not_safe), "the bench to know it")
-    # the bench still lists the output: Continue tests it and holds again, starting nothing
+    until(lambda: bool(instruments.view().zero.not_safe), "the instruments to know it")
+    # the instruments still lists the output: Continue tests it and holds again, starting nothing
     r.proceed()
     view = r.held("not-safe")
     assert view.held.code == "held-not-safe" and not view.held.facts["problems"]
     blockers = [Problem.from_json(b) for b in view.held.facts["blockers"]]
-    assert any("drain" in b.facts.values() for b in blockers if b.code == "not-safe")
+    assert any("n:a" in b.facts.values() for b in blockers if b.code == "not-safe")
     assert [e.id for e in view.entries] == [second.id] and len(r.b.spy.lent) == 1
     # outputs brought to zero and confirmed: Continue goes on
-    until(lambda: not bench.view().lent, "the bench to be free")
-    bench.live.zeroing.zero()
-    bench.wait_until(
+    until(lambda: not instruments.view().lent, "the instruments to be free")
+    instruments.live.zeroing.zero()
+    instruments.wait_until(
         lambda v: v.zero.state == "idle" and not v.zero.not_safe, what="the zero end"
     )
     r.proceed()

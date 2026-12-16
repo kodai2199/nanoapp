@@ -143,3 +143,28 @@ experiment without `confirm` starts at once.
 Wire both in the decorator, as the pulses declaration above does with `check=check` and `confirm=summary`.
 
 Next: [columns and plots from the parameters](layout.md).
+
+## Preview what the run will do {#plan}
+
+An optional `plan` function on `@experiment` tells the page what the run will set, so the set-up card can draw **What it will do**
+next to the fields: every level, in order, with the number of points and the time. It takes the form, like `check` and `confirm`, and
+returns each connection's set levels in the order the run sets them:
+
+```python
+@experiment(
+    name="Up",
+    columns={"x": "V"},
+    plan=lambda form: {"out": [0, form.top]},
+)
+def up(run, out: kinds.SourceMeter, top: float = Param(1.0)):
+    ...
+```
+
+To add the time the run is expected to take and the points it measures, return `{"levels": {...}, "seconds": 90.0, "points": 861}`
+instead (`points` defaults to the longest list). Roles must be the experiment's own, levels must be finite numbers, and a plan that
+returns anything else is refused with a `TypeError` that says so. The page draws at most 20,000 points of a level list, thinned evenly, and counts
+points and time from the whole list. An experiment without `plan` shows no preview box. Try it with `testing.plan(experiment, params=...)`;
+the fet-sweeps plugin declares one for each of its three experiments, and tests that the plan equals what a real run sets.
+
+The `group` headings of the previous sections are drawn on the page as titled rows of the set-up card, in the order written;
+fields without a group come first, untitled, and fields under one heading share a row when there is room.

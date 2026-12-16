@@ -60,6 +60,7 @@ from nanoapp_sdk import driver, kinds
 @driver(name="My source meter", channels=("1", "2"))
 class MySourceMeter(kinds.SourceMeter):
     def connect(self, address): pass
+    def set_current_limit(self, channel, amps): pass
     def set_voltage(self, channel, volts): pass
     def measure_voltage(self, channel): return 0.0
     def measure_current(self, channel): return 0.0
@@ -266,7 +267,9 @@ def test_run_role_wires_a_role_to_a_channel_of_the_simulated_meter(tmp_path, cap
     assert main(["run", "--role", "smu=c", "--set", "volts=1.2"], folder=folder) == 0
     captured = capsys.readouterr()
     row = words(captured.out)[1]
-    assert row[0] == "1.2" and 1e-3 < float(row[1]) < 1e-2
+    assert (
+        row[0] == "1.2" and float(row[1]) == 1e-6
+    )  # the diode would pass milliamperes: the default limit clips it
     assert captured.err.splitlines()[-1] == "done: 1 points"
 
 

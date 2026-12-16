@@ -25,7 +25,7 @@ from tests.screens.test_runs_screen import cell, header_words, scene_x
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.runs",
     "tests.runs_support",
 )
@@ -587,7 +587,7 @@ def test_a_run_of_another_project_names_its_project_and_waits_for_its_experiment
     assert crumbs == ["Runs", "MoS2", "S9"]
     assert not screen.handle("view.useButton").property(
         "enabled"
-    )  # this bench has no such experiment
+    )  # these instruments have no such experiment
     assert screen.visible("view.useReason").property("visible")
     assert screen.visible("view.useReason").property("text") == "Not in this project"
     assert screen.focus_name() != ""
@@ -676,8 +676,8 @@ def test_no_ending_word_or_tag_runs_under_the_menu_button_or_past_the_table(
 
     screen = runs_screen(lambda project: runs_fake.write(project, "list"))
     window = screen.shown.window
-    window.resize(960, 600)
-    screen.wait(lambda: window.width() == 960, "the size")
+    window.resize(1024, 768)
+    screen.wait(lambda: window.width() == 1024, "the size")
     if scope == "all":
         screen.shown.click_at(screen.visible("scopeSwitch"), across=0.75)
         screen.wait(lambda: screen.runs.scope == "all", "the scope")

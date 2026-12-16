@@ -16,6 +16,9 @@ class _Meter(kinds.SourceMeter):
     def connect(self, address):
         self._address = address
 
+    def set_current_limit(self, channel, amps):
+        pass
+
     def set_voltage(self, channel, volts):
         pass
 

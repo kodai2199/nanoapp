@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from matplotlib.figure import Figure
 from nanoapp_core.export import after_run, export
-from nanoapp_core.record import BenchSnapshot, RecordWriter
+from nanoapp_core.record import InstrumentsSnapshot, RecordWriter
 from nanoapp_core.table import open_run, seal
 
 STARTED = "2026-11-28T13:02:13.512+00:00"
@@ -32,7 +32,7 @@ def make(folder: Path, *, plots, instruments=None) -> Path:
         "columns": COLUMNS,
         "plots": plots,
         "started": STARTED,
-        "source": {"bench": BenchSnapshot(safe=True).to_json()},
+        "source": {"bench": InstrumentsSnapshot(safe=True).to_json()},
     }
     if instruments is not None:
         record["source"]["bench"]["instruments"] = instruments

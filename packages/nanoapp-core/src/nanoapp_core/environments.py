@@ -2,6 +2,7 @@
 
 import contextlib
 import hashlib
+import logging
 import os
 import re
 import shutil
@@ -9,10 +10,14 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import IO
 
 from nanoapp_core.store import Store
+from nanoapp_core.uvprogress import Progress, UvProgress, network_cause
+
+log = logging.getLogger(__name__)
 
 _STAMP = "nanoapp-stamp"
 _TAIL_LINES = 10
@@ -35,7 +40,8 @@ class EnvironmentProblem(Exception):
     "cancelled" (the caller asked to stop). `message` is the English sentence (command line,
     logs); a window words the `cause` itself. `detail` is what the tool said, uv's own last
     lines ("" when it said nothing or was not run), kept apart from our words so it can be shown
-    as the tool's; `timeout` is the seconds a build was given when it ran out of them.
+    as the tool's; `timeout` is the seconds a build was given when it ran out of them; `network` is
+    "no-connection" or "network-timeout" when uv's words say the network was the cause ("" otherwise).
     """
 
     def __init__(
@@ -45,8 +51,10 @@ class EnvironmentProblem(Exception):
         message: str,
         detail: str = "",
         timeout: float | None = None,
+        network: str = "",
     ):
         super().__init__(message)
+        self.network = network
         self.plugin = plugin
         self.cause = cause
         self.detail = detail
@@ -200,8 +208,12 @@ def _run(
     timeout: float,
     stop: threading.Event | None,
     plugin: str,
+    on_line: Callable[[str], None] | None = None,
 ) -> subprocess.CompletedProcess[str]:
-    """Run uv like `subprocess.run`, but end it early when `stop` is set."""
+    """Run uv like `subprocess.run`, but end it early when `stop` is set.
+
+    uv's stderr is read line by line as it comes, each line given to `on_line`.
+    """
     proc = subprocess.Popen(
         command,
         cwd=folder,
@@ -212,37 +224,67 @@ def _run(
         encoding="utf-8",
         errors="replace",
     )
+    out: list[str] = []
+    err: list[str] = []
+
+    def pump(
+        pipe: IO[str], into: list[str], each: Callable[[str], None] | None
+    ) -> None:
+        for line in pipe:
+            into.append(line)
+            if each is not None:
+                try:
+                    each(line.rstrip("\r\n"))
+                except (
+                    Exception
+                ):  # a listener's fault must not stop the pipe being read
+                    log.exception("a uv progress listener failed")
+
+    assert proc.stdout is not None and proc.stderr is not None
+    readers = [
+        threading.Thread(target=pump, args=(proc.stdout, out, None), daemon=True),
+        threading.Thread(target=pump, args=(proc.stderr, err, on_line), daemon=True),
+    ]
+    for reader in readers:
+        reader.start()
+
+    def drained() -> None:
+        for reader in readers:
+            reader.join(_TERMINATE_WAIT)
+
     deadline = time.monotonic() + timeout
     while True:
         try:
-            out, err = proc.communicate(
-                timeout=max(0.0, min(_POLL, deadline - time.monotonic()))
-            )
-        except subprocess.TimeoutExpired as exc:
+            proc.wait(timeout=max(0.0, min(_POLL, deadline - time.monotonic())))
+        except subprocess.TimeoutExpired:
             if stop is not None and stop.is_set():
                 _end(proc)
+                drained()
                 raise _cancelled(plugin) from None
             if time.monotonic() >= deadline:
-                partial = exc.stderr
                 _end(proc)
+                drained()
                 raise subprocess.TimeoutExpired(
-                    command, timeout, stderr=partial
+                    command, timeout, stderr="".join(err)
                 ) from None
             continue
         except BaseException:
             _end(proc)
             raise
-        return subprocess.CompletedProcess(command, proc.returncode, out, err)
+        drained()
+        return subprocess.CompletedProcess(
+            command, proc.returncode, "".join(out), "".join(err)
+        )
 
 
 def _end(proc: subprocess.Popen[str]) -> None:
     """Terminate uv, then kill it if it does not go."""
     proc.terminate()
     try:
-        proc.communicate(timeout=_TERMINATE_WAIT)
+        proc.wait(timeout=_TERMINATE_WAIT)
     except subprocess.TimeoutExpired:
         proc.kill()
-        proc.communicate()
+        proc.wait()
 
 
 def ensure(
@@ -254,15 +296,17 @@ def ensure(
     offline: bool = False,
     timeout: float = 600.0,
     stop: threading.Event | None = None,
+    progress: Callable[[Progress], None] | None = None,
 ) -> Path:
     """Make `<folder>/.venv` match the plugin's lock file and return its interpreter.
 
     When `stop` is set while uv runs, uv is ended and EnvironmentProblem with cause
-    "cancelled" is raised (within a fraction of a second).
+    "cancelled" is raised (within a fraction of a second). `progress` hears what uv says as it
+    says it (see `uvprogress`), in the thread that builds.
     """
     folder = Path(folder)
     with _build_lock(env_path(folder), plugin, stop):
-        return _ensure(plugin, folder, uv, python, offline, timeout, stop)
+        return _ensure(plugin, folder, uv, python, offline, timeout, stop, progress)
 
 
 @contextlib.contextmanager
@@ -289,6 +333,7 @@ def _ensure(
     offline: bool,
     timeout: float,
     stop: threading.Event | None,
+    progress: Callable[[Progress], None] | None = None,
 ) -> Path:
     uv = uv or find_uv()
     if is_current(folder):
@@ -307,6 +352,8 @@ def _ensure(
         "--locked",
         "--no-dev",
         "--inexact",
+        "--color",
+        "never",
         "--project",
         str(folder),
     ]
@@ -329,8 +376,19 @@ def _ensure(
         raise _cancelled(plugin)
     # A half-built environment must not look current.
     (target / _STAMP).unlink(missing_ok=True)
+    extra = {}
+    if progress is not None:
+        reader = UvProgress()
+
+        def on_line(line: str) -> None:
+            event = reader.feed(line)
+            if event is not None:
+                progress(event)
+
+        progress(Progress("resolving"))
+        extra["on_line"] = on_line
     try:
-        done = _run(command, folder, env, timeout, stop, plugin)
+        done = _run(command, folder, env, timeout, stop, plugin, **extra)
     except FileNotFoundError:
         raise EnvironmentProblem(
             plugin,
@@ -361,11 +419,17 @@ def _ensure(
                 f"run `uv lock` in {folder}.",
             )
         tail = _tail(done.stderr)
+        network = network_cause(done.stderr)
+        said = {
+            "no-connection": "There is no connection to the package index",
+            "network-timeout": "The download timed out",
+        }.get(network, f"Building the environment of plugin {plugin} failed")
         raise EnvironmentProblem(
             plugin,
             "build-failed",
-            f"Building the environment of plugin {plugin} failed.\n{tail}".rstrip(),
+            f"{said}.\n{tail}".rstrip(),
             tail,
+            network=network,
         )
     fingerprint = _fingerprint(folder)
     if fingerprint is not None:

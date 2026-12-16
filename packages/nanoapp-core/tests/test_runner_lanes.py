@@ -73,7 +73,7 @@ class Lanes:
         self.folder.mkdir()
         run = runner_module._Run("r1", {}, [])
         run.folder = self.folder
-        run.inputs = []  # an analysis-style record: nothing of a bench to close
+        run.inputs = []  # an analysis-style record: nothing of a set of instruments to close
         run.writer = RecordWriter(self.folder, {"name": "S12", "notes": ""})
         self.run = run
         self.runner._remember(run)

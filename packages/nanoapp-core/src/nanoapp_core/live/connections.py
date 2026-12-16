@@ -8,8 +8,8 @@ from types import MappingProxyType
 
 from nanoapp_sdk.spec import DriverSpec
 
-from nanoapp_core import bench, plugins, search
-from nanoapp_core.bench import BenchError, Instrument
+from nanoapp_core import instrument_files, plugins, search
+from nanoapp_core.instrument_files import InstrumentsError, Instrument
 from nanoapp_core.errors import Refused
 from nanoapp_core.instruments import Instruments, State, Status
 from nanoapp_core.live.parts import Part
@@ -21,7 +21,7 @@ from nanoapp_sdk.problem import Problem
 
 
 class Connections(Part):
-    """The instruments of the PC: the `Instruments` handle, the latest status of each, the search in progress and its findings, the drivers installed and the names being removed, the instruments file of the PC (`instruments.toml`), the plugins that supply their drivers and the problems found reading the bench's files. It owns that state; the instrument threads report into it and the actions on instruments go through it."""
+    """The instruments of the PC: the `Instruments` handle, the latest status of each, the search in progress and its findings, the drivers installed and the names being removed, the instruments file of the PC (`instruments.toml`), the plugins that supply their drivers and the problems found reading the instruments' files. It owns that state; the instrument threads report into it and the actions on instruments go through it."""
 
     def __init__(
         self,
@@ -55,7 +55,7 @@ class Connections(Part):
             name: item for name, item in self.file.items() if not self.hidden(item)
         }
         self.instruments = Instruments(
-            bench.Bench(shown, {}),
+            instrument_files.InstrumentSet(shown, {}),
             self.plugins,
             on_change=self.on_status,
             env=self.env,
@@ -64,7 +64,7 @@ class Connections(Part):
         return shown
 
     def add_instrument(self, name: str, driver: str, address: str) -> None:
-        """Add an instrument (name, driver, address) to this PC's file and to the bench."""
+        """Add an instrument (name, driver, address) to this PC's file and to the instruments."""
         with self._lock:
             self._life.check_open()
             text = self.check_name(name)
@@ -253,14 +253,14 @@ class Connections(Part):
                 pass
 
     def connect(self, name: str | None = None) -> None:
-        """Connect one instrument, or every one in use; returns at once."""
+        """Connect one instrument, or every instrument of the instruments; returns at once."""
         with self._lock:
             self._life.check_open()
             if name is not None:
                 self.instrument(name)
             self._loans.check_lent(name)
             self._zeroing.check_idle()
-            names = [name] if name is not None else self._channels.used_instruments()
+            names = [name] if name is not None else list(self._walks.agents)
             agents = [self._walks.agents[n] for n in names]
         for agent in agents:
             if agent.broken is not None:
@@ -407,8 +407,8 @@ class Connections(Part):
     def load(self) -> None:
         """Read the instruments file; a damaged one is kept as `.damaged`."""
         try:
-            self._file = bench.load_instruments(self._instruments_path)
-        except BenchError:
+            self._file = instrument_files.load_instruments(self._instruments_path)
+        except InstrumentsError:
             self._file = {}
             self.set_aside("damaged-instruments", self._instruments_path)
 
@@ -429,6 +429,42 @@ class Connections(Part):
             self._file[item.name] = item
         self._save(before)
         return before
+
+    def set_limit(
+        self, name: str, channel: str | None, limit: str, value: float | None
+    ) -> None:
+        """Set one limit of a channel of instrument ``name`` (None: the whole instrument);
+        None clears it. Saved at once; refused "not-saved" (and nothing changes) when the
+        file cannot be written."""
+        item = self._file[name]
+        if channel is None:
+            limits = {k: v for k, v in item.limits.items() if k != limit}
+            if value is not None:
+                limits[limit] = value
+            self.put(dataclasses.replace(item, limits=limits))
+            return
+        table = {k: dict(v) for k, v in item.channel_limits.items()}
+        own = table.setdefault(channel, {})
+        own.pop(limit, None)
+        if value is not None:
+            own[limit] = value
+        if not own:
+            del table[channel]
+        self.put(dataclasses.replace(item, channel_limits=table))
+
+    def set_wired_to(self, name: str, channel: str, label: str) -> None:
+        """Wire a channel of instrument ``name`` to ``label`` (free text; empty clears it).
+        Saved at once; refused "not-saved" as `put`."""
+        with self._lock:
+            self._life.check_open()
+            item = self.instrument(name)
+            if not isinstance(channel, str) or not isinstance(label, str):
+                raise Refused(Problem("invalid", {"reason": "not-text"}))
+            wired = {k: v for k, v in item.wired_to.items() if k != channel}
+            if label.strip():
+                wired[channel] = label.strip()
+            self.put(dataclasses.replace(item, wired_to=wired))
+            self._notify.mark("instruments", "roles", "ready")
 
     def remove(self, name: str) -> None:
         """Take the instrument off the file; refused "not-saved" when it cannot be written."""
@@ -493,8 +529,8 @@ class Connections(Part):
 
     def _save(self, before: dict[str, Instrument]) -> None:
         try:
-            bench.save_instruments(self._instruments_path, self._file)
-        except (BenchError, OSError) as error:
+            instrument_files.save_instruments(self._instruments_path, self._file)
+        except (InstrumentsError, OSError) as error:
             self._file = before
             raise Refused(Problem("not-saved", {"detail": str(error)})) from None
 
@@ -503,7 +539,7 @@ class Connections(Part):
         return None if entry is None else entry.spec
 
     def set_aside(self, code: str, path: Path) -> None:
-        """Keep a file the bench cannot read beside itself; say where it went."""
+        """Keep a file the instruments cannot read beside itself; say where it went."""
         try:
             moved = Store(path, None, "toml").set_aside()
         except OSError:

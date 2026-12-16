@@ -62,7 +62,7 @@ def _record(
     no_limits: tuple[str, ...] = (),
     plots: tuple[tuple[str, str], ...] = (("vg", "i"),),
 ) -> dict[str, Any]:
-    bench: dict[str, Any] = {
+    instruments: dict[str, Any] = {
         "roles": [
             {
                 "name": "gate",
@@ -100,8 +100,8 @@ def _record(
         "project": project,
         "made_by": {
             "kind": "experiment",
-            "plugin": "transfer-curve",
-            "entry": "transfer_curve:transfer_curve:tagged",
+            "plugin": "fet-sweeps",
+            "entry": "fet_sweeps:transfer_curve",
             "name": experiment,
         },
         "parameters": [
@@ -117,7 +117,7 @@ def _record(
         "state": state,
         "ended": ended,
         "error": error,
-        "source": {"bench": bench},
+        "source": {"bench": instruments},
     }
 
 

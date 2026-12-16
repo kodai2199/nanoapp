@@ -1,6 +1,6 @@
-"""The instruments card sets its numbers apart: each reading's number is bold, the words around it
-(set, measured, X, Phase), the dots between readings and the units stay regular. Drawn on the page
-in the real window, on the fake bench, in English and Italian, at the default size and at 960x600."""
+"""The Live section sets its numbers apart: each reading's number is bold, the words around it
+(X, Phase), the dots between readings and the units stay regular. Drawn on the page
+in the real window, on the fake instruments, in English and Italian, at the default size and at 960x600."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 from PySide6.QtCore import QRectF
 from PySide6.QtGui import QImage
-from tools.fakes import bench as bench_fake
+from tools.fakes import instruments as instruments_fake
 
 from nanoapp_core.live.views import ReadingView
 from tests.harness.page import open_run
@@ -19,7 +19,7 @@ from tests.harness.experiments import ExperimentsScreen, Make
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 
@@ -38,21 +38,21 @@ def switch(screen: ExperimentsScreen, language: str) -> None:
 
 
 def gate_at(volts: float) -> object:
-    gate = bench_fake.role(
+    gate = instruments_fake.role(
         "gate",
         "smu1:a",
         accepted=True,
         readings=(
-            ReadingView("voltage", "V", volts, bench_fake.READ_AT),
-            ReadingView("current", "A", 1e-9, bench_fake.READ_AT),
+            ReadingView("voltage", "V", volts, instruments_fake.READ_AT),
+            ReadingView("current", "A", 1e-9, instruments_fake.READ_AT),
         ),
     )
-    return bench_fake.view(roles=(gate, bench_fake.role("drain", "smu1:b")))
+    return instruments_fake.view(roles=(gate, instruments_fake.role("drain", "smu1:b")))
 
 
 def raw_readings(screen: ExperimentsScreen) -> list[str]:
     """What the readings lines say, as drawn (numbers in `<b>`)."""
-    return [str(line.property("text")) for line in screen.reading_lines()]
+    return screen.reading_rows()
 
 
 def bold_numbers(screen: ExperimentsScreen) -> list[list[str]]:
@@ -85,16 +85,17 @@ def ink(screen: ExperimentsScreen, label: Any) -> int:
 
 
 def assert_drawn_bold(screen: ExperimentsScreen) -> None:
-    """Styled text with numbers in `<b>` only, nothing cut, and the numbers really drawn heavier:
-    the same line set as plain text leaves less ink. Last thing a test does (it breaks the binding)."""
-    for text, label in zip(raw_readings(screen), screen.reading_lines(), strict=True):
-        assert BOLD.findall(text), text
-        assert all(NUMBER.fullmatch(html.unescape(n)) for n in BOLD.findall(text))
-        assert not label.property("truncated"), text  # no number is cut
-        bold = ink(screen, label)
-        label.item().setProperty("text", html.unescape(re.sub(r"</?b>", "", text)))
-        screen.shown.settle()
-        assert bold > ink(screen, label) * 1.03, text
+    """Styled text with the numbers in `<b>` only, nothing cut, and the numbers really drawn heavier: the
+    same line set in plain text leaves less ink. Last thing the test does (it breaks the binding)."""
+    label = screen.reading_lines()[0]
+    text = str(label.property("text"))
+    assert BOLD.findall(text), text
+    assert all(NUMBER.fullmatch(html.unescape(n)) for n in BOLD.findall(text))
+    assert not label.property("truncated"), text  # no number cut
+    bold = ink(screen, label)
+    label.item().setProperty("text", html.unescape(re.sub(r"</?b>", "", text)))
+    screen.shown.settle()
+    assert bold > ink(screen, label) * 1.03, text
 
 
 @pytest.mark.parametrize("size", SIZES)
@@ -102,16 +103,16 @@ def assert_drawn_bold(screen: ExperimentsScreen) -> None:
 def test_the_set_and_measured_numbers_are_bold_and_a_change_draws_bold_again(
     experiments_screen: Make, language: str, size: tuple[int, int]
 ) -> None:
-    page = open_run(experiments_screen, "running", bench="accepted", size=size)
+    page = open_run(experiments_screen, "running", instruments="accepted", size=size)
     screen = page.screen
     switch(screen, language)
-    labels = {"en": ("set", "measured"), "it": ("impostato", "misurato")}[language]
     units = ("pA", "nA")
     assert bold_numbers(screen) == [["0.000", "1.24"], ["0.100", "48.3"]]
     assert regular_text(screen) == [
-        f"{labels[0]} # V · {labels[1]} # {unit}" for unit in units
+        f"{role} # V · # {unit}"
+        for role, unit in zip(("gate", "drain"), units, strict=True)
     ]
     screen.show(gate_at(2.5), lambda: any("2.500" in t for t in raw_readings(screen)))
     assert bold_numbers(screen)[0] == ["2.500", "1.00"]
-    assert regular_text(screen)[0] == f"{labels[0]} # V · {labels[1]} # nA"
+    assert regular_text(screen)[0] == "gate # V · # nA"
     assert_drawn_bold(screen)

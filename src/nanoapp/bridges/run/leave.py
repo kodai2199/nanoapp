@@ -26,15 +26,15 @@ class RunLeave:
     """Owns the way out asked (`_kept`: what to do once nothing is busy, and whether it quits),
     the abandon under way and when the stop began, and the timer that offers "Leave anyway". It
     publishes `leaving`, `leaveFacts`, `leaveCanForce` and `leaveReason` through `publish`, reads
-    the bridge's own values through `get(name)`, and knows the control, the queue and the bench
-    only as the hub and `bench()` give them."""
+    the bridge's own values through `get(name)`, and knows the control, the queue and the instruments
+    only as the hub and `instruments()` give them."""
 
     def __init__(
         self,
         parent: QObject,
         *,
         hub: Any,
-        bench: Callable[[], Any],
+        instruments: Callable[[], Any],
         face: Face,
         launch: Callable[..., None],
         refused: Callable[[str, dict[str, Any]], None],
@@ -42,7 +42,7 @@ class RunLeave:
         on_changed: Callable[[], None],
     ) -> None:
         self._hub = hub
-        self._bench = bench
+        self._instruments = instruments
         self._publish = face.publish
         self._get = face.get
         self._launch = launch
@@ -78,32 +78,34 @@ class RunLeave:
         drop_callbacks(self)
 
     def is_leaving(self) -> bool:
-        """True while a way out is asked or made, the bench's own included (it zeroes, closes or
+        """True while a way out is asked or made, the instruments' own included (it zeroes, closes or
         holds a change): no run starts, the queue refuses a feed."""
         if self._get("leaving"):
             return True
-        way_out = getattr(self._bench(), "way_out", None)
+        way_out = getattr(self._instruments(), "way_out", None)
         try:
             return bool(way_out is not None and way_out())
-        except Exception:  # defensive: a bench that cannot answer is not in the way
-            log.exception("The bench was not asked about a way out")
+        except (
+            Exception
+        ):  # defensive: a set of instruments that cannot answer is not in the way
+            log.exception("The instruments were not asked about a way out")
             return False
 
     def gate(self, change: Callable[[], None], hold: bool = False) -> bool:
         """The gate of every way out (the shell's, the window's close). Nothing going and nothing
-        waiting: the bench's own (`Bench.request`: zero, close, then `change`). Else `change` is
+        waiting: the instruments' own (`Instruments.request`: zero, close, then `change`). Else `change` is
         kept and `leaving` becomes "asking" (a second way out replaces it). True: `change` will be
         made later; False: nothing open, the caller makes it."""
         if self._is_shut():
             return False
-        if self._bench() is None and not (hold and self._hub.changing_names()):
+        if self._instruments() is None and not (hold and self._hub.changing_names()):
             return False  # nothing open to leave; a quit still asks about a plugin job
         if self._get("leaving"):
             self._kept = (change, hold)
             return True
         facts = self.facts(hold)
         if facts is None:
-            return bool(self._bench().request(change, hold))
+            return bool(self._instruments().request(change, hold))
         self._kept = (change, hold)
         self._publish(
             leaveFacts=facts, leaving="asking", leaveCanForce=False, leaveReason={}
@@ -111,7 +113,7 @@ class RunLeave:
         return True
 
     def facts(self, quitting: bool = False) -> dict[str, Any] | None:
-        """`{running, title, waiting, queueOn}` (and `kept`, the bench's kept channels, only
+        """`{running, title, waiting, queueOn}` (and `kept`, the instruments' kept channels, only
         while some are), or None when nothing goes, nothing waits, nothing is kept and the
         queue is off (on between two runs it still feeds: it is asked about)."""
         control = self._hub.control
@@ -154,8 +156,8 @@ class RunLeave:
         return facts
 
     def _kept_channels(self) -> list[dict[str, str]]:
-        """The channels a run left on (the bench's `kept_now`): leaving brings them to zero."""
-        kept_now = getattr(self._bench(), "kept_now", None)
+        """The channels a run left on (the instruments' `kept_now`): leaving brings them to zero."""
+        kept_now = getattr(self._instruments(), "kept_now", None)
         try:
             return list(kept_now()) if kept_now is not None else []
         except Exception:  # defensive, leaving goes on without them: logged
@@ -171,7 +173,7 @@ class RunLeave:
 
     def confirm(self) -> None:
         """Leave: the queue is switched off and cleared, a going run is asked to end (the window's
-        thread never waits for it); the way out goes on through the bench once nothing is busy."""
+        thread never waits for it); the way out goes on through the instruments once nothing is busy."""
         if self._get("leaving") != "asking":
             raise Refused(Problem("impossible-state"))
         core_queue = self._hub.queue  # (named so: not a call on the Queue bridge)
@@ -201,7 +203,7 @@ class RunLeave:
 
     def _queue_starting(self) -> bool:
         """The queue is checking or starting an entry (popped, `busy` not yet true): the
-        bench is not asked to zero before that has returned (it is dropped, or stopped)."""
+        instruments are not asked to zero before that has returned (it is dropped, or stopped)."""
         queue = self._hub.queue
         try:
             return bool(queue is not None and getattr(queue, "starting", False))
@@ -235,13 +237,15 @@ class RunLeave:
         return kept
 
     def _hand_over(self) -> None:
-        """Nothing is busy any more: the way out goes through the bench (M5's zero and close)."""
+        """Nothing is busy any more: the way out goes through the instruments (M5's zero and close)."""
         kept = self._leave_ended()
         if kept is None:
             return
         change, hold = kept
         try:
-            if self._bench() is None or not self._bench().request(change, hold):
+            if self._instruments() is None or not self._instruments().request(
+                change, hold
+            ):
                 change()
         except Exception:  # defensive, no caller to tell (a timer, a callback): logged
             log.exception("The way out failed")
@@ -249,7 +253,7 @@ class RunLeave:
     def anyway(self) -> None:
         """A run that will not end: stop waiting. First time the control `abandon`s it (off the
         window's thread); if that cannot, `leaving` is "stuck" and a second time closes the project
-        regardless through the bench's own "Leave anyway", saying what was left behind."""
+        regardless through the instruments' own "Leave anyway", saying what was left behind."""
         state = self._get("leaving")
         if state not in ("stopping", "stuck"):
             raise Refused(Problem("impossible-state"))
@@ -275,7 +279,7 @@ class RunLeave:
     def _force_abandon(self) -> None:
         """The second "Leave anyway", after an `abandon` that could not finish: the control is
         told to reclaim regardless (off the window's thread, bounded by the core), then the way
-        out goes on through the bench's own "Leave anyway" (the hub knows the control is gone:
+        out goes on through the instruments' own "Leave anyway" (the hub knows the control is gone:
         its close waits for nothing)."""
         if self._abandoning:
             return
@@ -314,12 +318,12 @@ class RunLeave:
         self._go_through(title, outcome[1])
 
     def _go_through(self, title: str, left: LeftBehind) -> None:
-        """Close the project through the bench regardless, and say what was left behind."""
+        """Close the project through the instruments regardless, and say what was left behind."""
         kept = self._leave_ended()
         if kept is not None:
             change, hold = kept
-            if self._bench().request(change, hold):
-                self._bench().leaveAnyway()
+            if self._instruments().request(change, hold):
+                self._instruments().leaveAnyway()
             else:
                 change()
         self._refused(

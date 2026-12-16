@@ -49,7 +49,7 @@ def driver(*, name: str, channels, simulated: bool = False):
       is, beside the instrument, as the reason it could not be connected.
     * ``identify()`` returns one line of text, usually the instrument's own answer to
       ``*IDN?``. NanoApp calls it right after ``connect`` and shows the line as the
-      instrument's name on the bench (the driver's name when there is no
+      instrument's name on the instruments (the driver's name when there is no
       ``identify``, or when it returns ``None``). While the instrument is connected
       and no run is using it, NanoApp calls it again from time to time as an idle
       check: if it raises or does not answer, the instrument is shown as lost. So it
@@ -70,6 +70,8 @@ def driver(*, name: str, channels, simulated: bool = False):
         >>> @driver(name="Toy meter", channels=("a",))
         ... class Toy(kinds.SourceMeter):
         ...     def connect(self, address):
+        ...         pass
+        ...     def set_current_limit(self, channel, amps):
         ...         pass
         ...     def set_voltage(self, channel, volts):
         ...         pass
@@ -160,6 +162,8 @@ def driver(*, name: str, channels, simulated: bool = False):
         ...         self.link = Link(address)
         ...     def identify(self):
         ...         return self.link.query("*IDN?")
+        ...     def set_current_limit(self, channel, amps):
+        ...         pass
         ...     def set_voltage(self, channel, volts):
         ...         self.link.write(f"VOLT {volts}")
         ...     def measure_voltage(self, channel):
@@ -294,7 +298,7 @@ def driver(*, name: str, channels, simulated: bool = False):
 
 
 _DECLARATIONS = (
-    "methods limits limit_units readings setting whole_instrument by_methods label "
+    "methods limits limit_units default_limits readings setting whole_instrument by_methods label "
     "level bound zero safe at_end"
 ).split()
 

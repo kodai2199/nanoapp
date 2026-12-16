@@ -1,5 +1,5 @@
 """While a run goes, another experiment's page is free to set up the next measurement: its fields
-take edits, Start waits (with the reason) and "Add to queue" is the way on, by button or Ctrl+Enter.
+take edits, Start waits (with the reason) and "Add to runs queue" is the way on, by button or Ctrl+Enter.
 The running experiment's own page stays locked."""
 
 from __future__ import annotations
@@ -8,13 +8,13 @@ from typing import Any
 
 
 from tools.fakes import run as run_fake
-from tests.harness.page import open_run, PageScreen, ready_other
+from tests.harness.page import open_run, PageScreen, ready_other, unfold
 from tests.harness.experiments import Make
 from tests.screens.test_experiment_page_belongs import other_page, running_lines
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 
@@ -27,10 +27,13 @@ def test_the_page_of_another_experiment_is_free_while_a_run_goes(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "running")
+    unfold(page)
     screen = page.screen
     # the running experiment's own page: locked
     assert page.inputs() and not any(h.property("enabled") for h in page.inputs())
-    assert page.texts_at("paramsCard.parametersCorner") == ["Locked while measuring"]
+    assert (
+        page.texts_at("paramsCard.parametersCorner") == []
+    )  # untitled card: no corner
     ready_other(page)
     other = other_page(page)
     assert not running_lines(other)
@@ -39,14 +42,14 @@ def test_the_page_of_another_experiment_is_free_while_a_run_goes(
     assert other.visible("details.sampleField.field").property("enabled")
     assert other.present("paramsCard.parametersCorner") == []
     # Start waits, and says why
-    start = other.visible("header.startButton")
-    assert start.property("visible") and not start.property("enabled")
+    # the form's Start is hidden: the header's Add button is the one way on
+    assert not other.handle("form.startButton").property("visible")
     assert other.texts_at("header.startWaitLine") == [
         "Starts when Transfer curve ends: add it to the queue"
     ]
     add = other.visible("header.queueNextButton")
     assert add.property("visible") and add.property("enabled")
-    assert add.property("text") == "Add to queue"
+    assert add.property("text") == "Add to runs queue"
     assert other.visible("form.addSeriesButton").property("enabled")
     # an edit is kept for this experiment
     other.run.setValue(other.run.experiment["parameters"][0]["name"], "0.4")

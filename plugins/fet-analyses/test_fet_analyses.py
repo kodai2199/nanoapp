@@ -2,6 +2,7 @@
 
 import importlib.util
 import math
+import sys
 from pathlib import Path
 
 import pytest
@@ -30,7 +31,13 @@ def sibling(folder, module):
         pytest.skip(f"{folder} is not beside this plugin")
     spec = importlib.util.spec_from_file_location(f"_sibling_{module}", path)
     loaded = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(loaded)
+    sys.path.insert(
+        0, str(path.parent)
+    )  # for the modules it imports from its own folder
+    try:
+        spec.loader.exec_module(loaded)
+    finally:
+        sys.path.remove(str(path.parent))
     return loaded
 
 
@@ -52,7 +59,7 @@ def transfer(vds, polarity=1, noise=1e-9, step=0.25):
     smu = testing.SimSourceMeter(seed=int(abs(vds)), noise=noise)
     smu.FET = FetModel(polarity=polarity)
     result = testing.start(
-        sibling("transfer-curve", "transfer_curve").transfer_curve,
+        sibling("fet-sweeps", "fet_sweeps").transfer_curve,
         params={
             "vds": polarity * vds,
             "step": step,
@@ -61,6 +68,7 @@ def transfer(vds, polarity=1, noise=1e-9, step=0.25):
             "settle": 0,
         },
         roles={"gate": (smu, "a"), "drain": (smu, "b")},
+        limits={"current_limit": 0.1},  # the default, 1 uA, would clip the transistor
     ).wait()
     return recorded(result, f"Vds {polarity * vds} V", polarity * vds)
 
@@ -70,7 +78,7 @@ def output_curve(vgs, polarity=1, noise=1e-9, step=0.5):
     smu = testing.SimSourceMeter(noise=noise)
     smu.FET = FetModel(polarity=polarity)
     result = testing.start(
-        sibling("output-curve", "output_curve").output_curve,
+        sibling("fet-sweeps", "fet_sweeps").output_curve,
         params={
             "gate_voltages": ", ".join(str(polarity * g) for g in vgs),
             "vds_start": 0,
@@ -79,6 +87,7 @@ def output_curve(vgs, polarity=1, noise=1e-9, step=0.5):
             "settle": 0,
         },
         roles={"gate": (smu, "a"), "drain": (smu, "b")},
+        limits={"current_limit": 0.1},  # the default, 1 uA, would clip the transistor
     ).wait()
     return recorded(result, "Output")
 

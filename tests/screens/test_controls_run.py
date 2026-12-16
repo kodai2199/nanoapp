@@ -19,7 +19,7 @@ from tests.screens.test_controls import (
     SPACINGS,
     paints_outside,
 )
-from tests.screens.test_controls_bench import TARGET_HEIGHT, box_around
+from tests.screens.test_controls_instruments import TARGET_HEIGHT, box_around
 from tests.screens.test_controls_frame import child_named, has_pixel
 
 Show = Callable[..., Any]

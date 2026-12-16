@@ -2,7 +2,7 @@
 
 `FakeControl` (`tools/fakes/run.py`) stands in for the core's `RunControl` through
 `AppContext.control_factory`; `FakeControls` makes them and keeps the shared `order` list where the
-fake bench and the fake control write what happens to them.
+fake instruments and the fake control write what happens to them.
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 from nanoapp.bridges.experiments import Experiments
 from nanoapp.bridges.run import Run
+from nanoapp.bridges.run.connections import ExperimentConnections
 from nanoapp.bridges.runs import Runs
 
 from tests.bridges_support import FakeFactory, Set
@@ -32,8 +33,10 @@ class FakeControls:
         self.order: list[str] = []
 
     def __call__(self, live: Any, folders: Any, **kwargs: Any) -> FakeControl:
-        for old in self.made:  # the core's rule: one control on one live bench
-            assert old.live is not live or old.closed, "two controls on one live bench"
+        for old in self.made:  # the core's rule: one control on one live instruments
+            assert old.live is not live or old.closed, (
+                "two controls on one live instruments"
+            )
         control = FakeControl(live, folders, **kwargs)
         control.order = self.order
         self.order.append("control made")
@@ -49,7 +52,7 @@ class FakeControls:
 
 @dataclass
 class RunSet:
-    """The bridges of a project on a fake bench and a fake control."""
+    """The bridges of a project on a fake instruments and a fake control."""
 
     base: Set
     controls: FakeControls
@@ -57,6 +60,7 @@ class RunSet:
     runs: Runs
     experiments: Experiments
     run: Run
+    connections: ExperimentConnections
     order: list[str] = field(default_factory=list)
 
     def __getattr__(self, name: str) -> Any:
@@ -72,9 +76,11 @@ def controls() -> FakeControls:
 
 
 @pytest.fixture
-def run_set(bench_set: Set, fake_live: FakeFactory, controls: FakeControls) -> Any:
-    """Bridges on a fake bench; `context.control_factory` makes `FakeControl`s."""
-    bench_set.context.control_factory = controls
+def run_set(
+    instruments_set: Set, fake_live: FakeFactory, controls: FakeControls
+) -> Any:
+    """Bridges on a fake instruments; `context.control_factory` makes `FakeControl`s."""
+    instruments_set.context.control_factory = controls
 
     def mark(live: Any) -> None:
         opened, closed = live.open, live.close
@@ -90,24 +96,43 @@ def run_set(bench_set: Set, fake_live: FakeFactory, controls: FakeControls) -> A
         live.open, live.close = open_, close_
 
     fake_live.setup = mark
-    assert bench_set.bench is not None
-    runs = Runs(bench_set.context, bench_set.shell)
-    experiments = Experiments(bench_set.context, bench_set.shell, bench_set.bench)
-    run = Run(bench_set.context, bench_set.shell, bench_set.bench, experiments, runs)
-    made = RunSet(bench_set, controls, fake_live, runs, experiments, run)
+    assert instruments_set.instruments is not None
+    runs = Runs(instruments_set.context, instruments_set.shell)
+    experiments = Experiments(
+        instruments_set.context, instruments_set.shell, instruments_set.instruments
+    )
+    run = Run(
+        instruments_set.context,
+        instruments_set.shell,
+        instruments_set.instruments,
+        experiments,
+        runs,
+    )
+    connections = ExperimentConnections(
+        instruments_set.context,
+        instruments_set.shell,
+        instruments_set.instruments,
+        experiments,
+    )
+    run.use_connections(connections)
+    made = RunSet(
+        instruments_set, controls, fake_live, runs, experiments, run, connections
+    )
     yield made
+    connections.close()
     experiments.shutdown()
     run.shutdown()
     runs.shutdown()
 
 
 def open_project(rs: RunSet, name: str = "g") -> FakeControl:
-    """Enter a project and wait for its bench and control; returns the control."""
+    """Enter a project and wait for its instruments and control; returns the control."""
     from tests.bridges_support import enter_project, until
 
     enter_project(rs.base, name)
     until(
-        lambda: rs.base.bench.active and rs.controls.made, what="the bench and control"
+        lambda: rs.base.instruments.active and rs.controls.made,
+        what="the instruments and control",
     )
     until(
         lambda: not rs.experiments.loading and rs.control_calls("offers"),
@@ -190,7 +215,7 @@ def collect_codes(signal: Any) -> list[tuple[str, str]]:
     return seen
 
 
-def bench_role(
+def instruments_role(
     name: str,
     channel: str,
     kind: str = "SourceMeter",
@@ -200,7 +225,7 @@ def bench_role(
     missing: str = "",
     at_ends: tuple[str, ...] = (),
 ) -> dict[str, Any]:
-    """One entry of the Bench bridge's `roles`, as the form reads it (`name` "sources[1]" is the
+    """One entry of the Instruments bridge's `roles`, as the form reads it (`name` "sources[1]" is the
     role `sources`, place 1)."""
     role, _, rest = name.partition("[")
     return {
@@ -216,24 +241,24 @@ def bench_role(
     }
 
 
-LOCKIN_BENCH = (
-    bench_role("lockin", "sr830:ref", "LockIn", keep_only=True, label="Lock-in"),
-    bench_role("sources[0]", "smu1:a", "DCSource", label="DC source"),
-    bench_role("sources[1]", "sr830:aux1", "DCSource", label="DC source"),
-    bench_role("meter", "dmm:v", "Voltmeter", keep_only=True, label="Voltmeter"),
+LOCKIN_INSTRUMENTS = (
+    instruments_role("lockin", "sr830:ref", "LockIn", keep_only=True, label="Lock-in"),
+    instruments_role("sources[0]", "smu1:a", "DCSource", label="DC source"),
+    instruments_role("sources[1]", "sr830:aux1", "DCSource", label="DC source"),
+    instruments_role("meter", "dmm:v", "Voltmeter", keep_only=True, label="Voltmeter"),
 )
 
 
-def set_bench_roles(rs: RunSet, roles: tuple[dict[str, Any], ...]) -> None:
-    """Make the form see these bench roles (the Bench bridge's `roles` entries) and tell it."""
-    rs.run._bench_roles = lambda: list(roles)  # type: ignore[method-assign]
-    rs.run._check.bench_moved()
+def set_instruments_roles(rs: RunSet, roles: tuple[dict[str, Any], ...]) -> None:
+    """Make the form see these instruments roles (the Instruments bridge's `roles` entries) and tell it."""
+    rs.run._instruments_roles = lambda: list(roles)  # type: ignore[method-assign]
+    rs.run._check.instruments_moved()
 
 
 def open_lockin(
-    rs: RunSet, roles: tuple[dict[str, Any], ...] = LOCKIN_BENCH
+    rs: RunSet, roles: tuple[dict[str, Any], ...] = LOCKIN_INSTRUMENTS
 ) -> FakeControl:
-    """A project whose control offers the lock-in sweep, the bench as given; its form open and
+    """A project whose control offers the lock-in sweep, the instruments as given; its form open and
     first checked."""
     from tools.fakes import run as run_fake
     from tests.bridges_support import until
@@ -243,7 +268,7 @@ def open_lockin(
         control.specs[run_fake.LOCKIN] = run_fake.lockin_spec()
 
     rs.controls.setup = setup
-    rs.run._bench_roles = lambda: list(roles)  # type: ignore[method-assign]
+    rs.run._instruments_roles = lambda: list(roles)  # type: ignore[method-assign]
     control = open_project(rs)
     rs.experiments.open(run_fake.LOCKIN)
     until(lambda: rs.run.experiment.get("roles") and rs.run.folderName, what="the form")

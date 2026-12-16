@@ -1,18 +1,15 @@
-"""What the command line tests share: a bench file on disk, and the command run in a process of its own."""
+"""What the command line tests share: a set of instruments file on disk, and the command run in a process of its own."""
 
 import json
 import subprocess
 import sys
 import pytest
 
-from nanoapp_core.bench import (
-    Instrument,
-    ProjectBench,
-    ProjectChannel,
-    ProjectRole,
-    save_instruments,
-    save_project,
-)
+from core_support.rolespec import Role, RoleChannel, Roles, chosen, limited
+from core_support.roles import FOLDERS
+from nanoapp_core import plugins
+from nanoapp_core.instrument_files import Instrument, save_instruments
+from nanoapp_core.wiring import choose
 from core_support.live import PLUGINS
 
 
@@ -66,15 +63,15 @@ def instrument(tmp_path, name, limits=LIMITS, **keys):
     return "\n".join(lines) + "\n"
 
 
-def write_bench(tmp_path, limits=LIMITS, extra=""):
+def write_instruments(tmp_path, limits=LIMITS, extra=""):
     roles = '[roles]\ngate = "m:a"\ndrain = "m:b"\n'
-    path = tmp_path / "bench.toml"
+    path = tmp_path / "instruments.toml"
     path.write_text(instrument(tmp_path, "m", limits) + extra + roles, encoding="utf-8")
     return path
 
 
-def common(bench):
-    return ("--bench", bench, "--plugins", PLUGINS)
+def common(instruments):
+    return ("--instruments", instruments, "--plugins", PLUGINS)
 
 
 def save_args(tmp_path, *more):
@@ -85,39 +82,49 @@ LOCK_IN_LIMITS = {"max_level": 5.0, "max_step": 0.5, "step_delay": 0.0}
 SMU_LIMITS = {"max_voltage": 10.0, "max_step": 0.5, "step_delay": 0.0}
 
 
-def lock_in_bench(tmp_path):
+def lock_in_instruments(tmp_path):
     instruments = {
         "lockin1": Instrument(
             "lockin1", "sim-lock-in", "SIM830::1", {}, {}, check_every=0.0
         )
     }
     roles = {
-        "lockin": ProjectRole("lockin1:ref", {"max_frequency": 102000.0}),
-        "sources": ProjectRole(
+        "lockin": Role("lockin1:ref", {"max_frequency": 102000.0}),
+        "sources": Role(
             channels=tuple(
-                ProjectChannel(f"lockin1:aux{i}", LOCK_IN_LIMITS) for i in (1, 2, 3)
+                RoleChannel(f"lockin1:aux{i}", LOCK_IN_LIMITS) for i in (1, 2, 3)
             )
         ),
     }
     return files(tmp_path, instruments, roles)
 
 
-def source_meter_bench(tmp_path):
+def source_meter_instruments(tmp_path):
     instruments = {
         "sim": Instrument("sim", "sim-source-meter", "SIM::1", {}, {}, check_every=0.0)
     }
     roles = {
-        "gate": ProjectRole("sim:a", SMU_LIMITS),
-        "bias": ProjectRole("sim:b", SMU_LIMITS),
+        "gate": Role("sim:a", SMU_LIMITS),
+        "bias": Role("sim:b", SMU_LIMITS),
     }
     return files(tmp_path, instruments, roles)
 
 
 def files(tmp_path, instruments, roles):
-    """This PC's instruments.toml and the project's bench.toml; the settings folder."""
+    """This PC's instruments.toml (the roles' limits on their channels) and the project's
+    connections.toml: every installed experiment that declares a role of that name has it on
+    that channel. The settings folder."""
     cfg = tmp_path / "cfg"
-    save_instruments(cfg / "instruments.toml", instruments)
-    save_project(
-        tmp_path / "data" / "Giulio" / "FETs" / "bench.toml", ProjectBench(roles)
-    )
+    wanted = chosen(Roles(roles))
+    save_instruments(cfg / "instruments.toml", limited(instruments, Roles(roles)))
+    path = tmp_path / "data" / "Giulio" / "FETs" / "connections.toml"
+    for plugin in plugins.find(list(FOLDERS)):
+        for entry in plugin.entries:
+            if entry.kind != "experiment":
+                continue
+            for item in entry.spec.roles:
+                if item.name in wanted:
+                    choose(
+                        path, f"{plugin.name}:{entry.ref}", item.name, wanted[item.name]
+                    )
     return cfg

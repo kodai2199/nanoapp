@@ -55,7 +55,7 @@ When the QML wording changes, run the check: it names every page that quotes the
 - Exhaustive detail goes in a collapsible block inside the section it belongs to: `??? note "Details: <what>"`
   (`"Dettagli: <cosa>"`). Status tables, exact messages and edge cases live there; the main text stays readable.
 - Headings say the task: "Set the safety limits", not "Safety limits".
-- Code samples in the plugin pages are not typed: a line of the form `--8<-- "plugins/output-curve/output_curve.py"` pulls
+- Code samples in the plugin pages are not typed: a line of the form `--8<-- "plugins/fet-sweeps/fet_sweeps.py"` pulls
   them from the plugin's files, so the page cannot drift from code that is tested. A missing file or section fails
   the build.
 
@@ -68,7 +68,7 @@ picture name to a view of the picture tool (`python -m tools.shots`); `scripts/g
 A page uses only names listed in `pictures.toml`, by relative path, whatever the language:
 
 ```text
-![The bench with two channels](../assets/pictures/bench.png)
+![The instruments with two channels](../assets/pictures/instruments.png)
 ```
 
 From `index.md` the path starts at `assets/`. Write alt text that says what the picture shows. After a change to the
@@ -98,7 +98,7 @@ classDef queue fill:#d9770626,stroke:#c27a0e
 |---|---|
 | `hw` | instruments and channels |
 | `plugin` | plugins, experiments, analyses, drivers |
-| `project` | bench, roles, parameters, projects, users |
+| `project` | instruments, roles, parameters, projects, users |
 | `made` | a run, the thing produced |
 | `queue` | queue, series, holds |
 
@@ -122,7 +122,7 @@ The Italian pages are written natively, not translated from the English.
 
 - Impersonal register, no second person: no tu, ti, tuo, "premi", "scegli", "puoi".
 - Steps in the infinitive: `Premere **Conferma i limiti**{.ui}`, "Selezionare il canale". Descriptions with the
-  impersonal "si" ("Si apre un avviso") or the third person ("Il banco indica il passo successivo").
+  impersonal "si" ("Si apre un avviso") or the third person ("Gli strumenti indicano il passo successivo").
 - The register of an Italian physics lab. No calques ("linea di lavoro", "fare un passo", "il posto dove...",
   "contro" for "versus"). Accepted English lab words stay: source meter, lock-in, sweep, gate, drain.
 - Quote labels exactly as `app_it.ts` has them, even when a label is a second-person command. A label that reads

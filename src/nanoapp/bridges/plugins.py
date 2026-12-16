@@ -3,7 +3,7 @@
 It holds no visible text: a refusal or a failure is a code and a detail (`message`, `refused`), what
 worked is `done(action, detail)`; the screen words them. The sources (`<settings>/plugins.toml`),
 Git, the plugin's manifest and its environment are the core's (`nanoapp_core.sources`, `plugins`,
-`environments`); this bridge lists them, asks the bench whether a run uses the plugin, runs what is
+`environments`); this bridge lists them, asks the instruments whether a run uses the plugin, runs what is
 slow (Git, an environment) off the GUI thread, one job at a time, and tells the Experiments bridge
 to read the plugins again after a change.
 """
@@ -36,12 +36,13 @@ from nanoapp.bridges import trash
 from nanoapp.bridges.base import (
     Bridge,
     action,
+    progress_map,
     source_problem,
     refuse,
     said,
     state,
 )
-from nanoapp.bridges.bench import Bench
+from nanoapp.bridges.instruments import Instruments
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.experiments import Experiments
 
@@ -113,6 +114,10 @@ class Plugins(Bridge):
     `checkUpdates` fills it). `busy` is true while a job runs (Git, an environment); `message` is
     the last refusal or failure, said, with the `action` that failed (an empty map for none).
 
+    `prepareProgress` says how a build is going, by plugin path, while `env` is "preparing": `step`
+    ("resolving", "fetching", "python", "downloading", "installing" or "installed"), `name` and `size` of
+    what uv fetches, `done` and `total` and `fraction` (0 to 1, -1 when not known).
+
     `index` is the plugin index once `browse()` read it: `source` ("web", "cache" or "release"), `day` and
     `entries` (id, name and description in each language, git, firstParty, minApp and `state`: "install",
     "installed", "builtin" or "needs"); `install(id)` adds an entry through `addGit`.
@@ -128,18 +133,19 @@ class Plugins(Bridge):
     items = state("QVariantList", [])
     busy = state(bool, False)
     message = state("QVariantMap", {})
+    prepareProgress = state("QVariantMap", {})
     index = state("QVariantMap", {})
     done = Signal(str, str)  # action, detail
 
     def __init__(
         self,
         context: AppContext,
-        bench: Bench,
+        instruments: Instruments,
         experiments: Experiments,
         parent: QObject | None = None,
     ) -> None:
         super().__init__(context, parent)
-        self._hub = bench.hub
+        self._hub = instruments.hub
         self._experiments: Experiments | None = experiments
         self._updates: dict[str, str] = {}  # plugin folder -> a newer tag
         # plugin folder -> why its environment failed (an `environment` problem)
@@ -232,7 +238,7 @@ class Plugins(Bridge):
             return False
 
     def _reload(self, changed: bool = False) -> None:
-        """Read the list again; `changed`: a plugin was changed, so the bench's offers are read
+        """Read the list again; `changed`: a plugin was changed, so the instruments' offers are read
         again too (and the run control made for the new folders when they differ)."""
         items = self._read()
         self.items = items
@@ -299,14 +305,14 @@ class Plugins(Bridge):
     def _free(self, name: str = "", touches: bool = False) -> None:
         """Refuse while a job runs, while Experiments builds the environment of `name`
         (`touches`: the slot changes files or the environment), or while a run, a queued entry or
-        the bench uses `name`."""
+        the instruments use `name`."""
         if self._shut or self.launching():
             refuse("plugins-busy")
         if touches and name and self._hub.building(name):
             refuse("plugins-busy")
         if name and self._hub.uses_plugin(name):
             refuse("in-use")
-        if name and self._hub.bench_uses_plugin(name):
+        if name and self._hub.instruments_uses_plugin(name):
             refuse("in-use")
 
     def _name_at(self, path: str) -> str:
@@ -348,7 +354,7 @@ class Plugins(Bridge):
     @action("remove", str)
     def remove(self, path: str) -> None:
         """Move a Git plugin's clone to the trash and drop it from the list, in a job. Whether
-        a run or the bench uses it is asked again, in the job, right before the folder moves."""
+        a run or the instruments use it is asked again, in the job, right before the folder moves."""
         self.message = {}
         name = self._name_at(path)
         self._free(name, touches=True)
@@ -362,7 +368,7 @@ class Plugins(Bridge):
                 record,
                 trash.move_to_trash,  # looked up at call time: tests replace it
                 in_use=lambda plugin: (
-                    hub.uses_plugin(plugin) or hub.bench_uses_plugin(plugin)
+                    hub.uses_plugin(plugin) or hub.instruments_uses_plugin(plugin)
                 ),
                 shipped=shipped,
             )
@@ -467,14 +473,14 @@ class Plugins(Bridge):
         source = self._record(path, "git")
         shipped = shipped_plugins()
         folder = Path(item["path"] if item is not None else path)
-        stop = self._stop
+        stop, tell = self._stop, self.reporter(str(folder))
 
         def work() -> Any:
             sources.update(
                 settings, source, git=git, timeout=GIT_TIMEOUT, shipped=shipped
             )
             try:
-                environments.ensure(name, folder, stop=stop)
+                environments.ensure(name, folder, stop=stop, progress=tell)
             except environments.EnvironmentProblem as problem:
                 return problem  # the update worked; the environment says why not
             return None
@@ -510,7 +516,9 @@ class Plugins(Bridge):
         self._start(
             "prepare",
             item["path"],
-            lambda: environments.ensure(name, folder, stop=stop),
+            lambda: environments.ensure(
+                name, folder, stop=stop, progress=self.reporter(item["path"])
+            ),
             lambda _: self._changed("prepare", item["path"], reread=False),
             name,
         )
@@ -552,6 +560,9 @@ class Plugins(Bridge):
             self._unchanging()
             self.busy = False
             self._preparing.discard(path)
+            self.prepareProgress = {
+                key: one for key, one in self.prepareProgress.items() if key != path
+            }
             return not self._shut
 
         def landed(outcome: Any) -> None:
@@ -585,10 +596,14 @@ class Plugins(Bridge):
                 self._reload()
 
     def _changed(self, name: str, detail: str, reread: bool = True) -> None:
-        """A plugin was added, changed or dropped: read the list (and, with `reread`, the bench's
+        """A plugin was added, changed or dropped: read the list (and, with `reread`, the instruments'
         offers), tell."""
         self._reload(changed=reread)
         self.done.emit(name, detail)
+
+    def on_progress(self, key: str, event: Any) -> None:
+        if key in self._preparing:  # not a late word of a build that is over
+            self.prepareProgress = {**self.prepareProgress, key: progress_map(event)}
 
     # --- end ----------------------------------------------------------------------------
 

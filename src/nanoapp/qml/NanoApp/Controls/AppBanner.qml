@@ -5,7 +5,7 @@ import NanoApp.Theme
 
 // The band across the top of the content for "NOT safe": a danger fill, an icon, the text and one button.
 // The text and the button's words are the caller's, and so is the decision to show it (`visible`); the band
-// itself works nothing out. (The bench screen's inline message could adopt this later; it is left alone.)
+// itself works nothing out. (The instruments screen's inline message could adopt this later; it is left alone.)
 Rectangle {
     id: root
 

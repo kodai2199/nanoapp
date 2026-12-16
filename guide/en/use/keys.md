@@ -24,9 +24,9 @@ Inside a project, these work on every section:
 
 | Keys | What they do |
 |---|---|
-| <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> | Go to **Bench**{.ui}, **Experiments**{.ui} or **Runs**{.ui}. |
+| <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> | Go to **Instruments**{.ui}, **Experiments**{.ui} or **Runs**{.ui}. |
 | <kbd>Ctrl 1</kbd> <kbd>Ctrl 2</kbd> <kbd>Ctrl 3</kbd> | The same, also while typing in a field. |
-| <kbd>Esc</kbd> or <kbd>Alt ←</kbd> | Go back one level: from an experiment's page to the list of experiments, from an open run to the list of runs; from the Bench and from the lists, to the Overview; from the Overview, out of the project. |
+| <kbd>Esc</kbd> or <kbd>Alt ←</kbd> | Go back one level: from an experiment's page to the list of experiments, from an open run to the list of runs; from the Instruments and from the lists, to the Overview; from the Overview, out of the project. |
 | <kbd>Ctrl I</kbd> | Add an instrument. |
 
 The last row of the side bar does what <kbd>Esc</kbd> does: **Overview**{.ui} from a section, **All projects**{.ui} from the Overview.
@@ -61,10 +61,10 @@ The last row of the side bar does what <kbd>Esc</kbd> does: **Overview**{.ui} fr
 |---|---|
 | <kbd>←</kbd> <kbd>→</kbd> | Move between the cards (<kbd>↑</kbd> <kbd>↓</kbd> when they are stacked in a narrow window). |
 | <kbd>↵</kbd> | The next step, for example **Open Transfer curve**. |
-| <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> | Go to **Bench**{.ui}, **Experiments**{.ui} or **Runs**{.ui}. |
+| <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> | Go to **Instruments**{.ui}, **Experiments**{.ui} or **Runs**{.ui}. |
 | <kbd>Esc</kbd> | Leave the project, back to its projects. |
 
-### The bench {#keys-bench}
+### The instruments {#keys-instruments}
 
 | Keys | What they do |
 |---|---|

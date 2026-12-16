@@ -1,6 +1,6 @@
 """The Runs bridge's jobs: a project left, the app closed, the collector (M6 step 7a).
 
-Same rules as the Bench bridge's: a job holds plain data and a weak notifier, never the bridge or a
+Same rules as the Instruments bridge's: a job holds plain data and a weak notifier, never the bridge or a
 QObject; the end of a job is delivered on the window's thread; nothing waits for a job but `shutdown()`.
 """
 
@@ -21,7 +21,7 @@ from nanoapp_core.settings import AppSettings
 
 from tests.bridges_support import until
 from tests.runs_support import paths, quick_run, signals
-from tests.bridges.test_bridges_bench_notifier import reaches_qobject
+from tests.bridges.test_bridges_instruments_notifier import reaches_qobject
 from tests.bridges.test_app_gc import pump
 
 pytest_plugins = ("tests.bridges_support", "tests.runs_support")

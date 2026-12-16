@@ -3,7 +3,7 @@
 The window (`Main.qml`, `Shell.qml`, `Overlays.qml`) draws; every decision of where to go lives here:
 which screen shows, which sheet or dialog is open (by name), whether one may open, what Esc steps
 back to, what going to a run or leaving a project does. A way out of a project or a user still
-asks the bench through the shell's gate (`Shell.gated`), so leaving during a run is decided there.
+asks the instruments through the shell's gate (`Shell.gated`), so leaving during a run is decided there.
 """
 
 from __future__ import annotations
@@ -28,11 +28,13 @@ SHEETS = (
     "finder",
     "menu",
     "leaving",
+    "queue",
+    "nextRun",
 )
 
 
 class Navigator(Bridge):
-    """`screen`: select, start, overview, bench, runs, experiments or experiment (a page open)."""
+    """`screen`: select, start, overview, instruments, runs, experiments or experiment (a page open)."""
 
     opening = Signal(str, "QVariantMap")
 
@@ -57,7 +59,7 @@ class Navigator(Bridge):
         shell: Any,
         users: Any,
         settings: Any,
-        bench: Any,
+        instruments: Any,
         run: Any,
         experiments: Any,
         runs: Any,
@@ -67,7 +69,7 @@ class Navigator(Bridge):
         self._shell = shell
         self._users = users
         self._settings = settings
-        self._bench = bench
+        self._instruments = instruments
         self._run = run
         self._runs = runs
         self._experiments = experiments
@@ -161,6 +163,8 @@ class Navigator(Bridge):
             return not (self.inProject or self._shell.user == "" or self.blocked)
         if name == "renameProject":
             return not (self.inProject or self.blocked)
+        if name in ("queue", "nextRun"):
+            return self.inProject
         return True
 
     @action("shown", str, bool)
@@ -232,10 +236,10 @@ class Navigator(Bridge):
 
     @action("leaveProject", bool)
     def leaveProject(self, toUsers: bool = False) -> None:
-        """Leave the project through the bench (it zeroes outputs first and may ask); `toUsers`
+        """Leave the project through the instruments (it zeroes outputs first and may ask); `toUsers`
         says the users get focus afterwards."""
         self.toUsers = toUsers
-        self._bench.leave()
+        self._instruments.leave()
 
     @action("clearToUsers")
     def clearToUsers(self) -> None:

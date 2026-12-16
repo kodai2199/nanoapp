@@ -1,5 +1,7 @@
-"""What the live bench's tests share: a rig over file source meters, hooks for time, helpers."""
+"""What the live instruments' tests share: a rig over file source meters, hooks for time, helpers."""
 
+from core_support.rolenames import bind_roles, role_view
+from core_support.rolespec import Role, Roles, chosen, limited
 import json
 import os
 import signal
@@ -10,8 +12,8 @@ from pathlib import Path
 
 from core_support import filemeter
 from core_support.runner import alive
-from nanoapp_core import bench, plugins
-from nanoapp_core.live import LiveBench
+from nanoapp_core import instrument_files, plugins
+from nanoapp_core.live import LiveInstruments
 
 TESTS = Path(__file__).resolve().parents[1]
 REPO = TESTS.parents[2]
@@ -24,7 +26,11 @@ STEP = 0.0123  # the step delay the walks use (not the tick's READ)
 
 
 def all_plugins():
-    return plugins.find([REPO / "plugins", PLUGINS])
+    """The first-party and test plugins, but not the Keithley one: its driver would search the
+    host's VISA (these tests are about the core, whatever the host has)."""
+    return [
+        p for p in plugins.find([REPO / "plugins", PLUGINS]) if p.name != "keithley"
+    ]
 
 
 def processes_with(token):
@@ -172,7 +178,7 @@ def kill(pid):
 
 
 class Waits:
-    """The bench's pauses, under the test's hand, modelled on the real wait.
+    """The instruments' pauses, under the test's hand, modelled on the real wait.
 
     A pause of `READ` seconds is the reading tick: "manual" waits for `tick()`, "real"
     waits for real, "none" does not wait. Any other pause is a step delay, as in real
@@ -272,7 +278,7 @@ class Changes:
             self.calls.append((time.monotonic(), parts))
             self.cond.notify_all()
 
-    def wait_until(self, predicate, timeout=WAIT, what="the bench to change"):
+    def wait_until(self, predicate, timeout=WAIT, what="the instruments to change"):
         """Wait until `predicate(view)` is true; the view it was true on."""
         deadline = time.monotonic() + timeout
         with self.cond:
@@ -295,25 +301,25 @@ def instrument(tmp_path, name, **keys):
     # The product's own limits: a slow runner is not a lost instrument. A test about a lost
     # instrument sets its own short ones.
     keys = {"check_every": 0.0, "connect_timeout": 30.0, "call_timeout": 30.0, **keys}
-    return bench.Instrument(
+    return instrument_files.Instrument(
         name, "file-source-meter", str(tmp_path / name), {}, {}, **keys
     )
 
 
 def project(**roles):
-    """A ProjectBench from `role="inst:channel"` or `role=(channel, {limits})`."""
+    """The roles of a set of instruments from `role="inst:channel"` or `role=(channel, {limits})`."""
     built = {}
     for role, value in roles.items():
         channel, limits = value if isinstance(value, tuple) else (value, {})
-        built[role] = bench.ProjectRole(channel, dict(limits))
-    return bench.ProjectBench(built)
+        built[role] = Role(channel, dict(limits))
+    return Roles(built)
 
 
 FULL = {"max_voltage": 10.0, "max_step": 0.5, "step_delay": STEP}
 
 
-class LiveBenchRig:
-    """A LiveBench over files in a temporary folder, with its hooks."""
+class LiveInstrumentsRig:
+    """A LiveInstruments over files in a temporary folder, with its hooks."""
 
     def __init__(
         self,
@@ -324,51 +330,52 @@ class LiveBenchRig:
         simulated=False,
         waits=None,
         plugins_=None,
-        seed=(),
         write=True,
         **kwargs,
     ):
         self.tmp_path = tmp_path
         self.instruments_path = tmp_path / "settings" / "instruments.toml"
-        self.bench_path = tmp_path / "project" / "bench.toml"
         self.now = 0.0
         self.clock_lock = threading.Lock()
         self.waits = waits or Waits()
         self.waits.rig = self
         self.changes = Changes()
         if write and instruments:
-            bench.save_instruments(
-                self.instruments_path, {i.name: i for i in instruments}
+            instrument_files.save_instruments(
+                self.instruments_path, limited(instruments, roles or Roles())
             )
-        if write and roles is not None:
-            bench.save_project(self.bench_path, roles)
         options = {
             "instruments_path": self.instruments_path,
-            "bench_path": self.bench_path,
             "plugins": plugins_ if plugins_ is not None else all_plugins(),
             "simulated": simulated,
             "on_change": self.changes,
-            "seed": seed,
             "read_every": READ,
             "clock": lambda: self.now,
             "env": ENV,
             "wait": self.waits,
         }
         options.update(kwargs)
-        self.live = LiveBench(**options)
+        self.live = LiveInstruments(**options)
+        self.roles = chosen(roles) if roles is not None else {}
         self.changes.live = self.live
         self.closed = None
 
     def open(self):
         self.live.open()
+        bind_roles(self.live, self.roles)
         return self
 
     def view(self):
         return self.live.view()
 
+    def bind(self, role, channel):
+        """Bind `role` to `channel` for every experiment (None leaves it unbound)."""
+        roles = {**self.roles, role: channel}
+        self.roles = {k: v for k, v in roles.items() if v is not None}
+        bind_roles(self.live, self.roles)
+
     def role(self, name):
-        (found,) = [r for r in self.live.view().roles if r.name == name]
-        return found
+        return role_view(self.live, self.live.view(), name)
 
     def instrument_view(self, name):
         (found,) = [i for i in self.live.view().instruments if i.name == name]
@@ -400,10 +407,22 @@ def read_lines(path):
 
 
 def files(rig):
-    """What the two files hold, as bytes (None where a file is not there)."""
-    return tuple(
-        p.read_bytes() if p.exists() else None
-        for p in (rig.instruments_path, rig.bench_path)
+    """What the instruments file holds, as bytes (None when it is not there)."""
+    path = rig.instruments_path
+    return path.read_bytes() if path.exists() else None
+
+
+def bound(rig, role):
+    """The channel `role` is bound to (None when none)."""
+    text = rig.roles.get(role)
+    return None if text is None else rig.live.channels.channel_key(text)
+
+
+def saved_limits(rig, role):
+    """The limits of `role`'s channel as the instruments file on disk holds them."""
+    name, _, channel = bound(rig, role).partition(":")
+    return instrument_files.load_instruments(rig.instruments_path)[name].limits_for(
+        channel
     )
 
 
@@ -412,8 +431,8 @@ def volts(rig, name="m1", channel="a"):
     return [v for c, v in rig.voltages(name) if c == channel]
 
 
-def bench_on_m1(make_rig, tmp_path, roles=None, **kwargs):
-    """An open bench on one fake meter `m1`, connected; `gate` and `drain` on its two
+def instruments_on_m1(make_rig, tmp_path, roles=None, **kwargs):
+    """An open instruments on one fake meter `m1`, connected; `gate` and `drain` on its two
     channels unless `roles` says otherwise."""
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1")],

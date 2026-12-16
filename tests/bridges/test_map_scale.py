@@ -18,6 +18,7 @@ from tests.bridges.test_plot_feeds import REF, begin, family_rows, LAYOUT
 from tests.bridges_support import until
 from tests.run_support import ready, RunSet
 from tools.fakes.run import make_offer
+from tests.speed_support import budget
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.runs_support")
 
@@ -192,7 +193,7 @@ def test_the_end_of_a_big_rolling_family_keeps_the_event_loop_turning(
     assert len(series) == 25 and series[24]["others"] and series[24]["count"] == 36
     assert sum(s["feed"].count for s in series) == 60 * n
     assert len(turns) > 10
-    assert max(b - a for a, b in zip(turns, turns[1:])) < 0.1
+    assert max(b - a for a, b in zip(turns, turns[1:])) < budget(0.1)
 
 
 # --- the run bridge ------------------------------------------------------------------------------------

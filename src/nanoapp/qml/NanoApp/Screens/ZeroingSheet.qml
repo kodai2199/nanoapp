@@ -6,8 +6,8 @@ import NanoApp.Theme
 import NanoApp.Controls
 import NanoApp.Bridge
 
-// Leaving the bench, in two phases: the outputs are brought to zero (the sheet cannot be dismissed), then the bench
-// is closed. When a channel could not be made safe the bench is still open and connected: the sheet turns red,
+// Leaving the instruments, in two phases: the outputs are brought to zero (the sheet cannot be dismissed), then the instruments
+// is closed. When a channel could not be made safe the instruments are still open and connected: the sheet turns red,
 // says which and why, and offers three ways on.
 AppDialog {
     id: root
@@ -20,20 +20,19 @@ AppDialog {
     readonly property alias retryButton: retry
     readonly property alias leaveButton: leave
 
-    readonly property bool stuck: Bench.stuck && !Bench.closing
+    readonly property bool stuck: Instruments.stuck && !Instruments.closing
     // With no channel kept on there is nothing to bring to zero: no sheet to flash and block clicks.
-    readonly property bool needed: Bench.closing && bound.length > 0 || stuck
-    // The outputs are on their way to zero and the bench waits for them: "Stay" is there from the
+    readonly property bool needed: Instruments.closing && (Instruments.zeroing || Instruments.notSafe.length > 0 || bound.length > 0) || stuck
+    // The outputs are on their way to zero and the instruments wait for them: "Stay" is there from the
     // start, "Leave anyway" once `lateAfter` milliseconds have passed.
-    readonly property bool waiting: Bench.closing && Bench.zeroing
+    readonly property bool waiting: Instruments.closing && Instruments.zeroing
     property int lateAfter: 10000
     property bool late: false
-    // The channels the bench holds, with their last readings (kept while it closes).
-    readonly property var bound: Bench.roles.filter(role => role.channel !== "")
-
-    function shown(entry): string {
-        return (entry.readings ?? []).filter(r => r.value !== "–").map(r => r.value + " " + r.unit).join(" · ")
-    }
+    // The channels of the connected instruments that are made safe: by what each is wired to, else by its place.
+    readonly property var bound: Instruments.instruments.filter(item => item.state === "connected")
+        .map(item => item.channelKinds.filter(channel => channel.kinds.length > 0)
+            .map(channel => ({ label: channel.wiredTo !== "" ? channel.wiredTo : qsTr("%1 · %2").arg(item.name).arg(channel.name) })))
+        .reduce((all, rows) => all.concat(rows), [])
 
     title: stuck ? qsTr("Some outputs are not at zero") : qsTr("Bringing outputs to zero…")
     closePolicy: Popup.NoAutoClose
@@ -53,9 +52,9 @@ AppDialog {
     Component.onCompleted: if (needed) open()
     onWaitingChanged: if (!waiting) late = false
 
-    // Stay: back to the bench, and an update that waited for the leave is forgotten.
+    // Stay: back to the instruments, and an update that waited for the leave is forgotten.
     function stay() {
-        Bench.cancelLeave()
+        Instruments.cancelLeave()
         Health.cancelUpdate()
     }
 
@@ -77,7 +76,7 @@ AppDialog {
 
     // A close that ends stuck puts the focus on "Try again" every time; once the project is left, nothing stays.
     Connections {
-        target: Bench
+        target: Instruments
         function onLeaveStuck() { if (root.visible) retry.forceActiveFocus() }
         function onLeft() { if (root.visible && !root.needed) root.close() }
     }
@@ -98,7 +97,7 @@ AppDialog {
     }
     Repeater {
         id: rowRepeater
-        model: root.stuck ? Bench.notSafe : root.bound
+        model: root.stuck ? Instruments.notSafe : root.bound
 
         RowLayout {
             id: row
@@ -110,22 +109,16 @@ AppDialog {
 
             AppStateDot {
                 status: root.stuck ? "bad" : "busy"
-                text: root.stuck ? Messages.said(row.modelData.problem) : BenchWords.roleName(row.modelData)
+                text: root.stuck ? Messages.said(row.modelData.problem) : row.modelData.label
                 Layout.fillWidth: true
-            }
-            AppLabel {
-                visible: !root.stuck
-                text: root.shown(row.modelData)
-                color: Theme.textMuted
-                font.features: Theme.tabularDigits
             }
         }
     }
 
     AppLabel {
         id: zeroEstimate
-        visible: root.waiting && Bench.zeroRemaining > 0
-        text: BenchWords.estimate(Bench.zeroRemaining)
+        visible: root.waiting && Instruments.zeroRemaining > 0
+        text: InstrumentsWords.estimate(Instruments.zeroRemaining)
         color: Theme.textMuted
         font.features: Theme.tabularDigits
         Layout.fillWidth: true
@@ -133,8 +126,8 @@ AppDialog {
     AppLabel {
         id: waitingExplanation
         visible: root.waiting && !root.stuck
-        text: root.late ? qsTr("It is taking long. “Stay” goes back to the bench, where the outputs keep going to zero; “Leave anyway” lets the instruments go: each makes one last attempt at zero.")
-            : qsTr("“Stay” goes back to the bench: the outputs keep going to zero there.")
+        text: root.late ? qsTr("It is taking long. “Stay” goes back to the instruments, where the outputs keep going to zero; “Leave anyway” lets the instruments go: each makes one last attempt at zero.")
+            : qsTr("“Stay” goes back to the instruments: the outputs keep going to zero there.")
         wrap: true
         color: Theme.textSecondary
         Layout.fillWidth: true
@@ -142,7 +135,7 @@ AppDialog {
     AppLabel {
         id: stuckExplanation
         visible: root.stuck
-        text: qsTr("The instruments are still connected. “Try again” brings the outputs to zero once more, “Stay” goes back to the bench, and “Leave anyway” lets the instruments go: each one makes its own last attempt at zero.")
+        text: qsTr("The instruments are still connected. “Try again” brings the outputs to zero once more, “Stay” goes back to the instruments, and “Leave anyway” lets the instruments go: each one makes its own last attempt at zero.")
         wrap: true
         color: Theme.textSecondary
         Layout.fillWidth: true
@@ -161,14 +154,14 @@ AppDialog {
             id: retry
             visible: root.stuck
             text: qsTr("Try again")
-            onClicked: Bench.leave()  // asked again: the zero is really tried again
+            onClicked: Instruments.leave()  // asked again: the zero is really tried again
         },
         AppButton {
             id: leave
             visible: root.stuck || (root.waiting && root.late)
             text: qsTr("Leave anyway")
             variant: "danger"
-            onClicked: Bench.leaveAnyway()
+            onClicked: Instruments.leaveAnyway()
         }
     ]
 }

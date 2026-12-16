@@ -21,7 +21,7 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent.parent
 GUIDE = REPO / "guide"
 EXAMPLE = GUIDE / "code" / "first-experiment"
-FULLER = REPO / "plugins" / "output-curve"
+FULLER = REPO / "plugins" / "fet-sweeps"
 LANGUAGES = ("en", "it")
 FENCE = re.compile(r"^```(\w+)\n(.*?)^```$", re.S | re.M)
 MANIFEST = re.compile(r"# >>> nanoapp.*# <<< nanoapp\n", re.S)
@@ -92,9 +92,7 @@ def test_the_stop_the_pacing_page_shows_is_what_ctrl_c_prints() -> None:
         pytest.skip(
             "SIGINT to a child is a POSIX signal; Linux and macOS cover the page"
         )
-    command = (
-        "uv run python -m nanoapp_sdk run --role gate=a --role drain=b --set settle=1"
-    )
+    command = "uv run python -m nanoapp_sdk run fet_sweeps:output_curve --role gate=a --role drain=b --set settle=1"
     blocks = {lang: shown(page(lang, "pacing"), command) for lang in LANGUAGES}
     assert blocks["en"] == blocks["it"]
     *rows, stop = blocks["en"].splitlines()

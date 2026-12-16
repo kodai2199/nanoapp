@@ -65,7 +65,7 @@ FocusScope {
     property var faultsOpen: ({})
 
     signal enterSidebar
-    // A section is wanted: "bench" (the way out of most blockers).
+    // A section is wanted: "instruments" (the way out of most blockers).
     signal goTo(string section)
 
     function lastIndex() {
@@ -111,8 +111,8 @@ FocusScope {
         root.refusal = null
         if (action === "details") {
             root.toggleFault(offer)
-        } else if (action === "bench") {
-            root.goTo("bench") // lint-ok: a code, not shown
+        } else if (action === "instruments") {
+            root.goTo("instruments") // lint-ok: a code, not shown
         } else if (action === "run") {
             const name = offer.blocker.facts.experiment
             const going = root.offers.find(item => item.name === name)?.ref ?? (Run.runRef !== "" ? Run.runRef : offer.ref)
@@ -259,7 +259,7 @@ FocusScope {
             initials: Users.users.find(user => user.folder === Shell.user)?.initials ?? ""
             crumbs: [Shell.userName, Messages.projectCrumb(Shell.project)]
             linkedCrumbs: [0, 1]
-            onCrumbPicked: index => index === 0 ? Bench.leave() : root.goTo("overview") // lint-ok: code, not shown
+            onCrumbPicked: index => index === 0 ? Instruments.leave() : root.goTo("overview") // lint-ok: code, not shown
             title: qsTr("Experiments")
             wrapTexts: true  // the causes of unusable plugins are all read, on a second line when they do not fit
             subtitle: root.loading ? qsTr("Reading experiments…") : root.none ? "" : root.filtering ? qsTr("%1 of %n experiment(s)", "", root.offers.length).arg(root.shown.length)
@@ -403,7 +403,7 @@ FocusScope {
                 id: card
 
                 required property var modelData
-                readonly property var line: ExperimentWords.status(card.modelData, root.now, ExperimentWords.finished(Run.view.busy, Run.view.outcome))
+                readonly property var line: ExperimentWords.status(card.modelData, root.now, ExperimentWords.finished(Run.view.busy, Run.view.outcome), Experiments.prepareProgress[card.modelData.plugin])
                 readonly property bool damaged: Messages.has(card.modelData.problem)
 
                 name: card.modelData.name
@@ -420,7 +420,7 @@ FocusScope {
                 statusText: card.line.text
                 actionText: card.damaged ? (card.faultShown ? qsTr("Hide details") : qsTr("Details"))
                     : card.line.action !== "" ? ExperimentWords.actionText(card.line.action) : ""
-                actionKeys: card.damaged ? ["D"] : card.line.action === "bench" ? ["1"]
+                actionKeys: card.damaged ? ["D"] : card.line.action === "instruments" ? ["1"]
                     : card.line.action === "prepare" && card.selected ? [KeyLabels.enter] : []
                 onClicked: root.chosen = true
                 onActionClicked: root.act(card.modelData, card.damaged ? "details" : card.line.action) // lint-ok: an action code, not shown

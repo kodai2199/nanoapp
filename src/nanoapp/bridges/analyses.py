@@ -2,7 +2,7 @@
 
 `offer` and `formFor` decide from manifests and records alone (the core's `analyses`), on the window's
 thread: no worker starts, and a few runs' `run.json` are all they read. `start` is a job: the core's
-`Runner` (no bench, no instrument) runs the analysis in its own worker process while the window stays
+`Runner` (no instruments, no instrument) runs the analysis in its own worker process while the window stays
 usable; `finished(folder, state, error)` says it ended, and the result is a record like a run's. A job
 holds plain data, never the bridge or a QObject.
 """
@@ -17,7 +17,7 @@ from typing import Any
 
 from nanoapp_core import analyses, samples
 from nanoapp_core import plugins as plugins_module
-from nanoapp_core.bench import Bench as CoreBench
+from nanoapp_core.instrument_files import InstrumentSet as CoreInstrumentSet
 from nanoapp_core.datafolder import is_run
 from nanoapp_core.errors import Refused, StoppedBeforeStart
 from nanoapp_core.experiments import check_parameter_specs
@@ -50,15 +50,15 @@ def _name_of(folder: object) -> str:
 
 
 def _folders(context: AppContext) -> list[Path]:
-    """The folders the plugins are looked for in (the Bench bridge's own)."""
+    """The folders the plugins are looked for in (the Instruments bridge's own)."""
     return plugin_folders(
         context.folders.settings, context.app_root, shipped=shipped_plugins()
     )
 
 
 def _runner(folders: Sequence[Path]) -> Runner:
-    """The runner of one analysis: an empty bench, so no instrument is asked."""
-    return Runner(folders, CoreBench({}, {}))
+    """The runner of one analysis: an empty instruments, so no instrument is asked."""
+    return Runner(folders, CoreInstrumentSet({}, {}))
 
 
 def _single(specs: Sequence[ParamSpec], field: str, text: object) -> object | None:

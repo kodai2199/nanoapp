@@ -1,0 +1,251 @@
+"""The connections bridge: the open experiment's roles, the channels that fit each, the choice
+and where it came from, and what choosing saves and binds. Fake instruments and control."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+
+from nanoapp_core import wiring
+from nanoapp_core.errors import Refused
+from nanoapp_core.wiring import Candidate
+from tools.fakes import run as run_fake
+
+from tests.bridges_support import until
+from tests.run_support import RunSet, open_project, project_folder
+
+pytest_plugins = ("tests.bridges_support", "tests.run_support")
+
+LOCKIN = run_fake.LOCKIN
+FITS = {
+    "LockIn": [Candidate("sr830:ref", "lockin"), Candidate("sr830:other")],
+    "DCSource": [
+        Candidate("smu1:a", "sources"),
+        Candidate("sr830:aux1"),
+        Candidate("smu1:b", "Sources"),
+    ],
+    "Voltmeter": [Candidate("dmm:v")],
+}
+
+
+def open_wired(
+    rs: RunSet,
+    fits: dict[str, list[Candidate]] | None = None,
+    before: Callable[[], None] | None = None,
+) -> Any:
+    """A project whose instruments have `fits`, with the lock-in sweep open on its form."""
+
+    def setup(control: Any) -> None:
+        control.offer_list = [run_fake.lockin_offer()]
+        control.specs[LOCKIN] = run_fake.lockin_spec()
+
+    rs.controls.setup = setup
+    marked = rs.live.setup
+
+    def with_fits(live: Any) -> None:
+        marked(live)
+        live.fits.update(FITS if fits is None else fits)
+
+    rs.live.setup = with_fits
+    open_project(rs)
+    if before is not None:
+        before()
+    rs.experiments.open(LOCKIN)
+    until(lambda: rs.connections.experiment == LOCKIN, what="the connections")
+    return rs.live.live
+
+
+def roles(rs: RunSet) -> dict[str, dict[str, Any]]:
+    return {r["name"]: r for r in rs.connections.roles}
+
+
+def bound(live: Any) -> dict[str, Any]:
+    """The roles the last `bind_scope` call asked the instruments to hold."""
+    scope, held = live.called("bind_scope")[-1]
+    assert scope == LOCKIN
+    return held
+
+
+def test_the_roles_come_with_the_channels_that_fit_and_a_choice_by_label(
+    run_set: RunSet,
+) -> None:
+    live = open_wired(run_set)
+    found = roles(run_set)
+    assert list(found) == ["lockin", "sources", "meter"]
+    lockin = found["lockin"]
+    assert (lockin["kind"], lockin["kindLabel"], lockin["shape"]) == (
+        "LockIn",
+        "LockIn",
+        "one",
+    )
+    assert lockin["label"] == "Lock-in"
+    assert (lockin["choice"], lockin["how"]) == ("sr830:ref", "label")
+    assert [(c["channel"], c["label"]) for c in lockin["candidates"]] == [
+        ("sr830:ref", "lockin"),
+        ("sr830:other", ""),
+    ]
+    assert found["sources"]["shape"] == "list" and found["sources"]["choice"] == ""
+    assert (found["meter"]["choice"], found["meter"]["how"]) == ("", "")
+    assert bound(live) == {"lockin": "sr830:ref", "sources": [], "meter": None}
+
+
+def test_a_candidate_carries_the_limits_of_its_instrument_and_channel(
+    run_set: RunSet,
+) -> None:
+    open_wired(run_set)
+    run_set.instruments.instruments = [
+        {
+            "name": "sr830",
+            "limits": {"": {"max_voltage": 10.0}, "ref": {"max_step": 1.0}},
+        }
+    ]
+    run_set.connections._show()
+    ref, other = roles(run_set)["lockin"]["candidates"]
+    assert ref["limits"] == {"max_voltage": 10.0, "max_step": 1.0}
+    assert other["limits"] == {"max_voltage": 10.0}
+
+
+def test_choosing_saves_for_the_project_remembers_for_the_user_and_binds(
+    run_set: RunSet,
+) -> None:
+    live = open_wired(run_set)
+    run_set.connections.choose("lockin", "sr830:other")
+    assert (roles(run_set)["lockin"]["choice"], roles(run_set)["lockin"]["how"]) == (
+        "sr830:other",
+        "saved",
+    )
+    assert bound(live)["lockin"] == "sr830:other"
+    path = run_set.base.context.data_folder.connections_path(
+        run_set.shell.current_user(), run_set.shell.project
+    )
+    assert wiring.load_connections(path)[LOCKIN]["lockin"] == "sr830:other"
+    last = run_set.shell.current_user().settings.last_channels
+    assert last[LOCKIN]["lockin"] == "sr830:other"
+
+
+def test_a_saved_choice_wins_when_the_experiment_opens_again(run_set: RunSet) -> None:
+    open_wired(run_set)
+    run_set.connections.choose("lockin", "sr830:other")
+    run_set.connections.close()
+    run_set.connections.open(LOCKIN)
+    assert (roles(run_set)["lockin"]["choice"], roles(run_set)["lockin"]["how"]) == (
+        "sr830:other",
+        "saved",
+    )
+
+
+def test_a_list_role_takes_channels_in_the_order_chosen(run_set: RunSet) -> None:
+    live = open_wired(run_set)
+    run_set.connections.choose("sources", "smu1:b, sr830:aux1")
+    assert roles(run_set)["sources"]["choice"] == "smu1:b, sr830:aux1"
+    assert bound(live)["sources"] == ["smu1:b", "sr830:aux1"]
+    path = run_set.base.context.data_folder.connections_path(
+        run_set.shell.current_user(), run_set.shell.project
+    )
+    assert wiring.load_connections(path)[LOCKIN]["sources"] == ["smu1:b", "sr830:aux1"]
+
+
+def test_choosing_nothing_clears_the_choice_and_leaves_the_last_one(
+    run_set: RunSet,
+) -> None:
+    live = open_wired(run_set)
+    run_set.connections.choose("lockin", "sr830:other")
+    run_set.connections.choose("lockin", "")
+    assert roles(run_set)["lockin"]["choice"] == ""
+    assert bound(live)["lockin"] is None
+    last = run_set.shell.current_user().settings.last_channels
+    assert last[LOCKIN]["lockin"] == "sr830:other"
+
+
+def test_the_rows_offer_the_chosen_channel_first_then_the_others(
+    run_set: RunSet,
+) -> None:
+    open_wired(run_set)
+    run_set.connections.choose("lockin", "sr830:other")
+    rows = [r for r in run_set.connections.rows() if r["role"] == "lockin"]
+    assert [r["channel"] for r in rows] == ["sr830:other", "sr830:ref"]
+    assert rows[0] == {
+        "name": "lockin",
+        "role": "lockin",
+        "channel": "sr830:other",
+        "kindLabel": "LockIn",
+    }
+    places = [r["name"] for r in run_set.connections.rows() if r["role"] == "sources"]
+    assert places == ["sources[0]", "sources[1]", "sources[2]"]
+
+
+def test_a_role_the_experiment_does_not_have_is_refused(run_set: RunSet) -> None:
+    open_wired(run_set)
+    problems: list[tuple[str, dict]] = []
+    run_set.connections.refusedProblem.connect(
+        lambda action, problem: problems.append((action, problem))
+    )
+    run_set.connections.choose("nobody", "sr830:ref")
+    assert problems[0][0] == "choose" and problems[0][1]["code"] == "not-found"
+    assert run_set.connections.roles  # nothing else moved
+
+
+def test_a_refusal_of_the_instruments_is_told_and_the_choice_is_not_shown(
+    run_set: RunSet,
+) -> None:
+    live = open_wired(run_set)
+    problems: list[str] = []
+    run_set.connections.refusedProblem.connect(
+        lambda action, problem: problems.append(problem["code"])
+    )
+    live.refuse["bind_scope"] = Refused(run_fake.Problem("busy", {"name": "x"}))
+    run_set.connections.choose("lockin", "sr830:other")
+    assert problems == ["busy"]
+
+
+def test_closing_lets_go_of_what_the_page_bound(run_set: RunSet) -> None:
+    live = open_wired(run_set)
+    run_set.connections.close()
+    assert live.called("unbind_scope") == [(LOCKIN,)]
+
+
+def test_the_form_closing_closes_the_connections(run_set: RunSet) -> None:
+    open_wired(run_set)
+    run_set.run.experimentChanged.emit()  # same experiment: nothing changes
+    assert run_set.connections.experiment == LOCKIN
+    run_set.shell.leaveProject()
+    until(lambda: run_set.connections.experiment == "", what="the page closed")
+
+
+def test_the_older_roles_note_comes_once_when_the_project_still_holds_instruments_toml(
+    run_set: RunSet,
+) -> None:
+    def old_file() -> None:
+        (project_folder(run_set) / "bench.toml").write_text(
+            "format = 1\n", encoding="utf-8"
+        )
+
+    open_wired(run_set, before=old_file)
+    assert run_set.connections.olderRolesNote is True
+    run_set.connections.close()
+    run_set.connections.open(LOCKIN)
+    assert run_set.connections.olderRolesNote is False
+    assert (project_folder(run_set) / "bench.toml").exists()  # never touched
+
+
+def test_no_note_in_a_project_without_the_old_file(run_set: RunSet) -> None:
+    open_wired(run_set)
+    assert run_set.connections.olderRolesNote is False
+
+
+def test_a_chosen_list_is_what_the_form_starts_with_when_the_experiment_opens_again(
+    run_set: RunSet,
+) -> None:
+    open_wired(run_set)
+    default = [p["channel"] for p in run_set.run.picks["sources"]]
+    assert "sr830:aux1" in default and len(default) > 1
+    run_set.connections.choose("sources", "smu1:b, sr830:aux1")
+    run_set.connections.close()
+    run_set.connections.open(LOCKIN)
+    until(
+        lambda: (
+            [p["channel"] for p in run_set.run.picks["sources"]]
+            == ["smu1:b", "sr830:aux1"]
+        ),
+        what="the saved list",
+    )

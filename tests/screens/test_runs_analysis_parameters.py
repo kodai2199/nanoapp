@@ -26,7 +26,7 @@ from tests.runs_support import Rig, make_record_run, stamp
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.runs",
     "tests.runs_support",
 )
@@ -406,8 +406,8 @@ def test_the_card_shows_every_sample_s_value_in_full_at_the_smallest_window(
     screen = runs_screen(made)
     assert screen.shown.bridges.language.setLanguage(code)
     window = screen.shown.window
-    window.resize(960, 600)
-    screen.shown.wait_until(lambda: window.width() == 960, "the minimum width")
+    window.resize(1024, 768)
+    screen.shown.wait_until(lambda: window.width() == 1024, "the minimum width")
     screen = card(screen)
     value = next(
         v for v in parts(screen, "valueLine") if "S3" in str(v.property("text"))

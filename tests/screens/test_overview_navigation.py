@@ -18,15 +18,15 @@ from tests.screens.test_screens import cards, ctrl, keys, open_state, wait_proje
 pytest_plugins = ("tests.bridges_support",)
 
 Start = Callable[..., ShownApp]
-SECTIONS = ["bench", "experiments", "runs"]
+SECTIONS = ["instruments", "experiments", "runs"]
 SCREENS = {
     "overview": "overviewScreen",
-    "bench": "benchScreen",
+    "instruments": "instrumentsScreen",
     "experiments": "experimentsScreen",
     "runs": "runsScreen",
 }
-ROWS = ["benchRow", "experimentsRow", "runsRow"]
-CARDS = ["benchCard", "experimentsCard", "runsCard"]
+ROWS = ["instrumentsRow", "experimentsRow", "runsRow"]
+CARDS = ["instrumentsCard", "experimentsCard", "runsCard"]
 
 
 def opened(start_app: Start, tmp_path: Path) -> ShownApp:
@@ -53,7 +53,9 @@ def wait_on(app: ShownApp, section: str) -> None:
 
 def go_to(app: ShownApp, section: str) -> None:
     Key = keys()[0]
-    app.key({"bench": Key.Key_1, "experiments": Key.Key_2, "runs": Key.Key_3}[section])
+    app.key(
+        {"instruments": Key.Key_1, "experiments": Key.Key_2, "runs": Key.Key_3}[section]
+    )
     wait_on(app, section)
 
 
@@ -86,7 +88,7 @@ def test_esc_goes_back_to_the_overview_and_again_to_the_projects(
     app.key(keys()[0].Key_Escape)
     wait_on(app, "overview")
     assert app.bridges.shell.project == "Curves"
-    app.key(keys()[0].Key_Escape)  # leaves through the bench's own way out
+    app.key(keys()[0].Key_Escape)  # leaves through the instruments' own way out
     leave(app)
 
 
@@ -165,8 +167,8 @@ def test_the_tab_loop_of_the_overview_closes(start_app: Start, tmp_path: Path) -
         pytest.fail(f"the Tab loop did not close: {seen}")
     flat = [names[0] for names in seen]
     assert flat == [
-        "benchCard",
-        "benchOpen",
+        "instrumentsCard",
+        "instrumentsOpen",
         "experimentsCard",
         "chooseExperiment",
         "runsCard",
@@ -177,7 +179,7 @@ def test_the_tab_loop_of_the_overview_closes(start_app: Start, tmp_path: Path) -
         "schemeSwitch",
         "userProjectCard",
         "backRow",
-        "benchRow",
+        "instrumentsRow",
         "experimentsRow",
         "runsRow",
         "overviewHeaderCrumb0",

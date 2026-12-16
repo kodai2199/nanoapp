@@ -5,7 +5,7 @@ requires-python = ">=3.11"
 dependencies = ["nanoapp-sdk"]
 
 # A test plugin: a driver with a keep-only kind, a zeroable one and one whose level and
-# reading are named unlike its setting, and an experiment for each, so the live bench
+# reading are named unlike its setting, and an experiment for each, so the live instruments
 # can bind them. No dev group, so its environment needs no network.
 [tool.uv]
 package = false

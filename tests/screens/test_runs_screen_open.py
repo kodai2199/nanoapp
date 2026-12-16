@@ -27,7 +27,7 @@ from tests.screens.test_runs_screen import choose
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.runs",
     "tests.runs_support",
 )
@@ -172,7 +172,7 @@ LABELS = (
 def test_a_run_of_a_found_experiment_shows_the_declared_labels_and_worded_limits(
     runs_screen: Make, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Every read of the offers (the first, and any a bench change brings later) finds this one,
+    # Every read of the offers (the first, and any a set of instruments change brings later) finds this one,
     # so no read still out can put the project's own offers back over it.
     real = experiments_module._read
 
@@ -674,7 +674,7 @@ def test_the_language_switch_with_a_run_open_keeps_the_run_the_focus_and_what_wa
 
 LONG = "N" * 60
 LABEL = "a_very_long_parameter_label_that_goes_on_and_on_and_on_and_on_x"
-SIZES = {"minimum": (960, 600), "1120": (1120, 700), "1400": (1400, 800)}
+SIZES = {"minimum": (1024, 768), "1120": (1120, 700), "1400": (1400, 800)}
 PARTS = (
     "runNotSafe",
     "runHeader",
@@ -734,12 +734,12 @@ def long_runs(project: Path) -> None:
         )
         path = project / folder / "run.json"
         record = json.loads(path.read_text(encoding="utf-8"))
-        bench = record["source"]["bench"]
-        bench["roles"][0]["name"] = "G" * 60
-        bench["roles"][0]["channel"] = "C" * 60
-        for role in bench["roles"]:
+        instruments = record["source"]["bench"]
+        instruments["roles"][0]["name"] = "G" * 60
+        instruments["roles"][0]["channel"] = "C" * 60
+        for role in instruments["roles"]:
             role["instrument"] = "M" * 60
-        bench["instruments"][0]["name"] = "M" * 60
+        instruments["instruments"][0]["name"] = "M" * 60
         path.write_text(json.dumps(record), encoding="utf-8")
 
 

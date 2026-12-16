@@ -9,7 +9,7 @@ import NanoApp.Bridge
 // Every sheet and dialog the window can show, in one host, opened by name: `Navigator.open(name, args)`
 // decides whether it may, says `opening`, and each popup reports back (`Navigator.shown`) when it
 // opens and closes, so the navigator always knows which are open. The popups float in the overlay
-// layer; the splash is the last of them.
+// layer.
 Item {
     id: root
 
@@ -69,12 +69,29 @@ Item {
                 help.hints = root.win.hintsNow
                 help.page = Navigator.guidePage
                 help.open()
+            } else if (name === "queue") {
+                queueList.openFor(root.queueChip())
+            } else if (name === "nextRun") {
+                nextRun.open()
             } else if (name === "finder") {
                 Finder.refresh()
                 root.found = Finder.find(args.query)
                 finder.openWith(args.query)
             }
         }
+    }
+
+    // The runs-queue chip of the title line that shows now (the list hangs from it), none when there is not one.
+    function queueChip() {
+        const stack = [root.win.contentItem]
+        while (stack.length > 0) {
+            const item = stack.pop()
+            if (item.objectName === "queueChip" && item.visible)
+                return item
+            for (const child of item.children)
+                stack.push(child)
+        }
+        return null
     }
 
     function askRenameProject(row) {
@@ -192,7 +209,7 @@ Item {
             return "list" // lint-ok: an icon name, not shown
         if (entry.kind === "project")
             return "folder"  // lint-ok: a code or a format, not shown
-        const icons = { "bench-add": "plus", "bench-search": "search", "bench-connect": "circle-check", "bench-disconnect": "x", "bench-zero": "circle-alert", "new-project": "folder-plus", "new-user": "user-plus", "switch-user": "users", "settings": "settings", "help": "circle-question-mark", "section-overview": "folder-open", "section-bench": "cable", "section-experiments": "flask-conical", "section-runs": "list", "scheme-light": "sun", "scheme-dark": "moon", "scheme-system": "monitor" }  // lint-ok: command ids and icon names, not shown
+        const icons = { "instruments-add": "plus", "instruments-search": "search", "instruments-connect": "circle-check", "instruments-disconnect": "x", "instruments-zero": "circle-alert", "new-project": "folder-plus", "new-user": "user-plus", "switch-user": "users", "settings": "settings", "help": "circle-question-mark", "section-overview": "folder-open", "section-instruments": "cable", "section-experiments": "flask-conical", "section-runs": "list", "scheme-light": "sun", "scheme-dark": "moon", "scheme-system": "monitor" }  // lint-ok: command ids and icon names, not shown
         return icons[entry.command] ?? "languages"  // lint-ok: a code or a format, not shown
     }
 
@@ -296,6 +313,20 @@ Item {
         window: root.win
     }
 
+    // The runs queue's list (from the chip and the side bar's line) and, from it, the side sheet of the next run.
+    QueueList {
+        id: queueList
+        onOpenedChanged: Navigator.shown("queue", opened) // lint-ok: a name or a code, not shown
+        onAddRequested: {
+            queueList.close()
+            Navigator.open("nextRun", {}) // lint-ok: a name or a code, not shown
+        }
+    }
+    NextRunSheet {
+        id: nextRun
+        onOpenedChanged: Navigator.shown("nextRun", opened) // lint-ok: a name or a code, not shown
+    }
+
     SettingsSheet {
         id: settings
         onOpenedChanged: Navigator.shown("settings", opened) // lint-ok: a name or a code, not shown
@@ -342,36 +373,5 @@ Item {
         ]
         onQueryChanged: text => root.found = Finder.find(text)
         onActivated: index => root.win.commands.goTo(root.found[index])
-    }
-
-    Connections {
-        target: root.win
-        enabled: root.win.splash && !root.win.drawn
-
-        function onFrameSwapped() {
-            root.win.drawn = true
-        }
-    }
-    // Above everything: the first start plays the whole opening, every later one shows the mark until the
-    // window is ready. In the overlay layer, so a dialog the start opens (a first user) stays under it.
-    Loader {
-        id: splashLoader
-        objectName: "splashLoader"
-
-        parent: Overlay.overlay
-        anchors.fill: parent
-        z: 1000
-        active: root.win.splash
-        // An empty loader is not a popup: tests count the visible children of the overlay.
-        visible: active
-        sourceComponent: AppSplash {
-            full: LogoSpec.introAlways || !Settings.introSeen
-            ready: root.win.drawn
-            onFinished: {
-                if (full)
-                    Settings.set("app", "intro_seen", true) // lint-ok: a setting name, not shown
-                splashLoader.active = false
-            }
-        }
     }
 }

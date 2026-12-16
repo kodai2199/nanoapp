@@ -1,6 +1,7 @@
 module NanoApp.Screens
 Main 1.0 Main.qml
 WindowShell 1.0 WindowShell.qml
+WindowContent 1.0 WindowContent.qml
 StatusBar 1.0 StatusBar.qml
 Overlays 1.0 Overlays.qml
 FinderCommands 1.0 FinderCommands.qml
@@ -10,23 +11,25 @@ Navigation 1.0 Navigation.qml
 StartScreen 1.0 StartScreen.qml
 UserSelectScreen 1.0 UserSelectScreen.qml
 UpdateLine 1.0 UpdateLine.qml
-BenchScreen 1.0 BenchScreen.qml
-BenchHeader 1.0 Bench/BenchHeader.qml
-BenchChecklist 1.0 Bench/BenchChecklist.qml
-BenchBanners 1.0 Bench/BenchBanners.qml
-BenchInstruments 1.0 Bench/BenchInstruments.qml
-BenchRoles 1.0 Bench/BenchRoles.qml
-BenchDialogs 1.0 Bench/BenchDialogs.qml
-BenchRefusal 1.0 Bench/BenchRefusal.qml
+InstrumentsScreen 1.0 InstrumentsScreen.qml
+InstrumentsHeader 1.0 Instruments/InstrumentsHeader.qml
+InstrumentsBanners 1.0 Instruments/InstrumentsBanners.qml
+InstrumentsList 1.0 Instruments/InstrumentsList.qml
+InstrumentsDialogs 1.0 Instruments/InstrumentsDialogs.qml
+InstrumentsRefusal 1.0 Instruments/InstrumentsRefusal.qml
 ExperimentsScreen 1.0 ExperimentsScreen.qml
 OverviewScreen 1.0 OverviewScreen.qml
 OverviewState 1.0 Overview/OverviewState.qml
-OverviewBenchCard 1.0 Overview/OverviewBenchCard.qml
+OverviewInstrumentsCard 1.0 Overview/OverviewInstrumentsCard.qml
 OverviewExperimentsCard 1.0 Overview/OverviewExperimentsCard.qml
 OverviewRunsCard 1.0 Overview/OverviewRunsCard.qml
 ExperimentPage 1.0 ExperimentPage.qml
 ExperimentState 1.0 Experiment/ExperimentState.qml
-ExperimentRoles 1.0 Experiment/ExperimentRoles.qml
+ExperimentSection 1.0 Experiment/ExperimentSection.qml
+ExperimentWires 1.0 Experiment/ExperimentWires.qml
+ExperimentSetup 1.0 Experiment/ExperimentSetup.qml
+ExperimentNext 1.0 Experiment/ExperimentNext.qml
+ExperimentNoLimits 1.0 Experiment/ExperimentNoLimits.qml
 ExperimentHeader 1.0 Experiment/ExperimentHeader.qml
 ExperimentForm 1.0 Experiment/ExperimentForm.qml
 ExperimentSide 1.0 Experiment/ExperimentSide.qml
@@ -40,8 +43,8 @@ RunView 1.0 RunView.qml
 RunParametersCard 1.0 RunParametersCard.qml
 RunParameter 1.0 RunParameter.qml
 RunGroupHeading 1.0 RunGroupHeading.qml
+RunPlanDrawing 1.0 RunPlanDrawing.qml
 RunFileField 1.0 RunFileField.qml
-RunRolesCard 1.0 RunRolesCard.qml
 RunPickRow 1.0 RunPickRow.qml
 RunPickSetting 1.0 RunPickSetting.qml
 RunDetailsCard 1.0 RunDetailsCard.qml
@@ -58,6 +61,8 @@ ComparePlotCard 1.0 ComparePlotCard.qml
 CompareView 1.0 CompareView.qml
 RunLogCard 1.0 RunLogCard.qml
 QueueCard 1.0 QueueCard.qml
+QueueList 1.0 QueueList.qml
+NextRunSheet 1.0 NextRunSheet.qml
 QueueTelling 1.0 QueueTelling.qml
 SeriesDialog 1.0 SeriesDialog.qml
 BeforeRunDialog 1.0 BeforeRunDialog.qml
@@ -75,22 +80,20 @@ RunBar 1.0 RunBar.qml
 AddInstrumentSheet 1.0 AddInstrumentSheet.qml
 InstrumentDialogs 1.0 InstrumentDialogs.qml
 InstrumentFieldDialog 1.0 InstrumentFieldDialog.qml
-NoLimitsDialog 1.0 NoLimitsDialog.qml
 ZeroingSheet 1.0 ZeroingSheet.qml
 LeavingSheet 1.0 LeavingSheet.qml
-BenchChannelCard 1.0 BenchChannelCard.qml
-BenchLimitField 1.0 BenchLimitField.qml
-BenchLimitFields 1.0 BenchLimitFields.qml
-BenchConfirmLimits 1.0 BenchConfirmLimits.qml
-BenchWarnButton 1.0 BenchWarnButton.qml
-BenchListRole 1.0 BenchListRole.qml
-BenchListMember 1.0 BenchListMember.qml
-BenchChannelRows 1.0 BenchChannelRows.qml
+InstrumentsLimitField 1.0 InstrumentsLimitField.qml
+InstrumentsWiredBox 1.0 InstrumentsWiredBox.qml
+InstrumentsLimitFields 1.0 InstrumentsLimitFields.qml
+InstrumentsConfirmLimits 1.0 InstrumentsConfirmLimits.qml
+InstrumentsChannelRows 1.0 InstrumentsChannelRows.qml
 singleton Messages 1.0 Messages.qml
-singleton BenchWords 1.0 BenchWords.qml
+singleton InstrumentsWords 1.0 InstrumentsWords.qml
 singleton RunWords 1.0 RunWords.qml
 singleton AnalyseWords 1.0 AnalyseWords.qml
 singleton OverviewWords 1.0 OverviewWords.qml
 OverviewCard 1.0 OverviewCard.qml
 singleton ExperimentWords 1.0 ExperimentWords.qml
 singleton SettingsWords 1.0 SettingsWords.qml
+singleton QueueWords 1.0 QueueWords.qml
+QueueChip 1.0 QueueChip.qml

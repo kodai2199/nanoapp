@@ -6,7 +6,7 @@ import faulthandler
 
 import pytest
 
-from nanoapp_core import analyses, bench, table
+from nanoapp_core import analyses, instrument_files, table
 from nanoapp_core.record import Inputs, read_record
 from nanoapp_core.runner import Runner, SaveTo, RunSettings
 from nanoapp_core.runstate import RunState
@@ -15,7 +15,7 @@ from core_support.analyses import REAL_PLUGINS as REAL
 
 pytestmark = pytest.mark.xdist_group("real-plugins")
 
-SWEEP = "transfer-curve:transfer_curve:transfer_curve"
+SWEEP = "fet-sweeps:fet_sweeps:transfer_curve"
 THRESHOLD = "fet-analyses:fet_analyses:threshold_voltage"
 VTH = 2.5  # V, the simulated transistor's threshold on a rising gate sweep (FetModel)
 LIMITS = {"max_voltage": 30, "max_step": 5}
@@ -47,7 +47,7 @@ def real_runner():
         }
         runner = Runner(
             [REAL],
-            bench.parse(data),
+            instrument_files.parse(data),
             settings=RunSettings(env={"offline": False}, hello_timeout=120.0),
         )
         made.append(runner)
@@ -74,7 +74,7 @@ def test_threshold_voltage_on_two_transfer_curves_finds_the_models_threshold(
             "settle": 0.0,
         }
         runner.start(
-            "transfer-curve",
+            "fet-sweeps:fet_sweeps:transfer_curve",
             params,
             save=SaveTo(project, user, "FETs", f"Vds {vds:g}", "chip 1"),
         )
@@ -127,7 +127,7 @@ def test_mobility_on_two_samples_uses_each_runs_own_channel_length(
             "settle": 0.0,
         }
         runner.start(
-            "transfer-curve",
+            "fet-sweeps:fet_sweeps:transfer_curve",
             params,
             save=SaveTo(project, user, "FETs", f"{sample} curve", sample),
         )

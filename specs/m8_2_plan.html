@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en" data-theme="luxury" data-lavish-annotate="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · M8.2 plan</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
+
+<header class="space-y-5">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M8.2 plan</span><span class="badge badge-success">Version 1.1</span><span class="badge badge-outline">Approved</span><span class="badge badge-outline">15 Dec 2026</span></div>
+  <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M8.2 · Plan</h1>
+  <p class="text-xl opacity-90 max-w-3xl">How the agreed spec (<a class="link" href="m8_2_one_flow.html">m8_2_one_flow</a>, version 1.0) is built. There are seven parts, run one at a time, each with its failing tests first. Branch <code class="p">m8-2-one-flow</code>; one pull request, which also carries M9's finished parts.</p>
+</header>
+
+<section class="space-y-4" id="today"><h2 class="text-2xl font-bold">What the code says today</h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Instruments data.</b>
+      <ul class="list-disc pl-6 space-y-1">
+        <li>Instruments are per PC, in <code class="p">instruments.toml</code> (format 1), and an <code class="p">Instrument</code> already carries limits.</li>
+        <li>Roles, their channel and their limits are per project, in the project's <code class="p">bench.toml</code> (format 2): <code class="p">ProjectRole.limits</code>.</li>
+        <li>A run records role, channel and limits (<code class="p">InstrumentsSnapshot</code>).</li>
+        <li>There is no "wired to" label.</li>
+      </ul></li>
+    <li><b>Instruments screen.</b> <code class="p">InstrumentsScreen.qml</code> has two sections. The Roles section is about 1,100 lines of QML: <code class="p">InstrumentsRoles</code>, <code class="p">InstrumentsChannelCard</code>, <code class="p">InstrumentsListRole</code> and <code class="p">InstrumentsListMember</code>.</li>
+    <li><b>Experiment page.</b> <code class="p">ExperimentPage.qml</code> lays out two columns.
+      <ul class="list-disc pl-6 space-y-1">
+        <li>The form column: parameters, Add to queue, Add a series, <code class="p">RunDetailsCard</code> "Details (optional)", and <code class="p">QueueCard</code>.</li>
+        <li>The side column: <code class="p">RunPlotCard</code>, <code class="p">RunInstrumentsCard</code> and <code class="p">RunLogCard</code>.</li>
+        <li>Start already becomes Add to queue while another run goes (R6 D is done).</li>
+      </ul></li>
+    <li><b>SDK.</b> <code class="p">Param</code> already takes the name of a heading, and a heading class (with a folded flag) draws it over its fields. The spec's R8 is therefore mostly there: what is missing is that <code class="p">fet-sweeps</code> uses them, and that the page shows them as titled rows. There is no <code class="p">plan</code> hook; the only preview is the map's <code class="p">confirm</code>.</li>
+    <li><b>Shell.</b>
+      <ul class="list-disc pl-6 space-y-1">
+        <li><code class="p">Navigation.qml</code> holds the three steps, without numbers or purposes.</li>
+        <li><code class="p">AppContentHeader.qml</code> is the title line.</li>
+        <li>Content is capped at 1,280 px, and the window at 960 px minimum. There are no width breakpoints.</li>
+      </ul></li>
+    <li><b>Tests on these screens:</b> about 270 instruments tests, 210 on the experiment page, 85 on the queue and 70 on the shell.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="decisions"><h2 class="text-2xl font-bold">Decisions this plan takes</h2>
+  <ul class="list-disc pl-6 space-y-2 max-w-4xl">
+    <li><b>P1.</b> A channel's <b>Wired to</b> label and its limits live with the instrument, in <code class="p">instruments.toml</code>, which goes to format 2. The wiring belongs to the PC's instruments, not to a project. A format-1 file is refused with a message to add the instruments again (no legacy).</li>
+    <li><b>P1b. Wired to is a combo box: type, or pick a suggestion.</b> The suggestions are the role names of the installed experiments (gate, drain, probe…) and the labels already used on this PC. In Connections, a role whose name matches a channel's label (case aside) gets that channel by itself the first time. After that, your last choice wins.
+      <ul class="list-disc pl-6 space-y-1">
+        <li>Why not a pure drop-down of roles: role names are each plugin author's ("use", "sine_out"), one cable can serve different roles in different experiments, and a list of every role of every experiment brings back the "billion roles" in another place.</li>
+        <li>Why not pure free text: nothing would connect by itself.</li>
+        <li>The combo box keeps the lab's own words ("back gate", "top contact 3") and still saves the clicks when the words match.</li>
+      </ul></li>
+    <li><b>P2.</b> Each project keeps its role-to-channel choices in a new <code class="p">connections.toml</code>, keyed by experiment id, then role, then <code class="p">"instrument:channel"</code>. The last choice per experiment id is also kept in the user's settings, and a new project starts from it (spec Q3).</li>
+    <li><b>P3.</b> A project's <code class="p">bench.toml</code> is no longer read or written. A project that still has one opens normally. Its experiments show a one-time note: "This project's roles come from an older NanoApp: choose the channels again." The file is left untouched. That is not reading it, and not migrating it.</li>
+    <li><b>P4.</b> A run records role, channel, Wired-to label and limits. The run record's format goes up by one, and older runs still open, because the record of a finished run is only read.</li>
+    <li><b>P5.</b> Headings use what the SDK already has, so it gains no new declaration for R8; the page draws each heading as a titled row.</li>
+    <li><b>P6.</b> R9's preview is a new optional <code class="p">plan=</code> on <code class="p">@experiment</code>: a function of the form that returns <code class="p">{role: [levels…]}</code>.
+      <ul class="list-disc pl-6 space-y-1">
+        <li>It runs in the worker, like <code class="p">confirm</code>.</li>
+        <li>The page draws at most 20,000 points of it, thinned evenly, and counts the points and the time from the full list.</li>
+        <li>SDK 0.11.0.</li>
+      </ul></li>
+    <li><b>P7.</b> Folding is a page state, not saved. The runs-queue list (drop-down and sheet) reuses <code class="p">AppQueueRow</code>; the B side sheet reuses the experiment's set-up component in a drawer.</li>
+    <li><b>P8.</b> Widths:
+      <ul class="list-disc pl-6 space-y-1">
+        <li>below 1,100 px the sidebar folds to its three numbers;</li>
+        <li>the set-up keeps at most 1,100 px, and Live is not capped;</li>
+        <li>the minimum window is 1,024 × 768;</li>
+        <li>screen tests run at 1,024 × 768, 1,280 × 800 and 2,560 × 1,440.</li>
+      </ul></li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="parts"><h2 class="text-2xl font-bold">Parts, in order (one agent at a time)</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Part</th><th>Builds</th><th>Proves</th><th>Owns</th></tr></thead>
+    <tbody>
+      <tr><th>A · Instruments data</th><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>P1 to P4 in the core: channel labels and limits on the instrument, <code class="p">connections.toml</code> and the user's last choice.</li>
+          <li><code class="p">bench.toml</code> dropped (P3); the run record updated.</li>
+          <li><code class="p">live/channels</code> binds a role from the project's connections; the instruments bridge loses roles.</li>
+          <li>A new experiment-connections bridge slot: the channels that fit a role, and choosing one.</li>
+        </ul></td><td>R3 and R10 in the core and the bridges</td><td><code class="p">instruments.py</code>, <code class="p">datafolder.py</code>, <code class="p">live/*</code>, <code class="p">record.py</code>, <code class="p">runstate.py</code>, <code class="p">bridges/instruments</code>, a new <code class="p">bridges/run/connections.py</code></td></tr>
+      <tr><th>B · SDK preview and plugin</th><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li><code class="p">plan=</code> (P6) and SDK 0.11.0.</li>
+          <li><code class="p">fet-sweeps</code> declares its headings (Drain, Gate sweep, Direction, Timing; Map: Gate, Drain, Lines, Timing) and a <code class="p">plan</code> for each of its three experiments.</li>
+          <li>The form bridge carries the headings and the plan.</li>
+        </ul></td><td>R8 and R9 below the screen</td><td>SDK <code class="p">declare</code>, <code class="p">tooling/manifest</code>, the core's form and confirm path, <code class="p">bridges/run/fields.py</code>, <code class="p">plugins/fet-sweeps</code></td></tr>
+      <tr><th>C · The instruments screen</th><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>One <b>Instruments</b> section: instrument cards, each listing its channels with Wired to and the four limits (R3).</li>
+          <li>The Roles section and its components are deleted.</li>
+        </ul></td><td>R3 on screen</td><td><code class="p">InstrumentsScreen.qml</code>, <code class="p">Screens/Instruments/*</code>, <code class="p">InstrumentsWords</code>, the instruments tests</td></tr>
+      <tr><th>D · The experiment page</th><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>One column (R4 to R7): 1 Connections and 2 Set up the run, in one box.
+            <ul class="list-disc pl-4 space-y-1">
+              <li>Set up the run holds the headings as titled rows, About this run, the preview (from B), and Start, Add to runs queue and Repeat as a series.</li>
+            </ul></li>
+          <li>3 Live: the plot card with the live readings folded in; the Instruments card is removed.</li>
+          <li>The Log, unnumbered and last.</li>
+          <li>The before, during and after states, with folding and read-only rows.</li>
+          <li>Queue another run, inline (A).</li>
+        </ul></td><td>R4 to R7, R6 A</td><td><code class="p">ExperimentPage.qml</code>, <code class="p">Screens/Experiment/*</code>, <code class="p">Run*Card</code>, <code class="p">ExperimentWords</code>, the experiment-page tests</td></tr>
+      <tr><th>E · Shell and queue</th><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>The sidebar's numbered steps with their purposes.</li>
+          <li>The Runs queue line (Q5); the title-line chips; the queue drop-down; the B side sheet.</li>
+          <li><code class="p">QueueCard</code> removed from the form.</li>
+          <li>The widths (P8).</li>
+        </ul></td><td>R1, R2, R6 B, R11</td><td><code class="p">Navigation.qml</code>, <code class="p">AppContentHeader.qml</code>, <code class="p">Theme</code>, queue QML, the shell and queue tests</td></tr>
+      <tr><th>F · Guide and pictures</th><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>The instruments, experiment, queue and Keithley pages in en and it.</li>
+          <li>The current-limit row and channel labels in the instruments fake.</li>
+          <li>Every picture remade at the reference size, plus pictures at 1,024 and 2,560 for the page on sizes.</li>
+          <li>The 10 stale pictures fixed.</li>
+        </ul></td><td>the guide's part of "done when"</td><td><code class="p">guide/</code>, <code class="p">tools/fakes</code>, pictures</td></tr>
+      <tr><th>H · Starting and preparing</th><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li><code class="p">app.py</code>: a small splash view (the existing <code class="p">AppSplash</code>) shown before the context, the bridges and <code class="p">Main</code> load; after the opening, <code class="p">AppBusy</code> while loading goes on; it hands over on Main's first frame.</li>
+          <li><code class="p">environments.ensure</code> reads uv's output as it comes (lines like "Downloading numpy (12.3MiB)", "Prepared 7 packages", "Downloading cpython") and reports progress events; the bridges show them where "preparing" shows today.</li>
+          <li>A failure names the network when uv says so.</li>
+        </ul></td><td>R12</td><td><code class="p">app.py</code>, <code class="p">AppSplash</code>, <code class="p">environments.py</code>, <code class="p">bridges/plugins.py</code>, <code class="p">bridges/experiments.py</code></td></tr>
+      <tr><th>G · Newcomer check</th><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>You run the four tasks with a newcomer on the simulated instruments.</li>
+          <li>I turn every hesitation into a fix (one agent).</li>
+        </ul></td><td>"done when"</td><td>whatever it finds</td></tr>
+    </tbody>
+  </table></div>
+  <p class="max-w-4xl">A goes first, because C and D stand on its bridges. B can follow A or come before it. C, D and E then follow in that order, since each changes screens the next one tests through. H stands apart from C to E and runs beside them. F comes once the screens hold still, and G last.</p>
+</section>
+
+<section class="space-y-4" id="tests"><h2 class="text-2xl font-bold">Failing tests first, and what goes</h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>A:</b>
+      <ul class="list-disc pl-6 space-y-1">
+        <li>A format-1 instruments file is refused.</li>
+        <li>A channel's label and limits are saved and read back.</li>
+        <li>A role binds from <code class="p">connections.toml</code>.</li>
+        <li>A new project starts from the last choice.</li>
+        <li>A project with an old <code class="p">bench.toml</code> opens and shows the note.</li>
+        <li>A run records the label and the limits.</li>
+      </ul></li>
+    <li><b>B:</b>
+      <ul class="list-disc pl-6 space-y-1">
+        <li>A wrong <code class="p">plan</code> is refused at declaration.</li>
+        <li>The levels of each <code class="p">fet-sweeps</code> plan equal the levels a real run sets.</li>
+        <li>The drawn preview is capped at 20,000 points.</li>
+      </ul></li>
+    <li><b>C, D, E:</b> screen tests for each requirement, at the three sizes where size matters.</li>
+    <li><b>Deletions.</b> The tests of the Roles section, the side column and the queue card are deleted with the code they test, not ported. Each deleted test must be covered by a new one, or be about something that is gone. A part's report lists the tests it deleted, so I can check that no safety proof is lost. The rules on limits refusing a run and on walks must survive.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="done"><h2 class="text-2xl font-bold">Done when</h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>The full suite passes locally (offscreen, in parallel as usual), the SDK passes on 3.11, and every plugin passes in its own environment.</li>
+    <li>The newcomer check is done and its fixes are in.</li>
+    <li>The pull request carries M8.2 and M9's finished parts. CI is green on the three systems, and it merges.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="versions"><h2 class="text-2xl font-bold">Versions</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Version</th><th>Date</th><th>What changed</th></tr></thead>
+    <tbody><tr><td>1.1</td><td>2026-12-15</td><td>Part H for R12. Part H approved.</td></tr>
+    <tr><td>1.0</td><td>2026-12-15</td><td>Approved by Giulio.</td></tr>
+    <tr><td>0.2</td><td>2026-12-15</td><td>P1b: Wired to as a combo box with role suggestions; a matching label connects by itself.</td></tr>
+    <tr><td>0.1</td><td>2026-12-15</td><td>First draft, from spec 1.0 and a survey of the code.</td></tr></tbody>
+  </table></div>
+</section>
+</main>
+</body>
+</html>

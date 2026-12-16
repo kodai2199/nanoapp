@@ -1,6 +1,6 @@
-"""Lending the bench's instruments to a run: the bench's side.
+"""Lending the instruments to a run: the instruments' side.
 
-A loan ends the bench's own runs and stops its readings, keeps every worker connected,
+A loan ends the instruments' own runs and stops its readings, keeps every worker connected,
 refuses what touches the lent instruments with `in-run`, shows the run's readings and
 gives everything back. The runner's side is in `test_lend_run.py`.
 """
@@ -12,14 +12,14 @@ import time
 from core_support import live as support
 from core_support.live import FULL, WAIT, instrument, project
 
-from core_support.lend import BOTH, bench_rig, connected, refusal, until
+from core_support.lend import BOTH, instruments_rig, connected, refusal, until
 
 
 # helpers
 
 
 def reads(tmp_path, name="m"):
-    """How many voltage reads the meter `name` has seen (the bench's only: see the fake)."""
+    """How many voltage reads the meter `name` has seen (the instruments' only: see the fake)."""
     return len(support.read_lines(tmp_path / name / "reads.jsonl"))
 
 
@@ -29,7 +29,7 @@ def log_reads(tmp_path, name="m"):
 
 
 def values(view, role):
-    (found,) = [r for r in view.roles if r.name == role]
+    (found,) = [r for r in view.roles if r.role == role]
     return {r.name: r.value for r in found.readings}
 
 
@@ -37,7 +37,7 @@ def values(view, role):
 
 
 def test_a_listener_is_told_after_the_owner_and_stops_when_removed(make_rig, tmp_path):
-    rig = bench_rig(make_rig, tmp_path)
+    rig = instruments_rig(make_rig, tmp_path)
     ins = rig.live.instruments
     told = []
     stop_a = ins.listen(on_notice=lambda n, m, p: told.append(("a", n, m)))
@@ -65,12 +65,12 @@ def test_a_listener_is_told_after_the_owner_and_stops_when_removed(make_rig, tmp
 # 2. what a loan is
 
 
-def test_a_loan_stops_the_bench_and_a_give_back_starts_it_again(
+def test_a_loan_stops_the_instruments_and_a_give_back_starts_it_again(
     make_rig, tmp_path, lend, calls
 ):
     log_reads(tmp_path)
-    rig = bench_rig(make_rig, tmp_path)
-    until(lambda: reads(tmp_path) >= 2, "the bench's reads")
+    rig = instruments_rig(make_rig, tmp_path)
+    until(lambda: reads(tmp_path) >= 2, "the instruments' reads")
     pids = rig.live.pids()
     calls.clear()
     loan = lend(rig, BOTH)
@@ -90,24 +90,26 @@ def test_a_loan_stops_the_bench_and_a_give_back_starts_it_again(
     view = rig.view()
     assert not view.lent and not view.paused
     assert "in-run" not in [r.code for r in view.waiting]
-    until(lambda: reads(tmp_path) > during, "the bench to read again")
+    until(lambda: reads(tmp_path) > during, "the instruments to read again")
     assert rig.live.pids() == pids
     assert calls == []  # nothing was connected or disconnected, from lend to now
 
 
 def test_a_loan_is_composed_for_the_roles_asked(make_rig, tmp_path, lend):
     roles = project(gate=("m:a", FULL), drain=("n:b", dict(FULL, max_voltage=5.0)))
-    rig = bench_rig(make_rig, tmp_path, names=("m", "n"), roles=roles)
+    rig = instruments_rig(make_rig, tmp_path, names=("m", "n"), roles=roles)
     rig.connected("n")
     loan = lend(rig, ["drain"])
-    assert dict(loan.bench.roles) == {"drain": ("n", "b")}
-    assert list(loan.bench.instruments) == ["n"]
-    assert loan.bench.instruments["n"].limits_for("b") == dict(FULL, max_voltage=5.0)
+    assert dict(loan.instrument_set.roles) == {"drain": ("n", "b")}
+    assert list(loan.instrument_set.instruments) == ["n"]
+    assert loan.instrument_set.instruments["n"].limits_for("b") == dict(
+        FULL, max_voltage=5.0
+    )
     assert loan.accepted == frozenset() and loan.simulated == frozenset()
     loan.give_back(None)
     loan = lend(rig, BOTH)  # a second loan, once the first is back
-    assert dict(loan.bench.roles) == {"gate": ("m", "a"), "drain": ("n", "b")}
-    assert loan.bench.instruments["m"].limits_for("a") == FULL
+    assert dict(loan.instrument_set.roles) == {"gate": ("m", "a"), "drain": ("n", "b")}
+    assert loan.instrument_set.instruments["m"].limits_for("a") == FULL
 
 
 def test_a_role_with_incomplete_limits_has_none_and_one_accepted_without_is_named(
@@ -117,23 +119,25 @@ def test_a_role_with_incomplete_limits_has_none_and_one_accepted_without_is_name
         gate=("m:a", {"max_voltage": 10.0}),  # incomplete
         drain="m:b",  # none, to be accepted
     )
-    rig = bench_rig(make_rig, tmp_path, roles=roles)
+    rig = instruments_rig(make_rig, tmp_path, roles=roles)
     rig.live.channels.warn("drain")
     rig.now += 11.0
     rig.wait_until(lambda v: rig.role("drain").warning_remaining == 0.0)
     rig.live.channels.accept("drain")
     loan = lend(rig, BOTH)
-    assert loan.accepted == frozenset({"drain"})
+    assert loan.accepted == frozenset({"m:b"})
     for channel in ("a", "b"):
-        assert loan.bench.instruments["m"].limits_for(channel) == {}
-    assert loan.bench.without_limits_at([loan.bench.roles[name] for name in BOTH]) == [
+        assert loan.instrument_set.instruments["m"].limits_for(channel) == {}
+    assert loan.instrument_set.without_limits_at(
+        [loan.instrument_set.roles[name] for name in BOTH]
+    ) == [
         "m:a",
         "m:b",
     ]
 
 
 def test_the_simulated_instruments_of_a_loan_are_named(make_rig, tmp_path, lend):
-    sim = support.bench.Instrument(
+    sim = support.instrument_files.Instrument(
         "sim", "sim-source-meter", "SIM::1", {}, {}, check_every=0.0
     )
     roles = project(gate=("sim:a", FULL), drain=("m:b", FULL))
@@ -152,7 +156,7 @@ def test_the_simulated_instruments_of_a_loan_are_named(make_rig, tmp_path, lend)
 
 
 def test_lend_is_refused_closed_and_not_bound(make_rig, tmp_path):
-    rig = bench_rig(make_rig, tmp_path, roles=project(gate=("m:a", FULL)))
+    rig = instruments_rig(make_rig, tmp_path, roles=project(gate=("m:a", FULL)))
     assert refusal(rig.live.loans.lend, ["drain"]) == "not-bound"  # known, not bound
     assert refusal(rig.live.loans.lend, ["nobody"]) == "not-bound"
     assert refusal(rig.live.loans.lend, ["gate", "drain"]) == "not-bound"
@@ -164,7 +168,7 @@ def test_lend_is_refused_closed_and_not_bound(make_rig, tmp_path):
 
 
 def test_lend_is_refused_while_a_loan_is_out(make_rig, tmp_path, lend):
-    rig = bench_rig(make_rig, tmp_path)
+    rig = instruments_rig(make_rig, tmp_path)
     lend(rig, ["gate"])
     assert refusal(rig.live.loans.lend, ["drain"]) == "lent"
     assert refusal(rig.live.loans.pause_live) == "in-run"
@@ -172,7 +176,7 @@ def test_lend_is_refused_while_a_loan_is_out(make_rig, tmp_path, lend):
 
 
 def test_lend_is_refused_while_an_instrument_is_not_connected(make_rig, tmp_path):
-    rig = bench_rig(make_rig, tmp_path)
+    rig = instruments_rig(make_rig, tmp_path)
     rig.live.connections.disconnect("m")
     rig.wait_until(lambda v: rig.instrument_view("m").state != "connected")
     assert refusal(rig.live.loans.lend, BOTH) == "not-connected"
@@ -182,7 +186,7 @@ def test_lend_is_refused_while_an_instrument_is_not_connected(make_rig, tmp_path
 def test_lend_is_refused_when_a_walk_or_a_zero_goes_on_or_an_output_is_up(
     make_rig, tmp_path
 ):
-    rig = bench_rig(make_rig, tmp_path)
+    rig = instruments_rig(make_rig, tmp_path)
     rig.waits.hold(2)
     rig.live.walks.set("gate", "2")
     rig.waits.wait_for_steps(2)
@@ -200,14 +204,16 @@ def test_lend_is_refused_when_a_walk_or_a_zero_goes_on_or_an_output_is_up(
     rig.live.loans.lend(BOTH).give_back(None)  # at zero, a loan is allowed
 
 
-def test_lend_is_refused_while_the_bench_is_paused(make_rig, tmp_path):
-    rig = bench_rig(make_rig, tmp_path)
+def test_lend_is_refused_while_the_instruments_are_paused(make_rig, tmp_path):
+    rig = instruments_rig(make_rig, tmp_path)
     assert rig.live.loans.pause_live().wait(WAIT)
     assert refusal(rig.live.loans.lend, BOTH) == "paused"
     rig.live.loans.resume_live()
 
 
-def test_a_lend_that_times_out_leaves_the_bench_as_it_was(make_rig, tmp_path, requests):
+def test_a_lend_that_times_out_leaves_the_instruments_as_it_was(
+    make_rig, tmp_path, requests
+):
     held = threading.Event()
     release = threading.Event()
 
@@ -233,7 +239,7 @@ def test_a_lend_that_times_out_leaves_the_bench_as_it_was(make_rig, tmp_path, re
         release.set()
     rig.wait_until(
         lambda v: rig.role("gate").readings[0].value is not None,
-        what="the bench to read again",
+        what="the instruments to read again",
     )
     assert ("m", "run.end") not in requests
 
@@ -241,7 +247,7 @@ def test_a_lend_that_times_out_leaves_the_bench_as_it_was(make_rig, tmp_path, re
 # 4. the gap
 
 
-def test_no_bench_run_begins_after_the_loan_is_declared(
+def test_no_instruments_run_begins_after_the_loan_is_declared(
     make_rig, tmp_path, lend, requests
 ):
     """An agent already past its look at the pause, held just before beginning a run,
@@ -270,7 +276,7 @@ def test_no_bench_run_begins_after_the_loan_is_declared(
         assert rig.view().lent
     finally:
         release.set()
-    until(lambda: "bench-paused" in seen, "the agent to see the loan")
+    until(lambda: "instruments-paused" in seen, "the agent to see the loan")
     # a round trip through the agent thread: nothing began, before or after
     assert [r for r in requests if r[1] == "run.begin"] == []
     assert "begun" not in seen
@@ -278,7 +284,7 @@ def test_no_bench_run_begins_after_the_loan_is_declared(
     loan.give_back(None)
     rig.wait_until(
         lambda v: rig.role("gate").readings[0].value is not None,
-        what="the bench to begin its run after the loan",
+        what="the instruments to begin its run after the loan",
     )
     assert [r for r in requests if r[1] == "run.begin"] == [("m", "run.begin")]
 
@@ -331,16 +337,13 @@ def test_a_run_being_begun_when_the_loan_is_declared_is_ended_before_it_is_grant
 def test_what_touches_a_lent_instrument_is_refused_in_run_and_the_rest_works(
     make_rig, tmp_path, lend
 ):
-    rig = bench_rig(make_rig, tmp_path, names=("m", "n"), used=("m",))
+    rig = instruments_rig(make_rig, tmp_path, names=("m", "n"), used=("m",))
     live = rig.live
     loan = lend(rig, BOTH)
     actions = [
         ("set", lambda: live.walks.set("gate", "1")),
         ("zero", live.zeroing.zero),
         ("stop", lambda: live.walks.stop("gate")),
-        ("bind", lambda: live.channels.bind("gate", "m:b")),
-        ("bind away", lambda: live.channels.bind("gate", None)),
-        ("bind raw", lambda: live.channels.bind("inst", "m")),
         ("set_limit", lambda: live.channels.set_limit("gate", "max_voltage", "5")),
         ("warn", lambda: live.channels.warn("gate")),
         ("accept", lambda: live.channels.accept("gate")),
@@ -378,13 +381,14 @@ def test_what_touches_a_lent_instrument_is_refused_in_run_and_the_rest_works(
 def test_a_role_not_lent_but_on_a_lent_instrument_is_refused_in_run(
     make_rig, tmp_path, lend
 ):
-    rig = bench_rig(make_rig, tmp_path)  # gate m:a and drain m:b, one instrument m
+    rig = instruments_rig(
+        make_rig, tmp_path
+    )  # gate m:a and drain m:b, one instrument m
     live = rig.live
     lend(rig, ["gate"])  # only the gate is lent: the drain shares its instrument
     for label, action in [
         ("set", lambda: live.walks.set("drain", "1")),
         ("stop", lambda: live.walks.stop("drain")),
-        ("bind", lambda: live.channels.bind("drain", "m:a")),
         ("set_limit", lambda: live.channels.set_limit("drain", "max_voltage", "5")),
         ("warn", lambda: live.channels.warn("drain")),
     ]:
@@ -392,7 +396,7 @@ def test_a_role_not_lent_but_on_a_lent_instrument_is_refused_in_run(
 
 
 def test_an_instrument_lost_during_a_loan_is_still_reported(make_rig, tmp_path, lend):
-    rig = bench_rig(make_rig, tmp_path)
+    rig = instruments_rig(make_rig, tmp_path)
     lend(rig, BOTH)
     (pid,) = rig.live.pids()
     support.kill(pid)
@@ -413,7 +417,7 @@ def notice(cls, channel, **fields):
 def test_the_readings_of_a_run_reach_the_view_and_a_bad_notice_is_ignored(
     make_rig, tmp_path, lend
 ):
-    rig = bench_rig(make_rig, tmp_path)
+    rig = instruments_rig(make_rig, tmp_path)
     loan = lend(rig, BOTH)
     tell = lambda params, method="run.readings", name="m": (  # noqa: E731
         rig.live.instruments._noticed(name, method, params)

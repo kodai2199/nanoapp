@@ -25,7 +25,7 @@ from core_support.runner import (
     SLOW,
     WAIT,
     alive,
-    bench_data,
+    instruments_data,
     exp,
     steps_within,
 )
@@ -61,7 +61,7 @@ def in_process(directory, name, params, limits):
 def test_the_same_in_one_process_and_through_workers(make, tmp_path, name):
     inside = tmp_path / "inside" / "m"  # the same name: the meter says it
     local = in_process(inside, name, None, LIMITS)
-    rig = make(bench_data(tmp_path, address=str(tmp_path / "workers" / "m")))
+    rig = make(instruments_data(tmp_path, address=str(tmp_path / "workers" / "m")))
     result = rig.run(exp(name))
     outside = tmp_path / "workers" / "m"
 
@@ -100,7 +100,7 @@ def test_an_error_with_italian_words_is_said_in_each_language(make):
 
 
 def slow_rig(make, tmp_path):
-    return make(bench_data(tmp_path, limits=SLOW))
+    return make(instruments_data(tmp_path, limits=SLOW))
 
 
 def test_stop_with_no_run_returns_false(make):
@@ -144,7 +144,7 @@ def test_pause_leaves_the_instruments_as_they_are_and_resume_goes_on(make, tmp_p
     # The same run, never paused, on a fresh folder.
     reference = tmp_path / "reference"
     other = make(
-        bench_data(tmp_path, limits=SLOW, address=str(reference)),
+        instruments_data(tmp_path, limits=SLOW, address=str(reference)),
     )
     assert other.run(exp("sweep"), PAUSE_PARAMS).state is RunState.DONE
     assert rig.points() == other.points()
@@ -229,7 +229,7 @@ def test_a_parameter_out_of_bounds_is_refused(make):
 
 
 def test_a_channel_the_driver_does_not_have_is_refused(make, tmp_path):
-    rig = make(bench_data(tmp_path, roles={"gate": "m:z", "drain": "m:b"}))
+    rig = make(instruments_data(tmp_path, roles={"gate": "m:z", "drain": "m:b"}))
     with pytest.raises(Refused) as caught:
         rig.runner.start(exp("sweep"))
     assert caught.value.problem == Problem(
@@ -240,7 +240,7 @@ def test_a_channel_the_driver_does_not_have_is_refused(make, tmp_path):
 
 
 def test_an_instrument_whose_driver_is_missing_is_refused(make, tmp_path):
-    data = bench_data(tmp_path)
+    data = instruments_data(tmp_path)
     data["instruments"]["m"]["plugin"] = "no-such-driver"
     rig = make(data)
     with pytest.raises(Refused) as caught:
@@ -251,7 +251,7 @@ def test_an_instrument_whose_driver_is_missing_is_refused(make, tmp_path):
 
 
 def test_no_limits_needs_the_user_to_accept(make, tmp_path):
-    rig = make(bench_data(tmp_path, limits={}))
+    rig = make(instruments_data(tmp_path, limits={}))
     with pytest.raises(Refused) as caught:
         rig.runner.start(exp("sweep"))
     assert caught.value.problem == Problem("no-limits", {"role": "m:a, m:b"})
@@ -262,12 +262,12 @@ def test_no_limits_needs_the_user_to_accept(make, tmp_path):
 
 
 def test_whole_instrument_roles_need_no_limits(make, tmp_path):
-    rig = make(bench_data(tmp_path, limits={}))
+    rig = make(instruments_data(tmp_path, limits={}))
     assert rig.run(exp("asks")).state is RunState.DONE
 
 
 def test_an_unreachable_instrument_is_refused(make, tmp_path):
-    rig = make(bench_data(tmp_path, connect_timeout=0.3))
+    rig = make(instruments_data(tmp_path, connect_timeout=0.3))
     (tmp_path / "m").mkdir()
     filemeter.set_flags(tmp_path / "m", hang=["connect"])
     with pytest.raises(Refused) as caught:
@@ -284,7 +284,7 @@ def test_an_unreachable_instrument_is_refused(make, tmp_path):
 
 
 def test_a_limit_the_driver_refuses_ends_the_start_cleanly(make, tmp_path):
-    rig = make(bench_data(tmp_path, limits={"max_voltage": 10, "bogus": 1}))
+    rig = make(instruments_data(tmp_path, limits={"max_voltage": 10, "bogus": 1}))
     with pytest.raises(Refused) as caught:
         rig.runner.start(exp("sweep"))
     assert caught.value.problem.code == "instrument-refused-run"
@@ -310,7 +310,7 @@ def test_an_unused_instrument_is_never_tried(make, tmp_path):
             "check_every": 0,
         }
     }
-    rig = make(bench_data(tmp_path, extra=extra))
+    rig = make(instruments_data(tmp_path, extra=extra))
     result = rig.run(exp("sweep"))
     assert result.state is RunState.DONE
     assert [name for name, _ in rig.pids if name == "off"] == []
@@ -364,7 +364,7 @@ def test_stop_may_be_called_from_an_event(make, tmp_path):
         if event.kind == "points":
             holder[0].runner.stop()
 
-    rig = make(bench_data(tmp_path, limits=SLOW), hook=stop_on_first_point)
+    rig = make(instruments_data(tmp_path, limits=SLOW), hook=stop_on_first_point)
     holder.append(rig)
     rig.runner.start(exp("sweep"), {"stop": 20, "step": 1})
     result = rig.finish()
@@ -405,18 +405,18 @@ def test_a_lost_instrument_fails_the_run(make, tmp_path):
 LOOK = """
 import json, sys
 from pathlib import Path
-from nanoapp_core import bench
+from nanoapp_core import instrument_files
 from nanoapp_core.runner import Runner, RunSettings
 
 data = json.loads(sys.argv[1])
 folders = [Path(p) for p in json.loads(sys.argv[2])]
-runner = Runner(folders, bench.parse(data), settings=RunSettings(env={"offline": True, "python": sys.executable}))
+runner = Runner(folders, instrument_files.parse(data), settings=RunSettings(env={"offline": True, "python": sys.executable}))
 try:
     runner.start("scenarios:scenarios:sweep")
     result = runner.wait(30)
 finally:
     runner.close()
-names = ["scenarios", "file_source_meter", "transfer_curve", "sim_source_meter"]
+names = ["scenarios", "file_source_meter", "fet_sweeps", "sim_source_meter"]
 print(json.dumps({
     "state": result.state.value,
     "modules": [n for n in names if n in sys.modules],
@@ -431,7 +431,7 @@ def test_no_plugin_code_is_loaded_into_the_app(tmp_path):
             sys.executable,
             "-c",
             LOOK,
-            json.dumps(bench_data(tmp_path)),
+            json.dumps(instruments_data(tmp_path)),
             json.dumps([str(PLUGINS), str(REAL_PLUGINS)]),
         ],
         cwd=tmp_path,
@@ -445,7 +445,9 @@ def test_no_plugin_code_is_loaded_into_the_app(tmp_path):
 
 
 def test_each_run_obeys_its_own_limits(make, tmp_path):
-    data = bench_data(tmp_path, limits={"a": {"max_step": 0.5}, "b": {"max_step": 0.1}})
+    data = instruments_data(
+        tmp_path, limits={"a": {"max_step": 0.5}, "b": {"max_step": 0.1}}
+    )
     rig = make(data)
     directory = tmp_path / "m"
     for drain_v in (0.4, 0.2):

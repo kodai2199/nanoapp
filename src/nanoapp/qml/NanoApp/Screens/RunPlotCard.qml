@@ -31,6 +31,8 @@ AppCard {
     // A run that goes: the progress (`progressLeft`, `progressMiddle`, `progressRight`, `progressValue`, -1 for
     // no bar) takes the result line's place above the plot.
     property bool going: false
+    // the line plot's preferred height; a taller room gives it more
+    property real plotHeight: Theme.cardHeight * 2 + Theme.space7
     property string progressLeft
     property string progressMiddle
     property string progressRight
@@ -39,6 +41,8 @@ AppCard {
     default property alias resultActions: result.actions
     // the plot that shows: the line plot, or the map of a `kind: "map"` entry
     readonly property Item plotItem: isMap ? mapPlot : plot
+    // Where Tab goes from the plot (what follows it on the page); none: the next item in the chain.
+    property Item tabTarget
     readonly property alias runResult: result
     readonly property alias runPlot: plot
     readonly property alias plotChooser: chooser
@@ -375,6 +379,7 @@ AppCard {
     AppPlot {
         id: plot
         objectName: "runPlot"
+        KeyNavigation.tab: root.tabTarget
         feed: root.chosen && !root.isMap ? root.chosen.feed : null
         curves: root.chosen?.series ?? []
         othersText: RunWords.othersText
@@ -384,7 +389,7 @@ AppCard {
         visible: root.chosen !== null && !root.isMap
         Layout.fillWidth: true
         Layout.minimumWidth: 0
-        Layout.preferredHeight: Theme.cardHeight * 2 + Theme.space7
+        Layout.preferredHeight: root.plotHeight
         Layout.fillHeight: true
         Layout.margins: Theme.space3
     }
@@ -392,6 +397,7 @@ AppCard {
     AppMap {
         id: mapPlot
         objectName: "runMap"
+        KeyNavigation.tab: root.tabTarget
         feed: root.isMap ? root.chosen.feed : null
         accessibleTitle: root.chosen ? root.titleOf(root.chosen) : ""
         emptyText: root.emptyText

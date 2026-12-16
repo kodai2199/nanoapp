@@ -77,7 +77,9 @@ class Zeroing(Part):
     def begin(self, a: _Agent) -> None:
         self._walks.zero_started(a)
         walks = {}
-        for role, binding in list(a.bindings.items()):  # the bench's lock, then plock
+        for role, binding in list(
+            a.bindings.items()
+        ):  # the instruments' lock, then plock
             if self._channels.kind_for(
                 role, binding["kind"]
             ).zeroable:  # a keep-only one stays

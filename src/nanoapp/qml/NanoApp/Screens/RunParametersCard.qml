@@ -154,7 +154,7 @@ property string ref
         if (param.kind !== "number" && param.kind !== "integer")
             return Theme.compactFieldWidth
         // a slider sits beside the field
-        return Math.min(Theme.compactFieldMaxWidth, Math.max(Theme.compactFieldWidth, label)) + ((param.slider ?? "") !== "" ? Theme.space3 + Theme.space7 * 3 : 0)
+        return Math.min(Theme.compactFieldMaxWidth, Math.max(Theme.compactFieldWidth, label)) + ((param.slider ?? "") !== "" ? Theme.space3 + Theme.sliderWidth : 0)
     }
     FontMetrics {
         id: segmentFont

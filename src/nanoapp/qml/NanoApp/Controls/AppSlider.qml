@@ -31,7 +31,7 @@ Slider {
     snapMode: stepSize > 0 ? Slider.SnapAlways : Slider.NoSnap
     focusPolicy: Qt.StrongFocus
     implicitHeight: Theme.controlHeight
-    implicitWidth: Theme.space7 * 3
+    implicitWidth: Theme.sliderWidth
     Accessible.name: label
     onMoved: numberMoved(at(value))
     background: Rectangle {

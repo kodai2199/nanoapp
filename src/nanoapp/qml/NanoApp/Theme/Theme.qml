@@ -182,6 +182,8 @@ QtObject {
     readonly property int queueChipMinWidth: 144
     // The compact number field ("Set to").
     readonly property int compactFieldWidth: 112
+    // The slider beside a number field.
+    readonly property int sliderWidth: 144
     // The widest a compact field grows to fit its label (about 48 characters of the label font: 6 to 6.6 px each); a longer label elides.
     readonly property int compactFieldMaxWidth: 320
     // The gap between two headings side by side on the run form (the hairline divider sits in its middle).

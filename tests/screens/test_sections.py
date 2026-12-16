@@ -58,11 +58,11 @@ def test_the_side_bar_of_a_project_lists_the_three_sections(
         ["2"],
         ["3"],
     ]
-    # the frame draws the three entries as numbered steps (full rows, not small ones)
-    assert [screen.visible(row).property("number") for row in ROWS.values()] == [
-        1,
-        2,
-        3,
+    # the frame draws the three entries with their icons (full rows, not small ones), not numbered circles
+    assert [screen.visible(row).property("iconName") for row in ROWS.values()] == [
+        "cable",
+        "flask-conical",
+        "list",
     ]
     assert selected_rows(screen) == ["instruments"]
     assert shown_screens(screen) == ["instruments"]

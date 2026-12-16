@@ -197,7 +197,7 @@ La coda ha un’unica lista, uguale ovunque. Ogni volta che contiene qualcosa la
 
 - nella **riga del titolo**, un segnale, **Coda misure · 2 di 5 · 3 in attesa**, in ogni pagina;
 - nella **barra laterale**, sotto i tre passi, la riga **Coda misure · 2 di 5** (oppure «3 in attesa» prima che parta la prima misura). Sotto i 1100 px circa
-  la barra laterale si riduce ai tre numeri e la riga diventa solo «2 di 5».
+  la barra laterale si riduce alle tre icone e la riga diventa solo «2 di 5».
 
 Un clic sul segnale o sulla riga apre la lista, che mostra la misura in corso, quelle fatte e quelle in attesa, ciascuna con i
 pulsanti per spostarla e rimuoverla. <kbd>Esc</kbd> la chiude. La lista ha anche **Attendi dopo questa misura**{.ui} e **Aggiungi un'altra misura…**{.ui}.

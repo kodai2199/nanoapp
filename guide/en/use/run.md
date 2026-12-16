@@ -195,7 +195,7 @@ The queue has one list, and it is the same everywhere. Whenever it holds anythin
 
 - in the **title line**, a chip, **Runs queue · 2 of 5 · 3 waiting**, on every page;
 - in the **sidebar**, under the three steps, the line **Runs queue · 2 of 5** (or "3 waiting" before the first run starts). Below about 1100 px
-  the sidebar folds to the three numbers and the line becomes just "2 of 5".
+  the sidebar folds to the three icons and the line becomes just "2 of 5".
 
 A click on the chip or on the line opens the list, which shows the run in progress, the runs done and the runs waiting, each one with its
 buttons to move it and to remove it. <kbd>Esc</kbd> closes it. The list also has **Hold after this run**{.ui} and **Add another run…**{.ui}.

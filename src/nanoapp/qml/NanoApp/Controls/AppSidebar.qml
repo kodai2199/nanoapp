@@ -9,7 +9,7 @@ Rectangle {
 
     property string name
 
-    // The side bar is narrow (the steps show only their numbers): the brand keeps only its mark.
+    // The side bar is narrow (the steps show only their icons): the brand keeps only its mark.
     property bool folded: false
     default property alias body: bodyColumn.data
     property alias foot: footColumn.data

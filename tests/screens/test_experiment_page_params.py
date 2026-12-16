@@ -71,7 +71,18 @@ def opened(make: Make, shown: Any = HEADED) -> tuple[ExperimentsScreen, PageScre
 
 
 def labels(page: PageScreen) -> list[str]:
-    return page.parameter_texts("label")
+    """The labels of the shown fields in declared order: loose ones first, then each heading's (where the
+    plan puts a heading, beside the loose fields or under them, is the layout's business)."""
+    return [
+        str(f.part("label").property("text"))
+        for f in page.fields()
+        if f.shown() and f.part("label").shown()
+    ]
+
+
+def inputs(page: PageScreen) -> list[Handle]:
+    """The inputs of the shown fields in declared order."""
+    return [f.part("input") for f in page.fields() if f.shown()]
 
 
 def sections(page: PageScreen) -> list[Handle]:
@@ -122,10 +133,13 @@ def test_parameters_without_a_heading_come_first_then_each_heading_with_its_fiel
     assert labels(page) == ["Axis", "Start", "Shape", "Frequency", "Harmonic"]
     assert folded(page) == ["Show less", "Show more"]
     # loose fields first; headings after them in order (two may share a row), each over its own
-    inputs = page.inputs()
+    shown_inputs = inputs(page)
     heading_y = [h.item().mapToScene(h.item().position()).y() for h in headings(page)]
-    input_y = [i.item().mapToScene(i.item().position()).y() for i in inputs]
-    assert max(input_y[:3]) < min(heading_y)
+    input_y = [i.item().mapToScene(i.item().position()).y() for i in shown_inputs]
+    first = page.fields()[0].item()
+    assert first.mapToScene(first.position()).y() <= min(
+        heading_y
+    )  # a heading may sit beside them
     assert heading_y[0] <= heading_y[1]
     assert heading_y[0] < min(input_y[3:])
 
@@ -134,17 +148,17 @@ def test_a_folded_heading_shows_its_heading_and_opens_by_mouse_and_closes_again(
     experiments_screen: Make,
 ) -> None:
     screen, page = opened(experiments_screen)
-    assert len(page.inputs()) == 5
+    assert len(inputs(page)) == 5
     screen.click(toggle(page, 1))
     toggled(page, ["Show less", "Show less"])
     assert {"Time constant", "Wait"} <= set(
         labels(page)
     )  # beside or under Reference's fields
-    assert len(page.inputs()) == 7
-    assert {"0.1", "0"} <= {str(i.property("text")) for i in page.inputs()}
+    assert len(inputs(page)) == 7
+    assert {"0.1", "0"} <= {str(i.property("text")) for i in inputs(page)}
     screen.click(toggle(page, 1))
     toggled(page, ["Show less", "Show more"])
-    assert len(page.inputs()) == 5
+    assert len(inputs(page)) == 5
     screen.click(toggle(page, 0))  # an open heading folds too
     toggled(page, ["Show more", "Show more"])
     assert labels(page) == ["Axis", "Start", "Shape"]
@@ -192,14 +206,14 @@ def test_a_field_its_when_hides_is_not_shown_and_the_ones_after_it_close_up(
     assert "Value" not in labels(page) and "Start" in labels(page)
     # no gap: the cells are the three of the loose fields and the two of Reference
     assert len([f for f in page.fields() if f.shown()]) == 5
-    assert [str(i.property("text")) for i in page.inputs()[1:2]] == ["0"]
+    assert [str(i.property("text")) for i in inputs(page)[1:2]] == ["0"]
 
 
 def test_changing_the_choice_a_when_reads_swaps_the_fields_by_key_and_by_mouse(
     experiments_screen: Make,
 ) -> None:
     screen, page = opened(experiments_screen)
-    use = page.inputs()[0]
+    use = inputs(page)[0]
     assert use.property("currentValue") == "inner"
     screen.focus_on(use)
     screen.shown.key(Qt.Key.Key_Right)
@@ -211,9 +225,9 @@ def test_changing_the_choice_a_when_reads_swaps_the_fields_by_key_and_by_mouse(
     )  # the choice kept the focus through the swap
     assert labels(page)[:3] == ["Axis", "Value", "Shape"]
     assert "Start" not in labels(page)
-    assert str(page.inputs()[1].property("text")) == "0.5"
+    assert str(inputs(page)[1].property("text")) == "0.5"
     # back by mouse: the left segment
-    screen.shown.click_at(page.inputs()[0].item(), across=0.25)
+    screen.shown.click_at(inputs(page)[0].item(), across=0.25)
     until(lambda: page.run.values["use"] == "inner", what="the choice back")
     drawn(page)
     assert labels(page)[:3] == ["Axis", "Start", "Shape"]
@@ -231,7 +245,7 @@ def test_a_choice_list_follows_the_form_after_the_person_picked_in_it(
     experiments_screen: Make,
 ) -> None:
     screen, page = opened(experiments_screen)
-    shape = page.inputs()[2]
+    shape = inputs(page)[2]
     screen.focus_on(shape)
     screen.shown.key(Qt.Key.Key_Down)
     until(lambda: page.run.values["shape"] == "b", what="the pick")

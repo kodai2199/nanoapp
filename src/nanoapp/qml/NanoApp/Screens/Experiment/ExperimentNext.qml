@@ -74,6 +74,7 @@ Rectangle {
             parameters: root.parameters
         headings: root.headings
         compact: true
+            drawings: Run.drawings
             values: Run.values
             problems: root.problems
             was: root.was

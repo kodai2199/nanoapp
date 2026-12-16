@@ -78,7 +78,7 @@ def test_the_history_shows_that_nothing_jumped():
 def test_it_is_a_driver_that_also_answers_raw_commands():
     spec = testing.SimSourceMeter.__nanoapp__
     assert [c.name for c in spec.spec.channels] == ["a", "b", "c"]
-    assert spec.kinds == (kinds.SourceMeter, kinds.Raw)
+    assert [k.__name__ for k in spec.kinds] == ["SourceMeter", "DCMeter", "Raw"]
     smu = testing.SimSourceMeter()
     assert smu.query("*IDN?").startswith("NanoApp,SimSourceMeter")
     with pytest.raises(ValueError, match="FOO"):
@@ -162,3 +162,35 @@ def test_a_wrong_channel_names_the_three_that_exist():
     assert "'d'" in str(raised.value)
     with pytest.raises(ValueError, match="a, b, c"):
         smu.measure_current("x")
+
+
+class DCMeter(kinds.Kind):
+    """An experiment's own copy of the Keithley plugin's kind: same name and methods."""
+
+    methods = ("start_meter", "meter_voltage", "meter_current", "end_meter")
+    safe = "end_meter"
+    at_end = ("zero",)
+
+
+def test_sim_source_meter_plays_meter():
+    def read(mode, smu):
+        @experiment(name="Meter", columns={"v": "V", "i": "A"})
+        def measure(run, meter: DCMeter):
+            meter.start_meter(mode, 0.01)
+            assert smu.meters == {"c": mode}
+            run.emit(v=meter.meter_voltage(), i=meter.meter_current())
+
+        result = testing.start(measure, roles={"meter": (smu, "c")}).wait()
+        assert result.state == "done", result.error
+        assert smu.meters == {}  # the run's end called end_meter
+        return result.points[0]
+
+    smu = testing.SimSourceMeter(noise=0)
+    smu.voltages["c"] = 0.3  # what a voltmeter finds across the terminals
+    assert read("voltmeter", smu) == {"v": 0.3, "i": 0.0}
+    smu.voltages["c"] = 0.0
+    assert read("ammeter", smu) == {"v": 0.0, "i": 0.0}
+    smu.voltages["c"] = 0.8
+    point = read("as_is", smu)
+    assert point["v"] == 0.8 and point["i"] > 0
+    assert smu.voltages["c"] == 0.8  # as it is: nothing changed

@@ -3,8 +3,8 @@
 import pytest
 
 from nanoapp_sdk import LimitError, experiment, testing
+from nanoapp_sdk.runtime.control import Control
 
-from keithley import base
 from keithley.base import InstrumentError, LiveOutputError
 from keithley.kinds import DCMeter
 from keithley.scpi import KeithleySCPI
@@ -15,10 +15,16 @@ CHANNEL = {model: "a" if model.startswith("2612") else "out" for model in ALL}
 OFF_MESSAGE = "The output is off: use it as a voltmeter or an ammeter"
 
 
-@pytest.fixture(autouse=True)
-def quick_walks(monkeypatch):
-    monkeypatch.setattr(base, "WALK_STEP", 1.0)
-    monkeypatch.setattr(base, "WALK_DELAY", 0.0)
+@pytest.fixture
+def waits(monkeypatch):
+    """The waits a run asks for, in order with the writes: ``("wait", seconds)`` in ``fake.lines``."""
+
+    def watch(fake):
+        monkeypatch.setattr(
+            Control, "sleep", lambda self, seconds: fake.lines.append(("wait", seconds))
+        )
+
+    return watch
 
 
 def probe(mode, limit=None):
@@ -30,8 +36,10 @@ def probe(mode, limit=None):
     return probe
 
 
-def run(driver, channel, experiment_):
-    result = testing.start(experiment_, roles={"meter": (driver, channel)}).wait()
+def run(driver, channel, experiment_, limits=None):
+    result = testing.start(
+        experiment_, roles={"meter": (driver, channel)}, limits=limits
+    ).wait()
     assert result.state == "done", result.error
     return result
 
@@ -51,6 +59,8 @@ def test_the_meter_kind_is_what_the_plan_says():
         "meter_voltage",
         "meter_current",
         "end_meter",
+        "set_voltage",  # the walks of a live output, under the channel's steps
+        "measure_voltage",
     )
     assert DCMeter.safe == "end_meter" and DCMeter.at_end == ("zero",)
     for driver, channels in ((KeithleySCPI, ["out"]), (Keithley2612, ["a", "b"])):
@@ -109,7 +119,7 @@ def test_ammeter_walks_to_zero_first(connect, model):
     meter, fake = connect(model)
     channel = CHANNEL[model]
     fake.preset(channel, on=True, level=2.5)
-    result = run(meter, channel, probe("ammeter", 1e-3))
+    result = run(meter, channel, probe("ammeter", 1e-3), {"max_step": 1.0})
     assert levels(fake) == pytest.approx(
         [5 / 3, 5 / 6, 0.0, 0.0]
     )  # in steps, then the end
@@ -256,3 +266,70 @@ def test_one_run_source_or_meter(connect, model):
     meter.set_voltage(channel, 0.0)  # walked back: the source's run is over
     meter.start_meter(channel, "ammeter", 1e-3)
     meter.end_meter(channel)
+
+
+STEPS = {"max_step": 0.1, "step_delay": 0.05}
+
+
+def steps_of(fake):
+    """``(level, wait before it)`` for every level written: the walk's levels and its pace."""
+    found, wait = [], None
+    for kind, text in fake.lines:
+        if kind == "wait":
+            wait = text
+        elif text.startswith((":SOUR:VOLT:LEV", "smua.source.levelv =")):
+            found.append((float(text.rsplit(" ", 1)[1]), wait))
+            wait = None
+    return found
+
+
+@pytest.mark.parametrize("model", ["2420", "2612"])
+def test_an_ammeter_walks_a_live_output_under_the_channels_steps(connect, waits, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    waits(fake)
+    fake.preset(channel, on=True, level=2.0)
+    run(meter, channel, probe("ammeter", 1e-3), STEPS)
+    walk = steps_of(fake)[:-1]  # the last write is end_meter's, from 0 V
+    assert [level for level, _ in walk] == pytest.approx(
+        [2.0 - 0.1 * n for n in range(1, 21)], abs=1e-9
+    )
+    assert [wait for _, wait in walk] == [None] + [0.05] * 19  # none before the first
+
+
+@pytest.mark.parametrize("model", ["2420", "2612"])
+@pytest.mark.parametrize("found_on", [False, True])
+def test_end_meter_walks_to_zero_under_the_channels_steps(
+    connect, waits, model, found_on
+):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    waits(fake)
+    fake.preset(channel, on=found_on, level=0.0)
+
+    @experiment(name="Leave", columns={"v": "V"})
+    def leave(run, meter: DCMeter):
+        meter.start_meter("ammeter", 1e-3)
+        fake.level[channel] = 0.5  # a level the run left on the output
+        fake.lines.clear()
+        run.emit(v=0.0)
+
+    run(meter, channel, leave, STEPS)
+    walk = steps_of(fake)
+    assert [level for level, _ in walk] == pytest.approx(
+        [0.5 - 0.1 * n for n in range(1, 6)], abs=1e-9
+    )
+    assert [wait for _, wait in walk] == [None] + [0.05] * 4
+    assert fake.level[channel] == 0.0 and fake.output[channel] is found_on
+
+
+def test_a_walk_too_long_for_the_steps_is_refused_and_nothing_is_written(connect):
+    meter, fake = connect("2420")
+    fake.preset("out", on=True, level=2.0)
+    result = testing.start(
+        probe("ammeter", 1e-3),
+        roles={"meter": (meter, "out")},
+        limits={"max_step": 1e-4},
+    ).wait()
+    assert result.state == "failed" and "steps" in str(result.error)
+    assert levels(fake) == []

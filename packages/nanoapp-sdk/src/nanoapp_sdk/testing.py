@@ -475,9 +475,38 @@ class DCMeter(_kinds.Kind):
     """The Keithley plugin's kind, copied by name: the simulator plays it too."""
 
     label = {"en": "DC meter", "it": "Misuratore DC"}
-    methods = ("start_meter", "meter_voltage", "meter_current", "end_meter")
+    methods = (
+        "start_meter",
+        "meter_voltage",
+        "meter_current",
+        "end_meter",
+        "set_voltage",
+        "measure_voltage",
+    )
+    limits = ("max_voltage", "max_step", "step_delay", "current_limit")
+    limit_units = {
+        "max_voltage": "V",
+        "max_step": "V",
+        "step_delay": "s",
+        "current_limit": "A",
+    }
+    setting = ("voltage", "V", "set_voltage")
+    level = "measure_voltage"
+    bound = "max_voltage"
     safe = "end_meter"
     at_end = ("zero",)
+
+    @classmethod
+    def call(cls, link, method, *args):
+        if method in ("start_meter", "end_meter"):
+            link.send("_meter_walker", cls.walker(link))
+        return super().call(link, method, *args)
+
+    @classmethod
+    def make_safe(cls, link):
+        """``end_meter`` only: it walks what it must, and a voltmeter's channel is not sourcing."""
+        link.send("_meter_walker", cls.walker(link))
+        link.send(cls.safe)
 
 
 @driver(name="Simulated source meter", channels=("a", "b", "c"))
@@ -533,6 +562,7 @@ class SimSourceMeter(_kinds.SourceMeter, DCMeter):
         self._random = random.Random(seed)
         self._rising = True  # the gate's last step direction, which picks the threshold
         self.meters = {}  # channel -> the mode of its meter, from start_meter to end_meter
+        self._walkers = {}  # channel -> the walk the DC meter kind gave: the channel's steps
 
     def connect(self, address=None):
         return None
@@ -590,7 +620,7 @@ class SimSourceMeter(_kinds.SourceMeter, DCMeter):
         if mode not in ("voltmeter", "ammeter", "as_is"):
             raise ValueError(f'mode {mode!r} is not "voltmeter", "ammeter" or "as_is"')
         if mode == "ammeter":
-            self.set_voltage(channel, 0.0)
+            self._walk_to_zero(channel)
         self.meters[channel] = mode
 
     def meter_voltage(self, channel):
@@ -604,7 +634,19 @@ class SimSourceMeter(_kinds.SourceMeter, DCMeter):
 
     def end_meter(self, channel):
         if self.meters.pop(channel, None) == "ammeter":
-            self.set_voltage(channel, 0.0)
+            self._walk_to_zero(channel)
+
+    def _meter_walker(self, channel, walk):
+        self._walkers[channel] = walk
+
+    def _walk_to_zero(self, channel):
+        """The channel down to 0 V under the steps the kind gave; one step without them."""
+        walk = self._walkers.get(channel) or (lambda start, target, send: send(target))
+        walk(
+            self.voltages[self._channel(channel)],
+            0.0,
+            lambda volts: self.set_voltage(channel, volts),
+        )
 
     def _metered(self, channel):
         if channel not in self.meters:

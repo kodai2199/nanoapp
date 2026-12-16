@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en" data-theme="luxury" data-lavish-annotate="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · Quantity names</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+</head>
+<body class="bg-base-100 text-base-content">
+<main class="max-w-6xl mx-auto p-8 space-y-10">
+<header class="space-y-2">
+  <p class="text-sm opacity-70">specs / quantity names · Version 0.1 · Agreed · 17 Dec 2026</p>
+  <h1 class="text-4xl font-bold">Quantity names · V<sub>g</sub>, i<sub>ds</sub> on screen</h1>
+  <p class="max-w-4xl">The FET experiments name their quantities vg, vds, ids, ig, and the screen shows those plain ("Vg", "ids"). Giulio, 17 December: on screen and in pictures a voltage is a capital V and a current a small i, each with its electrodes as a subscript; the data files keep their columns as they are. The gate–drain map also gains a fourth plot.</p>
+</header>
+
+<section class="space-y-4"><h2 class="text-2xl font-bold">The rules</h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Q1 · How they read.</b> V<sub>g</sub>, V<sub>ds</sub>, i<sub>ds</sub>, i<sub>g</sub> (and V<sub>s</sub>, i<sub>s</sub> where a plugin has them), the same in English and Italian.</li>
+    <li><b>Q2 · Files unchanged.</b> CSV and feather keep the column ids and headers they have: "vg [V]", "vds [V]", "ids [A]", "ig [A]" (Giulio chose to keep them over renaming to Vg, Vds, Ids).</li>
+    <li><b>Q3 · How a label says it.</b> A plugin's label writes a subscript as an underscore and the letters after it: <code>V_ds</code>, <code>Drain voltage V_ds</code>, <code>Tensione di drain V_ds</code>. The underscore takes the letters and digits right after it, nothing more. A column's label is declared with <code>Column(unit, label=...)</code>; a parameter's in its <code>label</code>.</li>
+    <li><b>Q4 · Where it shows.</b> Everywhere a label reaches the screen: plot and map axis titles, the colour bar, a family's legend ("V<sub>g</sub> = 1 V"), plot titles ("i<sub>ds</sub> against V<sub>g</sub>"), the run's tables and parameter column, "What it will do", the parameters and pick settings, the queue and the Before run dialog. One helper turns <code>_xy</code> into a subscript and escapes the rest; QML Text that shows a label uses it with StyledText. Exported pictures (matplotlib) draw the same subscript.</li>
+    <li><b>Q5 · Nowhere raw.</b> No "_" from a label ever shows. A text that cannot hold a subscript (a window title, a file name) writes the letters plain: "Vds".</li>
+    <li><b>Q6 · Gate–drain map, four plots.</b> The map of i<sub>ds</sub>, the map of i<sub>g</sub>, i<sub>ds</sub> against V<sub>ds</sub> one curve per V<sub>g</sub>, and now i<sub>ds</sub> against V<sub>g</sub> one curve per V<sub>ds</sub>: the transfer curves inside the map.</li>
+  </ul>
+</section>
+
+<section class="space-y-4"><h2 class="text-2xl font-bold">Acceptance</h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>A run of each FET experiment (transfer, output, gate–drain map, the analyses) shows no plain "vg", "Vds", "ids" or "_" in any axis, legend, title or label on screen, in en and it; the plots' titles read with subscripts.</li>
+    <li>Its CSV header still reads "vg [V],vds [V],ids [A],ig [A]"; feather's schema the same ids.</li>
+    <li>An exported PNG of a plot has the subscripted axis titles.</li>
+    <li>The gate–drain map shows four plots, the fourth i<sub>ds</sub> against V<sub>g</sub> by V<sub>ds</sub>.</li>
+  </ul>
+</section>
+</main>
+</body>
+</html>

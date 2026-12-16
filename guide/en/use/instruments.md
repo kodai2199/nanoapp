@@ -144,7 +144,7 @@ A voltage source has three; a source meter has a fourth, the current limit:
 | **Current limit (compliance)**{.ui} | Largest current the source meter lets through, in amperes, either sign. Source meters only. |
 
 A temperature controller has two, in K and K/min: **Maximum temperature**{.ui}, the largest set point, and **Maximum rate**{.ui}, how fast the set point is
-walked towards a far target (see [Set temperature](experiments.md#set-temperature)).
+walked towards a far target (see [A series over temperature](run.md#series-temperature)).
 
 A channel that only reads (a meter, a lock-in input) needs none and never blocks an experiment.
 

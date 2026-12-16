@@ -269,7 +269,7 @@ il grafico](run.md#plot).
 ## Gli esperimenti che arrivano con NanoApp {#shipped}
 
 NanoApp porta con sé la curva di trasferimento e la curva di uscita, le analisi FET ([Analizzare una misura](analyse.md)) e
-altre tre cose, descritte qui: una mappa della corrente di drain, un esperimento che aspetta una temperatura e un criostato simulato.
+altre due cose, descritte qui: una mappa della corrente di drain e un criostato simulato.
 
 ### Mappa gate–drain {#map}
 
@@ -300,29 +300,9 @@ mentre la misura va e dopo.
 
 **Ferma**{.ui} funziona a ogni punto, non solo tra una linea e l’altra: la misura termina entro un punto e ogni canale torna poi a zero (si veda [Un canale lasciato acceso](instruments.md#kept)).
 
-### Imposta la temperatura {#set-temperature}
-
-**Imposta la temperatura** imposta un controllore di temperatura e aspetta che la temperatura si sia stabilizzata. Usa un solo collegamento,
-`controller`, un canale del tipo **Controllore di temperatura**, e si comporta come ogni esperimento: si può mettere in coda e una
-[serie](run.md#series) può farne variare i valori.
-
-| Campo | Significato |
-|---|---|
-| **Temperatura da raggiungere** | La temperatura da raggiungere, in K (300 di base). |
-| **Tolleranza** | Quanto ci si può allontanare dal valore da raggiungere e contare ancora come arrivati, in K (0,1). |
-| **Tempo di permanenza** | Per quanto la temperatura deve restare entro la tolleranza, in s (60). Se ne esce, il conteggio ricomincia. |
-| **Tempo massimo** | Quanto aspettare in tutto, in s (1800, cioè 30 minuti). |
-
-Il grafico mostra la temperatura nel tempo, letta una volta al secondo. La misura finisce quando la temperatura è rimasta entro la tolleranza per tutto il
-tempo di permanenza. Se al tempo massimo non è successo, la misura fallisce con una frase che dice a che punto era arrivata: «79,2 K, non entro 0,1 K da
-80 K dopo 30 min». La coda si ferma su una misura fallita (si veda [quando la coda aspetta](run.md#hold)).
-
-Alla fine il controllore resta acceso, sul valore da raggiungere, sia che la misura finisca bene sia che fallisca: la temperatura resta per le misure
-successive. Lascia quel valore solo quando un’altra misura lo cambia o quando lo si porta a zero dagli strumenti (si veda [Un canale lasciato acceso](instruments.md#kept)).
-
 ### Il criostato simulato {#cryostat}
 
-Come il source meter simulato, **Criostato simulato** permette di provare **Imposta la temperatura** senza hardware, e compare quando **Strumenti simulati**{.ui}
+Come il source meter simulato, **Criostato simulato** permette di provare una [serie sulla temperatura](run.md#series-temperature) senza hardware, e compare quando **Strumenti simulati**{.ui}
 è **Attivo**{.ui} (si veda [Provare con gli strumenti simulati](instruments.md#simulated)). Il suo unico canale, `sample`, parte a 300 K e segue il setpoint con un ritardo
 e un po’ di rumore: `CRYO::5` ritarda di 5 s e `CRYO::1` di 1 s. I limiti sono quelli di ogni controllore di temperatura: **Temperatura massima**, in K, che
 nessun setpoint può superare, e **Velocità massima**, in K/min, con cui il setpoint viene portato verso un obiettivo lontano.

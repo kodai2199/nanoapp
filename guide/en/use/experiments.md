@@ -248,8 +248,8 @@ beside each value you change, and has its own **＋ Add to runs queue**{.ui}; no
 
 ## The experiments that ship with NanoApp {#shipped}
 
-NanoApp brings the transfer curve and the output curve, FET analyses ([Analyse a run](analyse.md)) and three more things, described here:
-a map of drain current, an experiment that waits for a temperature, and a simulated cryostat.
+NanoApp brings the transfer curve and the output curve, FET analyses ([Analyse a run](analyse.md)) and two more things, described here:
+a map of drain current and a simulated cryostat.
 
 ### Gate–drain map {#map}
 
@@ -278,28 +278,9 @@ while the run goes and after it.
 
 **Stop**{.ui} works at every point, not only between lines: the run ends within one point, and each channel then goes back to zero (see [A channel kept on](instruments.md#kept)).
 
-### Set temperature {#set-temperature}
-
-**Set temperature** sets a temperature controller and waits until the temperature has settled. It takes one connection, `controller`, of channel
-kind **Temperature controller**, and runs the way any experiment does: it can be queued, and a [series](run.md#series) can step it.
-
-| Field | Meaning |
-|---|---|
-| **Target** | The temperature to reach, in K (300 by default). |
-| **Tolerance** | How far from the target still counts as there, in K (0.1). |
-| **Dwell** | How long the temperature must stay within the tolerance, in s (60). If it leaves, the count starts again. |
-| **Timeout** | How long to wait in all, in s (1800, 30 minutes). |
-
-The plot shows temperature against time, read once a second. The run ends when the temperature has stayed within the tolerance for the
-dwell. If it has not by the timeout, the run fails with a sentence that says how far it got: "79.2 K, not within 0.1 K of 80 K after 30 min".
-A queue holds on a failed run (see [when the queue waits](run.md#hold)).
-
-The controller is kept on at the end, at the target, whether the run ends well or not: the temperature stays and the runs that
-follow can use it. It leaves that value only when another run sets it or you zero it on the instruments (see [A channel kept on](instruments.md#kept)).
-
 ### The simulated cryostat {#cryostat}
 
-Like the simulated source meter, **Simulated cryostat** lets you try **Set temperature** with no hardware, and appears when **Simulated instruments**{.ui}
+Like the simulated source meter, **Simulated cryostat** lets you try [a series over the temperature](run.md#series-temperature) with no hardware, and appears when **Simulated instruments**{.ui}
 is **On**{.ui} (see [Try it with simulated instruments](instruments.md#simulated)). Its one channel, `sample`, starts at 300 K and follows the set point with a lag
 and some noise: `CRYO::5` lags by 5 s and `CRYO::1` by 1 s. The limits are those of any temperature controller: **Maximum temperature**, in K, which
 no set point may pass, and **Maximum rate**, in K/min, at which the set point is walked towards a far target.

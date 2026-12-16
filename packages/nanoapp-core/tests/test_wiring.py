@@ -88,6 +88,10 @@ def test_roles_of_an_experiment_resolve_on_the_real_drivers():
         "smu1:b",
         "smu1:c",
     ]
+    # each candidate carries the ways its kind may end
+    assert {c.at_end for c in fitting({"smu1": smu}, found, "SourceMeter")} == {
+        ("zero", "keep")
+    }
 
 
 # choosing saves in both places

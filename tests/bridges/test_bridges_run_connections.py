@@ -169,6 +169,8 @@ def test_the_rows_offer_the_chosen_channel_first_then_the_others(
         "role": "lockin",
         "channel": "sr830:other",
         "kindLabel": "LockIn",
+        "atEnds": [],
+        "keepOnly": False,
     }
     places = [r["name"] for r in run_set.connections.rows() if r["role"] == "sources"]
     assert places == ["sources[0]", "sources[1]", "sources[2]"]
@@ -249,3 +251,19 @@ def test_a_chosen_list_is_what_the_form_starts_with_when_the_experiment_opens_ag
         ),
         what="the saved list",
     )
+
+
+def test_a_channel_of_a_keep_only_kind_offers_no_way_to_end(run_set: RunSet) -> None:
+    """An input (a voltmeter) has no output to put back: its kind's at_end reaches the form."""
+    open_wired(
+        run_set,
+        {
+            **FITS,
+            "Voltmeter": [Candidate("dmm:v", "", ("keep",))],
+            "DCSource": [Candidate("smu1:a", "sources", ("zero", "keep"))],
+        },
+    )
+    [row] = [r for r in run_set.connections.rows() if r["role"] == "meter"]
+    assert (row["atEnds"], row["keepOnly"]) == (["keep"], True)
+    ends = {r["name"]: r["atEnds"] for r in run_set.run.experiment["roles"]}
+    assert ends["meter"] == ["keep"] and ends["sources"] == ["zero", "keep"]

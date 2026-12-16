@@ -53,6 +53,7 @@ def _empty() -> dict[str, Any]:
         "suggestions": [],
         "kept": [],
         "readings": {},
+        "bound": [],
     }
 
 
@@ -158,6 +159,16 @@ def convert(
         "readings": {
             r.channel or r.name: _readings(r, language, view.lent) for r in view.roles
         },
+        "bound": [
+            {
+                "name": r.name,
+                "role": r.role or r.name,
+                "index": -1 if r.index is None else r.index,
+                "channel": r.channel,
+            }
+            for r in view.roles
+            if r.channel
+        ],
         "lists": {},
         "noLimits": {
             r.name: {

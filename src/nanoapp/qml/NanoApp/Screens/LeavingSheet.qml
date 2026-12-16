@@ -34,8 +34,11 @@ AppDialog {
 // The plugin a Git job is changing while the window is being closed ("" when none).
 readonly property string changing: root.facts.changing ?? ""
     readonly property bool needed: Run.leaving !== "" || root.behindOpen
-    // The entries of the roles the run uses that hold a channel (each place of a list role), with the readings going down.
-    readonly property var used: Run.usedRoles.map(name => [].filter(item => item.role === name || item.name === name)).reduce((all, entries) => all.concat(entries), []).filter(item => item.channel !== "")
+    // The roles the run uses that hold a channel (each place of a list role), with the readings going down.
+    readonly property var used: Bench.bound.filter(item => Run.usedRoles.includes(item.role)).map(item => Object.assign({}, item, {
+        label: ExperimentConnections.roles.find(declared => declared.name === item.role)?.label ?? item.role.charAt(0).toUpperCase() + item.role.slice(1),
+        readings: Bench.readings[item.channel] ?? []
+    }))
 
     function reading(entry): string {
         return (entry.readings ?? []).filter(item => item.value !== "–").map(item => item.value + " " + item.unit).join(" · ")

@@ -163,11 +163,7 @@ def test_the_stopping_sheet_lists_the_channels_of_a_list_role(
     screen, _ = stopping(experiments_screen, lists_running)
     bridges = screen.shown.bridges
     used = set(bridges.run.usedRoles)
-    want = [
-        r
-        for r in bridges.bench.roles
-        if (r["role"] in used or r["name"] in used) and r["channel"] != ""
-    ]
+    want = [r for r in bridges.bench.bound if r["role"] in used]
     assert {r["name"] for r in want} >= {"sources[0]", "sources[1]"}
     assert len(screen.items("leavingRow")) == len(want)
     readings = [str(h.property("text")) for h in screen.items("leavingReading")]

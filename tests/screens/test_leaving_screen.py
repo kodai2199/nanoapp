@@ -353,18 +353,18 @@ def late(screen: ExperimentsScreen, clock: list[float]) -> None:
 
 
 def readings(screen: ExperimentsScreen) -> dict[str, str]:
-    """What the bridges say each used role reads, as the sheet writes it."""
+    """What the bridges say each used role's channel reads, as the sheet writes it."""
     bridges = screen.shown.bridges
-    out: dict[str, str] = {}
-    for role in bridges.run.usedRoles:
-        entry = next(r for r in bridges.bench.roles if r["name"] == role)
-        if entry["channel"] != "":
-            out[role] = " · ".join(
-                f"{r['value']} {r['unit']}"
-                for r in entry["readings"]
-                if r["value"] != "–"
-            )
-    return out
+    used = set(bridges.run.usedRoles)
+    return {
+        r["name"]: " · ".join(
+            f"{x['value']} {x['unit']}"
+            for x in bridges.bench.readings.get(r["channel"], [])
+            if x["value"] != "–"
+        )
+        for r in bridges.bench.bound
+        if r["role"] in used
+    }
 
 
 def test_stopping_says_it_with_the_runs_state_and_no_stay(

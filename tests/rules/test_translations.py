@@ -150,7 +150,7 @@ def test_the_neutral_wordings_pass_the_check(text: str) -> None:
 
 
 def test_no_italian_text_agrees_an_adjective_with_a_placeholder() -> None:
-    """A label may be feminine ("Frequenza", "Tensione di drain Vds"): no "%1 non è valido"."""
+    """A label may be feminine ("Frequenza", "Tensione di drain V_ds"): no "%1 non è valido"."""
     found = [
         text for text in italian_translations() if AGREES_WITH_PLACEHOLDER.search(text)
     ]

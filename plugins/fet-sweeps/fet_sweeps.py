@@ -18,6 +18,14 @@ from nanoapp_sdk import (
 
 from fet_core import count, legs, sets, values, walk
 
+# the four quantities of a sweep, named as the screen writes them (V_g: V with a g below)
+NAMES = {
+    "vg": Column("V", label="V_g"),
+    "vds": Column("V", label="V_ds"),
+    "ids": Column("A", label="i_ds"),
+    "ig": Column("A", label="i_g"),
+}
+
 MAX_GATES = 50
 MAX_POINTS = 4_000_000
 
@@ -190,7 +198,7 @@ def plan_map(form):
 
 @experiment(
     name="Transfer curve",
-    columns={"vg": "V", "vds": "V", "ids": "A", "ig": "A"},
+    columns=NAMES,
     plots=[
         Plot("vg", "ids", directions=True),
         Plot("vg", "ids", log_y=True, directions=True),
@@ -206,7 +214,7 @@ def plan_map(form):
 class transfer_curve(Experiment):
     gate: kinds.SourceMeter = Role()
     drain: kinds.SourceMeter = Role()
-    vds: float = Param(0.1, unit="V", min=-40, max=40, label="Drain voltage Vds")
+    vds: float = Param(0.1, unit="V", min=-40, max=40, label="Drain voltage V_ds")
     settle: float = Param(0.02, unit="s", min=0, label="Settling time")
     sweep_back: bool = Param(False)
     cycles: int = Param(1, min=1, max=50, when=("sweep_back", True))
@@ -239,12 +247,7 @@ class transfer_curve(Experiment):
 
 @experiment(
     name="Output curve",
-    columns={
-        "vds": Column("V"),
-        "vg": Column("V"),
-        "ids": Column("A"),
-        "ig": Column("A"),
-    },
+    columns={name: NAMES[name] for name in ("vds", "vg", "ids", "ig")},
     plots=[Plot("vds", "ids", by="vg"), Plot("vds", "ig", by="vg")],
     in_name=("gate_voltages",),
     analyses=("fet-analyses:output_resistance",),
@@ -301,7 +304,7 @@ class output_curve(Experiment):
 
 @experiment(
     name="Gate–drain map",
-    columns={"vg": "V", "vds": "V", "ids": "A", "ig": "A", "line": ""},
+    columns={**NAMES, "line": ""},
     plots=[
         Map("vds", "vg", "ids", scale="symmetric"),
         Map("vds", "vg", "ig", scale="symmetric"),

@@ -147,8 +147,12 @@ def test_same_sr830():
 
 
 def test_channel_twice_refused():
-    twice = problems(keithley_sources=[keithley("k:a", use="fixed")], keithley_meters=[meter("k:a")])
-    assert list(twice) == ["keithley_meters[0]"] and "k:a" in twice["keithley_meters[0]"]
+    twice = problems(
+        keithley_sources=[keithley("k:a", use="fixed")], keithley_meters=[meter("k:a")]
+    )
+    assert (
+        list(twice) == ["keithley_meters[0]"] and "k:a" in twice["keithley_meters[0]"]
+    )
     dup = problems(aux=[aux(1, use="fixed"), aux(1, use="fixed")])
     assert list(dup) == ["aux[1]"]
 

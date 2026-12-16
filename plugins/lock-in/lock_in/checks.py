@@ -136,7 +136,9 @@ def _channels(form, add):
 
 def _conversions(form, add):
     current_input = form.reference.input.startswith("I")
-    for pick in picks(form, ("lockin", "keithley_sources", "keithley_meters", "aux_in", "multimeters")):
+    for pick in picks(
+        form, ("lockin", "keithley_sources", "keithley_meters", "aux_in", "multimeters")
+    ):
         s = pick.settings
         conversion = getattr(s, "conversion", "none")
         if conversion == "none":

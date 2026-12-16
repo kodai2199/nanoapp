@@ -8,7 +8,15 @@ from typing import NamedTuple
 
 MAX_DETECTION = 102_000.0  # Hz: harmonic × frequency, the most the lock-in follows
 SOURCES = ("sine", "aux", "keithley_sources")  # the roles whose picks have a ``use``
-ROLES = ("lockin", "sine", "aux", "keithley_sources", "keithley_meters", "aux_in", "multimeters")
+ROLES = (
+    "lockin",
+    "sine",
+    "aux",
+    "keithley_sources",
+    "keithley_meters",
+    "aux_in",
+    "multimeters",
+)
 RESERVED = ("elapsed",)  # also frequency and detection_frequency, with a lock-in
 QUANTITIES = ("X", "Y", "R", "phase")
 

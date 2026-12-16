@@ -46,7 +46,7 @@ Loader {
             readonly property alias errorLine: number.errorLine
             readonly property Item field: number.field
             readonly property bool sliding: (root.param.slider ?? "") !== ""
-            columns: sliding && width >= Theme.compactFieldWidth + Theme.space3 + Theme.space7 * 2 ? 2 : 1
+            columns: sliding && width >= Theme.compactFieldWidth + Theme.space3 + Theme.space7 * 3 ? 2 : 1
             columnSpacing: Theme.space3
             rowSpacing: Theme.space2
             AppNumberField {

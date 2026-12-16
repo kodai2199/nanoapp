@@ -1111,6 +1111,10 @@
         <translation>%1 %2</translation>
     </message>
     <message>
+        <source>%1 in steps of %2</source>
+        <translation>%1 a passi di %2</translation>
+    </message>
+    <message>
         <source>%1 (×%2)</source>
         <translation>%1 (×%2)</translation>
     </message>

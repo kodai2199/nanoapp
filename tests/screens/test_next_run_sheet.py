@@ -156,6 +156,18 @@ def test_the_preview_is_drawn_from_the_plan_with_its_points_and_time(
             [0.0, 1.0] * 4 + [0.0],
             "gate 0 → 1 → 0 → 1 → 0 → 1 → 0 → 1 → 0 V",
         ),  # four times: said in full
+        (
+            [float(v) for v in range(-20, 21) for _ in range(3)],
+            "gate −20 → 20 in steps of 1 V",
+        ),  # a staircase, held at each level
+        (
+            [float(v) for v in [*range(-3, 4), *range(2, -4, -1)] for _ in range(3)],
+            "gate −3 → 3 → −3 in steps of 1 V",
+        ),
+        (
+            [float(v) for v in (0, 0, 1, 1, 2, 2, 3, 3)],
+            "gate 0 → 1 → 2 → 3 V",
+        ),  # four levels: said each
     ],
 )
 def test_a_pattern_said_five_times_or_more_is_said_once_with_its_count(
@@ -290,3 +302,43 @@ def test_the_sheet_takes_the_right_half_and_covers_the_page_on_a_narrow_window(
     add = popup.part("addButton").item().mapToItem(None, 0, 0)
     assert add.y() + popup.part("addButton").item().height() <= height
     assert popup.part("body").shown()
+
+
+def test_a_path_that_turns_back_too_often_to_draw_is_drawn_as_a_band(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue-idle")
+    until(lambda: page.run.plan, what="the page's own plan")
+    rows, columns = 41, 11
+    gate = [float(-20 + row) for row in range(rows) for _ in range(columns)]
+    drain = [column * 0.1 for _ in range(rows) for column in range(columns)]
+    page.run._set(
+        plan={
+            "levels": {"gate": gate, "drain": drain},
+            "points": len(gate),
+            "seconds": None,
+        }
+    )
+    draw(page)
+    drawing = page.handle("form.previewDrawing").item()
+    bands = [
+        shape.property("band")
+        for shape in drawing.childItems()
+        if shape.property("band") is not None
+    ]
+    assert drawing.property("width") < 40 * drawing.property(
+        "bandBelow"
+    )  # 40 turns back do not fit
+    assert sorted(bands) == [
+        False,
+        True,
+    ]  # the gate's staircase is a line, the drain a band
+    page.run._set(
+        plan={"levels": {"gate": [0.0, 1.0, 0.0] * 2}, "points": 6, "seconds": None}
+    )
+    draw(page)
+    assert [
+        s.property("band")
+        for s in drawing.childItems()
+        if s.property("band") is not None
+    ] == [False]

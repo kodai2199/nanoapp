@@ -1810,6 +1810,33 @@
     </message>
 </context>
 <context>
+    <name>InstrumentsSetRow</name>
+    <message>
+        <source>A run is going: wait for it to end.</source>
+        <translation>Una misura è in corso: attendere che finisca.</translation>
+    </message>
+    <message>
+        <source>Set to</source>
+        <translation>Valore</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Ferma</translation>
+    </message>
+    <message>
+        <source>Set</source>
+        <translation>Imposta</translation>
+    </message>
+    <message>
+        <source>going to %1 %2</source>
+        <translation>va a %1 %2</translation>
+    </message>
+    <message>
+        <source>set to %1 %2</source>
+        <translation>impostato a %1 %2</translation>
+    </message>
+</context>
+<context>
     <name>InstrumentsWiredBox</name>
     <message>
         <source>Wired to</source>

@@ -414,6 +414,15 @@ Module {
             Parameter { name: "limit"; type: "QString" }
         }
         Method {
+            name: "setValue"
+            Parameter { name: "channel"; type: "QString" }
+            Parameter { name: "text"; type: "QString" }
+        }
+        Method {
+            name: "discardSet"
+            Parameter { name: "channel"; type: "QString" }
+        }
+        Method {
             name: "stop"
             Parameter { name: "role"; type: "QString" }
         }

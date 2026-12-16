@@ -276,6 +276,7 @@ def instrument(**changes: Any) -> InstrumentView:
         channel_kinds=(("a", ("SourceMeter",)), ("b", ("SourceMeter",))),
         wired_to=(("a", "back gate"), ("b", "drain")),
         channel_limits=(("a", GATE_CHANNEL), ("b", DRAIN_CHANNEL)),
+        channel_settings=(("a", "V"), ("b", "V")),
     )
     made = replace(base, **changes)
     if "limits" in changes:

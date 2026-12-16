@@ -138,6 +138,7 @@ VIEWS: dict[str, AppView] = {
     ),
     "warning": AppView("warning"),
     "instruments": AppView("full", ("enter",), instruments="ready"),
+    "instruments-walking": AppView("full", ("enter",), instruments="walking"),
     "instruments-attention": AppView("full", ("enter",), instruments="attention"),
     "instruments-empty": AppView("full", ("enter",), instruments="empty"),
     "instruments-nodriver": AppView("full", ("enter",), instruments="nodriver"),

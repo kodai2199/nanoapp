@@ -109,6 +109,7 @@ class Feed:
                 self._typed.limits,
                 self._context.language,
                 live.channels.kept(),
+                self._typed.sets,
             )
         except Exception as error:  # the bridge keeps showing the last good view
             self._problems.internal("view", error, view=True)

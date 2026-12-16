@@ -1810,6 +1810,33 @@
     </message>
 </context>
 <context>
+    <name>InstrumentsSetRow</name>
+    <message>
+        <source>A run is going: wait for it to end.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set to</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation type="unfinished">Stop</translation>
+    </message>
+    <message>
+        <source>Set</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>going to %1 %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>set to %1 %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>InstrumentsWiredBox</name>
     <message>
         <source>Wired to</source>

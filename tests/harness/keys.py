@@ -38,6 +38,13 @@ class Keys(Screen):
             timeout,
         )
 
+    def confirm_connections(self) -> None:
+        """Press Confirm connections by keys when the page asks for it: Start is off until then."""
+        if self.present("form.confirmButton"):
+            self.tab_to("form.confirmButton")
+            self.key(Qt.Key.Key_Return)
+            self.wait(lambda: not self.present("form.confirmButton"), "confirmed")
+
     def page_shown(self) -> bool:
         return self.handle("").shown()
 

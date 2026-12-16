@@ -114,7 +114,8 @@ def test_a_real_run_by_keys_from_the_list_to_a_stop(
     keys.wait(lambda: run.experiment.get("ref") == REF, "the page opens")
     keys.wait(lambda: keys.page_shown(), "the page")
     keys.wait(lambda: run.canStart, "the form checked")
-    assert keys.said("header.stateTag") == "Ready to configure"
+    keys.confirm_connections()
+    keys.wait(lambda: keys.reading("form.startButton", "enabled"), "Start allowed")
 
     # a short run (the defaults: 0 to 2 V in 0.5 V steps, five points)
     keys.ctrl(Qt.Key.Key_Return)

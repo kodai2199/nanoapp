@@ -194,7 +194,14 @@ def test_repeat_as_a_series_opens_the_one_dialog_with_the_targets_the_runs_share
     page.screen.shown.key(Qt.Key.Key_Return, CTRL)
     until(lambda: queue_calls(page, "repeat_series"), what="repeat asked")
     assert queue_calls(page, "repeat_series") == [
-        ("repeat_series", (1, 2), "vds", "0.1, 0.2", False)
+        (
+            "repeat_series",
+            (1, 2),
+            "vds",
+            "0.1, 0.2",
+            False,
+            {"tolerance": "0.1", "dwell": "60", "timeout": "1800"},  # core ignores
+        )
     ]
 
 

@@ -6,8 +6,8 @@ from lock_in.form import LockinMeasurement
 from lock_in.kinds import DCSource
 
 
-@driver(name="Bench", channels=("aux1",))
-class Bench(DCSource):
+@driver(name="Rig", channels=("aux1",))
+class Rig(DCSource):
     def connect(self, address):
         pass
 
@@ -19,6 +19,6 @@ class Bench(DCSource):
 
 
 def test_measure_is_not_built_yet():
-    roles = {"aux": [(Bench(), "aux1", {"use": "fixed"})]}
+    roles = {"aux": [(Rig(), "aux1", {"use": "fixed"})]}
     result = testing.start(LockinMeasurement, roles=roles).wait()
     assert result.state == "failed" and "not built yet" in result.error.message

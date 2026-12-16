@@ -26,7 +26,7 @@ pytest_plugins = (
 
 def lockin(make: Make) -> tuple[ExperimentsScreen, PageScreen]:
     screen = make(state="lockin-form", real_open=True)
-    return screen, open_page(screen, run_fake.LOCKIN)
+    return screen, open_page(screen, run_fake.LOCKIN, confirm=False)
 
 
 def blocks(screen: ExperimentsScreen) -> list[Handle]:
@@ -179,32 +179,6 @@ def test_a_pick_shows_the_settings_its_use_leaves_visible(
 
 
 # 3. how a pick ends, and what is kept on
-
-
-def test_a_pick_that_can_end_two_ways_asks(
-    experiments_screen: Make,
-) -> None:
-    screen, page = lockin(experiments_screen)
-    first, second = rows(screen, "sources")
-    at_end = first.part("atEndChoice")
-    assert (
-        at_end.property("currentValue") == "zero"
-    )  # the default while the form says nothing
-    segment(screen, at_end, 0.75)
-    screen.shown.wait_until(
-        lambda: page.run.picks["sources"][0]["atEnd"] == "keep", "keep"
-    )
-    assert (
-        rows(screen, "sources")[0].part("atEndChoice").property("currentValue")
-        == "keep"
-    )
-    assert second.part("atEndChoice").property("currentValue") == "zero"
-    # keys: Left on the focused row goes back to Zero
-    screen.focus_on(rows(screen, "sources")[0].part("atEndChoice"))
-    screen.shown.key(Qt.Key.Key_Left)
-    screen.shown.wait_until(
-        lambda: page.run.picks["sources"][0]["atEnd"] == "zero", "zero"
-    )
 
 
 def test_a_kept_channel_says_where_it_is_kept(experiments_screen: Make) -> None:

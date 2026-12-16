@@ -34,7 +34,8 @@ def test_no_summary_before_the_run_even_when_every_step_is_complete(
         page.run._connections.choose(role, channel)
     page.run._set(problems={})
     screen.settle()
-    assert summary(page, "connections") is None
+    # the choices are saved, so the Connections card is confirmed and folded: its row says them
+    assert summary(page, "connections") is not None
     assert summary(page, "setup") is None
 
 

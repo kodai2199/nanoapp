@@ -112,12 +112,18 @@ def transfer_spec() -> ExperimentSpec:
 def transfer_plan(request: Request) -> PlanResult:
     """What `plan_transfer` in fet-sweeps says: the gate's path, the drain's level, points and settling time."""
     values = request.values
-    start, stop, step = (float(values[name]) for name in ("vg_start", "vg_stop", "step"))
+    start, stop, step = (
+        float(values[name]) for name in ("vg_start", "vg_stop", "step")
+    )
     count = int(abs(stop - start) / step) + 1
     up = [start + (stop - start) * at / (count - 1) for at in range(count)]
     path = [*up]
     if values["sweep_back"]:
-        path = [level for _ in range(int(values["cycles"])) for level in (*up, *reversed(up))]
+        path = [
+            level
+            for _ in range(int(values["cycles"]))
+            for level in (*up, *reversed(up))
+        ]
     points = len(path)
     return PlanResult(
         {"drain": (float(values["vds"]),), "gate": tuple(path)},

@@ -127,10 +127,17 @@ def test_serpentine_order():
     assert column(result, "aux1") == [0.0, 0.5, 1.0, 1.0, 0.5, 0.0]
     assert column(result, "aux2") == [2.0] * 3 + [3.0] * 3
     # the outer source is set once per row, the inner one every point
-    assert [c[2] for c in calls(rig, "set_level") if c[1] == "aux2"] == [2.0, 3.0]
-    assert [c[2] for c in calls(rig, "set_level") if c[1] == "aux1"] == [
-        0.0, 0.5, 1.0, 1.0, 0.5, 0.0,
-    ]  # fmt: skip
+    run = calls(rig, "set_level")
+    assert [c[2] for c in run if c[1] == "aux2"] == [2.0, 3.0, 0.0]  # 0 V at the end
+    assert [c[2] for c in run if c[1] == "aux1"] == [
+        0.0,
+        0.5,
+        1.0,
+        1.0,
+        0.5,
+        0.0,
+        0.0,
+    ]  # fmt: skip  (the last 0.0: the end's)
 
 
 def test_settling_and_wait_order(monkeypatch):

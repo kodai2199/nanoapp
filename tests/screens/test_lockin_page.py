@@ -69,6 +69,7 @@ def test_every_role_and_heading_shown(
     assert [h.property("roleName") for h in roles.all()] == ROLES
     found = [g.part("heading") for g in keys.handle("paramsCard.headingViews").all()]
     assert [str(h.property("text")) for h in found if h.shown()] == HEADINGS
+    until(lambda: instruments.hub.control._forms.pids(), what="the form's worker")
     pids = set(instruments._life.live.pids()) | set(
         instruments.hub.control._forms.pids()
     )

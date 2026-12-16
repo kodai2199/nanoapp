@@ -22,11 +22,12 @@ ColumnLayout {
     // the control that takes the value: its text field or box when it has one, else itself
     readonly property var made: paramInput.item
     readonly property Item input: paramInput.input
+    // foot of its input: what the lines of a plan keep level
+    readonly property real inputBottom: paramInput.y + paramInput.height
 
     signal edited(string name, var value)
 
     spacing: Theme.space1
-    Layout.alignment: Qt.AlignTop
 
     AppLabel {
         id: settingLabel

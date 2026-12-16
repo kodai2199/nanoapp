@@ -60,7 +60,7 @@ Item {
             item.width = Qt.binding(() => root.laid.spots[name]?.width ?? 0)
             root.made = Object.assign({}, root.made, { [name]: item })
         }
-        onItemRemoved: (index, item) => root.made = Object.fromEntries(Object.entries(root.made).filter(([_, made]) => made !== item))
+        onItemRemoved: (index, item) => root.made = Object.keys(root.made).filter(name => root.made[name] !== item).reduce((kept, name) => Object.assign(kept, { [name]: root.made[name] }), {})
     }
     Loader {
         id: drawingLoader

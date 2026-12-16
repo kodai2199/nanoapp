@@ -3,7 +3,8 @@
 !!! abstract "At a glance"
     The form is drawn from the `Param` declarations; no window code. `heading` sorts fields under headings,
     `when` shows a field only when it matters, `choice_labels` names the choices, a `File` parameter takes a
-    file. Two optional functions, `check` and `confirm`, validate fields against each other and summarise the
+    file. A list of choices is a multi-select, `step=` gives arrows, `slider=` a slider, a `bool` a switch, and
+    `Heading(drawing=...)` a small drawing beside a heading. Two optional functions, `check` and `confirm`, validate fields against each other and summarise the
     run before it starts. Signatures: [API reference](api.md).
 
 ## Put fields under headings {#headings}
@@ -62,6 +63,87 @@ Param(
 The label is only what is shown: the function gets, and the run records, the choice itself. `choice_labels`
 needs `choices`, and every key must be one of them. It works on a role's settings too; to name a reading, a
 limit or a setting of a kind, see [A kind of your own](driver.md#own-kind).
+
+## Pick several choices {#multi}
+
+A parameter annotated `list[str]`, `list[int]` or `list[float]` that has `choices` is a multi-select: one check box per
+choice, in the order of `choices`, wrapping to the width of the field. `default` lists what is ticked first, and may
+list none.
+
+```python
+from nanoapp_sdk import Experiment, Param, experiment, testing
+
+
+@experiment(name="Readout", columns={"n": ""})
+class Readout(Experiment):
+    quantities: list[str] = Param(
+        ("X", "Y", "R", "phase"),
+        choices=("X", "Y", "R", "phase"),
+        choice_labels={"phase": "θ"},
+        min=1,
+    )
+
+    def measure(self, run):
+        run.emit(n=len(self.quantities))
+
+
+print(testing.start(Readout, params={"quantities": ["R", "X"]}).wait().points)
+```
+
+- The value is a list in the order of `choices`, whatever order the boxes were ticked in; the run record and the queue
+  keep that list.
+- `min` and `max` count the ticked boxes. The field says "Tick at least one" or "Tick at most 2", and the run cannot
+  start while it does.
+- A `when=` on another field may name the multi-select: that field shows while any of the listed values is ticked.
+- A series cannot step a multi-select, so the series dialog does not offer it.
+
+## Numbers: arrows and a slider {#numbers}
+
+`step=` on a `float` or `int` gives the field two small arrows. `slider=True` adds a slider beside the field and needs
+both `min` and `max`; `slider="log"` spaces it by decades and needs `min` above 0.
+
+```python
+from nanoapp_sdk import Experiment, Param, experiment
+
+
+@experiment(name="Tone", columns={"v": "V"})
+class Tone(Experiment):
+    amplitude: float = Param(0.004, unit="V", min=0.004, max=5.0, slider=True)
+    frequency: float = Param(137.0, unit="Hz", min=0.001, max=102_000.0, slider="log")
+    points: int = Param(21, min=2, max=10_001)  # no step=: no arrows
+    wait: float = Param(1.0, unit="s", min=0.0, step=0.1)  # arrows, 0.1 s a press
+
+    def measure(self, run):
+        run.emit(v=self.amplitude)
+```
+
+- A press of an arrow, <kbd>↑</kbd> or <kbd>↓</kbd> in the field, or the mouse wheel over the focused field, adds or
+  takes off one `step`, stopping at `min` and `max`; holding an arrow repeats. The step of an `int` is a whole number.
+- The value is not snapped to multiples of the step: 0.13 plus a step of 0.1 is 0.23. The result is rounded to the step's
+  decimals, so 0.1 plus 0.2 shows 0.3. A typed value stays free.
+- The field stays beside the slider and both show the same value: dragging writes the field, and typing moves the slider
+  once the value is valid. On a narrow form the slider goes under the field. With `step=` the slider moves by the step;
+  without it an `int` moves by 1 and a `float` freely.
+- `slider` and `step` work on a role's settings too.
+
+## A switch, or two buttons {#switch}
+
+A `bool` is a switch, with its label beside it, on every page of the app. Two named buttons are not a `bool`: declare a
+choice of two, and it is drawn as buttons like any choice of up to four short options.
+
+```python
+from nanoapp_sdk import Param
+
+sweep_back = Param(False, label="Sweep back")  # a switch
+direction = Param(
+    "up",
+    choices=("up", "both"),
+    choice_labels={"up": "Forward only", "both": "Forward and back"},
+)  # two buttons: the value is one of the two choices
+```
+
+A switch and the field that `when=(switch, True)` shows share a line, so the field's place stays empty while the switch is off
+and nothing around it moves.
 
 ## Take a file as a parameter {#files}
 
@@ -168,3 +250,66 @@ the fet-sweeps plugin declares one for each of its three experiments, and tests 
 
 The headings of the previous sections are drawn on the page as titled rows of the set-up card, in the order written;
 fields without a heading come first, untitled, and fields under one heading share a row when there is room.
+
+## A small drawing beside a heading {#drawings}
+
+A heading, or the form as a whole, can carry a small drawing of what the run will do: a function of the form that returns
+up to 8 `Path(levels, dashed=False)`, each of up to 10 000 levels. The app draws them small, in order, the levels evenly
+spaced, in its own colours. A dashed `Path` is a way back or a guide.
+
+```python
+from nanoapp_sdk import Experiment, Heading, Param, Path, drawn, experiment
+
+
+def sweep_path(form):
+    return [Path([0, form.top, 0]), Path([0, -form.top, 0], dashed=True)]
+
+
+sweep = Heading("Sweep", drawing=sweep_path)  # beside the fields under this heading
+
+
+@experiment(name="Ramp", columns={"v": "V"})
+def ramp(run, top: float = Param(1.0, unit="V", heading=sweep)):
+    run.emit(v=top)
+
+
+@experiment(name="Ramp as a class", columns={"v": "V"})
+class RampClass(Experiment):
+    top: float = Param(1.0, unit="V")
+    sweep = Heading("Sweep", [top])
+
+    @drawn(sweep)  # class form: the method that draws beside that heading
+    def sweep_path(self):
+        return [Path([0, self.top, 0]), Path([0, -self.top, 0], dashed=True)]
+
+    def measure(self, run):
+        run.emit(v=self.top)
+```
+
+- `Heading("Sweep", drawing=fn)` works in both forms, `@drawn(heading)` on a method only in a class, and
+  `@experiment(drawing=fn)` draws beside the fields that are under no heading. A heading with two drawings is refused.
+- The manifest only says that a drawing exists. The function runs in the plugin's worker, after the settings change, and the
+  app redraws.
+- If it raises, takes longer than one second or returns another shape, there is no drawing and one line in the log names
+  the plugin and the error; the form works on.
+
+fet-sweeps draws the sweep of its **Direction** heading this way: forward, and dashed back when **Sweep back** is on.
+
+## How the form is laid out {#layout}
+
+The layout follows the declaration and the width of the card, never the current values, so a choice never moves what is
+beside it.
+
+- **Cells.** The form is a grid of cells of equal width. A number, an integer, a drop-down choice and a switch take one
+  cell; a choice drawn as buttons, a number with a slider and a multi-select whose options fit take two; text, a file and
+  a multi-select that does not fit take the whole line.
+- **Lines.** Under a heading, fields fill lines left to right in the order declared; `Line(a, b, c)` in the heading's
+  members keeps fields on one line ([Experiments as classes](classes.md#headings)).
+- **A choice and its fields.** A choice and the fields that name it in `when=` form a block. The fields it shows go
+  on the choice's line when they fit in the cells left, and just under it when they do not: "Use | Value" on one line when
+  fixed, "Use" and "Start, Stop, Points" under it when swept. A change of choice can change the height of its own heading, never its width.
+- **Half and full headings.** A heading is half, beside another half heading, when every line it can have, in every
+  state, fits half the card; otherwise it is full. Consecutive half headings pair in the order declared, and a full heading
+  takes its row. Put full headings last: the short ones then pair up and nothing is left half empty.
+- **Labels.** Under a heading's title a label reads on its own: "Column name", not "Name". `check` lists labels that two
+  fields of one heading share.

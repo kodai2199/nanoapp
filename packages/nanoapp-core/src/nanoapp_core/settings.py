@@ -37,6 +37,9 @@ THEMES = ("system", "light", "dark")
 # Where a project opens: the overview, a section, or where the person left it ("last").
 LANDINGS = ("overview", "instruments", "experiments", "runs", "last")
 
+# The narrowest share of the space beside the side bar a page's column may take.
+MIN_SHARE = 0.3
+
 log = logging.getLogger("nanoapp.core.settings")
 
 
@@ -106,6 +109,16 @@ def _kinds(value: object) -> tuple[str, ...]:
     if isinstance(value, list | tuple) and all(isinstance(kind, str) for kind in value):
         return tuple(value)
     raise ValueError("a list of texts")
+
+
+def _share(value: object) -> float:
+    if (
+        isinstance(value, int | float)
+        and not isinstance(value, bool)
+        and (value == 0 or MIN_SHARE <= value <= 1)
+    ):
+        return float(value)
+    raise ValueError(f"0 or a share from {MIN_SHARE} to 1")
 
 
 def _last_channels(value: object) -> dict[str, dict[str, str]]:
@@ -194,7 +207,8 @@ class UserSettings(_Scope):
     one is typed), ``language`` and ``other_language`` (the last one other than English, for the
     side bar's switch), ``theme`` (one of ``THEMES``), ``last_project``, ``export_after_run``
     (the kinds written after a run), ``landing`` (one of ``LANDINGS``) and ``last_channels``
-    (per experiment id, the channel last chosen for each role: a new project starts from it)."""
+    (per experiment id, the channel last chosen for each role: a new project starts from it) and ``column_share`` (the share of the space beside the
+    side bar that a page's column takes; 0 is the screen's default)."""
 
     name: str
     language: str = "en"
@@ -204,6 +218,7 @@ class UserSettings(_Scope):
     export_after_run: tuple[str, ...] = ("csv", "png")
     landing: str = "overview"
     last_channels: dict[str, dict[str, str]] = field(default_factory=dict)
+    column_share: float = 0.0
 
     format: ClassVar[int] = USER_FORMAT
     checks: ClassVar[dict[str, Callable[[object], object]]] = {
@@ -215,6 +230,7 @@ class UserSettings(_Scope):
         "export_after_run": _kinds,
         "landing": _one_of(*LANDINGS),
         "last_channels": _last_channels,
+        "column_share": _share,
     }
 
 

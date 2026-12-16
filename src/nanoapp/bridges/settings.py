@@ -12,7 +12,7 @@ from pathlib import Path
 from PySide6.QtCore import Property, QObject, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 
-from nanoapp_core.settings import write_settings
+from nanoapp_core.settings import MIN_SHARE, write_settings
 from nanoapp_core.problems import Problem
 from nanoapp.bridges.base import Bridge, action, problem_of, reason, refuse, said
 from nanoapp.bridges.context import AppContext, no_writer
@@ -72,6 +72,7 @@ class Settings(Bridge):
     introSeenChanged = Signal()
     exportCsvChanged = Signal()
     exportPngChanged = Signal()
+    columnShareChanged = Signal()
     # A setting was written: its scope ("app" or "user") and name.
     changed = Signal(str, str)
 
@@ -80,6 +81,7 @@ class Settings(Bridge):
         ("app", "simulated"): ("showSimulatedChanged",),
         ("app", "queue_notifications"): ("queueNotificationsChanged",),
         ("app", "intro_seen"): ("introSeenChanged",),
+        ("user", "column_share"): ("columnShareChanged",),
     }
 
     def __init__(
@@ -94,6 +96,7 @@ class Settings(Bridge):
         self._users = users
         self._problem = folder_problem(context.data_folder.path)
         shell.userChanged.connect(self._exports_moved)
+        shell.userChanged.connect(self.columnShareChanged)
         self._exports_shown = self._exports()
         self.changed.connect(self._follow)
         context.write_setting = self.write
@@ -212,6 +215,28 @@ class Settings(Bridge):
         lambda self, value: self._set_export("png", bool(value)),
         notify=exportPngChanged,
     )
+
+    # The share of the space beside the side bar a page's column takes, kept per user; 0 is the
+    # screen's default (the QML works out the width).
+    columnShare = Property(
+        float,
+        lambda self: (
+            user.settings.column_share
+            if (user := self._shell.current_user()) is not None
+            else 0.0
+        ),
+        notify=columnShareChanged,
+    )
+
+    @action("setColumnShare", float)
+    def setColumnShare(self, value: float) -> None:
+        """Keep the column's share for this user: 0 (the default) or from `MIN_SHARE` to 1,
+        anything else cut to that. Nothing happens without a user."""
+        self.write(
+            "user",
+            "column_share",
+            0.0 if value <= 0 else min(1.0, max(MIN_SHARE, value)),
+        )
 
     @action("setShowSimulated", bool)
     def setShowSimulated(self, value: bool) -> None:

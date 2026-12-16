@@ -58,3 +58,9 @@ def test_the_short_date_has_a_year_only_when_it_is_not_this_year() -> None:
 def test_the_file_name_is_the_last_part_whichever_slash() -> None:
     assert Format().fileName("C:\\data\\run 1.csv") == "run 1.csv"
     assert Format().fileName("/a/b/c.png") == "c.png"
+
+
+def test_a_label_is_rich_with_its_subscript_or_plain_without() -> None:
+    api = Format()
+    assert api.rich("Drain voltage V_ds <1>") == "Drain voltage V<sub>ds</sub> &lt;1&gt;"
+    assert api.plain("Drain voltage V_ds") == "Drain voltage Vds"

@@ -22,20 +22,12 @@ ColumnLayout {
     property var entry: ({})
     property bool editable: false
     property bool locked: false
-    // the experiment page's form: fields side by side, a choice at its own width
-    property bool sideBySide: false
-    // the width beside other fields (compact): as wide as the label needs, so it stays one line
-    property real fieldWidth: Theme.compactFieldWidth
     // the label is the heading's text: no line of its own (the control keeps it as its name)
     property bool nameless: false
-    // a choice drawn as a row of buttons: beside others it takes its natural width, left
-    readonly property bool ownWidth: item.sideBySide && item.param.kind === "choice" && item.param.choices.length <= paramInput.segments
     // an editable switch carries its label itself: no line above it, and beside other fields it sits at the foot of the row, level with their inputs
     readonly property bool ownLabel: item.param.kind === "switch" && item.editable
-    // a field its own short width, beside the others of its heading (numbers, choices, switches)
+    // a field in the lines of a form plan (a number, a switch): its help is said once under the lines
     property bool compact: false
-    // how many columns of the card's grid it takes (a file field takes the row)
-    property int span: 1
     readonly property alias label: labelLine
     readonly property alias valueLine: valueLabel
     readonly property alias unit: unitLine
@@ -45,6 +37,8 @@ ColumnLayout {
     // the control that takes the value: its text field, box or button when it has one, else itself
     readonly property var made: paramInput.item
     readonly property Item input: paramInput.input
+    // the foot of its input: what the fields of a line of a plan keep level
+    readonly property real inputBottom: paramInput.y + paramInput.height
     readonly property Item fileField: item.param.kind === "file" ? made : null
     // a read-only card's unit: the one beside the value it shows (none after a dash or a text of
     // each sample's values, which carries its own)
@@ -56,10 +50,10 @@ ColumnLayout {
     signal fileAgain(string name)
 
     spacing: Theme.space1
-    Layout.columnSpan: item.span
-    Layout.fillWidth: !item.compact && !item.ownWidth
-    Layout.preferredWidth: item.ownWidth ? item.fieldWidth : !item.compact ? -1 : item.fieldWidth
-    Layout.minimumWidth: item.ownWidth ? item.fieldWidth : item.sideBySide ? Theme.compactFieldWidth : 0
+    // in the card's grid a file or a multi-select takes the row
+    Layout.columnSpan: ["file", "multi"].includes(item.param.kind) ? Math.max(1, (item.parent as GridLayout)?.columns ?? 1) : 1 // lint-ok: field kinds, not shown
+    Layout.fillWidth: true
+    Layout.minimumWidth: 0
     Layout.alignment: item.ownLabel ? Qt.AlignBottom : Qt.AlignTop
 
     AppLabel {
@@ -68,19 +62,10 @@ ColumnLayout {
         visible: !item.nameless && !item.ownLabel
         text: item.param.label
         role: "muted"
-        // a long label takes a second line, never cut; beside other fields it stays one line and elides
-        // past the field's widest width (the full label shows as a tooltip)
-        wrap: !item.compact
+        // a long label takes a second line, never cut
+        wrap: true
         Layout.fillWidth: true
         Layout.minimumWidth: 0
-
-        HoverHandler {
-            id: labelHover
-        }
-        AppToolTip {
-            text: item.param.label
-            visible: labelHover.hovered && labelLine.truncated && item.compact
-        }
     }
     Rectangle {
         visible: !item.editable

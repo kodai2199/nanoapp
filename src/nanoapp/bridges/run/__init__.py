@@ -432,7 +432,11 @@ class Run(Bridge):
     def formLayout(self, width: int) -> dict[str, Any]:
         """The plan of the parameters card at `width` px (layout.py); empty without an experiment."""
         sections = (
-            layout.form_sections(self.experiment, set(self.hidden), set(self.drawings))
+            layout.form_sections(
+                self.experiment,
+                set(self.hidden),
+                {n for n, paths in self.drawings.items() if paths},
+            )
             if self.experiment
             else []
         )

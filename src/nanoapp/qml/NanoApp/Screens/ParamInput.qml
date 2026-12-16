@@ -19,8 +19,6 @@ Loader {
     // a file parameter's `Run.files[name]`
     property var entry: ({})
     property string inputName: "parameterInput" // lint-ok: object name, not shown
-    // most options a choice draws as buttons; more are a list
-    readonly property int segments: 4
     readonly property string current: String(root.held ?? "")
     // what takes the keys: a field's text box, the first box of a multi-select, else the control itself
     readonly property var control: root.item

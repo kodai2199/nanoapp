@@ -719,6 +719,16 @@ Module {
         Signal { name: "drawingsChanged" }
         Signal { name: "nextOpenChanged" }
         Method {
+            name: "formLayout"
+            type: "QVariantMap"
+            Parameter { name: "width"; type: "int" }
+        }
+        Method {
+            name: "picksLayout"
+            type: "QVariantMap"
+            Parameter { name: "width"; type: "int" }
+        }
+        Method {
             name: "addPick"
             Parameter { name: "role"; type: "QString" }
             Parameter { name: "channel"; type: "QString" }

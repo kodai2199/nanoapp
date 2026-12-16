@@ -183,7 +183,6 @@ def test_an_author_changes_an_experiment_and_sees_it_after_a_reload(
         "Gate from",
         "Gate to",
         "Gate step",
-        "\xa0",  # the Sweep back box carries its own words
         "Settling time",
         "Gate offset",
     ]
@@ -197,8 +196,8 @@ def test_an_author_changes_an_experiment_and_sees_it_after_a_reload(
         ]
         for f in fields
     ]
-    # Sweep back is the Off | Sweep back switch: its words are its segments, it has no unit
-    assert units == [["V"], ["V"], ["V"], ["V"], [], ["s"], ["V"]], units
+    # Sweep back is a switch (M9.1 P6): its only text is its own label, it has no unit
+    assert units == [["V"], ["V"], ["V"], ["V"], ["Sweep back"], ["s"], ["V"]], units
     assert len(fields) == 7 and str(fields[0].property("text")) == "0.2"
     chooser = flow.named("plotChooser")
     assert chooser and chooser[0].property("visible")

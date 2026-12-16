@@ -9,10 +9,14 @@ A parameter as the manifest holds it (``ParamSpec.to_data``)::
     {"name": "vds", "type": "float", "unit": "V", "default": 0.1, "min": -1.0, "max": 1.0}
 
 Keys, in this order: ``name``, ``type`` (``"float"``, ``"int"``, ``"bool"`` or ``"str"``),
-``unit``, ``default``, ``min``, ``max``, ``choices``, ``choice_labels``, ``label``, ``help``, ``heading``,
+``unit``, ``default``, ``min``, ``max``, ``slider``, ``step``, ``choices``, ``choice_labels``, ``label``, ``help``, ``heading``,
 ``folded``, ``when``. Only ``name``, ``type`` and ``default`` are always there; the others appear only
 when the author gave them. For a ``float`` parameter, ``default``, ``min``, ``max`` and
-``choices`` are stored as floats.
+``choices`` are stored as floats. ``slider`` (``"linear"`` or ``"log"``, from ``slider=True`` or
+``"log"``) and ``step`` are for a float or int with both bounds (and ``step`` above 0, whole
+for an int): the form draws a slider and arrows. ``"type": "list[str]"`` (or ``list[int]``,
+``list[float]``) is a multi-select: ``choices`` required, ``default`` the options ticked first,
+``min`` and ``max`` how many may be ticked, and the value a list in ``choices`` order.
 
 ``heading`` is a heading (text, or one text per language) under which the form collects
 fields; a ``Heading(text, folded=True)`` also says the heading starts folded, which adds
@@ -41,6 +45,7 @@ from nanoapp_sdk.spec import ParamSpec, When
 from nanoapp_sdk.file import File
 from nanoapp_sdk.values import (
     DEFAULT_MAX_KB,
+    LIST_OF,
     MAX_KB,
     describe_type,
     fill_values,
@@ -97,7 +102,7 @@ TYPES = {"float": float, "int": int, "bool": bool, "str": str, "file": File}
 class Param:
     """One field of an experiment's form, written as the default of an argument.
 
-    ``Param(default, unit=, min=, max=, choices=, choice_labels=, label=, help=, heading=, when=, remember=)``. The
+    ``Param(default, unit=, min=, max=, slider=, step=, choices=, choice_labels=, label=, help=, heading=, when=, remember=)``. The
     type comes from the argument's annotation (``float``, ``int``, ``bool``, ``str`` or
     ``File``).
 
@@ -143,6 +148,8 @@ class Param:
         unit=None,
         min=None,
         max=None,
+        slider=None,
+        step=None,
         choices=None,
         choice_labels=None,
         label=None,
@@ -157,6 +164,8 @@ class Param:
         self.unit = unit
         self.min = min
         self.max = max
+        self.slider = slider
+        self.step = step
         self.choices = choices
         self.choice_labels = choice_labels
         self.label = label
@@ -182,10 +191,18 @@ class Param:
         optional_type = _optional_of(annotation)
         if optional_type is not None:
             annotation = optional_type
-        kind = next((key for key, t in TYPES.items() if annotation is t), None)
+        if typing.get_origin(annotation) is list and typing.get_args(annotation) in (
+            (str,),
+            (int,),
+            (float,),
+        ):
+            kind = f"list[{typing.get_args(annotation)[0].__name__}]"
+        else:
+            kind = next((key for key, t in TYPES.items() if annotation is t), None)
         if kind is None:
             raise DeclarationError(
-                f"argument '{name}': the type must be float, int, bool or str (or File, for a file), "
+                f"argument '{name}': the type must be float, int, bool or str (or File, for a file; "
+                "list[str], list[int] or list[float] for a multi-select), "
                 f"not {annotation!r}; write for example '{name}: float'"
             )
         if optional_type is not None and kind not in ("float", "int", "str"):
@@ -241,6 +258,8 @@ class Param:
                 f"write for example '{name}: {kind} = Param(...)' with a value first"
             )
 
+        if kind in LIST_OF:
+            return self._describe_multi(name, kind, texts, when, refuse)
         for key in ("min", "max"):
             if getattr(self, key) is not None and kind in ("bool", "str"):
                 refuse(key, f"cannot be set on a {kind} parameter; remove {key}=")
@@ -278,6 +297,21 @@ class Param:
         if high is not None and default is not None and default > high:
             refuse("default", f"{default} is above max ({high})")
 
+        slider, step = self.slider, self.step
+        if not (slider is None or isinstance(slider, bool) or slider == "log"):
+            refuse("slider", f'must be True or "log"; got {slider!r}')
+        if slider and kind not in ("float", "int"):
+            refuse("slider", f"is for a float or int parameter, not {kind}")
+        if slider and (low is None or high is None):
+            refuse("slider", "needs both min= and max=; add them")
+        if slider == "log" and low <= 0:
+            refuse("slider", "log needs min above 0; write min=0.001 or slider=True")
+        if step is not None:
+            if kind not in ("float", "int"):
+                refuse("step", f"is for a float or int parameter, not {kind}")
+            if kind_of(step, kind) is None or step <= 0:
+                refuse("step", f"must be a {describe_type(kind)} above 0; got {step!r}")
+            step = step if kind == "int" else float(step)
         return ParamSpec(
             name,
             kind,
@@ -286,8 +320,69 @@ class Param:
             optional=optional,
             min=low,
             max=high,
+            slider=("log" if slider == "log" else "linear") if slider else None,
+            step=step,
             choices=None if choices is None else tuple(choices),
             choice_labels=choice_labels,
+            label=texts["label"],
+            help=texts["help"],
+            heading=texts["heading"],
+            folded=bool(texts["folded"]),
+            when=when,
+            remember=self.remember,
+        )
+
+    def _describe_multi(self, name, kind, texts, when, refuse):
+        """The ``ParamSpec`` of a multi-select: ``choices`` and the ticked ``default``."""
+        for key in ("unit", "slider", "step"):
+            if getattr(self, key) is not None:
+                refuse(key, f"cannot be set on a {kind} parameter; remove {key}=")
+        element = LIST_OF[kind]
+        if not isinstance(self.choices, (list, tuple)) or not self.choices:
+            refuse(
+                "choices", "must be a non-empty list of the options, example ['X', 'Y']"
+            )
+
+        def convert(key, value):
+            if kind_of(value, element) is None:
+                refuse(key, f"must hold {describe_type(element)}s; got {value!r}")
+            return float(value) if element == "float" else value
+
+        options = [convert("choices", c) for c in self.choices]
+        if len(set(options)) != len(options):
+            refuse("choices", f"lists an option twice; got {options}")
+        if not isinstance(self.default, (list, tuple)):
+            refuse(
+                "default",
+                f"must list the options ticked first, example []; got {self.default!r}",
+            )
+        ticked = [convert("default", v) for v in self.default]
+        if any(v not in options for v in ticked):
+            refuse("default", f"{ticked} not all among the choices {options}")
+        ticked = [c for c in options if c in ticked]
+        low, high = self.min, self.max
+        for key, count in (("min", low), ("max", high)):
+            if count is not None and (
+                type(count) is not int or not 0 <= count <= len(options)
+            ):
+                refuse(
+                    key,
+                    f"counts the ticked options, 0 to {len(options)}; got {count!r}",
+                )
+        if low is not None and high is not None and low > high:
+            refuse("min", f"({low}) is above max ({high}); swap them")
+        if low is not None and len(ticked) < low:
+            refuse("default", f"ticks {len(ticked)}, below min ({low})")
+        if high is not None and len(ticked) > high:
+            refuse("default", f"ticks {len(ticked)}, above max ({high})")
+        return ParamSpec(
+            name,
+            kind,
+            default=ticked,
+            min=low,
+            max=high,
+            choices=tuple(options),
+            choice_labels=self._choice_labels(options, convert, refuse),
             label=texts["label"],
             help=texts["help"],
             heading=texts["heading"],
@@ -360,7 +455,7 @@ class Param:
                 f"argument '{name}': a File parameter has no default; "
                 'write Param(suffixes=(".csv",))'
             )
-        for key in ("unit", "min", "max", "choices", "choice_labels"):
+        for key in ("unit", "min", "max", "slider", "step", "choices", "choice_labels"):
             if getattr(self, key) is not None:
                 refuse(key, f"cannot be set on a File parameter; remove {key}=")
         example = 'for example suffixes=(".csv",)'
@@ -474,13 +569,14 @@ def _check_when(specs: list, where: str) -> list:
         if other.type == "file":
             refuse(f"cannot depend on '{other_name}', a File; name another field")
         values = []
+        element = LIST_OF.get(other.type, other.type)  # a multi-select: its options
         for value in when.values:
-            if kind_of(value, other.type) is None:
+            if kind_of(value, element) is None:
                 refuse(
                     f"value {value!r} does not fit '{other_name}', "
                     f"a {describe_type(other.type)}"
                 )
-            values.append(float(value) if other.type == "float" else value)
+            values.append(float(value) if element == "float" else value)
         checked.append(replace(spec, when=When(other_name, tuple(values))))
     for spec in checked:
         trail, current = [spec.name], spec
@@ -685,7 +781,7 @@ class Settings:
         return self.__dict__ == other.__dict__
 
     def __hash__(self):
-        return hash((type(self), tuple(self.__dict__.items())))
+        return hash((type(self), repr(self.__dict__)))  # a multi-select holds a list
 
     def __repr__(self):
         return f"{type(self).__name__}({self.__dict__!r})"

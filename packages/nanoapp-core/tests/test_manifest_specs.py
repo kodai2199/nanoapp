@@ -252,3 +252,45 @@ def test_malformed_field_labels_are_refused(bad):
                 ]
             )
         )
+
+
+def test_new_inputs_read_without_plugin():
+    """A multi-select, slider and arrows are read from the manifest, no plugin loaded."""
+    fields = [
+        {
+            "name": "q",
+            "type": "list[str]",
+            "default": ["X"],
+            "min": 1,
+            "choices": ["X", "Y"],
+        },
+        {"name": "n", "type": "list[int]", "default": [], "choices": [1, 2]},
+        {"name": "g", "type": "list[float]", "default": [], "choices": [0.5]},
+        {
+            "name": "f",
+            "type": "float",
+            "default": 1.0,
+            "min": 0.1,
+            "max": 9.0,
+            "slider": "log",
+        },
+        {
+            "name": "w",
+            "type": "float",
+            "default": 1.0,
+            "step": 0.1,
+            "slider": "linear",
+            "min": 0.0,
+            "max": 2.0,
+        },
+    ]
+    spec = spec_from_data({**_experiment(), "parameters": fields})
+    q, n, g, f, w = spec.parameters
+    assert (q.type, q.default, q.min, q.choices) == ("list[str]", ["X"], 1, ("X", "Y"))
+    assert (n.type, g.type) == ("list[int]", "list[float]")
+    assert (f.slider, f.step, w.slider, w.step) == ("log", None, "linear", 0.1)
+    assert spec.to_data()["parameters"] == fields
+    with pytest.raises(ManifestError, match="type"):
+        spec_from_data(
+            {**_experiment(), "parameters": [{**fields[0], "type": "list[bool]"}]}
+        )

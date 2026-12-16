@@ -135,6 +135,7 @@ def _heading(section: dict, cells: int, half: int) -> dict:
                 out.put(head + flat, start=True)
             else:
                 out.put(head, start=True)
+                out.end()  # what it shows goes under it, never half beside it
                 for g in shown:
                     out.put(g, INSIDE)
             out.end()

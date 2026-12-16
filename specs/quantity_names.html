@@ -25,7 +25,7 @@
     <li><b>Q4 · Where it shows.</b> Everywhere a label reaches the screen: plot and map axis titles, the colour bar, a family's legend ("V<sub>g</sub> = 1 V"), plot titles ("i<sub>ds</sub> against V<sub>g</sub>"), the run's tables and parameter column, "What it will do", the parameters and pick settings, the queue and the Before run dialog. One helper turns <code>_xy</code> into a subscript and escapes the rest; QML Text that shows a label uses it with StyledText. Exported pictures (matplotlib) draw the same subscript.</li>
     <li><b>Q5 · Nowhere raw.</b> No "_" from a label ever shows. A text that cannot hold a subscript (a window title, a file name) writes the letters plain: "Vds".</li>
     <li><b>Q7 · Lines drawn.</b> The map's Lines choice gets a small drawing beside it, as "Sweep back" has: the drain's level over the first three gate lines (raster: up, walk back, up; serpentine: up, down, up; up and back: up, down at each line).</li>
-    <li><b>Q8 · Up and back (Giulio, 17 December).</b> A third Lines choice, "Up and back" ("Andata e ritorno"): at each gate level the drain sweeps from start to stop and back to start, the gate held. One run and one file; the file gains a column <code>leg</code>, "up" or "back", for each point. The run draws four maps, i<sub>ds</sub> up, i<sub>ds</sub> back, i<sub>g</sub> up, i<sub>g</sub> back (a map may keep only the points of one leg), then the curve plots. Raster and serpentine draw as today (Q6). The plan, time and point count count both legs.</li>
+    <li><b>Q8 · Up and back (Giulio, 17 December).</b> A third Lines choice, "Up and back" ("Andata e ritorno"): at each gate level the drain sweeps from start to stop and back to start, the gate held. One run and one file; the file gains a column <code>leg</code>, "up" or "back", for each point. The run keeps the four plots of Q6; its plot card has two selectors (Giulio, 17 December): the one it has today, choosing among the four plots, and beside it "Up · Back", choosing which leg's points every plot shows. Each plot draws only the chosen leg's points. Raster and serpentine runs have no leg and no second selector. The plan, time and point count count both legs.</li>
     <li><b>Q6 · Gate–drain map, four plots.</b> The map of i<sub>ds</sub>, the map of i<sub>g</sub>, i<sub>ds</sub> against V<sub>ds</sub> one curve per V<sub>g</sub>, and now i<sub>ds</sub> against V<sub>g</sub> one curve per V<sub>ds</sub>: the transfer curves inside the map.</li>
   </ul>
 </section>
@@ -35,7 +35,7 @@
     <li>A run of each FET experiment (transfer, output, gate–drain map, the analyses) shows no plain "vg", "Vds", "ids" or "_" in any axis, legend, title or label on screen, in en and it; the plots' titles read with subscripts.</li>
     <li>Its CSV header still reads "vg [V],vds [V],ids [A],ig [A]"; feather's schema the same ids.</li>
     <li>An exported PNG of a plot has the subscripted axis titles.</li>
-    <li>Lines shows a drawing for each of its three choices; an "Up and back" run's file has a <code>leg</code> column and the run shows the four up/back maps.</li>
+    <li>Lines shows a drawing for each of its three choices; an "Up and back" run's file has a <code>leg</code> column, and its plot card shows the four plots with an Up · Back selector beside the plot selector, each plot drawing only the chosen leg (live during the run and on the Runs page).</li>
     <li>The gate–drain map shows four plots, the fourth i<sub>ds</sub> against V<sub>g</sub> by V<sub>ds</sub>.</li>
   </ul>
 </section>

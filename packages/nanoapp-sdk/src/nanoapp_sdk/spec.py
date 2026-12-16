@@ -322,6 +322,7 @@ class ParamSpec(_Data):
     heading: str | dict | None = None
     folded: bool = False
     drawing: bool = False  # the heading has a drawing beside its fields
+    line: int | None = None  # the number of the Line that holds the field
     when: When | None = None
     remember: str | None = None
 
@@ -345,6 +346,7 @@ class ParamSpec(_Data):
         "heading": _label,
         "folded": _flag,
         "drawing": _flag,
+        "line": _count,
         "when": _one(When),
         "remember": _text,
     }
@@ -354,6 +356,8 @@ class ParamSpec(_Data):
             raise ManifestError(f"parameter {self.name} step must be above 0")
         if self.slider and (self.min is None or self.max is None):
             raise ManifestError(f"parameter {self.name} slider needs min and max")
+        if self.line == 0:
+            raise ManifestError(f"parameter {self.name} line counts from 1")
 
     def convert(
         self, value: object, *, form: bool = False

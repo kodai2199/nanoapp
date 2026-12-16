@@ -14,6 +14,7 @@ import tomllib
 from dataclasses import replace
 from pathlib import Path
 
+from nanoapp_sdk._text import plain
 from nanoapp_sdk.declare._signature import declared_kind
 from nanoapp_sdk.manifest import ADVICE, Manifest, pyproject_path, read_table
 from nanoapp_sdk.spec import ManifestError
@@ -29,10 +30,12 @@ __all__ = [
     "load",
     "render",
     "sync",
+    "warnings",
 ]
 
 BEGIN = '# >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.'
 END = "# <<< nanoapp"
+MAX_FIELDS = 8  # fields one heading holds before ``check`` says to split it
 
 
 def _demo_plugin(folder) -> None:
@@ -334,6 +337,43 @@ def check(folder) -> list:
         problems.append("the entries of the generated part are in another order")
     problems.append(ADVICE)
     return problems
+
+
+def warnings(folder) -> list:
+    """Plain sentences about forms that work but read badly; ``check`` prints them, never fails.
+
+    A heading of more than ``MAX_FIELDS`` fields, and a label that two fields share
+    under one heading (or both under none). Changes nothing.
+
+    Example:
+
+        >>> import tempfile
+        >>> from nanoapp_sdk.tooling import manifest
+        >>> with tempfile.TemporaryDirectory() as folder:
+        ...     _demo_plugin(folder)
+        ...     manifest.warnings(folder)
+        []
+    """
+    notes = []
+    for block in declared_from_code(folder):
+        under = {}  # heading text ("" for none) -> the labels of its fields
+        for field in block.get("parameters", ()):
+            under.setdefault(plain(field.get("heading", "")), []).append(
+                plain(field.get("label", field["name"]))
+            )
+        for heading, labels in under.items():
+            if len(labels) > MAX_FIELDS:
+                notes.append(
+                    f"{block['entry']}: split «{heading}» into smaller headings "
+                    f"({len(labels)} fields; {MAX_FIELDS} read well)"
+                )
+            where = f"under «{heading}»" if heading else "with no heading"
+            for label in sorted({x for x in labels if labels.count(x) > 1}):
+                notes.append(
+                    f"{block['entry']}: the label «{label}» is on {labels.count(label)} "
+                    f"fields {where}; give each its own"
+                )
+    return notes
 
 
 def check_plugin(folder=None) -> None:

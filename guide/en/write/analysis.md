@@ -70,6 +70,20 @@ for none. `("V", None)` makes the column optional. `min` and `max` bound how man
 An analysis that reads exactly one run writes `Input(vg="V", ids="A")` instead: the same columns, and the
 argument is that run, an `InputRun`, not a list. Two runs given are refused.
 
+
+```python
+from nanoapp_sdk import Input, analysis
+
+
+@analysis(name="Peak of one run", columns={"peak": "A"})
+def one_peak(run, source=Input(ids="A")):
+    run.emit(peak=max(source["ids"]))
+```
+
+
+An analysis can also be written as a class, `class Peak(Analysis)`, with `analyse(self, run, source=Input(...))`; the
+argument stays an argument, and is not put on `self`. See [Experiments as classes](classes.md#analyses).
+
 The unit, not the name, decides which analyses the app offers: **Analyse…**{.ui} lists those whose columns
 exist, in the right unit, in every selected run. Names only pre-pick a column in the form, first match wins:
 

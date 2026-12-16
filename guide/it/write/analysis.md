@@ -73,6 +73,20 @@ fissano quante misure l’utente può scegliere, al minimo e al massimo; `max=No
 Un’analisi che legge una sola misura scrive invece `Input(vg="V", ids="A")`: le stesse colonne, e l’argomento è
 quella misura, un `InputRun`, non una lista. Se ne vengono date due, l’analisi viene rifiutata.
 
+
+```python
+from nanoapp_sdk import Input, analysis
+
+
+@analysis(name="Picco di una misura", columns={"peak": "A"})
+def one_peak(run, source=Input(ids="A")):
+    run.emit(peak=max(source["ids"]))
+```
+
+
+Un’analisi si può scrivere anche come classe, `class Peak(Analysis)`, con `analyse(self, run, source=Input(...))`:
+l’argomento resta un argomento e non viene messo su `self`. Si veda [Esperimenti come classi](classes.md#analyses).
+
 Quali analisi l’app propone dipende dall’unità, non dal nome: **Analizza…**{.ui} elenca solo quelle le cui colonne
 esistono, con l’unità giusta, in tutte le misure selezionate. I nomi servono soltanto a preselezionare una colonna
 nel modulo, secondo quest’ordine (vale la prima corrispondenza trovata):

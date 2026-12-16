@@ -366,6 +366,7 @@ _KEPT = (
     '["source"]["bench"]',
     '"source": {"bench"',
     '["source"] = {"bench"',
+    '["source"]) == {"bench"}',
 )
 _RECORD_KEY_FILES = (
     "packages/nanoapp-core/src/nanoapp_core/record.py",

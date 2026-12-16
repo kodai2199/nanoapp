@@ -88,6 +88,7 @@ ColumnLayout {
                 ExperimentConnections.choose(role.name, (Run.picks[role.name] ?? [])[0]?.channel ?? "")
         }
         root.confirmMode = "yes"
+        root.connectionsConfirmed()
     }
     readonly property alias wires: wires
     readonly property alias paramsCard: setupBody.paramsCard
@@ -110,6 +111,7 @@ ColumnLayout {
     signal startRequested
     signal addToQueueRequested
     signal seriesRequested
+    signal connectionsConfirmed
 
     spacing: Theme.gridGap
 
@@ -125,7 +127,11 @@ ColumnLayout {
         editable: !root.going
         Layout.maximumWidth: root.maxWidth
         Layout.alignment: Qt.AlignTop
-        onEditRequested: root.unconfirm()
+        // the Edit button folds away: focus goes to Confirm, where the card is open again
+        onEditRequested: {
+            root.unconfirm()
+            Qt.callLater(() => confirmButton.forceActiveFocus(Qt.TabFocusReason))
+        }
 
         AppLabel {
             visible: ExperimentConnections.olderRolesNote

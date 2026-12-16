@@ -237,7 +237,7 @@ def test_tidy_last_weeks_runs_by_keys_and_mouse(
         flow.wait(lambda: flow.bench.ready, "the bench ready", SLOW)
         flow.track()
         flow.open_transfer_curve()
-        flow.wait(lambda: flow.text("stateTag") == "Ready to configure", "the form")
+        flow.wait(lambda: flow.prop("startButton", "enabled"), "Start allowed")
         # Vds: the default 0.1 stays, the sweep is short
         flow.type_fields("0.1", "0", "2", "0.5")
         flow.wait(lambda: flow.run.canStart, "the values checked")

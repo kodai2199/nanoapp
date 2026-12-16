@@ -172,9 +172,7 @@ def test_an_author_changes_an_experiment_and_sees_it_after_a_reload(
 
     # The page: the new field with its label, the new default, the limit, four plots.
     flow.open_transfer_curve()
-    flow.wait(
-        lambda: flow.text("stateTag") == "Ready to configure", "Ready to configure"
-    )
+    flow.wait(lambda: flow.prop("startButton", "enabled"), "Start allowed")
     labels = [str(i.property("text")) for i in flow.named("parameterLabel")]
     assert labels == [
         "Drain voltage Vds",

@@ -224,6 +224,7 @@ def test_the_build_writes_three_wheel_lines_and_the_wheels_carry_plugins_and_gui
         "sim-cryostat",
         "sim-lock-in",
         "sim-source-meter",
+        "sr830",
         "temperature",
     ):
         assert f"nanoapp/plugins/{plugin}/pyproject.toml" in files
@@ -321,6 +322,7 @@ def test_sh_installs_the_built_wheels_and_a_second_run_repairs(
         "sim-cryostat",
         "sim-lock-in",
         "sim-source-meter",
+        "sr830",
         "temperature",
     ]
     assert found["guide"]

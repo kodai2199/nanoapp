@@ -59,3 +59,11 @@ description = {en = "Drivers for the Keithley 2400, 2420, 6430 and 2612 source m
 git = "https://github.com/kodai2199/nanoapp"
 first_party = true
 min_app = "0.2.0"
+
+[[plugin]]
+id = "sr830"
+name = {en = "SR830 lock-in", it = "Lock-in SR830"}
+description = {en = "Driver for the Stanford Research SR830 lock-in amplifier: reference, input, filter, X and Y, SINE OUT, AUX OUT and AUX IN, over GPIB with PyVISA.", it = "Driver per il lock-in Stanford Research SR830: riferimento, ingresso, filtro, X e Y, SINE OUT, AUX OUT e AUX IN, su GPIB con PyVISA."}
+git = "https://github.com/kodai2199/nanoapp"
+first_party = true
+min_app = "0.2.0"

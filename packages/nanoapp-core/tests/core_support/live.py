@@ -17,6 +17,8 @@ from nanoapp_core.live import LiveInstruments
 
 TESTS = Path(__file__).resolve().parents[1]
 REPO = TESTS.parents[2]
+# The drivers that open VISA: an offline build cannot fetch their packages, and a search asks the host.
+VISA_PLUGINS = {"keithley", "sr830"}
 PLUGINS = TESTS / "plugins"
 FOLDERS = [REPO / "plugins", PLUGINS]
 ENV = {"offline": True, "python": sys.executable}
@@ -26,10 +28,12 @@ STEP = 0.0123  # the step delay the walks use (not the tick's READ)
 
 
 def all_plugins():
-    """The first-party and test plugins, but not the Keithley one: its driver would search the
+    """The first-party and test plugins, but not the VISA ones: their drivers would search the
     host's VISA (these tests are about the core, whatever the host has)."""
     return [
-        p for p in plugins.find([REPO / "plugins", PLUGINS]) if p.name != "keithley"
+        p
+        for p in plugins.find([REPO / "plugins", PLUGINS])
+        if p.name not in VISA_PLUGINS
     ]
 
 

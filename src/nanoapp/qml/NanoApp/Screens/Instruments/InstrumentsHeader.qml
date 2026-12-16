@@ -84,7 +84,7 @@ AppContentHeader {
         objectName: "addInstrumentButton"
         text: qsTr("Add instrument")
         large: true
-        enabled: !root.inRun
+        enabled: !root.inRun && Instruments.active  // the add sheet needs the instruments open; the status line says "Opening…"
         keys: [KeyLabels.ctrlI]
         onClicked: root.addRequested()
     }

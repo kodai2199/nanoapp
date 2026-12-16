@@ -254,7 +254,7 @@ ColumnLayout {
                     text: qsTr("Add instrument")
                     variant: "accent"
                     keys: [KeyLabels.ctrlI]
-                    enabled: !root.inRun
+                    enabled: !root.inRun && Instruments.active  // the add sheet needs the instruments open; the status line says "Opening…"
                     KeyNavigation.tab: emptyFind
                     onClicked: root.addRequested()
                 }

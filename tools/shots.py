@@ -241,7 +241,13 @@ VIEWS: dict[str, AppView] = {
     ),
     "compare": AppView(
         "full",
-        ("enter", "3", "menu", "down", "enter"),  # the menu opens on Analyse, then Compare
+        (
+            "enter",
+            "3",
+            "menu",
+            "down",
+            "enter",
+        ),  # the menu opens on Analyse, then Compare
         runs="selected",
         height=800,
     ),

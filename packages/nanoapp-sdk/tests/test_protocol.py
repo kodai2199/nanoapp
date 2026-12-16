@@ -471,3 +471,9 @@ def test_a_failed_write_closes_the_channel(pair):
     assert closed.wait(WAIT)
     with pytest.raises(ChannelClosed):
         channel.request("m")
+
+
+def test_protocol_is_current():
+    from nanoapp_sdk import wire
+
+    assert wire.PROTOCOL == 8

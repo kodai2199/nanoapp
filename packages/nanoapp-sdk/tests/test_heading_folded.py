@@ -128,3 +128,15 @@ def test_the_manifest_round_trips_the_folded_key(tmp_path):
     manifest.sync(tmp_path)
     assert read_table(tmp_path)["declared"] == [block]
     assert manifest.check(tmp_path) == []
+
+
+def test_heading_key_in_manifest():
+    from nanoapp_sdk import Heading
+
+    spec = (
+        Param(1.0, label="X", heading=Heading("Advanced", folded=True))
+        .describe("x", float)
+        .to_data()
+    )
+    assert spec["heading"] == "Advanced" and "group" not in spec
+    assert list(spec) == ["name", "type", "default", "label", "heading", "folded"]

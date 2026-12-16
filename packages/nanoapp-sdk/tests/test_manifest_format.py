@@ -16,6 +16,7 @@ from nanoapp_sdk import (
     experiment,
     kinds,
 )
+from nanoapp_sdk.spec import ManifestError, spec_from_data
 from nanoapp_sdk.tooling import manifest
 
 
@@ -219,3 +220,9 @@ def test_render_writes_nested_lists_and_tables_that_read_back(value):
     block = {"entry": "m:f", "kind": "experiment", "format": 2, "x": value}
     text = manifest.render([block])
     assert tomllib.loads(text)["tool"]["nanoapp"]["declared"] == [block]
+
+
+def test_older_format_refused():
+    block = {"entry": "m:x", "kind": "analysis", "format": 2, "name": "x"}
+    with pytest.raises(ManifestError, match="out of date.*format 2"):
+        spec_from_data(block)

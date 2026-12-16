@@ -83,7 +83,7 @@ def test_the_sheet_opens_over_any_page_and_leaves_the_page_as_it_was(
 
 
 def field_labels(card: Any) -> list[str]:
-    """The labels of the parameter fields a card shows, loose ones first, then each group's."""
+    """The labels of the parameter fields a card shows, loose ones first, then each heading's."""
     return [str(f.part("label").property("text")) for f in fields_of(card) if f.shown()]
 
 

@@ -41,7 +41,7 @@ __all__ = [
     "spec_from_data",
 ]
 
-FORMAT = 2  # the format of the blocks written and the only one read
+FORMAT = 3  # the format of the blocks written and the only one read
 SHAPES = ("one", "optional", "list")
 _AT_ENDS = ("zero", "keep")
 _TYPES = ("float", "int", "bool", "str", "file")
@@ -299,7 +299,7 @@ class ParamSpec(_Data):
 
     `type` is "float", "int", "bool", "str" or "file". A file has `suffixes` and
     `max_kb` and no default; `optional` says the value may be None. `label`, `help` and
-    `group` are text, or one text per language. `to_data` is the table the manifest and
+    `heading` are text, or one text per language. `to_data` is the table the manifest and
     the protocol hold; `from_data` reads it back.
     """
 
@@ -316,7 +316,7 @@ class ParamSpec(_Data):
     choice_labels: Mapping[str, Any] | None = None
     label: str | dict | None = None
     help: str | dict | None = None
-    group: str | dict | None = None
+    heading: str | dict | None = None
     folded: bool = False
     when: When | None = None
     remember: str | None = None
@@ -336,7 +336,7 @@ class ParamSpec(_Data):
         "choice_labels": _table,
         "label": _label,
         "help": _label,
-        "group": _label,
+        "heading": _label,
         "folded": _flag,
         "when": _one(When),
         "remember": _text,

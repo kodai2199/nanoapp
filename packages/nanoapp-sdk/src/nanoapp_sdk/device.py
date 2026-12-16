@@ -2,7 +2,7 @@
 
 ``device.channel_length()``, ``device.channel_width()`` (unit ``"m"``) and
 ``device.oxide_capacitance()`` (unit ``"F/m2"``) each return a fresh ``Param``
-that is optional, remembered per sample and shown under a "Device" group, so
+that is optional, remembered per sample and shown under a "Device" heading, so
 the one value a person types for a sample fills the field in every analysis.
 
 A field is known by its argument name, so the argument must be named exactly
@@ -11,11 +11,11 @@ refuses any other name.
 
 Example:
 
->>> from nanoapp_sdk import Runs, analysis, device
+>>> from nanoapp_sdk import Inputs, analysis, device
 >>> @analysis(name="Width", columns={"w": "m"})
 ... def width(
 ...     run,
-...     runs=Runs(vg="V"),
+...     runs=Inputs(vg="V"),
 ...     channel_width: float | None = device.channel_width(),
 ... ):
 ...     pass
@@ -25,7 +25,7 @@ Example:
 
 from __future__ import annotations
 
-from nanoapp_sdk.declare.params import Group, Param
+from nanoapp_sdk.declare.params import Heading, Param
 
 __all__ = ["channel_length", "channel_width", "oxide_capacitance"]
 
@@ -36,7 +36,7 @@ def _field(name: str, unit: str, en: str, it: str) -> Param:
         unit=unit,
         label={"en": en, "it": it},
         remember="sample",
-        group=Group({"en": "Device", "it": "Dispositivo"}),
+        heading=Heading({"en": "Device", "it": "Dispositivo"}),
     )
     param._device = name
     return param

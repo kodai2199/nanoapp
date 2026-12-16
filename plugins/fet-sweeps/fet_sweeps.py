@@ -185,16 +185,20 @@ def transfer_curve(
     gate: kinds.SourceMeter,
     drain: kinds.SourceMeter,
     vds: float = Param(
-        0.1, unit="V", min=-40, max=40, label="Drain voltage Vds", group="Drain"
+        0.1, unit="V", min=-40, max=40, label="Drain voltage Vds", heading="Drain"
     ),
-    vg_start: float = Param(-20, unit="V", label="Gate from", group="Gate sweep"),
-    vg_stop: float = Param(20, unit="V", label="Gate to", group="Gate sweep"),
+    vg_start: float = Param(-20, unit="V", label="Gate from", heading="Gate sweep"),
+    vg_stop: float = Param(20, unit="V", label="Gate to", heading="Gate sweep"),
     step: float = Param(
-        0.1, unit="V", min=0.001, label="Gate step", group="Gate sweep"
+        0.1, unit="V", min=0.001, label="Gate step", heading="Gate sweep"
     ),
-    sweep_back: bool = Param(False, group="Direction"),
-    cycles: int = Param(1, min=1, max=50, when=("sweep_back", True), group="Direction"),
-    settle: float = Param(0.02, unit="s", min=0, label="Settling time", group="Timing"),
+    sweep_back: bool = Param(False, heading="Direction"),
+    cycles: int = Param(
+        1, min=1, max=50, when=("sweep_back", True), heading="Direction"
+    ),
+    settle: float = Param(
+        0.02, unit="s", min=0, label="Settling time", heading="Timing"
+    ),
 ):
     sweep = legs(vg_start, vg_stop, step, sweep_back, cycles)
     for _line, _vds, vg in walk(run, drain, gate, [vds], sweep, settle=settle):
@@ -220,23 +224,27 @@ def output_curve(
     gate: kinds.SourceMeter,
     drain: kinds.SourceMeter,
     vds_start: float = Param(
-        0, unit="V", min=-40, max=40, label="Drain from", group="Drain"
+        0, unit="V", min=-40, max=40, label="Drain from", heading="Drain"
     ),
     vds_stop: float = Param(
-        20, unit="V", min=-40, max=40, label="Drain to", group="Drain"
+        20, unit="V", min=-40, max=40, label="Drain to", heading="Drain"
     ),
     vds_step: float = Param(
-        0.5, unit="V", min=0.001, label="Drain step", group="Drain"
+        0.5, unit="V", min=0.001, label="Drain step", heading="Drain"
     ),
     gate_voltages: str = Param(
         "0, 5, 10, 15, 20",
         label="Gate voltages",
         help="Gate voltages, in volts, separated by commas: one drain sweep for each.",
-        group="Gate sweep",
+        heading="Gate sweep",
     ),
-    sweep_back: bool = Param(False, group="Direction"),
-    cycles: int = Param(1, min=1, max=50, when=("sweep_back", True), group="Direction"),
-    settle: float = Param(0.02, unit="s", min=0, label="Settling time", group="Timing"),
+    sweep_back: bool = Param(False, heading="Direction"),
+    cycles: int = Param(
+        1, min=1, max=50, when=("sweep_back", True), heading="Direction"
+    ),
+    settle: float = Param(
+        0.02, unit="s", min=0, label="Settling time", heading="Timing"
+    ),
 ):
     # --8<-- [start:sweeps]
     sweep = legs(vds_start, vds_stop, vds_step, sweep_back, cycles)
@@ -265,13 +273,13 @@ def gate_drain_map(
     run,
     gate: kinds.SourceMeter,
     drain: kinds.SourceMeter,
-    vg_start: float = Param(-20, unit="V", label="Gate from", group="Gate"),
-    vg_stop: float = Param(20, unit="V", label="Gate to", group="Gate"),
-    vg_step: float = Param(1, unit="V", min=0.001, label="Gate step", group="Gate"),
-    vds_start: float = Param(0, unit="V", label="Drain from", group="Drain"),
-    vds_stop: float = Param(1, unit="V", label="Drain to", group="Drain"),
+    vg_start: float = Param(-20, unit="V", label="Gate from", heading="Gate"),
+    vg_stop: float = Param(20, unit="V", label="Gate to", heading="Gate"),
+    vg_step: float = Param(1, unit="V", min=0.001, label="Gate step", heading="Gate"),
+    vds_start: float = Param(0, unit="V", label="Drain from", heading="Drain"),
+    vds_stop: float = Param(1, unit="V", label="Drain to", heading="Drain"),
     vds_step: float = Param(
-        0.05, unit="V", min=0.0001, label="Drain step", group="Drain"
+        0.05, unit="V", min=0.0001, label="Drain step", heading="Drain"
     ),
     lines: str = Param(
         "raster",
@@ -279,11 +287,13 @@ def gate_drain_map(
         label="Lines",
         help="Raster sweeps the drain the same way on every line and walks it back "
         "to its start between lines; serpentine sweeps back and forth.",
-        group="Lines",
+        heading="Lines",
     ),
-    settle: float = Param(0.02, unit="s", min=0, label="Settling time", group="Timing"),
+    settle: float = Param(
+        0.02, unit="s", min=0, label="Settling time", heading="Timing"
+    ),
     line_settle: float = Param(
-        0.5, unit="s", min=0, label="Settling time per line", group="Timing"
+        0.5, unit="s", min=0, label="Settling time per line", heading="Timing"
     ),
 ):
     for line, vg, vds in walk(

@@ -83,9 +83,9 @@ def start(
     analysis's ``remember="sample"`` parameters for that run: the function is called once
     per set of runs with the same ``fields`` (and all the rows go to the one result).
 
-    >>> from nanoapp_sdk import Runs, analysis, testing
+    >>> from nanoapp_sdk import Inputs, analysis, testing
     >>> @analysis(name="Peak", columns={"peak": "A"})
-    ... def peak(run, runs=Runs(ids="A")):
+    ... def peak(run, runs=Inputs(ids="A")):
     ...     for r in runs:
     ...         run.emit(peak=max(r["ids"]))
     >>> testing.start(peak, runs=[{"columns": {"ids": [1e-6, 3e-6, 2e-6]}}]).wait().points

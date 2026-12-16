@@ -2,7 +2,7 @@
 name = "temperature"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["nanoapp-sdk"]
+dependencies = ["nanoapp-sdk>=0.12,<0.13"]
 
 # Test plugin: stands in for plugins/temperature, which waits a real minute.
 # No dev group, so the environment needs no network.
@@ -19,7 +19,7 @@ entries = ["temperature:set_temperature", "temperature:read"]
 [[tool.nanoapp.declared]]
 entry = "temperature:set_temperature"
 kind = "experiment"
-format = 2
+format = 3
 name = "Set temperature"
 roles = [
   { name = "controller", kind = "TemperatureController", methods = ["set_temperature", "read_temperature"] },
@@ -39,7 +39,7 @@ parameters = [
 [[tool.nanoapp.declared]]
 entry = "temperature:read"
 kind = "experiment"
-format = 2
+format = 3
 name = "Read temperature"
 roles = [
   { name = "controller", kind = "TemperatureController", methods = ["set_temperature", "read_temperature"] },

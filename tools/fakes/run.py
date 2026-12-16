@@ -72,24 +72,24 @@ def parameters(vds: float = 0.1) -> tuple[dict[str, Any], ...]:
     timing = {"en": "Timing", "it": "Tempi"}
     return (
         {"name": "vds", "label": {"en": "Drain voltage Vds", "it": "Tensione di drain Vds"},
-         "type": "float", "unit": "V", "default": vds, "min": -1.0, "max": 1.0, "group": drain},
+         "type": "float", "unit": "V", "default": vds, "min": -1.0, "max": 1.0, "heading": drain},
         {"name": "vg_start", "label": {"en": "Gate from", "it": "Gate da"},
-         "type": "float", "unit": "V", "default": -20.0, "group": sweep},
+         "type": "float", "unit": "V", "default": -20.0, "heading": sweep},
         {"name": "vg_stop", "label": {"en": "Gate to", "it": "Gate a"},
-         "type": "float", "unit": "V", "default": 20.0, "group": sweep},
+         "type": "float", "unit": "V", "default": 20.0, "heading": sweep},
         {"name": "step", "label": {"en": "Gate step", "it": "Passo del gate"},
-         "type": "float", "unit": "V", "default": 0.5, "min": 0.001, "group": sweep},
+         "type": "float", "unit": "V", "default": 0.5, "min": 0.001, "heading": sweep},
         {"name": "sweep_back", "label": {"en": "Sweep back", "it": "Ritorno"},
-         "type": "bool", "default": True, "group": direction,
+         "type": "bool", "default": True, "heading": direction,
          "help": {"en": "After the gate reaches its end, sweep it back to where it started.",
                   "it": "Dopo l'arrivo del gate, lo riporta al punto di partenza."}},
         {"name": "cycles", "label": {"en": "Cycles", "it": "Cicli"},
-         "type": "int", "default": 1, "min": 1, "max": 50, "group": direction,
+         "type": "int", "default": 1, "min": 1, "max": 50, "heading": direction,
          "when": {"name": "sweep_back", "values": [True]},
          "help": {"en": "How many times the gate goes there and back.",
                   "it": "Quante volte il gate va e torna."}},
         {"name": "settle", "label": {"en": "Settling time", "it": "Tempo di assestamento"},
-         "type": "float", "unit": "s", "default": 0.02, "min": 0.0, "group": timing},
+         "type": "float", "unit": "s", "default": 0.02, "min": 0.0, "heading": timing},
     )  # fmt: skip
 
 
@@ -192,7 +192,7 @@ def unreadable_offer() -> Offer:
 def lockin_spec() -> ExperimentSpec:
     """The manifest spec of a lock-in sweep, as the test plugin `lockin-sweep` declares it: one
     lock-in, a list of sources (use, value, start, stop, points with `when`), an optional meter,
-    two parameter groups, and a layout the worker gives."""
+    two parameter headings, and a layout the worker gives."""
     when_fixed = {"name": "use", "values": ["fixed"]}
     when_axis = {"name": "use", "values": ["inner", "outer"]}
     return ExperimentSpec.from_data(
@@ -289,7 +289,7 @@ def lockin_parameters() -> tuple[dict[str, Any], ...]:
             "default": 137.0,
             "min": 0.001,
             "max": 102000.0,
-            "group": "Reference",
+            "heading": "Reference",
             "label": {"en": "Frequency", "it": "Frequenza"},
         },
         {
@@ -298,7 +298,7 @@ def lockin_parameters() -> tuple[dict[str, Any], ...]:
             "default": 1,
             "min": 1,
             "max": 19999,
-            "group": "Reference",
+            "heading": "Reference",
             "label": {"en": "Harmonic", "it": "Armonica"},
         },
         {
@@ -310,7 +310,7 @@ def lockin_parameters() -> tuple[dict[str, Any], ...]:
                 "external": {"en": "External", "it": "Esterno"},
             },
             "default": "internal",
-            "group": "Reference",
+            "heading": "Reference",
             "label": {"en": "Source", "it": "Sorgente"},
         },
         {
@@ -320,7 +320,7 @@ def lockin_parameters() -> tuple[dict[str, Any], ...]:
             "default": 0.1,
             "min": 0.004,
             "max": 5.0,
-            "group": "Reference",
+            "heading": "Reference",
             "when": {"name": "reference", "values": ["internal"]},
             "label": {"en": "Amplitude", "it": "Ampiezza"},
         },
@@ -329,7 +329,7 @@ def lockin_parameters() -> tuple[dict[str, Any], ...]:
             "type": "float",
             "unit": "V",
             "default": 1.0,
-            "group": "Reference",
+            "heading": "Reference",
             "when": {"name": "reference", "values": ["external"]},
             "label": {"en": "Trigger level", "it": "Livello di trigger"},
         },
@@ -339,7 +339,7 @@ def lockin_parameters() -> tuple[dict[str, Any], ...]:
             "unit": "s",
             "default": 0.1,
             "min": 0.0,
-            "group": {"en": "Timing", "it": "Tempi"},
+            "heading": {"en": "Timing", "it": "Tempi"},
             "folded": True,
             "label": {"en": "Time constant", "it": "Costante di tempo"},
         },
@@ -349,7 +349,7 @@ def lockin_parameters() -> tuple[dict[str, Any], ...]:
             "unit": "s",
             "default": 0.0,
             "min": 0.0,
-            "group": {"en": "Timing", "it": "Tempi"},
+            "heading": {"en": "Timing", "it": "Tempi"},
             "folded": True,
             "label": {"en": "Wait at each point", "it": "Attesa a ogni punto"},
         },

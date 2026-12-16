@@ -15,7 +15,7 @@ import pytest
 from nanoapp_sdk import (
     Param,
     ParameterError,
-    Runs,
+    Inputs,
     analysis,
     experiment,
     kinds,
@@ -115,7 +115,9 @@ def test_segments_slice_every_column_and_a_flat_run_is_one_segment():
 
 
 @analysis(name="Peak", columns={"run": "", "dir": "", "peak": "A", "vds": "V"})
-def peak(run, runs=Runs(vg="V", ids="A", vds=("V", None), min=1), top: int = Param(1)):
+def peak(
+    run, runs=Inputs(vg="V", ids="A", vds=("V", None), min=1), top: int = Param(1)
+):
     for r in runs:
         for seg in r.segments("vg"):
             run.emit(
@@ -129,7 +131,7 @@ def peak(run, runs=Runs(vg="V", ids="A", vds=("V", None), min=1), top: int = Par
 @analysis(name="Sets", columns={"run": "", "length": "m"})
 def sets_analysis(
     run,
-    runs=Runs(vg="V", ids="A", min=2),
+    runs=Inputs(vg="V", ids="A", min=2),
     length: float = Param(1.0, unit="m", remember="sample"),
 ):
     run.log(f"call with {len(runs)} runs")
@@ -194,13 +196,13 @@ def test_testing_run_chains_from_an_experiment_run():
 # --- the worker ---------------------------------------------------------------
 
 PLUGIN = """
-from nanoapp_sdk import Param, Runs, analysis, experiment
+from nanoapp_sdk import Param, Inputs, analysis, experiment
 
 
 @analysis(name="Rows", columns={"run": "", "n": "", "total": "V", "cycles": ""})
 def rows(
     run,
-    runs=Runs(vg="V", ids="A", vds=("V", None), min=1, max=3),
+    runs=Inputs(vg="V", ids="A", vds=("V", None), min=1, max=3),
     scale: float = Param(1.0, min=0.0),
     boom: bool = Param(False),
 ):
@@ -221,7 +223,7 @@ def rows(
 @analysis(name="Sets", columns={"run": "", "length": "m"})
 def sets(
     run,
-    runs=Runs(vg="V", ids="A", min=2, max=3),
+    runs=Inputs(vg="V", ids="A", min=2, max=3),
     length: float = Param(1.0, unit="m", remember="sample"),
 ):
     run.log(f"call with {len(runs)} runs")

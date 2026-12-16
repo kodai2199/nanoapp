@@ -95,7 +95,7 @@ def entry_with(tmp_path, roles):
     block = {
         "entry": "demo_mod:demo",
         "kind": "experiment",
-        "format": 2,
+        "format": 3,
         "name": "Demo",
         "roles": roles,
         "columns": [{"name": "vg", "unit": "V"}],

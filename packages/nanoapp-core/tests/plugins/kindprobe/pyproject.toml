@@ -2,7 +2,7 @@
 name = "kindprobe"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["nanoapp-sdk"]
+dependencies = ["nanoapp-sdk>=0.12,<0.13"]
 
 # A test plugin: a driver with a keep-only kind, a zeroable one and one whose level and
 # reading are named unlike its setting, and an experiment for each, so the live instruments
@@ -20,7 +20,7 @@ entries = ["kindprobe:KindProbe", "kindprobe:probe", "kindprobe:odd_probe"]
 [[tool.nanoapp.declared]]
 entry = "kindprobe:KindProbe"
 kind = "driver"
-format = 2
+format = 3
 name = "Kind probe"
 kinds = [
   { name = "FrequencySource", label = { en = "Frequency source", it = "Sorgente di frequenza" }, methods = ["set_frequency", "frequency"], limits = ["max_frequency"], limit_units = { max_frequency = "Hz" }, readings = [["frequency", "Hz", "frequency"]], setting = ["frequency", "Hz", "set_frequency"], level = "frequency", bound = "max_frequency", zero = 0.0, at_end = ["keep"] },
@@ -37,7 +37,7 @@ simulated = true
 [[tool.nanoapp.declared]]
 entry = "kindprobe:probe"
 kind = "experiment"
-format = 2
+format = 3
 name = "Probe"
 roles = [
   { name = "osc", kind = "FrequencySource", methods = ["set_frequency", "frequency"] },
@@ -52,7 +52,7 @@ parameters = []
 [[tool.nanoapp.declared]]
 entry = "kindprobe:odd_probe"
 kind = "experiment"
-format = 2
+format = 3
 name = "Odd probe"
 roles = [
   { name = "odd", kind = "OddSource", methods = ["set_v", "get_v"] },

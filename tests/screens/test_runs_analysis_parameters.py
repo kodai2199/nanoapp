@@ -1,7 +1,7 @@
 """The Parameters card of an opened analysis result reads like an experiment's: the labels the
 analysis declares (in the app's language), the values it ran with, and a dash alone for a value
 the record has none of (the sample fields of runs of several samples). Settings and the device
-fields sit in the groups the analysis form shows.
+fields sit in the headings the analysis form shows.
 
 The record is the one the core writes for `fet-analyses:threshold_voltage` (two samples with
 different channel lengths: that field has no single value); the analysis is read from the
@@ -107,16 +107,16 @@ def by_name(parameters: Any) -> dict[str, dict[str, Any]]:
 
 
 def cells(card: Handle) -> list[Handle]:
-    """The parameter cells `card` draws now, in order: the loose ones, then each group's."""
+    """The parameter cells `card` draws now, in order: the loose ones, then each heading's."""
     found = card.part("looseFields").all()
-    for group in card.part("groupViews").all():
-        found += group.part("fields").all()
+    for heading in card.part("headingViews").all():
+        found += heading.part("fields").all()
     return [cell for cell in found if cell.shown()]
 
 
 def headings(card: Handle) -> list[str]:
-    """The group headings `card` draws now, top to bottom."""
-    found = [g.part("heading") for g in card.part("groupViews").all() if g.shown()]
+    """The headings `card` draws now, top to bottom."""
+    found = [g.part("heading") for g in card.part("headingViews").all() if g.shown()]
     return [str(h.property("text")) for h in found if h.shown()]
 
 
@@ -153,7 +153,7 @@ def card(screen: RunsScreen) -> RunsScreen:
     return screen
 
 
-def test_an_analysis_result_opens_with_the_declared_labels_and_groups(
+def test_an_analysis_result_opens_with_the_declared_labels_and_headings(
     rig: Any,
 ) -> None:
     project: Rig = rig()
@@ -168,9 +168,9 @@ def test_an_analysis_result_opens_with_the_declared_labels_and_groups(
     project.runs._context.language = "en"
     project.runs.relabel()
     shown = by_name(project.runs.opened["parameters"])
-    assert shown["window"]["group"] == "" and shown["regime"]["group"] == ""
-    assert {shown[n]["group"] for n in list(shown)[2:]} == {"Device"}
-    assert [g["name"] for g in project.runs.opened["groups"]] == ["Device"]
+    assert shown["window"]["heading"] == "" and shown["regime"]["heading"] == ""
+    assert {shown[n]["heading"] for n in list(shown)[2:]} == {"Device"}
+    assert [g["name"] for g in project.runs.opened["headings"]] == ["Device"]
     assert shown["channel_width"]["text"] == "1 mm"
     # no value: no number, and no unit after a dash
     assert shown["channel_length"]["value"] is None
@@ -182,7 +182,7 @@ def test_an_experiment_result_keeps_the_names_it_always_had(rig: Any) -> None:
     project.real("run", parameters=(("vds", 0.1, "V"),))
     project.reload()
     assert project.open(project.project / "run") == []
-    assert "groups" not in project.runs.opened
+    assert "headings" not in project.runs.opened
     assert [p["label"] for p in project.runs.opened["parameters"]] == ["vds"]
 
 
@@ -291,7 +291,7 @@ def test_the_card_writes_booleans_as_yes_and_no_in_english(
     assert shown == ["5", "0.0002", "0.00000001", "yes", "no", "10"]
 
 
-def test_the_card_reads_the_labels_values_and_groups_in_english(
+def test_the_card_reads_the_labels_values_and_headings_in_english(
     runs_screen: Make,
 ) -> None:
     screen = card(runs_screen(written))

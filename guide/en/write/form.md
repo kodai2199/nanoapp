@@ -1,29 +1,29 @@
 # The form
 
 !!! abstract "At a glance"
-    The form is drawn from the `Param` declarations; no window code. `group` sorts fields under headings,
+    The form is drawn from the `Param` declarations; no window code. `heading` sorts fields under headings,
     `when` shows a field only when it matters, `choice_labels` names the choices, a `File` parameter takes a
     file. Two optional functions, `check` and `confirm`, validate fields against each other and summarise the
     run before it starts. Signatures: [API reference](api.md).
 
-## Group the fields {#groups}
+## Put fields under headings {#headings}
 
-Give each `Param` a `group` and the form puts the fields under a heading, in the order written. The lock-in
-sweep has a **Reference** group and a **Timing** group:
+Give each `Param` a `heading` and the form puts the fields under a heading, in the order written. The lock-in
+sweep has a **Reference** heading and a **Timing** heading:
 
 ```python
 --8<-- "packages/nanoapp-core/tests/plugins/lockin-sweep/lockin_sweep.py:declaration"
 ```
 
-`group="Reference"` is a plain heading: text, or one text per language. A group written as text starts
-open. `Group(text, folded=True)` starts it folded, as a heading with **Show more**{.ui} (**Show less**{.ui}
+`heading="Reference"` is a plain heading: text, or one text per language. A heading written as text starts
+open. `Heading(text, folded=True)` starts it folded, as a heading with **Show more**{.ui} (**Show less**{.ui}
 once open). Use it for settings most users leave alone.
 
 ```python
---8<-- "packages/nanoapp-sdk/tests/test_group_folded.py:folded"
+--8<-- "packages/nanoapp-sdk/tests/test_heading_folded.py:folded"
 ```
 
-Every field naming the same group must agree on `folded`; otherwise the file is refused at load. `Group`
+Every field naming the same heading must agree on `folded`; otherwise the file is refused at load. `Heading`
 works on a role's settings and on a `File` too.
 
 ## Show a field only when it matters {#when}
@@ -166,5 +166,5 @@ returns anything else is refused with a `TypeError` that says so. The page draws
 points and time from the whole list. An experiment without `plan` shows no preview box. Try it with `testing.plan(experiment, params=...)`;
 the fet-sweeps plugin declares one for each of its three experiments, and tests that the plan equals what a real run sets.
 
-The `group` headings of the previous sections are drawn on the page as titled rows of the set-up card, in the order written;
-fields without a group come first, untitled, and fields under one heading share a row when there is room.
+The headings of the previous sections are drawn on the page as titled rows of the set-up card, in the order written;
+fields without a heading come first, untitled, and fields under one heading share a row when there is room.

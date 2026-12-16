@@ -62,7 +62,7 @@ ColumnLayout {
         parameters: root.parameters
         values: Run.values
         problems: root.problemTexts
-        groups: root.experiment.groups ?? []
+        headings: root.experiment.headings ?? []
         hidden: Run.hidden
         files: Run.files
         ref: root.ref

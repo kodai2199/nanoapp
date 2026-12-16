@@ -15,15 +15,16 @@ si importa allo stesso modo, ma è un modulo e non fa parte di questo elenco.
 | Nome | Che cos’è |
 |---|---|
 | `experiment(*, name, columns=None, plots=(), in_name=(), check=None, layout=None, confirm=None, plan=None, analyses=())` | Il decoratore di un esperimento, che restituisce la funzione così com’è. Il primo argomento è `run`, seguito dagli strumenti (`gate: kinds.SourceMeter`) e dai parametri (`step: float = Param(0.5)`). Si indica `columns` oppure `layout`, mai entrambi. `plan=` è una funzione del modulo che restituisce i livelli a cui è portato ogni strumento, `{"gate": [0, 0.5, 1]}`, oppure `{"levels": {...}, "seconds": 90}` per aggiungere la durata: la pagina li disegna prima della misura. Un errore nella dichiarazione solleva `DeclarationError` già al caricamento. Si veda [Il primo esperimento](first-experiment.md). |
-| `analysis(*, name, columns=None, plots=(), in_name=(), check=None, layout=None)` | Il decoratore di un’analisi, cioè di un esperimento che riceve in ingresso misure concluse: uno dei suoi argomenti è `Runs(...)`. Si veda [Scrivere un’analisi](analysis.md). |
+| `analysis(*, name, columns=None, plots=(), in_name=(), check=None, layout=None)` | Il decoratore di un’analisi, cioè di un esperimento che riceve in ingresso misure concluse: uno dei suoi argomenti è `Inputs(...)`. Si veda [Scrivere un’analisi](analysis.md). |
 | `driver(*, name, channels, simulated=False)` | Il decoratore della classe di un driver di strumento. Si veda [Scrivere un driver](driver.md). |
-| `Param(default, *, unit, min, max, choices, choice_labels, label, help, group, when, remember, suffixes, max_kb)` | Un campo del modulo, usato come valore predefinito di un argomento. Il tipo lo stabilisce l’annotazione: `float`, `int`, `bool`, `str` o `File`. Si veda [Il modulo](form.md). |
-| `Group(text, folded=False)` | Un’intestazione sotto cui raccogliere campi con `Param(group=...)`. |
+| `Param(default, *, unit, min, max, choices, choice_labels, label, help, heading, when, remember, suffixes, max_kb)` | Un campo del modulo, usato come valore predefinito di un argomento. Il tipo lo stabilisce l’annotazione: `float`, `int`, `bool`, `str` o `File`. Si veda [Il modulo](form.md). |
+| `Heading(text, folded=False)` | Un’intestazione sotto cui raccogliere campi con `Param(heading=...)`. |
 | `File` | Il valore di un parametro di tipo file, con `name`, `data`, `text`, `size` e `sha256`. Si veda [Un file come parametro](form.md#files). |
 | `Role(*, each, at_end, label, help)`, `Roles(*, min=0, max, each, at_end, label, help)` | Le opzioni di un argomento strumento oppure di un elenco di canali. `Settings` è la classe dei campi che un ruolo ha per ciascun canale. Si veda [Ruoli](roles.md). |
 | `Column(unit, *, label=None)` | Unità ed etichetta di una colonna, da usare in `columns=`. Una semplice stringa come `"A"` equivale a `Column("A")`. |
 | `Plot(x, y, *, log_x, log_y, by, directions)`, `Map(x, y, z, *, xs, ys, scale, label)` | Un grafico tra colonne e una mappa di un valore in funzione di due colonne. Una funzione `layout` restituisce un `Layout(columns, plots=())`. Si veda [Colonne e grafici dai parametri](layout.md). |
-| `Runs(min=1, max=None, **columns)` | Le misure lette da un’analisi, con le unità delle colonne di cui ha bisogno. Si veda [Le colonne in ingresso](analysis.md#columns). |
+| `Inputs(min=1, max=None, **columns)` | Le misure lette da un’analisi, con le unità delle colonne di cui ha bisogno. Si veda [Le colonne in ingresso](analysis.md#columns). |
+| `Input(**columns)` | L’unica misura letta da un’analisi: l’argomento riceve quella misura, un `InputRun`, non una lista. Due misure date vengono rifiutate. |
 | `device` | Campi già pronti, ricordati per campione: `channel_length()`, `channel_width()`, `oxide_capacitance()`. |
 | `kinds` | Quello che un esperimento può chiedere a uno strumento, descritto in [Tipi](#kinds). |
 | `Aborted` | Viene sollevata al primo punto di controllo dopo Ferma. Essendo una `BaseException`, i blocchi `finally` vengono eseguiti, ma `except Exception` non la intercetta. Non va mai sollevata né intercettata. |

@@ -2890,7 +2890,7 @@
     </message>
 </context>
 <context>
-    <name>RunGroupHeading</name>
+    <name>RunHeading</name>
     <message>
         <source>Show less</source>
         <translation type="unfinished"></translation>

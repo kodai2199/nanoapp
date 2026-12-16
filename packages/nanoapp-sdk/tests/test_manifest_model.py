@@ -37,7 +37,7 @@ def _driver_block(**keys):
     block = {
         "entry": "m:D",
         "kind": "driver",
-        "format": 2,
+        "format": 3,
         "name": "D",
         "kinds": [
             KindSpec("Meter", methods=("read",)).to_data(),
@@ -60,7 +60,7 @@ def test_a_driver_says_which_channel_plays_which_kind():
 @pytest.mark.parametrize(
     ("block", "words"),
     [
-        ({"entry": "m:x", "kind": "toaster", "format": 2, "name": "x"}, "toaster"),
+        ({"entry": "m:x", "kind": "toaster", "format": 3, "name": "x"}, "toaster"),
         (
             {"entry": "m:x", "kind": "experiment", "format": 1, "name": "x"},
             "out of date",
@@ -69,7 +69,7 @@ def test_a_driver_says_which_channel_plays_which_kind():
             {
                 "entry": "m:x",
                 "kind": "experiment",
-                "format": 2,
+                "format": 3,
                 "name": "x",
                 "roles": [{"name": "s[0]", "kind": "K"}],
             },
@@ -79,7 +79,7 @@ def test_a_driver_says_which_channel_plays_which_kind():
             _driver_block(entry="m:x", channels=[{"name": "a", "kinds": ["Gone"]}]),
             "not among kinds",
         ),
-        ({"entry": "m:x", "kind": "analysis", "format": 2, "name": "x"}, "runs"),
+        ({"entry": "m:x", "kind": "analysis", "format": 3, "name": "x"}, "runs"),
     ],
 )
 def test_a_damaged_block_is_refused_naming_the_entry_and_the_field(block, words):

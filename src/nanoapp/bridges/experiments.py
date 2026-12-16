@@ -167,7 +167,7 @@ def _read(
     control: Any, project_folder: Path | None, data_folder: Any, picks: Any = None
 ) -> tuple[list, str, dict[str, Mapping], Mapping | None]:
     """The offers, the experiment of the project's newest run, as a name ("" when none), the
-    manifest block of each experiment that can be read (the form's roles, settings and groups)
+    manifest block of each experiment that can be read (the form's roles, settings and headings)
     and the parameters of that experiment's last run (what its page starts from; None for none)."""
     offers = list(control.offers() if picks is None else control.offers(picks))
     newest = ""
@@ -308,7 +308,7 @@ class Experiments(Bridge):
 
     def spec(self, ref: str) -> ExperimentSpec | None:
         """The manifest spec of the experiment `ref` as last read (None: unknown or unreadable;
-        Python side, for the Run bridge: the form's roles, settings and groups)."""
+        Python side, for the Run bridge: the form's roles, settings and headings)."""
         return self._specs.get(ref)
 
     # Following the instruments.

@@ -9,14 +9,14 @@ A parameter as the manifest holds it (``ParamSpec.to_data``)::
     {"name": "vds", "type": "float", "unit": "V", "default": 0.1, "min": -1.0, "max": 1.0}
 
 Keys, in this order: ``name``, ``type`` (``"float"``, ``"int"``, ``"bool"`` or ``"str"``),
-``unit``, ``default``, ``min``, ``max``, ``choices``, ``choice_labels``, ``label``, ``help``, ``group``,
+``unit``, ``default``, ``min``, ``max``, ``choices``, ``choice_labels``, ``label``, ``help``, ``heading``,
 ``folded``, ``when``. Only ``name``, ``type`` and ``default`` are always there; the others appear only
 when the author gave them. For a ``float`` parameter, ``default``, ``min``, ``max`` and
 ``choices`` are stored as floats.
 
-``group`` is a heading (text, or one text per language) under which the form collects
-fields; a ``Group(text, folded=True)`` also says the group starts folded, which adds
-``"folded": true`` right after ``group`` (the key is absent for any other group, which
+``heading`` is a heading (text, or one text per language) under which the form collects
+fields; a ``Heading(text, folded=True)`` also says the heading starts folded, which adds
+``"folded": true`` right after ``heading`` (the key is absent for any other heading, which
 starts open). ``when`` is ``{"name": other, "values": [...]}``: the field shows, and is checked
 and recorded, only when the field called ``other`` has one of those values.
 
@@ -25,7 +25,7 @@ A file parameter (annotation ``File``) has no default::
     {"name": "voltages", "type": "file", "suffixes": [".csv"], "max_kb": 512}
 
 Keys, in this order: ``name``, ``type``, ``suffixes``, ``max_kb``, ``label``, ``help``,
-``group`` (and ``folded``), ``when``. Its value is a ``File``.
+``heading`` (and ``folded``), ``when``. Its value is a ``File``.
 """
 
 from __future__ import annotations
@@ -47,25 +47,25 @@ from nanoapp_sdk.values import (
     kind_of,
 )
 
-__all__ = ["File", "Group", "Param", "Settings"]
+__all__ = ["File", "Heading", "Param", "Settings"]
 
 _MISSING = object()  # Param(...) written without a default
 
 
-class Group:
+class Heading:
     """A heading of the form that says whether its fields start folded.
 
-    ``Group(text, folded=False)``; ``text`` is the heading (text, or one text per
-    language, as ``Param(group=...)`` takes it). Give it as ``group=`` of a ``Param``
-    or of a role's settings. A group written as plain text starts open; a ``Group``
+    ``Heading(text, folded=False)``; ``text`` is the heading (text, or one text per
+    language, as ``Param(heading=...)`` takes it). Give it as ``heading=`` of a ``Param``
+    or of a role's settings. A heading written as plain text starts open; a ``Heading``
     with ``folded=True`` starts folded, and the operator can open it. Every field of
-    one experiment that names the same group must agree on ``folded``.
+    one experiment that names the same heading must agree on ``folded``.
 
     Example:
 
-        >>> from nanoapp_sdk import Group, Param
-        >>> spec = Param(1.0, group=Group("Advanced", folded=True)).describe("x", float)
-        >>> spec.group, spec.folded
+        >>> from nanoapp_sdk import Heading, Param
+        >>> spec = Param(1.0, heading=Heading("Advanced", folded=True)).describe("x", float)
+        >>> spec.heading, spec.folded
         ('Advanced', True)
     """
 
@@ -76,7 +76,7 @@ class Group:
         self.folded = folded
 
     def __eq__(self, other):
-        if not isinstance(other, Group):
+        if not isinstance(other, Heading):
             return NotImplemented
         return (self.text, self.folded) == (other.text, other.folded)
 
@@ -84,7 +84,7 @@ class Group:
         return hash(repr((self.text, self.folded)))
 
     def __repr__(self):
-        return f"Group({self.text!r}, folded={self.folded!r})"
+        return f"Heading({self.text!r}, folded={self.folded!r})"
 
 
 TYPES = {"float": float, "int": int, "bool": bool, "str": str, "file": File}
@@ -93,15 +93,15 @@ TYPES = {"float": float, "int": int, "bool": bool, "str": str, "file": File}
 class Param:
     """One field of an experiment's form, written as the default of an argument.
 
-    ``Param(default, unit=, min=, max=, choices=, choice_labels=, label=, help=, group=, when=, remember=)``. The
+    ``Param(default, unit=, min=, max=, choices=, choice_labels=, label=, help=, heading=, when=, remember=)``. The
     type comes from the argument's annotation (``float``, ``int``, ``bool``, ``str`` or
     ``File``).
 
     ``label`` names the field, a text or one text per language; without one the argument's name
     is made readable (``vg_start`` shows as "Vg start").
 
-    ``group`` is a heading the form puts the field under: text, one text per language,
-    or a ``Group`` (which can say the group starts folded). ``when=(other, value)`` (or
+    ``heading`` is a heading the form puts the field under: text, one text per language,
+    or a ``Heading`` (which can say the heading starts folded). ``when=(other, value)`` (or
     ``(other, [values])``) shows the field only when the field called ``other`` has
     that value; a hidden field is neither checked nor recorded.
 
@@ -138,7 +138,7 @@ class Param:
         choice_labels=None,
         label=None,
         help=None,
-        group=None,
+        heading=None,
         when=None,
         remember=None,
         suffixes=None,
@@ -152,7 +152,7 @@ class Param:
         self.choice_labels = choice_labels
         self.label = label
         self.help = help
-        self.group = group
+        self.heading = heading
         self.when = when
         self.remember = remember
         self._device = None  # set by ``nanoapp_sdk.device``: the one name it may take
@@ -166,7 +166,7 @@ class Param:
         not float, int, bool, str or File; a default, bound or choice of the wrong type; a
         missing default (a File has none); ``min`` above ``max``; bounds on a bool or
         str; empty ``choices``; a default outside its own bounds or choices; a bound or
-        default that is not a finite number; ``unit``, ``label``, ``help`` or ``group``
+        default that is not a finite number; ``unit``, ``label``, ``help`` or ``heading``
         that is not text; a ``when`` that is not ``(name, value)``; ``suffixes`` and
         ``max_kb`` of a File that are wrong.
         """
@@ -188,25 +188,25 @@ class Param:
         def refuse(key, problem):
             raise DeclarationError(f"argument '{name}': {key} {problem}")
 
-        group, folded = self.group, False
-        if isinstance(group, Group):
-            if not isinstance(group.folded, bool):
+        heading, folded = self.heading, False
+        if isinstance(heading, Heading):
+            if not isinstance(heading.folded, bool):
                 refuse(
                     "folded",
-                    f'must be True or False, for example Group("Advanced", folded=True); got {group.folded!r}',
+                    f'must be True or False, for example Heading("Advanced", folded=True); got {heading.folded!r}',
                 )
-            group, folded = group.text, group.folded
+            heading, folded = heading.text, heading.folded
         label = readable(name) if self.label is None else self.label
-        texts = {"label": label, "help": self.help, "group": group}
+        texts = {"label": label, "help": self.help, "heading": heading}
         if self.unit is not None and not isinstance(self.unit, str):
             refuse("unit", f'must be text, for example unit="V"; got {self.unit!r}')
-        for key in ("label", "help", "group"):
+        for key in ("label", "help", "heading"):
             if texts[key] is None:
                 continue
-            example = '"Reference"' if key == "group" else f'"{key.capitalize()}"'
+            example = '"Reference"' if key == "heading" else f'"{key.capitalize()}"'
             try:
                 texts[key] = check_text(
-                    texts[key], key, example, blank_ok=key != "group"
+                    texts[key], key, example, blank_ok=key != "heading"
                 )
             except DeclarationError as error:
                 raise DeclarationError(f"argument '{name}': {error}") from None
@@ -276,7 +276,7 @@ class Param:
             choice_labels=choice_labels,
             label=texts["label"],
             help=texts["help"],
-            group=texts["group"],
+            heading=texts["heading"],
             folded=bool(texts["folded"]),
             when=when,
             remember=self.remember,
@@ -388,7 +388,7 @@ class Param:
             max_kb=max_kb,
             label=texts["label"],
             help=texts["help"],
-            group=texts["group"],
+            heading=texts["heading"],
             folded=bool(texts["folded"]),
             when=when,
         )
@@ -411,23 +411,23 @@ def _choice_key(value) -> str:
 
 
 def _check_folding(specs: list, where: str) -> None:
-    """Refuse (``DeclarationError``) a group that ``specs`` write both folded and open.
+    """Refuse (``DeclarationError``) a heading that ``specs`` write both folded and open.
 
-    Groups are told apart by their English text (the name the form uses); ``specs``
+    Headings are told apart by their English text (the name the form uses); ``specs``
     are the parameters and the roles' settings of one experiment. ``where`` starts the
     message.
     """
     seen: dict[str, bool] = {}
     for spec in specs:
-        group = spec.group
-        if group is None:
+        heading = spec.heading
+        if heading is None:
             continue
-        name = plain(group)
+        name = plain(heading)
         folded = spec.folded
         if seen.setdefault(name, folded) != folded:
             raise DeclarationError(
-                f"{where}: group '{name}' is folded in some fields and open in others; "
-                f"write Group('{name}', folded=...) the same way on every field of the group"
+                f"{where}: heading '{name}' is folded in some fields and open in others; "
+                f"write Heading('{name}', folded=...) the same way on every field of the heading"
             )
 
 

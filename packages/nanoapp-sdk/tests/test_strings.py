@@ -18,7 +18,7 @@ entries = ["demo_plugin:measure", "demo_plugin:threshold"]
 """
 
 CODE = """\
-from nanoapp_sdk import Column, Group, Param, Plot, Role, Runs, analysis, experiment, kinds
+from nanoapp_sdk import Column, Heading, Param, Plot, Role, Inputs, analysis, experiment, kinds
 
 
 @experiment(
@@ -30,8 +30,8 @@ def measure(
     run,
     gate: kinds.SourceMeter = Role(label="Gate", help="The gate"),
     vg_start: float = Param(0, unit="V", label="Gate from", help="Where it starts"),
-    mode: str = Param("up", choices=["up", "down"], group="Sweep"),
-    cycles: int = Param(1, group=Group("Advanced", folded=True)),
+    mode: str = Param("up", choices=["up", "down"], heading="Sweep"),
+    cycles: int = Param(1, heading=Heading("Advanced", folded=True)),
     plain: float = Param(1.0),
     kept: float = Param(1.0, label={"en": "Kept", "it": "Tenuto"}),
 ):
@@ -39,7 +39,7 @@ def measure(
 
 
 @analysis(name="Threshold", columns={"vth": "V"})
-def threshold(run, runs=Runs(vg="V")):
+def threshold(run, runs=Inputs(vg="V")):
     pass
 """
 
@@ -51,8 +51,8 @@ params.vg_start = { label = "Gate da", help = "Da dove parte" }
 params.mode = { label = "Modo", choices.up = "Su", choices.down = "Giu" }
 params.plain = "Semplice"
 roles.gate = { label = "Il gate", help = "Il gate it" }
-groups.Sweep = "Scansione"
-groups.Advanced = "Avanzate"
+headings.Sweep = "Scansione"
+headings.Advanced = "Avanzate"
 
 [it."demo_plugin:threshold"]
 name = "Soglia"
@@ -93,9 +93,9 @@ def test_the_table_is_merged_into_the_texts_the_manifest_carries(tmp_path):
     }
     columns = {c["name"]: c["label"] for c in data["columns"]}
     assert columns["vg"] == {"en": "Vg", "it": "Vg it"}
-    assert parameter(data, "mode")["group"] == {"en": "Sweep", "it": "Scansione"}
+    assert parameter(data, "mode")["heading"] == {"en": "Sweep", "it": "Scansione"}
     cycles = parameter(data, "cycles")
-    assert cycles["group"] == {"en": "Advanced", "it": "Avanzate"}
+    assert cycles["heading"] == {"en": "Advanced", "it": "Avanzate"}
     assert cycles["folded"] is True
     gate = data["roles"][0]
     assert gate["label"] == {"en": "Gate", "it": "Il gate"}

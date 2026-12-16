@@ -2,7 +2,7 @@
 name = "lockin-sweep"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["nanoapp-sdk"]
+dependencies = ["nanoapp-sdk>=0.12,<0.13"]
 
 # test plugin: a lock-in sweep (one point, a line or a serpentine map) on any driver that
 # plays the kinds it declares for itself. No dev group, so its environment needs no network.
@@ -19,7 +19,7 @@ entries = ["lockin_sweep:lockin_sweep"]
 [[tool.nanoapp.declared]]
 entry = "lockin_sweep:lockin_sweep"
 kind = "experiment"
-format = 2
+format = 3
 name = { en = "Lock-in sweep", it = "Sweep lock-in" }
 roles = [
   { name = "lockin", kind = "LockIn", methods = ["read_x", "read_y", "read_r", "read_phase", "set_reference", "set_time_constant"] },
@@ -30,9 +30,9 @@ layout = true
 check = true
 confirm = true
 parameters = [
-  { name = "frequency", type = "float", unit = "Hz", default = 137.0, min = 0.001, max = 102000.0, label = { en = "Frequency", it = "Frequenza" }, group = { en = "Reference", it = "Riferimento" } },
-  { name = "harmonic", type = "int", default = 1, min = 1, max = 19999, label = { en = "Harmonic", it = "Armonica" }, group = { en = "Reference", it = "Riferimento" } },
-  { name = "tau", type = "float", unit = "s", default = 0.1, min = 0.0, label = { en = "Time constant", it = "Costante di tempo" }, group = "Timing" },
-  { name = "wait", type = "float", unit = "s", default = 0.0, min = 0.0, label = { en = "Wait at each point", it = "Attesa a ogni punto" }, group = "Timing" },
+  { name = "frequency", type = "float", unit = "Hz", default = 137.0, min = 0.001, max = 102000.0, label = { en = "Frequency", it = "Frequenza" }, heading = { en = "Reference", it = "Riferimento" } },
+  { name = "harmonic", type = "int", default = 1, min = 1, max = 19999, label = { en = "Harmonic", it = "Armonica" }, heading = { en = "Reference", it = "Riferimento" } },
+  { name = "tau", type = "float", unit = "s", default = 0.1, min = 0.0, label = { en = "Time constant", it = "Costante di tempo" }, heading = "Timing" },
+  { name = "wait", type = "float", unit = "s", default = 0.0, min = 0.0, label = { en = "Wait at each point", it = "Attesa a ogni punto" }, heading = "Timing" },
 ]
 # <<< nanoapp

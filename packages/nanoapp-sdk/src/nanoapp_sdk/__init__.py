@@ -1,7 +1,7 @@
 """What a NanoApp plugin author imports. Standard library only."""
 
 from nanoapp_sdk import device, kinds
-from nanoapp_sdk.declare.analysis import InputRun, Runs, analysis
+from nanoapp_sdk.declare.analysis import Input, InputRun, Inputs, analysis
 from nanoapp_sdk.declare.driver import driver
 from nanoapp_sdk.errors import Aborted, DeclarationError, LimitError, ParameterError
 from nanoapp_sdk.declare.experiment import (
@@ -13,17 +13,19 @@ from nanoapp_sdk.declare.experiment import (
     Roles,
     experiment,
 )
-from nanoapp_sdk.declare.params import File, Group, Param, Settings
+from nanoapp_sdk.declare.params import File, Heading, Param, Settings
 
-__version__ = "0.11.0"
+__version__ = "0.12.0"
 
 __all__ = [
     "Aborted",
     "Column",
     "DeclarationError",
     "File",
-    "Group",
+    "Heading",
+    "Input",
     "InputRun",
+    "Inputs",
     "Layout",
     "LimitError",
     "Map",
@@ -32,7 +34,6 @@ __all__ = [
     "Plot",
     "Role",
     "Roles",
-    "Runs",
     "Settings",
     "analysis",
     "device",

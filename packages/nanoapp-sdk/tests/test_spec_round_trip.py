@@ -2,14 +2,14 @@
 
 from nanoapp_sdk import (
     File,
-    Group,
+    Heading,
     Layout,
     Map,
     Param,
     Plot,
     Role,
     Roles,
-    Runs,
+    Inputs,
     Settings,
     analysis,
     driver,
@@ -53,7 +53,7 @@ def everything(
     run,
     meter: Volt | None = Role(label="Meter", help="Optional."),
     sources: list[DC] = Roles(min=1, max=6, each=Source, at_end=("keep", "zero")),
-    tau: float = Param(0.1, unit="s", group=Group("Timing", folded=True)),
+    tau: float = Param(0.1, unit="s", heading=Heading("Timing", folded=True)),
     steps: int | None = Param(None, min=1, max=9),
     mode: str = Param(
         "up", choices=["up", "down"], choice_labels={"up": {"en": "Up", "it": "Su"}}
@@ -93,7 +93,7 @@ class Two(DC, Volt):
 
 
 @analysis(name="Peak", columns={"peak": "A"}, plots=[("peak", "peak")])
-def peak(run, runs=Runs(vg="V", id=("A", None)), cut: float = Param(1.0)):
+def peak(run, runs=Inputs(vg="V", id=("A", None)), cut: float = Param(1.0)):
     pass
 
 

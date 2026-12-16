@@ -4,7 +4,7 @@ version = "0.2.0"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
-dependencies = ["nanoapp-sdk>=0.8.0", "numpy>=2"]
+dependencies = ["nanoapp-sdk>=0.12,<0.13", "numpy>=2"]
 
 [dependency-groups]
 dev = ["pytest>=8"]
@@ -28,7 +28,7 @@ entries = ["fet_analyses:threshold_voltage", "fet_analyses:transconductance", "f
 [[tool.nanoapp.declared]]
 entry = "fet_analyses:threshold_voltage"
 kind = "analysis"
-format = 2
+format = 3
 name = { en = "Threshold voltage", it = "Tensione di soglia" }
 runs = { argument = "runs", min = 1, columns = { vg = "V", ids = "A", vds = { unit = "V", optional = true } } }
 columns = [
@@ -52,15 +52,15 @@ plots = [{ x = "vds", y = "vth", by = "direction" }, ["vds", "ss"]]
 parameters = [
   { name = "window", type = "int", default = 5, min = 3, max = 51, label = { en = "Fit window (points)", it = "Finestra del fit (punti)" }, help = { en = "How many points each straight-line fit of the slope uses.", it = "Quanti punti usa ogni fit lineare della pendenza." } },
   { name = "regime", type = "str", default = "auto", choices = ["auto", "linear", "saturation"], choice_labels = { auto = { en = "Auto", it = "Automatico" }, linear = { en = "Linear", it = "Lineare" }, saturation = { en = "Saturation", it = "Saturazione" } }, label = { en = "Regime", it = "Regime" }, help = { en = "Auto picks linear when Vds is small against the gate overdrive.", it = "Auto sceglie lineare quando Vds è piccola rispetto al sovrapilotaggio del gate." } },
-  { name = "channel_length", type = "float", unit = "m", optional = true, label = { en = "Channel length", it = "Lunghezza del canale" }, group = { en = "Device", it = "Dispositivo" }, remember = "sample" },
-  { name = "channel_width", type = "float", unit = "m", optional = true, label = { en = "Channel width", it = "Larghezza del canale" }, group = { en = "Device", it = "Dispositivo" }, remember = "sample" },
-  { name = "oxide_capacitance", type = "float", unit = "F/m2", optional = true, label = { en = "Oxide capacitance", it = "Capacità dell'ossido" }, group = { en = "Device", it = "Dispositivo" }, remember = "sample" },
+  { name = "channel_length", type = "float", unit = "m", optional = true, label = { en = "Channel length", it = "Lunghezza del canale" }, heading = { en = "Device", it = "Dispositivo" }, remember = "sample" },
+  { name = "channel_width", type = "float", unit = "m", optional = true, label = { en = "Channel width", it = "Larghezza del canale" }, heading = { en = "Device", it = "Dispositivo" }, remember = "sample" },
+  { name = "oxide_capacitance", type = "float", unit = "F/m2", optional = true, label = { en = "Oxide capacitance", it = "Capacità dell'ossido" }, heading = { en = "Device", it = "Dispositivo" }, remember = "sample" },
 ]
 
 [[tool.nanoapp.declared]]
 entry = "fet_analyses:transconductance"
 kind = "analysis"
-format = 2
+format = 3
 name = { en = "Transconductance and mobility", it = "Transconduttanza e mobilità" }
 runs = { argument = "runs", min = 1, columns = { vg = "V", ids = "A", vds = { unit = "V", optional = true } } }
 columns = [
@@ -78,15 +78,15 @@ plots = [
 ]
 parameters = [
   { name = "window", type = "int", default = 5, min = 3, max = 51, label = { en = "Fit window (points)", it = "Finestra del fit (punti)" }, help = { en = "How many points each straight-line fit of the slope uses.", it = "Quanti punti usa ogni fit lineare della pendenza." } },
-  { name = "channel_length", type = "float", unit = "m", optional = true, label = { en = "Channel length", it = "Lunghezza del canale" }, group = { en = "Device", it = "Dispositivo" }, remember = "sample" },
-  { name = "channel_width", type = "float", unit = "m", optional = true, label = { en = "Channel width", it = "Larghezza del canale" }, group = { en = "Device", it = "Dispositivo" }, remember = "sample" },
-  { name = "oxide_capacitance", type = "float", unit = "F/m2", optional = true, label = { en = "Oxide capacitance", it = "Capacità dell'ossido" }, group = { en = "Device", it = "Dispositivo" }, remember = "sample" },
+  { name = "channel_length", type = "float", unit = "m", optional = true, label = { en = "Channel length", it = "Lunghezza del canale" }, heading = { en = "Device", it = "Dispositivo" }, remember = "sample" },
+  { name = "channel_width", type = "float", unit = "m", optional = true, label = { en = "Channel width", it = "Larghezza del canale" }, heading = { en = "Device", it = "Dispositivo" }, remember = "sample" },
+  { name = "oxide_capacitance", type = "float", unit = "F/m2", optional = true, label = { en = "Oxide capacitance", it = "Capacità dell'ossido" }, heading = { en = "Device", it = "Dispositivo" }, remember = "sample" },
 ]
 
 [[tool.nanoapp.declared]]
 entry = "fet_analyses:output_resistance"
 kind = "analysis"
-format = 2
+format = 3
 name = { en = "Output resistance", it = "Resistenza di uscita" }
 runs = { argument = "runs", min = 1, columns = { vds = "V", ids = "A", vg = "V" } }
 columns = [
@@ -104,7 +104,7 @@ parameters = [
 [[tool.nanoapp.declared]]
 entry = "fet_analyses:gate_leakage"
 kind = "analysis"
-format = 2
+format = 3
 name = { en = "Gate leakage", it = "Perdita di gate" }
 runs = { argument = "runs", min = 1, columns = { vg = "V", ids = "A", ig = "A" } }
 columns = [

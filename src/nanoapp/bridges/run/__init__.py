@@ -26,6 +26,7 @@ from PySide6.QtCore import (
     QObject,
     Qt,
     Signal,
+    Slot,
 )
 from PySide6.QtGui import QGuiApplication
 
@@ -40,10 +41,12 @@ from nanoapp.bridges.base import (
 from nanoapp.bridges.instruments import Instruments
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.experiments import Experiments
+from nanoapp.bridges.run import layout
 from nanoapp.bridges.run.ask import RunAsk
 from nanoapp.bridges.run.check import RunCheck
 from nanoapp.bridges.run.confirm import RunConfirm
 from nanoapp.bridges.run.fields import (
+    _field,
     _Form,
 )
 from nanoapp.bridges.run.form import RunForm
@@ -424,6 +427,34 @@ class Run(Bridge):
 
     def _spec(self, offer: Offer | None) -> ExperimentSpec | None:
         return self._experiments.spec(offer.ref) if offer is not None else None
+
+    @Slot(int, result="QVariantMap")
+    def formLayout(self, width: int) -> dict[str, Any]:
+        """The plan of the parameters card at `width` px (layout.py); empty without an experiment."""
+        sections = (
+            layout.form_sections(self.experiment, set(self.hidden), set(self.drawings))
+            if self.experiment
+            else []
+        )
+        return layout.plan(sections, width)
+
+    @Slot(int, result="QVariantMap")
+    def picksLayout(self, width: int) -> dict[str, Any]:
+        """The plan of the picks' settings: one section per pick that has settings, named as
+        `_field` (`sources[1]`), in role then pick order; the picks of a list role pair."""
+        roles = {r["name"]: r for r in self.experiment.get("roles", ())}
+        picks = (self._form.picks if self._form else None) or {}
+        hidden = self.hidden
+        sections = []
+        for decl in self._edit.picks.specs():
+            fields = roles[decl.name]["settings"] if decl.name in roles else []
+            for index in range(len(picks.get(decl.name, ())) if fields else 0):
+                key = _field(decl, index)
+                sections.append({
+                    "name": key, "role": decl.name, "fields": fields, "drawing": False,
+                    "hidden": [h[len(key) + 1 :] for h in hidden if h.startswith(f"{key}.")],
+                })  # fmt: skip
+        return layout.plan(sections, width)
 
     @action("addPick", str, str)
     def addPick(self, role: str, channel: str) -> None:

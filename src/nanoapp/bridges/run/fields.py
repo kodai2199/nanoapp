@@ -92,6 +92,7 @@ def _parameter(spec: ParamSpec, language: str) -> dict[str, Any]:
         "default": _typed(spec, spec.default),
         "heading": heading_name(spec.heading),
         "when": _when(spec.when),
+        "line": spec.line,
     }
     if found["kind"] == "file":
         found["suffixes"] = list(spec.suffixes or ())

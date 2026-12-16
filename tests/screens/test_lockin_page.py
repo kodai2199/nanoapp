@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 from PySide6.QtCore import Qt
 
-from tests.bridges_support import enter_project, until, worker_token  # noqa: F401
+from tests.bridges_support import enter_project, gone, until, worker_token  # noqa: F401
 from tests.conftest import ShownApp
 from tests.harness.keys import Keys
 from tests.screens.test_experiment_page_real import focus_card, make_context
@@ -18,7 +18,15 @@ pytest_plugins = ("tests.bridges_support",)
 
 Start = Callable[..., ShownApp]
 REF = "lock-in:lock_in.form:LockinMeasurement"
-ROLES = ["lockin", "sine", "aux", "sources", "meters", "aux_in", "multimeters"]
+ROLES = [
+    "lockin",
+    "sine",
+    "aux",
+    "keithley_sources",
+    "keithley_meters",
+    "aux_in",
+    "multimeters",
+]
 HEADINGS = ["Sequence", "Lock-in reference"]
 
 
@@ -61,3 +69,9 @@ def test_every_role_and_heading_shown(
     assert [h.property("roleName") for h in roles.all()] == ROLES
     found = [g.part("heading") for g in keys.handle("paramsCard.headingViews").all()]
     assert [str(h.property("text")) for h in found if h.shown()] == HEADINGS
+    pids = set(instruments._life.live.pids()) | set(
+        instruments.hub.control._forms.pids()
+    )
+    bridges.shell.leaveProject()  # the form's worker goes with the project
+    until(lambda: not instruments.active, what="left")
+    assert pids and gone(sorted(pids)), f"workers left: {sorted(pids)}"

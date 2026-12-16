@@ -137,7 +137,11 @@ def reading_columns(form):
     for pick in picks(form, ("lockin", "aux_in", "multimeters")):
         name = named(pick)
         if pick.role == "lockin":
-            columns = [f"{name}_{q}" for q in QUANTITIES]
+            columns = [
+                f"{name}_{q}" for q in QUANTITIES if q in pick.settings.quantities
+            ]
+            if pick.settings.conversion != "none":
+                columns += [column + "_raw" for column in columns]
         else:
             columns = [name, name + "_raw"]
         found.append((pick.field("name"), columns))

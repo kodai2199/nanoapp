@@ -43,6 +43,7 @@ ColumnLayout {
     signal moveRequested(string role, int from, int to)
     signal channelChosen(string role, int index, string channel)
     signal settingEdited(string role, int index, string name, var value)
+    signal atEndEdited(string role, int index, string value)
     signal noLimitsRequested(string channel)
 
     // the picks of `role`
@@ -138,6 +139,7 @@ ColumnLayout {
                         Qt.callLater(block.focusRow, at + by)
                     }
                     onSettingEdited: (name, value) => root.settingEdited(block.role.name, row.index, name, value)
+                    onAtEndEdited: value => root.atEndEdited(block.role.name, row.index, value)
                 }
             }
             AppLabel {

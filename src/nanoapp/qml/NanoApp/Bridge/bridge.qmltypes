@@ -672,8 +672,9 @@ Module {
         Property { name: "confirmReady"; type: "bool"; notify: "confirmReadyChanged"; index: 29; isReadonly: true }
         Property { name: "files"; type: "QVariantMap"; notify: "filesChanged"; index: 30; isReadonly: true }
         Property { name: "plan"; type: "QVariantMap"; notify: "planChanged"; index: 31; isReadonly: true }
-        Property { name: "nextOpen"; type: "bool"; notify: "nextOpenChanged"; index: 32; isReadonly: true }
-        Property { name: "log"; type: "QObject"; isPointer: true; index: 33; isReadonly: true; isConstant: true }
+        Property { name: "drawings"; type: "QVariantMap"; notify: "drawingsChanged"; index: 32; isReadonly: true }
+        Property { name: "nextOpen"; type: "bool"; notify: "nextOpenChanged"; index: 33; isReadonly: true }
+        Property { name: "log"; type: "QObject"; isPointer: true; index: 34; isReadonly: true; isConstant: true }
         Signal {
             name: "done"
             Parameter { name: "arg1"; type: "QString" }
@@ -715,6 +716,7 @@ Module {
         Signal { name: "confirmReadyChanged" }
         Signal { name: "filesChanged" }
         Signal { name: "planChanged" }
+        Signal { name: "drawingsChanged" }
         Signal { name: "nextOpenChanged" }
         Method {
             name: "addPick"

@@ -25,7 +25,6 @@ ColumnLayout {
             found[name] = Messages.said(Run.problems[name])
         return found
     }
-    readonly property var roles: root.experiment.roles ?? []
 
     readonly property alias paramsCard: paramsCard
     readonly property alias detailsCard: detailsCard
@@ -35,9 +34,12 @@ ColumnLayout {
     readonly property alias previewLines: previewLines
     readonly property alias previewDrawing: previewDrawing
 
-    // unit a role sets its channel in (the set reading's, "" while unknown)
-    function unitOf(role) {
-        const channel = (Run.picks[role] ?? [])[0]?.channel ?? ""
+    // the unit of a plan key's levels: the set reading of the pick's channel, or the parameter's unit ("" while unknown)
+    function unitOf(key) {
+        const at = ExperimentWords.planKey(key)
+        const channel = (Run.picks[at.role] ?? [])[at.index]?.channel
+        if (channel === undefined)
+            return Run.experiment.parameters?.find(item => item.name === key)?.unit ?? ""
         return (Instruments.readings[channel] ?? []).find(item => item.set)?.unit ?? ""
     }
     signal startRequested
@@ -53,7 +55,7 @@ ColumnLayout {
         editable: true
         titled: false
         compact: true
-        plan: Run.plan
+        drawings: Run.drawings
         locked: root.formLocked
         cornerText: qsTr("Locked while measuring")
         padding: 0
@@ -114,7 +116,7 @@ ColumnLayout {
                 AppLabel {
                     required property string modelData
                     objectName: "previewLine"
-                    text: qsTr("%1 %2").arg(root.roles.find(item => item.name === modelData)?.label ?? modelData)
+                    text: qsTr("%1 %2").arg(ExperimentWords.planName(modelData, Run.experiment))
                         .arg(ExperimentWords.planPath(Run.plan.levels?.[modelData], root.unitOf(modelData)))
                     role: "small"
                     color: ExperimentWords.planPaths(Run.plan).find(item => item.role === modelData)?.swept ? Theme.accentText : Theme.success

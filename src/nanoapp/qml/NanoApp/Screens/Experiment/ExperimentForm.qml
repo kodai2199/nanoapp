@@ -190,6 +190,7 @@ ColumnLayout {
             }
             onNoLimitsRequested: channel => noLimitsDialog.ask(channel)
             onSettingEdited: (role, index, name, value) => Run.setPickSetting(role, index, name, value)
+            onAtEndEdited: (role, index, value) => Run.setPickAtEnd(role, index, value)
         }
         AppButton {
             id: confirmButton

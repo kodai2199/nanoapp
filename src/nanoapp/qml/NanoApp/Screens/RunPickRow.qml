@@ -7,7 +7,7 @@ import NanoApp.Controls
 // One pick of a role in the form: the channel it takes (a box of the channels the instruments offer, with "None" first
 // for an optional role), its settings, and the problems and the kept value under it. A role of one channel is one
 // line: its name, the box, the channel's limits read-only. How a pick ends is not asked here: it keeps its
-// default (`atEndDefault`; the bridge still takes `Run.setPickAtEnd`). A list role's pick is a row of its own with a
+// default (`atEndDefault`) unless its channel allows two ways (`atEndChoices`): then "At the end" asks. A list role's pick is a row of its own with a
 // remove button, its limits under it. Alt+Up and Alt+Down move a pick of a list, Delete
 // removes it. Reads what the form holds, says what the person did through signals; the card wires them to `Run`.
 FocusScope {
@@ -39,6 +39,8 @@ FocusScope {
     // what the SDK calls the pick: `sources[1]`, or `gate` for a role of one channel
     readonly property string field: root.listed ? root.role.name + "[" + root.index + "]" : root.role.name
     readonly property string channel: root.pick ? root.pick.channel : ""
+    // the ways this pick's channel may end ("zero", "keep"); asked when there are two
+    readonly property var atEndChoices: root.role.offered.find(item => item.channel === root.channel)?.atEnds ?? []
     readonly property var candidate: root.candidateOf(root.channel)
     readonly property bool onInstruments: root.pick === null || root.role.offered.some(item => item.channel === root.channel)
     readonly property var problem: {
@@ -58,6 +60,7 @@ FocusScope {
     readonly property alias channelBox: channelBox
     readonly property alias roleLabel: roleLabel
     readonly property alias removeButton: removeButton
+    readonly property alias atEndChoice: atEndChoice
     readonly property alias settingViews: settingsRepeater
     readonly property alias keptLine: keptLine
     readonly property Item limitsLine: root.listed ? limitsBelow : limitsInline
@@ -74,6 +77,7 @@ FocusScope {
     signal noLimitsRequested
     signal moveRequested(int by)
     signal settingEdited(string name, var value)
+    signal atEndEdited(string value)
 
     objectName: "pickRow"
     implicitHeight: box.implicitHeight
@@ -193,6 +197,25 @@ FocusScope {
                     width: Math.min(settings.width, Math.max(implicitWidth, Theme.compactFieldWidth))
                     onEdited: (name, value) => root.settingEdited(name, value)
                 }
+            }
+        }
+        RowLayout {
+            visible: root.pick !== null && root.atEndChoices.length > 1
+            spacing: Theme.space3
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            AppLabel {
+                text: ExperimentWords.atEnd()
+                role: "muted"
+            }
+            AppSegmented {
+                id: atEndChoice
+                objectName: "atEndChoice"
+                enabled: !root.locked
+                label: ExperimentWords.atEnd()
+                model: root.atEndChoices.map(code => ({ value: code, text: ExperimentWords.atEndValue(code) }))
+                currentValue: root.pick?.atEnd ?? root.pick?.atEndDefault ?? ""
+                onActivated: value => root.atEndEdited(String(value))
             }
         }
         AppLabel {

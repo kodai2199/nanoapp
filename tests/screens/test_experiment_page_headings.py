@@ -76,7 +76,7 @@ def opened(
 
 
 def sections(page: PageScreen) -> list[Any]:
-    return [scene_rect(g.item()) for g in page.handle("paramsCard.groupViews").all()]
+    return [scene_rect(g.item()) for g in page.handle("paramsCard.headingViews").all()]
 
 
 def dividers(page: PageScreen) -> list[Any]:
@@ -131,9 +131,9 @@ def test_two_wide_headings_keep_a_row_each(experiments_screen: Make) -> None:
 
 def test_a_help_line_stays_under_its_own_heading(experiments_screen: Make) -> None:
     page = opened(experiments_screen, SMALL, (1920, 1080))
-    gate = page.handle("paramsCard.groupViews").at(0)
+    gate = page.handle("paramsCard.headingViews").at(0)
     column = sections(page)[0]
-    help_ = next(i for i in walk(gate.item(), "Gate") if i.objectName() == "groupHelp")
+    help_ = next(i for i in walk(gate.item(), "Gate") if i.objectName() == "headingHelp")
     box = scene_rect(help_)
     assert help_.property("text") == "Where the sweep starts."
     assert column.left() - 1 <= box.left() and box.right() <= column.right() + 1

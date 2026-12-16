@@ -71,6 +71,9 @@ class FileSourceMeter(kinds.SourceMeter):
 
     def connect(self, address):
         self._dir = Path(address)
+        if not self._dir.is_absolute():
+            # A relative address would resolve in the plugin's own folder, inside the repository.
+            raise RuntimeError(f"file-source-meter: the address must be a whole path, not {address!r}")
         self._dir.mkdir(parents=True, exist_ok=True)
         self._connection = len(self._read("connects.jsonl")) + 1
         flags = self._flags("connect")

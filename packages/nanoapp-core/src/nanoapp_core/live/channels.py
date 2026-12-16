@@ -1,8 +1,9 @@
 """The channels the bench holds for the experiments that are open: what binds a role to one, their limits, and what the bench knows of each."""
 
+import contextlib
 import dataclasses
 import threading
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 
 from nanoapp_sdk.spec import KindSpec
 
@@ -180,14 +181,7 @@ class Channels(Part):
         role name different channels: what the bench knows of a channel is its own."""
         with self._lock:
             self._life.check_open()
-            held: dict[str, _Held] = {}
-            for role, value in roles.items():
-                if value is None:
-                    continue
-                if isinstance(value, str):
-                    held[role] = _Held(value)
-                else:
-                    held[role] = _Held(channels=tuple(value), is_list=True)
+            held = _held_of(roles)
             if held == self.scopes.get(scope, {}):
                 return
             if held:
@@ -208,6 +202,22 @@ class Channels(Part):
                 ):
                     self._connections.want_connected(agent)
             self._notify.mark("roles", "ready", "readings")
+
+    @contextlib.contextmanager
+    def trying(
+        self, scope: str, roles: Mapping[str, str | Sequence[str] | None]
+    ) -> Iterator[None]:
+        """Inside the block the bench reads as if `scope` had bound `roles`; nothing is
+        woken or connected, and what it held before comes back at the end."""
+        with self._lock:
+            scopes, found, kinds = self.scopes, self.roles, dict(self.kinds)
+            held = _held_of(roles)
+            self.scopes = {**scopes, scope: held} if held else scopes
+            try:
+                self._expand_roles()
+                yield
+            finally:
+                self.scopes, self.roles, self.kinds = scopes, found, kinds
 
     def unbind_scope(self, scope: str) -> None:
         """The roles of `scope` are no longer bound (its page closed, its run ended)."""
@@ -761,3 +771,16 @@ class Channels(Part):
             self._walks.check_still(role)
             self._warned.pop(role, None)
         self._notify.mark("roles")
+
+
+def _held_of(roles: Mapping[str, str | Sequence[str] | None]) -> dict[str, _Held]:
+    """What a scope's `roles` bind: a role with no channel (None) is left out."""
+    held: dict[str, _Held] = {}
+    for role, value in roles.items():
+        if value is None:
+            continue
+        if isinstance(value, str):
+            held[role] = _Held(value)
+        else:
+            held[role] = _Held(channels=tuple(value), is_list=True)
+    return held

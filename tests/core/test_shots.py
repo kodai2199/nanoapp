@@ -86,7 +86,7 @@ RUN_VIEWS = (
 
 # (views, window size or None for the tool's own, timeout): the pictures are slow, a shared runner more so
 VIEW_SETS = {
-    "app": (APP_VIEWS, "960x600", 600),
+    "app": (APP_VIEWS, "1024x768", 600),
     "bench": (BENCH_VIEWS, "1280x800", 900),
     "runs": (RUNS_VIEWS, None, 2400),
     "run": (RUN_VIEWS, None, 3000),

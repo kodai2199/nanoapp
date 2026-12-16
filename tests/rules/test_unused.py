@@ -60,6 +60,8 @@ for _member in ("unavailable runTitle noLimits simulated ended useParameters").s
         "the experiment page and the leaving question use it (step 9)"
     )
 
+MEMBERS["Run.usedRoles"] = "the bridge tests read which roles a run used"
+
 for _member in (
     "Run.pluginError Run.useParametersWithRoles Queue.seriesTargets"
 ).split():

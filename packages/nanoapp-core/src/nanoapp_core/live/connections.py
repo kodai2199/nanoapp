@@ -253,14 +253,14 @@ class Connections(Part):
                 pass
 
     def connect(self, name: str | None = None) -> None:
-        """Connect one instrument, or every one in use; returns at once."""
+        """Connect one instrument, or every instrument of the bench; returns at once."""
         with self._lock:
             self._life.check_open()
             if name is not None:
                 self.instrument(name)
             self._loans.check_lent(name)
             self._zeroing.check_idle()
-            names = [name] if name is not None else self._channels.used_instruments()
+            names = [name] if name is not None else list(self._walks.agents)
             agents = [self._walks.agents[n] for n in names]
         for agent in agents:
             if agent.broken is not None:

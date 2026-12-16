@@ -316,6 +316,7 @@ class Run(Bridge):
             bench.zeroingChanged,
             bench.notSafeChanged,
             bench.readyChanged,
+            bench.noLimitsChanged,
         ):
             signal.connect(self._check.bench_moved)
 
@@ -765,6 +766,7 @@ class Run(Bridge):
             self._bench.zeroingChanged,
             self._bench.notSafeChanged,
             self._bench.readyChanged,
+            self._bench.noLimitsChanged,
         ):
             cut(signal, self._check.bench_moved)
 

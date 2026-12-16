@@ -78,14 +78,14 @@ STATES = [
         bench_fake.accepted_view,
         "Ready",
         True,
-        [SMU1],
+        [SMU1, ("warn", "back gate: no limits, accepted")],
     ),
     (
         "walking",
         bench_fake.walking_view,
-        "Ready",
+        "Ready · back gate at 0.800 V",
         True,
-        [SMU1],
+        [SMU1, ("warn", "back gate at 0.800 V")],
     ),
 ]
 
@@ -457,7 +457,7 @@ def test_at_the_narrowest_window_the_longest_right_side_is_cut_not_dropped(
     screen.shown.wait_until(lambda: window.width() == wide, "the width")
     screen.shown.settle()
     window.grabWindow()
-    assert len(entry_boxes(screen).entries) == 2  # there is room, all show
+    assert len(entry_boxes(screen).entries) == 3  # there is room, all show
 
 
 # --- the elapsed-time timer ---------------------------------------------------------------------

@@ -342,7 +342,13 @@ def _run_views() -> dict[str, AppView]:
             height=1200
             if state.startswith("queue")
             else 1500
-            if state == "lockin-form"  # the parameters are under the roles
+            if state
+            in (
+                "lockin-form",
+                "done",
+                "done-kept",
+                "curves",
+            )  # the form, then the result
             else 1000
             if state
             in (
@@ -372,6 +378,11 @@ def _run_views() -> dict[str, AppView]:
             views[name] = view(state, "leave", dialog="leavingSheet")
         elif state == "confirm-form":  # Start pressed: Before this run open
             views[name] = view(state, "leave", dialog="beforeRunDialog")
+        elif state in (
+            "queue-idle",
+            "queue-confirm",
+        ):  # the list, which hangs on the chip
+            views[name] = view(state, "click:queueChip")
         elif state == "failed":  # Details open
             views[name] = view(state, "click:detailsButton")
         elif (

@@ -460,7 +460,7 @@ QtObject {
 
     // One of them, as the bench words it: "gate kept on at 1.200 V" (`item` from `Bench.kept`, its value already text).
     function leaveKeptRow(item) {
-        const name = RunWords.keptName(item.role)
+        const name = RunWords.keptName(item.role, item.instrument + ":" + item.channel)
         return item.value !== "\u2013" ? qsTr("%1 kept on at %2").arg(name).arg(item.unit !== "" ? item.value + " " + item.unit : item.value)
             : qsTr("%1 kept on").arg(name)
     }

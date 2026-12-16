@@ -54,11 +54,11 @@ def _empty() -> dict[str, Any]:
         "notSafe": [],
         "canZero": False,
         "lent": False,
-        "lists": {},
         "noLimits": {},
         "suggestions": [],
         "kept": [],
         "readings": {},
+        "held": [],
     }
 
 
@@ -164,7 +164,7 @@ def convert(
         "readings": {
             r.channel or r.name: _readings(r, language, view.lent) for r in view.roles
         },
-        "lists": {},
+        "held": [_held(r, view, language) for r in view.roles if r.channel],
         "noLimits": {
             r.name: {
                 "accepted": r.accepted,
@@ -175,6 +175,41 @@ def convert(
         },
         "suggestions": list(view.suggestions),
         "kept": [_kept_channel(item) for item in kept],
+    }
+
+
+def _kept(found: tuple[float | None, str] | None) -> dict[str, str] | None:
+    """What a run left a channel at, shown like a reading; None when it is not kept."""
+    if found is None:
+        return None
+    value, unit = reading_parts(found[0], found[1])
+    return {"value": value, "unit": unit}
+
+
+def _held(role: RoleView, view: BenchView, language: str) -> dict[str, Any]:
+    """A channel the bench holds: the label it is wired to ("" none), whether the bench set it
+    away from zero (a keep-only kind has no way back, so never away) and the level it set."""
+    label = next(
+        (
+            wired
+            for i in view.instruments
+            for channel, wired in i.wired_to
+            if channel and f"{i.name}:{channel}" == role.channel
+        ),
+        "",
+    )
+    unit = role.setting.unit if role.setting is not None else ""
+    value, shown = reading_parts(role.output, unit)
+    return {
+        "channel": role.channel,
+        "label": label,
+        "away": not role.keep_only
+        and role.output is not None
+        and role.output != role.zero,
+        "output": {"value": value, "unit": shown},
+        "accepted": role.accepted,
+        "kept": _kept(role.kept),
+        "keepOnly": role.keep_only,
     }
 
 

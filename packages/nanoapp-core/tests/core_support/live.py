@@ -17,10 +17,11 @@ from nanoapp_core.live import LiveInstruments
 
 TESTS = Path(__file__).resolve().parents[1]
 REPO = TESTS.parents[2]
-# The drivers that open VISA: an offline build cannot fetch their packages, and a search asks the host.
-VISA_PLUGINS = {"keithley", "sr830"}
 PLUGINS = TESTS / "plugins"
 FOLDERS = [REPO / "plugins", PLUGINS]
+# Plugins whose drivers speak VISA: their environment needs packages an offline build cannot
+# fetch, and their discovery asks the host's VISA. Tests about the core and the app leave them out.
+VISA_PLUGINS = {"keithley", "hp34401a", "sr830"}
 ENV = {"offline": True, "python": sys.executable}
 WAIT = 20.0
 READ = 0.05  # the reading tick the rigs use

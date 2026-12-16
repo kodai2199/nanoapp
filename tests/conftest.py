@@ -537,13 +537,13 @@ def start_app(
     from PySide6.QtTest import QTest
 
     from nanoapp.app import create
-    from core_support.live import VISA_PLUGINS
     from nanoapp.bridges import AppContext
     from nanoapp_core import plugins
     from nanoapp_core.names import SystemFolders
     from nanoapp_core.settings import AppSettings
+    from core_support.live import VISA_PLUGINS
 
-    # The VISA drivers (Keithley, SR830) are real ones: with them a set of instruments is never "without a driver" and their
+    # The VISA drivers are real ones: with them a set of instruments is never "without a driver" and its
     # search asks the host's VISA. These tests are about the app, so the PC has none.
     find = plugins.find
     monkeypatch.setattr(

@@ -26,6 +26,7 @@ WINDOWS = sys.platform == "win32"
 SHIPPED = [
     "fet-analyses",
     "fet-sweeps",
+    "hp34401a",
     "keithley",
     "sim-cryostat",
     "sim-lock-in",

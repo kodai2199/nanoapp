@@ -133,7 +133,9 @@ def test_a_help_line_stays_under_its_own_heading(experiments_screen: Make) -> No
     page = opened(experiments_screen, SMALL, (1920, 1080))
     gate = page.handle("paramsCard.headingViews").at(0)
     column = sections(page)[0]
-    help_ = next(i for i in walk(gate.item(), "Gate") if i.objectName() == "headingHelp")
+    help_ = next(
+        i for i in walk(gate.item(), "Gate") if i.objectName() == "headingHelp"
+    )
     box = scene_rect(help_)
     assert help_.property("text") == "Where the sweep starts."
     assert column.left() - 1 <= box.left() and box.right() <= column.right() + 1

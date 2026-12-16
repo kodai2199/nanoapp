@@ -62,6 +62,17 @@ def test_every_kind_of_source_is_listed_with_its_fields(
     assert ps.item("alpha")["url"] == "" and ps.item("alpha")["ref"] == ""
 
 
+def test_a_shipped_plugin_is_named_as_its_index_entry(plugins_set: PluginsSet) -> None:
+    # the folder's name says "Fet sweeps"; the index says FET in both languages
+    ps = plugins_set
+    make_plugin(ps.shipped / "fet-sweeps", "fet-sweeps", "0.1.0")
+    ps.plugins.refresh()
+    assert ps.item("fet-sweeps")["names"] == {"en": "FET sweeps", "it": "Sweep di FET"}
+    assert (
+        ps.item("fet-sweeps")["label"] == "Fet sweeps"
+    )  # only when the index has no entry
+
+
 def test_a_checkout_lists_its_own_plugins_and_not_the_installed_ones(
     plugins_set: PluginsSet, tmp_path: Path
 ) -> None:

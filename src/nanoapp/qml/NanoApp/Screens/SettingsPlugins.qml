@@ -173,7 +173,7 @@ ColumnLayout {
                 readonly property var stateOf: SettingsWords.state(modelData, Plugins.prepareProgress[modelData.path])
 
                 objectName: "pluginRow"
-                title: modelData.label
+                title: SettingsWords.pluginLabel(modelData)
                 source: SettingsWords.sourceLine(modelData) + (modelData.updateTo !== "" ? " · " + qsTr("update: %1").arg(modelData.updateTo) : "")
                 why: SettingsWords.stateDetail(modelData)
                 note: modelData.notes.map(note => Messages.said(note)).join("\n")
@@ -182,7 +182,7 @@ ColumnLayout {
                 hidden: modelData.hidden
                 hiddenText: qsTr("Hidden")
                 updateText: modelData.updateTo !== "" && !modelData.hidden ? qsTr("Update") : ""
-                menuLabel: qsTr("More about %1").arg(modelData.label)
+                menuLabel: qsTr("More about %1").arg(SettingsWords.pluginLabel(modelData))
                 onUpdateRequested: root.choose("update", modelData) // lint-ok: a menu entry code, not shown
                 onMenuRequested: where => {
                     root.menuItem = modelData

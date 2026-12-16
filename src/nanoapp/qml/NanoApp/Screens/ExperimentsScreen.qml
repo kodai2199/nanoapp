@@ -411,7 +411,7 @@ FocusScope {
                 readonly property bool damaged: Messages.has(card.modelData.problem)
 
                 name: card.modelData.name
-                details: card.modelData.version !== "" ? qsTr("%1 %2").arg(card.modelData.plugin).arg(card.modelData.version) : card.modelData.plugin
+                details: card.modelData.version !== "" ? qsTr("%1 %2").arg(SettingsWords.labelOf(card.modelData.plugin)).arg(card.modelData.version) : SettingsWords.labelOf(card.modelData.plugin)
                 rolesText: ExperimentWords.needs(card.modelData.roles)
                 problem: card.damaged ? Messages.saidShort(card.modelData.problem) : "" // why, in a few words: the tag says it cannot be opened
                 fault: Messages.said(card.modelData.problem)

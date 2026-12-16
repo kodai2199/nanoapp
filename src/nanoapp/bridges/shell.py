@@ -9,6 +9,7 @@ from pathlib import Path
 from nanoapp_core.datafolder import User
 from nanoapp_core.settings import FONTS, LANDINGS, THEMES
 from PySide6.QtCore import Property, QObject, Signal
+from PySide6.QtGui import QGuiApplication
 
 from nanoapp import __version__, fonts
 from nanoapp.bridges.base import Bridge, action, refuse
@@ -17,6 +18,26 @@ from nanoapp.bridges.context import AppContext
 log = logging.getLogger("nanoapp.app")
 
 DEFAULT_SIZE = (1120, 720)
+
+
+def fit(size: tuple[int, int], room: tuple[int, int] | None) -> tuple[int, int]:
+    """`size`, made no larger than `room` (the screen's free area) in either direction."""
+    if room is None:
+        return size
+    return (min(size[0], room[0]), min(size[1], room[1]))
+
+
+def window_size(saved: tuple[int, int] | None) -> tuple[int, int]:
+    """The size the window opens at: the saved one (or the default), no larger than the main
+    screen's free area, so a size saved on a bigger screen still fits a smaller one."""
+    screen = QGuiApplication.primaryScreen()
+    room = screen.availableGeometry().size() if screen is not None else None
+    return fit(
+        saved or DEFAULT_SIZE,
+        (room.width(), room.height()) if room is not None else None,
+    )
+
+
 MIN_SIZE, MAX_SIZE = 200, 20000
 SECTIONS = ("overview", "instruments", "experiments", "runs")
 # The guide the app ships (plain HTML, opened in the browser); none yet, so Help has no row for it.
@@ -149,12 +170,10 @@ class Shell(Bridge):
         return self._font_family
 
     def _get_width(self) -> int:
-        window = self._context.settings.window
-        return (window or DEFAULT_SIZE)[0]
+        return window_size(self._context.settings.window)[0]
 
     def _get_height(self) -> int:
-        window = self._context.settings.window
-        return (window or DEFAULT_SIZE)[1]
+        return window_size(self._context.settings.window)[1]
 
     def _start(self) -> tuple[str, str]:
         """The user and project to start in (folder, path), each ``""`` when there is none.

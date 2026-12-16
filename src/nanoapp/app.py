@@ -470,7 +470,7 @@ def _create(
 
     from nanoapp import fonts, identity, logo
     from nanoapp.bridges import AppContext, register
-    from nanoapp.bridges.shell import DEFAULT_SIZE
+    from nanoapp.bridges.shell import window_size
     from nanoapp.icons import IconProvider
 
     # The log first, so that what loading the settings finds is written down too.
@@ -497,7 +497,7 @@ def _create(
     engine.warnings.connect(lambda found: warnings.extend(w.toString() for w in found))
     engine.addImportPath(str(qml_dir or QML_DIR))
     engine.addImageProvider("icons", IconProvider())
-    width, height = context.settings.window or DEFAULT_SIZE
+    width, height = window_size(context.settings.window)  # no larger than the screen
     engine.setInitialProperties(
         {
             "splash": splash or early,

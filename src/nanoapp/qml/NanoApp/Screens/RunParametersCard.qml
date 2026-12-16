@@ -315,7 +315,7 @@ property string ref
                 readonly property alias fields: memberFields
                 readonly property alias heading: runHeading.heading
                 readonly property alias headingRow: runHeading
-            readonly property alias drawing: headingDrawing
+                readonly property alias drawing: headingDrawing
 
                 // a heading whose fields a `when` all hides is not drawn
                 visible: section.modelData.members.some(p => !root.hiddenNames.includes(p.name))

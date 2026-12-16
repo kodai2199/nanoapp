@@ -50,8 +50,7 @@ def test_the_sheet_searches_when_it_opens_and_lists_what_is_found(
     assert [accessible(r, "Name") for r in rows] == ["SIM::1", "SIM::2"]
     assert [r.property("enabled") for r in rows] == [False, True]
     assert "already here" in accessible(rows[0], "Description")
-    lines = [x.property("text") for x in screen.shown_in("popups.addSheet.searched")]
-    assert lines == ["GPIB and USB instruments cannot be searched: type the address"]
+    assert screen.shown_at("popups.addSheet.noneFound") == []
     assert not screen.handle("popups.addSheet.searchingLine").shown()
 
 

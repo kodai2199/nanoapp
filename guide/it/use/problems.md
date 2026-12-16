@@ -25,7 +25,9 @@ quando uno strumento già connesso ha smesso di rispondere; il motivo segue l’
 puntatore sulla riga, oppure aprire il menu della scheda (i tre puntini, o il tasto <kbd>Menu</kbd>) e leggerne la fine.
 NanoApp non ritenta da solo: eliminata la causa, si preme **Connetti di nuovo**{.ui} sulla scheda.
 
-Una ricerca che finisce con "%1: nessun risultato" è stata eseguita, ma nessuno strumento di quel modello ha risposto. Si
+Una ricerca che finisce con "Nessuno strumento trovato" è stata eseguita, ma nessuno strumento ha risposto. Con
+**Dettagli della ricerca**{.ui} si vede che cosa ha trovato ogni driver (**Nessun risultato**{.ui}, **Non cercato**{.ui} con il
+motivo, oppure **Ricerca non riuscita**{.ui} con la causa; il pannello conta i driver che non hanno potuto cercare). Si
 controllano il cavo, l’alimentazione e che l’interfaccia dello strumento sia attiva, poi si ripete con **Cerca di nuovo**{.ui}
 oppure si aggiunge lo strumento **Per indirizzo**{.ui}. Nel pannello **Aggiungi strumento**{.ui}, sotto ogni campo compare che
 cosa manca o non è ammesso.

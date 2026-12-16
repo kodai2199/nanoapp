@@ -51,6 +51,7 @@
     <li><b>P15. One role on <code class="p">ref</code></b> (found in part F, 16 December): a run holds one role per channel, and the lock-in experiment needs both the lock-in and the frequency on <code class="p">ref</code>. So the <code class="p">LockIn</code> kind also carries <code class="p">set_frequency</code> and <code class="p">frequency</code> (and the channel limit <code class="p">max_frequency</code>); the experiment's frequency, fixed or swept, goes through its lock-in role. <code class="p">FrequencySource</code> stays for experiments that only need a frequency. Every copy (sr830, sim-lock-in, lockin-sweep, lock-in) follows, as P8 checks.</li>
     <li><b>P13. Size raises</b> (your answer, 16 December): each area may grow by at most the Size table's numbers, each raise in the part's own commit and reviewed at merge.</li>
     <li><b>P14. Releases</b> (your answer, 16 December): <code class="p">sdk-v0.12.0</code> is tagged when the pull request merges; the app is tagged after the lab check.</li>
+    <li><b>P17. The Add instrument sheet lists only what is found</b> (your answer, 16 December): the per-driver lines are gone; with nothing found it says "No instruments found". What each driver found, did not search or could not search moves to a <b>Search details</b> dialog (<code class="p">SearchDetailsDialog.qml</code>), and drivers that could not search are counted in one line above the buttons.</li>
   </ul>
 </section>
 

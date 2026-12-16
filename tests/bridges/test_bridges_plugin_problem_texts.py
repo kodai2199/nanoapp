@@ -87,7 +87,17 @@ def test_an_instrument_whose_environment_cannot_be_built_says_so_in_both_languag
 
 
 def searched_lines(screen: InstrumentsScreen) -> list[str]:
-    return [str(x.property("text")) for x in screen.items("searchedLine")]
+    """What the Search details dialog says of each driver."""
+    if not screen.handle("popups.addSheet.details").property("opened"):
+        screen.shown.click(screen.visible("popups.addSheet.searchDetails"))
+    screen.wait(
+        lambda: screen.handle("popups.addSheet.details").property("opened"),
+        "the dialog",
+    )
+    return [
+        str(x.part("outcome").property("text"))
+        for x in screen.shown_in("popups.addSheet.details.rows")
+    ]
 
 
 def sheet_view(*searched: Searched, drivers: tuple[Any, ...] = ()) -> Any:
@@ -128,9 +138,10 @@ def test_a_problem_the_model_list_already_says_is_not_said_again(
     )
     screen = ready(instruments_screen, view)
     open_add(screen)
-    assert searched_lines(screen) == ["broken: not searched", "ghost: not searched"]
+    assert searched_lines(screen) == ["Not searched", "Not searched"]
+    assert not screen.handle("popups.addSheet.failedLine").shown()
     language(screen, "it")
-    assert searched_lines(screen) == ["broken: non cercato", "ghost: non cercato"]
+    assert searched_lines(screen) == ["Non cercato", "Non cercato"]
 
 
 # F5 and F6: the Plugins row's state says the cause, its why the detail

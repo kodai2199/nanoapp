@@ -119,7 +119,7 @@ FocusScope {
     }
 
     readonly property var kinds: ["wiredBox", "limitField", "zeroKept", // lint-ok: control names, not shown
-        "foundRow", "searchAgain", "driverChoice", "addressField", "instrumentName", "addCancel", "addConfirm"] // lint-ok: control names, not shown
+        "foundRow", "searchAgain", "searchDetails", "driverChoice", "addressField", "instrumentName", "addCancel", "addConfirm"] // lint-ok: control names, not shown
 
     function kindOf(item) {
         for (let found = item; found; found = found.parent) {
@@ -142,6 +142,8 @@ FocusScope {
             return qsTr("choose")
         case "searchAgain":
             return qsTr("search")
+        case "searchDetails":
+            return qsTr("open")
         case "addressField": case "instrumentName": case "addConfirm":
             return qsTr("add")
         }

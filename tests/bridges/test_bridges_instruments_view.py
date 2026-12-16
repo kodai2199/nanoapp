@@ -320,7 +320,9 @@ def test_search_and_drivers() -> None:
         ("SIM::1", "one", True),
         ("SIM::2", "", False),
     ]
-    assert [(x["outcome"], x["problem"]) for x in shown["searched"]] == [("found", {})]
+    assert [(x["driver"], x["outcome"], x["problem"]) for x in shown["searched"]] == [
+        ("sim-source-meter", "found", {})
+    ]
     assert [
         (d["driver"], d["name"], d["canSearch"], d["needs"]) for d in shown["drivers"]
     ] == [

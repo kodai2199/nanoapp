@@ -174,6 +174,15 @@ QtObject {
         return value.split(":").join(" · ")
     }
 
+    // "2 connected · 4 channels", or "1 of 2 connected · 4 channels" when not all are: the Instruments header and
+    // the Overview card say it alike.
+    function counts(instruments) {
+        const connected = instruments.filter(item => item.state === "connected").length
+        const channels = instruments.reduce((sum, item) => sum + (item.channelKinds ?? []).length, 0)
+        const head = connected === instruments.length ? qsTr("%n connected", "", connected) : qsTr("%1 of %n connected", "", instruments.length).arg(connected)
+        return head + " · " + qsTr("%n channel(s)", "", channels)
+    }
+
     // The line under the instruments' title: what to do next (the bridge's `todo`: a code and the name it is about).
     function nextText(todo, roles) {
         switch (todo.code) {

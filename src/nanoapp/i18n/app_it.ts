@@ -1698,20 +1698,6 @@
         <source>Instruments</source>
         <translation>Strumenti</translation>
     </message>
-    <message numerus="yes">
-        <source>%n connected</source>
-        <translation>
-            <numerusform>%n&#xa0;connesso</numerusform>
-            <numerusform>%n&#xa0;connessi</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n channel(s)</source>
-        <translation>
-            <numerusform>%n&#xa0;canale</numerusform>
-            <numerusform>%n&#xa0;canali</numerusform>
-        </translation>
-    </message>
     <message>
         <source>Opening the instruments…</source>
         <translation>Apertura degli strumenti…</translation>
@@ -1982,6 +1968,27 @@
     <message>
         <source>Ready</source>
         <translation>Pronto</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n connected</source>
+        <translation>
+            <numerusform>%n&#xa0;connesso</numerusform>
+            <numerusform>%n&#xa0;connessi</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 of %n connected</source>
+        <translation>
+            <numerusform>%1 di %n&#xa0;connesso</numerusform>
+            <numerusform>%1 di %n&#xa0;connessi</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n channel(s)</source>
+        <translation>
+            <numerusform>%n&#xa0;canale</numerusform>
+            <numerusform>%n&#xa0;canali</numerusform>
+        </translation>
     </message>
     <message>
         <source>Next: add an instrument.</source>
@@ -2534,8 +2541,16 @@
         <translation>Esperimenti</translation>
     </message>
     <message>
-        <source>sample %1</source>
-        <translation>campione %1</translation>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>Running</source>
+        <translation>In corso</translation>
+    </message>
+    <message>
+        <source>Latest experiments</source>
+        <translation>Ultimi esperimenti</translation>
     </message>
     <message>
         <source>Use these parameters</source>
@@ -2551,14 +2566,6 @@
     <message>
         <source>Instruments</source>
         <translation>Strumenti</translation>
-    </message>
-    <message>
-        <source>%1 · %2</source>
-        <translation>%1 · %2</translation>
-    </message>
-    <message>
-        <source>No limits</source>
-        <translation>Senza limiti</translation>
     </message>
     <message>
         <source>Open instruments</source>

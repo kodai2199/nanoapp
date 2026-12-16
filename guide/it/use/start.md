@@ -61,7 +61,7 @@ stata fatta l’ultima. Seguono tre schede, nell’ordine in cui si lavora: **St
 **Misure**{.ui}. Ciascuna ne mostra lo stato e offre l’azione principale, cioè **Apri gli strumenti**{.ui},
 **Riusa i parametri**{.ui} o **Scegli un esperimento**{.ui}, e **Apri le misure**{.ui}. Il pulsante in alto a destra, come pure
 <kbd>↵</kbd>, esegue il passo successivo: **Apri Curva di trasferimento**, ad esempio, apre quell’esperimento con i parametri
-dell’ultima misura e il cursore già su **Avvia**{.ui}. Con <kbd>←</kbd> <kbd>→</kbd> ci si sposta tra le schede.
+dell’ultima misura e il cursore già su **Avvia**{.ui}. Con <kbd>←</kbd> <kbd>→</kbd> ci si sposta tra le schede. Ogni scheda è un breve riassunto: **Strumenti**{.ui} dice quanti strumenti sono collegati e quanti canali hanno, **Esperimenti**{.ui} nomina l’ultimo esperimento con il suo stato ed elenca gli ultimi tre, ciascuno con il giorno dell’ultima misura, e **Misure**{.ui} elenca le ultime tre misure. Strumenti, canali e parametri si vedono nelle rispettive sezioni.
 
 ![La Panoramica di un progetto](../assets/pictures/overview.png)
 

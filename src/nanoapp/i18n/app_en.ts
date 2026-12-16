@@ -1698,20 +1698,6 @@
         <source>Instruments</source>
         <translation type="unfinished"></translation>
     </message>
-    <message numerus="yes">
-        <source>%n connected</source>
-        <translation type="unfinished">
-            <numerusform>%n connected</numerusform>
-            <numerusform>%n connected</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n channel(s)</source>
-        <translation type="unfinished">
-            <numerusform>%n channel</numerusform>
-            <numerusform>%n channels</numerusform>
-        </translation>
-    </message>
     <message>
         <source>Opening the instruments…</source>
         <translation type="unfinished"></translation>
@@ -1982,6 +1968,27 @@
     <message>
         <source>Ready</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n connected</source>
+        <translation type="unfinished">
+            <numerusform>%n connected</numerusform>
+            <numerusform>%n connected</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 of %n connected</source>
+        <translation type="unfinished">
+            <numerusform>%1 of %n connected</numerusform>
+            <numerusform>%1 of %n connected</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n channel(s)</source>
+        <translation type="unfinished">
+            <numerusform>%n channel</numerusform>
+            <numerusform>%n channels</numerusform>
+        </translation>
     </message>
     <message>
         <source>Next: add an instrument.</source>
@@ -2534,7 +2541,15 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>sample %1</source>
+        <source>%1 · %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Running</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Latest experiments</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2550,14 +2565,6 @@
     <name>OverviewInstrumentsCard</name>
     <message>
         <source>Instruments</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 · %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No limits</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

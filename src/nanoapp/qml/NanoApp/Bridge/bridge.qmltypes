@@ -562,8 +562,8 @@ Module {
         Property { name: "offers"; type: "QVariantList"; notify: "offersChanged"; index: 0; isReadonly: true }
         Property { name: "shown"; type: "QVariantList"; notify: "shownChanged"; index: 1; isReadonly: true }
         Property { name: "lastUsed"; type: "QString"; notify: "lastUsedChanged"; index: 2; isReadonly: true }
-        Property { name: "prepareProgress"; type: "QVariantMap"; notify: "prepareProgressChanged"; index: 3; isReadonly: true }
-        Property { name: "lastParameters"; type: "QVariantMap"; notify: "lastParametersChanged"; index: 4; isReadonly: true }
+        Property { name: "latest"; type: "QVariantList"; notify: "latestChanged"; index: 3; isReadonly: true }
+        Property { name: "prepareProgress"; type: "QVariantMap"; notify: "prepareProgressChanged"; index: 4; isReadonly: true }
         Property { name: "loading"; type: "bool"; notify: "loadingChanged"; index: 5; isReadonly: true }
         Property { name: "pluginFolders"; type: "QVariantList"; index: 6; isReadonly: true; isConstant: true }
         Property { name: "filter"; type: "QString"; notify: "filterChanged"; index: 7 }
@@ -581,8 +581,8 @@ Module {
         Signal { name: "offersChanged" }
         Signal { name: "shownChanged" }
         Signal { name: "lastUsedChanged" }
+        Signal { name: "latestChanged" }
         Signal { name: "prepareProgressChanged" }
-        Signal { name: "lastParametersChanged" }
         Signal { name: "loadingChanged" }
         Method { name: "refresh" }
         Method { name: "reload" }

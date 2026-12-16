@@ -5,14 +5,12 @@ recorded, and a change of language words it again."""
 from __future__ import annotations
 
 from collections.abc import Callable
-from types import SimpleNamespace
 from typing import Any
 
 from nanoapp_sdk.spec import ParamSpec
 import pytest
 
 from tests.runs_support import runs_module
-from nanoapp.bridges.experiments import _last_map
 from tests.bridges_support import until
 from tests.runs_support import Rig
 from tests.screens.test_runs_analysis_parameters import RECORDED, analysis_run, by_name
@@ -94,12 +92,3 @@ def test_an_experiment_run_words_its_choice_too(
     speak(project, "it")
     assert values_of(project)["regime"] == "Lineare"
     assert by_name(project.runs.opened["parameters"])["regime"]["shown"] == "Lineare"
-
-
-def test_the_last_values_of_an_experiment_word_a_choice() -> None:
-    offer: Any = SimpleNamespace(parameters=[SPEC])
-    last = {"parameters": {"regime": "linear"}, "sample": "S1"}
-    assert _last_map(offer, last, "it")["values"][0]["value"] == "Lineare"
-    assert _last_map(offer, last, "en")["values"][0]["value"] == "Linear"
-    last = {"parameters": {"regime": "cubic"}, "sample": "S1"}
-    assert _last_map(offer, last, "it")["values"][0]["value"] == "cubic"

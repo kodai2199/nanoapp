@@ -29,7 +29,7 @@ class KeithleySCPI(Keithley):
     def _programmed(self, channel):
         return _number(self._link.query(":SOUR:VOLT?"))
 
-    def _configure(self, channel, amps):
+    def _configure(self, channel, amps, switch_function=True):
         for command in (
             ":SOUR:FUNC VOLT",
             ":SOUR:VOLT:MODE FIXED",
@@ -40,7 +40,8 @@ class KeithleySCPI(Keithley):
             ":SENS:CURR:RANG:AUTO ON",
             f":SENS:CURR:PROT {amps:.9g}",
         ):
-            self._link.write(command)
+            if switch_function or command != ":SOUR:FUNC VOLT":
+                self._link.write(command)
 
     def _errors(self, channel):
         found = []
@@ -60,3 +61,24 @@ class KeithleySCPI(Keithley):
     def _read(self, channel):
         fields = self._link.query(":READ?").split(",")
         return float(fields[0]), float(fields[1])
+
+    def _configure_voltmeter(self, channel, volts):
+        """A 0 A source under a voltage limit; the output is off."""
+        for command in (
+            ":SOUR:FUNC CURR",
+            ":SOUR:CURR:MODE FIXED",
+            ":SOUR:CURR:RANG:AUTO ON",
+            ":SOUR:CURR:LEV 0",
+            ":SENS:FUNC:CONC ON",
+            ':SENS:FUNC "VOLT","CURR"',
+            ":FORM:ELEM VOLT,CURR",
+            ":SENS:VOLT:RANG:AUTO ON",
+            f":SENS:VOLT:PROT {volts:.9g}",
+        ):
+            self._link.write(command)
+
+    def _output_off(self, channel):
+        self._link.write(":OUTP OFF")
+
+    def _voltage_function(self, channel):
+        self._link.write(":SOUR:FUNC VOLT")

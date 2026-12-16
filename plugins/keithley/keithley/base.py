@@ -1,15 +1,23 @@
 """What the two Keithley drivers share: the link, the model table, the safety rules.
 
-The rules, from the lab's old app. Nothing here resets the instrument, switches an output off
-or switches one on by itself: ``connect`` and ``identify`` only read, ``set_voltage`` alone
-switches the output on (a level other than 0 V), after the level is set, and ``disconnect``
-only closes the link. A subclass supplies the command language (its ``_`` methods).
+The rules, from the lab's old app. Nothing here resets the instrument: ``connect`` and
+``identify`` only read, and ``disconnect`` only closes the link. An output is switched on by
+``set_voltage`` (a level other than 0 V, after the level is set) or by ``start_meter`` as a
+voltmeter or an ammeter, and switched off only by ``end_meter``, and only if the run switched
+it on. A subclass supplies the command language (its ``_`` methods).
 """
+
+import time
 
 from nanoapp_sdk import kinds
 
 from keithley import link
+from keithley.kinds import DCMeter
 from keithley.models import describe, model_of
+
+MODES = ("voltmeter", "ammeter", "as_is")
+WALK_STEP = 1.0  # V: an ammeter's largest step down to 0 V on a live voltage output
+WALK_DELAY = 0.1  # s between those steps
 
 
 class LiveOutputError(RuntimeError):
@@ -20,7 +28,7 @@ class InstrumentError(RuntimeError):
     """The instrument's error queue held an error after the channel was configured."""
 
 
-class Keithley(kinds.SourceMeter):
+class Keithley(kinds.SourceMeter, DCMeter):
     MODELS = {}  # the models this driver speaks, by name, from keithley.models
 
     def connect(self, address):
@@ -41,6 +49,10 @@ class Keithley(kinds.SourceMeter):
             )
         self._limit = {}  # channel -> the current limit in force
         self._on = {}  # channel -> whether the output is on
+        self._held = (
+            set()
+        )  # channels a source holds: set up, not yet walked back to 0 V
+        self._meter = {}  # channel -> (mode, whether the run switched the output on)
 
     def identify(self):
         return self._link.query("*IDN?")
@@ -70,6 +82,10 @@ class Keithley(kinds.SourceMeter):
     def set_current_limit(self, channel, amps):
         """First use of the channel in a run: look, refuse a live current source, configure."""
         self._model.check_limit(amps)
+        if channel in self._meter:
+            raise RuntimeError(
+                f"channel {channel} is a meter in this run: a channel is a source or a meter"
+            )
         on, sourcing_current = self._state(channel)
         if on and sourcing_current:
             raise LiveOutputError(
@@ -88,12 +104,15 @@ class Keithley(kinds.SourceMeter):
             )
         self._limit[channel] = amps
         self._on[channel] = on
+        self._held.add(channel)
 
     def set_voltage(self, channel, volts):
         self._model.check_level(
             volts, self._limit.get(channel, self._model.limit_range[1])
         )
         self._set_level(channel, volts)
+        if volts == 0.0:
+            self._held.discard(channel)  # walked back: the source's run is over
         if not self._on.get(channel) and volts != 0.0:
             # 0 V on an output that is off is the walk back of a run that only measured
             self._output_on(channel)
@@ -108,3 +127,95 @@ class Keithley(kinds.SourceMeter):
         if not self._on.get(channel):
             return 0.0
         return self._read(channel)[1]
+
+    def start_meter(self, channel, mode, limit):
+        """Voltmeter (0 A, ``limit`` volts), ammeter (0 V, ``limit`` amperes) or as it is."""
+        if mode not in MODES:
+            raise ValueError(f'mode {mode!r} is not "voltmeter", "ammeter" or "as_is"')
+        if channel in self._held or channel in self._meter:
+            raise RuntimeError(
+                f"channel {channel} is already a source or a meter in this run: "
+                "a channel is one or the other, once"
+            )
+        if mode == "voltmeter":
+            self._model.check_voltage_limit(limit)
+        elif mode == "ammeter":
+            self._model.check_limit(limit)
+        on, sourcing_current = self._state(channel)
+        if mode == "voltmeter" and on:
+            raise LiveOutputError(
+                f"Switch the output off before using it as a voltmeter (channel {channel}'s "
+                "output is on): nothing was changed"
+            )
+        if mode == "ammeter" and on and sourcing_current:
+            raise LiveOutputError(
+                f"channel {channel}'s output is on and sourcing current: "
+                "nothing was changed; switch it off at the instrument or use another channel"
+            )
+        if mode == "as_is":
+            if not on:
+                raise RuntimeError(
+                    "The output is off: use it as a voltmeter or an ammeter"
+                )
+        else:
+            self._errors(
+                channel
+            )  # whatever stood in the queue before is not this setup's
+            if mode == "voltmeter":
+                self._configure_voltmeter(channel, limit)
+            else:
+                if on:
+                    self._walk_to_zero(channel)  # the function of a live output stays
+                self._configure(channel, limit, switch_function=not on)
+                if not on:
+                    self._set_level(channel, 0.0)
+            problems = self._errors(channel)
+            if problems:
+                raise InstrumentError(
+                    f"the {self._model.name} refused the {mode} setup of channel {channel}: "
+                    + "; ".join(problems)
+                )
+            if not on:
+                self._output_on(channel)
+        self._meter[channel] = (mode, not on)
+
+    def meter_voltage(self, channel):
+        return self._metered(channel)[0]
+
+    def meter_current(self, channel):
+        return self._metered(channel)[1]
+
+    def end_meter(self, channel):
+        """Put the channel back as found: switched on by the run, 0 and off; found on, 0 V."""
+        mode, switched_on = self._meter.pop(channel, ("as_is", False))
+        if mode == "as_is":
+            return  # nothing was changed, nothing to put back
+        if not switched_on:
+            self._set_level(channel, 0.0)  # an ammeter on a live output: 0 V, still on
+            return
+        if mode == "ammeter":
+            self._set_level(channel, 0.0)
+        self._output_off(channel)
+        if mode == "voltmeter":
+            self._voltage_function(channel)  # its 0 A is off the channel now
+
+    def _metered(self, channel):
+        if channel not in self._meter:
+            raise RuntimeError(
+                f"channel {channel} is not a meter: call start_meter first"
+            )
+        return self._read(channel)
+
+    def _walk_to_zero(self, channel):
+        """A live voltage output down to 0 V, no step beyond ``WALK_STEP``."""
+        start = self._programmed(channel)
+        if start == 0.0:
+            return
+        steps = kinds.Stepper(
+            start, 0.0, WALK_STEP, who=f"channel {channel}: ", unit="V"
+        )
+        while steps.left:
+            if steps.done:
+                time.sleep(WALK_DELAY)
+            self._set_level(channel, steps.next_level)
+            steps.advance()

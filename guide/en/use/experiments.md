@@ -125,15 +125,16 @@ A page whose connections all have a saved choice opens already confirmed.
       adds the next free channel, **Take off**{.ui} removes one, <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> move it and <kbd>Del</kbd>
       removes it. **No free channel.**{.ui} appears when all channels of that kind are in use.
 
-    ![The page of the lock-in sweep: a list of sources, each with its own fields](../assets/pictures/run-lockin-form.png)
+    ![The connections of the lock-in measurement: a pick for each channel, with its own fields](../assets/pictures/run-lockin-wires.png)
 
-    A line can carry **fields of its own** under its channel. In the picture each source has **Use** (**fixed**, **inner** or
-    **outer**) and fields that go with it: **Value** for a fixed source, **Start**, **Stop** and **Points** for
+    A pick carries **fields of its own** under its channel. In the picture each AUX OUT has **Use as** (**Fixed**, **Inner axis** or
+    **Outer axis**) and fields that go with it: **Value** for a fixed source, **Start**, **Stop** and **Points** for
     an axis (see [fields that appear when needed](#when)). The queue and the run's record keep them like parameters;
-    a series varies only parameters.
+    a series varies only parameters. The [lock-in measurement](lockin.md#wires) goes through each.
 
-    The page has no switch for how a channel ends. A source goes back to 0 V when the run ends, unless the experiment's author wrote it to
-    be kept on; such a channel is then shown "kept on at 0.500 V" on its line, and is [kept on](instruments.md#kept) on the instruments.
+    A channel that can end two ways has **At the end**{.ui}: **Zero**{.ui} brings it back to 0 V when the run ends, **Keep on**{.ui} leaves
+    it where it is. A channel that can only be kept on, such as a lock-in reference, does not ask. A channel kept on is shown
+    "kept on at 0.500 V" on its line, and is [kept on](instruments.md#kept) on the instruments.
 
 ??? note "Details: a channel with no limits, or an older project"
     A channel without limits says "No limits are set for this channel, so the run is refused." under its line, with
@@ -143,16 +144,33 @@ A page whose connections all have a saved choice opens already confirmed.
 ### 2 Set up the run {#setup}
 
 The parameters are the experiment's settings for one run (sweep range, step, wait…). Each field has the unit beside its value, and
-often a line of help under it. Most are numbers; a few are a list of choices, or a switch. A plugin's author sorts them under
-**headings** (see [Put fields under headings](../write/form.md#headings)): the transfer curve has **Drain**, **Gate sweep**, **Direction** and
-**Timing**. Fields without a heading come first, under no title; fields under one heading share a row when there is room.
+often a line of help under it. Most are numbers; a few are a choice, a set of boxes, a switch or a text. A plugin's author sorts them under
+**headings** (see [Put fields under headings](../write/form.md#headings)): the transfer curve has **Drain**, **Direction**, **Timing**
+and **Gate sweep**. Fields without a heading come first, under no title.
+
+Every field takes a fixed width in cells, so choosing a value never moves anything beside it:
+
+- **A number**: the field with its unit inside. Where the author gave a range, a **slider** sits beside it (under it on a narrow form);
+  the two always show the same value, and a value you type is not rounded to the slider's positions. Where the author gave a
+  step, two small **arrows** appear at the end of the field; <kbd>↑</kbd> <kbd>↓</kbd> in the field and the mouse wheel do the same.
+  Each press adds or takes off one step and stops at the minimum and maximum; what you type stays free.
+- **A choice**: buttons side by side up to four options, a drop-down from five.
+- **Several choices**: a box for each, ticked or not, in the author's order (the lock-in's **Read**: X, Y, R, θ). A
+  field can ask for a least or most number ticked ("Tick at least 1") and stays red until it is right.
+- **On or off**: a switch with its label (**Sweep back**).
+- **A text**: **Name**{.ui} of a column, for example.
+
+Fields that belong to a choice, such as **Start**{.ui}, **Stop**{.ui} and **Points**{.ui} under **Inner axis**, stay in its block: they stand
+beside it when they fit, else on the line under it, and only that heading grows or shrinks. A switch and the field it turns on
+share a line; switched off, the field's place stays empty. Headings of half the width stand side by side, two to a row; one
+that needs more, and every heading when the window is narrow, takes a row of its own. The lines inside a heading wrap by cells.
 
 The fields start from the parameters of your last run of this experiment in the project (the sample of the project's newest
 run), or from the experiment's own defaults when there is none. **↺ Reset to defaults**{.ui}, at the top right of the card, sets every parameter to the
 experiment's default and forgets chosen files (a file parameter has no default: choose it again with **Choose…**{.ui}).
 Connections, **Name**, **Sample** and **Notes** stay as they are.
 
-A sweep has two fields of its own. **Sweep back** is an **Off | Sweep back** switch: when on, the swept source goes to the end and
+A sweep has two fields of its own. **Sweep back** is a switch: when on, the swept source goes to the end and
 returns to where it started, and **Cycles** appears: how many times it goes there and back. A small drawing of the path shows
 what you chose.
 

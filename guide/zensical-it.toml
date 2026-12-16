@@ -19,6 +19,7 @@ nav = [
       { "Source meter Keithley" = "use/keithley.md" },
       { "Esperimenti" = "use/experiments.md" },
       { "Eseguire una misura" = "use/run.md" },
+      { "La misura lock-in" = "use/lockin.md" },
       { "Le misure" = "use/runs.md" },
       { "Confrontare e analizzare le misure" = "use/analyse.md" },
       { "Impostazioni e lingue" = "use/settings.md" },

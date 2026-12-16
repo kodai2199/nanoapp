@@ -7,7 +7,7 @@ from tools.fakes import instruments as instruments_fake
 from tools.fakes import run as run_fake
 
 PROMISED = (
-    "none list preparing form inputs-form lockin-form confirm-form form-wrong form-blocked form-away starting running "
+    "none list preparing form inputs-form lockin-form lockin-real confirm-form form-wrong form-blocked form-away starting running "
     "running-noprogress paused stopping making-safe done stopped failed notsafe lost awake nosave "
     "queue queue-holds queue-idle queue-held-stopped queue-held-failed queue-held-refused "
     "queue-held-notsafe queue-held-point leaving-run leaving-queue leaving-stopping leaving-stuck "

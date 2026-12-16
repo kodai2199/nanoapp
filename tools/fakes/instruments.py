@@ -1080,6 +1080,22 @@ def lockin_form_view() -> InstrumentsView:
     )
 
 
+def lockin_wires_view() -> InstrumentsView:
+    """The same instruments with nothing left on by an earlier run: the real lock-in experiment's wires."""
+    base = lockin_form_view()
+    wired = (
+        ("ref", "Reference"),
+        ("aux1", "AUX OUT 1"),
+        ("aux2", "AUX OUT 2"),
+        ("in1", "AUX IN 1"),
+    )
+    return replace(
+        base,
+        instruments=(lockin(wired_to=wired),),
+        roles=(lockin_ref(), source(0), source(1), voltmeter()),
+    )
+
+
 def lists_empty_view() -> InstrumentsView:
     """The same list with no channel yet: the role stands alone, without a place."""
     empty = source(
@@ -1148,6 +1164,7 @@ STATES: dict[str, Callable[[], InstrumentsView]] = {
     "lists": lists_view,
     "lists-empty": lists_empty_view,
     "lockin-form": lockin_form_view,
+    "lockin-wires": lockin_wires_view,
     "lockin": lockin_view,
     "zero-kind": zero_kind_view,
 }

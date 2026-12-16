@@ -242,7 +242,8 @@ detection = Heading("Detection", [input, time_constant, slope])</pre>
 <section class="space-y-4" id="questions"><h2 class="text-2xl font-bold">Decided</h2>
   <table class="table table-sm"><thead><tr><th>Question</th><th>Decision</th><th>Source</th></tr></thead><tbody>
     <tr><td>When</td><td>In M9.1, before its pull request: SDK 0.12 changes anyway.</td><td>Giulio, 16 Dec</td></tr>
-    <tr><td>Cell width</td><td>136 px.</td><td>Giulio, 16 Dec</td></tr>
+    <tr><td>Buttons whose labels do not fit 2 cells</td><td>They grow to the cells their longest label needs (equal buttons); never a list.</td><td>Giulio, 16 Dec, after P18 wrongly made them lists</td></tr>
+      <tr><td>Cell width</td><td>136 px.</td><td>Giulio, 16 Dec</td></tr>
     <tr><td>A heading of more than 8 fields</td><td><code class="p">check</code> warns; <code class="p">sync</code> still writes the manifest.</td><td>Giulio, 16 Dec</td></tr>
     <tr><td>Lines</td><td>The rules decide; <code class="p">Line(...)</code> is optional, to keep fields together.</td><td>Giulio, 16 Dec</td></tr>
     <tr><td>A choice's fields</td><td>Beside the choice when they fit, else just under it (8 px): "Use" and "Value" closer than "Settling time" and "Sample/source ratio" (L2, L4).</td><td>Giulio's review of 0.1: a lone Value under Use looked out of place</td></tr>

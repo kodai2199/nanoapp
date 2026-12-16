@@ -70,16 +70,20 @@ def test_a_target_that_is_not_a_multiple_of_max_step_lands_exactly():
     assert all(0 < step <= 1.0 + 1e-9 for step in steps)
 
 
-def test_a_walk_of_exactly_max_steps_runs_and_one_more_is_refused():
-    assert kinds.MAX_STEPS == 10_000
+def test_million_step_walk_allowed():
+    assert kinds.MAX_STEPS == 1_000_000
+    stepper = kinds.Stepper(0.0, 1000.0, 1e-3)  # counts only: nothing is walked here
+    assert stepper.steps == 1_000_000 and stepper.left == 1_000_000
+    assert kinds.Stepper(0.0, 1000.0, 1e-3).next_level == pytest.approx(1e-3)
+
+
+def test_more_than_million_refused():
+    with pytest.raises(LimitError, match=r"1000001 steps.*1000000"):
+        kinds.Stepper(0.0, 1000.001, 1e-3)
     link = Link({"max_step": 1e-3})
     link.state["voltage"] = 0.0
-    kinds.SourceMeter.call(link, "set_voltage", 10.0)
-    assert len(link.sent) == 10_000 and link.sent[-1] == 10.0
-    link = Link({"max_step": 1e-3})
-    link.state["voltage"] = 0.0
-    with pytest.raises(LimitError, match=r"max_step.*20000"):
-        kinds.SourceMeter.call(link, "set_voltage", 20.0)
+    with pytest.raises(LimitError, match=r"max_step.*2000000"):
+        kinds.SourceMeter.call(link, "set_voltage", 2000.0)
     assert link.calls == []
 
 

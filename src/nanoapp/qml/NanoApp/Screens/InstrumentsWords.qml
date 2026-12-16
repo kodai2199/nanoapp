@@ -426,21 +426,36 @@ QtObject {
         return item.description !== "" ? item.description : item.driverName
     }
 
-    function searched(item) {
+    // How one driver's search came out: "found", "nothing", "not-searched" or "failed".
+    function searchKind(item) {
         switch (item.outcome) {
-        case "nothing":
-            return qsTr("%1: nothing found").arg(item.driverName)
-        case "cannot-search":
-            return qsTr("GPIB and USB instruments cannot be searched: type the address")
-        case "unsupported-system":
-            return qsTr("%1: not searched").arg(item.driverName)
+        case "found": case "nothing":
+            return item.outcome
+        case "cannot-search": case "unsupported-system":
+            return "not-searched" // lint-ok: kind code, not shown
         default:
-            // a problem of the plugin itself is said once, in the Model list above
-                if (["manifest", "not-generated", "duplicate", "wrong-system"].includes(item.problem.code)) // lint-ok: problem codes, not shown
-                return qsTr("%1: not searched").arg(item.driverName)
+            // a problem of the plugin itself is said once, in the Model list
+            return ["manifest", "not-generated", "duplicate", "wrong-system"].includes(item.problem.code) ? "not-searched" : "failed" // lint-ok: problem codes and kinds, not shown
+        }
+    }
+
+    // What the Search details dialog says of one driver; `items` are the instruments it found.
+    function searchResult(item, items) {
+        switch (searchKind(item)) {
+        case "found":
+            if (items.length > 0)
+                return items.map(entry => qsTr("%1 · %2").arg(entry.address).arg(found(entry))).join("\n")
+            return qsTr("Nothing found")
+        case "nothing":
+            return qsTr("Nothing found")
+        case "not-searched":
+            return item.outcome === "cannot-search"
+                ? qsTr("Not searched") + "\n" + qsTr("GPIB and USB instruments cannot be searched: type the address")
+                : qsTr("Not searched")
+        default:
             return Messages.has(item.problem)
-                ? qsTr("%1: %2").arg(item.driverName).arg(Messages.said(item.problem))
-                : qsTr("%1: could not search").arg(item.driverName)
-            }
+                ? qsTr("Could not search: %1").arg(Messages.said(item.problem))
+                : qsTr("Could not search")
+        }
     }
 }

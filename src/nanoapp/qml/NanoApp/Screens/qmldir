@@ -78,6 +78,7 @@ SettingsHealth 1.0 SettingsHealth.qml
 HelpSheet 1.0 HelpSheet.qml
 RunBar 1.0 RunBar.qml
 AddInstrumentSheet 1.0 AddInstrumentSheet.qml
+SearchDetailsDialog 1.0 SearchDetailsDialog.qml
 InstrumentDialogs 1.0 InstrumentDialogs.qml
 InstrumentFieldDialog 1.0 InstrumentFieldDialog.qml
 ZeroingSheet 1.0 ZeroingSheet.qml

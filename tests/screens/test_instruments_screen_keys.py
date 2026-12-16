@@ -477,6 +477,7 @@ def test_the_hints_of_a_channel_row_are_true_for_the_focused_item(
 def sheet_item(screen: InstrumentsScreen, kind: str) -> Any:
     names = {
         "search again": "searchAgain",
+        "search details": "searchDetails",
         "address": "addressField",
         "name": "instrumentName",
         "cancel": "cancelButton",
@@ -491,6 +492,7 @@ def sheet_item(screen: InstrumentsScreen, kind: str) -> Any:
 SHEET_HINTS = {
     "found": ["next field", "choose", "close"],
     "search again": ["next field", "search", "close"],
+    "search details": ["next field", "open", "close"],
     "driver": ["next field", "open", "close"],
     "address": ["next field", "add", "close"],
     "name": ["next field", "add", "close"],
@@ -533,6 +535,18 @@ def test_the_hints_of_the_add_sheet_are_true_for_the_focused_item(
         searches = len(calls(screen))
         screen.key(Qt.Key.Key_Return)
         until(lambda: len(calls(screen)) > searches, what="a new search")
+        assert sent() == []
+    elif kind == "search details":
+        screen.key(Qt.Key.Key_Return)
+        until(
+            lambda: screen.handle("popups.addSheet.details").property("opened"),
+            what="the details",
+        )
+        screen.key(Qt.Key.Key_Escape)
+        until(
+            lambda: not screen.handle("popups.addSheet.details").property("opened"),
+            what="the details closed",
+        )
         assert sent() == []
     elif kind == "driver":
         screen.key(Qt.Key.Key_Return)

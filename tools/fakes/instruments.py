@@ -469,6 +469,23 @@ def add_view() -> InstrumentsView:
     )  # fmt: skip
 
 
+def search_details_view() -> InstrumentsView:
+    """The add sheet after a search where one driver found, one found nothing, one cannot
+    search and one failed."""
+    base = add_view()
+    searched = (
+        *base.search.searched,
+        Searched("keithley-2612", "Keithley 2612", "nothing", None),
+        Searched(
+            "lock-in",
+            "Lock-in amplifier",
+            "failed",
+            Problem("error", {"detail": "nothing answers at GPIB0::8"}),
+        ),
+    )
+    return replace(base, search=replace(base.search, searched=searched))
+
+
 def walking_view() -> InstrumentsView:
     walk = WalkView(2.0, "walking", 4.0)
     return view(
@@ -999,6 +1016,7 @@ STATES: dict[str, Callable[[], InstrumentsView]] = {
     "empty": empty_view,
     "nodriver": nodriver_view,
     "add": add_view,
+    "search-details": search_details_view,
     "warning": warning_view,
     "accepted": accepted_view,
     "walking": walking_view,

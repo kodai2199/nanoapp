@@ -24,8 +24,23 @@
         <translation>Ricerca in corso…</translation>
     </message>
     <message>
+        <source>No instruments found</source>
+        <translation>Nessuno strumento trovato</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n driver(s) could not search</source>
+        <translation>
+            <numerusform>%n&#xa0;driver non ha potuto cercare</numerusform>
+            <numerusform>%n&#xa0;driver non hanno potuto cercare</numerusform>
+        </translation>
+    </message>
+    <message>
         <source>Search again</source>
         <translation>Cerca di nuovo</translation>
+    </message>
+    <message>
+        <source>Search details</source>
+        <translation>Dettagli della ricerca</translation>
     </message>
     <message>
         <source>By address</source>
@@ -2070,12 +2085,16 @@
         </translation>
     </message>
     <message>
-        <source>%1: nothing found</source>
-        <translation>%1: nessun risultato</translation>
+        <source>Not searched</source>
+        <translation>Non cercato</translation>
     </message>
     <message>
-        <source>%1: %2</source>
-        <translation>%1: %2</translation>
+        <source>Could not search: %1</source>
+        <translation>Ricerca non riuscita: %1</translation>
+    </message>
+    <message>
+        <source>Could not search</source>
+        <translation>Ricerca non riuscita</translation>
     </message>
     <message>
         <source>%1 not responding</source>
@@ -2118,16 +2137,16 @@
         <translation>Non pronto</translation>
     </message>
     <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>Nothing found</source>
+        <translation>Nessun risultato</translation>
+    </message>
+    <message>
         <source>GPIB and USB instruments cannot be searched: type the address</source>
         <translation>Gli strumenti GPIB e USB non si possono cercare: scrivere l’indirizzo</translation>
-    </message>
-    <message>
-        <source>%1: not searched</source>
-        <translation>%1: non cercato</translation>
-    </message>
-    <message>
-        <source>%1: could not search</source>
-        <translation>%1: ricerca non riuscita</translation>
     </message>
 </context>
 <context>
@@ -3739,6 +3758,17 @@
     <message>
         <source>All projects</source>
         <translation>Tutti i progetti</translation>
+    </message>
+</context>
+<context>
+    <name>SearchDetailsDialog</name>
+    <message>
+        <source>What each driver found</source>
+        <translation>Cosa ha trovato ogni driver</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Chiudi</translation>
     </message>
 </context>
 <context>

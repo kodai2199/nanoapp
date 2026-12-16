@@ -146,6 +146,12 @@ VIEWS: dict[str, AppView] = {
     "instruments-add": AppView(
         "full", ("enter", "ctrl+i"), "addInstrumentSheet", instruments="add"
     ),
+    "search-details": AppView(
+        "full",
+        ("enter", "ctrl+i", "press:searchDetails"),
+        "searchDetailsDialog",
+        instruments="search-details",
+    ),
     "instruments-menu": AppView(
         "full", ("enter", "enter"), "instrumentMenu", instruments="ready"
     ),

@@ -24,7 +24,22 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>No instruments found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n driver(s) could not search</source>
+        <translation>
+            <numerusform>%n driver could not search</numerusform>
+            <numerusform>%n drivers could not search</numerusform>
+        </translation>
+    </message>
+    <message>
         <source>Search again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search details</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2070,11 +2085,15 @@
         </translation>
     </message>
     <message>
-        <source>%1: nothing found</source>
+        <source>Not searched</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1: %2</source>
+        <source>Could not search: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not search</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2118,15 +2137,15 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 · %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>GPIB and USB instruments cannot be searched: type the address</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1: not searched</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1: could not search</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -3738,6 +3757,17 @@
     </message>
     <message>
         <source>All projects</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SearchDetailsDialog</name>
+    <message>
+        <source>What each driver found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Close</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

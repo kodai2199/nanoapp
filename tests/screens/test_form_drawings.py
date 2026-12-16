@@ -12,6 +12,7 @@ from tests.harness.experiments import Make
 from tests.harness.page import PageScreen
 from tests.screens.test_experiment_page_layout import draw, scene_rect
 from tests.screens.test_experiment_page_polish import opened
+from tests.screens.test_experiment_page_roles import lockin
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -52,7 +53,9 @@ def test_drawing_beside_its_heading(experiments_screen: Make) -> None:
     assert not found["Sweep"].part("drawing").shown()  # no entry, no drawing
     drawing = found["Direction"].part("drawing")
     assert drawing.shown()
-    assert [(p["levels"], p["dashed"]) for p in drawing.property("paths")] == [
+    assert [
+        (p["levels"], p["dashed"]) for p in drawing.item().property("paths").toVariant()
+    ] == [
         (UP["levels"], False),
         (BACK["levels"], True),
     ]
@@ -70,7 +73,7 @@ def test_drawing_without_heading(experiments_screen: Make) -> None:
     assert not card.part("looseDrawing").shown()
     draws(page, loose=[UP])
     drawing = card.part("looseDrawing")
-    assert drawing.shown() and len(drawing.property("paths")) == 1
+    assert drawing.shown() and len(drawing.item().property("paths").toVariant()) == 1
     tag = scene_rect(page.fields()[0].item())
     assert scene_rect(drawing.item()).left() >= tag.right()
     assert not any(s.part("drawing").shown() for s in sections(page).values())
@@ -86,3 +89,20 @@ def test_sweep_back_name_draws_nothing(experiments_screen: Make) -> None:
     assert not any(s.part("drawing").shown() for s in sections(page).values())
     assert not page.handle("form.paramsCard").part("looseDrawing").shown()
     assert not [i for i in page.items("sweepDrawing") if i.isVisible()]
+
+
+def test_the_plan_lines_name_each_pick_and_parameter(experiments_screen: Make) -> None:
+    """The plan is keyed by pick ("sources[1]") and by parameter ("frequency"): the lines say them."""
+    screen, page = lockin(experiments_screen)
+    page.run._set(
+        plan={
+            "levels": {"sources[1]": [0.0, 1.0], "frequency": [10.0, 20.0]},
+            "counts": {},
+            "points": 2,
+            "seconds": 1.0,
+        }
+    )
+    draw(page)
+    first, second = page.texts("previewLine")  # a map's keys come sorted
+    assert first == "Frequency 10 → 20 Hz"
+    assert second.startswith("Sources 2 0 → 1")

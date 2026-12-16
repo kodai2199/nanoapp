@@ -600,6 +600,19 @@ QtObject {
     }
 
     // The role a plan sweeps (the one with most different levels) first, then the others, each `{role, levels, swept}`.
+    // a plan key is a pick ("sine", or "aux[1]": the role and its place in a list) or a parameter's name
+    function planKey(key) {
+        const found = /^(.+)\[(\d+)\]$/.exec(key)
+        return { role: found ? found[1] : key, index: found ? Number(found[2]) : 0, listed: found !== null }
+    }
+    // what a plan key names: the pick's role (a list's picks counted from 1) or the parameter's label
+    function planName(key, experiment) {
+        const at = planKey(key)
+        const role = (experiment?.roles ?? []).find(item => item.name === at.role)
+        if (role !== undefined)
+            return at.listed ? qsTr("%1 %2").arg(role.label).arg(at.index + 1) : role.label
+        return (experiment?.parameters ?? []).find(item => item.name === key)?.label ?? key
+    }
     function planPaths(plan) {
         const levels = plan?.levels ?? ({})
         const found = Object.keys(levels).map(role => ({ role: role, levels: levels[role], swept: false, distinct: new Set(levels[role]).size }))
@@ -625,12 +638,12 @@ QtObject {
     // Under the plot while a run goes, read from the plan's paths and how many points came; "" without a plan.
     // One role varies ("gate going up · leg 1 of 2"): which way it goes and which leg of its path it is on.
     // Two vary, a map ("line 12 of 41 · drain going up"): the line the outer role is on and the way the inner one goes.
-    // `roles`: the experiment's roles, to say a role by its label.
-    function legText(plan, points, roles) {
+    // `experiment`: `Run.experiment`, to say a pick or a parameter by its label.
+    function legText(plan, points, experiment) {
         const varying = planPaths(plan).filter(item => item.distinct > 1)
         if (varying.length === 0 || !(plan.points > 0))
             return ""
-        const nameOf = role => (roles ?? []).find(item => item.name === role)?.label ?? role
+        const nameOf = key => planName(key, experiment)
         const length = varying[0].levels.length
         const here = Math.min(length - 1, Math.max(0, Math.round((points ?? 0) / plan.points * (length - 1))))
         if (varying.length > 1) {

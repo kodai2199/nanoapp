@@ -36,12 +36,12 @@ ALONE = (
 
 
 def widest_row(page: Any, names: set[str]) -> float:
-    """The width of the widest row the fields `names` make on the page (by their tops)."""
+    """The width of the widest row the fields `names` make on the page (by their bottoms)."""
     rows: dict[int, list[Any]] = {}
     for f in page.fields():
         if f.property("param")["name"] in names:
             box = scene_rect(f.item())
-            rows.setdefault(round(box.top()), []).append(box)
+            rows.setdefault(round(box.bottom()), []).append(box)
     return max(
         max(b.right() for b in r) - min(b.left() for b in r) for r in rows.values()
     )

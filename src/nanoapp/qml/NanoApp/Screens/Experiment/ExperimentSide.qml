@@ -68,7 +68,7 @@ ColumnLayout {
     readonly property alias plotCard: plotCard
     readonly property alias readingsLine: readingsLine
     // which way the swept role goes and which leg of its path this is ("gate going up · leg 1 of 2")
-    readonly property string legText: ExperimentWords.legText(Run.plan, Run.view.points, root.experiment.roles)
+    readonly property string legText: ExperimentWords.legText(Run.plan, Run.view.points, root.experiment)
     readonly property alias liveCard: liveCard
     readonly property alias liveNumber: liveCard.numberLabel
     property int number: 3

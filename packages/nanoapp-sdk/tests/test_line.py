@@ -179,3 +179,23 @@ def test_sync_writes_despite_warnings(tmp_path, capsys):
     assert len(read_table(folder)["declared"][0]["parameters"]) == 9
     assert main(["check"], folder=folder) == 0
     assert capsys.readouterr().out.strip().endswith("the manifest matches the code")
+
+
+def test_a_class_loaded_without_sys_modules_declares(tmp_path):
+    # a test loading a sibling plugin's file by path never registers it in sys.modules
+    import importlib.util
+
+    source = tmp_path / "sibling.py"
+    source.write_text(
+        "from nanoapp_sdk import Experiment, Param, experiment\n"
+        '@experiment(name="Probe", columns={"x": ""})\n'
+        "class probe(Experiment):\n"
+        "    x: float = Param(1.0)\n"
+        "    def measure(self, run):\n"
+        "        pass\n",
+        encoding="utf-8",
+    )
+    spec = importlib.util.spec_from_file_location("_unregistered_sibling", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.probe

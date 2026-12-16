@@ -6,7 +6,7 @@
     file. Two optional functions, `check` and `confirm`, validate fields against each other and summarise the
     run before it starts. Signatures: [API reference](api.md).
 
-## Heading the fields {#headings}
+## Put fields under headings {#headings}
 
 Give each `Param` a `heading` and the form puts the fields under a heading, in the order written. The lock-in
 sweep has a **Reference** heading and a **Timing** heading:
@@ -166,5 +166,5 @@ returns anything else is refused with a `TypeError` that says so. The page draws
 points and time from the whole list. An experiment without `plan` shows no preview box. Try it with `testing.plan(experiment, params=...)`;
 the fet-sweeps plugin declares one for each of its three experiments, and tests that the plan equals what a real run sets.
 
-The `heading` headings of the previous sections are drawn on the page as titled rows of the set-up card, in the order written;
+The headings of the previous sections are drawn on the page as titled rows of the set-up card, in the order written;
 fields without a heading come first, untitled, and fields under one heading share a row when there is room.

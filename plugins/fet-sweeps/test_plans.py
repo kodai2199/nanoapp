@@ -183,7 +183,9 @@ def test_every_field_sits_under_a_heading_with_english_and_italian_labels(name):
     heads = list(dict.fromkeys(plain(p.heading) for p in spec.parameters))
     assert heads == list(wanted)  # in the order of the fields
     for heading, (italian, fields) in wanted.items():
-        under = [p for p in spec.parameters if p.heading and plain(p.heading) == heading]
+        under = [
+            p for p in spec.parameters if p.heading and plain(p.heading) == heading
+        ]
         assert [p.name for p in under] == fields
         assert {p.heading["it"] for p in under} == {italian}
         assert {p.heading["en"] for p in under} == {heading}

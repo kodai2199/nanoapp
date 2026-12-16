@@ -7,16 +7,16 @@
     l’uno rispetto all’altro, mentre `confirm` riassume la misura prima che parta. Le firme sono nel [riferimento delle
     API](api.md).
 
-## Raggruppare i campi {#headings}
+## Mettere i campi sotto un titolo {#headings}
 
 Se si assegna un `heading` a ogni `Param`, il modulo raccoglie i campi sotto un titolo, nell’ordine in cui sono scritti.
-Il lock-in sweep, ad esempio, ha un gruppo **Reference** e un gruppo **Timing**:
+Il lock-in sweep, ad esempio, ha un titolo **Reference** e un titolo **Timing**:
 
 ```python
 --8<-- "packages/nanoapp-core/tests/plugins/lockin-sweep/lockin_sweep.py:declaration"
 ```
 
-`heading="Reference"` è un semplice titolo, scritto come testo oppure come un testo per lingua. Un gruppo indicato come
+`heading="Reference"` è un semplice titolo, scritto come testo oppure come un testo per lingua. Un titolo indicato come
 testo è aperto all’inizio; `Heading(testo, folded=True)` invece lo fa partire chiuso, cioè come un titolo con
 **Mostra altro**{.ui}, che diventa **Mostra meno**{.ui} una volta aperto. È la scelta giusta per le impostazioni che la
 maggior parte degli utenti non tocca.
@@ -25,7 +25,7 @@ maggior parte degli utenti non tocca.
 --8<-- "packages/nanoapp-sdk/tests/test_heading_folded.py:folded"
 ```
 
-Tutti i campi che indicano lo stesso gruppo devono avere lo stesso `folded`, altrimenti il file viene rifiutato al
+Tutti i campi che indicano lo stesso titolo devono avere lo stesso `folded`, altrimenti il file viene rifiutato al
 caricamento. `Heading` si può usare anche per le impostazioni di un ruolo e per un `File`.
 
 ## Mostrare un campo solo quando serve {#when}
@@ -175,5 +175,5 @@ disegna al massimo 20 000 punti di una lista di livelli, diradati in modo unifor
 non mostra il riquadro. Si prova con `testing.plan(experiment, params=...)`; il plugin fet-sweeps ne dichiara uno per ciascuno dei suoi tre
 esperimenti, e un test verifica che il piano coincida con ciò che una misura vera imposta.
 
-I titoli dei `heading` delle sezioni precedenti vengono disegnati nella pagina come righe con titolo della scheda di impostazione, nell’ordine
-in cui sono scritti; i campi senza gruppo vengono per primi, senza titolo, e quelli sotto lo stesso titolo stanno sulla stessa riga quando c’è posto.
+I titoli delle sezioni precedenti vengono disegnati nella pagina come righe con titolo della scheda di impostazione, nell’ordine
+in cui sono scritti; i campi che non stanno sotto un titolo vengono per primi, senza intestazione, e quelli sotto lo stesso titolo stanno sulla stessa riga quando c’è posto.

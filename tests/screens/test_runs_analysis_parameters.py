@@ -115,7 +115,7 @@ def cells(card: Handle) -> list[Handle]:
 
 
 def headings(card: Handle) -> list[str]:
-    """The heading headings `card` draws now, top to bottom."""
+    """The headings `card` draws now, top to bottom."""
     found = [g.part("heading") for g in card.part("headingViews").all() if g.shown()]
     return [str(h.property("text")) for h in found if h.shown()]
 

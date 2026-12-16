@@ -96,11 +96,15 @@ def test_a_role_offers_only_the_channels_the_instruments_have_usable(
     assert run_set.run.picks["meter"] == []  # an optional role without a channel: None
 
 
-def test_parameters_carry_heading_when_and_headings_come_in_order(run_set: RunSet) -> None:
+def test_parameters_carry_heading_when_and_headings_come_in_order(
+    run_set: RunSet,
+) -> None:
     open_lockin(run_set)
     experiment = run_set.run.experiment
     by_name = {p["name"]: p for p in experiment["parameters"]}
-    assert [by_name[n]["heading"] for n in ("frequency", "harmonic", "tau", "wait")] == [
+    assert [
+        by_name[n]["heading"] for n in ("frequency", "harmonic", "tau", "wait")
+    ] == [
         "Reference",
         "Reference",
         "Timing",

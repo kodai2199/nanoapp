@@ -36,7 +36,10 @@ _HINTS = (
     ("Cannot declare", "; the same table or key is written twice"),
     ("Expected newline", '; one setting per line; look for a stray quote (")'),
 )
-_AFTER = {"help": ("heading", "folded", "when", "remember"), "label": ("help", "heading")}
+_AFTER = {
+    "help": ("heading", "folded", "when", "remember"),
+    "label": ("help", "heading"),
+}
 
 
 def read(folder) -> dict:
@@ -175,13 +178,16 @@ def _declaration(block: dict, lang: str, texts: dict, where: str) -> None:
                     f"{what}.{key}",
                 )
     headings = {plain(p["heading"]): p for p in parameters if "heading" in p}
-    for heading, text in _table(texts, "headings", where).items():
-        if heading not in headings:
-            raise ManifestError(f"{where} headings: {_nearest(heading, headings, 'heading')}")
-        text = _text(text, f"{where} headings.{heading}")
+    for name, text in _table(texts, "headings", where).items():
+        if name not in headings:
+            raise ManifestError(
+                f"{where} headings: {_nearest(name, headings, 'heading')}"
+            )
+        at = f"{where} headings.{name}"
+        text = _text(text, at)
         for parameter in parameters:
-            if "heading" in parameter and plain(parameter["heading"]) == heading:
-                _put(parameter, "heading", lang, text, None, f"{where} headings.{heading}")
+            if "heading" in parameter and plain(parameter["heading"]) == name:
+                _put(parameter, "heading", lang, text, None, at)
 
 
 def _table(texts: dict, key: str, where: str) -> dict:

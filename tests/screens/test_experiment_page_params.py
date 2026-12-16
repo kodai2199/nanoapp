@@ -45,7 +45,7 @@ PARAMS: tuple[dict[str, Any], ...] = (
     {"name": "wait", "label": "Wait", "type": "float", "unit": "s", "default": 0.0, "min": 0.0,
      "heading": "Timing", "folded": True},
 )  # fmt: skip
-GROUPED = form_offer("Lock-in sweep", parameters=PARAMS)
+HEADED = form_offer("Lock-in sweep", parameters=PARAMS)
 # a second experiment: its own "Timing" heading, folded as declared
 OTHER = form_offer(
     "Pulse train",
@@ -65,7 +65,7 @@ FILES = form_offer(
 SPARE = offer("Spare", roles=())
 
 
-def opened(make: Make, shown: Any = GROUPED) -> tuple[ExperimentsScreen, PageScreen]:
+def opened(make: Make, shown: Any = HEADED) -> tuple[ExperimentsScreen, PageScreen]:
     screen = make((shown, OTHER, FILES, SPARE), real_open=True)
     return screen, open_page(screen, shown.ref)
 
@@ -74,19 +74,19 @@ def labels(page: PageScreen) -> list[str]:
     return page.parameter_texts("label")
 
 
-def headings(page: PageScreen) -> list[Handle]:
+def sections(page: PageScreen) -> list[Handle]:
     return page.handle("paramsCard.headingViews").all()
 
 
 def toggles(page: PageScreen) -> list[Handle]:
     """The shown fold buttons of the headings, in order."""
-    found = [heading.part("headingRow.toggle") for heading in headings(page)]
+    found = [heading.part("headingRow.toggle") for heading in sections(page)]
     return [h for h in found if h.shown()]
 
 
 def headings(page: PageScreen) -> list[Handle]:
-    """The shown headings of the headings, in order."""
-    found = [heading.part("heading") for heading in headings(page)]
+    """The shown headings, in order."""
+    found = [heading.part("heading") for heading in sections(page)]
     return [h for h in found if h.shown()]
 
 
@@ -113,7 +113,7 @@ def toggled(page: PageScreen, texts: list[str]) -> None:
 # 1. headings
 
 
-def test_ungrouped_parameters_come_first_then_each_heading_under_its_heading(
+def test_parameters_without_a_heading_come_first_then_each_heading_with_its_fields(
     experiments_screen: Make,
 ) -> None:
     _, page = opened(experiments_screen)

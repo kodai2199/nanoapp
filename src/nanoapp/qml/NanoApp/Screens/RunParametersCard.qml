@@ -75,7 +75,7 @@ property string ref
         next[root.foldKey(heading)] = open
         root.folds = next
     }
-    // a field labelled as its heading's heading (ignoring case and spaces) says it already: no label line of its own
+    // a field labelled as its heading (ignoring case and spaces) says it already: no label line of its own
     function isHeading(param): bool {
         const heading = root.headings.find(g => g.name === param.heading)
         return heading !== undefined && String(heading.label ?? "").trim().toLowerCase() === String(param.label ?? "").trim().toLowerCase()
@@ -210,7 +210,7 @@ property string ref
             Layout.minimumWidth: 0
         }
     }
-    // parameters without a heading, as they were declared; then each heading under its heading
+    // parameters without a heading, as they were declared; then each heading's fields under it
     GridLayout {
         columns: root.columnsFor(root.loose, 0)
         columnSpacing: Theme.space3

@@ -193,8 +193,12 @@ def transfer_curve(
         0.1, unit="V", min=0.001, label="Gate step", heading="Gate sweep"
     ),
     sweep_back: bool = Param(False, heading="Direction"),
-    cycles: int = Param(1, min=1, max=50, when=("sweep_back", True), heading="Direction"),
-    settle: float = Param(0.02, unit="s", min=0, label="Settling time", heading="Timing"),
+    cycles: int = Param(
+        1, min=1, max=50, when=("sweep_back", True), heading="Direction"
+    ),
+    settle: float = Param(
+        0.02, unit="s", min=0, label="Settling time", heading="Timing"
+    ),
 ):
     sweep = legs(vg_start, vg_stop, step, sweep_back, cycles)
     for _line, _vds, vg in walk(run, drain, gate, [vds], sweep, settle=settle):
@@ -235,8 +239,12 @@ def output_curve(
         heading="Gate sweep",
     ),
     sweep_back: bool = Param(False, heading="Direction"),
-    cycles: int = Param(1, min=1, max=50, when=("sweep_back", True), heading="Direction"),
-    settle: float = Param(0.02, unit="s", min=0, label="Settling time", heading="Timing"),
+    cycles: int = Param(
+        1, min=1, max=50, when=("sweep_back", True), heading="Direction"
+    ),
+    settle: float = Param(
+        0.02, unit="s", min=0, label="Settling time", heading="Timing"
+    ),
 ):
     # --8<-- [start:sweeps]
     sweep = legs(vds_start, vds_stop, vds_step, sweep_back, cycles)
@@ -281,7 +289,9 @@ def gate_drain_map(
         "to its start between lines; serpentine sweeps back and forth.",
         heading="Lines",
     ),
-    settle: float = Param(0.02, unit="s", min=0, label="Settling time", heading="Timing"),
+    settle: float = Param(
+        0.02, unit="s", min=0, label="Settling time", heading="Timing"
+    ),
     line_settle: float = Param(
         0.5, unit="s", min=0, label="Settling time per line", heading="Timing"
     ),

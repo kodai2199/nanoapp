@@ -29,7 +29,7 @@ columns.i = "Corrente"
 | `params.<argument>` | the label of a parameter, or `{ label, help, choices.<value> }` for its label, its help and the label of each choice |
 | `columns.<column>` | the label of a column |
 | `roles.<role>` | the label of a role, or `{ label, help }` |
-| `headings.<heading>` | a heading heading, named by its English text |
+| `headings.<heading>` | a heading, named by its English text |
 
 A translation needs the text it translates. A parameter without a `label` shows its argument's name made readable
 (`vg_start` shows as "Vg start"), and that is the English text; give the other texts (`help`, a role's `label`) in the

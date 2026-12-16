@@ -29,7 +29,7 @@ columns.i = "Corrente"
 | `params.<argomento>` | l’etichetta di un parametro, oppure `{ label, help, choices.<valore> }` per etichetta, aiuto ed etichetta di ogni scelta |
 | `columns.<colonna>` | l’etichetta di una colonna |
 | `roles.<ruolo>` | l’etichetta di un ruolo, oppure `{ label, help }` |
-| `headings.<gruppo>` | il titolo di un gruppo, indicato con il suo testo inglese |
+| `headings.<titolo>` | il titolo, indicato con il suo testo inglese |
 
 Una traduzione ha bisogno del testo che traduce. Un parametro senza `label` mostra il nome del suo argomento reso
 leggibile (`vg_start` compare come «Vg start»), e quello è il testo inglese; gli altri testi (`help`, l’etichetta di un
@@ -43,7 +43,7 @@ I comandi `sync` e `check` rifiutano una tabella sbagliata, e la riga indica il 
 /home/ada/transfer-curve/strings.toml: [it."transfer_curve:transfer_curve"] params: 'vg_strat' names nothing declared; the nearest param is 'vg_start'
 ```
 
-- Una chiave che non indica niente di dichiarato: una voce, un argomento, una colonna, un ruolo, un gruppo o una scelta
+- Una chiave che non indica niente di dichiarato: una voce, un argomento, una colonna, un ruolo, un titolo o una scelta
   che la dichiarazione non ha. La riga dà il nome più vicino.
 - Lo stesso testo scritto due volte: l’etichetta `it` di un parametro presente sia nella dichiarazione sia nella tabella.
   Se ne tiene una sola.

@@ -29,7 +29,15 @@ def test_a_folded_heading_gives_the_key_right_after_heading():
         .to_data()
     )
     assert spec["heading"] == "Advanced" and spec["folded"] is True
-    assert list(spec) == ["name", "type", "default", "label", "heading", "folded", "when"]
+    assert list(spec) == [
+        "name",
+        "type",
+        "default",
+        "label",
+        "heading",
+        "folded",
+        "when",
+    ]
 
 
 def test_a_file_parameter_takes_a_heading():
@@ -131,12 +139,10 @@ def test_the_manifest_round_trips_the_folded_key(tmp_path):
 
 
 def test_heading_key_in_manifest():
-    from nanoapp_sdk import Heading
-
     spec = (
         Param(1.0, label="X", heading=Heading("Advanced", folded=True))
         .describe("x", float)
         .to_data()
     )
-    assert spec["heading"] == "Advanced" and "heading" not in spec
+    assert spec["heading"] == "Advanced"
     assert list(spec) == ["name", "type", "default", "label", "heading", "folded"]

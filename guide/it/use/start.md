@@ -1,7 +1,7 @@
 # Primi passi
 
-In NanoApp il lavoro è organizzato su quattro livelli: l’**utente**, il **progetto**, il **strumenti** del progetto e le
-sue **misure**. Prima di fare una misura bisogna quindi creare un utente e un progetto, e poi preparare gli [strumenti](instruments.md).
+In NanoApp il lavoro è organizzato su tre livelli: l’**utente**, il **progetto** e le sue **misure**. Gli [strumenti](instruments.md)
+appartengono invece al computer e servono per tutti. Per una prima misura bisogna quindi avere un utente, un progetto e uno strumento.
 
 Al primo avvio si apre la schermata **Benvenuto in NanoApp**{.ui}, che sotto **Tre passi verso la prima misura.** elenca proprio
 questi passaggi: **Aggiungi un utente**{.ui}, **Crea un progetto**{.ui} e **Prepara gli strumenti**{.ui}.
@@ -80,8 +80,8 @@ Le schede dei progetti sono ordinate in base all’ultima apertura, e quella ape
     **Mostra nel gestore file**{.ui} e **Sposta nel cestino**{.ui} (<kbd>Canc</kbd>). Un progetto si può rinominare solo quando
     è chiuso e, come un utente, finisce nel cestino del sistema.
 
-    Dentro un progetto, la barra laterale mostra sotto **In questo progetto**{.ui} le voci **Strumenti**{.ui}
-    (<kbd>1</kbd>), **Esperimenti**{.ui} (<kbd>2</kbd>) e **Misure**{.ui} (<kbd>3</kbd>). L’ultima riga serve a tornare
+    Dentro un progetto, la barra laterale mostra sotto **In questo progetto**{.ui} i tre passi numerati **Strumenti**{.ui}
+    (<kbd>1</kbd>), **Esperimenti**{.ui} (<kbd>2</kbd>) e **Misure**{.ui} (<kbd>3</kbd>) (si veda [La finestra e i suoi passi](#window)). L’ultima riga serve a tornare
     indietro: da una sezione porta alla **Panoramica**{.ui}, dalla Panoramica a **Tutti i progetti**{.ui}. <kbd>Esc</kbd> fa lo
     stesso, un passo alla volta (la sequenza completa è in [Tasti](keys.md#by-screen)). Se, quando si chiude il progetto, uno
     strumento non è a zero volt, NanoApp lo porta prima a zero, come descritto in [Tutte le uscite a 0 V](instruments.md#zero).
@@ -92,6 +92,30 @@ Le schede dei progetti sono ordinate in base all’ultima apertura, e quella ape
     **Quando si apre un progetto**{.ui} nelle [Impostazioni](settings.md#general) su **Panoramica**{.ui},
     **Strumenti**{.ui}, **Esperimenti**{.ui}, **Misure**{.ui} o **La sezione lasciata**{.ui}. La scelta vale per il
     singolo utente.
+
+## La finestra e i suoi passi {#window}
+
+All’apertura dell’app il logo compare nella finestra principale stessa, mai in una seconda, mentre NanoApp carica le impostazioni, i plugin
+e le schermate; il logo occupato (il segno animato che sostituisce i semplici indicatori di attesa) gira accanto, e poi le schermate compaiono
+nella finestra già pronte. Il testo di questa prima vista non cambia mai.
+
+Dentro un progetto la barra laterale mostra i tre passi del lavoro, **numerati**, ciascuno con una riga che ne dice lo scopo:
+
+| Passo | Scopo |
+|---|---|
+| **1 Strumenti** | Cosa è collegato |
+| **2 Esperimenti** | Imposta e misura |
+| **3 Misure** | Risultati e note |
+
+Sotto i 1100 px circa la barra laterale si riduce ai tre numeri (il nome compare fermando il puntatore). Ogni pagina si legge dall’alto in basso, nell’ordine del
+lavoro, e tiene il suo stato nella riga del titolo, sempre nello stesso posto: i segnali accanto al titolo della pagina e i pulsanti
+principali a destra.
+
+Finché la [coda delle misure](run.md#queue-where) contiene qualcosa, una riga sotto i tre passi lo dice («Coda misure · 2 di 5»), e la stessa
+lista si apre da un segnale nella riga del titolo. Un clic su uno dei due apre la lista.
+
+La finestra è progettata e provata in tre dimensioni: 1024 × 768 (la più piccola possibile), 1280 × 800 e 2560 × 1440. Il testo
+mantiene la sua dimensione; lo spazio in più va al grafico.
 
 ## Misurare senza strumenti {#simulated}
 

@@ -1,7 +1,7 @@
 # First run
 
-NanoApp keeps work on four levels: a **user**, a **project**, the project's **instruments** and its **runs**. A first run needs the
-first two, then the [instruments](instruments.md).
+NanoApp keeps work on three levels: a **user**, a **project** and its **runs**. The [instruments](instruments.md) belong to the computer and
+serve all of them. A first run needs a user, a project and an instrument.
 
 The first start opens **Welcome to NanoApp**{.ui}. **Three steps to your first run.** lists them: **Add yourself**{.ui},
 **Make a project**{.ui} and **Set up the instruments**{.ui}.
@@ -71,8 +71,8 @@ by name in **Find a project**{.ui}, and <kbd>Esc</kbd> clears the filter.
     **Show in the file manager**{.ui} and **Move to trash**{.ui} (<kbd>Del</kbd>). Rename only works while the project is closed. A
     project goes to the system's trash, like a user.
 
-    Inside a project the side bar has **Instruments**{.ui} (<kbd>1</kbd>), **Experiments**{.ui} (<kbd>2</kbd>) and **Runs**{.ui}
-    (<kbd>3</kbd>) under **In this project**{.ui}. Its last row goes back: **Overview**{.ui} from a section, **All projects**{.ui}
+    Inside a project the sidebar has three numbered steps: **Instruments**{.ui} (<kbd>1</kbd>), **Experiments**{.ui} (<kbd>2</kbd>) and **Runs**{.ui}
+    (<kbd>3</kbd>) under **In this project**{.ui} (see [The window and its steps](#window)). Its last row goes back: **Overview**{.ui} from a section, **All projects**{.ui}
     from the Overview. <kbd>Esc</kbd> does the same one step at a time (the chain is in [Keys](keys.md#by-screen)). If an
     instrument is not at zero volts when the project closes, NanoApp brings it to zero first; see
     [All outputs to 0 V](instruments.md#zero).
@@ -81,6 +81,30 @@ by name in **Find a project**{.ui}, and <kbd>Esc</kbd> clears the filter.
     bar and choose **Open this when a project opens**{.ui}, or set **When a project opens**{.ui} in
     [Settings](settings.md#general): **Overview**{.ui}, **Instruments**{.ui}, **Experiments**{.ui}, **Runs**{.ui} or **The section I left**{.ui}.
     Each user has their own choice.
+
+## The window and its steps {#window}
+
+When the app opens, the logo shows in the main window itself, never in a second one, while NanoApp loads its settings, plugins
+and screens; the busy logo (the animated mark that replaces plain spinners) runs beside it, and the screens then appear in the
+window already built. The text on this first view never changes.
+
+Inside a project the sidebar shows the three steps of the work, **numbered**, each with a one-line purpose:
+
+| Step | Purpose |
+|---|---|
+| **1 Instruments** | What is connected |
+| **2 Experiments** | Set up and measure |
+| **3 Runs** | Results and notes |
+
+Below about 1100 px the sidebar folds to the three numbers (hover for the name). Every page reads from top to bottom in the order of the
+work, and keeps its status in the title line, in the same place on every page: chips beside the page title, and the main
+buttons at the right.
+
+While the [runs queue](run.md#queue-where) holds anything, a line under the three steps says so ("Runs queue · 2 of 5"), and the same
+list opens from a chip in the title line. A click on either opens the list.
+
+The window is designed and tested at three sizes: 1024 × 768 (the smallest the window can be), 1280 × 800 and 2560 × 1440. Text
+keeps its size; extra room goes to the plot.
 
 ## Run without instruments {#simulated}
 

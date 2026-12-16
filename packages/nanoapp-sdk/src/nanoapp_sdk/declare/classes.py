@@ -20,7 +20,7 @@ from nanoapp_sdk._text import plain
 from nanoapp_sdk.declare._signature import refuser, takes_form
 from nanoapp_sdk.declare.analysis import Inputs
 from nanoapp_sdk.declare.experiment import Role, Roles, _Options
-from nanoapp_sdk.declare.params import Heading, Param, Params, _Block
+from nanoapp_sdk.declare.params import Heading, Line, Param, Params, _Block
 from nanoapp_sdk.spec import ParamSpec
 
 __all__ = ["Analysis", "Experiment"]
@@ -214,6 +214,10 @@ def read(cls, kind: str, given: dict) -> Read:
                 entries.append([spec.name, None, spec, at])
         elif isinstance(value, Heading):
             headings[name] = (value, at)
+        elif isinstance(value, Line):
+            at(
+                f"'{name}': a Line goes in the members of a Heading: Heading('Sweep', [Line(a, b)])"
+            )
         elif isinstance(value, Inputs):
             at(f"'{name}': write it as the default of an argument of analyse")
         elif name in hints and typing.get_origin(hints[name]) is not typing.ClassVar:
@@ -270,19 +274,29 @@ def read(cls, kind: str, given: dict) -> Read:
 
 
 def _place_headings(entries, headings):
-    """Give each parameter its heading: its own ``heading=``, or the ``Heading`` listing it."""
+    """Give each parameter its heading (its own ``heading=``, or the ``Heading`` listing it) and its line."""
     by_id = {id(e[2]): e for e in entries if isinstance(e[2], Param)}
     given = {}  # id of a parameter -> the heading that lists it
+    lines = {}  # id of a parameter -> the number of its Line, from 1
     for heading, at in headings.values():
-        for member in heading.members or ():
-            entry = by_id.get(id(member))
-            if entry is None:
-                at(
-                    f"heading '{plain(heading.text)}' lists {member!r}: not a parameter of this class"
+        for item in heading.members or ():
+            if isinstance(item, Line):
+                number = max(lines.values(), default=0) + 1
+            for member in item.members if isinstance(item, Line) else (item,):
+                entry = by_id.get(id(member))
+                if entry is None:
+                    at(
+                        f"heading '{plain(heading.text)}' lists {member!r}: not a parameter of this class"
+                    )
+                clash = member.heading is not None and not _same(
+                    member.heading, heading
                 )
-            clash = member.heading is not None and not _same(member.heading, heading)
-            if given.setdefault(id(member), heading) != heading or clash:
-                at(f"'{entry[0]}' is under two headings; give it one")
+                if given.setdefault(id(member), heading) != heading or clash:
+                    at(f"'{entry[0]}' is under two headings; give it one")
+                if isinstance(item, Line):
+                    if id(member) in lines:
+                        at(f"'{entry[0]}' is in two lines; give it one")
+                    lines[id(member)] = number
     for entry in entries:
         param = entry[2]
         if not isinstance(param, Param):
@@ -290,9 +304,10 @@ def _place_headings(entries, headings):
         shown = given.get(id(param), param.heading)
         if isinstance(shown, Heading) and shown.members:
             shown = Heading(shown.text, folded=shown.folded)  # what the manifest keeps
-        if shown is not param.heading:
+        number = lines.get(id(param))
+        if shown is not param.heading or number:
             entry[2] = param = copy.copy(param)
-            param.heading = shown
+            param.heading, param.line = shown, number
 
 
 def _same(one, other) -> bool:

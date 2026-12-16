@@ -22,6 +22,7 @@ nanoapp_sdk.InputRun
 nanoapp_sdk.Inputs
 nanoapp_sdk.Layout
 nanoapp_sdk.LimitError
+nanoapp_sdk.Line
 nanoapp_sdk.Map
 nanoapp_sdk.Param
 nanoapp_sdk.ParameterError
@@ -34,6 +35,7 @@ nanoapp_sdk.Settings
 nanoapp_sdk.analysis
 nanoapp_sdk.declare.params.File
 nanoapp_sdk.declare.params.Heading
+nanoapp_sdk.declare.params.Line
 nanoapp_sdk.declare.params.Param
 nanoapp_sdk.declare.params.Params
 nanoapp_sdk.declare.params.Settings
@@ -83,6 +85,7 @@ nanoapp_sdk.tooling.manifest.declared_from_code
 nanoapp_sdk.tooling.manifest.load
 nanoapp_sdk.tooling.manifest.render
 nanoapp_sdk.tooling.manifest.sync
+nanoapp_sdk.tooling.manifest.warnings
 nanoapp_sdk.values.as_number
 nanoapp_sdk.values.convert_values
 nanoapp_sdk.values.fill_values

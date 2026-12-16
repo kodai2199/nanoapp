@@ -23,7 +23,13 @@ from nanoapp_sdk.declare._signature import (
     where_of,
 )
 from nanoapp_sdk.declare.drawing import collect
-from nanoapp_sdk.declare.params import Param, Settings, _check_folding, _check_when
+from nanoapp_sdk.declare.params import (
+    Line,
+    Param,
+    Settings,
+    _check_folding,
+    _check_when,
+)
 from nanoapp_sdk.spec import ColumnSpec, ExperimentSpec, ParamSpec, RoleSpec
 
 __all__ = [
@@ -543,10 +549,17 @@ def experiment(
             arg_name, annotation, default = item
             if isinstance(default, Param):
                 try:
-                    parameters.append(default.describe(arg_name, annotation))
+                    spec = default.describe(arg_name, annotation)
+                    parameters.append(
+                        replace(spec, line=default.line) if default.line else spec
+                    )
                 except DeclarationError as error:
                     refuse(str(error))
                 continue
+            if isinstance(default, Line):
+                refuse(
+                    f"'{arg_name}': a Line goes in a class's Heading members, not here"
+                )
             role = _role(
                 arg_name,
                 annotation,

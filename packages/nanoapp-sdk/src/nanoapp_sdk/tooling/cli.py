@@ -168,6 +168,12 @@ def _sync(folder) -> int:
 def _check(folder) -> int:
     read_table(folder)  # a mistake in the author's part is one "error:" line
     problems = manifest.check(folder)
+    try:
+        notes = manifest.warnings(folder)
+    except ManifestError:  # check has reported it
+        notes = []
+    for note in notes:
+        print(f"warning: {one_line(note)}", file=sys.stderr)
     if not problems:
         print("the manifest matches the code")
         return 0

@@ -52,7 +52,7 @@ from nanoapp_sdk.values import (
     kind_of,
 )
 
-__all__ = ["File", "Heading", "Param", "Params", "Settings"]
+__all__ = ["File", "Heading", "Line", "Param", "Params", "Settings"]
 
 _MISSING = object()  # Param(...) written without a default
 
@@ -98,6 +98,36 @@ class Heading:
 
     def __repr__(self):
         return f"Heading({self.text!r}, folded={self.folded!r})"
+
+
+class Line:
+    """Fields that stay on one line of the form: ``Line(a, b)``, written in a ``Heading``'s members.
+
+    The form puts the fields of a ``Line`` side by side when they fit, and never breaks the
+    line between them. A ``Line`` is for a class's ``Heading("Sweep", [Line(start, stop), step])``
+    only; anywhere else, and a field in two lines, is a ``DeclarationError``. The manifest keeps
+    each field's ``line``: the line's number in the experiment, from 1.
+
+    Example:
+
+        >>> from nanoapp_sdk import Experiment, Heading, Line, Param, experiment
+        >>> @experiment(name="Sweep", columns={"x": ""})
+        ... class Sweep(Experiment):
+        ...     start: float = Param(0.0)
+        ...     stop: float = Param(1.0)
+        ...     sweep = Heading("Sweep", [Line(start, stop)])
+        ...     def measure(self, run): pass
+        >>> [(p.name, p.line) for p in Sweep.__nanoapp__.spec.parameters]
+        [('start', 1), ('stop', 1)]
+    """
+
+    __slots__ = ("members",)
+
+    def __init__(self, *members):
+        self.members = members
+
+    def __repr__(self):
+        return f"Line({', '.join(map(repr, self.members))})"
 
 
 TYPES = {"float": float, "int": int, "bool": bool, "str": str, "file": File}
@@ -175,6 +205,7 @@ class Param:
         self.label = label
         self.help = help
         self.heading = heading
+        self.line = None  # its Line's number: set by the class
         self.when = when
         self.remember = remember
         self._device = None  # set by ``nanoapp_sdk.device``: the one name it may take

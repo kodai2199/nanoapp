@@ -12,13 +12,12 @@ from PySide6.QtCore import QTimer
 
 from nanoapp.mapfeed import MapFeed
 from nanoapp.mapitem import MapItem
-from nanoapp.plot import BuiltPlot, CurvesFeed
-from nanoapp_core.plotmodel import MAX_CELLS, MAX_CURVES, plot_spec
+from nanoapp.plot import CurvesFeed
+from nanoapp_core.plotmodel import MAX_CELLS
 from tests.bridges.test_plot_feeds import REF, begin, family_rows, LAYOUT
 from tests.bridges_support import until
 from tests.run_support import ready, RunSet
 from tools.fakes.run import make_offer
-from tests.speed_support import budget
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.runs_support")
 

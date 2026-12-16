@@ -3,6 +3,8 @@
 from pathlib import Path
 
 import pytest
+from nanoapp.bridges.shell import fit, window_size
+from PySide6.QtGui import QGuiApplication
 from nanoapp.bridges.context import AppContext
 from nanoapp_core.store import Store
 from nanoapp_core.settings import AppSettings
@@ -132,16 +134,30 @@ def test_an_unknown_scheme_is_invalid(bridges: Set, value: str) -> None:
 def test_the_window_size_comes_from_the_settings(
     make_set, folders, context: AppContext
 ) -> None:
-    context.settings = AppSettings(window=(1280, 800))
+    context.settings = AppSettings(
+        window=(760, 600)
+    )  # fits the offscreen screen (800 x 800)
     one = make_set(context)
-    assert (one.shell.windowWidth, one.shell.windowHeight) == (1280, 800)
+    assert (one.shell.windowWidth, one.shell.windowHeight) == (760, 600)
+
+
+def test_a_size_saved_on_a_larger_screen_opens_no_larger_than_this_one(
+    make_set, folders, context: AppContext
+) -> None:
+    context.settings = AppSettings(window=(2560, 1440))
+    one = make_set(context)
+    room = QGuiApplication.primaryScreen().availableGeometry().size()
+    assert (one.shell.windowWidth, one.shell.windowHeight) == (
+        room.width(),
+        room.height(),
+    )
 
 
 def test_the_window_size_is_saved(bridges: Set) -> None:
-    bridges.shell.saveWindowSize(1024, 700)
-    assert (bridges.shell.windowWidth, bridges.shell.windowHeight) == (1024, 700)
-    assert bridges.context.settings.window == (1024, 700)
-    assert AppContext.load(bridges.context.folders).settings.window == (1024, 700)
+    bridges.shell.saveWindowSize(720, 560)
+    assert (bridges.shell.windowWidth, bridges.shell.windowHeight) == (720, 560)
+    assert bridges.context.settings.window == (720, 560)
+    assert AppContext.load(bridges.context.folders).settings.window == (720, 560)
 
 
 @pytest.mark.parametrize(
@@ -151,7 +167,7 @@ def test_the_window_size_is_saved(bridges: Set) -> None:
 def test_a_size_out_of_bounds_is_ignored(bridges: Set, width: int, height: int) -> None:
     failures = collect(bridges.shell)
     bridges.shell.saveWindowSize(width, height)
-    assert (bridges.shell.windowWidth, bridges.shell.windowHeight) == (1120, 720)
+    assert (bridges.shell.windowWidth, bridges.shell.windowHeight) == window_size(None)
     assert bridges.context.settings.window is None
     assert not bridges.context.folders.settings.exists()
     assert not failures
@@ -344,3 +360,11 @@ def test_restoring_the_start_writes_no_settings(bridges: Set, make_set) -> None:
     # Choosing on purpose is remembered.
     assert again.shell.chooseUser(zoe)
     assert (folders.settings / "settings.json").exists()
+
+
+def test_a_saved_size_larger_than_the_screen_opens_at_the_screen_size() -> None:
+
+    assert fit((2400, 1300), (1920, 1040)) == (1920, 1040)
+    assert fit((1200, 1300), (1920, 1040)) == (1200, 1040)  # each direction on its own
+    assert fit((1200, 800), (1920, 1040)) == (1200, 800)  # a size that fits is kept
+    assert fit((2400, 1300), None) == (2400, 1300)  # no screen known: as saved

@@ -31,6 +31,7 @@ SHIPPED = [
     "sim-cryostat",
     "sim-lock-in",
     "sim-source-meter",
+    "sr830",
     "temperature",
 ]
 needs_zip = pytest.mark.skipif(

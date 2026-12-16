@@ -141,6 +141,7 @@ def test_the_guide_walk(
             "the switch on",
         )
         # Add an instrument: "Press Add instrument (Ctrl I)."
+        me.wait(lambda: shown.bridges.bench.active, "the bench open", 30_000)
         me.press("Add instrument")
         me.see("Found")
         # "Each instrument it finds appears under Found... SIM::1 and SIM::2. Choose one."

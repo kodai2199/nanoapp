@@ -18,7 +18,7 @@ pytest_plugins = (
     "tests.harness.experiments",
 )
 
-PLOT_SHARE = 0.75  # Theme.plotShare
+PLOT_SHARE = 0.7  # Theme.plotShare
 SPACE3 = 12
 
 
@@ -68,7 +68,12 @@ def test_a_run_that_starts_scrolls_the_least_to_show_the_live_card(
     go(page, "running")
     draw(page)
     card, shown = live_card(page), view(page)
-    assert card.bottom() + SPACE3 == pytest.approx(shown.bottom(), abs=1.5)  # the least
+    if contentY(page) > 0:  # scrolled: by no more than the card's bottom needs
+        assert card.bottom() + SPACE3 == pytest.approx(
+            shown.bottom(), abs=1.5
+        )  # the least
+    else:  # all of it fits at the top: nothing to scroll
+        assert card.bottom() + SPACE3 <= shown.bottom() + 1.5
     assert card.top() >= shown.top() - 1  # all of it
 
 

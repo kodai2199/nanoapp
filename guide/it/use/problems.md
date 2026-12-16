@@ -23,7 +23,7 @@
 La scheda di uno strumento indica **Non raggiungibile**{.ui} quando la connessione non è riuscita, e **Non risponde**{.ui}
 quando uno strumento già connesso ha smesso di rispondere; il motivo segue l’etichetta, in poche parole perché stia nella scheda. La frase intera è a un passo: basta fermare il
 puntatore sulla riga, oppure aprire il menu della scheda (i tre puntini, o il tasto <kbd>Menu</kbd>) e leggerne la fine.
-NanoApp non ritenta da solo: eliminata la causa, si preme **Riprova**{.ui} sulla scheda.
+NanoApp non ritenta da solo: eliminata la causa, si preme **Connetti di nuovo**{.ui} sulla scheda.
 
 Una ricerca che finisce con "%1: nessun risultato" è stata eseguita, ma nessuno strumento di quel modello ha risposto. Si
 controllano il cavo, l’alimentazione e che l’interfaccia dello strumento sia attiva, poi si ripete con **Cerca di nuovo**{.ui}
@@ -33,36 +33,34 @@ cosa manca o non è ammesso.
 ??? note "Dettagli: i messaggi"
     | Messaggio | Che cosa è successo | Che cosa fare |
     |---|---|---|
-    | **Non raggiungibile**{.ui}: … | La connessione non è riuscita. Il motivo dice dove: nessuna risposta entro il tempo previsto (cavo, alimentazione, indirizzo), un errore del driver, oppure un ambiente del plugin che non si è potuto preparare (detto come nella sezione Plugin: file di blocco, uv assente, costruzione non riuscita, durata eccessiva). | Risolvere quanto indicato dal motivo, poi premere **Riprova**{.ui}. Per l’ambiente si veda [Un plugin non si può preparare](#not-prepared). |
-    | **Non risponde**{.ui}: … | Lo strumento era connesso e ha smesso di rispondere: un comando è andato in timeout, oppure il programma del plugin si è chiuso. Se aveva un canale fuori dallo zero, quel canale ora è **NON in sicurezza**{.ui}. | Controllare strumento e cavo, premere **Riprova**{.ui} e poi portare le uscite a zero (si veda [Un’uscita non è a zero](#not-at-zero)). |
-    | "Il processo del plugin …" (non è partito entro %1 s, è terminato prima di essere pronto, non ha risposto a “%1” entro %2 s, non ha detto nulla per %1 s, è terminato mentre gli si chiedeva “%1”) | Il programma che esegue il driver del plugin non è partito, si è chiuso o è rimasto in silenzio. La fine di ciò che ha scritto è riportata fra virgolette, come sue parole. Le stesse frasi compaiono nella finestra **Aggiungi strumento**{.ui} (sotto il modello che non si è potuto cercare), su una scheda e nel registro di una misura come “Strumento %1 non risponde più: …”. | Controllare strumento e cavo, poi **Riprova**{.ui}. Se il motivo dice che il programma si è chiuso subito, inviare quanto riporta a chi ha scritto il plugin. |
-    | "Il manifesto di “%1” non corrisponde più al suo codice (differisce in: %2). Va eseguito “python -m nanoapp_sdk sync” in %3." | Il codice del plugin è stato cambiato dopo aver scritto il manifesto, quindi il suo driver non viene usato. | Chi cura il plugin esegue `python -m nanoapp_sdk sync` nella sua cartella; poi **Riprova**{.ui}. |
+    | **Non raggiungibile**{.ui}: … | La connessione non è riuscita. Il motivo dice dove: nessuna risposta entro il tempo previsto (cavo, alimentazione, indirizzo), un errore del driver, oppure un ambiente del plugin che non si è potuto preparare (detto come nella sezione Plugin: file di blocco, uv assente, costruzione non riuscita, durata eccessiva). | Risolvere quanto indicato dal motivo, poi premere **Connetti di nuovo**{.ui}. Per l’ambiente si veda [Un plugin non si può preparare](#not-prepared). |
+    | **Non risponde**{.ui}: … | Lo strumento era connesso e ha smesso di rispondere: un comando è andato in timeout, oppure il programma del plugin si è chiuso. Se aveva un canale fuori dallo zero, quel canale ora è **NON in sicurezza**{.ui}. | Controllare strumento e cavo, premere **Connetti di nuovo**{.ui} e poi portare le uscite a zero (si veda [Un’uscita non è a zero](#not-at-zero)). |
+    | "Il processo del plugin …" (non è partito entro %1 s, è terminato prima di essere pronto, non ha risposto a “%1” entro %2 s, non ha detto nulla per %1 s, è terminato mentre gli si chiedeva “%1”) | Il programma che esegue il driver del plugin non è partito, si è chiuso o è rimasto in silenzio. La fine di ciò che ha scritto è riportata fra virgolette, come sue parole. Le stesse frasi compaiono nella finestra **Aggiungi strumento**{.ui} (sotto il modello che non si è potuto cercare), su una scheda e nel registro di una misura come “Strumento %1 non risponde più: …”. | Controllare strumento e cavo, poi **Connetti di nuovo**{.ui}. Se il motivo dice che il programma si è chiuso subito, inviare quanto riporta a chi ha scritto il plugin. |
+    | "Il manifesto di “%1” non corrisponde più al suo codice (differisce in: %2). Va eseguito “python -m nanoapp_sdk sync” in %3." | Il codice del plugin è stato cambiato dopo aver scritto il manifesto, quindi il suo driver non viene usato. | Chi cura il plugin esegue `python -m nanoapp_sdk sync` nella sua cartella; poi **Connetti di nuovo**{.ui}. |
     | "Gli strumenti GPIB e USB non si possono cercare: scrivere l’indirizzo" | Questo modello non è in grado di cercare gli strumenti da solo, come di solito accade con GPIB e USB. | Aggiungerlo **Per indirizzo**{.ui}. |
     | "%1 ha già questo indirizzo." | Sul PC c’è già %1, uno strumento dello stesso modello con questo indirizzo. | Usare %1, oppure correggere l’indirizzo. |
     | "Esiste già uno strumento chiamato “%1”. Scegliere un altro nome." | Sullo stesso PC i nomi degli strumenti sono unici, senza distinzione tra maiuscole e minuscole. | Scegliere un altro nome. |
-    | "%1 è simulato: gli strumenti simulati sono disattivati nelle Impostazioni" | Il canale del ruolo appartiene a uno strumento simulato e **Strumenti simulati**{.ui} è disattivato, quindi il ruolo resta senza canale. | Mettere **Strumenti simulati**{.ui} su **Attivo**{.ui} nelle [Impostazioni](settings.md#general), oppure assegnare al ruolo un canale reale. |
+    | "%1 è simulato: gli strumenti simulati sono disattivati nelle Impostazioni" | Il canale di un collegamento è su uno strumento simulato, e **Strumenti simulati**{.ui} è disattivato, quindi il collegamento non ha un canale. | Mettere **Strumenti simulati**{.ui} su **Attivo**{.ui} nelle [Impostazioni](settings.md#general), oppure scegliere un canale reale. |
     | "Non è stato possibile leggere l’elenco degli strumenti. Una copia è conservata in %1." | Il file con gli strumenti del PC era danneggiato. NanoApp lo ha messo da parte in %1 e ha ripreso con l’elenco vuoto. | Aggiungere di nuovo gli strumenti; la copia permette di ricostruire che cosa c’era. |
-    | "Non è stato possibile leggere il file degli strumenti di questo progetto. Una copia è conservata in %1." | Lo stesso, per ruoli, canali e limiti del progetto, che ripartono da vuoti. | Riassegnare i canali ai ruoli e reimpostare i limiti. |
     | "Non è stato possibile aprire gli strumenti: %1" | L’apertura degli strumenti non è riuscita per il motivo %1, e gli strumenti restano chiusi: ogni operazione risponde "Gli strumenti non sono aperti." | Eliminare la causa, poi riaprire il progetto. |
 
 ### NanoApp rifiuta un canale o un limite {#instruments-limits}
 
 Se un numero non si può usare, non viene salvato e un messaggio sotto il campo spiega perché: il **Salto massimo**{.ui} deve
 essere maggiore di zero, l’**Attesa tra i passi**{.ui} non può superare 60 s, un limite non può essere negativo. Quasi tutti gli altri rifiuti
-dipendono da due regole: un canale serve un solo ruolo, e finché un canale non è a zero NanoApp non ne cambia l’assegnazione,
+dipendono da due regole: un canale serve un solo collegamento, e finché un canale non è a zero NanoApp non ne cambia i limiti,
 non ne toglie i limiti e non scollega né rimuove il suo strumento. Si veda [Impostare i limiti di sicurezza](instruments.md#limits).
 
 ??? note "Dettagli: i messaggi"
     | Messaggio | Che cosa è successo | Che cosa fare |
     |---|---|---|
-    | "Attendere che il canale raggiunga il valore." | Il canale si sta ancora portando, un passo alla volta, al valore impostato, oppure sta tornando a zero dopo **Ferma**{.ui}. Fino all’arrivo le sue impostazioni sono bloccate. | Attendere che il pulsante torni **Imposta**{.ui}. **Ferma**{.ui} non blocca il canale dov’è: lo riporta a zero. |
-    | "Portare prima le uscite a zero." | Il canale non è a zero: è stato impostato a mano, è rimasto acceso dopo una misura, oppure il suo livello è sconosciuto dopo un errore. | Premere **Ferma**{.ui} sul canale, oppure **Tutte le uscite a 0 V**{.ui}, e ripetere. |
+    | "Attendere che il canale arrivi." | Il canale si sta ancora portando, un passo alla volta, a un valore, oppure sta tornando a zero dopo un arresto. Fino all’arrivo le sue impostazioni sono bloccate. | Attendere che sia arrivato. |
+    | "Portare prima le uscite a zero." | Il canale non è a zero: è rimasto acceso dopo una misura, oppure il suo livello è sconosciuto dopo un errore. | Premere **Azzera**{.ui} sulla riga del canale, oppure **Tutte le uscite a 0 V**{.ui}, poi ripetere. |
     | "Sotto il valore attuale del canale (%1)." | La **Tensione massima**{.ui} inserita è più bassa dell’uscita attuale del canale, %1. | Abbassare prima l’uscita, poi il limite. |
-    | "Oltre il limite di sicurezza (%1)." | La tensione chiesta in **Valore**{.ui} supera in modulo la **Tensione massima**{.ui}, %1: una tensione negativa conta per il suo valore assoluto. Non è stato impostato nulla. | Chiedere meno, oppure alzare il limite se il dispositivo lo sopporta. |
-    | "Quel canale è usato da %1." | Un canale serve un solo ruolo, e lo ha già %1. | Scegliere un altro canale, oppure toglierlo prima a %1. |
-    | "Quello strumento non può svolgere questo ruolo." | Il modello dello strumento non offre ciò che serve al ruolo. | Scegliere il canale di uno strumento adatto. |
+    | "Oltre il limite di sicurezza (%1)." | La tensione chiesta da una misura supera in modulo la **Tensione massima**{.ui}, %1: una tensione negativa conta per il suo valore assoluto. Non è stato impostato nulla. | Chiedere meno, oppure alzare il limite se il dispositivo lo regge. |
+    | "questo canale è già usato" | Un canale serve un solo collegamento, e lo ha già un altro collegamento. | Scegliere un altro canale. |
+    | "Lo strumento non ha ciò che serve all’esperimento: …" | Il modello dello strumento non offre ciò che serve al collegamento. | Scegliere il canale di uno strumento adatto. |
     | "Leggere prima l’avviso." / "Non ancora: attendere il conto alla rovescia." | Per lavorare senza limiti bisogna leggere l’avviso: il suo pulsante si attiva solo a fine conto alla rovescia ("Disponibile tra 7 s"), e se nel frattempo i limiti cambiano l’avviso riparte. | Riaprire **Lavora senza limiti…**{.ui} e attendere la fine del conto alla rovescia. |
-    | "Scegliere prima un canale per %1." / "%1 non è connesso." / "Impostare prima i limiti di %1." | Per impostare una tensione a mano il ruolo deve essere pronto: un canale, lo strumento connesso, tutti i limiti impostati oppure l’avviso accettato. | Fare sugli strumenti quanto indicato dal messaggio. |
     | "Gli esperimenti non concordano su quanti canali prende %1 (da %2 a %3). Cambiare uno dei due." | Tra gli esperimenti installati, uno chiede per il ruolo a elenco %1 almeno %2 canali e un altro al massimo %3: nessun elenco va bene per entrambi. | Chi gestisce i plugin modifica o rimuove uno dei due esperimenti. |
     | "%1 è un canale in un esperimento e un elenco in un altro. Cambiare uno dei due." | Due esperimenti installati dichiarano il ruolo %1 in due forme diverse. | Come sopra: uno dei due esperimenti va modificato. |
 
@@ -88,7 +86,7 @@ possibile solo attraverso uno strumento connesso.
 
 1. Controllare lo strumento: l’uscita potrebbe avere ancora la tensione indicata nell’avviso. Se si può farlo in sicurezza,
    spegnerla dallo strumento.
-2. Se lo strumento non è connesso, premere **Riprova**{.ui} sulla sua scheda; l’avviso indica allora "%1 è di nuovo qui.".
+2. Se lo strumento non è connesso, premere **Connetti di nuovo**{.ui} sulla sua scheda; l’avviso indica allora "%1 è di nuovo qui.".
 3. Premere **Tutte le uscite a 0 V**{.ui} (il **Riprova**{.ui} dell’avviso avvia lo stesso azzeramento). L’avviso scompare
    quando i canali arrivano a zero.
 
@@ -100,7 +98,7 @@ possono restare accese. Si veda [Tutte le uscite a 0 V](instruments.md#zero).
 ??? note "Dettagli: i messaggi"
     | Messaggio | Che cosa è successo | Che cosa fare |
     |---|---|---|
-    | "Contatto con %1 perso: %2 era a %3 %4. Controllare lo strumento" | Lo strumento %1 ha smesso di rispondere mentre il ruolo %2 era impostato a %3 %4, l’ultimo valore inviato (non misurato). L’uscita potrebbe essere ancora lì. | Riconnetterlo con **Riprova**{.ui}, controllare l’uscita, poi premere **Tutte le uscite a 0 V**{.ui}. |
+    | "Contatto con %1 perso: %2 era a %3 %4. Controllare lo strumento" | Lo strumento %1 ha smesso di rispondere mentre il ruolo %2 era impostato a %3 %4, l’ultimo valore inviato (non misurato). L’uscita potrebbe essere ancora lì. | Riconnetterlo con **Connetti di nuovo**{.ui}, controllare l’uscita, poi premere **Tutte le uscite a 0 V**{.ui}. |
     | "Non è stato possibile portare %1 a zero: …" | Un passo dell’azzeramento non è riuscito per il ruolo %1; il motivo è quello del driver. | Controllare lo strumento, spegnerne l’uscita se serve e azzerare di nuovo. |
     | "%1 non ha raggiunto lo zero in tempo" | Si stava uscendo dal progetto e dopo 60 s l’azzeramento di %1 non era finito. NanoApp ha rilasciato lo strumento, dopo un ultimo tentativo del driver. | Controllare l’uscita sullo strumento. |
     | "Non è stato possibile portare le uscite a zero: …" | L’azzeramento stesso non è riuscito, oppure ha superato i 90 s: NanoApp non sa quali canali siano arrivati a zero. | Controllare tutti gli strumenti, poi azzerare di nuovo. |
@@ -120,9 +118,9 @@ cambia nulla: nessuno strumento viene impegnato e non viene creata la cartella d
     | Messaggio | Che cosa è successo | Che cosa fare |
     |---|---|---|
     | "%1 lasciato acceso a %2: azzerarlo dagli strumenti" | Una misura precedente si è conclusa lasciando acceso questo canale, e la nuova misura non lo usa. NanoApp non lo azzera da solo. | Premere **Azzera**{.ui} su quel canale negli strumenti, oppure assegnare il canale a questa misura, che partirà da %2 (si veda [Un canale lasciato acceso](instruments.md#kept)). |
-    | "%1 richiede questo tipo di strumento: %2 (non %3)" | Il canale assegnato al ruolo %1 appartiene a uno strumento di tipo %3, mentre l’esperimento richiede %2. | Assegnare al ruolo un altro canale sugli [strumenti](instruments.md#roles). |
-    | "%1 è un elenco di canali in questo esperimento; gli strumenti ne danno uno solo" / "%1 richiede almeno %2 canali; gli strumenti ne danno %3" / "%1 indica il canale “%2” di %3, che ha: %4" | Gli strumenti e l’esperimento non si accordano sul ruolo %1: un canale dove serve un elenco, troppi o troppo pochi canali, o un canale che lo strumento non ha. La stessa frase compare nell’elenco degli esperimenti e nella coda. | Correggere il ruolo sugli [strumenti](instruments.md#roles). |
-    | "%1 non è tra gli strumenti" / "Nessuna connessione con %1" / "%1 è legato a %2, che questo computer non ha" / "%1 ha rifiutato la misura. Lo strumento riporta: “…”" | Una misura in coda, o avviata subito dopo una modifica degli strumenti, ha trovato uno strumento scomparso, non collegato, assente da questo computer o contrario. Quanto ha detto lo strumento è riportato a parte. Non resta nulla in esecuzione. | Controllare lo strumento sugli [strumenti](instruments.md#roles) e avviare di nuovo. |
+    | "%1 richiede questo tipo di strumento: %2 (non %3)" | Il canale assegnato al ruolo %1 appartiene a uno strumento di tipo %3, mentre l’esperimento richiede %2. | Scegliere un altro canale in [Collegamenti](experiments.md#connections). |
+    | "%1 è un elenco di canali in questo esperimento; gli strumenti ne danno uno solo" / "%1 richiede almeno %2 canali; gli strumenti ne danno %3" / "%1 indica il canale “%2” di %3, che ha: %4" | Gli strumenti e l’esperimento non si accordano sul ruolo %1: un canale dove serve un elenco, troppi o troppo pochi canali, o un canale che lo strumento non ha. La stessa frase compare nell’elenco degli esperimenti e nella coda. | Correggere in [Collegamenti](experiments.md#connections). |
+    | "%1 non è tra gli strumenti" / "Nessuna connessione con %1" / "%1 è legato a %2, che questo computer non ha" / "%1 ha rifiutato la misura. Lo strumento riporta: “…”" | Una misura in coda, o avviata subito dopo una modifica degli strumenti, ha trovato uno strumento scomparso, non collegato, assente da questo computer o contrario. Quanto ha detto lo strumento è riportato a parte. Non resta nulla in esecuzione. | Controllare lo strumento nella pagina [Strumenti](instruments.md) e avviare di nuovo. |
     | "La misura non si può salvare: …" / "Non si sono potute scrivere le note: il registro è chiuso" | La cartella della misura non si è potuta creare o scrivere; il motivo del sistema è riportato fra virgolette. Non è partito nulla. | Liberare spazio o correggere i permessi della cartella del progetto, poi avviare di nuovo. |
     | "Non è stato possibile avviare: una misura è in corso" | Si esegue una sola misura alla volta, e una è già in corso. | Attendere che finisca, oppure fermarla. |
     | "Questo esperimento non c’è più" / "Quell'esperimento non c'è più: aggiornare" | Dall’ultima lettura dell’elenco, il plugin dell’esperimento è stato spostato o rimosso, oppure non è più leggibile. | Premere **Aggiorna**{.ui} nell’elenco degli esperimenti; se l’esperimento non ricompare, si veda [Un plugin non si può aprire](#damaged). |
@@ -137,7 +135,7 @@ cambia nulla: nessuno strumento viene impegnato e non viene creata la cartella d
 Il messaggio compare sotto il campo del parametro, e finché un campo non è corretto **Avvia**{.ui} resta disattivato; la riga
 sotto **Avvia**{.ui} indica il primo campo da sistemare ("%1 non è valido"). I messaggi dicono che cosa il campo accetta:
 "inserire un valore", "un numero intero", "almeno %1", "scegliere uno della lista". Per i canali: "scegliere un canale",
-"questo canale è già usato", "sceglierne almeno %1". Si veda [Scegliere i canali](experiments.md#roles-card).
+"questo canale è già usato", "sceglierne almeno %1". Si veda [Collegamenti](experiments.md#connections).
 
 ??? note "Dettagli: i campi file"
     - "scegliere un file": un parametro di tipo file non ha un valore predefinito, quindi il file va scelto.

@@ -20,7 +20,7 @@
 An instrument card says **Not reachable**{.ui} when connecting to it failed, and **Not responding**{.ui} when an instrument that
 was connected stopped answering; the reason follows the label, in a few words so that it fits the card. The whole sentence is one step away: rest the
 pointer on the line, or open the card's menu (the three dots, or the <kbd>Menu</kbd> key) and read the end of it. NanoApp
-does not try again by itself: fix the cause, then press **Try again**{.ui} on the card.
+does not try again by itself: fix the cause, then press **Connect again**{.ui} on the card.
 
 A search that ends in "%1: nothing found" ran, and no instrument of that model answered. Check the cable, the power and that the
 instrument's interface is switched on, then **Search again**{.ui}, or add it **By address**{.ui}. The **Add instrument**{.ui}
@@ -29,36 +29,34 @@ sheet says under each field what is missing or not allowed.
 ??? note "Details: the messages"
     | Message | What happened | What to do |
     |---|---|---|
-    | **Not reachable**{.ui}: … | Connecting failed. The reason says where: no answer in the time allowed (cable, power, address), an error of the driver, or a plugin environment that could not be prepared (worded as on the Plugins page: lock file, uv missing, build failed, too long). | Fix what the reason names, then **Try again**{.ui}. For the environment, see [A plugin cannot be prepared](#not-prepared). |
-    | **Not responding**{.ui}: … | The instrument was connected and stopped answering: a command timed out, or the plugin's program ended. A channel it had away from zero is now marked **NOT safe**{.ui}. | Check the instrument and the cable, **Try again**{.ui}, then bring the outputs to zero (see [An output is not at zero](#not-at-zero)). |
-    | "The plugin’s process …" (did not start within %1 s, ended before it was ready, did not answer “%1” within %2 s, said nothing for %1 s, ended while it was asked “%1”) | The program that runs the plugin's driver did not start, ended, or went silent. The end of what it wrote is quoted, marked as its own words. The same sentences appear on the **Add instrument**{.ui} sheet (under the model that could not be searched), on a card, and in a run's log as “%1 stopped answering: …”. | Check the instrument and the cable, then **Try again**{.ui}. If the reason says the program ended at once, send what it quotes to whoever wrote the plugin. |
-    | "The manifest of “%1” no longer matches its code (differs in: %2). Run “python -m nanoapp_sdk sync” in %3." | The plugin's code was changed after its manifest was written, so its driver is not used. | Whoever looks after the plugin runs `python -m nanoapp_sdk sync` in its folder; then **Try again**{.ui}. |
+    | **Not reachable**{.ui}: … | Connecting failed. The reason says where: no answer in the time allowed (cable, power, address), an error of the driver, or a plugin environment that could not be prepared (worded as on the Plugins page: lock file, uv missing, build failed, too long). | Fix what the reason names, then **Connect again**{.ui}. For the environment, see [A plugin cannot be prepared](#not-prepared). |
+    | **Not responding**{.ui}: … | The instrument was connected and stopped answering: a command timed out, or the plugin's program ended. A channel it had away from zero is now marked **NOT safe**{.ui}. | Check the instrument and the cable, **Connect again**{.ui}, then bring the outputs to zero (see [An output is not at zero](#not-at-zero)). |
+    | "The plugin’s process …" (did not start within %1 s, ended before it was ready, did not answer “%1” within %2 s, said nothing for %1 s, ended while it was asked “%1”) | The program that runs the plugin's driver did not start, ended, or went silent. The end of what it wrote is quoted, marked as its own words. The same sentences appear on the **Add instrument**{.ui} sheet (under the model that could not be searched), on a card, and in a run's log as “%1 stopped answering: …”. | Check the instrument and the cable, then **Connect again**{.ui}. If the reason says the program ended at once, send what it quotes to whoever wrote the plugin. |
+    | "The manifest of “%1” no longer matches its code (differs in: %2). Run “python -m nanoapp_sdk sync” in %3." | The plugin's code was changed after its manifest was written, so its driver is not used. | Whoever looks after the plugin runs `python -m nanoapp_sdk sync` in its folder; then **Connect again**{.ui}. |
     | "GPIB and USB instruments cannot be searched: type the address" | This model cannot look for instruments by itself, as usual for GPIB and USB. | Add it **By address**{.ui}. |
     | "%1 is already at this address." | %1, an instrument of the same model, already has this address on this PC. | Use %1, or correct the address. |
     | "There is already an instrument called “%1”. Choose another name." | Instrument names are unique on a PC, and upper and lower case count as the same. | Choose another name. |
-    | "%1 is simulated, turned off in Settings" | The role's channel is on a simulated instrument, and **Simulated instruments**{.ui} is off, so the role has no channel. | Turn **Simulated instruments**{.ui} **On**{.ui} in [Settings](settings.md#general), or give the role a real channel. |
+    | "%1 is simulated, turned off in Settings" | The channel of a connection is on a simulated instrument, and **Simulated instruments**{.ui} is off, so the connection has no channel. | Turn **Simulated instruments**{.ui} **On**{.ui} in [Settings](settings.md#general), or choose a real channel. |
     | "The list of instruments could not be read. A copy is kept in %1." | The file listing this PC's instruments was damaged. NanoApp set it aside as %1 and started with an empty list. | Add the instruments again; the copy shows what was there. |
-    | "The instruments file of this project could not be read. A copy is kept in %1." | The same, for this project's roles, channels and limits: they start unset. | Give the roles their channels and set the limits again. |
     | "The instruments could not be opened: %1" | Opening the instruments failed for the reason %1, and the instruments stay closed: every action on it answers "The instruments are not open." | Fix the reason, then open the project again. |
 
 ### A channel or a limit is refused {#instruments-limits}
 
-A number that cannot be used is not saved, and a message under its field says why: **Largest jump**{.ui} must be above
-zero, **Wait between steps**{.ui} at most 60 s, a limit not below zero. Two rules explain most other refusals: a channel serves one role, and while a
+A number that cannot be used is not saved, and the message under its field says why: **Largest jump**{.ui} must be above
+zero, **Wait between steps**{.ui} at most 60 s, a limit not below zero. Two rules explain most other refusals: a channel serves one connection, and while a
 channel is away from zero NanoApp will not change its channel, clear its limits, or disconnect or remove its instrument. See
 [Set the safety limits](instruments.md#limits).
 
 ??? note "Details: the messages"
     | Message | What happened | What to do |
     |---|---|---|
-    | "Wait for the channel to arrive." | The channel is still moving, step by step, to the value it was set to, or back to zero after **Stop**{.ui}. Its settings are locked until it gets there. | Wait until its button reads **Set**{.ui} again. **Stop**{.ui} does not freeze the channel: it sends it back to zero. |
-    | "Bring outputs to zero first." | The channel is away from zero: set by hand, kept on by a run, or at an unknown level after a failure. | Press **Stop**{.ui} on the channel, or **All outputs to 0 V**{.ui}, then repeat. |
+    | "Wait for the channel to arrive." | The channel is still moving, step by step, to a value, or back to zero after a stop. Its settings are locked until it gets there. | Wait until it has arrived. |
+    | "Bring outputs to zero first." | The channel is away from zero: kept on by a run, or at an unknown level after a failure. | Press **Zero**{.ui} on the channel's row, or **All outputs to 0 V**{.ui}, then repeat. |
     | "Below what the channel is at now (%1)." | The **Maximum voltage**{.ui} typed is lower than the channel's present output, %1. | Lower the output first, then the limit. |
-    | "Beyond the safety limit (%1)." | The voltage asked in **Set to**{.ui} is larger in size than **Maximum voltage**{.ui}, %1; a negative voltage counts by its size. Nothing was set. | Ask for less, or raise the limit if the device can take it. |
-    | "That channel is used by %1." | One channel serves one role, and %1 has it. | Choose another channel, or take it from %1 first. |
-    | "That instrument cannot do this role." | The instrument's model does not offer what the role needs. | Choose a channel of a suitable instrument. |
+    | "Beyond the safety limit (%1)." | A voltage asked by a run is larger in size than **Maximum voltage**{.ui}, %1; a negative voltage counts by its size. Nothing was set. | Ask less, or raise the limit if the device can take it. |
+    | "this channel is already used" | One channel serves one connection, and another connection has it. | Choose another channel. |
+    | "The instrument lacks what the experiment needs: …" | The instrument's model does not offer what the connection needs. | Choose a channel of a suitable instrument. |
     | "Read the warning first." / "Not yet: wait for the countdown." | Working without limits needs the warning read: its button works only when the countdown ("Available in 7 s") ends, and the warning starts over if the limits change meanwhile. | Open **Work without limits…**{.ui} again and wait for the countdown. |
-    | "Choose a channel for %1 first." / "%1 is not connected." / "Set the limits of %1 first." | Setting a voltage by hand needs the role ready: a channel, its instrument connected, every limit set or the warning accepted. | Do what the message names, on the instruments. |
     | "Experiments disagree on how many channels %1 takes (%2 to %3). Change one of them." | Among the installed experiments, one wants at least %2 channels for the list role %1 and another at most %3. No list suits both. | Whoever looks after the plugins changes or removes one of the two experiments. |
     | "%1 is one channel in one experiment and a list in another. Change one of them." | Two installed experiments declare the role %1 in two shapes. | The same: one of the two experiments has to change. |
 
@@ -83,7 +81,7 @@ stays until NanoApp reads back zero on that channel, which it can do only throug
 
 1. Look at the instrument: the output may still carry the voltage the banner names. Switch it off on the instrument if that is
    safe.
-2. If the instrument is not connected, press **Try again**{.ui} on its card; the banner then says "%1 is back.".
+2. If the instrument is not connected, press **Connect again**{.ui} on its card; the banner then says "%1 is back.".
 3. Press **All outputs to 0 V**{.ui} (the banner's **Try again**{.ui} starts the same zero). The banner goes when the channels
    reach zero.
 
@@ -95,7 +93,7 @@ once more, **Leave anyway**{.ui} lets the instruments go after each driver's las
 ??? note "Details: the messages"
     | Message | What happened | What to do |
     |---|---|---|
-    | "%1 was lost with %2 at %3 %4: check the instrument" | Instrument %1 stopped answering while the role %2 was set to %3 %4, the last value sent (not measured). The output may still be there. | Reconnect with **Try again**{.ui}, check the output, then **All outputs to 0 V**{.ui}. |
+    | "%1 was lost with %2 at %3 %4: check the instrument" | Instrument %1 stopped answering while the role %2 was set to %3 %4, the last value sent (not measured). The output may still be there. | Reconnect with **Connect again**{.ui}, check the output, then **All outputs to 0 V**{.ui}. |
     | "%1 could not be brought to zero: …" | A step of the zero failed for the role %1; the reason is the driver's. | Check the instrument, switch its output off if needed, and zero again. |
     | "%1 did not reach zero in time" | The project was being left and the zero of %1 was still going after 60 s. NanoApp let the instrument go; its driver made one last attempt. | Check the output on the instrument. |
     | "The outputs could not be brought to zero: …" | The zero itself failed or took more than 90 s; NanoApp does not know which channels reached zero. | Check every instrument, then zero again. |
@@ -115,9 +113,9 @@ made.
     | Message | What happened | What to do |
     |---|---|---|
     | "%1 kept on at %2: zero it on the instruments" | An earlier run ended with this channel kept on, and this run does not use it. NanoApp does not zero it by itself. | Press **Zero**{.ui} on that channel on the instruments, or give the channel to this run, which then starts from %2 (see [A channel kept on](instruments.md#kept)). |
-    | "%1 needs this kind of instrument: %2 (not %3)" | The channel given to the role %1 belongs to an instrument of kind %3, and the experiment wants %2. | Give the role another channel on the [instruments](instruments.md#roles). |
-    | "%1 is a list of channels in this experiment; the instruments give it one" / "%1 needs at least %2 channels; the instruments give %3" / "%1 points at channel “%2” of %3, which has: %4" | The instruments and the experiment do not agree on the role %1: one channel where a list is wanted, too few or too many channels, or a channel the instrument does not have. The same sentence is said in the experiments list and in the queue. | Fix the role on the [instruments](instruments.md#roles). |
-    | "%1 is not on these instruments" / "%1 is not connected" / "%1 is bound to %2, which this PC does not have" / "%1 refused the run. The instrument says: “…”" | A queued run, or a run started a moment after the instruments changed, found an instrument gone, not connected, missing on this PC or unwilling. What the instrument said is quoted apart. Nothing is left running. | Look at the instrument on the [instruments](instruments.md#roles) and start again. |
+    | "%1 needs this kind of instrument: %2 (not %3)" | The channel given to the role %1 belongs to an instrument of kind %3, and the experiment wants %2. | Give the role another channel in [Connections](experiments.md#connections). |
+    | "%1 is a list of channels in this experiment; the instruments give it one" / "%1 needs at least %2 channels; the instruments give %3" / "%1 points at channel “%2” of %3, which has: %4" | The instruments and the experiment do not agree on the role %1: one channel where a list is wanted, too few or too many channels, or a channel the instrument does not have. The same sentence is said in the experiments list and in the queue. | Fix the role in [Connections](experiments.md#connections). |
+    | "%1 is not on these instruments" / "%1 is not connected" / "%1 is bound to %2, which this PC does not have" / "%1 refused the run. The instrument says: “…”" | A queued run, or a run started a moment after the instruments changed, found an instrument gone, not connected, missing on this PC or unwilling. What the instrument said is quoted apart. Nothing is left running. | Look at the instrument on the [instruments](instruments.md) page and start again. |
     | "The run cannot be saved: …" / "The notes could not be written: the record is closed" | The run folder could not be made or written; the system's reason is quoted. Nothing started. | Free space or fix the project folder's rights, then start again. |
     | "Could not start: a run is going" | One run at a time, and one is going. | Wait for it to end, or stop it. |
     | "This experiment is not there any more" / "That experiment is not there any more: refresh" | Since the list was read, the experiment's plugin was moved or removed, or can no longer be read. | **Refresh**{.ui} in the experiments list; if the experiment does not come back, see [A plugin cannot be opened](#damaged). |
@@ -132,7 +130,7 @@ made.
 The message is under the parameter's field, and **Start**{.ui} stays off while any field is wrong; the line under **Start**{.ui}
 names the first one ("%1 is not valid"). The messages say what the field takes: "enter a value", "a whole number", "at least %1",
 "choose one of the list". For channels: "choose a channel", "this channel is already used", "pick at least %1". See
-[The Channels card](experiments.md#roles-card).
+[Connections](experiments.md#connections).
 
 ??? note "Details: file fields"
     - "choose a file": a file parameter has no default, so one must be chosen.

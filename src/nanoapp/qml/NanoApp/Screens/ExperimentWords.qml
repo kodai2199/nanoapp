@@ -609,14 +609,54 @@ QtObject {
         return found
     }
 
-    // Under the plot while a run goes: which way the swept role goes and which leg of the path it is on
-    // ("gate going up · leg 1 of 2"), read from the plan's path and how many points came; "" without a plan.
-    // `roles`: the experiment's roles, to say the swept one by its label.
+    // The way `path` goes at point `here` inside [from, to]: 1 up, -1 down, 0 neither (the nearest step that moves, back first).
+    function wayAt(path, here, from, to) {
+        for (let at = Math.min(here, to); at > from; at--) {
+            if (path[at] !== path[at - 1])
+                return Math.sign(path[at] - path[at - 1])
+        }
+        for (let at = Math.max(here, from) + 1; at <= to; at++) {
+            if (path[at] !== path[at - 1])
+                return Math.sign(path[at] - path[at - 1])
+        }
+        return 0
+    }
+
+    // Under the plot while a run goes, read from the plan's paths and how many points came; "" without a plan.
+    // One role varies ("gate going up · leg 1 of 2"): which way it goes and which leg of its path it is on.
+    // Two vary, a map ("line 12 of 41 · drain going up"): the line the outer role is on and the way the inner one goes.
+    // `roles`: the experiment's roles, to say a role by its label.
     function legText(plan, points, roles) {
-        const swept = planPaths(plan).find(item => item.swept)
-        const path = swept?.levels ?? []
-        if (path.length < 2 || !(plan.points > 0))
+        const varying = planPaths(plan).filter(item => item.distinct > 1)
+        if (varying.length === 0 || !(plan.points > 0))
             return ""
+        const nameOf = role => (roles ?? []).find(item => item.name === role)?.label ?? role
+        const length = varying[0].levels.length
+        const here = Math.min(length - 1, Math.max(0, Math.round((points ?? 0) / plan.points * (length - 1))))
+        if (varying.length > 1) {
+            // the outer role changes least often along the path; a line is a stretch of it at one level
+            const changes = item => item.levels.reduce((sum, level, at) => sum + (at > 0 && level !== item.levels[at - 1] ? 1 : 0), 0)
+            const [outer, inner] = [...varying.slice(0, 2)].sort((a, b) => changes(a) - changes(b))
+            let line = 1, lines = 1, from = 0, to = length - 1
+            for (let at = 1; at < length; at++) {
+                if (outer.levels[at] === outer.levels[at - 1])
+                    continue
+                lines++
+                if (at <= here) {
+                    line++
+                    from = at
+                } else if (to === length - 1) {
+                    to = at - 1
+                }
+            }
+            const sign = wayAt(inner.levels, here, from, to)
+            const text = qsTr("line %1 of %2").arg(line).arg(lines)
+            if (sign === 0)
+                return text
+            return qsTr("%1 · %2").arg(text).arg(sign > 0 ? qsTr("%1 going up").arg(nameOf(inner.role)) : qsTr("%1 going down").arg(nameOf(inner.role)))
+        }
+        const swept = varying[0]
+        const path = swept.levels
         const legs = []
         for (let at = 1; at < path.length; at++) {
             const sign = Math.sign(path[at] - path[at - 1])
@@ -629,10 +669,9 @@ QtObject {
         }
         if (legs.length === 0)
             return ""
-        const here = Math.min(path.length - 1, Math.max(0, Math.round((points ?? 0) / plan.points * (path.length - 1))))
         let leg = legs.findIndex(item => here <= item.last)
         leg = leg < 0 ? legs.length - 1 : leg
-        const label = (roles ?? []).find(item => item.name === swept.role)?.label ?? swept.role
+        const label = nameOf(swept.role)
         const way = legs[leg].sign > 0 ? qsTr("%1 going up").arg(label) : qsTr("%1 going down").arg(label)
         return legs.length > 1 ? qsTr("%1 · leg %2 of %3").arg(way).arg(leg + 1).arg(legs.length) : way
     }

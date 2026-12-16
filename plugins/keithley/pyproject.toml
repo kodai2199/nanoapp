@@ -4,7 +4,7 @@ version = "0.1.0"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
-dependencies = ["nanoapp-sdk>=0.11,<0.12", "pyvisa", "pyvisa-py"]
+dependencies = ["nanoapp-sdk>=0.12,<0.13", "pyvisa", "pyvisa-py"]
 
 [dependency-groups]
 dev = ["pytest>=8"]
@@ -30,7 +30,7 @@ entries = ["keithley.scpi:KeithleySCPI", "keithley.tsp:Keithley2612"]
 [[tool.nanoapp.declared]]
 entry = "keithley.scpi:KeithleySCPI"
 kind = "driver"
-format = 2
+format = 3
 name = { en = "Keithley 2400 / 2420 / 6430", it = "Keithley 2400 / 2420 / 6430" }
 kinds = [
   { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, field_labels = { current_limit = { en = "Current limit (compliance)", it = "Limite di corrente (compliance)" } }, methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"], limits = ["max_voltage", "max_step", "step_delay", "current_limit"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s", current_limit = "A" }, default_limits = { current_limit = 1e-06, max_voltage = 200.0 }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "keep"] },
@@ -43,7 +43,7 @@ discover = true
 [[tool.nanoapp.declared]]
 entry = "keithley.tsp:Keithley2612"
 kind = "driver"
-format = 2
+format = 3
 name = { en = "Keithley 2612", it = "Keithley 2612" }
 kinds = [
   { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, field_labels = { current_limit = { en = "Current limit (compliance)", it = "Limite di corrente (compliance)" } }, methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"], limits = ["max_voltage", "max_step", "step_delay", "current_limit"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s", current_limit = "A" }, default_limits = { current_limit = 1e-06, max_voltage = 200.0 }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "keep"] },

@@ -2,7 +2,7 @@
 name = "means"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["nanoapp-sdk"]
+dependencies = ["nanoapp-sdk>=0.12,<0.13"]
 
 # test plugin: analyses of finished runs (a mean per run, one that breaks, one that is slow).
 # No dev group, so its environment needs no network.
@@ -19,7 +19,7 @@ entries = ["means:mean", "means:lengths", "means:breaks", "means:slow", "means:c
 [[tool.nanoapp.declared]]
 entry = "means:mean"
 kind = "analysis"
-format = 2
+format = 3
 name = { en = "Mean current", it = "Corrente media" }
 runs = { argument = "runs", min = 1, columns = { vg = "V", ids = "A", vds = { unit = "V", optional = true } } }
 columns = [
@@ -37,7 +37,7 @@ parameters = [
 [[tool.nanoapp.declared]]
 entry = "means:lengths"
 kind = "analysis"
-format = 2
+format = 3
 name = "Lengths"
 runs = { argument = "runs", min = 1, columns = { vg = "V", ids = "A" } }
 columns = [
@@ -52,7 +52,7 @@ parameters = [
 [[tool.nanoapp.declared]]
 entry = "means:breaks"
 kind = "analysis"
-format = 2
+format = 3
 name = "Breaks"
 runs = { argument = "runs", min = 1, columns = { vg = "V" } }
 columns = [
@@ -64,7 +64,7 @@ parameters = []
 [[tool.nanoapp.declared]]
 entry = "means:slow"
 kind = "analysis"
-format = 2
+format = 3
 name = "Slow"
 runs = { argument = "runs", min = 1, columns = { vg = "V" } }
 columns = [
@@ -76,7 +76,7 @@ parameters = []
 [[tool.nanoapp.declared]]
 entry = "means:crashes"
 kind = "analysis"
-format = 2
+format = 3
 name = "Crashes"
 runs = { argument = "runs", min = 1, columns = { vg = "V" } }
 columns = [

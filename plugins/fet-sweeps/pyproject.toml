@@ -4,7 +4,7 @@ version = "0.1.0"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
-dependencies = ["nanoapp-sdk>=0.11,<0.12"]
+dependencies = ["nanoapp-sdk>=0.12,<0.13"]
 
 [dependency-groups]
 dev = ["pytest>=8"]
@@ -28,7 +28,7 @@ entries = ["fet_sweeps:transfer_curve", "fet_sweeps:output_curve", "fet_sweeps:g
 [[tool.nanoapp.declared]]
 entry = "fet_sweeps:transfer_curve"
 kind = "experiment"
-format = 2
+format = 3
 name = { en = "Transfer curve", it = "Curva di trasferimento" }
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
@@ -61,7 +61,7 @@ parameters = [
 [[tool.nanoapp.declared]]
 entry = "fet_sweeps:output_curve"
 kind = "experiment"
-format = 2
+format = 3
 name = { en = "Output curve", it = "Curva di uscita" }
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
@@ -94,7 +94,7 @@ parameters = [
 [[tool.nanoapp.declared]]
 entry = "fet_sweeps:gate_drain_map"
 kind = "experiment"
-format = 2
+format = 3
 name = { en = "Gate–drain map", it = "Mappa gate–drain" }
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },

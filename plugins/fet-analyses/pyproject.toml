@@ -4,7 +4,7 @@ version = "0.2.0"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
-dependencies = ["nanoapp-sdk>=0.8.0", "numpy>=2"]
+dependencies = ["nanoapp-sdk>=0.12,<0.13", "numpy>=2"]
 
 [dependency-groups]
 dev = ["pytest>=8"]
@@ -28,7 +28,7 @@ entries = ["fet_analyses:threshold_voltage", "fet_analyses:transconductance", "f
 [[tool.nanoapp.declared]]
 entry = "fet_analyses:threshold_voltage"
 kind = "analysis"
-format = 2
+format = 3
 name = { en = "Threshold voltage", it = "Tensione di soglia" }
 runs = { argument = "runs", min = 1, columns = { vg = "V", ids = "A", vds = { unit = "V", optional = true } } }
 columns = [
@@ -60,7 +60,7 @@ parameters = [
 [[tool.nanoapp.declared]]
 entry = "fet_analyses:transconductance"
 kind = "analysis"
-format = 2
+format = 3
 name = { en = "Transconductance and mobility", it = "Transconduttanza e mobilità" }
 runs = { argument = "runs", min = 1, columns = { vg = "V", ids = "A", vds = { unit = "V", optional = true } } }
 columns = [
@@ -86,7 +86,7 @@ parameters = [
 [[tool.nanoapp.declared]]
 entry = "fet_analyses:output_resistance"
 kind = "analysis"
-format = 2
+format = 3
 name = { en = "Output resistance", it = "Resistenza di uscita" }
 runs = { argument = "runs", min = 1, columns = { vds = "V", ids = "A", vg = "V" } }
 columns = [
@@ -104,7 +104,7 @@ parameters = [
 [[tool.nanoapp.declared]]
 entry = "fet_analyses:gate_leakage"
 kind = "analysis"
-format = 2
+format = 3
 name = { en = "Gate leakage", it = "Perdita di gate" }
 runs = { argument = "runs", min = 1, columns = { vg = "V", ids = "A", ig = "A" } }
 columns = [

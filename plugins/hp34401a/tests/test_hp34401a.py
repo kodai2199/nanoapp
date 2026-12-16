@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from scripted import IDN, NOT_A_NUMBER, OVERRANGE, Scripted34401A
 
-from nanoapp_sdk import experiment, testing
+from nanoapp_sdk import Param, experiment, testing
 from nanoapp_sdk.manifest import Manifest
 
 from hp34401a import link
@@ -17,7 +17,11 @@ CHANNEL = "in"
 
 @experiment(name="Read", columns={"v": "V"})
 def read(
-    run, dmm: Multimeter, mode: str = "dc", nplc: float = 1, bandwidth: float = 20
+    run,
+    dmm: Multimeter,
+    mode: str = Param("dc", choices=["dc", "ac"]),
+    nplc: float = Param(1.0),
+    bandwidth: float = Param(20.0),
 ):
     dmm.configure_voltage(mode, nplc, bandwidth)
     run.emit(v=dmm.read_voltage())
@@ -158,6 +162,7 @@ def test_only_the_modes_own_setting_is_checked_and_sent(connect):
     meter, fake = connect()
     meter.configure_voltage(CHANNEL, "dc", 1, 999)  # the bandwidth is AC's
     assert not any("DET:BAND" in line for line in fake.writes)
+    fake.lines.clear()
     meter.configure_voltage(CHANNEL, "ac", 999, 3)  # the NPLC is DC's
     assert not any("NPLC" in line for line in fake.writes)
 

@@ -36,3 +36,18 @@ pythonpath = ["."]
 [tool.nanoapp]
 
 entries = ["hp34401a.driver:HP34401A"]
+
+# >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.
+[[tool.nanoapp.declared]]
+entry = "hp34401a.driver:HP34401A"
+kind = "driver"
+format = 3
+name = { en = "HP / Agilent 34401A", it = "HP / Agilent 34401A" }
+kinds = [
+  { name = "Multimeter", label = { en = "Multimeter", it = "Multimetro" }, field_labels = { voltage = { en = "Voltage", it = "Tensione" } }, methods = ["configure_voltage", "read_voltage"], readings = [["voltage", "V", "read_voltage"]], zero = 0.0, at_end = ["keep"] },
+]
+channels = [
+  { name = "in", kinds = ["Multimeter"] },
+]
+discover = true
+# <<< nanoapp

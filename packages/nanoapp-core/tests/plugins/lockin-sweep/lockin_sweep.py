@@ -4,8 +4,8 @@ The kinds below are this plugin's own copies of the ones the SR830 and the simul
 declare (``sr830``, ``sim-lock-in``), by name and listing only the methods used here: a driver
 that has the methods plays the kind, and nothing is imported from the driver's plugin
 (``test_kind_copies_agree`` keeps the copies true). The reference frequency is a field of the
-form that the check reads: the lock-in's kind has no frequency method, and the channel that
-sets the frequency is the one the lock-in role already holds, so the run leaves it as it is.
+form: the run sets it through the lock-in role, which carries ``set_frequency`` (one role per
+channel).
 
 Each source (a DC output) is fixed (set once), the inner axis (swept fastest) or the outer
 axis (stepped once per row; the inner direction reverses on each row, a serpentine).
@@ -25,7 +25,12 @@ _RESERVED = ("X", "Y", "R", "phase", "meter", "elapsed")
 # --8<-- [start:kinds]
 class LockIn(kinds.Kind):
     label = {"en": "Lock-in", "it": "Lock-in"}
-    methods = ("set_reference", "set_filter", "read_xy")
+    methods = ("set_reference", "set_filter", "read_xy", "set_frequency", "frequency")
+    limits = ("max_frequency",)
+    limit_units = {"max_frequency": "Hz"}
+    setting = ("frequency", "Hz", "set_frequency")
+    level = "frequency"
+    bound = "max_frequency"
     at_end = ("keep",)
 
 
@@ -289,6 +294,7 @@ def lockin_sweep(
     inner, outer = _axes(sources)
     if outer is not None and inner is None:
         raise ValueError("an outer axis needs an inner axis")
+    lockin.set_frequency(frequency)
     lockin.set_reference(harmonic)
     lockin.set_filter(tau, 12)
     levels = {}

@@ -4,9 +4,14 @@ from nanoapp_sdk import kinds
 
 
 class LockIn(kinds.Kind):
-    """Reads X and Y against the internal reference."""
+    """Reads X and Y against the internal reference, and sets its frequency (a run
+    holds one role per channel, so the experiment's frequency goes through this one)."""
 
     label = {"en": "Lock-in", "it": "Lock-in"}
+    field_labels = {
+        "frequency": {"en": "Frequency", "it": "Frequenza"},
+        "max_frequency": {"en": "Largest frequency", "it": "Frequenza massima"},
+    }
     methods = (
         "set_reference",
         "set_input",
@@ -15,7 +20,15 @@ class LockIn(kinds.Kind):
         "read_xy",
         "overloads",
         "state",
+        "set_frequency",
+        "frequency",
     )
+    limits = ("max_frequency",)
+    limit_units = {"max_frequency": "Hz"}
+    readings = (("frequency", "Hz", "frequency"),)
+    setting = ("frequency", "Hz", "set_frequency")
+    level = "frequency"
+    bound = "max_frequency"
     at_end = ("keep",)
 
 

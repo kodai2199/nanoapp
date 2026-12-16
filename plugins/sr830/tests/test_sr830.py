@@ -397,5 +397,7 @@ def test_the_lock_in_role_sets_the_frequency_under_its_limit(connect):
     result = run(lockin, "ref", pitch, limits={"max_frequency": 10000.0})
     assert result.points == [{"hz": 5000.0}]
     assert fake.frequency == 5000.0
-    with pytest.raises(Exception, match="max_frequency"):
-        run(lockin, "ref", pitch, limits={"max_frequency": 1000.0})
+    result = testing.start(
+        pitch, roles={"out": (lockin, "ref")}, limits={"max_frequency": 1000.0}
+    ).wait()
+    assert result.state == "failed" and "max_frequency" in result.error.message

@@ -23,6 +23,7 @@ ENV = {"offline": True, "python": sys.executable}
 WAIT = 20.0
 SWEEP = "lockin-sweep:lockin_sweep:lockin_sweep"
 LIMITS = {"max_level": 5.0, "max_step": 0.5, "step_delay": 0.0}
+REF_LIMITS = {"max_frequency": 102000.0}
 FOLDERS = (TEST_PLUGINS, REAL_PLUGINS)
 
 
@@ -75,7 +76,7 @@ def ghost_rig(rig_for):
         "lockin1", "sim-lock-in", "SIM830::1", {}, {}, check_every=0.0
     )
     roles = {
-        "lockin": Role("lockin1:ref"),
+        "lockin": Role("lockin1:ref", REF_LIMITS),
         "sources": Role(
             channels=(
                 RoleChannel("lockin1:aux1", LIMITS),

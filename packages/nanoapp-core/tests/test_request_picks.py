@@ -21,6 +21,7 @@ FOLDERS = (TEST_PLUGINS, REAL_PLUGINS)
 SRC = ["lockin1:aux1", "lockin1:aux2", "lockin1:aux3"]
 OFFERED = {"lockin": ["lockin1:ref"], "sources": SRC, "meter": []}
 SRC_LIMITS = {"max_level": 5.0, "max_step": 0.5, "step_delay": 0.0}
+REF_LIMITS = {"max_frequency": 102000.0}
 
 
 def _decls():
@@ -234,7 +235,7 @@ def gated_instruments(unlimited):
         "lockin1", "sim-lock-in", "SIM830::1", {}, {}, check_every=0.0
     )
     roles = {
-        "lockin": Role("lockin1:ref"),
+        "lockin": Role("lockin1:ref", REF_LIMITS),
         "sources": Role(
             channels=tuple(
                 RoleChannel(c, {} if c in unlimited else SRC_LIMITS) for c in SRC

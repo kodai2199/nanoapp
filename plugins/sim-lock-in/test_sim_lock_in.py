@@ -272,7 +272,7 @@ def test_a_dc_source_kept_is_reported_and_left_where_it_is():
 def test_a_lock_in_is_only_ever_kept():
     sim = lock_in(noise=0)
     result = testing.start(tiny, roles=roles(sim), limits=FAST).wait()
-    assert "lock" not in result.kept and "src" not in result.kept
+    assert result.kept == {"lock": {"value": 1000.0, "unit": "Hz"}}  # its frequency
     with pytest.raises(Exception, match="lock"):
         testing.start(tiny, roles=roles(sim), at_end={"lock": "zero"}).wait()
 
@@ -395,7 +395,7 @@ def test_the_lock_in_role_sets_the_frequency_under_its_limit():
         pitch, roles={"lock": (sim, "ref")}, limits={"max_frequency": 10000.0}
     ).wait()
     assert result.points == [{"hz": 5000.0}] and sim.frequency("ref") == 5000.0
-    with pytest.raises(Exception, match="max_frequency"):
-        testing.start(
-            pitch, roles={"lock": (sim, "ref")}, limits={"max_frequency": 1000.0}
-        ).wait()
+    result = testing.start(
+        pitch, roles={"lock": (sim, "ref")}, limits={"max_frequency": 1000.0}
+    ).wait()
+    assert result.state == "failed" and "max_frequency" in result.error.message

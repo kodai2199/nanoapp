@@ -6,6 +6,7 @@ Importing this module creates no application and loads no QML; `create` and `mai
 import functools
 import gc
 import logging
+import dataclasses
 import os
 import sys
 import threading
@@ -497,6 +498,12 @@ def _create(
     engine.warnings.connect(lambda found: warnings.extend(w.toString() for w in found))
     engine.addImportPath(str(qml_dir or QML_DIR))
     engine.addImageProvider("icons", IconProvider())
+    if real_start and context.settings.window is not None:
+        # a size saved on a larger screen opens no larger than this one; the file keeps it until
+        # the window is resized, so the larger screen still gets it back
+        fitted = window_size(context.settings.window)
+        if fitted != context.settings.window:
+            context.settings = dataclasses.replace(context.settings, window=fitted)
     width, height = window_size(context.settings.window)  # no larger than the screen
     engine.setInitialProperties(
         {

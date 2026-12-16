@@ -170,10 +170,10 @@ class Shell(Bridge):
         return self._font_family
 
     def _get_width(self) -> int:
-        return window_size(self._context.settings.window)[0]
+        return (self._context.settings.window or DEFAULT_SIZE)[0]
 
     def _get_height(self) -> int:
-        return window_size(self._context.settings.window)[1]
+        return (self._context.settings.window or DEFAULT_SIZE)[1]
 
     def _start(self) -> tuple[str, str]:
         """The user and project to start in (folder, path), each ``""`` when there is none.

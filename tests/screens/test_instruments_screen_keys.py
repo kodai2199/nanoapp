@@ -485,7 +485,7 @@ def sheet_item(screen: InstrumentsScreen, kind: str) -> Any:
         "driver": "driverChoice",
     }
     if kind == "found":
-        return screen.shown_in("popups.addSheet.found")[-1]
+        return screen.shown_in("popups.addSheet.found")[0]
     return screen.visible(f"popups.addSheet.{names[kind]}")
 
 
@@ -526,7 +526,7 @@ def test_the_hints_of_the_add_sheet_are_true_for_the_focused_item(
         until(
             lambda: (
                 screen.visible("popups.addSheet.addressField").property("text")
-                == "USB::2"
+                == "GPIB0::25::INSTR"
             ),
             what="the row chosen",
         )

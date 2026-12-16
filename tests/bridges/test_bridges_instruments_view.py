@@ -282,7 +282,9 @@ def test_search_and_drivers() -> None:
             True,
             found=(
                 Found("p", "sim-source-meter", "Sim", "SIM::1", "one", True),
-                Found("p", "sim-source-meter", "Sim", "USB::2", None, False),
+                Found(
+                    "k", "keithley-2400", "Keithley", "GPIB0::25::INSTR", None, False
+                ),
             ),
             searched=(Searched("sim-source-meter", "Sim", "found", None),),
         ),
@@ -317,8 +319,8 @@ def test_search_and_drivers() -> None:
     shown = convert(view, {})
     assert shown["searching"] is True
     assert [(f["address"], f["description"], f["known"]) for f in shown["found"]] == [
+        ("GPIB0::25::INSTR", "", False),
         ("SIM::1", "one", True),
-        ("USB::2", "", False),
     ]
     assert [(x["driver"], x["outcome"], x["problem"]) for x in shown["searched"]] == [
         ("sim-source-meter", "found", {})

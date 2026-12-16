@@ -448,10 +448,12 @@ def add_view() -> InstrumentsView:
     found = (
         Found("sim", "sim-source-meter", "Simulated source meter", "SIM::1",
               "Simulated source meter", True),
-        Found("sim", "sim-source-meter", "Simulated source meter", "USB::2", None, True),
+        Found("keithley", "keithley-2400", "Keithley 2400 / 2420 / 6430", "GPIB0::25::INSTR",
+              None, False),
     )  # fmt: skip
     searched = (
         Searched("sim-source-meter", "Simulated source meter", "found", None),
+        Searched("keithley-2400", "Keithley 2400 / 2420 / 6430", "found", None),
         Searched("visa-raw", "VISA instrument", "cannot-search", None),
     )
     return view(
@@ -463,6 +465,8 @@ def add_view() -> InstrumentsView:
         search=SearchView(False, found, searched),
         drivers=(
             driver(),
+            driver(driver="keithley-2400", name="Keithley 2400 / 2420 / 6430", channels=("out",),
+                   simulated=False, plugin="keithley"),
             driver(driver="visa-raw", name="VISA instrument", simulated=False,
                    can_search=False, plugin="visa"),
         ),

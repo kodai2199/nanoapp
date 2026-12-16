@@ -156,10 +156,10 @@ A sweep has two fields of its own. **Sweep back** is an **Off | Sweep back** swi
 returns to where it started, and **Cycles** appears: how many times it goes there and back. A small drawing of the path shows
 what you chose.
 
-On the right (or below, on a narrow window) the card shows **What it will do**{.ui}: every level the run sets, in order, with the number of
+Under the parameters, before **About this run**{.ui}, the card shows **What it will do**{.ui} at its full width: every level the run sets, in order, with the number of
 points and the time ("861 points · about 1 min"). It follows what you type. An experiment whose author wrote no `plan` shows no such box.
 
-![A set-up ready to start: headings, the preview on the right, and the buttons at the foot](../assets/pictures/run-confirm-form.png)
+![A set-up ready to start: headings, the preview under them, and the buttons at the foot](../assets/pictures/run-confirm-form.png)
 
 A wrong value is explained under its field, in red, and **Start**{.ui} stays off with a line naming the field. The section gets a
 tick, **✓ Ready**{.ui}, when everything in it is right.
@@ -181,11 +181,11 @@ tick, **✓ Ready**{.ui}, when everything in it is right.
     | **pick at least 2** / **pick at most 4** | A list holds fewer or more channels than the experiment accepts. | Add or take off lines. |
     | **smu1 · ch1 is not on the instruments** | The channel chosen earlier is no longer on the instruments. | Choose a channel again. |
 
-    The line under **Start**{.ui} names the first wrong field ("Vds is not valid"); the reason is under the field itself.
+    The **Set up the run**{.ui} tag turns red and says the reason ("2 values to fix" when there are several); the reason is also under the field itself.
 
 #### About this run {#details}
 
-**About this run**{.ui}, marked **Optional**{.ui}, holds **Name**{.ui}, **Sample**{.ui} and **Notes**{.ui}; see [A run](run.md#details). They are saved
+**About this run**{.ui}, followed by **· optional**{.ui}, holds **Name**{.ui}, **Sample**{.ui} and **Notes**{.ui}; see [A run](run.md#details). They are saved
 with the run and you can edit them later in Runs.
 
 #### Start, add to the queue, repeat {#foot}
@@ -273,8 +273,8 @@ number of points and lines and the estimated time; **Start**{.ui} then opens **B
 
 The plot has two maps, drain current and gate current, with a symmetric colour scale (the current changes sign across zero drain
 bias), and drain current against drain voltage, one curve per gate value (see [A family of curves](run.md#families)). The map
-fills point by point as they arrive, even at 2000 × 2000 cells, and the window stays usable; the curves show the latest 20 lines while the
-run goes, and all of them when it ends. In the record and in Compare, the family follows the usual rule.
+fills point by point as they arrive, even at 2000 × 2000 cells, and the window stays usable; the curves keep every line,
+while the run goes and after it.
 
 **Stop**{.ui} works at every point, not only between lines: the run ends within one point, and each channel then goes back to zero (see [A channel kept on](instruments.md#kept)).
 

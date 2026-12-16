@@ -239,6 +239,18 @@ VIEWS: dict[str, AppView] = {
         runs="all-selected",
         height=800,
     ),
+    "compare": AppView(
+        "full",
+        (
+            "enter",
+            "3",
+            "menu",
+            "down",
+            "enter",
+        ),  # the menu opens on Analyse, then Compare
+        runs="selected",
+        height=800,
+    ),
     "run-open": AppView("full", ("enter", "3", "open"), runs="list", height=800),
     "run-open-failed": AppView(
         "full",
@@ -353,13 +365,14 @@ def _run_views() -> dict[str, AppView]:
             height=1200
             if state.startswith("queue")
             else 1500
+            if state == "lockin-form"
+            else 2200
             if state
             in (
-                "lockin-form",
                 "done",
                 "done-kept",
                 "curves",
-            )  # the form, then the result
+            )  # the form, What it will do under it, then the result
             else 1000
             if state
             in (
@@ -405,6 +418,12 @@ def _run_views() -> dict[str, AppView]:
                 "pick:sources:1:use=inner",
                 "none:meter",
             )
+        elif state in (
+            "done",
+            "done-kept",
+            "curves",
+        ):  # the result, which is under the form
+            views[name] = view(state, "scroll:runPlotCard")
         else:
             views[name] = view(state)
     views["experiments-filter"] = view("list", "f3", "type:res")
@@ -633,6 +652,18 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
         if target is None:
             raise ShotTimeout(f"step {step!r}: no object {step[5:]}")
         _wait(lambda: target.property("opened"), f"{step[5:]} did not open")
+    elif step.startswith("scroll:"):  # the scrolling page shows the item near its top
+        from PySide6.QtCore import QPointF
+
+        item = _find(window, step[7:], visible=True)
+        if item is None:
+            raise ShotTimeout(f"step {step!r}: no visible item has that name")
+        area = item.parentItem()
+        while area is not None and area.property("contentY") is None:
+            area = area.parentItem()
+        if area is not None:
+            top = item.mapToItem(area, QPointF(0, 0)).y()
+            area.setProperty("contentY", max(0.0, area.property("contentY") + top - 90))
     elif step.startswith("set:"):
         name, _, text = step[4:].partition("=")
         target = window.findChild(QObject, name)

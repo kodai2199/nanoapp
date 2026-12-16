@@ -292,13 +292,15 @@ def test_start_is_off_with_its_reason_while_the_instruments_are_not_safe(
 ) -> None:
     page = open_run(experiments_screen, "notsafe")
     assert not page.visible("header.startButton").property("enabled")
+    # C23: the reason is the Connections tag's, red, with its way out beside it
+    tag = page.visible("form.connections.readyTag")
+    assert tag.property("tone") == "danger"
+    assert tag.property("text") == "NOT safe: gate may still be live"
     assert (
-        page.visible("header.startLine").property("text")
-        == "NOT safe: gate may still be live"
+        page.visible("form.connections.reasonButton").property("text")
+        == "Go to the instruments"
     )
-    assert (
-        page.visible("header.startAction").property("text") == "Go to the instruments"
-    )
+    assert page.present("header.startLine") == []
     assert calls(page, "start") == 0 and not page.run.view["busy"]
 
 

@@ -1,5 +1,5 @@
-"""A map and a family of curves at scale (M8.1, R4): 4 000 000 cells in flat arrays, and the latest
-20 curves of a family while a run goes."""
+"""A map and a family of curves at scale (M8.1, R4): 4 000 000 cells in flat arrays, and every curve of
+a family kept (M8.2, C16)."""
 
 from __future__ import annotations
 
@@ -12,13 +12,12 @@ from PySide6.QtCore import QTimer
 
 from nanoapp.mapfeed import MapFeed
 from nanoapp.mapitem import MapItem
-from nanoapp.plot import BuiltPlot, CurvesFeed
-from nanoapp_core.plotmodel import MAX_CELLS, MAX_CURVES, plot_spec
+from nanoapp.plot import CurvesFeed
+from nanoapp_core.plotmodel import MAX_CELLS
 from tests.bridges.test_plot_feeds import REF, begin, family_rows, LAYOUT
 from tests.bridges_support import until
 from tests.run_support import ready, RunSet
 from tools.fakes.run import make_offer
-from tests.speed_support import budget
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.runs_support")
 
@@ -97,109 +96,28 @@ def test_the_item_paints_a_big_map_in_slices_the_event_loop_turns_between(
     assert image.width() == SIDE and image.height() == SIDE
 
 
-# --- the latest twenty curves while a run goes ----------------------------------------------------------
+# --- every curve of a family stays drawn (C16) ---------------------------------------------------------
 
 
-def test_a_family_past_the_cap_shows_the_latest_twenty_curves_while_it_runs(
-    qapp: Any,
-) -> None:
-    family = CurvesFeed("vd", ["id"], "vg", rolling=True)
-    family.append_rows(family_rows(MAX_CURVES))
-    assert len(family.series()) == MAX_CURVES  # at the cap, all of them
-    told: list[int] = []
-    family.seriesChanged.connect(lambda: told.append(1))
+def test_a_family_of_forty_one_keeps_every_curve(qapp: Any) -> None:
+    family = CurvesFeed("vd", ["id"], "vg")
+    family.append_rows(family_rows(24))
     family.append_rows(
         [
             {"vd": float(s), "id": 1.0, "vg": float(v)}
-            for v in range(MAX_CURVES, 30)
+            for v in range(24, 41)
             for s in range(3)
         ]
     )
     series = family.series()
-    assert [s["value"] for s in series] == [float(v) for v in range(10, 30)]
-    assert not any(s["others"] for s in series) and told
-    assert [s["feed"].count for s in series] == [3] * 20
-    assert len({s["colour"] for s in series}) == 20  # no two curves of one colour
-    family.append_rows([{"vd": 9.0, "id": 1.0, "vg": 30.0}])
-    assert [s["value"] for s in family.series()] == [float(v) for v in range(11, 31)]
-    assert sum(1 for s in family.series() if s["feed"].count) == 20
+    assert [s["value"] for s in series] == [float(v) for v in range(41)]
+    assert not any(s["others"] for s in series)
+    assert [s["feed"].count for s in series] == [3] * 41
+    family.append_rows([{"vd": 9.0, "id": 1.0, "vg": 0.0}])
+    assert len(family.series()) == 41 and family.series()[0]["feed"].count == 4
 
 
-def test_when_the_run_ends_the_family_follows_todays_rules(qapp: Any) -> None:
-    family = CurvesFeed("vd", ["id"], "vg", rolling=True)
-    family.append_rows(family_rows(30))
-    told: list[int] = []
-    family.seriesChanged.connect(lambda: told.append(len(family.series())))
-    family.end()
-    series = family.series()
-    assert len(series) == 25 and told == [25]
-    assert [s["value"] for s in series[:24]] == [float(v) for v in range(24)]
-    assert series[24]["others"] and series[24]["count"] == 6
-    assert series[24]["feed"].count == 18 and sum(s["feed"].count for s in series) == 90
-    family.end()  # once
-    family.append_rows(
-        [{"vd": 9.0, "id": 1.0, "vg": 29.0}]
-    )  # and a later point folds as before
-    assert len(family.series()) == 25 and family.series()[24]["feed"].count == 19
-
-
-def test_a_family_that_never_passed_the_cap_ends_as_it_was(qapp: Any) -> None:
-    family = CurvesFeed("vd", ["id"], "vg", rolling=True)
-    family.append_rows(family_rows(5))
-    before = family.series()
-    family.end()
-    assert family.series() == before
-
-
-def test_a_family_that_is_not_rolling_folds_at_once(qapp: Any) -> None:
-    family = CurvesFeed("vd", ["id"], "vg")
-    family.append_rows(family_rows(30))
-    assert len(family.series()) == 25 and family.series()[24]["others"]
-    built = BuiltPlot(
-        plot_spec({"x": "vd", "y": "id", "by": "vg"}),
-        {},
-        {},
-        "en",
-        qapp,  # type: ignore[arg-type]
-    )
-    built.append_rows(family_rows(30))
-    assert len(built.entry()["series"]) == 25
-
-
-def test_the_end_of_a_big_rolling_family_keeps_the_event_loop_turning(
-    qapp: Any,
-) -> None:
-    family = CurvesFeed("vd", ["id"], "vg", rolling=True)
-    n = 10_000
-    for v in range(60):
-        family.append_columns(
-            {"vd": list(map(float, range(n))), "id": [1.0] * n, "vg": [float(v)] * n}
-        )
-    shown = family.series()
-    assert len(shown) == 20
-    turns: list[float] = []
-    ticker = QTimer()
-    ticker.timeout.connect(lambda: turns.append(time.monotonic()))
-    ticker.start(5)
-    told: list[int] = []
-    family.seriesChanged.connect(lambda: told.append(1))
-    family.end()
-    assert (
-        family.series() == shown and not told
-    )  # the curves shown stay until it is whole
-    until(lambda: told, what="the family rebuilt")
-    ticker.stop()
-    series = family.series()
-    assert len(series) == 25 and series[24]["others"] and series[24]["count"] == 36
-    assert sum(s["feed"].count for s in series) == 60 * n
-    assert len(turns) > 10
-    assert max(b - a for a, b in zip(turns, turns[1:])) < budget(0.1)
-
-
-# --- the run bridge ------------------------------------------------------------------------------------
-
-
-def test_a_run_shows_the_latest_twenty_curves_and_its_end_folds_them(
+def test_a_run_keeps_every_curve_of_a_family_while_it_goes_and_when_it_ends(
     run_set: RunSet,
 ) -> None:
     run_set.controls.setup = lambda control: setattr(
@@ -218,19 +136,16 @@ def test_a_run_shows_the_latest_twenty_curves_and_its_end_folds_them(
     sent = control.kwargs["on_points"]
     sent(
         "r1",
-        [{"f": 1.0, "X": 1.0, "Y": 1.0, "gate": float(i // 3)} for i in range(90)],
+        [{"f": 1.0, "X": 1.0, "Y": 1.0, "gate": float(i // 3)} for i in range(123)],
     )
-    until(lambda: run_set.run.plots[1]["series"], what="the family curves")
     until(
-        lambda: (
-            [s["value"] for s in run_set.run.plots[1]["series"]]
-            == [float(v) for v in range(10, 30)]
-        ),
-        what="the latest twenty",
+        lambda: len(run_set.run.plots[1]["series"]) == 41, what="all forty-one curves"
     )
     control.show(state="done", busy=False, run="r1", started=100.0)
-    until(lambda: len(run_set.run.plots[1]["series"]) == 25, what="today's rules")
-    assert run_set.run.plots[1]["series"][24]["others"]
+    until(lambda: run_set.run.view["state"] == "done", what="the end")
+    series = run_set.run.plots[1]["series"]
+    assert [s["value"] for s in series] == [float(v) for v in range(41)]
+    assert not any(s["others"] for s in series)
 
 
 # --- the window stays responsive while a map fills ---------------------------------------------------

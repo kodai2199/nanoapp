@@ -39,8 +39,10 @@ def test_a_form_that_cannot_run_says_why_and_is_not_queued(
     screen = other.screen
     assert other.run.blocker["code"] == "run-active"
     assert other.run.ownBlocker["code"] == "missing-role"
-    assert other.present("header.startLineRow")
-    assert other.texts_at("header.startLine") == ["probe needs a channel"]
+    # the form's own reason is the Connections tag's (a red line only for a reason no card holds)
+    assert other.present("header.startLineRow") == []
+    assert other.says("form.connections.readyTag") == "probe needs a channel"
+    assert other.visible("form.connections.readyTag").property("tone") == "danger"
     assert not other.present("header.startWaitLine")
     assert not other.visible("header.queueNextButton").property("enabled")
     screen.shown.key(Qt.Key.Key_Return, CTRL)

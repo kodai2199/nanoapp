@@ -147,7 +147,7 @@ Next: [columns and plots from the parameters](layout.md).
 ## Preview what the run will do {#plan}
 
 An optional `plan` function on `@experiment` tells the page what the run will set, so the set-up card can draw **What it will do**
-next to the fields: every level, in order, with the number of points and the time. It takes the form, like `check` and `confirm`, and
+under the fields: every level, in order, with the number of points and the time. It takes the form, like `check` and `confirm`, and
 returns each connection's set levels in the order the run sets them:
 
 ```python

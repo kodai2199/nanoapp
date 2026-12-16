@@ -89,7 +89,7 @@ def test_the_notes_stay_editable_and_reach_the_bridge(experiments_screen: Make) 
     assert ("set_notes", "warm start") not in page.calls  # kept when the field is left
     screen.shown.key(Qt.Key.Key_Tab)
     until(lambda: ("set_notes", "warm start") in page.calls, what="the notes")
-    assert page.texts_at("details.fieldsCorner") == ["Notes stay editable"]
+    assert page.texts_at("details.fieldsCorner") == ["· Notes stay editable"]
 
 
 def test_pause_is_a_plain_button_stop_the_strong_one_and_notes_look_live(

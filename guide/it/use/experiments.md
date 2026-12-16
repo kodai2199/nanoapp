@@ -171,10 +171,10 @@ Uno sweep ha due campi suoi. **Ritorno** è un interruttore **Off | Ritorno**: q
 torna al punto di partenza, e compare **Cicli**: quante volte va e torna. Un piccolo disegno del percorso mostra che cosa si è
 scelto.
 
-A destra (sotto, in una finestra stretta) la scheda mostra **Cosa farà**{.ui}: ogni livello che la misura imposta, in ordine, con il numero di
+Sotto i parametri, prima di **Su questa misura**{.ui}, la scheda mostra **Cosa farà**{.ui} a tutta larghezza: ogni livello che la misura imposta, in ordine, con il numero di
 punti e il tempo («861 punti · circa 1 min»). Segue ciò che si scrive. Un esperimento il cui autore non ha scritto un `plan` non mostra questo riquadro.
 
-![Un’impostazione pronta a partire: titoli, anteprima a destra e pulsanti in fondo](../assets/pictures/run-confirm-form.png)
+![Un’impostazione pronta a partire: titoli, anteprima sotto e pulsanti in fondo](../assets/pictures/run-confirm-form.png)
 
 Se un valore è sbagliato, il motivo compare sotto il campo, in rosso; **Avvia**{.ui} resta disattivato e una riga indica quale
 campo correggere. Quando tutto è a posto la sezione riceve una spunta, **✓ Pronto**{.ui}.
@@ -196,11 +196,11 @@ campo correggere. Quando tutto è a posto la sezione riceve una spunta, **✓ Pr
     | **sceglierne almeno 2** oppure **sceglierne al massimo 4** | In un elenco ci sono meno o più canali di quanti l’esperimento ne accetti. | Aggiungere o togliere righe. |
     | **smu1 · ch1 non è tra gli strumenti** | Il canale scelto in precedenza non è più sugli strumenti. | Scegliere di nuovo il canale. |
 
-    La riga sotto **Avvia**{.ui} nomina il primo campo sbagliato ("Vds non è valido"); il motivo è sotto il campo.
+    L’etichetta **Imposta la misura**{.ui} diventa rossa e dice il motivo ("2 valori da correggere" se sono più d’uno); il motivo è anche sotto il campo.
 
 #### Su questa misura {#details}
 
-**Su questa misura**{.ui}, indicato come **Facoltativo**{.ui}, contiene **Nome**{.ui}, **Campione**{.ui} e **Note**{.ui}; si veda [Una
+**Su questa misura**{.ui}, seguito da **· facoltativo**{.ui}, contiene **Nome**{.ui}, **Campione**{.ui} e **Note**{.ui}; si veda [Una
 misura](run.md#details). Vengono salvati con la misura e si possono modificare poi in Misure.
 
 #### Avviare, mettere in coda, ripetere {#foot}
@@ -295,8 +295,8 @@ numeri e i tempi di assestamento.
 Il grafico è fatto di due mappe, la corrente di drain e quella di gate, con una scala dei colori simmetrica (la corrente cambia segno attorno
 alla tensione di drain zero), e della corrente di drain in funzione della tensione di drain, con una curva per ogni valore del gate (si veda
 [Una famiglia di curve](run.md#families)). La mappa si riempie punto per punto man mano che arrivano, anche a 2000 × 2000 celle, e la finestra resta
-utilizzabile; le curve mostrano le ultime 20 linee mentre la misura va, e tutte quando finisce. Nella scheda della misura e nel confronto la
-famiglia segue la regola solita.
+utilizzabile; le curve tengono ogni linea,
+mentre la misura va e dopo.
 
 **Ferma**{.ui} funziona a ogni punto, non solo tra una linea e l’altra: la misura termina entro un punto e ogni canale torna poi a zero (si veda [Un canale lasciato acceso](instruments.md#kept)).
 

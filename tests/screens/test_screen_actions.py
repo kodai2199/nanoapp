@@ -66,6 +66,7 @@ def test_the_experiment_page_tells_what_its_kit_tells(
 # something to run, and a key that is not `silent` is told in some set.
 NAMED_KEYS = {
     "Esc",
+    "Forward",  # the mouse's forward button (C22)
     "Del",
     "Left",
     "Right",

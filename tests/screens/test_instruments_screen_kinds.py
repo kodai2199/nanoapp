@@ -11,6 +11,7 @@ from nanoapp_core.live.views import SearchView
 from nanoapp_core.search import Found
 
 from tools.fakes import instruments as fake
+from tests.bridges_support import until
 from tests.harness.instruments import Make, open_add, ready, texts
 from tests.harness.screen import accessible
 
@@ -22,21 +23,30 @@ QML = Path(__file__).resolve().parents[2] / "src" / "nanoapp" / "qml"
 # one instrument, once, with its channels under it
 
 
+def test_a_channel_row_reads_channel_and_its_name_in_italian(
+    instruments_screen: Make,
+) -> None:
+    screen = ready(instruments_screen, fake.lists_view())
+    screen.handle("shell.nav.languageSwitch").activated.emit("it")
+    until(lambda: screen.shown.bridges.language.language == "it", what="it")
+    assert texts(screen.row_parts("nameLabel"))[0] == "Canale ref"
+
+
 def test_an_instrument_shows_once_with_its_channels_and_their_kinds(
     instruments_screen: Make,
 ) -> None:
     screen = ready(instruments_screen, fake.lists_view())
     assert len(screen.instrument_cards()) == 1
     assert texts(screen.row_parts("nameLabel")) == [
-        "ref",
-        "aux1",
-        "aux2",
-        "aux3",
-        "aux4",
-        "in1",
-        "in2",
-        "in3",
-        "in4",
+        "Channel ref",
+        "Channel aux1",
+        "Channel aux2",
+        "Channel aux3",
+        "Channel aux4",
+        "Channel in1",
+        "Channel in2",
+        "Channel in3",
+        "Channel in4",
     ]
     kinds = texts(screen.row_parts("kindsLabel"))
     assert kinds[0] == "Lock-in · Frequency source"

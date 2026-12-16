@@ -91,7 +91,7 @@ ColumnLayout {
                 AppLabel {
                     id: channelId
 
-                    text: line.channel.name
+                    text: qsTr("Channel %1").arg(line.channel.name)
                     role: "strong"
                     Layout.alignment: Qt.AlignVCenter
                 }

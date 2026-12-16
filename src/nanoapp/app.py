@@ -290,7 +290,7 @@ def _make_gate_class() -> Any:
                 self._ask = gate
 
             def eventFilter(self, watched: Any, event: Any) -> bool:
-                if self._back_button(watched, event):
+                if self._mouse_button(watched, event):
                     return True
                 if event.type() == QEvent.Type.Close and self._ask(
                     self._later, hold=True
@@ -299,29 +299,29 @@ def _make_gate_class() -> Any:
                     return True
                 return False
 
-            def _back_button(self, window: Any, event: Any) -> bool:
-                """The mouse's back button is Esc, through the same gates: QML never sees
-                it under a modal overlay, so it is turned into the key here. Forward does
-                nothing."""
+            def _mouse_button(self, window: Any, event: Any) -> bool:
+                """The mouse's back button is Esc and its forward button the Forward key,
+                through the same gates: QML never sees them under a modal overlay, so they
+                are turned into keys here."""
                 from PySide6.QtCore import QCoreApplication, Qt
                 from PySide6.QtGui import QKeyEvent
 
                 kind = event.type()
-                if (
-                    kind
-                    not in (
-                        QEvent.Type.MouseButtonPress,
-                        QEvent.Type.MouseButtonRelease,
-                    )
-                    or event.button() != Qt.MouseButton.BackButton
+                if kind not in (
+                    QEvent.Type.MouseButtonPress,
+                    QEvent.Type.MouseButtonRelease,
                 ):
+                    return False
+                key = {
+                    Qt.MouseButton.BackButton: Qt.Key.Key_Escape,
+                    Qt.MouseButton.ForwardButton: Qt.Key.Key_Forward,
+                }.get(event.button())
+                if key is None:
                     return False
                 if kind == QEvent.Type.MouseButtonPress:
                     for key_kind in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease):
-                        key = QKeyEvent(
-                            key_kind, Qt.Key.Key_Escape, Qt.KeyboardModifier.NoModifier
-                        )
-                        QCoreApplication.sendEvent(window, key)
+                        press = QKeyEvent(key_kind, key, Qt.KeyboardModifier.NoModifier)
+                        QCoreApplication.sendEvent(window, press)
                 return True
 
         _gate_class = Gate
@@ -470,7 +470,9 @@ def _create(
 
     from nanoapp import fonts, identity, logo
     from nanoapp.bridges import AppContext, register
-    from nanoapp.bridges.shell import DEFAULT_SIZE
+    from dataclasses import replace
+
+    from nanoapp.bridges.shell import window_size
     from nanoapp.icons import IconProvider
 
     # The log first, so that what loading the settings finds is written down too.
@@ -497,7 +499,13 @@ def _create(
     engine.warnings.connect(lambda found: warnings.extend(w.toString() for w in found))
     engine.addImportPath(str(qml_dir or QML_DIR))
     engine.addImageProvider("icons", IconProvider())
-    width, height = context.settings.window or DEFAULT_SIZE
+    if real_start and context.settings.window is not None:
+        # a size saved on a larger screen opens no larger than this one; the file keeps it until
+        # the window is resized, so the larger screen still gets it back
+        fitted = window_size(context.settings.window)
+        if fitted != context.settings.window:
+            context.settings = replace(context.settings, window=fitted)
+    width, height = window_size(context.settings.window)  # no larger than the screen
     engine.setInitialProperties(
         {
             "splash": splash or early,

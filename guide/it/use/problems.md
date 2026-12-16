@@ -109,7 +109,9 @@ possono restare accese. Si veda [Tutte le uscite a 0 V](instruments.md#zero).
 
 ### La misura non parte {#no-start}
 
-La riga sotto **Avvia**{.ui} dice il motivo e spesso offre il pulsante che lo risolve. Le sue frasi sono le stesse
+Il motivo è un’etichetta rossa sulla scheda che lo riguarda (**Collegamenti**{.ui} per un canale, uno strumento o i suoi
+limiti, **Imposta la misura**{.ui} per un valore), con accanto il pulsante che lo risolve; un motivo che nessuna scheda
+riguarda (una misura in corso altrove, un plugin non preparato) resta una riga sotto **Avvia**{.ui}. Le sue frasi sono le stesse
 dell’[elenco degli esperimenti](experiments.md#choose): manca un canale, uno strumento non è connesso, mancano i limiti,
 un’uscita non è a zero, c’è già una misura in corso, il plugin non è preparato oppure gli strumenti sono occupati. Un avvio rifiutato non
 cambia nulla: nessuno strumento viene impegnato e non viene creata la cartella della misura.
@@ -132,8 +134,7 @@ cambia nulla: nessuno strumento viene impegnato e non viene creata la cartella d
 
 ### Un parametro non viene accettato {#wrong-value}
 
-Il messaggio compare sotto il campo del parametro, e finché un campo non è corretto **Avvia**{.ui} resta disattivato; la riga
-sotto **Avvia**{.ui} indica il primo campo da sistemare ("%1 non è valido"). I messaggi dicono che cosa il campo accetta:
+Il messaggio compare sotto il campo del parametro, e finché un campo non è corretto **Avvia**{.ui} resta disattivato; l’etichetta **Imposta la misura**{.ui} diventa rossa e dice il motivo, o quanti valori correggere. I messaggi dicono che cosa il campo accetta:
 "inserire un valore", "un numero intero", "almeno %1", "scegliere uno della lista". Per i canali: "scegliere un canale",
 "questo canale è già usato", "sceglierne almeno %1". Si veda [Collegamenti](experiments.md#connections).
 

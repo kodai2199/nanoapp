@@ -309,7 +309,7 @@ def test_a_path_that_turns_back_too_often_to_draw_is_drawn_as_a_band(
 ) -> None:
     page = open_run(experiments_screen, "queue-idle")
     until(lambda: page.run.plan, what="the page's own plan")
-    rows, columns = 41, 11
+    rows, columns = 61, 11
     gate = [float(-20 + row) for row in range(rows) for _ in range(columns)]
     drain = [column * 0.1 for _ in range(rows) for column in range(columns)]
     page.run._set(
@@ -326,9 +326,9 @@ def test_a_path_that_turns_back_too_often_to_draw_is_drawn_as_a_band(
         for shape in drawing.childItems()
         if shape.property("band") is not None
     ]
-    assert drawing.property("width") < 40 * drawing.property(
+    assert drawing.property("width") < 100 * drawing.property(
         "bandBelow"
-    )  # 40 turns back do not fit
+    )  # 100 turns back do not fit the full-width box
     assert sorted(bands) == [
         False,
         True,

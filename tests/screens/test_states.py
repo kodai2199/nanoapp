@@ -549,7 +549,7 @@ def test_the_status_text_is_flush_right_at_the_content_padding(
 
 
 @pytest.mark.parametrize("width", WIDTHS)
-def test_the_grid_shows_two_to_four_columns_and_the_content_has_a_maximum_width(
+def test_the_grid_shows_two_to_four_columns_and_the_content_keeps_its_side_margins(
     start_app: Start, tmp_path: Path, width: int
 ) -> None:
     populate(tmp_path / "data")
@@ -570,12 +570,14 @@ def test_the_grid_shows_two_to_four_columns_and_the_content_has_a_maximum_width(
     grid = box(app.find("projectGrid"))
     assert abs((box(last)[0] + box(last)[2]) - (grid[0] + grid[2])) <= 8 + 3 + 2 + 8
     assert box(first)[2] >= 280
-    assert box(app.find("startHeader"))[2] <= 1280
-    assert box(app.find("projectGrid"))[2] <= 1280 + 2 * 8
+    # C14: the column is a share of the width, never nearer the window's edges than `Theme.space6`
+    room = width - 2 * 32
+    assert box(app.find("startHeader"))[2] <= room
+    assert box(app.find("projectGrid"))[2] <= room + 2 * 8
     app.key(keys()[0].Key_Return)
     wait_project(app, app.bridges.shell.project or "Curves")
     app.settle()
-    assert box(app.find("instrumentsHeader"))[2] <= 1280
+    assert box(app.find("instrumentsHeader"))[2] <= room
     assert app.warnings == []
 
 

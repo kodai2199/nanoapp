@@ -300,7 +300,15 @@ def test_name_sample_and_notes_reach_the_bridge_and_the_folder_name_follows(
     experiments_screen: Make,
 ) -> None:
     screen, page = opened_form(experiments_screen)
-    assert page.texts_at("details.fieldsCorner") == ["Optional"]
+    assert page.texts_at("details.fieldsCorner") == ["· optional"]
+    # right after the heading text, not at the far right
+    card = page.visible("details")
+    title, corner = (
+        page.visible("details.titleLabel"),
+        page.visible("details.fieldsCorner"),
+    )
+    gap = corner.rect_in(card).left() - title.rect_in(card).right()
+    assert 0 <= gap <= 16, gap
     card = page.visible("details")
     assert card.property("title") == "About this run"
     assert page.texts_at("details.folderNoteLine") == [
@@ -413,7 +421,8 @@ def test_a_click_on_start_starts(experiments_screen: Make) -> None:
     until(lambda: starts(page) == 1, what="the start")
 
 
-BLOCKERS = [
+# a reason the connections hold is the Connections tag's, with its way out beside it
+CARD_BLOCKERS = [
     (
         "missing-role",
         {"role": "drain", "kind": "SourceMeter"},
@@ -426,6 +435,8 @@ BLOCKERS = [
         "gate is at 2.000 V: bring outputs to zero first",
         "All outputs to 0 V",
     ),
+]
+BLOCKERS = [
     (
         "run-active",
         {"experiment": "Resistance over time"},
@@ -456,7 +467,23 @@ def test_the_line_under_start_says_why_in_words_with_its_way_out(
     assert len(page.present("header.startLine")) == 1  # ONE line
 
 
-def test_a_wrong_field_is_the_line_by_its_label(
+@pytest.mark.parametrize(("code", "facts", "text", "action"), CARD_BLOCKERS)
+def test_a_connections_reason_is_the_connections_tag_with_its_way_out(
+    experiments_screen: Make, code: str, facts: dict, text: str, action: str
+) -> None:
+    screen, page = opened_form(
+        experiments_screen, form_offer(blockers=(Problem(code, facts),))
+    )
+    until(lambda: page.run.blocker.get("code") == code, what="the blocker")
+    screen.shown.settle()
+    assert under_start(screen) == ("", "")
+    assert page.visible("form.connections.readyTag").property("tone") == "danger"
+    assert page.says("form.connections.readyTag") != ""
+    assert page.says("form.connections.reasonButton") == action
+    assert page.visible("form.startButton").property("enabled") is False
+
+
+def test_a_wrong_field_is_the_set_up_tag_not_a_line(
     experiments_screen: Make, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     original = run_fake.StillControl.check
@@ -469,7 +496,8 @@ def test_a_wrong_field_is_the_line_by_its_label(
     screen, page = opened_form(experiments_screen)
     until(lambda: page.run.blocker.get("code") == "field", what="the field blocker")
     screen.shown.settle()
-    assert under_start(screen) == ("Repeats is not valid", "")
+    assert under_start(screen) == ("", "")  # the card holds it: its red tag, not a line
+    assert page.says("form.setup.readyTag") == "a whole number"
     assert page.parameter_texts("errorLine") == ["a whole number"]
 
 
@@ -482,7 +510,7 @@ def test_outputs_to_zero_calls_the_instruments_zero(experiments_screen: Make) ->
     )
     until(lambda: page.run.blocker.get("code") == "output-not-zero", what="the blocker")
     screen.shown.settle()
-    screen.click(page.visible("header.startAction"))
+    screen.click(page.visible("form.connections.reasonButton"))
     until(lambda: ("zero",) in screen.live.calls, what="the instruments' zero")
 
 
@@ -495,7 +523,7 @@ def test_go_to_the_instruments_goes_to_the_instruments(
     )
     until(lambda: page.run.blocker.get("code") == "no-limits", what="the blocker")
     screen.shown.settle()
-    screen.click(page.visible("header.startAction"))
+    screen.click(page.visible("form.connections.reasonButton"))
     screen.shown.wait_until(
         lambda: screen.section() == "instruments", "the instruments"
     )
@@ -701,8 +729,9 @@ def test_long_labels_and_a_60_character_name_overlap_and_clip_nothing(
     assert (
         start.property("implicitWidth") <= start.width() + 2
     )  # the button stays whole
-    line = PageScreen(screen).visible("header.startLine")
-    assert line.item().mapToScene(line.item().boundingRect().topRight()).x() <= size[0]
+    # the reason is the Connections tag's, which keeps its width: it still ends inside the window
+    tag = PageScreen(screen).visible("form.connections.readyTag")
+    assert tag.item().mapToScene(tag.item().boundingRect().topRight()).x() <= size[0]
     assert len(items_named(screen.root(), "parameterInput")) == 4
     # a field below the fold is brought into view by the focus
     screen.focus_on(PageScreen(screen).visible("details.notesField.field"))

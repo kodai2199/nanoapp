@@ -67,11 +67,17 @@ ColumnLayout {
     }).filter(item => item !== null)
     readonly property alias plotCard: plotCard
     readonly property alias readingsLine: readingsLine
-    // which way the swept role goes and which leg of its path this is ("going up · leg 1 of 2")
-    readonly property string legText: ExperimentWords.legText(Run.plan, Run.view.points)
+    // which way the swept role goes and which leg of its path this is ("gate going up · leg 1 of 2")
+    readonly property string legText: ExperimentWords.legText(Run.plan, Run.view.points, root.experiment.roles)
     readonly property alias liveCard: liveCard
     readonly property alias liveNumber: liveCard.numberLabel
     property int number: 3
+    // The window's height, and what the page's scrolling area shows of it. The plot's card aims at `Theme.plotShare` of the
+    // first, less when the Live card would not fit the second: its title and padding, a line of readings and a margin under it.
+    property real windowHeight
+    property real viewHeight
+    readonly property real plotCardHeight: Theme.plotCardHeight(root.windowHeight, root.viewHeight,
+        liveCard.padY * 2 + liveCard.head.implicitHeight + Theme.space3 + liveCard.bodySpacing + Theme.space5 + Theme.space3)
     readonly property alias exportButton: exportButton
     readonly property alias showButton: showButton
     readonly property alias logCard: logCard
@@ -86,6 +92,8 @@ ColumnLayout {
         number: root.number
         title: qsTr("Live")
         tone: root.showGoing || root.info.ended ? "accent" : "muted"
+        // the readings sit right under the plot
+        bodySpacing: Theme.space2
         Layout.fillHeight: true
         Layout.minimumHeight: Theme.cardMinWidth
         RunPlotCard {
@@ -93,7 +101,10 @@ ColumnLayout {
             // the log's lines come after the plot, and the sidebar's foot comes only after the log
             tabTarget: logCard.visible ? logCard.view.lineView : null
             plotHeight: Theme.cardHeight + Theme.space7
+            belowPlot: 0
         Layout.fillHeight: true
+        Layout.preferredHeight: plotCard.idle && !root.showGoing ? -1 : root.plotCardHeight
+        Layout.maximumHeight: plotCard.idle && !root.showGoing ? Number.POSITIVE_INFINITY : root.plotCardHeight
         padding: 0
         border.width: 0
         color: Theme.clear

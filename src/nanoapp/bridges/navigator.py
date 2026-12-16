@@ -75,12 +75,19 @@ class Navigator(Bridge):
         self._experiments = experiments
         # The user left the page for the list; opening an experiment or its values brings it back.
         self._page_closed = False
+        # Back steps that changed the screen, newest last, for the mouse's forward button:
+        # ("page", experiment ref) or ("overview", the section left). Any move that is not
+        # a back or a forward step (the place changes by other means) forgets them.
+        self._redo: list[tuple[str, str]] = []
+        self._moving = False
+        self._place: tuple[str, str, str, str] = ("", "", "", "")
         for signal in (
             shell.projectChanged,
             shell.userChanged,
             shell.sectionChanged,
             users.usersChanged,
             run.experimentChanged,
+            run.runRefChanged,
             settings.problemChanged,
         ):
             signal.connect(self._refresh)
@@ -131,6 +138,15 @@ class Navigator(Bridge):
         )
         if in_project and self.toUsers:
             self.toUsers = False
+        place = (
+            self._shell.project,
+            section,
+            self._run.experiment.get("ref", "") if page else "",
+            self._run.runRef,
+        )
+        if place != self._place and not self._moving:
+            self._redo.clear()
+        self._place = place
 
     def _experiments_done(self, name: str, *_: str) -> None:
         if name == "open":
@@ -221,6 +237,42 @@ class Navigator(Bridge):
             return "overview"
         return "leave"
 
+    @action("goBack", result=str, nothing="")
+    def goBack(self) -> str:
+        """Take the `backStep` that changes the screen ("page", "overview") and
+        remember it for `forwardStep`; "leave" is for the window (it goes through the
+        instruments) and is never remembered. Returns the step ("" outside a project)."""
+        step = self.backStep()
+        if step == "page":
+            self._redo.append(("page", self._run.experiment.get("ref", "")))
+            self._move(self.closePage)
+        elif step == "overview":
+            self._redo.append(("overview", self._shell.section))
+            self._move(lambda: self._shell.setSection("overview"))
+        return step
+
+    @action("forwardStep", result=str, nothing="")
+    def forwardStep(self) -> str:
+        """Redo the latest back step: open that experiment's page again, or return to
+        that section. Returns what it did ("page", "overview"); nothing to redo, ""."""
+        if not self.inProject or not self._redo:
+            return ""
+        step, where = self._redo.pop()
+        if step == "page":
+            self._move(lambda: self._experiments_open(where))
+        else:
+            self._move(lambda: self._shell.setSection(where))
+        return step
+
+    def _move(self, go: Any) -> None:
+        """Run a back or forward step: it does not forget the steps remembered."""
+        self._moving = True
+        try:
+            go()
+            self._refresh()
+        finally:
+            self._moving = False
+
     @action("sidebarStep", result=str, nothing="")
     def sidebarStep(self) -> str:
         """What the side bar's last row comes to: "leave" from the overview, else "overview"."""
@@ -228,7 +280,6 @@ class Navigator(Bridge):
             return ""
         return "leave" if self._shell.section == "overview" else "overview"
 
-    @action("closePage")
     def closePage(self) -> None:
         """The experiment's page goes back to the list (the form is kept by the run bridge)."""
         self._page_closed = True

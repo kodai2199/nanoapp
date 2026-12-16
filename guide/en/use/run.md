@@ -10,7 +10,7 @@ made from the experiment's page; read [Experiments](experiments.md) first.
 
 ## Name the run {#details}
 
-**About this run**{.ui}, in the set-up card and marked **Optional**{.ui}, has three fields, all optional and all searchable later: **Name**{.ui} (a short name, for example
+**About this run**{.ui}, in the set-up card and followed by **· optional**{.ui}, has three fields, all optional and all searchable later: **Name**{.ui} (a short name, for example
 `S12`), **Sample**{.ui} (`chip 4`) and **Notes**{.ui} (saved when you leave the field). They are saved with the run, and you can edit them later in Runs.
 
 **Saved as**{.ui} shows the name the run's folder will get: the date and time, the experiment, the **Name**{.ui} and the parameters
@@ -109,8 +109,7 @@ drain voltage, one curve per gate voltage. NanoApp draws a curve for each value 
 
 ![An output characteristic: one curve for each gate voltage, drawn as the run goes](../assets/pictures/run-family.png)
 
-A family shows at most 24 curves; the rest are folded into one grey curve, **Others**. While the run goes, a family of more than 24 values shows only the latest 20 curves, so the line
-being measured stays in view; when the run ends the plot follows the rule above again, with every curve measured.
+A family keeps every curve drawn, while the run goes and after it (up to 200; the rest are folded into one grey curve, **Others**). Past eight curves the colours come again, darker and then lighter.
 
 ### A map {#maps}
 

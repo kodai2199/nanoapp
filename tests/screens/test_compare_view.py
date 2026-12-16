@@ -176,3 +176,26 @@ def test_a_left_out_plot_is_said_in_the_window_s_words_from_the_facts(view) -> N
     assert one.text("notesLine") == (
         "Plot ig against vg left out: not the same quantity (ig in A and in no unit)."
     )
+
+
+@pytest.mark.parametrize("size", [(1920, 1080), (2560, 1440)])
+def test_a_card_takes_the_plot_share_of_the_window_and_clips_nothing(
+    view, size: tuple[int, int]
+) -> None:
+    one = view(width=size[0], height=size[1])
+    for card in one.cards():
+        assert card.item().height() == pytest.approx(0.7 * size[1], abs=1.5)
+        for part in ("scaleItem", "plotItem", "plotItem.legendView"):
+            inner = card.part(part)
+            if not inner.shown():
+                continue
+            box = inner.rect_in(card)
+            assert 0 <= box.top() and box.bottom() <= card.item().height() + 0.5, part
+
+
+def test_a_window_too_short_for_the_share_shows_the_whole_card(view) -> None:
+    one = view(width=1000, height=500)
+    body = one.handle("body").item()
+    card = one.cards()[0].item()
+    assert card.height() <= body.height() + 0.5
+    assert card.height() >= 280  # Theme.cardMinWidth

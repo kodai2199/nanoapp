@@ -11,7 +11,7 @@ salvati in una cartella propria. Si fa dalla pagina dell’esperimento; conviene
 
 ## Dare un nome alla misura {#details}
 
-**Su questa misura**{.ui}, nella scheda dell’impostazione e indicato come **Facoltativo**{.ui}, ha tre campi, tutti facoltativi e tutti utili per le ricerche successive: **Nome**{.ui} (un nome breve, ad esempio
+**Su questa misura**{.ui}, nella scheda dell’impostazione e seguito da **· facoltativo**{.ui}, ha tre campi, tutti facoltativi e tutti utili per le ricerche successive: **Nome**{.ui} (un nome breve, ad esempio
 `S12`), **Campione**{.ui} (`chip 4`) e **Note**{.ui} (vengono salvate quando si esce dal campo). Si salvano con la misura e si possono modificare poi in Misure.
 
 **Salvata come**{.ui} mostra il nome che avrà la cartella della misura: data e ora, esperimento, **Nome**{.ui} e i parametri che
@@ -111,8 +111,7 @@ tensione di drain, una curva per ogni tensione di gate. NanoApp disegna una curv
 
 ![Una caratteristica di uscita: una curva per ogni tensione di gate, disegnata mentre la misura va](../assets/pictures/run-family.png)
 
-Una famiglia mostra al massimo 24 curve; le altre vengono raccolte in un’unica curva grigia, **Altri**. Mentre la misura va, una famiglia con più di 24 valori mostra solo le ultime 20 curve, così la linea
-in corso di misura resta in vista; quando la misura finisce il grafico torna alla regola di sopra, con ogni curva misurata.
+Una famiglia tiene disegnata ogni curva, mentre la misura va e dopo (fino a 200; le altre vengono raccolte in un’unica curva grigia, **Altri**). Oltre le otto curve i colori ritornano, prima più scuri e poi più chiari.
 
 ### Una mappa {#maps}
 

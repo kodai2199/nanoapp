@@ -26,8 +26,11 @@ RowLayout {
     readonly property string why: Messages.has(root.entry.cannotSet) ? Messages.said(root.entry.cannotSet) : root.locked ? qsTr("A run is going: wait for it to end.") : ""
 
     function apply(): void {
-        if (setField.text.trim() === "")
+        if (setField.text.trim() === "") {
+            // Nothing typed yet: Set takes you to the field.
+            setField.field.forceActiveFocus()
             return
+        }
         Instruments.setValue(root.channel, setField.text)
         if (!Messages.has(root.entry.setError))
             emptySet()

@@ -147,7 +147,7 @@ ApplicationWindow {
         }
         if (step === "page")
             shell.experimentPage.details.commit()
-        Navigator.goBack() // lint-ok: code, not shown
+        Navigator.goBack()
         win.changed()
     }
 

@@ -1181,7 +1181,6 @@ Module {
         Method { name: "goBack"; type: "QString" }
         Method { name: "forwardStep"; type: "QString" }
         Method { name: "sidebarStep"; type: "QString" }
-        Method { name: "closePage" }
         Method {
             name: "leaveProject"
             Parameter { name: "toUsers"; type: "bool" }

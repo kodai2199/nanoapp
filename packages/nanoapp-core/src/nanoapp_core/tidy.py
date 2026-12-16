@@ -38,7 +38,7 @@ from nanoapp_core.datafolder import (
     is_run,
 )
 from nanoapp_core.record import RUN_FILE, RecordFormatError, check_format, read_record
-from nanoapp_core.store import Store, read_json
+from nanoapp_core.store import Store, read_json, rename
 
 __all__ = [
     "NAME_LIMIT",
@@ -174,7 +174,7 @@ def _with_entry(record: dict, entry: dict) -> dict:
 def _rename(old: Path, new: Path, what: str) -> None:
     """Rename a folder; ``Refused('os')`` with the system's reason when it cannot be."""
     try:
-        os.rename(old, new)
+        rename(old, new)
     except OSError as error:
         raise Refused("os", f"{what}: {error.strerror or error}", old) from None
     log.info("Renamed %s to %s", old, new)

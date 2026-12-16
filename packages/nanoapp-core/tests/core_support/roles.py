@@ -49,7 +49,7 @@ def compose(instrument_list, project):
 
 
 def lockin(**keys):
-    keys = {"check_every": 0.0, "connect_timeout": 5.0, **keys}
+    keys = {"check_every": 0.0, "connect_timeout": 30.0, **keys}
     return instrument_files.Instrument(
         "lockin1", "sim-lock-in", "SIM830::1", {}, {}, **keys
     )

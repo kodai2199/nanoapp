@@ -7,7 +7,7 @@ import time
 import pytest
 
 import nanoapp_core.store as store_module
-from nanoapp_core.store import Store, StoreRefused, read_json
+from nanoapp_core.store import Store, StoreRefused, read_json, rename
 
 
 def _names(folder):
@@ -239,6 +239,38 @@ def test_write_gives_up_after_five_retries(tmp_path, monkeypatch):
     assert pauses == [0.05] * 5
     assert store.read() == {"a": 0}
     assert _names(tmp_path) == ["x.json"]
+
+
+def _flaky_rename(monkeypatch, failures):
+    """Make ``os.rename`` raise PermissionError ``failures`` times, then work; return the call log."""
+    real, calls, pauses = os.rename, [], []
+
+    def rename_(src, dst):
+        calls.append(src)
+        if len(calls) <= failures:
+            raise PermissionError(5, "Access is denied")
+        real(src, dst)
+
+    monkeypatch.setattr(store_module, "os", _Only(os, rename=rename_))
+    monkeypatch.setattr(store_module, "time", _Only(time, sleep=pauses.append))
+    return calls, pauses
+
+
+def test_a_rename_refused_for_a_moment_is_tried_again(tmp_path, monkeypatch):
+    (tmp_path / "old").mkdir()
+    calls, pauses = _flaky_rename(monkeypatch, 2)
+    rename(tmp_path / "old", tmp_path / "new")
+    assert _names(tmp_path) == ["new"]
+    assert len(calls) == 3 and pauses == [0.05, 0.05]
+
+
+def test_a_rename_refused_for_good_raises_the_refusal(tmp_path, monkeypatch):
+    (tmp_path / "old").mkdir()
+    calls, pauses = _flaky_rename(monkeypatch, 99)
+    with pytest.raises(PermissionError):
+        rename(tmp_path / "old", tmp_path / "new")
+    assert len(calls) == 6 and pauses == [0.05] * 5
+    assert _names(tmp_path) == ["old"]
 
 
 # -- setting aside -----------------------------------------------------------------------

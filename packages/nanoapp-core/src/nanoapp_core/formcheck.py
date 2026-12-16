@@ -24,6 +24,7 @@ from nanoapp_sdk.spec import RoleSpec
 from nanoapp_core import environments, experiments, plugins
 from nanoapp_core.problems import sentence
 from nanoapp_core.worker import (
+    HELLO_TIMEOUT,
     WorkerDied,
     WorkerProcess,
     WorkerRefused,
@@ -45,7 +46,6 @@ __all__ = [
 _CALL_TIMEOUT = (
     8.0  # longest one `form` or `confirm` waits (the SDK's own limit is 5 s)
 )
-_HELLO_TIMEOUT = 20.0
 _CLOSED = Problem("form-check-closed")
 _AT_ENDS = ("zero", "keep")
 
@@ -455,7 +455,7 @@ class FormCheck:
         at_ends: Callable[[RoleSpec, str], Sequence[str]] | None = None,
         env: Mapping[str, object] | None = None,
         timeout: float = _CALL_TIMEOUT,
-        hello_timeout: float = _HELLO_TIMEOUT,
+        hello_timeout: float = HELLO_TIMEOUT,
     ) -> None:
         self._folders = list(folders)
         self._offered = offered

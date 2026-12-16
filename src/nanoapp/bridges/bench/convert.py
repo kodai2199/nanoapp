@@ -19,7 +19,13 @@ from nanoapp.bridges.bench.readiness import (
     _todo,
     _waiting,
 )
-from nanoapp.bridges.bench.words import _needs, _seconds_left, short_number
+from nanoapp.bridges.bench.words import (
+    _needs,
+    _seconds_left,
+    si_number,
+    si_step,
+    si_unit,
+)
 from nanoapp_core.numbers import reading_parts
 
 _LOOK = {
@@ -221,18 +227,20 @@ def _limit(
     typed: Mapping[tuple[str, str], tuple[str, Problem]],
     language: str,
 ) -> dict[str, Any]:
-    """One limit field of a channel: its value, what is used when empty, and why a text was refused."""
+    """One limit field of a channel: its value, what is used when empty, and why a text was
+    refused. Number and unit carry an SI prefix when small ("1" with "µA", not "0.000001" "A")."""
+    step = si_step(limit.value, limit.default, limit.unit)
     refused = typed.get((key, limit.name))
     problem = refused[1] if refused else None
     if problem is None and limit.error:
         problem = Problem("invalid", {"reason": limit.error, "max": _MAX_STEP_DELAY})
     return {
         "name": limit.name,
-        "unit": limit.unit,
+        "unit": si_unit(limit.unit, step),
         "label": in_language(limit.label, language),
-        "text": refused[0] if refused else short_number(limit.value),
-        "defaultText": short_number(limit.default),
-        "good": short_number(limit.value),
+        "text": refused[0] if refused else si_number(limit.value, step),
+        "defaultText": si_number(limit.default, step),
+        "good": si_number(limit.value, step),
         "error": _told(problem, None) if problem is not None else {},
         "fromFile": not refused and bool(limit.error),
     }

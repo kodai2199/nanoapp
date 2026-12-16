@@ -31,6 +31,7 @@ from nanoapp.bridges.bench.problems import Problems
 from nanoapp.bridges.bench.readiness import _told
 from nanoapp.bridges.bench.relay import _Notifier, _Relay
 from nanoapp.bridges.bench.typed import Typed
+from nanoapp.bridges.bench.words import in_shown_unit, si_step
 from nanoapp.bridges.context import AppContext, _no_runs
 from nanoapp.bridges.settings import Settings
 from nanoapp.bridges.shell import Shell
@@ -370,7 +371,11 @@ class Bench(Bridge):
         `discardLimit` forgets it), not in the banner."""
         key = f"{instrument}:{channel}"
         failure = self._calls.attempt(
-            "channels.set_channel_limit", instrument, channel or None, limit, text
+            "channels.set_channel_limit",
+            instrument,
+            channel or None,
+            limit,
+            in_shown_unit(text, self._shown_step(instrument, channel, limit)),
         )
         if failure is None:
             self._typed.discard_limit(key, limit)
@@ -378,6 +383,17 @@ class Bench(Bridge):
         else:
             self._typed.limit_refused(key, limit, text, failure)
         self._refresh()
+
+    def _shown_step(self, instrument: str, channel: str, limit: str) -> int:
+        """The power of ten the limit's field is showing, from the view the screen has."""
+        view = self._feed.view
+        for item in view.instruments if view else ():
+            if item.name == instrument:
+                for name, limits in item.channel_limits:
+                    for shown in limits if name == channel else ():
+                        if shown.name == limit:
+                            return si_step(shown.value, shown.default, shown.unit)
+        return 0
 
     @action("warn", str)
     def warn(self, role: str) -> None:

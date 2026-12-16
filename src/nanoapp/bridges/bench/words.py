@@ -7,7 +7,7 @@ import re
 from decimal import Decimal
 from typing import Any
 
-from nanoapp_core.numbers import finite
+from nanoapp_core.numbers import PREFIXES, finite
 
 _URL_END = re.compile(r" \((\S+://\S+)\)$")
 
@@ -23,6 +23,41 @@ def short_number(value: float | None) -> str:
     if "e" in text and 1e-9 <= abs(value) < 1e9:  # type: ignore[operator]
         text = format(Decimal(text), "f")
     return text[:-2] if text.endswith(".0") else text
+
+
+_SCALED = ("A", "V", "s")
+
+
+def si_step(value: float | None, default: float | None, unit: str) -> int:
+    """The power of ten a limit is shown in: its own value's, else the kind's default's, when
+    that is below 0.1 (1e-6 A reads "1" µA, 0.1 V stays "0.1" V); 0 for any other unit."""
+    shown = value if finite(value) and value != 0 else default
+    if unit not in _SCALED or not finite(shown) or shown == 0 or abs(shown) >= 0.1:  # type: ignore[arg-type]
+        return 0
+    return max(
+        (step for step in PREFIXES if step < 0 and abs(shown) >= 10**step), default=-12
+    )  # type: ignore[arg-type]
+
+
+def si_number(value: float | None, step: int) -> str:
+    """`value` as short text in the unit `step` names ("1" for 1e-6 at -6), exact in decimals."""
+    if not finite(value):
+        return ""
+    return short_number(float(Decimal(repr(float(value))).scaleb(-step)))  # type: ignore[arg-type]
+
+
+def in_shown_unit(text: str, step: int) -> str:
+    """What a plain number typed in a limit field means: what the field shows next to it, so
+    "5" beside "µA" is 5 µA. A number with an exponent ("1e-6") or letters ("1 mA") says it itself."""
+    if step and re.fullmatch(
+        r"\s*[+-]?[0-9]+([.,][0-9]*)?\s*|\s*[+-]?[.,][0-9]+\s*", text
+    ):
+        return text.strip() + PREFIXES[step]
+    return text
+
+
+def si_unit(unit: str, step: int) -> str:
+    return PREFIXES[step] + unit if unit else unit
 
 
 def _needs(texts: Any) -> list[dict[str, str]]:

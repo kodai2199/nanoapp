@@ -69,6 +69,10 @@ def test_the_title_counts_what_is_connected_and_its_channels(
     instruments_screen: Make,
 ) -> None:
     screen = ready(instruments_screen)
+    window = screen.shown.window
+    window.resize(1400, 900)
+    screen.shown.wait_until(lambda: window.width() == 1400, "the width")
+    screen.shown.settle()
     counts = screen.handle("header.countsLabel")
     assert counts.property("text") == "1 connected · 2 channels"
     assert counts.property("visible")
@@ -77,6 +81,17 @@ def test_the_title_counts_what_is_connected_and_its_channels(
     assert screen.items("instrumentsTitle") == [], (
         "no second heading under the page title"
     )
+
+
+def test_the_count_gives_way_when_the_buttons_leave_no_room(
+    instruments_screen: Make,
+) -> None:
+    screen = ready(instruments_screen)
+    window = screen.shown.window
+    window.resize(1100, 768)
+    screen.shown.wait_until(lambda: window.width() == 1100, "the width")
+    screen.shown.settle()
+    assert not screen.handle("header.countsLabel").property("visible")
 
 
 def test_each_channel_reads_its_value_at_the_end_of_its_row(

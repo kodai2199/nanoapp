@@ -55,7 +55,12 @@ def _units(fields: list[Field]) -> list[tuple[list[Field], list[list[Field]] | N
     def of(f: Field) -> str | None:
         return f["when"]["name"] if f["when"] and f["when"]["name"] in names else None
 
-    deps = {f["name"]: [d for d in fields if of(d) == f["name"]] for f in fields}
+    def below(
+        name: str,
+    ) -> list[Field]:  # what a field shows, and what those show, in order
+        return [x for d in fields if of(d) == name for x in (d, *below(d["name"]))]
+
+    deps = {f["name"]: below(f["name"]) for f in fields}
     units: list[tuple[list[Field], list[list[Field]] | None]] = []
     for f in (f for f in fields if of(f) is None):
         if deps[f["name"]]:

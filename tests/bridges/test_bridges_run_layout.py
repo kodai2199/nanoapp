@@ -376,3 +376,13 @@ def test_form_sections_from_the_experiment_map():
         ("gate", ["start"], [], True),
         ("drain", ["vds"], [], False),
     ]  # fmt: skip
+
+
+def test_what_a_shown_field_shows_stays_in_its_block():
+    fields = [
+        f("use", "choice", choices=USE, labels=USE_LABELS),
+        f("read", "switch", when=when("use", "inner")),
+        f("name", "text", when=when("read", True)),
+    ]
+    found = plan([section("h", fields)], 952)
+    assert lines(found, "h") == [[("use", 0, 2)], [("read", 0, 1), ("name", 1, 1)]]

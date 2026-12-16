@@ -138,6 +138,7 @@ def convert(
         ],
         "searched": [
             {
+                "driver": s.driver,
                 "driverName": in_language(s.driver_name, language),
                 "outcome": s.outcome,
                 "problem": said(s.detail),

@@ -28,7 +28,7 @@ from PySide6.QtCore import (
     Signal,
     Slot,
 )
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtGui import QFont, QFontMetricsF, QGuiApplication
 
 from nanoapp.bridges._hub import Feed
 from nanoapp.bridges._text import in_language
@@ -72,6 +72,17 @@ JOIN_WAIT = 5.0
 def copy_text(text: str) -> None:
     """Put `text` on the clipboard. Tests replace this."""
     QGuiApplication.clipboard().setText(text)
+
+
+DETAIL_PX, BOLD = 12, 600  # Theme.textDetail and Theme.weightBold: the buttons' labels
+
+
+def _measure() -> layout.Measure:
+    """A label's width as the buttons draw it, in the app's font."""
+    font = QFont(QGuiApplication.font())
+    font.setPixelSize(DETAIL_PX)
+    font.setWeight(QFont.Weight(BOLD))
+    return QFontMetricsF(font).horizontalAdvance
 
 
 class Run(Bridge):
@@ -440,7 +451,7 @@ class Run(Bridge):
             if self.experiment
             else []
         )
-        return layout.plan(sections, width)
+        return layout.plan(sections, width, _measure())
 
     @Slot(int, result="QVariantMap")
     def picksLayout(self, width: int) -> dict[str, Any]:
@@ -458,7 +469,7 @@ class Run(Bridge):
                     "name": key, "role": decl.name, "fields": fields, "drawing": False,
                     "hidden": [h[len(key) + 1 :] for h in hidden if h.startswith(f"{key}.")],
                 })  # fmt: skip
-        return layout.plan(sections, width)
+        return layout.plan(sections, width, _measure())
 
     @action("addPick", str, str)
     def addPick(self, role: str, channel: str) -> None:

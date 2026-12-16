@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from nanoapp.bridges.run import BOLD, DETAIL_PX
 from nanoapp.bridges.run.layout import ACROSS, CELL, GAP, form_sections, plan
 
 THEME = Path(__file__).parents[2] / "src/nanoapp/qml/NanoApp/Theme/Theme.qml"
@@ -98,6 +99,7 @@ def test_constants_match_the_theme():
         return int(re.search(rf"property int {name}: (\d+)", text).group(1))
 
     assert (CELL, GAP, ACROSS) == (value("cellWidth"), value("space3"), value("space7"))
+    assert (DETAIL_PX, BOLD) == (value("textDetail"), value("weightBold"))
 
 
 @pytest.mark.parametrize(

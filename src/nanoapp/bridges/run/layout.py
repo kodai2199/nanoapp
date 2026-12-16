@@ -3,14 +3,19 @@ the card's width, drawn by both cards. Pure: no Qt, no worker."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 CELL, GAP, ACROSS = 136, 12, 48  # Theme.cellWidth, space3, space7
 BELOW, INSIDE = 20, 8  # the gap above a line, and inside a choice's block
-CHAR, PAD = (
+CHAR, PAD, FOCUS = (
     8,
     24,
-)  # a bold detail character at most, and a button's padding (Theme.space3 a side)
+    2,
+)  # the estimate's px a character; a button's padding; its focus ring
+Measure = Callable[
+    [str], float
+]  # a label's width in px, in the buttons' bold detail font
 
 Field = dict[str, Any]
 
@@ -24,29 +29,38 @@ def segmented(field: Field) -> bool:
     return field["kind"] == "choice" and len(_labels(field)) <= 4
 
 
-def _cells_for(px: int, cells: int) -> int:
-    """The fewest cells, at least two, that hold `px`; a whole line when none do."""
-    need = max(2, -(-(px + GAP) // (CELL + GAP)))
-    return need if need <= cells else cells
+def estimate(text: str) -> float:
+    """A label's width with no font at hand: CHAR px a character, more than any bold detail
+    character takes, so a plan made with it never runs short."""
+    return CHAR * len(text)
+
+
+def _cells_for(px: float) -> int:
+    """The fewest cells, at least two, that hold `px`."""
+    return max(2, -int(-(px + GAP) // (CELL + GAP)))
+
+
+def _want(field: Field, measure: Measure) -> int:
+    """The cells a field wants, 0 for the whole line (L1). Buttons are equal, each as wide as the
+    longest label, and take the cells that needs, two at least."""
+    kind, labels = field["kind"], _labels(field)
+    if kind == "file":
+        return 0
+    if (
+        kind == "multi"
+    ):  # a box and its label each: two cells when they fit, else the line
+        return 2 if _cells_for(sum(measure(x) + 2 * PAD for x in labels)) == 2 else 0
+    if segmented(field):
+        return _cells_for(len(labels) * (max(map(measure, labels)) + PAD) + 2 * FOCUS)
+    if kind == "choice":
+        return 2 if max(map(len, labels), default=0) > 16 else 1
+    return 2 if field["slider"] else 1
 
 
 def _span(field: Field, cells: int) -> int:
-    """The cells a field takes in a heading of `cells`; a whole line is all of them. Text is
-    measured as CHAR px a character: buttons are equal, each as wide as the longest label, and
-    take as many cells as that needs, two at least."""
-    kind, labels = field["kind"], _labels(field)
-    if kind == "file":
-        return cells
-    if (
-        kind == "multi"
-    ):  # a box and its label each: two cells when they fit, else the line (L1)
-        fits = _cells_for(sum(CHAR * len(x) + 2 * PAD for x in labels), cells) == 2
-        return min(2, cells) if fits else cells
-    if segmented(field):
-        return _cells_for(len(labels) * (CHAR * max(map(len, labels)) + PAD), cells)
-    if kind == "choice":
-        return min(2 if max(map(len, labels), default=0) > 16 else 1, cells)
-    return min(2 if field["slider"] else 1, cells)
+    """The cells a field takes in a heading of `cells`; a whole line is all of them."""
+    want = field["want"]
+    return cells if want == 0 or want > cells else want
 
 
 def _groups(fields: list[Field]) -> list[list[Field]]:
@@ -169,8 +183,13 @@ def _heading(section: dict, cells: int, half: int) -> dict:
     }
 
 
-def plan(sections: list[dict], width: int) -> dict:
-    """The rows of headings for a card `width` px wide; `sections` as `form_sections` gives them."""
+def plan(sections: list[dict], width: int, measure: Measure = estimate) -> dict:
+    """The rows of headings for a card `width` px wide; `sections` as `form_sections` gives them.
+    `measure` gives a label's width in the app's font (the bridge's); else an estimate."""
+    sections = [
+        {**s, "fields": [{**f, "want": _want(f, measure)} for f in s["fields"]]}
+        for s in sections
+    ]
     cells = max(1, (width + GAP) // (CELL + GAP))
     half = max(0, (width - ACROSS) // 2 + GAP) // (CELL + GAP)
     half = half if half >= 2 else 0

@@ -63,7 +63,7 @@ With no instrument yet, the page shows an empty card, **No instrument yet**{.ui}
 buttons: **Add instrument**{.ui} and **Find instruments**{.ui}.
 
 1. Press **Add instrument**{.ui} (<kbd>Ctrl I</kbd>). The sheet searches at once and lists what it finds under
-   **Found**{.ui}. The simulated meters are `SIM::1` to `SIM::4`.
+   **Found**{.ui}. The simulated meter is `SIM::1`.
 2. Choose one. The sheet fills in **Model**{.ui}, **Address**{.ui} and **Name**{.ui} (`smu1` for the first source
    meter).
 3. Edit the name if you need to and press **Add**{.ui} (<kbd>↵</kbd>).

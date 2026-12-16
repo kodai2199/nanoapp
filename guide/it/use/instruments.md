@@ -69,7 +69,7 @@ Finché non c’è alcuno strumento, la pagina mostra una scheda vuota, **Ancora
 uno strumento e ha due pulsanti: **Aggiungi strumento**{.ui} e **Cerca strumenti**{.ui}.
 
 1. Premere **Aggiungi strumento**{.ui} (<kbd>Ctrl I</kbd>). Il pannello comincia subito a cercare e mostra sotto
-   **Trovati**{.ui} gli strumenti che trova; i source meter simulati vanno da `SIM::1` a `SIM::4`.
+   **Trovati**{.ui} gli strumenti che trova; il source meter simulato è `SIM::1`.
 2. Selezionare uno strumento: il pannello compila da solo **Modello**{.ui}, **Indirizzo**{.ui} e **Nome**{.ui} (`smu1` per il
    primo source meter).
 3. Se serve, modificare il nome e premere **Aggiungi**{.ui} (<kbd>↵</kbd>).

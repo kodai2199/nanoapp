@@ -448,7 +448,7 @@ def add_view() -> InstrumentsView:
     found = (
         Found("sim", "sim-source-meter", "Simulated source meter", "SIM::1",
               "Simulated source meter", True),
-        Found("sim", "sim-source-meter", "Simulated source meter", "SIM::2", None, True),
+        Found("sim", "sim-source-meter", "Simulated source meter", "USB::2", None, True),
     )  # fmt: skip
     searched = (
         Searched("sim-source-meter", "Simulated source meter", "found", None),

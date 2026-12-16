@@ -114,9 +114,9 @@ def driver(*, name: str, channels, simulated: bool = False):
         >>> @driver(name="Toy finder", channels=("a",), simulated=True)
         ... class Finder(Toy):
         ...     def discover(self):
-        ...         return [("SIM::1", "Toy meter 1"), "SIM::2"]
+        ...         return [("TOY::1", "Toy meter 1"), "TOY::2"]
         >>> Finder().discover()
-        [('SIM::1', 'Toy meter 1'), 'SIM::2']
+        [('TOY::1', 'Toy meter 1'), 'TOY::2']
         >>> Finder.__nanoapp__.spec.simulated
         True
 

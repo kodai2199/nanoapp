@@ -27,7 +27,7 @@ max_step = 0.5
 
 [instruments.dmm]
 plugin  = "sim-dmm"
-address = "SIM::2"
+address = "DMM::1"
 
 [roles]
 gate  = "smu1:a"

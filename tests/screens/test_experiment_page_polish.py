@@ -22,8 +22,7 @@ pytest_plugins = (
     "tests.harness.experiments",
 )
 
-MAX_WIDTH = 320  # Theme.compactFieldMaxWidth
-MIN_WIDTH = 112  # Theme.compactFieldWidth
+CELL = 136  # Theme.cellWidth
 SPACE3 = 12
 SIZES = [(2560, 1440), (1920, 1080), (1280, 800)]
 
@@ -84,29 +83,27 @@ def test_fields_beside_each_other_line_up_whatever_their_label(
 ) -> None:
     page = opened(experiments_screen, TIMING)
     short, long = field(page, "Settling time"), field(page, "Settling time per line")
-    assert short.part("label").property("lineCount") == 1
-    assert long.part("label").property("lineCount") == 1
     assert long.part("label").property("truncated") is False
     first, second = (
         scene_rect(short.part("input").item()),
         scene_rect(long.part("input").item()),
     )
     assert first.top() == pytest.approx(second.top(), abs=1)
-    # one row, the longer label's field wider than the short one's
+    # one line, a cell each whatever the label
     assert first.right() <= second.left()
-    assert first.width() == pytest.approx(MIN_WIDTH, abs=1)
-    assert second.width() > MIN_WIDTH
+    assert first.width() == pytest.approx(CELL, abs=1)
+    assert second.width() == pytest.approx(CELL, abs=1)
 
 
-def test_a_label_past_the_widest_field_elides_and_keeps_its_name(
+def test_a_label_past_its_cell_wraps_and_keeps_its_name(
     experiments_screen: Make,
 ) -> None:
     page = opened(experiments_screen, (TIMING[0], {**TIMING[1], "label": LONG}))
     long = field(page, LONG)
     label = long.part("label")
-    assert scene_rect(long.item()).width() == pytest.approx(MAX_WIDTH, abs=1)
-    assert label.property("lineCount") == 1
-    assert label.property("truncated") is True
+    assert scene_rect(long.item()).width() == pytest.approx(CELL, abs=1)
+    assert label.property("lineCount") > 1
+    assert label.property("truncated") is False
     assert accessible(long.part("input"), "Name") == LONG
 
 
@@ -201,20 +198,17 @@ MAP = (
 )  # fmt: skip
 
 
-def test_a_segmented_choice_is_as_wide_as_the_widest_row_of_fields(
-    experiments_screen: Make,
-) -> None:
-    # the Gate row is too wide to share a row, so the form is one column
+def test_a_segmented_choice_takes_two_cells(experiments_screen: Make) -> None:
     page = opened(experiments_screen, MAP, size=(1280, 800))
-    first, last = (
-        scene_rect(field(page, name).item()) for name in ("Gate from", "Gate rest")
-    )
-    row = last.right() - first.left()
-    card = rect(page, "form.paramsCard")
     lines = next(f for f in page.fields() if f.property("param")["name"] == "order")
     choice = scene_rect(lines.part("input").item())
-    assert choice.width() == pytest.approx(row, abs=1)
-    assert choice.left() == pytest.approx(card.left(), abs=1)
+    heading = next(
+        h
+        for h in page.handle("form.paramsCard").part("headingViews").all()
+        if h.property("modelData")["heading"]["name"] == "Lines"
+    )
+    assert choice.width() == pytest.approx(2 * CELL + SPACE3, abs=1)
+    assert choice.left() == pytest.approx(scene_rect(heading.item()).left(), abs=1)
     # the buttons keep their text on one line
     texts = [
         i

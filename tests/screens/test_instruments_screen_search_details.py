@@ -212,7 +212,7 @@ def test_tab_goes_from_search_again_to_search_details_then_the_address(
     screen.wait(lambda: address.property("activeFocus"), "focus on the model box")
 
 
-def test_tens_of_drivers_scroll_inside_a_dialog_that_fits_the_window_by_wheel_or_page_keys(
+def test_tens_of_drivers_scroll_inside_a_dialog_that_fits_the_window(
     instruments_screen: Make,
 ) -> None:
     many = tuple(
@@ -220,13 +220,17 @@ def test_tens_of_drivers_scroll_inside_a_dialog_that_fits_the_window_by_wheel_or
     )
     screen = ready(instruments_screen, view_with((SIM,), *many))
     open_details(screen)
+
+    def scrolled() -> float:
+        dialog = screen.handle("popups.addSheet.details").item()
+        return float(dialog.findChild(QQuickItem, "dialogBody").property("contentY"))
+
     dialog = screen.handle("popups.addSheet.details")
     body = dialog.item().findChild(QQuickItem, "dialogBody")
     assert float(body.property("contentHeight")) > float(body.property("height")) > 0
-    window = screen.shown.window
-    assert float(dialog.property("height")) <= window.height()  # type: ignore[union-attr]
+    assert float(dialog.property("height")) <= screen.shown.window.height()  # type: ignore[union-attr]
     assert len(screen.shown_in("popups.addSheet.details.rows")) == 40
     screen.key(Qt.Key.Key_PageDown)
-    screen.wait(lambda: float(body.property("contentY")) > 0, "Page Down scrolling")
+    screen.wait(lambda: scrolled() > 0, "Page Down scrolling")
     screen.key(Qt.Key.Key_PageUp)
-    screen.wait(lambda: float(body.property("contentY")) == 0, "Page Up scrolling back")
+    screen.wait(lambda: scrolled() == 0, "Page Up scrolling back")

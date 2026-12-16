@@ -155,8 +155,8 @@ tipo di canale**. Una sorgente di tensione ne ha tre; un source meter ne ha un q
 | **Attesa tra i passi**{.ui} | La pausa tra due passi, in secondi, al massimo 60. |
 | **Limite di corrente (compliance)**{.ui} | La corrente più grande che il source meter lascia passare, in ampere, di qualunque segno. Solo per i source meter. |
 
-Un controllore di temperatura ne ha due, in K e K/min: **Temperatura massima**{.ui}, il setpoint più alto, e **Velocità massima**{.ui}, con quanta rapidità il setpoint viene portato verso un obiettivo lontano (si veda [Imposta la
-temperatura](experiments.md#set-temperature)).
+Un controllore di temperatura ne ha due, in K e K/min: **Temperatura massima**{.ui}, il setpoint più alto, e **Velocità massima**{.ui}, con quanta rapidità il setpoint viene portato verso un obiettivo lontano (si veda [Una serie sulla
+temperatura](run.md#series-temperature)).
 
 Un canale che si limita a leggere (un misuratore, un ingresso del lock-in) non ne ha bisogno e non blocca mai un esperimento.
 

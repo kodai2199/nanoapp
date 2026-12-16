@@ -1,19 +1,18 @@
-"""A series over the instruments' temperature, on a real worker (M8.1 R6, P5): a simulated
-cryostat, and a test `temperature` plugin standing in for the first-party one, which waits a
-real minute. Set temperature precedes each step, a failure holds the queue and the step's
-run waits, and the controller stays kept through all of it. Events, never fixed sleeps."""
+"""A series over the instruments' temperature, on a real worker (M9.1 P16): a simulated
+cryostat and a test plugin whose run reads the temperature. Each step sets the controller
+through the instruments and waits, no run is made for the wait, a timeout holds the queue and
+the controller stays where it was set through all of it. Events, never fixed sleeps."""
 
 import pytest
 
-from nanoapp_core import instrument_files, environments, plugins, runcontrol
+from nanoapp_core import instrument_files, environments, plugins, runcontrol, runqueue
 from nanoapp_core import runner as runner_module
 from nanoapp_core.runcontrol import Request
 from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.runstate import RunState
 
-from core_support import runcontrol_rig
 from core_support.lend import until
-from core_support.live import ENV, PLUGINS, REPO, WAIT, project
+from core_support.live import ENV, FOLDERS, WAIT, project
 from core_support.runcontrol_rig import Bundle, FakeAwake
 
 COLD = {"max_temperature": 400.0, "max_rate": 6000.0}  # a set point in one step
@@ -31,13 +30,10 @@ class Rig:
     """A control and a queue on a set of instruments with a simulated cryostat as `controller`."""
 
     def __init__(self, make_rig, tmp_path, monkeypatch):
-        # the test plugin first: it is `temperature`, the first-party one a duplicate
-        roots = [PLUGINS.parent / "temperature_plugins", REPO / "plugins"]
-        monkeypatch.setattr(runcontrol_rig, "FOLDERS", roots)
         # only what the series uses: a first-party VISA plugin (keithley, ...) needs packages that
         # an offline build cannot fetch
         found = [
-            p for p in plugins.find(roots) if p.name in ("temperature", "sim-cryostat")
+            p for p in plugins.find(FOLDERS) if p.name in ("reads", "sim-cryostat")
         ]
         for plugin in found:  # built here, so no run is told "preparing"
             environments.ensure(plugin.name, plugin.folder, **ENV)
@@ -68,6 +64,7 @@ class Rig:
         self.read = next(
             o.ref for o in self.control.rc.offers() if o.name == "Read temperature"
         )
+        monkeypatch.setattr(runqueue, "_SETTLE_EVERY", 0.05)
 
     def over(self):
         """The queue is off and its last run is whole."""
@@ -92,8 +89,9 @@ class Rig:
         kept = self.instruments.role("controller").kept
         return kept and (round(kept[0]), kept[1])
 
-    def ran(self):
-        return [r.values.get("target", "read") for r in self.started]
+    def level(self):
+        """The temperature the controller reads now."""
+        return self.instruments.role("controller").readings[0].value
 
 
 @pytest.fixture
@@ -104,40 +102,41 @@ def rig(make_rig, tmp_path, monkeypatch, token):
     built.control.rc.close()
 
 
-def test_a_set_temperature_precedes_each_step_and_the_controller_stays_kept(rig):
-    rig.queue.add_series(Request(rig.read, {}), "temperature", "100; 200")
+FAST = {"tolerance": "1", "dwell": "0.2", "timeout": "60"}
+
+
+def test_each_step_sets_the_controller_and_runs_only_its_run(rig):
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "100; 200", settle=FAST)
     rig.queue.run()
     rig.over()
-    assert rig.ran() == [100.0, "read", 200.0, "read"]
-    assert [x.state for x in rig.control.spy.given] == [RunState.DONE] * 4
+    assert [r.experiment for r in rig.started] == [rig.read] * 2  # no run for the wait
+    assert [x.state for x in rig.control.spy.given] == [RunState.DONE] * 2
     assert rig.kept() == (200, "K")  # kept through the step and after the series
 
 
-def test_a_set_temperature_that_fails_holds_the_queue_and_the_steps_run_waits(rig):
-    rig.queue.add_series(Request(rig.read, {}), "temperature", "100; 400; 200")
+def test_a_step_that_never_settles_holds_the_queue_and_the_run_waits(rig):
+    settle = {**FAST, "dwell": "30", "timeout": "1"}  # it cannot stay for the dwell
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "100", settle=settle)
     rig.queue.run()
-    held = rig.held()
-    assert held.code == "held-failed" and "79.2 K" in held.facts["error"]
-    assert rig.ran() == [100.0, "read", 400.0]  # the read of step 2 did not start
+    until(lambda: rig.queue.view().held is not None, "a hold", RUNS_WAIT)
+    held = rig.queue.view().held
+    assert held.code == "held-failed"
+    assert held.facts["error"]["en"].endswith(" K, not within 1 K of 100 K after 1 s")
+    assert held.facts["error"]["it"].endswith(" K, non entro 1 K da 100 K dopo 1 s")
+    assert rig.started == []  # the step's run waits
+    assert [e.request.series["step"] for e in rig.queue.view().entries] == [1]
     # a held queue leaves the controller where it is: no safe state walks it away
     rig.instruments.wait_until(
-        lambda v: round(rig.instruments.role("controller").readings[0].value) == 400,
+        lambda v: round(rig.level()) == 100,
         what="the controller to stay at its set point",
     )
-    entries = rig.queue.view().entries
-    assert entries[0].request.values == {"target": 400.0}  # it is first again
-    assert entries[1].request.experiment == rig.read
 
 
-def test_continue_retries_the_set_temperature_and_remove_skips_it(rig):
-    rig.queue.add_series(Request(rig.read, {}), "temperature", "400; 200")
+def test_a_stop_during_the_wait_holds_the_queue_and_starts_nothing(rig):
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "400", settle=FAST)
     rig.queue.run()
-    rig.held()
-    rig.queue.proceed()  # retried: it fails again
-    until(lambda: len(rig.started) == 2, "the retry", RUNS_WAIT)
-    rig.held()
-    assert rig.ran() == [400.0, 400.0]
-    rig.queue.remove(rig.queue.view().entries[0].id)
-    rig.queue.proceed()
-    rig.over()
-    assert rig.ran() == [400.0, 400.0, "read", 200.0, "read"]
+    until(lambda: rig.queue.view().settling is not None, "the wait", RUNS_WAIT)
+    assert rig.queue.stop()
+    until(lambda: rig.queue.view().held is not None, "a hold", RUNS_WAIT)
+    assert rig.queue.view().held.code == "held-stopped"
+    assert rig.started == []

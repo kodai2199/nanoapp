@@ -3794,6 +3794,18 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Tolerance (K)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dwell (s)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Time limit (s)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Wait for me between runs</source>
         <translation type="unfinished"></translation>
     </message>

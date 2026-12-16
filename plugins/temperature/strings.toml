@@ -1,7 +1,0 @@
-[it."temperature:set_temperature"]
-params.target = "Temperatura da raggiungere"
-params.tolerance = "Tolleranza"
-params.dwell = "Tempo di permanenza"
-params.timeout = "Tempo massimo"
-columns.t = "Tempo"
-columns.temperature = "Temperatura"

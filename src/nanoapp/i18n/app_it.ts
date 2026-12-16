@@ -3794,6 +3794,18 @@
         <translation>0.1, 0.2, 0.5 oppure 0.1:0.5:0.1</translation>
     </message>
     <message>
+        <source>Tolerance (K)</source>
+        <translation>Tolleranza (K)</translation>
+    </message>
+    <message>
+        <source>Dwell (s)</source>
+        <translation>Permanenza (s)</translation>
+    </message>
+    <message>
+        <source>Time limit (s)</source>
+        <translation>Tempo massimo (s)</translation>
+    </message>
+    <message>
         <source>Wait for me between runs</source>
         <translation>Attesa tra una misura e l’altra</translation>
     </message>

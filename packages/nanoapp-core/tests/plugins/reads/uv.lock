@@ -8,7 +8,7 @@ version = "0.12.0"
 source = { editable = "../../../../nanoapp-sdk" }
 
 [[package]]
-name = "temperature"
+name = "reads"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

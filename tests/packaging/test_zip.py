@@ -33,7 +33,6 @@ SHIPPED = [
     "sim-lock-in",
     "sim-source-meter",
     "sr830",
-    "temperature",
 ]
 needs_zip = pytest.mark.skipif(
     os.environ.get("NANOAPP_ZIP_TEST") != "1",

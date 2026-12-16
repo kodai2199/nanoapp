@@ -348,14 +348,14 @@ def test_a_series_over_a_roles_setting_is_previewed_and_added(
     preview = queue_set.queue.seriesPreview("sources[0].value", "1:2:0.5")
     assert preview == {"count": 3, "values": ["1", "1.5", "2"], "problem": {}}
     assert queue_set.fake.called("series_values") == [
-        (request, "sources[0].value", "1:2:0.5")
+        (request, "sources[0].value", "1:2:0.5", None)
     ]
     seen = dones(queue_set.queue)
     queue_set.queue.addSeries("sources[0].value", "1:2:0.5", True)
     until(lambda: seen, what="the series")
     assert seen == [("addSeries", 3)]
     assert queue_set.fake.called("add_series") == [
-        (request, "sources[0].value", "1:2:0.5", True)
+        (request, "sources[0].value", "1:2:0.5", True, None)
     ]
 
 

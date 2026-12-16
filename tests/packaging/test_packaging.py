@@ -27,7 +27,6 @@ SHIPPED = [
     "sim-lock-in",
     "sim-source-meter",
     "sr830",
-    "temperature",
 ]
 # What a plugin needs next to its sources to run, and what must stay behind.
 NEEDED = ["pyproject.toml", "uv.lock", "LICENSE"]

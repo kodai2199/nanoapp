@@ -45,14 +45,6 @@ first_party = true
 min_app = "0.2.0"
 
 [[plugin]]
-id = "temperature"
-name = {en = "Set temperature", it = "Imposta la temperatura"}
-description = {en = "Sets a temperature controller and waits until the temperature is stable.", it = "Imposta un controllore di temperatura e attende che la temperatura sia stabile."}
-git = "https://github.com/kodai2199/nanoapp"
-first_party = true
-min_app = "0.2.0"
-
-[[plugin]]
 id = "keithley"
 name = {en = "Keithley source meters", it = "Source meter Keithley"}
 description = {en = "Drivers for the Keithley 2400, 2420, 6430 and 2612 source meters, over GPIB with PyVISA.", it = "Driver per i source meter Keithley 2400, 2420, 6430 e 2612, su GPIB con PyVISA."}

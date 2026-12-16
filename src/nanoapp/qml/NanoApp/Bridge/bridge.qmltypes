@@ -832,8 +832,9 @@ Module {
         Property { name: "total"; type: "int"; notify: "totalChanged"; index: 4; isReadonly: true }
         Property { name: "held"; type: "QVariantMap"; notify: "heldChanged"; index: 5; isReadonly: true }
         Property { name: "holdAfter"; type: "bool"; notify: "holdAfterChanged"; index: 6; isReadonly: true }
-        Property { name: "busy"; type: "bool"; notify: "busyChanged"; index: 7; isReadonly: true }
-        Property { name: "seriesTargets"; type: "QVariantList"; notify: "seriesTargetsChanged"; index: 8; isReadonly: true }
+        Property { name: "settling"; type: "QVariantMap"; notify: "settlingChanged"; index: 7; isReadonly: true }
+        Property { name: "busy"; type: "bool"; notify: "busyChanged"; index: 8; isReadonly: true }
+        Property { name: "seriesTargets"; type: "QVariantList"; notify: "seriesTargetsChanged"; index: 9; isReadonly: true }
         Signal { name: "seriesTargetsChanged" }
         Signal {
             name: "done"
@@ -847,6 +848,7 @@ Module {
         Signal { name: "totalChanged" }
         Signal { name: "heldChanged" }
         Signal { name: "holdAfterChanged" }
+        Signal { name: "settlingChanged" }
         Signal { name: "busyChanged" }
         Method { name: "add" }
         Method {
@@ -854,12 +856,14 @@ Module {
             Parameter { name: "target"; type: "QString" }
             Parameter { name: "text"; type: "QString" }
             Parameter { name: "waitBetween"; type: "bool" }
+            Parameter { name: "settle"; type: "QVariantMap" }
         }
         Method {
             name: "seriesPreview"
             type: "QVariantMap"
             Parameter { name: "target"; type: "QString" }
             Parameter { name: "text"; type: "QString" }
+            Parameter { name: "settle"; type: "QVariantMap" }
         }
         Method {
             name: "sharedTargets"
@@ -872,6 +876,7 @@ Module {
             Parameter { name: "ids"; type: "QVariantList" }
             Parameter { name: "target"; type: "QString" }
             Parameter { name: "text"; type: "QString" }
+            Parameter { name: "settle"; type: "QVariantMap" }
         }
         Method {
             name: "repeatSeries"
@@ -879,6 +884,7 @@ Module {
             Parameter { name: "target"; type: "QString" }
             Parameter { name: "text"; type: "QString" }
             Parameter { name: "waitBetween"; type: "bool" }
+            Parameter { name: "settle"; type: "QVariantMap" }
         }
         Method {
             name: "removeSeries"

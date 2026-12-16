@@ -186,7 +186,8 @@ class Queue(Bridge):
     hold said (`code`: `held-stopped`, `held-point`, `held-failed`, `held-refused`, `held-not-safe`),
     and for a check at the turn also `blockers`, `problems` (field -> problem) and `refusal` (what
     has no field), each said, and `changed` of a `confirm-changed`: [old lines, new lines], as text in
-    the app's language), `holdAfter`,
+    the app's language), `holdAfter`, `settling` (`{}` or the said `settling` problem while a step of a
+    series over the temperature waits for it: "Reaching 80 K: 79.6 K now"),
     `busy` (an add, a series, a run or a proceed is going or waits its turn). `seriesTargets()`
     lists the numeric fields of the open form a series can step: `[{target, label, unit, role,
     roleLabel, index}]`, hidden fields left out; `target` is a parameter name or
@@ -208,6 +209,7 @@ class Queue(Bridge):
     total = state(int, 0)
     held = state("QVariantMap", {})
     holdAfter = state(bool, False)
+    settling = state("QVariantMap", {})
     busy = state(bool, False)
 
     def __init__(
@@ -279,6 +281,7 @@ class Queue(Bridge):
                 total=0,
                 held={},
                 holdAfter=False,
+                settling={},
             )
             return
         position, total = view.position or 0, view.total or 0
@@ -300,6 +303,7 @@ class Queue(Bridge):
             total=total,
             held=_held(view.held, self._context.language),
             holdAfter=bool(view.hold_after),
+            settling={} if view.settling is None else said(view.settling),
         )
 
     def _entry(self, entry: Any, first: bool) -> dict[str, Any]:
@@ -498,10 +502,18 @@ class Queue(Bridge):
             "add", None, lambda: self._then_run(queue, follow, queue.add(request))
         )
 
-    @action("addSeries", str, str, bool)
-    def addSeries(self, target: str, text: str, waitBetween: bool = False) -> None:
+    @action("addSeries", str, str, bool, "QVariantMap")
+    def addSeries(
+        self,
+        target: str,
+        text: str,
+        waitBetween: bool = False,
+        settle: dict[str, Any] | None = None,
+    ) -> None:
         """One entry per value of `target` (a parameter, or `role[i].setting`; `text`: a list or
-        `from:to:step`), all or none; with `waitBetween`, a hold point sits between two runs."""
+        `from:to:step`), all or none; with `waitBetween`, a hold point sits between two runs.
+        Over the temperature, `settle` (`tolerance`, `dwell`, `timeout`, as typed) says what
+        each step waits for."""
         queue = self._ready("addSeries")
         request = self._request("addSeries") if queue is not None else None
         if request is None:
@@ -513,7 +525,13 @@ class Queue(Bridge):
             lambda: self._then_run(
                 queue,
                 follow,
-                queue.add_series(request, target, text, wait_between=bool(waitBetween)),
+                queue.add_series(
+                    request,
+                    target,
+                    text,
+                    wait_between=bool(waitBetween),
+                    settle=settle,
+                ),
             ),
         )
 
@@ -521,6 +539,7 @@ class Queue(Bridge):
         "seriesPreview",
         str,
         str,
+        "QVariantMap",
         result="QVariantMap",
         nothing={
             "count": 0,
@@ -528,16 +547,20 @@ class Queue(Bridge):
             "problem": said(Problem("internal")),
         },
     )
-    def seriesPreview(self, target: str, text: str) -> dict[str, Any]:
-        """`{count, values, problem}` of a series as it is typed: the first few values as text."""
+    def seriesPreview(
+        self, target: str, text: str, settle: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        """`{count, values, problem}` of a series as it is typed: the first few values
+        as text."""
         queue = self._hub.queue
         request = self._run.present_request()
         if request is None or queue is None:
             code = "no-experiment" if request is None else "closed"
             return {"count": 0, "values": [], "problem": said(Problem(code))}
-        values, problem = queue.series_values(request, target, text)
+        values, problem = queue.series_values(request, target, text, settle)
         return self._noted(
             queue,
+            request,
             target,
             {
                 "count": len(values),
@@ -547,10 +570,15 @@ class Queue(Bridge):
         )
 
     @staticmethod
-    def _noted(queue: Any, target: str, preview: dict[str, Any]) -> dict[str, Any]:
-        """`preview` with a `note` (a coded problem, said) when the series has one to tell:
-        which controller a series over the temperature uses among several."""
+    def _noted(
+        queue: Any, request: Any, target: str, preview: dict[str, Any]
+    ) -> dict[str, Any]:
+        """`preview` with `settles` (each step sets the temperature and waits: the dialog asks
+        for what) and a `note` (a coded problem, said) when the series has one to tell: which
+        controller a series over the temperature uses among several."""
         note = queue.series_note(target)
+        if queue.sets_temperature(request, target):
+            preview = {**preview, "settles": True}
         return preview if note is None else {**preview, "note": said(note)}
 
     def _selected(self, ids: list[Any]) -> list[Any]:
@@ -602,6 +630,7 @@ class Queue(Bridge):
         "QVariantList",
         str,
         str,
+        "QVariantMap",
         result="QVariantMap",
         nothing={
             "count": 0,
@@ -610,9 +639,15 @@ class Queue(Bridge):
             "problem": said(Problem("internal")),
         },
     )
-    def repeatPreview(self, ids: list[Any], target: str, text: str) -> dict[str, Any]:
-        """`{count, runs, values, problem}` of a series over the runs `ids` as it is typed:
-        `count` values, `runs` in all (at most 200), the first few values as text."""
+    def repeatPreview(
+        self,
+        ids: list[Any],
+        target: str,
+        text: str,
+        settle: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """`{count, runs, values, problem}` of a series over the runs `ids` as it is
+        typed: `count` values, `runs` in all (at most 200), the first few values as text."""
         queue = self._hub.queue
         try:
             chosen = self._selected(ids) if queue is not None else []
@@ -623,7 +658,7 @@ class Queue(Bridge):
             return {"count": 0, "runs": 0, "values": [], "problem": said(Problem(code))}
         values: tuple = ()
         for entry in chosen:  # each run's own bounds
-            values, problem = queue.series_values(entry.request, target, text)
+            values, problem = queue.series_values(entry.request, target, text, settle)
             if problem is not None:
                 break
         runs = queue.series_runs([e.request for e in chosen], target, len(values))
@@ -631,6 +666,7 @@ class Queue(Bridge):
             problem = Problem("series-too-many", {"count": runs})
         return self._noted(
             queue,
+            chosen[0].request,
             target,
             {
                 "count": len(values),
@@ -640,9 +676,14 @@ class Queue(Bridge):
             },
         )
 
-    @action("repeatSeries", "QVariantList", str, str, bool)
+    @action("repeatSeries", "QVariantList", str, str, bool, "QVariantMap")
     def repeatSeries(
-        self, ids: list[Any], target: str, text: str, waitBetween: bool = False
+        self,
+        ids: list[Any],
+        target: str,
+        text: str,
+        waitBetween: bool = False,
+        settle: dict[str, Any] | None = None,
     ) -> None:
         """The waiting runs `ids` replaced by one block per value of `target`; `waitBetween`,
         a hold point sits between two blocks. All or none."""
@@ -654,7 +695,7 @@ class Queue(Bridge):
             "repeatSeries",
             target,
             lambda: queue.repeat_series(
-                chosen, target, text, wait_between=bool(waitBetween)
+                chosen, target, text, wait_between=bool(waitBetween), settle=settle
             ),
         )
 

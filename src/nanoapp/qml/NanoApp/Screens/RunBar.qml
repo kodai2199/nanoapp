@@ -54,7 +54,8 @@ Rectangle {
             id: titleLabel
             objectName: "runBarTitle"
             text: {
-                const running = Run.view.busy ? (Run.view.state === "paused" ? qsTr("Paused %1") : qsTr("Running %1")).arg(root.runTitle) : ""
+                const running = Run.view.busy ? (Run.view.state === "paused" ? qsTr("Paused %1") : qsTr("Running %1")).arg(root.runTitle)
+            : Messages.has(Queue.settling) ? Messages.said(Queue.settling) : ""
                 return Queue.on && Queue.position > 0 ? ExperimentWords.queueStatus(Queue.position, Queue.total, running) : running
             }
             role: "strong"

@@ -283,14 +283,19 @@ series that are still waiting; a run that is going is not touched.
 
 ### A series over temperature {#series-temperature}
 
-With the **Temperature** parameter, each step begins with a [Set temperature](experiments.md#set-temperature) run that
-sets the controller to the step's value and waits until it has settled; then come the step's runs. The controller
-stays on that value through the step's runs, through a held or stopped queue and series, until a run sets
-it or you zero it on the instruments (see [A channel kept on](instruments.md#kept)).
+With the **Temperature** parameter, the dialog also asks what each step waits for: the **Tolerance (K)**{.ui} (in K, 0.1 at
+first), the **Dwell (s)**{.ui} (in s, 60) and the **Time limit (s)**{.ui} (in s, 1800, that is 30 minutes). They belong to the series.
+Each step first sets the controller to the step's value, at the **Maximum rate**{.ui} of its channel and never above its
+**Maximum temperature**{.ui}, and reads the temperature about once a second. The step's runs start once the temperature has
+stayed within the tolerance of the value for the dwell; if it leaves, the count starts again. While it waits, the queue says so
+("Reaching 80 K: 79.6 K now"). No run and no folder is made for the wait. The controller stays on that value through the
+step's runs, through a held or stopped queue and after the series, until you set it or zero it on the instruments (see
+[A channel kept on](instruments.md#kept)).
 
-If the temperature does not settle in time, the **Set temperature** run fails ("79.2 K, not within 0.1 K of 80 K after 30
-min") and the queue waits for any failed run (see [When the queue waits](#hold)); the runs of that step stay behind it.
-**Continue**{.ui} tries the temperature again; **Remove**{.ui} on the run skips it.
+**Stop**{.ui} works during the wait and holds the queue with the step's first run still waiting; **Hold after this run**{.ui} makes the queue wait once that run has ended.
+If the temperature does not settle within the time limit, the queue waits as for a failed run (see [When the queue waits](#hold))
+and says "79.2 K, not within 0.1 K of 80 K after 30 min"; the runs of that step stay in the queue.
+**Continue**{.ui} sets the controller and waits again; **Remove**{.ui} on the first run of the step takes it out of the queue.
 
 In [Runs](runs.md) a run of a series says its place in its tag, "Series, step 3 of 30, 80 K". Select them and
 press <kbd>C</kbd> to [compare](analyse.md#compare) them: one curve for each step, coloured by the value of the step.

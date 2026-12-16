@@ -222,16 +222,16 @@ FocusScope {
     // The form as it stands (notes kept first) goes to the end of the queue; a refusal comes
     // back through `Queue.refused`.
     // One entry for each value of one parameter; the notes first, as for one entry.
-    function addSeries(parameter, text, waitBetween) {
+    function addSeries(parameter, text, waitBetween, settle) {
         root.refused = null
         form.detailsCard.commit()
-        Queue.addSeries(parameter, text, waitBetween)
+        Queue.addSeries(parameter, text, waitBetween, settle)
     }
 
     // The waiting runs `ids` replaced by one block per value.
-    function repeatSeries(ids, parameter, text, waitBetween) {
+    function repeatSeries(ids, parameter, text, waitBetween, settle) {
         root.refused = null
-        Queue.repeatSeries(ids, parameter, text, waitBetween)
+        Queue.repeatSeries(ids, parameter, text, waitBetween, settle)
     }
     function addToQueue() {
         if (form.needsConfirm)
@@ -589,7 +589,7 @@ FocusScope {
         id: dialogs
         parameters: root.parameters
         anchors.fill: parent
-        onSeriesAdded: (parameter, text, waitBetween) => root.addSeries(parameter, text, waitBetween)
-        onSeriesRepeated: (ids, parameter, text, waitBetween) => root.repeatSeries(ids, parameter, text, waitBetween)
+        onSeriesAdded: (parameter, text, waitBetween, settle) => root.addSeries(parameter, text, waitBetween, settle)
+        onSeriesRepeated: (ids, parameter, text, waitBetween, settle) => root.repeatSeries(ids, parameter, text, waitBetween, settle)
     }
 }

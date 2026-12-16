@@ -40,8 +40,10 @@ def test_the_title_line_has_experiments_in_white_and_add_instrument_beside_it(
         "Add instrument",
     ]
     assert [b.property("variant") for b in (zero, go, add)] == [
-        "plain"
-    ] * 3  # white, not blue
+        "plain",
+        "plain",
+        "accent",
+    ]  # only Add instrument is blue
     assert position(zero.item())[1] < position(go.item())[1] < position(add.item())[1]
     screen.shown.click(add)
     sheet = screen.open_at("popups.addSheet")

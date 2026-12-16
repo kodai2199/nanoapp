@@ -71,7 +71,7 @@ AppContentHeader {
         KeyNavigation.backtab: root.lastLink ?? root.prevItem
         onClicked: Instruments.zero()
     }
-    // "Go to experiments" is white (plain), like "All outputs to 0 V"; "Add instrument" is beside it.
+    // "Go to experiments" is white (plain), like "All outputs to 0 V"; "Add instrument" is the main (blue) button.
     AppButton {
         id: experimentsButton
         objectName: "experimentsButton"
@@ -83,6 +83,7 @@ AppContentHeader {
         id: addButton
         objectName: "addInstrumentButton"
         text: qsTr("Add instrument")
+        variant: "accent"
         large: true
         enabled: !root.inRun && Instruments.active  // the add sheet needs the instruments open; the status line says "Opening…"
         keys: [KeyLabels.ctrlI]

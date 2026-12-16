@@ -76,8 +76,8 @@ ColumnLayout {
     // first, less when the Live card would not fit the second: its title and padding, a line of readings and a margin under it.
     property real windowHeight
     property real viewHeight
-    readonly property real plotCardHeight: Math.max(Theme.cardMinWidth, Math.min(Theme.plotShare * root.windowHeight,
-        root.viewHeight - liveCard.padY * 2 - liveCard.head.implicitHeight - Theme.space3 - liveCard.bodySpacing - Theme.space5 - Theme.space3))
+    readonly property real plotCardHeight: Theme.plotCardHeight(root.windowHeight, root.viewHeight,
+        liveCard.padY * 2 + liveCard.head.implicitHeight + Theme.space3 + liveCard.bodySpacing + Theme.space5 + Theme.space3)
     readonly property alias exportButton: exportButton
     readonly property alias showButton: showButton
     readonly property alias logCard: logCard

@@ -12,6 +12,11 @@ AppCard {
 
     property var entry: null
     property int place: 0
+    // The window's height, and what the page's scrolling area shows of it: the card takes `Theme.plotShare` of the first,
+    // less when the second could not show it whole with a margin under it.
+    property real windowHeight
+    property real viewHeight
+    readonly property real fittedHeight: Theme.plotCardHeight(root.windowHeight, root.viewHeight, Theme.space3)
     readonly property Item plotItem: plot
     readonly property Item scaleItem: scale
     readonly property bool log: root.entry !== null && root.entry.feed ? root.entry.feed.logY : false
@@ -23,6 +28,8 @@ AppCard {
     spacing: Theme.space3 * 2
     headingName: "compareTitle"
     implicitWidth: Theme.cardMinWidth * 2
+    implicitHeight: root.fittedHeight
+    stretched: true
     actions: AppSegmented {
         id: scale
         label: qsTr("Y axis")
@@ -43,6 +50,6 @@ AppCard {
         emptyText: qsTr("No points were saved")
         Layout.fillWidth: true
         Layout.minimumWidth: 0
-        Layout.preferredHeight: Theme.cardHeight * 2 + Theme.space7
+        Layout.fillHeight: true
     }
 }

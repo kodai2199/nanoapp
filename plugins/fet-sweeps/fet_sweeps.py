@@ -208,9 +208,7 @@ def transfer_curve(
         0.1, unit="V", min=0.001, label="Gate step", heading="Gate sweep"
     ),
     sweep_back: bool = Param(False, heading=DIRECTION),
-    cycles: int = Param(
-        1, min=1, max=50, when=("sweep_back", True), heading=DIRECTION
-    ),
+    cycles: int = Param(1, min=1, max=50, when=("sweep_back", True), heading=DIRECTION),
     settle: float = Param(
         0.02, unit="s", min=0, label="Settling time", heading="Timing"
     ),
@@ -254,9 +252,7 @@ def output_curve(
         heading="Gate sweep",
     ),
     sweep_back: bool = Param(False, heading=DIRECTION),
-    cycles: int = Param(
-        1, min=1, max=50, when=("sweep_back", True), heading=DIRECTION
-    ),
+    cycles: int = Param(1, min=1, max=50, when=("sweep_back", True), heading=DIRECTION),
     settle: float = Param(
         0.02, unit="s", min=0, label="Settling time", heading="Timing"
     ),

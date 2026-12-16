@@ -8,8 +8,8 @@ import pytest
 
 from nanoapp.bridges.navigator import Navigator
 from tests.bridges_support import enter_project, settle, until
-from tests.run_support import RunSet, open_project
-from tests.bridges.test_bridges_run_run import REF
+from tests.run_support import RunSet, open_project, ready
+from tests.bridges.test_bridges_run_run import REF, going
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 
@@ -136,6 +136,69 @@ def test_back_steps_by_where_the_window_is(nav: Navigator, run_set: RunSet) -> N
     nav.chooseSection("overview")
     assert nav.backStep() == "leave"
     assert nav.sidebarStep() == "leave"
+
+
+def test_forward_redoes_a_back_from_the_page_to_the_list(
+    nav: Navigator, run_set: RunSet
+) -> None:
+    assert nav.forwardStep() == ""  # nothing to redo
+    open_page(run_set)
+    assert nav.goBack() == "page"
+    assert nav.screen == "experiments"
+    assert nav.forwardStep() == "page"
+    assert (nav.screen, run_set.run.experiment.get("ref")) == ("experiment", REF)
+    assert nav.forwardStep() == ""
+
+
+def test_forward_redoes_a_back_from_a_section_to_the_overview(
+    nav: Navigator, run_set: RunSet
+) -> None:
+    in_project(run_set)
+    nav.chooseSection("runs")
+    assert nav.goBack() == "overview"
+    assert nav.screen == "overview"
+    assert nav.forwardStep() == "overview"
+    assert nav.screen == "runs"
+    assert nav.forwardStep() == ""
+
+
+def test_two_backs_are_redone_in_reverse_order(nav: Navigator, run_set: RunSet) -> None:
+    open_page(run_set)
+    assert (nav.goBack(), nav.goBack()) == ("page", "overview")
+    assert nav.screen == "overview"
+    assert nav.forwardStep() == "overview"
+    assert nav.screen == "experiments"  # the list
+    assert nav.forwardStep() == "page"
+    assert nav.screen == "experiment"
+
+
+@pytest.mark.parametrize("move", ["section", "page", "showPage", "run", "leave"])
+def test_any_other_move_forgets_what_back_undid(
+    nav: Navigator, run_set: RunSet, move: str
+) -> None:
+    open_page(run_set)
+    control = ready(run_set)
+    assert nav.goBack() == "page"
+    if move == "section":
+        nav.chooseSection("instruments")
+    elif move == "page":
+        run_set.experiments.open(REF)
+    elif move == "showPage":
+        nav.showPage()
+    elif move == "run":
+        going(control, run_set)
+    else:
+        run_set.shell.leaveProject()
+        until(lambda: not run_set.shell.project, what="the project close")
+    settle()
+    assert nav.forwardStep() == ""
+
+
+def test_leaving_is_not_redone(nav: Navigator, run_set: RunSet) -> None:
+    in_project(run_set)
+    assert nav.backStep() == "leave"
+    assert nav.goBack() == "leave"  # asks nothing of the stack
+    assert nav.forwardStep() == ""
 
 
 def test_leaving_goes_through_the_instruments_and_remembers_where_to(

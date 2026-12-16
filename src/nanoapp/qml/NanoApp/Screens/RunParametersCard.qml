@@ -20,8 +20,8 @@ AppCard {
     property bool titled: true
     // an editable form's fields sit side by side, each its own width
     property bool compact: false
-    // `Run.plan`: its path is drawn beside the "sweep_back" switch
-    property var plan: ({})
+    // `Run.drawings`: the author's paths by heading name ("" for the fields with no heading), drawn beside their fields
+    property var drawings: ({})
     property bool locked: false
     // editable: what each field holds, by name (text; a switch holds true or false), and why a field is wrong
     // (a sentence by name; none when right).
@@ -49,6 +49,7 @@ property string ref
     // A heading not in it is as declared.
     property var folds: ({})
     readonly property alias looseFields: looseFields
+    readonly property alias looseDrawing: looseDrawing
     readonly property alias headingViews: headingViews
     readonly property alias defaultsButton: defaultsButton
     readonly property alias parametersCorner: corner
@@ -97,12 +98,14 @@ property string ref
             return column - Theme.space3
         return Math.min(root.width - root.padding * 2, Math.max(root.buttonsWidth(param), root.widestRow))
     }
-    // The width of a heading's fields in one row, the choices drawn as buttons at their own width and a margin
+    // a field that has the row of its grid to itself: a file, a multi-select, a segmented choice beside other fields
+    function takesRow(param): bool {
+        return param.kind === "file" || param.kind === "multi" || (root.compact && root.segmented(param))
+    }
+    // width of the fields of a heading on one row; a choice drawn as buttons has a row of its own, its buttons and margin wide
     function naturalWidth(members, extra: int): real {
-        const widths = members.filter(p => !root.hiddenNames.includes(p.name)).map(p => root.segmented(p) ? root.buttonsWidth(p) + Theme.space3 : root.fieldWidth(p))
-        if (extra > 0)
-            widths.push(Theme.space7 * 3)
-        return widths.reduce((sum, width) => sum + width, 0) + Theme.space3 * Math.max(0, widths.length - 1)
+        const choices = members.filter(p => root.segmented(p) && !root.hiddenNames.includes(p.name)).map(p => root.buttonsWidth(p) + Theme.space3)
+        return Math.max(root.rowWidth(members, extra), ...choices)
     }
     // Where each heading goes (`places`, by section index: grid row and column, columns spanned, width of its
     // column when it shares a row) and the rows with two (`pairs`: grid row of each). Headings keep their order;
@@ -111,7 +114,7 @@ property string ref
         const room = root.width - root.padding * 2
         const half = (room - Theme.headingGap) / 2
         const shown = root.sections.map((section, at) => at).filter(at => root.sections[at].members.some(p => !root.hiddenNames.includes(p.name)))
-        const fits = at => root.compact && root.naturalWidth(root.sections[at].members, root.drawsPath(root.sections[at].members) ? 1 : 0) <= half
+        const fits = at => root.compact && root.naturalWidth(root.sections[at].members, root.drawingCells(root.sections[at].heading.name)) <= half
         const places = []
         const pairs = []
         let row = 0
@@ -133,16 +136,20 @@ property string ref
     }
     // the fields of a grid on one row (the segmented choices left out), side by side with the drawing that ends a row
     function rowWidth(members, extra: int): real {
-        const widths = members.filter(p => !root.hiddenNames.includes(p.name) && !root.segmented(p)).map(p => root.fieldWidth(p))
+        const widths = members.filter(p => !root.hiddenNames.includes(p.name) && !root.takesRow(p)).map(p => root.fieldWidth(p))
         if (extra > 0)
             widths.push(Theme.space7 * 3)
         return widths.reduce((sum, width) => sum + width, 0) + Theme.space3 * Math.max(0, widths.length - 1)
     }
-    // the widest such row of the form
-    readonly property real widestRow: Math.max(root.rowWidth(root.loose, 0), ...root.sections.map(section => root.rowWidth(section.members, root.drawsPath(section.members) ? 1 : 0)))
-    // the path drawing sits beside the "sweep_back" switch
-    function drawsPath(members): bool {
-        return root.compact && root.sweptLevels.length > 0 && members.some(p => p.name === "sweep_back")
+    // the widest row the grids of the form make
+    readonly property real widestRow: Math.max(root.gridOf(root.loose, root.drawingCells("")).width, ...root.sections.map(section => root.gridOf(section.members, root.drawingCells(section.heading.name)).width))
+    // the author's paths of a heading (the loose fields: ""), in the accent colour
+    function pathsOf(heading): var {
+        return (root.drawings[heading] ?? []).map(path => ({ levels: path.levels, color: Theme.accent, dashed: path.dashed }))
+    }
+    // 1 when a drawing ends the row of the fields of a heading (a cell wide), else 0
+    function drawingCells(heading): int {
+        return root.compact && (root.drawings[heading] ?? []).length > 0 ? 1 : 0
     }
     // width of a field beside others: a number as wide as its label needs (one line), from `compactFieldWidth` to `compactFieldMaxWidth`
     function fieldWidth(param): real {
@@ -168,25 +175,24 @@ property string ref
         font.pixelSize: Theme.textBody
         font.weight: Theme.weightRegular
     }
-    // how many columns a grid of `members` has: all one row while they fit, each its own width (a column is as wide
-    // as its widest field; `extra` is the drawing that ends a row)
-    function columnsFor(members, extra: int): int {
+    // the columns of the grid of `members` and the width of its row: all on one row while they fit, each column as
+    // wide as its widest field (`extra`: a drawing ends the row); a field that takes the row is left out
+    function gridOf(members, extra: int): var {
         if (!root.compact)
-            return root.columns
-        const widths = members.filter(p => !root.hiddenNames.includes(p.name)).map(p => root.fieldWidth(p))
+            return { columns: root.columns, width: 0 }
+        const widths = members.filter(p => !root.hiddenNames.includes(p.name) && !root.takesRow(p)).map(p => root.fieldWidth(p))
         if (extra > 0)
             widths.push(Theme.space7 * 3)
         const column = root.columnOf(members[0]?.heading ?? "")
         const room = column > 0 ? column : root.width - root.padding * 2
         for (let count = Math.max(1, widths.length); count > 1; count--) {
             const columns = Array.from({ length: count }, (_, at) => Math.max(...widths.filter((_, index) => index % count === at)))
-            if (columns.reduce((sum, width) => sum + width, 0) + Theme.space3 * (count - 1) <= room)
-                return count
+            const width = columns.reduce((sum, width) => sum + width, 0) + Theme.space3 * (count - 1)
+            if (width <= room)
+                return { columns: count, width: width }
         }
-        return 1
+        return { columns: 1, width: Math.max(0, ...widths) }
     }
-    // the levels of the role a run sweeps (the one with most values), for the small drawing
-    readonly property var sweptLevels: ExperimentWords.planPaths(root.plan).find(item => item.swept)?.levels ?? []
     // what the fields beside each other say (their help), as one line under them
     function helpOf(members): string {
         return members.filter(p => root.compact && p.kind !== "text" && p.kind !== "choice" && p.kind !== "multi" && p.kind !== "file" && !root.hiddenNames.includes(p.name))
@@ -254,7 +260,7 @@ property string ref
     }
     // parameters without a heading, as they were declared; then each heading under its heading
     GridLayout {
-        columns: root.columnsFor(root.loose, 0)
+        columns: root.gridOf(root.loose, root.drawingCells("")).columns
         columnSpacing: Theme.space3
         rowSpacing: Theme.space3
         uniformCellWidths: !root.compact
@@ -265,6 +271,15 @@ property string ref
             id: looseFields
             model: root.loose
             delegate: paramDelegate
+        }
+        RunPlanDrawing {
+            id: looseDrawing
+            objectName: "looseDrawing"
+            visible: root.drawingCells("") > 0
+            paths: root.pathsOf("")
+            implicitWidth: Theme.space7 * 3
+            implicitHeight: Theme.controlHeight
+            Layout.alignment: Qt.AlignBottom
         }
     }
     AppLabel {
@@ -295,11 +310,12 @@ property string ref
                 required property var modelData
                 required property int index
                 readonly property bool open: root.isOpen(section.modelData.heading)
-                // the path of a sweep and back, small, beside the switch that asks for it
-                readonly property bool drawn: root.drawsPath(section.modelData.members)
+                // the author's drawing of this heading, small, beside its fields
+                readonly property bool drawn: root.drawingCells(section.modelData.heading.name) > 0
                 readonly property alias fields: memberFields
                 readonly property alias heading: runHeading.heading
                 readonly property alias headingRow: runHeading
+                readonly property alias drawing: headingDrawing
 
                 // a heading whose fields a `when` all hides is not drawn
                 visible: section.modelData.members.some(p => !root.hiddenNames.includes(p.name))
@@ -320,7 +336,7 @@ property string ref
                     onFoldAsked: root.fold(section.modelData.heading)
                 }
                 GridLayout {
-                    columns: root.columnsFor(section.modelData.members, section.drawn ? 1 : 0)
+                    columns: root.gridOf(section.modelData.members, section.drawn ? 1 : 0).columns
                     columnSpacing: Theme.space3
                     rowSpacing: Theme.space3
                     uniformCellWidths: !root.compact
@@ -333,9 +349,10 @@ property string ref
                         delegate: paramDelegate
                     }
                     RunPlanDrawing {
-                        objectName: "sweepDrawing"
+                        id: headingDrawing
+                        objectName: "headingDrawing"
                         visible: section.drawn
-                        paths: [{ levels: root.sweptLevels, color: Theme.accent, dashed: false }]
+                        paths: root.pathsOf(section.modelData.heading.name)
                         implicitWidth: Theme.space7 * 3
                         implicitHeight: Theme.controlHeight
                         Layout.alignment: Qt.AlignBottom
@@ -390,7 +407,7 @@ property string ref
 
             param: modelData
             visible: !root.hiddenNames.includes(modelData.name)
-            span: modelData.kind === "file" || modelData.kind === "multi" ? Math.max(1, (parent as GridLayout)?.columns ?? 1) : 1
+            span: root.takesRow(modelData) ? Math.max(1, (parent as GridLayout)?.columns ?? 1) : 1
             sideBySide: root.compact
             fieldWidth: root.fieldWidth(modelData)
             nameless: root.isHeading(modelData)

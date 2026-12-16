@@ -30,6 +30,8 @@ ColumnLayout {
     property bool nameless: false
     // a choice drawn as a row of buttons: beside others it takes its natural width, left
     readonly property bool ownWidth: item.sideBySide && item.param.kind === "choice" && item.param.choices.length <= paramInput.segments
+    // an editable switch carries its label itself: no line above it, and beside other fields it sits at the foot of the row, level with their inputs
+    readonly property bool ownLabel: item.param.kind === "switch" && item.editable
     // a field its own short width, beside the others of its heading (numbers, choices, switches)
     property bool compact: false
     // how many columns of the card's grid it takes (a file field takes the row)
@@ -58,17 +60,13 @@ ColumnLayout {
     Layout.fillWidth: !item.compact && !item.ownWidth
     Layout.preferredWidth: item.ownWidth ? item.fieldWidth : !item.compact ? -1 : item.fieldWidth
     Layout.minimumWidth: item.ownWidth ? item.fieldWidth : item.sideBySide ? Theme.compactFieldWidth : 0
-    Layout.alignment: Qt.AlignTop
+    Layout.alignment: item.ownLabel ? Qt.AlignBottom : Qt.AlignTop
 
     AppLabel {
         id: labelLine
         objectName: "parameterLabel"
-        // A switch carries its label itself: this line stays (blank) so the switch is level
-        // with the fields beside it.
-        readonly property bool blank: item.param.kind === "switch" && item.editable
-        visible: !item.nameless
-        text: blank ? " " : item.param.label
-        Accessible.ignored: blank
+        visible: !item.nameless && !item.ownLabel
+        text: item.param.label
         role: "muted"
         // a long label takes a second line, never cut; beside other fields it stays one line and elides
         // past the field's widest width (the full label shows as a tooltip)

@@ -80,11 +80,11 @@ def parameters(vds: float = 0.1) -> tuple[dict[str, Any], ...]:
         {"name": "step", "label": {"en": "Gate step", "it": "Passo del gate"},
          "type": "float", "unit": "V", "default": 0.5, "min": 0.001, "heading": sweep},
         {"name": "sweep_back", "label": {"en": "Sweep back", "it": "Ritorno"},
-         "type": "bool", "default": True, "heading": direction,
+         "type": "bool", "default": True, "heading": direction, "drawing": True,
          "help": {"en": "After the gate reaches its end, sweep it back to where it started.",
                   "it": "Dopo l'arrivo del gate, lo riporta al punto di partenza."}},
         {"name": "cycles", "label": {"en": "Cycles", "it": "Cicli"},
-         "type": "int", "default": 1, "min": 1, "max": 50, "heading": direction,
+         "type": "int", "default": 1, "min": 1, "max": 50, "heading": direction, "drawing": True,
          "when": {"name": "sweep_back", "values": [True]},
          "help": {"en": "How many times the gate goes there and back.",
                   "it": "Quante volte il gate va e torna."}},
@@ -130,6 +130,7 @@ def transfer_plan(request: Request) -> PlanResult:
         {"drain": 1, "gate": points},
         points * (float(values["settle"]) + 0.41),
         points,
+        drawings={"Direction": [{"levels": path, "dashed": False}]},
         request=request,
     )
 

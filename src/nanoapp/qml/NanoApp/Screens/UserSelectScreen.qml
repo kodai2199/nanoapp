@@ -12,6 +12,7 @@ import NanoApp.Bridge
 FocusScope {
     id: root
     objectName: "userSelect"
+    readonly property alias columnFrame: columnFrame
 
     // Set by Main: no user is chosen, there are users and no project is open.
     property bool wanted: false
@@ -182,12 +183,17 @@ FocusScope {
         hoverEnabled: true
     }
 
-    // The column is at most `contentMaxWidth` wide and centred in the area right of the side bar.
+    AppColumn {
+        id: columnFrame
+        resizable: false
+    }
+
+    // The column's width and place come from `columnFrame`: a share of the area right of the side bar.
     ColumnLayout {
         spacing: 0
-        x: Math.max(Theme.space6, (root.width - width) / 2)
+        x: columnFrame.columnX
         y: Theme.contentPadding
-        width: Math.min(root.width - Theme.space6 * 2, Theme.contentMaxWidth)
+        width: columnFrame.columnWidth
         height: root.height - Theme.contentPadding
 
         AppContentHeader {

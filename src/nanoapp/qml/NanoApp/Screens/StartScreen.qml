@@ -22,6 +22,7 @@ FocusScope {
                  || project.path.toLowerCase().includes(root.query))
     readonly property bool nothingFound: !root.welcome && !root.noProjects && root.rows.length === 0
     readonly property bool showGrid: !root.welcome && !root.noProjects && root.rows.length > 0
+    readonly property alias columnFrame: columnFrame
     readonly property alias grid: grid
     readonly property alias startMessage: startMessage
     readonly property alias findField: find
@@ -189,12 +190,17 @@ FocusScope {
         acceptedButtons: Qt.AllButtons
     }
 
-    // The column is at most `contentMaxWidth` wide and centred in the area right of the side bar.
+    AppColumn {
+        id: columnFrame
+        resizable: false
+    }
+
+    // The column's width and place come from `columnFrame`: a share of the area right of the side bar.
     ColumnLayout {
         spacing: 0
-        x: Math.max(Theme.space6, (root.width - width) / 2)
+        x: columnFrame.columnX
         y: Theme.contentPadding
-        width: Math.min(root.width - Theme.space6 * 2, Theme.contentMaxWidth)
+        width: columnFrame.columnWidth
         height: root.height - Theme.contentPadding
 
         AppContentHeader {

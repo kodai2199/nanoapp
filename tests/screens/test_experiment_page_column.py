@@ -1,5 +1,5 @@
 """The experiment page is one centred column, like the instruments: the header and every card share one
-x and one width, capped at the content width, whatever the window."""
+x and one width, the one every page's column has (`AppColumn`), whatever the window."""
 
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ def test_the_header_and_every_card_share_one_centred_column(
             rect,
             header,
         )
-    # centred in the area, and no wider than the instruments' column on a wide window
+    # centred in the area, and narrower than it on a wide window
     assert header.center().x() == pytest.approx(area.center().x(), abs=2), (
         header,
         area,

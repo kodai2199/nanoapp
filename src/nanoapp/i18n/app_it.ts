@@ -173,6 +173,13 @@
     </message>
 </context>
 <context>
+    <name>AppColumn</name>
+    <message>
+        <source>Drag to change the width · double-click for the default</source>
+        <translation>Trascina per cambiare la larghezza · doppio clic per quella predefinita</translation>
+    </message>
+</context>
+<context>
     <name>AppLegend</name>
     <message>
         <source>Curves</source>

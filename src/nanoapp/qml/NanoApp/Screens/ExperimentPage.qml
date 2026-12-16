@@ -59,6 +59,7 @@ FocusScope {
     readonly property string projectName: Shell.project.split("/").join(" / ")
     readonly property bool overlayOpen: dialogs.overlayOpen
     readonly property alias body: body
+    readonly property alias columnFrame: columnFrame
     readonly property alias header: header
     readonly property alias form: form
     readonly property alias side: side
@@ -381,14 +382,18 @@ FocusScope {
     }
 
 
-    // Where the other screens put theirs: the column is at most `contentMaxWidth` wide, centred in the area
-    // right of the side bar, and starts `contentPadding` under its top.
+    AppColumn {
+        id: columnFrame
+    }
+
+    // Where the other screens put theirs: the width and place come from `columnFrame`, the column starts
+    // `contentPadding` under the top.
     ColumnLayout {
         id: frame
         spacing: 0
-        x: Math.max(Theme.space6, (root.width - width) / 2)
+        x: columnFrame.columnX
         y: Theme.contentPadding
-        width: Math.min(root.width - Theme.space6 * 2, Theme.contentMaxWidth)
+        width: columnFrame.columnWidth
         height: root.height - Theme.contentPadding
 
         ExperimentHeader {

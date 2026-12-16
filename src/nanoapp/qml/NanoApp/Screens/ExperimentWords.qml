@@ -498,13 +498,13 @@ QtObject {
         const have = limits ?? ({})
         const wait = qsTr("%1 s").arg(String(Number(Number(have.step_delay).toPrecision(6))))
         if (have.max_voltage !== undefined)
-            found.push(Format.quantity(have.max_voltage, "V"))
+            found.push(Format.quantity(have.max_voltage, "V")) // lint-ok: unit symbol V, same in every language
         if (have.current_limit !== undefined)
-            found.push(Format.quantity(have.current_limit, "A"))
+            found.push(Format.quantity(have.current_limit, "A")) // lint-ok: unit symbol A, same in every language
         if (have.max_step !== undefined && have.step_delay !== undefined)
-            found.push(qsTr("steps of %1 every %2").arg(Format.quantity(have.max_step, "V")).arg(wait))
+            found.push(qsTr("steps of %1 every %2").arg(Format.quantity(have.max_step, "V")).arg(wait)) // lint-ok: unit symbol V, same in every language
         else if (have.max_step !== undefined)
-            found.push(qsTr("steps of %1").arg(Format.quantity(have.max_step, "V")))
+            found.push(qsTr("steps of %1").arg(Format.quantity(have.max_step, "V"))) // lint-ok: unit symbol V, same in every language
         else if (have.step_delay !== undefined)
             found.push(qsTr("every %1").arg(wait))
         return found.join(" · ")

@@ -69,15 +69,15 @@ ColumnLayout {
     }
     // Confirming the connections is page state: "auto" (confirmed while every role has a saved choice, as when
     // the page is opened again), "yes" once Confirm connections was pressed, "no" after Edit or a changed channel.
-    property string confirmMode: "auto"
+    property string confirmMode: "auto" // lint-ok: internal mode name, not shown
     readonly property bool confirmed: !root.wired || root.confirmMode === "yes" || (root.confirmMode === "auto" && root.wiresReady)
     // Start and Add to runs queue wait for it
     readonly property bool needsConfirm: root.wired && !root.confirmed
     // every role has the channels it needs
     readonly property bool picksComplete: root.roles.every(role => (Run.picks[role.name] ?? []).length >= (role.shape === "optional" ? 0 : Math.max(1, role.min ?? 1)))
-    onRefChanged: root.confirmMode = "auto"
+    onRefChanged: root.confirmMode = "auto" // lint-ok: internal mode name, not shown
     function unconfirm() {
-        root.confirmMode = "no"
+        root.confirmMode = "no" // lint-ok: internal mode name, not shown
     }
     // the choices are kept for the project (also the ones the bench only suggested), then the card folds
     function confirm() {
@@ -87,7 +87,7 @@ ColumnLayout {
             else
                 ExperimentConnections.choose(role.name, (Run.picks[role.name] ?? [])[0]?.channel ?? "")
         }
-        root.confirmMode = "yes"
+        root.confirmMode = "yes" // lint-ok: internal mode name, not shown
         root.connectionsConfirmed()
     }
     readonly property alias wires: wires

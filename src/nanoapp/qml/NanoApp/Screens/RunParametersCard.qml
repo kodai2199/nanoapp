@@ -248,7 +248,7 @@ property string ref
             visible: !root.hiddenNames.includes(modelData.name)
             span: modelData.kind === "file" ? Math.max(1, (parent as GridLayout)?.columns ?? 1) : 1
             asChoice: root.compact
-            compact: root.compact && ["number", "integer", "switch"].includes(modelData.kind)
+            compact: root.compact && ["number", "integer", "switch"].includes(modelData.kind) // lint-ok: field kinds, not shown
             held: root.values[modelData.name]
             problem: root.problems[modelData.name] ?? ""
             was: modelData.name in root.was && String(root.was[modelData.name]) !== String(root.values[modelData.name]) ? String(root.was[modelData.name]) : ""

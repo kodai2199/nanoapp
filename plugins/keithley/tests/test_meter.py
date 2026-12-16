@@ -59,6 +59,8 @@ def test_the_meter_kind_is_what_the_plan_says():
         "meter_voltage",
         "meter_current",
         "end_meter",
+        "set_voltage",  # the walks of a live output, under the channel's steps
+        "measure_voltage",
     )
     assert DCMeter.safe == "end_meter" and DCMeter.at_end == ("zero",)
     for driver, channels in ((KeithleySCPI, ["out"]), (Keithley2612, ["a", "b"])):

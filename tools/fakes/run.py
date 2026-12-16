@@ -204,7 +204,7 @@ def lockin_spec() -> ExperimentSpec:
                 {
                     "name": "lockin",
                     "kind": "LockIn",
-                    "methods": ["read_x"],
+                    "methods": ["read_xy"],
                     "label": {"en": "Lock-in", "it": "Lock-in"},
                 },
                 {

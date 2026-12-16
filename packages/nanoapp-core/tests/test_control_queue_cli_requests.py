@@ -320,7 +320,7 @@ def _ghost_instruments(tmp_path):
         )
     }
     roles = {
-        "lockin": Role("lockin1:ref", {"max_frequency": 102000.0}),
+        "lockin": Role("lockin1:ref"),
         "sources": Role(
             channels=(
                 RoleChannel("lockin1:aux1", LOCK_IN_LIMITS),

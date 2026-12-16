@@ -610,10 +610,10 @@ def test_the_move_button_of_the_page_moves_the_opened_run_and_the_page_stays_on_
     screen.open_run("r2")
     screen.shown.click(screen.visible("view.moveButton"))
     sheet_open(screen, "moveRunsSheet")
-    assert move_choices(screen)[:2] == [
-        "MoS2",
-        "Wafer",
-    ]
+    # the list draws its rows after the sheet opens; under load, only "New project…" at first
+    screen.wait(
+        lambda: move_choices(screen)[:2] == ["MoS2", "Wafer"], "the projects listed"
+    )
     screen.key(Qt.Key.Key_Return)
     sheet_gone(screen, "moveRunsSheet")
     screen.wait(lambda: screen.runs.opened.get("project") == "MoS2", "the page follows")

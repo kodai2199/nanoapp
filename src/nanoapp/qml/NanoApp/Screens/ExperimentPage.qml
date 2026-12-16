@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtQml
 import NanoApp.Theme
@@ -166,7 +167,8 @@ FocusScope {
         if (!root.focusPending || !root.startItem.visible || !root.startItem.enabled)
             return
         const now = root.focused
-        if (now === root.parkedOn || !now || now === root || !now.visible || !now.enabled)
+        const inOverlay = now !== null && root.holds(Overlay.overlay, now) // the queue's list: the user is there
+        if (!inOverlay && (now === root.parkedOn || !now || now === root || !now.visible || !now.enabled))
             root.startItem.forceActiveFocus(Qt.TabFocusReason)
         root.focusPending = false
         root.parkedOn = null

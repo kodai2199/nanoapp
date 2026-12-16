@@ -118,6 +118,8 @@ def test_the_preview_is_drawn_from_the_plan_with_its_points_and_time(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "queue-idle")
+    # the page asks its own plan in the background: let that answer land before setting one
+    until(lambda: page.run.plan, what="the page's own plan")
     page.run._set(
         plan={
             "levels": {"gate": [-1.0, 0.0, 1.0, 0.0, -1.0]},

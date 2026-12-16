@@ -323,6 +323,35 @@ class Channels(Part):
                 return info
         raise Refused(Problem("not-found", {"name": role}))
 
+    def hold(self, text: str) -> _RoleInfo:
+        """The channel `text`, held: one no scope binds (set by hand from the Instruments
+        page) plays the first kind its driver says it plays that has a setting, and
+        `release_settled` lets it go once it is at rest."""
+        with self._lock:
+            key = self.channel_key(text)
+            for info in self.roles:
+                if info.name == key:
+                    return info
+            name, _, channel = key.partition(":")
+            item = self._connections.instrument(name)
+            spec = self._connections.declares(self._connections.lookup(item.driver)[0])
+            played = spec.channel_kinds(channel) if spec and channel else None
+            kind = next(
+                (
+                    k
+                    for k in played or ()
+                    if (declared := spec.kind_named(k)) and declared.setting
+                ),
+                None,
+            )
+            if kind is None:
+                raise Refused(Problem("no-setting", {"role": key}))
+            info = _RoleInfo(key, kind, ())
+            self.roles.append(info)
+            self.kinds[kind] = self._kind_declared(kind)
+            self._notify.mark("roles")
+            return info
+
     def bound(self) -> dict[str, _Target]:
         """Role to target, for every shown role bound to an instrument of this PC."""
         found = {}

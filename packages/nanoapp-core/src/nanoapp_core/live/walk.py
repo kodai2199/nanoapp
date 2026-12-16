@@ -710,7 +710,8 @@ class Walks(Part):
         """Walk the role's channel to a voltage, under its limits; returns at once."""
         with self._lock:
             self._life.check_open()
-            info = self._channels.role_info(role)
+            self._loans.check_lent(self._channels.channel_key(role).partition(":")[0])
+            info = self._channels.hold(role)
             self._loans.check_lent_role(role)
             why = self.why_not_set(info)
             if why is not None:

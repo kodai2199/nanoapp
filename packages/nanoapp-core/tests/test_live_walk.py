@@ -126,6 +126,29 @@ def test_an_accepted_role_with_only_a_maximum_still_cannot_go_beyond_it(
     assert rig.voltages("m1") == []
 
 
+def test_a_channel_no_experiment_binds_is_set_by_its_own_name_under_its_limits(
+    make_rig, tmp_path
+):
+    rig = instruments_on_m1(make_rig, tmp_path)
+    rig.bind("gate", None)  # the limits stay on the instrument's channel
+    assert "m1:a" not in [r.channel for r in rig.view().roles]
+    assert refused(rig.live.walks.set, "m1:a", "10.5") == Problem(
+        "beyond-limit", {"value": 10.0}
+    )
+    assert refused(rig.live.walks.set, "m1:zz", "1").code == "no-setting"
+    assert [r.channel for r in rig.view().roles] == ["m1:b"]  # a refusal holds nothing
+    rig.live.walks.set("m1:a", "2")
+    finished(rig, "m1:a")
+    assert volts(rig) == [0.5, 1.0, 1.5, 2.0]
+    assert rig.role("m1:a").output == 2.0  # held while away from zero
+    rig.live.walks.stop("m1:a")
+    finished(rig, "m1:a")
+    assert volts(rig)[-1] == 0.0
+    rig.wait_until(
+        lambda v: all(r.channel != "m1:a" for r in v.roles), what="the channel let go"
+    )
+
+
 def test_set_says_why_it_cannot(make_rig, tmp_path):
     rig = instruments_on_m1(
         make_rig, tmp_path, roles=project(gate=("m1:a", FULL), inst="m1")

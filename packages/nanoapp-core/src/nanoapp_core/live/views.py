@@ -73,6 +73,8 @@ class InstrumentView:
     # channel -> the limits its kinds declare, each with the value the channel carries (instrument-wide
     # ones included), the default its kind uses and the label its kind gives
     channel_limits: tuple[tuple[str, tuple["LimitView", ...]], ...] = ()
+    # channel -> unit of the value it can be set to by hand (channels that only read: none)
+    channel_settings: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)

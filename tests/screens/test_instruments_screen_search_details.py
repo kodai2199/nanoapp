@@ -7,6 +7,7 @@ from dataclasses import replace
 from typing import Any
 
 from PySide6.QtCore import Qt
+from PySide6.QtQuick import QQuickItem
 
 from tools.fakes import instruments as instruments_fake
 from nanoapp_core.search import Found, Searched
@@ -209,3 +210,19 @@ def test_tab_goes_from_search_again_to_search_details_then_the_address(
     screen.key(Qt.Key.Key_Tab)
     address = screen.field(screen.visible("popups.addSheet.driverChoice"))
     screen.wait(lambda: address.property("activeFocus"), "focus on the model box")
+
+
+def test_tens_of_drivers_scroll_inside_a_dialog_that_fits_the_window(
+    instruments_screen: Make,
+) -> None:
+    many = tuple(
+        Searched(f"driver-{n}", f"Driver {n}", "nothing", None) for n in range(40)
+    )
+    screen = ready(instruments_screen, view_with((SIM,), *many))
+    open_details(screen)
+    dialog = screen.handle("popups.addSheet.details")
+    body = dialog.item().findChild(QQuickItem, "dialogBody")
+    assert float(body.property("contentHeight")) > float(body.property("height")) > 0
+    window = screen.shown.window
+    assert float(dialog.property("height")) <= window.height()  # type: ignore[union-attr]
+    assert len(screen.shown_in("popups.addSheet.details.rows")) == 40

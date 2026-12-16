@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en" data-theme="luxury" data-lavish-annotate="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · Form layout</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+<style>
+pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;font-size:13px;line-height:1.5;overflow-x:auto}
+/* The app, drawn in its own light theme (Theme.qml): cells, lines, headings and gaps at real pixel sizes. */
+.app{--cell:136px;--in:12px;--line:20px;--heading:48px;background:#fff;color:#111827;font:13px/1.4 Inter,system-ui,sans-serif;border:1px solid #d1d5db;border-radius:12px;padding:16px;overflow-x:auto}
+.app *{box-sizing:border-box}
+.app .card-h{display:flex;align-items:center;gap:10px;font-weight:600;font-size:14px;margin-bottom:14px}
+.app .num{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#047857;color:#fff;font-size:12px}
+.app .headings{display:grid;grid-template-columns:minmax(0,1fr) 1px minmax(0,1fr);column-gap:calc(var(--heading)/2 - .5px);row-gap:0}
+.app .headings>.rule{background:#e5e7eb}
+.app .headings>.hr{grid-column:1/-1;border-top:1px dashed #e5e7eb;margin:20px 0}
+.app .g.full{grid-column:1/-1}
+.app .g h5{margin:0 0 10px;font-size:13.5px;font-weight:600;display:flex;gap:8px;align-items:baseline}
+.app .g h5 small{font-weight:400;color:#6b7280;font-size:12px}
+.app .ln{display:grid;grid-template-columns:repeat(var(--n),var(--cell));column-gap:var(--in);margin-bottom:var(--line);align-items:end}
+.app .ln:last-child{margin-bottom:0}
+.app .ln.lead{margin-bottom:8px}
+.app .f{display:flex;flex-direction:column;gap:4px;min-width:0}
+.app .f>label{color:#4b5563;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app .w2{grid-column:span 2}.app .w3{grid-column:span 3}.app .wall{grid-column:1/-1}
+.app .in{height:34px;border:1px solid #d1d5db;border-radius:8px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;background:#fff}
+.app .in u{text-decoration:none;color:#6b7280;font-size:12px}
+.app .in.dd::after{content:"⌄";color:#6b7280}
+.app .seg{height:34px;border-radius:8px;background:#f1f5f9;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:3px;gap:2px}
+.app .seg>*{display:grid;place-items:center;border-radius:6px;color:#6b7280;font-size:12.5px;white-space:nowrap}
+.app .seg>b{background:#fff;color:#111827;box-shadow:0 1px 2px rgba(0,0,0,.12);font-weight:600}
+.app .sw{height:34px;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.app .sw i{width:30px;height:18px;border-radius:9px;background:#2563eb;position:relative;flex:none}
+.app .sw i::after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff}
+.app .sw.off i{background:#cbd5e1}.app .sw.off i::after{right:auto;left:2px}
+.app .ticks{height:34px;display:flex;gap:16px;align-items:center}
+.app .ticks span::before{content:"☑ ";color:#2563eb}
+.app .ticks span.no::before{content:"☐ ";color:#9ca3af}
+.app .ghost{height:34px}
+.app .pick{border:1px solid #e5e7eb;background:#f8fafc;border-radius:10px;padding:12px}
+.app .pick-h{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;margin-bottom:12px}
+.app .pick-h .in{background:#fff}
+.app .x{color:#6b7280;font-size:15px;padding:0 4px}
+.app .role{display:grid;grid-template-columns:96px 288px minmax(0,1fr);gap:12px;align-items:center;margin-bottom:12px}
+.app .role b{font-weight:600}
+.app .role small{color:#6b7280}
+.app .shown{outline:2px dashed #2563eb;outline-offset:6px;border-radius:4px}
+.app .new{outline:2px solid #f59e0b;outline-offset:3px;border-radius:6px}
+.cap{font-size:13px;opacity:.75;margin-top:6px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media (max-width:1100px){.pair{grid-template-columns:minmax(0,1fr)}}
+.scale{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+fieldset.q{border:1px solid color-mix(in oklab,currentColor 25%,transparent);border-radius:10px;padding:12px 14px}
+fieldset.q label{display:block;margin:4px 0}
+</style>
+</head>
+<body>
+<main class="max-w-6xl mx-auto p-6 space-y-10">
+
+<header class="space-y-3">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / form layout</span><span class="badge badge-success">Version 0.3</span><span class="badge badge-outline">Agreed</span><span class="badge badge-outline">16 Dec 2026</span></div>
+  <h1 class="text-4xl font-bold">Form layout · one grid for every form</h1>
+  <p class="max-w-4xl">How the parameters card and the connections card lay out their fields, in every experiment. Today a field is as wide as its text and a heading as wide as what it shows now, so choosing a value moves things, and spacing says nothing about what belongs together. This spec replaces that with a fixed grid of cells, two levels of headinging (heading and line), a three-step spacing scale, and rules that let an experiment's declaration decide the layout, not its current values.</p>
+</header>
+
+<section class="space-y-4" id="today"><h2 class="text-2xl font-bold">What the code does today</h2>
+  <div class="pair">
+    <figure><img src="../guide/assets/pictures/en/run-form.png" alt="Transfer curve, Set up the run, today" class="rounded-lg"><figcaption class="cap">Transfer curve today. Drain holds one field yet takes a whole row; Direction's switch draws a blank label line above it.</figcaption></figure>
+    <figure><img src="../guide/assets/pictures/en/run-lockin-form.png" alt="Lock-in sweep, today" class="rounded-lg"><figcaption class="cap">Lock-in today. The Source choice stretches across the card; each AUX OUT takes the full width; Start, Stop and Points appear beside Use only on Inner.</figcaption></figure>
+  </div>
+  <div class="overflow-x-auto"><table class="table table-sm">
+    <thead><tr><th>Fact</th><th>Where</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr><td>A field's width is measured from its label text, up to 320 px; a number with a slider adds 156 px</td><td><code class="p">RunParametersCard.qml:155-165</code>, <code class="p">Theme.compactFieldMaxWidth</code></td><td>Fields of one heading have uneven widths: "too close" and "too far" in the same row</td></tr>
+      <tr><td>Hidden <code class="p">when=</code> fields are left out of the widths and of the pairing of headings</td><td><code class="p">RunParametersCard.qml:107, 116, 139, 183</code></td><td>Choosing Inner instead of Fixed widens the heading, and the 50% rule can unpair it: the card reflows</td></tr>
+      <tr><td>Two consecutive headings share a row only if each fits half the card ("50% rule", C17)</td><td><code class="p">RunParametersCard.qml:113-132</code></td><td>A large heading always takes a row of its own; one small heading next to a large one is left alone</td></tr>
+      <tr><td>A segmented choice takes a whole row in the compact card</td><td><code class="p">RunParametersCard.qml:102-104</code></td><td>"Internal | External" stretches across 600 px</td></tr>
+      <tr><td>A pick's settings are a <code class="p">Flow</code> of implicit widths, each pick full width</td><td><code class="p">RunPickRow.qml:171-197</code></td><td>Settings wrap wherever they happen to; AUX OUTs stack one per row however wide the window</td></tr>
+      <tr><td>A heading is the only way the SDK gathers fields</td><td><code class="p">declare/params.py:60-85</code></td><td>Nothing can say "Start, Stop and Points belong on one line"</td></tr>
+      <tr><td>Gaps: 12 between fields and between rows, 56 between paired headings</td><td><code class="p">Theme.qml:79, 190</code></td><td>Related and unrelated fields sit at the same distance</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="rules"><h2 class="text-2xl font-bold">The rules</h2>
+  <p class="max-w-4xl font-semibold">One principle: the layout follows the declaration and the card's width, never the current values. Choosing an option may fill or empty cells and add lines inside its own heading; it never moves anything beside it.</p>
+  <div class="grid md:grid-cols-2 gap-4">
+    <article class="card bg-base-200"><div class="card-body p-4 space-y-1"><h3 class="font-bold">L1 · Cells</h3>
+      <p>A form is a grid of cells, <code class="p">Theme.cellWidth</code> = 136 px, 12 px apart. Every input takes a whole number of cells, fixed by its kind and its declared labels:</p>
+      <ul class="list-disc pl-5"><li>1 cell: a number or integer (unit inside), a list choice (drop-down), a switch with its label.</li><li>2 cells: a segmented choice (up to 4 options, equal width), a number with a slider, a multi-select whose options fit, a choice with long labels.</li><li>The whole line: text, notes, file, a multi-select that does not fit in 2 cells.</li></ul>
+      <p>A label longer than its cells wraps onto a second line; every input of a line sits on the same baseline.</p></div></article>
+    <article class="card bg-base-200"><div class="card-body p-4 space-y-1"><h3 class="font-bold">L2 · Lines</h3>
+      <p>Inside a heading, fields fill lines left to right in declared order. A line holds as many cells as the heading's width allows.</p>
+      <ul class="list-disc pl-5"><li>A <b>choice and the fields it shows</b> (those that name it in <code class="p">when=</code>) form a <b>block</b>. The choice starts a line; the fields it shows now follow on the same line when they fit in the cells left, else they take the next line, 8 px below. Fixed shows "Use | Value" on one line; Inner shows Use, then Start, Stop, Points just under it.</li><li>Changing the choice can only change the height of its own block, and so of its own heading: never a width, never anything beside it.</li><li>A switch and the field it shows share a line; switched off, the field's cell stays empty: "Read the current | Current name" never shifts.</li><li>Fields that control nothing fill lines in declared order.</li><li>An author may force fields onto one line with <code class="p">Line(...)</code> (L6).</li></ul></div></article>
+    <article class="card bg-base-200"><div class="card-body p-4 space-y-1"><h3 class="font-bold">L3 · Headings</h3>
+      <p>A heading is <b>half</b> (half the card, beside another half heading) when every one of its lines, in every state, fits half the card; otherwise it is <b>full</b>. This is decided from the declaration and the card's width only.</p>
+      <ul class="list-disc pl-5"><li>Consecutive half headings pair, in declared order; a full heading takes its row. Order is the author's: putting the full headings last packs the card best.</li><li>A pick in the connections card is a heading too, titled by its role and channel: two AUX OUTs, two AUX INs or two Keithley sources sit side by side when they fit half.</li><li>When the card narrows below two half headings, every heading is full; when it narrows below the widest line, lines wrap cell by cell.</li></ul></div></article>
+    <article class="card bg-base-200"><div class="card-body p-4 space-y-1"><h3 class="font-bold">L4 · Spacing scale</h3>
+      <p>Four steps, so distance says how related two things are:</p>
+      <ul class="list-disc pl-5"><li><b>12 px</b> between the cells of a line (<code class="p">space3</code>).</li><li><b>8 px</b> between the lines of one block: Use and the Start, Stop, Points it shows (<code class="p">space2</code>).</li><li><b>20 px</b> between blocks and plain lines of a heading: Use and Settling time are further apart than Use and Value. 4 px from a label to its input.</li><li><b>48 px</b> between headings across (<code class="p">space7</code>, with a hairline), <b>40 px</b> down with a dashed rule.</li></ul>
+      <p><code class="p">headingGap</code> (56) goes; the grid uses these four only.</p></div></article>
+    <article class="card bg-base-200"><div class="card-body p-4 space-y-1"><h3 class="font-bold">L5 · Labels say what they are about</h3>
+      <p>Under a heading's title every label reads on its own: "Column name", not "Name"; "Read" with X, Y, R, θ, not "Quantities"; "Convert the reading", not "Conversion". The SDK's <code class="p">check</code> lists labels repeated within one experiment without a heading that tells them apart.</p></div></article>
+    <article class="card bg-base-200"><div class="card-body p-4 space-y-1"><h3 class="font-bold">L6 · What the author declares</h3>
+      <p>Most forms need nothing new: headings and declared order decide everything. Two additions:</p>
+      <ul class="list-disc pl-5"><li><code class="p">Line(start, stop, points)</code> inside a <code class="p">Heading</code>'s members keeps those fields on one line and starts a new one after them.</li><li><code class="p">check</code> warns when a heading holds more than 8 fields, naming it: "split «Lock-in reference» into smaller headings".</li></ul></div></article>
+  </div>
+<pre class="code">reference = Heading("Reference", [frequency_use, frequency, Line(freq_start, freq_stop, freq_points, freq_settle), harmonic])
+detection = Heading("Detection", [input, time_constant, slope])</pre>
+</section>
+
+<section class="space-y-4" id="transfer"><h2 class="text-2xl font-bold">Mockup · Transfer curve</h2>
+  <p class="max-w-4xl">Window 1280 px, so the parameters have 650 px beside "What it will do": a half heading holds 2 cells, a full one 4. Drain, Direction and Timing are half; Gate sweep, with its three fields on one line, is full and last. Turning Sweep back on fills the Cycles cell that is already there.</p>
+  <div class="app" style="max-width:690px">
+    <div class="card-h"><span class="num">2</span>Set up the run</div>
+    <div class="headings">
+      <section class="g"><h5>Drain</h5><div class="ln" style="--n:2"><div class="f"><label>Drain voltage Vds</label><div class="in">0.1<u>V</u></div></div></div></section>
+      <div class="rule"></div>
+      <section class="g"><h5>Timing</h5><div class="ln" style="--n:2"><div class="f"><label>Settling time</label><div class="in">0.02<u>s</u></div></div></div></section>
+      <div class="hr"></div>
+      <section class="g"><h5>Direction</h5><div class="ln" style="--n:2"><div class="f"><label>&nbsp;</label><div class="sw off"><i></i>Sweep back</div></div><div class="ghost shown" title="Cycles' cell, empty while Sweep back is off"></div></div></section>
+      <div class="rule"></div>
+      <section class="g"><h5>Direction <small>Sweep back on</small></h5><div class="ln" style="--n:2"><div class="f"><label>&nbsp;</label><div class="sw"><i></i>Sweep back</div></div><div class="f shown"><label>Cycles</label><div class="in">1</div></div></div></section>
+      <div class="hr"></div>
+      <section class="g full"><h5>Gate sweep</h5><div class="ln" style="--n:4"><div class="f"><label>Gate from</label><div class="in">-20<u>V</u></div></div><div class="f"><label>Gate to</label><div class="in">20<u>V</u></div></div><div class="f"><label>Gate step</label><div class="in">0.5<u>V</u></div></div></div></section>
+    </div>
+  </div>
+  <p class="cap">Direction is drawn twice to show both states; in the app it is one heading, and its drawing sits at the end of its line as today (B2). The dashed outline is the same cell in both.</p>
+</section>
+
+<section class="space-y-4" id="lockin-run"><h2 class="text-2xl font-bold">Mockup · Lock-in, the run</h2>
+  <p class="max-w-4xl">Window 1280 px, no side panel: 952 px, so a half heading holds 3 cells and a full one 6. "Lock-in reference" is split into Reference and Detection (L6). Fixed and Inner give the same box: only the cells after the choice change.</p>
+  <div class="app">
+    <div class="card-h"><span class="num">2</span>Set up the run</div>
+    <div class="headings">
+      <section class="g"><h5>Sequence</h5><div class="ln" style="--n:3"><div class="f w2"><label>Sequence</label><div class="seg"><span>Single</span><b>Sweep</b><span>Map</span></div></div><div class="f"><label>Wait before readings</label><div class="in">1<u>s</u></div></div></div></section>
+      <div class="rule"></div>
+      <section class="g"><h5>Detection</h5><div class="ln" style="--n:3"><div class="f w2"><label>Input</label><div class="seg"><span>A</span><b>A−B</b><span>I 1 MΩ</span><span>I 100 MΩ</span></div></div><div class="f"><label>Time constant</label><div class="in dd">100 ms</div></div></div><div class="ln" style="--n:3"><div class="f"><label>Filter slope</label><div class="in dd">12 dB/oct</div></div></div></section>
+      <div class="hr"></div>
+      <section class="g full"><h5>Reference <small>Frequency fixed</small></h5>
+        <div class="ln shown" style="--n:6"><div class="f w2"><label>Frequency</label><div class="seg"><b>Fixed</b><span>Inner</span><span>Outer</span></div></div><div class="f"><label>Frequency</label><div class="in">137<u>Hz</u></div></div><div class="ghost"></div><div class="ghost"></div><div class="ghost"></div></div>
+        <div class="ln" style="--n:6"><div class="f"><label>Harmonic</label><div class="in">1</div></div><div class="f"><label>Amplitude</label><div class="in">0.1<u>V</u></div></div><div class="f w2"><label>Source</label><div class="seg"><b>Internal</b><span>External</span></div></div></div>
+      </section>
+      <div class="hr"></div>
+      <section class="g full"><h5>Reference <small>Frequency on the inner axis</small></h5>
+        <div class="ln shown" style="--n:6"><div class="f w2"><label>Frequency</label><div class="seg"><span>Fixed</span><b>Inner</b><span>Outer</span></div></div><div class="f"><label>Start</label><div class="in">10<u>Hz</u></div></div><div class="f"><label>Stop</label><div class="in">1000<u>Hz</u></div></div><div class="f"><label>Points</label><div class="in">21</div></div><div class="f"><label>Settling time</label><div class="in">1<u>s</u></div></div></div>
+        <div class="ln" style="--n:6"><div class="f"><label>Harmonic</label><div class="in">1</div></div><div class="f"><label>Amplitude</label><div class="in">0.1<u>V</u></div></div><div class="f w2"><label>Source</label><div class="seg"><b>Internal</b><span>External</span></div></div></div>
+      </section>
+    </div>
+  </div>
+  <p class="cap">Reference is drawn in both states for comparison. "Internal | External" takes 2 cells, not the card. Amplitude and Source stand for the reference fields today's picture shows; their exact list follows form.py.</p>
+</section>
+
+<section class="space-y-4" id="lockin-wires"><h2 class="text-2xl font-bold">Mockup · Lock-in, the connections</h2>
+  <p class="max-w-4xl">Same 952 px. A role with one channel is one line (role, channel, limits), as today. A pick with settings is a heading titled by its channel; picks of a list role pair when they fit half. Labels follow L5.</p>
+  <div class="app">
+    <div class="card-h"><span class="num">1</span>Connections</div>
+    <div class="role"><b>Lock-in</b><div class="in dd">lockin1 · ref — reference</div><small>X and Y read at the same instant</small></div>
+    <div class="headings">
+      <section class="g full pick"><h5>Lock-in reading <small>lockin1</small></h5>
+        <div class="ln" style="--n:6"><div class="f w2"><label>Read</label><div class="ticks"><span>X</span><span>Y</span><span>R</span><span class="no">θ</span></div></div><div class="f"><label>Column name</label><div class="in"><u>lockin1</u></div></div><div class="f w2"><label>Convert the reading</label><div class="in dd">SR570 current amplifier</div></div></div>
+        <div class="ln" style="--n:6"><div class="f"><label>SR570 sensitivity</label><div class="in">1e-6<u>A/V</u></div></div><div class="f"><label>Polarity</label><div class="in dd">+1</div></div><div class="f wall" style="grid-column:span 4"><label>Notes on the conversion</label><div class="in"></div></div></div>
+      </section>
+      <div class="hr"></div>
+      <section class="g pick"><div class="pick-h"><div class="in dd">AUX OUT 1 · lockin1 — inner</div><span class="x">✕</span></div>
+        <div class="ln lead" style="--n:3"><div class="f w2"><label>Use</label><div class="seg"><span>Fixed</span><b>Inner</b><span>Outer</span></div></div></div>
+        <div class="ln shown" style="--n:3"><div class="f"><label>Start</label><div class="in">0<u>V</u></div></div><div class="f"><label>Stop</label><div class="in">1<u>V</u></div></div><div class="f"><label>Points</label><div class="in">11</div></div></div>
+        <div class="ln" style="--n:3"><div class="f"><label>Settling time</label><div class="in">0.1<u>s</u></div></div><div class="f"><label>Sample/source ratio</label><div class="in">1</div></div></div>
+      </section>
+      <div class="rule"></div>
+      <section class="g pick"><div class="pick-h"><div class="in dd">AUX OUT 2 · lockin1 — gate</div><span class="x">✕</span></div>
+        <div class="ln" style="--n:3"><div class="f w2"><label>Use</label><div class="seg"><b>Fixed</b><span>Inner</span><span>Outer</span></div></div><div class="f shown"><label>Value</label><div class="in">0.5<u>V</u></div></div></div>
+        <div class="ln" style="--n:3"><div class="f"><label>Settling time</label><div class="in">0.1<u>s</u></div></div><div class="f"><label>Sample/source ratio</label><div class="in">1</div></div></div>
+      </section>
+      <div class="hr"></div>
+      <section class="g pick"><div class="pick-h"><div class="in dd">Keithley source · smu1 a — drain</div><span class="x">✕</span></div>
+        <div class="ln" style="--n:3"><div class="f w2"><label>Use</label><div class="seg"><b>Fixed</b><span>Inner</span><span>Outer</span></div></div><div class="f shown"><label>Value</label><div class="in">0.1<u>V</u></div></div></div>
+        <div class="ln" style="--n:3"><div class="f"><label>Settling time</label><div class="in">0.1<u>s</u></div></div><div class="f"><label>Sample/source ratio</label><div class="in">1</div></div></div>
+        <div class="ln new" style="--n:3"><div class="f"><label>&nbsp;</label><div class="sw"><i></i>Read the current</div></div><div class="f"><label>Current name</label><div class="in"><u>smu1_a_I</u></div></div></div>
+        <div class="ln new" style="--n:3"><div class="f"><label>&nbsp;</label><div class="sw off"><i></i>Read the voltage</div></div><div class="ghost"></div></div>
+        <div class="ln" style="--n:3"><div class="f w2"><label>Convert the reading</label><div class="in dd">None</div></div></div>
+      </section>
+      <div class="rule"></div>
+      <section class="g pick"><div class="pick-h"><div class="in dd">Keithley source · smu1 b — gate</div><span class="x">✕</span></div>
+        <div class="ln lead" style="--n:3"><div class="f w2"><label>Use</label><div class="seg"><span>Fixed</span><span>Inner</span><b>Outer</b></div></div></div>
+        <div class="ln" style="--n:3"><div class="f"><label>Start</label><div class="in">-20<u>V</u></div></div><div class="f"><label>Stop</label><div class="in">20<u>V</u></div></div><div class="f"><label>Points</label><div class="in">41</div></div></div>
+        <div class="ln" style="--n:3"><div class="f"><label>Settling time</label><div class="in">0.3<u>s</u></div></div><div class="f"><label>Sample/source ratio</label><div class="in">1</div></div></div>
+        <div class="ln new" style="--n:3"><div class="f"><label>&nbsp;</label><div class="sw"><i></i>Read the current</div></div><div class="f"><label>Current name</label><div class="in"><u>smu1_b_I</u></div></div></div>
+        <div class="ln new" style="--n:3"><div class="f"><label>&nbsp;</label><div class="sw"><i></i>Read the voltage</div></div><div class="f"><label>Voltage name</label><div class="in"><u>smu1_b_V</u></div></div></div>
+        <div class="ln" style="--n:3"><div class="f w2"><label>Convert the reading</label><div class="in dd">None</div></div></div>
+      </section>
+      <div class="hr"></div>
+      <section class="g pick"><div class="pick-h"><div class="in dd">AUX IN 1 · lockin1</div><span class="x">✕</span></div>
+        <div class="ln" style="--n:3"><div class="f"><label>Column name</label><div class="in"><u>aux_in1</u></div></div><div class="f w2"><label>Convert the reading</label><div class="in dd">Voltage divider or gain</div></div></div>
+        <div class="ln" style="--n:3"><div class="f"><label>Multiplier</label><div class="in">100</div></div><div class="f"><label>Voltage zero</label><div class="in">0<u>V</u></div></div></div>
+      </section>
+      <div class="rule"></div>
+      <section class="g pick"><div class="pick-h"><div class="in dd">AUX IN 2 · lockin1</div><span class="x">✕</span></div>
+        <div class="ln" style="--n:3"><div class="f"><label>Column name</label><div class="in"><u>aux_in2</u></div></div><div class="f w2"><label>Convert the reading</label><div class="in dd">None</div></div></div>
+      </section>
+    </div>
+  </div>
+  <p class="cap">Orange: a switch and the name it controls share a line; switched off, the name's cell stays empty. Blue dashed: what a Use choice shows. On Fixed, Value sits beside Use; on Inner or Outer, Start, Stop and Points sit 8 px under it, and Settling time 20 px further. The two AUX INs differ in height because one converts; they stay side by side.</p>
+</section>
+
+<section class="space-y-4" id="narrow"><h2 class="text-2xl font-bold">Mockup · A narrow window</h2>
+  <p class="max-w-4xl">Window 900 px: the card has 570 px, fewer than two half headings of 3 cells, so every heading is full (L3) with 4 cells a line. Nothing else changes.</p>
+  <div class="app" style="max-width:610px">
+    <div class="headings">
+      <section class="g full pick"><div class="pick-h"><div class="in dd">AUX OUT 1 · lockin1 — inner</div><span class="x">✕</span></div>
+        <div class="ln lead" style="--n:4"><div class="f w2"><label>Use</label><div class="seg"><span>Fixed</span><b>Inner</b><span>Outer</span></div></div></div>
+        <div class="ln" style="--n:4"><div class="f"><label>Start</label><div class="in">0<u>V</u></div></div><div class="f"><label>Stop</label><div class="in">1<u>V</u></div></div><div class="f"><label>Points</label><div class="in">11</div></div></div>
+        <div class="ln" style="--n:4"><div class="f"><label>Settling time</label><div class="in">0.1<u>s</u></div></div><div class="f"><label>Sample/source ratio</label><div class="in">1</div></div></div>
+      </section>
+      <div class="hr"></div>
+      <section class="g full pick"><div class="pick-h"><div class="in dd">AUX OUT 2 · lockin1 — gate</div><span class="x">✕</span></div>
+        <div class="ln" style="--n:4"><div class="f w2"><label>Use</label><div class="seg"><b>Fixed</b><span>Inner</span><span>Outer</span></div></div><div class="f"><label>Value</label><div class="in">0.5<u>V</u></div></div></div>
+        <div class="ln" style="--n:4"><div class="f"><label>Settling time</label><div class="in">0.1<u>s</u></div></div><div class="f"><label>Sample/source ratio</label><div class="in">1</div></div></div>
+      </section>
+    </div>
+  </div>
+</section>
+
+<section class="space-y-4" id="scope"><h2 class="text-2xl font-bold">What changes in the code</h2>
+  <div class="overflow-x-auto"><table class="table table-sm">
+    <thead><tr><th>Area</th><th>Change</th></tr></thead>
+    <tbody>
+      <tr><td>Theme</td><td><code class="p">cellWidth</code> 136; the grid uses <code class="p">space3</code>, <code class="p">space4</code>, <code class="p">space7</code>; <code class="p">headingGap</code>, <code class="p">compactFieldMaxWidth</code> and the label-measured widths go.</td></tr>
+      <tr><td>One layout, in Python</td><td>The plan of a form (headings half or full, lines, cells, the alternatives sharing cells) is computed once per declaration and card width in the bridge (<code class="p">bridges/fields.py</code>), and handed to QML as rows of cells. QML only draws. <code class="p">RunParametersCard.qml</code>'s <code class="p">layoutPlan</code>, <code class="p">gridOf</code>, <code class="p">rowWidth</code>, <code class="p">fieldWidth</code> and <code class="p">RunPickRow.qml</code>'s <code class="p">Flow</code> go; both cards draw the same plan. Testable without a window.</td></tr>
+      <tr><td>SDK</td><td><code class="p">Line(...)</code> in a heading's members; <code class="p">check</code> warns above 8 fields in a heading and on labels that repeat without a heading to tell them apart. Manifest field <code class="p">line</code> on a parameter.</td></tr>
+      <tr><td>Plugins</td><td>fet-sweeps: Gate sweep as a <code class="p">Line</code>, headings reordered. lock-in: Reference split into Reference and Detection, labels per L5 (part of today's wires work).</td></tr>
+      <tr><td>Tests</td><td>Layout tests on the plan: no field moves when a choice changes; switch and name on one line; half and full headings at 650, 952 and 570 px; the same plan drawn in both cards. Pictures: run-form, run-lockin-form, a new run-lockin-wires, wide and narrow, light and dark, en and it.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="max-w-4xl">From the interim lock-in connections work, only the labels are merged (L5). Its unfinished layout is parked on the branch <code class="p">m9-1-wires-wip</code> for reference; this spec replaces it.</p>
+</section>
+
+<section class="space-y-4" id="questions"><h2 class="text-2xl font-bold">Decided</h2>
+  <table class="table table-sm"><thead><tr><th>Question</th><th>Decision</th><th>Source</th></tr></thead><tbody>
+    <tr><td>When</td><td>In M9.1, before its pull request: SDK 0.12 changes anyway.</td><td>Giulio, 16 Dec</td></tr>
+    <tr><td>Cell width</td><td>136 px.</td><td>Giulio, 16 Dec</td></tr>
+    <tr><td>A heading of more than 8 fields</td><td><code class="p">check</code> warns; <code class="p">sync</code> still writes the manifest.</td><td>Giulio, 16 Dec</td></tr>
+    <tr><td>Lines</td><td>The rules decide; <code class="p">Line(...)</code> is optional, to keep fields together.</td><td>Giulio, 16 Dec</td></tr>
+    <tr><td>A choice's fields</td><td>Beside the choice when they fit, else just under it (8 px): "Use" and "Value" closer than "Settling time" and "Sample/source ratio" (L2, L4).</td><td>Giulio's review of 0.1: a lone Value under Use looked out of place</td></tr>
+    <tr><td>A switch turned off, on a shared line</td><td>The field it shows leaves its cell empty; nothing shifts.</td><td>Giulio, 16 Dec</td></tr>
+    <tr><td>Picks of one role</td><td>Side by side when they fit half the card (AUX OUT 1 and 2, AUX IN 1 and 2, two Keithley sources).</td><td>Giulio, 16 Dec</td></tr>
+    <tr><td>SR830 words</td><td>No instrument command names on screen: "X and Y read at the same instant", not "SNAP?".</td><td>Giulio, 16 Dec</td></tr>
+  </tbody></table>
+</section>
+
+<section class="space-y-2" id="versions"><h2 class="text-2xl font-bold">Versions</h2>
+  <table class="table table-sm"><tbody><tr><td>0.1</td><td>16 Dec 2026</td><td>First draft: rules L1 to L6, mockups of the transfer curve, the lock-in run and connections, a narrow window; six questions.</td></tr><tr><td>0.2</td><td>16 Dec 2026</td><td>Four questions decided. A choice's fields sit beside it when they fit, else just under it; spacing gains an 8 px step inside a block. No "SNAP?" on screen. Q3 narrowed to switches.</td></tr><tr><td>0.3</td><td>16 Dec 2026</td><td>Every question answered; agreed for M9.1.</td></tr></tbody></table>
+</section>
+
+</main>
+</body>
+</html>

@@ -33,6 +33,7 @@ __all__ = [
     "shown_values",
 ]
 
+LIST_OF = {"list[str]": "str", "list[int]": "int", "list[float]": "float"}
 DEFAULT_MAX_KB = 512  # what a file may weigh unless the author says otherwise
 MAX_KB = 1024  # the hard ceiling for any file
 
@@ -55,6 +56,8 @@ def kind_of(value, kind: str):
 
 
 def describe_type(kind: str) -> str:
+    if kind in LIST_OF:
+        return f"list of {describe_type(LIST_OF[kind])}s"
     return {
         "float": "finite number",
         "int": "whole number",
@@ -142,6 +145,8 @@ def convert(
         return _file(spec, value)
     if value is None and spec.optional:
         return None, None
+    if spec.type in LIST_OF:
+        return _multi(spec, value)
     if spec.type in ("int", "float"):
         value, problem = as_number(spec.type, value, form)
         if problem is not None:
@@ -159,6 +164,24 @@ def convert(
     if spec.choices is not None and value not in spec.choices:
         return None, Problem("not-a-choice", {"choices": list(spec.choices)})
     return value, None
+
+
+def _multi(spec: ParamSpec, value: object) -> tuple[object, Problem | None]:
+    """A multi-select's value: the ticked options, in `choices` order, or the problem."""
+    kind = LIST_OF[spec.type]
+    if not isinstance(value, (list, tuple)) or any(
+        kind_of(item, kind) is None for item in value
+    ):
+        return None, Problem("wrong-type", {"type": spec.type})
+    ticked = [float(item) if kind == "float" else item for item in value]
+    if any(item not in spec.choices for item in ticked):
+        return None, Problem("not-a-choice", {"choices": list(spec.choices)})
+    chosen = [choice for choice in spec.choices if choice in ticked]
+    if spec.min is not None and len(chosen) < spec.min:
+        return None, Problem("too-few", {"min": spec.min})
+    if spec.max is not None and len(chosen) > spec.max:
+        return None, Problem("too-many", {"max": spec.max})
+    return chosen, None
 
 
 def file_limit_kb(spec: ParamSpec) -> int:
@@ -233,6 +256,10 @@ def sentence(spec: ParamSpec, value: object, problem: Problem) -> str:
         if code == "below-min":
             return f"{who} must be at least {spec.min}; got {value!r}"
         return f"{who} must be at most {spec.max}; got {value!r}"
+    if code == "too-few":
+        return f"{who} needs at least {spec.min} ticked; got {value!r}"
+    if code == "too-many":
+        return f"{who} needs at most {spec.max} ticked; got {value!r}"
     if code == "not-a-choice":
         allowed = ", ".join(str(c) for c in spec.choices)
         return f"{who} must be one of: {allowed}; got {value!r}"
@@ -274,8 +301,11 @@ def _matches(value, values) -> bool:
     """True when `value` is one of `values`, type included.
 
     A bool, a number and a text never match one another (`True` is not `1`, `"1"` is
-    not `1`); an int matches an equal float.
+    not `1`); an int matches an equal float. A list (a multi-select) matches when
+    any option ticked does.
     """
+    if isinstance(value, list):
+        return any(_matches(item, values) for item in value)
 
     def family(item):
         return (

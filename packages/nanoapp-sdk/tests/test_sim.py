@@ -3,6 +3,7 @@
 import pytest
 
 from nanoapp_sdk import Param, ParameterError, experiment, kinds, testing
+from nanoapp_sdk.runtime.control import Control
 
 
 @experiment(
@@ -194,3 +195,28 @@ def test_sim_source_meter_plays_meter():
     point = read("as_is", smu)
     assert point["v"] == 0.8 and point["i"] > 0
     assert smu.voltages["c"] == 0.8  # as it is: nothing changed
+
+
+def test_sim_source_meter_walks_under_the_channels_steps(monkeypatch):
+    smu = testing.SimSourceMeter(noise=0)
+    smu.voltages["a"] = 0.5
+    waits = []
+    monkeypatch.setattr(Control, "sleep", lambda self, seconds: waits.append(seconds))
+
+    @experiment(name="Meter", columns={"v": "V"})
+    def measure(run, meter: DCMeter):
+        meter.start_meter("ammeter", 0.01)
+        assert waits == [0.05] * 4  # five steps from 0.5 V to 0, none before the first
+        smu.voltages["a"] = 0.3  # a level the run left on the output
+        smu.history.clear()
+        waits.clear()
+        run.emit(v=meter.meter_voltage())
+
+    result = testing.start(
+        measure,
+        roles={"meter": (smu, "a")},
+        limits={"max_step": 0.1, "step_delay": 0.05},
+    ).wait()
+    assert result.state == "done", result.error
+    assert [volts for _, volts in smu.history] == pytest.approx([0.2, 0.1, 0.0])
+    assert waits == [0.05, 0.05]  # end_meter walked the same way

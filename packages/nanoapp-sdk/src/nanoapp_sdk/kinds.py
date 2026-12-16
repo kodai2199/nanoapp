@@ -331,13 +331,34 @@ class Kind:
         start = link.state.get(name)
         if start is None:
             start = cls._read_back(link, bounded)
+
+        def send(level):
+            link.send(setter, level)
+            link.state[name] = level
+
+        cls._steps(link, start, value, send)
+
+    @classmethod
+    def walker(cls, link):
+        """``walk(start, target, send)``: a walk a driver asks for in the middle of one call.
+
+        It goes from ``start`` to ``target`` as the setting's own walk does, under the
+        link's ``max_step`` and ``step_delay`` (or ``max_rate``), a checkpoint at each step,
+        and calls ``send(level)`` once per step. The kind hands it to the driver
+        before a call that moves the setting itself, so that move keeps the channel's steps.
+        """
+        return lambda start, target, send: cls._steps(link, start, target, send)
+
+    @classmethod
+    def _steps(cls, link, start, value, send):
+        """``send`` each level of the walk from ``start`` to ``value`` under the link's limits."""
         largest, delay = pace(link.limits)
         steps = Stepper(
             start,
             value,
             largest,
             who=f"{link.name}: ",
-            unit=unit,
+            unit=cls.setting[1],
             limit=paced_by(link.limits),
         )
         while steps.left:
@@ -345,9 +366,7 @@ class Kind:
                 link.checkpoint()
                 if delay > 0:
                     link.sleep(delay)
-            level = steps.next_level
-            link.send(setter, level)
-            link.state[name] = level
+            send(steps.next_level)
             steps.advance()
 
     @classmethod

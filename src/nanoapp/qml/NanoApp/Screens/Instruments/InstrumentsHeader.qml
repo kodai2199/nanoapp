@@ -20,6 +20,7 @@ AppContentHeader {
     readonly property alias zeroButton: zeroButton
     readonly property alias experimentsButton: experimentsButton
     readonly property alias addButton: addButton
+    readonly property alias countsLabel: countsLabel
     // The first stop after the crumbs.
     readonly property Item afterLinks: zeroButton.visible && zeroButton.enabled ? zeroButton
         : experimentsButton
@@ -36,6 +37,15 @@ AppContentHeader {
     linkedCrumbs: [0, 1]
     onCrumbPicked: index => index === 0 ? Instruments.leave() : root.overviewRequested()
     title: qsTr("Instruments")
+    // "2 connected · 3 channels", beside the title once there is an instrument.
+    beside: AppLabel {
+        id: countsLabel
+        objectName: "instrumentCounts"
+        visible: Instruments.instruments.length > 0
+        text: qsTr("%n connected", "", Instruments.instruments.filter(item => item.state === "connected").length)
+            + " · " + qsTr("%n channel(s)", "", Instruments.instruments.reduce((sum, item) => sum + item.channelKinds.length, 0))
+        role: "detail"
+    }
     subtitle: InstrumentsWords.nextText(Instruments.todo, [])
 
     detail: AppStateDot {

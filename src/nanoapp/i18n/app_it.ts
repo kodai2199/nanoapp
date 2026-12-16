@@ -1649,6 +1649,20 @@
         <source>Instruments</source>
         <translation>Strumenti</translation>
     </message>
+    <message numerus="yes">
+        <source>%n connected</source>
+        <translation>
+            <numerusform>%n&#xa0;connesso</numerusform>
+            <numerusform>%n&#xa0;connessi</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n channel(s)</source>
+        <translation>
+            <numerusform>%n&#xa0;canale</numerusform>
+            <numerusform>%n&#xa0;canali</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Opening the instruments…</source>
         <translation>Apertura degli strumenti…</translation>
@@ -1680,20 +1694,6 @@
 </context>
 <context>
     <name>InstrumentsList</name>
-    <message numerus="yes">
-        <source>%n connected</source>
-        <translation>
-            <numerusform>%n&#xa0;connesso</numerusform>
-            <numerusform>%n&#xa0;connessi</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n channel(s)</source>
-        <translation>
-            <numerusform>%n&#xa0;canale</numerusform>
-            <numerusform>%n&#xa0;canali</numerusform>
-        </translation>
-    </message>
     <message>
         <source>Instruments</source>
         <translation>Strumenti</translation>

@@ -18,16 +18,11 @@ ColumnLayout {
     // The core finds no driver at all: the banners say so, there is nothing to show here.
     required property bool noDriver
     readonly property alias grid: grid
-    readonly property alias titleLabel: titleLabel
-    readonly property alias countsLabel: countsLabel
     readonly property alias emptyCard: empty
     readonly property alias emptyAdd: emptyAdd
     readonly property alias emptyFind: emptyFind
     // The last stop when there is no instrument: the empty card's second button.
     readonly property Item emptyLast: emptyFind
-    // "2 connected · 3 channels": what the section line adds to its title.
-    readonly property string counts: qsTr("%n connected", "", Instruments.instruments.filter(item => item.state === "connected").length)
-        + " · " + qsTr("%n channel(s)", "", Instruments.instruments.reduce((sum, item) => sum + item.channelKinds.length, 0))
     readonly property Item cards: grid.cards
 
     signal activated(int index)
@@ -98,28 +93,6 @@ ColumnLayout {
         }
     }
 
-    // The section line: "Instruments · 2 connected · 3 channels".
-    RowLayout {
-        visible: Instruments.instruments.length > 0
-        spacing: Theme.space2
-        Layout.fillWidth: true
-
-        AppLabel {
-            id: titleLabel
-
-            objectName: "instrumentsTitle"
-            text: qsTr("Instruments")
-            role: "card"
-        }
-        AppLabel {
-            id: countsLabel
-
-            objectName: "instrumentCounts"
-            text: root.counts
-            role: "detail"
-            Layout.fillWidth: true
-        }
-    }
     AppLabel {
         objectName: "wiredHint"
         visible: Instruments.instruments.length > 0

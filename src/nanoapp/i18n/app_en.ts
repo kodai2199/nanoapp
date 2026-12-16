@@ -1649,6 +1649,20 @@
         <source>Instruments</source>
         <translation type="unfinished"></translation>
     </message>
+    <message numerus="yes">
+        <source>%n connected</source>
+        <translation type="unfinished">
+            <numerusform>%n connected</numerusform>
+            <numerusform>%n connected</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n channel(s)</source>
+        <translation type="unfinished">
+            <numerusform>%n channel</numerusform>
+            <numerusform>%n channels</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Opening the instruments…</source>
         <translation type="unfinished"></translation>
@@ -1680,20 +1694,6 @@
 </context>
 <context>
     <name>InstrumentsList</name>
-    <message numerus="yes">
-        <source>%n connected</source>
-        <translation>
-            <numerusform>%n connected</numerusform>
-            <numerusform>%n connected</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n channel(s)</source>
-        <translation>
-            <numerusform>%n channel</numerusform>
-            <numerusform>%n channels</numerusform>
-        </translation>
-    </message>
     <message>
         <source>Instruments</source>
         <translation type="unfinished"></translation>

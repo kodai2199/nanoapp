@@ -65,19 +65,17 @@ def test_the_title_line_buttons_stay_whatever_the_instruments_say(
         assert screen.handle("header.addButton").property("visible"), state
 
 
-def test_the_section_line_counts_what_is_connected_and_its_channels(
+def test_the_title_counts_what_is_connected_and_its_channels(
     instruments_screen: Make,
 ) -> None:
     screen = ready(instruments_screen)
-    assert screen.handle("instruments.titleLabel").property("text") == "Instruments"
-    assert (
-        screen.handle("instruments.countsLabel").property("text")
-        == "1 connected · 2 channels"
-    )
+    counts = screen.handle("header.countsLabel")
+    assert counts.property("text") == "1 connected · 2 channels"
+    assert counts.property("visible")
     screen.show(instruments_fake.connecting_view())
-    assert (
-        screen.handle("instruments.countsLabel").property("text")
-        == "0 connected · 2 channels"
+    assert counts.property("text") == "0 connected · 2 channels"
+    assert screen.items("instrumentsTitle") == [], (
+        "no second heading under the page title"
     )
 
 

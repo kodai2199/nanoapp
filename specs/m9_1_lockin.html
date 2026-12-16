@@ -14,10 +14,10 @@
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
 
 <header class="space-y-5">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M9.1</span><span class="badge badge-success">Version 0.6</span><span class="badge badge-outline">Draft</span><span class="badge badge-outline">Needs M9, M8.2</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M9.1</span><span class="badge badge-success">Version 0.7</span><span class="badge badge-outline">Draft</span><span class="badge badge-outline">Needs M9, M8.2</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M9.1 · Lock-in</h1>
   <p class="text-xl opacity-90 max-w-3xl">First, experiments declared as classes, for experiments with many parameters (Part A). Then, built with it, drivers for the SR830 lock-in and the Agilent 34401A, two meter modes for the Keithleys, and one lock-in experiment that does everything the old app's "Lock-in and DC sources" panel does: any mix of SINE OUT, AUX OUT, the reference frequency and Keithley channels as sources; any mix of lock-in, AUX IN, Keithley and multimeter readings, named by you and converted for the SR570 or a divider; a single point, a 1D sweep or a serpentine map.</p>
-  <div class="alert alert-info max-w-4xl"><span><b>Version 0.6</b>: QA4 shows what <code class="p">run</code> is today and the writer two ways. 0.5 applied your answers; QA4, QA5, Q2 and Q7 came back explained. 0.4 added the form inputs (A9 to A13). 0.3 added Part A, experiments as classes, before the lock-in (QA1 to QA4). 0.2 had your notes on 0.1 (no compatibility code in G1; answer controls). A draft from the old code (<code class="p">old/NanoAppBase2/Measure</code>: <code class="p">LockinPanel.py</code>, <code class="p">FET_lockin.py</code>, <code class="p">SignalConversions.py</code>, <code class="p">LockinViewer.py</code>, <code class="p">Instruments.py</code>) and the review of the old panel of 16 December. Four questions at the end, each with its answer.</span></div>
+  <div class="alert alert-info max-w-4xl"><span><b>Version 0.7</b>: QA4 lists the fixed names and who calls them, and keeps <code class="p">run.emit</code>, the inputs of an analysis moving to the class. 0.6 showed what <code class="p">run</code> is today. 0.5 applied your answers; QA4, QA5, Q2 and Q7 came back explained. 0.4 added the form inputs (A9 to A13). 0.3 added Part A, experiments as classes, before the lock-in (QA1 to QA4). 0.2 had your notes on 0.1 (no compatibility code in G1; answer controls). A draft from the old code (<code class="p">old/NanoAppBase2/Measure</code>: <code class="p">LockinPanel.py</code>, <code class="p">FET_lockin.py</code>, <code class="p">SignalConversions.py</code>, <code class="p">LockinViewer.py</code>, <code class="p">Instruments.py</code>) and the review of the old panel of 16 December. Four questions at the end, each with its answer.</span></div>
 </header>
 
 <section class="space-y-4" id="idea"><h2 class="text-2xl font-bold">The idea in four lines</h2>
@@ -444,7 +444,7 @@ experiment(name={"en": "Lock-in measurement", "it": "Misura lock-in"})(LockinMea
 <p class="max-w-4xl">Your answers of 16 December are in Decisions. Four come back with the explanation your notes asked for; each has its proposal chosen.</p>
 <form id="answers" class="space-y-4 max-w-4xl" onsubmit="event.preventDefault(); const f=new FormData(event.currentTarget); const out=[]; for (const q of ['QA4','QA5','Q2','Q7']) { const a=f.get(q); const n=(f.get(q+'-note')||'').trim(); out.push(q+': '+(a||'(no answer)')+(n?' | note: '+n:'')); } window.lavish.queuePrompt('M9.1 answers, round 2:\n'+out.join('\n'), { tag: 'choice', text: 'M9.1 answers QA4, QA5, Q2, Q7', element: event.currentTarget, queueKey: 'm91-answers-2', data: { answers: out } });">
 <h3 class="text-lg font-semibold">Part A</h3>
-<fieldset class="card card-border bg-base-200 p-4 space-y-2" data-lavish-question="QA4"><legend class="font-semibold">QA4 · What the body method takes (A3, A7). Your notes: both analyse(self, run) and analyse(self, runs); what would the writer look like; what does run look like today?</legend>
+<fieldset class="card card-border bg-base-200 p-4 space-y-2" data-lavish-question="QA4"><legend class="font-semibold">QA4 · What the body method takes (A3, A7). Your notes: both analyse(self, run) and analyse(self, runs); what does run look like today; which names are fixed and who passes them; you prefer run.emit to out.emit.</legend>
 <div class="text-sm space-y-2">
 <p><b>Today</b> the first argument must be called <code class="p">run</code> (the SDK refuses any other name). It is one object, the same in an experiment and in an analysis (<code class="p">runtime/run.py</code>), and every call is a checkpoint where Stop and Pause act:</p>
 <div class="overflow-x-auto"><table class="table table-xs"><thead><tr><th>Call</th><th>Does</th></tr></thead><tbody>
@@ -456,31 +456,35 @@ experiment(name={"en": "Lock-in measurement", "it": "Misura lock-in"})(LockinMea
 <tr><td><code class="p">run.check()</code></td><td>a checkpoint and nothing else</td></tr>
 </tbody></table></div>
 <p>In an analysis the inputs are the other argument, <code class="p">runs</code>: a list of finished runs, each with <code class="p">r[&quot;vg&quot;]</code> (a column as a list), <code class="p">r.parameters</code>, <code class="p">r.units</code>, <code class="p">r.name</code>, <code class="p">r.sample</code>, <code class="p">r.has(column)</code>, <code class="p">r.value(quantity)</code>, <code class="p">r.segments(column)</code> (one sweep direction each). fet-analyses writes <code class="p">for r in runs: ... run.emit(...)</code>: <code class="p">run</code> is the run being made, <code class="p">r</code> a run being read. The name is right for an experiment and misleads in an analysis.</p>
-<p><b>The writer, two ways.</b> As an argument, the same object renamed <code class="p">out</code>:</p>
+<p><b>Who passes what, and which names are fixed.</b> Everything is called by the SDK's worker, the process that runs the plugin in its own environment (<code class="p">transport/run_dispatch.py</code>). The app never calls plugin code; it asks the worker.</p>
+<div class="overflow-x-auto"><table class="table table-xs"><thead><tr><th>Name</th><th>Fixed today (function form)</th><th>Fixed in the class form</th><th>Called by the worker</th></tr></thead><tbody>
+<tr><td>the body</td><td>any function name; its first argument must be called <code class="p">run</code></td><td>the method <code class="p">measure</code> / <code class="p">analyse</code></td><td>when the run starts, with the writer</td></tr>
+<tr><td><code class="p">check</code>, <code class="p">layout</code>, <code class="p">plan</code>, <code class="p">confirm</code></td><td>none: given to the decorator, <code class="p">check=my_check</code></td><td>the method names</td><td>while the form is filled or before a run starts, on a thread, 5 s at most each</td></tr>
+<tr><td>parameters, instruments</td><td>by argument name</td><td>by attribute name</td><td>filled in from the form</td></tr>
+<tr><td>the inputs of an analysis</td><td>the argument whose default is <code class="p">Runs(...)</code>, any name</td><td>the attribute holding <code class="p">Runs(...)</code>, any name</td><td>filled in from the runs picked</td></tr>
+</tbody></table></div>
+<p>In the class form the worker passes the writer by position, so its name is not needed to find it. The SDK still asks for <code class="p">run</code>, as today, so every plugin reads the same. Keeping <code class="p">run.emit</code>, as you prefer, and still avoiding a <code class="p">run</code> that means two things: the inputs move to a class attribute, like the instruments, and the body takes only the writer.</p>
 <pre class="code">class Transfer(Experiment):
-    def measure(self, out):
-        for vg in out.sweep(self.start, self.stop, self.step):
+    gate: SourceMeter = Role()
+    def measure(self, run):
+        for vg in run.sweep(self.start, self.stop, self.step):
             self.gate.set_voltage(vg)
-            out.emit(vg=vg, ids=self.drain.read_current())
+            run.emit(vg=vg, ids=self.drain.read_current())
 
 class Peak(Analysis):
-    source = Run(vg="V", ids="A")            # exactly one run read
-    def analyse(self, out, run):
-        out.emit(peak=max(run["ids"]))
+    source = Runs.one(vg="V", ids="A")      # one run read: self.source
+    def analyse(self, run):
+        run.emit(peak=max(self.source["ids"]))
 
 class Leakage(Analysis):
-    sources = Runs(vg="V", ig="A", min=1)    # several
-    def analyse(self, out, runs):
-        for run in runs: out.emit(...)</pre>
-<p>Or its calls on <code class="p">self</code>, which gives your <code class="p">analyse(self, run)</code> exactly but takes six names from the parameters: a parameter called <code class="p">log</code> (a log scale) or <code class="p">sweep</code> (a direction) would be refused, and <code class="p">check</code> is already the hook's name.</p>
-<pre class="code">class Peak(Analysis):
-    source = Run(vg="V", ids="A")
+    sources = Runs(vg="V", ig="A", min=1)   # several: self.sources, a list
     def analyse(self, run):
-        self.emit(peak=max(run["ids"]))</pre>
+        for r in self.sources: run.emit(...)</pre>
+<p><code class="p">run</code> is always the run being made; what is read is always on <code class="p">self</code>, named by the author. The function form keeps <code class="p">def peak(run, runs=Runs(...))</code>, and gains <code class="p">Runs.one(...)</code> too.</p>
 </div>
-<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="QA4" value="The writer is an argument named out, everywhere: measure(self, out); analyse(self, out, run) for one run read (Run(...)), analyse(self, out, runs) for several (Runs(...)); the function forms def iv(out, ...) and def peak(out, runs=Runs(...)); no name is reserved" checked><span>The writer is an argument named out, everywhere: measure(self, out); analyse(self, out, run) for one run read (Run(...)), analyse(self, out, runs) for several (Runs(...)); the function forms def iv(out, ...) and def peak(out, runs=Runs(...)); no name is reserved <span class='badge badge-sm badge-success'>proposed</span></span></label>
-<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="QA4" value="The writer&#x27;s calls on self: measure(self), analyse(self, run) or analyse(self, runs); emit, log, progress, sleep, sweep and checkpoint become names no parameter may take, and today&#x27;s run.check() is renamed checkpoint() to free check for the hook"><span>The writer's calls on self: measure(self), analyse(self, run) or analyse(self, runs); emit, log, progress, sleep, sweep and checkpoint become names no parameter may take, and today's run.check() is renamed checkpoint() to free check for the hook</span></label>
-<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="QA4" value="As today: measure(self, run), analyse(self, run, runs)"><span>As today: measure(self, run), analyse(self, run, runs)</span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="QA4" value="The writer stays run, as today, in both forms; an analysis declares what it reads as a class attribute and reads it from self (Runs(...) a list, Runs.one(...) one run): measure(self, run), analyse(self, run)" checked><span>The writer stays run, as today, in both forms; an analysis declares what it reads as a class attribute and reads it from self (Runs(...) a list, Runs.one(...) one run): measure(self, run), analyse(self, run) <span class='badge badge-sm badge-success'>proposed</span></span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="QA4" value="The writer is an argument named out everywhere: measure(self, out), analyse(self, out, run) or analyse(self, out, runs)"><span>The writer is an argument named out everywhere: measure(self, out), analyse(self, out, run) or analyse(self, out, runs)</span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="QA4" value="The writer&#x27;s calls on self: measure(self), analyse(self, run) or analyse(self, runs); six names reserved"><span>The writer's calls on self: measure(self), analyse(self, run) or analyse(self, runs); six names reserved</span></label>
 <textarea class="textarea textarea-sm w-full" name="QA4-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
 <fieldset class="card card-border bg-base-200 p-4 space-y-2" data-lavish-question="QA5"><legend class="font-semibold">QA5 · How a multi-select is declared (A9), and whether Param() is still the idiom. Your note: it seems the first input not to use Param(); what do pydantic, SQLAlchemy and the others do?</legend>
 <div class="text-sm space-y-1"><p>It does use <code class="p">Param</code>: the proposal is <code class="p">quantities: list[str] = Param((&quot;X&quot;, &quot;Y&quot;), choices=(...))</code>. Only the type comes from the annotation, as it already does for every parameter (<code class="p">vds: float = Param(0.1)</code>, and <code class="p">float | None</code> for an optional one).</p><p>That shape, the type in the annotation and the options in a call given as the default, is the modern idiom of the libraries you name: dataclasses <code class="p">x: int = field(default=0)</code>, pydantic <code class="p">x: int = Field(0, ge=0)</code>, SQLAlchemy 2 <code class="p">x: Mapped[int] = mapped_column(...)</code>, attrs <code class="p">x: int = attrs.field(...)</code>, msgspec alike. What they add, and A2 now adds, is <code class="p">typing.dataclass_transform</code> so editors know <code class="p">self.x</code> is an <code class="p">int</code>.</p><p>Two alternatives exist. Pydantic and typer take choices from <code class="p">Literal[...]</code> (<code class="p">list[Literal[&quot;X&quot;, &quot;Y&quot;]]</code> for several), but a <code class="p">Literal</code> cannot hold a float, and the lock-in's time constants are floats. pydantic also accepts <code class="p">x: Annotated[int, Field(ge=0)] = 0</code>: longer, the same meaning.</p></div>
@@ -541,7 +545,8 @@ class Leakage(Analysis):
 <section class="space-y-4" id="versions"><h2 class="text-2xl font-bold">Versions</h2>
   <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
     <thead><tr><th>Version</th><th>Date</th><th>What changed</th></tr></thead>
-    <tbody><tr><td>0.6</td><td>2026-12-16</td><td>Your notes on QA4: what <code class="p">run</code> offers today, in an experiment and an analysis, and the writer as an argument <code class="p">out</code> (proposed) or on <code class="p">self</code>. G4 has the measured million-step walk.</td></tr>
+    <tbody><tr><td>0.7</td><td>2026-12-16</td><td>Your notes on QA4: the fixed names and who passes them; the writer stays <code class="p">run</code>, and an analysis reads its inputs from <code class="p">self</code> (<code class="p">Runs(...)</code>, <code class="p">Runs.one(...)</code>).</td></tr>
+    <tr><td>0.6</td><td>2026-12-16</td><td>Your notes on QA4: what <code class="p">run</code> offers today, in an experiment and an analysis, and the writer as an argument <code class="p">out</code> (proposed) or on <code class="p">self</code>. G4 has the measured million-step walk.</td></tr>
     <tr><td>0.5</td><td>2026-12-16</td><td>Your answers: twelve decided (QA1–QA3, QA6–QA9, Q1, Q3–Q6); a bool is a switch, two buttons a choice; walks up to 1 000 000 steps (G4, measured: safe); classes typed with dataclass_transform. QA4, QA5, Q2 and Q7 asked again with the explanations your notes asked for.</td></tr>
     <tr><td>0.4</td><td>2026-12-16</td><td>Giulio's questions on form inputs: multi-select (A9), on/off (A10), slider (A11), arrows with a step (A12), the author's drawing beside a heading (A13); QA5 to QA9. The lock-in's quantities become a multi-select.</td></tr>
     <tr><td>0.3</td><td>2026-12-16</td><td>Part A, experiments as classes, from Giulio's request: two forms with one manifest, headings two ways, parameters made by a loop, reusable blocks; QA1 to QA4. The lock-in becomes Part B and is written in the class form.</td></tr>

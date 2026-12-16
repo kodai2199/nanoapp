@@ -114,7 +114,7 @@ def _configure(run, form):
             s.mode, getattr(s, "nplc", None), getattr(s, "bandwidth", None)
         )  # the one the mode hides is not looked at
     if form.lockin is not None:
-        lock, ref = form.lockin.port, form.reference
+        lock, ref = form.lockin.port, form
         lock.set_reference(ref.harmonic)
         chose = lock.set_input(ref.input)
         if chose is not None and chose != ref.input:
@@ -158,7 +158,7 @@ def _point(run, form, lock, by_key, levels, number):
     point = {}
     if lock is not None:
         point["frequency"] = levels["frequency"]
-        point["detection_frequency"] = form.reference.harmonic * levels["frequency"]
+        point["detection_frequency"] = form.harmonic * levels["frequency"]
     memo = {}  # a reading taken once a point, whoever asks (a Keithley's voltage)
 
     def read(pick, method):
@@ -192,12 +192,12 @@ def _lockin(run, form, lock, number):
     if over:
         run.log(f"Overload at point {number}: {', '.join(over)}")
     found = lock.input()
-    if found != form.reference.input:
+    if found != form.input:
         raise InputError(
             f"The SR830's input changed during the run: expected "
-            f"{INPUTS[form.reference.input]}, found {INPUTS.get(found, found)}",
+            f"{INPUTS[form.input]}, found {INPUTS.get(found, found)}",
             f"L'ingresso dell'SR830 è cambiato durante la misura: atteso "
-            f"{INPUTS[form.reference.input]}, trovato {INPUTS.get(found, found)}",
+            f"{INPUTS[form.input]}, trovato {INPUTS.get(found, found)}",
         )
     raw = conversions.convert_phasor(None, x, y)
     values = {}

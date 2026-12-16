@@ -27,7 +27,7 @@ ROLES = [
     "aux_in",
     "multimeters",
 ]
-HEADINGS = ["Sequence", "Lock-in reference"]
+HEADINGS = ["Sequence", "Detection", "Reference"]
 
 
 def test_every_role_and_heading_shown(

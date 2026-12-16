@@ -1,0 +1,146 @@
+"""The experiment page's two cards (M8.2 D2, C5 to C7): Connections ends in Confirm connections and
+folds to one row with an Edit button; a change of channel un-confirms it; Start and Add to queue
+stay off, with the reason, until it is confirmed; no grey summary while the form is being filled in;
+the page opens at its top; during a run the folded rows stay in sight and "Queue another run" sits on
+the Set up row; each role line ends with its channel's limits."""
+
+from __future__ import annotations
+
+from PySide6.QtCore import QMetaObject, QRectF
+
+from tests.harness.experiments import Make
+from tests.harness.page import FORM, PageScreen, open_page, open_run
+from tests.screens.test_experiment_page import LISTED
+
+pytest_plugins = (
+    "tests.bridges_support",
+    "tests.harness.bench",
+    "tests.harness.experiments",
+)
+
+
+def fresh(make: Make) -> PageScreen:
+    """The page as it opens: the connections not confirmed yet."""
+    return open_page(make(LISTED, real_open=True), FORM.ref, confirm=False)
+
+
+def enabled(page: PageScreen, path: str) -> bool:
+    return bool(page.visible(path).property("enabled"))
+
+
+def summary(page: PageScreen, section: str) -> str | None:
+    line = page.handle(f"form.{section}.summaryLabel")
+    return str(line.property("text")) if line.shown() else None
+
+
+def confirm(page: PageScreen) -> None:
+    page.screen.click(page.visible("form.confirmButton"))
+    page.screen.settle()
+
+
+def test_start_and_add_stay_off_until_the_connections_are_confirmed_and_say_why(
+    experiments_screen: Make,
+) -> None:
+    page = fresh(experiments_screen)
+    assert not enabled(page, "form.startButton")
+    assert not enabled(page, "form.addToQueueButton")
+    assert page.says("form.confirmReasonLine") == "Confirm the connections first"
+    confirm(page)
+    assert page.present("form.confirmReasonLine") == []
+    assert enabled(page, "form.startButton")
+    assert enabled(page, "form.addToQueueButton")
+
+
+def test_confirm_folds_connections_to_one_row_with_its_summary_and_edit(
+    experiments_screen: Make,
+) -> None:
+    page = fresh(experiments_screen)
+    assert page.present("form.confirmButton")
+    assert page.present("form.connections.editButton") == []
+    confirm(page)
+    assert page.present("form.confirmButton") == []
+    assert page.says("form.connections.editButton") == "Edit"
+    assert page.says("form.connections.summaryLabel") == (
+        "gate → smu1 a · drain → smu1 b"
+    )
+
+
+def test_edit_and_a_change_of_channel_un_confirm(experiments_screen: Make) -> None:
+    page = fresh(experiments_screen)
+    confirm(page)
+    page.screen.click(page.visible("form.connections.editButton"))
+    page.screen.settle()
+    assert page.present("form.confirmButton")
+    assert not enabled(page, "form.startButton")
+    confirm(page)
+    assert enabled(page, "form.startButton")
+
+
+def test_a_change_of_channel_un_confirms(experiments_screen: Make) -> None:
+    """Every channel edit of the Connections card (choose, add, remove, move) calls `unconfirm()`
+    first; the card is folded while confirmed, so the call is made here directly."""
+    page = fresh(experiments_screen)
+    confirm(page)
+    assert enabled(page, "form.startButton")
+    QMetaObject.invokeMethod(page.handle("form").item(), "unconfirm")
+    page.screen.settle()
+    assert page.present("form.confirmButton")
+    assert not enabled(page, "form.startButton")
+    assert page.says("form.confirmReasonLine") == "Confirm the connections first"
+
+
+def test_no_summary_on_either_card_while_the_form_is_being_filled_in(
+    experiments_screen: Make,
+) -> None:
+    page = fresh(experiments_screen)
+    assert summary(page, "connections") is None
+    assert summary(page, "setup") is None
+    confirm(page)
+    assert summary(page, "connections") is not None  # folded: its row says it
+    assert summary(page, "setup") is None  # still being filled in
+
+
+def test_the_page_opens_at_its_top(experiments_screen: Make) -> None:
+    page = fresh(experiments_screen)
+    page.screen.settle()
+    assert page.handle("body").property("contentY") == 0
+    confirm(page)
+    assert page.handle("body").property("contentY") == 0
+
+
+def test_each_role_line_ends_with_its_channels_limits(
+    experiments_screen: Make,
+) -> None:
+    page = fresh(experiments_screen)
+    lines = [
+        str(row.part("limitsLine").property("text"))
+        for block in page.handle("wiresCard.blocks").all()
+        for row in block.part("pickRows").all()
+        if row.part("limitsLine").shown()
+    ]
+    assert lines == [
+        "25 V · 1 µA · steps of 1 V every 0.3 s",
+        "1 V · 100 µA · steps of 0.1 V every 0.3 s",
+    ]
+
+
+def scene_box(page: PageScreen, path: str) -> QRectF:
+    item = page.visible(path).item()
+    return item.mapRectToScene(QRectF(0, 0, item.width(), item.height()))
+
+
+def test_during_a_run_both_rows_stay_folded_in_sight_and_queue_another_sits_on_set_up(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "running")
+    page.screen.settle()
+    assert page.handle("body").property("contentY") == 0
+    assert summary(page, "connections") and summary(page, "setup")
+    window = scene_box(page, "body")
+    for row in ("form.connections", "form.setup"):
+        box = scene_box(page, row)
+        assert window.top() <= box.top() and box.bottom() <= window.bottom(), row
+    head = scene_box(page, "form.setup.head")
+    button = scene_box(page, "form.queueAnotherButton")
+    assert head.top() <= button.top() and button.bottom() <= head.bottom()
+    assert page.says("form.queueAnotherButton").endswith("Queue another run")

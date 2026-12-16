@@ -992,10 +992,6 @@
 <context>
     <name>ExperimentForm</name>
     <message>
-        <source>%1 → %2</source>
-        <translation>%1 → %2</translation>
-    </message>
-    <message>
         <source>%1 %2</source>
         <translation>%1 %2</translation>
     </message>
@@ -1016,8 +1012,20 @@
         <translation>I ruoli di questo progetto vengono da una versione più vecchia di NanoApp: scegli di nuovo i canali.</translation>
     </message>
     <message>
+        <source>Choose the channel that plays each role. Your choice is kept for next time.</source>
+        <translation>Scegli il canale che svolge ogni ruolo. La scelta viene ricordata per la prossima volta.</translation>
+    </message>
+    <message>
+        <source>Confirm connections</source>
+        <translation>Conferma i collegamenti</translation>
+    </message>
+    <message>
         <source>Set up the run</source>
         <translation>Imposta la misura</translation>
+    </message>
+    <message>
+        <source>↺ Reset to defaults</source>
+        <translation>↺ Ripristina i valori predefiniti</translation>
     </message>
     <message>
         <source>Start</source>
@@ -1199,6 +1207,10 @@
         <translation>✓ Pronto</translation>
     </message>
     <message>
+        <source>Edit</source>
+        <translation>Modifica</translation>
+    </message>
+    <message>
         <source>Hide</source>
         <translation>Nascondi</translation>
     </message>
@@ -1216,6 +1228,10 @@
     <message>
         <source>About this run</source>
         <translation>Su questa misura</translation>
+    </message>
+    <message>
+        <source>Saved with the run; editable later in Runs.</source>
+        <translation>Salvato con la misura; modificabile poi in Misure.</translation>
     </message>
     <message>
         <source>in this project, named with your parameters when the run starts</source>
@@ -1236,6 +1252,10 @@
     <message>
         <source>%1 %2</source>
         <translation>%1 %2</translation>
+    </message>
+    <message>
+        <source>Every set level in order. It follows what you type.</source>
+        <translation>Ogni livello impostato, in ordine. Segue ciò che scrivi.</translation>
     </message>
 </context>
 <context>
@@ -1291,10 +1311,6 @@
 </context>
 <context>
     <name>ExperimentState</name>
-    <message>
-        <source>Ready to configure</source>
-        <translation>Pronto da configurare</translation>
-    </message>
     <message>
         <source>%1 · %2</source>
         <translation>%1 · %2</translation>
@@ -1577,6 +1593,10 @@
         <translation>Il plugin “%1” non si è potuto preparare. %2</translation>
     </message>
     <message>
+        <source>%1 — %2</source>
+        <translation>%1 — %2</translation>
+    </message>
+    <message>
         <source>%1 %2</source>
         <translation>%1 %2</translation>
     </message>
@@ -1683,6 +1703,42 @@
     <message>
         <source>Instruments lent to the run and not given back: %1.</source>
         <translation>Strumenti prestati alla misura e non restituiti: %1.</translation>
+    </message>
+    <message>
+        <source>%1 s</source>
+        <translation>%1 s</translation>
+    </message>
+    <message>
+        <source>steps of %1 every %2</source>
+        <translation>passi di %1 ogni %2</translation>
+    </message>
+    <message>
+        <source>steps of %1</source>
+        <translation>passi di %1</translation>
+    </message>
+    <message>
+        <source>every %1</source>
+        <translation>ogni %1</translation>
+    </message>
+    <message>
+        <source>%1 → %2</source>
+        <translation>%1 → %2</translation>
+    </message>
+    <message>
+        <source>Confirm the connections first</source>
+        <translation>Conferma prima i collegamenti</translation>
+    </message>
+    <message>
+        <source>going up</source>
+        <translation>in salita</translation>
+    </message>
+    <message>
+        <source>going down</source>
+        <translation>in discesa</translation>
+    </message>
+    <message>
+        <source>%1 · leg %2 of %3</source>
+        <translation>%1 · tratto %2 di %3</translation>
     </message>
 </context>
 <context>
@@ -2863,6 +2919,10 @@
     <message>
         <source>was %1</source>
         <translation>era %1</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Disattivo</translation>
     </message>
 </context>
 <context>

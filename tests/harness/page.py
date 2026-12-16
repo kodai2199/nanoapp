@@ -7,7 +7,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any
 
-from PySide6.QtCore import QPointF
+from PySide6.QtCore import QMetaObject, QPointF
 
 from tools.fakes import run as run_fake
 from nanoapp_core.experiments import Offer
@@ -181,8 +181,12 @@ def page(screen: ExperimentsScreen) -> PageScreen:
     return PageScreen(screen)
 
 
-def open_page(screen: ExperimentsScreen, ref: str) -> PageScreen:
-    """Open `ref` the way the list does and wait for the page to be up with its first check done."""
+def open_page(
+    screen: ExperimentsScreen, ref: str, *, confirm: bool = True
+) -> PageScreen:
+    """Open `ref` the way the list does and wait for the page to be up with its first check done.
+    `confirm`: press Confirm connections when the page asks for it (Start stays off until then),
+    as a person does before the run; `confirm=False` leaves the page as it opens."""
     screen.experiments.open(ref)
     screen.wait(
         lambda: screen.shown.bridges.run.experiment.get("ref") == ref,
@@ -196,7 +200,15 @@ def open_page(screen: ExperimentsScreen, ref: str) -> PageScreen:
     )
     screen.wait(lambda: page(screen).shows(), "the page", timeout=30_000)
     screen.settle()
-    return page(screen)
+    found = page(screen)
+    asked = found.present("form.confirmButton")
+    if confirm and asked and asked[0].property("enabled"):
+        screen.click(asked[0])
+        screen.settle()
+        # the click took the focus: the page puts it back where it opens (the first field)
+        QMetaObject.invokeMethod(found.handle("").item(), "focusMain")
+        screen.settle()
+    return found
 
 
 def drawn(page_: PageScreen) -> bool:

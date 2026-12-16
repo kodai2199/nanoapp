@@ -121,11 +121,13 @@ def test_ungrouped_parameters_come_first_then_each_group_under_its_heading(
     # `value` is hidden by its `when`; Timing is folded
     assert labels(page) == ["Axis", "Start", "Shape", "Frequency", "Harmonic"]
     assert folded(page) == ["Show less", "Show more"]
-    # headings sit between their own fields, in order
+    # loose fields first; headings after them in order (two may share a row), each over its own
     inputs = page.inputs()
     heading_y = [h.item().mapToScene(h.item().position()).y() for h in headings(page)]
     input_y = [i.item().mapToScene(i.item().position()).y() for i in inputs]
-    assert input_y[2] < heading_y[0] < input_y[3] <= input_y[4] < heading_y[1]
+    assert max(input_y[:3]) < min(heading_y)
+    assert heading_y[0] <= heading_y[1]
+    assert heading_y[0] < min(input_y[3:])
 
 
 def test_a_folded_group_shows_its_heading_and_opens_by_mouse_and_closes_again(
@@ -135,9 +137,11 @@ def test_a_folded_group_shows_its_heading_and_opens_by_mouse_and_closes_again(
     assert len(page.inputs()) == 5
     screen.click(toggle(page, 1))
     toggled(page, ["Show less", "Show less"])
-    assert labels(page)[-2:] == ["Time constant", "Wait"]
+    assert {"Time constant", "Wait"} <= set(
+        labels(page)
+    )  # beside or under Reference's fields
     assert len(page.inputs()) == 7
-    assert [str(i.property("text")) for i in page.inputs()[-2:]] == ["0.1", "0"]
+    assert {"0.1", "0"} <= {str(i.property("text")) for i in page.inputs()}
     screen.click(toggle(page, 1))
     toggled(page, ["Show less", "Show more"])
     assert len(page.inputs()) == 5

@@ -8,8 +8,8 @@ import NanoApp.Theme
 // right of the side bar (`available`): the user's own (`Settings.columnShare`), else a default by the height of
 // the screen the window is on, never narrower than `Theme.columnMinWidth` nor, when there is room, closer to
 // the edges than `Theme.space6`. A strip stands in the gutter just outside the column, so it takes no click
-// from a card. Dragging resizes both sides at once and live; letting go keeps the share, a double click goes
-// back to the default. A screen with no user yet (`resizable` false) has the default and no strips.
+// from a card, and starts under the window buttons. Dragging resizes both sides at once and live; letting go
+// keeps the share, a double click goes back to the default. A screen with no user yet (`resizable` false) has the default and no strips.
 Item {
     id: root
 
@@ -65,9 +65,9 @@ Item {
 
         visible: root.resizable && root.available > Theme.columnMinWidth
         x: edge.side < 0 ? root.columnX - width : root.columnX + root.columnWidth
-        y: Theme.contentPadding
+        y: Theme.titleBarHeight
         width: Math.max(0, Math.min(Theme.columnEdgeWidth, root.columnX))
-        height: root.height - Theme.contentPadding
+        height: root.height - Theme.titleBarHeight
         acceptedButtons: Qt.LeftButton
         hoverEnabled: true
         cursorShape: Qt.SizeHorCursor

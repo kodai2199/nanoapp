@@ -280,7 +280,6 @@ class Navigator(Bridge):
             return ""
         return "leave" if self._shell.section == "overview" else "overview"
 
-    @action("closePage")
     def closePage(self) -> None:
         """The experiment's page goes back to the list (the form is kept by the run bridge)."""
         self._page_closed = True

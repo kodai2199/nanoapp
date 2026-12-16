@@ -92,6 +92,8 @@ Loader {
     Component {
         id: segmentedField
         AppSegmented {
+            // as tall as a field, so a choice keeps its place whether a field shares its line or not
+            implicitHeight: Theme.controlHeight
             enabled: !root.locked
             objectName: root.inputName
             label: root.param.label

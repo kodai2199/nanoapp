@@ -45,7 +45,7 @@ ColumnLayout {
         held: item.held
         problem: item.problem
         locked: item.locked
-        inputName: "pickInput"
+        inputName: "pickInput" // lint-ok: object name, not shown
         onEdited: value => item.edited(item.spec.name, value)
         Layout.fillWidth: true
         Layout.minimumWidth: 0

@@ -78,7 +78,7 @@ property string ref
         const heading = root.headings.find(g => g.name === param.heading)
         return heading !== undefined && String(heading.label ?? "").trim().toLowerCase() === String(param.label ?? "").trim().toLowerCase()
     }
-    // a choice drawn as a row of segments (`RunParameter.segments` is the most it draws so)
+    // a choice drawn as a row of segments (`ParamInput.segments` is the most it draws so)
     function segmented(param): bool {
         return param.kind === "choice" && param.choices.length <= 4
     }

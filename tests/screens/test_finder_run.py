@@ -172,8 +172,10 @@ def test_start_from_the_list_opens_the_experiments_page_first(
     ready = names(screen)[0]
     choose(screen, f"Start {ready}")
     until(
-        lambda: screen.shown.bridges.run.experiment.get("ref")
-        == screen.seams.scene.offers[0].ref,
+        lambda: (
+            screen.shown.bridges.run.experiment.get("ref")
+            == screen.seams.scene.offers[0].ref
+        ),
         what="the page",
     )
     assert screen.opened == [screen.seams.scene.offers[0].ref]

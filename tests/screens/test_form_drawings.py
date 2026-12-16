@@ -1,0 +1,88 @@
+"""The author's small drawings on the experiment page (M9.1 B2, A13): one beside the fields of a
+heading that has an entry in `Run.drawings`, one beside the fields with no heading under the name "",
+none beside a field only because of its name. Drawn at 1920x1080 with the fake control."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+
+from tests.harness.experiments import Make
+from tests.harness.page import PageScreen
+from tests.screens.test_experiment_page_layout import draw, scene_rect
+from tests.screens.test_experiment_page_polish import opened
+
+pytest_plugins = (
+    "tests.bridges_support",
+    "tests.harness.instruments",
+    "tests.harness.experiments",
+)
+
+FORM = (
+    {"name": "tag", "label": "Tag", "type": "str", "default": ""},
+    {"name": "top", "label": "Top", "type": "float", "unit": "V", "default": 1.0, "heading": "Sweep"},
+    {"name": "sweep_back", "label": "Sweep back", "type": "bool", "default": False, "heading": "Direction"},
+    {"name": "cycles", "label": "Cycles", "type": "int", "default": 1, "min": 1, "heading": "Direction"},
+)  # fmt: skip
+UP = {"levels": [0.0, 1.0, 2.0], "dashed": False}
+BACK = {"levels": [2.0, 1.0, 0.0], "dashed": True}
+
+
+def draws(page: PageScreen, **drawings: Any) -> None:
+    """The page's drawings as the bridge would publish them (`""` is written `loose`)."""
+    page.run._set(
+        drawings={("" if k == "loose" else k): v for k, v in drawings.items()}
+    )
+    draw(page)
+
+
+def sections(page: PageScreen) -> dict[str, Any]:
+    return {
+        str(h.property("modelData")["heading"]["name"]): h
+        for h in page.handle("form.paramsCard").part("headingViews").all()
+    }
+
+
+def test_drawing_beside_its_heading(experiments_screen: Make) -> None:
+    page = opened(experiments_screen, FORM)
+    assert not any(s.part("drawing").shown() for s in sections(page).values())
+    draws(page, Direction=[UP, BACK])
+    found = sections(page)
+    assert not found["Sweep"].part("drawing").shown()  # no entry, no drawing
+    drawing = found["Direction"].part("drawing")
+    assert drawing.shown()
+    assert [(p["levels"], p["dashed"]) for p in drawing.property("paths")] == [
+        (UP["levels"], False),
+        (BACK["levels"], True),
+    ]
+    fields = [scene_rect(f.item()) for f in found["Direction"].part("fields").all()]
+    mine = scene_rect(drawing.item())
+    assert mine.left() >= max(f.right() for f in fields)  # beside the fields...
+    assert mine.bottom() == pytest.approx(max(f.bottom() for f in fields), abs=1)
+    draws(page)  # ... and gone with the entry
+    assert not sections(page)["Direction"].part("drawing").shown()
+
+
+def test_drawing_without_heading(experiments_screen: Make) -> None:
+    page = opened(experiments_screen, FORM)
+    card = page.handle("form.paramsCard")
+    assert not card.part("looseDrawing").shown()
+    draws(page, loose=[UP])
+    drawing = card.part("looseDrawing")
+    assert drawing.shown() and len(drawing.property("paths")) == 1
+    tag = scene_rect(page.fields()[0].item())
+    assert scene_rect(drawing.item()).left() >= tag.right()
+    assert not any(s.part("drawing").shown() for s in sections(page).values())
+
+
+def test_sweep_back_name_draws_nothing(experiments_screen: Make) -> None:
+    """A plan and a switch called sweep_back made a drawing once; now only a declaration does."""
+    page = opened(experiments_screen, FORM)
+    page.run._set(
+        plan={"levels": {"gate": [0.0, 1.0, 0.0]}, "points": 3, "seconds": 1.0}
+    )
+    draw(page)
+    assert not any(s.part("drawing").shown() for s in sections(page).values())
+    assert not page.handle("form.paramsCard").part("looseDrawing").shown()
+    assert not [i for i in page.items("sweepDrawing") if i.isVisible()]

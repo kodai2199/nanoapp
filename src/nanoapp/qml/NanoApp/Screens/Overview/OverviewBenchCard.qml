@@ -67,34 +67,6 @@ OverviewCard {
             }
         }
     }
-    AppLabel {
-        visible: root.info.benchLive && [].length > 0
-        text: BenchWords.stepTitle("roles") // lint-ok: code, not shown
-        role: "caps"
-        color: Theme.textMuted
-        Layout.topMargin: Theme.space1
-    }
-    Repeater {
-        model: root.info.benchLive ? [] : []
-        RowLayout {
-            id: roleRow
-            required property var modelData
-            objectName: "benchRole"
-            spacing: Theme.space2
-            Layout.fillWidth: true
-            AppLabel {
-                text: BenchWords.roleName(roleRow.modelData)
-                role: "strong"
-            }
-            AppLabel {
-                text: BenchWords.roleLine(roleRow.modelData)
-                role: "detail"
-                elide: Text.ElideRight
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-            }
-        }
-    }
     footer: [
         AppButton {
             id: benchZero

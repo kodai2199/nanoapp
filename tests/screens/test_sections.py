@@ -58,10 +58,12 @@ def test_the_side_bar_of_a_project_lists_the_three_sections(
         ["2"],
         ["3"],
     ]
-    # the frame draws the three entries as small rows
-    assert [screen.visible(row).property("small") for row in ROWS.values()] == [
-        True
-    ] * 3
+    # each entry says what its section is for, under its title
+    assert [screen.visible(row).property("subtitle") for row in ROWS.values()] == [
+        "What is connected",
+        "Set up and measure",
+        "Results and notes",
+    ]
     assert selected_rows(screen) == ["bench"]
     assert shown_screens(screen) == ["bench"]
     assert (

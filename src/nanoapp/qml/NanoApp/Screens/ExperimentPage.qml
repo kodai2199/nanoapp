@@ -464,8 +464,11 @@ FocusScope {
                     onAddToQueueRequested: root.addToQueue()
                     onStartReadyRequested: root.startReady()
                     onSeriesRequested: dialogs.askSeries([])
-                    // the Confirm button folds away: the first field takes the focus
-                    onConnectionsConfirmed: Qt.callLater(root.focusMain)
+                    // the Confirm button folds away: the first field takes the focus (Start, when it has it)
+                    onConnectionsConfirmed: Qt.callLater(() => {
+                        if (!root.startItem.activeFocus)
+                            root.focusMain()
+                    })
                 }
                 ExperimentSide {
                     id: side

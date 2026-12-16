@@ -29,7 +29,8 @@ from typing import Any
 
 from nanoapp_core import names
 from nanoapp_core.errors import RunRefused
-from nanoapp_core.experiments import Offer, check_parameter_specs
+from nanoapp_core import plugins
+from nanoapp_core.experiments import Offer, check_parameter_specs, driver_kind_labels
 from nanoapp_core.formcheck import ConfirmResult, FormResult, PlanResult
 from nanoapp_core.runcontrol import LeftBehind, Request
 from nanoapp_core.runsnapshot import RunSnapshot
@@ -432,6 +433,14 @@ def real_lockin_plan(request: Request) -> PlanResult:
     )
 
 
+def real_kind_labels() -> dict[str, Any]:
+    """What the shipped drivers call their kinds, as core reads them for an offer."""
+    folders = sorted(
+        p for p in (Path(__file__).parents[2] / "plugins").iterdir() if p.is_dir()
+    )
+    return driver_kind_labels(plugins.find(folders))
+
+
 def real_lockin_offer(blockers: tuple[Problem, ...] = ()) -> Offer:
     """The real lock-in experiment as the core offers it, its roles read from the declaration."""
     spec = real_lockin_spec()
@@ -447,7 +456,7 @@ def real_lockin_offer(blockers: tuple[Problem, ...] = ()) -> Offer:
         plots=(("frequency", "X"), ("frequency", "R")),
         in_name=(),
         blockers=blockers,
-        kind_labels={"DCSource": "DC source"},
+        kind_labels=real_kind_labels(),
     )
 
 

@@ -267,3 +267,10 @@ def test_a_channel_of_a_keep_only_kind_offers_no_way_to_end(run_set: RunSet) -> 
     assert (row["atEnds"], row["keepOnly"]) == (["keep"], True)
     ends = {r["name"]: r["atEnds"] for r in run_set.run.experiment["roles"]}
     assert ends["meter"] == ["keep"] and ends["sources"] == ["zero", "keep"]
+
+
+def test_the_real_lock_in_offer_names_their_kinds_in_both_languages() -> None:
+    """The add button words the kind: a kind with no label per language shows its name."""
+    offer = run_fake.real_lockin_offer()
+    for _, kind in offer.roles:
+        assert set(offer.kind_labels[kind]) == {"en", "it"}, kind

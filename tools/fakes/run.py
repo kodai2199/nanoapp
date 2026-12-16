@@ -28,7 +28,7 @@ from typing import Any
 
 from nanoapp_core import names
 from nanoapp_core.errors import RunRefused
-from nanoapp_core.experiments import Offer
+from nanoapp_core.experiments import Offer, check_parameter_specs
 from nanoapp_core.formcheck import ConfirmResult, FormResult, PlanResult
 from nanoapp_core.runcontrol import LeftBehind, Request
 from nanoapp_core.runsnapshot import RunSnapshot
@@ -1103,7 +1103,10 @@ def _flaw(field: str, problem: Problem) -> dict[str, Any]:
 
 
 def _problem(spec: ParamSpec | None, value: object) -> Problem | None:
-    """What the core says of a number typed in a field (a number's range, nothing else)."""
+    """What the core says of a number typed in a field (a number's range) or of a multi-select's
+    ticks (how many, by the core's own check); nothing else."""
+    if spec is not None and spec.type.startswith("list["):
+        return check_parameter_specs([spec], {spec.name: value})[1].get(spec.name)
     if spec is None or spec.type not in ("float", "int"):
         return None
     try:

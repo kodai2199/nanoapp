@@ -183,8 +183,8 @@ class LockinBase(Named):
         min=1,
         label=t("Read", "Leggi"),
         help=t(
-            "One SNAP? reads X and Y together; the ones not ticked are not columns.",
-            "Uno SNAP? legge X e Y insieme; quelle senza spunta non sono colonne.",
+            "X and Y are read at the same instant; the ones not ticked get no column.",
+            "X e Y si leggono nello stesso istante; quelle senza spunta non hanno colonna.",
         ),
     )
 

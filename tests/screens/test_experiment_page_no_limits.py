@@ -193,5 +193,5 @@ def test_a_channel_with_limits_shows_them_read_only_under_its_box(
             if r.part("limitsLine").shown()
         ]
 
-    keys.wait(lambda: lines() == ["Maximum voltage 1 V"], "the limits line")
+    keys.wait(lambda: lines() == ["1 V"], "the limits line")
     finish(keys)

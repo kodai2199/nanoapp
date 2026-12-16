@@ -277,7 +277,15 @@ def instrument(**changes: Any) -> InstrumentView:
         wired_to=(("a", "back gate"), ("b", "drain")),
         channel_limits=(("a", GATE_CHANNEL), ("b", DRAIN_CHANNEL)),
     )
-    return replace(base, **changes)
+    made = replace(base, **changes)
+    if "limits" in changes:
+        return made
+    # the limits the channels carry, as the core reports them (what the page's lines read)
+    carried = tuple(
+        (channel, tuple((v.name, v.value) for v in views if v.value is not None))
+        for channel, views in made.channel_limits
+    )
+    return replace(made, limits=carried)
 
 
 def channel_limits(

@@ -159,6 +159,19 @@ def position(item: Any) -> tuple[float, float]:
     return (round(point.y()), point.x())
 
 
+def in_rows(handles: list[Any]) -> list[Any]:
+    """`handles` (each with an `item()`) top to bottom, then left to right. Items of one row of a
+    grid or a flow sit a few pixels apart (a segmented control is shorter than a text field, a bold
+    line is not as tall as a regular one): within 12 pixels of the row's first they are one row."""
+    rows: list[list[Any]] = []
+    for h in sorted(handles, key=lambda h: position(h.item())):
+        if rows and position(h.item())[0] - position(rows[-1][0].item())[0] <= 12:
+            rows[-1].append(h)
+        else:
+            rows.append([h])
+    return [h for row in rows for h in sorted(row, key=lambda h: position(h.item())[1])]
+
+
 def items_named(
     root: Any,
     name: str,

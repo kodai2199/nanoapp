@@ -495,10 +495,6 @@
 <context>
     <name>ExperimentForm</name>
     <message>
-        <source>%1 → %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>%1 %2</source>
         <translation type="unfinished"></translation>
     </message>
@@ -519,7 +515,19 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Choose the channel that plays each role. Your choice is kept for next time.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Confirm connections</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Set up the run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>↺ Reset to defaults</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -702,6 +710,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Edit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Hide</source>
         <translation type="unfinished"></translation>
     </message>
@@ -718,6 +730,10 @@
     </message>
     <message>
         <source>About this run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saved with the run; editable later in Runs.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -738,6 +754,10 @@
     </message>
     <message>
         <source>%1 %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Every set level in order. It follows what you type.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -794,10 +814,6 @@
 </context>
 <context>
     <name>ExperimentState</name>
-    <message>
-        <source>Ready to configure</source>
-        <translation type="unfinished"></translation>
-    </message>
     <message>
         <source>%1 · %2</source>
         <translation type="unfinished"></translation>
@@ -1080,6 +1096,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 — %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 %2</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1185,6 +1205,42 @@
     </message>
     <message>
         <source>Instruments lent to the run and not given back: %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>steps of %1 every %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>steps of %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>every %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 → %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Confirm the connections first</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>going up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>going down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 · leg %2 of %3</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -2848,6 +2904,10 @@
     <name>RunParameter</name>
     <message>
         <source>was %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Off</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

@@ -76,6 +76,17 @@ class Whole(Flow):
         )
         self.wait(lambda: self.prop("experimentPage", "visible"), "the page shows")
         self.wait(lambda: self.run.canStart, "the form checked")
+        self.confirm_connections()
+
+    def confirm_connections(self) -> None:
+        """Press Confirm connections by keys when the page asks for it: Start is off until then."""
+        asked = lambda: [  # noqa: E731
+            i for i in self.named("confirmConnectionsButton") if i.isVisible()
+        ]
+        if asked():
+            self.tab_name("confirmConnectionsButton")
+            self.key(Qt.Key.Key_Return)
+            self.wait(lambda: not asked(), "the connections confirmed")
 
 
 def check_csv(path: Path) -> None:
@@ -103,10 +114,7 @@ def drive(start_app: Start, tmp_path: Path) -> None:
         assert shown.find("instrumentsStatus").property("text").startswith("Ready")
         flow.track()
         flow.open_transfer_curve()
-        flow.wait(
-            lambda: flow.text("stateTag") == "Ready to configure",
-            "Ready to configure",
-        )
+        flow.wait(lambda: flow.prop("startButton", "enabled"), "Start allowed")
         # the plot is named from the plugin's column labels, in the app's language
         (chooser,) = flow.named("plotChooser")
         titles = [str(e["text"]) for e in chooser.property("model").toVariant()]

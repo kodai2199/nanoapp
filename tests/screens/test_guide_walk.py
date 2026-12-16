@@ -141,6 +141,9 @@ def test_the_guide_walk(
             "the switch on",
         )
         # Add an instrument: "Press Add instrument (Ctrl I)."
+        me.wait(
+            lambda: shown.bridges.instruments.active, "the instruments open", 30_000
+        )
         me.press("Add instrument")
         me.see("Found")
         # "Each instrument it finds appears under Found... SIM::1 and SIM::2. Choose one."
@@ -175,7 +178,12 @@ def test_the_guide_walk(
 
         me.press("Transfer curve")
         me.see("Start", "the Start button")
-        me.see("Ready to configure", "the tag Ready to configure", 60_000)
+        me.see("Confirm connections", "the Confirm connections button", 60_000)
+        me.press("Confirm connections")
+        me.wait(
+            lambda: not me.sees("Confirm connections first"),
+            "the connections confirmed",
+        )
         # (the form is checked for a moment first: Start does nothing until then)
         me.wait(lambda: shown.bridges.run.canStart, "the Start button live", 30_000)
         me.press("Start")

@@ -50,11 +50,13 @@ AppContentHeader {
     linkName: "backButton" // lint-ok: an item's name, not shown
     onCrumbClicked: root.backRequested()
     title: root.experiment.name ?? ""
-    subtitle: root.info.mine && Run.view.name !== "" ? qsTr("Run %1 · %2 · %3").arg(Run.view.name).arg(Shell.userName).arg(root.projectName)
+    subtitle: (root.experiment.description ?? "") !== "" ? root.experiment.description
+        : root.info.mine && Run.view.name !== "" ? qsTr("Run %1 · %2 · %3").arg(Run.view.name).arg(Shell.userName).arg(root.projectName)
         : qsTr("%1 · %2").arg(Shell.userName).arg(root.projectName)
     beside: AppTag {
         id: stateTag
         objectName: "stateTag"
+        visible: root.info.stateText !== ""
         text: root.info.stateText
         tone: root.info.going ? RunWords.goingTone(Run.view.state) : root.info.ended ? (root.info.notSafe ? "danger" : RunWords.outcomeTone(root.info.outcome)) : "accent"
     }
@@ -85,7 +87,7 @@ AppContentHeader {
                 text: qsTr("Start again")
                 variant: "accent"
                 large: true
-                enabled: Run.canStart
+                enabled: Run.canStart && !root.info.needsConfirm
                 keys: [KeyLabels.ctrlEnter]
                 Layout.minimumWidth: implicitWidth
                 onEnabledChanged: root.startReadyRequested()
@@ -112,7 +114,7 @@ AppContentHeader {
             id: queueNextButton
             objectName: "queueNextButton"
             visible: root.info.elsewhere
-            enabled: root.info.queueable
+            enabled: root.info.queueable && !root.info.needsConfirm
             text: qsTr("Add to runs queue")
             variant: "accent"
             large: true

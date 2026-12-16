@@ -10,7 +10,7 @@ from PySide6.QtCore import Qt
 
 from tests.bridges_support import until
 from tests.harness.experiments import Make
-from tests.harness.page import PageScreen, open_run, reveal, unfold
+from tests.harness.page import PageScreen, fields_of, open_run, reveal, unfold
 from tests.screens.test_experiment_page_queue import queue_calls
 
 pytest_plugins = (
@@ -40,7 +40,7 @@ def open_copy(page: PageScreen) -> Any:
 
 
 def edit_first(page: PageScreen, copy: Any, text: str) -> Any:
-    first = copy.part("paramsCard.looseFields").all()[0]
+    first = fields_of(copy.part("paramsCard"))[0]
     page.screen.focus_on(first.part("made.field"))
     page.screen.shown.key(Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
     page.screen.shown.type(text)
@@ -69,7 +69,7 @@ def test_the_copy_says_was_beside_a_changed_value_and_adds_a_run_with_it(
     page = open_run(experiments_screen, "queue")
     before = dict(page.run.values)
     copy = open_copy(page)
-    first = copy.part("paramsCard.looseFields").all()[0]
+    first = fields_of(copy.part("paramsCard"))[0]
     assert not first.part("wasLine").shown()  # nothing changed yet
     first = edit_first(page, copy, "0.7")
     assert first.part("wasLine").shown()

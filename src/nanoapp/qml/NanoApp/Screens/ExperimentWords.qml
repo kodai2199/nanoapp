@@ -201,7 +201,7 @@ QtObject {
     function channelText(channel, label) {
         const at = String(channel ?? "").indexOf(":")
         const plain = at < 0 ? String(channel ?? "") : qsTr("%1 · %2").arg(channel.slice(0, at)).arg(channel.slice(at + 1))
-        return (label ?? "") !== "" ? qsTr("%1 · %2").arg(label).arg(plain) : plain
+        return (label ?? "") !== "" ? qsTr("%1 — %2").arg(plain).arg(label) : plain
     }
 
     // What a channel is held to, read-only under its box: "Maximum voltage 25 V · Largest jump 1 V" (`{name: value}`).
@@ -212,7 +212,7 @@ QtObject {
     }
 
     // The levels one role sets in order, as its path: the first, each turn and the last ("-20 → 20 → -20").
-    function planPath(levels) {
+    function planPath(levels, unit) {
         const keep = []
         levels = levels ?? []
         for (let at = 0; at < levels.length; at++) {
@@ -221,7 +221,7 @@ QtObject {
             if (at === 0 || at === levels.length - 1 || (before > 0) !== (after > 0) || (before === 0) !== (after === 0))
                 keep.push(Format.minus(String(Number(Number(levels[at]).toPrecision(6)))))
         }
-        return keep.filter((text, at) => at === 0 || text !== keep[at - 1]).join(" → ")
+        return keep.filter((text, at) => at === 0 || text !== keep[at - 1]).join(" → ") + ((unit ?? "") !== "" ? " " + unit : "")
     }
 
     // "162 points · about 1 min 10 s" (the time only when the plan says it).
@@ -490,5 +490,74 @@ QtObject {
 
     function leftInstruments(names) {
         return qsTr("Instruments lent to the run and not given back: %1.").arg(names.join(", "))
+    }
+
+    // What a channel's limits allow, one line, read-only beside its box: "25 V · 1 µA · steps of 1 V every 0.3 s".
+    function limitsShort(limits) {
+        const found = []
+        const have = limits ?? ({})
+        const wait = qsTr("%1 s").arg(String(Number(Number(have.step_delay).toPrecision(6))))
+        if (have.max_voltage !== undefined)
+            found.push(Format.quantity(have.max_voltage, "V")) // lint-ok: unit symbol V, same in every language
+        if (have.current_limit !== undefined)
+            found.push(Format.quantity(have.current_limit, "A")) // lint-ok: unit symbol A, same in every language
+        if (have.max_step !== undefined && have.step_delay !== undefined)
+            found.push(qsTr("steps of %1 every %2").arg(Format.quantity(have.max_step, "V")).arg(wait)) // lint-ok: unit symbol V, same in every language
+        else if (have.max_step !== undefined)
+            found.push(qsTr("steps of %1").arg(Format.quantity(have.max_step, "V"))) // lint-ok: unit symbol V, same in every language
+        else if (have.step_delay !== undefined)
+            found.push(qsTr("every %1").arg(wait))
+        return found.join(" · ")
+    }
+
+    // The folded Connections row: "gate → smu1 a (back gate) · drain → smu1 b (drain)" (`parts`: `[{role, channels: [{channel, label}]}]`).
+    function wiresSummary(parts) {
+        return parts.map(part => {
+            const text = part.channels.map(item => {
+                const at = String(item.channel).indexOf(":")
+                const plain = at < 0 ? String(item.channel) : qsTr("%1 %2").arg(item.channel.slice(0, at)).arg(item.channel.slice(at + 1))
+                return (item.label ?? "") !== "" ? qsTr("%1 (%2)").arg(plain).arg(item.label) : plain
+            }).join(", ")
+            return qsTr("%1 → %2").arg(part.role).arg(text !== "" ? text : noPick())
+        }).join(" · ")
+    }
+
+    function confirmFirst() {
+        return qsTr("Confirm the connections first")
+    }
+
+    // The role a plan sweeps (the one with most different levels) first, then the others, each `{role, levels, swept}`.
+    function planPaths(plan) {
+        const levels = plan?.levels ?? ({})
+        const found = Object.keys(levels).map(role => ({ role: role, levels: levels[role], swept: false, distinct: new Set(levels[role]).size }))
+        found.sort((a, b) => b.distinct - a.distinct)
+        if (found.length > 0 && found[0].distinct > 1)
+            found[0].swept = true
+        return found
+    }
+
+    // Under the plot while a run goes: which way the swept role goes and which leg of the path it is on
+    // ("going up · leg 1 of 2"), read from the plan's path and how many points came; "" without a plan.
+    function legText(plan, points) {
+        const path = planPaths(plan).find(item => item.swept)?.levels ?? []
+        if (path.length < 2 || !(plan.points > 0))
+            return ""
+        const legs = []
+        for (let at = 1; at < path.length; at++) {
+            const sign = Math.sign(path[at] - path[at - 1])
+            if (sign === 0)
+                continue
+            if (legs.length === 0 || legs[legs.length - 1].sign !== sign)
+                legs.push({ sign: sign, last: at })
+            else
+                legs[legs.length - 1].last = at
+        }
+        if (legs.length === 0)
+            return ""
+        const here = Math.min(path.length - 1, Math.max(0, Math.round((points ?? 0) / plan.points * (path.length - 1))))
+        let leg = legs.findIndex(item => here <= item.last)
+        leg = leg < 0 ? legs.length - 1 : leg
+        const way = legs[leg].sign > 0 ? qsTr("going up") : qsTr("going down")
+        return legs.length > 1 ? qsTr("%1 · leg %2 of %3").arg(way).arg(leg + 1).arg(legs.length) : way
     }
 }

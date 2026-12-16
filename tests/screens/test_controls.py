@@ -93,6 +93,7 @@ COMPONENTS: dict[str, str] = {
         ' leftText: "9 runs"; rightText: "21 May"; hasMenu: true; width: 300 }'
     ),
     "AppDashedCard": 'AppDashedCard { text: "New project"; keys: ["N"]; width: 300 }',
+    "AppDashedRule": "AppDashedRule { width: 300 }",
     "AppCardGrid": (
         'AppCardGrid { width: 600; height: 300; model: [{ n: "a" }, { n: "b" }]\n'
         "  delegate: AppSelectCard { required property var modelData; title: modelData.n }\n"

@@ -26,6 +26,7 @@ from tools.fakes import run as run_fake
 from nanoapp.bridges import experiments as experiments_module
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.experiments import Offer
+from nanoapp_core import wiring
 from nanoapp_core.wiring import Candidate
 from nanoapp_sdk.problem import Problem
 
@@ -34,7 +35,7 @@ from tests.harness.instruments import InstrumentsScreen, enter, make_context
 from tests.bridges_support import FakeFactory, until
 from tools.fakes.instruments import FakeLive
 from tests.conftest import ShownApp
-from tests.harness.items import Handle
+from tests.harness.items import Handle, in_rows
 from tests.runs_support import quick_run
 
 pytest_plugins = ("tests.bridges_support",)
@@ -137,17 +138,16 @@ class ExperimentsScreen(InstrumentsScreen):
         return [str(h.property(prop)) for h in self.items(name)]
 
     def reading_lines(self) -> list[Handle]:
-        """The Live section's readings line, when it is shown (one line, a channel after another)."""
-        line = self.handle("shell.experimentPage.side.readingsLine")
-        return [line] if line.shown() else []
+        """The Live section's readings, one label per role (the roles' groups are set apart)."""
+        return in_rows(self.items("liveReading"))
 
     def reading_rows(self) -> list[str]:
-        """The readings line's text, a channel by channel (its numbers are in `<b>`)."""
-        return [
-            row
-            for line in self.reading_lines()
-            for row in str(line.property("text")).split("   ")
-        ]
+        """The readings, role by role (the numbers in `<b>`)."""
+        return [str(line.property("text")) for line in self.reading_lines()]
+
+    def leg(self) -> str:
+        """The leg line under the plot ("going up · leg 1 of 2"), "" when it is not shown."""
+        return " ".join(self.texts("liveLeg"))
 
     def readings(self) -> list[str]:
         """What the readings line says, a channel by channel, read: "gate set 2.792 V · measured 1.00 nA"."""
@@ -237,6 +237,19 @@ def experiments_screen(
         project = data_folder.project_folder(user, PROJECT)
         if last:
             quick_run(project / "run000", experiment=last)
+            # a project that ran has confirmed its connections: they are saved
+            wired = {
+                r.name: r.channel for r in instruments_fake.STATES[instruments]().roles
+            }
+            for offer in scene.offers:
+                for role, _kind in offer.roles:
+                    if wired.get(role):
+                        wiring.choose(
+                            data_folder.connections_path(user, PROJECT),
+                            offer.ref,
+                            role,
+                            wired[role],
+                        )
 
         builds: list[str] = []
         release = threading.Event()

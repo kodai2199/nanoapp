@@ -14,7 +14,7 @@ from nanoapp.bridges.base import said
 from nanoapp_sdk.problem import Problem
 from tests.bridges_support import until
 from tests.harness.experiments import Make
-from tests.harness.page import PageScreen, open_run, queue_card
+from tests.harness.page import PageScreen, fields_of, open_run, queue_card
 from tests.screens.test_experiment_page_queue import queue_calls
 
 pytest_plugins = (
@@ -84,10 +84,7 @@ def test_the_sheet_opens_over_any_page_and_leaves_the_page_as_it_was(
 
 def field_labels(card: Any) -> list[str]:
     """The labels of the parameter fields a card shows, loose ones first, then each group's."""
-    found = card.part("looseFields").all()
-    for group in card.part("groupViews").all():
-        found += group.part("fields").all()
-    return [str(f.part("label").property("text")) for f in found if f.shown()]
+    return [str(f.part("label").property("text")) for f in fields_of(card) if f.shown()]
 
 
 def test_the_sheet_hosts_the_set_up_of_the_experiment_page(
@@ -102,6 +99,11 @@ def test_the_sheet_hosts_the_set_up_of_the_experiment_page(
     count = page.says("form.previewCount")
     assert on_page and count != ""
     open_sheet(page)
+    # opening the sheet checks the copy's values afresh: the same plan as the page's goes back in
+    page.run._set(
+        plan={"levels": {"gate": [0.0, 0.5, 1.0]}, "points": 3, "seconds": 6.0}
+    )
+    draw(page)
     setup = sheet(page).part("host.item")
     assert str(setup.item().objectName()) == "experimentSetup"
     # the same headings, fields and preview as the page's
@@ -127,7 +129,7 @@ def test_the_preview_is_drawn_from_the_plan_with_its_points_and_time(
     assert page.visible("form.previewBox").property("visible")
     assert page.says("form.previewCount") == "5 points · about 01:10"
     line = page.handle("form.previewBox").named_below("previewLine")
-    assert str(line.property("text")) == "gate −1 → 1 → −1"
+    assert str(line.property("text")) == "gate −1 → 1 → −1 V"
     page.run._set(plan={"levels": {"gate": [0.0, 1.0]}, "points": 2, "seconds": None})
     draw(page)
     assert page.says("form.previewCount") == "2 points"
@@ -142,7 +144,7 @@ def test_a_run_added_in_the_sheet_takes_the_values_edited_there(
     page = open_run(experiments_screen, "queue-idle")
     open_sheet(page)
     setup = sheet(page).part("host.item")
-    field = setup.part("paramsCard.looseFields").all()[0].part("made.field")
+    field = fields_of(setup.part("paramsCard"))[0].part("made.field")
     page.screen.focus_on(field)
     page.screen.shown.key(Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
     page.screen.shown.type("0.7")
@@ -163,7 +165,7 @@ def test_a_run_added_in_the_sheet_while_one_goes_leaves_the_running_form_as_it_w
     open_sheet(page)
     assert page.run.nextOpen  # the running form is open for the copy
     setup = sheet(page).part("host.item")
-    field = setup.part("paramsCard.looseFields").all()[0].part("made.field")
+    field = fields_of(setup.part("paramsCard"))[0].part("made.field")
     page.screen.focus_on(field)
     page.screen.shown.key(Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
     page.screen.shown.type("0.7")

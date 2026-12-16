@@ -7,14 +7,14 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any
 
-from PySide6.QtCore import QPointF
+from PySide6.QtCore import QMetaObject, QPointF
 
 from tools.fakes import run as run_fake
 from nanoapp_core.experiments import Offer
 
 from tests.bridges_support import until
 from tests.harness.experiments import ExperimentsScreen, Make, offer
-from tests.harness.items import Handle, address_of, position
+from tests.harness.items import Handle, address_of, in_rows
 from tests.harness.screen import Screen
 from nanoapp_sdk.problem import Problem
 
@@ -166,23 +166,32 @@ class PageScreen(Screen):
 def card_fields(screen: Screen, card: str) -> list[Handle]:
     """Every parameter field of the card at `card` (the page's `paramsCard`, a run's
     `view.parametersCard`): the loose ones first, then each group's."""
-    found = screen.handle(f"{card}.looseFields").all()
-    for group in screen.handle(f"{card}.groupViews").all():
+    return fields_of(screen.handle(card))
+
+
+def fields_of(card: Handle) -> list[Handle]:
+    """Every parameter field of a parameters card handle: the loose ones, then each group's."""
+    found = card.part("looseFields").all()
+    for group in card.part("groupViews").all():
         found += group.part("fields").all()
     return found
 
 
 def shown_in_order(found: list[Handle]) -> list[Handle]:
     """The handles of `found` that are shown, top to bottom, left to right."""
-    return sorted((h for h in found if h.shown()), key=lambda h: position(h.item()))
+    return in_rows([h for h in found if h.shown()])
 
 
 def page(screen: ExperimentsScreen) -> PageScreen:
     return PageScreen(screen)
 
 
-def open_page(screen: ExperimentsScreen, ref: str) -> PageScreen:
-    """Open `ref` the way the list does and wait for the page to be up with its first check done."""
+def open_page(
+    screen: ExperimentsScreen, ref: str, *, confirm: bool = True
+) -> PageScreen:
+    """Open `ref` the way the list does and wait for the page to be up with its first check done.
+    `confirm`: press Confirm connections when the page asks for it (Start stays off until then),
+    as a person does before the run; `confirm=False` leaves the page as it opens."""
     screen.experiments.open(ref)
     screen.wait(
         lambda: screen.shown.bridges.run.experiment.get("ref") == ref,
@@ -196,7 +205,15 @@ def open_page(screen: ExperimentsScreen, ref: str) -> PageScreen:
     )
     screen.wait(lambda: page(screen).shows(), "the page", timeout=30_000)
     screen.settle()
-    return page(screen)
+    found = page(screen)
+    asked = found.present("form.confirmButton")
+    if confirm and asked and asked[0].property("enabled"):
+        screen.click(asked[0])
+        screen.settle()
+        # the click took the focus: the page puts it back where it opens (the first field)
+        QMetaObject.invokeMethod(screen.shown.window, "focusMain")
+        screen.settle()
+    return found
 
 
 def drawn(page_: PageScreen) -> bool:

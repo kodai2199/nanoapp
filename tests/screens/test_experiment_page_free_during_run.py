@@ -31,7 +31,9 @@ def test_the_page_of_another_experiment_is_free_while_a_run_goes(
     screen = page.screen
     # the running experiment's own page: locked
     assert page.inputs() and not any(h.property("enabled") for h in page.inputs())
-    assert page.texts_at("paramsCard.parametersCorner") == ["Locked while measuring"]
+    assert (
+        page.texts_at("paramsCard.parametersCorner") == []
+    )  # untitled card: no corner
     ready_other(page)
     other = other_page(page)
     assert not running_lines(other)

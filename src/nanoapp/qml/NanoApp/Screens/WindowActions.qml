@@ -4,8 +4,9 @@ import NanoApp.Controls
 import NanoApp.Bridge
 
 // The keys of the whole window, and the hints the status line shows for them outside a project.
-// The mouse's back button arrives as Esc (the window's filter in nanoapp/app.py). The window's frame
-// passes on the keys a field, a list or a sheet did not take; Ctrl+1 .. Ctrl+3 work from anywhere
+// The mouse's back button arrives as Esc, its forward button as the Forward key (the window's
+// filter in nanoapp/app.py). The window's frame passes on the keys a field, a list or a sheet did not take;
+// Ctrl+1 .. Ctrl+3 work from anywhere
 // in a project, a text field included (which would type the digit when it is plain), once per press.
 // Where a key means more than one thing, the first action that is on wins.
 AppActions {
@@ -36,6 +37,7 @@ AppActions {
         { id: "switch-user", key: "Esc", label: qsTr("switch user"), enabled: !root.win.inProject && Shell.user !== "", run: () => root.win.switchUser() }, // lint-ok: Esc, switch-user are codes and key names, not shown
         { id: "back", key: "Esc", silent: true, enabled: root.win.inProject, run: () => root.win.back() }, // lint-ok: a name or a code, not shown
         { id: "back-alt", key: "Alt+Left", silent: true, enabled: root.win.inProject, run: () => root.win.back() }, // lint-ok: a name or a code, not shown
+        { id: "forward", key: "Forward", silent: true, enabled: root.win.inProject, run: () => root.win.forward() }, // lint-ok: name or code, not shown
         { id: "section-1", key: "1", silent: true, enabled: root.win.inProject, run: () => root.win.chooseSection("instruments") }, // lint-ok: codes, not shown
         { id: "section-2", key: "2", silent: true, enabled: root.win.inProject, run: () => root.win.chooseSection("experiments") }, // lint-ok: codes, not shown
         { id: "section-3", key: "3", silent: true, enabled: root.win.inProject, run: () => root.win.chooseSection("runs") }, // lint-ok: codes, not shown

@@ -24,7 +24,7 @@ QtObject {
     // False while something floats above the host: no key runs.
     property bool enabled: true
 
-    readonly property var _names: ({ "Esc": Qt.Key_Escape, "Del": Qt.Key_Delete, "Left": Qt.Key_Left, "Right": Qt.Key_Right, "Up": Qt.Key_Up, "Down": Qt.Key_Down, "Return": Qt.Key_Return, "Enter": Qt.Key_Return, "Tab": Qt.Key_Tab, "Space": Qt.Key_Space, ",": Qt.Key_Comma, ".": Qt.Key_Period }) // lint-ok: key names of a sequence, not shown
+    readonly property var _names: ({ "Esc": Qt.Key_Escape, "Forward": Qt.Key_Forward, "Del": Qt.Key_Delete, "Left": Qt.Key_Left, "Right": Qt.Key_Right, "Up": Qt.Key_Up, "Down": Qt.Key_Down, "Return": Qt.Key_Return, "Enter": Qt.Key_Return, "Tab": Qt.Key_Tab, "Space": Qt.Key_Space, ",": Qt.Key_Comma, ".": Qt.Key_Period }) // lint-ok: key names of a sequence, not shown
     readonly property var _modifiers: ({ "Ctrl": Qt.ControlModifier, "Alt": Qt.AltModifier, "Meta": Qt.MetaModifier, "Shift": Qt.ShiftModifier }) // lint-ok: key names of a sequence, not shown
     // Shift is compared when a sequence names it or its key is a letter or Space ("1" is the same key with Shift on a French layout).
     readonly property int _compared: Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier

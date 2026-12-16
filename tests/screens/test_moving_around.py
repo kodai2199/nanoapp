@@ -141,6 +141,30 @@ def test_mouse_back_leaves_the_project_as_esc_does(
     app.wait_until(lambda: app.bridges.shell.project == "", "out of the project")
 
 
+def test_mouse_forward_redoes_a_back_step_and_waits_for_an_open_dialog(
+    start_app: Start, tmp_path: Path
+) -> None:
+    app = alice(start_app, tmp_path)
+    inside(app)
+    mouse_back(app, "ForwardButton")  # nothing to redo
+    assert app.bridges.shell.section == "instruments"
+    mouse_back(app)
+    app.wait_until(lambda: app.bridges.shell.section == "overview", "the overview")
+    assert app.bridges.navigator.open("help", {})
+    app.wait_until(lambda: "help" in app.bridges.navigator.sheets, "the help sheet")
+    mouse_back(app, "ForwardButton")  # a sheet is open: nothing happens
+    assert app.bridges.shell.section == "overview"
+    app.key(keys()[0].Key_Escape)  # closing a sheet is not remembered
+    app.wait_until(
+        lambda: "help" not in app.bridges.navigator.sheets, "the sheet closed"
+    )
+    assert app.bridges.shell.section == "overview"
+    mouse_back(app, "ForwardButton")
+    app.wait_until(lambda: app.bridges.shell.section == "instruments", "forward")
+    mouse_back(app, "ForwardButton")  # nothing more to redo
+    assert app.bridges.shell.section == "instruments"
+
+
 # --- U21: crumbs are links -------------------------------------------------------------------------
 HEADERS = {
     "instruments": "instrumentsHeader",

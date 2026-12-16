@@ -15,12 +15,12 @@ pytest_plugins = (
     "tests.harness.experiments",
 )
 
-# the header and the cards of the page; the ones that are not shown in a state are left out
+# the header and the cards of the page (not the boxes inside a card, such as "What it will do"); the
+# ones that are not shown in a state are left out
 PARTS = {
     "header": "header",
     "connections": "form.connections",
     "setup": "form.setup",
-    "previewBox": "form.previewBox",
     "nextRun": "form.nextRun",
     "live": "side.liveCard",
     "log": "side.logCard",

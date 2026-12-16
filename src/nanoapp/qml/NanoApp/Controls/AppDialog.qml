@@ -158,6 +158,15 @@ Popup {
         spacing: Theme.space4
         Accessible.role: Accessible.Dialog
         Accessible.name: root.title
+        // A body longer than the dialog scrolls from the keyboard too: Page Up and Page Down reach what
+        // no focusable item inside it would bring into view.
+        Keys.onPressed: event => {
+            const step = event.key === Qt.Key_PageDown ? body.height : event.key === Qt.Key_PageUp ? -body.height : 0
+            if (step === 0 || body.contentHeight <= body.height)
+                return
+            body.contentY = Math.max(0, Math.min(body.contentHeight - body.height, body.contentY + step))
+            event.accepted = true
+        }
 
         AppLabel {
             text: root.title

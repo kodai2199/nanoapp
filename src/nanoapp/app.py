@@ -6,7 +6,6 @@ Importing this module creates no application and loads no QML; `create` and `mai
 import functools
 import gc
 import logging
-import dataclasses
 import os
 import sys
 import threading
@@ -471,6 +470,8 @@ def _create(
 
     from nanoapp import fonts, identity, logo
     from nanoapp.bridges import AppContext, register
+    from dataclasses import replace
+
     from nanoapp.bridges.shell import window_size
     from nanoapp.icons import IconProvider
 
@@ -503,7 +504,7 @@ def _create(
         # the window is resized, so the larger screen still gets it back
         fitted = window_size(context.settings.window)
         if fitted != context.settings.window:
-            context.settings = dataclasses.replace(context.settings, window=fitted)
+            context.settings = replace(context.settings, window=fitted)
     width, height = window_size(context.settings.window)  # no larger than the screen
     engine.setInitialProperties(
         {

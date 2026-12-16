@@ -25,6 +25,12 @@ def aux_up(run, out: DCSource):
     run.emit(v=out.level())
 
 
+@experiment(name="Pitch", columns={"hz": "Hz"})
+def pitch(run, out: LockIn):
+    out.set_frequency(5000.0)
+    run.emit(hz=out.frequency())
+
+
 @experiment(name="Sine", columns={"v": "V"})
 def sine_up(run, out: SineOutput):
     out.set_amplitude(0.5)
@@ -57,8 +63,9 @@ def test_the_driver_is_declared_with_its_channels():
 def test_the_kinds_carry_the_contract():
     assert LockIn.methods == (
         "set_reference", "set_input", "input", "set_filter", "read_xy", "overloads",
-        "state",
+        "state", "set_frequency", "frequency",
     )  # fmt: skip
+    assert LockIn.limits == ("max_frequency",) and LockIn.bound == "max_frequency"
     assert FrequencySource.methods == ("set_frequency", "frequency")
     assert FrequencySource.limits == ("max_frequency",)
     assert SineOutput.methods == ("set_amplitude", "amplitude")
@@ -383,3 +390,12 @@ def test_no_visa_backend_means_nothing_to_list(monkeypatch):
         sys.modules, "pyvisa", types.SimpleNamespace(ResourceManager=no_backend)
     )
     assert link.list_resources() == []
+
+
+def test_the_lock_in_role_sets_the_frequency_under_its_limit(connect):
+    lockin, fake = connect()
+    result = run(lockin, "ref", pitch, limits={"max_frequency": 10000.0})
+    assert result.points == [{"hz": 5000.0}]
+    assert fake.frequency == 5000.0
+    with pytest.raises(Exception, match="max_frequency"):
+        run(lockin, "ref", pitch, limits={"max_frequency": 1000.0})

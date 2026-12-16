@@ -44,6 +44,12 @@ def tiny(
         )
 
 
+@experiment(name="Pitch", columns={"hz": "Hz"})
+def pitch(run, lock: LockIn):
+    lock.set_frequency(5000.0)
+    run.emit(hz=lock.frequency())
+
+
 @experiment(name="Meter", columns={"v": "V"})
 def meter(run, src: DCSource, volts: Voltmeter):
     src.set_level(0.5)
@@ -381,3 +387,15 @@ def test_sim_multimeter():
         with pytest.raises(ValueError):
             sim.configure_voltage("in", *args)
     assert sim.read_voltage("in") == pytest.approx(0.3)  # a refusal changes nothing
+
+
+def test_the_lock_in_role_sets_the_frequency_under_its_limit():
+    sim = lock_in(noise=0)
+    result = testing.start(
+        pitch, roles={"lock": (sim, "ref")}, limits={"max_frequency": 10000.0}
+    ).wait()
+    assert result.points == [{"hz": 5000.0}] and sim.frequency("ref") == 5000.0
+    with pytest.raises(Exception, match="max_frequency"):
+        testing.start(
+            pitch, roles={"lock": (sim, "ref")}, limits={"max_frequency": 1000.0}
+        ).wait()

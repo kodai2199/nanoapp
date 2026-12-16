@@ -181,7 +181,7 @@ tick, **✓ Ready**{.ui}, when everything in it is right.
     | **pick at least 2** / **pick at most 4** | A list holds fewer or more channels than the experiment accepts. | Add or take off lines. |
     | **smu1 · ch1 is not on the instruments** | The channel chosen earlier is no longer on the instruments. | Choose a channel again. |
 
-    The line under **Start**{.ui} names the first wrong field ("Vds is not valid"); the reason is under the field itself.
+    The **Set up the run**{.ui} tag turns red and says the reason ("2 values to fix" when there are several); the reason is also under the field itself.
 
 #### About this run {#details}
 

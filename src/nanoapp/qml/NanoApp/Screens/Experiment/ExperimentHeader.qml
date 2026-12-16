@@ -221,7 +221,7 @@ AppContentHeader {
         RowLayout {
             id: startLineRow
             objectName: "startLineRow"
-            visible: root.info.noteShown
+            visible: root.info.lineShown
             spacing: Theme.space2
             Layout.alignment: Qt.AlignRight
             Layout.maximumWidth: Theme.cardMinWidth

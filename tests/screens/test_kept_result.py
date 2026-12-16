@@ -111,7 +111,7 @@ BLOCKERS = [
 
 
 @pytest.mark.parametrize(("detail_", "text"), BLOCKERS)
-def test_the_line_under_start_names_the_kept_channel_and_offers_the_instruments(
+def test_the_connections_tag_names_the_kept_channel_and_offers_the_instruments(
     experiments_screen: Make, detail_: tuple, text: str
 ) -> None:
     screen, page = opened(
@@ -120,5 +120,8 @@ def test_the_line_under_start_names_the_kept_channel_and_offers_the_instruments(
     )
     until(lambda: page.run.blocker.get("code") == "kept", what="the blocker")
     screen.shown.settle()
-    assert under_start(screen) == (text, "Go to the instruments")
+    # the Connections card holds it: its red tag says it, the way out beside the tag
+    assert under_start(screen) == ("", "")
+    assert page.says("form.connections.readyTag") == text
+    assert page.says("form.connections.reasonButton") == "Go to the instruments"
     assert screen.one("startButton").property("enabled") is False

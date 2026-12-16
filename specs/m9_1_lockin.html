@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en" data-theme="luxury" data-lavish-annotate="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · M9.1 Lock-in</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+<style>pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;font-size:13px;line-height:1.5;overflow-x:auto}</style>
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
+
+<header class="space-y-5">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M9.1</span><span class="badge badge-success">Version 0.1</span><span class="badge badge-outline">Draft</span><span class="badge badge-outline">Needs M9, M8.2</span></div>
+  <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M9.1 · Lock-in</h1>
+  <p class="text-xl opacity-90 max-w-3xl">Drivers for the SR830 lock-in and the Agilent 34401A, two meter modes for the Keithleys, and one lock-in experiment that does everything the old app's "Lock-in and DC sources" panel does: any mix of SINE OUT, AUX OUT, the reference frequency and Keithley channels as sources; any mix of lock-in, AUX IN, Keithley and multimeter readings, named by you and converted for the SR570 or a divider; a single point, a 1D sweep or a serpentine map.</p>
+  <div class="alert alert-info max-w-4xl"><span><b>Version 0.1</b>, a draft from the old code (<code class="p">old/NanoAppBase2/Measure</code>: <code class="p">LockinPanel.py</code>, <code class="p">FET_lockin.py</code>, <code class="p">SignalConversions.py</code>, <code class="p">LockinViewer.py</code>, <code class="p">Instruments.py</code>) and the review of the old panel of 16 December. Seven questions at the end.</span></div>
+</header>
+
+<section class="space-y-4" id="idea"><h2 class="text-2xl font-bold">The idea in three lines</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table">
+    <thead><tr><th></th><th>What it is</th><th>New code</th><th>Built on</th></tr></thead>
+    <tbody>
+      <tr><th>Drivers</th><td><code class="p">plugins/sr830</code> (lock-in, reference, SINE OUT, AUX OUT 1–4, AUX IN 1–4) and <code class="p">plugins/hp34401a</code> (DC or AC voltage, NPLC, AC bandwidth), PyVISA like the Keithley plugin.</td><td>two plugins</td><td>the plugin kinds of M6.4, the Keithley plugin's link and no-reset rule (M9)</td></tr>
+      <tr><th>Meter modes</th><td>A Keithley channel can also be a voltmeter (0 A source), an ammeter (0 V source) or be read as it is, without changing it.</td><td>one kind in the Keithley plugin</td><td>the Keithley driver (M9)</td></tr>
+      <tr><th>Experiment</th><td><code class="p">plugins/lock-in</code>: one experiment, "Lock-in measurement", whose Connections hold the sources and readings of the old panel's tabs 1 and 2, and whose set-up holds tab 3.</td><td>one plugin</td><td>roles with settings, list roles, <code class="p">check</code>, <code class="p">layout</code>, <code class="p">plan</code>, <code class="p">confirm</code>, maps (M6.4, M8.1, M8.2)</td></tr>
+    </tbody>
+  </table></div>
+  <p class="max-w-4xl">The SDK already carries almost all of it: the old panel's configurability is missing because the plugins are missing, not the framework. Two small gaps remain, one in the SDK and one on the experiment page (<a class="link" href="#gaps">Gaps</a>).</p>
+</section>
+
+<section class="space-y-4" id="why"><h2 class="text-2xl font-bold">Why</h2>
+  <p class="max-w-4xl">The lab switches only when the new app does all the old one does, lock-in and pulses included (decided 28 November and 1 December). Today the new app has a simulated lock-in and a test-only "Lock-in sweep" with DC outputs as fixed, inner or outer sources and X, Y, R and phase as readings. The old panel offers much more, and the lab's lock-in uses are "not known from outside the lab" (roadmap, 1 December): so the new app offers every use the old code offers, and the lab checks them at the instruments.</p>
+</section>
+
+<section class="space-y-4" id="rules"><h2 class="text-2xl font-bold">Rules for this milestone</h2>
+  <ol class="list-decimal pl-6 space-y-1 max-w-4xl">
+    <li><b>Parity first.</b> Every use of the old panel can be set up and gives the same data. Anything the old panel did not do is marked <span class="badge badge-sm badge-warning">new</span>.</li>
+    <li><b>A setting lives with the person who knows it.</b> How a channel may be driven (largest level, step, wait per step, current limit) is on the Instruments page, set once by whoever wired it. What this run does is in the experiment's form. What the instrument can do is in its driver, which refuses the rest before sending it.</li>
+    <li><b>No reset, ever,</b> as in M9: no <code class="p">*RST</code> to the SR830, the 34401A or a Keithley. Connecting only reads, with one exception said in R1.</li>
+    <li><b>The SR570 is typed, never controlled</b> (decided 1 December). A conversion keeps the raw reading beside the converted one.</li>
+    <li><b>Each point says what was asked and what the instrument did</b>: the requested level and its read-back, as the old app saved them.</li>
+    <li><b>M8.2's rules hold:</b> one flow (Connections, Set up the run, Live), one main button per moment, every state with a next action (<a class="link" href="#states">States</a>).</li>
+  </ol>
+</section>
+
+<section class="space-y-4" id="req"><h2 class="text-2xl font-bold">Requirements</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th></th><th>What</th><th>Details</th></tr></thead>
+    <tbody>
+      <tr><th>R1</th><td>The SR830 driver<br><code class="p">plugins/sr830</code></td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>Channels: <code class="p">ref</code> (Lock-in and Frequency source), <code class="p">sine</code> (Sine output), <code class="p">aux1</code>–<code class="p">aux4</code> (DC source), <code class="p">in1</code>–<code class="p">in4</code> (Voltmeter). The names are the SR830's; the Wired-to labels give the lab's.</li>
+          <li><b>Finding:</b> <code class="p">GPIB?*::INSTR</code>, <code class="p">*IDN?</code> only, keeps the Stanford SR830s. <b>Connecting</b> sends <code class="p">OUTX 1</code> (answers over GPIB; it changes no output), then <code class="p">*IDN?</code>, and refuses anything that is not an SR830 with its answer in the message (<code class="p">Instruments.py:292–295</code>).</li>
+          <li><b>Reference:</b> internal. The harmonic is set to 1 before the frequency, then to its value, so the previous harmonic never limits the new frequency (<code class="p">Instruments.py:344</code>). Frequency 0.001 Hz to 102 kHz, harmonic 1 to 19999, harmonic × frequency at most 102 kHz: refused unsent.</li>
+          <li><b>Input:</b> A, A−B, I (1 MΩ), I (100 MΩ). Read back after setting: if the SR830 chose another (it does, for the current inputs, with some sensitivities), the run is refused: "The SR830 chose A−B instead of I (1 MΩ): check the input and the current sensitivity at the instrument" (<code class="p">Instruments.py:349–352</code>).</li>
+          <li><b>Filter:</b> time constant 10 µs to 30 ks in the SR830's 1–3 steps (20 values); slope 6, 12, 18 or 24 dB/oct.</li>
+          <li><b>Reading:</b> X and Y in one <code class="p">SNAP?</code>; R and phase computed from that same pair, so the four belong together (<code class="p">VoltageResponse</code>). In volts for A and A−B, in amperes for the current inputs. Every reading first checks that the input is still the one set; if someone changed it at the front panel, the run stops: "The SR830's input changed during the run: expected A−B, found I (1 MΩ)" (<code class="p">Instruments.py:366–371</code>).</li>
+          <li><b>Outputs:</b> SINE OUT 4 mV to 5 V rms (2 mV resolution); it has no zero, its smallest is 4 mV. AUX OUT ±10.5 V (1 mV). AUX IN ±10.5 V, read.</li>
+          <li><b>Left alone:</b> sensitivity, reserve, coupling, ground, line filters, offsets and phase stay as set at the front panel, as in the old app.</li>
+          <li>After each configuration the driver reads the SR830's error status and raises with its text.</li>
+          <li><span class="badge badge-sm badge-warning">new</span> After each reading, the overload status (input, filter, output). An overload writes one line in the run's log with the point's number (Q6).</li>
+        </ul></td></tr>
+      <tr><th>R2</th><td>The 34401A driver<br><code class="p">plugins/hp34401a</code></td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>One channel, <code class="p">in</code>, of a new plugin kind <b>Multimeter</b>: <code class="p">configure_voltage(mode, nplc, bandwidth)</code> and <code class="p">read_voltage()</code>.</li>
+          <li>Finding and connecting: <code class="p">*IDN?</code>, model 34401A from HP, Agilent or Keysight.</li>
+          <li>Configuring (once per run, <code class="p">Instruments.py:431–444</code>): DC or AC voltage on autorange, no math, immediate trigger, one sample. DC: NPLC 0.02, 0.2, 1, 10 or 100. AC: bandwidth 3, 20 or 200 Hz. Then the error queue is read and an error raised with its text.</li>
+          <li>Reading: one <code class="p">READ?</code>; 9.9E37 is overrange and stops the run with that word. The link waits up to 30 s, enough for NPLC 100.</li>
+        </ul></td></tr>
+      <tr><th>R3</th><td>Keithley meter modes<br><code class="p">plugins/keithley</code></td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>Each Keithley channel plays a second kind beside Source meter: <b>DC meter</b>, with <code class="p">start_meter(mode, limit)</code>, <code class="p">meter_voltage()</code> and <code class="p">meter_current()</code>. The simulated source meter plays it too.</li>
+          <li><b>Voltmeter</b>: sources 0 A with a voltage limit (default 10 V, as the old panel's; per model 20 mV to 200 V, 6430 from 0.2 mV, 2420 at most 60 V).</li>
+          <li><b>Ammeter</b>: sources 0 V with the channel's current limit (M9), output on.</li>
+          <li><b>As it is</b>: reads voltage and current and changes nothing. Refused when the output is off: "The output is off: use it as a voltmeter or an ammeter" (<code class="p">Instruments.py:650–653</code>).</li>
+          <li>The old rules (<code class="p">Instruments.py:648–693</code>): the source function of a live output is never switched ("Switch the output off before using it as a voltmeter"); an ammeter on a live voltage output walks to 0 V under the channel's steps first; no reset.</li>
+          <li>In one run a channel is either a source or a meter.</li>
+        </ul></td></tr>
+      <tr><th>R4</th><td>1 Connections</td><td>
+        <p class="mb-1">Every role is optional. Each pick carries its own settings, under its row.</p>
+        <div class="overflow-x-auto"><table class="table table-xs">
+          <thead><tr><th>Role</th><th>Kind</th><th>Picks</th><th>Settings of each pick</th><th>At the end</th></tr></thead>
+          <tbody>
+            <tr><td>Lock-in</td><td>Lock-in</td><td>one <code class="p">ref</code></td><td>reading name; conversion (voltage inputs only)</td><td>left as it is</td></tr>
+            <tr><td>SINE OUT</td><td>Sine output</td><td>one <code class="p">sine</code></td><td>use; value, or start, stop, points; settling time; sample/source ratio</td><td>left as it is</td></tr>
+            <tr><td>AUX OUT</td><td>DC source</td><td>up to 4</td><td>as SINE OUT</td><td>to 0 V, or left on (Q1)</td></tr>
+            <tr><td>Keithley sources</td><td>Source meter</td><td>any number</td><td>as SINE OUT; read V, read I, their names; conversion on V</td><td>to 0 V, or left on (Q1, Q2)</td></tr>
+            <tr><td>Keithley meters</td><td>DC meter</td><td>any number</td><td>mode (voltmeter, ammeter, as it is); voltmeter limit; names; conversion on V</td><td>Q2</td></tr>
+            <tr><td>AUX IN</td><td>Voltmeter</td><td>up to 4</td><td>name; conversion</td><td>—</td></tr>
+            <tr><td>Multimeters</td><td>Multimeter</td><td>any number</td><td>name; DC or AC; NPLC (DC); bandwidth (AC); conversion</td><td>—</td></tr>
+          </tbody></table></div>
+        <ul class="list-disc pl-4 space-y-1 mt-2">
+          <li><b>Use</b>: Fixed (one value), Inner axis (swept fastest) or Outer axis (one step per row). Swept values are linear from start to stop, the last exact.</li>
+          <li><b>Settling time</b>: the wait after this source is set, before anything else (old "Source settling time", 0.1 s).</li>
+          <li><b>Sample/source ratio</b>: a divider between the source and the sample, 1 when direct, down to 10<sup>−15</sup>. Each point also records the sample's estimated voltage.</li>
+          <li>A channel not picked is not touched: the old "Leave unchanged".</li>
+        </ul></td></tr>
+      <tr><th>R5</th><td>2 Set up the run</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li><b>Sequence</b>: Single point, 1D sweep or Serpentine map; <b>Wait before readings</b> (1 s), after the last source of the point is set.</li>
+          <li><b>Lock-in reference</b>: Frequency, Fixed (137 Hz) or Inner or Outer axis (start 10 Hz, stop 1000 Hz, 21 points, settling 1 s); Harmonic (1); Input (A−B); Time constant (0.1 s); Filter slope (12 dB/oct). Under Input, the old help: the current inputs read on connector A, with a bandwidth of about 70 kHz (1 MΩ) or 700 Hz (100 MΩ); X, Y and R are then in amperes, AUX IN stays in volts. Under Frequency: the harmonic stays fixed while the frequency is swept, and the frequency is left at its last value.</li>
+          <li>The reference fields are always there (M8.2: nothing appears from nowhere). With no lock-in picked they are not used, and the summary says so.</li>
+          <li><b>About this run</b>: name, sample and notes, as for every experiment.</li>
+        </ul></td></tr>
+      <tr><th>R6</th><td>Checks on the form</td><td>
+        <p class="mb-1">Each problem turns its field red with the reason, before Start (<code class="p">FET_lockin.py:185–323</code>):</p>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>Single point: no axis. 1D sweep: one inner axis. Map: one inner and one outer. The frequency counts as a source. "A 1D sweep needs one source on Inner axis: set one, or choose Single point."</li>
+          <li>A swept source: at least 2 points, start and stop different.</li>
+          <li>SINE OUT, AUX OUT and the lock-in on the same SR830.</li>
+          <li>Frequency: harmonic × frequency (each end of a sweep) at most 102 kHz.</li>
+          <li>Levels inside the kind's range: SINE OUT 4 mV to 5 V, AUX OUT ±10.5 V; beyond a channel's own limits the run refuses before sending, as every run does.</li>
+          <li>The same channel twice (a Keithley as source and meter): refused on the second pick.</li>
+          <li>At least one source or one reading.</li>
+          <li>Conversions only on a voltage: not on a Keithley current, not on the lock-in in a current input. On an AC reading (lock-in, multimeter in AC) no zero or offset: those fields are not offered.</li>
+          <li>SR570 sensitivity 10<sup>−12</sup> to 10<sup>−3</sup> A/V, polarity +1 or −1; divider multiplier above 0.</li>
+          <li>Reading names unique, not a reserved column, and not the name of a source.</li>
+        </ul></td></tr>
+      <tr><th>R7</th><td>What the run does, in order</td><td>
+        <ol class="list-decimal pl-4 space-y-1">
+          <li>Logs the state of every picked channel and of the SR830's SINE OUT and four AUX OUTs, picked or not (the old <code class="p">initial_output_state</code>).</li>
+          <li>Configures the multimeters; the reference, keeping the SINE OUT amplitude as it is; the Keithley sources (current limit, M9) and meters. Logs what the SR830 reports back.</li>
+          <li>Sets the fixed sources in the order picked, each walked under its channel's limits and followed by its settling time.</li>
+          <li>For each point, in serpentine order (the inner direction reverses on each row): when the row changes, the outer source and its settling; the inner source and its settling; the wait before readings; every reading; one point emitted.</li>
+          <li>At the end, on Stop or on an error: each pick's at-end; the frequency and SINE OUT stay. Logs the final state.</li>
+        </ol>
+        <p class="mt-1">Stop and Pause act between two steps of a walk and during every wait, as in every run. Stop keeps the points taken.</p></td></tr>
+      <tr><th>R8</th><td>What each point records</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>For each controlled source: the level asked and the level the instrument reports (SINE OUT and AUX OUT setting, Keithley read V when on); for the frequency, also the detection frequency, harmonic × frequency.</li>
+          <li><code class="p">&lt;source&gt;_sample</code>, the level × the ratio, when the ratio is not 1.</li>
+          <li>The lock-in: <code class="p">&lt;name&gt;_X</code>, <code class="p">_Y</code>, <code class="p">_R</code>, <code class="p">_phase</code>, in V or A by the input.</li>
+          <li>Each other reading: <code class="p">&lt;name&gt;</code>. With a conversion, <code class="p">&lt;name&gt;</code> is the converted value (the physical signal you named) and <code class="p">&lt;name&gt;_raw</code> what the instrument read (Q4).</li>
+          <li>The conversions (<code class="p">SignalConversions.py</code>): SR570, I = polarity × sensitivity × (V − voltage zero) + current correction; divider, V × multiplier, after the voltage zero. On the lock-in X and Y are scaled and R and phase computed again, so a −1 polarity turns the phase. A multimeter in AC takes the size of the factor: an rms has no sign.</li>
+          <li>The run record keeps each conversion's settings, its notes, and that it was typed by hand and not read back.</li>
+          <li>The SR830 outputs not picked are in the log at the start and the end (R7), not on every point as the old app did: nothing touches them during the run. So are each Keithley's output state and source function, which the run sets once.</li>
+        </ul></td></tr>
+      <tr><th>R9</th><td>3 Live</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>Single point: no plot; the point's values on Live's readings line.</li>
+          <li>1D sweep, against the inner axis's asked value: X and Y together; R; phase; one plot per other reading (its converted value when there is one).</li>
+          <li>Map: R, X (symmetric colours), phase and each other reading as maps, drawn as they fill, cells not yet measured empty (the old <code class="p">LockinViewer.py</code>).</li>
+        </ul></td></tr>
+      <tr><th>R10</th><td>What it will do, and the summary</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li><b>What it will do</b> (<code class="p">plan</code>): every source's levels in order, the frequency's too, the number of points and the time, counting the settling times, the wait before readings and the walks between rows.</li>
+          <li><b>Before the run</b> (<code class="p">confirm</code>), the old summary's lines (<code class="p">LockinPanel.py:493–508</code>): the sequence and the points; each source with its use, values and end; "Sample voltage = source voltage × 0.01" for a ratio; the frequency and the reference; the readings; each multimeter's mode, NPLC and bandwidth; each conversion and that raw and converted are both kept.</li>
+        </ul></td></tr>
+      <tr><th>R11</th><td>The Instruments page</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>New channels with their limits: <code class="p">ref</code>, largest frequency (102 kHz); <code class="p">sine</code>, largest amplitude (5 V), largest jump and wait per step (Q3); <code class="p">aux1</code>–<code class="p">aux4</code>, largest level (10.5 V), largest jump and wait per step (Q3); <code class="p">in1</code>–<code class="p">in4</code> and the 34401A, none.</li>
+          <li>Live readings: <code class="p">ref</code> its frequency, <code class="p">sine</code> its amplitude, an AUX OUT its level, an AUX IN its voltage, the 34401A its voltage.</li>
+          <li><b>All outputs to 0 V</b> walks each AUX OUT to 0 V and SINE OUT to 4 mV, and says so before it starts: "SINE OUT goes to 4 mV, its smallest: it cannot be 0" (<code class="p">LockinPanel.py:431–434</code>).</li>
+        </ul></td></tr>
+      <tr><th>R12</th><td>Simulators and tests</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li><code class="p">sim-lock-in</code> gets the real driver's channels and methods (the <code class="p">sine</code> channel, input, slope, one reading of X and Y, the outputs' state) and a simulated 34401A beside it. Its input in a current mode reads amperes. The test-only "Lock-in sweep" stays for the core's tests.</li>
+          <li>The SR830 and 34401A drivers are tested against scripted instruments, as M9 F4: no reset; only <code class="p">OUTX 1</code> written at connect; harmonic 1 before the frequency; an input the SR830 refuses is reported; an input changed mid-run stops the run; overrange stops the run; error queues are raised with their text.</li>
+          <li>The experiment is tested on the simulators for each sequence, each source and reading kind, the frequency as either axis, every check of R6, each conversion's numbers against <code class="p">SignalConversions.py</code>'s, and the serpentine order.</li>
+        </ul></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="map"><h2 class="text-2xl font-bold">Where each old option lives</h2>
+  <p class="max-w-4xl">Every control of the old panel (<code class="p">LockinPanel.py</code>) and of the older two-instrument window it grew from (<code class="p">FETLockinApp</code>, whose four techniques are cases of the panel), with its place in the new app.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Old option</th><th>Where</th><th>New place</th></tr></thead>
+    <tbody>
+      <tr><td>SR830 picker, "None (DC only)"</td><td>header</td><td>The Lock-in role, optional: left at None, the reference is not touched</td></tr>
+      <tr><td>GPIB addresses to scan, Refresh</td><td>header</td><td>Instruments page: Find instruments, or the address typed</td></tr>
+      <tr><td>Keithley in 488.1 mode reported</td><td>scan</td><td>Instruments page, as M9</td></tr>
+      <tr><td>Source rows: SINE OUT, AUX OUT 1–4, each Keithley channel</td><td>1 · Sources</td><td>Connections: SINE OUT, AUX OUT, Keithley sources, Keithley meters</td></tr>
+      <tr><td>Signal name</td><td>1 · Sources</td><td>The channel's Wired-to label (Instruments page)</td></tr>
+      <tr><td>Role: Leave unchanged</td><td>1 · Sources</td><td>Not picking the channel</td></tr>
+      <tr><td>Role: Fixed voltage, Inner sweep, Outer sweep</td><td>1 · Sources</td><td>The pick's Use</td></tr>
+      <tr><td>Role: Voltmeter (0 A source), Ammeter (0 V source), Read existing configuration</td><td>1 · Sources</td><td>A Keithley meter pick's mode (R3)</td></tr>
+      <tr><td>Fixed value; sweep start, stop, points</td><td>1 · Sources</td><td>The pick's settings</td></tr>
+      <tr><td>Source settling time</td><td>1 · Sources</td><td>The pick's settings</td></tr>
+      <tr><td>At the end: “Hold” or “Zero / switch off SMU”</td><td>1 · Sources</td><td>The pick's at-end (Q1, Q2); SINE OUT and the frequency are always left as they are</td></tr>
+      <tr><td>Ramp step, ramp delay</td><td>1 · Sources</td><td>Instruments page: the channel's largest jump and wait per step</td></tr>
+      <tr><td>SMU limit in A</td><td>1 · Sources</td><td>Instruments page: the channel's current limit (M9)</td></tr>
+      <tr><td>SMU limit in V, voltmeter mode</td><td>1 · Sources</td><td>The meter pick's voltmeter limit</td></tr>
+      <tr><td>Sample/source voltage ratio</td><td>1 · Sources</td><td>The pick's settings</td></tr>
+      <tr><td>Acquire (one checkbox per reading)</td><td>2 · Readings</td><td>Picking the channel; for a Keithley source, its read V and read I</td></tr>
+      <tr><td>Quantity: X, Y, R, phase</td><td>2 · Readings</td><td>The Lock-in role: all four, always</td></tr>
+      <tr><td>Quantity: AUX IN 1–4</td><td>2 · Readings</td><td>The AUX IN role</td></tr>
+      <tr><td>Quantity: each Keithley's V and I</td><td>2 · Readings</td><td>A Keithley source's read V and read I, or a meter pick</td></tr>
+      <tr><td>Quantity: 34401A DC or AC rms</td><td>2 · Readings</td><td>The Multimeters role, its mode</td></tr>
+      <tr><td>Your signal name</td><td>2 · Readings</td><td>The pick's reading name (Q4)</td></tr>
+      <tr><td>Associated output</td><td>2 · Readings</td><td>Q7: stored by the old app and used nowhere</td></tr>
+      <tr><td>Conversion: none, SR570 (sensitivity, polarity, voltage zero, current correction), voltage (multiplier, zero), notes</td><td>2 · Readings, dialog</td><td>The pick's conversion settings, shown by its choice</td></tr>
+      <tr><td>34401A DC/AC, NPLC, AC bandwidth</td><td>2 · Readings, dialog</td><td>The multimeter pick's settings</td></tr>
+      <tr><td>Sample, notes</td><td>3 · Sequence</td><td>About this run</td></tr>
+      <tr><td>Wait before readings</td><td>3 · Sequence</td><td>Set up the run: Sequence heading</td></tr>
+      <tr><td>Sequence: Single point, 1D sweep, Serpentine map</td><td>3 · Sequence</td><td>Set up the run: Sequence heading</td></tr>
+      <tr><td>SINE OUT frequency, harmonic, input, time constant, filter slope</td><td>3 · Sequence</td><td>Set up the run: Lock-in reference heading</td></tr>
+      <tr><td>Frequency role Fixed, Inner, Outer; start, stop, points, settling</td><td>3 · Sequence</td><td>Set up the run: Lock-in reference heading</td></tr>
+      <tr><td>Live plots / database (plottr)</td><td>footer</td><td>3 Live, and Runs (decided 1 December: the app's live plot replaces plottr)</td></tr>
+      <tr><td>Zero outputs</td><td>footer</td><td>Instruments page: All outputs to 0 V (R11)</td></tr>
+      <tr><td>Review and start</td><td>footer</td><td>Start, then the Before the run dialog (R10)</td></tr>
+      <tr><td>Stop and save</td><td>footer</td><td>Stop: the points taken are already saved</td></tr>
+      <tr><td>CSV, JSON, logbook, QCoDeS database</td><td>export</td><td>The run folder (decided 1 December: no old file layout)</td></tr>
+      <tr><td>Older window: amplitude sweep, AUX bias sweep, gate sweep, gate × output map</td><td><code class="p">FETLockinApp</code></td><td>SINE OUT or AUX OUT on Inner; a Keithley source on Inner; a Keithley source on Outer with SINE OUT or AUX OUT on Inner</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="gaps"><h2 class="text-2xl font-bold">Gaps: what the SDK and the app lack</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th></th><th>Gap</th><th>Proposal</th></tr></thead>
+    <tbody>
+      <tr><th>G1</th><td><b>SDK:</b> <code class="p">plan</code> keys levels by role, one list per role. A list role with two AUX OUTs gets one line, and the frequency, a parameter, gets none.</td><td><code class="p">plan</code> also takes <code class="p">"aux[1]"</code> for one pick of a list role, and a parameter's name for a level the run sets that is not a role. An addition: plans written today keep working. SDK minor version, every plugin re-locked.</td></tr>
+      <tr><th>G2</th><td><b>App:</b> since M8.2 the page does not ask how a pick ends (C7); each keeps its default. The old panel asked per source.</td><td>Q1.</td></tr>
+      <tr><th>G3</th><td><b>Keithley plugin:</b> a source meter only sources volts; no 0 A source, no reading without configuring.</td><td>The DC meter kind (R3), in the plugin: no Keithley detail goes into the SDK (M9 Q2).</td></tr>
+    </tbody>
+  </table></div>
+  <p class="max-w-4xl">Already there, and used: plugin kinds with a walk and default limits; a channel playing two kinds (the simulated <code class="p">ref</code>); optional and list roles with settings per pick and <code class="p">when</code> among them; <code class="p">check</code>, <code class="p">layout</code>, <code class="p">plan</code> and <code class="p">confirm</code> on the whole form; maps; the run log; at-end per pick in the SDK and the bridge (<code class="p">Run.setPickAtEnd</code>). To confirm in the plan: a channel playing the SDK's Source meter and a plugin kind at once.</p>
+</section>
+
+<section class="space-y-4" id="states"><h2 class="text-2xl font-bold">States</h2>
+  <h3 class="text-xl font-bold">The Lock-in measurement page</h3>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>State</th><th>What shows</th><th>What you can do</th></tr></thead>
+    <tbody>
+      <tr><td>No channel of any kind it uses</td><td>Connections with each role's box empty: "No SR830, Keithley or multimeter on the Instruments page"</td><td>Go to instruments; Settings › Plugins when a driver plugin is not installed</td></tr>
+      <tr><td>Nothing picked</td><td>Start off: "Pick at least one source or reading"</td><td>Pick a channel</td></tr>
+      <tr><td>Connections not confirmed</td><td>Start off: "Confirm the connections first" (M8.2 C5)</td><td>Confirm connections</td></tr>
+      <tr><td>A problem in the form</td><td>The field red with its reason (R6), for example on Sequence: "A 1D sweep needs one source on Inner axis"</td><td>Change the field it names</td></tr>
+      <tr><td>Ready</td><td>What it will do, with points and time</td><td>Start, Add to runs queue, Repeat as a series…</td></tr>
+      <tr><td>Before the run</td><td>The summary (R10)</td><td>Start, Cancel</td></tr>
+      <tr><td>Refused at the start</td><td>The run ends failed, nothing changed, with the instrument's reason: the SR830 chose another input; a Keithley output live in the other source function; an instrument error</td><td>Fix it at the instrument, Start again</td></tr>
+      <tr><td>Running</td><td>Folded rows, Live, progress "row 3 of 11"</td><td>Pause, Stop, ＋ Queue another run</td></tr>
+      <tr><td>Paused</td><td>Paused chip; outputs where they are</td><td>Resume, Stop</td></tr>
+      <tr><td>Stopped by an instrument</td><td>The reason (input changed, overrange); the points so far; each pick's at-end done</td><td>Open in Runs, Start again</td></tr>
+      <tr><td>Stopped by you</td><td>The points so far; each pick's at-end done</td><td>Open in Runs, Start again</td></tr>
+      <tr><td>Done</td><td>Done chip, green</td><td>Start again, Open in Runs; notes</td></tr>
+    </tbody>
+  </table></div>
+  <h3 class="text-xl font-bold">The new instruments on the Instruments page</h3>
+  <p class="max-w-4xl">M8.2's card states hold (C4). What is new:</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>State</th><th>What shows</th><th>What you can do</th></tr></thead>
+    <tbody>
+      <tr><td>Found</td><td>"Stanford SR830 at GPIB0::8", "Agilent 34401A at GPIB0::22"</td><td>Add instrument</td></tr>
+      <tr><td>Not the instrument the driver speaks</td><td>"GPIB0::8 is not an SR830: it answers …"</td><td>Edit the address, Connect again</td></tr>
+      <tr><td>Connected</td><td>Every channel with its live reading and limits</td><td>Everything</td></tr>
+      <tr><td>All outputs to 0 V asked</td><td>The list of outputs, with "SINE OUT goes to 4 mV, its smallest"</td><td>Do it, Cancel</td></tr>
+      <tr><td>All outputs to 0 V done or failed</td><td>Each output's result; a failed one with its reason</td><td>Try again, Connect again</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="done"><h2 class="text-2xl font-bold">Done when</h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>The tests of R12 pass in CI, the drivers and the experiment on Python 3.11 and 3.14 like the other plugins.</li>
+    <li>The guide has the lock-in measurement page and pictures in English and Italian, in place of the test-only "Lock-in sweep".</li>
+    <li><b>The lab check</b>, at the instruments, from an installed app, side by side with the old app's results for the same settings:
+      <ul class="list-disc pl-6 space-y-1">
+        <li>a single point with SINE OUT fixed, and an amplitude sweep;</li>
+        <li>an AUX OUT bias sweep with the lock-in reading, and two AUX OUTs together;</li>
+        <li>a frequency sweep as the inner axis, and as the outer axis of a map;</li>
+        <li>a gate sweep on a Keithley source, and a serpentine map gate × SINE OUT;</li>
+        <li>each input, A, A−B, I (1 MΩ) and I (100 MΩ), and a changed input stopping the run;</li>
+        <li>a Keithley as voltmeter, as ammeter and read as it is;</li>
+        <li>AUX IN, and the 34401A in DC at two NPLC and in AC;</li>
+        <li>an SR570 conversion and a divider ratio, raw and converted both kept;</li>
+        <li>each at-end choice; All outputs to 0 V with SINE OUT at 4 mV.</li>
+      </ul></li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="questions"><h2 class="text-2xl font-bold">Questions for you</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table">
+    <thead><tr><th></th><th>Question</th><th>Proposal</th></tr></thead>
+    <tbody>
+      <tr><th>Q1</th><td>The old panel asked, per source, how it ends. Since M8.2 (C7) the page asks no "At the end" and each pick keeps its default. Should the lock-in page ask it?</td><td><b>Yes, on the pick's row, only where the role offers both</b> (AUX OUT, Keithley sources and meters): "At the end: to 0 V · left on". The default stays the kind's: to 0 V. The old default was to leave it on.</td></tr>
+      <tr><th>Q2</th><td>"Zero" in the old app walked a Keithley to 0 V and switched its output off. M9's driver never switches an output off.</td><td><b>Off only for a meter</b>, whose output the run itself switched on: 0 A or 0 V, then off. A source keeps M9's rule: walked to 0 V and left on.</td></tr>
+      <tr><th>Q3</th><td>The default step of AUX OUT and SINE OUT. The old panel took 1 mV (AUX) and 2 mV (SINE) every 0.1 s: 10 V of AUX OUT is then 10 000 steps and 17 minutes, and the SDK refuses a walk of more than 10 000 steps.</td><td><b>AUX OUT 10 mV every 0.1 s</b> (10 V in 100 s), <b>SINE OUT 2 mV every 0.1 s</b> (5 V in 250 s), changed per channel on the Instruments page.</td></tr>
+      <tr><th>Q4</th><td>Your reading name: the column's name in the files, or only its label on screen (the old app kept fixed column names and stored the name beside them)?</td><td><b>The column's name</b>, so the CSV reads <code class="p">Ids</code>, <code class="p">Ids_raw</code>, <code class="p">lockin_X</code> as you named them. Left empty, it is the channel's Wired-to label.</td></tr>
+      <tr><th>Q5</th><td>Where the drivers live.</td><td><b>Two driver plugins</b>, <code class="p">sr830</code> and <code class="p">hp34401a</code>, each with its own lock file, and the experiment in <code class="p">lock-in</code>, as M9 did for the Keithleys and fet-sweeps.</td></tr>
+      <tr><th>Q6</th><td>New: the SR830 reports overloads (input, filter, output) that the old app never read.</td><td><b>Log them</b>, one line per point that has one, without stopping the run.</td></tr>
+      <tr><th>Q7</th><td>The old "Associated output" of a reading was saved with the run and used nowhere: not in the plots, not in the files' columns.</td><td><b>Keep its meaning in the reading's notes</b> rather than a field that does nothing. Say if the lab uses it for something the code does not show.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="not"><h2 class="text-2xl font-bold">Not in this milestone</h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>SR830 sensitivity, reserve, coupling, ground, line filters, offsets, auto-gain and auto-phase: the front panel stays in charge, as in the old app.</li>
+    <li>The external reference and the SR830 over RS-232.</li>
+    <li>Controlling the SR570 (decided 1 December: typed by hand).</li>
+    <li>Logarithmic sweeps, of the frequency or of a level: the old app had linear ones only.</li>
+    <li>The old files: CSV and JSON beside a logbook, the QCoDeS database, plottr (decided 1 December).</li>
+    <li>Pulses (M9.2).</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="decisions"><h2 class="text-2xl font-bold">Decisions</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Date</th><th>Question</th><th>Answer</th></tr></thead>
+    <tbody>
+      <tr><td>1 Dec 2026</td><td>Lock-in uses</td><td>Every use the old code offers; the lab checks them at the instruments (roadmap)</td></tr>
+      <tr><td>1 Dec 2026</td><td>SR570 and dividers</td><td>"SR570 and divider conversions are typed by hand in the form"; the SR570 is not controlled (roadmap)</td></tr>
+      <tr><td>1 Dec 2026</td><td>Live plots</td><td>The app's live plot replaces plottr (roadmap)</td></tr>
+      <tr><td>15 Dec 2026</td><td>Link to the instruments</td><td>PyVISA, pyvisa-py as fallback, no QCoDeS (M9 Q1)</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="versions"><h2 class="text-2xl font-bold">Versions</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Version</th><th>Date</th><th>What changed</th></tr></thead>
+    <tbody><tr><td>0.1</td><td>2026-12-16</td><td>First draft, from the old code and the review of the old panel.</td></tr></tbody>
+  </table></div>
+</section>
+
+</main>
+</body>
+</html>

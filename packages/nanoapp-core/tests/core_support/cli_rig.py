@@ -89,7 +89,7 @@ def lock_in_instruments(tmp_path):
         )
     }
     roles = {
-        "lockin": Role("lockin1:ref", {"max_frequency": 102000.0}),
+        "lockin": Role("lockin1:ref"),
         "sources": Role(
             channels=tuple(
                 RoleChannel(f"lockin1:aux{i}", LOCK_IN_LIMITS) for i in (1, 2, 3)

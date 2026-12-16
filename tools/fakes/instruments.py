@@ -834,7 +834,7 @@ def lockin_ref(**changes: Any) -> RoleView:
         can_set=False,
         cannot_set_why="no-setting",
         walk=None,
-        kind_methods=("read_x", "read_y", "read_r", "read_phase"),
+        kind_methods=("set_reference", "set_filter", "read_xy"),
         role="lockin",
         label="Lock-in",
         field_labels=LOCKIN_FIELD_LABELS,

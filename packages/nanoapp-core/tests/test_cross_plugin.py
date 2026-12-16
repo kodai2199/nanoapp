@@ -7,7 +7,6 @@ from nanoapp_sdk.wire import PROTOCOL
 
 from core_support.roles import REAL_PLUGINS, TEST_PLUGINS, compose
 
-REF_LIMITS = {"max_frequency": 102000.0}
 SRC_LIMITS = {"max_level": 5.0, "max_step": 0.5, "step_delay": 0.0}
 SWEEP = "lockin-sweep:lockin_sweep:lockin_sweep"
 FOLDERS = (TEST_PLUGINS, REAL_PLUGINS)
@@ -18,7 +17,7 @@ def lockin_instruments(sources=("lockin1:aux1", "lockin1:aux2"), meter=None):
         "lockin1", "sim-lock-in", "SIM830::1", {}, {}, check_every=0.0
     )
     roles = {
-        "lockin": Role("lockin1:ref", REF_LIMITS),
+        "lockin": Role("lockin1:ref"),
         "sources": Role(channels=tuple(RoleChannel(c, SRC_LIMITS) for c in sources)),
     }
     if meter is not None:

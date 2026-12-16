@@ -75,7 +75,7 @@ def ghost_rig(rig_for):
         "lockin1", "sim-lock-in", "SIM830::1", {}, {}, check_every=0.0
     )
     roles = {
-        "lockin": Role("lockin1:ref", {"max_frequency": 102000.0}),
+        "lockin": Role("lockin1:ref"),
         "sources": Role(
             channels=(
                 RoleChannel("lockin1:aux1", LIMITS),

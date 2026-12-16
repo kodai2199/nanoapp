@@ -21,7 +21,7 @@ def test_each_pick_of_a_list_role_reaches_its_own_channel(rig_for):
         "lockin1", "sim-lock-in", "SIM830::1", {}, {}, check_every=0.0
     )
     roles = {
-        "lockin": Role("lockin1:ref", {"max_frequency": 102000.0}),
+        "lockin": Role("lockin1:ref"),
         "sources": Role(
             channels=tuple(
                 RoleChannel(c, LIMITS)

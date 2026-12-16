@@ -816,7 +816,11 @@ class Runner:
             self._folder = None
             if save is not None:
                 missing = (
-                    self._without_limits(bound, accept_no_limits)
+                    self._without_limits(
+                        bound,
+                        accept_no_limits,
+                        self._kinds_without_limits(entry, bound),
+                    )
                     if accept_no_limits
                     else []
                 )
@@ -970,11 +974,13 @@ class Runner:
             accepted = set()  # a string is not a collection of names
         else:
             accepted = set(accept_no_limits)
+        unlimited = self._kinds_without_limits(entry, roles)
         missing = instrument_set.without_limits_at(
             target
             for name, target in roles.items()
             if target[1] is not None
             and name not in accepted
+            and name not in unlimited
             and f"{target[0]}:{target[1]}" not in accepted
         )
         if missing:
@@ -1070,15 +1076,28 @@ class Runner:
                 )
             )
 
+    def _kinds_without_limits(self, entry, roles) -> set[str]:
+        """The roles whose kind has no limit to give (a lock-in, a voltmeter): none to set."""
+        return {
+            name
+            for name, (decl, _) in self._kind_decls(entry, roles).items()
+            if not decl.limits
+        }
+
     def _without_limits(
         self,
         roles: Mapping[str, tuple[str, str | None]],
         accept_no_limits: bool | Collection[str],
+        unlimited: Collection[str] = (),
     ) -> list[str]:
         """The `instrument:channel` texts the record names as accepted without limits:
         those with none at all, and any role named in `accept_no_limits` (a loan
         applies the part of its limits the user did set, the role is still named)."""
-        channeled = {name: target for name, target in roles.items() if target[1]}
+        channeled = {
+            name: target
+            for name, target in roles.items()
+            if target[1] and name not in unlimited
+        }
         found = set(self._instrument_set.without_limits_at(channeled.values()))
         if not isinstance(accept_no_limits, bool | str):
             for name, target in channeled.items():

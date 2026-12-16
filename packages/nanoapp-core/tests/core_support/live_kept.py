@@ -28,7 +28,7 @@ def finish(rig_, loan, outcome):
 def lock_rig(make_rig):
     roles = Roles(
         {
-            "lockin": Role("lockin1:ref", {"max_frequency": 1000.0}),
+            "lockin": Role("lockin1:ref"),
             "sources": Role(
                 channels=tuple(
                     RoleChannel(f"lockin1:aux{n}", LIMITS) for n in (1, 2, 3)

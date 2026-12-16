@@ -85,3 +85,13 @@ def test_a_driver_says_which_channel_plays_which_kind():
 def test_a_damaged_block_is_refused_naming_the_entry_and_the_field(block, words):
     with pytest.raises(ManifestError, match=r"m:x: .*" + words):
         spec_from_data(block)
+
+
+def test_a_keep_only_kind_with_a_floor_is_walked_to_it_and_one_without_is_not():
+    """The SINE OUT only keeps but cannot be 0: its zero is its floor, so "zero" goes there.
+    A frequency source that only keeps has no zero to go to and stays where it is."""
+    setting = ("amplitude", "V", "set_amplitude")
+    floor = KindSpec("SineOutput", setting=setting, zero=0.004, at_end=("keep",))
+    assert floor.zeroable
+    assert not KindSpec("Source", setting=setting, at_end=("keep",)).zeroable
+    assert KindSpec("Source", setting=setting, at_end=("zero", "keep")).zeroable

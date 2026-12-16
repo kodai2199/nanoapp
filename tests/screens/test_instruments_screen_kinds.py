@@ -39,6 +39,7 @@ def test_an_instrument_shows_once_with_its_channels_and_their_kinds(
     assert len(screen.instrument_cards()) == 1
     assert texts(screen.row_parts("nameLabel")) == [
         "Channel ref",
+        "Channel sine",
         "Channel aux1",
         "Channel aux2",
         "Channel aux3",
@@ -47,10 +48,12 @@ def test_an_instrument_shows_once_with_its_channels_and_their_kinds(
         "Channel in2",
         "Channel in3",
         "Channel in4",
+        "Channel in",
     ]
     kinds = texts(screen.row_parts("kindsLabel"))
     assert kinds[0] == "Lock-in · Frequency source"
-    assert kinds[1] == "DC source" and kinds[5] == "Voltmeter"
+    assert kinds[1] == "Sine output" and kinds[2] == "DC source"
+    assert kinds[6] == "Voltmeter" and kinds[10] == "Multimeter"
 
 
 # no kind named in QML
@@ -111,7 +114,7 @@ def test_the_instrument_with_kinds_is_one_full_width_card_holding_its_rows(
     (card,) = screen.instrument_cards()
     assert card.property("fullWidth") is True
     rows = screen.rows()
-    assert len(rows) == 9
+    assert len(rows) == 11
     inside = card.rect_in(card)
     assert all(row.rect_in(card).y() > 0 for row in rows)
     assert all(row.rect_in(card).bottom() <= inside.bottom() for row in rows)

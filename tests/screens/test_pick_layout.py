@@ -20,7 +20,7 @@ from tests.harness.page import PageScreen, open_page
 from tools.fakes import run as run_fake
 from tests.screens.test_experiment_page_layout import draw, scene_rect
 from tests.screens.test_experiment_page_real import focus_card, make_context
-from tests.screens.test_experiment_page_roles import rows, seen, setting
+from tests.screens.test_experiment_page_roles import rows, seen, setting, wait_picks
 from PySide6.QtCore import Qt
 
 pytest_plugins = (
@@ -176,3 +176,14 @@ def test_switch_and_name_share_a_line(
     off, named = line()
     assert named is None  # off: its cell stays empty
     assert off == on  # nothing shifts
+
+
+def test_a_half_pick_alone_keeps_half_the_width(experiments_screen: Make) -> None:
+    # L3: a half heading is half the card even with nothing beside it
+    screen, page = wide(experiments_screen)
+    first, second = rows(screen, "sources")
+    width = rect(first).width()
+    screen.click(second.part("removeButton"))
+    wait_picks(page, "sources", ["lockin1:aux1"])
+    draw(page)
+    assert rect(rows(screen, "sources")[0]).width() == pytest.approx(width, abs=1)

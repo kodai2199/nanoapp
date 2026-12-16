@@ -149,11 +149,15 @@ ColumnLayout {
 
                         // its column when it shares a line with another pick (0 or 1), else -1
                         readonly property int column: block.spots[row.index]?.column ?? -1
+                        // a half pick is half the card's width even with no pick beside it (L3)
+                        readonly property bool wide: row.column < 0 && !(row.plan.half ?? false)
+                        readonly property real halfWidth: (root.width - Theme.space7) / 2  // the card's, not the grid's: a lone half pick would shrink it
                         plan: root.planOf[row.field] ?? ({ cells: 0, lines: [], drawing: null })
                         Layout.row: block.spots[row.index]?.row ?? row.index
                         Layout.column: row.column === 1 ? 2 : 0
-                        Layout.columnSpan: row.column < 0 ? 3 : 1
-                        Layout.preferredWidth: row.column < 0 ? -1 : (pickGrid.width - Theme.space7) / 2
+                        Layout.columnSpan: row.wide ? 3 : 1
+                        Layout.preferredWidth: row.wide ? -1 : row.halfWidth
+                        Layout.fillWidth: row.wide || row.column >= 0  // a lone half pick stays half
                         Layout.alignment: Qt.AlignTop
                         role: block.role
                         pick: block.mine[row.index] ?? null

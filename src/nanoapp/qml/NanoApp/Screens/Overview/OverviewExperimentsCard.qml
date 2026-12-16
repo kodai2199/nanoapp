@@ -6,7 +6,7 @@ import NanoApp.Controls
 import NanoApp.Bridge
 import NanoApp.Screens
 
-// The Experiments card: the last experiment with its parameters (or the second step), and Use parameters / Choose experiment.
+// The Experiments card: the last experiment's state and the latest three (or the second step), and Use parameters / Choose experiment.
 OverviewCard {
     id: root
     required property OverviewState info
@@ -39,60 +39,46 @@ OverviewCard {
         wrap: true
         Layout.fillWidth: true
     }
-    AppLabel {
-        visible: root.info.hasRuns && root.info.offer !== undefined
-        text: ExperimentWords.lastRun()
-        role: "caps"
-        color: Theme.textMuted
-    }
-    AppLabel {
-        objectName: "experimentName"
-        visible: root.info.hasRuns && root.info.offer !== undefined
-        text: root.info.offer?.name ?? ""
-        role: "name"
-        elide: Text.ElideRight
-        Layout.fillWidth: true
-    }
     AppStateDot {
         id: experimentState
         objectName: "experimentState"
         readonly property var line: root.info.offer !== undefined ? ExperimentWords.status(root.info.offer, Date.now() / 1000, ExperimentWords.finished(Run.view.busy, Run.view.outcome), Experiments.prepareProgress[root.info.offer.plugin]) : ({ tone: "idle", text: "" })
         visible: root.info.hasRuns && root.info.offer !== undefined
-        status: experimentState.line.tone
-        text: experimentState.line.text
+        // The last experiment, when it is the one going, is "Running" (the blocker's sentence is for the others).
+        readonly property bool goingNow: root.info.going && root.info.runExperiment === (root.info.offer?.name ?? "")
+        status: experimentState.goingNow ? "accent" : experimentState.line.tone
+        text: qsTr("%1 · %2").arg(root.info.offer?.name ?? "").arg(experimentState.goingNow ? qsTr("Running") : experimentState.line.text)
         Layout.fillWidth: true
     }
-    Flow {
-        visible: root.info.hasRuns && root.info.offer !== undefined
-        spacing: Theme.space2 - Theme.space1 / 2
-        Layout.fillWidth: true
-        Repeater {
-            model: {
-                const last = Experiments.lastParameters
-                const parts = RunWords.parameterParts(last.values, Experiments.offers, root.info.offer?.name ?? "")
-                if ((last.sample ?? "") !== "")
-                    parts.push(qsTr("sample %1").arg(last.sample))
-                return parts
+    AppLabel {
+        visible: root.info.hasRuns && Experiments.latest.length > 0
+        text: qsTr("Latest experiments")
+        role: "caps"
+        color: Theme.textMuted
+        Layout.topMargin: Theme.space1
+    }
+    Repeater {
+        model: root.info.hasRuns ? Experiments.latest : []
+        RowLayout {
+            id: experimentRow
+            required property var modelData
+            objectName: "latestExperiment"
+            spacing: Theme.space2
+            Layout.fillWidth: true
+            // The card gives the width: the row's texts never widen it (no layout loop).
+            Layout.preferredWidth: 0
+            AppLabel {
+                objectName: "latestExperimentName"
+                text: experimentRow.modelData.name
+                role: "strong"
+                elide: Text.ElideRight
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
             }
-            Rectangle {
-                id: chip
-                required property string modelData
-                objectName: "experimentChip"
-                implicitWidth: Math.min(chipText.implicitWidth + Theme.space2 * 2, root.availableWidth)
-                implicitHeight: chipText.implicitHeight + Theme.space1
-                radius: Theme.radiusSmall
-                color: Theme.surfaceSunken
-                border.width: Theme.borderWidth
-                border.color: Theme.divider
-                AppLabel {
-                    id: chipText
-                    anchors.centerIn: parent
-                    width: parent.width - Theme.space2
-                    text: chip.modelData
-                    role: "detail"
-                    color: Theme.textSecondary
-                    elide: Text.ElideRight
-                }
+            AppLabel {
+                text: Format.day(experimentRow.modelData.when, false, Language.language)
+                role: "detail"
+                color: Theme.textMuted
             }
         }
     }
@@ -101,7 +87,7 @@ OverviewCard {
         text: ExperimentWords.count(Experiments.offers)
         role: "detail"
         color: Theme.textMuted
-        wrap: true
+        elide: Text.ElideRight
         Layout.fillWidth: true
     }
     footer: [

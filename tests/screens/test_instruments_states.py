@@ -77,7 +77,7 @@ def test_the_title_counts_what_is_connected_and_its_channels(
     assert counts.property("text") == "1 connected · 2 channels"
     assert counts.property("visible")
     screen.show(instruments_fake.connecting_view())
-    assert counts.property("text") == "0 connected · 2 channels"
+    assert counts.property("text") == "0 of 1 connected · 2 channels"
     assert screen.items("instrumentsTitle") == [], (
         "no second heading under the page title"
     )

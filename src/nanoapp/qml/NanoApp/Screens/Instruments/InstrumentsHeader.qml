@@ -44,8 +44,7 @@ AppContentHeader {
         objectName: "instrumentCounts"
         // It gives way when the title, the queue chip and the buttons leave it no room.
         visible: Instruments.instruments.length > 0 && implicitWidth <= root.besideRoom
-        text: qsTr("%n connected", "", Instruments.instruments.filter(item => item.state === "connected").length)
-            + " · " + qsTr("%n channel(s)", "", Instruments.instruments.reduce((sum, item) => sum + item.channelKinds.length, 0))
+        text: InstrumentsWords.counts(Instruments.instruments)
         role: "detail"
     }
     subtitle: InstrumentsWords.nextText(Instruments.todo, [])

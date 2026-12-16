@@ -27,7 +27,7 @@ from nanoapp_sdk.declare.experiment import (
 from nanoapp_sdk.declare.params import Param, _check_folding, _check_when
 from nanoapp_sdk.spec import AnalysisSpec, RunsSpec
 
-__all__ = ["DeclaredAnalysis", "InputRun", "Inputs", "Segment", "analysis"]
+__all__ = ["DeclaredAnalysis", "Input", "InputRun", "Inputs", "Segment", "analysis"]
 
 
 class Inputs:
@@ -87,10 +87,23 @@ class Inputs:
             f"{name}={(unit, None)!r}" if name in self.optional else f"{name}={unit!r}"
             for name, unit in self.columns.items()
         ]
-        shown.append(f"min={self.min!r}")
-        if self.max is not None:
-            shown.append(f"max={self.max!r}")
-        return f"Inputs({', '.join(shown)})"
+        if not isinstance(self, Input):
+            shown.append(f"min={self.min!r}")
+            if self.max is not None:
+                shown.append(f"max={self.max!r}")
+        return f"{type(self).__name__}({', '.join(shown)})"
+
+
+class Input(Inputs):
+    """``Inputs`` for exactly one run: ``source=Input(vg="V")`` gets that ``InputRun``, not a list.
+
+    >>> from nanoapp_sdk import Input
+    >>> Input(vg="V")
+    Input(vg='V')
+    """
+
+    def __init__(self, **columns):
+        super().__init__(1, 1, **columns)
 
 
 @dataclass(frozen=True)
@@ -107,6 +120,7 @@ class DeclaredAnalysis:
     check: object = None  # check(form), if given
     layout: object = None  # layout(form), if given: columns and plots
     log_columns: frozenset = frozenset()
+    single: bool = False  # the argument is one ``Input``: it gets the run, not a list
     confirm = None
 
 
@@ -522,6 +536,7 @@ def analysis(
             check=check,
             layout=layout,
             log_columns=log_columns_of(plot_list),
+            single=isinstance(runs, Input),
         )
         return func
 

@@ -52,7 +52,7 @@ def peak(
   same; `columns` are the columns of the result.
 - `run` is the first argument, as ever: it emits rows, writes the log and reports progress. Every call is a
   checkpoint, so **Stop**{.ui} works.
-- Exactly one other argument defaults to `Inputs(...)`; its name is yours. Every other argument is a `Param`.
+- Exactly one other argument defaults to `Inputs(...)` (or `Input(...)`); its name is yours. Every other argument is a `Param`.
   An instrument argument is refused: an analysis touches no instrument.
 
 Add the file to `entries` in `pyproject.toml` and run `python -m nanoapp_sdk sync`, as for an experiment.
@@ -66,6 +66,9 @@ runs = Inputs(vg="V", ids="A", vds=("V", None), min=1, max=None)
 Each keyword is the name the column is read by; its value is the unit it must measure: `"V"`, `"A"`, or `""`
 for none. `("V", None)` makes the column optional. `min` and `max` bound how many runs the user may pick;
 `max=None` means no upper bound.
+
+An analysis that reads exactly one run writes `Input(vg="V", ids="A")` instead: the same columns, and the
+argument is that run, an `InputRun`, not a list. Two runs given are refused.
 
 The unit, not the name, decides which analyses the app offers: **Analyse…**{.ui} lists those whose columns
 exist, in the right unit, in every selected run. Names only pre-pick a column in the form, first match wins:

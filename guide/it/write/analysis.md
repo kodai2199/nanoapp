@@ -54,7 +54,7 @@ def peak(
   stesso significato, e `columns` sono le colonne del risultato.
 - Come sempre, il primo argomento è `run`, con cui si producono le righe, si scrive nel registro e si comunica
   l’avanzamento. Ogni sua chiamata è un punto di controllo, quindi **Ferma**{.ui} funziona.
-- Uno e un solo altro argomento ha come valore predefinito `Inputs(...)`, con il nome che si preferisce; tutti gli
+- Uno e un solo altro argomento ha come valore predefinito `Inputs(...)` (o `Input(...)`), con il nome che si preferisce; tutti gli
   altri sono `Param`. Un argomento strumento viene rifiutato, perché un’analisi non tocca alcuno strumento.
 
 Poi, come per un esperimento, si aggiunge il file a `entries` in `pyproject.toml` e si esegue
@@ -69,6 +69,9 @@ runs = Inputs(vg="V", ids="A", vds=("V", None), min=1, max=None)
 Ogni parola chiave è il nome con cui la colonna viene letta, e il suo valore è l’unità in cui la colonna deve essere
 misurata: `"V"`, `"A"`, oppure `""` se non ha unità. Con `("V", None)` la colonna diventa facoltativa. `min` e `max`
 fissano quante misure l’utente può scegliere, al minimo e al massimo; `max=None` vuol dire nessun limite superiore.
+
+Un’analisi che legge una sola misura scrive invece `Input(vg="V", ids="A")`: le stesse colonne, e l’argomento è
+quella misura, un `InputRun`, non una lista. Se ne vengono date due, l’analisi viene rifiutata.
 
 Quali analisi l’app propone dipende dall’unità, non dal nome: **Analizza…**{.ui} elenca solo quelle le cui colonne
 esistono, con l’unità giusta, in tutte le misure selezionate. I nomi servono soltanto a preselezionare una colonna

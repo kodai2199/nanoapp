@@ -24,6 +24,7 @@ same way but is a module, not a name in this list.
 | `Column(unit, *, label=None)` | A column's unit and label for `columns=`. A bare `"A"` means `Column("A")`. |
 | `Plot(x, y, *, log_x, log_y, by, directions)`, `Map(x, y, z, *, xs, ys, scale, label)` | A plot of columns, a map of a value over two columns. `Layout(columns, plots=())` is what a `layout` function returns. See [Layout](layout.md). |
 | `Inputs(min=1, max=None, **columns)` | The runs an analysis reads, and the units of the columns it needs. See [The input columns](analysis.md#columns). |
+| `Input(**columns)` | The one run an analysis reads: the argument gets that run, an `InputRun`, not a list. Two runs given are refused. |
 | `device` | Ready fields remembered by sample: `channel_length()`, `channel_width()`, `oxide_capacitance()`. |
 | `kinds` | What an experiment can ask of an instrument; see [Kinds](#kinds). |
 | `Aborted` | Raised at the next checkpoint after Stop. A `BaseException`: `finally` runs, `except Exception` does not catch it. Never raise or catch it. |

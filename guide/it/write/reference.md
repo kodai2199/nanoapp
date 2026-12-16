@@ -24,6 +24,7 @@ si importa allo stesso modo, ma è un modulo e non fa parte di questo elenco.
 | `Column(unit, *, label=None)` | Unità ed etichetta di una colonna, da usare in `columns=`. Una semplice stringa come `"A"` equivale a `Column("A")`. |
 | `Plot(x, y, *, log_x, log_y, by, directions)`, `Map(x, y, z, *, xs, ys, scale, label)` | Un grafico tra colonne e una mappa di un valore in funzione di due colonne. Una funzione `layout` restituisce un `Layout(columns, plots=())`. Si veda [Colonne e grafici dai parametri](layout.md). |
 | `Inputs(min=1, max=None, **columns)` | Le misure lette da un’analisi, con le unità delle colonne di cui ha bisogno. Si veda [Le colonne in ingresso](analysis.md#columns). |
+| `Input(**columns)` | L’unica misura letta da un’analisi: l’argomento riceve quella misura, un `InputRun`, non una lista. Due misure date vengono rifiutate. |
 | `device` | Campi già pronti, ricordati per campione: `channel_length()`, `channel_width()`, `oxide_capacitance()`. |
 | `kinds` | Quello che un esperimento può chiedere a uno strumento, descritto in [Tipi](#kinds). |
 | `Aborted` | Viene sollevata al primo punto di controllo dopo Ferma. Essendo una `BaseException`, i blocchi `finally` vengono eseguiti, ma `except Exception` non la intercetta. Non va mai sollevata né intercettata. |

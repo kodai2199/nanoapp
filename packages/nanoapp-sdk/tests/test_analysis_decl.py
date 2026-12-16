@@ -459,48 +459,40 @@ def test_two_analyses_with_the_same_function_name_are_refused(tmp_path):
     assert "both called 'threshold'" in manifest.check(tmp_path)[0]
 
 
-def test_a_manifest_reads_back_as_format_2(tmp_path):
+def test_a_manifest_reads_back_in_the_current_format(tmp_path):
     make_plugin(tmp_path)
     manifest.sync(tmp_path)
-    assert {b["format"] for b in read_table(tmp_path)["declared"]} == {2}
+    assert {b["format"] for b in read_table(tmp_path)["declared"]} == {FORMAT}
 
 
 # -- Input --------------------------------------------------------------------------
 
 
-def _one(source_type):
-    from nanoapp_sdk import InputRun
-
-    seen = []
+def _one():
+    from nanoapp_sdk import Input, InputRun
 
     @analysis(name="One", columns={"peak": "A"})
-    def one(run, source=source_type(vg="V", ids="A")):
-        seen.append(source)
-        first = source if isinstance(source, InputRun) else source[0]
-        run.emit(peak=max(first["ids"]))
+    def one(run, source=Input(vg="V", ids="A")):
+        assert isinstance(source, InputRun)
+        run.emit(peak=max(source["ids"]))
 
-    return one, seen
+    return one
 
 
 def test_input_gives_one_run():
-    from nanoapp_sdk import Input, InputRun, testing
+    from nanoapp_sdk import testing
 
-    one, seen = _one(Input)
-    runs = one.__nanoapp__.spec.runs
-    assert (runs.min, runs.max) == (1, 1) and runs.columns == {"vg": "V", "ids": "A"}
-    result = testing.start(
-        one, runs=[{"columns": {"vg": [0, 1], "ids": [1.0, 3.0]}}]
-    ).wait()
+    one = _one()
+    assert (one.__nanoapp__.spec.runs.min, one.__nanoapp__.spec.runs.max) == (1, 1)
+    run = {"columns": {"vg": [0, 1], "ids": [1.0, 3.0]}}
+    result = testing.start(one, runs=[run]).wait()
     assert result.state == "done", result.error
     assert result.points == [{"peak": 3.0}]
-    assert len(seen) == 1 and isinstance(seen[0], InputRun)
 
 
 def test_input_refuses_two_runs():
-    from nanoapp_sdk import Input, ParameterError, testing
+    from nanoapp_sdk import ParameterError, testing
 
-    one, _ = _one(Input)
-    both = [{"columns": {"vg": [0], "ids": [1.0]}}] * 2
+    run = {"columns": {"vg": [0], "ids": [1.0]}}
     with pytest.raises(ParameterError, match="at most 1"):
-        testing.start(one, runs=both).wait()
-    assert repr(Input(vg="V")) == "Input(vg='V')"
+        testing.start(_one(), runs=[run, run]).wait()

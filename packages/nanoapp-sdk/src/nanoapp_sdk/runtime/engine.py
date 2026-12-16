@@ -574,7 +574,7 @@ def play_sets(decl, sets, control, sink, result, stop_after=None) -> bool:
             play(
                 decl,
                 values,
-                {decl.spec.runs.argument: runs},
+                {decl.spec.runs.argument: runs[0] if decl.single else runs},
                 control,
                 sink if number == 0 else _NoLayout(sink),
                 result,

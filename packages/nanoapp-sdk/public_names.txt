@@ -15,7 +15,9 @@ nanoapp_sdk.Column
 nanoapp_sdk.DeclarationError
 nanoapp_sdk.File
 nanoapp_sdk.Heading
+nanoapp_sdk.Input
 nanoapp_sdk.InputRun
+nanoapp_sdk.Inputs
 nanoapp_sdk.Layout
 nanoapp_sdk.LimitError
 nanoapp_sdk.Map
@@ -24,7 +26,6 @@ nanoapp_sdk.ParameterError
 nanoapp_sdk.Plot
 nanoapp_sdk.Role
 nanoapp_sdk.Roles
-nanoapp_sdk.Inputs
 nanoapp_sdk.Settings
 nanoapp_sdk.analysis
 nanoapp_sdk.declare.params.File

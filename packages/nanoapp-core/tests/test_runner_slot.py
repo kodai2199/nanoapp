@@ -11,7 +11,7 @@ from pathlib import Path
 from nanoapp_core import (
     actor as actor_module,
     runner as runner_module,
-    instruments,
+    instrument_files,
     runstate as rs,
 )
 from nanoapp_core.runstate import Phase, RunState
@@ -105,7 +105,7 @@ class SharedActorRig:
     def runner(self, **more) -> Runner:
         made = Runner(
             [PLUGINS],
-            instruments.parse(instruments_data(self.tmp_path, limits=SLOW)),
+            instrument_files.parse(instruments_data(self.tmp_path, limits=SLOW)),
             on_event=self.events.append,
             settings=RunSettings(
                 env=ENV, hello_timeout=0.3, stop_grace=0.05, start_timeout=5.0

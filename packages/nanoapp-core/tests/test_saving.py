@@ -66,7 +66,7 @@ def test_a_sweep_is_saved_whole(make, tmp_path):
     assert len(points) == 5
     assert record["run"] == result.run and record["format"] == RECORD_FORMAT
     # instruments keys in `source.bench` only, and `experiment` in `made_by`
-    assert set(record["source"]) == {"instruments"}
+    assert set(record["source"]) == {"bench"}
     assert not {"experiment", "roles", "instruments", "safe", "no_limits"} & set(record)
     assert (record["name"], record["sample"], record["notes"]) == (
         "S12",

@@ -139,7 +139,7 @@ data, folders, params, mode, project = (json.loads(a) for a in sys.argv[1:6])
 first = threading.Event()
 runner = Runner(
     [Path(p) for p in folders],
-    instruments.parse(data),
+    instrument_files.parse(data),
     on_event=lambda e: first.set() if e.kind == "points" else None,
     settings=RunSettings(env={"offline": True, "python": sys.executable}),
 )

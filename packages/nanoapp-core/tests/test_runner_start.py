@@ -12,7 +12,7 @@ import json
 import pytest
 from core_support.roles import FOLDERS, ghost_rig, fake_run
 from nanoapp_core import (
-    instruments,
+    instrument_files,
     environments,
     plugins,
     runner as runner_module,
@@ -295,7 +295,9 @@ def _zero_only_driver(tmp_path):
 
 def test_an_at_end_the_bound_driver_does_not_allow_refuses_the_start(rig_for, tmp_path):
     folder = _zero_only_driver(tmp_path)
-    meter = instruments.Instrument("x", "drv-zero", "SIM::1", {}, {}, check_every=0.0)
+    meter = instrument_files.Instrument(
+        "x", "drv-zero", "SIM::1", {}, {}, check_every=0.0
+    )
     built = compose(
         {"x": meter},
         {"gate": Role("x:a", LIM), "drain": Role("x:b", LIM)},
@@ -323,7 +325,7 @@ def _file(name, data=b"0.0\n1.0\n"):
 
 
 def _pulses_rig(rig_for):
-    smu = instruments.Instrument(
+    smu = instrument_files.Instrument(
         "sim", "sim-source-meter", "SIM::1", {}, {}, check_every=0.0
     )
     built = compose(

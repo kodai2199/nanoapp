@@ -32,7 +32,7 @@ import nanoapp_sdk
 import nanoapp_sdk.wire
 import pytest
 from nanoapp_core import (
-    instruments,
+    instrument_files,
     datafolder,
     export,
     instruments,
@@ -214,15 +214,15 @@ FACTS: dict[str, Callable[[], Found]] = {
         ),
     ],
     "t-connect": lambda: _fact(
-        _field(instruments.Instrument, "connect_timeout"),
+        _field(instrument_files.Instrument, "connect_timeout"),
         "nanoapp_core/instruments.py Instrument.connect_timeout",
     ),
     "t-call": lambda: _fact(
-        _field(instruments.Instrument, "call_timeout"),
+        _field(instrument_files.Instrument, "call_timeout"),
         "nanoapp_core/instruments.py Instrument.call_timeout",
     ),
     "t-check-every": lambda: _fact(
-        _field(instruments.Instrument, "check_every"),
+        _field(instrument_files.Instrument, "check_every"),
         "nanoapp_core/instruments.py Instrument.check_every",
     ),
     "t-stop-grace": lambda: _fact(

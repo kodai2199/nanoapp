@@ -410,7 +410,7 @@ from nanoapp_core.runner import Runner, RunSettings
 
 data = json.loads(sys.argv[1])
 folders = [Path(p) for p in json.loads(sys.argv[2])]
-runner = Runner(folders, instruments.parse(data), settings=RunSettings(env={"offline": True, "python": sys.executable}))
+runner = Runner(folders, instrument_files.parse(data), settings=RunSettings(env={"offline": True, "python": sys.executable}))
 try:
     runner.start("scenarios:scenarios:sweep")
     result = runner.wait(30)

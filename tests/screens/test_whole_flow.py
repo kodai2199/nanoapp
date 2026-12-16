@@ -120,13 +120,18 @@ def drive(start_app: Start, tmp_path: Path) -> None:
         titles = [str(e["text"]) for e in chooser.property("model").toVariant()]
         assert len(titles) == 3 and titles[0] == "Ids against Vg"
         labels = [str(i.property("text")) for i in flow.named("parameterLabel")]
-        assert labels[:4] == [  # the plugin's labels, in English
+        assert labels[:5] == [  # the plugin's labels, in English
             "Drain voltage Vds",
+            "Settling time",
             "Gate from",
             "Gate to",
             "Gate step",
         ]
-        flow.type_fields("0.2", "0", "2", "0.5")  # VDS, then the gate's three
+        # VDS, the settling time, over the Sweep back switch, then the gate's three
+        flow.type_fields("0.2", "0")
+        flow.tab_name("parameterInput")
+        flow.key(Qt.Key.Key_Tab)
+        flow.type_fields("0", "2", "0.5")
         flow.wait(lambda: flow.run.canStart, "the new values checked")
         assert flow.run.values["vds"] == "0.2"
         flow.ctrl(Qt.Key.Key_Return)

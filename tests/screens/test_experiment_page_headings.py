@@ -20,6 +20,8 @@ pytest_plugins = (
 )
 
 GAP = 48  # Theme.space7
+CELL = 136  # Theme.cellWidth
+SPACE3 = 12
 CELLS2 = 284  # two cells: 2 * Theme.cellWidth + Theme.space3
 SIZES = [(1920, 1080), (1280, 800)]
 
@@ -159,23 +161,20 @@ def test_a_segmented_choice_takes_two_cells_in_its_heading(
     assert box.left() == pytest.approx(lines.left(), abs=1)
 
 
-def test_a_choice_whose_options_do_not_fit_as_buttons_is_a_list_of_two_cells(
+def test_a_choice_of_four_long_options_draws_as_buttons_over_three_cells(
     experiments_screen: Make,
 ) -> None:
+    """A choice of up to four options is always buttons; long labels grow it to three cells."""
     wide = {
         **LINES,
-        "choices": [
-            "raster, the line the same way",
-            "serpentine, back and forth on the lines",
-        ],
-        "default": "raster, the line the same way",
-        "heading": "Lines",
+        "choices": ["6 dB/oct", "12 dB/oct", "18 dB/oct", "24 dB/oct"],
+        "default": "12 dB/oct",
     }
     page = opened(experiments_screen, (*trio("Gate"), wide, *TIMING), (1280, 800))
     choice = next(f for f in page.fields() if f.property("param")["name"] == "order")
-    assert str(choice.part("input").item().metaObject().className()).startswith(
-        "ComboBox"
-    )
-    assert scene_rect(choice.part("input").item()).width() == pytest.approx(
-        CELLS2, abs=1
-    )
+    box = choice.part("input").item()
+    assert not str(box.metaObject().className()).startswith("ComboBox")
+    texts = [i for i in walk(box) if i.property("text") in wide["choices"]]
+    assert len(texts) == 4
+    assert all(i.property("lineCount") == 1 for i in texts)
+    assert scene_rect(box).width() == pytest.approx(3 * CELL + 2 * SPACE3, abs=1)

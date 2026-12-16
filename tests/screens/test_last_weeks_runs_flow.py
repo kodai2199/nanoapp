@@ -239,7 +239,10 @@ def test_tidy_last_weeks_runs_by_keys_and_mouse(
         flow.open_transfer_curve()
         flow.wait(lambda: flow.prop("startButton", "enabled"), "Start allowed")
         # Vds: the default 0.1 stays, the sweep is short
-        flow.type_fields("0.1", "0", "2", "0.5")
+        flow.type_fields("0.1", "0")  # Vds, the settling time
+        flow.tab_name("parameterInput")  # over the Sweep back switch
+        flow.key(Qt.Key.Key_Tab)
+        flow.type_fields("0", "2", "0.5")  # the gate's three
         flow.wait(lambda: flow.run.canStart, "the values checked")
         flow.ctrl(Qt.Key.Key_Return)
         flow.wait(

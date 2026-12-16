@@ -87,7 +87,7 @@ OverviewCard {
         text: ExperimentWords.count(Experiments.offers)
         role: "detail"
         color: Theme.textMuted
-        elide: Text.ElideRight
+        wrap: true  // a plugin that cannot be read is never cut off
         Layout.fillWidth: true
     }
     footer: [

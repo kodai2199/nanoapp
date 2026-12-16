@@ -26,6 +26,7 @@ from tools.fakes import run as run_fake
 from nanoapp.bridges import experiments as experiments_module
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.experiments import Offer
+from nanoapp_core import wiring
 from nanoapp_core.wiring import Candidate
 from nanoapp_sdk.problem import Problem
 
@@ -236,6 +237,17 @@ def experiments_screen(
         project = data_folder.project_folder(user, PROJECT)
         if last:
             quick_run(project / "run000", experiment=last)
+            # a project that ran has confirmed its connections: they are saved
+            wired = {r.name: r.channel for r in bench_fake.STATES[bench]().roles}
+            for offer in scene.offers:
+                for role, _kind in offer.roles:
+                    if wired.get(role):
+                        wiring.choose(
+                            data_folder.connections_path(user, PROJECT),
+                            offer.ref,
+                            role,
+                            wired[role],
+                        )
 
         builds: list[str] = []
         release = threading.Event()

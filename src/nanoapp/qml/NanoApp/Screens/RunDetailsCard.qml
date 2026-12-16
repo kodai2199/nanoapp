@@ -34,6 +34,7 @@ AppCard {
     readonly property alias nameField: nameField
     readonly property alias sampleField: sampleField
     readonly property alias fieldsCorner: corner
+    readonly property alias titleLabel: titleLabel
     readonly property alias folderNoteLine: folderNoteLabel
     signal nameEdited(string text)
     signal sampleEdited(string text)
@@ -60,12 +61,12 @@ AppCard {
 
 
 
-    // The title is never cut: the note goes under it when the two do not fit on one line.
+    // The note ("· optional") sits right after the title; it goes under the title when the two do not fit on one line.
     GridLayout {
         id: head
         readonly property bool oneLine: !corner.visible
             || titleLabel.implicitWidth + columnSpacing + cornerSize.width <= width
-        columns: oneLine ? 2 : 1
+        columns: oneLine ? 3 : 1
         columnSpacing: Theme.space2
         rowSpacing: Theme.space1
         Layout.fillWidth: true
@@ -81,7 +82,7 @@ AppCard {
             text: root.title
             role: root.help !== "" ? "strong" : "name"
             elide: Text.ElideRight
-            Layout.fillWidth: true
+            Layout.fillWidth: !head.oneLine
             Layout.minimumWidth: 0
         }
         AppLabel {
@@ -92,6 +93,11 @@ AppCard {
             role: "muted"
             wrap: !head.oneLine
             Layout.fillWidth: !head.oneLine
+        }
+        // keeps the title and the note at the left
+        Item {
+            visible: head.oneLine
+            Layout.fillWidth: true
         }
     }
     AppLabel {

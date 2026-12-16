@@ -149,7 +149,7 @@ ColumnLayout {
         help: qsTr("Saved with the run; editable later in Runs.")
         folderNote: qsTr("in this project, named with your parameters when the run starts")
         locked: root.formLocked
-        cornerText: root.formLocked ? qsTr("Notes stay editable") : qsTr("Optional")
+        cornerText: root.formLocked ? qsTr("· Notes stay editable") : qsTr("· optional")
         padding: 0
         border.width: 0
         color: Theme.clear

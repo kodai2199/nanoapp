@@ -185,7 +185,7 @@ tick, **✓ Ready**{.ui}, when everything in it is right.
 
 #### About this run {#details}
 
-**About this run**{.ui}, marked **Optional**{.ui}, holds **Name**{.ui}, **Sample**{.ui} and **Notes**{.ui}; see [A run](run.md#details). They are saved
+**About this run**{.ui}, followed by **· optional**{.ui}, holds **Name**{.ui}, **Sample**{.ui} and **Notes**{.ui}; see [A run](run.md#details). They are saved
 with the run and you can edit them later in Runs.
 
 #### Start, add to the queue, repeat {#foot}

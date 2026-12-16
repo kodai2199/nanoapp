@@ -300,7 +300,15 @@ def test_name_sample_and_notes_reach_the_bridge_and_the_folder_name_follows(
     experiments_screen: Make,
 ) -> None:
     screen, page = opened_form(experiments_screen)
-    assert page.texts_at("details.fieldsCorner") == ["Optional"]
+    assert page.texts_at("details.fieldsCorner") == ["· optional"]
+    # right after the heading text, not at the far right
+    card = page.visible("details")
+    title, corner = (
+        page.visible("details.titleLabel"),
+        page.visible("details.fieldsCorner"),
+    )
+    gap = corner.rect_in(card).left() - title.rect_in(card).right()
+    assert 0 <= gap <= 16, gap
     card = page.visible("details")
     assert card.property("title") == "About this run"
     assert page.texts_at("details.folderNoteLine") == [

@@ -1,13 +1,15 @@
 # Esperimenti
 
-Un esperimento è un tipo di misura, come la curva di trasferimento: arriva con un plugin e mette a disposizione un modulo da
-compilare e un grafico. Insieme a NanoApp arrivano la curva di trasferimento, la curva di uscita e un source meter simulato; come si
-aggiungono, si aggiornano o si nascondono i plugin è spiegato in [I plugin nelle Impostazioni](plugins.md).
+Un esperimento è un tipo di misura, come la curva di trasferimento: arriva con un plugin e ha una pagina con dei collegamenti
+da fare, un modulo da compilare e un grafico. Insieme a NanoApp arrivano la curva di trasferimento, la curva di uscita e un
+source meter simulato; come si aggiungono, si aggiornano o si nascondono i plugin è spiegato in [I plugin nelle
+Impostazioni](plugins.md).
 
 !!! abstract "In breve"
-    Nella schermata Esperimenti ogni esperimento ha una scheda, che indica anche se può partire. Aprendo la scheda si arriva al
-    modulo, già compilato con i parametri dell’ultima misura fatta con quell’esperimento. Finché un campo contiene un valore
-    sbagliato, **Avvia**{.ui} resta disattivato.
+    La schermata Esperimenti è il passo 2: una scheda per ogni esperimento, che indica anche se può partire. La pagina di un
+    esperimento si legge dall’alto in basso, nell’ordine del lavoro: **1 Collegamenti** (quale canale svolge ogni parte, poi
+    **Conferma i collegamenti**), **2 Imposta la misura** (i parametri e l’anteprima di ciò che farà la misura) e **3 In
+    diretta**. **Avvia**{.ui} resta disattivato finché un campo è sbagliato o i collegamenti non sono confermati.
 
 ## Scegliere un esperimento {#choose}
 
@@ -19,8 +21,8 @@ esperimento trovato") e, se qualche plugin è danneggiato, quante non si riescon
 Su ogni scheda compaiono:
 
 - il nome dell’esperimento e il plugin da cui proviene, con la versione;
-- **Serve**, cioè i ruoli che l’esperimento usa, raggruppati per tipo ("Serve gate e drain (source meter)"): sono gli stessi
-  ruoli a cui si assegnano i canali sugli [strumenti](instruments.md#roles);
+- **Serve**, cioè i collegamenti che l’esperimento usa, raggruppati per tipo ("Serve gate e drain (source meter)"): sono i
+  canali che si scelgono nella pagina, [in Collegamenti](#connections);
 - se l’esperimento può partire: **Pronto**{.ui} in verde, altrimenti il primo motivo che lo impedisce, in ambra (in rosso per
   **NON in sicurezza**{.ui} e per un plugin che non si riesce a leggere, **Non elencato come esperimento**{.ui}), con un
   pulsante per rimediare: **Vai agli strumenti**{.ui}, **Vai alla misura**{.ui} o **Prepara**{.ui}. Mentre il plugin si
@@ -30,25 +32,25 @@ Su ogni scheda compaiono:
 
 Per aprire una scheda basta un clic, oppure ci si sposta con <kbd>↑</kbd> <kbd>↓</kbd> e si preme <kbd>↵</kbd>. Il pulsante
 grande in alto indica che cosa farà <kbd>↵</kbd>: **Apri**{.ui} o **Prepara**{.ui}, seguito dal nome dell’esperimento. Anche una
-scheda che non può partire si apre, e la sua pagina spiega il perché. Per tornare agli strumenti c’è **Vai agli strumenti**{.ui}
-(o <kbd>1</kbd>).
+scheda che non può partire si apre, e la sua pagina spiega il perché. Per tornare agli strumenti c’è il passo 1 nella barra
+laterale (o <kbd>1</kbd>).
 
 ??? note "Dettagli: perché un esperimento non può partire"
-    La scheda cita solo il primo motivo; la pagina dell’esperimento dice la stessa cosa sotto **Avvia**{.ui}.
+    La scheda cita solo il primo motivo; la pagina dell’esperimento dice la stessa cosa in **Collegamenti**.
 
     | Messaggio | Che cosa è successo | Che cosa fare |
     |---|---|---|
-    | **Per gate serve un canale** | Al ruolo non è stato assegnato nessun canale. | Con **Vai agli strumenti**{.ui} scegliere un canale per il ruolo. |
-    | **gate richiede questo tipo di strumento: Source meter (non Lock-in)** | Il canale del ruolo appartiene a un tipo di strumento diverso da quello richiesto dall’esperimento. Se i due tipi coincidono, al driver dello strumento manca una funzione che l’esperimento usa. | Scegliere sugli strumenti un canale del tipo giusto, oppure un altro strumento. |
-    | **smu1 non è connesso** | Lo strumento del ruolo non è connesso. | Connetterlo dagli strumenti. |
-    | **gate non ha limiti** oppure **gate ha limiti incompleti** | Il canale del ruolo non ha limiti di sicurezza, o non li ha tutti e tre. | Impostare i tre limiti sugli strumenti, oppure accettare di lavorare senza limiti. |
-    | **gate è a 2.000 V: portare prima le uscite a zero** | Il canale non è a zero e non è un canale lasciato acceso che la misura riprenderebbe. | Con **Vai agli strumenti**{.ui} portare il canale a zero. Nella pagina dell’esperimento, sotto **Avvia**{.ui}, **Tutte le uscite a 0 V**{.ui} lo fa per tutti i canali. |
+    | **Per gate serve un canale** | Al collegamento non è stato assegnato nessun canale. | Aprire l’esperimento e sceglierne uno in **Collegamenti**. |
+    | **gate richiede questo tipo di strumento: Source meter (non Lock-in)** | Il canale del collegamento appartiene a un tipo di strumento diverso da quello richiesto dall’esperimento. Se i due tipi coincidono, al driver dello strumento manca una funzione che l’esperimento usa. | Scegliere un canale del tipo giusto, oppure un altro strumento. |
+    | **smu1 non è connesso** | Lo strumento del canale non è connesso. | Connetterlo dagli strumenti. |
+    | **gate non ha limiti** oppure **gate ha limiti incompleti** | Il canale non ha limiti di sicurezza, o non li ha tutti. | Impostare i limiti sugli strumenti, oppure accettare di lavorare senza limiti ([più avanti](#connections)). |
+    | **gate è a 2.000 V: portare prima le uscite a zero** | Il canale non è a zero e non è un canale lasciato acceso che la misura riprenderebbe. | Con **Vai agli strumenti**{.ui} portare il canale a zero; **Tutte le uscite a 0 V**{.ui} lo fa per tutti i canali. |
     | **Sources 1 lasciato acceso a 0.500 V: azzerarlo dagli strumenti** | Una misura precedente ha lasciato acceso il canale e questo esperimento non lo usa. Un canale che l’esperimento usa viene invece ripreso: la misura parte dal valore che ha. | Premere **Azzera**{.ui} sulla riga del canale, sugli strumenti (si veda [Un canale lasciato acceso](instruments.md#kept)), oppure usare quel canale nella misura. |
     | **Una misura è in corso: Curva di trasferimento** | Gli strumenti sono prestati a un’altra misura. | Aspettare, oppure premere **Vai alla misura**{.ui}. |
     | **NON in sicurezza: smu1 potrebbe essere ancora sotto tensione** | Non si è potuto confermare che un’uscita sia a zero. La scheda è rossa. | Controllare lo strumento e portarlo a zero dagli strumenti (si veda [Un’uscita non è a zero](problems.md#not-at-zero)). |
     | **Plugin non ancora preparato (solo la prima volta)** | L’ambiente del plugin non è ancora stato costruito. | Premere **Prepara**{.ui}, come spiegato [più avanti](#prepare). |
-    | **Gli strumenti sono occupati** | Gli strumenti stanno muovendo delle uscite: è in corso **Tutte le uscite a 0 V**{.ui}, un canale sta raggiungendo il suo valore un passo alla volta, oppure una rampa è in pausa. | Attendere che finisca, oppure far riprendere sugli strumenti la rampa in pausa; **Vai agli strumenti**{.ui} porta lì. |
-    | **Non si può avviare** | I canali assegnati ai ruoli non corrispondono a quanto l’esperimento richiede, ad esempio sono troppo pochi o troppi per un ruolo a elenco. | Controllare sugli strumenti i canali dei suoi ruoli. |
+    | **Gli strumenti sono occupati** | Gli strumenti stanno muovendo delle uscite: è in corso **Tutte le uscite a 0 V**{.ui}, oppure un canale sta raggiungendo il suo valore un passo alla volta. | Attendere che finisca. |
+    | **Non si può avviare** | I canali scelti non corrispondono a quanto l’esperimento richiede, ad esempio sono troppo pochi o troppi per un elenco. | Controllare i canali in **Collegamenti**. |
 
     Sotto **Avvia**{.ui} possono comparire altri tre motivi: **Questo esperimento non c’è più** (il suo plugin è stato spostato o
     rimosso dopo l’ultima lettura dell’elenco: rimetterlo a posto e riaprire l’elenco), **Il progetto si sta chiudendo** (non
@@ -71,6 +73,13 @@ Ogni plugin gira in un ambiente tutto suo, che viene costruito una volta sola. F
 **Pronto**{.ui}. Per costruire l’ambiente serve il programma `uv`, da
 [installare](https://docs.astral.sh/uv/getting-started/installation/) se sul computer non c’è.
 
+Lo stesso punto mostra l’avanzamento in diretta, a parole: **Ricerca dei pacchetti…**{.ui}, **Recupero dei pacchetti…**{.ui},
+«Download di numpy (12,3 MiB) · 3 di 7 fatti» per ogni pacchetto, **Download di Python…**{.ui} quando `uv` deve scaricare
+Python stesso, **Installazione dei pacchetti…**{.ui} e **Completamento…**{.ui}. Le stesse parole compaiono nella pagina
+dell’esperimento e in [Impostazioni › Plugin](plugins.md). Preparare non blocca mai la finestra: il resto dell’app resta
+utilizzabile. Se qualcosa va storto, restano le ultime righe scritte da `uv` e un’indicazione a parole di se la causa è stata
+la rete (nessuna connessione, tempo scaduto).
+
 ### Se non c’è nessun esperimento o un plugin è danneggiato {#empty}
 
 - **Nessun esperimento installato**{.ui} vuol dire che NanoApp non ha trovato nessun plugin. La schermata indica la cartella in
@@ -83,121 +92,152 @@ Ogni plugin gira in un ambiente tutto suo, che viene costruito una volta sola. F
   [I plugin nelle Impostazioni](plugins.md)), comprese quelle dei plugin nascosti. Facendo clic su una cartella la si apre nel
   gestore dei file.
 
-## Compilare il modulo {#form}
+## La pagina dell’esperimento {#page}
 
-La pagina di un esperimento contiene un modulo. Nella scheda **Parametri**{.ui} c’è un campo per ogni parametro: i parametri
-sono le impostazioni dell’esperimento per una misura (intervallo dello sweep, passo, attesa…). Ogni campo ha accanto l’unità di
-misura e, a volte, una riga di spiegazione. Quasi tutti i parametri sono numeri; alcuni si scelgono da un elenco, altri sono
-interruttori.
+La pagina si legge dall’alto in basso, nell’ordine del lavoro, e le sezioni ci sono già prima di avere un contenuto:
+
+1. **Collegamenti**, in una scheda a sé;
+2. **Imposta la misura**, in un’altra scheda;
+3. **In diretta**, il grafico con le sue letture, vuoto finché la misura non parte; poi il **Registro**, che non ha numero e
+   viene per ultimo.
+
+La riga del titolo contiene il nome dell’esperimento e il suo stato. Prima di una misura il pulsante principale,
+**Avvia**{.ui}, sta in fondo alla sezione 2. Durante una misura **Pausa**{.ui} e **Ferma**{.ui} sono nella riga del titolo.
+Dopo una misura ci sono **Avvia di nuovo**{.ui} e **Apri in Misure**{.ui}. Mentre un altro esperimento è in corso, **Avvia**{.ui}
+di questa pagina diventa **Aggiungi alla coda delle misure**{.ui}.
+
+![La pagina di un esperimento, prima di una misura](../assets/pictures/run-form.png)
+
+### 1 Collegamenti {#connections}
+
+Un esperimento lavora con gli strumenti attraverso dei **collegamenti**: i nomi che dà ai canali di cui ha bisogno, come `gate` e
+`drain`. Questa scheda ha **una riga per collegamento** e nient’altro. Si sceglie il canale che svolge ogni parte; la scelta viene ricordata per la
+volta successiva. Una riga si legge così:
+
+> gate **[ smu1 · a — gate posteriore ]** 25 V · 1 µA · passi di 1 V ogni 0.3 s
+
+La casella propone i canali del tipo giusto, ciascuno con la sua parola **Collegato a** degli [strumenti](instruments.md#wired-to)
+(«gate posteriore»), e la riga finisce con i limiti di quel canale, scritti con i prefissi SI. Un canale serve un solo collegamento, quindi
+uno già preso da un altro collegamento non viene proposto. La prima volta, un canale la cui parola coincide con il nome del collegamento viene
+scelto da solo; poi vale l’ultima scelta fatta, per progetto ed esperimento, e un nuovo progetto parte dall’ultima scelta fatta.
+
+Quando ogni collegamento ha un canale si preme **Conferma i collegamenti**{.ui}. La scheda si ripiega allora in un
+**riepilogo** («gate → smu1 · a (gate posteriore) · drain → smu1 · b») con un pulsante **Modifica**{.ui}. Finché non si conferma,
+**Avvia**{.ui} e **Aggiungi alla coda delle misure**{.ui} restano disattivati e dicono **Conferma prima i collegamenti**{.ui}.
+Cambiare un canale toglie la conferma. Una pagina i cui collegamenti hanno tutti una scelta salvata si apre già confermata.
+
+??? note "Dettagli: i tipi di collegamento"
+    Un collegamento può presentarsi in tre modi:
+
+    - **Un canale**: una casella con il canale scelto, ad esempio `lockin1 · ref`.
+    - **Un canale, oppure nessuno**: la stessa casella, ma con **Nessuno**{.ui} come prima voce. Scegliendolo la misura parte
+      senza quello strumento e l’esperimento non scrive le colonne che lo riguardano.
+    - **Un elenco**: un titolo con il numero di canali ammessi, ad esempio **Sorgenti (da 0 a 6)**, e una riga per ogni canale.
+      «Aggiungi: Sorgente DC» aggiunge il primo canale libero, **Togli**{.ui} ne toglie uno, <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> lo
+      spostano e <kbd>Canc</kbd> lo elimina. Quando tutti i canali di quel tipo sono occupati compare **Nessun canale libero.**{.ui}.
+
+    ![La pagina dello sweep lock-in: un elenco di sorgenti, ciascuna con i suoi campi](../assets/pictures/run-lockin-form.png)
+
+    Sotto il canale, una riga può avere anche dei **campi propri**. Nell’immagine ogni sorgente ha un campo **Uso**
+    (**Fisso**, **Interno** o **Esterno**) e i campi che ne dipendono: un **Valore** se la sorgente è fissa, **Inizio**, **Fine** e
+    **Punti** se fa da asse (si veda [Campi che compaiono quando servono](#when)). La coda e la registrazione della misura li
+    conservano come i parametri, mentre una serie può variare solo un parametro.
+
+    La pagina non ha interruttori per come finisce un canale. Una sorgente torna a 0 V alla fine della misura, a meno che l’autore
+    dell’esperimento l’abbia scritto per lasciarla accesa; in quel caso la sua riga riporta «lasciato acceso a 0.500 V» e sugli
+    strumenti il canale risulta [lasciato acceso](instruments.md#kept).
+
+??? note "Dettagli: un canale senza limiti, o un progetto più vecchio"
+    Un canale senza limiti dice, sotto la sua riga, «Questo canale non ha limiti, quindi la misura viene rifiutata.» e offre
+    **Lavora senza limiti…**{.ui}; si veda [Lavorare senza limiti](instruments.md#no-limits). Un progetto fatto con una
+    versione più vecchia di NanoApp mostra una volta una nota, «I ruoli di questo progetto vengono da una versione più vecchia
+    di NanoApp: scegli di nuovo i canali.»; il suo vecchio file non viene toccato.
+
+### 2 Imposta la misura {#setup}
+
+I parametri sono le impostazioni dell’esperimento per una misura (intervallo dello sweep, passo, attesa…). Ogni campo ha accanto
+l’unità di misura e, spesso, una riga di spiegazione sotto. Quasi tutti sono numeri; alcuni si scelgono da un elenco, altri sono
+interruttori. L’autore del plugin li ordina sotto dei **titoli** (si veda [Raggruppare i campi](../write/form.md#groups)): la
+curva di trasferimento ha **Drain**, **Sweep del gate**, **Direzione** e **Tempi**. I campi senza titolo vengono per primi, senza
+intestazione; quelli sotto lo stesso titolo stanno sulla stessa riga quando c’è posto.
 
 All’apertura i campi riportano i parametri dell’ultima misura fatta con questo esperimento nel progetto (il campione, invece,
 viene dalla misura più recente del progetto); se non ce ne sono, si parte dai valori predefiniti dell’esperimento.
-**Predefiniti**{.ui} riporta ogni parametro al suo valore predefinito e dimentica i file scelti (un parametro file non ha un
-valore predefinito: va scelto di nuovo con **Scegli…**{.ui}); i canali, **Nome**{.ui}, **Campione**{.ui} e **Note**{.ui} restano
-come sono.
+**↺ Ripristina i valori predefiniti**{.ui}, in alto a destra nella scheda, riporta ogni parametro al suo valore predefinito e
+dimentica i file scelti (un parametro file non ha un valore predefinito: va scelto di nuovo con **Scegli…**{.ui}); i
+collegamenti, **Nome**, **Campione** e **Note** restano come sono.
 
-![Il modulo di un esperimento prima di avviare la misura](../assets/pictures/run-form.png)
+Uno sweep ha due campi suoi. **Ritorno** è un interruttore **Off | Ritorno**: quando è acceso la sorgente che varia arriva in fondo e
+torna al punto di partenza, e compare **Cicli**: quante volte va e torna. Un piccolo disegno del percorso mostra che cosa si è
+scelto.
 
-Se un valore è sbagliato, il motivo compare sotto il campo; **Avvia**{.ui} resta disattivato e una riga indica quale campo
-correggere.
+A destra (sotto, in una finestra stretta) la scheda mostra **Cosa farà**{.ui}: ogni livello che la misura imposta, in ordine, con il numero di
+punti e il tempo («861 punti · circa 1 min»). Segue ciò che si scrive. Un esperimento il cui autore non ha scritto un `plan` non mostra questo riquadro.
 
-??? note "Dettagli: i messaggi sotto i campi"
+![Un’impostazione pronta a partire: titoli, anteprima a destra e pulsanti in fondo](../assets/pictures/run-confirm-form.png)
+
+Se un valore è sbagliato, il motivo compare sotto il campo, in rosso; **Avvia**{.ui} resta disattivato e una riga indica quale
+campo correggere. Quando tutto è a posto la sezione riceve una spunta, **✓ Pronto**{.ui}.
+
+??? note "Dettagli: che cosa dice la pagina di un campo"
     | Messaggio | Che cosa è successo | Che cosa fare |
     |---|---|---|
     | **inserire un valore** | Il campo è vuoto. | Scrivere un valore. |
     | **non è un numero** | Il testo non è un numero. | Scrivere un numero; l’unità non fa parte del testo. |
     | **un numero intero** | Il parametro vuole un intero, come 21. | Scrivere un numero intero. |
     | **almeno 0.001 V** oppure **al massimo 100 V** | Il valore è sotto il minimo o sopra il massimo accettato dall’esperimento; il messaggio riporta il limite con la sua unità. | Scrivere un valore entro il limite. |
-    | **scegliere uno della lista** | In un parametro a scelta non c’è un’opzione valida. | Sceglierne una dalla lista. |
-    | **non è un parametro di questo esperimento** | Il modulo contiene un parametro che questo esperimento non ha. | Premere **Predefiniti**{.ui}. |
+    | **scegliere uno della lista** | In un parametro scelta non c’è un’opzione valida. | Sceglierne una dalla lista. |
+    | **non è un parametro di questo esperimento** | Il modulo contiene un parametro che questo esperimento non ha. | Premere **↺ Ripristina i valori predefiniti**{.ui}, oppure riaprire l’esperimento. |
     | **non è un valore valido** | Il controllo proprio dell’esperimento rifiuta questo campo; sotto un parametro il motivo scritto dall’autore non compare. | Correggere il valore e i campi da cui dipende (si veda [I controlli propri dell’esperimento](#own-problems)). |
     | **scegliere un file** | Un parametro file non ha ancora un file. | Premere **Scegli…**{.ui}. |
     | **deve essere un file .csv**, **più grande di 64 kB**, **non si può leggere: …**, **non è un file su questo PC**, **il nome del file non può essere usato** | Il file ha l’estensione sbagliata, è troppo grande, non si è potuto aprire (segue il motivo del sistema), non è un file locale, oppure il suo nome è riservato o contiene caratteri vietati. | Scegliere un altro file, oppure correggere quello indicato. |
     | **cambiato sul disco: rileggerlo** | Il file è cambiato dopo essere stato letto. | Premere **Rileggi**{.ui}. |
-    | **scegliere un canale**, **questo canale è già usato** | Un ruolo non ha nessun canale, oppure lo stesso canale è scelto due volte. | Scegliere un altro canale. |
-    | **sceglierne almeno 2** oppure **sceglierne al massimo 4** | In un ruolo a elenco ci sono meno o più canali di quanti l’esperimento ne accetti. | Aggiungere o togliere blocchi. |
-    | **smu1 · ch1 non è tra gli strumenti**, **questo canale non può finire così** | Un canale scelto in precedenza non è più sugli strumenti, oppure l’esperimento non ammette la fine scelta. | Scegliere di nuovo il canale, o un’altra fine. |
+    | **scegliere un canale**, **questo canale è già usato** | Un collegamento non ha nessun canale, oppure lo stesso canale è scelto due volte. | Scegliere un altro canale. |
+    | **sceglierne almeno 2** oppure **sceglierne al massimo 4** | In un elenco ci sono meno o più canali di quanti l’esperimento ne accetti. | Aggiungere o togliere righe. |
+    | **smu1 · ch1 non è tra gli strumenti** | Il canale scelto in precedenza non è più sugli strumenti. | Scegliere di nuovo il canale. |
 
     La riga sotto **Avvia**{.ui} nomina il primo campo sbagliato ("Vds non è valido"); il motivo è sotto il campo.
 
-Sotto **Parametri**{.ui}, nel riquadro **Più di una misura?**{.ui}, ci sono **Aggiungi alla coda**{.ui} e
-**Aggiungi una serie…**{.ui}, descritti in [la coda](run.md#queue).
+#### Su questa misura {#details}
 
-### Scegliere i canali {#roles-card}
+**Su questa misura**{.ui}, indicato come **Facoltativo**{.ui}, contiene **Nome**{.ui}, **Campione**{.ui} e **Note**{.ui}; si veda [Una
+misura](run.md#details). Vengono salvati con la misura e si possono modificare poi in Misure.
 
-Gli esperimenti che usano strumenti di tipi diversi, come lo sweep lock-in, hanno sopra **Parametri**{.ui} una scheda
-**Canali**{.ui}, con un blocco per ogni ruolo. Ogni ruolo propone, con i rispettivi limiti, i canali che gli sono stati
-assegnati sul [strumenti](instruments.md#roles), e qui si sceglie quali usare in questa misura. Siccome un canale non può mai servire due
-ruoli, quelli già presi da un altro ruolo non vengono proposti.
+#### Avviare, mettere in coda, ripetere {#foot}
 
-![Il modulo dello sweep lock-in, con la scheda Canali sopra i parametri](../assets/pictures/run-lockin-form.png)
+In fondo alla scheda:
 
-Un ruolo può presentarsi in tre modi:
+- **Avvia**{.ui} (<kbd>Ctrl ↵</kbd>) fa partire subito una misura;
+- **Aggiungi alla coda delle misure**{.ui} (<kbd>Ctrl Maiusc ↵</kbd>) tiene una copia di questa impostazione da eseguire dopo le altre: si veda [la coda](run.md#queue);
+- **Ripeti come serie…**{.ui} aggiunge una voce per ogni valore di un parametro: si veda [una serie](run.md#series).
 
-- **Un canale**: una casella con il canale scelto, ad esempio `lockin1 · ref`.
-- **Un canale, oppure nessuno**: la stessa casella, ma con **Nessuno**{.ui} come prima voce. Scegliendo **Nessuno**{.ui} la
-  misura parte senza quello strumento e l’esperimento non scrive le colonne che lo riguardano.
-- **Un elenco**: un titolo con il numero di canali ammessi, ad esempio **Sorgenti (da 0 a 6)**, e un blocco per ogni canale. Il
-  pulsante tratteggiato **Aggiungi: Sorgente DC** aggiunge il primo canale libero, **×** toglie un blocco, <kbd>Alt ↑</kbd>
-  <kbd>Alt ↓</kbd> lo spostano e <kbd>Canc</kbd> lo elimina. Quando tutti i canali di quel tipo sono occupati compare
-  **Nessun canale libero.**{.ui}.
+Finché i collegamenti non sono confermati i primi due sono disattivati e la riga **Conferma prima i collegamenti**{.ui} ne dice il motivo.
 
-Sotto il canale, un blocco può avere anche dei **campi propri**. Nell’immagine ogni sorgente ha un campo **Uso**
-(**Fisso**, **Interno** o **Esterno**) e i campi che ne dipendono: un **Valore** se la sorgente è fissa, **Inizio**, **Fine** e
-**Punti** se fa da asse (si veda [Campi che compaiono quando servono](#when)). Ogni blocco ha i propri; la coda e la
-registrazione della misura li conservano come i parametri, mentre una serie può variare solo un parametro.
-
-Se l’esperimento lascia decidere che cosa fare di un canale alla fine della misura, il blocco ha anche **Alla fine**{.ui}:
-
-- con **Azzera**{.ui} il canale torna a 0 V quando la misura termina;
-- con **Lascia acceso**{.ui} resta alla tensione cui si trova, con l’uscita accesa, dopo una misura **Completata**{.ui} o **Fermata**{.ui}.
-  Dopo una misura **Fallita**{.ui} NanoApp prova a portarlo a zero come tutti gli altri canali. La riga con l’esito lo segnala ("gate lasciato acceso a 1.200 V"), e sugli strumenti il canale risulta [lasciato acceso](instruments.md#kept).
-
-Tutti gli altri canali vengono portati a zero alla fine della misura. Per i canali che possono soltanto restare accesi, come il
-riferimento di un lock-in, non c’è niente da scegliere. Se un canale è già stato lasciato acceso, il suo blocco lo indica con
-"lasciato acceso a 0.500 V".
-
-![Una misura conclusa che ha lasciato acceso il gate](../assets/pictures/run-done-kept.png)
-
-### Chiudere i campi che servono di rado {#groups}
-
-Un modulo lungo è diviso in gruppi, ciascuno con un titolo (nell’immagine, **Reference** e **Tempi**). Un gruppo chiuso mostra
-soltanto il titolo e **Mostra altro**{.ui}, mentre **Mostra meno**{.ui} lo richiude. NanoApp si ricorda quali gruppi sono aperti
-finché il programma non viene chiuso, e un gruppo chiuso si apre da solo se uno dei suoi campi contiene un valore sbagliato.
-
-### Campi che compaiono quando servono {#when}
+#### Campi che compaiono quando servono {#when}
 
 Alcuni campi hanno senso solo per certi valori di un altro campo: un **Valore** per una sorgente fissa, **Inizio**, **Fine** e
 **Punti** per una sorgente che fa uno sweep. Quando si cambia **Uso**, quindi, cambiano anche i campi. Un campo nascosto non viene
 controllato, non viene salvato con la misura e non si può usare in una [serie](run.md#series).
 
-### Usare un file come parametro {#file}
+#### Usare un file come parametro {#file}
 
 Un parametro può anche essere un file, ad esempio un elenco di valori di gate. **Scegli…**{.ui} legge il file subito, in modo
 che l’esperimento ne possa controllare il contenuto, e il campo mostra poi nome e dimensione del file. Se il file non si può
-leggere, è troppo grande o non è del tipo giusto, il modulo lo segnala.
+leggere, è troppo grande o non è del tipo giusto, la pagina lo segnala.
 
 Quando il file viene modificato sul disco dopo essere stato letto, il campo lo segnala con "cambiato sul disco" e propone
 **Rileggi**{.ui}. Finché non lo si preme non cambia nulla, perché la misura usa esattamente il contenuto che il modulo ha
 controllato. Quando la misura parte, NanoApp copia il file nella sua cartella.
 
-![Un modulo con un file e il riepilogo da confermare](../assets/pictures/run-confirm-form.png)
-
-### Vedere quali colonne scriverà la misura {#writes}
-
-Sotto il modulo, la riga "Scrive:" elenca le colonne della tabella che la misura produrrà, ad esempio "Scrive: gate, X, Y".
-L’elenco segue il modulo: se si esclude uno strumento facoltativo o si trasforma una sorgente in un asse, le colonne cambiano.
-Sono le stesse colonne che finiscono nel CSV e nei grafici.
-
-### I controlli propri dell’esperimento {#own-problems}
+#### I controlli propri dell’esperimento {#own-problems}
 
 Oltre ai limiti dei singoli campi, un esperimento può controllare il modulo nel suo complesso, per esempio verificare che
 l’armonica moltiplicata per la frequenza resti entro quello che il lock-in è in grado di fare. Un problema tiene spento
-**Avvia**{.ui}: sotto un canale compare in rosso, con il motivo scritto dall’esperimento; sotto un parametro il campo dice
+**Avvia**{.ui}: sotto un collegamento compare in rosso, con il motivo scritto dall’esperimento; sotto un parametro il campo dice
 soltanto "non è un valore valido", senza il motivo dell’autore. Poiché il controllo viene eseguito dal programma
 dell’esperimento mentre si scrive, il messaggio può arrivare con un attimo di ritardo.
 
-### Confermare prima della misura {#before-run}
+#### Confermare prima della misura {#before-run}
 
 Alcuni esperimenti, prima di partire, mostrano un riepilogo. In questo caso **Avvia**{.ui} (o <kbd>Ctrl ↵</kbd>) apre la finestra
 **Prima di questa misura**{.ui}, che elenca che cosa sta per succedere: il campione, il numero di punti, la durata, il fatto che
@@ -210,18 +250,32 @@ le uscite verranno accese. Il riepilogo lo prepara l’esperimento sul momento, 
 Un esperimento senza riepilogo parte subito. Nella coda, ogni voce conserva il proprio riepilogo e lo ripropone prima di
 partire, come spiegato in [quando la coda aspetta](run.md#hold).
 
-Per dare un nome alla misura c’è **Dettagli (facoltativi)**{.ui}, sotto il modulo, descritto in
-[Dare un nome alla misura](run.md#details).
+### Durante una misura {#during}
+
+Quando la misura parte, **Collegamenti** e **Imposta la misura** si ripiegano in righe sottili, ciascuna con il suo numero e un
+riepilogo in grigio di ciò che contiene (il riepilogo compare solo su una riga ripiegata; sì e no si leggono a parole). Un clic
+apre una riga dov’è, in sola lettura. Gli strumenti sono prestati alla misura e la scheda dice **Bloccato durante la misura**{.ui}.
+
+**＋ Accoda un'altra misura**{.ui} sulla riga ripiegata dell’impostazione apre, subito sotto, una **copia modificabile** della
+misura successiva. È ambra, mostra il vecchio valore accanto a ogni valore che si cambia e ha il suo
+**＋ Aggiungi alla coda delle misure**{.ui}; non viene accodato nulla finché non lo si preme, e **Annulla**{.ui} la chiude. Si veda [Accodare
+un’altra misura](run.md#queue-during).
+
+**In diretta** occupa il resto della finestra. Sotto il grafico una riga mostra le letture dal vivo dei canali in uso. Si veda [Leggere
+il grafico](run.md#plot).
+
+![Una misura in corso: le righe ripiegate sotto il titolo, il grafico e le sue letture](../assets/pictures/run-running.png)
 
 ## Gli esperimenti che arrivano con NanoApp {#shipped}
 
-NanoApp porta con sé [la curva di trasferimento e la curva di uscita](instruments.md#roles), le analisi FET ([Analizzare una misura](analyse.md)) e
+NanoApp porta con sé la curva di trasferimento e la curva di uscita, le analisi FET ([Analizzare una misura](analyse.md)) e
 altre tre cose, descritte qui: una mappa della corrente di drain, un esperimento che aspetta una temperatura e un criostato simulato.
 
 ### Mappa gate–drain {#map}
 
 **Mappa gate–drain** misura la corrente di drain su una griglia: il gate assume ogni valore da **Gate da** a **Gate a** e, per
-ogni valore del gate, il drain viene fatto variare da **Drain da** a **Drain a**. Usa i ruoli `gate` e `drain`, entrambi source meter.
+ogni valore del gate, il drain viene fatto variare da **Drain da** a **Drain a**. Usa i collegamenti `gate` e `drain`, entrambi
+source meter. I suoi campi stanno sotto i titoli **Gate**, **Drain**, **Linee** e **Tempi**.
 
 | Campo | Significato |
 |---|---|
@@ -232,24 +286,23 @@ ogni valore del gate, il drain viene fatto variare da **Drain da** a **Drain a**
 | **Tempo di assestamento per linea** | L’attesa dopo che il gate si è mosso, prima che la linea cominci. |
 
 Una mappa ha al massimo **4 000 000 punti** (valori del gate per valori del drain). Se il modulo ne chiede di più, sotto **Passo del drain** compare
-quanti sarebbero: «La mappa avrebbe 4040000 punti (2020 linee da 2000); il massimo è 4000000», e **Avvia**{.ui} resta spento. Altrimenti **Avvia**{.ui} apre
-**Prima di questa misura**{.ui} ([Confermare prima della misura](#before-run)) con il numero di punti e di linee e il «Tempo stimato», calcolato dai tempi
-di assestamento.
+quanti sarebbero: «La mappa avrebbe 4040000 punti (2020 linee da 2000); il massimo è 4000000», e **Avvia**{.ui} resta spento. Sotto **Cosa farà** si vedono
+il numero di punti e di linee e il tempo stimato; **Avvia**{.ui} apre poi **Prima di questa misura**{.ui} ([Confermare prima della misura](#before-run)) con gli stessi
+numeri e i tempi di assestamento.
 
 ![La mappa che si riempie mentre la misura va](../assets/pictures/run-map.png)
 
-Il grafico è fatto di due mappe, la corrente di drain e quella di gate, con una scala dei colori simmetrica (la corrente cambia segno attorno a
-tensione di drain zero), e della corrente di drain in funzione della tensione di drain, con una curva per ogni valore del gate (si veda
+Il grafico è fatto di due mappe, la corrente di drain e quella di gate, con una scala dei colori simmetrica (la corrente cambia segno attorno
+alla tensione di drain zero), e della corrente di drain in funzione della tensione di drain, con una curva per ogni valore del gate (si veda
 [Una famiglia di curve](run.md#families)). La mappa si riempie punto per punto man mano che arrivano, anche a 2000 × 2000 celle, e la finestra resta
 utilizzabile; le curve mostrano le ultime 20 linee mentre la misura va, e tutte quando finisce. Nella scheda della misura e nel confronto la
 famiglia segue la regola solita.
 
-**Ferma**{.ui} funziona a ogni punto, non solo tra una linea e l’altra: la misura termina entro un punto e ogni canale va dove dice la sua opzione
-**Alla fine**, **Azzera**{.ui} o **Lascia acceso**{.ui} (si veda [Un canale lasciato acceso](instruments.md#kept)).
+**Ferma**{.ui} funziona a ogni punto, non solo tra una linea e l’altra: la misura termina entro un punto e ogni canale torna poi a zero (si veda [Un canale lasciato acceso](instruments.md#kept)).
 
 ### Imposta la temperatura {#set-temperature}
 
-**Imposta la temperatura** imposta un controllore di temperatura e aspetta che la temperatura si sia stabilizzata. Usa un solo ruolo,
+**Imposta la temperatura** imposta un controllore di temperatura e aspetta che la temperatura si sia stabilizzata. Usa un solo collegamento,
 `controller`, un canale del tipo **Controllore di temperatura**, e si comporta come ogni esperimento: si può mettere in coda e una
 [serie](run.md#series) può farne variare i valori.
 
@@ -269,10 +322,9 @@ successive. Lascia quel valore solo quando un’altra misura lo cambia o quando 
 
 ### Il criostato simulato {#cryostat}
 
-Come il source meter simulato, il **Criostato simulato** permette di provare **Imposta la temperatura** senza strumenti reali e compare con
-**Strumenti simulati**{.ui} su **Attivo**{.ui} (si veda [Provare con strumenti simulati](instruments.md#simulated)). Il suo unico canale, `sample`, parte da 300 K e segue
-il valore impostato con un ritardo e un po’ di rumore: `CRYO::5` ritarda di 5 s e `CRYO::1` di 1 s. I suoi limiti sono quelli di ogni controllore di temperatura:
-**Max temperature**, in K, che nessun valore impostato può superare, e **Max rate**, in K/min, alla quale il valore impostato viene portato verso un
-obiettivo lontano.
+Come il source meter simulato, **Criostato simulato** permette di provare **Imposta la temperatura** senza hardware, e compare quando **Strumenti simulati**{.ui}
+è **Attivo**{.ui} (si veda [Provare con gli strumenti simulati](instruments.md#simulated)). Il suo unico canale, `sample`, parte a 300 K e segue il setpoint con un ritardo
+e un po’ di rumore: `CRYO::5` ritarda di 5 s e `CRYO::1` di 1 s. I limiti sono quelli di ogni controllore di temperatura: **Temperatura massima**, in K, che
+nessun setpoint può superare, e **Velocità massima**, in K/min, con cui il setpoint viene portato verso un obiettivo lontano.
 
-Prossima pagina: [eseguire una misura](run.md).
+Prossimo passo: [fare una misura](run.md).

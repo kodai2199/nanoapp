@@ -50,7 +50,7 @@ FocusScope {
     readonly property Item listStop: root.showList ? grid : root.nothingFound ? clearButton : find.field
     readonly property bool preparingAny: root.offers.some(offer => offer.preparing)
     // What the status line says; F3 and the sections are the window's keys, D is this screen's.
-    readonly property var hints: keys.hints
+    readonly property var hints: root.keys.hints
     // The window's keys, to name them in `keys`.
     property var windowActions
     // The last refusal as `{problem, plugin}` (null: none; `plugin` only when a build failed); the message
@@ -190,8 +190,7 @@ FocusScope {
     }
 
     // D opens the details of a damaged plugin's card.
-    AppActions {
-        id: keys
+    readonly property AppActions keys: AppActions {
         objectName: "experimentsActions"
         inherit: root.windowActions
         actions: [
@@ -210,7 +209,7 @@ FocusScope {
             "none": [{ ids: ["section-1", "section-2", "section-3"], label: qsTr("sections") }] // lint-ok: keys and ids, not shown: none, section-1, section-2, section-3
         })
     }
-    Keys.onPressed: event => { event.accepted = keys.handle(event) }
+    Keys.onPressed: event => { event.accepted = root.keys.handle(event) }
 
     onShowListChanged: {
         Qt.callLater(root.keepFocus)

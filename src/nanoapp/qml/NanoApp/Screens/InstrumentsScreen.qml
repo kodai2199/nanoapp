@@ -86,11 +86,10 @@ FocusScope {
         return Instruments.active ? [add, find, projects] : [find, projects]
     }
     // What the status line says: the finder, Esc and Ctrl+I are the window's keys, the rest the widgets' own.
-    readonly property var hints: keys.hints
+    readonly property var hints: root.keys.hints
     // The window's keys, to name them in `keys`.
     property var windowActions
-    AppActions {
-        id: keys
+    readonly property AppActions keys: AppActions {
         objectName: "instrumentsActions"
         inherit: root.windowActions
         // Esc stops the walk of the focused channel; else it goes on (a field with unsaved text took it already).
@@ -242,7 +241,7 @@ FocusScope {
         root.lastItem = root.findLast()
     }
 
-    Keys.onEscapePressed: event => { event.accepted = keys.handle(event) }
+    Keys.onEscapePressed: event => { event.accepted = root.keys.handle(event) }
     Keys.onTabPressed: event => {
         const next = root.focused ? root.focused.nextItemInFocusChain(true) : null
         if (root.nextItem && next && !root.holds(root, next)) {

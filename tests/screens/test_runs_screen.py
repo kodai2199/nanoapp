@@ -612,3 +612,15 @@ def test_f3_goes_to_the_filter_and_the_slash_and_ctrl_k_do_nothing(
     assert screen.focus_name() == "findInput"
     screen.key(Qt.Key.Key_F, Qt.KeyboardModifier.ControlModifier)
     screen.wait(lambda: screen.handle("shell.finder").property("opened"), "the finder")
+
+
+def test_the_runs_screen_keys_survive_the_engines_collector(runs_screen: Make) -> None:
+    """The key table was held by nothing but its `id`: a collection of the engine left it without its
+    functions. It is a property of the screen now, and answers."""
+    from PySide6.QtQml import QQmlExpression, qmlContext, qmlEngine
+
+    item = runs_screen(mixed).handle("").item()
+    assert item.metaObject().indexOfProperty("keys") >= 0
+    qmlEngine(item).collectGarbage()
+    expression = QQmlExpression(qmlContext(item), item, "typeof keys.handle")
+    assert expression.evaluate() == ("function", False)

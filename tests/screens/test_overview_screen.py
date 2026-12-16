@@ -389,3 +389,15 @@ def test_the_runs_card_says_paused_while_the_run_is_paused(
         lambda: says(screen, "runsState").startswith("Paused: "), "paused"
     )
     assert "S12" in says(screen, "runsState")
+
+
+def test_the_overview_keys_survive_the_engines_collector(overview: Overview) -> None:
+    """The key table was held by nothing but its `id`: a collection of the engine left it without its
+    functions. It is a property of the screen now, and answers."""
+    item = overview().find("overviewScreen").item()
+    assert item.metaObject().indexOfProperty("keys") >= 0
+    QQmlEngine.contextForObject(item).engine().collectGarbage()
+    expression = QQmlExpression(
+        QQmlEngine.contextForObject(item), item, "typeof keys.handle"
+    )
+    assert expression.evaluate() == ("function", False)

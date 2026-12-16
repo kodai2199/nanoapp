@@ -40,14 +40,13 @@ FocusScope {
     // The card the focus is in (null: elsewhere).
     readonly property Item cardFocused: root.cards.find(card => card.activeFocus || root.within(card, root.focused)) ?? null
     // What the status line says: Esc and the sections are the window's keys, the cards' arrows and Enter their own.
-    readonly property var hints: keys.hints
+    readonly property var hints: root.keys.hints
     // What Enter does on the focused card, in words.
     readonly property string cardActionText: root.cardFocused === instrumentsCard ? instrumentsCard.actionText
         : root.cardFocused === experimentsCard ? experimentsCard.actionText : runsCard.actionText
     // The window's keys, to name them in `keys`.
     property var windowActions
-    AppActions {
-        id: keys
+    readonly property AppActions keys: AppActions {
         objectName: "overviewActions"
         inherit: root.windowActions
         set: "all" // lint-ok: a name, not shown

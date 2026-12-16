@@ -51,7 +51,7 @@ AppDialog {
     }
 
     // Ctrl+Enter: the key the page starts with. The dialog is a popup, so the page never hears it.
-    AppActions {
+    readonly property AppActions acceptKeys: AppActions {
         enabled: root.opened
         actions: [
             { id: "accept", key: "Ctrl+Return", silent: true, global: true, run: () => root.accept() }, // lint-ok: a key sequence, not shown

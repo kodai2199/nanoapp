@@ -45,8 +45,10 @@ AppCard {
     signal addRequested
 
     // Ctrl+Enter in the Notes field starts the run, Ctrl+Shift+Enter queues it (the footer tells both).
-    AppActions {
-        id: keys
+    // A property, not an `id` in the card's content: nothing else holds this object, and the engine's
+    // collector could free its functions before the first key (`keys.handle` was then not a function);
+    // a property keeps it.
+    readonly property AppActions keys: AppActions {
         actions: [
             { id: "add", key: "Ctrl+Shift+Return", silent: true, run: () => { root.commit(); root.addRequested() } }, // lint-ok: a key sequence, not shown
             { id: "start", key: "Ctrl+Return", silent: true, run: () => { root.commit(); root.startRequested() } } // lint-ok: a key sequence, not shown
@@ -182,7 +184,7 @@ AppCard {
         text: root.notes
         field.objectName: "runNotesInput"
         field.onActiveFocusChanged: if (!field.activeFocus) root.commit()
-        field.Keys.onPressed: event => { event.accepted = keys.handle(event) }
+        field.Keys.onPressed: event => { event.accepted = root.keys.handle(event) }
         Layout.fillWidth: true
         Layout.minimumWidth: 0
     }

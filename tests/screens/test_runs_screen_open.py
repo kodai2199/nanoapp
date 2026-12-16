@@ -430,6 +430,23 @@ def test_ctrl_enter_saves_the_notes_and_keeps_the_focus_in_the_field(
     )  # no stray new line either
 
 
+def test_the_notes_keys_survive_the_engines_collector(runs_screen: Make) -> None:
+    """The card's key table was held by nothing but its `id`: a collection of the engine before its
+    first use left it without its functions ("Property 'handle' ... is not a function"), in about one
+    window in four. It is held by a property of the card now, and answers."""
+    from PySide6.QtQml import QQmlExpression, qmlContext, qmlEngine
+
+    screen = opened(runs_screen)
+    card = screen.visible("view.details").item()
+    field = notes_field(screen).item()
+    assert card.metaObject().indexOfProperty("keys") >= 0
+    qmlEngine(card).collectGarbage()
+    kind, failed = QQmlExpression(
+        qmlContext(field), field, "typeof keys.handle"
+    ).evaluate()
+    assert (kind, failed) == ("function", False)
+
+
 def test_esc_with_notes_typed_saves_them_and_goes_back(runs_screen: Make) -> None:
     screen = opened(runs_screen)
     retype_notes(screen, "typed last")

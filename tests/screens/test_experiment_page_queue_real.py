@@ -83,6 +83,11 @@ def open_list(keys: Keys) -> None:
         lambda: bool(queue_popup(Page(keys.shown)).property("opened")),
         "the list opened",
     )
+    # opened is not yet focused: Tab before the list has the focus runs round the page behind it
+    keys.wait(
+        lambda: page_of(keys).has_focus(queue_popup(page_of(keys)).part("card")),
+        "the focus in the list",
+    )
 
 
 def hold_points(keys: Keys) -> int:

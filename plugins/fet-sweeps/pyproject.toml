@@ -50,12 +50,12 @@ in_name = ["vds"]
 analyses = ["fet-analyses:threshold_voltage", "fet-analyses:transconductance", "fet-analyses:gate_leakage"]
 parameters = [
   { name = "vds", type = "float", unit = "V", default = 0.1, min = -40.0, max = 40.0, label = { en = "Drain voltage Vds", it = "Tensione di drain Vds" }, heading = { en = "Drain", it = "Drain" } },
-  { name = "vg_start", type = "float", unit = "V", default = -20.0, label = { en = "Gate from", it = "Gate da" }, heading = { en = "Gate sweep", it = "Sweep del gate" } },
-  { name = "vg_stop", type = "float", unit = "V", default = 20.0, label = { en = "Gate to", it = "Gate a" }, heading = { en = "Gate sweep", it = "Sweep del gate" } },
-  { name = "step", type = "float", unit = "V", default = 0.1, min = 0.001, label = { en = "Gate step", it = "Passo del gate" }, heading = { en = "Gate sweep", it = "Sweep del gate" } },
+  { name = "settle", type = "float", unit = "s", default = 0.02, min = 0.0, label = { en = "Settling time", it = "Tempo di assestamento" }, heading = { en = "Timing", it = "Tempi" } },
   { name = "sweep_back", type = "bool", default = false, label = { en = "Sweep back", it = "Ritorno" }, help = { en = "After the gate reaches its end, sweep it back to where it started.", it = "Dopo l'arrivo del gate, lo riporta al punto di partenza." }, heading = { en = "Direction", it = "Direzione" }, drawing = true },
   { name = "cycles", type = "int", default = 1, min = 1, max = 50, label = { en = "Cycles", it = "Cicli" }, help = { en = "How many times the gate goes there and back.", it = "Quante volte il gate va e torna." }, heading = { en = "Direction", it = "Direzione" }, drawing = true, when = { name = "sweep_back", values = [true] } },
-  { name = "settle", type = "float", unit = "s", default = 0.02, min = 0.0, label = { en = "Settling time", it = "Tempo di assestamento" }, heading = { en = "Timing", it = "Tempi" } },
+  { name = "vg_start", type = "float", unit = "V", default = -20.0, label = { en = "Gate from", it = "Gate da" }, heading = { en = "Gate sweep", it = "Sweep del gate" }, line = 1 },
+  { name = "vg_stop", type = "float", unit = "V", default = 20.0, label = { en = "Gate to", it = "Gate a" }, heading = { en = "Gate sweep", it = "Sweep del gate" }, line = 1 },
+  { name = "step", type = "float", unit = "V", default = 0.1, min = 0.001, label = { en = "Gate step", it = "Passo del gate" }, heading = { en = "Gate sweep", it = "Sweep del gate" }, line = 1 },
 ]
 
 [[tool.nanoapp.declared]]
@@ -82,13 +82,13 @@ plan = true
 in_name = ["gate_voltages"]
 analyses = ["fet-analyses:output_resistance"]
 parameters = [
-  { name = "vds_start", type = "float", unit = "V", default = 0.0, min = -40.0, max = 40.0, label = { en = "Drain from", it = "Drain da" }, heading = { en = "Drain", it = "Drain" } },
-  { name = "vds_stop", type = "float", unit = "V", default = 20.0, min = -40.0, max = 40.0, label = { en = "Drain to", it = "Drain a" }, heading = { en = "Drain", it = "Drain" } },
-  { name = "vds_step", type = "float", unit = "V", default = 0.5, min = 0.001, label = { en = "Drain step", it = "Passo del drain" }, heading = { en = "Drain", it = "Drain" } },
-  { name = "gate_voltages", type = "str", default = "0, 5, 10, 15, 20", label = { en = "Gate voltages", it = "Tensioni di gate" }, help = { en = "Gate voltages, in volts, separated by commas: one drain sweep for each.", it = "Tensioni di gate, in volt, separate da virgole: uno sweep del drain per ciascuna." }, heading = { en = "Gate sweep", it = "Sweep del gate" } },
+  { name = "settle", type = "float", unit = "s", default = 0.02, min = 0.0, label = { en = "Settling time", it = "Tempo di assestamento" }, heading = { en = "Timing", it = "Tempi" } },
   { name = "sweep_back", type = "bool", default = false, label = { en = "Sweep back", it = "Ritorno" }, help = { en = "After the drain reaches its end, sweep it back to where it started.", it = "Dopo l'arrivo del drain, lo riporta al punto di partenza." }, heading = { en = "Direction", it = "Direzione" }, drawing = true },
   { name = "cycles", type = "int", default = 1, min = 1, max = 50, label = { en = "Cycles", it = "Cicli" }, help = { en = "How many times the drain goes there and back.", it = "Quante volte il drain va e torna." }, heading = { en = "Direction", it = "Direzione" }, drawing = true, when = { name = "sweep_back", values = [true] } },
-  { name = "settle", type = "float", unit = "s", default = 0.02, min = 0.0, label = { en = "Settling time", it = "Tempo di assestamento" }, heading = { en = "Timing", it = "Tempi" } },
+  { name = "vds_start", type = "float", unit = "V", default = 0.0, min = -40.0, max = 40.0, label = { en = "Drain from", it = "Drain da" }, heading = { en = "Drain", it = "Drain" }, line = 1 },
+  { name = "vds_stop", type = "float", unit = "V", default = 20.0, min = -40.0, max = 40.0, label = { en = "Drain to", it = "Drain a" }, heading = { en = "Drain", it = "Drain" }, line = 1 },
+  { name = "vds_step", type = "float", unit = "V", default = 0.5, min = 0.001, label = { en = "Drain step", it = "Passo del drain" }, heading = { en = "Drain", it = "Drain" }, line = 1 },
+  { name = "gate_voltages", type = "str", default = "0, 5, 10, 15, 20", label = { en = "Gate voltages", it = "Tensioni di gate" }, help = { en = "Gate voltages, in volts, separated by commas: one drain sweep for each.", it = "Tensioni di gate, in volt, separate da virgole: uno sweep del drain per ciascuna." }, heading = { en = "Gate sweep", it = "Sweep del gate" } },
 ]
 
 [[tool.nanoapp.declared]]
@@ -117,14 +117,14 @@ confirm = true
 plan = true
 in_name = ["vg_start", "vg_stop"]
 parameters = [
-  { name = "vg_start", type = "float", unit = "V", default = -20.0, label = { en = "Gate from", it = "Gate da" }, heading = { en = "Gate", it = "Gate" } },
-  { name = "vg_stop", type = "float", unit = "V", default = 20.0, label = { en = "Gate to", it = "Gate a" }, heading = { en = "Gate", it = "Gate" } },
-  { name = "vg_step", type = "float", unit = "V", default = 1.0, min = 0.001, label = { en = "Gate step", it = "Passo del gate" }, heading = { en = "Gate", it = "Gate" } },
-  { name = "vds_start", type = "float", unit = "V", default = 0.0, label = { en = "Drain from", it = "Drain da" }, heading = { en = "Drain", it = "Drain" } },
-  { name = "vds_stop", type = "float", unit = "V", default = 1.0, label = { en = "Drain to", it = "Drain a" }, heading = { en = "Drain", it = "Drain" } },
-  { name = "vds_step", type = "float", unit = "V", default = 0.05, min = 0.0001, label = { en = "Drain step", it = "Passo del drain" }, heading = { en = "Drain", it = "Drain" } },
   { name = "lines", type = "str", default = "raster", choices = ["raster", "serpentine"], label = { en = "Lines", it = "Linee" }, help = { en = "Raster sweeps the drain the same way on every line and walks it back to its start between lines; serpentine sweeps back and forth.", it = "Raster percorre il drain nello stesso verso su ogni linea e lo riporta all'inizio tra una linea e l'altra; serpentina lo percorre avanti e indietro." }, heading = { en = "Lines", it = "Linee" }, choice_labels = { raster = { en = "raster", it = "Raster" }, serpentine = { en = "serpentine", it = "Serpentina" } } },
   { name = "settle", type = "float", unit = "s", default = 0.02, min = 0.0, label = { en = "Settling time", it = "Tempo di assestamento" }, heading = { en = "Timing", it = "Tempi" } },
   { name = "line_settle", type = "float", unit = "s", default = 0.5, min = 0.0, label = { en = "Settling time per line", it = "Tempo di assestamento per linea" }, heading = { en = "Timing", it = "Tempi" } },
+  { name = "vg_start", type = "float", unit = "V", default = -20.0, label = { en = "Gate from", it = "Gate da" }, heading = { en = "Gate", it = "Gate" }, line = 1 },
+  { name = "vg_stop", type = "float", unit = "V", default = 20.0, label = { en = "Gate to", it = "Gate a" }, heading = { en = "Gate", it = "Gate" }, line = 1 },
+  { name = "vg_step", type = "float", unit = "V", default = 1.0, min = 0.001, label = { en = "Gate step", it = "Passo del gate" }, heading = { en = "Gate", it = "Gate" }, line = 1 },
+  { name = "vds_start", type = "float", unit = "V", default = 0.0, label = { en = "Drain from", it = "Drain da" }, heading = { en = "Drain", it = "Drain" }, line = 2 },
+  { name = "vds_stop", type = "float", unit = "V", default = 1.0, label = { en = "Drain to", it = "Drain a" }, heading = { en = "Drain", it = "Drain" }, line = 2 },
+  { name = "vds_step", type = "float", unit = "V", default = 0.05, min = 0.0001, label = { en = "Drain step", it = "Passo del drain" }, heading = { en = "Drain", it = "Drain" }, line = 2 },
 ]
 # <<< nanoapp

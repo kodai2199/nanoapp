@@ -71,7 +71,7 @@ def columns(form):
             found[name + "_sample"] = "V"
     if form.lockin is not None:
         s = form.lockin.settings
-        raw = "A" if form.reference.input.startswith("I") else "V"
+        raw = "A" if form.input.startswith("I") else "V"
         for q, column in lockin_columns(form).items():
             found[column] = "deg" if q == "phase" else conversions.unit(s, raw)
         if s.conversion != "none":

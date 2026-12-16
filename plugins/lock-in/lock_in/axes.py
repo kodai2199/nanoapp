@@ -64,7 +64,7 @@ def source_name(form, pick):
 def axes(form):
     """Every controlled source, the frequency first (when it counts: a lock-in, or swept)."""
     found = []
-    ref = form.reference
+    ref = form
     if form.lockin is not None or ref.frequency_use != "fixed":
         if ref.frequency_use == "fixed":
             levels, settle = [ref.frequency], 0.0

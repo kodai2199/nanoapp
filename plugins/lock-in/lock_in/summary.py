@@ -88,7 +88,7 @@ def _reference(form):
             "No lock-in picked: the reference is not used",
             "Nessun lock-in scelto: il riferimento non è usato",
         )
-    r = form.reference
+    r = form
     freq = next(a for a in sequence(form)[0] if a.key == "frequency")
     rest_en = f"harmonic {r.harmonic}, input {r.input}, time constant {r.time_constant:g} s, slope {r.slope} dB/oct"
     rest_it = f"armonica {r.harmonic}, ingresso {r.input}, costante di tempo {r.time_constant:g} s, pendenza {r.slope} dB/oct"

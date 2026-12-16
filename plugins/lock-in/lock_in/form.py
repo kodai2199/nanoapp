@@ -5,7 +5,16 @@ the reference frequency, Keithley channels) and readings (lock-in, AUX IN, Keith
 single point, a 1D sweep or a serpentine map. ``checks``, ``summary`` and ``layout`` are its hooks; ``measure`` is the run.
 """
 
-from nanoapp_sdk import Experiment, Heading, Param, Role, Roles, Settings, experiment
+from nanoapp_sdk import (
+    Experiment,
+    Heading,
+    Line,
+    Param,
+    Role,
+    Roles,
+    Settings,
+    experiment,
+)
 
 from lock_in import checks, summary
 from lock_in.kinds import (
@@ -283,66 +292,6 @@ class MultimeterReading(Offsets, MultimeterBase):
     pass
 
 
-# -- the run's settings: the lock-in's reference ------------------------------------------------
-
-
-class Reference(Settings):
-    frequency_use: str = Param(
-        "fixed",
-        choices=USE,
-        choice_labels=USE_LABELS,
-        label=t("Frequency use", "Uso della frequenza"),
-        help=USE_HELP,
-    )
-    frequency: float = Param(
-        137.0, unit="Hz", min=0.001, max=102_000.0, label=t("Frequency", "Frequenza"),
-        when=("frequency_use", "fixed"),
-    )  # fmt: skip
-    freq_start: float = Param(
-        10.0, unit="Hz", min=0.001, max=102_000.0, label=START, when=("frequency_use", ["inner", "outer"]),
-    )  # fmt: skip
-    freq_stop: float = Param(
-        1000.0, unit="Hz", min=0.001, max=102_000.0, label=STOP, when=("frequency_use", ["inner", "outer"]),
-    )  # fmt: skip
-    freq_points: int = Param(
-        21, min=2, max=100_000, label=POINTS, when=("frequency_use", ["inner", "outer"])
-    )
-    freq_settle: float = Param(
-        1.0, unit="s", min=0.0, label=t("Settling time", "Tempo di assestamento"),
-        when=("frequency_use", ["inner", "outer"]),
-    )  # fmt: skip
-    harmonic: int = Param(1, min=1, max=19999, label=t("Harmonic", "Armonica"))
-    input: str = Param(
-        "A-B",
-        choices=("A", "A-B", "I 1M", "I 100M"),
-        choice_labels={
-            "A": t("A", "A"),
-            "A-B": t("A − B", "A − B"),
-            "I 1M": t("I (1 MΩ)", "I (1 MΩ)"),
-            "I 100M": t("I (100 MΩ)", "I (100 MΩ)"),
-        },
-        label=t("Lock-in input", "Ingresso del lock-in"),
-        help=t(
-            "A current input reads on connector A, bandwidth about 70 kHz (1 MΩ) or 700 Hz "
-            "(100 MΩ); X, Y and R are then in amperes, AUX IN stays in volts.",
-            "Un ingresso in corrente legge sul connettore A, banda circa 70 kHz (1 MΩ) o 700 Hz "
-            "(100 MΩ); X, Y e R sono allora in ampere, AUX IN resta in volt.",
-        ),
-    )
-    time_constant: float = Param(
-        0.1,
-        unit="s",
-        choices=TIME_CONSTANTS,
-        label=t("Time constant", "Costante di tempo"),
-    )
-    slope: int = Param(
-        12,
-        unit="dB/oct",
-        choices=(6, 12, 18, 24),
-        label=t("Filter slope", "Pendenza del filtro"),
-    )
-
-
 # -- the experiment ------------------------------------------------------------------------
 
 
@@ -389,8 +338,72 @@ class LockinMeasurement(Experiment):
         label=t("Wait before readings", "Attesa prima delle letture"),
         help=t("After the last source is set.", "Dopo l'ultima sorgente impostata."),
     )
+
+    input: str = Param(
+        "A-B",
+        choices=("A", "A-B", "I 1M", "I 100M"),
+        choice_labels={
+            "A": t("A", "A"),
+            "A-B": t("A − B", "A − B"),
+            "I 1M": t("I (1 MΩ)", "I (1 MΩ)"),
+            "I 100M": t("I (100 MΩ)", "I (100 MΩ)"),
+        },
+        label=t("Lock-in input", "Ingresso del lock-in"),
+        help=t(
+            "A current input reads on connector A, bandwidth about 70 kHz (1 MΩ) or 700 Hz "
+            "(100 MΩ); X, Y and R are then in amperes, AUX IN stays in volts.",
+            "Un ingresso in corrente legge sul connettore A, banda circa 70 kHz (1 MΩ) o 700 Hz "
+            "(100 MΩ); X, Y e R sono allora in ampere, AUX IN resta in volt.",
+        ),
+    )
+    time_constant: float = Param(
+        0.1,
+        unit="s",
+        choices=TIME_CONSTANTS,
+        label=t("Time constant", "Costante di tempo"),
+    )
+    slope: int = Param(
+        12,
+        unit="dB/oct",
+        choices=(6, 12, 18, 24),
+        label=t("Filter slope", "Pendenza del filtro"),
+    )
+    frequency_use: str = Param(
+        "fixed",
+        choices=USE,
+        choice_labels=USE_LABELS,
+        label=t("Frequency use", "Uso della frequenza"),
+        help=USE_HELP,
+    )
+    frequency: float = Param(
+        137.0, unit="Hz", min=0.001, max=102_000.0, label=t("Frequency", "Frequenza"),
+        when=("frequency_use", "fixed"),
+    )  # fmt: skip
+    freq_start: float = Param(
+        10.0, unit="Hz", min=0.001, max=102_000.0, label=START, when=("frequency_use", ["inner", "outer"]),
+    )  # fmt: skip
+    freq_stop: float = Param(
+        1000.0, unit="Hz", min=0.001, max=102_000.0, label=STOP, when=("frequency_use", ["inner", "outer"]),
+    )  # fmt: skip
+    freq_points: int = Param(
+        21, min=2, max=100_000, label=POINTS, when=("frequency_use", ["inner", "outer"])
+    )
+    freq_settle: float = Param(
+        1.0, unit="s", min=0.0, label=t("Settling time", "Tempo di assestamento"),
+        when=("frequency_use", ["inner", "outer"]),
+    )  # fmt: skip
+    harmonic: int = Param(1, min=1, max=19999, label=t("Harmonic", "Armonica"))
     steps = Heading(t("Sequence", "Sequenza"), [sequence, wait])
-    reference = Reference.under(t("Lock-in reference", "Riferimento lock-in"))
+    detection = Heading(t("Detection", "Rilevazione"), [input, time_constant, slope])
+    reference = Heading(
+        t("Reference", "Riferimento"),
+        [
+            frequency_use,
+            frequency,
+            Line(freq_start, freq_stop, freq_points, freq_settle),
+            harmonic,
+        ],
+    )
 
     def check(self):
         return checks.problems(self)

@@ -96,7 +96,7 @@ def _sequence(form, add):
 
 
 def _frequency(form, add):
-    ref = form.reference
+    ref = form
     if form.lockin is None:
         if ref.frequency_use != "fixed":
             add(
@@ -135,7 +135,7 @@ def _channels(form, add):
 
 
 def _conversions(form, add):
-    current_input = form.reference.input.startswith("I")
+    current_input = form.input.startswith("I")
     for pick in picks(
         form, ("lockin", "keithley_sources", "keithley_meters", "aux_in", "multimeters")
     ):

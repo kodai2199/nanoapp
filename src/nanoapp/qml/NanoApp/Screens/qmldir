@@ -85,6 +85,7 @@ LeavingSheet 1.0 LeavingSheet.qml
 InstrumentsLimitField 1.0 InstrumentsLimitField.qml
 InstrumentsWiredBox 1.0 InstrumentsWiredBox.qml
 InstrumentsLimitFields 1.0 InstrumentsLimitFields.qml
+InstrumentsSetRow 1.0 InstrumentsSetRow.qml
 InstrumentsConfirmLimits 1.0 InstrumentsConfirmLimits.qml
 InstrumentsChannelRows 1.0 InstrumentsChannelRows.qml
 singleton Messages 1.0 Messages.qml

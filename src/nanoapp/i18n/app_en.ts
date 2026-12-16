@@ -173,6 +173,13 @@
     </message>
 </context>
 <context>
+    <name>AppColumn</name>
+    <message>
+        <source>Drag to change the width · double-click for the default</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>AppLegend</name>
     <message>
         <source>Curves</source>
@@ -1103,6 +1110,14 @@
         <source>%1 %2</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>%1 in steps of %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (×%2)</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message numerus="yes">
         <source>%n point(s)</source>
         <translation type="unfinished">
@@ -1649,6 +1664,20 @@
         <source>Instruments</source>
         <translation type="unfinished"></translation>
     </message>
+    <message numerus="yes">
+        <source>%n connected</source>
+        <translation type="unfinished">
+            <numerusform>%n connected</numerusform>
+            <numerusform>%n connected</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n channel(s)</source>
+        <translation type="unfinished">
+            <numerusform>%n channel</numerusform>
+            <numerusform>%n channels</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Opening the instruments…</source>
         <translation type="unfinished"></translation>
@@ -1680,20 +1709,6 @@
 </context>
 <context>
     <name>InstrumentsList</name>
-    <message numerus="yes">
-        <source>%n connected</source>
-        <translation>
-            <numerusform>%n connected</numerusform>
-            <numerusform>%n connected</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n channel(s)</source>
-        <translation>
-            <numerusform>%n channel</numerusform>
-            <numerusform>%n channels</numerusform>
-        </translation>
-    </message>
     <message>
         <source>Instruments</source>
         <translation type="unfinished"></translation>
@@ -1795,6 +1810,33 @@
     </message>
     <message>
         <source>overview</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>InstrumentsSetRow</name>
+    <message>
+        <source>A run is going: wait for it to end.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set to</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation type="unfinished">Stop</translation>
+    </message>
+    <message>
+        <source>Set</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>going to %1 %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>set to %1 %2</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

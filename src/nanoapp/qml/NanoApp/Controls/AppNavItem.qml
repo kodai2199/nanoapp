@@ -11,11 +11,9 @@ AppRow {
     property string iconName
     property string initials
     property string trailingText
-    // A numbered step (1, 2, 3): a round number stands where the icon does. 0: none.
-    property int number: 0
     // The text role of the title: "body" or "strong" by default, "detail" for a long line.
     property string titleRole: small ? "body" : "strong"  // lint-ok: a role, not shown
-    // Narrow side bar: only the number or icon shows, and the tooltip says the rest.
+    // Narrow side bar: only the icon shows, and the tooltip says the rest.
     property bool folded: false
     readonly property string tipText: subtitle !== "" ? title + " · " + subtitle : title
     // A run goes: a dot beside the title says so.
@@ -53,18 +51,20 @@ AppRow {
             visible: root.folded
             Layout.fillWidth: true
         }
-        Rectangle {
-            id: numberMark
-            visible: root.number > 0
-            implicitWidth: Theme.iconMedium + Theme.space1
-            implicitHeight: implicitWidth
-            radius: width / 2
-            color: root.selected ? Theme.accent : Theme.surfaceSide
-            border.width: Theme.borderWidth
-            border.color: root.selected ? Theme.accent : Theme.dividerStrong
+        AppAvatar {
+            visible: root.initials !== ""
+            initials: root.initials
+            tone: root.selected ? "accent" : "neutral"
+            Layout.alignment: Qt.AlignVCenter
+        }
+        Icon {
+            visible: root.initials === "" && root.iconName !== ""
+            name: root.iconName
+            size: Theme.iconMedium
+            color: !root.enabled ? Theme.textDisabled : root.selected ? Theme.accent : Theme.textMuted
             Layout.alignment: Qt.AlignVCenter
 
-            // Folded, the title and its dot are gone: the dot sits on the number.
+            // Folded, the title and its dot are gone: the dot sits on the icon.
             Rectangle {
                 visible: root.running && root.folded
                 width: Theme.stateDotSize
@@ -74,27 +74,6 @@ AppRow {
                 anchors.right: parent.right
                 anchors.top: parent.top
             }
-
-            AppLabel {
-                anchors.centerIn: parent
-                text: root.number
-                role: "detail"
-                font.weight: Theme.weightBold
-                color: root.selected ? Theme.surface : Theme.textSecondary
-            }
-        }
-        AppAvatar {
-            visible: root.initials !== ""
-            initials: root.initials
-            tone: root.selected ? "accent" : "neutral"
-            Layout.alignment: Qt.AlignVCenter
-        }
-        Icon {
-            visible: root.initials === "" && root.iconName !== "" && root.number === 0
-            name: root.iconName
-            size: Theme.iconMedium
-            color: !root.enabled ? Theme.textDisabled : root.selected ? Theme.accent : Theme.textMuted
-            Layout.alignment: Qt.AlignVCenter
         }
         ColumnLayout {
             visible: !root.folded

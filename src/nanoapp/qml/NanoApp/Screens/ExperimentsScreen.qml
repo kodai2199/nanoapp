@@ -17,6 +17,7 @@ FocusScope {
     property Item prevItem
     property Item nextItem
     readonly property alias grid: grid
+    readonly property alias columnFrame: columnFrame
     readonly property alias findField: find
     // What the tests read, found by property (see tests/harness/screen.py).
     readonly property alias header: header
@@ -243,12 +244,16 @@ FocusScope {
         onTriggered: root.now = Date.now() / 1000
     }
 
-    // The column is at most `contentMaxWidth` wide and centred in the area right of the side bar.
+    AppColumn {
+        id: columnFrame
+    }
+
+    // The column's width and place come from `columnFrame`: a share of the area right of the side bar.
     ColumnLayout {
         spacing: 0
-        x: Math.max(Theme.space6, (root.width - width) / 2)
+        x: columnFrame.columnX
         y: Theme.contentPadding
-        width: Math.min(root.width - Theme.space6 * 2, Theme.contentMaxWidth)
+        width: columnFrame.columnWidth
         height: root.height - Theme.contentPadding
 
         AppContentHeader {

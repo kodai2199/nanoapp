@@ -40,8 +40,10 @@ def test_the_title_line_has_experiments_in_white_and_add_instrument_beside_it(
         "Add instrument",
     ]
     assert [b.property("variant") for b in (zero, go, add)] == [
-        "plain"
-    ] * 3  # white, not blue
+        "plain",
+        "plain",
+        "accent",
+    ]  # only Add instrument is blue
     assert position(zero.item())[1] < position(go.item())[1] < position(add.item())[1]
     screen.shown.click(add)
     sheet = screen.open_at("popups.addSheet")
@@ -63,20 +65,33 @@ def test_the_title_line_buttons_stay_whatever_the_instruments_say(
         assert screen.handle("header.addButton").property("visible"), state
 
 
-def test_the_section_line_counts_what_is_connected_and_its_channels(
+def test_the_title_counts_what_is_connected_and_its_channels(
     instruments_screen: Make,
 ) -> None:
     screen = ready(instruments_screen)
-    assert screen.handle("instruments.titleLabel").property("text") == "Instruments"
-    assert (
-        screen.handle("instruments.countsLabel").property("text")
-        == "1 connected · 2 channels"
-    )
+    window = screen.shown.window
+    window.resize(1400, 900)
+    screen.shown.wait_until(lambda: window.width() == 1400, "the width")
+    screen.shown.settle()
+    counts = screen.handle("header.countsLabel")
+    assert counts.property("text") == "1 connected · 2 channels"
+    assert counts.property("visible")
     screen.show(instruments_fake.connecting_view())
-    assert (
-        screen.handle("instruments.countsLabel").property("text")
-        == "0 connected · 2 channels"
+    assert counts.property("text") == "0 connected · 2 channels"
+    assert screen.items("instrumentsTitle") == [], (
+        "no second heading under the page title"
     )
+
+
+def test_the_count_gives_way_when_the_buttons_leave_no_room(
+    instruments_screen: Make,
+) -> None:
+    screen = ready(instruments_screen)
+    window = screen.shown.window
+    window.resize(1100, 768)
+    screen.shown.wait_until(lambda: window.width() == 1100, "the width")
+    screen.shown.settle()
+    assert not screen.handle("header.countsLabel").property("visible")
 
 
 def test_each_channel_reads_its_value_at_the_end_of_its_row(

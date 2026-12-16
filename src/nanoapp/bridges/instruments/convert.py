@@ -22,6 +22,7 @@ from nanoapp.bridges.instruments.readiness import (
 from nanoapp.bridges.instruments.words import (
     _needs,
     _seconds_left,
+    short_number,
     si_number,
     si_step,
     si_unit,
@@ -72,9 +73,11 @@ def convert(
     typed_limits: Mapping[tuple[str, str], tuple[str, Problem]],
     language: str = "en",
     kept: Sequence[KeptChannel] = (),
+    typed_sets: Mapping[str, tuple[str, Problem]] | None = None,
 ) -> dict[str, Any]:
     """Everything QML reads, as plain data, from one view of the core (`kept`: the
-    channels a run left on, from `LiveInstruments.kept()`)."""
+    channels a run left on, from `LiveInstruments.kept()`; `typed_sets`: the values refused
+    when set by hand, which their fields keep showing)."""
     known = {(i.driver, i.address) for i in view.instruments}
     waiting = _waiting_now(view)
     instruments = [
@@ -88,7 +91,9 @@ def convert(
             "reason": said(i.reason),
             "identity": i.identity or "",
             "channels": list(i.channels),
-            "channelKinds": _channel_kinds(i, language, typed_limits),
+            "channelKinds": _channel_kinds(
+                i, language, typed_limits, typed_sets or {}, view.lent
+            ),
             "wiredTo": dict(i.wired_to),
             "limits": {k: dict(v) for k, v in i.limits},
             "inUse": i.in_use,
@@ -210,6 +215,11 @@ def _held(role: RoleView, view: InstrumentsView, language: str) -> dict[str, Any
         "accepted": role.accepted,
         "kept": _kept(role.kept),
         "keepOnly": role.keep_only,
+        "walking": role.walk is not None,
+        "walkTarget": short_number(role.walk.target) if role.walk is not None else "",
+        "walkRemaining": _seconds_left(
+            role.walk.remaining_seconds if role.walk else None
+        ),
     }
 
 
@@ -233,15 +243,19 @@ def _channel_kinds(
     item: Any,
     language: str,
     typed: Mapping[tuple[str, str], tuple[str, Problem]],
+    typed_sets: Mapping[str, tuple[str, Problem]],
+    lent: bool,
 ) -> list[dict[str, Any]]:
     """The instrument's channels: the kinds its driver says each plays, what it is wired to
     and the limits it may carry (`typed`: a refused text, which its field keeps showing)."""
     labels = dict(item.kind_labels)
     wired = dict(item.wired_to)
     declared = dict(item.channel_limits)
+    units = dict(item.channel_settings)
     return [
         {
             "name": name,
+            **_settable(item, name, units, typed_sets, lent),
             "kinds": [
                 {"name": kind, "label": _kind_label(labels.get(kind), kind, language)}
                 for kind in kinds
@@ -254,6 +268,33 @@ def _channel_kinds(
         }
         for name, kinds in item.channel_kinds
     ]
+
+
+def _settable(
+    item: Any,
+    name: str,
+    units: Mapping[str, str],
+    typed: Mapping[str, tuple[str, Problem]],
+    lent: bool,
+) -> dict[str, Any]:
+    """What a channel's row needs to set it by hand: whether it can be (`settable`) and the
+    unit of its value, the refused text and why it was refused, and why the controls are off
+    now (a run has the instruments, or the instrument is not connected)."""
+    refused = typed.get(f"{item.name}:{name}")
+    why = (
+        Problem("in-run")
+        if lent
+        else Problem("not-connected", {"instrument": item.name})
+        if item.state != "connected"
+        else None
+    )
+    return {
+        "settable": name in units,
+        "setUnit": units.get(name, ""),
+        "setText": refused[0] if refused else "",
+        "setError": _told(refused[1], None) if refused else {},
+        "cannotSet": said(why) if why else {},
+    }
 
 
 def _limit(

@@ -107,7 +107,7 @@ Dentro un progetto la barra laterale mostra i tre passi del lavoro, **numerati**
 | **2 Esperimenti** | Imposta e misura |
 | **3 Misure** | Risultati e note |
 
-Sotto i 1100 px circa la barra laterale si riduce ai tre numeri (il nome compare fermando il puntatore). Ogni pagina si legge dall’alto in basso, nell’ordine del
+Sotto i 1100 px circa la barra laterale si riduce alle tre icone (il nome compare fermando il puntatore). Ogni pagina si legge dall’alto in basso, nell’ordine del
 lavoro, e tiene il suo stato nella riga del titolo, sempre nello stesso posto: i segnali accanto al titolo della pagina e i pulsanti
 principali a destra.
 

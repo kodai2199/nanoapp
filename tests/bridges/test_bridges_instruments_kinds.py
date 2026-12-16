@@ -86,6 +86,11 @@ def test_an_instrument_lists_its_channels_with_their_kinds() -> None:
             "kinds": [{"name": "SourceMeter", "label": "SourceMeter"}],
             "wiredTo": "",
             "limits": [],
+            "settable": False,
+            "setUnit": "",
+            "setText": "",
+            "setError": {},
+            "cannotSet": {},
         }
     ]
     (none,) = convert(blank_view(instruments=(instrument(channels=("a",)),)), {})[

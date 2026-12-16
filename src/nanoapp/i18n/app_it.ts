@@ -173,6 +173,13 @@
     </message>
 </context>
 <context>
+    <name>AppColumn</name>
+    <message>
+        <source>Drag to change the width · double-click for the default</source>
+        <translation>Trascina per cambiare la larghezza · doppio clic per quella predefinita</translation>
+    </message>
+</context>
+<context>
     <name>AppLegend</name>
     <message>
         <source>Curves</source>
@@ -1103,6 +1110,14 @@
         <source>%1 %2</source>
         <translation>%1 %2</translation>
     </message>
+    <message>
+        <source>%1 in steps of %2</source>
+        <translation>%1 a passi di %2</translation>
+    </message>
+    <message>
+        <source>%1 (×%2)</source>
+        <translation>%1 (×%2)</translation>
+    </message>
     <message numerus="yes">
         <source>%n point(s)</source>
         <translation>
@@ -1649,6 +1664,20 @@
         <source>Instruments</source>
         <translation>Strumenti</translation>
     </message>
+    <message numerus="yes">
+        <source>%n connected</source>
+        <translation>
+            <numerusform>%n&#xa0;connesso</numerusform>
+            <numerusform>%n&#xa0;connessi</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n channel(s)</source>
+        <translation>
+            <numerusform>%n&#xa0;canale</numerusform>
+            <numerusform>%n&#xa0;canali</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Opening the instruments…</source>
         <translation>Apertura degli strumenti…</translation>
@@ -1680,20 +1709,6 @@
 </context>
 <context>
     <name>InstrumentsList</name>
-    <message numerus="yes">
-        <source>%n connected</source>
-        <translation>
-            <numerusform>%n&#xa0;connesso</numerusform>
-            <numerusform>%n&#xa0;connessi</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n channel(s)</source>
-        <translation>
-            <numerusform>%n&#xa0;canale</numerusform>
-            <numerusform>%n&#xa0;canali</numerusform>
-        </translation>
-    </message>
     <message>
         <source>Instruments</source>
         <translation>Strumenti</translation>
@@ -1796,6 +1811,33 @@
     <message>
         <source>overview</source>
         <translation>panoramica</translation>
+    </message>
+</context>
+<context>
+    <name>InstrumentsSetRow</name>
+    <message>
+        <source>A run is going: wait for it to end.</source>
+        <translation>Una misura è in corso: attendere che finisca.</translation>
+    </message>
+    <message>
+        <source>Set to</source>
+        <translation>Valore</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Ferma</translation>
+    </message>
+    <message>
+        <source>Set</source>
+        <translation>Imposta</translation>
+    </message>
+    <message>
+        <source>going to %1 %2</source>
+        <translation>va a %1 %2</translation>
+    </message>
+    <message>
+        <source>set to %1 %2</source>
+        <translation>impostato a %1 %2</translation>
     </message>
 </context>
 <context>

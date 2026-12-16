@@ -219,9 +219,82 @@ QtObject {
             const before = at > 0 ? levels[at] - levels[at - 1] : 0
             const after = at < levels.length - 1 ? levels[at + 1] - levels[at] : 0
             if (at === 0 || at === levels.length - 1 || (before > 0) !== (after > 0) || (before === 0) !== (after === 0))
-                keep.push(Format.minus(String(Number(Number(levels[at]).toPrecision(6)))))
+                keep.push(Number(Number(levels[at]).toPrecision(6)))
         }
-        return keep.filter((text, at) => at === 0 || text !== keep[at - 1]).join(" → ") + ((unit ?? "") !== "" ? " " + unit : "")
+        return foldRepeats(foldSteps(keep.filter((value, at) => at === 0 || value !== keep[at - 1]))).join(" → ") + ((unit ?? "") !== "" ? " " + unit : "")
+    }
+
+    // Five levels or more an equal step apart are said by their ends and the step: "−20 → 20 in steps of 1"; a
+    // run that comes back by the same step goes on the same line ("−20 → 20 → −20 in steps of 1").
+    function foldSteps(values) {
+        const text = value => Format.minus(String(value))
+        const said = []
+        let chain = null
+        let shared = false // values[at] was said as the end of the chain before
+        const close = () => {
+            if (chain)
+                said.push(qsTr("%1 in steps of %2").arg(chain.ends.join(" → ")).arg(text(chain.step)))
+            chain = null
+        }
+        let at = 0
+        while (at < values.length) {
+            let end = at
+            const step = at + 1 < values.length ? values[at + 1] - values[at] : 0
+            if (step !== 0) {
+                end = at + 1
+                while (end + 1 < values.length && Math.abs(values[end + 1] - values[end] - step) <= 1e-9 * Math.abs(step))
+                    end++
+            }
+            if (end - at + 1 >= 5) {
+                const size = Number(Math.abs(step).toPrecision(6))
+                if (chain && shared && chain.step === size) {
+                    chain.ends.push(text(values[end]))
+                } else {
+                    close()
+                    chain = { step: size, ends: [text(values[at]), text(values[end])] }
+                }
+                at = end
+                shared = true
+                if (at === values.length - 1)
+                    break
+                continue
+            }
+            close()
+            if (!shared)
+                said.push(text(values[at]))
+            shared = false
+            at++
+        }
+        close()
+        return said
+    }
+
+    // A pattern of levels said five times or more in a row is said once with its count: "0 → 1 → 0 (×5)". The
+    // pattern's first level after its last repeat closes it, as a sweep back ends where it began.
+    function foldRepeats(levels) {
+        const said = []
+        let at = 0
+        while (at < levels.length) {
+            let fold = null
+            for (let size = 1; !fold && at + size * 5 <= levels.length; size++) {
+                const same = from => levels.slice(from, from + size).every((text, index) => text === levels[at + index])
+                let count = 1
+                while (at + (count + 1) * size <= levels.length && same(at + count * size))
+                    count++
+                if (count >= 5)
+                    fold = { size: size, count: count }
+            }
+            if (!fold) {
+                said.push(levels[at++])
+                continue
+            }
+            const pattern = levels.slice(at, at + fold.size)
+            at += fold.size * fold.count
+            if (levels[at] === pattern[0])
+                pattern.push(levels[at++])
+            said.push(qsTr("%1 (×%2)").arg(pattern.join(" → ")).arg(fold.count))
+        }
+        return said
     }
 
     // "162 points · about 1 min 10 s" (the time only when the plan says it).

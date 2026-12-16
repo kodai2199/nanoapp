@@ -121,6 +121,15 @@ experiment's connection (case aside) is chosen for it the first time, so the usu
     needs. When a driver declares kinds, each channel row names them (**Voltmeter**, **DC source**); without kinds, as in the
     simulated source meter, the row shows only the name. To write kinds see [A driver](../write/driver.md#channel-kinds).
 
+## Set a channel by hand {#set-by-hand}
+
+Every channel that can be set (a source meter, a voltage source) has **Set to**{.ui} under its fields: type a value and press
+**Set**{.ui} or <kbd>↵</kbd>. The channel goes there under its own limits, by its largest jump and its wait between steps; the row
+says "going to 1 V · about 4 s" and **Set**{.ui} becomes **Stop**{.ui}, which brings the channel back to zero. A value the
+limits refuse (beyond the maximum voltage, not a number) is said in words under the field and nothing moves; <kbd>Esc</kbd>
+brings back the previous text and clears the words. The controls are off while a run uses the instruments and while the
+instrument is not connected; rest the pointer on them for the reason. A channel that only reads has none.
+
 ## Set the safety limits {#limits}
 
 NanoApp sends a channel at most what its limits allow, whatever the experiment asks, and refuses an experiment that asks

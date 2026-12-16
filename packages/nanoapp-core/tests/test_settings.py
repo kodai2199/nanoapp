@@ -136,6 +136,18 @@ def test_a_bad_window_is_dropped(tmp_path: Path, bad) -> None:
     assert _app(tmp_path)[0].window is None
 
 
+@pytest.mark.parametrize("bad", [0.2, 1.5, -1, "0.5", True, None])
+def test_a_bad_column_share_is_dropped(tmp_path: Path, bad) -> None:
+    _file(tmp_path, {"format": USER_FORMAT, "column_share": bad})
+    assert _user(tmp_path)[0].column_share == 0
+
+
+@pytest.mark.parametrize("good", [0, 0.3, 0.66, 1])
+def test_a_good_column_share_is_kept(tmp_path: Path, good) -> None:
+    _file(tmp_path, {"format": USER_FORMAT, "column_share": good})
+    assert _user(tmp_path)[0].column_share == good
+
+
 @pytest.mark.parametrize("code", ["e", "en us", "../x", 5, ["it"], True])
 def test_a_bad_language_code_is_dropped(tmp_path: Path, code) -> None:
     _file(tmp_path, {"format": USER_FORMAT, "language": code, "other_language": code})

@@ -214,7 +214,19 @@ class Viewing(Part):
                 *((k, tuple(v.items())) for k, v in item.channel_limits.items()),
             ),
             channel_limits=self._channel_limits(item, offer),
+            channel_settings=self._channel_settings(offer),
         )
+
+    def _channel_settings(self, offer: Any) -> tuple[tuple[str, str], ...]:
+        """What each channel can be set to by hand: the unit of the setting its first kind with
+        one declares."""
+        found = []
+        for channel in offer.channels if offer else ():
+            kinds = (offer.kind_named(k) for k in channel.kinds)
+            setting = next((k.setting for k in kinds if k and k.setting), None)
+            if setting:
+                found.append((channel.name, setting[1]))
+        return tuple(found)
 
     def _channel_limits(
         self, item: Instrument, offer: Any

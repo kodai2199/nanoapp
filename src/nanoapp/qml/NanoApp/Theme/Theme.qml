@@ -125,7 +125,11 @@ QtObject {
     readonly property int gridGap: 16
     readonly property int cardMinWidth: 280
     readonly property int gridMaxColumns: 4
-    readonly property int contentMaxWidth: 1280
+    // A page's column (`AppColumn`): the narrowest it is drawn, what the smallest window left it before it
+    // could be resized (the Instruments header's title, subtitle and three buttons fit side by side in it, in
+    // Italian too), and the width of the strip on each side where it is dragged.
+    readonly property int columnMinWidth: 800
+    readonly property int columnEdgeWidth: 12
     readonly property int windowMinWidth: 1024
     readonly property int windowMinHeight: 768
     // Own title bar (the window draws its frame): the window binds `ownFrame` and the three insets,
@@ -163,7 +167,8 @@ QtObject {
     readonly property int icon: 20
     readonly property int iconTiny: 14
     readonly property int iconMedium: 18
-    readonly property int markSize: 24
+    readonly property int markSize: 32
+    readonly property int brandWordSize: 22
     readonly property int avatarSize: 32
     readonly property int avatarSizeSmall: 20
     readonly property int keyHeight: 20

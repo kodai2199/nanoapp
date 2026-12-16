@@ -6,6 +6,8 @@ import NanoApp.Theme
 // The levels a run will set, drawn small: one line for each entry of `paths`
 // (`{levels, color, dashed}`, the levels in the order the run sets them), each scaled to its own
 // range. A level that never changes runs through the middle. Only the turns of a path are drawn.
+// A path that turns back more often than a line can show (a drain swept on every row of a map) is drawn
+// as the band it fills: a faint area between its lowest and highest level, edged by dotted lines.
 Item {
     id: root
 
@@ -35,6 +37,27 @@ Item {
         return found
     }
 
+    // Turns back (up then down, or down then up) closer than this many pixels apart: drawn as a band.
+    readonly property real bandBelow: 8
+
+    function reversals(levels): int {
+        let count = 0
+        let sign = 0
+        for (let at = 1; at < levels.length; at++) {
+            const step = Math.sign(levels[at] - levels[at - 1])
+            if (step === 0)
+                continue
+            if (sign !== 0 && step !== sign)
+                count++
+            sign = step
+        }
+        return count
+    }
+
+    function banded(levels): bool {
+        return root.reversals(levels) * root.bandBelow > root.width - root.inset * 2
+    }
+
     Repeater {
         model: root.paths
 
@@ -46,8 +69,35 @@ Item {
             anchors.fill: parent
             preferredRendererType: Shape.CurveRenderer
 
+            readonly property bool band: root.banded(shape.modelData.levels ?? [])
+            readonly property real x0: root.inset
+            readonly property real x1: root.width - root.inset
+            readonly property real y0: root.inset
+            readonly property real y1: root.height - root.inset
+
+            // The band: the area the path sweeps, faint, and its two edges dotted.
             ShapePath {
-                strokeColor: shape.modelData.color
+                strokeColor: Theme.clear
+                fillColor: shape.band ? Qt.alpha(shape.modelData.color, 0.14) : Theme.clear
+
+                PathPolyline {
+                    path: shape.band ? [Qt.point(shape.x0, shape.y0), Qt.point(shape.x1, shape.y0), Qt.point(shape.x1, shape.y1), Qt.point(shape.x0, shape.y1)] : []
+                }
+            }
+            ShapePath {
+                strokeColor: shape.band ? shape.modelData.color : Theme.clear
+                strokeWidth: 1.5
+                strokeStyle: ShapePath.DashLine
+                dashPattern: [1, 3]
+                fillColor: Theme.clear
+                capStyle: ShapePath.RoundCap
+
+                PathMultiline {
+                    paths: shape.band ? [[Qt.point(shape.x0, shape.y0), Qt.point(shape.x1, shape.y0)], [Qt.point(shape.x0, shape.y1), Qt.point(shape.x1, shape.y1)]] : []
+                }
+            }
+            ShapePath {
+                strokeColor: shape.band ? Theme.clear : shape.modelData.color
                 strokeWidth: 2
                 strokeStyle: shape.modelData.dashed ? ShapePath.DashLine : ShapePath.SolidLine
                 dashPattern: [4, 3]
@@ -56,7 +106,7 @@ Item {
                 joinStyle: ShapePath.RoundJoin
 
                 PathPolyline {
-                    path: root.points(shape.modelData.levels ?? [], root.width - root.inset * 2, root.height - root.inset * 2)
+                    path: shape.band ? [] : root.points(shape.modelData.levels ?? [], root.width - root.inset * 2, root.height - root.inset * 2)
                 }
             }
         }

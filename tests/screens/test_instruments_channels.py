@@ -112,6 +112,8 @@ def test_tab_reaches_every_field_of_every_channel(instruments_screen: Make) -> N
     for key in ("smu1:a", "smu1:b"):
         wanted += [screen.field(screen.wired(key)).item()]
         wanted += [screen.field(f).item() for f in screen.limits(key)]
+        wanted += [screen.field(screen.row(key).part("setRow.setField")).item()]
+        wanted += [screen.row(key).part("setRow.setButton").item()]
     reached = []
     for _ in range(len(wanted)):
         screen.key(Qt.Key.Key_Tab)

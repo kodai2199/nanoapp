@@ -56,15 +56,18 @@ ColumnLayout {
             readonly property alias wired: wired
             readonly property alias confirm: confirm
             readonly property alias limitFields: limits
+        readonly property alias setRow: setRow
             required property int index
             // `root` is null while the holder is torn down and a delegate is still told to update.
             readonly property var channel: root ? (root.instrument.channelKinds[index] ?? InstrumentsWords.blankChannel) : InstrumentsWords.blankChannel
             readonly property string value: root.instrument.name + ":" + channel.name
             readonly property var kept: Instruments.kept.find(item => item.instrument === root.instrument.name && item.channel === channel.name) ?? null
             readonly property bool holdsKept: !!line.kept
+        // What the instruments hold of it while it is away from zero or on its way there.
+        readonly property var held: Instruments.held.find(item => item.channel === line.value) ?? null
 
             function stops(): var {
-                return [wired.field].concat(limits.stops())
+                return [wired.field].concat(limits.stops(), setRow.visible ? [setRow.setField.field, setRow.setButton] : [])
             }
 
             spacing: Theme.space2
@@ -165,6 +168,16 @@ ColumnLayout {
                     entry: line.channel
                     locked: root.locked
                 }
+            }
+
+            InstrumentsSetRow {
+                id: setRow
+
+                visible: line.channel.settable
+                channel: line.value
+                entry: line.channel
+                held: line.held
+                locked: root.locked
             }
         }
     }

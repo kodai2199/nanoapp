@@ -23,6 +23,7 @@ FocusScope {
     readonly property bool nothingFound: !Runs.loading && Runs.total > 0 && Runs.rows.length === 0
     readonly property bool showList: Runs.rows.length > 0
     readonly property alias table: runsTable.table
+    readonly property alias columnFrame: columnFrame
     readonly property alias list: runsTable.list
     readonly property alias findField: toolbar.find
     readonly property alias view: view
@@ -238,12 +239,16 @@ FocusScope {
     // An export that came from a row of the list: the run is closed again once it is written.
     property bool exported: false
 
-    // The column is at most `contentMaxWidth` wide and centred in the area right of the side bar.
+    AppColumn {
+        id: columnFrame
+    }
+
+    // The column's width and place come from `columnFrame`: a share of the area right of the side bar.
     ColumnLayout {
         spacing: 0
-        x: Math.max(Theme.space6, (root.width - width) / 2)
+        x: columnFrame.columnX
         y: Theme.contentPadding
-        width: Math.min(root.width - Theme.space6 * 2, Theme.contentMaxWidth)
+        width: columnFrame.columnWidth
         height: root.height - Theme.contentPadding
 
         AppMessage {

@@ -138,6 +138,7 @@ VIEWS: dict[str, AppView] = {
     ),
     "warning": AppView("warning"),
     "instruments": AppView("full", ("enter",), instruments="ready"),
+    "instruments-walking": AppView("full", ("enter",), instruments="walking"),
     "instruments-attention": AppView("full", ("enter",), instruments="attention"),
     "instruments-empty": AppView("full", ("enter",), instruments="empty"),
     "instruments-nodriver": AppView("full", ("enter",), instruments="nodriver"),
@@ -831,12 +832,22 @@ def _freeze_busy(window) -> None:  # noqa: ANN001
             item.setProperty("phase", 0.0)
 
 
+def _fit_columns(window) -> None:  # noqa: ANN001
+    """The offscreen screen is always 800 px tall, and a page's column takes its default width from the
+    screen's height (`AppColumn`): tell it the height of a 16:9 screen as wide as the window, as on a
+    maximised window (1920 wide: 1080; a tall picture of a narrow window keeps the whole width)."""
+    for item in _items(window.contentItem()):
+        if "AppColumn" in item.metaObject().className():
+            item.setProperty("screenHeight", window.width() * 9 // 16)
+
+
 def _grab_still(window):  # noqa: ANN001, ANN202
     """Grab the window once nothing moves: the loading marks stopped, then two grabs
     `_STILL_AFTER` apart the same, so a switch or a panel that is still sliding has arrived."""
     from PySide6.QtGui import QGuiApplication
 
     _freeze_busy(window)
+    _fit_columns(window)
     image = window.grabWindow()
     deadline = time.monotonic() + READY_TIMEOUT
     while True:

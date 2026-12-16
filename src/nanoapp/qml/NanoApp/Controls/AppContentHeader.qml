@@ -25,6 +25,10 @@ Item {
     property alias detail: detailSlot.data
     // Beside the title: a tag with the state.
     property alias beside: besideSlot.data
+    // What the title line has left beside the title, once the title and the queue chip have their room: a
+    // squeezable thing put in `beside` shows only while it fits.
+    readonly property real besideRoom: titleRow.width - Math.ceil(titleLabel.implicitWidth)
+        - (chipSlot.visible ? Theme.queueChipMinWidth : 0) - (chipSlot.visible ? 3 : 2) * titleRow.spacing
     // Beside the title, after the tag: more chips of the page's status. The shell puts the runs-queue chip first
     // (`HeaderChips`), so it shows on every page while a queue exists.
     property alias chips: chipSlot.data
@@ -203,11 +207,15 @@ Item {
                 }
             }
             RowLayout {
+                id: titleRow
+
                 spacing: Theme.space3
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
 
                 AppLabel {
+                    id: titleLabel
+
                     text: root.title
                     role: "title"
                     wrap: root.wrapTexts

@@ -1,5 +1,5 @@
-"""The shell's steps (M8.2 part E, R1 and R11): the sidebar's three numbered steps with their purpose, and the
-fold to the three numbers below 1,100 px. Tested at the three designed sizes: nothing clipped at 1024 x 768,
+"""The shell's steps (M8.2 part E, R1 and R11): the sidebar's three steps (icon, name, purpose), and the
+fold to the three icons below 1,100 px. Tested at the three designed sizes: nothing clipped at 1024 x 768,
 nothing stretched at 2560 x 1440."""
 
 from __future__ import annotations
@@ -20,9 +20,9 @@ pytest_plugins = (
 
 SIZES = [(1024, 768), (1280, 800), (2560, 1440)]
 STEPS = [
-    ("instrumentsRow", 1, "Instruments", "What is connected"),
-    ("experimentsRow", 2, "Experiments", "Set up and measure"),
-    ("runsRow", 3, "Runs", "Results and notes"),
+    ("instrumentsRow", "cable", "Instruments", "What is connected"),
+    ("experimentsRow", "flask-conical", "Experiments", "Set up and measure"),
+    ("runsRow", "list", "Runs", "Results and notes"),
 ]
 ITALIAN = {
     "instrumentsRow": ("Strumenti", "Cosa è collegato"),
@@ -44,13 +44,13 @@ def folded(size: tuple[int, int]) -> bool:
 
 
 @pytest.mark.parametrize("size", SIZES)
-def test_the_sidebar_shows_the_three_steps_numbered_with_their_purpose(
+def test_the_sidebar_shows_the_three_steps_with_their_icon_and_purpose(
     experiments_screen: Make, size: tuple[int, int]
 ) -> None:
     screen = shell(experiments_screen, size)
-    for name, number, title, purpose in STEPS:
+    for name, icon, title, purpose in STEPS:
         row = screen.find(name)
-        assert (row.property("number"), row.property("title")) == (number, title)
+        assert (row.property("iconName"), row.property("title")) == (icon, title)
         assert row.property("subtitle") == purpose
         assert row.property("folded") == folded(size)
 

@@ -233,7 +233,7 @@ AppSidebar {
         visible: root.inProject
         title: qsTr("Instruments")
         subtitle: qsTr("What is connected")
-        number: 1
+        iconName: "cable"
         folded: root.folded
         keys: ["1"]
         selected: Shell.section === "instruments"
@@ -249,7 +249,7 @@ AppSidebar {
         visible: root.inProject
         title: qsTr("Experiments")
         subtitle: qsTr("Set up and measure")
-        number: 2
+        iconName: "flask-conical"
         folded: root.folded
         keys: ["2"]
         selected: Shell.section === "experiments"
@@ -266,7 +266,7 @@ AppSidebar {
         visible: root.inProject
         title: qsTr("Runs")
         subtitle: qsTr("Results and notes")
-        number: 3
+        iconName: "list"
         folded: root.folded
         keys: ["3"]
         selected: Shell.section === "runs"

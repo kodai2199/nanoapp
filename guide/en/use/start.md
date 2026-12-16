@@ -96,7 +96,7 @@ Inside a project the sidebar shows the three steps of the work, **numbered**, ea
 | **2 Experiments** | Set up and measure |
 | **3 Runs** | Results and notes |
 
-Below about 1100 px the sidebar folds to the three numbers (hover for the name). Every page reads from top to bottom in the order of the
+Below about 1100 px the sidebar folds to the three icons (hover for the name). Every page reads from top to bottom in the order of the
 work, and keeps its status in the title line, in the same place on every page: chips beside the page title, and the main
 buttons at the right.
 

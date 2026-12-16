@@ -192,6 +192,7 @@ Module {
         Property { name: "introSeen"; type: "bool"; notify: "introSeenChanged"; index: 6; isReadonly: true }
         Property { name: "exportCsv"; type: "bool"; notify: "exportCsvChanged"; index: 7 }
         Property { name: "exportPng"; type: "bool"; notify: "exportPngChanged"; index: 8 }
+        Property { name: "columnShare"; type: "double"; notify: "columnShareChanged"; index: 9; isReadonly: true }
         Signal { name: "dataFolderChanged" }
         Signal { name: "problemChanged" }
         Signal { name: "showSimulatedChanged" }
@@ -199,6 +200,7 @@ Module {
         Signal { name: "introSeenChanged" }
         Signal { name: "exportCsvChanged" }
         Signal { name: "exportPngChanged" }
+        Signal { name: "columnShareChanged" }
         Signal {
             name: "changed"
             Parameter { name: "arg1"; type: "QString" }
@@ -209,6 +211,10 @@ Module {
             Parameter { name: "scope"; type: "QString" }
             Parameter { name: "name"; type: "QString" }
             Parameter { name: "value"; type: "QVariant" }
+        }
+        Method {
+            name: "setColumnShare"
+            Parameter { name: "value"; type: "double" }
         }
         Method {
             name: "setShowSimulated"
@@ -406,6 +412,15 @@ Module {
             name: "discardLimit"
             Parameter { name: "role"; type: "QString" }
             Parameter { name: "limit"; type: "QString" }
+        }
+        Method {
+            name: "setValue"
+            Parameter { name: "channel"; type: "QString" }
+            Parameter { name: "text"; type: "QString" }
+        }
+        Method {
+            name: "discardSet"
+            Parameter { name: "channel"; type: "QString" }
         }
         Method {
             name: "stop"

@@ -20,6 +20,7 @@ AppContentHeader {
     readonly property alias zeroButton: zeroButton
     readonly property alias experimentsButton: experimentsButton
     readonly property alias addButton: addButton
+    readonly property alias countsLabel: countsLabel
     // The first stop after the crumbs.
     readonly property Item afterLinks: zeroButton.visible && zeroButton.enabled ? zeroButton
         : experimentsButton
@@ -36,6 +37,16 @@ AppContentHeader {
     linkedCrumbs: [0, 1]
     onCrumbPicked: index => index === 0 ? Instruments.leave() : root.overviewRequested()
     title: qsTr("Instruments")
+    // "2 connected · 3 channels", beside the title once there is an instrument.
+    beside: AppLabel {
+        id: countsLabel
+        objectName: "instrumentCounts"
+        // It gives way when the title, the queue chip and the buttons leave it no room.
+        visible: Instruments.instruments.length > 0 && implicitWidth <= root.besideRoom
+        text: qsTr("%n connected", "", Instruments.instruments.filter(item => item.state === "connected").length)
+            + " · " + qsTr("%n channel(s)", "", Instruments.instruments.reduce((sum, item) => sum + item.channelKinds.length, 0))
+        role: "detail"
+    }
     subtitle: InstrumentsWords.nextText(Instruments.todo, [])
 
     detail: AppStateDot {
@@ -71,7 +82,7 @@ AppContentHeader {
         KeyNavigation.backtab: root.lastLink ?? root.prevItem
         onClicked: Instruments.zero()
     }
-    // "Go to experiments" is white (plain), like "All outputs to 0 V"; "Add instrument" is beside it.
+    // "Go to experiments" is white (plain), like "All outputs to 0 V"; "Add instrument" is the main (blue) button.
     AppButton {
         id: experimentsButton
         objectName: "experimentsButton"
@@ -83,6 +94,7 @@ AppContentHeader {
         id: addButton
         objectName: "addInstrumentButton"
         text: qsTr("Add instrument")
+        variant: "accent"
         large: true
         enabled: !root.inRun && Instruments.active  // the add sheet needs the instruments open; the status line says "Opening…"
         keys: [KeyLabels.ctrlI]

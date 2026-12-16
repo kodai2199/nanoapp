@@ -419,9 +419,29 @@ class Instruments(Bridge):
         self._typed.discard_limit(role, limit)
         self._refresh()
 
+    @action("setValue", str, str)
+    def setValue(self, channel: str, text: str) -> None:
+        """Walk a channel ("instrument:channel") to the value typed, under its limits. A
+        refusal stays in the field (as `discardSet` forgets it), not in the banner."""
+        failure = self._calls.attempt("walks.set", channel, text)
+        if failure is None:
+            self._typed.clear_set(channel)
+            self.done.emit("setValue")
+        else:
+            self._typed.set_refused(channel, text, failure)
+        self._refresh()
+
+    @action("discardSet", str)
+    def discardSet(self, channel: str) -> None:
+        """Forget the text (and refusal) a refused `setValue` left; asks the instruments nothing."""
+        self._typed.clear_set(channel)
+        self._refresh()
+
     @action("stop", str)
     def stop(self, role: str) -> None:
-        self._calls.act("stop", "walks.stop", role)
+        self._calls.act(
+            "stop", "walks.stop", role, done=lambda: self._typed.clear_set(role)
+        )
 
     @action("zero")
     def zero(self) -> None:

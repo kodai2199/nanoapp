@@ -24,8 +24,6 @@ ColumnLayout {
     required property bool ended
     // the series dialog has a numeric parameter to run over
     required property bool seriesEnabled
-    // the set-up is at most this wide; Live is not capped
-    readonly property int maxWidth: 1100
     // what is wrong with each field, in words
     readonly property var problemTexts: {
         const found = {}
@@ -125,7 +123,6 @@ ColumnLayout {
         ready: root.picksComplete
         folded: root.going || root.confirmed
         editable: !root.going
-        Layout.maximumWidth: root.maxWidth
         Layout.alignment: Qt.AlignTop
         // the Edit button folds away: focus goes to Confirm, where the card is open again
         onEditRequested: {
@@ -202,7 +199,6 @@ ColumnLayout {
         summary: root.setupSummary
         ready: Object.keys(Run.problems).length === 0
         folded: root.going
-        Layout.maximumWidth: root.maxWidth
         Layout.alignment: Qt.AlignTop
         actions: AppButton {
             id: resetButton
@@ -299,7 +295,6 @@ ColumnLayout {
         problems: root.problemTexts
         queueable: root.queueable
         Layout.fillWidth: true
-        Layout.maximumWidth: root.maxWidth
         onAddRequested: root.addNext()
         onCancelRequested: root.closeNext()
     }

@@ -976,9 +976,20 @@ it = "Non ancora: attendere il conto alla rovescia."
 en = "larger than {max_kb} kB"
 it = "più grande di {max_kb} kB"
 
-[temperature-plugin-missing]
-en = "A series over the temperature needs the Temperature plugin, which is not installed"
-it = "Una serie sulla temperatura richiede il plugin Temperature, che non è installato"
+[settle-below-min]
+en = "{name} must be at least {min:short} {unit}"
+it = "{name} deve essere almeno {min:short} {unit}"
+
+[settling]
+by = "temperature"
+
+[settling.en]
+none = "Reaching {target:short} K"
+some = "Reaching {target:short} K: {temperature} K now"
+
+[settling.it]
+none = "Verso {target:short} K"
+some = "Verso {target:short} K: ora {temperature} K"
 
 [temperature-first-controller]
 en = "The instruments have several temperature controllers: the series uses {channel}"

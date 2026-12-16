@@ -501,6 +501,18 @@ class RunControl:
         `kind`: a series over temperature takes the first."""
         return tuple(item.channel for item in self._live.channels.fitting(kind))
 
+    def set_temperature(self, channel: str, value: float) -> None:
+        """Walk the temperature controller on `channel` to `value`, as the Instruments page
+        does a set point (at its `max_rate`, refused above its `max_temperature`)."""
+        self._live.walks.set(channel, repr(float(value)))
+
+    def temperature(self, channel: str) -> float | None:
+        """The temperature the instruments read on `channel`, None when they read none."""
+        for role in self._live.view().roles:
+            if role.channel == channel and role.readings:
+                return role.readings[0].value
+        return None
+
     def folder_name(self, request: Request) -> str:
         """The name the run folder would get, its date and time left as `names.START_STAMP`
         (they are the start's; "" for an unknown experiment)."""

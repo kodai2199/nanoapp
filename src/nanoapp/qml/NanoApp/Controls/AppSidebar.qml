@@ -82,12 +82,30 @@ Rectangle {
 
                 Layout.alignment: Qt.AlignVCenter
             }
-            AppLabel {
+            // The wordmark, as the logo spells it: "nano" strong, "app" light and muted, in Space Grotesk.
+            Row {
+                objectName: "brandWord"
                 visible: !root.folded
-                text: root.name
-                role: "name"
+                spacing: 0
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignVCenter
+                Accessible.ignored: true
+
+                Repeater {
+                    model: [LogoSpec.wordStrong, LogoSpec.wordLight]
+
+                    AppLabel {
+                        required property string modelData
+                        required property int index
+                        readonly property int weight: index === 0 ? LogoSpec.wordStrongWeight : LogoSpec.wordLightWeight
+                        text: modelData
+                        role: "name"
+                        color: index === 0 ? Theme.text : Theme.textMuted
+                        font.family: LogoSpec.fontFamily
+                        font.weight: weight
+                        font.variableAxes: ({ "wght": weight }) // lint-ok: a font axis tag, not text
+                    }
+                }
             }
         }
 

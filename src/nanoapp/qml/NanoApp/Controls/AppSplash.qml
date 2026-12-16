@@ -172,6 +172,8 @@ Rectangle {
                 font.family: LogoSpec.fontFamily
                 font.pixelSize: LogoSpec.wordSize
                 font.weight: strong ? LogoSpec.wordStrongWeight : LogoSpec.wordLightWeight
+                // the face is a variable font: the weight is its axis, or every letter draws at the default
+                font.variableAxes: ({ "wght": strong ? LogoSpec.wordStrongWeight : LogoSpec.wordLightWeight }) // lint-ok: a font axis tag, not text
                 opacity: shown
                 transform: Translate {
                     y: (1 - letter.shown) * 10 * root.unit

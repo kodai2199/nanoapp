@@ -50,7 +50,7 @@ class Whole(Flow):
         raise AssertionError(f"Tab never reached {name}; focus {trail}")
 
     def type_fields(self, *texts: str) -> None:
-        """Type each text over the next field. The group headings are Tab stops too, so
+        """Type each text over the next field. The headings are Tab stops too, so
         Tab alone would land on a heading's button."""
         for text in texts:
             self.tab_name("parameterInput")

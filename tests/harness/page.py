@@ -166,8 +166,13 @@ class PageScreen(Screen):
 def card_fields(screen: Screen, card: str) -> list[Handle]:
     """Every parameter field of the card at `card` (the page's `paramsCard`, a run's
     `view.parametersCard`): the loose ones first, then each group's."""
-    found = screen.handle(f"{card}.looseFields").all()
-    for group in screen.handle(f"{card}.groupViews").all():
+    return fields_of(screen.handle(card))
+
+
+def fields_of(card: Handle) -> list[Handle]:
+    """Every parameter field of a parameters card handle: the loose ones, then each group's."""
+    found = card.part("looseFields").all()
+    for group in card.part("groupViews").all():
         found += group.part("fields").all()
     return found
 

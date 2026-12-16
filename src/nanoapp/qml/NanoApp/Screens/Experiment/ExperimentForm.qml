@@ -288,6 +288,7 @@ ColumnLayout {
         id: nextRun
         visible: root.going && Run.nextOpen
         parameters: root.parameters
+        groups: root.experiment.groups ?? []
         ref: root.ref
         problems: root.problemTexts
         queueable: root.queueable

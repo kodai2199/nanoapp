@@ -329,7 +329,7 @@ def test_a_walk_too_long_for_the_steps_is_refused_and_nothing_is_written(connect
     result = testing.start(
         probe("ammeter", 1e-3),
         roles={"meter": (meter, "out")},
-        limits={"max_step": 1e-4},
+        limits={"max_step": 1e-7},  # 2 V in 20 million steps: past MAX_STEPS
     ).wait()
     assert result.state == "failed" and "steps" in str(result.error)
     assert levels(fake) == []

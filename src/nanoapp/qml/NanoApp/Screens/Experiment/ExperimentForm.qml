@@ -22,6 +22,10 @@ ColumnLayout {
     // a run of this experiment goes; one of it has ended
     required property bool going
     required property bool ended
+    // what keeps Start off, held by a card: its red tag says it (`ExperimentState`)
+    required property string setupReason
+    required property string wiresReason
+    required property string wiresAction
     // the series dialog has a numeric parameter to run over
     required property bool seriesEnabled
     // what is wrong with each field, in words
@@ -110,6 +114,7 @@ ColumnLayout {
     signal addToQueueRequested
     signal seriesRequested
     signal connectionsConfirmed
+    signal actionRequested(string action)
 
     spacing: Theme.gridGap
 
@@ -120,11 +125,15 @@ ColumnLayout {
         number: 1
         title: qsTr("Connections")
         summary: root.wiresSummary
-        ready: root.picksComplete
+        ready: root.picksComplete && root.confirmed
+        held: root.confirmed ? "" : qsTr("Not confirmed")
+        reason: root.wiresReason
+        reasonAction: root.wiresAction
         folded: root.going || root.confirmed
         editable: !root.going
         Layout.alignment: Qt.AlignTop
         // the Edit button folds away: focus goes to Confirm, where the card is open again
+        onReasonActionRequested: action => root.actionRequested(action)
         onEditRequested: {
             root.unconfirm()
             Qt.callLater(() => confirmButton.forceActiveFocus(Qt.TabFocusReason))
@@ -197,7 +206,9 @@ ColumnLayout {
         number: root.wired ? 2 : 1
         title: qsTr("Set up the run")
         summary: root.setupSummary
-        ready: Object.keys(Run.problems).length === 0
+        ready: Object.keys(Run.problems).length === 0 && root.confirmed
+        held: root.confirmed ? "" : ExperimentWords.confirmFirst()
+        reason: root.setupReason
         folded: root.going
         Layout.alignment: Qt.AlignTop
         actions: AppButton {

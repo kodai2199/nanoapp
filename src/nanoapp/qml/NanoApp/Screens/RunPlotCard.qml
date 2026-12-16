@@ -408,9 +408,7 @@ AppCard {
         Layout.fillWidth: true
         Layout.minimumWidth: 0
         Layout.preferredHeight: Theme.cardHeight * 3
-        // a tall page does not stretch the map: its cells stay near square
-        Layout.maximumHeight: Theme.cardHeight * 4
-        Layout.alignment: Qt.AlignTop
+        // the map fills the room its card gives it, as a line plot does
         Layout.fillHeight: true
         Layout.margins: Theme.space3
     }

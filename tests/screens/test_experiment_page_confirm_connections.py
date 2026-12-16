@@ -139,3 +139,25 @@ def test_during_a_run_both_rows_stay_folded_and_queue_another_sits_on_set_up(
     button = scene_box(page, "form.queueAnotherButton")
     assert head.top() <= button.top() and button.bottom() <= head.bottom()
     assert page.says("form.queueAnotherButton").endswith("Queue another run")
+
+
+def test_the_tags_are_yellow_until_the_connections_are_confirmed_then_green(
+    experiments_screen: Make,
+) -> None:
+    page = fresh(experiments_screen)
+    connections, setup = (
+        page.visible("form.connections.readyTag"),
+        page.visible("form.setup.readyTag"),
+    )
+    assert connections.property("text") == "Not confirmed"
+    assert connections.property("tone") == "warning"
+    assert setup.property("text") == "Confirm the connections first"
+    assert setup.property("tone") == "warning"
+    confirm(page)
+    setup = page.visible("form.setup.readyTag")
+    assert setup.property("text") == "✓ Ready"
+    assert setup.property("tone") == "success"
+    assert page.handle("form.connections").property("ready") is True
+    assert not page.handle(
+        "form.connections.readyTag"
+    ).shown()  # folded: its row has no tag

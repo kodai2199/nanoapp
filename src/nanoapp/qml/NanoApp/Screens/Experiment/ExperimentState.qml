@@ -36,6 +36,25 @@ QtObject {
     readonly property bool blocked: root.lineBlocker.code !== undefined
     // The line under Start is shown (a run going elsewhere says "a run is going" at the run bar, not here).
     readonly property bool noteShown: root.blocked && !root.going && !(root.elsewhere && root.lineBlocker.code === "run-active")
+    // A reason that belongs to a card goes on that card's tag (`setupReason`, `wiresReason`), red,
+    // and not under Start: the line stays for a reason no card holds (a run going elsewhere, the
+    // plugin being prepared, instruments not open, a connections reason when the page has none).
+    readonly property var roleNames: (root.experiment.roles ?? []).map(role => role.name)
+    readonly property bool tagged: root.noteShown && !root.preparing
+    // wrong fields: a role's (and its pick's settings') belong to Connections, the others to Set up the run
+    readonly property var wrongNames: root.tagged ? Object.keys(Run.problems) : []
+    readonly property var wiresWrong: root.wrongNames.filter(name => root.roleNames.some(role => name === role || name.startsWith(role + ".")))
+    readonly property var setupWrong: root.wrongNames.filter(name => !root.wiresWrong.includes(name))
+    readonly property string setupReason: root.setupWrong.length === 0 ? ""
+        : root.setupWrong.length === 1 && Messages.saidShort(Run.problems[root.setupWrong[0]]) !== "" ? Messages.saidShort(Run.problems[root.setupWrong[0]])
+        : qsTr("%n value(s) to fix", "", root.setupWrong.length)
+    // a blocker the instruments' side holds (the way out leads there)
+    readonly property bool wiresBlocked: root.tagged && root.roleNames.length > 0 && root.wiresWrong.length === 0
+        && ExperimentWords.blockerAction(root.lineBlocker, false) === "instruments" // lint-ok: code, not shown
+    readonly property string wiresReason: root.wiresWrong.length > 0 ? Messages.saidShort(Run.problems[root.wiresWrong[0]])
+        : root.wiresBlocked ? Messages.saidShort(root.lineBlocker) : ""
+    readonly property string wiresAction: root.wiresBlocked ? ExperimentWords.startAction(root.lineBlocker, false) : ""
+    readonly property bool lineShown: root.noteShown && root.setupReason === "" && root.wiresReason === ""
     // This experiment's offer: its plugin's environment may be building (`offer.preparing`).
     readonly property var offer: Experiments.offers.find(item => item.ref === root.ref)
     readonly property bool preparing: root.offer?.preparing === true

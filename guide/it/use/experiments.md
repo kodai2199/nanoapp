@@ -196,11 +196,11 @@ campo correggere. Quando tutto è a posto la sezione riceve una spunta, **✓ Pr
     | **sceglierne almeno 2** oppure **sceglierne al massimo 4** | In un elenco ci sono meno o più canali di quanti l’esperimento ne accetti. | Aggiungere o togliere righe. |
     | **smu1 · ch1 non è tra gli strumenti** | Il canale scelto in precedenza non è più sugli strumenti. | Scegliere di nuovo il canale. |
 
-    La riga sotto **Avvia**{.ui} nomina il primo campo sbagliato ("Vds non è valido"); il motivo è sotto il campo.
+    L’etichetta **Imposta la misura**{.ui} diventa rossa e dice il motivo ("2 valori da correggere" se sono più d’uno); il motivo è anche sotto il campo.
 
 #### Su questa misura {#details}
 
-**Su questa misura**{.ui}, indicato come **Facoltativo**{.ui}, contiene **Nome**{.ui}, **Campione**{.ui} e **Note**{.ui}; si veda [Una
+**Su questa misura**{.ui}, seguito da **· facoltativo**{.ui}, contiene **Nome**{.ui}, **Campione**{.ui} e **Note**{.ui}; si veda [Una
 misura](run.md#details). Vengono salvati con la misura e si possono modificare poi in Misure.
 
 #### Avviare, mettere in coda, ripetere {#foot}

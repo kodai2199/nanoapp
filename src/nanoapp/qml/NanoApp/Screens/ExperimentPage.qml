@@ -132,7 +132,9 @@ FocusScope {
         root.settling = true
         target.forceActiveFocus(reason ?? Qt.TabFocusReason)
         root.settling = false
-        body.contentY = 0
+        // a page that ran stays where the person left it (the window asks for focus when a list changed)
+        if (!pageInfo.afterRun)
+            body.contentY = 0
         return true
     }
 
@@ -288,6 +290,8 @@ FocusScope {
         if (moved)
             Qt.callLater(() => root.laidOut = false)
     }
+    // Where the page must be for this layout: from the top, never from where the page was (a larger scroll held from the
+    // cards still folding would stay, and show the Log card)
     function showLive() {
         const card = side.liveCard
         const top = card.mapToItem(column, 0, 0).y + column.y
@@ -295,7 +299,7 @@ FocusScope {
         const most = Math.max(0, body.contentHeight - room)
         const fits = card.height + Theme.space3 <= room
         const to = !isNaN(root.liveAt) ? top - root.liveAt
-            : fits ? Math.min(Math.max(body.contentY, top + card.height + Theme.space3 - room), top) : top
+            : fits ? Math.max(0, top + card.height + Theme.space3 - room) : top
         root.pageMoves = true
         body.contentY = Math.min(most, Math.max(0, to))
         root.pageMoves = false
@@ -363,7 +367,7 @@ FocusScope {
             const at = side.liveCard.mapToItem(column, 0, 0).y + column.y - body.contentY
             root.liveAt = at
             root.laidNow(false)
-            root.followLive = at < body.height && at + side.liveCard.height > 0
+            root.followLive = true
             // the form opened for the next run is the form again
             Run.setNext(false)
             // decided once, while Pause and Stop are still shown
@@ -538,6 +542,9 @@ FocusScope {
                     queueable: pageInfo.queueable
                     going: root.going
                     ended: pageInfo.ended
+                    setupReason: pageInfo.setupReason
+                    wiresReason: pageInfo.wiresReason
+                    wiresAction: pageInfo.wiresAction
                     seriesEnabled: dialogs.seriesDialog.numeric.length > 0
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
@@ -545,6 +552,7 @@ FocusScope {
                     onStartRequested: root.start()
                     onAddToQueueRequested: root.addToQueue()
                     onStartReadyRequested: root.startReady()
+                    onActionRequested: action => root.act(action)
                     onSeriesRequested: dialogs.askSeries([])
                     // the Confirm button folds away: the first field takes the focus (Start, when it has it)
                     onConnectionsConfirmed: Qt.callLater(() => {

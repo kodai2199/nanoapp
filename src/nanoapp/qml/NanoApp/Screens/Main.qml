@@ -141,15 +141,20 @@ ApplicationWindow {
         if (Shell.section === "experiments" && !win.showsExperimentPage && shell.experiments.back())
             return
         const step = Navigator.backStep()
-        if (step === "page") {
-            shell.experimentPage.details.commit()
-            Navigator.closePage()
-            win.changed()
-        } else if (step === "overview") {
-            win.chooseSection("overview") // lint-ok: code, not shown
-        } else if (step === "leave") {
+        if (step === "leave") {
             win.leaveProject()
+            return
         }
+        if (step === "page")
+            shell.experimentPage.details.commit()
+        Navigator.goBack() // lint-ok: code, not shown
+        win.changed()
+    }
+
+    // The mouse's forward button: what the last back step undid, again (nothing to redo: nothing).
+    function forward() {
+        if (Navigator.forwardStep() !== "")
+            win.changed()
     }
 
     // The side bar's last row: the overview from a section, the projects from the overview.

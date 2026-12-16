@@ -518,6 +518,10 @@
         <translation>Collegamenti</translation>
     </message>
     <message>
+        <source>Not confirmed</source>
+        <translation>Non confermati</translation>
+    </message>
+    <message>
         <source>This project&apos;s roles come from an older NanoApp: choose the channels again.</source>
         <translation>I ruoli di questo progetto vengono da una versione più vecchia di NanoApp: scegli di nuovo i canali.</translation>
     </message>
@@ -748,12 +752,12 @@
         <translation>in questo progetto, con un nome ricavato dai parametri quando parte la misura</translation>
     </message>
     <message>
-        <source>Notes stay editable</source>
-        <translation>Le note restano modificabili</translation>
+        <source>· Notes stay editable</source>
+        <translation>· le note restano modificabili</translation>
     </message>
     <message>
-        <source>Optional</source>
-        <translation>Facoltativo</translation>
+        <source>· optional</source>
+        <translation>· facoltativo</translation>
     </message>
     <message>
         <source>What it will do</source>
@@ -821,6 +825,13 @@
 </context>
 <context>
     <name>ExperimentState</name>
+    <message numerus="yes">
+        <source>%n value(s) to fix</source>
+        <translation>
+            <numerusform>%n&#xa0;valore da correggere</numerusform>
+            <numerusform>%n&#xa0;valori da correggere</numerusform>
+        </translation>
+    </message>
     <message>
         <source>%1 · %2</source>
         <translation>%1 · %2</translation>
@@ -1646,6 +1657,10 @@
 </context>
 <context>
     <name>InstrumentsChannelRows</name>
+    <message>
+        <source>Channel %1</source>
+        <translation>Canale %1</translation>
+    </message>
     <message>
         <source>Zero</source>
         <translation>Azzera</translation>

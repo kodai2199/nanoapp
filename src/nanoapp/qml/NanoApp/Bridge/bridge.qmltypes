@@ -1178,6 +1178,8 @@ Module {
         Method { name: "showRun" }
         Method { name: "showPage" }
         Method { name: "backStep"; type: "QString" }
+        Method { name: "goBack"; type: "QString" }
+        Method { name: "forwardStep"; type: "QString" }
         Method { name: "sidebarStep"; type: "QString" }
         Method { name: "closePage" }
         Method {

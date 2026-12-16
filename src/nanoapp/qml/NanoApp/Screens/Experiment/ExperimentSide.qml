@@ -67,8 +67,8 @@ ColumnLayout {
     }).filter(item => item !== null)
     readonly property alias plotCard: plotCard
     readonly property alias readingsLine: readingsLine
-    // which way the swept role goes and which leg of its path this is ("going up · leg 1 of 2")
-    readonly property string legText: ExperimentWords.legText(Run.plan, Run.view.points)
+    // which way the swept role goes and which leg of its path this is ("gate going up · leg 1 of 2")
+    readonly property string legText: ExperimentWords.legText(Run.plan, Run.view.points, root.experiment.roles)
     readonly property alias liveCard: liveCard
     readonly property alias liveNumber: liveCard.numberLabel
     property int number: 3
@@ -86,6 +86,8 @@ ColumnLayout {
         number: root.number
         title: qsTr("Live")
         tone: root.showGoing || root.info.ended ? "accent" : "muted"
+        // the readings sit right under the plot
+        bodySpacing: Theme.space2
         Layout.fillHeight: true
         Layout.minimumHeight: Theme.cardMinWidth
         RunPlotCard {
@@ -93,6 +95,7 @@ ColumnLayout {
             // the log's lines come after the plot, and the sidebar's foot comes only after the log
             tabTarget: logCard.visible ? logCard.view.lineView : null
             plotHeight: Theme.cardHeight + Theme.space7
+            belowPlot: 0
         Layout.fillHeight: true
         padding: 0
         border.width: 0

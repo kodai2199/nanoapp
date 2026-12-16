@@ -1247,11 +1247,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>going up</source>
+        <source>%1 going up</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>going down</source>
+        <source>%1 going down</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

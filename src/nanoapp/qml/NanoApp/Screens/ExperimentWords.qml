@@ -610,9 +610,11 @@ QtObject {
     }
 
     // Under the plot while a run goes: which way the swept role goes and which leg of the path it is on
-    // ("going up · leg 1 of 2"), read from the plan's path and how many points came; "" without a plan.
-    function legText(plan, points) {
-        const path = planPaths(plan).find(item => item.swept)?.levels ?? []
+    // ("gate going up · leg 1 of 2"), read from the plan's path and how many points came; "" without a plan.
+    // `roles`: the experiment's roles, to say the swept one by its label.
+    function legText(plan, points, roles) {
+        const swept = planPaths(plan).find(item => item.swept)
+        const path = swept?.levels ?? []
         if (path.length < 2 || !(plan.points > 0))
             return ""
         const legs = []
@@ -630,7 +632,8 @@ QtObject {
         const here = Math.min(path.length - 1, Math.max(0, Math.round((points ?? 0) / plan.points * (path.length - 1))))
         let leg = legs.findIndex(item => here <= item.last)
         leg = leg < 0 ? legs.length - 1 : leg
-        const way = legs[leg].sign > 0 ? qsTr("going up") : qsTr("going down")
+        const label = (roles ?? []).find(item => item.name === swept.role)?.label ?? swept.role
+        const way = legs[leg].sign > 0 ? qsTr("%1 going up").arg(label) : qsTr("%1 going down").arg(label)
         return legs.length > 1 ? qsTr("%1 · leg %2 of %3").arg(way).arg(leg + 1).arg(legs.length) : way
     }
 }

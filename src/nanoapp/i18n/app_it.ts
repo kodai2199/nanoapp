@@ -1247,12 +1247,12 @@
         <translation>Conferma prima i collegamenti</translation>
     </message>
     <message>
-        <source>going up</source>
-        <translation>in salita</translation>
+        <source>%1 going up</source>
+        <translation>%1 in salita</translation>
     </message>
     <message>
-        <source>going down</source>
-        <translation>in discesa</translation>
+        <source>%1 going down</source>
+        <translation>%1 in discesa</translation>
     </message>
     <message>
         <source>%1 · leg %2 of %3</source>

@@ -19,6 +19,8 @@ ColumnLayout {
     property string errorText
     // Said to a screen reader before the unit and the error (the long form of a short label).
     property string description
+    // The name a screen reader says when the field draws no label of its own.
+    property string accessibleName
     property bool warn: false
     property bool compact: false
     signal accepted
@@ -70,7 +72,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.minimumWidth: 0
         Accessible.role: Accessible.EditableText
-        Accessible.name: root.label !== "" ? root.label : placeholderText
+        Accessible.name: root.label !== "" ? root.label : root.accessibleName !== "" ? root.accessibleName : placeholderText
         Accessible.description: [root.description, root.unit, root.errorText].filter(s => s !== "").join(" ")
 
         onAccepted: {

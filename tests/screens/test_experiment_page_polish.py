@@ -1,0 +1,203 @@
+"""The experiment page after the M8.2 review (C15): "What it will do" always the full-width box under
+the parameters, compact fields as wide as their label needs, the live readings right under the plot and
+the leg line naming the swept role."""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+import pytest
+from PySide6.QtCore import QRectF
+
+from tests.harness.experiments import Make
+from tests.harness.page import PageScreen, form_offer, open_page, open_run
+from tests.harness.items import walk
+from tests.harness.screen import accessible
+from tests.screens.test_experiment_page_layout import draw, scene_rect
+
+pytest_plugins = (
+    "tests.bridges_support",
+    "tests.harness.instruments",
+    "tests.harness.experiments",
+)
+
+MAX_WIDTH = 320  # Theme.compactFieldMaxWidth
+MIN_WIDTH = 112  # Theme.compactFieldWidth
+SPACE3 = 12
+SIZES = [(2560, 1440), (1920, 1080), (1280, 800)]
+
+TIMING = (
+    {"name": "settle", "label": "Settling time", "type": "float", "unit": "s", "default": 0.02, "min": 0.0, "group": "Timing"},
+    {"name": "line", "label": "Settling time per line", "type": "float", "unit": "s", "default": 0.5, "min": 0.0, "group": "Timing"},
+)  # fmt: skip
+LONG = "Settling time per line, before the first point of each leg of the sweep"
+ITALIAN = (
+    {"name": "a", "label": "Tempo di assestamento per linea", "type": "float", "unit": "s", "default": 0.5},
+    {"name": "b", "label": "Tempo di assestamento", "type": "float", "unit": "s", "default": 0.02},
+    {"name": "c", "label": "Tensione di drain tra le linee", "type": "float", "unit": "V", "default": 0.1},
+    {"name": "d", "label": "Passo di tensione del gate", "type": "float", "unit": "V", "default": 0.5},
+)  # fmt: skip
+
+
+def rect(page: PageScreen, path: str) -> QRectF:
+    return scene_rect(page.visible(path).item())
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_what_it_will_do_is_the_full_width_box_under_the_parameters(
+    experiments_screen: Make, size: tuple[int, int]
+) -> None:
+    page = open_run(experiments_screen, "queue-idle", size=size)
+    page.run._set(
+        plan={"levels": {"gate": [-1.0, 0.0, 1.0]}, "points": 3, "seconds": 6.0}
+    )
+    draw(page)
+    params, preview = rect(page, "form.paramsCard"), rect(page, "form.previewBox")
+    details = rect(page, "form.detailsCard")
+    assert params.bottom() <= preview.top() + 1, (params, preview)
+    assert preview.bottom() <= details.top() + 1, (preview, details)
+    assert preview.left() == pytest.approx(params.left(), abs=1)
+    assert preview.width() == pytest.approx(params.width(), abs=1)
+    assert preview.width() == pytest.approx(details.width(), abs=1)
+
+
+def opened(
+    make: Make,
+    parameters: tuple[dict[str, Any], ...],
+    size: tuple[int, int] = (1920, 1080),
+) -> PageScreen:
+    shown = form_offer("Map", parameters=parameters)
+    page = open_page(make((shown,), real_open=True, size=size), shown.ref)
+    draw(page)
+    return page
+
+
+def field(page: PageScreen, label: str) -> Any:
+    return next(
+        f for f in page.fields() if str(f.part("label").property("text")) == label
+    )
+
+
+def test_fields_beside_each_other_line_up_whatever_their_label(
+    experiments_screen: Make,
+) -> None:
+    page = opened(experiments_screen, TIMING)
+    short, long = field(page, "Settling time"), field(page, "Settling time per line")
+    assert short.part("label").property("lineCount") == 1
+    assert long.part("label").property("lineCount") == 1
+    assert long.part("label").property("truncated") is False
+    first, second = (
+        scene_rect(short.part("input").item()),
+        scene_rect(long.part("input").item()),
+    )
+    assert first.top() == pytest.approx(second.top(), abs=1)
+    # one row, the longer label's field wider than the short one's
+    assert first.right() <= second.left()
+    assert first.width() == pytest.approx(MIN_WIDTH, abs=1)
+    assert second.width() > MIN_WIDTH
+
+
+def test_a_label_past_the_widest_field_elides_and_keeps_its_name(
+    experiments_screen: Make,
+) -> None:
+    page = opened(experiments_screen, (TIMING[0], {**TIMING[1], "label": LONG}))
+    long = field(page, LONG)
+    label = long.part("label")
+    assert scene_rect(long.item()).width() == pytest.approx(MAX_WIDTH, abs=1)
+    assert label.property("lineCount") == 1
+    assert label.property("truncated") is True
+    assert accessible(long.part("input"), "Name") == LONG
+
+
+@pytest.mark.parametrize("language", ["en", "it"])
+def test_a_row_of_long_labels_never_leaves_the_card_at_the_narrowest_column(
+    experiments_screen: Make, language: str
+) -> None:
+    page = opened(experiments_screen, ITALIAN, size=(1280, 800))
+    if language == "it":
+        page.handle("shell.nav.languageSwitch").activated.emit("it")
+        draw(page)
+    card = rect(page, "form.paramsCard")
+    for item in page.fields():
+        box = scene_rect(item.item())
+        assert box.right() <= card.right() + 1, (item.property("param"), box, card)
+        assert box.left() >= card.left() - 1
+
+
+@pytest.mark.parametrize("size", [(1920, 1080), (2560, 1440)])
+def test_the_readings_sit_right_under_the_plot(
+    experiments_screen: Make, size: tuple[int, int]
+) -> None:
+    page = open_run(experiments_screen, "running", instruments="accepted", size=size)
+    draw(page)
+    plot, readings = rect(page, "side.plotCard"), rect(page, "side.readingsLine")
+    assert 0 <= readings.top() - plot.bottom() <= SPACE3, (size, plot, readings)
+
+
+def test_the_leg_line_names_the_swept_role(experiments_screen: Make) -> None:
+    page = open_run(experiments_screen, "running", instruments="accepted")
+    page.run._set(
+        plan={
+            "levels": {"gate": [-1.0, 0.0, 1.0, 0.0, -1.0]},
+            "points": 5,
+            "seconds": 10.0,
+        }
+    )
+    draw(page)
+    leg = " ".join(page.texts("liveLeg"))
+    assert re.fullmatch(r"gate going (up|down) · leg \d of 2", leg), leg
+
+
+LINES = (
+    {"name": "order", "label": "Lines", "type": "str", "choices": ["raster", "serpentine"], "default": "raster", "group": "Lines"},
+    {"name": "mode", "label": "Mode", "type": "str", "choices": ["a", "b"], "default": "a"},
+)  # fmt: skip
+
+
+MAP = (
+    {"name": "x0", "label": "Gate from", "type": "float", "unit": "V", "default": -1.0, "group": "Gate"},
+    {"name": "x1", "label": "Gate to", "type": "float", "unit": "V", "default": 1.0, "group": "Gate"},
+    {"name": "dx", "label": "Gate step", "type": "float", "unit": "V", "default": 0.5, "group": "Gate"},
+    {"name": "order", "label": "Lines", "help": "Raster goes the same way every line, serpentine turns round at each end.", "type": "str", "choices": ["raster", "serpentine"], "default": "raster", "group": "Lines"},
+)  # fmt: skip
+
+
+def test_a_segmented_choice_is_as_wide_as_the_widest_row_of_fields(
+    experiments_screen: Make,
+) -> None:
+    page = opened(experiments_screen, MAP)
+    first, last = (
+        scene_rect(field(page, name).item()) for name in ("Gate from", "Gate step")
+    )
+    row = last.right() - first.left()
+    card = rect(page, "form.paramsCard")
+    lines = next(f for f in page.fields() if f.property("param")["name"] == "order")
+    choice = scene_rect(lines.part("input").item())
+    assert choice.width() == pytest.approx(row, abs=1)
+    assert choice.left() == pytest.approx(card.left(), abs=1)
+    # the buttons keep their text on one line
+    texts = [
+        i
+        for i in walk(lines.part("input").item())
+        if i.property("text") in ("raster", "serpentine")
+    ]
+    assert len(texts) == 2
+    assert all(
+        i.property("lineCount") == 1 and not i.property("truncated") for i in texts
+    )
+    # the help under it takes the choice's width
+    help_ = scene_rect(lines.part("help").item())
+    assert help_.width() == pytest.approx(choice.width(), abs=1)
+    assert help_.top() >= choice.bottom() - 1
+
+
+def test_a_field_named_like_its_group_draws_no_label_of_its_own(
+    experiments_screen: Make,
+) -> None:
+    page = opened(experiments_screen, LINES)
+    lines = next(f for f in page.fields() if f.property("param")["name"] == "order")
+    assert not lines.part("label").shown()
+    assert accessible(lines.part("input"), "Name") == "Lines"
+    mode = field(page, "Mode")
+    assert mode.part("label").shown()

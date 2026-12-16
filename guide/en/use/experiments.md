@@ -156,10 +156,10 @@ A sweep has two fields of its own. **Sweep back** is an **Off | Sweep back** swi
 returns to where it started, and **Cycles** appears: how many times it goes there and back. A small drawing of the path shows
 what you chose.
 
-On the right (or below, on a narrow window) the card shows **What it will do**{.ui}: every level the run sets, in order, with the number of
+Under the parameters, before **About this run**{.ui}, the card shows **What it will do**{.ui} at its full width: every level the run sets, in order, with the number of
 points and the time ("861 points · about 1 min"). It follows what you type. An experiment whose author wrote no `plan` shows no such box.
 
-![A set-up ready to start: headings, the preview on the right, and the buttons at the foot](../assets/pictures/run-confirm-form.png)
+![A set-up ready to start: headings, the preview under them, and the buttons at the foot](../assets/pictures/run-confirm-form.png)
 
 A wrong value is explained under its field, in red, and **Start**{.ui} stays off with a line naming the field. The section gets a
 tick, **✓ Ready**{.ui}, when everything in it is right.

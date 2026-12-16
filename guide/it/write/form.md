@@ -155,7 +155,7 @@ Avanti: [colonne e grafici dai parametri](layout.md).
 ## Anteprima di ciò che farà la misura {#plan}
 
 Una funzione facoltativa `plan` su `@experiment` dice alla pagina che cosa imposterà la misura, così la scheda di impostazione può
-disegnare **Cosa farà** accanto ai campi: ogni livello, in ordine, con il numero di punti e il tempo. Riceve il modulo, come `check` e
+disegnare **Cosa farà** sotto i campi: ogni livello, in ordine, con il numero di punti e il tempo. Riceve il modulo, come `check` e
 `confirm`, e restituisce i livelli impostati per ogni collegamento, nell’ordine in cui la misura li imposta:
 
 ```python

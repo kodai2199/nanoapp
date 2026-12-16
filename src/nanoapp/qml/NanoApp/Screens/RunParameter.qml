@@ -24,6 +24,12 @@ ColumnLayout {
     property bool locked: false
     // an editable switch drawn as "Off | <label>" (the experiment page's form)
     property bool asChoice: false
+    // the width beside other fields (compact): as wide as the label needs, so it stays one line
+    property real fieldWidth: Theme.compactFieldWidth
+    // the label is the group's heading: no line of its own (the control keeps it as its name)
+    property bool nameless: false
+    // a choice drawn as a row of segments: beside others it takes its natural width, at the left
+    readonly property bool segmentedRow: item.asChoice && item.param.kind === "choice" && item.param.choices.length <= item.segments
     // a field its own short width, beside the others of its group (numbers, choices, switches)
     property bool compact: false
     // how many columns of the card's grid it takes (a file field takes the row)
@@ -53,9 +59,9 @@ ColumnLayout {
 
     spacing: Theme.space1
     Layout.columnSpan: item.span
-    Layout.fillWidth: !item.compact
-    Layout.preferredWidth: !item.compact ? -1 : item.param.kind === "switch" ? Theme.compactFieldWidth * 2 : Theme.compactFieldWidth
-    Layout.minimumWidth: item.asChoice ? Theme.compactFieldWidth : 0
+    Layout.fillWidth: !item.compact && !item.segmentedRow
+    Layout.preferredWidth: item.segmentedRow ? item.fieldWidth : !item.compact ? -1 : item.fieldWidth
+    Layout.minimumWidth: item.segmentedRow ? item.fieldWidth : item.asChoice ? Theme.compactFieldWidth : 0
     Layout.alignment: Qt.AlignTop
 
     AppLabel {
@@ -64,12 +70,23 @@ ColumnLayout {
         // A switch carries its label itself: this line stays (blank) so the switch is level
         // with the fields beside it.
         readonly property bool blank: item.param.kind === "switch" && item.editable
+        visible: !item.nameless
         text: blank ? " " : item.param.label
         Accessible.ignored: blank
         role: "muted"
-        wrap: true  // a long label takes a second line, never cut
+        // a long label takes a second line, never cut; beside other fields it stays one line and elides
+        // past the field's widest width (the full label shows as a tooltip)
+        wrap: !item.compact
         Layout.fillWidth: true
         Layout.minimumWidth: 0
+
+        HoverHandler {
+            id: labelHover
+        }
+        AppToolTip {
+            text: item.param.label
+            visible: labelHover.hovered && labelLine.truncated && item.compact
+        }
     }
     Rectangle {
         visible: !item.editable
@@ -159,6 +176,7 @@ ColumnLayout {
             text: item.current
             unit: item.param.unit
             errorText: item.problem
+            accessibleName: item.param.label
             field.objectName: "parameterInput"
             field.onTextEdited: item.valueEdited(item.param.name, field.text)
         }

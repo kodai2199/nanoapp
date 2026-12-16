@@ -171,10 +171,10 @@ Uno sweep ha due campi suoi. **Ritorno** è un interruttore **Off | Ritorno**: q
 torna al punto di partenza, e compare **Cicli**: quante volte va e torna. Un piccolo disegno del percorso mostra che cosa si è
 scelto.
 
-A destra (sotto, in una finestra stretta) la scheda mostra **Cosa farà**{.ui}: ogni livello che la misura imposta, in ordine, con il numero di
+Sotto i parametri, prima di **Su questa misura**{.ui}, la scheda mostra **Cosa farà**{.ui} a tutta larghezza: ogni livello che la misura imposta, in ordine, con il numero di
 punti e il tempo («861 punti · circa 1 min»). Segue ciò che si scrive. Un esperimento il cui autore non ha scritto un `plan` non mostra questo riquadro.
 
-![Un’impostazione pronta a partire: titoli, anteprima a destra e pulsanti in fondo](../assets/pictures/run-confirm-form.png)
+![Un’impostazione pronta a partire: titoli, anteprima sotto e pulsanti in fondo](../assets/pictures/run-confirm-form.png)
 
 Se un valore è sbagliato, il motivo compare sotto il campo, in rosso; **Avvia**{.ui} resta disattivato e una riga indica quale
 campo correggere. Quando tutto è a posto la sezione riceve una spunta, **✓ Pronto**{.ui}.

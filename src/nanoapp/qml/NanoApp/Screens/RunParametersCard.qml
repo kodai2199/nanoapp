@@ -75,12 +75,73 @@ property string ref
         next[root.foldKey(group)] = open
         root.folds = next
     }
-    // how many columns a grid of `members` has: all one row while they fit, each its own width
+    // a field labelled as its group's heading (ignoring case and spaces) says it already: no label line of its own
+    function isHeading(param): bool {
+        const group = root.groups.find(g => g.name === param.group)
+        return group !== undefined && String(group.label ?? "").trim().toLowerCase() === String(param.label ?? "").trim().toLowerCase()
+    }
+    // a choice drawn as a row of segments (`RunParameter.segments` is the most it draws so)
+    function segmented(param): bool {
+        return param.kind === "choice" && param.choices.length <= 4
+    }
+    // The width a segmented choice takes: the widest row of fields of the form (one column of headings), never
+    // narrower than its own buttons (each as wide as its text, on one line) and never wider than the card.
+    // A two-column arrangement of the form gives the column width less its margin here instead.
+    function choiceWidth(param): real {
+        const widest = Math.max(...param.choices.map((choice, at) => segmentFont.advanceWidth(String(param.choiceLabels?.[at] ?? choice))))
+        const buttons = param.choices.length * Math.max(Theme.controlHeight * 2, Math.ceil(widest) + Theme.space3 * 2) + Theme.focusWidth * 2 + 2
+        return Math.min(root.width - root.padding * 2, Math.max(buttons, root.widestRow))
+    }
+    // the fields of a grid on one row (the segmented choices left out), side by side with the drawing that ends a row
+    function rowWidth(members, extra: int): real {
+        const widths = members.filter(p => !root.hiddenNames.includes(p.name) && !root.segmented(p)).map(p => root.fieldWidth(p))
+        if (extra > 0)
+            widths.push(Theme.space7 * 3)
+        return widths.reduce((sum, width) => sum + width, 0) + Theme.space3 * Math.max(0, widths.length - 1)
+    }
+    // the widest such row of the form
+    readonly property real widestRow: Math.max(root.rowWidth(root.loose, 0), ...root.sections.map(section => root.rowWidth(section.members, root.drawsPath(section.members) ? 1 : 0)))
+    // the path drawing sits beside the "sweep_back" switch
+    function drawsPath(members): bool {
+        return root.compact && root.sweptLevels.length > 0 && members.some(p => p.name === "sweep_back")
+    }
+    // width of a field beside others: a number as wide as its label needs (one line), from `compactFieldWidth` to `compactFieldMaxWidth`
+    function fieldWidth(param): real {
+        if (param.kind === "switch")
+            return Theme.compactFieldWidth * 2
+        if (root.segmented(param))
+            return root.choiceWidth(param)
+        if (param.kind !== "number" && param.kind !== "integer")
+            return Theme.compactFieldWidth
+        return Math.min(Theme.compactFieldMaxWidth, Math.max(Theme.compactFieldWidth, Math.ceil(labelFont.advanceWidth(param.label ?? ""))))
+    }
+    FontMetrics {
+        id: segmentFont
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.textDetail
+        font.weight: Theme.weightBold
+    }
+    FontMetrics {
+        id: labelFont
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.textBody
+        font.weight: Theme.weightRegular
+    }
+    // how many columns a grid of `members` has: all one row while they fit, each its own width (a column is as wide
+    // as its widest field; `extra` is the drawing that ends a row)
     function columnsFor(members, extra: int): int {
         if (!root.compact)
             return root.columns
-        const fit = Math.max(1, Math.floor((root.width - root.padding * 2 + Theme.space3) / (Theme.compactFieldWidth + Theme.space3)))
-        return Math.max(1, Math.min(fit, members.filter(p => !root.hiddenNames.includes(p.name)).length + extra))
+        const widths = members.filter(p => !root.hiddenNames.includes(p.name)).map(p => root.fieldWidth(p))
+        if (extra > 0)
+            widths.push(Theme.space7 * 3)
+        const room = root.width - root.padding * 2
+        for (let count = Math.max(1, widths.length); count > 1; count--) {
+            const columns = Array.from({ length: count }, (_, at) => Math.max(...widths.filter((_, index) => index % count === at)))
+            if (columns.reduce((sum, width) => sum + width, 0) + Theme.space3 * (count - 1) <= room)
+                return count
+        }
+        return 1
     }
     // the levels of the role a run sweeps (the one with most values), for the small drawing
     readonly property var sweptLevels: ExperimentWords.planPaths(root.plan).find(item => item.swept)?.levels ?? []
@@ -184,7 +245,7 @@ property string ref
             required property int index
             readonly property bool open: root.isOpen(section.modelData.group)
             // the path of a sweep and back, small, beside the switch that asks for it
-            readonly property bool drawn: root.compact && root.sweptLevels.length > 0 && section.modelData.members.some(p => p.name === "sweep_back")
+            readonly property bool drawn: root.drawsPath(section.modelData.members)
             readonly property alias fields: memberFields
             readonly property alias heading: groupHeading.heading
             readonly property alias headingRow: groupHeading
@@ -248,6 +309,8 @@ property string ref
             visible: !root.hiddenNames.includes(modelData.name)
             span: modelData.kind === "file" ? Math.max(1, (parent as GridLayout)?.columns ?? 1) : 1
             asChoice: root.compact
+            fieldWidth: root.fieldWidth(modelData)
+            nameless: root.isHeading(modelData)
             compact: root.compact && ["number", "integer", "switch"].includes(modelData.kind) // lint-ok: field kinds, not shown
             held: root.values[modelData.name]
             problem: root.problems[modelData.name] ?? ""

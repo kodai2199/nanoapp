@@ -33,6 +33,8 @@ AppCard {
     property bool going: false
     // the line plot's preferred height; a taller room gives it more
     property real plotHeight: Theme.cardHeight * 2 + Theme.space7
+    // room under the line plot (what sits under the card, such as the live readings, wants it small)
+    property real belowPlot: Theme.space3
     property string progressLeft
     property string progressMiddle
     property string progressRight
@@ -392,6 +394,7 @@ AppCard {
         Layout.preferredHeight: root.plotHeight
         Layout.fillHeight: true
         Layout.margins: Theme.space3
+        Layout.bottomMargin: root.belowPlot
     }
 
     AppMap {

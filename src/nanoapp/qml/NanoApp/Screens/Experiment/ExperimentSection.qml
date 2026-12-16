@@ -40,6 +40,8 @@ Rectangle {
     // at the right of the folded row (＋ Queue another run)
     property alias foldedActions: foldedActions.data
     readonly property real pad: Theme.space4
+    // between the items of the body
+    property real bodySpacing: Theme.space4
     // a folded row is thin
     readonly property real padY: root.folded && !root.opened ? Theme.space2 : root.pad
 
@@ -150,7 +152,7 @@ Rectangle {
         ColumnLayout {
             id: body
             visible: root.open
-            spacing: Theme.space4
+            spacing: root.bodySpacing
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.minimumWidth: 0

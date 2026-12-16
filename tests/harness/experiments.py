@@ -146,7 +146,7 @@ class ExperimentsScreen(InstrumentsScreen):
         return [str(line.property("text")) for line in self.reading_lines()]
 
     def leg(self) -> str:
-        """The leg line under the plot ("going up · leg 1 of 2"), "" when it is not shown."""
+        """The leg line under the plot ("gate going up · leg 1 of 2"), "" when it is not shown."""
         return " ".join(self.texts("liveLeg"))
 
     def readings(self) -> list[str]:

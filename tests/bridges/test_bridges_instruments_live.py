@@ -314,6 +314,11 @@ def test_sr830_channels_and_readings(instruments_set: Set, worker_token: str) ->
     assert bridge.readings["lockin1:sine"][0]["label"] == "Amplitude"
     assert bridge.readings["lockin1:sine"][0]["unit"] == "V"
     bind(
+        bridge, "lockin", "lockin1:ref"
+    )  # the lock-in role of a run: it reads the frequency
+    until(lambda: level(bridge, "lockin1:ref", "frequency"), what="the frequency")
+    assert reading(bridge, "lockin1:ref", "frequency").unit == "Hz"
+    bind(
         bridge, "meter", "lockin1:in1"
     )  # the lock-in sweep's voltmeter role: an AUX IN
     until(lambda: level(bridge, "lockin1:in1", "voltage") is not None, what="an AUX IN")

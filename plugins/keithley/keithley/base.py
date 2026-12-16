@@ -7,8 +7,6 @@ voltmeter or an ammeter, and switched off only by ``end_meter``, and only if the
 it on. A subclass supplies the command language (its ``_`` methods).
 """
 
-import time
-
 from nanoapp_sdk import kinds
 
 from keithley import link
@@ -16,8 +14,6 @@ from keithley.kinds import DCMeter
 from keithley.models import describe, model_of
 
 MODES = ("voltmeter", "ammeter", "as_is")
-WALK_STEP = 1.0  # V: an ammeter's largest step down to 0 V on a live voltage output
-WALK_DELAY = 0.1  # s between those steps
 
 
 class LiveOutputError(RuntimeError):
@@ -53,6 +49,7 @@ class Keithley(kinds.SourceMeter, DCMeter):
             set()
         )  # channels a source holds: set up, not yet walked back to 0 V
         self._meter = {}  # channel -> (mode, whether the run switched the output on)
+        self._walkers = {}  # channel -> the walk the DC meter kind gave: the channel's steps
 
     def identify(self):
         return self._link.query("*IDN?")
@@ -107,6 +104,10 @@ class Keithley(kinds.SourceMeter, DCMeter):
         self._held.add(channel)
 
     def set_voltage(self, channel, volts):
+        if channel in self._meter:
+            raise RuntimeError(
+                f"channel {channel} is a meter in this run: a channel is a source or a meter"
+            )
         self._model.check_level(
             volts, self._limit.get(channel, self._model.limit_range[1])
         )
@@ -191,10 +192,10 @@ class Keithley(kinds.SourceMeter, DCMeter):
         if mode == "as_is":
             return  # nothing was changed, nothing to put back
         if not switched_on:
-            self._set_level(channel, 0.0)  # an ammeter on a live output: 0 V, still on
+            self._walk_to_zero(channel)  # an ammeter on a live output: 0 V, still on
             return
         if mode == "ammeter":
-            self._set_level(channel, 0.0)
+            self._walk_to_zero(channel)
         self._output_off(channel)
         if mode == "voltmeter":
             self._voltage_function(channel)  # its 0 A is off the channel now
@@ -206,16 +207,19 @@ class Keithley(kinds.SourceMeter, DCMeter):
             )
         return self._read(channel)
 
+    def _meter_walker(self, channel, walk):
+        """The DC meter kind hands the walk of the channel's steps before ``start_meter``
+        and ``end_meter``, which move the output themselves."""
+        self._walkers[channel] = walk
+
     def _walk_to_zero(self, channel):
-        """A live voltage output down to 0 V, no step beyond ``WALK_STEP``."""
-        start = self._programmed(channel)
-        if start == 0.0:
-            return
-        steps = kinds.Stepper(
-            start, 0.0, WALK_STEP, who=f"channel {channel}: ", unit="V"
+        """A voltage output down to 0 V under the channel's steps, as the kind walks it.
+
+        Called outside a run, with no walk given, it goes in one step.
+        """
+        walk = self._walkers.get(channel) or (lambda start, target, send: send(target))
+        walk(
+            self._programmed(channel),
+            0.0,
+            lambda volts: self._set_level(channel, volts),
         )
-        while steps.left:
-            if steps.done:
-                time.sleep(WALK_DELAY)
-            self._set_level(channel, steps.next_level)
-            steps.advance()

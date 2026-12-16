@@ -2,7 +2,7 @@
 
 import math
 
-from nanoapp_sdk import Column, Map, Param, Plot, experiment, kinds
+from nanoapp_sdk import Column, Heading, Map, Param, Path, Plot, experiment, kinds
 
 from fet_core import count, legs, sets, values, walk
 
@@ -117,15 +117,30 @@ def plan_of(stepper, swept, levels, sweep, settle, level_settle=0, **walking):
     }
 
 
+def sweep_range(form):
+    """``(start, stop, step)`` of the swept source: the drain's of an output curve, else the gate's."""
+    if hasattr(form, "vds_start"):
+        return form.vds_start, form.vds_stop, form.vds_step
+    return form.vg_start, form.vg_stop, form.step
+
+
 def sweep_size(form, lines=1):
     """About how many points the legs of a sweep of ``form`` have, before making them."""
     turns = 2 * form.cycles if getattr(form, "sweep_back", False) else 1
-    start, stop, step = (
-        (form.vds_start, form.vds_stop, form.vds_step)
-        if hasattr(form, "vds_start")
-        else (form.vg_start, form.vg_stop, form.step)
-    )
-    return count(start, stop, step) * turns * lines
+    return count(*sweep_range(form)) * turns * lines
+
+
+def sweep_drawing(form):
+    """The way the sweep goes, drawn small beside its direction: its legs, thinned to what a drawing
+    takes (10 000 levels); none when the sweep is too large to plan."""
+    if sweep_size(form) > MAX_POINTS:
+        return []
+    sweep = legs(*sweep_range(form), form.sweep_back, form.cycles)
+    shown = sweep[:: -(-len(sweep) // 10_000)]
+    return [Path(shown + sweep[-1:] if shown[-1:] != sweep[-1:] else shown)]
+
+
+DIRECTION = Heading("Direction", drawing=sweep_drawing)
 
 
 def plan_transfer(form):
@@ -192,9 +207,9 @@ def transfer_curve(
     step: float = Param(
         0.1, unit="V", min=0.001, label="Gate step", heading="Gate sweep"
     ),
-    sweep_back: bool = Param(False, heading="Direction"),
+    sweep_back: bool = Param(False, heading=DIRECTION),
     cycles: int = Param(
-        1, min=1, max=50, when=("sweep_back", True), heading="Direction"
+        1, min=1, max=50, when=("sweep_back", True), heading=DIRECTION
     ),
     settle: float = Param(
         0.02, unit="s", min=0, label="Settling time", heading="Timing"
@@ -238,9 +253,9 @@ def output_curve(
         help="Gate voltages, in volts, separated by commas: one drain sweep for each.",
         heading="Gate sweep",
     ),
-    sweep_back: bool = Param(False, heading="Direction"),
+    sweep_back: bool = Param(False, heading=DIRECTION),
     cycles: int = Param(
-        1, min=1, max=50, when=("sweep_back", True), heading="Direction"
+        1, min=1, max=50, when=("sweep_back", True), heading=DIRECTION
     ),
     settle: float = Param(
         0.02, unit="s", min=0, label="Settling time", heading="Timing"

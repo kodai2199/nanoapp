@@ -191,6 +191,9 @@ VIEWS: dict[str, AppView] = {
     "instruments-lockin-form": AppView(
         "full", ("enter",), instruments="lockin-form", height=1300
     ),
+    "instruments-lockin": AppView(
+        "full", ("enter",), instruments="lockin", height=2200
+    ),
     "runs": AppView("full", ("enter", "3"), runs="list"),
     "runs-empty": AppView("full", ("enter", "3"), runs="empty"),
     "runs-loading": AppView("full", ("enter", "3"), runs="loading"),

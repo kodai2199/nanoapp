@@ -1952,6 +1952,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 goes to %2 %3, its smallest: it cannot be 0</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No instrument connected</source>
         <translation type="unfinished"></translation>
     </message>

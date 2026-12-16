@@ -11,6 +11,7 @@ AppContentHeader {
     id: root
     readonly property alias status: statusDot
     readonly property alias zeroReason: zeroReason
+    readonly property alias zeroFloor: zeroFloor
     objectName: "instrumentsHeader"
 
     // A run has the instruments: the zero button is off then.
@@ -78,6 +79,14 @@ AppContentHeader {
             id: zeroReason
             text: InstrumentsWords.zeroReason(root.inRun)
             visible: zeroHover.hovered && !zeroButton.enabled && !Instruments.zeroing
+        }
+        // The SINE OUT cannot be 0: say where it goes before it starts.
+        AppToolTip {
+            id: zeroFloor
+            objectName: "zeroFloor"
+            readonly property string said: InstrumentsWords.zeroFloorText(Instruments.held)
+            text: said
+            visible: zeroHover.hovered && zeroButton.enabled && said !== ""
         }
         KeyNavigation.backtab: root.lastLink ?? root.prevItem
         onClicked: Instruments.zero()

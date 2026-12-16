@@ -110,6 +110,13 @@ QtObject {
         return number === "–" ? number : "<b>" + escaped(number) + "</b>" + (unit !== "" ? " " + escaped(unit) : "") // lint-ok: StyledText tags, not shown words
     }
 
+    // What "All outputs to 0 V" does with a channel that only keeps and cannot be 0 (the SINE OUT):
+    // "SINE OUT goes to 4 mV, its smallest: it cannot be 0"; "" when no channel has such a floor.
+    function zeroFloorText(held) {
+        return held.filter(entry => entry.zeroFloor.unit !== undefined)
+            .map(entry => qsTr("%1 goes to %2 %3, its smallest: it cannot be 0").arg(heldName(entry)).arg(entry.zeroFloor.value).arg(entry.zeroFloor.unit)).join("; ")
+    }
+
     // Why "All outputs to 0 V" is off.
     function zeroReason(inRun) {
         return inRun ? qsTr("In a run") : qsTr("No instrument connected")

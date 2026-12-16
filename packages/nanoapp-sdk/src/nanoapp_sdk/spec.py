@@ -391,10 +391,10 @@ class KindSpec(_Data):
 
     @property
     def zeroable(self) -> bool:
-        """A walk may end at zero: the kind has a setting and does not only keep."""
-        return self.setting is not None and not (
-            self.at_end and "zero" not in self.at_end
-        )
+        """A walk may end at zero: the kind has a setting and does not only keep, or it only
+        keeps but cannot be 0 (its `zero` is a floor, as the SINE OUT's 4 mV)."""
+        keeps = bool(self.at_end) and "zero" not in self.at_end
+        return self.setting is not None and (not keeps or self.zero != 0)
 
     _noun = "kind"
     _must = ("methods", "zero", "at_end")

@@ -61,7 +61,7 @@ INSTRUMENTS_VIEWS = (
     "instruments instruments-attention instruments-empty instruments-nodriver instruments-opening instruments-add instruments-menu "
     "instruments-zeroing instruments-zeroing-long instruments-stuck "
     "instruments-problem instruments-incomplete instruments-preparing instruments-notsafe instruments-back instruments-needs "
-    "instruments-lists instruments-lists-empty instruments-lockin-form instruments-inrun "
+    "instruments-lists instruments-lists-empty instruments-lockin-form instruments-lockin instruments-inrun "
     "settings"
 ).split()
 

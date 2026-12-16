@@ -47,8 +47,9 @@ whether the instrument is connected or not, because the driver declares its chan
 
 ## Try it with simulated instruments {#simulated}
 
-NanoApp ships a **simulated source meter** that answers like a real one. Its channels: `a` and `b` are the gate and the
-drain of a made-up transistor, `c` is a diode. Everything it produces is tagged **Simulated**{.ui}.
+NanoApp ships a **simulated source meter** that answers like a real one. It has one address, `SIM::1`, so it can be added once.
+Its channels: `a` and `b` are the gate and the drain of a made-up transistor, `c` is a diode. A **simulated lock-in** plays the
+[SR830 and the 34401A](#sr830) at `SIM830::1` and `SIM830::2`. Everything they produce is tagged **Simulated**{.ui}.
 
 It is off at first. If the page shows **No instrument models to choose from**{.ui}, that screen has a **Show simulated instruments**{.ui}
 button; otherwise press <kbd>Ctrl ,</kbd> to open **Settings**{.ui} and set **Simulated instruments**{.ui} to **On**{.ui}. The switch belongs to the
@@ -62,8 +63,9 @@ again. See [A plugin does not appear](problems.md#plugin-problems).
 With no instrument yet, the page shows an empty card, **No instrument yet**{.ui}, that says what an instrument is and has two
 buttons: **Add instrument**{.ui} and **Find instruments**{.ui}.
 
-1. Press **Add instrument**{.ui} (<kbd>Ctrl I</kbd>). The sheet searches at once and lists what it finds under
-   **Found**{.ui}. The simulated meter is `SIM::1`.
+1. Press **Add instrument**{.ui} (<kbd>Ctrl I</kbd>). The sheet searches at once and lists under **Found**{.ui} only what the
+   drivers found, not every model installed. The simulated meter is `SIM::1`. With nothing found it says **No instruments found**{.ui};
+   add the instrument **By address**{.ui} (Details below).
 2. Choose one. The sheet fills in **Model**{.ui}, **Address**{.ui} and **Name**{.ui} (`smu1` for the first source
    meter).
 3. Edit the name if you need to and press **Add**{.ui} (<kbd>↵</kbd>).
@@ -81,9 +83,31 @@ experiments that used the instrument ask for a channel again. Nothing can be cha
     and press **Add**{.ui}. A name takes letters, digits, - and _, at most 40, and is unique on the PC ignoring case. The same
     address may be used by instruments of different models, but not twice by the same model.
 
-    An instrument already on the page is marked **already here**{.ui} in the sheet; **Search again**{.ui} repeats the search, and
-    **Search details**{.ui} says what each driver found.
+    An instrument already on the page is marked **already here**{.ui} in the sheet; **Search again**{.ui} repeats the search.
+    **Search details**{.ui}, once the search is over, opens **What each driver found**{.ui}: every driver with its answer, either the
+    addresses it found, **Nothing found**{.ui}, **Not searched**{.ui} (for GPIB and USB, with the advice to type the address), or
+    **Could not search**{.ui} with the reason. Under the list, a line "2 drivers could not search" points there when a search failed.
+    ![The Search details dialog: each driver with what it found](../assets/pictures/search-details.png)
+
     When a driver needs software on the computer (for example NI-VISA), the card adds a line, "Needs NI-VISA: …", with the reason and a link.
+
+## The SR830 and the 34401A {#sr830}
+
+The **SR830** lock-in amplifier is one instrument with many channels, named as on its panel: `ref` (the lock-in and its
+reference frequency), `sine` (SINE OUT), `aux1` to `aux4` (the AUX OUTs) and `in1` to `in4` (the AUX INs). The kind of each says
+what it does: **Lock-in** and **Frequency source**, **Sine output**, **DC source**, **Voltmeter**. The
+**HP / Agilent 34401A** multimeter has one channel, `in`, a **Multimeter**. Both talk over GPIB (as the
+[Keithley](keithley.md#connect) does): the search lists GPIB instruments that answer as an SR830 or a 34401A, and the
+address can also be typed.
+
+Connecting only asks who it is, and refuses an instrument that is not one. Like the Keithleys they are never reset, and a
+channel left alone is never touched. Which channel does what in a run is for the experiment: see
+[The lock-in measurement](lockin.md).
+
+The limits follow the kind. The lock-in has **Largest frequency**; SINE OUT has **Largest jump**{.ui} and **Wait between steps**{.ui} (2 mV and 0.1 s at first); an AUX OUT has **Largest level** besides, and the same two (1 mV and 0.1 s at first). SINE OUT has no zero: its
+smallest amplitude is 4 mV.
+
+![The simulated lock-in and 34401A on the Instruments page, each channel with its kind and limits](../assets/pictures/instruments-lockin.png)
 
 ## Connecting, and what a card says {#states}
 

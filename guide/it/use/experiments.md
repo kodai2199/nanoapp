@@ -136,16 +136,17 @@ Cambiare un canale toglie la conferma. Una pagina i cui collegamenti hanno tutti
       «Aggiungi: Sorgente DC» aggiunge il primo canale libero, **Togli**{.ui} ne toglie uno, <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> lo
       spostano e <kbd>Canc</kbd> lo elimina. Quando tutti i canali di quel tipo sono occupati compare **Nessun canale libero.**{.ui}.
 
-    ![La pagina dello sweep lock-in: un elenco di sorgenti, ciascuna con i suoi campi](../assets/pictures/run-lockin-form.png)
+    ![I collegamenti della misura lock-in: un canale scelto per ogni voce, con i suoi campi](../assets/pictures/run-lockin-wires.png)
 
-    Sotto il canale, una riga può avere anche dei **campi propri**. Nell’immagine ogni sorgente ha un campo **Uso**
-    (**Fisso**, **Interno** o **Esterno**) e i campi che ne dipendono: un **Valore** se la sorgente è fissa, **Inizio**, **Fine** e
-    **Punti** se fa da asse (si veda [Campi che compaiono quando servono](#when)). La coda e la registrazione della misura li
-    conservano come i parametri, mentre una serie può variare solo un parametro.
+    Sotto il canale, una voce può avere anche dei **campi propri**. Nell’immagine ogni AUX OUT ha un campo **Usa come**
+    (**Fisso**, **Asse interno** o **Asse esterno**) e i campi che ne dipendono: un **Valore** se la sorgente è fissa, **Inizio**,
+    **Fine** e **Punti** se fa da asse (si veda [Campi che compaiono quando servono](#when)). La coda e la registrazione della misura
+    li conservano come i parametri, mentre una serie può variare solo un parametro. La [misura lock-in](lockin.md#wires) li passa
+    in rassegna.
 
-    La pagina non ha interruttori per come finisce un canale. Una sorgente torna a 0 V alla fine della misura, a meno che l’autore
-    dell’esperimento l’abbia scritto per lasciarla accesa; in quel caso la sua riga riporta «lasciato acceso a 0.500 V» e sugli
-    strumenti il canale risulta [lasciato acceso](instruments.md#kept).
+    Un canale che può finire in due modi ha **Alla fine**{.ui}: **Azzera**{.ui} lo riporta a 0 V a fine misura, **Lascia acceso**{.ui} lo
+    lascia dov’è. Un canale che può solo restare acceso, come il riferimento di un lock-in, non lo chiede. Un canale lasciato acceso
+    riporta sulla sua riga «lasciato acceso a 0.500 V», e sugli strumenti risulta [lasciato acceso](instruments.md#kept).
 
 ??? note "Dettagli: un canale senza limiti, o un progetto più vecchio"
     Un canale senza limiti dice, sotto la sua riga, «Questo canale non ha limiti, quindi la misura viene rifiutata.» e offre
@@ -156,10 +157,27 @@ Cambiare un canale toglie la conferma. Una pagina i cui collegamenti hanno tutti
 ### 2 Imposta la misura {#setup}
 
 I parametri sono le impostazioni dell’esperimento per una misura (intervallo dello sweep, passo, attesa…). Ogni campo ha accanto
-l’unità di misura e, spesso, una riga di spiegazione sotto. Quasi tutti sono numeri; alcuni si scelgono da un elenco, altri sono
-interruttori. L’autore del plugin li ordina sotto dei **titoli** (si veda [Mettere i campi sotto un titolo](../write/form.md#headings)): la
-curva di trasferimento ha **Drain**, **Sweep del gate**, **Direzione** e **Tempi**. I campi senza titolo vengono per primi, senza
-intestazione; quelli sotto lo stesso titolo stanno sulla stessa riga quando c’è posto.
+l’unità di misura e, spesso, una riga di spiegazione sotto. Quasi tutti sono numeri; alcuni sono una scelta, un insieme di caselle, un interruttore o un testo. L’autore del plugin li ordina
+sotto dei **titoli** (si veda [Mettere i campi sotto un titolo](../write/form.md#headings)): la curva di trasferimento ha **Drain**,
+**Direzione**, **Tempi** e **Sweep del gate**. I campi senza titolo vengono per primi, senza intestazione.
+
+Ogni campo occupa una larghezza fissa, in celle, quindi scegliere un valore non sposta nulla accanto:
+
+- **Un numero**: il campo con l’unità dentro. Dove l’autore ha dato un intervallo c’è accanto un **cursore** (sotto, in un modulo
+  stretto); i due mostrano sempre lo stesso valore, e un valore scritto non viene arrotondato alle posizioni del cursore. Dove
+  l’autore ha dato un passo, in fondo al campo compaiono due piccole **frecce**; fanno lo stesso <kbd>↑</kbd> <kbd>↓</kbd> nel campo e la
+  rotellina del mouse. Ogni pressione somma o toglie un passo e si ferma al minimo e al massimo; quello che si scrive resta libero.
+- **Una scelta**: pulsanti affiancati fino a quattro opzioni, un elenco a discesa da cinque.
+- **Più scelte**: una casella per ciascuna, spuntata o no, nell’ordine dell’autore (**Leggi** del lock-in: X, Y, R, θ). Un campo
+  può chiedere almeno o al massimo un certo numero di spunte («Spuntare almeno 1») e resta rosso finché non è a posto.
+- **Acceso o spento**: un interruttore con la sua etichetta (**Ritorno**).
+- **Un testo**: ad esempio il **Nome della colonna**.
+
+I campi che dipendono da una scelta, come **Inizio**, **Fine** e **Punti**{.ui} sotto **Asse interno**, restano nel suo blocco:
+stanno accanto quando ci stanno, altrimenti sulla riga sotto, e cresce o si riduce solo quel titolo. Un interruttore e il campo che
+accende condividono una riga; se è spento, il posto del campo resta vuoto. I titoli di mezza larghezza stanno affiancati, due per
+riga; uno che richiede di più, e ogni titolo quando la finestra è stretta, ha una riga tutta per sé. Le righe dentro un titolo vanno
+a capo per celle.
 
 All’apertura i campi riportano i parametri dell’ultima misura fatta con questo esperimento nel progetto (il campione, invece,
 viene dalla misura più recente del progetto); se non ce ne sono, si parte dai valori predefiniti dell’esperimento.
@@ -167,7 +185,7 @@ viene dalla misura più recente del progetto); se non ce ne sono, si parte dai v
 dimentica i file scelti (un parametro file non ha un valore predefinito: va scelto di nuovo con **Scegli…**{.ui}); i
 collegamenti, **Nome**, **Campione** e **Note** restano come sono.
 
-Uno sweep ha due campi suoi. **Ritorno** è un interruttore **Off | Ritorno**: quando è acceso la sorgente che varia arriva in fondo e
+Uno sweep ha due campi suoi. **Ritorno** è un interruttore: quando è acceso la sorgente che varia arriva in fondo e
 torna al punto di partenza, e compare **Cicli**: quante volte va e torna. Un piccolo disegno del percorso mostra che cosa si è
 scelto.
 

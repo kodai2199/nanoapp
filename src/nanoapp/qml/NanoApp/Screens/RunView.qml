@@ -326,6 +326,8 @@ FocusScope {
 
                     RunPlotCard {
                         id: plotCard
+                        // the window's share, but never less than what the card's own lines (a failure's details) need
+                        Layout.preferredHeight: Math.max(plotCard.implicitHeight, Theme.plotCardHeight(root.Window.window ? root.Window.window.height : root.height, body.height, column.y * 2))
                         plots: Runs.plots
                         resultTone: root.notSafe ? "notsafe" : RunWords.resultTone(root.run.outcome ?? "")  // lint-ok: a code or a format, not shown
                         resultText: root.resultText

@@ -195,6 +195,8 @@ MAP = (
     {"name": "x0", "label": "Gate from", "type": "float", "unit": "V", "default": -1.0, "group": "Gate"},
     {"name": "x1", "label": "Gate to", "type": "float", "unit": "V", "default": 1.0, "group": "Gate"},
     {"name": "dx", "label": "Gate step", "type": "float", "unit": "V", "default": 0.5, "group": "Gate"},
+{"name": "hold", "label": "Gate hold", "type": "float", "unit": "s", "default": 0.0, "group": "Gate"},
+{"name": "rest", "label": "Gate rest", "type": "float", "unit": "s", "default": 0.0, "group": "Gate"},
     {"name": "order", "label": "Lines", "help": "Raster goes the same way every line, serpentine turns round at each end.", "type": "str", "choices": ["raster", "serpentine"], "default": "raster", "group": "Lines"},
 )  # fmt: skip
 
@@ -202,9 +204,10 @@ MAP = (
 def test_a_segmented_choice_is_as_wide_as_the_widest_row_of_fields(
     experiments_screen: Make,
 ) -> None:
-    page = opened(experiments_screen, MAP)
+    # the Gate row is too wide to share a row, so the form is one column
+    page = opened(experiments_screen, MAP, size=(1280, 800))
     first, last = (
-        scene_rect(field(page, name).item()) for name in ("Gate from", "Gate step")
+        scene_rect(field(page, name).item()) for name in ("Gate from", "Gate rest")
     )
     row = last.right() - first.left()
     card = rect(page, "form.paramsCard")

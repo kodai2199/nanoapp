@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="en" data-theme="luxury" data-lavish-annotate="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · M9.1 Lock-in</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+<style>pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;font-size:13px;line-height:1.5;overflow-x:auto}</style>
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
+
+<header class="space-y-5">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M9.1</span><span class="badge badge-success">Version 0.9</span><span class="badge badge-outline">Draft</span><span class="badge badge-outline">Needs M9, M8.2</span></div>
+  <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M9.1 · Lock-in</h1>
+  <p class="text-xl opacity-90 max-w-3xl">First, experiments declared as classes, for experiments with many parameters (Part A). Then, built with it, drivers for the SR830 lock-in and the Agilent 34401A, two meter modes for the Keithleys, and one lock-in experiment that does everything the old app's "Lock-in and DC sources" panel does: any mix of SINE OUT, AUX OUT, the reference frequency and Keithley channels as sources; any mix of lock-in, AUX IN, Keithley and multimeter readings, named by you and converted for the SR570 or a divider; a single point, a 1D sweep or a serpentine map.</p>
+  <div class="alert alert-info max-w-4xl"><span><b>Version 0.9</b>: every question answered; the answers are in Decisions. Part A (experiments as classes, form inputs) comes before the lock-in, Part B. A draft from the old code (<code class="p">old/NanoAppBase2/Measure</code>: <code class="p">LockinPanel.py</code>, <code class="p">FET_lockin.py</code>, <code class="p">SignalConversions.py</code>, <code class="p">LockinViewer.py</code>, <code class="p">Instruments.py</code>) and the review of the old panel of 16 December.</span></div>
+</header>
+
+<section class="space-y-4" id="idea"><h2 class="text-2xl font-bold">The idea in four lines</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table">
+    <thead><tr><th></th><th>What it is</th><th>New code</th><th>Built on</th></tr></thead>
+    <tbody>
+      <tr><th>Part A · Classes</th><td><code class="p">@experiment</code> on a class as well as on a function: parameters and instruments as class attributes, headings as objects, parameters made by a loop, hooks as methods.</td><td>one form in the SDK</td><td><code class="p">Settings</code>, <code class="p">Param</code>, the hooks (M6.4, M8.2)</td></tr>
+      <tr><th>Drivers</th><td><code class="p">plugins/sr830</code> (lock-in, reference, SINE OUT, AUX OUT 1–4, AUX IN 1–4) and <code class="p">plugins/hp34401a</code> (DC or AC voltage, NPLC, AC bandwidth), PyVISA like the Keithley plugin.</td><td>two plugins</td><td>the plugin kinds of M6.4, the Keithley plugin's link and no-reset rule (M9)</td></tr>
+      <tr><th>Meter modes</th><td>A Keithley channel can also be a voltmeter (0 A source), an ammeter (0 V source) or be read as it is, without changing it.</td><td>one kind in the Keithley plugin</td><td>the Keithley driver (M9)</td></tr>
+      <tr><th>Experiment</th><td><code class="p">plugins/lock-in</code>: one experiment, "Lock-in measurement", whose Connections hold the sources and readings of the old panel's tabs 1 and 2, and whose set-up holds tab 3.</td><td>one plugin</td><td>roles with settings, list roles, <code class="p">check</code>, <code class="p">layout</code>, <code class="p">plan</code>, <code class="p">confirm</code>, maps (M6.4, M8.1, M8.2)</td></tr>
+    </tbody>
+  </table></div>
+  <p class="max-w-4xl">The SDK already carries almost all of it: the old panel's configurability is missing because the plugins are missing, not the framework. Two small gaps remain, one in the SDK and one on the experiment page (<a class="link" href="#gaps">Gaps</a>).</p>
+</section>
+
+<section class="space-y-4" id="why"><h2 class="text-2xl font-bold">Why</h2>
+  <p class="max-w-4xl"><b>Part A.</b> Giulio asked for it, while thinking about the lock-in:</p>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>keep <code class="p">@experiment</code> and <code class="p">@analysis</code> on functions, the easy way for an experiment with few parameters;</li>
+    <li>a large experiment, with tens of parameters, several options that interact and several settings, is not idiomatic as a long list of function arguments: let it be a class, its headings and settings as class attributes and methods that use them;</li>
+    <li>parameters must be definable by a program, for example a for loop that makes "Input 1" to "Input 8" (in Italian "Ingresso 1" to "Ingresso 8"), instead of writing each by hand;</li>
+    <li>the class form must suit easy experiments too: parameters written one after another as class attributes show in that order, exactly as a function's arguments do;</li>
+    <li>a heading is an object of its own, made in two ways, both supported because he is not sure which he prefers: passed to each parameter, or made afterwards from a list of parameters already declared, <code class="p">Heading("Reference", [frequency, harmonic, slope])</code>, which places them under it at once.</li>
+  </ul>
+  <p class="max-w-4xl">And, the same day, about the form's inputs (A9 to A13): multi-select check boxes; on/off buttons; an optional slider beside a number's field; up and down arrows with a step chosen in the SDK; and the small drawing beside "Sweep back", which either every plugin can use and shape, beside any heading or outside one, or none can and it goes.</p>
+  <p class="max-w-4xl"><b>Part B.</b> The lab switches only when the new app does all the old one does, lock-in and pulses included (decided 28 November and 1 December). Today the new app has a simulated lock-in and a test-only "Lock-in sweep" with DC outputs as fixed, inner or outer sources and X, Y, R and phase as readings. The old panel offers much more, and the lab's lock-in uses are "not known from outside the lab" (roadmap, 1 December): so the new app offers every use the old code offers, and the lab checks them at the instruments.</p>
+</section>
+
+<section class="space-y-4" id="rules"><h2 class="text-2xl font-bold">Rules for this milestone</h2>
+  <ol class="list-decimal pl-6 space-y-1 max-w-4xl">
+    <li><b>Parity first.</b> Every use of the old panel can be set up and gives the same data. Anything the old panel did not do is marked <span class="badge badge-sm badge-warning">new</span>.</li>
+    <li><b>A setting lives with the person who knows it.</b> How a channel may be driven (largest level, step, wait per step, current limit) is on the Instruments page, set once by whoever wired it. What this run does is in the experiment's form. What the instrument can do is in its driver, which refuses the rest before sending it.</li>
+    <li><b>No reset, ever,</b> as in M9: no <code class="p">*RST</code> to the SR830, the 34401A or a Keithley. Connecting only reads, with one exception said in R1.</li>
+    <li><b>The SR570 is typed, never controlled</b> (decided 1 December). A conversion keeps the raw reading beside the converted one.</li>
+    <li><b>Each point says what was asked and what the instrument did</b>: the requested level and its read-back, as the old app saved them.</li>
+    <li><b>M8.2's rules hold:</b> one flow (Connections, Set up the run, Live), one main button per moment, every state with a next action (<a class="link" href="#states">States</a>).</li>
+  </ol>
+</section>
+
+<section class="space-y-4" id="part-a"><h2 class="text-2xl font-bold"><span class="badge badge-primary mr-2">Part A</span>Experiments as classes (SDK)</h2>
+  <p class="max-w-4xl">Comes first, because the lock-in experiment (Part B) is the first one too large for a function: about thirty parameters, several sets of settings, options that depend on each other. Part B is written in this form.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th></th><th>What</th><th>Details</th></tr></thead>
+    <tbody>
+      <tr><th>A1</th><td>Two forms, one result</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li><code class="p">@experiment</code> on a function stays as it is: the easy form for few parameters.</li>
+          <li><code class="p">@experiment</code> also takes a class, a subclass of <code class="p">Experiment</code>.</li>
+          <li>Both forms make the same declaration: the same parameter, role and heading specs in the manifest. The app, the form, the checks, the run record and the queue do not know which form a plugin used.</li>
+        </ul></td></tr>
+      <tr><th>A2</th><td>Parameters and instruments as class attributes</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li><code class="p">vds: float = Param(0.1, unit="V")</code> as a class attribute is a parameter; <code class="p">gate: kinds.SourceMeter = Role()</code> (or <code class="p">Roles(...)</code>) is an instrument. In the class form an instrument always has its <code class="p">Role()</code>, so it has its place in the order.</li>
+          <li>The form shows them in the order written in the class body, exactly as a function's arguments: an easy experiment reads the same in both forms.</li>
+          <li>Inheritance works as for <code class="p">Settings</code> today: a base class's attributes first, in their order.</li>
+          <li>Editors and type checkers read <code class="p">self.vds</code> as a <code class="p">float</code>, not a <code class="p">Param</code>: the base class carries <code class="p">typing.dataclass_transform(field_specifiers=(Param, Role, Roles))</code> (standard library from 3.11), as pydantic, SQLAlchemy and attrs do for theirs, and <code class="p">Param(...)</code> is typed as giving the annotation's type (decided, QA5).</li>
+        </ul></td></tr>
+      <tr><th>A3</th><td>Methods</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>The body is a method, what the function's body is today: <code class="p">measure(self, run)</code> for an experiment, <code class="p">analyse(self, run, inputs=Inputs(...))</code> for an analysis. <code class="p">run</code> is the run being made in every body, both forms, as today (<code class="p">run.emit</code>, <code class="p">run.sweep</code>, <code class="p">run.log</code>...). The SDK's worker calls it by position; the name <code class="p">run</code> is still required, as today (decided, QA4). The hooks become methods of the same name: <code class="p">check(self)</code>, <code class="p">layout(self)</code>, <code class="p">plan(self)</code>, <code class="p">confirm(self)</code>. A hook not written is a hook not given.</li>
+          <li>Values are attributes: <code class="p">self.vds</code>, <code class="p">self.reference.frequency</code>, <code class="p">self.lockin</code>. In the hooks <code class="p">self</code> is the form (values and picks, as <code class="p">form</code> today); in <code class="p">measure</code> the instruments are live. Helper methods of the author's own are allowed.</li>
+          <li>The values are read-only, as <code class="p">Settings</code> are today.</li>
+        </ul></td></tr>
+      <tr><th>A4</th><td>Headings, two ways, both supported</td><td>
+        <p class="mb-1">A heading is an object of its own, <code class="p">Heading("SR830 reference", folded=False)</code>; the SDK's present name for it goes everywhere, class, argument and manifest key, with no old name kept (decided, QA1). Giulio was not sure which way he prefers, so both work, and can be mixed in one class:</p>
+<pre class="code">reference = Heading({"en": "SR830 reference", "it": "Riferimento SR830"})
+frequency: float = Param(137.0, unit="Hz", heading=reference)   # 1: per parameter
+harmonic: int = Param(1, min=1, max=19999, heading=reference)
+
+slope: int = Param(12, choices=(6, 12, 18, 24))
+tau: float = Param(0.1, unit="s")
+filter = Heading("Filter", [slope, tau])                          # 2: after, from a list</pre>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>A heading's place in the form is where its first parameter is. Parameters without a heading come first, as today.</li>
+          <li>Refused when the class is loaded: a parameter under two headings; a list holding something that is not a parameter of this class.</li>
+          <li>The function form takes the same <code class="p">Heading</code> object through <code class="p">heading=</code>; text alone still works for a heading used once.</li>
+        </ul></td></tr>
+      <tr><th>A5</th><td>Parameters made by a loop</td><td>
+        <p class="mb-1"><code class="p">Params(mapping)</code> as a class attribute puts each entry in place, in the mapping's order, the key as the parameter's name. The mapping can come from a comprehension or from a loop in a helper function:</p>
+<pre class="code">inputs = Params(
+    {f"in{i}": Param(False, label={"en": f"Input {i}", "it": f"Ingresso {i}"}, heading=readings)
+     for i in range(1, 9)}
+)   # self.in1 ... self.in8, also self.inputs["in3"]</pre>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>Keys must be names Python allows and unique in the experiment; a clash is refused at load, naming both places.</li>
+          <li>What a loop builds is written into the manifest by <code class="p">sync</code>, so it must be the same at every import: no files, clock, environment or randomness. <code class="p">check</code> rebuilds the declaration and refuses a manifest that differs, as it does today.</li>
+        </ul></td></tr>
+      <tr><th>A6</th><td>Reusable blocks</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>A <code class="p">Settings</code> subclass, the class a role's settings use today, placed with <code class="p">reference = Reference.under(heading)</code> puts its fields under one heading, reached as <code class="p">self.reference.frequency</code>.</li>
+          <li>The same block can serve two experiments, or a role's settings and a heading. Its fields keep their own names (<code class="p">frequency</code>), unique in the experiment; a block used twice takes <code class="p">prefix=</code>, and a clash is refused at load (decided, QA2).</li>
+        </ul></td></tr>
+      <tr><th>A7</th><td>Analyses</td><td>The same class form for <code class="p">@analysis</code>, an <code class="p">Analysis</code> base, in the same change (decided, QA3). What an analysis reads stays an argument declared by its default, renamed so it cannot be read as the writer: <code class="p">Inputs(...)</code> for several runs (today's <code class="p">Runs</code>, renamed everywhere, no old name kept) and the new <code class="p">Input(...)</code> for exactly one. Function form <code class="p">def peak(run, source=Input(vg=&quot;V&quot;, ids=&quot;A&quot;))</code>; nothing read is put on <code class="p">self</code> (decided, QA4).</td></tr>
+      <tr><th>A8</th><td>The SDK's own rules</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>Standard library only; runs on Python 3.11 and newer (class body order and annotations are kept in order on every version from 3.11).</li>
+          <li>A minor SDK version; every first-party plugin re-locked in the same change, and no older SDK is supported.</li>
+          <li>Every mistake is a <code class="p">DeclarationError</code> when the file is loaded, with the file, the line and the fix, as today.</li>
+          <li>The author guide, in English and Italian, gets a page "Experiments as classes": when to choose which form, headings both ways, a loop, a block, with the Part B experiment as the worked example. Its snippets are tested like the others.</li>
+          <li>Tests: an experiment written in both forms gives the same manifest and the same run; both heading ways; a loop; a block; each refusal of A4 and A5.</li>
+        </ul></td></tr>
+    </tbody>
+  </table></div>
+  <h3 class="text-lg font-semibold" id="inputs">Form inputs</h3>
+  <p class="max-w-4xl">Giulio's questions of 16 December, each now a requirement. They hold for both forms, for a role's settings (<code class="p">each=</code>) and for an analysis's form. As today, every option ends in the parameter's spec in the manifest, which the app reads without loading the plugin; only the drawing of A13 runs code, in the plugin's worker, as <code class="p">plan</code> does. A8's rules (stdlib, Python 3.11, <code class="p">DeclarationError</code>, the guide in both languages) hold here too.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th></th><th>What</th><th>Details</th></tr></thead>
+    <tbody>
+      <tr><th>A9</th><td>Multi-select: several choices, as check boxes<div class="text-xs opacity-70">"does the sdk also support multi-select checkboxes as input type?" No, today.</div></td><td>
+<pre class="code">quantities: list[str] = Param(
+    ("X", "Y", "R", "theta"),                 # ticked at first
+    choices=("X", "Y", "R", "theta"),
+    choice_labels=("X", "Y", "R", "θ"),
+    min=1,                                    # at least one ticked
+)   # self.quantities == ["X", "R"]</pre>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>Declared by the annotation, with <code class="p">Param</code> as every other parameter (decided, QA5): <code class="p">list[str]</code>, <code class="p">list[int]</code> or <code class="p">list[float]</code> with <code class="p">choices=</code>, which it must have. The default is the choices ticked at first, possibly none.</li>
+          <li>Drawn as one check box per choice, in the choices' order, wrapping to the field's width; no dropdown however many choices there are.</li>
+          <li>Its value is a list in the choices' order, whatever order the boxes were ticked in. Saved as that list in the run's record and in the queue.</li>
+          <li><code class="p">min=</code> and <code class="p">max=</code> count the ticked boxes. The field says it when the count is out: "Tick at least one" / "Tick at most 2", and the run cannot start, like any field in error.</li>
+          <li><code class="p">when=</code> on another field can name it: the other field shows when any of the listed values is ticked.</li>
+          <li>Not a series parameter: the series dialog does not offer it.</li>
+          <li>Part B uses it for the lock-in's quantities (the map, "Quantity").</li>
+        </ul></td></tr>
+      <tr><th>A10</th><td>On/off is a switch; two buttons are a choice<div class="text-xs opacity-70">"and boolean on/off buttons?" Decided, QA6.</div></td><td>
+<pre class="code">sweep_back: bool = Param(False, label="Sweep back")         # a switch, everywhere
+direction: str = Param("up", choices=("up", "both"),
+                       choice_labels=("Forward only", "Forward and back"))   # two buttons</pre>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>Giulio: not a "look" to pick; one is a <code class="p">bool</code>, on/off, the other a choice of two options. A <code class="p">bool</code> is drawn as a switch on every page, the experiment page's form included.</li>
+          <li>The two buttons "Off | <i>label</i>" the experiment page draws today for a <code class="p">bool</code> go, with their tests.</li>
+          <li>An author who wants two named buttons declares a choice of two, drawn as buttons like any choice up to 4 options. Its value is the option, one of the two.</li>
+        </ul></td></tr>
+      <tr><th>A11</th><td>Slider beside a number<div class="text-xs opacity-70">"optional sliders for number input (number can still be inserted by keyboard in the field next to the slider)?" No, today.</div></td><td>
+<pre class="code">amplitude: float = Param(0.004, unit="V", min=0.004, max=5.0, slider=True)
+frequency: float = Param(137.0, unit="Hz", min=0.001, max=102000.0, slider="log")</pre>
+        <ul class="list-disc pl-4 space-y-1">
+          <li><code class="p">slider=True</code> (decided, QA7) on a <code class="p">float</code> or <code class="p">int</code> with both <code class="p">min=</code> and <code class="p">max=</code>; without either it is refused at load. <code class="p">slider="log"</code> spaces it by decades and needs <code class="p">min</code> above 0.</li>
+          <li>The field stays, beside the slider, and both show the same value at all times: dragging writes the field, typing moves the slider once the value is valid. A typed value is not rounded to the slider's positions.</li>
+          <li>With <code class="p">step=</code> (A12) the slider moves by that step; without, an <code class="p">int</code> moves by 1 and a <code class="p">float</code> freely, shown with the field's digits.</li>
+          <li>On a narrow form the slider goes under the field rather than squeezing it.</li>
+        </ul></td></tr>
+      <tr><th>A12</th><td>Up and down arrows with a step<div class="text-xs opacity-70">"up/down arrows for number inputs, with step selectable in the sdk?" No, today.</div></td><td>
+<pre class="code">points: int = Param(21, min=2, max=10001)              # arrows, step 1
+wait: float = Param(1.0, unit="s", min=0.0, step=0.1)  # arrows, step 0.1 s</pre>
+        <ul class="list-disc pl-4 space-y-1">
+          <li><code class="p">step=</code> on a <code class="p">float</code> or <code class="p">int</code>: an <code class="p">int</code>'s step is a whole number, any step is above 0. Only a field with <code class="p">step=</code> gets the arrows, <code class="p">int</code> or <code class="p">float</code>; without it, none (decided, QA8).</li>
+          <li>The field shows two small arrow buttons; the Up and Down keys in the field and the mouse wheel over a focused field do the same. Each press adds or takes off one step from the value shown, stopping at <code class="p">min</code> and <code class="p">max</code>; holding a button repeats.</li>
+          <li>The value is not snapped to multiples of the step: 0.13 and one step of 0.1 up is 0.23. Typed values stay free.</li>
+          <li>The result is rounded to the step's decimals, so 0.1 + 0.2 shows 0.3.</li>
+        </ul></td></tr>
+      <tr><th>A13</th><td>A small drawing of the author's, beside a heading or the form<div class="text-xs opacity-70">Today: drawn only beside a parameter named exactly <code class="p">sweep_back</code>, from the plan (<code class="p">RunParametersCard.qml</code>, <code class="p">drawn</code>). Giulio: all plugins can use and shape it, or none and it goes. Decided: all can (QA9).</div></td><td>
+        
+<pre class="code">def sweep_path(form):                     # runs in the plugin, like plan
+    return [Path(levels_of(form)), Path(back_of(form), dashed=True)]
+
+sweep = Heading("Sweep", drawing=sweep_path)          # beside this heading's fields
+@experiment(name=..., drawing=overview)               # or beside the fields with no heading
+
+class LockinMeasurement(Experiment):
+    reference = Heading("Lock-in reference")
+    @drawn(reference)                                 # the class form: a method
+    def reference_path(self): ...</pre>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>A function of the parameters, as <code class="p">plan</code> is, returns up to 8 <code class="p">Path(levels, dashed=False)</code>, each up to 10 000 levels; the app draws them small, in order, the levels evenly spaced, with its own colours.</li>
+          <li>Declared on a heading, it is drawn beside that heading's fields; on the experiment, beside the fields that have no heading. Any heading can have one, and several headings each their own.</li>
+          <li>The manifest says only that a heading, or the form, has a drawing, so the app keeps its place without loading the plugin. The worker runs the function after a change settles, as it fetches the plan today; the app redraws.</li>
+          <li>A function that raises, is too slow (1 s) or returns another shape: no drawing, one line in the log naming the plugin and the error; the form works on.</li>
+          <li>fet-sweeps' "Sweep back" drawing becomes such a declaration on its heading. The name rule (<code class="p">p.name === "sweep_back"</code>) and the app's own drawing from the plan go, with their tests.</li>
+        </ul></td></tr>
+    </tbody>
+  </table></div>
+  <h3 class="text-lg font-semibold">The lock-in experiment in this form (sketch)</h3>
+<pre class="code">class LockinMeasurement(Experiment):
+    lockin: LockIn | None = Role(each=LockinReading)
+    sine: SineOut | None = Role(each=Source)
+    aux: list[DCSource] = Roles(max=4, each=Source)
+    ...                                    # the other roles of R4
+
+    sequence: str = Param("single", choices=("single", "sweep", "map"))
+    wait: float = Param(1.0, unit="s", min=0.0)
+    reference = Reference.under({"en": "Lock-in reference", "it": "Riferimento lock-in"})
+
+    def check(self): ...                   # R6
+    def layout(self): ...                  # R9
+    def plan(self): ...                    # R10
+    def confirm(self): ...                 # R10
+    def measure(self, run): ...            # R7
+
+experiment(name={"en": "Lock-in measurement", "it": "Misura lock-in"})(LockinMeasurement)</pre>
+</section>
+
+<section class="space-y-4" id="req"><h2 class="text-2xl font-bold"><span class="badge badge-primary mr-2">Part B</span>The lock-in: requirements</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th></th><th>What</th><th>Details</th></tr></thead>
+    <tbody>
+      <tr><th>R1</th><td>The SR830 driver<br><code class="p">plugins/sr830</code></td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>Channels: <code class="p">ref</code> (Lock-in and Frequency source), <code class="p">sine</code> (Sine output), <code class="p">aux1</code>–<code class="p">aux4</code> (DC source), <code class="p">in1</code>–<code class="p">in4</code> (Voltmeter). The names are the SR830's; the Wired-to labels give the lab's.</li>
+          <li><b>Finding:</b> <code class="p">GPIB?*::INSTR</code>, <code class="p">*IDN?</code> only, keeps the Stanford SR830s. <b>Connecting</b> sends <code class="p">OUTX 1</code> (answers over GPIB; it changes no output), then <code class="p">*IDN?</code>, and refuses anything that is not an SR830 with its answer in the message (<code class="p">Instruments.py:292–295</code>).</li>
+          <li><b>Reference:</b> internal. The harmonic is set to 1 before the frequency, then to its value, so the previous harmonic never limits the new frequency (<code class="p">Instruments.py:344</code>). Frequency 0.001 Hz to 102 kHz, harmonic 1 to 19999, harmonic × frequency at most 102 kHz: refused unsent.</li>
+          <li><b>Input:</b> A, A−B, I (1 MΩ), I (100 MΩ). Read back after setting: if the SR830 chose another (it does, for the current inputs, with some sensitivities), the run is refused: "The SR830 chose A−B instead of I (1 MΩ): check the input and the current sensitivity at the instrument" (<code class="p">Instruments.py:349–352</code>).</li>
+          <li><b>Filter:</b> time constant 10 µs to 30 ks in the SR830's 1–3 steps (20 values); slope 6, 12, 18 or 24 dB/oct.</li>
+          <li><b>Reading:</b> X and Y in one <code class="p">SNAP?</code>; R and phase computed from that same pair, so the four belong together (<code class="p">VoltageResponse</code>). In volts for A and A−B, in amperes for the current inputs. Every reading first checks that the input is still the one set; if someone changed it at the front panel, the run stops: "The SR830's input changed during the run: expected A−B, found I (1 MΩ)" (<code class="p">Instruments.py:366–371</code>).</li>
+          <li><b>Outputs:</b> SINE OUT 4 mV to 5 V rms (2 mV resolution); it has no zero, its smallest is 4 mV. AUX OUT ±10.5 V (1 mV). AUX IN ±10.5 V, read.</li>
+          <li><b>Left alone:</b> sensitivity, reserve, coupling, ground, line filters, offsets and phase stay as set at the front panel, as in the old app.</li>
+          <li>After each configuration the driver reads the SR830's error status and raises with its text.</li>
+          <li><span class="badge badge-sm badge-warning">new</span> After each reading, the overload status (input, filter, output). An overload writes one line in the run's log with the point's number (Q6).</li>
+        </ul></td></tr>
+      <tr><th>R2</th><td>The 34401A driver<br><code class="p">plugins/hp34401a</code></td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>One channel, <code class="p">in</code>, of a new plugin kind <b>Multimeter</b>: <code class="p">configure_voltage(mode, nplc, bandwidth)</code> and <code class="p">read_voltage()</code>.</li>
+          <li>Finding and connecting: <code class="p">*IDN?</code>, model 34401A from HP, Agilent or Keysight.</li>
+          <li>Configuring (once per run, <code class="p">Instruments.py:431–444</code>): DC or AC voltage on autorange, no math, immediate trigger, one sample. DC: NPLC 0.02, 0.2, 1, 10 or 100. AC: bandwidth 3, 20 or 200 Hz. Then the error queue is read and an error raised with its text.</li>
+          <li>Reading: one <code class="p">READ?</code>; 9.9E37 is overrange and stops the run with that word. The link waits up to 30 s, enough for NPLC 100.</li>
+        </ul></td></tr>
+      <tr><th>R3</th><td>Keithley meter modes<br><code class="p">plugins/keithley</code></td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>Each Keithley channel plays a second kind beside Source meter: <b>DC meter</b>, with <code class="p">start_meter(mode, limit)</code>, <code class="p">meter_voltage()</code> and <code class="p">meter_current()</code>. The simulated source meter plays it too.</li>
+          <li><b>Voltmeter</b>: sources 0 A with a voltage limit (default 10 V, as the old panel's; per model 20 mV to 200 V, 6430 from 0.2 mV, 2420 at most 60 V).</li>
+          <li><b>Ammeter</b>: sources 0 V with the channel's current limit (M9), output on.</li>
+          <li><b>As it is</b>: reads voltage and current and changes nothing. Refused when the output is off: "The output is off: use it as a voltmeter or an ammeter" (<code class="p">Instruments.py:650–653</code>).</li>
+          <li>The old rules (<code class="p">Instruments.py:648–693</code>): the source function of a live output is never switched ("Switch the output off before using it as a voltmeter"); an ammeter on a live voltage output walks to 0 V under the channel's steps first; no reset.</li>
+          <li>In one run a channel is either a source or a meter.</li>
+        </ul></td></tr>
+      <tr><th>R4</th><td>1 Connections</td><td>
+        <p class="mb-1">Every role is optional. Each pick carries its own settings, under its row. The experiment is written in the class form of Part A.</p>
+        <div class="overflow-x-auto"><table class="table table-xs">
+          <thead><tr><th>Role</th><th>Kind</th><th>Picks</th><th>Settings of each pick</th><th>At the end</th></tr></thead>
+          <tbody>
+            <tr><td>Lock-in</td><td>Lock-in</td><td>one <code class="p">ref</code></td><td>reading name; conversion (voltage inputs only)</td><td>left as it is</td></tr>
+            <tr><td>SINE OUT</td><td>Sine output</td><td>one <code class="p">sine</code></td><td>use; value, or start, stop, points; settling time; sample/source ratio</td><td>left as it is</td></tr>
+            <tr><td>AUX OUT</td><td>DC source</td><td>up to 4</td><td>as SINE OUT</td><td>to 0 V, or left on (Q1)</td></tr>
+            <tr><td>Keithley sources</td><td>Source meter</td><td>any number</td><td>as SINE OUT; read V, read I, their names; conversion on V</td><td>to 0 V, or left on (Q1, Q2)</td></tr>
+            <tr><td>Keithley meters</td><td>DC meter</td><td>any number</td><td>mode (voltmeter, ammeter, as it is); voltmeter limit; names; conversion on V</td><td>put back as found: an output the run switched on goes to 0 and off; one found on goes to 0 V and stays on (Q2)</td></tr>
+            <tr><td>AUX IN</td><td>Voltmeter</td><td>up to 4</td><td>name; conversion</td><td>—</td></tr>
+            <tr><td>Multimeters</td><td>Multimeter</td><td>any number</td><td>name; DC or AC; NPLC (DC); bandwidth (AC); conversion</td><td>—</td></tr>
+          </tbody></table></div>
+        <ul class="list-disc pl-4 space-y-1 mt-2">
+          <li><b>Use</b>: Fixed (one value), Inner axis (swept fastest) or Outer axis (one step per row). Swept values are linear from start to stop, the last exact.</li>
+          <li><b>Settling time</b>: the wait after this source is set, before anything else (old "Source settling time", 0.1 s).</li>
+          <li><b>Sample/source ratio</b>: a divider between the source and the sample, 1 when direct, down to 10<sup>−15</sup>. Each point also records the sample's estimated voltage.</li>
+          <li>A channel not picked is not touched: the old "Leave unchanged".</li>
+        </ul></td></tr>
+      <tr><th>R5</th><td>2 Set up the run</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li><b>Sequence</b>: Single point, 1D sweep or Serpentine map; <b>Wait before readings</b> (1 s), after the last source of the point is set.</li>
+          <li><b>Lock-in reference</b>: Frequency, Fixed (137 Hz) or Inner or Outer axis (start 10 Hz, stop 1000 Hz, 21 points, settling 1 s); Harmonic (1); Input (A−B); Time constant (0.1 s); Filter slope (12 dB/oct). Under Input, the old help: the current inputs read on connector A, with a bandwidth of about 70 kHz (1 MΩ) or 700 Hz (100 MΩ); X, Y and R are then in amperes, AUX IN stays in volts. Under Frequency: the harmonic stays fixed while the frequency is swept, and the frequency is left at its last value.</li>
+          <li>The reference fields are always there (M8.2: nothing appears from nowhere). With no lock-in picked they are not used, and the summary says so.</li>
+          <li><b>About this run</b>: name, sample and notes, as for every experiment.</li>
+        </ul></td></tr>
+      <tr><th>R6</th><td>Checks on the form</td><td>
+        <p class="mb-1">Each problem turns its field red with the reason, before Start (<code class="p">FET_lockin.py:185–323</code>):</p>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>Single point: no axis. 1D sweep: one inner axis. Map: one inner and one outer. The frequency counts as a source. "A 1D sweep needs one source on Inner axis: set one, or choose Single point."</li>
+          <li>A swept source: at least 2 points, start and stop different.</li>
+          <li>SINE OUT, AUX OUT and the lock-in on the same SR830.</li>
+          <li>Frequency: harmonic × frequency (each end of a sweep) at most 102 kHz.</li>
+          <li>Levels inside the kind's range: SINE OUT 4 mV to 5 V, AUX OUT ±10.5 V; beyond a channel's own limits the run refuses before sending, as every run does.</li>
+          <li>The same channel twice (a Keithley as source and meter): refused on the second pick.</li>
+          <li>At least one source or one reading.</li>
+          <li>Conversions only on a voltage: not on a Keithley current, not on the lock-in in a current input. On an AC reading (lock-in, multimeter in AC) no zero or offset: those fields are not offered.</li>
+          <li>SR570 sensitivity 10<sup>−12</sup> to 10<sup>−3</sup> A/V, polarity +1 or −1; divider multiplier above 0.</li>
+          <li>Reading names unique, not a reserved column, and not the name of a source.</li>
+        </ul></td></tr>
+      <tr><th>R7</th><td>What the run does, in order</td><td>
+        <ol class="list-decimal pl-4 space-y-1">
+          <li>Logs the state of every picked channel and of the SR830's SINE OUT and four AUX OUTs, picked or not (the old <code class="p">initial_output_state</code>).</li>
+          <li>Configures the multimeters; the reference, keeping the SINE OUT amplitude as it is; the Keithley sources (current limit, M9) and meters. Logs what the SR830 reports back.</li>
+          <li>Sets the fixed sources in the order picked, each walked under its channel's limits and followed by its settling time.</li>
+          <li>For each point, in serpentine order (the inner direction reverses on each row): when the row changes, the outer source and its settling; the inner source and its settling; the wait before readings; every reading; one point emitted.</li>
+          <li>At the end, on Stop or on an error: each pick's at-end; the frequency and SINE OUT stay. Logs the final state.</li>
+        </ol>
+        <p class="mt-1">Stop and Pause act between two steps of a walk and during every wait, as in every run. Stop keeps the points taken.</p></td></tr>
+      <tr><th>R8</th><td>What each point records</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>For each controlled source: the level asked and the level the instrument reports (SINE OUT and AUX OUT setting, Keithley read V when on); for the frequency, also the detection frequency, harmonic × frequency.</li>
+          <li><code class="p">&lt;source&gt;_sample</code>, the level × the ratio, when the ratio is not 1.</li>
+          <li>The lock-in: <code class="p">&lt;name&gt;_X</code>, <code class="p">_Y</code>, <code class="p">_R</code>, <code class="p">_phase</code>, in V or A by the input.</li>
+          <li>Each other reading: <code class="p">&lt;name&gt;</code>. With a conversion, <code class="p">&lt;name&gt;</code> is the converted value (the physical signal you named) and <code class="p">&lt;name&gt;_raw</code> what the instrument read (Q4).</li>
+          <li>The conversions (<code class="p">SignalConversions.py</code>): SR570, I = polarity × sensitivity × (V − voltage zero) + current correction; divider, V × multiplier, after the voltage zero. On the lock-in X and Y are scaled and R and phase computed again, so a −1 polarity turns the phase. A multimeter in AC takes the size of the factor: an rms has no sign.</li>
+          <li>The run record keeps each conversion's settings, its notes, and that it was typed by hand and not read back.</li>
+          <li>The SR830 outputs not picked are in the log at the start and the end (R7), not on every point as the old app did: nothing touches them during the run. So are each Keithley's output state and source function, which the run sets once.</li>
+        </ul></td></tr>
+      <tr><th>R9</th><td>3 Live</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>Single point: no plot; the point's values on Live's readings line.</li>
+          <li>1D sweep, against the inner axis's asked value: X and Y together; R; phase; one plot per other reading (its converted value when there is one).</li>
+          <li>Map: R, X (symmetric colours), phase and each other reading as maps, drawn as they fill, cells not yet measured empty (the old <code class="p">LockinViewer.py</code>).</li>
+        </ul></td></tr>
+      <tr><th>R10</th><td>What it will do, and the summary</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li><b>What it will do</b> (<code class="p">plan</code>): every source's levels in order, the frequency's too, the number of points and the time, counting the settling times, the wait before readings and the walks between rows.</li>
+          <li><b>Before the run</b> (<code class="p">confirm</code>), the old summary's lines (<code class="p">LockinPanel.py:493–508</code>): the sequence and the points; each source with its use, values and end; "Sample voltage = source voltage × 0.01" for a ratio; the frequency and the reference; the readings; each multimeter's mode, NPLC and bandwidth; each conversion and that raw and converted are both kept.</li>
+        </ul></td></tr>
+      <tr><th>R11</th><td>The Instruments page</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>New channels with their limits: <code class="p">ref</code>, largest frequency (102 kHz); <code class="p">sine</code>, largest amplitude (5 V), largest jump and wait per step, by default 2 mV every 0.1 s (Q3); <code class="p">aux1</code>–<code class="p">aux4</code>, largest level (10.5 V), largest jump and wait per step, by default 1 mV every 0.1 s, the old values (Q3); <code class="p">in1</code>–<code class="p">in4</code> and the 34401A, none.</li>
+          <li>Live readings: <code class="p">ref</code> its frequency, <code class="p">sine</code> its amplitude, an AUX OUT its level, an AUX IN its voltage, the 34401A its voltage.</li>
+          <li><b>All outputs to 0 V</b> walks each AUX OUT to 0 V and SINE OUT to 4 mV, and says so before it starts: "SINE OUT goes to 4 mV, its smallest: it cannot be 0" (<code class="p">LockinPanel.py:431–434</code>).</li>
+        </ul></td></tr>
+      <tr><th>R12</th><td>Simulators and tests</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li><code class="p">sim-lock-in</code> gets the real driver's channels and methods (the <code class="p">sine</code> channel, input, slope, one reading of X and Y, the outputs' state) and a simulated 34401A beside it. Its input in a current mode reads amperes. The test-only "Lock-in sweep" moves to the new methods with it; nothing keeps the old ones.</li>
+          <li>The SR830 and 34401A drivers are tested against scripted instruments, as M9 F4: no reset; only <code class="p">OUTX 1</code> written at connect; harmonic 1 before the frequency; an input the SR830 refuses is reported; an input changed mid-run stops the run; overrange stops the run; error queues are raised with their text.</li>
+          <li>The experiment is tested on the simulators for each sequence, each source and reading kind, the frequency as either axis, every check of R6, each conversion's numbers against <code class="p">SignalConversions.py</code>'s, and the serpentine order.</li>
+        </ul></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="map"><h2 class="text-2xl font-bold">Where each old option lives</h2>
+  <p class="max-w-4xl">Every control of the old panel (<code class="p">LockinPanel.py</code>) and of the older two-instrument window it grew from (<code class="p">FETLockinApp</code>, whose four techniques are cases of the panel), with its place in the new app.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Old option</th><th>Where</th><th>New place</th></tr></thead>
+    <tbody>
+      <tr><td>SR830 picker, "None (DC only)"</td><td>header</td><td>The Lock-in role, optional: left at None, the reference is not touched</td></tr>
+      <tr><td>GPIB addresses to scan, Refresh</td><td>header</td><td>Instruments page: Find instruments, or the address typed</td></tr>
+      <tr><td>Keithley in 488.1 mode reported</td><td>scan</td><td>Instruments page, as M9</td></tr>
+      <tr><td>Source rows: SINE OUT, AUX OUT 1–4, each Keithley channel</td><td>1 · Sources</td><td>Connections: SINE OUT, AUX OUT, Keithley sources, Keithley meters</td></tr>
+      <tr><td>Signal name</td><td>1 · Sources</td><td>The channel's Wired-to label (Instruments page)</td></tr>
+      <tr><td>Role: Leave unchanged</td><td>1 · Sources</td><td>Not picking the channel</td></tr>
+      <tr><td>Role: Fixed voltage, Inner sweep, Outer sweep</td><td>1 · Sources</td><td>The pick's Use</td></tr>
+      <tr><td>Role: Voltmeter (0 A source), Ammeter (0 V source), Read existing configuration</td><td>1 · Sources</td><td>A Keithley meter pick's mode (R3)</td></tr>
+      <tr><td>Fixed value; sweep start, stop, points</td><td>1 · Sources</td><td>The pick's settings</td></tr>
+      <tr><td>Source settling time</td><td>1 · Sources</td><td>The pick's settings</td></tr>
+      <tr><td>At the end: “Hold” or “Zero / switch off SMU”</td><td>1 · Sources</td><td>The pick's at-end (Q1, Q2); SINE OUT and the frequency are always left as they are</td></tr>
+      <tr><td>Ramp step, ramp delay</td><td>1 · Sources</td><td>Instruments page: the channel's largest jump and wait per step</td></tr>
+      <tr><td>SMU limit in A</td><td>1 · Sources</td><td>Instruments page: the channel's current limit (M9)</td></tr>
+      <tr><td>SMU limit in V, voltmeter mode</td><td>1 · Sources</td><td>The meter pick's voltmeter limit</td></tr>
+      <tr><td>Sample/source voltage ratio</td><td>1 · Sources</td><td>The pick's settings</td></tr>
+      <tr><td>Acquire (one checkbox per reading)</td><td>2 · Readings</td><td>Picking the channel; for a Keithley source, its read V and read I</td></tr>
+      <tr><td>Quantity: X, Y, R, phase</td><td>2 · Readings</td><td>The Lock-in role's setting Quantities, a multi-select (A9), all four ticked by default; one <code class="p">SNAP?</code> reads them all, the unticked ones are not columns</td></tr>
+      <tr><td>Quantity: AUX IN 1–4</td><td>2 · Readings</td><td>The AUX IN role</td></tr>
+      <tr><td>Quantity: each Keithley's V and I</td><td>2 · Readings</td><td>A Keithley source's read V and read I, or a meter pick</td></tr>
+      <tr><td>Quantity: 34401A DC or AC rms</td><td>2 · Readings</td><td>The Multimeters role, its mode</td></tr>
+      <tr><td>Your signal name</td><td>2 · Readings</td><td>The pick's reading name (Q4)</td></tr>
+      <tr><td>Associated output</td><td>2 · Readings</td><td>Dropped: a source chosen per reading row, saved and checked, then used nowhere (Q7)</td></tr>
+      <tr><td>Conversion: none, SR570 (sensitivity, polarity, voltage zero, current correction), voltage (multiplier, zero), notes</td><td>2 · Readings, dialog</td><td>The pick's conversion settings, shown by its choice</td></tr>
+      <tr><td>34401A DC/AC, NPLC, AC bandwidth</td><td>2 · Readings, dialog</td><td>The multimeter pick's settings</td></tr>
+      <tr><td>Sample, notes</td><td>3 · Sequence</td><td>About this run</td></tr>
+      <tr><td>Wait before readings</td><td>3 · Sequence</td><td>Set up the run: Sequence heading</td></tr>
+      <tr><td>Sequence: Single point, 1D sweep, Serpentine map</td><td>3 · Sequence</td><td>Set up the run: Sequence heading</td></tr>
+      <tr><td>SINE OUT frequency, harmonic, input, time constant, filter slope</td><td>3 · Sequence</td><td>Set up the run: Lock-in reference heading</td></tr>
+      <tr><td>Frequency role Fixed, Inner, Outer; start, stop, points, settling</td><td>3 · Sequence</td><td>Set up the run: Lock-in reference heading</td></tr>
+      <tr><td>Live plots / database (plottr)</td><td>footer</td><td>3 Live, and Runs (decided 1 December: the app's live plot replaces plottr)</td></tr>
+      <tr><td>Zero outputs</td><td>footer</td><td>Instruments page: All outputs to 0 V (R11)</td></tr>
+      <tr><td>Review and start</td><td>footer</td><td>Start, then the Before the run dialog (R10)</td></tr>
+      <tr><td>Stop and save</td><td>footer</td><td>Stop: the points taken are already saved</td></tr>
+      <tr><td>CSV, JSON, logbook, QCoDeS database</td><td>export</td><td>The run folder (decided 1 December: no old file layout)</td></tr>
+      <tr><td>Older window: amplitude sweep, AUX bias sweep, gate sweep, gate × output map</td><td><code class="p">FETLockinApp</code></td><td>SINE OUT or AUX OUT on Inner; a Keithley source on Inner; a Keithley source on Outer with SINE OUT or AUX OUT on Inner</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="gaps"><h2 class="text-2xl font-bold">Gaps: what the SDK and the app lack</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th></th><th>Gap</th><th>Proposal</th></tr></thead>
+    <tbody>
+      <tr><th>G1</th><td><b>SDK:</b> <code class="p">plan</code> keys levels by role, one list per role. A list role with two AUX OUTs gets one line, and the frequency, a parameter, gets none.</td><td><code class="p">plan</code> keys levels by pick: <code class="p">"sine"</code> for a single role, <code class="p">"aux[1]"</code> for one pick of a list role, and a parameter's name for a level the run sets that is not a role. That is the only shape: a whole list role as one key is refused. The SDK version goes up and every plugin moves to it in the same change (<code class="p">fet-sweeps</code> is the one with a <code class="p">plan</code> today). A plugin built on an earlier SDK is refused at load with the existing "not supported" message. No old shape is read: there is no compatibility code before 1.0.0.</td></tr>
+      <tr><th>G2</th><td><b>App:</b> since M8.2 the page does not ask how a pick ends (C7); each keeps its default. The old panel asked per source.</td><td>Asked on the pick's row where the role offers both, "At the end: to 0 V · left on", to 0 V by default (decided, Q1).</td></tr>
+      <tr><th>G4</th><td><b>SDK:</b> a walk of more than 10 000 steps is refused (<code class="p">MAX_STEPS</code>, <code class="p">kinds.py</code>). The old 1 mV AUX OUT step over 10.5 V needs 10 500.</td><td>Giulio: the old values must work, and the SDK allows walks up to 1 000 000 steps. <code class="p">MAX_STEPS = 1_000_000</code>. A throwaway test, not kept, measured it on 16 December with the step wait at 0:<ul class="list-disc pl-4 space-y-1"><li>the stepping alone: 1 000 000 steps in 0.19 s, 0.3 KiB; it keeps counters, no list of levels;</li><li>a walk inside a run (the driver's own walk): 1 000 000 steps each way in 7.4 s; the core's memory flat at 89 MB; the run's record 6 events however long the walk;</li><li>a walk from the Instruments page (the core sends each step and reads the level back): 0.23 ms a step, 10 000 steps in 2.4 s, about 4 min for 1 000 000; the core flat at 98 MB, updates to the window at most 20 a second;</li><li>the only growth is the test simulator's list of every level it was set to (<code class="p">testing.py</code>, about 100 B a step); a real driver keeps none.</li></ul>So the limit is safe; the time is the wait per step: 10 500 steps of 1 mV every 0.1 s take 17.5 min, and 1 000 000 would take 28 h. Stop works at every step.</td></tr>
+      <tr><th>G3</th><td><b>Keithley plugin:</b> a source meter only sources volts; no 0 A source, no reading without configuring.</td><td>The DC meter kind (R3), in the plugin: no Keithley detail goes into the SDK (M9 Q2).</td></tr>
+    </tbody>
+  </table></div>
+  <p class="max-w-4xl">Already there, and used: plugin kinds with a walk and default limits; a channel playing two kinds (the simulated <code class="p">ref</code>); optional and list roles with settings per pick and <code class="p">when</code> among them; <code class="p">check</code>, <code class="p">layout</code>, <code class="p">plan</code> and <code class="p">confirm</code> on the whole form; maps; the run log; at-end per pick in the SDK and the bridge (<code class="p">Run.setPickAtEnd</code>). To confirm in the plan: a channel playing the SDK's Source meter and a plugin kind at once.</p>
+</section>
+
+<section class="space-y-4" id="states"><h2 class="text-2xl font-bold">States</h2>
+  <h3 class="text-xl font-bold">The Lock-in measurement page</h3>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>State</th><th>What shows</th><th>What you can do</th></tr></thead>
+    <tbody>
+      <tr><td>No channel of any kind it uses</td><td>Connections with each role's box empty: "No SR830, Keithley or multimeter on the Instruments page"</td><td>Go to instruments; Settings › Plugins when a driver plugin is not installed</td></tr>
+      <tr><td>Nothing picked</td><td>Start off: "Pick at least one source or reading"</td><td>Pick a channel</td></tr>
+      <tr><td>Connections not confirmed</td><td>Start off: "Confirm the connections first" (M8.2 C5)</td><td>Confirm connections</td></tr>
+      <tr><td>A problem in the form</td><td>The field red with its reason (R6), for example on Sequence: "A 1D sweep needs one source on Inner axis"</td><td>Change the field it names</td></tr>
+      <tr><td>Ready</td><td>What it will do, with points and time</td><td>Start, Add to runs queue, Repeat as a series…</td></tr>
+      <tr><td>Before the run</td><td>The summary (R10)</td><td>Start, Cancel</td></tr>
+      <tr><td>Refused at the start</td><td>The run ends failed, nothing changed, with the instrument's reason: the SR830 chose another input; a Keithley output live in the other source function; an instrument error</td><td>Fix it at the instrument, Start again</td></tr>
+      <tr><td>Running</td><td>Folded rows, Live, progress "row 3 of 11"</td><td>Pause, Stop, ＋ Queue another run</td></tr>
+      <tr><td>Paused</td><td>Paused chip; outputs where they are</td><td>Resume, Stop</td></tr>
+      <tr><td>Stopped by an instrument</td><td>The reason (input changed, overrange); the points so far; each pick's at-end done</td><td>Open in Runs, Start again</td></tr>
+      <tr><td>Stopped by you</td><td>The points so far; each pick's at-end done</td><td>Open in Runs, Start again</td></tr>
+      <tr><td>Done</td><td>Done chip, green</td><td>Start again, Open in Runs; notes</td></tr>
+    </tbody>
+  </table></div>
+  <h3 class="text-xl font-bold">The new instruments on the Instruments page</h3>
+  <p class="max-w-4xl">M8.2's card states hold (C4). What is new:</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>State</th><th>What shows</th><th>What you can do</th></tr></thead>
+    <tbody>
+      <tr><td>Found</td><td>"Stanford SR830 at GPIB0::8", "Agilent 34401A at GPIB0::22"</td><td>Add instrument</td></tr>
+      <tr><td>Not the instrument the driver speaks</td><td>"GPIB0::8 is not an SR830: it answers …"</td><td>Edit the address, Connect again</td></tr>
+      <tr><td>Connected</td><td>Every channel with its live reading and limits</td><td>Everything</td></tr>
+      <tr><td>All outputs to 0 V asked</td><td>The list of outputs, with "SINE OUT goes to 4 mV, its smallest"</td><td>Do it, Cancel</td></tr>
+      <tr><td>All outputs to 0 V done or failed</td><td>Each output's result; a failed one with its reason</td><td>Try again, Connect again</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="done"><h2 class="text-2xl font-bold">Done when</h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>Part A: the tests of A8 pass on Python 3.11 and 3.14, and the author guide's page "Experiments as classes" is in English and Italian.</li>
+    <li>Form inputs: each of A9 to A13 has an SDK test (its spec in the manifest, each refusal), a bridge test and a screen test with drawing on (ticking, dragging, typing, arrows, keys, a drawing redrawn after a change, a drawing that raises); the author guide's parameters page shows each, and the user guide has their pictures, in English and Italian.</li>
+    <li>The tests of R12 pass in CI, the drivers and the experiment on Python 3.11 and 3.14 like the other plugins.</li>
+    <li>The guide has the lock-in measurement page and pictures in English and Italian, in place of the test-only "Lock-in sweep".</li>
+    <li><b>The lab check</b>, at the instruments, from an installed app, side by side with the old app's results for the same settings:
+      <ul class="list-disc pl-6 space-y-1">
+        <li>a single point with SINE OUT fixed, and an amplitude sweep;</li>
+        <li>an AUX OUT bias sweep with the lock-in reading, and two AUX OUTs together;</li>
+        <li>a frequency sweep as the inner axis, and as the outer axis of a map;</li>
+        <li>a gate sweep on a Keithley source, and a serpentine map gate × SINE OUT;</li>
+        <li>each input, A, A−B, I (1 MΩ) and I (100 MΩ), and a changed input stopping the run;</li>
+        <li>a Keithley as voltmeter, as ammeter and read as it is;</li>
+        <li>AUX IN, and the 34401A in DC at two NPLC and in AC;</li>
+        <li>an SR570 conversion and a divider ratio, raw and converted both kept;</li>
+        <li>each at-end choice; All outputs to 0 V with SINE OUT at 4 mV.</li>
+      </ul></li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="questions"><h2 class="text-2xl font-bold">Questions for you</h2>
+<p class="max-w-4xl">None open: every answer of 16 December is in Decisions.</p></section>
+
+<section class="space-y-4" id="not"><h2 class="text-2xl font-bold">Not in this milestone</h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>SR830 sensitivity, reserve, coupling, ground, line filters, offsets, auto-gain and auto-phase: the front panel stays in charge, as in the old app.</li>
+    <li>The external reference and the SR830 over RS-232.</li>
+    <li>Controlling the SR570 (decided 1 December: typed by hand).</li>
+    <li>Logarithmic sweeps, of the frequency or of a level: the old app had linear ones only.</li>
+    <li>The old files: CSV and JSON beside a logbook, the QCoDeS database, plottr (decided 1 December).</li>
+    <li>Pulses (M9.2).</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="decisions"><h2 class="text-2xl font-bold">Decisions</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Date</th><th>Question</th><th>Answer</th></tr></thead>
+    <tbody>
+      <tr><td>1 Dec 2026</td><td>Lock-in uses</td><td>Every use the old code offers; the lab checks them at the instruments (roadmap)</td></tr>
+      <tr><td>1 Dec 2026</td><td>SR570 and dividers</td><td>"SR570 and divider conversions are typed by hand in the form"; the SR570 is not controlled (roadmap)</td></tr>
+      <tr><td>1 Dec 2026</td><td>Live plots</td><td>The app's live plot replaces plottr (roadmap)</td></tr>
+      <tr><td>16 Dec 2026</td><td>Compatibility</td><td>"before 1.0.0, there should be exactly 0 legacy or compatibility code. only the very latest version is supported": an older plugin, file or API is refused with the existing generic message, and no old name or shape is kept anywhere</td></tr>
+      <tr><td>16 Dec 2026</td><td>QA4 · The body's arguments</td><td>The writer is run in every body; an analysis's inputs stay an argument declared by its default, renamed Inputs(...) for several and Input(...) for one</td></tr>
+      <tr><td>16 Dec 2026</td><td>QA5 · Multi-select and Param</td><td>Param() with the type in the annotation, list[str] / list[int] / list[float] = Param(default, choices=...); dataclass_transform on the classes</td></tr>
+      <tr><td>16 Dec 2026</td><td>Q2 · A Keithley at zero</td><td>Put back what the run found: an output the run switched on goes to 0 and off; a source, and any output found on, goes to 0 V and stays on</td></tr>
+      <tr><td>16 Dec 2026</td><td>Q7 · Associated output</td><td>Dropped; a pairing worth having can come back with the computation that uses it</td></tr>
+      <tr><td>16 Dec 2026</td><td>QA1 · The SDK's heading class</td><td>Renamed to Heading, heading= and the key heading everywhere, no old name kept</td></tr>
+      <tr><td>16 Dec 2026</td><td>QA2 · Fields of a reusable block</td><td>Their own names, unique in the experiment; prefix= for a block used twice, a clash refused</td></tr>
+      <tr><td>16 Dec 2026</td><td>QA3 · Analyses as classes</td><td>Now, in the same change</td></tr>
+      <tr><td>16 Dec 2026</td><td>QA6 · On/off and two buttons</td><td>"it should not be a look": a bool is an on/off switch everywhere; two buttons are a choice of two options</td></tr>
+      <tr><td>16 Dec 2026</td><td>QA7 · Sliders</td><td>slider=True (even steps) and slider="log" (by decades)</td></tr>
+      <tr><td>16 Dec 2026</td><td>QA8 · Arrows</td><td>Only on a field with step=, int or float</td></tr>
+      <tr><td>16 Dec 2026</td><td>QA9 · The small drawing</td><td>All plugins can declare one, on a heading or on the form; the sweep_back name rule goes</td></tr>
+      <tr><td>16 Dec 2026</td><td>Q1 · At the end, per pick</td><td>Asked on the pick's row where the role offers both; to 0 V by default</td></tr>
+      <tr><td>16 Dec 2026</td><td>Q3 · Default steps</td><td>"the old values must be supported. the SDK should allow walks up to 1 millions steps", after a throwaway measurement of memory and resources (G4)</td></tr>
+      <tr><td>16 Dec 2026</td><td>Q4 · Reading name</td><td>The column's name; left empty, the channel's Wired-to label</td></tr>
+      <tr><td>16 Dec 2026</td><td>Q5 · Where the code lives</td><td>Two driver plugins, sr830 and hp34401a, and the experiment in lock-in</td></tr>
+      <tr><td>16 Dec 2026</td><td>Q6 · SR830 overloads</td><td>Logged, one line per point that has one, the run goes on</td></tr>
+      <tr><td>15 Dec 2026</td><td>Link to the instruments</td><td>PyVISA, pyvisa-py as fallback, no QCoDeS (M9 Q1)</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="versions"><h2 class="text-2xl font-bold">Versions</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Version</th><th>Date</th><th>What changed</th></tr></thead>
+    <tbody><tr><td>0.9</td><td>2026-12-16</td><td>Your last answers: the writer stays <code class="p">run</code>, inputs renamed <code class="p">Inputs</code> / <code class="p">Input</code> (QA4); <code class="p">Param</code> with the type in the annotation and <code class="p">dataclass_transform</code> (QA5); a Keithley put back as found (Q2); Associated output dropped (Q7). No question open.</td></tr>
+    <tr><td>0.8</td><td>2026-12-16</td><td>Your notes: QA4 keeps <code class="p">run</code> as the writer and renames what an analysis reads, <code class="p">Inputs(...)</code> / <code class="p">Input(...)</code>, still an argument; Q2 lists the drawbacks of leaving on, "to 0 V and off" as an at-end choice and a question when the app closes; Q7 against the channel-to-role mapping.</td></tr>
+    <tr><td>0.7</td><td>2026-12-16</td><td>Your notes on QA4: the fixed names and who passes them; the writer stays <code class="p">run</code>, and an analysis reads its inputs from <code class="p">self</code> (<code class="p">Runs(...)</code>, <code class="p">Runs.one(...)</code>).</td></tr>
+    <tr><td>0.6</td><td>2026-12-16</td><td>Your notes on QA4: what <code class="p">run</code> offers today, in an experiment and an analysis, and the writer as an argument <code class="p">out</code> (proposed) or on <code class="p">self</code>. G4 has the measured million-step walk.</td></tr>
+    <tr><td>0.5</td><td>2026-12-16</td><td>Your answers: twelve decided (QA1–QA3, QA6–QA9, Q1, Q3–Q6); a bool is a switch, two buttons a choice; walks up to 1 000 000 steps (G4, measured: safe); classes typed with dataclass_transform. QA4, QA5, Q2 and Q7 asked again with the explanations your notes asked for.</td></tr>
+    <tr><td>0.4</td><td>2026-12-16</td><td>Giulio's questions on form inputs: multi-select (A9), on/off (A10), slider (A11), arrows with a step (A12), the author's drawing beside a heading (A13); QA5 to QA9. The lock-in's quantities become a multi-select.</td></tr>
+    <tr><td>0.3</td><td>2026-12-16</td><td>Part A, experiments as classes, from Giulio's request: two forms with one manifest, headings two ways, parameters made by a loop, reusable blocks; QA1 to QA4. The lock-in becomes Part B and is written in the class form.</td></tr>
+    <tr><td>0.2</td><td>2026-12-16</td><td>Your notes: G1 without compatibility (the one plan shape, older plugins refused); the questions get answer controls.</td></tr>
+    <tr><td>0.1</td><td>2026-12-16</td><td>First draft, from the old code and the review of the old panel.</td></tr></tbody>
+  </table></div>
+</section>
+
+</main>
+</body>
+</html>

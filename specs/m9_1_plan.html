@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en" data-theme="luxury" data-lavish-annotate="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · M9.1 plan</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+<style>pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;font-size:13px;line-height:1.5;overflow-x:auto}</style>
+</head>
+<body>
+<main class="max-w-6xl mx-auto p-6 space-y-10">
+
+<header class="space-y-3">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M9.1 plan</span><span class="badge badge-success">Version 0.2</span><span class="badge badge-outline">Draft</span><span class="badge badge-outline">16 Dec 2026</span></div>
+  <h1 class="text-4xl font-bold">M9.1 · Plan</h1>
+  <p class="max-w-4xl">How the agreed spec (<a class="link" href="m9_1_lockin.html">m9_1_lockin</a>, version 0.9, every question answered) is built: fifteen parts, each sized for one implementer, each with its failing tests first. Branch <code class="p">m9-1-lockin</code> from <code class="p">master</code>, one pull request at the end. The milestone closes only after the lab check of the spec.</p>
+</header>
+
+<section class="space-y-4" id="today"><h2 class="text-2xl font-bold">What the code says today</h2>
+  <ul class="list-disc pl-6 space-y-2 max-w-4xl">
+    <li><b>SDK 0.11.0</b> (<code class="p">packages/nanoapp-sdk/pyproject.toml:3</code>, <code class="p">__init__.py:18</code>). The manifest's blocks carry <code class="p">"format": 2</code> (<code class="p">spec.py:44</code>); any other is refused as "out of date" (<code class="p">spec.py:692</code>). The worker speaks <code class="p">PROTOCOL = 7</code> (<code class="p">wire.py:33</code>); an older one gets the generic "built with an older SDK" message (<code class="p">problems.toml:824</code>). Plugin pins differ: keithley and fet-sweeps <code class="p">&gt;=0.11,&lt;0.12</code>, the others <code class="p">&gt;=0.8</code> to <code class="p">&gt;=0.10</code>.</li>
+    <li><b>Declarations.</b> A function only. The type comes from the annotation (<code class="p">params.py:162</code>). The heading class still has the glossary's retired word as its name, its <code class="p">Param</code> argument and its manifest key (15 uses in <code class="p">params.py</code>, 23 in <code class="p">fet_sweeps.py</code>, 14 in <code class="p">tools/fakes/run.py</code>; the bridge writes the key at <code class="p">bridges/run/fields.py:76</code> and collects the headings at <code class="p">:174–186</code>, <code class="p">:244</code>). An analysis's inputs are <code class="p">Runs(...)</code>, any argument name (<code class="p">declare/analysis.py:33</code>; 15 uses in the SDK, 4 in fet-analyses, about 40 in tests); the first argument must be called <code class="p">run</code> (<code class="p">declare/_signature.py:69</code>).</li>
+    <li><b>Hooks.</b> <code class="p">check</code>, <code class="p">layout</code>, <code class="p">confirm</code>, <code class="p">plan</code> are given to the decorator and run by the worker on a thread, 5 s each (<code class="p">transport/run_dispatch.py:57, 428</code>). <code class="p">plan</code> returns levels keyed by role (<code class="p">declare/form.py:462</code>), read by the app's <code class="p">RunPlan</code> (<code class="p">bridges/run/__init__.py:126, 205</code>).</li>
+    <li><b>The form.</b> <code class="p">fields.py:35–42</code> maps a type to a kind: file, choice, number, integer, switch, text. <code class="p">RunParameter.qml:117</code> draws a choice as buttons up to 4 options, a dropdown from 5; a switch as "Off | <i>label</i>" buttons when <code class="p">asChoice</code> (<code class="p">:26, :200–212</code>, set by <code class="p">RunParametersCard.qml:250</code>). <code class="p">RunPickSetting.qml:47</code> repeats the same choice of input. No check box, no slider, no arrows (<code class="p">Controls/</code> has <code class="p">AppNumberField</code>, <code class="p">AppSwitch</code>, <code class="p">AppSegmented</code>).</li>
+    <li><b>The sweep drawing</b> is drawn only beside a field named <code class="p">sweep_back</code> (<code class="p">RunParametersCard.qml:86, 187, 219</code>), from the plan. No test covers it.</li>
+    <li><b>At the end per pick.</b> The bridge has <code class="p">Run.setPickAtEnd(role, index, value)</code> (<code class="p">bridges/run/__init__.py:450</code>, tested in <code class="p">test_bridges_run_roles.py</code>); no QML calls it.</li>
+    <li><b>Walks.</b> <code class="p">MAX_STEPS = 10_000</code> (<code class="p">kinds.py:21</code>). A kind's <code class="p">zero</code> is the level a walk to zero goes to, <code class="p">safe</code> a method called after it (<code class="p">kinds.py:158–165</code>). The throwaway test of 16 December (spec G4): a million steps are safe.</li>
+    <li><b>Lock-in today.</b> <code class="p">plugins/sim-lock-in</code> declares <code class="p">LockIn</code> (<code class="p">read_x</code>, <code class="p">read_y</code>, <code class="p">read_r</code>, <code class="p">read_phase</code>, <code class="p">set_reference</code>, <code class="p">set_time_constant</code>), <code class="p">FrequencySource</code>, <code class="p">DCSource</code> (<code class="p">set_level</code>, <code class="p">level</code>), <code class="p">Voltmeter</code>. The test plugin <code class="p">lockin-sweep</code> keeps its own copies of those kinds, matched by name (<code class="p">lockin_sweep.py:3–5</code>); 18 core, bridge and screen tests use it.</li>
+    <li><b>Offline CI.</b> Plugin environments are built offline in the tests; the Keithley plugin (PyVISA) is left out by name twice: <code class="p">core_support/live.py:28–34</code> and <code class="p">tests/conftest.py:551</code>. Plugins are listed by name in <code class="p">scripts/ci_plugins.sh:6</code>, <code class="p">scripts/ci_wheel_check.sh:8</code>, <code class="p">tests/packaging/test_zip.py:29</code>, <code class="p">test_packaging.py:23</code>, <code class="p">test_install_scripts.py:223, 320</code> and <code class="p">plugins-index.toml</code>.</li>
+    <li><b>Size.</b> Every area is exactly at its budget, measured 16 December: tests 120 852, app 21 207, qml 27 002, core 26 334, sdk 11 379 (<code class="p">tests/rules/test_size.py:24</code>). Plugins are outside the budgets.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="decisions"><h2 class="text-2xl font-bold">Decisions this plan takes</h2>
+  <ul class="list-disc pl-6 space-y-2 max-w-4xl">
+    <li><b>P1. One version step.</b> SDK 0.12.0; manifest <code class="p">FORMAT = 3</code>; <code class="p">PROTOCOL = 8</code>. Every plugin, first-party and test, pins <code class="p">nanoapp-sdk&gt;=0.12,&lt;0.13</code>, is re-locked and re-synced in part A1. Older manifests and workers meet the existing generic messages; nothing reads format 2. No file, test or name keeps a version: <code class="p">test_manifest_format2.py</code> becomes <code class="p">test_manifest_format.py</code>.</li>
+    <li><b>P2. Renames first, alone.</b> The heading class becomes <code class="p">Heading</code>, its argument <code class="p">heading=</code>, its key <code class="p">"heading"</code>, everywhere (SDK, bridge, QML, fakes, plugins, guide, test names); <code class="p">Runs</code> becomes <code class="p">Inputs</code>, and <code class="p">Input</code> is added. A mechanical part, so that every later diff is about behaviour.</li>
+    <li><b>P3. The class form reuses the function form's builders.</b> <code class="p">@experiment</code> on a class collects its attributes (base classes first, then the class body, in order), turns them into the same parameter, role and heading specs, and binds the methods as the hooks and the body. One <code class="p">DeclaredExperiment</code>, one manifest writer, one worker path. New code only in <code class="p">declare/classes.py</code>.</li>
+    <li><b>P4. Drawings ride in the plan's reply.</b> One round trip per form change: the worker's plan job runs <code class="p">plan</code> (if any), then every drawing (1 s each), and answers <code class="p">{"levels": {...}, "seconds", "points", "drawings": {heading: [paths]}}</code>. The job runs when the experiment has a plan or a drawing. The manifest only says <code class="p">"drawing": true</code> on a heading's spec, or on the experiment's for the fields with no heading.</li>
+    <li><b>P5. The plan keyed by pick and parameter</b> (spec G1): <code class="p">"sine"</code>, <code class="p">"aux[1]"</code>, <code class="p">"frequency"</code>. A key that is neither a pick nor a parameter is refused in the worker with the key named. One shape only.</li>
+    <li><b>P6. One input chooser in QML.</b> A new <code class="p">Screens/ParamInput.qml</code> picks the input for a field (choice, multi, switch, number with slider and arrows, text, file), used by both <code class="p">RunParameter.qml</code> and <code class="p">RunPickSetting.qml</code>, whose two copies of that choice go. New controls <code class="p">AppCheckBox.qml</code> and <code class="p">AppSlider.qml</code>; arrows go into <code class="p">AppNumberField.qml</code>.</li>
+    <li><b>P7. Drivers as M9's Keithley.</b> Each driver opens its link only through <code class="p">&lt;plugin&gt;.link.open_link(address)</code> (<code class="p">write</code>, <code class="p">query</code>, <code class="p">close</code>); tests replace it with a scripted model of the instrument in the plugin's tests (<code class="p">ScriptedSR830</code>, <code class="p">Scripted34401A</code>), which records every line. Dependencies <code class="p">pyvisa</code> and <code class="p">pyvisa-py</code>.</li>
+    <li><b>P8. Kinds shared by name.</b> A driver declares its kinds; the lock-in experiment keeps its own copies with the same names, as <code class="p">lockin-sweep</code> does. A core test (<code class="p">test_kind_copies_agree</code>) loads every first-party manifest and fails when two kinds of the same name differ in methods, limits or <code class="p">at_end</code>.</li>
+    <li><b>P9. VISA plugins left out of offline builds in one place.</b> <code class="p">VISA_PLUGINS = {"keithley", "sr830", "hp34401a"}</code> in <code class="p">core_support/live.py</code>, used there and by <code class="p">tests/conftest.py:551</code>. Their own tests run with no VISA backend, on the scripted instruments, in <code class="p">ci_plugins.sh</code>.</li>
+    <li><b>P10. The SINE OUT floor through <code class="p">zero</code>.</b> The <code class="p">SineOutput</code> kind has <code class="p">zero = 0.004</code>, so a walk to zero and All outputs to 0 V stop at 4 mV with no new mechanism; the Instruments page words it from the kind's <code class="p">zero</code> when it is not 0.</li>
+    <li><b>P11. A meter is put back as found</b> (spec Q2) by its kind: <code class="p">DCMeter.safe = "end_meter"</code>, a driver method that walks to 0 and switches the output off only when <code class="p">start_meter</code> switched it on in this run.</li>
+    <li><b>P12. Status files outside the tree.</b> Each part keeps its status in <code class="p">$(git rev-parse --git-common-dir)/m9-1/&lt;part&gt;.md</code>: done, left, the last test run. Never committed, shared by every worktree. A part over about 120 turns or 150k tokens hands over through it to a fresh agent.</li>
+    <li><b>P13. Size raises</b> (your answer, 16 December): each area may grow by at most the Size table's numbers, each raise in the part's own commit and reviewed at merge.</li>
+    <li><b>P14. Releases</b> (your answer, 16 December): <code class="p">sdk-v0.12.0</code> is tagged when the pull request merges; the app is tagged after the lab check.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="parts"><h2 class="text-2xl font-bold">Parts, in order</h2>
+  <p class="max-w-4xl">Each part: what it builds, the files it owns, its contract, its failing tests (written first, committed failing on its sub-branch), what done is, and what it waits for. Today's rule is one agent at a time, so the parts run in the order listed; the "can run beside" column says which could overlap, having no file in common, if that rule changes.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Part</th><th>Waits for</th><th>Can run beside</th><th>Owns</th></tr></thead>
+    <tbody>
+      <tr><th>A1 · Renames and versions</th><td>—</td><td>—</td><td>SDK; every plugin's pins, locks, manifests; bridge <code class="p">fields.py</code>; QML heading names; fakes; guide words</td></tr>
+      <tr><th>A2 · Classes</th><td>A1</td><td>C, D, E</td><td><code class="p">declare/classes.py</code> (new), <code class="p">declare/experiment.py</code>, <code class="p">declare/analysis.py</code>, <code class="p">declare/params.py</code></td></tr>
+      <tr><th>A3 · Form inputs, SDK</th><td>A2</td><td>F</td><td><code class="p">declare/params.py</code>, <code class="p">spec.py</code></td></tr>
+      <tr><th>A4 · Plan keys, drawings, walks</th><td>A3</td><td>B1</td><td><code class="p">declare/form.py</code>, <code class="p">declare/drawing.py</code> (new), <code class="p">transport/run_dispatch.py</code>, <code class="p">kinds.py</code>, <code class="p">wire.py</code></td></tr>
+      <tr><th>B1 · Form inputs, app</th><td>A3</td><td>A4, C–F</td><td><code class="p">fields.py</code>, <code class="p">ParamInput.qml</code> (new), <code class="p">RunParameter.qml</code>, <code class="p">RunPickSetting.qml</code>, controls, <code class="p">SeriesDialog.qml</code></td></tr>
+      <tr><th>B2 · Drawings, plan, at the end</th><td>A4, B1</td><td>G1, H</td><td><code class="p">RunParametersCard.qml</code>, <code class="p">RunPickRow.qml</code>, <code class="p">bridges/run/plan.py</code>, <code class="p">bridges/run/__init__.py</code>, <code class="p">plugins/fet-sweeps</code></td></tr>
+      <tr><th>C · SR830 driver</th><td>A1</td><td>A2–A4, B1, D, E</td><td><code class="p">plugins/sr830</code> (new); ship lists (union)</td></tr>
+      <tr><th>D · 34401A driver</th><td>A1</td><td>A2–A4, B1, C, E</td><td><code class="p">plugins/hp34401a</code> (new); ship lists (union)</td></tr>
+      <tr><th>E · Keithley meter</th><td>A1</td><td>A2–A4, B1, C, D</td><td><code class="p">plugins/keithley</code>, <code class="p">plugins/sim-source-meter</code>, <code class="p">testing.SimSourceMeter</code></td></tr>
+      <tr><th>F · Simulators</th><td>C, D, E</td><td>A3, A4, B1</td><td><code class="p">plugins/sim-lock-in</code>, <code class="p">tests/plugins/lockin-sweep</code>, the 18 tests using it</td></tr>
+      <tr><th>G1 · Lock-in: form</th><td>A4, F</td><td>B2, H</td><td><code class="p">plugins/lock-in</code> (new): <code class="p">kinds.py</code>, <code class="p">form.py</code>, <code class="p">checks.py</code>, <code class="p">summary.py</code></td></tr>
+      <tr><th>G2 · Lock-in: the run</th><td>G1</td><td>H, I1</td><td><code class="p">plugins/lock-in</code>: <code class="p">measure.py</code>, <code class="p">conversions.py</code>, <code class="p">layout.py</code></td></tr>
+      <tr><th>H · Instruments page</th><td>F</td><td>B2, G1, G2</td><td>instruments bridges and QML, <code class="p">InstrumentsWords</code>, <code class="p">reading.py</code></td></tr>
+      <tr><th>I1 · Author guide</th><td>A1–A4, B2</td><td>G2, H</td><td><code class="p">guide/en/write</code>, <code class="p">guide/it/write</code></td></tr>
+      <tr><th>I2 · User guide and pictures</th><td>everything</td><td>—</td><td><code class="p">guide/en/use</code>, <code class="p">guide/it/use</code>, <code class="p">tools/shots.py</code> <code class="p">VIEWS</code>, pictures</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 class="text-xl font-bold pt-2">A1 · Renames and versions <span class="badge badge-outline">SDK, everywhere</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Builds:</b> P1 and P2. The heading class, argument, manifest key, the bridge's key (<code class="p">fields.py:76, 174–186, 244</code>) and the QML property that reads it, renamed in one commit (grep both <code class="p">src/</code> trees: QML and Python are coupled by name). <code class="p">Runs</code> → <code class="p">Inputs</code> in another. <code class="p">Input(**columns)</code>: exactly one run, the argument gets one <code class="p">InputRun</code>. Version, format, protocol; every plugin re-pinned, re-locked (<code class="p">uv lock</code> in each), re-synced (<code class="p">python -m nanoapp_sdk sync</code>).</li>
+    <li><b>Contract:</b> <code class="p">Heading(text, folded=False)</code>; <code class="p">Param(..., heading=Heading | str)</code>; manifest <code class="p">"heading"</code>; <code class="p">Inputs(min=1, max=None, **columns)</code>; <code class="p">Input(**columns)</code>; <code class="p">FORMAT = 3</code>; <code class="p">PROTOCOL = 8</code>; <code class="p">__version__ = "0.12.0"</code>.</li>
+    <li><b>Failing tests first:</b> <code class="p">test_heading_folded.py</code> (renamed from the folded-heading test) <code class="p">test_heading_key_in_manifest</code>; <code class="p">test_analysis_decl.py</code> <code class="p">test_input_gives_one_run</code>, <code class="p">test_input_refuses_two_runs</code>; <code class="p">test_manifest_format.py</code> <code class="p">test_older_format_refused</code>; <code class="p">test_protocol.py</code> <code class="p">test_protocol_is_current</code>; <code class="p">tests/rules/test_boundaries.py</code> unchanged and green.</li>
+    <li><b>Done:</b> full suite, the SDK on 3.11, every plugin in its own environment; no old name left (<code class="p">git grep</code> of the two old names gives nothing outside the retired-words rule's own table); sizes ±0 per area.</li>
+  </ul>
+
+  <h3 class="text-xl font-bold pt-2">A2 · Classes <span class="badge badge-outline">SDK</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Builds:</b> spec A1–A8: the class form for experiments and analyses, headings two ways, <code class="p">Params</code>, <code class="p">Settings.under</code>, read-only values, <code class="p">dataclass_transform</code> (P3).</li>
+    <li><b>Contract:</b>
+<pre class="code">@dataclass_transform(kw_only_default=True, field_specifiers=(Param, Role, Roles))
+class Experiment:
+    def measure(self, run) -&gt; None: ...          # required; the argument must be called run
+    # optional, same returns as the function form's hooks:
+    # check(self), layout(self), plan(self), confirm(self)
+
+@dataclass_transform(kw_only_default=True, field_specifiers=(Param,))
+class Analysis:
+    def analyse(self, run, inputs=Inputs(...)) -&gt; None: ...   # or Input(...)
+
+Heading(text, members: list[Param] | None = None, folded=False)
+Params(mapping: dict[str, Param])                  # self.in1 ... and self.inputs["in1"]
+Settings.under(heading, prefix: str | None = None)
+experiment(name=..., ...)(cls_or_function)         # one DeclaredExperiment either way
+analysis(name=..., ...)(cls_or_function)</pre>
+      Refusals, each a <code class="p">DeclarationError</code> with file, line and fix: a parameter under two headings; a list entry that is not this class's parameter; a key that is not a Python name or that clashes (both places named); a block's field clashing without <code class="p">prefix=</code>; a body argument not called <code class="p">run</code>; an instrument without <code class="p">Role()</code>.</li>
+    <li><b>Failing tests first</b>, <code class="p">packages/nanoapp-sdk/tests/test_classes.py</code>: <code class="p">test_class_and_function_give_one_manifest</code>, <code class="p">test_order_follows_class_body_and_bases</code>, <code class="p">test_heading_two_ways_same_spec</code>, <code class="p">test_parameter_under_two_headings_refused</code>, <code class="p">test_foreign_heading_member_refused</code>, <code class="p">test_params_mapping_order_and_access</code>, <code class="p">test_params_clash_refused</code>, <code class="p">test_settings_under_names_and_prefix</code>, <code class="p">test_hooks_are_methods</code>, <code class="p">test_values_read_only</code>, <code class="p">test_body_argument_must_be_run</code>, <code class="p">test_analysis_class_gives_one_manifest</code>, <code class="p">test_dataclass_transform_declared</code>, <code class="p">test_check_refuses_drifted_loop</code> (a <code class="p">Params</code> built differently than the manifest says). One worker test in <code class="p">test_worker.py</code>: <code class="p">test_class_experiment_runs</code>.</li>
+    <li><b>Done:</b> the SDK on 3.11 and 3.14; sdk area ≤ +450 lines.</li>
+  </ul>
+
+  <h3 class="text-xl font-bold pt-2">A3 · Form inputs, SDK <span class="badge badge-outline">SDK</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Builds:</b> spec A9, A11, A12 on <code class="p">Param</code>.</li>
+    <li><b>Contract:</b> annotation <code class="p">list[str]</code>, <code class="p">list[int]</code> or <code class="p">list[float]</code> with <code class="p">choices=</code> required; default a tuple of chosen options; value a list in the choices' order; <code class="p">min=</code>/<code class="p">max=</code> count. <code class="p">slider=True | "log"</code> on float or int, needing both bounds (log: <code class="p">min &gt; 0</code>). <code class="p">step=</code> above 0, whole for int. Manifest keys: <code class="p">"type": "list[str]"</code> (and the two others), <code class="p">"slider": "linear" | "log"</code>, <code class="p">"step": number</code>. <code class="p">when=</code> may name a multi-select (shows when any listed option is ticked).</li>
+    <li><b>Failing tests first</b>, <code class="p">test_params_inputs.py</code>: <code class="p">test_multi_from_annotation</code>, <code class="p">test_multi_needs_choices</code>, <code class="p">test_multi_value_in_choice_order</code>, <code class="p">test_multi_counts</code>, <code class="p">test_multi_in_when</code>, <code class="p">test_slider_needs_bounds</code>, <code class="p">test_log_slider_needs_positive_min</code>, <code class="p">test_step_positive_and_whole_for_int</code>, <code class="p">test_new_keys_round_trip</code>; core <code class="p">test_manifest_specs.py</code> <code class="p">test_new_inputs_read_without_plugin</code>.</li>
+    <li><b>Done:</b> SDK on 3.11 and 3.14; core tests green; sdk ≤ +150.</li>
+  </ul>
+
+  <h3 class="text-xl font-bold pt-2">A4 · Plan keys, drawings, walks <span class="badge badge-outline">SDK, core</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Builds:</b> spec A13 (SDK side), G1, G4; P4, P5.</li>
+    <li><b>Contract:</b>
+<pre class="code">Path(levels: list[float], dashed: bool = False)
+Heading(text, members=None, folded=False, drawing: Callable[[form], list[Path]] | None = None)
+experiment(..., drawing=fn)                # beside the fields with no heading
+@drawn(heading)                            # class form: a method returning list[Path]
+# plan reply (worker → core → app):
+{"levels": {"sine": [...], "aux[1]": [...], "frequency": [...]},
+ "seconds": float, "points": int,
+ "drawings": {"&lt;heading name&gt;" or "": [{"levels": [...], "dashed": bool}, ...]}}
+MAX_STEPS = 1_000_000</pre>
+      At most 8 paths of 10 000 levels; a drawing that raises, overruns 1 s or returns another shape gives no entry and one log line naming the plugin. The core passes the reply through unchanged.</li>
+    <li><b>Failing tests first:</b> <code class="p">test_plan.py</code> <code class="p">test_levels_keyed_by_pick</code>, <code class="p">test_levels_keyed_by_parameter</code>, <code class="p">test_unknown_key_refused</code>; <code class="p">test_drawing.py</code> (new) <code class="p">test_heading_drawing_in_manifest</code>, <code class="p">test_form_drawing_in_manifest</code>, <code class="p">test_drawn_method</code>, <code class="p">test_paths_checked</code>, <code class="p">test_raising_drawing_logged</code>, <code class="p">test_slow_drawing_dropped</code>, <code class="p">test_drawings_in_plan_reply</code>; <code class="p">test_kinds_safety.py</code> <code class="p">test_million_step_walk_allowed</code>, <code class="p">test_more_than_million_refused</code>; core <code class="p">test_runner_start.py</code> <code class="p">test_plan_reply_passed_through</code>.</li>
+    <li><b>Done:</b> SDK on 3.11 and 3.14, core green; no test walks more than 20 000 steps (the simulator keeps every level); sdk ≤ +250.</li>
+  </ul>
+
+  <h3 class="text-xl font-bold pt-2">B1 · Form inputs, app <span class="badge badge-outline">bridge, QML</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Builds:</b> spec A9–A12 on the screen; P6. A bool is a switch on every page: <code class="p">asChoice</code>, <code class="p">switchChoice</code> and <code class="p">RunParametersCard.qml:250</code> go. The series dialog does not offer a multi-select.</li>
+    <li><b>Contract:</b> <code class="p">fields.py</code> kinds gain <code class="p">"multi"</code>; a field's map gains <code class="p">slider</code>, <code class="p">step</code>, and for a multi <code class="p">min</code>/<code class="p">max</code> as counts. The existing field-edit slot takes a list for a multi. <code class="p">ParamInput.qml</code>: <code class="p">required property var param</code>, <code class="p">property bool locked</code>, <code class="p">signal edited(var value)</code>. <code class="p">AppNumberField</code>: <code class="p">property real step</code> (0: no arrows). Strings "Tick at least %1" / "Tick at most %1" and their Italian, through <code class="p">scripts/translations.py</code>.</li>
+    <li><b>Failing tests first:</b> <code class="p">tests/bridges/test_bridges_run_form_inputs.py</code> <code class="p">test_multi_field</code>, <code class="p">test_multi_saved_in_choice_order</code>, <code class="p">test_multi_count_errors</code>, <code class="p">test_slider_and_step_in_field</code>; <code class="p">tests/screens/test_form_inputs.py</code> (drawing on) <code class="p">test_check_boxes_tick</code>, <code class="p">test_slider_and_field_in_step</code>, <code class="p">test_typed_value_not_rounded</code>, <code class="p">test_arrows_keys_step_and_clamp</code>, <code class="p">test_no_arrows_without_step</code>, <code class="p">test_bool_is_a_switch_on_experiment_page</code>, <code class="p">test_series_dialog_leaves_out_multi</code>.</li>
+    <li><b>Done:</b> qmllint with no warning, translations check, screen tests offscreen with drawing on; qml ≤ +120 net (the chooser's second copy and the two-button switch deleted), app ≤ +40.</li>
+  </ul>
+
+  <h3 class="text-xl font-bold pt-2">B2 · Drawings, plan, at the end <span class="badge badge-outline">bridge, QML, fet-sweeps</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Builds:</b> spec A13 on the screen, the per-pick plan where the page draws it, Q1 (at the end on the pick's row). The <code class="p">sweep_back</code> rule, <code class="p">sweptLevels</code> and <code class="p">drawn</code> go; fet-sweeps declares its drawing on its heading and is re-synced.</li>
+    <li><b>Contract:</b> <code class="p">Run.drawings</code> (<code class="p">QVariantMap</code>, heading name → paths, <code class="p">""</code> for the fields with no heading), fed by <code class="p">RunPlan</code> from the plan reply. <code class="p">RunParametersCard.qml</code> draws a <code class="p">RunPlanDrawing</code> per heading that has an entry. <code class="p">RunPickRow.qml</code> shows "At the end" (<code class="p">AppSegmented</code>) when the pick's <code class="p">atEndChoices</code> has two or more, calling <code class="p">Run.setPickAtEnd(role, index, value)</code>.</li>
+    <li><b>Failing tests first:</b> <code class="p">tests/bridges/test_bridges_run_drawings.py</code> <code class="p">test_drawings_follow_the_form</code>, <code class="p">test_failed_drawing_leaves_none</code>, <code class="p">test_plan_levels_per_pick</code>; <code class="p">tests/screens/test_form_drawings.py</code> <code class="p">test_drawing_beside_its_heading</code>, <code class="p">test_drawing_without_heading</code>, <code class="p">test_sweep_back_name_draws_nothing</code>; <code class="p">tests/screens/test_pick_row_at_end.py</code> <code class="p">test_at_end_only_with_two_choices</code>, <code class="p">test_at_end_reaches_the_record</code>; <code class="p">plugins/fet-sweeps</code> <code class="p">test_sweep_drawing_paths</code>.</li>
+    <li><b>Done:</b> as B1; the fet-sweeps form looks as before in the guide's picture (compared by eye); qml ≤ +40 net, app ≤ +60.</li>
+  </ul>
+
+  <h3 class="text-xl font-bold pt-2">C · SR830 driver <span class="badge badge-outline">new plugin</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Builds:</b> spec R1; P7, P9; shipped and indexed (<code class="p">plugins-index.toml</code>, the plugin lists of "What the code says today").</li>
+    <li><b>Contract:</b> <code class="p">plugins/sr830/sr830/{link.py, driver.py, kinds.py}</code>, <code class="p">strings.toml</code>, <code class="p">tests/{scripted.py, test_sr830.py}</code>. Channels <code class="p">ref</code>, <code class="p">sine</code>, <code class="p">aux1</code>–<code class="p">aux4</code>, <code class="p">in1</code>–<code class="p">in4</code>. Kinds:
+<pre class="code">LockIn          set_reference(harmonic) · set_input(name) -&gt; str · input() -&gt; str
+                set_filter(time_constant, slope) · read_xy() -&gt; [x, y] · overloads() -&gt; list[str]
+                state() -&gt; dict                       at_end ("keep",)
+FrequencySource set_frequency(hz) · frequency()       limit max_frequency · at_end ("keep",)
+SineOutput      set_amplitude(v) · amplitude()        zero 0.004 · max_step, step_delay · at_end ("keep",)
+DCSource        set_level(v) · level()                max_level, max_step, step_delay · at_end ("zero", "keep")
+Voltmeter       read_voltage()                        at_end ("keep",)</pre>
+      Default limits: SINE OUT 2 mV every 0.1 s, AUX OUT 1 mV every 0.1 s (spec Q3).</li>
+    <li><b>Failing tests first</b> (<code class="p">ScriptedSR830</code>): <code class="p">test_connect_writes_only_outx</code>, <code class="p">test_refuses_other_instrument</code>, <code class="p">test_harmonic_one_before_frequency</code>, <code class="p">test_reference_limits_refused_unsent</code>, <code class="p">test_input_chosen_otherwise_refused</code>, <code class="p">test_input_changed_stops_reading</code>, <code class="p">test_one_snap_for_xy</code>, <code class="p">test_time_constant_table</code>, <code class="p">test_error_status_raised</code>, <code class="p">test_overloads_reported</code>, <code class="p">test_no_reset_ever</code>, <code class="p">test_sine_floor_is_zero</code>.</li>
+    <li><b>Done:</b> its tests on 3.11 and 3.14 in its environment with no VISA backend; <code class="p">python -m nanoapp_sdk check</code>; packaging tests green.</li>
+  </ul>
+
+  <h3 class="text-xl font-bold pt-2">D · 34401A driver <span class="badge badge-outline">new plugin</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Builds:</b> spec R2; P7, P9; shipped and indexed.</li>
+    <li><b>Contract:</b> <code class="p">plugins/hp34401a</code>, channel <code class="p">in</code>; kind <code class="p">Multimeter</code>: <code class="p">configure_voltage(mode, nplc, bandwidth)</code>, <code class="p">read_voltage()</code>; at_end <code class="p">("keep",)</code>. Link timeout 30 s.</li>
+    <li><b>Failing tests first</b> (<code class="p">Scripted34401A</code>): <code class="p">test_identifies_three_makers</code>, <code class="p">test_dc_configuration_lines</code>, <code class="p">test_ac_configuration_lines</code>, <code class="p">test_nplc_and_bandwidth_tables</code>, <code class="p">test_error_queue_raised</code>, <code class="p">test_overrange_stops</code>, <code class="p">test_timeout_thirty_seconds</code>.</li>
+    <li><b>Done:</b> as C.</li>
+  </ul>
+
+  <h3 class="text-xl font-bold pt-2">E · Keithley meter <span class="badge badge-outline">plugin</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Builds:</b> spec R3 and Q2; P11. The simulated source meter plays the kind too.</li>
+    <li><b>Contract:</b> kind <code class="p">DCMeter</code>: <code class="p">start_meter(mode, limit)</code> with mode <code class="p">"voltmeter" | "ammeter" | "as_is"</code>, <code class="p">meter_voltage()</code>, <code class="p">meter_current()</code>, <code class="p">end_meter()</code>; <code class="p">safe = "end_meter"</code>; at_end <code class="p">("zero",)</code>. Voltmeter limits per model (20 mV–200 V; 6430 from 0.2 mV; 2420 to 60 V).</li>
+    <li><b>Failing tests first</b> (<code class="p">ScriptedKeithley</code>): <code class="p">test_voltmeter_sources_zero_amps</code>, <code class="p">test_ammeter_walks_to_zero_first</code>, <code class="p">test_live_source_function_never_switched</code>, <code class="p">test_as_is_refused_with_output_off</code>, <code class="p">test_end_meter_puts_back_as_found</code> (switched on by the run: 0 and off; found on: 0 V, on), <code class="p">test_one_run_source_or_meter</code>; SDK <code class="p">test_sim.py</code> <code class="p">test_sim_source_meter_plays_meter</code>.</li>
+    <li><b>Done:</b> keithley and sim-source-meter in their environments; SDK on 3.11.</li>
+  </ul>
+
+  <h3 class="text-xl font-bold pt-2">F · Simulators <span class="badge badge-outline">plugins, tests</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Builds:</b> spec R12. <code class="p">sim-lock-in</code> plays the kinds of C and D on the same channels (and a simulated 34401A beside); in a current input it reads amperes. <code class="p">lockin-sweep</code> moves to the new kinds; the old methods (<code class="p">read_x</code> …) go everywhere. P8's test.</li>
+    <li><b>Failing tests first:</b> <code class="p">plugins/sim-lock-in</code> <code class="p">test_kinds_match_the_sr830</code>, <code class="p">test_current_input_reads_amperes</code>, <code class="p">test_sim_multimeter</code>; core <code class="p">test_kind_copies_agree</code>; the 18 tests using <code class="p">lockin-sweep</code> updated, not weakened.</li>
+    <li><b>Done:</b> full suite; tests ≤ +150.</li>
+  </ul>
+
+  <h3 class="text-xl font-bold pt-2">G1 · Lock-in: form <span class="badge badge-outline">new plugin</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Builds:</b> spec R4–R6 and R10, in the class form: <code class="p">plugins/lock-in</code>, experiment <code class="p">lock-in:lockin_measurement</code>. Its kind copies (P8), the roles and settings of R4 (the lock-in's quantities a multi-select), the run settings of R5, every check of R6, <code class="p">plan</code> and <code class="p">confirm</code> of R10. <code class="p">measure</code> raises "not built yet" until G2.</li>
+    <li><b>Failing tests first</b>, <code class="p">plugins/lock-in/tests/test_form.py</code>: one test per check of R6 (<code class="p">test_single_point_has_no_axis</code>, <code class="p">test_sweep_needs_one_inner</code>, <code class="p">test_map_needs_inner_and_outer</code>, <code class="p">test_frequency_counts_as_source</code>, <code class="p">test_detection_frequency_limit</code>, <code class="p">test_same_sr830</code>, <code class="p">test_channel_twice_refused</code>, <code class="p">test_conversion_only_on_voltage</code>, <code class="p">test_no_offset_on_ac</code>, <code class="p">test_reading_names</code>, …); <code class="p">test_plan_levels_and_time</code>; <code class="p">test_confirm_lines</code> (the old summary's lines).</li>
+    <li><b>Done:</b> its tests in its environment on 3.11 and 3.14; <code class="p">check</code>; the page opens with every role (a screen test in <code class="p">tests/screens/test_lockin_page.py</code>, <code class="p">test_every_role_and_heading_shown</code>).</li>
+  </ul>
+
+  <h3 class="text-xl font-bold pt-2">G2 · Lock-in: the run <span class="badge badge-outline">plugin</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Builds:</b> spec R7–R9: <code class="p">measure</code> in the order of R7, the columns of R8, the conversions, the Live layout.</li>
+    <li><b>Failing tests first</b>, on the simulators: <code class="p">test_single_point</code>, <code class="p">test_sweep_each_source_kind</code>, <code class="p">test_frequency_inner</code>, <code class="p">test_frequency_outer</code>, <code class="p">test_serpentine_order</code>, <code class="p">test_settling_and_wait_order</code>, <code class="p">test_sr570_numbers</code> and <code class="p">test_divider_numbers</code> (against values computed from the old <code class="p">SignalConversions.py</code>, pinned as numbers in the test), <code class="p">test_negative_polarity_turns_phase</code>, <code class="p">test_raw_and_converted_columns</code>, <code class="p">test_state_logged_start_and_end</code>, <code class="p">test_overload_logged</code>, <code class="p">test_stop_keeps_points_and_ends_picks</code>, <code class="p">test_layout_per_sequence</code>.</li>
+    <li><b>Done:</b> as G1; a run from the app on the simulators, start to end, by eye.</li>
+  </ul>
+
+  <h3 class="text-xl font-bold pt-2">H · Instruments page <span class="badge badge-outline">app</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Builds:</b> spec R11 with P10: the new channels' limits and live readings, labels in <code class="p">InstrumentsWords</code>, units in <code class="p">reading.py</code>; All outputs to 0 V says "SINE OUT goes to 4 mV, its smallest: it cannot be 0" from the kind's <code class="p">zero</code>.</li>
+    <li><b>Failing tests first:</b> <code class="p">tests/bridges/test_bridges_instruments_live.py</code> <code class="p">test_sr830_channels_and_readings</code>, <code class="p">test_all_to_zero_names_sine_floor</code>; <code class="p">tests/screens</code> <code class="p">test_instruments_lockin_card</code>.</li>
+    <li><b>Done:</b> qmllint, translations; app and qml within the targets below.</li>
+  </ul>
+
+  <h3 class="text-xl font-bold pt-2">I1 · Author guide · I2 · User guide and pictures <span class="badge badge-outline">guide en/it</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>I1:</b> new page <code class="p">write/classes.md</code> "Experiments as classes" (when which form, headings both ways, a loop, a block, the lock-in as worked example); <code class="p">form.md</code> (multi-select, slider, arrows, switch versus two buttons, drawings); <code class="p">analysis.md</code> (<code class="p">Inputs</code>, <code class="p">Input</code>); <code class="p">reference.md</code>, <code class="p">api.md</code>. English and Italian; snippets tested by <code class="p">test_examples.py</code>.</li>
+    <li><b>I2:</b> new <code class="p">use/lockin.md</code>; SR830 and 34401A on <code class="p">use/instruments.md</code>; meter modes on <code class="p">use/keithley.md</code>; the form's new inputs on <code class="p">use/experiments.md</code>. New <code class="p">VIEWS</code> entries in <code class="p">tools/shots.py</code>, then <code class="p">guide.py pictures</code> once, at the end.</li>
+    <li><b>Done:</b> <code class="p">scripts/guide.py check</code>; the guide walk with drawing on; pictures looked at, en and it.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="rules"><h2 class="text-2xl font-bold">Rules every part keeps</h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Boundaries:</b> the SDK imports the standard library only and parses on Python 3.11 (<code class="p">tests/rules/test_boundaries.py</code>, ruff's per-folder target); the core imports no Qt and no plugin code.</li>
+    <li><b>Retired words:</b> <code class="p">tests/rules/test_retired_names.py</code> green in every part, in code, strings, guide and specs.</li>
+    <li><b>Manifests:</b> after any declaration change, <code class="p">python -m nanoapp_sdk sync</code> in the plugin; <code class="p">check</code> in its environment.</li>
+    <li><b>No real instrument</b> in any test or agent run: scripted links and simulators only.</li>
+    <li><b>Tests</b> wait on events, never fixed sleeps, and leave no worker behind; locally with eight workers, as the project's test command says, one run at a time.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="size"><h2 class="text-2xl font-bold">Size</h2>
+  <p class="max-w-4xl">Every area is at its budget today, so each part's contract lists what it deletes and the most it may add; the raise shows in <code class="p">test_size.py</code> in the same commit and is checked against the numstat before the merge.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10 max-w-3xl"><table class="table table-sm">
+    <thead><tr><th>Area</th><th>Today</th><th>Most added</th><th>From</th><th>Deleted to offset</th></tr></thead>
+    <tbody>
+      <tr><td>sdk</td><td>11 379</td><td>+850</td><td>A2 450, A3 150, A4 250</td><td>the role-keyed plan code</td></tr>
+      <tr><td>app</td><td>21 207</td><td>+140</td><td>B1 40, B2 60, H 40</td><td>the sweep levels' derivation</td></tr>
+      <tr><td>qml</td><td>27 002</td><td>+200</td><td>B1 120, B2 40, H 40</td><td>the second input chooser, the two-button switch, the name rule</td></tr>
+      <tr><td>core</td><td>26 334</td><td>+40</td><td>A4 (plan reply)</td><td>—</td></tr>
+      <tr><td>tests</td><td>120 852</td><td>+2 400</td><td>A2–A4, B1, B2, F, H</td><td>tests of removed behaviour</td></tr>
+    </tbody>
+  </table></div>
+  <p class="max-w-4xl">The new plugins (sr830, hp34401a, lock-in) are outside the budgets, as plugins are today.</p>
+</section>
+
+<section class="space-y-4" id="branches"><h2 class="text-2xl font-bold">Branches</h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><code class="p">m9-1-lockin</code> from <code class="p">master</code>, with this plan and the spec merged in first.</li>
+    <li>Each part on its own sub-branch from the milestone branch's tip (<code class="p">m9-1-a1-renames</code>, <code class="p">m9-1-a2-classes</code>, …), in its own worktree, synced with <code class="p">uv sync --python 3.14</code>.</li>
+    <li>A part is reviewed (its tests green, its size within its line, its claims checked) and merged locally into <code class="p">m9-1-lockin</code>; its worktree is removed. Agents never open pull requests.</li>
+    <li>One pull request at the end, after the local full suite; CI on it once. The lab check follows the merge.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="risks"><h2 class="text-2xl font-bold">Risks</h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>A1 is wide.</b> Two renames across about 60 files and every plugin's lock. Mitigation: one rename per commit, both <code class="p">src/</code> trees grepped before and after, the full suite between them.</li>
+    <li><b>Class order on 3.11.</b> Class bodies keep their order, but annotations without values (<code class="p">x: float</code> alone) are not attributes. Mitigation: every field needs a <code class="p">Param</code>/<code class="p">Role</code> value; a bare annotation is refused (A2 test).</li>
+    <li><b>The plan reply grows</b> with drawings and per-pick levels; a map's plan can be large. Mitigation: the 8 × 10 000 cap; the reply keeps the existing debounce.</li>
+    <li><b>Kind copies drift</b> between the drivers, the simulators and the experiment. Mitigation: <code class="p">test_kind_copies_agree</code> (P8).</li>
+    <li><b>The SR830's choices</b> (an input refused at some sensitivities; overload bits) are modelled from the manual and the old code, not seen. Mitigation: the lab check lists each; a difference becomes a fix in M9.1, before it closes.</li>
+    <li><b>Offline CI.</b> A new VISA plugin missed in <code class="p">VISA_PLUGINS</code> fails only on CI. Mitigation: a rule test that every plugin depending on <code class="p">pyvisa</code> is in the set.</li>
+    <li><b>Turn limits.</b> G2 and A2 are the largest. Mitigation: status files (P12); G2 splits into the run and the conversions if its first agent hands over.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="done"><h2 class="text-2xl font-bold">Done when</h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>Locally: the full suite (offscreen, drawing on, in parallel as usual), the SDK on 3.11, every plugin in its own environment, qmllint, translations, the guide check and walk.</li>
+    <li>CI green on the pull request, then the nightly on the three systems; the pull request merges.</li>
+    <li>Then <code class="p">sdk-v0.12.0</code> is tagged (P14), and the lab check of the spec follows. M9.1 closes only after it, with the app's tag.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="versions"><h2 class="text-2xl font-bold">Versions</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Version</th><th>Date</th><th>What changed</th></tr></thead>
+    <tbody><tr><td>0.2</td><td>2026-12-16</td><td>Your answers: size raises as the table (P13); the SDK tagged at merge, the app after the lab check (P14). No question open.</td></tr>
+    <tr><td>0.1</td><td>2026-12-16</td><td>First draft, from spec 0.9.</td></tr></tbody>
+  </table></div>
+</section>
+
+</main>
+</body>
+</html>

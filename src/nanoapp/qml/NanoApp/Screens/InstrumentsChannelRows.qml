@@ -67,7 +67,7 @@ ColumnLayout {
         readonly property var held: Instruments.held.find(item => item.channel === line.value) ?? null
 
             function stops(): var {
-                return [wired.field].concat(limits.stops())
+                return [wired.field].concat(limits.stops(), setRow.visible ? [setRow.setField.field, setRow.setButton] : [])
             }
 
             spacing: Theme.space2

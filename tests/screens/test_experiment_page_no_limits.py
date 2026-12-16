@@ -25,12 +25,14 @@ pytest_plugins = ("tests.bridges_support",)
 Start = Callable[..., ShownApp]
 
 
-def open_without_limits(start_app: Start, tmp_path: Path) -> tuple[Keys, Any]:
+def open_without_limits(
+    start_app: Start, tmp_path: Path, warning: float = 0.3
+) -> tuple[Keys, Any]:
     """The experiment page open on a set of instruments whose two channels have no limits."""
     from types import SimpleNamespace
 
     ctx = make_context(tmp_path)
-    ctx.live_factory = real_factory(warning_seconds=0.3)
+    ctx.live_factory = real_factory(warning_seconds=warning)
     shown = start_app(context=ctx)
     bridges = shown.bridges
     enter_project(
@@ -112,7 +114,8 @@ def test_cancelling_the_warning_keeps_the_run_refused(
     tmp_path: Path,
     worker_token: str,  # noqa: F811
 ) -> None:
-    keys, ctx = open_without_limits(start_app, tmp_path)
+    # a warning long enough that a slow runner cannot see it end before the checks below
+    keys, ctx = open_without_limits(start_app, tmp_path, warning=60.0)
     run = keys.run
     keys.wait(lambda: run.blocker.get("code") == "no-limits", "the refusal")
     keys.shown.click(buttons(keys)[0].item())

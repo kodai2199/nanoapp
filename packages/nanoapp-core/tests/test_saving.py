@@ -65,7 +65,7 @@ def test_a_sweep_is_saved_whole(make, tmp_path):
     points = emitted(rig)
     assert len(points) == 5
     assert record["run"] == result.run and record["format"] == RECORD_FORMAT
-    # instruments keys in `source.instruments` only, and `experiment` in `made_by`
+    # instruments keys in `source.bench` only, and `experiment` in `made_by`
     assert set(record["source"]) == {"instruments"}
     assert not {"experiment", "roles", "instruments", "safe", "no_limits"} & set(record)
     assert (record["name"], record["sample"], record["notes"]) == (
@@ -86,7 +86,7 @@ def test_a_sweep_is_saved_whole(make, tmp_path):
         ("step", 0.5),
         ("drain_v", 0.25),
     ]
-    instruments_record = record["source"]["instruments"]
+    instruments_record = record["source"]["bench"]
     (instrument,) = instruments_record["instruments"]
     assert instrument["name"] == "m" and instrument["limits"] == {
         "gate": SLOW,
@@ -122,10 +122,7 @@ def test_a_stopped_run_is_saved_as_stopped(make, tmp_path):
     result = rig.finish()
     assert result.state is RunState.STOPPED and result.safe
     run = saved(rig, result)
-    assert (
-        run.record["source"]["instruments"]["safe"] is True
-        and run.record["error"] is None
-    )
+    assert run.record["source"]["bench"]["safe"] is True and run.record["error"] is None
     assert run.record["state"] == "stopped" and run.record["format"] == RECORD_FORMAT
     assert run.table().to_pylist() == emitted(rig)
     assert 1 <= run.record["points"] < 21
@@ -169,8 +166,8 @@ def test_a_meter_that_cannot_be_zeroed_is_saved_as_not_safe_on_every_system(
     assert result.state is RunState.FAILED and result.safe is False
     assert len(result.not_safe) >= 1
     run = saved(rig, result)  # its record says the state the run ended in
-    assert run.record["source"]["instruments"]["safe"] is False
-    assert run.record["source"]["instruments"]["not_safe"] == [
+    assert run.record["source"]["bench"]["safe"] is False
+    assert run.record["source"]["bench"]["not_safe"] == [
         sentence(item) for item in result.not_safe
     ]
     assert sentence(result.not_safe[0]).startswith("gate (m:a): ")
@@ -202,7 +199,7 @@ def test_a_run_without_limits_says_so_in_its_record_and_log(make, tmp_path):
     result = rig.run(exp("sweep"), save=target(tmp_path), accept_no_limits=True)
     assert result.state is RunState.DONE
     run = saved(rig, result)
-    no_limits = run.record["source"]["instruments"]["no_limits"]
+    no_limits = run.record["source"]["bench"]["no_limits"]
     assert no_limits["instruments"] == ["m:a", "m:b"]
     assert no_limits["accepted"] and "responsibility" in no_limits["text"]
     (warning,) = [line for line in run.log() if line["level"] == "warning"]
@@ -241,7 +238,7 @@ def test_a_limit_the_driver_refuses_leaves_a_failed_record(make, tmp_path):
     assert caught.value.problem.code == "instrument-refused-run"
     run = table.open_run(rig.runner.run_folder())
     assert run.record["state"] == "failed" and "bogus" in run.record["error"]
-    assert run.record["source"]["instruments"]["safe"] is True
+    assert run.record["source"]["bench"]["safe"] is True
     assert run.record["error_code"] == "instrument-refused-run"
     assert run.record["error_facts"]["instrument"] == "m"
     assert "bogus" in run.record["error_facts"]["said"]
@@ -305,7 +302,7 @@ def test_a_write_that_fails_stops_the_run_safely(make, tmp_path, monkeypatch):
     run = saved(rig, result)
     assert (
         run.record["error"] == result.error
-        and run.record["source"]["instruments"]["safe"] is True
+        and run.record["source"]["bench"]["safe"] is True
     )
     assert run.table().to_pylist() == emitted(rig)[: sum(batches[:2])]
     assert lines(run, level="error") == [result.error]

@@ -807,7 +807,7 @@ def test_the_example_files_run_the_transfer_curve_on_the_simulated_source_meter(
         for path in (tmp_path / "data").rglob(RUN_FILE)
         if "transfer" in path.read_text(encoding="utf-8")
     )
-    roles = {row["name"]: row for row in record["source"]["instruments"]["roles"]}
+    roles = {row["name"]: row for row in record["source"]["bench"]["roles"]}
     assert (roles["gate"]["instrument"], roles["gate"]["channel"]) == ("smu1", "a")
     assert roles["gate"]["wired_to"] == "Gate" and roles["drain"]["wired_to"] == "drain"
     assert roles["gate"]["limits"] == limits

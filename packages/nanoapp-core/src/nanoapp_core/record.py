@@ -93,7 +93,7 @@ def _list(value: object) -> list:
 
 @dataclass(frozen=True)
 class InstrumentsSnapshot:
-    """Where an experiment's data came from: the instruments it ran on (`source.instruments`)."""
+    """Where an experiment's data came from: the instruments it ran on (`source.bench`)."""
 
     roles: list = field(default_factory=list)
     started_kept: list = field(default_factory=list)
@@ -190,10 +190,8 @@ class Inputs:
 def instruments_changed(record: Mapping, **fields: object) -> dict:
     """The `source` block of a set of instruments record with `fields` of the instruments replaced."""
     source = record.get("source")
-    instruments = source.get("instruments") if isinstance(source, Mapping) else None
-    return {
-        "instruments": {**(instruments or InstrumentsSnapshot().to_json()), **fields}
-    }
+    instruments = source.get("bench") if isinstance(source, Mapping) else None
+    return {"bench": {**(instruments or InstrumentsSnapshot().to_json()), **fields}}
 
 
 @dataclass(frozen=True)
@@ -293,12 +291,10 @@ def read_record(source: Path | str | Mapping) -> Record:
     # formats 4 and 5 carry one source block, in full: the instruments, or the runs an analysis read
     if (
         not isinstance(block, Mapping)
-        or ("instruments" in block) == ("inputs" in block)
+        or ("bench" in block) == ("inputs" in block)
         or len(block) != 1
-        or not isinstance(
-            block.get("instruments", block.get("inputs")), (Mapping, list)
-        )
-        or isinstance(block.get("instruments"), list)
+        or not isinstance(block.get("bench", block.get("inputs")), (Mapping, list))
+        or isinstance(block.get("bench"), list)
         or isinstance(block.get("inputs"), Mapping)
     ):
         raise RecordFormatError(
@@ -307,7 +303,7 @@ def read_record(source: Path | str | Mapping) -> Record:
     if "inputs" in block:
         found: InstrumentsSnapshot | Inputs = Inputs.from_json(block["inputs"])
     else:
-        found = InstrumentsSnapshot.from_json(block["instruments"])
+        found = InstrumentsSnapshot.from_json(block["bench"])
     return Record(raw, found)
 
 

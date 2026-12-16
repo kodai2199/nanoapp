@@ -31,7 +31,7 @@ def record(started="2026-11-28T13:02:13.512+00:00", experiment="Transfer curve",
         for key in ("roles", "instruments", "safe", "not_safe", "no_limits")
         if key in kw
     }
-    data["source"] = {"instruments": instruments}
+    data["source"] = {"bench": instruments}
     data.update(kw)
     return data
 

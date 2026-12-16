@@ -32,10 +32,10 @@ def make(folder: Path, *, plots, instruments=None) -> Path:
         "columns": COLUMNS,
         "plots": plots,
         "started": STARTED,
-        "source": {"instruments": InstrumentsSnapshot(safe=True).to_json()},
+        "source": {"bench": InstrumentsSnapshot(safe=True).to_json()},
     }
     if instruments is not None:
-        record["source"]["instruments"]["instruments"] = instruments
+        record["source"]["bench"]["instruments"] = instruments
     folder.mkdir(parents=True)
     writer = RecordWriter(folder, record)
     writer.points(POINTS)

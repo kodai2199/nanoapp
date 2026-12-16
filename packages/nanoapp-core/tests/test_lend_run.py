@@ -244,7 +244,7 @@ def test_a_role_accepted_without_limits_runs_and_is_recorded_and_another_is_refu
     result = runner.wait(WAIT)
     assert result.state is RunState.DONE and result.safe
     record = json.loads((result.folder / "run.json").read_text(encoding="utf-8"))
-    assert record["source"]["instruments"]["no_limits"]["instruments"] == [
+    assert record["source"]["bench"]["no_limits"]["instruments"] == [
         "m:a"
     ]  # drain had limits
     runner.start(exp("sweep"), params, accept_no_limits=True)
@@ -275,7 +275,7 @@ def test_a_role_accepted_with_incomplete_limits_runs_under_the_limits_it_has(
     # what the instruments' own run does with a 2 V ask under a 1 V cap: nothing above 1 V
     assert all(abs(volts) <= 1.0 for _, volts in filemeter.voltages(tmp_path / "m"))
     record = json.loads((result.folder / "run.json").read_text(encoding="utf-8"))
-    assert record["source"]["instruments"]["no_limits"]["instruments"] == [
+    assert record["source"]["bench"]["no_limits"]["instruments"] == [
         "m:a"
     ]  # still named as without
     back_to_normal(rig, loan, runner, result, same_pids=None)
@@ -302,7 +302,7 @@ def test_the_run_record_says_which_instruments_are_simulated(
     result = runner.wait(WAIT)
     assert result.state is RunState.DONE
     record = json.loads((result.folder / "run.json").read_text(encoding="utf-8"))
-    rows = {row["name"]: row for row in record["source"]["instruments"]["instruments"]}
+    rows = {row["name"]: row for row in record["source"]["bench"]["instruments"]}
     assert rows["sim"]["simulated"] is True and rows["m"]["simulated"] is False
     back_to_normal(rig, loan, runner, result, same_pids=None, names=("sim", "m"))
 

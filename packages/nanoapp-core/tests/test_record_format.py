@@ -67,7 +67,7 @@ def record2(**fields: object) -> dict:
         "offset": "+00:00",
         "error": None,
         "app": {"core": "0.1.0"},
-        "source": {"instruments": copy.deepcopy(INSTRUMENTS)},
+        "source": {"bench": copy.deepcopy(INSTRUMENTS)},
         "state": "done",
         "points": 2,
     }
@@ -120,11 +120,11 @@ def test_a_current_format_record_reads_with_its_instruments() -> None:
     "source",
     [
         None,
-        "instruments",
+        "bench",
         {},
-        {"instruments": None},
+        {"bench": None},
         {"inputs": {}},
-        {"instruments": {}, "inputs": []},
+        {"bench": {}, "inputs": []},
         {"stuff": {}},
     ],
 )

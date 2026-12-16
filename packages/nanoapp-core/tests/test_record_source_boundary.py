@@ -44,7 +44,7 @@ MODULES = [
 
 SOURCE_KEYS = {
     "source",
-    "instruments",
+    "bench",
     "inputs",
     "roles",
     "instruments",

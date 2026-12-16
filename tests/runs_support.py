@@ -183,7 +183,7 @@ def record_of(
         )
         if key in record
     }
-    record["source"] = {"instruments": instruments}
+    record["source"] = {"bench": instruments}
     return record
 
 

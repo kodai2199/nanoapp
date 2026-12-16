@@ -54,8 +54,8 @@ def test_leaving_during_a_run_stops_it_zeroes_and_leaves_no_worker(
     record = json.loads((folder / "run.json").read_text(encoding="utf-8"))
     assert record["state"] == "stopped"
     assert (
-        record["source"]["instruments"]["safe"] is True
-        and not record["source"]["instruments"]["not_safe"]
+        record["source"]["bench"]["safe"] is True
+        and not record["source"]["bench"]["not_safe"]
     )
     assert gone(pids)
     assert run_set.base.context.active_runs() == []

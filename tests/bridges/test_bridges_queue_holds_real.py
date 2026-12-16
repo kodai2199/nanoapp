@@ -94,16 +94,14 @@ def test_stopped_holds_the_next_run_back_and_continue_runs_it(
     assert not queue.on and queue.waiting == 1 and not run.view["busy"]
     at_zero(instruments)
     (first,) = records(run)  # the second run never started
-    assert (
-        first["state"] == "stopped" and first["source"]["instruments"]["safe"] is True
-    )
-    assert first["source"]["instruments"]["not_safe"] == []
+    assert first["state"] == "stopped" and first["source"]["bench"]["safe"] is True
+    assert first["source"]["bench"]["not_safe"] == []
 
     queue.proceed()
     until(lambda: ended == ["stopped", "done"], timeout=60, what="the second run")
     until(lambda: not queue.on and not queue.held, what="the queue over")
     assert queue.waiting == 0 and run.view["points"] == 3
-    states = [(r["state"], r["source"]["instruments"]["safe"]) for r in records(run)]
+    states = [(r["state"], r["source"]["bench"]["safe"]) for r in records(run)]
     assert states == [("stopped", True), ("done", True)]
     at_zero(instruments)
     finish(qs, pids)

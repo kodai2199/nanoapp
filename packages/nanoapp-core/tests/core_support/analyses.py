@@ -149,7 +149,7 @@ def make_run(
         "error": None,
         "app": {"core": "0.1.0"},
         "source": {
-            "instruments": {
+            "bench": {
                 "roles": [],
                 "started_kept": [],
                 "instruments": [],

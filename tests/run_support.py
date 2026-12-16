@@ -179,7 +179,7 @@ def record_run(
     Store(folder / "run.json", None).write(
         {
             "format": RECORD_FORMAT,
-            "source": {"instruments": {}},
+            "source": {"bench": {}},
             "started": started,
             "state": "done",
             "made_by": {"kind": "experiment", "name": experiment},

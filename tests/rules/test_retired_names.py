@@ -360,6 +360,30 @@ def test_the_help_of_the_sdk_command_line_holds_no_retired_word() -> None:
         assert _words(text) == [], (argv, _words(text))
 
 
+_KEPT = (
+    "bench.toml",
+    "source.bench",
+    '["source"]["bench"]',
+    '"source": {"bench"',
+    '["source"] = {"bench"',
+)
+_RECORD_KEY_FILES = (
+    "packages/nanoapp-core/src/nanoapp_core/record.py",
+    "packages/nanoapp-core/tests/test_record_format.py",
+    "packages/nanoapp-core/tests/test_record_source_boundary.py",
+    "packages/nanoapp-core/tests/test_analyses_run.py",
+    "packages/nanoapp-core/tests/core_support/analyses.py",
+    "tests/bridges/test_bridges_runs_open.py",
+)
+
+
+def _kept(rel: str, line: str) -> str:
+    """`line` without the two old names that stay: the project file `bench.toml` and the record's `bench` key."""
+    for kept in _KEPT:
+        line = line.replace(kept, "")
+    return line.replace('"bench"', "") if rel in _RECORD_KEY_FILES else line
+
+
 def _tracked_files() -> list[str]:
     out = subprocess.run(
         ["git", "ls-files", "-z"], cwd=REPO, check=True, capture_output=True, text=True
@@ -391,6 +415,6 @@ def test_bench_and_banco_are_gone_from_every_name_and_text() -> None:
         except UnicodeDecodeError:
             continue
         for number, line in enumerate(text.splitlines(), 1):
-            if old.search(line.replace("bench.toml", "")):
+            if old.search(_kept(rel, line)):
                 found.append(f"{rel}:{number}: {line.strip()[:90]}")
     assert not found, f"{len(found)} old names:\n" + "\n".join(found[:40])

@@ -734,7 +734,7 @@ def long_runs(project: Path) -> None:
         )
         path = project / folder / "run.json"
         record = json.loads(path.read_text(encoding="utf-8"))
-        instruments = record["source"]["instruments"]
+        instruments = record["source"]["bench"]
         instruments["roles"][0]["name"] = "G" * 60
         instruments["roles"][0]["channel"] = "C" * 60
         for role in instruments["roles"]:

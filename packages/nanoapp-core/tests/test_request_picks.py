@@ -267,7 +267,7 @@ def test_the_record_names_the_picked_channels_accepted_without_limits(
     )
     assert result.state == RunState.DONE, result
     record = table.open_run(result.folder).record
-    assert record["source"]["instruments"]["no_limits"]["instruments"] == [SRC[2]]
+    assert record["source"]["bench"]["no_limits"]["instruments"] == [SRC[2]]
 
 
 def test_the_refusal_of_a_start_has_a_code_and_its_facts(rig_for):

@@ -1439,7 +1439,7 @@ class Runner:
             "no_limits": None,
         }
         if run.inputs is None:
-            record["source"] = {"instruments": instruments}
+            record["source"] = {"bench": instruments}
         else:  # an analysis read runs: its source is them, no instruments are described
             record["source"] = {"inputs": Inputs(tuple(run.sources)).to_json()}
         if run.layout_run:
@@ -1754,8 +1754,7 @@ class Runner:
                         reason_text(item) for item in not_safe
                     ],  # the record holds text
                     roles=_with_kept(
-                        writer.record["source"]["instruments"]["roles"],
-                        run.kept_channels,
+                        writer.record["source"]["bench"]["roles"], run.kept_channels
                     ),
                 )
             }

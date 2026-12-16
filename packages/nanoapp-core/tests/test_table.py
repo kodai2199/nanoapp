@@ -39,7 +39,7 @@ RECORD = {
     "columns": COLUMNS,
     "made_by": {"kind": "experiment"},
     "started": STARTED,
-    "source": {"instruments": InstrumentsSnapshot(safe=True).to_json()},
+    "source": {"bench": InstrumentsSnapshot(safe=True).to_json()},
 }
 INTERRUPTED = (
     "The run was interrupted: the app stopped before it ended. "
@@ -227,7 +227,7 @@ def test_open_an_interrupted_run(tmp_path):
     assert stored.record["state"] == "interrupted"
     assert stored.record["ended"] == "2026-11-28T13:02:15.012+00:00"
     assert stored.record["points"] == 2
-    assert stored.record["source"]["instruments"]["safe"] is True
+    assert stored.record["source"]["bench"]["safe"] is True
     assert stored.table().num_rows == 2
     assert not (tmp_path / JOURNAL).exists()
     assert read_json(tmp_path / RUN_FILE) == stored.record
@@ -315,6 +315,6 @@ def test_a_folder_without_run_json_is_not_a_run(tmp_path):
 
 
 def test_an_interrupted_run_without_a_known_safety_gets_none(tmp_path):
-    record = {**RECORD, "source": {"instruments": InstrumentsSnapshot().to_json()}}
+    record = {**RECORD, "source": {"bench": InstrumentsSnapshot().to_json()}}
     make_run(tmp_path, [{"vg": 1.0}], crash=True, record=record)
-    assert open_run(tmp_path).record["source"]["instruments"]["safe"] is None
+    assert open_run(tmp_path).record["source"]["bench"]["safe"] is None

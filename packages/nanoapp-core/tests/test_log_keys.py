@@ -28,7 +28,7 @@ RECORD = {
     "columns": [{"name": "vg", "unit": "V"}, {"name": "elapsed", "unit": "s"}],
     "made_by": {"kind": "experiment"},
     "started": STARTED,
-    "source": {"instruments": InstrumentsSnapshot(safe=True).to_json()},
+    "source": {"bench": InstrumentsSnapshot(safe=True).to_json()},
 }
 
 

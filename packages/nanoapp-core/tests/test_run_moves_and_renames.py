@@ -24,7 +24,7 @@ def _clock(*stamps: str):
 def _run(project: Path, folder: str, **fields: object) -> Path:
     record: dict = {
         "format": RECORD_FORMAT,
-        "source": {"instruments": {}},
+        "source": {"bench": {}},
         "run": folder,
         "name": "S12",
         "sample": "chip 4",

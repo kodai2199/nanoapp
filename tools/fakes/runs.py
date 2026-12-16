@@ -117,7 +117,7 @@ def _record(
         "state": state,
         "ended": ended,
         "error": error,
-        "source": {"instruments": instruments},
+        "source": {"bench": instruments},
     }
 
 

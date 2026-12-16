@@ -125,6 +125,11 @@ class RunCheck:
             getattr(bench, "zeroing", None),
             getattr(bench, "notSafe", None),
             getattr(bench, "ready", None),
+            sorted(  # accepted only: a warning counting down is not a change
+                k
+                for k, v in (getattr(bench, "noLimits", None) or {}).items()
+                if v["accepted"]
+            ),
         )
 
     def bench_moved(self) -> None:

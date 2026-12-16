@@ -38,7 +38,7 @@ def test_leaving_while_the_exports_are_written_does_not_wait_for_them_and_loses_
 
     monkeypatch.setattr(runcontrol.export, "after_run", slow)
     monkeypatch.setattr(runcontrol, "_OVER_GRACE", GRACE)
-    bench = rig(run_set)
+    instruments = rig(run_set)
     shell, run = run_set.base.shell, run_set.run
     pids = list(run_set.base.context.live_factory.live.pids())
     run_set.base.settings.exportPng = False
@@ -57,7 +57,7 @@ def test_leaving_while_the_exports_are_written_does_not_wait_for_them_and_loses_
     began = time.monotonic()
     shell.leaveProject()
     assert time.monotonic() - began < WINDOW  # the window's thread did not wait
-    until(lambda: not bench.active, timeout=30, what="the project left")
+    until(lambda: not instruments.active, timeout=30, what="the project left")
     assert time.monotonic() - began < 20 and shell.project == ""
     assert (
         not gate.is_set()
@@ -67,9 +67,9 @@ def test_leaving_while_the_exports_are_written_does_not_wait_for_them_and_loses_
 
     # the record is whole already; the exports finish in the background and are not dropped
     record = json.loads((folder / "run.json").read_text(encoding="utf-8"))
-    assert record["state"] == "done" and record["source"]["bench"]["safe"] is True
+    assert record["state"] == "done" and record["source"]["instruments"]["safe"] is True
     assert (
-        record["source"]["bench"]["not_safe"] == []
+        record["source"]["instruments"]["not_safe"] == []
         and not (folder / "points.jsonl").exists()
     )
     assert not list((folder / "exports").glob("*.csv"))

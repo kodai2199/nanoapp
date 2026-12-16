@@ -38,7 +38,7 @@ package the plugin must bring along, and it runs on Python 3.11 and newer.
 - An **analysis**: a function that reads finished runs and returns a figure or a fit ([analyses](analysis.md)).
 
 An experiment never names an instrument. It declares **roles**, each of a **kind** such as
-`SourceMeter`. A driver says which kinds each channel of its instrument plays. On the **Bench**{.ui}
+`SourceMeter`. A driver says which kinds each channel of its instrument plays. On the **Instruments**{.ui}
 screen the user gives each role a channel that plays its kind, so one experiment runs on any
 instrument with the right channels ([roles](roles.md)).
 
@@ -46,7 +46,7 @@ instrument with the right channels ([roles](roles.md)).
 flowchart LR
   EX["Experiment"]:::plugin --> R["Role · SourceMeter"]:::project
   DR["Driver"]:::plugin --> CH["Channel · plays SourceMeter"]:::hw
-  CH -- "bench" --> R
+  CH -- "instruments" --> R
   classDef hw fill:#12926a26,stroke:#12926a
   classDef plugin fill:#8b3fd926,stroke:#8b3fd9
   classDef project fill:#2563eb1f,stroke:#2563eb

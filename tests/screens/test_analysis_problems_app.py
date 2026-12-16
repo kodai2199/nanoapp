@@ -15,7 +15,7 @@ from tests.screens.test_runs_analysis_parameters import card, read_two
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.runs",
     "tests.runs_support",
 )

@@ -36,7 +36,7 @@ BARRIERS = {
     "settle", "wait_until", "wait", "until", "key", "ctrl", "type", "type_into", "tab", "click",
     "show", "processEvents", "sendEvent", "sleep", "resize", "grabWindow", "focus_on", "open_sheet",
     "open_add", "keyClick", "keyClicks", "mouseClick", "switch", "ready", "make", "start_app",
-    "bench_screen", "exec", "msleep",
+    "instruments_screen", "exec", "msleep",
 }  # fmt: skip
 
 

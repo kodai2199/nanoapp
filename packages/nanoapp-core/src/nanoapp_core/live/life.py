@@ -1,4 +1,4 @@
-"""Where the bench is in its life: not open, open, closing, closed."""
+"""Where the instruments are in its life: not open, open, closing, closed."""
 
 import threading
 
@@ -10,7 +10,7 @@ from nanoapp_sdk.problem import Problem
 class Lifecycle:
     """The flags of opening and closing, and the answer a close gave.
 
-    Every action asks it first (`check_open`). It owns its flags; the bench's lock (passed in,
+    Every action asks it first (`check_open`). It owns its flags; the instruments' lock (passed in,
     held by the callers that need an answer to stay true) guards them.
     """
 
@@ -35,14 +35,14 @@ class Lifecycle:
         return self._closing
 
     def begin_open(self) -> None:
-        """Take the one opening; refused when the bench is open or closed already."""
+        """Take the one opening; refused when the instruments are open or closed already."""
         with self._lock:
             if self._opened or self._closing:
-                raise RuntimeError("the bench is open or closed already")
+                raise RuntimeError("the instruments are open or closed already")
             self._opened = True
 
     def check_open(self) -> None:
-        """Refuse "closed" unless the bench is open and not closing."""
+        """Refuse "closed" unless the instruments are open and not closing."""
         if (
             self._closing
             or self._closed

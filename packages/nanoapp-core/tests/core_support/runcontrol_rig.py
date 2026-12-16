@@ -1,4 +1,4 @@
-"""What the tests of the run control share: its stand-ins for the clock, the awake guard and the live bench, and a bundle that builds a control over a real bench."""
+"""What the tests of the run control share: its stand-ins for the clock, the awake guard and the live instruments, and a bundle that builds a control over a real instruments."""
 
 import dataclasses
 import threading
@@ -53,7 +53,7 @@ class Watch:
 
 
 class Spy:
-    """The live bench, as the run control sees it, counting what a run owes it."""
+    """The live instruments, as the run control sees it, counting what a run owes it."""
 
     def __init__(self, live, order):
         self.live, self.order = live, order
@@ -172,7 +172,7 @@ class Bundle:
         )
 
     def settled(self, *, held=True):
-        """What every ending owes: once each, in order, and the bench reading again."""
+        """What every ending owes: once each, in order, and the instruments reading again."""
         self.rc.wait(WAIT)
         until(lambda: self.order[-1:] == ["runner closed"], "the ending")
         expected = ["loan back"] + (["released"] if held else []) + ["runner closed"]
@@ -185,7 +185,7 @@ class Bundle:
         for role in ("gate", "drain"):
             self.rig.wait_until(
                 lambda v, role=role: self.rig.role(role).readings[0].value is not None,
-                what=f"the bench read {role} again",
+                what=f"the instruments read {role} again",
             )
 
 

@@ -28,7 +28,7 @@ def test_a_control_that_could_not_be_made_is_told_to_the_window(
     assert run.unavailable == ""
     run_set.base.context.control_factory = _fail("no control")
     enter_project(run_set.base, "g")
-    until(lambda: run_set.base.bench.active, what="the bench")
+    until(lambda: run_set.base.instruments.active, what="the instruments")
     until(lambda: run.unavailable, what="the sentence")
     assert run.unavailable == "no control"
     assert (run.blocker["code"], run.blocker["facts"]) == (
@@ -50,7 +50,7 @@ def test_a_queue_that_could_not_be_made_is_told_and_the_queue_refuses(
     rs = queue_set.rs
     rs.base.context.queue_factory = _fail("no queue")
     enter_project(rs.base, "g")
-    until(lambda: rs.controls.made and rs.base.bench.active, what="the control")
+    until(lambda: rs.controls.made and rs.base.instruments.active, what="the control")
     until(lambda: rs.run.unavailable, what="the sentence")
     assert rs.run.unavailable == "no queue"
     assert (rs.run.blocker["code"], rs.run.blocker["facts"]) == (

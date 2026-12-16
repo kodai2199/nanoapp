@@ -1,7 +1,7 @@
 """One run, controlled: what a window asks of the core to run an experiment and follow it.
 
 `RunControl` is the one object the run screen talks to. It makes the check, lends the
-instruments the experiment needs from the live bench, runs a `Runner` on the loan, keeps the
+instruments the experiment needs from the live instruments, runs a `Runner` on the loan, keeps the
 PC awake, and brings everything back at the ending: whatever happens after the loan began,
 the loan is given back exactly once (with the run's result), the PC is released and the
 runner is closed, in that order. `Guard` (the keep-awake and the sleep check) is shared with
@@ -108,8 +108,8 @@ class Request:
     words that name the run.
 
     `roles` are the form's picks: a role's `Pick` (a list role: a tuple of them in run order;
-    an optional role: None or a `Pick`); None takes every bench channel of a list role and the
-    bench channel of any other, with default settings and at_end values. A file parameter's value is
+    an optional role: None or a `Pick`); None takes every instruments channel of a list role and the
+    instruments channel of any other, with default settings and at_end values. A file parameter's value is
     `{"name", "data": bytes, "sha256"}` (a `path` may come with it and is ignored).
     """
 
@@ -367,13 +367,13 @@ class RunControl:
     may still reach `on_change` and `on_log` first). See `start` for the invariant of
     `run-active` and the ending listeners.
 
-    `live` is the live bench (`view()`, `loans.lend(roles)`, `loans.reclaim(reason)`); `save(request)`
+    `live` is the live instruments (`view()`, `loans.lend(roles)`, `loans.reclaim(reason)`); `save(request)`
     gives the `SaveTo` (who and where); `exports()` the kinds to write after a run.
 
     Leaving: `begin_close()` asks the going run to stop and returns at once; `close(timeout)`
     waits for the ending. The window must not call `close()` on its GUI thread without a
     timeout. `abandon()` is the last resort, offered only as "Leave anyway". **Close the
-    `RunControl` before the live bench**: the live bench's own `close()` pulls the drivers
+    `RunControl` before the live instruments**: the live instruments' own `close()` pulls the drivers
     out from under a run that goes on.
     """
 
@@ -448,7 +448,7 @@ class RunControl:
         picks: Callable[[str, Sequence[object]], Mapping[str, str | Sequence[str]]]
         | None = None,
     ) -> list[Offer]:
-        """The experiments on this bench, each with what is in its way.
+        """The experiments on these instruments, each with what is in its way.
 
         An experiment no scope binds reads as if it had bound `picks(scope, roles)` (its
         roles' channels as the caller resolves them); nothing is bound."""
@@ -497,7 +497,7 @@ class RunControl:
         return None if found is None else found[1].spec
 
     def channels_of(self, kind: str) -> tuple[str, ...]:
-        """The usable bench channels ("instrument:channel", in bench order) for roles of
+        """The usable instruments channels ("instrument:channel", in instruments order) for roles of
         `kind`: a series over temperature takes the first."""
         return tuple(item.channel for item in self._live.channels.fitting(kind))
 
@@ -565,7 +565,7 @@ class RunControl:
         """Check, lend, run: the run id once the experiment is going.
 
         Raises `RunRefused` (the blockers and problems `check` gives, or why the lend the
-        bench refuses; `run-active` while the last run still holds the control) or the
+        instruments refuse; `run-active` while the last run still holds the control) or the
         runner's `Refused`. Whatever happens after the loan began, it is given back exactly
         once, the PC released and the runner closed. A Stop asked at any moment of the
         start is honoured: before `runner.start` nothing begins ("stopped before it
@@ -660,16 +660,16 @@ class RunControl:
                 raise
             blocker = error.problem
             if blocker.code in ("lent", "busy", "paused"):
-                blocker = Problem("bench-busy")
+                blocker = Problem("instruments-busy")
             raise RunRefused(
-                f"The bench cannot lend the instruments: {error}", (blocker,)
+                f"The instruments cannot lend the instruments: {error}", (blocker,)
             ) from None
         go.loan = loan
         self._show(
             go,
             busy=True,
             plugin=plugin.name,
-            lent=tuple(sorted(loan.bench.instruments)),
+            lent=tuple(sorted(loan.instrument_set.instruments)),
             started=self._wall(),
             t0=self._clock(),
             no_limits=tuple(sorted(loan.accepted)),
@@ -679,7 +679,7 @@ class RunControl:
         self._changed()
         runner = Runner(
             self._folders,
-            loan.bench,
+            loan.instrument_set,
             on_event=lambda event: self._on_event(go, event),
             instruments=loan.instruments,
             settings=self._settings,
@@ -812,16 +812,18 @@ class RunControl:
             loan = go.loan
             if loan is not None:
                 lent = (
-                    tuple(sorted(loan.bench.instruments)) if unknown is not None else ()
+                    tuple(sorted(loan.instrument_set.instruments))
+                    if unknown is not None
+                    else ()
                 )
                 if lent:
                     self._step(
-                        go, "The loan could not be given back to the bench",
+                        go, "The loan could not be given back to the instruments",
                         loan.give_back, result, not_safe_unknown=lent,
                     )  # fmt: skip
                 else:
                     self._step(
-                        go, "The loan could not be given back to the bench",
+                        go, "The loan could not be given back to the instruments",
                         loan.give_back, result,
                     )  # fmt: skip
             if go.guard is not None:
@@ -1211,7 +1213,7 @@ class RunControl:
         False means the run did not end in time: nothing was reclaimed (`abandon()` is the
         last resort, and only the window's "Leave anyway"). Idempotent, safe from any
         thread; do not call it on a GUI thread without a timeout. Close this before the
-        live bench."""
+        live instruments."""
         self.begin_close()
         self._forms.close()  # the form's workers go with the control
         go = self._holder()
@@ -1284,12 +1286,12 @@ class RunControl:
         under way to return (up to `_ABANDON_START_WAIT`; if it does not, nothing is
         reclaimed and this returns False: "none alive" cannot be trusted while a start can
         still make one), kills the experiment's worker process and waits until it is gone
-        (False, reclaiming nothing, if that cannot be confirmed). Then the live bench's
+        (False, reclaiming nothing, if that cannot be confirmed). Then the live instruments'
         `reclaim(reason)` takes the loan back (every lent role recorded not safe), the PC
         is released, the ending listeners are called with a failed, not safe result, the
         view says failed and NOT safe, and `on_change` goes quiet. The view says so only
         when the reclaim really took the loan back; if the run's own ending had given it
-        back first, that ending's result stands. The drivers are the bench's and not
+        back first, that ending's result stands. The drivers are the instruments' and not
         touched. True when nothing is left lent. Safe from any thread.
 
         `force=True` is only for an explicit second "Leave anyway", after a plain `abandon`
@@ -1298,7 +1300,7 @@ class RunControl:
         `_FORCE_WAIT`), then reclaims the loan even when the start has not returned or the
         worker could not be confirmed dead, marks the run failed and not safe, tells the
         ending listeners, and returns True. A worker left alive is not touched again: the
-        bench's close, which the caller goes on to, stops the driver workers."""
+        instruments' close, which the caller goes on to, stops the driver workers."""
         self._tell(CloseRequested(begin_only=True))
         go = self._holder()
         if go is None or go.freed.is_set():
@@ -1360,7 +1362,9 @@ class RunControl:
         if claimed or reclaimed:
             self._left = LeftBehind(
                 workers,
-                () if go.loan is None else tuple(sorted(go.loan.bench.instruments)),
+                ()
+                if go.loan is None
+                else tuple(sorted(go.loan.instrument_set.instruments)),
                 (sentence,),
             )
             go.freed.set()
@@ -1393,7 +1397,7 @@ class RunControl:
         return self._left
 
     def _experiment_pids(self, go: _Go, runner: Runner | None) -> tuple[int, ...]:
-        """The pids of the experiment's workers alive (the drivers' are the bench's)."""
+        """The pids of the experiment's workers alive (the drivers' are the instruments')."""
         if runner is None:
             return ()
         pids = self._quietly(runner.worker_pids) or []
@@ -1624,7 +1628,7 @@ class RunControl:
         return go.title
 
     def _offered_channels(self) -> dict[str, list[str]]:
-        """Each role's channels on this PC (texts, in bench order): those that fit its kind."""
+        """Each role's channels on this PC (texts, in instruments order): those that fit its kind."""
         channels = self._live.channels
         return {
             role: [item.channel for item in channels.fitting(kind)]
@@ -1670,7 +1674,7 @@ class RunControl:
                 if decl.shape == "one" and not (
                     request.roles is not None and decl.name in request.roles
                 ):
-                    names.append(decl.name)  # the bench says why it cannot be lent
+                    names.append(decl.name)  # the instruments say why it cannot be lent
                 continue
             names += [given] if isinstance(given, str) else list(given)
         return [channels.channel_key(name) if ":" in name else name for name in names]
@@ -1709,7 +1713,7 @@ class RunControl:
         )
         if (
             request.roles is not None
-        ):  # the picks, not the bench's whole list, are counted
+        ):  # the picks, not the instruments' whole list, are counted
             blockers = tuple(
                 b
                 for b in blockers
@@ -1721,8 +1725,10 @@ class RunControl:
         if running is None and any(b.code == "run-active" for b in blockers):
             # a loan this control did not make: no ending of ours will follow, so it is
             # never "a run going" (a caller told that waits for an ending that never comes)
-            kept = [b for b in blockers if b.code not in ("run-active", "bench-busy")]
-            kept.append(Problem("bench-busy"))
+            kept = [
+                b for b in blockers if b.code not in ("run-active", "instruments-busy")
+            ]
+            kept.append(Problem("instruments-busy"))
             blockers = tuple(
                 sorted(kept, key=lambda item: experiments._ORDER.index(item.code))
             )

@@ -1,4 +1,4 @@
-"""The instrument threads and the walks: one thread per instrument runs its bench run, reads
+"""The instrument threads and the walks: one thread per instrument runs its instruments run, reads
 its channels and takes every voltage to where it was asked, one step at a time."""
 
 import itertools
@@ -68,10 +68,10 @@ class _Walk:
 
 
 class _Agent:
-    """One instrument's thread: its bench run, its readings, its walks."""
+    """One instrument's thread: its instruments run, its readings, its walks."""
 
     def __init__(self, name: str):
-        self.name = name  # the name in the bench's files
+        self.name = name  # the name in the instruments' files
         self.iname = name  # the name `Instruments` knows it by
         self.lock = (
             threading.RLock()
@@ -79,7 +79,7 @@ class _Agent:
         self.plock = threading.Lock()  # the walks and flags other threads set
         self.wake = threading.Event()
         self.want = False  # the instrument should be connected
-        self.ops = 0  # connect, disconnect and replace operations queued or running (the bench's lock)
+        self.ops = 0  # connect, disconnect and replace operations queued or running (the instruments' lock)
         self.stop = False
         self.dead = False
         self.thread: Service | None = None
@@ -98,15 +98,13 @@ class _Agent:
         self.walk_errors: dict[str, Problem] = {}
         self.run_error: tuple[str, Problem] | None = None
         self.broken: Problem | None = None  # the thread met an unexpected error
-        self.beginning = (
-            False  # a bench run is being begun (guarded by the bench's lock)
-        )
+        self.beginning = False  # a set of instruments run is being begun (guarded by the instruments' lock)
         self.ready = threading.Event()  # `Instruments` has the instrument
         self.ready.set()
 
 
 class Walks(Part):
-    """The agents (one thread per instrument), the walks they run and what times them: the clock, the wait between readings and the numbers of the bench's runs. It owns that state; the other parts reach an agent through it."""
+    """The agents (one thread per instrument), the walks they run and what times them: the clock, the wait between readings and the numbers of the instruments' runs. It owns that state; the other parts reach an agent through it."""
 
     def __init__(self, lock: threading.RLock, read_every, clock, wait):
         self._lock = lock
@@ -184,7 +182,7 @@ class Walks(Part):
 
     def wish_not_connected(self, agent: _Agent) -> None:
         """The instrument should not be connected. Takes no lock (a caller may hold the
-        bench's)."""
+        instruments')."""
         agent.want = False
 
     def mark_dead(self, agent: _Agent) -> None:
@@ -267,7 +265,7 @@ class Walks(Part):
             agent.walk_errors.pop(role, None)
 
     def spawn(self, name: str, target: Callable, *args: object) -> None:
-        thread = Service(target, *args, name=f"livebench-{name}")
+        thread = Service(target, *args, name=f"liveinstruments-{name}")
         with self._lock:
             self.threads = [t for t in self.threads if t.alive]
             self.threads.append(thread)
@@ -298,7 +296,7 @@ class Walks(Part):
 
     def start_agent(self, name: str) -> _Agent:
         agent = _Agent(name)
-        thread = Service(self._agent_main, agent, name=f"livebench-agent-{name}")
+        thread = Service(self._agent_main, agent, name=f"liveinstruments-agent-{name}")
         agent.thread = thread
         with self._lock:
             self.agents[name] = agent
@@ -418,7 +416,7 @@ class Walks(Part):
         return reply.get("value") if isinstance(reply, dict) else reply
 
     def _rebind(self, a: _Agent, wanted: dict[str, dict], signature: tuple) -> None:
-        """The bench run no longer matches the bindings: end it and begin the right one.
+        """The instruments run no longer matches the bindings: end it and begin the right one.
 
         Outputs are not touched; a channel that stays keeps what the run knows of it.
         """
@@ -445,7 +443,7 @@ class Walks(Part):
         if not wanted:
             self._notify.mark("roles", "ready", "problems")
             return
-        run_id = f"bench-{next(self.run_numbers)}"
+        run_id = f"instruments-{next(self.run_numbers)}"
         if self.seam is not None:
             self.seam("before", a.name)
         with self._lock:
@@ -455,7 +453,7 @@ class Walks(Part):
             a.beginning = not paused
         if paused:
             if self.seam is not None:
-                self.seam("bench-paused", a.name)
+                self.seam("instruments-paused", a.name)
             self._loans.check_paused()
             return
         try:
@@ -534,7 +532,7 @@ class Walks(Part):
                 or target.channel != binding["channel"]
                 or self._loans.paused
             ):
-                return  # the role moved, or the bench paused, while it answered
+                return  # the role moved, or the instruments paused, while it answered
             self._channels.set_readings(role, values)
         self._notify.mark("readings")
 
@@ -549,7 +547,7 @@ class Walks(Part):
 
     def steps_left(self, a: _Agent, role: str, walk: _Walk) -> int:
         """Steps a walk has still to send. Before its first step, from the last voltage the
-        bench set (zero if it set none); a channel whose voltage is unknown counts one."""
+        instruments set (zero if it set none); a channel whose voltage is unknown counts one."""
         if walk.plan is not None:
             plan = walk.plan
             return 0 if plan.delta == 0 and plan.done == 0 else plan.left
@@ -696,7 +694,7 @@ class Walks(Part):
             walk.takes_over = False
             self._channels.clear_kept(
                 role
-            )  # the bench owns the value now, or it is at zero
+            )  # the instruments own the value now, or it is at zero
         self._read_role(a, role)
         return plan.left > 0
 
@@ -728,7 +726,7 @@ class Walks(Part):
             agent = self.agents[self._channels.target(role).instrument]
             with (
                 agent.plock
-            ):  # under the bench's lock: a zero or a rebind cannot slip in
+            ):  # under the instruments' lock: a zero or a rebind cannot slip in
                 agent.walks[role] = _Walk(value, "walking", limits, takes_over=True)
                 agent.walk_errors.pop(role, None)
         agent.wake.set()
@@ -736,7 +734,7 @@ class Walks(Part):
 
     def stop(self, role: str) -> None:
         """Bring the channel back to zero: a walk ends and walks back; a channel the
-        bench left away from zero is walked there; otherwise nothing is done."""
+        instruments left away from zero is walked there; otherwise nothing is done."""
         with self._lock:
             self._life.check_open()
             self._channels.role_info(role)

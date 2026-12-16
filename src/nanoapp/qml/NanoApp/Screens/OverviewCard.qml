@@ -5,7 +5,7 @@ import QtQuick.Layouts
 import NanoApp.Theme
 import NanoApp.Controls
 
-// One card of the overview (Bench, Experiments or Runs): a title with its icon, or its step number in the
+// One card of the overview (Instruments, Experiments or Runs): a title with its icon, or its step number in the
 // checklist, the content a screen puts in, and the actions at the foot. It takes the focus as a whole: Enter
 // does its main action (`activated`), the arrows ask to move to a neighbour (`arrowPressed`). `ringed` marks
 // the step to do now, `dimmed` the others (still usable).

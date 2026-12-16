@@ -18,13 +18,13 @@ from tools import shots
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 
 KITS = {
     "overview": "overviewActions",
-    "bench": "benchActions",
+    "instruments": "instrumentsActions",
     "experiments": "experimentsActions",
     "runs": "runsActions",
 }

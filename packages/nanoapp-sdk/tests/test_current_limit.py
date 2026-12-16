@@ -76,7 +76,7 @@ def test_a_run_with_no_limits_sends_one_microamp_before_the_first_voltage():
     ]
 
 
-def test_a_current_limit_set_on_the_bench_is_the_one_sent():
+def test_a_current_limit_set_on_the_instruments_is_the_one_sent():
     meter = Recorder()
     _start(up, {"out": (meter, "a")}, {"current_limit": 5e-3})
     assert meter.calls[0] == ("set_current_limit", "a", 5e-3)

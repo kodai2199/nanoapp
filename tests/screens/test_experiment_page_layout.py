@@ -1,4 +1,4 @@
-"""The frame of the experiment page (M6 step 9, F3a): the margins of the Bench, no cut button text in
+"""The frame of the experiment page (M6 step 9, F3a): the margins of the Instruments, no cut button text in
 either language at three widths, nothing outside the window or on another part in every state, and the
 body's last item reachable above the status line."""
 
@@ -18,7 +18,7 @@ from tests.screens.test_experiment_page import inside_window
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 

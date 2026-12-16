@@ -1,0 +1,91 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Layouts
+import NanoApp.Controls
+import NanoApp.Bridge
+import NanoApp.Screens
+
+// The head of the instruments: crumbs, title, what to do next, the state line, and at the end the zero button and the
+// main button. Reads `Instruments`; what a click means goes out as a signal and the screen decides.
+AppContentHeader {
+    id: root
+    readonly property alias status: statusDot
+    readonly property alias zeroReason: zeroReason
+    objectName: "instrumentsHeader"
+
+    // A run has the instruments: the zero button is off then.
+    required property bool inRun
+    // What the state line says: why the instruments are not ready.
+    required property var reasons
+    readonly property alias zeroButton: zeroButton
+    readonly property alias experimentsButton: experimentsButton
+    readonly property alias addButton: addButton
+    // The first stop after the crumbs.
+    readonly property Item afterLinks: zeroButton.visible && zeroButton.enabled ? zeroButton
+        : experimentsButton
+
+    signal overviewRequested
+    signal experimentsRequested
+    signal addRequested
+
+    wrapTexts: true
+    actionShare: 0.85 // three buttons
+    nextItem: root.afterLinks
+    initials: Users.users.find(user => user.folder === Shell.user)?.initials ?? ""
+    crumbs: [Shell.userName, Messages.projectCrumb(Shell.project)]
+    linkedCrumbs: [0, 1]
+    onCrumbPicked: index => index === 0 ? Instruments.leave() : root.overviewRequested()
+    title: qsTr("Instruments")
+    subtitle: InstrumentsWords.nextText(Instruments.todo, [])
+
+    detail: AppStateDot {
+        id: statusDot
+        objectName: "instrumentsStatus"
+        maxLines: 3
+        status: Instruments.opening ? "busy" : root.inRun ? "accent" : Instruments.ready ? "ok" : "warn"
+        text: {
+            if (Instruments.opening)
+                return qsTr("Opening the instruments…")
+            if (Instruments.ready || root.inRun)
+                return InstrumentsWords.readyLine(root.inRun, Instruments.held)
+            return root.reasons.length > 0 ? qsTr("Not ready · %1").arg(root.reasons.join(" · ")) : qsTr("Not ready")
+        }
+        Layout.fillWidth: true
+    }
+
+    AppButton {
+        id: zeroButton
+        text: Instruments.zeroing && Instruments.zeroRemaining > 0
+            ? qsTr("All outputs to 0 V · %1").arg(InstrumentsWords.estimate(Instruments.zeroRemaining)) : qsTr("All outputs to 0 V")
+        large: true
+        enabled: Instruments.canZero && !Instruments.zeroing && !root.inRun
+        busy: Instruments.zeroing
+        HoverHandler {
+            id: zeroHover
+        }
+        AppToolTip {
+            id: zeroReason
+            text: InstrumentsWords.zeroReason(root.inRun)
+            visible: zeroHover.hovered && !zeroButton.enabled && !Instruments.zeroing
+        }
+        KeyNavigation.backtab: root.lastLink ?? root.prevItem
+        onClicked: Instruments.zero()
+    }
+    // "Go to experiments" is white (plain), like "All outputs to 0 V"; "Add instrument" is beside it.
+    AppButton {
+        id: experimentsButton
+        objectName: "experimentsButton"
+        text: qsTr("Go to experiments")
+        large: true
+        onClicked: root.experimentsRequested()
+    }
+    AppButton {
+        id: addButton
+        objectName: "addInstrumentButton"
+        text: qsTr("Add instrument")
+        large: true
+        enabled: !root.inRun
+        keys: [KeyLabels.ctrlI]
+        onClicked: root.addRequested()
+    }
+}

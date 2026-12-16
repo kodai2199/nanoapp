@@ -161,7 +161,7 @@ def test_an_old_record_with_nothing_but_a_start_still_lists(rig) -> None:
     Store(project.project / "old" / "run.json", None).write(
         {
             "format": RECORD_FORMAT,
-            "source": {"bench": {}},
+            "source": {"instruments": {}},
             "started": stamp(2),
             "state": "done",
         }

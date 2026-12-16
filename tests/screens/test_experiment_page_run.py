@@ -10,7 +10,7 @@ import pytest
 from nanoapp_core.live.views import ReadingView
 from PySide6.QtCore import Qt
 
-from tools.fakes import bench as bench_fake
+from tools.fakes import instruments as instruments_fake
 from tools.fakes import run as run_fake
 from tests.harness.screen import accessible
 from tests.bridges_support import until
@@ -21,7 +21,7 @@ from tests.screens.test_experiment_page import inside_window
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 
@@ -362,20 +362,20 @@ def test_only_warnings_and_errors_keeps_the_problems(experiments_screen: Make) -
 
 
 def gate_at(volts: float) -> object:
-    """The bench picture with the gate's output at `volts` (what the run last set and read)."""
-    gate = bench_fake.role(
+    """The instruments picture with the gate's output at `volts` (what the run last set and read)."""
+    gate = instruments_fake.role(
         "gate",
         "smu1:a",
         accepted=True,
         readings=(
-            ReadingView("voltage", "V", volts, bench_fake.READ_AT),
-            ReadingView("current", "A", 1e-9, bench_fake.READ_AT),
+            ReadingView("voltage", "V", volts, instruments_fake.READ_AT),
+            ReadingView("current", "A", 1e-9, instruments_fake.READ_AT),
         ),
     )
-    return bench_fake.view(roles=(gate, bench_fake.role("drain", "smu1:b")))
+    return instruments_fake.view(roles=(gate, instruments_fake.role("drain", "smu1:b")))
 
 
-def test_the_readings_follow_the_bench_while_the_run_goes(
+def test_the_readings_follow_the_instruments_while_the_run_goes(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "running")

@@ -196,7 +196,7 @@ def test_the_finder_words_the_run_and_finds_it_by_either_name(bridges: Set) -> N
     path.mkdir()
     record = {
         "format": 4,
-        "source": {"bench": {}},
+        "source": {"instruments": {}},
         "run": "r1",
         "name": "Threshold voltage · 2 runs",
         "name_parts": MANY,

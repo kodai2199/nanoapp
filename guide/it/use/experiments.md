@@ -20,17 +20,17 @@ Su ogni scheda compaiono:
 
 - il nome dell’esperimento e il plugin da cui proviene, con la versione;
 - **Serve**, cioè i ruoli che l’esperimento usa, raggruppati per tipo ("Serve gate e drain (source meter)"): sono gli stessi
-  ruoli a cui si assegnano i canali sul [banco di misura](bench.md#roles);
+  ruoli a cui si assegnano i canali sugli [strumenti](instruments.md#roles);
 - se l’esperimento può partire: **Pronto**{.ui} in verde, altrimenti il primo motivo che lo impedisce, in ambra (in rosso per
   **NON in sicurezza**{.ui} e per un plugin che non si riesce a leggere, **Non elencato come esperimento**{.ui}), con un
-  pulsante per rimediare: **Vai al banco di misura**{.ui}, **Vai alla misura**{.ui} o **Prepara**{.ui}. Mentre il plugin si
+  pulsante per rimediare: **Vai agli strumenti**{.ui}, **Vai alla misura**{.ui} o **Prepara**{.ui}. Mentre il plugin si
   prepara la scheda mostra il tempo trascorso e **Annulla**{.ui};
 - l’etichetta **Ultima misura**{.ui}, sull’esperimento usato per ultimo in questo progetto. L’elenco si apre con questa scheda
   già selezionata, oppure con la prima se nel progetto non c’è ancora nessuna misura.
 
 Per aprire una scheda basta un clic, oppure ci si sposta con <kbd>↑</kbd> <kbd>↓</kbd> e si preme <kbd>↵</kbd>. Il pulsante
 grande in alto indica che cosa farà <kbd>↵</kbd>: **Apri**{.ui} o **Prepara**{.ui}, seguito dal nome dell’esperimento. Anche una
-scheda che non può partire si apre, e la sua pagina spiega il perché. Per tornare al banco c’è **Vai al banco di misura**{.ui}
+scheda che non può partire si apre, e la sua pagina spiega il perché. Per tornare agli strumenti c’è **Vai agli strumenti**{.ui}
 (o <kbd>1</kbd>).
 
 ??? note "Dettagli: perché un esperimento non può partire"
@@ -38,17 +38,17 @@ scheda che non può partire si apre, e la sua pagina spiega il perché. Per torn
 
     | Messaggio | Che cosa è successo | Che cosa fare |
     |---|---|---|
-    | **Per gate serve un canale** | Al ruolo non è stato assegnato nessun canale. | Con **Vai al banco di misura**{.ui} scegliere un canale per il ruolo. |
-    | **gate richiede questo tipo di strumento: Source meter (non Lock-in)** | Il canale del ruolo appartiene a un tipo di strumento diverso da quello richiesto dall’esperimento. Se i due tipi coincidono, al driver dello strumento manca una funzione che l’esperimento usa. | Scegliere sul banco un canale del tipo giusto, oppure un altro strumento. |
-    | **smu1 non è connesso** | Lo strumento del ruolo non è connesso. | Connetterlo dal banco. |
-    | **gate non ha limiti** oppure **gate ha limiti incompleti** | Il canale del ruolo non ha limiti di sicurezza, o non li ha tutti e tre. | Impostare i tre limiti sul banco, oppure accettare di lavorare senza limiti. |
-    | **gate è a 2.000 V: portare prima le uscite a zero** | Il canale non è a zero e non è un canale lasciato acceso che la misura riprenderebbe. | Con **Vai al banco di misura**{.ui} portare il canale a zero. Nella pagina dell’esperimento, sotto **Avvia**{.ui}, **Tutte le uscite a 0 V**{.ui} lo fa per tutti i canali. |
-    | **Sources 1 lasciato acceso a 0.500 V: azzerarlo dal banco** | Una misura precedente ha lasciato acceso il canale e questo esperimento non lo usa. Un canale che l’esperimento usa viene invece ripreso: la misura parte dal valore che ha. | Premere **Azzera**{.ui} sulla riga del canale, sul banco (si veda [Un canale lasciato acceso](bench.md#kept)), oppure usare quel canale nella misura. |
-    | **Una misura è in corso: Curva di trasferimento** | Il banco è prestato a un’altra misura. | Aspettare, oppure premere **Vai alla misura**{.ui}. |
-    | **NON in sicurezza: smu1 potrebbe essere ancora sotto tensione** | Non si è potuto confermare che un’uscita sia a zero. La scheda è rossa. | Controllare lo strumento e portarlo a zero dal banco (si veda [Un’uscita non è a zero](problems.md#not-at-zero)). |
+    | **Per gate serve un canale** | Al ruolo non è stato assegnato nessun canale. | Con **Vai agli strumenti**{.ui} scegliere un canale per il ruolo. |
+    | **gate richiede questo tipo di strumento: Source meter (non Lock-in)** | Il canale del ruolo appartiene a un tipo di strumento diverso da quello richiesto dall’esperimento. Se i due tipi coincidono, al driver dello strumento manca una funzione che l’esperimento usa. | Scegliere sugli strumenti un canale del tipo giusto, oppure un altro strumento. |
+    | **smu1 non è connesso** | Lo strumento del ruolo non è connesso. | Connetterlo dagli strumenti. |
+    | **gate non ha limiti** oppure **gate ha limiti incompleti** | Il canale del ruolo non ha limiti di sicurezza, o non li ha tutti e tre. | Impostare i tre limiti sugli strumenti, oppure accettare di lavorare senza limiti. |
+    | **gate è a 2.000 V: portare prima le uscite a zero** | Il canale non è a zero e non è un canale lasciato acceso che la misura riprenderebbe. | Con **Vai agli strumenti**{.ui} portare il canale a zero. Nella pagina dell’esperimento, sotto **Avvia**{.ui}, **Tutte le uscite a 0 V**{.ui} lo fa per tutti i canali. |
+    | **Sources 1 lasciato acceso a 0.500 V: azzerarlo dagli strumenti** | Una misura precedente ha lasciato acceso il canale e questo esperimento non lo usa. Un canale che l’esperimento usa viene invece ripreso: la misura parte dal valore che ha. | Premere **Azzera**{.ui} sulla riga del canale, sugli strumenti (si veda [Un canale lasciato acceso](instruments.md#kept)), oppure usare quel canale nella misura. |
+    | **Una misura è in corso: Curva di trasferimento** | Gli strumenti sono prestati a un’altra misura. | Aspettare, oppure premere **Vai alla misura**{.ui}. |
+    | **NON in sicurezza: smu1 potrebbe essere ancora sotto tensione** | Non si è potuto confermare che un’uscita sia a zero. La scheda è rossa. | Controllare lo strumento e portarlo a zero dagli strumenti (si veda [Un’uscita non è a zero](problems.md#not-at-zero)). |
     | **Plugin non ancora preparato (solo la prima volta)** | L’ambiente del plugin non è ancora stato costruito. | Premere **Prepara**{.ui}, come spiegato [più avanti](#prepare). |
-    | **Il banco di misura è occupato** | Il banco sta muovendo delle uscite: è in corso **Tutte le uscite a 0 V**{.ui}, un canale sta raggiungendo il suo valore un passo alla volta, oppure una rampa è in pausa. | Attendere che finisca, oppure far riprendere sul banco la rampa in pausa; **Vai al banco di misura**{.ui} porta lì. |
-    | **Non si può avviare** | I canali assegnati ai ruoli non corrispondono a quanto l’esperimento richiede, ad esempio sono troppo pochi o troppi per un ruolo a elenco. | Controllare sul banco i canali dei suoi ruoli. |
+    | **Gli strumenti sono occupati** | Gli strumenti stanno muovendo delle uscite: è in corso **Tutte le uscite a 0 V**{.ui}, un canale sta raggiungendo il suo valore un passo alla volta, oppure una rampa è in pausa. | Attendere che finisca, oppure far riprendere sugli strumenti la rampa in pausa; **Vai agli strumenti**{.ui} porta lì. |
+    | **Non si può avviare** | I canali assegnati ai ruoli non corrispondono a quanto l’esperimento richiede, ad esempio sono troppo pochi o troppi per un ruolo a elenco. | Controllare sugli strumenti i canali dei suoi ruoli. |
 
     Sotto **Avvia**{.ui} possono comparire altri tre motivi: **Questo esperimento non c’è più** (il suo plugin è stato spostato o
     rimosso dopo l’ultima lettura dell’elenco: rimetterlo a posto e riaprire l’elenco), **Il progetto si sta chiudendo** (non
@@ -116,7 +116,7 @@ correggere.
     | **cambiato sul disco: rileggerlo** | Il file è cambiato dopo essere stato letto. | Premere **Rileggi**{.ui}. |
     | **scegliere un canale**, **questo canale è già usato** | Un ruolo non ha nessun canale, oppure lo stesso canale è scelto due volte. | Scegliere un altro canale. |
     | **sceglierne almeno 2** oppure **sceglierne al massimo 4** | In un ruolo a elenco ci sono meno o più canali di quanti l’esperimento ne accetti. | Aggiungere o togliere blocchi. |
-    | **smu1 · ch1 non è sul banco**, **questo canale non può finire così** | Un canale scelto in precedenza non è più sul banco, oppure l’esperimento non ammette la fine scelta. | Scegliere di nuovo il canale, o un’altra fine. |
+    | **smu1 · ch1 non è tra gli strumenti**, **questo canale non può finire così** | Un canale scelto in precedenza non è più sugli strumenti, oppure l’esperimento non ammette la fine scelta. | Scegliere di nuovo il canale, o un’altra fine. |
 
     La riga sotto **Avvia**{.ui} nomina il primo campo sbagliato ("Vds non è valido"); il motivo è sotto il campo.
 
@@ -127,7 +127,7 @@ Sotto **Parametri**{.ui}, nel riquadro **Più di una misura?**{.ui}, ci sono **A
 
 Gli esperimenti che usano strumenti di tipi diversi, come lo sweep lock-in, hanno sopra **Parametri**{.ui} una scheda
 **Canali**{.ui}, con un blocco per ogni ruolo. Ogni ruolo propone, con i rispettivi limiti, i canali che gli sono stati
-assegnati sul [banco](bench.md#roles), e qui si sceglie quali usare in questa misura. Siccome un canale non può mai servire due
+assegnati sul [strumenti](instruments.md#roles), e qui si sceglie quali usare in questa misura. Siccome un canale non può mai servire due
 ruoli, quelli già presi da un altro ruolo non vengono proposti.
 
 ![Il modulo dello sweep lock-in, con la scheda Canali sopra i parametri](../assets/pictures/run-lockin-form.png)
@@ -151,8 +151,7 @@ Se l’esperimento lascia decidere che cosa fare di un canale alla fine della mi
 
 - con **Azzera**{.ui} il canale torna a 0 V quando la misura termina;
 - con **Lascia acceso**{.ui} resta alla tensione cui si trova, con l’uscita accesa, dopo una misura **Completata**{.ui} o **Fermata**{.ui}.
-  Dopo una misura **Fallita**{.ui} NanoApp prova a portarlo a zero come tutti gli altri canali. La riga con l’esito lo segnala ("gate lasciato acceso a 1.200 V"), e sul
-  banco il canale risulta [lasciato acceso](bench.md#kept).
+  Dopo una misura **Fallita**{.ui} NanoApp prova a portarlo a zero come tutti gli altri canali. La riga con l’esito lo segnala ("gate lasciato acceso a 1.200 V"), e sugli strumenti il canale risulta [lasciato acceso](instruments.md#kept).
 
 Tutti gli altri canali vengono portati a zero alla fine della misura. Per i canali che possono soltanto restare accesi, come il
 riferimento di un lock-in, non c’è niente da scegliere. Se un canale è già stato lasciato acceso, il suo blocco lo indica con
@@ -216,7 +215,7 @@ Per dare un nome alla misura c’è **Dettagli (facoltativi)**{.ui}, sotto il mo
 
 ## Gli esperimenti che arrivano con NanoApp {#shipped}
 
-NanoApp porta con sé [la curva di trasferimento e la curva di uscita](bench.md#roles), le analisi FET ([Analizzare una misura](analyse.md)) e
+NanoApp porta con sé [la curva di trasferimento e la curva di uscita](instruments.md#roles), le analisi FET ([Analizzare una misura](analyse.md)) e
 altre tre cose, descritte qui: una mappa della corrente di drain, un esperimento che aspetta una temperatura e un criostato simulato.
 
 ### Mappa gate–drain {#map}
@@ -246,7 +245,7 @@ utilizzabile; le curve mostrano le ultime 20 linee mentre la misura va, e tutte 
 famiglia segue la regola solita.
 
 **Ferma**{.ui} funziona a ogni punto, non solo tra una linea e l’altra: la misura termina entro un punto e ogni canale va dove dice la sua opzione
-**Alla fine**, **Azzera**{.ui} o **Lascia acceso**{.ui} (si veda [Un canale lasciato acceso](bench.md#kept)).
+**Alla fine**, **Azzera**{.ui} o **Lascia acceso**{.ui} (si veda [Un canale lasciato acceso](instruments.md#kept)).
 
 ### Imposta la temperatura {#set-temperature}
 
@@ -266,12 +265,12 @@ tempo di permanenza. Se al tempo massimo non è successo, la misura fallisce con
 80 K dopo 30 min». La coda si ferma su una misura fallita (si veda [quando la coda aspetta](run.md#hold)).
 
 Alla fine il controllore resta acceso, sul valore da raggiungere, sia che la misura finisca bene sia che fallisca: la temperatura resta per le misure
-successive. Lascia quel valore solo quando un’altra misura lo cambia o quando lo si porta a zero dal banco (si veda [Un canale lasciato acceso](bench.md#kept)).
+successive. Lascia quel valore solo quando un’altra misura lo cambia o quando lo si porta a zero dagli strumenti (si veda [Un canale lasciato acceso](instruments.md#kept)).
 
 ### Il criostato simulato {#cryostat}
 
 Come il source meter simulato, il **Criostato simulato** permette di provare **Imposta la temperatura** senza strumenti reali e compare con
-**Strumenti simulati**{.ui} su **Attivo**{.ui} (si veda [Provare con strumenti simulati](bench.md#simulated)). Il suo unico canale, `sample`, parte da 300 K e segue
+**Strumenti simulati**{.ui} su **Attivo**{.ui} (si veda [Provare con strumenti simulati](instruments.md#simulated)). Il suo unico canale, `sample`, parte da 300 K e segue
 il valore impostato con un ritardo e un po’ di rumore: `CRYO::5` ritarda di 5 s e `CRYO::1` di 1 s. I suoi limiti sono quelli di ogni controllore di temperatura:
 **Max temperature**, in K, che nessun valore impostato può superare, e **Max rate**, in K/min, alla quale il valore impostato viene portato verso un
 obiettivo lontano.

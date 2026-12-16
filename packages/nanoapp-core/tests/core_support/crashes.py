@@ -1,4 +1,4 @@
-"""What the crash tests share: a bench slow enough to be interrupted, and the checks that a
+"""What the crash tests share: a set of instruments slow enough to be interrupted, and the checks that a
 killed or hung worker leaves the instruments safe."""
 
 import os
@@ -7,7 +7,7 @@ import subprocess
 import sys
 import time
 
-from core_support.runner import SLOW, alive, bench_data, exp
+from core_support.runner import SLOW, alive, instruments_data, exp
 
 WAIT = 15.0
 ZERO = {"a": 0.0, "b": 0.0}
@@ -34,8 +34,8 @@ def wait_gone(pids, timeout=WAIT):
         time.sleep(0.02)
 
 
-def bench(tmp_path, roles=None, second=False, **instrument):
-    """A bench over file meters ``m`` (and ``n``), slow enough to be interrupted."""
+def instruments(tmp_path, roles=None, second=False, **instrument):
+    """A set of instruments over file meters ``m`` (and ``n``), slow enough to be interrupted."""
     extra = {}
     if second:
         extra["n"] = {
@@ -50,7 +50,9 @@ def bench(tmp_path, roles=None, second=False, **instrument):
     instrument.setdefault("call_timeout", 2.0)
     if second and roles is None:
         roles = {"gate": "m:a", "drain": "m:b", "inst": "n"}
-    return bench_data(tmp_path, limits=SLOW, roles=roles, extra=extra, **instrument)
+    return instruments_data(
+        tmp_path, limits=SLOW, roles=roles, extra=extra, **instrument
+    )
 
 
 def driver_pid(rig, name="m"):

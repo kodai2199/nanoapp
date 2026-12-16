@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from core_support.live import all_plugins
-from nanoapp_core.bench import BenchError, Instrument
+from nanoapp_core.instrument_files import InstrumentsError, Instrument
 from nanoapp_core.datafolder import DataFolder
 from nanoapp_core.settings import UserSettings
 from nanoapp_core.wiring import (
@@ -123,7 +123,7 @@ def test_a_connections_file_refusal_names_the_file(tmp_path):
     path = tmp_path / "connections.toml"
     for body in ("format = 2\n", "format = 1\n[experiments.x]\ngate = 1\n"):
         path.write_text(body, encoding="utf-8")
-        with pytest.raises(BenchError) as error:
+        with pytest.raises(InstrumentsError) as error:
             load_connections(path)
         assert str(path) in str(error.value)
     assert load_connections(tmp_path / "none.toml") == {}
@@ -132,7 +132,7 @@ def test_a_connections_file_refusal_names_the_file(tmp_path):
 # a project that still has its old bench.toml
 
 
-def test_an_old_bench_toml_gives_a_one_time_note_and_stays_untouched(tmp_path):
+def test_an_old_instruments_toml_gives_a_one_time_note_and_stays_untouched(tmp_path):
     project = tmp_path / "FETs"
     project.mkdir()
     old = project / "bench.toml"
@@ -148,7 +148,7 @@ def test_an_old_bench_toml_gives_a_one_time_note_and_stays_untouched(tmp_path):
     assert old.read_bytes() == before
 
 
-def test_a_project_without_an_old_bench_toml_has_no_note(tmp_path):
+def test_a_project_without_an_old_instruments_toml_has_no_note(tmp_path):
     assert (
         take_older_roles_note(tmp_path, tmp_path / "connections.toml", "bench.toml")
         is False

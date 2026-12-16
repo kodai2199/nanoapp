@@ -4,7 +4,7 @@ A button that does nothing is the worst a screen can have: it looks like a promi
 review found one (U1: the link at the foot of an experiment card, with no action to run, was dead). This test
 draws every view of the app the picture tool knows (`tools.shots.VIEWS`, with its fakes), finds every
 visible, enabled `AppButton`, link, card and row that has a click handler, clicks each with a real mouse
-event, and asks what happened. Something must have: a call recorded by a fake (the bench, the control, the
+event, and asks what happened. Something must have: a call recorded by a fake (the instruments, the control, the
 queue), a change in the properties of a bridge, a section, screen, dialog, menu or sheet that opened or
 went, a property of something on screen that changed, focus that went to something else, the clipboard that
 was written, or a file or address opened.
@@ -388,20 +388,20 @@ class Visit:
         todo: set[tuple[str, int]],
         outcome: dict[tuple[str, int], str],
         opened: list[str],
-        wait_bench: bool = True,
+        wait_instruments: bool = True,
     ) -> None:
         self.todo, self.outcome, self.opened = todo, outcome, opened
-        self.wait_bench = wait_bench
+        self.wait_instruments = wait_instruments
         self.listed: dict[tuple[str, int], Candidate] = {}
 
     def __call__(self, window: Any, running: Any, recorded: Any) -> None:
-        if self.wait_bench:
-            # A project opens its bench on a thread: until it is open the screen shows
+        if self.wait_instruments:
+            # A project opens its instruments on a thread: until it is open the screen shows
             # no instrument, and buttons come and go (a slow runner lists them in one
-            # run and misses them in the next). List once the bench has settled.
+            # run and misses them in the next). List once the instruments have settled.
             shots._wait(
-                lambda: not running.bridges.bench.opening,
-                "the bench did not finish opening",
+                lambda: not running.bridges.instruments.opening,
+                "the instruments did not finish opening",
             )
             QGuiApplication.processEvents()
         effects = Effects(window, running, recorded, self.opened)
@@ -542,7 +542,8 @@ def _visit_view(
             todo if todo is not None else _ALL,
             outcome,
             opened,
-            wait_bench=view.bench != "opening",  # that view holds the open on purpose
+            wait_instruments=view.instruments
+            != "opening",  # that view holds the open on purpose
         )
         before = len(outcome)
         work = tmp_path / f"pass-{number}"

@@ -14,7 +14,7 @@ from tests.screens.test_window_title import PLAIN, title
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 

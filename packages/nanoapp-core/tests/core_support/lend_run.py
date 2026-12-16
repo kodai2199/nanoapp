@@ -1,10 +1,10 @@
-"""What the tests of a run on a lent bench share: a bench with two meters, a borrowed runner, and the ways a run ends."""
+"""What the tests of a run on a lent instruments share: a set of instruments with two meters, a borrowed runner, and the ways a run ends."""
 
 from nanoapp_core.runner import SaveTo
 from core_support.live import WAIT
 from core_support import filemeter
 from core_support import live as support
-from core_support.lend import BOTH, bench_rig, until
+from core_support.lend import BOTH, instruments_rig, until
 from core_support.crashes import LONG
 from core_support.live import project
 from core_support.runner import SLOW, exp
@@ -18,9 +18,9 @@ def save_to(tmp_path, name="e"):
 
 
 def two_rig(make_rig, tmp_path, limits=SLOW, **kwargs):
-    """gate on meter m, drain on meter n: both connected, the bench reading."""
+    """gate on meter m, drain on meter n: both connected, the instruments reading."""
     roles = project(gate=("m:a", limits), drain=("n:a", limits))
-    rig = bench_rig(make_rig, tmp_path, names=("m", "n"), roles=roles, **kwargs)
+    rig = instruments_rig(make_rig, tmp_path, names=("m", "n"), roles=roles, **kwargs)
     rig.connected("m", "n")
     rig.wait_until(
         lambda v: rig.role("drain").readings[0].value is not None,
@@ -39,7 +39,7 @@ def wait_for_voltage(tmp_path, name="m"):
 def back_to_normal(
     rig, loan, runner, result, *, same_pids, calls_=None, names=("m", "n")
 ):
-    """What every ending owes the bench: the instruments connected, the bench reading."""
+    """What every ending owes the instruments: the instruments connected, the instruments reading."""
     runner.close()  # a borrowed runner leaves them open
     for name in names:
         until(
@@ -50,7 +50,7 @@ def back_to_normal(
     for role in BOTH:
         rig.wait_until(
             lambda v, role=role: rig.role(role).readings[0].value is not None,
-            what=f"the bench to read {role} again",
+            what=f"the instruments to read {role} again",
         )
     if same_pids is not None:
         assert rig.live.pids() == same_pids

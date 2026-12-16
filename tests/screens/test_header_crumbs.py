@@ -18,7 +18,7 @@ pytest_plugins = ("tests.bridges_support",)
 
 Start = Callable[..., ShownApp]
 
-SECTIONS = ["bench", "experiments", "runs"]
+SECTIONS = ["instruments", "experiments", "runs"]
 # the glyph's width may differ by a pixel or two between font engines
 SLACK = 2
 
@@ -53,7 +53,7 @@ def test_the_crumb_names_the_project_in_english_and_in_italian(
 ) -> None:
     app = alice(start_app, tmp_path)
     inside(app)
-    if section != "bench":
+    if section != "instruments":
         go_to(app, section)
     header = HEADERS[section]
     assert app.find(header).property("crumbs").toVariant() == [
@@ -96,8 +96,8 @@ def test_long_crumbs_elide_at_the_smallest_window_and_keep_their_prefix(
     app.wait_until(lambda: app.window.width() == 1024, "the minimum size")
     assert app.bridges.shell.chooseProject(project)
     app.wait_until(lambda: app.bridges.shell.project == project, "the project")
-    app.bridges.shell.setSection("bench")  # a project opens on its overview
-    if section != "bench":
+    app.bridges.shell.setSection("instruments")  # a project opens on its overview
+    if section != "instruments":
         go_to(app, section)
     prefix = "Project: " if language == "en" else "Progetto: "
 
@@ -140,10 +140,10 @@ def test_an_elided_crumb_says_its_whole_text_on_hover(
     assert folder != "" and app.bridges.shell.chooseUser(folder)
     assert app.bridges.projects.create("Short") != ""
     assert app.bridges.shell.chooseProject("Short")
-    app.bridges.shell.setSection("bench")  # a project opens on its overview
+    app.bridges.shell.setSection("instruments")  # a project opens on its overview
     app.window.resize(1024, 768)
     app.wait_until(lambda: app.window.width() == 1024, "the minimum size")
-    link = Handle.named(app.window.contentItem, "benchHeaderCrumb0")
+    link = Handle.named(app.window.contentItem, "instrumentsHeaderCrumb0")
     app.wait_until(lambda: link.exists(), "the crumb")
     app.wait_until(lambda: link.property("truncated") is True, "the user crumb elided")
     tip = link.object_below("crumbTip")

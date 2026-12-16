@@ -13,7 +13,7 @@ from nanoapp_core.datafolder import (
     is_run,
     name_parts_of,
 )
-from nanoapp_core.record import RUN_FILE, BenchSnapshot, Inputs, read_record
+from nanoapp_core.record import RUN_FILE, InstrumentsSnapshot, Inputs, read_record
 from nanoapp_core.store import read_json
 from nanoapp_core.table import StoredRun, open_run
 
@@ -45,10 +45,10 @@ def _read_record(path: Path) -> dict[str, Any] | None:
     return read_record(read_json(path / RUN_FILE)).raw if is_run(path) else None
 
 
-def _bench_of(record: Mapping[str, Any]) -> BenchSnapshot:
-    """The bench a run's record says it ran on (empty for a record that has none)."""
+def _instruments_of(record: Mapping[str, Any]) -> InstrumentsSnapshot:
+    """The instruments a run's record says it ran on (empty for a record that has none)."""
     source = read_record(record).source
-    return source if isinstance(source, BenchSnapshot) else BenchSnapshot()
+    return source if isinstance(source, InstrumentsSnapshot) else InstrumentsSnapshot()
 
 
 def _inputs_of(
@@ -128,7 +128,7 @@ _LIMIT_UNITS = {
 
 
 def _limit_items(limits: object, units: object = None) -> list[dict[str, str]]:
-    """A role's limits as the bench words them: name, value text, unit (the record's own
+    """A role's limits as the instruments words them: name, value text, unit (the record's own
     `limit_units`, else the table of the first-party kinds)."""
     if not isinstance(limits, Mapping):
         return []
@@ -150,14 +150,14 @@ def _limits_text(limits: object) -> str:
 
 
 def _roles(record: Mapping[str, Any], names_without_limits: set[str]) -> list[dict]:
-    bench = _bench_of(record)
+    snapshot = _instruments_of(record)
     instruments = {
         item.get("name"): item
-        for item in bench.instruments
+        for item in snapshot.instruments
         if isinstance(item, Mapping)
     }
     found = []
-    for role in bench.roles:
+    for role in snapshot.roles:
         if not isinstance(role, Mapping):
             continue
         argument, name, channel = (
@@ -190,7 +190,7 @@ def _picks_of(record: Mapping[str, Any]) -> dict[str, list[dict[str, Any]]]:
     """The record's roles in the run form's `picks` shape: role -> [{channel, settings,
     atEnd}], a list role's items in order (`sources[0]`, `sources[1]` are `sources`)."""
     found: dict[str, list[dict[str, Any]]] = {}
-    for row in _bench_of(record).roles:
+    for row in _instruments_of(record).roles:
         if not isinstance(row, Mapping) or not row.get("name"):
             continue
         owner, channel = row.get("instrument"), row.get("channel")

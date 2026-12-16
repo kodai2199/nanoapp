@@ -17,7 +17,7 @@ from tests.screens.test_experiment_page_queue import core_says, queue_calls
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 
@@ -100,7 +100,7 @@ def test_a_queue_that_has_not_begun_says_only_how_many_wait(
     assert chip_text(page) == "Runs queue · 3 waiting"
 
 
-@pytest.mark.parametrize("section", ["bench", "experiments", "runs"])
+@pytest.mark.parametrize("section", ["instruments", "experiments", "runs"])
 def test_the_chip_and_the_dock_are_on_every_page(
     experiments_screen: Make, section: str
 ) -> None:

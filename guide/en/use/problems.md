@@ -5,7 +5,7 @@
     nothing and is not retried: fix the cause, then repeat the action. Find the symptom below; the **Details** blocks explain
     the messages that need it (`%1` stands for a name or a number NanoApp fills in).
 
-- [The bench is not ready](#bench-problems): an instrument does not answer, a channel or a limit is refused, outputs are not at
+- [The instruments are not ready](#instruments-problems): an instrument does not answer, a channel or a limit is refused, outputs are not at
   zero.
 - [A run does not start or failed](#run-problems): a refusal, a parameter, a series, a run that stopped, the queue, the runs list.
 - [An analysis or a comparison is refused](#analysis-problems): a run still recording, a missing column, a plugin that is gone or that failed.
@@ -13,9 +13,9 @@
 - [An update failed](#update-problems).
 - [Other problems](#other-problems): the data folder, the settings files, names.
 
-## The bench is not ready {#bench-problems}
+## The instruments are not ready {#instruments-problems}
 
-### An instrument is missing or does not answer {#bench-instruments}
+### An instrument is missing or does not answer {#instruments-instruments}
 
 An instrument card says **Not reachable**{.ui} when connecting to it failed, and **Not responding**{.ui} when an instrument that
 was connected stopped answering; the reason follows the label, in a few words so that it fits the card. The whole sentence is one step away: rest the
@@ -38,15 +38,15 @@ sheet says under each field what is missing or not allowed.
     | "There is already an instrument called “%1”. Choose another name." | Instrument names are unique on a PC, and upper and lower case count as the same. | Choose another name. |
     | "%1 is simulated, turned off in Settings" | The role's channel is on a simulated instrument, and **Simulated instruments**{.ui} is off, so the role has no channel. | Turn **Simulated instruments**{.ui} **On**{.ui} in [Settings](settings.md#general), or give the role a real channel. |
     | "The list of instruments could not be read. A copy is kept in %1." | The file listing this PC's instruments was damaged. NanoApp set it aside as %1 and started with an empty list. | Add the instruments again; the copy shows what was there. |
-    | "The bench file of this project could not be read. A copy is kept in %1." | The same, for this project's roles, channels and limits: they start unset. | Give the roles their channels and set the limits again. |
-    | "The bench could not be opened: %1" | Opening the bench failed for the reason %1, and the bench stays closed: every action on it answers "The bench is not open." | Fix the reason, then open the project again. |
+    | "The instruments file of this project could not be read. A copy is kept in %1." | The same, for this project's roles, channels and limits: they start unset. | Give the roles their channels and set the limits again. |
+    | "The instruments could not be opened: %1" | Opening the instruments failed for the reason %1, and the instruments stay closed: every action on it answers "The instruments are not open." | Fix the reason, then open the project again. |
 
-### A channel or a limit is refused {#bench-limits}
+### A channel or a limit is refused {#instruments-limits}
 
 A number that cannot be used is not saved, and a message under its field says why: **Largest jump**{.ui} must be above
 zero, **Wait between steps**{.ui} at most 60 s, a limit not below zero. Two rules explain most other refusals: a channel serves one role, and while a
 channel is away from zero NanoApp will not change its channel, clear its limits, or disconnect or remove its instrument. See
-[Set the safety limits](bench.md#limits).
+[Set the safety limits](instruments.md#limits).
 
 ??? note "Details: the messages"
     | Message | What happened | What to do |
@@ -58,22 +58,22 @@ channel is away from zero NanoApp will not change its channel, clear its limits,
     | "That channel is used by %1." | One channel serves one role, and %1 has it. | Choose another channel, or take it from %1 first. |
     | "That instrument cannot do this role." | The instrument's model does not offer what the role needs. | Choose a channel of a suitable instrument. |
     | "Read the warning first." / "Not yet: wait for the countdown." | Working without limits needs the warning read: its button works only when the countdown ("Available in 7 s") ends, and the warning starts over if the limits change meanwhile. | Open **Work without limits…**{.ui} again and wait for the countdown. |
-    | "Choose a channel for %1 first." / "%1 is not connected." / "Set the limits of %1 first." | Setting a voltage by hand needs the role ready: a channel, its instrument connected, every limit set or the warning accepted. | Do what the message names, on the bench. |
+    | "Choose a channel for %1 first." / "%1 is not connected." / "Set the limits of %1 first." | Setting a voltage by hand needs the role ready: a channel, its instrument connected, every limit set or the warning accepted. | Do what the message names, on the instruments. |
     | "Experiments disagree on how many channels %1 takes (%2 to %3). Change one of them." | Among the installed experiments, one wants at least %2 channels for the list role %1 and another at most %3. No list suits both. | Whoever looks after the plugins changes or removes one of the two experiments. |
     | "%1 is one channel in one experiment and a list in another. Change one of them." | Two installed experiments declare the role %1 in two shapes. | The same: one of the two experiments has to change. |
 
-### The bench is busy {#bench-busy}
+### The instruments are busy {#instruments-busy}
 
-While a run uses the bench, or while outputs are being brought to zero, NanoApp refuses changes to instruments, channels and
-limits. Nothing is changed and nothing is retried: repeat the action when the bench is free.
+While a run uses the instruments, or while outputs are being brought to zero, NanoApp refuses changes to instruments, channels and
+limits. Nothing is changed and nothing is retried: repeat the action when the instruments are free.
 
 ??? note "Details: the messages"
     | Message | What happened | What to do |
     |---|---|---|
     | "Outputs are going to zero. Try again in a moment." | A zero is under way (**All outputs to 0 V**{.ui}, or the one NanoApp makes when leaving a project), stepping the channels down to 0 V, and the action needs those channels. | Wait until **All outputs to 0 V**{.ui} no longer shows the time left, then repeat. |
-    | "A run goes: wait for it to end." / "A run is using %1: wait for it to end." | The bench's instruments, or %1, are lent to the running experiment, and no one else may touch them until it gives them back. | Wait for the run to end, or stop it. |
-    | "The bench is not open." | The bench is still opening or already closing, or opening it failed ("The bench could not be opened" says why). | Wait a moment; if it does not open, fix the reason and open the project again. |
-    | "Nothing was changed: the file could not be written (%1)." / "The system reported a problem: %1. Nothing was changed." | Saving the change to the instruments list or to the project's bench file failed for the reason %1, and NanoApp undid the change. | Free some space or fix the permissions of the [data folder](settings.md#data-folder), then repeat. |
+    | "A run goes: wait for it to end." / "A run is using %1: wait for it to end." | The instruments, or %1, are lent to the running experiment, and no one else may touch them until it gives them back. | Wait for the run to end, or stop it. |
+    | "The instruments are not open." | The instruments are still opening or already closing, or opening it failed ("The instruments could not be opened" says why). | Wait a moment; if it does not open, fix the reason and open the project again. |
+    | "Nothing was changed: the file could not be written (%1)." / "The system reported a problem: %1. Nothing was changed." | Saving the change to the instruments list or to the project's instruments file failed for the reason %1, and NanoApp undid the change. | Free some space or fix the permissions of the [data folder](settings.md#data-folder), then repeat. |
 
 ### An output is not at zero {#not-at-zero}
 
@@ -88,9 +88,9 @@ stays until NanoApp reads back zero on that channel, which it can do only throug
    reach zero.
 
 Leaving a project, NanoApp first brings every output to zero by itself (**Bringing outputs to zero…**{.ui}). Only if that zero
-fails does **Some outputs are not at zero**{.ui} open: **Stay**{.ui} goes back to the bench, **Try again**{.ui} runs the zero
+fails does **Some outputs are not at zero**{.ui} open: **Stay**{.ui} goes back to the instruments, **Try again**{.ui} runs the zero
 once more, **Leave anyway**{.ui} lets the instruments go after each driver's last attempt, so the outputs may stay on. See
-[Bring the outputs to zero](bench.md#zero).
+[Bring the outputs to zero](instruments.md#zero).
 
 ??? note "Details: the messages"
     | Message | What happened | What to do |
@@ -100,7 +100,7 @@ once more, **Leave anyway**{.ui} lets the instruments go after each driver's las
     | "%1 did not reach zero in time" | The project was being left and the zero of %1 was still going after 60 s. NanoApp let the instrument go; its driver made one last attempt. | Check the output on the instrument. |
     | "The outputs could not be brought to zero: …" | The zero itself failed or took more than 90 s; NanoApp does not know which channels reached zero. | Check every instrument, then zero again. |
     | "NanoApp could not confirm these channels at zero: %1. Check the instruments." | Shown once, after the project was left with channels still on: the instruments are let go, and the channels %1 were not confirmed at 0 V. | Check those outputs on the instruments. |
-    | "The bench did not close cleanly: check the instruments." / "The bench was still closing. Check the instruments." | Closing the bench was interrupted, or was still going when the project closed. NanoApp does not know the state of the outputs. | Check the outputs on the instruments. |
+    | "The instruments did not close cleanly: check the instruments." / "The instruments were still closing. Check the instruments." | Closing the instruments was interrupted, or was still going when the project closed. NanoApp does not know the state of the outputs. | Check the outputs on the instruments. |
 
 ## A run does not start or failed {#run-problems}
 
@@ -108,23 +108,23 @@ once more, **Leave anyway**{.ui} lets the instruments go after each driver's las
 
 The line under **Start**{.ui} says why, and often offers the button that fixes it. Its sentences are those of the
 [experiments list](experiments.md#choose): no channel, an instrument not connected, limits missing, an output not at zero, a run
-already going, a plugin not prepared, or the bench busy. A refused start changes nothing: no instrument is taken, no run folder is
+already going, a plugin not prepared, or the instruments busy. A refused start changes nothing: no instrument is taken, no run folder is
 made.
 
 ??? note "Details: the other refusals"
     | Message | What happened | What to do |
     |---|---|---|
-    | "%1 kept on at %2: zero it on the bench" | An earlier run ended with this channel kept on, and this run does not use it. NanoApp does not zero it by itself. | Press **Zero**{.ui} on that channel on the bench, or give the channel to this run, which then starts from %2 (see [A channel kept on](bench.md#kept)). |
-    | "%1 needs this kind of instrument: %2 (not %3)" | The channel given to the role %1 belongs to an instrument of kind %3, and the experiment wants %2. | Give the role another channel on the [bench](bench.md#roles). |
-    | "%1 is a list of channels in this experiment; the bench gives it one" / "%1 needs at least %2 channels; the bench gives %3" / "%1 points at channel “%2” of %3, which has: %4" | The bench and the experiment do not agree on the role %1: one channel where a list is wanted, too few or too many channels, or a channel the instrument does not have. The same sentence is said in the experiments list and in the queue. | Fix the role on the [bench](bench.md#roles). |
-    | "%1 is not on this bench" / "%1 is not connected" / "%1 is bound to %2, which this PC does not have" / "%1 refused the run. The instrument says: “…”" | A queued run, or a run started a moment after the bench changed, found an instrument gone, not connected, missing on this PC or unwilling. What the instrument said is quoted apart. Nothing is left running. | Look at the instrument on the [bench](bench.md#roles) and start again. |
+    | "%1 kept on at %2: zero it on the instruments" | An earlier run ended with this channel kept on, and this run does not use it. NanoApp does not zero it by itself. | Press **Zero**{.ui} on that channel on the instruments, or give the channel to this run, which then starts from %2 (see [A channel kept on](instruments.md#kept)). |
+    | "%1 needs this kind of instrument: %2 (not %3)" | The channel given to the role %1 belongs to an instrument of kind %3, and the experiment wants %2. | Give the role another channel on the [instruments](instruments.md#roles). |
+    | "%1 is a list of channels in this experiment; the instruments give it one" / "%1 needs at least %2 channels; the instruments give %3" / "%1 points at channel “%2” of %3, which has: %4" | The instruments and the experiment do not agree on the role %1: one channel where a list is wanted, too few or too many channels, or a channel the instrument does not have. The same sentence is said in the experiments list and in the queue. | Fix the role on the [instruments](instruments.md#roles). |
+    | "%1 is not on these instruments" / "%1 is not connected" / "%1 is bound to %2, which this PC does not have" / "%1 refused the run. The instrument says: “…”" | A queued run, or a run started a moment after the instruments changed, found an instrument gone, not connected, missing on this PC or unwilling. What the instrument said is quoted apart. Nothing is left running. | Look at the instrument on the [instruments](instruments.md#roles) and start again. |
     | "The run cannot be saved: …" / "The notes could not be written: the record is closed" | The run folder could not be made or written; the system's reason is quoted. Nothing started. | Free space or fix the project folder's rights, then start again. |
     | "Could not start: a run is going" | One run at a time, and one is going. | Wait for it to end, or stop it. |
     | "This experiment is not there any more" / "That experiment is not there any more: refresh" | Since the list was read, the experiment's plugin was moved or removed, or can no longer be read. | **Refresh**{.ui} in the experiments list; if the experiment does not come back, see [A plugin cannot be opened](#damaged). |
     | "The project is closing" | The project is being left, so nothing more starts in it. | To go on, choose **Stay**{.ui} in the leaving sheet, or open the project again. |
     | "The summary stopped with an error: %1" | The experiment's own code that writes **Before this run**{.ui} failed, or its program did not answer. Nothing started. | If %1 names a file and a line, send it to whoever wrote the experiment; if it speaks of time or the environment, try again. |
     | "The summary was refused: %1" | The experiment does not accept one of its parameters for this run; %1 names it and says why. | Correct that parameter and press **Start**{.ui} again. |
-    | "The form changed while the summary was made: start again" | A parameter, a channel or the bench changed while **Before this run**{.ui} was being made. | Press **Start**{.ui} again. |
+    | "The form changed while the summary was made: start again" | A parameter, a channel or the instruments changed while **Before this run**{.ui} was being made. | Press **Start**{.ui} again. |
     | "The summary could not be made: %1" / "Could not start: something went wrong inside NanoApp" | A fault of NanoApp, not of the form or the experiment. Nothing started. | Try again; if it repeats, give the message and the log (Settings, **Doctor**{.ui}) to whoever looks after NanoApp. |
 
 ### A parameter is refused {#wrong-value}
@@ -163,14 +163,14 @@ are kept in both cases.
 
 - **Failed**{.ui}: the experiment ended with an error. NanoApp then tried to bring each output to zero, a channel set to
   **Keep on**{.ui} included; the tag **NOT safe**{.ui} next to
-  **Failed**{.ui} means it could not confirm one, and the bench shows it (see [An output is not at zero](#not-at-zero)). The message says the cause:
+  **Failed**{.ui} means it could not confirm one, and the instruments show it (see [An output is not at zero](#not-at-zero)). The message says the cause:
     - a safety limit, as "gate: 30.0 V is beyond the limit of 25.0 V (max_voltage)": the experiment asked more than the limit, and
-      the instrument was not moved to it. Lower the parameter, or raise the limit on the [bench](bench.md#limits) if the device
+      the instrument was not moved to it. Lower the parameter, or raise the limit on the [instruments](instruments.md#limits) if the device
       can take it.
     - an instrument that stopped answering: check the instrument and the cable.
     - a file and a line of the experiment's code: a bug in the experiment. Send the message, file and line to its author.
 - **Interrupted**{.ui}: NanoApp or the computer stopped during the run, so nothing brought the outputs to zero. Check the
-  instruments, then zero them on the bench.
+  instruments, then zero them on the instruments.
 
 ??? note "Details: leaving during a run"
     Leaving a project while a run goes asks to stop it first (**Stop and leave**{.ui}). If the run has not ended after 10 s,
@@ -235,13 +235,13 @@ the plugin author's, in whatever language they wrote it, and is the place to loo
 ### No experiment, or no instrument model, in the list {#no-plugin}
 
 Experiments and instrument models come in plugins. **No experiments installed yet**{.ui} means no plugin NanoApp found offers an
-experiment; **No instrument models to choose from**{.ui}, on the bench, means none offers an instrument model. Both screens name
+experiment; **No instrument models to choose from**{.ui}, on the instruments, means none offers an instrument model. Both screens name
 the folders NanoApp looks in: put the plugin's folder in one of them and press **Refresh**{.ui} (on the experiments screen,
 **Open folder**{.ui} opens it), or add the plugin in [Settings](plugins.md#list). "No plugins folder exists yet" means none of
 these folders exists: adding the plugin in Settings is then the simplest way.
 
 A normal install brings NanoApp's own plugins, so an empty list there usually means they were hidden in Settings. The simulated
-source meter shows only with **Simulated instruments**{.ui} **On**{.ui}: the bench offers **Show simulated instruments**{.ui}.
+source meter shows only with **Simulated instruments**{.ui} **On**{.ui}: the instruments offer **Show simulated instruments**{.ui}.
 
 ### A plugin cannot be opened {#damaged}
 
@@ -271,7 +271,7 @@ the card and the Plugins page of Settings say why.
     | "Git is not installed. Install it (the Health page says how), then try again." | Adding, updating or checking a plugin from Git needs the `git` program. | Install Git, then repeat. |
     | "Git could not do it: %1" | Git ran and failed; %1 is its message, as a wrong address or no network. | Fix the address or the connection, then repeat. |
     | "Something else is still being done. Try again when it ends." | The Plugins page does one job at a time, and one is running (a download, a build, a check for updates). | Wait for it to end, then repeat. |
-    | "A run or the queue is using this plugin. Try again when it ends." | A plugin cannot change while a run, a queue entry or, for a driver, an instrument connected on the bench uses it. | Let the run and the queue end; for a driver, leave the project so the bench closes. Then repeat. |
+    | "A run or the queue is using this plugin. Try again when it ends." | A plugin cannot change while a run, a queue entry or, for a driver, an instrument connected on the instruments uses it. | Let the run and the queue end; for a driver, leave the project so the instruments close. Then repeat. |
 
 ## An update failed {#update-problems}
 

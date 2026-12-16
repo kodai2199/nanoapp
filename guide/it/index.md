@@ -1,11 +1,11 @@
 # Guida di NanoApp
 
 NanoApp è un’applicazione desktop per le misure di laboratorio: pilota gli strumenti, esegue esperimenti e analisi scritti
-sotto forma di plugin e conserva ogni misura insieme alle impostazioni del banco di misura con cui è stata fatta.
+sotto forma di plugin e conserva ogni misura insieme alle impostazioni degli strumenti con cui è stata fatta.
 
 ## Come funziona NanoApp {#fits}
 
-Plugin e strumenti appartengono al computer e sono quindi in comune a tutti gli utenti e a tutti i progetti. Il banco di misura
+Plugin e strumenti appartengono al computer e sono quindi in comune a tutti gli utenti e a tutti i progetti. Gli strumenti
 e le misure appartengono invece a un progetto, che a sua volta appartiene a un utente.
 
 ```mermaid
@@ -21,11 +21,11 @@ flowchart TB
     end
     subgraph U["Utente · Anna Rossi"]
       subgraph P1["Progetto · FET di grafene"]
-        B1["Banco di misura"]:::project
+        B1["Strumenti"]:::project
         R1["Misure"]:::project
       end
       subgraph P2["Progetto · Diodi di MoS2"]
-        B2["Banco di misura"]:::project
+        B2["Strumenti"]:::project
         R2["Misure"]:::project
       end
     end
@@ -43,7 +43,7 @@ flowchart LR
   exp[Esperimento]:::plugin --> val[Parametri]
   val -- Avvia --> run[Misura]:::made
   val -- Aggiungi alla coda --> que[Coda]:::queue --> run
-  bench[Banco di misura]:::project --> run
+  instruments[Strumenti]:::project --> run
   run --> ana[Analisi]:::plugin
   run --> cmp[Confronta]
   classDef plugin fill:#8b3fd926,stroke:#8b3fd9
@@ -59,7 +59,7 @@ quei parametri, mentre
 [punto di attesa](use/run.md#hold-points) e restare lì finché non le si dà il via. Una [serie](use/run.md#series), infine,
 aggiunge alla coda una voce per ciascun valore di un parametro numerico.
 
-Ne risulta una [misura](use/run.md): il progetto ne conserva i parametri, i dati, il registro e il [banco di misura](use/bench.md)
+Ne risulta una [misura](use/run.md): il progetto ne conserva i parametri, i dati, il registro e gli [strumenti](use/instruments.md)
 così com’era in quel momento. Un'[analisi](use/analyse.md#analyse) applica a una o più misure un fit o un calcolo fornito da
 un plugin qualsiasi, e il risultato è a sua volta una nuova misura. [Confronta](use/analyse.md#compare), invece, riporta su
 un’unica figura i grafici di più misure.
@@ -68,7 +68,7 @@ un’unica figura i grafici di più misure.
 
 - [Installare e aggiornare](use/install.md)
 - [Primi passi](use/start.md)
-- [Il banco di misura](use/bench.md)
+- [Gli strumenti](use/instruments.md)
 - [Esperimenti](use/experiments.md)
 - [Eseguire una misura](use/run.md)
 - [Confrontare e analizzare le misure](use/analyse.md)

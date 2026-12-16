@@ -11,11 +11,11 @@ from pathlib import Path
 from nanoapp_core import (
     actor as actor_module,
     runner as runner_module,
-    bench,
+    instruments,
     runstate as rs,
 )
 from nanoapp_core.runstate import Phase, RunState
-from core_support.runner import SLOW, bench_data, exp, ENV, PLUGINS
+from core_support.runner import SLOW, instruments_data, exp, ENV, PLUGINS
 from nanoapp_core.actor import Actor
 from nanoapp_core.runner import Runner, RunSettings, _RunEffects
 from core_support.stress import EXPERIMENT, FakeInstruments, FakeWorkerProcess, Script
@@ -27,7 +27,7 @@ PARAMS = {"stop": 1, "step": 0.5}
 def test_a_ctrl_c_after_the_actor_accepted_a_start_gives_the_slot_back(
     make, tmp_path, monkeypatch
 ):
-    rig = make(bench_data(tmp_path, limits=SLOW))
+    rig = make(instruments_data(tmp_path, limits=SLOW))
     real = actor_module.Ticket.wait
     fired = []
 
@@ -72,7 +72,7 @@ class OnLane:
 
 
 def test_stop_from_a_callback_on_the_lane_stops_the_run(make, tmp_path, monkeypatch):
-    rig = make(bench_data(tmp_path, limits=SLOW))
+    rig = make(instruments_data(tmp_path, limits=SLOW))
     lane = OnLane(monkeypatch, RunState.STARTING, lambda runner: runner.stop())
     rig.runner.start(exp("sweep"), {"stop": 3, "step": 0.1})
     result = rig.finish()
@@ -105,7 +105,7 @@ class SharedActorRig:
     def runner(self, **more) -> Runner:
         made = Runner(
             [PLUGINS],
-            bench.parse(bench_data(self.tmp_path, limits=SLOW)),
+            instruments.parse(instruments_data(self.tmp_path, limits=SLOW)),
             on_event=self.events.append,
             settings=RunSettings(
                 env=ENV, hello_timeout=0.3, stop_grace=0.05, start_timeout=5.0

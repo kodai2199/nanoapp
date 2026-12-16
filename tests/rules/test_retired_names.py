@@ -11,6 +11,7 @@ import ast
 import html
 import io
 import re
+import subprocess
 import tomllib
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -59,6 +60,9 @@ RETIRED: dict[str, str] = {
     "Step delay": r"Step delay",
     "data directory": r"(?i)data director(?:y|ies)",
     "preferences": r"(?i)\bpreferences\b|\bpreferenz[ae]\b",
+    # the section is "Instruments" (it: "Strumenti"); `bench.toml` is the old project file's name
+    "bench": r"(?i)bench(?!\.toml)",
+    "banco": r"(?i)\bbanc[oi]\b",
     "form values": _FORM_VALUES,
     # "Hold" is the queue's alone (hold points, held queue, Hold after run); a channel is left on or kept.
     "hold as an at_end value": _HOLD_AT_END,
@@ -258,6 +262,9 @@ def _refusal(text: str) -> str:
 
 PLANTED = [
     (_TS, _ts("Gruppo"), "group"),
+    (_TS, _ts("Banco di misura"), "banco"),
+    (_TS, _ts("Go to the Bench"), "bench"),
+    (_GUIDE, "Open the bench.", "bench"),
     (_TS, _ts("Run again"), "Run again"),
     (_TS, _ts("Session"), "the core's Session"),
     (_TS, _ts("Open the workspace"), "workspace"),
@@ -332,7 +339,7 @@ def test_the_help_of_the_core_command_line_holds_no_retired_word() -> None:
     from nanoapp_core import cli
 
     commands = list(cli._parser()._subparsers._group_actions[0].choices)
-    assert {"plugins", "bench", "run", "runs", "show", "export"} <= set(commands)
+    assert {"plugins", "instruments", "run", "runs", "show", "export"} <= set(commands)
     for argv in ([], ["--help"], *([command, "--help"] for command in commands)):
         text = _help_of(cli.main, argv)
         assert text, argv
@@ -351,3 +358,39 @@ def test_the_help_of_the_sdk_command_line_holds_no_retired_word() -> None:
         text = _help_of(cli.main, argv)
         assert text, argv
         assert _words(text) == [], (argv, _words(text))
+
+
+def _tracked_files() -> list[str]:
+    out = subprocess.run(
+        ["git", "ls-files", "-z"], cwd=REPO, check=True, capture_output=True, text=True
+    )
+    return [
+        p
+        for p in out.stdout.split("\0")
+        if p and not p.startswith(("old/", "examples/"))
+    ]
+
+
+def test_bench_and_banco_are_gone_from_every_name_and_text() -> None:
+    """The section is `instruments` (it: `strumenti`): its old name is in no path, identifier or text.
+
+    Only the old project file's name `bench.toml` stays, where the code ignores that file, and this test.
+    """
+    old = re.compile(r"(?i)bench|banco")
+    found = []
+    for rel in _tracked_files():
+        if rel == "tests/rules/test_retired_names.py":
+            continue
+        if old.search(rel):
+            found.append(f"{rel}: the path")
+        path = REPO / rel
+        if rel.endswith((".png", ".qm", ".ico", ".icns")) or not path.is_file():
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        for number, line in enumerate(text.splitlines(), 1):
+            if old.search(line.replace("bench.toml", "")):
+                found.append(f"{rel}:{number}: {line.strip()[:90]}")
+    assert not found, f"{len(found)} old names:\n" + "\n".join(found[:40])

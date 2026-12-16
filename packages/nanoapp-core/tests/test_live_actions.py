@@ -1,4 +1,4 @@
-"""The live bench's actions: instruments, channels, limits, pausing, and never blocking."""
+"""The live instruments' actions: instruments, channels, limits, pausing, and never blocking."""
 
 import os
 import subprocess
@@ -8,7 +8,7 @@ import time
 
 import pytest
 from nanoapp_core.wiring import choose
-from nanoapp_core import bench, environments
+from nanoapp_core import instrument_files, environments
 
 from core_support import live as support
 from core_support.live import bound, saved_limits, FULL, files, instrument, project
@@ -39,7 +39,7 @@ def test_add_instrument_saves_at_once_and_does_not_connect(make_rig, tmp_path):
         "not connected",
         str(tmp_path / "x"),
     )
-    saved = bench.load_instruments(rig.instruments_path)["smu1"]
+    saved = instrument_files.load_instruments(rig.instruments_path)["smu1"]
     assert saved.driver == "file-source-meter" and saved.address == str(tmp_path / "x")
     assert rig.live.pids() == []
     assert rig.view().next == "choose-channels"
@@ -101,7 +101,9 @@ def test_rename_keeps_the_connection_writes_an_alias_and_the_project_follows(
     assert rig.instrument_view("smu1").state == "connected"
     assert sorted(rig.live.pids()) == pids  # nothing was started again
     assert rig.role("gate").channel == "smu1:a"
-    assert bench.load_instruments(rig.instruments_path)["smu1"].aliases == ("m1",)
+    assert instrument_files.load_instruments(rig.instruments_path)["smu1"].aliases == (
+        "m1",
+    )
     assert bound(rig, "gate") == "smu1:a"
     assert rig.instrument_view("m2") == other_before
     rig.bind("drain", "m1:b")  # the old name still reaches it, as an alias
@@ -141,7 +143,9 @@ def test_set_address_reconnects_at_the_new_address(make_rig, tmp_path):
         what="the new connection",
     )
     assert rig.instrument_view("m1").address == str(other)
-    assert bench.load_instruments(rig.instruments_path)["m1"].address == str(other)
+    assert instrument_files.load_instruments(rig.instruments_path)["m1"].address == str(
+        other
+    )
     assert len([pid for pid in old if support.alive(pid)]) == 1  # m2's worker stays
     assert rig.instrument_view("m2").state == "connected"
 
@@ -170,7 +174,7 @@ def test_remove_instrument_ends_its_worker_and_leaves_the_other_alone(
     assert not support.alive(gone)
     assert [i.name for i in rig.view().instruments] == ["m2"]
     assert rig.instrument_view("m2").state == "connected"
-    assert list(bench.load_instruments(rig.instruments_path)) == ["m2"]
+    assert list(instrument_files.load_instruments(rig.instruments_path)) == ["m2"]
     assert rig.role("gate").missing == ("not-on-this-pc", "m1")  # the file keeps it
     assert bound(rig, "gate") == "m1:a"
     assert refused(rig.live.connections.remove_instrument, "m1").code == "not-found"
@@ -238,7 +242,7 @@ def test_unbinding_leaves_the_limits_on_the_channel(make_rig, tmp_path):
     rig.bind("gate", None)
     assert rig.role("gate").channel is None
     assert rig.role("gate").limits_state == "none"  # a role has none of its own
-    kept = bench.load_instruments(rig.instruments_path)["m1"]
+    kept = instrument_files.load_instruments(rig.instruments_path)["m1"]
     assert kept.limits_for("a")["max_voltage"] == 10.0
     rig.bind("gate", "m1:a")
     assert rig.role("gate").limits_state == "set"
@@ -345,17 +349,17 @@ def test_limits_are_saved_exactly_as_the_next_run_receives_them(make_rig, tmp_pa
     rig.live.channels.set_limit("gate", "max_voltage", "10")
     rig.live.channels.set_limit("gate", "max_step", "0,5")
     rig.live.channels.set_limit("gate", "step_delay", "0")
-    composed = bench.compose(
-        bench.load_instruments(rig.instruments_path), {"gate": "m1:a"}
+    composed = instrument_files.compose(
+        instrument_files.load_instruments(rig.instruments_path), {"gate": "m1:a"}
     )
-    assert composed.bench.instruments["m1"].limits_for("a") == {
+    assert composed.instruments.instruments["m1"].limits_for("a") == {
         "max_voltage": 10.0,
         "max_step": 0.5,
         "step_delay": 0.0,
     }
 
 
-def test_the_command_line_run_on_the_saved_bench_is_refused_beyond_the_limit(
+def test_the_command_line_run_on_the_saved_instruments_are_refused_beyond_the_limit(
     make_rig, tmp_path, token
 ):
     data = tmp_path / "data" / "Giulio" / "FETs"
@@ -366,7 +370,9 @@ def test_the_command_line_run_on_the_saved_bench_is_refused_beyond_the_limit(
         instruments_path=cfg / "instruments.toml",
         write=False,
     )
-    bench.save_instruments(cfg / "instruments.toml", {"m": instrument(tmp_path, "m")})
+    instrument_files.save_instruments(
+        cfg / "instruments.toml", {"m": instrument(tmp_path, "m")}
+    )
     rig.open()
     for role in ("gate", "drain"):
         rig.live.channels.set_limit(role, "max_voltage", "10")
@@ -418,7 +424,9 @@ QUICK = 2.0  # a stall is 30 s: a bound far above the normal few ms, far below i
 # pausing, for the run screen
 
 
-def test_pause_ends_the_bench_runs_and_resume_begins_them_again(make_rig, tmp_path):
+def test_pause_ends_the_instruments_runs_and_resume_begins_them_again(
+    make_rig, tmp_path
+):
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1")],
         roles=project(gate=("m1:a", FULL), drain=("m1:b", FULL)),
@@ -576,7 +584,7 @@ def test_nothing_blocks_while_another_instruments_environment_builds(
         environments, "is_ready", lambda plugin, folder: plugin != "sim-source-meter"
     )
     monkeypatch.setattr(environments, "ensure", slow)
-    sim = bench.Instrument("sim1", "sim-source-meter", "SIM::1", {}, {})
+    sim = instrument_files.Instrument("sim1", "sim-source-meter", "SIM::1", {}, {})
     rig = make_rig(
         instruments=[sim, instrument(tmp_path, "m2")],
         roles=project(gate="sim1:a", drain=("m2:a", FULL)),
@@ -620,7 +628,7 @@ def test_add_instrument_refuses_an_address_another_one_has(make_rig, tmp_path, s
 
 
 def test_a_hidden_simulated_instrument_holds_its_address_too(make_rig, tmp_path):
-    sim = bench.Instrument("sim1", "sim-source-meter", "SIM::1", {}, {})
+    sim = instrument_files.Instrument("sim1", "sim-source-meter", "SIM::1", {}, {})
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1"), sim],
         roles=project(),

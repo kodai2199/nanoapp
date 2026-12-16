@@ -1,4 +1,4 @@
-"""What the command line tests share: a bench file on disk, and the command run in a process of its own."""
+"""What the command line tests share: a set of instruments file on disk, and the command run in a process of its own."""
 
 import json
 import subprocess
@@ -8,7 +8,7 @@ import pytest
 from core_support.rolespec import Role, RoleChannel, Roles, chosen, limited
 from core_support.roles import FOLDERS
 from nanoapp_core import plugins
-from nanoapp_core.bench import Instrument, save_instruments
+from nanoapp_core.instrument_files import Instrument, save_instruments
 from nanoapp_core.wiring import choose
 from core_support.live import PLUGINS
 
@@ -63,15 +63,15 @@ def instrument(tmp_path, name, limits=LIMITS, **keys):
     return "\n".join(lines) + "\n"
 
 
-def write_bench(tmp_path, limits=LIMITS, extra=""):
+def write_instruments(tmp_path, limits=LIMITS, extra=""):
     roles = '[roles]\ngate = "m:a"\ndrain = "m:b"\n'
-    path = tmp_path / "bench.toml"
+    path = tmp_path / "instruments.toml"
     path.write_text(instrument(tmp_path, "m", limits) + extra + roles, encoding="utf-8")
     return path
 
 
-def common(bench):
-    return ("--bench", bench, "--plugins", PLUGINS)
+def common(instruments):
+    return ("--instruments", instruments, "--plugins", PLUGINS)
 
 
 def save_args(tmp_path, *more):
@@ -82,7 +82,7 @@ LOCK_IN_LIMITS = {"max_level": 5.0, "max_step": 0.5, "step_delay": 0.0}
 SMU_LIMITS = {"max_voltage": 10.0, "max_step": 0.5, "step_delay": 0.0}
 
 
-def lock_in_bench(tmp_path):
+def lock_in_instruments(tmp_path):
     instruments = {
         "lockin1": Instrument(
             "lockin1", "sim-lock-in", "SIM830::1", {}, {}, check_every=0.0
@@ -99,7 +99,7 @@ def lock_in_bench(tmp_path):
     return files(tmp_path, instruments, roles)
 
 
-def source_meter_bench(tmp_path):
+def source_meter_instruments(tmp_path):
     instruments = {
         "sim": Instrument("sim", "sim-source-meter", "SIM::1", {}, {}, check_every=0.0)
     }

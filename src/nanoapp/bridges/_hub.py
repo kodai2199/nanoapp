@@ -1,8 +1,8 @@
 """The run hub: the one run control of the open project, and what the bridges hop threads with.
 
 `RunHub` is plain Python. It owns the `RunControl` (and, for the queue, a `RunQueue`) of the open
-project: made right after the Bench bridge opened its live bench, closed BEFORE that bench is
-closed (the core demands that order). The Bench bridge tells it `opened(live)` and `closing()`;
+project: made right after the Instruments bridge opened its live instruments, closed BEFORE those instruments are
+closed (the core demands that order). The Instruments bridge tells it `opened(live)` and `closing()`;
 the bridges ask it for the present `control` (None when no project is open) and `subscribe` to hear
 it come and go.
 
@@ -31,11 +31,9 @@ from nanoapp.bridges.context import AnyFolder, AppContext
 
 log = logging.getLogger("nanoapp.run")
 
-LEAVE_WAIT = (
-    75.0  # longest a closing bench waits for a run to end (the core's own bound is 70)
-)
+LEAVE_WAIT = 75.0  # longest a closing instruments wait for a run to end (the core's own bound is 70)
 ABANDON_REASON = "The run did not end in time and was abandoned."
-BENCH_RUNNING = (
+INSTRUMENTS_RUNNING = (
     "connected",
     "connecting",
     "preparing",
@@ -138,9 +136,9 @@ def _request_uses(request: Any, name: str, drivers: Mapping[str, str]) -> bool:
 class RunHub:
     """The run control of the open project, and when it lives.
 
-    `control` is None when no project is open (or the bench is closing). `opened(live)` is called
-    by the Bench bridge on the GUI thread, right after the live bench opened; `closing()` right
-    before it closes, and returns the step to run on the thread that closes the bench (it ends
+    `control` is None when no project is open (or the instruments are closing). `opened(live)` is called
+    by the Instruments bridge on the GUI thread, right after the live instruments opened; `closing()` right
+    before it closes, and returns the step to run on the thread that closes the instruments (it ends
     the going run first); `shutdown(timeout)` ends everything when the app quits and blocks the
     calling thread for about `timeout` seconds. `subscribe(listener)`: `listener(now, before)`
     is called on the GUI thread whenever the control appears or goes (`before` is the one that
@@ -180,7 +178,7 @@ class RunHub:
         self._listeners.append(listener)
 
     def release(self) -> None:
-        """Cut what the hub keeps to itself: the listeners and the shell (see `Bench.release`)."""
+        """Cut what the hub keeps to itself: the listeners and the shell (see `Instruments.release`)."""
         self._listeners.clear()
         self.on_changing = None
         self._shell = None
@@ -206,14 +204,14 @@ class RunHub:
                 self._announce(None, None)
 
     def opened(self, live: Any) -> None:
-        """The live bench just opened: make its control (none when no project or user is open)."""
+        """The live instruments just opened: make its control (none when no project or user is open)."""
         self._live = live
         self._build(live)
 
     def renew(self) -> None:
-        """The bench stays open (a cancel at the outputs-to-zero sheet) after the run bridge
+        """The instruments stay open (a cancel at the outputs-to-zero sheet) after the run bridge
         abandoned the control: that one is closed for good, so, with the queue first, it is
-        closed and another control and queue are made on the same live bench (never two at
+        closed and another control and queue are made on the same live instruments (never two at
         once). Nothing happens for a control that was not abandoned."""
         before = self._control
         if before is None or before is not self._abandoned or self._live is None:
@@ -223,7 +221,7 @@ class RunHub:
     def reread_plugins(self) -> bool:
         """The plugin folders changed (a folder added or forgotten, the first Git plugin): the
         control, which looks in the folders it was made with, is replaced by one made for the
-        present list, on the same live bench. Only while nothing goes, nothing waits in the
+        present list, on the same live instruments. Only while nothing goes, nothing waits in the
         queue and no check is out (the form stays; the queue would be lost). True when it was
         replaced; when it was not for that reason, `idle()` tries again once the hub is idle.
         A plugin that changed inside a folder already listed needs nothing: the core reads it
@@ -318,11 +316,11 @@ class RunHub:
                     return True
         return False
 
-    def bench_uses_plugin(self, name: str) -> bool:
-        """True while an instrument of the open project's live bench, whose driver comes from the
+    def instruments_uses_plugin(self, name: str) -> bool:
+        """True while an instrument of the open project's live instruments, whose driver comes from the
         plugin `name`, is connected (or connecting): its worker runs in the plugin's environment."""
         return any(
-            str(i.driver).partition(":")[0] == name and i.state in BENCH_RUNNING
+            str(i.driver).partition(":")[0] == name and i.state in INSTRUMENTS_RUNNING
             for i in self._instruments()
         )
 
@@ -403,7 +401,7 @@ class RunHub:
         return ""
 
     def _instruments(self) -> tuple[Any, ...]:
-        """The instruments the live bench shows (none when it cannot say)."""
+        """The instruments the live instruments show (none when it cannot say)."""
         try:
             return tuple(self._live.view().instruments) if self._live else ()
         except Exception:
@@ -494,9 +492,9 @@ class RunHub:
         self._abandoned = control
 
     def closing(self) -> Callable[[], None]:
-        """The bench is about to close (GUI thread): nothing sees the control from here on, a
+        """The instruments are about to close (GUI thread): nothing sees the control from here on, a
         going run is asked to stop. The step returned ends it and waits (off the GUI thread);
-        a run that will not end is abandoned, for the bench is going and its drivers with it.
+        a run that will not end is abandoned, for the instruments are going and its drivers with it.
         The step holds the control and nothing of the hub."""
         control = self._control
         if control is None:
@@ -519,7 +517,7 @@ class RunHub:
     def _end(control: Any, timeout: float, gone: bool = False) -> bool:
         """End `control` within about `timeout` s; one already abandoned (`gone`) is only
         closed, with no wait. A run that does not end is abandoned by force: nothing can follow
-        but the bench's close, which stops the driver workers."""
+        but the instruments' close, which stops the driver workers."""
         try:
             if control.close(0.0 if gone else timeout):
                 return True

@@ -1,4 +1,4 @@
-"""The channels the bench holds for the experiments that are open: what binds a role to one, their limits, and what the bench knows of each."""
+"""The channels the instruments hold for the experiments that are open: what binds a role to one, their limits, and what the instruments know of each."""
 
 import contextlib
 import dataclasses
@@ -25,7 +25,7 @@ from nanoapp_sdk.problem import Problem
 
 
 class Channels(Part):
-    """The roles the experiments ask for, the channels each open experiment or run binds them to (per scope, never one map of role names), and their limits; and what the bench knows of each channel's level: the last voltage it set, the channels not known to be at zero, what a run left on, the readings and the 10-second rule's warnings. All of it is kept per channel, named by the channel text. It owns that state; others read it and ask it to change."""
+    """The roles the experiments ask for, the channels each open experiment or run binds them to (per scope, never one map of role names), and their limits; and what the instruments know of each channel's level: the last voltage it set, the channels not known to be at zero, what a run left on, the readings and the 10-second rule's warnings. All of it is kept per channel, named by the channel text. It owns that state; others read it and ask it to change."""
 
     def __init__(self, lock: threading.RLock, warning_seconds):
         self._lock = lock
@@ -42,7 +42,7 @@ class Channels(Part):
         self.kinds: dict[str, KindSpec] = {}
         self._warning_seconds = warning_seconds
         self._readings: dict[str, dict[str, tuple[float | None, float]]] = {}
-        self._out: dict[str, float] = {}  # role -> the last voltage the bench set
+        self._out: dict[str, float] = {}  # role -> the last voltage the instruments set
         self._lost: dict[
             str, float | None
         ] = {}  # role -> its value when the instrument was lost (None: not known)
@@ -113,7 +113,7 @@ class Channels(Part):
                 )
 
     def _expand_roles(self) -> None:
-        """The channels the bench holds: one per channel some scope binds a role to, and any
+        """The channels the instruments hold: one per channel some scope binds a role to, and any
         channel whose state is not settled (away from zero, lost, kept or walking), which
         stays held until it is. A channel is named by its text, `"instrument:channel"`."""
         uses: dict[str, list[tuple[str, str, int | None]]] = {}
@@ -157,7 +157,7 @@ class Channels(Part):
             self._expand_roles()
 
     def _unsettled(self, key: str) -> bool:
-        """The channel is not known to be at rest: the bench keeps it in view."""
+        """The channel is not known to be at rest: the instruments keep it in view."""
         return (
             key in self._lost
             or self.off(key, self._out.get(key))
@@ -166,7 +166,7 @@ class Channels(Part):
         )
 
     def channel_key(self, text: str) -> str:
-        """The name the bench holds channel `text` under: its instrument as the file
+        """The name the instruments hold channel `text` under: its instrument as the file
         spells it now."""
         written, colon, channel = text.strip().partition(":")
         name = self._connections.names().get(written.casefold())
@@ -178,7 +178,7 @@ class Channels(Part):
         """Bind the roles of `scope` (an experiment's page, a run) to channels for as long as
         it is open; it replaces what the scope had. A role takes a channel text, a list role
         takes its channels in order, None leaves the role unbound. Two scopes may give one
-        role name different channels: what the bench knows of a channel is its own."""
+        role name different channels: what the instruments know of a channel is its own."""
         with self._lock:
             self._life.check_open()
             held = _held_of(roles)
@@ -207,7 +207,7 @@ class Channels(Part):
     def trying(
         self, scope: str, roles: Mapping[str, str | Sequence[str] | None]
     ) -> Iterator[None]:
-        """Inside the block the bench reads as if `scope` had bound `roles`; nothing is
+        """Inside the block the instruments read as if `scope` had bound `roles`; nothing is
         woken or connected, and what it held before comes back at the end."""
         with self._lock:
             scopes, found, kinds = self.scopes, self.roles, dict(self.kinds)
@@ -262,7 +262,7 @@ class Channels(Part):
         return found.methods if found is not None else None
 
     def entry(self, key: str) -> _Entry | None:
-        """The channel `key` (its text) and the limits it carries; None when the bench holds
+        """The channel `key` (its text) and the limits it carries; None when the instruments hold
         no such channel."""
         if not any(info.name == key for info in self.roles):
             return None
@@ -342,7 +342,7 @@ class Channels(Part):
             return [name for name in self._connections.file if name in used]
 
     def bindings(self, name: str) -> dict[str, dict]:
-        """The bench run's bindings for one instrument, from the parts as they are now."""
+        """The instruments run's bindings for one instrument, from the parts as they are now."""
         with self._lock:
             found = {}
             for role, target in self.bound().items():
@@ -353,7 +353,7 @@ class Channels(Part):
                 if target.channel is not None:
                     limits = dict(self.entry(role).limits)
                 if any(_limit_error(key, value) for key, value in limits.items()):
-                    continue  # a limit the bench refuses: never sent to a driver
+                    continue  # a limit the instruments refuse: never sent to a driver
                 found[role] = {
                     "name": role,
                     "channel": target.channel,
@@ -376,7 +376,7 @@ class Channels(Part):
 
     def rename_instrument(self, known: set[str], text: str) -> None:
         """Every channel written with one of the names in `known` (lower case) is written with
-        `text`: the scopes' bindings and what the bench knows of each channel follow."""
+        `text`: the scopes' bindings and what the instruments know of each channel follow."""
         for role in self.roles_on_names(known):
             self._walks.check_still(role)
         moves = {
@@ -517,7 +517,7 @@ class Channels(Part):
             }
             return fitting(shown, self._connections.plugins, kind)
 
-    # what the bench knows of each channel's level, below
+    # what the instruments know of each channel's level, below
     def set_channel_limit(
         self, instrument: str, channel: str | None, limit: str, text: str | None
     ) -> None:
@@ -560,7 +560,7 @@ class Channels(Part):
         return bool(self._warned)
 
     def out_of(self, role: str) -> float | None:
-        """The last voltage the bench set on the role, if it knows."""
+        """The last voltage the instruments set on the role, if it knows."""
         return self._out.get(role)
 
     def outs(self) -> dict[str, float]:
@@ -595,7 +595,7 @@ class Channels(Part):
 
     # what the others change
     def lose(self, role: str, why: Problem | None = None) -> None:
-        """The role's channel is not known to be at zero (it was `out`, if the bench set it)."""
+        """The role's channel is not known to be at zero (it was `out`, if the instruments set it)."""
         self._lost[role] = self._out.get(role)
         if why is not None:
             self._lost_why[role] = why
@@ -625,7 +625,7 @@ class Channels(Part):
         }
 
     def end_notices(self) -> None:
-        """The bench ends: an acceptance and a warning end with it."""
+        """The instruments end: an acceptance and a warning end with it."""
         self._accepted.clear()
         self._warned.clear()
 
@@ -675,7 +675,7 @@ class Channels(Part):
         return None
 
     def off(self, role: str, value: float | None) -> bool:
-        """A value the bench set that is not the role's zero; a kind that only keeps has
+        """A value the instruments set that is not the role's zero; a kind that only keeps has
         none to be away from."""
         return (
             value is not None
@@ -692,14 +692,14 @@ class Channels(Part):
             return self._kept.get((target.instrument, target.channel))
 
     def clear_kept(self, role: str) -> None:
-        """The channel is not kept any more: the bench owns its value again."""
+        """The channel is not kept any more: the instruments own its value again."""
         with self._lock:
             for key in [k for k, h in self._kept.items() if h.role == role]:
                 del self._kept[key]
         self._notify.mark("roles", "ready")
 
     def kept(self) -> list[KeptChannel]:
-        """The channels a run left on that the bench has not taken back, for the quit
+        """The channels a run left on that the instruments have not taken back, for the quit
         question; a kind that only keeps is left out (it is always in that state)."""
         with self._lock:
             return sorted(
@@ -731,7 +731,7 @@ class Channels(Part):
             self._walks.check_still(role)
             limits, state = self._viewing.limits_state(info)
             for limit in limits:
-                if limit.error:  # no way round a value the bench refuses
+                if limit.error:  # no way round a value the instruments refuse
                     raise Refused(
                         Problem(
                             "invalid", {"reason": limit.error, "max": _MAX_STEP_DELAY}

@@ -1,11 +1,11 @@
-"""A series over the bench's temperature, on a real worker (M8.1 R6, P5): a simulated
+"""A series over the instruments' temperature, on a real worker (M8.1 R6, P5): a simulated
 cryostat, and a test `temperature` plugin standing in for the first-party one, which waits a
 real minute. Set temperature precedes each step, a failure holds the queue and the step's
 run waits, and the controller stays kept through all of it. Events, never fixed sleeps."""
 
 import pytest
 
-from nanoapp_core import bench, environments, plugins, runcontrol
+from nanoapp_core import instrument_files, environments, plugins, runcontrol
 from nanoapp_core import runner as runner_module
 from nanoapp_core.runcontrol import Request
 from nanoapp_core.runqueue import RunQueue
@@ -28,7 +28,7 @@ def short_waits(monkeypatch):
 
 
 class Rig:
-    """A control and a queue on a bench with a simulated cryostat as `controller`."""
+    """A control and a queue on a set of instruments with a simulated cryostat as `controller`."""
 
     def __init__(self, make_rig, tmp_path, monkeypatch):
         # the test plugin first: it is `temperature`, the first-party one a duplicate
@@ -37,21 +37,21 @@ class Rig:
         found = plugins.find(roots)
         for plugin in found:  # built here, so no run is told "preparing"
             environments.ensure(plugin.name, plugin.folder, **ENV)
-        cryostat = bench.Instrument(
+        cryostat = instrument_files.Instrument(
             "cryo", "sim-cryostat", "CRYO::0", {}, {}, check_every=0.0
         )
-        self.bench = make_rig(
+        self.instruments = make_rig(
             instruments=[cryostat],
             roles=project(controller=("cryo:sample", COLD)),
             simulated=True,
             plugins_=found,
         ).open()
-        self.bench.connected("cryo")
-        self.bench.wait_until(
-            lambda v: self.bench.role("controller").readings[0].value is not None,
+        self.instruments.connected("cryo")
+        self.instruments.wait_until(
+            lambda v: self.instruments.role("controller").readings[0].value is not None,
             what="a reading",
         )
-        self.control = Bundle(self.bench, tmp_path, monkeypatch)
+        self.control = Bundle(self.instruments, tmp_path, monkeypatch)
         self.started = []
         real = self.control.rc.start
 
@@ -77,11 +77,15 @@ class Rig:
 
     def quiet(self):
         until(lambda: not self.control.rc.view().busy, "the run to end", RUNS_WAIT)
-        until(lambda: not self.bench.view().lent, "the bench to be free", RUNS_WAIT)
+        until(
+            lambda: not self.instruments.view().lent,
+            "the instruments to be free",
+            RUNS_WAIT,
+        )
 
     def kept(self):
-        """The kept temperature, as the bench reads it (the simulation never lands exactly)."""
-        kept = self.bench.role("controller").kept
+        """The kept temperature, as the instruments read it (the simulation never lands exactly)."""
+        kept = self.instruments.role("controller").kept
         return kept and (round(kept[0]), kept[1])
 
     def ran(self):
@@ -112,8 +116,8 @@ def test_a_set_temperature_that_fails_holds_the_queue_and_the_steps_run_waits(ri
     assert held.code == "held-failed" and "79.2 K" in held.facts["error"]
     assert rig.ran() == [100.0, "read", 400.0]  # the read of step 2 did not start
     # a held queue leaves the controller where it is: no safe state walks it away
-    rig.bench.wait_until(
-        lambda v: round(rig.bench.role("controller").readings[0].value) == 400,
+    rig.instruments.wait_until(
+        lambda v: round(rig.instruments.role("controller").readings[0].value) == 400,
         what="the controller to stay at its set point",
     )
     entries = rig.queue.view().entries

@@ -9,7 +9,7 @@ from nanoapp_core import environments
 
 from nanoapp import app
 from nanoapp.bridges import _hub, experiments
-from nanoapp.bridges.bench import jobs as bench
+from nanoapp.bridges.instruments import jobs as instruments
 
 from tests.bridges_support import enter_project, until
 
@@ -60,7 +60,7 @@ def test_the_experiments_look_in_the_shipped_folder(
     assert str(shipped) in run_set.experiments.pluginFolders
 
 
-def test_the_bench_and_the_run_hub_look_in_the_shipped_folder(
+def test_the_instruments_and_the_run_hub_look_in_the_shipped_folder(
     run_set: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
     shipped = tmp_path / "site" / "nanoapp" / "plugins"
@@ -78,9 +78,11 @@ def test_the_bench_and_the_run_hub_look_in_the_shipped_folder(
         monkeypatch.setattr(module, "plugin_folders", looking)
         monkeypatch.setattr(module, "shipped_plugins", lambda: shipped)
 
-    spy(bench, "bench")
+    spy(instruments, "instruments")
     spy(_hub, "hub")
     enter_project(run_set.base)
-    until(lambda: len(seen) == 2, what="the bench and the hub looking for plugins")
-    assert shipped in seen["bench"]
+    until(
+        lambda: len(seen) == 2, what="the instruments and the hub looking for plugins"
+    )
+    assert shipped in seen["instruments"]
     assert shipped in seen["hub"]

@@ -1,12 +1,12 @@
-"""The picture the bench gives its owner: `view()` built from the parts, and the call to `on_change`."""
+"""The picture the instruments give its owner: `view()` built from the parts, and the call to `on_change`."""
 
 import threading
 from collections.abc import Mapping, Sequence
 from typing import Any
 
 from nanoapp_sdk.problem import Problem
-from nanoapp_core import bench
-from nanoapp_core.bench import Instrument
+from nanoapp_core import instrument_files
+from nanoapp_core.instrument_files import Instrument
 from nanoapp_core.instruments import State
 from nanoapp_core.live.parts import Part
 from nanoapp_core.live.limits import (
@@ -14,7 +14,7 @@ from nanoapp_core.live.limits import (
 )
 from nanoapp_core.live.records import _RoleInfo
 from nanoapp_core.live.views import (
-    BenchView,
+    InstrumentsView,
     Choice,
     InstrumentView,
     LimitView,
@@ -28,15 +28,15 @@ from nanoapp_core.live.views import (
 
 
 class Viewing(Part):
-    """The picture of the bench. It owns the cached picture and the version it was built at; everything else it reads from the other parts."""
+    """The picture of the instruments. It owns the cached picture and the version it was built at; everything else it reads from the other parts."""
 
     def __init__(self, lock: threading.RLock):
         self._lock = lock
-        self.cache: BenchView | None = None
+        self.cache: InstrumentsView | None = None
         self.cache_version = -1
 
-    def view(self) -> BenchView:
-        """An immutable picture of the whole bench; cheap, from any thread."""
+    def view(self) -> InstrumentsView:
+        """An immutable picture of the whole instruments; cheap, from any thread."""
         with self._lock:
             if (
                 self.cache is None
@@ -48,8 +48,8 @@ class Viewing(Part):
                 self.cache_version = self._notify.version
             return self.cache
 
-    def peek(self, scope: str, roles: Mapping[str, Any]) -> BenchView:
-        """The picture the bench would give with `scope` bound to `roles`, built apart:
+    def peek(self, scope: str, roles: Mapping[str, Any]) -> InstrumentsView:
+        """The picture the instruments would give with `scope` bound to `roles`, built apart:
         nothing binds, connects or is cached."""
         with self._lock, self._channels.trying(scope, roles):
             return self._build()
@@ -60,7 +60,7 @@ class Viewing(Part):
             a.walks for a in self._walks.agents.values()
         )
 
-    def _build(self) -> BenchView:
+    def _build(self) -> InstrumentsView:
         self._channels.release_settled()
         bound = self._channels.bound()
         used = {target.instrument for target in bound.values()}
@@ -126,7 +126,7 @@ class Viewing(Part):
             zero_state = "running"
         else:
             zero_state = "failed" if not_safe else "idle"
-        return BenchView(
+        return InstrumentsView(
             instruments=instruments,
             roles=roles,
             ready=bool(bound) and not waiting,
@@ -141,7 +141,7 @@ class Viewing(Part):
             zero=ZeroView(zero_state, tuple(not_safe), self._zeroing.zero_left()),
             problems=tuple(self._connections.problems) + tuple(self._live_problems()),
             suggestions=tuple(
-                bench.label_suggestions(
+                instrument_files.label_suggestions(
                     self._connections.plugins, self._connections.file
                 )
             ),

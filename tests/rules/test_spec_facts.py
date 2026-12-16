@@ -32,7 +32,6 @@ import nanoapp_sdk
 import nanoapp_sdk.wire
 import pytest
 from nanoapp_core import (
-    bench,
     datafolder,
     export,
     instruments,
@@ -47,7 +46,7 @@ from nanoapp_core import (
     table,
     updates,
 )
-from nanoapp_core.live import LiveBench, limits
+from nanoapp_core.live import LiveInstruments, limits
 from nanoapp_sdk import spec as _spec
 
 from nanoapp.bridges import plugins as plugins_bridge
@@ -214,16 +213,16 @@ FACTS: dict[str, Callable[[], Found]] = {
         ),
     ],
     "t-connect": lambda: _fact(
-        _field(bench.Instrument, "connect_timeout"),
-        "nanoapp_core/bench.py Instrument.connect_timeout",
+        _field(instruments.Instrument, "connect_timeout"),
+        "nanoapp_core/instruments.py Instrument.connect_timeout",
     ),
     "t-call": lambda: _fact(
-        _field(bench.Instrument, "call_timeout"),
-        "nanoapp_core/bench.py Instrument.call_timeout",
+        _field(instruments.Instrument, "call_timeout"),
+        "nanoapp_core/instruments.py Instrument.call_timeout",
     ),
     "t-check-every": lambda: _fact(
-        _field(bench.Instrument, "check_every"),
-        "nanoapp_core/bench.py Instrument.check_every",
+        _field(instruments.Instrument, "check_every"),
+        "nanoapp_core/instruments.py Instrument.check_every",
     ),
     "t-stop-grace": lambda: _fact(
         _field(runner.RunSettings, "stop_grace"),
@@ -251,8 +250,8 @@ FACTS: dict[str, Callable[[], Found]] = {
         limits._MAX_STEP_DELAY, "nanoapp_core/live/limits.py _MAX_STEP_DELAY"
     ),
     "warning-seconds": lambda: _fact(
-        _default(LiveBench.__init__, "warning_seconds"),
-        "nanoapp_core/live/bench.py LiveBench(warning_seconds)",
+        _default(LiveInstruments.__init__, "warning_seconds"),
+        "nanoapp_core/live/instruments.py LiveInstruments(warning_seconds)",
     ),
     "leave-after": lambda: _fact(
         run_bridge.LEAVE_FORCE_AFTER, "nanoapp/bridges/run.py LEAVE_FORCE_AFTER"

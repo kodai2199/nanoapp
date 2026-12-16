@@ -5,7 +5,7 @@ import NanoApp.Theme
 import NanoApp.Controls
 
 // The instruments of a run, a block per role, side by side while the width allows: the role, the instrument and
-// channel it used, the limits it was held to (one line of the Bench's words) and its readings. "Simulated" is said
+// channel it used, the limits it was held to (one line of the Instruments' words) and its readings. "Simulated" is said
 // once, in the card's corner; a role tags itself only for what differs (simulated among real ones, no limits
 // accepted). `roles`: a list of `{role, instrument, channel, limits, readings, readingsRich, simulated, noLimits, problem}`.
 AppCard {
@@ -43,8 +43,8 @@ AppCard {
     // The narrowest a role's block gets before the blocks go one under the other.
     readonly property real roleMinWidth: Theme.cardMinWidth - Theme.space4 * 2
 
-    // A role with `problem` (a sentence: "no channel chosen") has nothing behind it: "Go to the bench".
-    signal goToBench
+    // A role with `problem` (a sentence: "no channel chosen") has nothing behind it: "Go to the instruments".
+    signal goToInstruments
 
 
 
@@ -79,7 +79,7 @@ AppCard {
                 readonly property alias roleNoLimits: noLimitsLabel
                 readonly property alias roleReadings: readingsLabel
                 readonly property alias roleProblem: problemLabel
-                readonly property alias roleBench: benchLink
+                readonly property alias roleInstruments: instrumentsLink
 
                 required property var modelData
 
@@ -153,12 +153,12 @@ AppCard {
                         Layout.minimumWidth: 0
                     }
                     AppButton {
-                        id: benchLink
-                        objectName: "roleBench"
-                        text: qsTr("Go to the bench")
+                        id: instrumentsLink
+                        objectName: "roleInstruments"
+                        text: qsTr("Go to the instruments")
                         small: true
                         variant: "quiet"
-                        onClicked: root.goToBench()
+                        onClicked: root.goToInstruments()
                     }
                 }
                 Flow {

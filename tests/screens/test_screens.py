@@ -146,7 +146,11 @@ def test_no_user_shows_the_welcome_with_its_button_focused(
 
 
 def frame(app: ShownApp) -> tuple:
-    header = "benchHeader" if app.find("benchScreen").isVisible() else "startHeader"
+    header = (
+        "instrumentsHeader"
+        if app.find("instrumentsScreen").isVisible()
+        else "startHeader"
+    )
     return box(app.find("sidebar")), box(app.find(header)), box(app.find("statusLine"))
 
 
@@ -167,7 +171,7 @@ def test_the_frame_has_the_same_geometry_in_every_state_and_overlay(
         app.settle()
         shown = frame(app)
         if (
-            label == "bench"
+            label == "instruments"
         ):  # its header has one line more: the next step; the same place and width
             assert (
                 shown[1][:3] == reference[1][:3] and shown[1][3] >= reference[1][3]
@@ -186,9 +190,9 @@ def test_the_frame_has_the_same_geometry_in_every_state_and_overlay(
         check(dialog)
         app.key(Key.Key_Escape)
         app.wait_until(lambda dialog=dialog: not open_state(app, dialog), dialog)
-    app.key(Key.Key_Return)  # the bench
+    app.key(Key.Key_Return)  # the instruments
     wait_project(app, "Curves")
-    check("bench")
+    check("instruments")
     app.key(Key.Key_Escape)
     app.wait_until(lambda: app.bridges.shell.project == "", "back at the start")
     app.bridges.shell.chooseUser("Bob")
@@ -235,8 +239,12 @@ def test_the_side_bar_lists_users_at_the_start_and_the_project_inside_one(
     assert rows(app, "newUserRow") and not rows(app, "backRow")
     app.key(Key.Key_Return)
     wait_project(app, "Curves")
-    assert not rows(app, "userRow") and rows(app, "benchRow") and rows(app, "backRow")
-    assert app.find("benchHeader").property("crumbs").toVariant() == [
+    assert (
+        not rows(app, "userRow")
+        and rows(app, "instrumentsRow")
+        and rows(app, "backRow")
+    )
+    assert app.find("instrumentsHeader").property("crumbs").toVariant() == [
         "Alice",
         "Project: Curves",
     ]
@@ -463,15 +471,17 @@ def test_the_example_flow_by_mouse_alone(start_app: Start, tmp_path: Path) -> No
     )
     app.click(app.find("mainButton"))
     app.wait_until(lambda: open_state(app, "newProjectDialog"), "the project dialog")
-    app.window.findChild(QObject, "newProjectNameInput").setProperty("text", "Bench A")
+    app.window.findChild(QObject, "newProjectNameInput").setProperty(
+        "text", "Instruments A"
+    )
     app.click(app.find("newProjectCreate"))
-    app.wait_until(lambda: titles(app) == ["Bench A"], "the card")
+    app.wait_until(lambda: titles(app) == ["Instruments A"], "the card")
     app.wait_until(
         lambda: not app.find("newProjectDialog").property("visible"),
         "the dialog is gone",
     )
     app.click(app.find("mainButton"))
-    wait_project(app, "Bench A")
+    wait_project(app, "Instruments A")
     app.wait_until(lambda: len(rows(app, "backRow")) == 1, "the row that steps out")
     app.grab()  # the layout is polished before the position is read
     app.click(rows(app, "backRow")[0])

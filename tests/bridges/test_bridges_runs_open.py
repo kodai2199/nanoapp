@@ -475,7 +475,7 @@ def _record_of_roles(limit_units: dict | None) -> dict:
     return {
         "format": RECORD_FORMAT,
         "source": {
-            "bench": {
+            "instruments": {
                 "roles": [row],
                 "instruments": [{"name": "m", "simulated": False, "limits": limits}],
             }
@@ -505,7 +505,7 @@ def test_the_current_limit_of_an_old_record_is_in_amperes() -> None:
     from nanoapp.bridges.runs.reading import _roles
 
     record = _record_of_roles(None)
-    limits = record["source"]["bench"]["instruments"][0]["limits"]["source"]
+    limits = record["source"]["instruments"]["instruments"][0]["limits"]["source"]
     limits["current_limit"] = 1e-6
     [role] = _roles(record, set())
     assert {i["name"]: i["unit"] for i in role["limitItems"]}["current_limit"] == "A"

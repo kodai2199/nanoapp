@@ -13,14 +13,14 @@ AppDialog {
 
     // `{keys, label}` entries, the same list the status line shows.
     property var hints: []
-    // The guide page of the screen Help was opened from: start, bench, experiments, run, runs or settings.
+    // The guide page of the screen Help was opened from: start, instruments, experiments, run, runs or settings.
     property string page: ""
 
     // The five names of the chain, as the glossary says them.
     readonly property var fits: [
         { name: qsTr("User"), text: qsTr("Who is measuring. Each user has their own projects and settings.") },
-        { name: qsTr("Project"), text: qsTr("One line of work: its bench and every run made in it, kept together in one folder.") },
-        { name: qsTr("Bench"), text: OverviewWords.fit("bench") }, // lint-ok: code bench, not shown
+        { name: qsTr("Project"), text: qsTr("One line of work: its instruments and every run made in it, kept together in one folder.") },
+        { name: qsTr("Instruments"), text: OverviewWords.fit("instruments") }, // lint-ok: code instruments, not shown
         { name: qsTr("Experiment"), text: OverviewWords.fit("experiment") }, // lint-ok: code experiment, not shown
         { name: qsTr("Run"), text: OverviewWords.fit("run") } // lint-ok: code run, not shown
     ]
@@ -37,7 +37,7 @@ AppDialog {
     }
     AppLabel {
         objectName: "helpChain"
-        text: qsTr("User → Project → Bench + Experiments → Runs")
+        text: qsTr("User → Project → Instruments + Experiments → Runs")
         role: "name"
         wrap: true
         Layout.fillWidth: true

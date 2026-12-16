@@ -14,9 +14,9 @@ from nanoapp_core.runner import _input_name
 from core_support.cli_rig import (
     PULSES,
     SWEEP,
-    lock_in_bench,
+    lock_in_instruments,
     save_args,
-    source_meter_bench,
+    source_meter_instruments,
 )
 from core_support.kept import exp
 from core_support.lend import BOTH
@@ -63,13 +63,15 @@ def test_a_fixed_run_has_no_layout_flag_and_records_that_it_ran(
         {"name": "vg", "unit": "V", "label": "Vg"},
         {"name": "elapsed", "unit": "s"},
     ]
-    assert record["ran"] is True and record["source"]["bench"]["started_kept"] == []
+    assert (
+        record["ran"] is True and record["source"]["instruments"]["started_kept"] == []
+    )
     assert "problems" not in record
 
 
 def test_a_layout_run_records_the_columns_and_plots_the_layout_gave(tmp_path, command):
     folder = command(
-        lock_in_bench(tmp_path),
+        lock_in_instruments(tmp_path),
         SWEEP,
         "--set",
         "tau=0.01",
@@ -89,7 +91,7 @@ def test_a_layout_run_records_the_columns_and_plots_the_layout_gave(tmp_path, co
     names = [c["name"] for c in record["columns"]]
     assert names[:2] == ["aux3", "aux1"] and names[-1] == "elapsed"
     assert "X" in names and record["plots"]
-    by_name = {r["name"]: r for r in record["source"]["bench"]["roles"]}
+    by_name = {r["name"]: r for r in record["source"]["instruments"]["roles"]}
     assert set(by_name) >= {"lockin", "sources[0]", "sources[1]"}
     first, second = by_name["sources[0]"], by_name["sources[1]"]
     assert (first["instrument"], first["channel"]) == ("lockin1", "aux3")
@@ -114,7 +116,7 @@ def test_a_pulses_run_keeps_its_file_in_inputs_with_the_hash(tmp_path, command):
     data = b"gate\n0.0\n1.0\n"
     voltages.write_bytes(data)
     folder = command(
-        source_meter_bench(tmp_path),
+        source_meter_instruments(tmp_path),
         PULSES,
         "--set",
         f"voltages=@{voltages}",
@@ -140,40 +142,42 @@ def test_a_pulses_run_keeps_its_file_in_inputs_with_the_hash(tmp_path, command):
 def test_a_channel_left_kept_is_in_the_record_and_a_take_over_says_so(
     make_rig, tmp_path, run, requests
 ):
-    bench = two_rig(make_rig, tmp_path)
-    first = run(bench, BOTH, exp("keeps_gate"), {"level": 0.5})
-    roles = {r["name"]: r for r in read(folder_of(first))["source"]["bench"]["roles"]}
+    instruments = two_rig(make_rig, tmp_path)
+    first = run(instruments, BOTH, exp("keeps_gate"), {"level": 0.5})
+    roles = {
+        r["name"]: r for r in read(folder_of(first))["source"]["instruments"]["roles"]
+    }
     assert roles["gate"]["at_end"] == "keep"
     assert roles["gate"]["kept"] == {"value": 0.5, "unit": "V"}
     assert roles["drain"]["kept"] is None
-    assert read(folder_of(first))["source"]["bench"]["started_kept"] == []
-    out = run(bench, BOTH, exp("refused"))
+    assert read(folder_of(first))["source"]["instruments"]["started_kept"] == []
+    out = run(instruments, BOTH, exp("refused"))
     record = read(folder_of(out))
-    assert record["source"]["bench"]["started_kept"] == ["gate"]
+    assert record["source"]["instruments"]["started_kept"] == ["gate"]
     assert record["ran"] is False
     assert [p["field"] for p in record["problems"]] == ["level"]
-    assert {r["name"]: r["kept"] for r in record["source"]["bench"]["roles"]} == {
+    assert {r["name"]: r["kept"] for r in record["source"]["instruments"]["roles"]} == {
         "gate": None,
         "drain": None,
     }
 
 
 def test_the_confirmed_lines_go_into_the_record(make_rig, tmp_path, run):
-    bench = two_rig(make_rig, tmp_path)
+    instruments = two_rig(make_rig, tmp_path)
     lines = ("Gate goes to 0.2 V", "Check the cable")
-    out = run(bench, BOTH, exp("uses_gate"), confirmation=lines)
+    out = run(instruments, BOTH, exp("uses_gate"), confirmation=lines)
     assert read(folder_of(out))["confirmation"] == list(lines)
 
 
 def test_a_series_run_records_where_it_belongs(make_rig, tmp_path, run):
-    bench = two_rig(make_rig, tmp_path)
+    instruments = two_rig(make_rig, tmp_path)
     block = {
         "id": "2026-12-09T15-02-11",
         "step": 3,
         "of": 30,
         "value": {"name": "vds", "unit": "V", "set": 0.3},
     }
-    out = run(bench, BOTH, exp("uses_gate"), series=block)
+    out = run(instruments, BOTH, exp("uses_gate"), series=block)
     assert read(folder_of(out))["series"] == block
 
 

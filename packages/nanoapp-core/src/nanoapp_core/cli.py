@@ -1,4 +1,4 @@
-"""``python -m nanoapp_core``: list plugins, try a bench, run an experiment."""
+"""``python -m nanoapp_core``: list plugins, try a set of instruments, run an experiment."""
 
 from __future__ import annotations
 
@@ -22,9 +22,9 @@ from nanoapp_sdk.tooling.cli import (
 )
 
 from nanoapp_core import analyses
-from nanoapp_core.bench import (
-    Bench,
-    BenchError,
+from nanoapp_core.instrument_files import (
+    InstrumentSet,
+    InstrumentsError,
     Composed,
     compose,
     load,
@@ -37,7 +37,12 @@ from nanoapp_core.instruments import State
 from nanoapp_core.names import folder_name, plain_text, system_folders
 from nanoapp_core.plugins import PluginNotFound, find, resolve
 from nanoapp_core.problems import reason_text, sentence
-from nanoapp_core.record import BenchSnapshot, Inputs, RecordFormatError, read_record
+from nanoapp_core.record import (
+    InstrumentsSnapshot,
+    Inputs,
+    RecordFormatError,
+    read_record,
+)
 from nanoapp_core.runcontrol import Guard
 from nanoapp_core.runner import Event, Pick, Runner, SaveTo, _channel_text, _offered
 from nanoapp_core.runstate import RunResult, RunState
@@ -62,19 +67,19 @@ def main(argv=None) -> int:
     """Run one command and return the exit code.
 
     ``plugins``                 list the plugins found
-    ``bench BENCH.toml``        connect every instrument of the bench, show, disconnect
-    ``bench --data DIR --user NAME --project PROJECT [--settings DIR]``
-                                the same on the bench of this PC's instruments (in the
+    ``instruments INSTRUMENTS.toml``        connect every instrument of the instruments, show, disconnect
+    ``instruments --data DIR --user NAME --project PROJECT [--settings DIR]``
+                                the same on the instruments of this PC's instruments (in the
                                 settings folder) and the project's channels and limits
-    ``run EXPERIMENT --bench BENCH.toml [--set NAME=VALUE ...] [--accept-no-limits]``
+    ``run EXPERIMENT --instruments INSTRUMENTS.toml [--set NAME=VALUE ...] [--accept-no-limits]``
                                 run an experiment; Ctrl+C is Stop
     ``run EXPERIMENT --data DIR --user NAME --project PROJECT [--settings DIR] [--set ...]``
-                                run on the composed bench, saved in the data folder, then
+                                run on the composed instruments, saved in the data folder, then
                                 exported (``--name T``, ``--sample T`` and ``--notes T`` go
-                                in the record); without ``--bench`` the bench is this PC's
+                                in the record); without ``--instruments`` the instruments are this PC's
                                 ``instruments.toml`` and the project's ``connections.toml``
     ``analyse ANALYSIS RUN_FOLDER... [--set NAME=VALUE ...] [--map INPUT=COLUMN ...] [--name T]``
-        run an analysis on stored runs (no bench, no instrument), saved in the
+        run an analysis on stored runs (no instruments, no instrument), saved in the
         project of the first run; Ctrl+C is Stop
     ``runs --data DIR [--user NAME] [--project PROJECT] [--to csv|feather --out FILE]``
                                 list the runs, newest first
@@ -82,8 +87,8 @@ def main(argv=None) -> int:
     ``export RUN_FOLDER --to KIND [--to KIND ...] [--out DIR]``
                                 write the points as csv, feather or png
 
-    ``plugins``, ``bench`` and ``run`` take ``--plugins DIR`` (repeatable); ``--bench`` and
-    ``BENCH.toml`` are one file with everything in it. ``--settings`` defaults to the
+    ``plugins``, ``instruments`` and ``run`` take ``--plugins DIR`` (repeatable); ``--instruments`` and
+    ``INSTRUMENTS.toml`` are one file with everything in it. ``--settings`` defaults to the
     system's settings folder for NanoApp. A command
     that cannot do its job prints one plain message to the error stream, with no
     traceback, and returns 1 (2 when ``run --data`` lacks ``--user`` or ``--project``).
@@ -103,9 +108,14 @@ def main(argv=None) -> int:
         folders = [Path(p) for p in args.plugins or [_DEFAULT_PLUGINS]]
         if args.command == "plugins":
             return _plugins(folders)
-        if args.command == "bench":
-            return _bench_command(
-                folders, args.bench, args.data, args.user, args.project, args.settings
+        if args.command == "instruments":
+            return _instruments_command(
+                folders,
+                args.instruments,
+                args.data,
+                args.user,
+                args.project,
+                args.settings,
             )
         if args.command == "analyse":
             return _analyse(
@@ -119,7 +129,7 @@ def main(argv=None) -> int:
         return _run(
             folders,
             args.experiment,
-            args.bench,
+            args.instruments,
             args.assignments,
             args.accept_no_limits,
             picks=args.pick,
@@ -135,7 +145,7 @@ def main(argv=None) -> int:
         )
     except SystemExit as stop:  # --help
         return stop.code if isinstance(stop.code, int) else 0
-    except (CliError, BenchError, Refused) as error:
+    except (CliError, InstrumentsError, Refused) as error:
         print(f"error: {one_line(error)}", file=sys.stderr)
         return _EXIT_USAGE if isinstance(error, _Usage) else 1
     except KeyboardInterrupt:
@@ -143,7 +153,9 @@ def main(argv=None) -> int:
 
 
 def _parser() -> Parser:
-    parser = Parser(prog=PROGRAM, description="Work with NanoApp plugins and benches.")
+    parser = Parser(
+        prog=PROGRAM, description="Work with NanoApp plugins and sets of instruments."
+    )
     common = Parser(add_help=False)
     common.add_argument(
         "--plugins",
@@ -153,37 +165,39 @@ def _parser() -> Parser:
     )
     commands = parser.add_subparsers(dest="command", metavar="command")
     commands.add_parser("plugins", parents=[common], help="list the plugins found")
-    bench = commands.add_parser(
-        "bench",
+    instruments = commands.add_parser(
+        "instruments",
         parents=[common],
-        help="connect every instrument of a bench, show how it went, disconnect",
+        help="connect every instrument of a set of instruments, show how it went, disconnect",
     )
-    bench.add_argument(
-        "bench",
+    instruments.add_argument(
+        "instruments",
         nargs="?",
-        metavar="BENCH.toml",
-        help="the bench file (or give --data, --user and --project)",
+        metavar="INSTRUMENTS.toml",
+        help="the instruments file (or give --data, --user and --project)",
     )
-    bench.add_argument(
-        "--data", metavar="DIR", help="the data folder: use a project's bench"
+    instruments.add_argument(
+        "--data", metavar="DIR", help="the data folder: use a project's instruments"
     )
-    bench.add_argument("--user", help="with --data: the user")
-    bench.add_argument("--project", help='with --data: the project, e.g. "FETs"')
-    bench.add_argument(
+    instruments.add_argument("--user", help="with --data: the user")
+    instruments.add_argument("--project", help='with --data: the project, e.g. "FETs"')
+    instruments.add_argument(
         "--settings",
         metavar="DIR",
         help="the settings folder holding instruments.toml (default: the system's)",
     )
     run = commands.add_parser(
-        "run", parents=[common], help="run an experiment on a bench; Ctrl+C is Stop"
+        "run",
+        parents=[common],
+        help="run an experiment on a set of instruments; Ctrl+C is Stop",
     )
     run.add_argument(
         "experiment", help='a plugin name, or "plugin:module:object" to be exact'
     )
     run.add_argument(
-        "--bench",
-        metavar="BENCH.toml",
-        help="one bench file; without it, --data uses this PC's instruments.toml and the "
+        "--instruments",
+        metavar="INSTRUMENTS.toml",
+        help="one instruments file; without it, --data uses this PC's instruments.toml and the "
         "project's connections.toml",
     )
     run.add_argument(
@@ -199,7 +213,7 @@ def _parser() -> Parser:
         action="append",
         default=[],
         metavar="ROLE=INSTRUMENT:CHANNEL[,...]",
-        help="the bench channels a role uses, in run order (a list role takes several, "
+        help="the instruments channels a role uses, in run order (a list role takes several, "
         "comma-separated or one --pick each; repeatable)",
     )
     run.add_argument(
@@ -219,7 +233,7 @@ def _parser() -> Parser:
     run.add_argument(
         "--accept-no-limits",
         action="store_true",
-        help="run although a channel has no limits on this bench",
+        help="run although a channel has no limits on these instruments",
     )
     run.add_argument(
         "--data", metavar="DIR", help="the data folder: save the run in it"
@@ -227,7 +241,7 @@ def _parser() -> Parser:
     run.add_argument(
         "--settings",
         metavar="DIR",
-        help="with --data and no --bench: the settings folder holding instruments.toml "
+        help="with --data and no --instruments: the settings folder holding instruments.toml "
         "(default: the system's)",
     )
     run.add_argument("--user", help="with --data: the user (made if missing)")
@@ -342,15 +356,15 @@ def _entry_lines(plugin) -> list[str]:
     return lines
 
 
-# bench
+# instruments
 
 
-def _load_bench(path) -> Bench:
+def _load_instruments(path) -> InstrumentSet:
     return load(Path(path))
 
 
 def _compose(datafolder, found, project, settings, folders=(), entry=None) -> Composed:
-    """The bench of this PC's instruments, with ``entry``'s roles on the channels chosen for them
+    """The instruments of this PC's instruments, with ``entry``'s roles on the channels chosen for them
     in ``project`` (else the label match, else the user's last choice).
     ``found`` is the user, None when there is none yet (then no choice is saved)."""
     folder = Path(settings) if settings else system_folders().settings
@@ -374,11 +388,11 @@ def _compose(datafolder, found, project, settings, folders=(), entry=None) -> Co
     return compose(instruments, roles)
 
 
-def _bench_command(folders, path, data, user, project, settings) -> int:
+def _instruments_command(folders, path, data, user, project, settings) -> int:
     if path is not None:
-        return _bench(folders, _load_bench(path), path)
+        return _instruments(folders, _load_instruments(path), path)
     if data is None:
-        raise CliError("give BENCH.toml, or --data with --user and --project")
+        raise CliError("give INSTRUMENTS.toml, or --data with --user and --project")
     if not user or not project:
         raise _Usage("--data needs --user and --project, say which")
     datafolder = DataFolder(Path(data))
@@ -392,21 +406,21 @@ def _bench_command(folders, path, data, user, project, settings) -> int:
             f"warning: {role} is bound to {instrument}, which this PC does not have",
             file=sys.stderr,
         )
-    return _bench(folders, composed.bench, "the bench of this PC")
+    return _instruments(folders, composed.instruments, "the instruments of this PC")
 
 
-def _bench(folders, bench, label) -> int:
-    if not bench.instruments:
+def _instruments(folders, instruments, label) -> int:
+    if not instruments.instruments:
         print(f"no instruments in {label}")
         return 0
-    names = list(bench.instruments)
-    runner = Runner(folders, bench, on_event=None)
+    names = list(instruments.instruments)
+    runner = Runner(folders, instruments, on_event=None)
     try:
         with ThreadPoolExecutor(max_workers=len(names)) as pool:
             statuses = list(pool.map(runner.connect, names))
             rows = []
             for name, status in zip(names, statuses):
-                instrument = bench.instruments[name]
+                instrument = instruments.instruments[name]
                 if status.state is State.CONNECTED:
                     rest = status.identity or ""
                 else:
@@ -536,7 +550,7 @@ def _place(text: str, what: str, decls) -> tuple[str, int | None]:
     return name, index
 
 
-def _roles_of(entry, bench, picks, role_settings, at_ends):
+def _roles_of(entry, instruments, picks, role_settings, at_ends):
     """The request's `roles` from `--pick`, `--setting` and `--at-end`; None without any.
     `--pick role=` leaves an optional role empty (a list role: no picks; refused for a role
     that takes one); `--setting` and `--at-end` on a list role name the pick: `role[i]`."""
@@ -588,8 +602,8 @@ def _roles_of(entry, bench, picks, role_settings, at_ends):
                 )
             roles[name] = () if role.shape == "list" else None
             continue
-        if not chosen:  # settings or at_end only: the bench's own channels
-            chosen = [_channel_text(*target) for target in _offered(role, bench)]
+        if not chosen:  # settings or at_end only: the instruments' own channels
+            chosen = [_channel_text(*target) for target in _offered(role, instruments)]
         for index in extra.get(name, {}):
             if index >= len(chosen):
                 raise CliError(
@@ -615,7 +629,7 @@ def _roles_of(entry, bench, picks, role_settings, at_ends):
 def _run(
     folders,
     experiment,
-    bench_path,
+    instruments_path,
     assignments,
     accept_no_limits,
     *,
@@ -640,18 +654,18 @@ def _run(
             found = datafolder.user(user)
         except LookupError:
             pass
-    if bench_path is None and datafolder is None:
-        raise CliError("--bench required unless --data given")
+    if instruments_path is None and datafolder is None:
+        raise CliError("--instruments required unless --data given")
     try:
         entry = resolve(find(folders), experiment, "experiment")
     except PluginNotFound as error:
         raise Refused(str(error)) from None
     composed = None
-    if bench_path is not None:
-        bench = _load_bench(bench_path)
+    if instruments_path is not None:
+        instruments = _load_instruments(instruments_path)
     else:
         composed = _compose(datafolder, found, project, settings, folders, entry)
-        bench = composed.bench
+        instruments = composed.instruments
     if composed is not None:
         for item in entry.spec.roles:
             if item.name in composed.missing:
@@ -662,7 +676,7 @@ def _run(
     spec = entry.spec
     files, assignments = _files(spec, assignments)
     params = {**params_from(spec, assignments), **files}
-    roles = _roles_of(entry, bench, picks, role_settings, at_ends)
+    roles = _roles_of(entry, instruments, picks, role_settings, at_ends)
     save = None
     if datafolder is not None:
         if found is None:
@@ -681,7 +695,7 @@ def _run(
             notes,
         )
     printer = _Printer([c.to_data() for c in entry.spec.columns])
-    runner = Runner(folders, bench, on_event=printer.event)
+    runner = Runner(folders, instruments, on_event=printer.event)
     guard = Guard("NanoApp is running an experiment", _warn)
     gave_up = False
     try:
@@ -900,7 +914,7 @@ def _analyse(folders, analysis, run_folders, assignments, maps, name) -> int:
             raise CliError(f"--map needs input=column; got '{item}'")
         mapping[column] = source
     printer = _Printer([c.to_data() for c in entry.spec.columns])
-    runner = Runner(folders, Bench({}, {}), on_event=printer.event)
+    runner = Runner(folders, InstrumentSet({}, {}), on_event=printer.event)
     try:
         with _CtrlC(runner) as ctrl_c:
             try:
@@ -1006,7 +1020,11 @@ def _show(folder) -> int:
     record = run.record
     found = read_record(record)
     experiment = found.made_by
-    bench = found.source if isinstance(found.source, BenchSnapshot) else BenchSnapshot()
+    instruments = (
+        found.source
+        if isinstance(found.source, InstrumentsSnapshot)
+        else InstrumentsSnapshot()
+    )
     user = record.get("user") or {}
     out = []
 
@@ -1033,13 +1051,13 @@ def _show(folder) -> int:
         for item in found.source.items:
             out.append(f"  {item.name or item.run} ({item.folder})")
     line("roles", "")
-    for item in bench.roles:
+    for item in instruments.roles:
         where = item["instrument"] + (
             f":{item['channel']}" if item.get("channel") else ""
         )
         out.append(f"  {item['name']} ({item['kind']}): {where}")
     line("instruments", "")
-    for item in bench.instruments:
+    for item in instruments.instruments:
         identity = item.get("identity") or "identity not read"
         out.append(
             f"  {item['name']}: {item['plugin']} {item.get('version') or ''}, "
@@ -1050,11 +1068,11 @@ def _show(folder) -> int:
     line("state", record.get("state"))
     if record.get("state") == "interrupted":
         out.append("interrupted: the app stopped before it ended")
-    safe = bench.safe
+    safe = instruments.safe
     if safe is True:
         line("safe", "yes: the instruments were left at their safe state")
     elif safe is False:
-        why = "; ".join(one_line(x) for x in bench.not_safe)
+        why = "; ".join(one_line(x) for x in instruments.not_safe)
         line("safe", f"NO: {why or 'the instruments were not made safe'}")
     else:
         line("safe", "not known")

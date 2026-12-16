@@ -3,7 +3,7 @@ import NanoApp.Controls
 import NanoApp.Bridge
 
 // What can be done to one instrument: its menu, Rename, Change address and Remove (which asks first). The
-// screen calls `openMenu` and `askRemove`; every change goes through the Bench bridge.
+// screen calls `openMenu` and `askRemove`; every change goes through the Instruments bridge.
 Item {
     id: root
     readonly property alias menu: menu
@@ -19,7 +19,7 @@ Item {
     function openMenu(row, anchor, where) {
         root.target = row
         const connected = row.status === "ok" || row.status === "busy"
-        const why = BenchWords.instrumentWhy(row)
+        const why = InstrumentsWords.instrumentWhy(row)
         menu.items = [
             { id: connected ? "disconnect" : "connect", text: connected ? qsTr("Disconnect") : qsTr("Connect") },  // lint-ok: disconnect and connect are menu entry ids, not shown
             { id: "rename", text: qsTr("Rename…") },  // lint-ok: rename is a menu entry id, not shown
@@ -33,7 +33,7 @@ Item {
         menu.openAt(anchor, where)
     }
 
-    // The bench is reopened: whatever is open on the old one goes.
+    // The instruments are reopened: whatever is open on the old one goes.
     function closeAll() {
         menu.close()
         rename.close()
@@ -59,9 +59,9 @@ Item {
 
     function run(id) {
         if (id === "connect")
-            Bench.connectInstrument(root.target.name)
+            Instruments.connectInstrument(root.target.name)
         else if (id === "disconnect")
-            Bench.disconnectInstrument(root.target.name)
+            Instruments.disconnectInstrument(root.target.name)
         else if (id === "rename")
             rename.open()
         else if (id === "address")
@@ -86,7 +86,7 @@ Item {
         submitText: qsTr("Rename")
         onSubmitted: {
             const name = rename.text.trim()
-            Bench.renameInstrument(root.target.name, name)
+            Instruments.renameInstrument(root.target.name, name)
             if (rename.error === "") {
                 rename.close()
                 root.changed(name)
@@ -102,7 +102,7 @@ Item {
         value: root.target.address ?? ""
         submitText: qsTr("Change")
         onSubmitted: {
-            Bench.setAddress(root.target.name, address.text.trim())
+            Instruments.setAddress(root.target.name, address.text.trim())
             if (address.error === "") {
                 address.close()
                 root.changed(root.target.name)
@@ -119,7 +119,7 @@ Item {
         cancelText: qsTr("Cancel")
         danger: true
         onConfirmed: {
-            Bench.removeInstrument(root.target.name)
+            Instruments.removeInstrument(root.target.name)
             root.changed("")
         }
     }

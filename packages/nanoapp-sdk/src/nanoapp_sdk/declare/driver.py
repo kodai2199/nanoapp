@@ -49,7 +49,7 @@ def driver(*, name: str, channels, simulated: bool = False):
       is, beside the instrument, as the reason it could not be connected.
     * ``identify()`` returns one line of text, usually the instrument's own answer to
       ``*IDN?``. NanoApp calls it right after ``connect`` and shows the line as the
-      instrument's name on the bench (the driver's name when there is no
+      instrument's name on the instruments (the driver's name when there is no
       ``identify``, or when it returns ``None``). While the instrument is connected
       and no run is using it, NanoApp calls it again from time to time as an idle
       check: if it raises or does not answer, the instrument is shown as lost. So it

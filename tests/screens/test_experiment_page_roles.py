@@ -11,7 +11,7 @@ from PySide6.QtCore import Qt
 from nanoapp.bridges.base import said
 from nanoapp_core.live.views import KeptChannel
 from nanoapp_sdk.problem import Problem
-from tools.fakes import bench as bench_fake
+from tools.fakes import instruments as instruments_fake
 from tools.fakes import run as run_fake
 from tests.harness.page import open_page, PageScreen
 from tests.harness.experiments import ExperimentsScreen, Make
@@ -19,7 +19,7 @@ from tests.harness.items import Handle
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 
@@ -301,25 +301,25 @@ def test_a_problem_of_a_pick_and_of_a_list_shows_under_it(
     assert [p.property("text") for p in list_problems(screen)] == ["pick at most 6"]
 
 
-def test_a_pick_the_bench_lost_says_it_is_not_on_the_bench(
+def test_a_pick_the_instruments_lost_says_it_is_not_on_the_instruments(
     experiments_screen: Make,
 ) -> None:
     screen, page = lockin(experiments_screen)
     first, _ = rows(screen, "sources")
     segment(screen, setting(first, "use").part("input"), 0.5)  # a pick was made by hand
-    view = bench_fake.lockin_form_view()
+    view = instruments_fake.lockin_form_view()
     kept = tuple(r for r in view.roles if r.name != "sources[1]")
     fits = screen.live.fits["DCSource"]
     fits[:] = [c for c in fits if c.channel != "lockin1:aux2"]
     screen.show(replace(view, roles=kept), lambda: len(rows(screen, "sources")) == 2)
-    screen.shown.bridges.bench.instrumentsChanged.emit()  # the instruments were read again
+    screen.shown.bridges.instruments.instrumentsChanged.emit()  # the instruments were read again
     second = rows(screen, "sources")[1]
     screen.shown.wait_until(
         lambda: second.part("problemLine").isVisible(), "the problem"
     )
     assert (
         second.part("problemLine").property("text")
-        == "lockin1 · aux2 is not on the bench"
+        == "lockin1 · aux2 is not on the instruments"
     )
     assert box(second).property("currentText") == "lockin1 · aux2"
     assert [p.property("text") for p in list_problems(screen)] == []

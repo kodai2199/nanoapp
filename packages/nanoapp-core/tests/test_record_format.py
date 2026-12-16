@@ -12,7 +12,7 @@ from nanoapp_core.datafolder import DataFolder, last_parameters, set_notes
 from nanoapp_core.record import (
     RECORD_FORMAT,
     RUN_FILE,
-    BenchSnapshot,
+    InstrumentsSnapshot,
     Input,
     Inputs,
     Record,
@@ -25,7 +25,7 @@ from nanoapp_core.tidy import Refused, edit_run
 
 STARTED = "2026-11-28T13:02:13.512+00:00"
 ENDED = "2026-11-28T13:03:13.512+00:00"
-BENCH = {
+INSTRUMENTS = {
     "roles": [
         {"name": "gate", "kind": "source", "instrument": "sim", "channel": "a"},
     ],
@@ -67,7 +67,7 @@ def record2(**fields: object) -> dict:
         "offset": "+00:00",
         "error": None,
         "app": {"core": "0.1.0"},
-        "source": {"bench": copy.deepcopy(BENCH)},
+        "source": {"instruments": copy.deepcopy(INSTRUMENTS)},
         "state": "done",
         "points": 2,
     }
@@ -93,21 +93,21 @@ def snapshot(folder: Path) -> dict[str, bytes]:
 # --- reading -------------------------------------------------------------------
 
 
-def test_a_current_format_record_reads_with_its_bench() -> None:
+def test_a_current_format_record_reads_with_its_instruments() -> None:
     data = record2()
     record = read_record(data)
     assert isinstance(record, Record) and record.kind == "experiment"
     assert RECORD_FORMAT == 5 and record.raw == data
     assert record.made_by == data["made_by"]
-    assert record.source == BenchSnapshot(
-        roles=BENCH["roles"],
+    assert record.source == InstrumentsSnapshot(
+        roles=INSTRUMENTS["roles"],
         started_kept=["gate"],
-        instruments=BENCH["instruments"],
+        instruments=INSTRUMENTS["instruments"],
         safe=False,
         not_safe=["sim:a left at 1 V"],
-        no_limits=BENCH["no_limits"],
+        no_limits=INSTRUMENTS["no_limits"],
     )
-    assert record.source.to_json() == BENCH
+    assert record.source.to_json() == INSTRUMENTS
     assert (record.simulated, record.safe, record.not_safe, record.unlimited) == (
         True,
         False,
@@ -120,11 +120,11 @@ def test_a_current_format_record_reads_with_its_bench() -> None:
     "source",
     [
         None,
-        "bench",
+        "instruments",
         {},
-        {"bench": None},
+        {"instruments": None},
         {"inputs": {}},
-        {"bench": {}, "inputs": []},
+        {"instruments": {}, "inputs": []},
         {"stuff": {}},
     ],
 )

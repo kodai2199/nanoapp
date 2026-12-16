@@ -49,7 +49,7 @@ ColumnLayout {
         return qsTr("%1 → %2").arg(role.label).arg(text !== "" ? text : ExperimentWords.noPick())
     }).join(" · ")
     // complete: every role has the channels it needs and the project's connections hold them (a channel
-    // the bench suggested but nobody chose is not saved yet)
+    // the instruments suggested but nobody chose is not saved yet)
     readonly property bool wiresReady: root.roles.every(role => {
         const picked = (Run.picks[role.name] ?? []).map(pick => pick.channel)
         if (picked.length < (role.shape === "optional" ? 0 : Math.max(1, role.min ?? 1)))
@@ -133,8 +133,8 @@ ColumnLayout {
                     hidden: Run.hidden
                     problems: Run.problems
                     wiring: root.wiring
-                    noLimits: Bench.noLimits
-                    benchRoles: Bench.kept.map(item => ({ channel: item.instrument + ":" + item.channel, kept: { value: item.value, unit: item.unit } }))
+                    noLimits: Instruments.noLimits
+                    instrumentsRoles: Instruments.kept.map(item => ({ channel: item.instrument + ":" + item.channel, kept: { value: item.value, unit: item.unit } }))
                     locked: root.formLocked
                     onAddRequested: (role, channel) => {
                         Run.addPick(role, channel)

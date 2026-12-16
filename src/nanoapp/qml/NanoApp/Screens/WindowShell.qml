@@ -19,7 +19,7 @@ Item {
     readonly property alias select: select
     // The screens built so far (null before their turn: `need` builds one at once).
     readonly property var overview: overviewLoader.item
-    readonly property var bench: benchLoader.item
+    readonly property var instruments: instrumentsLoader.item
     readonly property var runsScreen: runsLoader.item
     readonly property var experiments: experimentsLoader.item
     readonly property var experimentPage: experimentPageLoader.item
@@ -31,12 +31,12 @@ Item {
     // made at once.
     property bool staged: false
     property bool overviewOn: false
-    property bool benchOn: false
+    property bool instrumentsOn: false
     property bool runsOn: false
     property bool experimentsOn: false
     property bool pageOn: false
     // Every screen is made.
-    readonly property bool built: overviewLoader.item !== null && benchLoader.item !== null && runsLoader.item !== null
+    readonly property bool built: overviewLoader.item !== null && instrumentsLoader.item !== null && runsLoader.item !== null
         && experimentsLoader.item !== null && experimentPageLoader.item !== null
     // The screen on show, by the name `need` takes.
     readonly property string showing: root.win.inProject ? (Shell.section === "experiments" && root.win.showsExperimentPage ? "experimentPage" : Shell.section) : ""  // lint-ok: a screen name, not shown
@@ -48,8 +48,8 @@ Item {
     function need(name) {
         if (name === "overview")
             root.overviewOn = true
-        else if (name === "bench")
-            root.benchOn = true
+        else if (name === "instruments")
+            root.instrumentsOn = true
         else if (name === "runs")
             root.runsOn = true
         else if (name === "experiments")
@@ -81,7 +81,7 @@ Item {
 
     // Make the next screen not yet made; false when every one is.
     function buildOne() {
-        const next = ["overview", "bench", "experiments", "runs", "experimentPage"].find(name => !root.screen(name))  // lint-ok: a screen name, not shown
+        const next = ["overview", "instruments", "experiments", "runs", "experimentPage"].find(name => !root.screen(name))  // lint-ok: a screen name, not shown
         if (next)
             root.need(next)
         return next !== undefined
@@ -148,15 +148,15 @@ Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
 
-                    // The bench lives on under the other sections: a NOT safe stays on top of each of them.
+                    // The instruments live on under the other sections: a NOT safe stays on top of each of them.
                     AppBanner {
                         id: notSafeBanner
                     rightInset: runBar.visible ? 0 : Theme.titleInsetRight
                         objectName: "notSafeBanner"
-                        visible: root.win.inProject && Shell.section !== "bench" && (root.bench?.notSafe.length ?? 0) > 0
-                        text: root.bench?.notSafeBanner.text ?? ""
-                        actionLabel: root.bench?.notSafeBanner.back ? qsTr("All outputs to 0 V") : qsTr("Try again")
-                        onAction: Bench.zero()
+                        visible: root.win.inProject && Shell.section !== "instruments" && (root.instruments?.notSafe.length ?? 0) > 0
+                        text: root.instruments?.notSafeBanner.text ?? ""
+                        actionLabel: root.instruments?.notSafeBanner.back ? qsTr("All outputs to 0 V") : qsTr("Try again")
+                        onAction: Instruments.zero()
                         Layout.fillWidth: true
                     }
                     Item {
@@ -225,15 +225,15 @@ Item {
                             }
                         }
                         Loader {
-                            id: benchLoader
+                            id: instrumentsLoader
                             anchors.fill: parent
-                            visible: root.win.inProject && Shell.section === "bench"
-                            active: root.benchOn
-                            sourceComponent: BenchScreen {
+                            visible: root.win.inProject && Shell.section === "instruments"
+                            active: root.instrumentsOn
+                            sourceComponent: InstrumentsScreen {
                                 windowActions: root.win.actions
                                 prevItem: nav.lastTop
                                 nextItem: nav.firstFoot
-                                onEnterSidebar: nav.focusBench(Qt.TabFocusReason)
+                                onEnterSidebar: nav.focusInstruments(Qt.TabFocusReason)
                                 onGoTo: name => root.win.chooseSection(name)
                                 onLeavingChanged: if (!leaving) {
                                     root.win.changed()

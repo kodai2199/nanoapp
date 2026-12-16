@@ -56,18 +56,18 @@ class AppContext:
     settings: AppSettings
     # Where the damaged app settings file was set aside, or "" when it loaded without trouble.
     app_problem: str = ""
-    # The folder whose `plugins/` the bench looks in (none: only the settings folder's).
+    # The folder whose `plugins/` the instruments look in (none: only the settings folder's).
     app_root: Path | None = field(default_factory=checkout_root)
-    # Builds the live bench of a project; None is the core's `LiveBench`. Tests replace it.
+    # Builds the live instruments of a project; None is the core's `LiveInstruments`. Tests replace it.
     live_factory: Callable[..., Any] | None = None
-    # Epoch seconds, for what the bench dates (when an instrument's state began). Tests replace it.
+    # Epoch seconds, for what the instruments dates (when an instrument's state began). Tests replace it.
     clock: Callable[[], float] = time.time
-    # Builds the run control of a project's live bench (`RunControl`'s keyword arguments); None: the
+    # Builds the run control of a project's live instruments (`RunControl`'s keyword arguments); None: the
     # core's `RunControl`. Tests replace it.
     control_factory: Callable[..., Any] | None = None
     # Builds the run queue on a project's control (`RunQueue`'s arguments); None: core's `RunQueue`.
     queue_factory: Callable[..., Any] | None = None
-    # The folders of the runs going now (the Bench bridge puts the run hub's here unless a test did);
+    # The folders of the runs going now (the Instruments bridge puts the run hub's here unless a test did);
     # a run that is going is not trashed and keeps its notes in its writer.
     active_runs: Callable[[], Collection[Path]] = _no_runs
     # The language the app shows (the Language bridge keeps it); author texts are given in it.

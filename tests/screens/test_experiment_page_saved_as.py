@@ -20,7 +20,11 @@ from tests.bridges.test_bridges_run_real import REF, fill
 from tests.bridges_support import until, worker_token  # noqa: F401
 from tests.conftest import ShownApp
 from tests.harness.keys import SLOW, Keys
-from tests.screens.test_experiment_page_real import Start, make_context, ready_bench
+from tests.screens.test_experiment_page_real import (
+    Start,
+    make_context,
+    ready_instruments,
+)
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -40,7 +44,7 @@ def test_saved_as_is_the_runs_folder_from_start_to_after_the_end(
     ctx = make_context(tmp_path)
     shown: ShownApp = start_app(context=ctx)
     keys = Keys(shown)
-    bench = ready_bench(shown, ctx)
+    instruments = ready_instruments(shown, ctx)
     run = keys.run
     keys.key(Qt.Key.Key_2)
     keys.wait(
@@ -70,7 +74,7 @@ def test_saved_as_is_the_runs_folder_from_start_to_after_the_end(
         lambda: keys.said("details.runFolder") == name, "the run's folder name drawn"
     )
 
-    # every drawn text and every change of it, while the bench moves and readings come
+    # every drawn text and every change of it, while the instruments move and readings come
     changes: list[str] = []
     run.folderNameChanged.connect(lambda: changes.append(run.folderName))
     seen: set[str] = set()
@@ -80,7 +84,7 @@ def test_saved_as_is_the_runs_folder_from_start_to_after_the_end(
         shown.settle()
         assert run.view["state"] == "running", "the run outlasts the watch"
         seen.add(keys.said("details.runFolder"))
-        bench_moves(shown)
+        instruments_moves(shown)
     assert seen == {name} and changes == []
 
     run.stop()
@@ -100,7 +104,7 @@ def test_saved_as_is_the_runs_folder_from_start_to_after_the_end(
     assert keys.said("details.runFolder") != name
 
     shown.bridges.shell.leaveProject()
-    until(lambda: not bench.active, what="left")
+    until(lambda: not instruments.active, what="left")
 
 
 def show_setup(keys: Keys) -> None:
@@ -111,11 +115,11 @@ def show_setup(keys: Keys) -> None:
     keys.wait(lambda: bool(section.property("opened")), "the set-up open")
 
 
-def bench_moves(shown: ShownApp) -> None:
-    """The bench says its instruments and kept channels changed, as it does while a run measures."""
-    bench = shown.bridges.bench
-    bench.instrumentsChanged.emit()
-    bench.keptChanged.emit()
+def instruments_moves(shown: ShownApp) -> None:
+    """The instruments say its instruments and kept channels changed, as it does while a run measures."""
+    instruments = shown.bridges.instruments
+    instruments.instrumentsChanged.emit()
+    instruments.keptChanged.emit()
     shown.settle()
 
 
@@ -148,7 +152,7 @@ def test_the_form_never_promises_a_time_the_start_then_does_not_keep(
     ctx = make_context(tmp_path)
     shown: ShownApp = start_app(context=ctx)
     keys = Keys(shown)
-    bench = ready_bench(shown, ctx)
+    instruments = ready_instruments(shown, ctx)
     run = keys.run
     keys.key(Qt.Key.Key_2)
     keys.wait(
@@ -185,4 +189,4 @@ def test_the_form_never_promises_a_time_the_start_then_does_not_keep(
         lambda: run.view["state"] == "stopped" and not run.view["busy"], "Stopped", SLOW
     )
     shown.bridges.shell.leaveProject()
-    until(lambda: not bench.active, what="left")
+    until(lambda: not instruments.active, what="left")

@@ -8,8 +8,8 @@ from types import MappingProxyType
 
 from nanoapp_sdk.spec import DriverSpec
 
-from nanoapp_core import bench, plugins, search
-from nanoapp_core.bench import BenchError, Instrument
+from nanoapp_core import instrument_files, plugins, search
+from nanoapp_core.instrument_files import InstrumentsError, Instrument
 from nanoapp_core.errors import Refused
 from nanoapp_core.instruments import Instruments, State, Status
 from nanoapp_core.live.parts import Part
@@ -21,7 +21,7 @@ from nanoapp_sdk.problem import Problem
 
 
 class Connections(Part):
-    """The instruments of the PC: the `Instruments` handle, the latest status of each, the search in progress and its findings, the drivers installed and the names being removed, the instruments file of the PC (`instruments.toml`), the plugins that supply their drivers and the problems found reading the bench's files. It owns that state; the instrument threads report into it and the actions on instruments go through it."""
+    """The instruments of the PC: the `Instruments` handle, the latest status of each, the search in progress and its findings, the drivers installed and the names being removed, the instruments file of the PC (`instruments.toml`), the plugins that supply their drivers and the problems found reading the instruments' files. It owns that state; the instrument threads report into it and the actions on instruments go through it."""
 
     def __init__(
         self,
@@ -55,7 +55,7 @@ class Connections(Part):
             name: item for name, item in self.file.items() if not self.hidden(item)
         }
         self.instruments = Instruments(
-            bench.Bench(shown, {}),
+            instrument_files.InstrumentSet(shown, {}),
             self.plugins,
             on_change=self.on_status,
             env=self.env,
@@ -64,7 +64,7 @@ class Connections(Part):
         return shown
 
     def add_instrument(self, name: str, driver: str, address: str) -> None:
-        """Add an instrument (name, driver, address) to this PC's file and to the bench."""
+        """Add an instrument (name, driver, address) to this PC's file and to the instruments."""
         with self._lock:
             self._life.check_open()
             text = self.check_name(name)
@@ -253,7 +253,7 @@ class Connections(Part):
                 pass
 
     def connect(self, name: str | None = None) -> None:
-        """Connect one instrument, or every instrument of the bench; returns at once."""
+        """Connect one instrument, or every instrument of the instruments; returns at once."""
         with self._lock:
             self._life.check_open()
             if name is not None:
@@ -407,8 +407,8 @@ class Connections(Part):
     def load(self) -> None:
         """Read the instruments file; a damaged one is kept as `.damaged`."""
         try:
-            self._file = bench.load_instruments(self._instruments_path)
-        except BenchError:
+            self._file = instrument_files.load_instruments(self._instruments_path)
+        except InstrumentsError:
             self._file = {}
             self.set_aside("damaged-instruments", self._instruments_path)
 
@@ -529,8 +529,8 @@ class Connections(Part):
 
     def _save(self, before: dict[str, Instrument]) -> None:
         try:
-            bench.save_instruments(self._instruments_path, self._file)
-        except (BenchError, OSError) as error:
+            instrument_files.save_instruments(self._instruments_path, self._file)
+        except (InstrumentsError, OSError) as error:
             self._file = before
             raise Refused(Problem("not-saved", {"detail": str(error)})) from None
 
@@ -539,7 +539,7 @@ class Connections(Part):
         return None if entry is None else entry.spec
 
     def set_aside(self, code: str, path: Path) -> None:
-        """Keep a file the bench cannot read beside itself; say where it went."""
+        """Keep a file the instruments cannot read beside itself; say where it went."""
         try:
             moved = Store(path, None, "toml").set_aside()
         except OSError:

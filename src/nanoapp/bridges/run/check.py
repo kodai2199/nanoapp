@@ -19,15 +19,15 @@ from nanoapp.bridges.run.parts import Face, cut, drop_callbacks
 
 log = logging.getLogger("nanoapp.run")
 
-# blockers that pass with the bench's moment, not with the form: another run going, the bench moving
-_PASSING = ("run-active", "bench-busy")
+# blockers that pass with the instruments' moment, not with the form: another run going, the instruments moving
+_PASSING = ("run-active", "instruments-busy")
 
 
 class RunCheck:
-    """Owns the check: when it is asked (a timer after a change, a slower one after the bench
+    """Owns the check: when it is asked (a timer after a change, a slower one after the instruments
     moved), whether the form's last check said yes (`form_ok`; `canStart` adds the rest) and what
     the answer shows (`problems`, `blocker`, `ownBlocker`, `folderName`, `pluginError`, `columns`).
-    It knows the form, the request and the bench only through the callables it is given."""
+    It knows the form, the request and the instruments only through the callables it is given."""
 
     def __init__(
         self,
@@ -35,12 +35,12 @@ class RunCheck:
         *,
         hub: Any,
         experiments: Any,
-        bench: Callable[[], Any],
-        bench_roles: Callable[[], list[Mapping[str, Any]]],
+        instruments: Callable[[], Any],
+        instruments_roles: Callable[[], list[Mapping[str, Any]]],
         form: Callable[[], _Form | None],
         offer: Callable[[], Any],
         request: Callable[[], Request | None],
-        off_bench: Callable[[_Form], dict[str, list[str]]],
+        off_instruments: Callable[[_Form], dict[str, list[str]]],
         refresh_roles: Callable[[], None],
         face: Face,
         launch: Callable[..., None],
@@ -51,12 +51,12 @@ class RunCheck:
     ) -> None:
         self._hub = hub
         self._experiments = experiments
-        self._bench = bench
-        self._bench_roles = bench_roles
+        self._instruments = instruments
+        self._instruments_roles = instruments_roles
         self._form = form
         self._offer = offer
         self._request = request
-        self._off_bench = off_bench
+        self._off_instruments = off_instruments
         self._refresh_roles = refresh_roles
         self._set = face.publish
         self._launch = launch
@@ -67,7 +67,9 @@ class RunCheck:
         self._is_shut = face.is_shut
         self._use_layout = use_layout
         self.form_ok = False  # the form's last check said yes
-        self._last_key: object = None  # what the last bench change left that matters
+        self._last_key: object = (
+            None  # what the last instruments change left that matters
+        )
         self._stale = False  # a run ended while the check was out: its answer is stale
         self._again = False  # the form changed while it was out
         # the last check's folder name, and the inputs it was made for: the name has the time
@@ -115,21 +117,21 @@ class RunCheck:
         if not self._is_shut() and not self.check_timer.isActive():
             self.check_timer.start()
 
-    def _bench_key(self) -> object:
-        """What of the bench the core's check reads: a reading is not in it, so a bench that
+    def _instruments_key(self) -> object:
+        """What of the instruments the core's check reads: a reading is not in it, so a set of instruments that
         only measures leaves the key, and the form's check (and its folder name), alone."""
-        bench = self._bench()
+        instruments = self._instruments()
         return (
-            list(self._bench_roles()),
-            getattr(bench, "instruments", None),
-            getattr(bench, "zeroing", None),
-            getattr(bench, "notSafe", None),
-            getattr(bench, "ready", None),
-            getattr(bench, "noLimits", None),  # an acceptance lets the run start
+            list(self._instruments_roles()),
+            getattr(instruments, "instruments", None),
+            getattr(instruments, "zeroing", None),
+            getattr(instruments, "notSafe", None),
+            getattr(instruments, "ready", None),
+            getattr(instruments, "noLimits", None),  # an acceptance lets the run start
         )
 
-    def bench_moved(self) -> None:
-        key = self._bench_key()
+    def instruments_moved(self) -> None:
+        key = self._instruments_key()
         if key == self._last_key:
             return
         self._last_key = key
@@ -194,8 +196,8 @@ class RunCheck:
     ) -> dict[str, dict[str, Any]]:
         """The check's problems by field, each as `said` gives it: the core's own with its code and
         facts (a role's flaws and a parameter's alike), the plugin's own words as `plugin-said`;
-        the first on a field says it. Channels the request put back are named and the bench has
-        not any more (`not-on-bench`)."""
+        the first on a field says it. Channels the request put back are named and the instruments have
+        not any more (`not-on-instruments`)."""
         mine: dict[str, dict[str, Any]] = {}
         for item in found:
             code = item.get("code")
@@ -204,12 +206,14 @@ class RunCheck:
             else:
                 problem = Problem(code, dict(item.get("facts") or {}))
             mine.setdefault(str(item.get("field", "")), said(problem))
-        # what the request picked, and is gone from the bench
-        for role, channels in self._off_bench(form).items():
-            mine[role] = said(Problem("not-on-bench", {"channels": list(channels)}))
+        # what the request picked, and is gone from the instruments
+        for role, channels in self._off_instruments(form).items():
+            mine[role] = said(
+                Problem("not-on-instruments", {"channels": list(channels)})
+            )
         for role, channels in form.dropped.items():
             mine.setdefault(
-                role, said(Problem("not-on-bench", {"channels": list(channels)}))
+                role, said(Problem("not-on-instruments", {"channels": list(channels)}))
             )
         # a file refused: its own words, and Start waits
         mine.update(form.file_problems)
@@ -254,7 +258,7 @@ class RunCheck:
         if not self._busy() and not any(b.code == "run-active" for b in blockers):
             # the core let the control go: the offers read while it held it say so no more
             self._experiments.control_free()
-        # what is wrong with the form itself: a run going (or the bench moving) passes with the run
+        # what is wrong with the form itself: a run going (or the instruments moving) passes with the run
         own = blocker
         # a run going moves the outputs itself: they are zero again when the form's turn comes
         passing = (

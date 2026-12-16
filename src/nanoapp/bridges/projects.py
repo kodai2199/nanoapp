@@ -236,7 +236,7 @@ class Projects(Bridge):
         if (chosen == path or chosen.startswith(f"{path}/")) and self._shell.gated(
             lambda: self.remove(path, expectedRuns)
         ):
-            return True  # the open bench closes first
+            return True  # the open instruments close first
         moved, why = trash.move_to_trash(folder)
         if not moved:
             refuse("no-trash", reason=why)

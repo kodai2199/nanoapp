@@ -59,7 +59,7 @@ def _emit_connected(rs: RunSet) -> None:
         "notSafeChanged",
         "readyChanged",
     ):
-        getattr(rs.bench, name).emit()
+        getattr(rs.instruments, name).emit()
     rs.connections.rolesChanged.emit()
     rs.shell.projectChanged.emit()
     rs.shell.userChanged.emit()

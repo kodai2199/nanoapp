@@ -26,12 +26,12 @@ def record(started="2026-11-28T13:02:13.512+00:00", experiment="Transfer curve",
         "ended": started,
         "points": 3,
     }
-    bench = {
+    instruments = {
         key: kw.pop(key)
         for key in ("roles", "instruments", "safe", "not_safe", "no_limits")
         if key in kw
     }
-    data["source"] = {"bench": bench}
+    data["source"] = {"instruments": instruments}
     data.update(kw)
     return data
 

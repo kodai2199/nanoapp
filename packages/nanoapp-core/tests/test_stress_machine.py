@@ -25,7 +25,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from nanoapp_core import bench, environments
+from nanoapp_core import instrument_files, environments
 from nanoapp_core import runner as runner_module
 from nanoapp_core.errors import Refused
 from nanoapp_core.live.views import Loan
@@ -53,7 +53,7 @@ from nanoapp_core.runstate import (
 from nanoapp_core.worker import WorkerDied, WorkerRefused, WorkerTimeout
 from nanoapp_sdk.wire import RemoteError
 
-from core_support.runner import ENV, PLUGINS, SLOW, bench_data
+from core_support.runner import ENV, PLUGINS, SLOW, instruments_data
 from core_support.stress import (
     EXPERIMENT,
     NAMES,
@@ -125,7 +125,7 @@ def _role(name, channel):
 
 
 class FakeChannels:
-    """What run control asks the live bench's channels: nothing is bound, nothing fits."""
+    """What run control asks the live instruments' channels: nothing is bound, nothing fits."""
 
     declared: dict = {}
 
@@ -143,11 +143,11 @@ class FakeChannels:
 
 
 class FakeLive:
-    """The live bench as `RunControl` sees it: one loan at a time, each taken back once,
+    """The live instruments as `RunControl` sees it: one loan at a time, each taken back once,
     by `give_back` (the run's ending) or `reclaim` (an abandon)."""
 
-    def __init__(self, bench_, instruments):
-        self._bench = bench_
+    def __init__(self, instruments_, instruments):
+        self._instrument_set = instruments_
         self._instruments = instruments
         self._lock = threading.Lock()
         self.out: list[int] = []  # loans not yet taken back
@@ -159,7 +159,7 @@ class FakeLive:
         self.problems: list[str] = []
 
     def view(self):
-        """The bench as a start reads it: two roles on one fake instrument, so a start
+        """The instruments as a start reads it: two roles on one fake instrument, so a start
         lends and the run goes on to a worker."""
         return SimpleNamespace(
             roles=[_role("gate", "m:a"), _role("drain", "m:b")],
@@ -184,7 +184,7 @@ class FakeLive:
             self._take(mine)
 
         return Loan(
-            self._bench,
+            self._instrument_set,
             self._instruments,
             frozenset(),
             frozenset(),
@@ -250,8 +250,8 @@ class ControlIteration:
         self.finished: collections.Counter = collections.Counter()
         self.free_told: collections.Counter = collections.Counter()
         self.ended_told: collections.Counter = collections.Counter()
-        data = bench_data(folder, limits=SLOW)
-        self.live = FakeLive(bench.parse(data), self.instruments)
+        data = instruments_data(folder, limits=SLOW)
+        self.live = FakeLive(instrument_files.parse(data), self.instruments)
         monkeypatch.setattr(runner_module, "WorkerProcess", self.factory)
         monkeypatch.setattr(environments, "is_ready", lambda plugin, folder: True)
         remember = Runner._remember

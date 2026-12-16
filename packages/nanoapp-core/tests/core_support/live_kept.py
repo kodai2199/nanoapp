@@ -1,4 +1,4 @@
-"""What the live bench's kept-channel tests share: a bench of three lock-in channels, a finished
+"""What the live instruments' kept-channel tests share: a set of instruments of three lock-in channels, a finished
 run's result, and the end of a loan."""
 
 from core_support.rolespec import Role, RoleChannel, Roles
@@ -36,23 +36,23 @@ def lock_rig(make_rig):
             ),
         }
     )
-    bench_ = make_rig(
+    instruments_ = make_rig(
         instruments=[lockin()],
         roles=roles,
         simulated=True,
         plugins_=lockin_plugins(),
     ).open()
-    bench_.connected("lockin1")
+    instruments_.connected("lockin1")
     # The state turns "connected" a moment before the connect operation is counted out,
     # and a lend meanwhile is refused "busy": wait for it to end (slow on Windows).
-    agent = bench_.live.walks.agents["lockin1"]
+    agent = instruments_.live.walks.agents["lockin1"]
 
     def settled():
-        with bench_.live._lock:
+        with instruments_.live._lock:
             return not agent.ops
 
     until(settled, "the connect to end")
-    return bench_
+    return instruments_
 
 
 def keep_third(rig, value=0.7):

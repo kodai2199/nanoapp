@@ -1,4 +1,4 @@
-"""What the lend tests share: a live bench on file meters, and the fixtures that watch the bench's traffic and give every loan back."""
+"""What the lend tests share: a live instruments on file meters, and the fixtures that watch the instruments' traffic and give every loan back."""
 
 import time
 
@@ -43,8 +43,10 @@ def refused(call, *args):
     return caught.value.problem
 
 
-def bench_rig(make_rig, tmp_path, *, names=("m",), roles=None, used=None, **kwargs):
-    """A live bench on file meters, connected, its readings really ticking."""
+def instruments_rig(
+    make_rig, tmp_path, *, names=("m",), roles=None, used=None, **kwargs
+):
+    """A live instruments on file meters, connected, its readings really ticking."""
     kwargs.setdefault("waits", support.Waits("real"))
     if roles is None:
         roles = project(gate=("m:a", FULL), drain=("m:b", FULL))

@@ -114,14 +114,14 @@ What the user sees:
 
 - **Zero** walks the channel to its safe value, as always.
 - **Keep on** leaves the channel where it is. The result of the run says so (for example "gate kept on at
-  1.20 V"), the run's record keeps it, and the bench shows the channel as kept on, with a **Zero**{.ui}
+  1.20 V"), the run's record keeps it, and the instruments show the channel as kept on, with a **Zero**{.ui}
   button.
 - A channel is kept on only when the run finishes or the user stops it. When a run fails (an error, a program that
   stops, an instrument that stops answering), NanoApp tries to bring every channel to zero, kept ones included, and
   reports an instrument it cannot reach as not safe.
 - A channel kept on belongs to the next run that picks it: the run starts from the value it was left at and its
   record says so. Any other run that wants the channel is refused ("aux1 kept on at 0.50 V: zero it on
-  the bench"), and the queue holds, with the reason.
+  the instruments"), and the queue holds, with the reason.
 
 A lock-in measurement often needs the gate to stay on between two runs, and a refusal is safer than a
 surprise voltage. Nothing of this is written in the experiment: the SDK applies the at_end value when the

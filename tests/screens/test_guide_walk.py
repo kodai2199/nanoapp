@@ -13,7 +13,7 @@ from PySide6.QtCore import Qt
 
 from tests.bridges_support import gone, worker_token  # noqa: F401
 from tests.harness.items import walk
-from tests.screens.test_bench_screen_flow import SLOW, Flow, Start, fresh_context
+from tests.screens.test_instruments_screen_flow import SLOW, Flow, Start, fresh_context
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -128,11 +128,11 @@ def test_the_guide_walk(
         # Open project: "Click the project's card".
         me.press("Transfer curves")
         me.wait(lambda: bool(shown.bridges.shell.project), "the project open")
-        # It opens on its overview: "press Bench in the side bar, or press 1."
+        # It opens on its overview: "press Instruments in the side bar, or press 1."
         me.wait(lambda: shown.bridges.shell.section == "overview", "the overview")
-        me.press("Bench")
-        me.wait(lambda: shown.bridges.shell.section == "bench", "the Bench")
-        # Turn on simulated instruments: "press Show simulated instruments on empty bench".
+        me.press("Instruments")
+        me.wait(lambda: shown.bridges.shell.section == "instruments", "the Instruments")
+        # Turn on simulated instruments: "press Show simulated instruments on empty instruments".
         me.press("Show simulated instruments")
         me.wait(
             lambda: (

@@ -1,4 +1,4 @@
-"""The run hub: one run control for as long as the project's live bench (M6 step 8a)."""
+"""The run hub: one run control for as long as the project's live instruments (M6 step 8a)."""
 
 import threading
 import time
@@ -10,7 +10,7 @@ from nanoapp_core.runner import SaveTo
 from tests.bridges_support import enter_project, settle, until
 from tests.run_support import RunSet
 from tools.fakes.run import make_view
-from tests.bridges.test_bridges_bench_notifier import reaches_qobject
+from tests.bridges.test_bridges_instruments_notifier import reaches_qobject
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 
@@ -18,12 +18,12 @@ pytest_plugins = ("tests.bridges_support", "tests.run_support")
 def open_project(rs: RunSet, name: str = "g") -> None:
     enter_project(rs.base, name)
     until(
-        lambda: rs.base.bench.active and rs.controls.made,
-        what="the bench and its control",
+        lambda: rs.base.instruments.active and rs.controls.made,
+        what="the instruments and its control",
     )
 
 
-def test_the_control_is_made_after_the_bench_opened_and_closed_before_it_closes(
+def test_the_control_is_made_after_the_instruments_opened_and_closed_before_it_closes(
     run_set: RunSet,
 ) -> None:
     open_project(run_set)
@@ -39,7 +39,7 @@ def test_the_control_is_made_after_the_bench_opened_and_closed_before_it_closes(
         "control closed",
         "live closing",
     ]
-    assert run_set.base.bench.hub.control is None
+    assert run_set.base.instruments.hub.control is None
 
 
 def test_the_going_runs_folder_is_what_active_runs_answers(
@@ -95,7 +95,7 @@ def test_callbacks_from_a_thread_are_heard_on_the_window_thread(
     assert heard == [("r1", threading.get_ident())]
 
 
-def test_quitting_ends_the_going_run_before_the_bench_and_within_the_wait(
+def test_quitting_ends_the_going_run_before_the_instruments_and_within_the_wait(
     run_set: RunSet,
 ) -> None:
     open_project(run_set)
@@ -106,7 +106,7 @@ def test_quitting_ends_the_going_run_before_the_bench_and_within_the_wait(
     control.close_gate = gate
     started = time.monotonic()
 
-    run_set.base.bench.shutdown(1.0)
+    run_set.base.instruments.shutdown(1.0)
 
     assert time.monotonic() - started < 1.0 + 4.0
     gate.set()
@@ -119,16 +119,18 @@ def test_quitting_ends_the_going_run_before_the_bench_and_within_the_wait(
 
 def test_a_run_that_ends_in_time_is_not_abandoned(run_set: RunSet) -> None:
     open_project(run_set)
-    run_set.base.bench.shutdown(30.0)
+    run_set.base.instruments.shutdown(30.0)
     assert not run_set.controls.control.called("abandon")
     settle()
 
 
-def test_a_control_that_cannot_be_made_leaves_the_bench_alone(run_set: RunSet) -> None:
+def test_a_control_that_cannot_be_made_leaves_the_instruments_alone(
+    run_set: RunSet,
+) -> None:
     def refuse(*args: object, **kwargs: object) -> None:
         raise RuntimeError("no control")
 
     run_set.base.context.control_factory = refuse
     enter_project(run_set.base, "g")
-    until(lambda: run_set.base.bench.active, what="the bench")
-    assert run_set.base.bench.hub.control is None
+    until(lambda: run_set.base.instruments.active, what="the instruments")
+    assert run_set.base.instruments.hub.control is None

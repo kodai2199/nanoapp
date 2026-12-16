@@ -61,20 +61,20 @@ Item {
         }
     }
     Connections {
-        target: Bench
+        target: Instruments
         function onActiveChanged() {
             root.win.commands.register()
-            // The simulated switch in Settings reopens the bench: the sheet keeps the focus.
+            // The simulated switch in Settings reopens the instruments: the sheet keeps the focus.
             if (!root.win.overlays.settings.opened)
                 root.win.changed()
         }
         function onInstrumentsChanged() { Qt.callLater(root.win.settle) }
         function onDriversChanged() { Qt.callLater(root.win.settle) }
-        // A refusal of the switch in Settings shows on the sheet; the others on the bench screen.
+        // A refusal of the switch in Settings shows on the sheet; the others on the instruments screen.
         function onRefusedProblem(action, problem) {
             if (action === "setShowSimulated")
                 root.win.overlays.settings.message = Messages.said(problem)
-            else if (action === "leave")  // the bench is left already: the message is for the screen that follows
+            else if (action === "leave")  // the instruments are left already: the message is for the screen that follows
                 root.win.message = Messages.said(problem)
         }
     }

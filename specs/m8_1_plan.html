@@ -22,7 +22,7 @@
 <ul class="list-disc pl-6 space-y-1 max-w-4xl">
   <li><b>Map.</b> The SDK's <code class="p">Map(x, y, z, scale="symmetric")</code> exists. The live map (<code class="p">mapfeed.py</code>) keeps cells in a dict and skips a grid with no declared axes beyond <code class="p">MAX_CELLS</code> = 160 000; a 2000 × 2000 map would be skipped. No form point cap exists anywhere. Families (<code class="p">Plot(by=)</code>) fold past 24 curves into one grey "others".</li>
   <li><b>Series.</b> <code class="p">runqueue.add_series</code> repeats one form over values of one numeric field, at most 200 runs, with a hold between runs on request. The queue has no multi-selection, no band per series; the run record carries nothing about a series.</li>
-  <li><b>Kinds.</b> A kind is an SDK class; the core and the app need no registration, and the bench shows a kind's readings, setting and limits generically. Walking is <code class="p">max_step</code> and <code class="p">step_delay</code> through <code class="p">Stepper</code>. Kept channels (<code class="p">at_end="keep"</code>) outlive a run in memory.</li>
+  <li><b>Kinds.</b> A kind is an SDK class; the core and the app need no registration, and the instruments show a kind's readings, setting and limits generically. Walking is <code class="p">max_step</code> and <code class="p">step_delay</code> through <code class="p">Stepper</code>. Kept channels (<code class="p">at_end="keep"</code>) outlive a run in memory.</li>
   <li><b>Index.</b> <code class="p">updates.py</code> talks to GitHub with an injected fetcher and a once-a-day state; <code class="p">sources.add_git</code> installs the newest tag; Settings › Plugins lists plugins and marks shipped ones. Nothing in the release copies a repo file such as an index.</li>
 </ul></section>
 
@@ -32,7 +32,7 @@
   <li><b>P2.</b> While a run goes, a family with more curves than it can draw shows the latest 20 curves (rolling) instead of folding the newest into "others". Once the run ends, and in Compare, the family follows today's rules.</li>
   <li><b>P3.</b> The 4 000 000 cap and the preview (points and time) are the plugin's own form check, through the SDK's existing check mechanism; if that mechanism cannot show a non-blocking note, it gains one (one field, used by any experiment).</li>
   <li><b>P4.</b> A temperature controller's set point is walked at <code class="p">max_rate</code> as steps of <code class="p">max_rate/60</code> K every second, through the same <code class="p">Stepper</code>; <code class="p">max_temperature</code> is its bound.</li>
-  <li><b>P5.</b> A series over a temperature queues, at each step, an ordinary <i>Set temperature</i> run (the <code class="p">temperature</code> plugin) on the bench's temperature-controller role, then the step's runs. The core knows that plugin by its manifest name only.</li>
+  <li><b>P5.</b> A series over a temperature queues, at each step, an ordinary <i>Set temperature</i> run (the <code class="p">temperature</code> plugin) on the instruments' temperature-controller role, then the step's runs. The core knows that plugin by its manifest name only.</li>
   <li><b>P6.</b> The index check runs in the lint job on every push: the schema offline, always; the Git tags only when <code class="p">plugins-index.toml</code> differs from <code class="p">master</code>. No new action.</li>
 </ul></section>
 
@@ -54,7 +54,7 @@
 <section class="space-y-3"><h2 class="text-2xl font-bold">Rules for every part</h2>
 <ul class="list-disc pl-6 space-y-1 max-w-4xl">
   <li>The failing tests of its requirements first, at the lowest layer that proves each fact; then the code until they pass.</li>
-  <li>No second mechanism where one exists (the spec's rule): the queue's series, the update fetcher, add from Git, the bench's generic kinds.</li>
+  <li>No second mechanism where one exists (the spec's rule): the queue's series, the update fetcher, add from Git, the instruments' generic kinds.</li>
   <li>Every new text in English and Italian; new dialogs get keys and Hints as the others do.</li>
   <li>The size budgets rise once, on purpose, at the end, by what the parts measured; nothing else grows.</li>
 </ul></section>

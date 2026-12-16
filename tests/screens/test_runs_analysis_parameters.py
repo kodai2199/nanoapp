@@ -26,7 +26,7 @@ from tests.runs_support import Rig, make_record_run, stamp
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.runs",
     "tests.runs_support",
 )

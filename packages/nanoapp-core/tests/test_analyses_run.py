@@ -1,4 +1,4 @@
-"""M8 4a: an analysis run end to end through a real worker process, no bench."""
+"""M8 4a: an analysis run end to end through a real worker process, no instruments."""
 
 import time
 
@@ -55,7 +55,7 @@ def test_the_analysis_runs_and_leaves_a_record_whose_source_is_the_runs(
         "name": {"en": "Mean current", "it": "Corrente media"},
         "runs": 2,
     }
-    assert isinstance(record.source, Inputs) and "bench" not in raw["source"]
+    assert isinstance(record.source, Inputs) and "instruments" not in raw["source"]
     assert [(i.run, i.name, i.folder, i.columns) for i in record.source.items] == [
         ("a", "Sweep A", "run-a", {"vg": "vg", "ids": "ids"}),
         ("b", "Sweep B", "run-b", {"vg": "vg", "ids": "ids"}),

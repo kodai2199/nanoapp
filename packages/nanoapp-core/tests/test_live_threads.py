@@ -1,10 +1,10 @@
-"""The live bench's parts hold one lock order: calls from many threads at once
+"""The live instruments' parts hold one lock order: calls from many threads at once
 (readings, lends, zeroing, setting, connecting, closing) never deadlock."""
 
 import threading
 from collections import Counter
 
-from core_support.lend import bench_rig
+from core_support.lend import instruments_rig
 from nanoapp_core.errors import Refused
 
 QUIET = {"lend": 2, "pause": 2, "limit": 2, "zero": 2}  # while nothing walks
@@ -12,7 +12,7 @@ BUSY = {"set": 2}  # while the others go on
 
 
 def test_many_threads_driving_every_part_neither_deadlock_nor_fail(make_rig, tmp_path):
-    rig = bench_rig(make_rig, tmp_path)
+    rig = instruments_rig(make_rig, tmp_path)
     live = rig.live
     stop = threading.Event()  # the end of the test
     calm = threading.Event()  # the end of the first phase

@@ -6,7 +6,7 @@ from core_support.rolespec import Role, RoleChannel
 import hashlib
 
 import pytest
-from nanoapp_core import bench, plugins, table
+from nanoapp_core import instrument_files, plugins, table
 from nanoapp_core.formcheck import Pick, check_roles
 from nanoapp_core.runner import SaveTo
 from nanoapp_core.errors import Refused
@@ -44,7 +44,7 @@ def test_a_list_takes_a_subset_in_the_order_picked():
     assert got == [("sources[0]", SRC[2]), ("sources[1]", SRC[0])]
 
 
-def test_a_request_without_picks_for_a_role_takes_the_bench_channels_with_defaults():
+def test_a_request_without_picks_for_a_role_takes_the_instruments_channels_with_defaults():
     chosen, problems = check({})
     assert problems == []
     assert [c.binding for c in chosen] == [
@@ -71,7 +71,7 @@ def test_a_required_role_cannot_be_none():
     assert fields(problems) == ["lockin"]
 
 
-def test_a_channel_the_bench_does_not_offer_is_a_problem_on_its_row():
+def test_a_channel_the_instruments_do_not_offer_is_a_problem_on_its_row():
     _, problems = check({"sources": (Pick(SRC[0]), Pick("lockin1:aux9"))})
     assert fields(problems) == ["sources[1]"]
     assert "aux9" in problems[0]["message"]
@@ -155,7 +155,7 @@ def test_every_problem_is_listed_and_an_unknown_role_is_one():
 
 
 def run(rig_for, **kwargs):
-    rig = rig_for(gated_bench(()), FOLDERS, env={"offline": False})
+    rig = rig_for(gated_instruments(()), FOLDERS, env={"offline": False})
     result = rig.run(SWEEP, {"tau": 0.01}, **kwargs)
     return rig, result
 
@@ -190,7 +190,9 @@ def test_a_run_can_keep_an_at_end_the_pick_names(rig_for):
 
 
 def test_pulses_follows_a_csv_file_on_two_source_meters(rig_for):
-    smu = bench.Instrument("sim", "sim-source-meter", "SIM::1", {}, {}, check_every=0.0)
+    smu = instrument_files.Instrument(
+        "sim", "sim-source-meter", "SIM::1", {}, {}, check_every=0.0
+    )
     limits = {"max_voltage": 10.0, "max_step": 0.5}
     built = compose(
         {"sim": smu},
@@ -223,12 +225,12 @@ def test_pulses_follows_a_csv_file_on_two_source_meters(rig_for):
     assert all(list(p) == ["gate", "bias", "current"] for p in points)
 
 
-# the no-limits gate judges the channels picked, not the bench's list order
+# the no-limits gate judges the channels picked, not the instruments' list order
 
 
-def gated_bench(unlimited):
-    """The sweep's bench with `unlimited` (channel texts) given no limits."""
-    instrument = bench.Instrument(
+def gated_instruments(unlimited):
+    """The sweep's instruments with `unlimited` (channel texts) given no limits."""
+    instrument = instrument_files.Instrument(
         "lockin1", "sim-lock-in", "SIM830::1", {}, {}, check_every=0.0
     )
     roles = {
@@ -243,7 +245,7 @@ def gated_bench(unlimited):
 
 
 def test_a_pick_with_limits_is_not_refused_for_an_unpicked_channel_without(rig_for):
-    rig = rig_for(gated_bench({SRC[0]}), FOLDERS, env={"offline": False})
+    rig = rig_for(gated_instruments({SRC[0]}), FOLDERS, env={"offline": False})
     result = rig.run(SWEEP, {"tau": 0.01}, roles={"sources": (Pick(SRC[2]),)})
     assert result.state == RunState.DONE and result.safe, result
 
@@ -251,7 +253,7 @@ def test_a_pick_with_limits_is_not_refused_for_an_unpicked_channel_without(rig_f
 def test_the_record_names_the_picked_channels_accepted_without_limits(
     rig_for, tmp_path
 ):
-    rig = rig_for(gated_bench({SRC[0], SRC[2]}), FOLDERS, env={"offline": False})
+    rig = rig_for(gated_instruments({SRC[0], SRC[2]}), FOLDERS, env={"offline": False})
     result = rig.run(
         SWEEP,
         {"tau": 0.01},
@@ -265,12 +267,12 @@ def test_the_record_names_the_picked_channels_accepted_without_limits(
     )
     assert result.state == RunState.DONE, result
     record = table.open_run(result.folder).record
-    assert record["source"]["bench"]["no_limits"]["instruments"] == [SRC[2]]
+    assert record["source"]["instruments"]["no_limits"]["instruments"] == [SRC[2]]
 
 
 def test_the_refusal_of_a_start_has_a_code_and_its_facts(rig_for):
     # the same code and facts as the blocker that says it, so the app words it once
-    rig = rig_for(gated_bench({SRC[2]}), FOLDERS, env={"offline": False})
+    rig = rig_for(gated_instruments({SRC[2]}), FOLDERS, env={"offline": False})
     with pytest.raises(Refused) as caught:
         rig.runner.start(SWEEP, {"tau": 0.01}, roles={"sources": (Pick(SRC[2]),)})
     assert caught.value.problem == Problem("no-limits", {"role": "lockin1:aux3"})
@@ -305,17 +307,17 @@ def test_the_refusal_of_a_start_has_a_code_and_its_facts(rig_for):
         ("single", {}, {}, "missing-role", {"role": "x", "kind": "DCSource"}),
     ],
 )
-def test_a_bench_that_does_not_give_the_role_refuses_with_the_blockers_code(
+def test_a_set_of_instruments_that_does_not_give_the_role_refuses_with_the_blockers_code(
     shape, roles, lists, code, facts
 ):
     from types import SimpleNamespace
 
-    from nanoapp_core.runner import _bench_targets
+    from nanoapp_core.runner import _instruments_targets
 
     item = SimpleNamespace(name="x", shape=shape, min=2, max=3, kind="DCSource")
-    bench_ = SimpleNamespace(roles=roles, lists=lists)
+    instruments_ = SimpleNamespace(roles=roles, lists=lists)
     with pytest.raises(Refused) as caught:
-        _bench_targets(item, bench_)
+        _instruments_targets(item, instruments_)
     assert caught.value.problem == Problem(code, facts)
 
 

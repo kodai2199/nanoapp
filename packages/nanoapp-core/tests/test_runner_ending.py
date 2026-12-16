@@ -32,7 +32,7 @@ from core_support.early_stop import (
     wait_for_voltage,
     watch,
 )
-from core_support.runner import SLOW, WAIT, bench_data, exp
+from core_support.runner import SLOW, WAIT, instruments_data, exp
 from core_support.saving import USER
 
 ONCE = [("m", "run.begin"), ("m", "safe"), ("m", "run.end")]
@@ -85,7 +85,7 @@ def set_on_main(monkeypatch, attr):
 def test_a_ctrl_c_inside_the_claim_cannot_leave_a_run_without_a_finisher(
     make, tmp_path, monkeypatch, attr
 ):
-    rig = make(bench_data(tmp_path, limits=SLOW))
+    rig = make(instruments_data(tmp_path, limits=SLOW))
     runner = rig.runner
     directory = tmp_path / "m"
     calls = watch(runner)
@@ -133,7 +133,7 @@ def a_start_that_fails_after_begin(monkeypatch, problem=NO_ANSWER):
 def test_a_run_stays_current_until_its_finisher_has_ended(make, tmp_path, monkeypatch):
     monkeypatch.setattr(runner_module, "_SETTLE_WAIT", 0.3, raising=False)
     monkeypatch.setattr(runner_module, "_CLOSE_WAIT", 0.3)
-    rig = make(bench_data(tmp_path, limits=SLOW))
+    rig = make(instruments_data(tmp_path, limits=SLOW))
     runner = rig.runner
     inside, release = threading.Event(), threading.Event()
     real = runner_module.Runner._ask_safe
@@ -169,7 +169,7 @@ def test_a_run_stays_current_until_its_finisher_has_ended(make, tmp_path, monkey
 def test_a_start_that_fails_after_begin_carries_how_the_instruments_ended(
     make, tmp_path, monkeypatch, unsafe
 ):
-    rig = make(bench_data(tmp_path, limits=SLOW))
+    rig = make(instruments_data(tmp_path, limits=SLOW))
     if unsafe:
 
         def refuse(self, run, name):
@@ -233,7 +233,7 @@ def test_an_error_in_any_step_of_the_ending_does_not_skip_safe_or_the_close(
     make, tmp_path, monkeypatch, step
 ):
     cls, name, state = STEPS[step]
-    rig = make(bench_data(tmp_path, limits=SLOW))
+    rig = make(instruments_data(tmp_path, limits=SLOW))
     calls = watch(rig.runner)
     if step == "cancel_timer":  # a run that was stopped has a timer to cancel
         patch_send(monkeypatch, WorkerUp, after=early_stop_on_started(rig))
@@ -291,7 +291,7 @@ def test_one_instrument_that_cannot_be_asked_does_not_keep_the_others_from_safe(
 def test_a_crash_of_an_experiment_that_was_not_stopped_is_not_blamed_on_the_grace(
     make, tmp_path, monkeypatch
 ):
-    rig = make(bench_data(tmp_path, limits=SLOW), stop_grace=0.2)
+    rig = make(instruments_data(tmp_path, limits=SLOW), stop_grace=0.2)
     runner = rig.runner
     real_ensure = runner_module.environments.ensure
 
@@ -320,7 +320,7 @@ def test_a_crash_of_an_experiment_that_was_not_stopped_is_not_blamed_on_the_grac
 
 
 def test_a_stop_racing_the_normal_end_still_ends_once_and_safe(make, tmp_path):
-    rig = make(bench_data(tmp_path, limits=SLOW))
+    rig = make(instruments_data(tmp_path, limits=SLOW))
     calls = watch(rig.runner)
     done = threading.Event()
 
@@ -348,7 +348,7 @@ def test_a_stop_racing_the_normal_end_still_ends_once_and_safe(make, tmp_path):
 def test_a_start_interrupted_again_and_again_says_its_state_is_unknown(
     make, tmp_path, monkeypatch
 ):
-    rig = make(bench_data(tmp_path, limits=SLOW))
+    rig = make(instruments_data(tmp_path, limits=SLOW))
 
     def settle(self, *args):
         raise KeyboardInterrupt  # every try is interrupted
@@ -367,7 +367,7 @@ def test_a_start_interrupted_again_and_again_says_its_state_is_unknown(
 def test_a_stop_during_a_slow_environment_build_still_stops_the_experiment(
     make, tmp_path, monkeypatch
 ):
-    rig = make(bench_data(tmp_path, limits=SLOW), stop_grace=0.3)
+    rig = make(instruments_data(tmp_path, limits=SLOW), stop_grace=0.3)
     runner = rig.runner
     real_ensure = runner_module.environments.ensure
 
@@ -394,7 +394,7 @@ def test_a_stop_during_a_slow_environment_build_still_stops_the_experiment(
 def test_close_during_a_start_ends_it_before_anything_begins(
     make, tmp_path, monkeypatch, phase
 ):
-    rig = make(bench_data(tmp_path, limits=SLOW))
+    rig = make(instruments_data(tmp_path, limits=SLOW))
     runner = rig.runner
     calls = watch(runner)
     inside, release = threading.Event(), threading.Event()

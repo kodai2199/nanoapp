@@ -29,9 +29,9 @@ All’interno di un progetto, i tasti seguenti valgono in ogni sezione:
 
 | Tasti | Funzione |
 |---|---|
-| <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> | Portano a **Banco di misura**{.ui}, **Esperimenti**{.ui} o **Misure**{.ui}. |
+| <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> | Portano a **Strumenti**{.ui}, **Esperimenti**{.ui} o **Misure**{.ui}. |
 | <kbd>Ctrl 1</kbd> <kbd>Ctrl 2</kbd> <kbd>Ctrl 3</kbd> | Fanno lo stesso, anche mentre si scrive in un campo. |
-| <kbd>Esc</kbd> oppure <kbd>Alt ←</kbd> | Tornano indietro di un livello: dalla pagina di un esperimento all’elenco degli esperimenti, da una misura aperta all’elenco delle misure, dal banco di misura e dagli elenchi alla Panoramica, e dalla Panoramica fuori dal progetto. |
+| <kbd>Esc</kbd> oppure <kbd>Alt ←</kbd> | Tornano indietro di un livello: dalla pagina di un esperimento all’elenco degli esperimenti, da una misura aperta all’elenco delle misure, dagli strumenti e dagli elenchi alla Panoramica, e dalla Panoramica fuori dal progetto. |
 | <kbd>Ctrl I</kbd> | Aggiunge uno strumento. |
 
 L’ultima voce della barra laterale fa lo stesso di <kbd>Esc</kbd>: da una sezione riporta alla **Panoramica**{.ui}, dalla
@@ -67,10 +67,10 @@ Panoramica a **Tutti i progetti**{.ui}.
 |---|---|
 | <kbd>←</kbd> <kbd>→</kbd> | Spostano tra le schede (<kbd>↑</kbd> <kbd>↓</kbd> quando le schede sono una sopra l’altra perché la finestra è stretta). |
 | <kbd>↵</kbd> | Esegue il passo successivo, ad esempio **Apri Curva di trasferimento**. |
-| <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> | Portano a **Banco di misura**{.ui}, **Esperimenti**{.ui} o **Misure**{.ui}. |
+| <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> | Portano a **Strumenti**{.ui}, **Esperimenti**{.ui} o **Misure**{.ui}. |
 | <kbd>Esc</kbd> | Esce dal progetto e torna all’elenco dei progetti dell’utente. |
 
-### Il banco di misura {#keys-bench}
+### Gli strumenti {#keys-instruments}
 
 | Tasti | Funzione |
 |---|---|

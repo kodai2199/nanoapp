@@ -76,7 +76,7 @@ Una pagina usa soltanto i nomi elencati in `pictures.toml`, con un percorso rela
 lingua:
 
 ```text
-![Il banco con due canali](../assets/pictures/bench.png)
+![Gli strumenti con due canali](../assets/pictures/instruments.png)
 ```
 
 Da `index.md` il percorso parte da `assets/`. Il testo alternativo descrive che cosa mostra l’immagine. Quando cambia
@@ -110,7 +110,7 @@ classDef queue fill:#d9770626,stroke:#c27a0e
 |---|---|
 | `hw` | strumenti e canali |
 | `plugin` | plugin, esperimenti, analisi, driver |
-| `project` | banco di misura, ruoli, parametri, progetti, utenti |
+| `project` | strumenti, ruoli, parametri, progetti, utenti |
 | `made` | una misura, cioè il risultato prodotto |
 | `queue` | coda, serie, punti di attesa |
 
@@ -137,7 +137,7 @@ Le pagine italiane nascono in italiano, non sono traduzioni dell’inglese.
 
 - Registro impersonale e mai la seconda persona: niente tu, ti, tuo, «premi», «scegli», «puoi».
 - I passi vanno all’infinito (`Premere **Conferma i limiti**{.ui}`, «Selezionare il canale»), mentre le descrizioni
-  usano il «si» impersonale («Si apre un avviso») o la terza persona («Il banco indica il passo successivo»).
+  usano il «si» impersonale («Si apre un avviso») o la terza persona («Gli strumenti indicano il passo successivo»).
 - Il registro è quello di un laboratorio di fisica italiano, senza calchi («linea di lavoro», «fare un passo», «il
   posto dove...», «contro» per «versus»). Restano in inglese le parole che nei laboratori si usano così: source meter,
   lock-in, sweep, gate, drain.

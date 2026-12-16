@@ -1,7 +1,7 @@
 """``nanoapp --self-test``: an installed app proves it works, with no window and no instrument.
 
 In a temporary folder (never the user's data or settings) it finds uv and the plugins the app ships,
-builds the environments of the simulated source meter and the transfer curve, writes a bench, runs the
+builds the environments of the simulated source meter and the transfer curve, writes a set of instruments, runs the
 transfer curve to its end through the core, the way ``python -m nanoapp_core run`` does, and checks that
 the run folder holds its points. One line per stage; a failure names the stage and says why.
 """
@@ -21,7 +21,7 @@ __all__ = ["run"]
 
 _DRIVER = "sim-source-meter"
 _EXPERIMENT = "fet-sweeps"  # the plugin; the run is its transfer curve
-_BENCH = f"""\
+_INSTRUMENTS = f"""\
 [instruments.smu1]
 plugin = "{_DRIVER}"
 address = "SIM::1"
@@ -99,14 +99,14 @@ def _prepare(needed: list[plugins.Plugin]) -> str:
 
 def _execute(folders: list[Path], work: Path) -> str:
     """Run the transfer curve through the core's own command; the run folder holds the result."""
-    bench = work / "bench.toml"
-    bench.write_text(_BENCH, encoding="utf-8")
+    instruments = work / "instruments.toml"
+    instruments.write_text(_INSTRUMENTS, encoding="utf-8")
     data = work / "data"
     argv = [
         "run",
         f"{_EXPERIMENT}:fet_sweeps:transfer_curve",
-        "--bench",
-        str(bench),
+        "--instruments",
+        str(instruments),
         "--data",
         str(data),
         "--user",

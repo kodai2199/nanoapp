@@ -58,7 +58,7 @@ def gate_drain_map(
     <li><b>The end.</b> Each channel follows its role's at_end (zero or keep), as for every run; the old "return to 0" checkbox is that choice.</li>
     <li><b>Size.</b> The form refuses more than 4 000 000 points (decision C7, 9 Dec), saying how many it would be; the preview shows the count and an estimate of the time (points × settle + lines × line settle). At the cap the record's points file is about 400 MB, and a 2000 × 2000 map is one pixel per cell, which the live map already draws.</li>
     <li><b>Large maps stay responsive.</b> While a map runs, the family of lines shows the latest 20 lines; the whole family is there once it ends, and in Compare.</li>
-    <li><b>Units and limits</b> are the bench's: no limits of its own in the plugin.</li>
+    <li><b>Units and limits</b> are the instruments': no limits of its own in the plugin.</li>
   </ul>
   <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
     <thead><tr><th></th><th>Old app (<code class="p">1_FET_ElectronTransportProp.py</code>)</th><th>M8.1</th></tr></thead>
@@ -78,7 +78,7 @@ def gate_drain_map(
   <h3 class="text-lg font-bold">Several runs per step: repeat what is already queued</h3>
   <ul class="list-disc pl-6 space-y-1 max-w-4xl">
     <li>Select one or more queued runs (Shift/Ctrl+click, as in the Runs list) and choose <b>Repeat as a series…</b> on their ⋯ menu. The forms were filled the usual way when they were queued: no dialog with several forms.</li>
-    <li>The series dialog then asks what it asks today, <b>which value</b> and <b>which values</b>, and offers as values the parameters <i>every</i> selected run has (for example <code class="p">vds</code> for an output and a transfer curve), plus <b>Temperature</b> when the bench has a temperature controller.</li>
+    <li>The series dialog then asks what it asks today, <b>which value</b> and <b>which values</b>, and offers as values the parameters <i>every</i> selected run has (for example <code class="p">vds</code> for an output and a transfer curve), plus <b>Temperature</b> when the instruments have a temperature controller.</li>
     <li>The selected runs are replaced by one block per value, in their order; <b>Wait for me between runs</b> becomes <b>between steps</b> when the block has several runs. At most 200 runs in all, as today.</li>
     <li>Add a series… on a single form works as today: it is the case of one run.</li>
   </ul>
@@ -124,7 +124,7 @@ def set_temperature(run, controller: kinds.TemperatureController,
     <li><b>Kind and experiment are separate</b>, as source meters and the curves are: any driver of the kind works with the experiment.</li>
     <li><b>Simulated cryostat</b>: a driver in a new first-party plugin <code class="p">plugins/sim-cryostat</code>, shipped like the simulated source meter. The temperature follows the set point with a first-order lag plus noise, from 300 K; its time constant is set in its address, so tests run in seconds.</li>
     <li><b><code class="p">testing.SimCryostat</code></b> in the SDK, as <code class="p">testing.SimSourceMeter</code> is.</li>
-    <li>The bench shows it like any kind: its reading, its set point, its two limits.</li>
+    <li>The instruments show it like any kind: its reading, its set point, its two limits.</li>
   </ul>
 </section>
 
@@ -178,14 +178,14 @@ min_app = "0.2.0"</pre>
   <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
     <thead><tr><th>#</th><th>Requirement</th><th>Proven by</th></tr></thead>
     <tbody>
-      <tr><td>R1</td><td>The map runs on the simulated bench in both line orders; its record holds every point once; the live map fills cell by cell.</td><td>plugin tests; app map test</td></tr>
+      <tr><td>R1</td><td>The map runs on the simulated instruments in both line orders; its record holds every point once; the live map fills cell by cell.</td><td>plugin tests; app map test</td></tr>
       <tr><td>R2</td><td>Raster walks the drain back within its limits; serpentine never walks back.</td><td>plugin test on the sim meter's history</td></tr>
       <tr><td>R3</td><td>Stop during a map ends it within one point and leaves the channels per their at_end.</td><td>core test</td></tr>
-      <tr><td>R4</td><td>More than 4 000 000 points is refused in the form with the count; a 2000 × 2000 map runs on the simulated bench with the window responsive (live map and the latest 20 lines).</td><td>form test; app test on a fast simulated map</td></tr>
+      <tr><td>R4</td><td>More than 4 000 000 points is refused in the form with the count; a 2000 × 2000 map runs on the simulated instruments with the window responsive (live map and the latest 20 lines).</td><td>form test; app test on a fast simulated map</td></tr>
       <tr><td>R5</td><td>Repeat as a series replaces the selected runs by one block per value, in order, setting the shared parameter in each; it offers only parameters every selected run has; at most 200 runs.</td><td>core queue tests; bridge test</td></tr>
       <tr><td>R6</td><td>Over a temperature, each step starts with Set temperature; the step's runs start only after it ended done; the controller stays kept through the step, a held queue and the end of the series.</td><td>core queue tests with the sim cryostat</td></tr>
       <tr><td>R7</td><td>Set temperature ends done after the dwell within tolerance, and fails with its sentence at the timeout; the queue then holds as for a failed run.</td><td>plugin tests with <code class="p">testing.SimCryostat</code></td></tr>
-      <tr><td>R8</td><td>The temperature kind: limits refuse and walk at the rate; the bench shows it.</td><td>SDK and bench tests</td></tr>
+      <tr><td>R8</td><td>The temperature kind: limits refuse and walk at the rate; the instruments show it.</td><td>SDK and instruments tests</td></tr>
       <tr><td>R9</td><td>Runs of a series carry the series block; the Runs screen lists them together; Compare colours them by value.</td><td>record, bridge and QML tests</td></tr>
       <tr><td>R10</td><td>The index is fetched (through the update code), cached, read offline and from the release's copy; Install goes through add from Git; community entries warn.</td><td>core and bridge tests with a local HTTP server; QML test</td></tr>
       <tr><td>R11</td><td>The index file passes its schema check and its addresses answer.</td><td>lint job, when the file changes</td></tr>
@@ -213,7 +213,7 @@ min_app = "0.2.0"</pre>
 
 <section class="space-y-4" id="not"><h2 class="text-2xl font-bold">Not in this milestone</h2>
   <ul class="list-disc pl-6 space-y-1 max-w-4xl">
-    <li>Real temperature controllers (with the first one at the bench); two stepped values at once (nested series); stepping any other instrument value.</li>
+    <li>Real temperature controllers (with the first one at the instruments); two stepped values at once (nested series); stepping any other instrument value.</li>
     <li>Maps from the lock-in (M9.1 builds its serpentine 2D map on F1's pattern).</li>
     <li>Plugin ratings, search beyond filtering the list, or a server of our own for the index.</li>
   </ul>

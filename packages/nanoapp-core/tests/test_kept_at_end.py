@@ -39,28 +39,30 @@ def stop_when_set(tmp_path):
     return meanwhile
 
 
-def kill_the_driver(bench, tmp_path):
+def kill_the_driver(instruments, tmp_path):
     def meanwhile(runner):
         set_by_the_run(tmp_path)
-        os.kill(bench.live.pids()[0], signal.SIGKILL)
+        os.kill(instruments.live.pids()[0], signal.SIGKILL)
 
     return meanwhile
 
 
 def test_a_run_that_finishes_leaves_the_kept_channel_on(make_rig, tmp_path, run):
-    bench = two_rig(make_rig, tmp_path)
-    out = run(bench, BOTH, exp("keeps_gate"), {"level": 0.5})
+    instruments = two_rig(make_rig, tmp_path)
+    out = run(instruments, BOTH, exp("keeps_gate"), {"level": 0.5})
     assert out.result.state is RunState.DONE and out.result.safe
     assert out.result.kept == KEPT and gate_at(tmp_path) == 0.5
 
 
 def test_a_run_stopped_by_the_user_leaves_the_kept_channel_on(make_rig, tmp_path, run):
-    bench = two_rig(make_rig, tmp_path)
-    out = run(bench, BOTH, exp("keeps_then_waits"), meanwhile=stop_when_set(tmp_path))
+    instruments = two_rig(make_rig, tmp_path)
+    out = run(
+        instruments, BOTH, exp("keeps_then_waits"), meanwhile=stop_when_set(tmp_path)
+    )
     assert out.result is not None, out.refused
     assert out.result.state is RunState.STOPPED and out.result.safe
     assert out.result.kept == KEPT and gate_at(tmp_path) == 0.5
-    assert bench.role("gate").kept == (0.5, "V")
+    assert instruments.role("gate").kept == (0.5, "V")
 
 
 @pytest.mark.parametrize(
@@ -69,26 +71,28 @@ def test_a_run_stopped_by_the_user_leaves_the_kept_channel_on(make_rig, tmp_path
 def test_a_failed_run_brings_the_kept_channel_to_zero(
     make_rig, tmp_path, run, experiment
 ):
-    bench = two_rig(make_rig, tmp_path)
-    out = run(bench, BOTH, exp(experiment))
+    instruments = two_rig(make_rig, tmp_path)
+    out = run(instruments, BOTH, exp(experiment))
     assert out.result.state is RunState.FAILED and out.result.safe
     assert out.result.kept == {}
     assert gate_at(tmp_path) == 0.0
     assert not any("kept on" in text for text in out.logs())
-    bench.wait_until(lambda v: bench.role("gate").kept is None, what="no kept channel")
-    assert bench.live.channels.kept() == []
+    instruments.wait_until(
+        lambda v: instruments.role("gate").kept is None, what="no kept channel"
+    )
+    assert instruments.live.channels.kept() == []
 
 
 @linux_only
 def test_a_lost_instrument_is_started_again_and_its_kept_channel_zeroed(
     make_rig, tmp_path, run
 ):
-    bench = two_rig(make_rig, tmp_path)
+    instruments = two_rig(make_rig, tmp_path)
     out = run(
-        bench,
+        instruments,
         BOTH,
         exp("keeps_then_calls"),
-        meanwhile=kill_the_driver(bench, tmp_path),
+        meanwhile=kill_the_driver(instruments, tmp_path),
     )
     assert out.result.state is RunState.FAILED and out.result.safe
     assert out.result.kept == {} and gate_at(tmp_path) == 0.0
@@ -104,13 +108,13 @@ def test_a_lost_instrument_is_started_again_and_its_kept_channel_zeroed(
 def test_an_instrument_that_cannot_be_reached_is_reported_not_safe(
     make_rig, tmp_path, run
 ):
-    bench = two_rig(make_rig, tmp_path)
+    instruments = two_rig(make_rig, tmp_path)
     filemeter.set_flags(tmp_path / "m", fail_connect_from=2)
     out = run(
-        bench,
+        instruments,
         BOTH,
         exp("keeps_then_calls"),
-        meanwhile=kill_the_driver(bench, tmp_path),
+        meanwhile=kill_the_driver(instruments, tmp_path),
     )
     assert out.result.state is RunState.FAILED and out.result.safe is False
     (entry,) = out.result.not_safe
@@ -135,20 +139,20 @@ def lose_b_after_a(monkeypatch):
     monkeypatch.setattr(Runner, "_ask_safe", after_a)
 
 
-def kill_b_then_stop(bench, tmp_path):
+def kill_b_then_stop(instruments, tmp_path):
     def meanwhile(runner):
         until(
             lambda: any(v == 0.1 for _, v in filemeter.voltages(tmp_path / "n")),
             "the run to set drain",
         )
         set_by_the_run(tmp_path)
-        os.kill(bench.live.pids()[1], signal.SIGKILL)
+        os.kill(instruments.live.pids()[1], signal.SIGKILL)
         assert runner.stop()
 
     return meanwhile
 
 
-def kill_b_when_set(bench, tmp_path):
+def kill_b_when_set(instruments, tmp_path):
     """The experiment's last call is made: its drain driver dies, the run ends by itself."""
 
     def meanwhile(runner):
@@ -157,7 +161,7 @@ def kill_b_when_set(bench, tmp_path):
             "the run to set drain",
         )
         set_by_the_run(tmp_path)
-        os.kill(bench.live.pids()[1], signal.SIGKILL)
+        os.kill(instruments.live.pids()[1], signal.SIGKILL)
 
     return meanwhile
 
@@ -185,12 +189,12 @@ def check_the_loss_while_making_safe(out, tmp_path):
 def test_an_instrument_lost_while_making_safe_fails_the_run(make_rig, tmp_path, run):
     """Its driver died after the experiment's last call: found by `safe`, the run is told
     of the loss and ends FAILED (not DONE)."""
-    bench = two_rig(make_rig, tmp_path)
+    instruments = two_rig(make_rig, tmp_path)
     out = run(
-        bench,
+        instruments,
         BOTH,
         exp("keeps_both_then_ends"),
-        meanwhile=kill_b_when_set(bench, tmp_path),
+        meanwhile=kill_b_when_set(instruments, tmp_path),
     )
     check_the_loss_while_making_safe(out, tmp_path)
 
@@ -216,9 +220,9 @@ def test_a_stop_while_making_safe_does_not_fail_the_run(
         return ask(self, run, name)
 
     monkeypatch.setattr(Runner, "_ask_safe", stopping)
-    bench = two_rig(make_rig, tmp_path)
+    instruments = two_rig(make_rig, tmp_path)
     meanwhile = stop_when_set(tmp_path) if state is RunState.STOPPED else None
-    out = run(bench, BOTH, exp(experiment), meanwhile=meanwhile)
+    out = run(instruments, BOTH, exp(experiment), meanwhile=meanwhile)
     assert out.result.state is state and out.result.safe
     assert stops and not any(stops)
     assert set(out.result.kept) == {"gate", "drain"} and out.result.keep_zeroed == ()
@@ -232,12 +236,12 @@ def test_a_failed_run_still_says_the_channel_it_asked_before_the_loss_is_kept_on
     the run ends FAILED. The gate is still on, and the result says kept on (true); the
     drain, started again after the verdict, is zeroed and named so."""
     lose_b_after_a(monkeypatch)
-    bench = two_rig(make_rig, tmp_path)
+    instruments = two_rig(make_rig, tmp_path)
     out = run(
-        bench,
+        instruments,
         BOTH,
         exp("keeps_both_then_waits"),
-        meanwhile=kill_b_then_stop(bench, tmp_path),
+        meanwhile=kill_b_then_stop(instruments, tmp_path),
     )
     assert out.result.state is RunState.FAILED
     assert set(out.result.kept) == {"gate"} and gate_at(tmp_path) == 0.5

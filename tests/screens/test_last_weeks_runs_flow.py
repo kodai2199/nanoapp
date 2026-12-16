@@ -25,7 +25,7 @@ from tests.bridges_support import gone, worker_token  # noqa: F401
 from tests.conftest import ShownApp
 from tests.harness.items import checked, items_named
 from tests.runs_support import make_record_run, stamp
-from tests.screens.test_bench_screen_flow import SLOW, Start, fresh_context
+from tests.screens.test_instruments_screen_flow import SLOW, Start, fresh_context
 from tests.screens.test_runs_screen import cell
 from tests.screens.test_whole_flow import Whole
 
@@ -234,7 +234,7 @@ def test_tidy_last_weeks_runs_by_keys_and_mouse(
         flow.turn_on_simulated(keys=True)
         flow.add_instrument(keys=True)
         flow.wire()
-        flow.wait(lambda: flow.bench.ready, "the bench ready", SLOW)
+        flow.wait(lambda: flow.instruments.ready, "the instruments ready", SLOW)
         flow.track()
         flow.open_transfer_curve()
         flow.wait(lambda: flow.text("stateTag") == "Ready to configure", "the form")
@@ -429,7 +429,7 @@ def test_tidy_last_weeks_runs_by_keys_and_mouse(
             shown.key(Qt.Key.Key_Escape)
         flow.wait(lambda: shown.bridges.shell.project == "", "out of the project", SLOW)
         flow.track()
-    assert seen, "the bench reported no worker"
+    assert seen, "the instruments reported no worker"
     assert gone(sorted(seen)), f"workers left: {sorted(seen)}"
     assert shown.warnings == []
     shown.running.close()

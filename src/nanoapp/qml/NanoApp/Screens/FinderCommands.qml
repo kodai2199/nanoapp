@@ -91,16 +91,16 @@ QtObject {
             Navigator.open("settings", {}) // lint-ok: a name or a code, not shown
         } else if (id === "help") {
             Navigator.open("help", {}) // lint-ok: a name or a code, not shown
-        } else if (id === "bench-add") {
-            root.win.shell.need("bench").openAdd()  // lint-ok: a screen name, not shown
-        } else if (id === "bench-search") {
-            root.win.shell.need("bench").searchInstruments()  // lint-ok: a screen name, not shown
-        } else if (id === "bench-connect") {
-            Bench.connectAll()
-        } else if (id === "bench-disconnect") {
-            Bench.disconnectAll()
-        } else if (id === "bench-zero") {
-            Bench.zero()
+        } else if (id === "instruments-add") {
+            root.win.shell.need("instruments").openAdd()  // lint-ok: a screen name, not shown
+        } else if (id === "instruments-search") {
+            root.win.shell.need("instruments").searchInstruments()  // lint-ok: a screen name, not shown
+        } else if (id === "instruments-connect") {
+            Instruments.connectAll()
+        } else if (id === "instruments-disconnect") {
+            Instruments.disconnectAll()
+        } else if (id === "instruments-zero") {
+            Instruments.zero()
         } else if (id.startsWith("scheme-")) {
             Shell.setScheme(id.substring(7))
         } else if (id.startsWith("language-")) {
@@ -118,12 +118,12 @@ QtObject {
             { id: "scheme-dark", title: qsTr("Appearance: Dark") },  // lint-ok: scheme-dark are codes or formats, not shown
             { id: "scheme-system", title: qsTr("Appearance: Follow the system") }  // lint-ok: scheme-system are codes or formats, not shown
         ]
-        if (Bench.active) {
-            commands.push({ id: "bench-add", title: qsTr("Add instrument") },  // lint-ok: bench-add are codes or formats, not shown
-                          { id: "bench-search", title: qsTr("Search for instruments") }, // lint-ok: bench-search is a code or format, not shown
-                          { id: "bench-connect", title: qsTr("Connect all") },  // lint-ok: bench-connect are codes or formats, not shown
-                          { id: "bench-disconnect", title: qsTr("Disconnect all") },  // lint-ok: bench-disconnect are codes or formats, not shown
-                          { id: "bench-zero", title: qsTr("All outputs to 0 V") })  // lint-ok: bench-zero are codes or formats, not shown
+        if (Instruments.active) {
+            commands.push({ id: "instruments-add", title: qsTr("Add instrument") },  // lint-ok: instruments-add are codes or formats, not shown
+                          { id: "instruments-search", title: qsTr("Search for instruments") }, // lint-ok: instruments-search is a code or format, not shown
+                          { id: "instruments-connect", title: qsTr("Connect all") },  // lint-ok: instruments-connect are codes or formats, not shown
+                          { id: "instruments-disconnect", title: qsTr("Disconnect all") },  // lint-ok: instruments-disconnect are codes or formats, not shown
+                          { id: "instruments-zero", title: qsTr("All outputs to 0 V") })  // lint-ok: instruments-zero are codes or formats, not shown
         }
         for (const entry of Language.languages)
             commands.push({ id: "language-" + entry.code, title: qsTr("Language: %1").arg(entry.name) })  // lint-ok: language- is a code or a format, not shown
@@ -131,7 +131,7 @@ QtObject {
             commands.push({ id: "switch-user", title: qsTr("Switch user") })  // lint-ok: switch-user is a command id, not shown
         if (root.win.inProject) {
             commands.push({ id: "section-overview", title: qsTr("Go to the overview") }, // lint-ok: section-overview is a code, not shown
-                          { id: "section-bench", title: qsTr("Go to the bench") }, // lint-ok: section-bench are codes or formats, not shown
+                          { id: "section-instruments", title: qsTr("Go to the instruments") }, // lint-ok: section-instruments are codes or formats, not shown
                           { id: "section-experiments", title: qsTr("Go to experiments") }, // lint-ok: section-experiments are codes or formats, not shown
                           { id: "section-runs", title: qsTr("Go to runs") }) // lint-ok: section-runs are codes or formats, not shown
         }

@@ -23,7 +23,7 @@ from PySide6.QtCore import Property, QObject, Qt, Signal
 from nanoapp.bridges._text import in_language, keep_units
 from nanoapp.bridges._hub import Feed
 from nanoapp.bridges.base import Bridge, action, one_line, said, state
-from nanoapp.bridges.bench import Bench
+from nanoapp.bridges.instruments import Instruments
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.experiments import Experiments, blocker_said
 from nanoapp.bridges.run import Run
@@ -36,7 +36,7 @@ JOIN_WAIT = 5.0
 TEMPERATURE_LABEL = {
     "en": "Temperature",
     "it": "Temperatura",
-}  # the bench's, in a series
+}  # the instruments', in a series
 PREVIEW_VALUES = 5  # how many values of a series the preview shows
 # a row of `differs` that names a pick's setting or at_end: `role.name`, `role[i].name`
 _PICKED = re.compile(r"^([A-Za-z_]\w*)(?:\[(\d+)\])?\.([A-Za-z_]\w*)$")
@@ -178,7 +178,7 @@ class Queue(Bridge):
     a hold point has no title, experiment, differs or confirmation, and `next` marks the first
     run; `confirmation` is the lines the user confirmed, in the app's language (a series is
     confirmed per value: each of its entries has its own); a `differs` row's
-    `kind` is "parameter", "role" (`value` a list of channel texts, or null for "the bench's"
+    `kind` is "parameter", "role" (`value` a list of channel texts, or null for "the instruments'"
     channels), "setting" or "atEnd" (these three also carry `role`, `roleLabel`, `index` (null
     for a role of one channel) and, but for "role", `setting`)), `waiting` (runs only), `on`,
     `position`, `total` (0 when off, but for a `point` hold: the run that reached it is still the
@@ -214,13 +214,13 @@ class Queue(Bridge):
         self,
         context: AppContext,
         shell: Shell,
-        bench: Bench,
+        instruments: Instruments,
         experiments: Experiments,
         run: Run,
         parent: QObject | None = None,
     ) -> None:
         super().__init__(context, parent)
-        self._hub = bench.hub
+        self._hub = instruments.hub
         self._experiments = experiments
         self._run = run
         self.leaving: Callable[[], bool] = (
@@ -442,7 +442,7 @@ class Queue(Bridge):
             self._refuse(action, "no-experiment")
             return None
         own = self._run.ownBlocker
-        # a form that cannot run is not lined up to wait for a bench it does not get
+        # a form that cannot run is not lined up to wait for a set of instruments it does not get
         if own.get("code"):
             self.refusedProblem.emit(action, own)
             return None
@@ -582,7 +582,7 @@ class Queue(Bridge):
 
     @staticmethod
     def _target(name: str, found: dict[str, Any], language: str) -> dict[str, Any]:
-        """`{target, label, unit}` of one shared target: the bench's temperature (a series
+        """`{target, label, unit}` of one shared target: the instruments' temperature (a series
         starts each step by setting it) has its own label and kelvin, unless the runs have a
         parameter of that name."""
         if name == TEMPERATURE and name not in found:
@@ -771,7 +771,7 @@ class Queue(Bridge):
 
     @action("proceed")
     def proceed(self) -> None:
-        """After a hold: look at the bench again and go on with the next entry."""
+        """After a hold: look at the instruments again and go on with the next entry."""
         queue = self._ready("proceed")
         if queue is not None and not self._changing("proceed"):
             self._submit("proceed", None, queue.proceed)

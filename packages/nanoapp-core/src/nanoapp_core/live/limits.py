@@ -1,4 +1,4 @@
-"""The bench's pure rules: parsing a typed number, the limits, the instrument name."""
+"""The instruments' pure rules: parsing a typed number, the limits, the instrument name."""
 
 import math
 import re

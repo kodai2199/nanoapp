@@ -73,7 +73,9 @@ class FileSourceMeter(kinds.SourceMeter):
         self._dir = Path(address)
         if not self._dir.is_absolute():
             # A relative address would resolve in the plugin's own folder, inside the repository.
-            raise RuntimeError(f"file-source-meter: the address must be a whole path, not {address!r}")
+            raise RuntimeError(
+                f"file-source-meter: the address must be a whole path, not {address!r}"
+            )
         self._dir.mkdir(parents=True, exist_ok=True)
         self._connection = len(self._read("connects.jsonl")) + 1
         flags = self._flags("connect")
@@ -107,7 +109,7 @@ class FileSourceMeter(kinds.SourceMeter):
         flags = self._flags("measure_voltage")
         if flags.get(
             "log_reads"
-        ):  # tests count the bench's reads: no experiment asks this
+        ):  # tests count the instruments' reads: no experiment asks this
             self._append("reads.jsonl", {"channel": self._channel(channel)})
         return self._last()[self._channel(channel)]
 

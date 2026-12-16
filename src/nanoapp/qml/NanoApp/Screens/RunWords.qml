@@ -257,9 +257,9 @@ QtObject {
         return code === "time" ? (Format.clock(value, Language.language) || value) : value
     }
 
-    // What a kept channel is called: its role as the bench names it ("Gate", "Sources 1"), never the binding name.
+    // What a kept channel is called: its role as the instruments name it ("Gate", "Sources 1"), never the binding name.
     function keptName(role, channel) {
-        return BenchWords.wiredLabel(String(channel ?? "")) || BenchWords.roleNameOf([], String(role))
+        return InstrumentsWords.wiredLabel(String(channel ?? "")) || InstrumentsWords.roleNameOf([], String(role))
     }
 
     // "gate kept on at 1.200 V" (a value the instrument would not tell: "gate kept on").

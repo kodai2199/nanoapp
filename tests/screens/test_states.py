@@ -27,7 +27,7 @@ from tests.screens.test_screens import (
     wait_project,
 )
 
-pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
+pytest_plugins = ("tests.bridges_support", "tests.harness.instruments")
 
 OVERLAYS = (
     "newUserDialog",
@@ -67,7 +67,7 @@ def reach(start_app: Start, tmp_path: Path, state: str) -> ShownApp:
     elif state == "project":
         app.key(Key.Key_Return)
         wait_project(app, "Curves")
-        app.wait_until(lambda: app.bridges.bench.active, "the bench open")
+        app.wait_until(lambda: app.bridges.instruments.active, "the instruments open")
     return app
 
 
@@ -131,7 +131,7 @@ def press_hint(app: ShownApp, state: str, label: str) -> None:
         app.wait_until(lambda: open_state(app, "finder"), label)
     elif label == "cards":
         first = app.focus_name()
-        assert first == "benchCard"  # a new project: the card of the next step
+        assert first == "instrumentsCard"  # a new project: the card of the next step
         # The cards stand side by side once the layout has its width; a key before that does nothing.
         app.wait_until(
             lambda: app.find("overviewScreen").property("stacked") is False,
@@ -141,9 +141,11 @@ def press_hint(app: ShownApp, state: str, label: str) -> None:
         app.wait_until(lambda: app.focus_name() == "experimentsCard", label)
         app.key(Key.Key_Left)
         app.wait_until(lambda: app.focus_name() == first, "back on the first card")
-    elif label == "Open bench":  # Enter acts on the card in focus: its first action
+    elif (
+        label == "Open instruments"
+    ):  # Enter acts on the card in focus: its first action
         app.key(Key.Key_Return)
-        app.wait_until(lambda: app.bridges.shell.section == "bench", label)
+        app.wait_until(lambda: app.bridges.shell.section == "instruments", label)
         app.key(Key.Key_Escape)
         app.wait_until(lambda: app.bridges.shell.section == "overview", "overview")
     elif label == "sections":
@@ -573,7 +575,7 @@ def test_the_grid_shows_two_to_four_columns_and_the_content_has_a_maximum_width(
     app.key(keys()[0].Key_Return)
     wait_project(app, app.bridges.shell.project or "Curves")
     app.settle()
-    assert box(app.find("benchHeader"))[2] <= 1280
+    assert box(app.find("instrumentsHeader"))[2] <= 1280
     assert app.warnings == []
 
 
@@ -591,20 +593,20 @@ def test_the_folder_warning_never_clips_its_action(
     assert button.property("text") != "" and button.property("truncated") is not True
 
 
-# --- the bench states (M5 step 7) -----------------------------------------------------------------
+# --- the instruments states (M5 step 7) -----------------------------------------------------------------
 
 
 @pytest.mark.parametrize("language", ["en", "it"])
-def test_every_bench_state_keeps_a_usable_focus_and_its_hints_in_both_languages(
-    bench_screen,
+def test_every_instruments_state_keeps_a_usable_focus_and_its_hints_in_both_languages(
+    instruments_screen,
     language: str,  # noqa: ANN001
 ) -> None:
-    from tools.fakes import bench as bench_fake
+    from tools.fakes import instruments as instruments_fake
     from tests.bridges_support import until
 
-    views = bench_fake.STATES  # every state of the bench screen
-    screen = bench_screen(bench_fake.view())
-    until(lambda: screen.bench.active, what="the bench")
+    views = instruments_fake.STATES  # every state of the instruments screen
+    screen = instruments_screen(instruments_fake.view())
+    until(lambda: screen.instruments.active, what="the instruments")
     app = screen.shown
     app.find("languageSwitch").activated.emit(language)
     until(lambda: app.bridges.language.language == language, what="the language")
@@ -621,5 +623,5 @@ def test_every_bench_state_keeps_a_usable_focus_and_its_hints_in_both_languages(
         )
         hints = app.find("statusLine").property("hints").toVariant()
         assert hints and all(h["label"] and h["keys"] for h in hints), name
-        assert app.find("benchStatus").property("text") != "", name
+        assert app.find("instrumentsStatus").property("text") != "", name
     assert app.warnings == []

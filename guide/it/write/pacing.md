@@ -25,7 +25,7 @@ Nel ciclo ci sono due cose da vedere:
   ([Letture a intervalli di tempo](#time)).
 
 `run.log(...)` scrive una riga nel registro della misura. Il source meter tiene la corrente entro il suo
-**Limite di corrente (compliance)**{.ui} ([Il banco](../use/bench.md#limits)); un ciclo che deve fermarsi a una
+**Limite di corrente (compliance)**{.ui} ([Gli strumenti](../use/instruments.md#limits)); un ciclo che deve fermarsi a una
 corrente propria controlla ogni lettura, la registra nel registro e si ferma con `break`. L’uscita torna comunque a 0 V.
 
 ## Quando agiscono Ferma e Pausa {#checkpoints}

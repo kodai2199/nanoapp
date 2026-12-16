@@ -1,8 +1,8 @@
-"""Lending the bench's instruments to a run: the runner's side.
+"""Lending the instruments to a run: the runner's side.
 
 A runner built on a loan's instruments borrows them: it never connects, disconnects or
 closes one, every way a run can end leaves them connected, and `give_back(result)` brings
-the bench back (with what the run could not make safe). Each loan is made from a live bench
+the instruments back (with what the run could not make safe). Each loan is made from a live instruments
 over file meters, and the run is a real experiment in a real worker.
 """
 
@@ -11,7 +11,7 @@ import os
 
 import pytest
 
-from nanoapp_core import bench, errors
+from nanoapp_core import instrument_files, errors
 from nanoapp_core.problems import reason_text
 from nanoapp_sdk.problem import Problem
 from nanoapp_core.runstate import RunResult, RunState
@@ -22,7 +22,7 @@ from nanoapp_sdk.wire import RemoteError
 from core_support.live import WAIT
 from core_support import filemeter
 from core_support import live as support
-from core_support.lend import BOTH, bench_rig, connected, until
+from core_support.lend import BOTH, instruments_rig, connected, until
 from core_support.crashes import LONG, ZERO
 from core_support.live import FULL, instrument, project
 from core_support.runner import SLOW, exp, linux_only
@@ -41,30 +41,34 @@ pytestmark = pytest.mark.usefixtures("short_waits")
 # 1. a run through a loan
 
 
-def test_a_run_through_a_loan_connects_nothing_and_the_bench_reads_after(
-    make_rig, tmp_path, borrow, calls, requests, bench_traffic
+def test_a_run_through_a_loan_connects_nothing_and_the_instruments_read_after(
+    make_rig, tmp_path, borrow, calls, requests, instruments_traffic
 ):
     rig = two_rig(make_rig, tmp_path)
-    until(lambda: len(bench_traffic) >= 4, "the bench's reads")
+    until(lambda: len(instruments_traffic) >= 4, "the instruments' reads")
     pids = rig.live.pids()
     calls.clear()
     loan, runner = borrow(rig)
-    at_lend = list(bench_traffic)
+    at_lend = list(instruments_traffic)
     first = len(requests)
     runner.start(exp("sweep"), {"stop": 1.0, "step": 0.5}, save=save_to(tmp_path))
     result = runner.wait(WAIT)
     assert result.state is RunState.DONE and result.safe and not result.not_safe
-    assert bench_traffic == at_lend  # the bench sent nothing from lend to the end
+    assert (
+        instruments_traffic == at_lend
+    )  # the instruments sent nothing from lend to the end
     assert rig.live.pids() == pids and calls == []
     assert [
         m for n, m in requests[first:] if n == "m" and m in ("run.begin", "run.end")
     ] == [
         "run.begin",
         "run.end",
-    ]  # one run on the driver: the run's, not the bench's
+    ]  # one run on the driver: the run's, not the instruments'
     assert filemeter.last(tmp_path / "m") == ZERO
     back_to_normal(rig, loan, runner, result, same_pids=pids, calls_=calls)
-    until(lambda: len(bench_traffic) > len(at_lend), "the bench to read again")
+    until(
+        lambda: len(instruments_traffic) > len(at_lend), "the instruments to read again"
+    )
     assert not rig.view().problems
 
 
@@ -165,7 +169,7 @@ def test_a_stop_during_the_start_of_a_borrowed_run_leaves_the_instruments_alone(
 # 3. not safe
 
 
-def test_a_driver_that_cannot_be_made_safe_is_listed_by_the_bench_until_zero(
+def test_a_driver_that_cannot_be_made_safe_is_listed_by_the_instruments_until_zero(
     make_rig, tmp_path, borrow, monkeypatch
 ):
     rig = two_rig(make_rig, tmp_path)
@@ -179,7 +183,7 @@ def test_a_driver_that_cannot_be_made_safe_is_listed_by_the_bench_until_zero(
 
     monkeypatch.setattr(Runner, "_ask_safe", ask_safe)
     runner.start(exp("sweep"), LONG)
-    rig.wait_until(  # the last values the run told: what the bench will show
+    rig.wait_until(  # the last values the run told: what the instruments will show
         lambda v: rig.role("drain").output == 0.1, what="drain at 0.1 in the view"
     )
     assert runner.stop()
@@ -204,7 +208,7 @@ def test_a_driver_that_cannot_be_made_safe_is_listed_by_the_bench_until_zero(
     assert "not-safe" not in [r.code for r in rig.view().waiting]
 
 
-def test_a_result_that_is_safe_or_missing_changes_nothing_in_the_bench(
+def test_a_result_that_is_safe_or_missing_changes_nothing_in_the_instruments(
     make_rig, tmp_path, lend
 ):
     rig = two_rig(make_rig, tmp_path)
@@ -224,7 +228,7 @@ def test_a_role_accepted_without_limits_runs_and_is_recorded_and_another_is_refu
     make_rig, tmp_path, borrow
 ):
     roles = project(gate="m:a", drain=("n:a", SLOW))
-    rig = bench_rig(make_rig, tmp_path, names=("m", "n"), roles=roles)
+    rig = instruments_rig(make_rig, tmp_path, names=("m", "n"), roles=roles)
     rig.connected("m", "n")
     loan, runner = borrow(rig)
     assert loan.accepted == frozenset()
@@ -240,7 +244,7 @@ def test_a_role_accepted_without_limits_runs_and_is_recorded_and_another_is_refu
     result = runner.wait(WAIT)
     assert result.state is RunState.DONE and result.safe
     record = json.loads((result.folder / "run.json").read_text(encoding="utf-8"))
-    assert record["source"]["bench"]["no_limits"]["instruments"] == [
+    assert record["source"]["instruments"]["no_limits"]["instruments"] == [
         "m:a"
     ]  # drain had limits
     runner.start(exp("sweep"), params, accept_no_limits=True)
@@ -252,7 +256,7 @@ def test_a_role_accepted_with_incomplete_limits_runs_under_the_limits_it_has(
     make_rig, tmp_path, borrow
 ):
     roles = project(gate=("m:a", {"max_voltage": 1.0}), drain=("n:a", SLOW))
-    rig = bench_rig(make_rig, tmp_path, names=("m", "n"), roles=roles)
+    rig = instruments_rig(make_rig, tmp_path, names=("m", "n"), roles=roles)
     rig.connected("m", "n")
     rig.live.channels.warn("gate")
     rig.now += 11.0
@@ -260,7 +264,7 @@ def test_a_role_accepted_with_incomplete_limits_runs_under_the_limits_it_has(
     rig.live.channels.accept("gate")
     loan, runner = borrow(rig)
     assert loan.accepted == frozenset({"m:a"})
-    assert loan.bench.instruments["m"].limits_for("a") == {"max_voltage": 1.0}
+    assert loan.instrument_set.instruments["m"].limits_for("a") == {"max_voltage": 1.0}
     runner.start(
         exp("sweep"),
         {"stop": 2.0, "step": 0.5},
@@ -268,10 +272,10 @@ def test_a_role_accepted_with_incomplete_limits_runs_under_the_limits_it_has(
         save=save_to(tmp_path, "partial"),
     )
     result = runner.wait(WAIT)
-    # what the bench's own run does with a 2 V ask under a 1 V cap: nothing above 1 V
+    # what the instruments' own run does with a 2 V ask under a 1 V cap: nothing above 1 V
     assert all(abs(volts) <= 1.0 for _, volts in filemeter.voltages(tmp_path / "m"))
     record = json.loads((result.folder / "run.json").read_text(encoding="utf-8"))
-    assert record["source"]["bench"]["no_limits"]["instruments"] == [
+    assert record["source"]["instruments"]["no_limits"]["instruments"] == [
         "m:a"
     ]  # still named as without
     back_to_normal(rig, loan, runner, result, same_pids=None)
@@ -280,7 +284,7 @@ def test_a_role_accepted_with_incomplete_limits_runs_under_the_limits_it_has(
 def test_the_run_record_says_which_instruments_are_simulated(
     make_rig, tmp_path, borrow
 ):
-    sim = support.bench.Instrument(
+    sim = support.instruments.Instrument(
         "sim", "sim-source-meter", "SIM::1", {}, {}, check_every=0.0
     )
     rig = make_rig(
@@ -298,7 +302,7 @@ def test_the_run_record_says_which_instruments_are_simulated(
     result = runner.wait(WAIT)
     assert result.state is RunState.DONE
     record = json.loads((result.folder / "run.json").read_text(encoding="utf-8"))
-    rows = {row["name"]: row for row in record["source"]["bench"]["instruments"]}
+    rows = {row["name"]: row for row in record["source"]["instruments"]["instruments"]}
     assert rows["sim"]["simulated"] is True and rows["m"]["simulated"] is False
     back_to_normal(rig, loan, runner, result, same_pids=None, names=("sim", "m"))
 
@@ -309,7 +313,7 @@ def test_the_run_record_says_which_instruments_are_simulated(
 def test_a_borrowing_runner_never_connects_and_names_an_instrument_not_connected(
     make_rig, tmp_path, calls
 ):
-    rig = bench_rig(make_rig, tmp_path)
+    rig = instruments_rig(make_rig, tmp_path)
     rig.live.connections.disconnect("m")
     rig.wait_until(lambda v: rig.instrument_view("m").state != "connected")
     calls.clear()
@@ -325,7 +329,7 @@ def test_a_borrowing_runner_never_connects_and_names_an_instrument_not_connected
     }
     runner = Runner(
         [support.REPO / "plugins", support.PLUGINS],
-        bench.parse(data),
+        instrument_files.parse(data),
         instruments=rig.live.instruments,
         settings=RunSettings(env=support.ENV),
     )
@@ -340,5 +344,5 @@ def test_a_borrowing_runner_never_connects_and_names_an_instrument_not_connected
         assert rig.instrument_view("m").state != "connected"
     finally:
         runner.close()
-    assert calls == []  # closing it closed nothing of the bench's
+    assert calls == []  # closing it closed nothing of the instruments'
     assert rig.live.instruments.status("m").name == "m"

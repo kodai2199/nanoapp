@@ -15,7 +15,7 @@ pytest_plugins = ("tests.bridges_support", "tests.run_support")
 def test_leaving_during_a_run_stops_it_zeroes_and_leaves_no_worker(
     run_set: RunSet, worker_token: str
 ) -> None:
-    bench = rig(run_set)
+    instruments = rig(run_set)
     pids = list(run_set.base.context.live_factory.live.pids())
     run = run_set.run
     run_set.experiments.open(REF)
@@ -28,8 +28,8 @@ def test_leaving_during_a_run_stops_it_zeroes_and_leaves_no_worker(
     run.ended.connect(ended.append)
     run.ended.connect(lambda _state: results.append(dict(run.view)))
     refused = collect_refusals(run.refusedProblem)
-    bench_refused = collect_refusals(bench.refusedProblem)
-    left = collect_pairs(bench.left, 0)
+    instruments_refused = collect_refusals(instruments.refusedProblem)
+    left = collect_pairs(instruments.left, 0)
     run.start()
     until(
         lambda: run.view["state"] == "running" and run.view["points"] > 0,
@@ -43,19 +43,19 @@ def test_leaving_during_a_run_stops_it_zeroes_and_leaves_no_worker(
     run.leaveConfirm()
     until(lambda: ended, timeout=60, what="the run's end")
     until(
-        lambda: run_set.base.shell.project == "" and not bench.active,
+        lambda: run_set.base.shell.project == "" and not instruments.active,
         timeout=60,
         what="the project left",
     )
-    assert not refused and not bench_refused, (refused, bench_refused)
+    assert not refused and not instruments_refused, (refused, instruments_refused)
     assert ended == ["stopped"] and run.leaving == ""
     assert results[0]["state"] == "stopped" and results[0]["safe"] is True
-    assert bench.notSafe == [] and not bench.stuck and left
+    assert instruments.notSafe == [] and not instruments.stuck and left
     record = json.loads((folder / "run.json").read_text(encoding="utf-8"))
     assert record["state"] == "stopped"
     assert (
-        record["source"]["bench"]["safe"] is True
-        and not record["source"]["bench"]["not_safe"]
+        record["source"]["instruments"]["safe"] is True
+        and not record["source"]["instruments"]["not_safe"]
     )
     assert gone(pids)
     assert run_set.base.context.active_runs() == []

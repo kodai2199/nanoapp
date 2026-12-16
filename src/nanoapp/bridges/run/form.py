@@ -68,7 +68,7 @@ class RunForm:
         fail: Callable[[], None],
         sync_shown: Callable[[], None],
         used_roles: Callable[[], list[str]],
-        bench_roles: Callable[[], list[Mapping[str, Any]]],
+        instruments_roles: Callable[[], list[Mapping[str, Any]]],
         spec: Callable[[Offer | None], ExperimentSpec | None],
         not_locked: Callable[..., None],
         locked_for: Callable[[str], bool],
@@ -87,7 +87,7 @@ class RunForm:
         self._schedule = schedule
         self._sync_shown = sync_shown
         self._used_roles = used_roles
-        self._bench_roles = bench_roles
+        self._instruments_roles = instruments_roles
         self._spec = spec
         self._not_locked = not_locked
         self._locked_for = locked_for
@@ -107,7 +107,7 @@ class RunForm:
             form=lambda: self.form,
             offer=lambda: self.offer,
             spec=spec,
-            bench_roles=bench_roles,
+            instruments_roles=instruments_roles,
             not_locked=not_locked,
             changed=self.picks_changed,
         )
@@ -253,7 +253,7 @@ class RunForm:
 
     def experiment_map(self, offer: Offer) -> dict[str, Any]:
         return _experiment_map(
-            offer, self._context.language, self._spec(offer), self._bench_roles()
+            offer, self._context.language, self._spec(offer), self._instruments_roles()
         )
 
     def picks_changed(self, form: _Form, role: str | None = None) -> None:
@@ -350,8 +350,8 @@ class RunForm:
         self, ref: str, values: Mapping, sample: str, roles: Mapping | None = None
     ) -> None:
         """`useParameters`, and the picks of that run too: role -> [{channel, settings, atEnd}]
-        (the form's `picks` shape). A channel the bench no longer has is dropped and the form
-        says `not-on-bench`. None or empty leaves the picks as they are."""
+        (the form's `picks` shape). A channel the instruments no longer has is dropped and the form
+        says `not-on-instruments`. None or empty leaves the picks as they are."""
         offer = self._experiments.offer(ref)
         if offer is None:
             if self._experiments.loading or not self._experiments.offers:
@@ -445,7 +445,7 @@ class RunForm:
         )
 
     def refresh_roles(self) -> None:
-        """The offer or the bench changed: the roles' channels and the picks again."""
+        """The offer or the instruments changed: the roles' channels and the picks again."""
         offer, form = self.offer, self.form
         if offer is None or form is None:
             return

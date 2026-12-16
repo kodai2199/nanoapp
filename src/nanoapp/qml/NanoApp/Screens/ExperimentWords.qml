@@ -81,7 +81,7 @@ QtObject {
         return Messages.said(ended && blocker.ending ? blocker.ending : blocker)
     }
 
-    // The way out of a blocker: "bench" (the Bench section), "run" (the page of the run that goes),
+    // The way out of a blocker: "instruments" (the Instruments section), "run" (the page of the run that goes),
     // "prepare" (build the plugin's environment) or "" (none).
     function blockerAction(blocker, ended) {
         switch (blocker.code) {
@@ -93,8 +93,8 @@ QtObject {
         case "no-limits":
         case "output-not-zero":
         case "kept":
-        case "bench-busy":
-            return "bench" // lint-ok: a code, not shown
+        case "instruments-busy":
+            return "instruments" // lint-ok: a code, not shown
         case "run-active":
             return ended ? "" : "run" // lint-ok: a code, not shown (a run that is over has nowhere to go to)
         case "preparing":
@@ -112,8 +112,8 @@ QtObject {
     // The name of a way out, on its button or link.
     function actionText(action) {
         switch (action) {
-        case "bench":
-            return qsTr("Go to the bench")
+        case "instruments":
+            return qsTr("Go to the instruments")
         case "run":
             return qsTr("Go to the run")
         case "prepare":
@@ -207,7 +207,7 @@ QtObject {
     // What a channel is held to, read-only under its box: "Maximum voltage 25 V · Largest jump 1 V" (`{name: value}`).
     function limitsLine(limits) {
         const units = { max_voltage: "V", current_limit: "A", max_step: "V", step_delay: "s" } // lint-ok: limit names and units, not shown
-        return Object.keys(limits ?? ({})).map(name => qsTr("%1 %2").arg(BenchWords.limitLabel(name, "")).arg(name in units
+        return Object.keys(limits ?? ({})).map(name => qsTr("%1 %2").arg(InstrumentsWords.limitLabel(name, "")).arg(name in units
             ? Format.quantity(limits[name], units[name]) : String(limits[name]))).join(" · ")
     }
 
@@ -230,9 +230,9 @@ QtObject {
         return plan.seconds === null || plan.seconds === undefined ? count : qsTr("%1 · about %2").arg(count).arg(Format.duration(plan.seconds))
     }
 
-    // A pick whose channel the bench no longer offers, under its row: the row knows it, the bridge does not.
-    function notOnBench(channel) {
-        return qsTr("%1 is not on the bench").arg(channelText(channel))
+    // A pick whose channel the instruments no longer offers, under its row: the row knows it, the bridge does not.
+    function notOnInstruments(channel) {
+        return qsTr("%1 is not on the instruments").arg(channelText(channel))
     }
 
     // The heading of a list role: "Sources (0 to 6)"; no largest count: "Sources (2 or more)".
@@ -250,7 +250,7 @@ QtObject {
         return qsTr("Add a %1").arg(role.kindLabel)
     }
 
-    // Under "Add a DC source" while the bench has no channel of the role left.
+    // Under "Add a DC source" while the instruments have no channel of the role left.
     function noFreeChannel() {
         return qsTr("No free channel.")
     }
@@ -280,7 +280,7 @@ QtObject {
         }
     }
 
-    // A channel a run left on, on the bench: "kept on at 0.50 V".
+    // A channel a run left on, on the instruments: "kept on at 0.50 V".
     function keptAt(kept) {
         return (kept.unit ?? "") !== "" ? qsTr("kept on at %1 %2").arg(kept.value).arg(kept.unit) : qsTr("kept on at %1").arg(kept.value)
     }
@@ -453,12 +453,12 @@ QtObject {
         return qsTr("The queue is on; leaving switches it off.")
     }
 
-    // Channels a run left on (`Run.leaveFacts.kept`): leaving closes the bench, which brings every output to zero.
+    // Channels a run left on (`Run.leaveFacts.kept`): leaving closes the instruments, which brings every output to zero.
     function leaveKept(count) {
         return qsTr("%n channel(s) are kept on by a run. Leaving brings them to zero.", "", count)
     }
 
-    // One of them, as the bench words it: "gate kept on at 1.200 V" (`item` from `Bench.kept`, its value already text).
+    // One of them, as the instruments words it: "gate kept on at 1.200 V" (`item` from `Instruments.kept`, its value already text).
     function leaveKeptRow(item) {
         const name = RunWords.keptName(item.role, item.instrument + ":" + item.channel)
         return item.value !== "\u2013" ? qsTr("%1 kept on at %2").arg(name).arg(item.unit !== "" ? item.value + " " + item.unit : item.value)

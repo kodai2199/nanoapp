@@ -119,8 +119,8 @@ FocusScope {
     readonly property var offer: Experiments.offers.find(item => item.ref === (root.run.ref ?? "")) ?? null
     readonly property var parameters: (root.run.parameters ?? []).map(item => Object.assign({}, item,
         { label: root.offer?.parameters.find(declared => declared.name === item.name)?.label ?? item.label ?? item.name }))
-    // The roles with their limits worded as the bench words them (never the record's keys).
-    readonly property var roles: (root.run.roles ?? []).map(item => Object.assign({}, item, { role: BenchWords.roleNameOf([], item.role), limits: BenchWords.limitsLine(item.limitItems ?? []) }))
+    // The roles with their limits worded as the instruments words them (never the record's keys).
+    readonly property var roles: (root.run.roles ?? []).map(item => Object.assign({}, item, { role: InstrumentsWords.roleNameOf([], item.role), limits: InstrumentsWords.limitsLine(item.limitItems ?? []) }))
     // What the result line says: how it ended, and the points, the time and whether it was safe.
     // Why it failed, in the app's language (the problem the bridge said), else as the record says it.
     readonly property string reason: Messages.said(run.reason, run.error)

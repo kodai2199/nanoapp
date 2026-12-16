@@ -11,16 +11,16 @@ Navigation 1.0 Navigation.qml
 StartScreen 1.0 StartScreen.qml
 UserSelectScreen 1.0 UserSelectScreen.qml
 UpdateLine 1.0 UpdateLine.qml
-BenchScreen 1.0 BenchScreen.qml
-BenchHeader 1.0 Bench/BenchHeader.qml
-BenchBanners 1.0 Bench/BenchBanners.qml
-BenchInstruments 1.0 Bench/BenchInstruments.qml
-BenchDialogs 1.0 Bench/BenchDialogs.qml
-BenchRefusal 1.0 Bench/BenchRefusal.qml
+InstrumentsScreen 1.0 InstrumentsScreen.qml
+InstrumentsHeader 1.0 Instruments/InstrumentsHeader.qml
+InstrumentsBanners 1.0 Instruments/InstrumentsBanners.qml
+InstrumentsList 1.0 Instruments/InstrumentsList.qml
+InstrumentsDialogs 1.0 Instruments/InstrumentsDialogs.qml
+InstrumentsRefusal 1.0 Instruments/InstrumentsRefusal.qml
 ExperimentsScreen 1.0 ExperimentsScreen.qml
 OverviewScreen 1.0 OverviewScreen.qml
 OverviewState 1.0 Overview/OverviewState.qml
-OverviewBenchCard 1.0 Overview/OverviewBenchCard.qml
+OverviewInstrumentsCard 1.0 Overview/OverviewInstrumentsCard.qml
 OverviewExperimentsCard 1.0 Overview/OverviewExperimentsCard.qml
 OverviewRunsCard 1.0 Overview/OverviewRunsCard.qml
 ExperimentPage 1.0 ExperimentPage.qml
@@ -81,13 +81,13 @@ InstrumentDialogs 1.0 InstrumentDialogs.qml
 InstrumentFieldDialog 1.0 InstrumentFieldDialog.qml
 ZeroingSheet 1.0 ZeroingSheet.qml
 LeavingSheet 1.0 LeavingSheet.qml
-BenchLimitField 1.0 BenchLimitField.qml
-BenchWiredBox 1.0 BenchWiredBox.qml
-BenchLimitFields 1.0 BenchLimitFields.qml
-BenchConfirmLimits 1.0 BenchConfirmLimits.qml
-BenchChannelRows 1.0 BenchChannelRows.qml
+InstrumentsLimitField 1.0 InstrumentsLimitField.qml
+InstrumentsWiredBox 1.0 InstrumentsWiredBox.qml
+InstrumentsLimitFields 1.0 InstrumentsLimitFields.qml
+InstrumentsConfirmLimits 1.0 InstrumentsConfirmLimits.qml
+InstrumentsChannelRows 1.0 InstrumentsChannelRows.qml
 singleton Messages 1.0 Messages.qml
-singleton BenchWords 1.0 BenchWords.qml
+singleton InstrumentsWords 1.0 InstrumentsWords.qml
 singleton RunWords 1.0 RunWords.qml
 singleton AnalyseWords 1.0 AnalyseWords.qml
 singleton OverviewWords 1.0 OverviewWords.qml

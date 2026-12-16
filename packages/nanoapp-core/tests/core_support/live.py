@@ -1,4 +1,4 @@
-"""What the live bench's tests share: a rig over file source meters, hooks for time, helpers."""
+"""What the live instruments' tests share: a rig over file source meters, hooks for time, helpers."""
 
 from core_support.rolenames import bind_roles, role_view
 from core_support.rolespec import Role, Roles, chosen, limited
@@ -12,8 +12,8 @@ from pathlib import Path
 
 from core_support import filemeter
 from core_support.runner import alive
-from nanoapp_core import bench, plugins
-from nanoapp_core.live import LiveBench
+from nanoapp_core import instrument_files, plugins
+from nanoapp_core.live import LiveInstruments
 
 TESTS = Path(__file__).resolve().parents[1]
 REPO = TESTS.parents[2]
@@ -178,7 +178,7 @@ def kill(pid):
 
 
 class Waits:
-    """The bench's pauses, under the test's hand, modelled on the real wait.
+    """The instruments' pauses, under the test's hand, modelled on the real wait.
 
     A pause of `READ` seconds is the reading tick: "manual" waits for `tick()`, "real"
     waits for real, "none" does not wait. Any other pause is a step delay, as in real
@@ -278,7 +278,7 @@ class Changes:
             self.calls.append((time.monotonic(), parts))
             self.cond.notify_all()
 
-    def wait_until(self, predicate, timeout=WAIT, what="the bench to change"):
+    def wait_until(self, predicate, timeout=WAIT, what="the instruments to change"):
         """Wait until `predicate(view)` is true; the view it was true on."""
         deadline = time.monotonic() + timeout
         with self.cond:
@@ -299,13 +299,13 @@ class Changes:
 def instrument(tmp_path, name, **keys):
     """A file source meter instrument whose record lives in `tmp_path/<name>`."""
     keys = {"check_every": 0.0, "connect_timeout": 5.0, "call_timeout": 5.0, **keys}
-    return bench.Instrument(
+    return instrument_files.Instrument(
         name, "file-source-meter", str(tmp_path / name), {}, {}, **keys
     )
 
 
 def project(**roles):
-    """The roles of a bench from `role="inst:channel"` or `role=(channel, {limits})`."""
+    """The roles of a set of instruments from `role="inst:channel"` or `role=(channel, {limits})`."""
     built = {}
     for role, value in roles.items():
         channel, limits = value if isinstance(value, tuple) else (value, {})
@@ -316,8 +316,8 @@ def project(**roles):
 FULL = {"max_voltage": 10.0, "max_step": 0.5, "step_delay": STEP}
 
 
-class LiveBenchRig:
-    """A LiveBench over files in a temporary folder, with its hooks."""
+class LiveInstrumentsRig:
+    """A LiveInstruments over files in a temporary folder, with its hooks."""
 
     def __init__(
         self,
@@ -339,7 +339,7 @@ class LiveBenchRig:
         self.waits.rig = self
         self.changes = Changes()
         if write and instruments:
-            bench.save_instruments(
+            instrument_files.save_instruments(
                 self.instruments_path, limited(instruments, roles or Roles())
             )
         options = {
@@ -353,7 +353,7 @@ class LiveBenchRig:
             "wait": self.waits,
         }
         options.update(kwargs)
-        self.live = LiveBench(**options)
+        self.live = LiveInstruments(**options)
         self.roles = chosen(roles) if roles is not None else {}
         self.changes.live = self.live
         self.closed = None
@@ -419,7 +419,9 @@ def bound(rig, role):
 def saved_limits(rig, role):
     """The limits of `role`'s channel as the instruments file on disk holds them."""
     name, _, channel = bound(rig, role).partition(":")
-    return bench.load_instruments(rig.instruments_path)[name].limits_for(channel)
+    return instrument_files.load_instruments(rig.instruments_path)[name].limits_for(
+        channel
+    )
 
 
 def volts(rig, name="m1", channel="a"):
@@ -427,8 +429,8 @@ def volts(rig, name="m1", channel="a"):
     return [v for c, v in rig.voltages(name) if c == channel]
 
 
-def bench_on_m1(make_rig, tmp_path, roles=None, **kwargs):
-    """An open bench on one fake meter `m1`, connected; `gate` and `drain` on its two
+def instruments_on_m1(make_rig, tmp_path, roles=None, **kwargs):
+    """An open instruments on one fake meter `m1`, connected; `gate` and `drain` on its two
     channels unless `roles` says otherwise."""
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1")],

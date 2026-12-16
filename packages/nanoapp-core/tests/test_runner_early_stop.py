@@ -9,7 +9,12 @@ import threading
 
 import pytest
 
-from nanoapp_core import bench as bench_module, errors, runner as runner_module, table
+from nanoapp_core import (
+    instrument_files as instrument_files_module,
+    errors,
+    runner as runner_module,
+    table,
+)
 from nanoapp_core.actor import Actor
 from nanoapp_core.runstate import RunState, StopRequested, WorkerUp
 from nanoapp_core.runner import SaveTo
@@ -19,7 +24,7 @@ from nanoapp_core.worker import WorkerProcess
 from core_support import filemeter
 from core_support.crashes import ZERO
 from core_support.saving import USER
-from core_support.runner import SLOW, WAIT, bench_data, exp, steps_within
+from core_support.runner import SLOW, WAIT, instruments_data, exp, steps_within
 
 from core_support.early_stop import (
     assert_no_experiment,
@@ -70,7 +75,7 @@ def test_a_stop_while_start_runs_ends_stopped_at_zero_volts(
 ):
     # "ensure": the instruments began, the experiment's process is not there yet.
     # "started": the experiment is running and setting voltages; start() has not returned.
-    rig = make(bench_data(tmp_path, limits=SLOW))
+    rig = make(instruments_data(tmp_path, limits=SLOW))
     runner = rig.runner
     directory = tmp_path / "m"
     calls = watch(runner)
@@ -119,7 +124,7 @@ def test_a_stop_while_start_runs_ends_stopped_at_zero_volts(
 
 
 def test_ctrl_c_before_anything_began_touches_nothing(make, tmp_path, monkeypatch):
-    rig = make(bench_data(tmp_path, limits=SLOW))
+    rig = make(instruments_data(tmp_path, limits=SLOW))
     runner = rig.runner
     calls = watch(runner)
 
@@ -167,7 +172,7 @@ SECOND = [
 def test_a_second_ctrl_c_inside_the_safe_path_still_ends_safe(
     make, tmp_path, monkeypatch, site
 ):
-    rig = make(bench_data(tmp_path, limits=SLOW))
+    rig = make(instruments_data(tmp_path, limits=SLOW))
     runner = rig.runner
     directory = tmp_path / "m"
     calls = watch(runner)
@@ -193,7 +198,7 @@ def test_a_second_ctrl_c_inside_the_safe_path_still_ends_safe(
 
 def fail_limits_of_n(monkeypatch, tmp_path, runner, error):
     """Building the second instrument's bindings fails: after m began, before n's begin."""
-    real = bench_module.Instrument.limits_for
+    real = instrument_files_module.Instrument.limits_for
     where = str(tmp_path / "n")
 
     def limits_for(self, channel):
@@ -202,7 +207,7 @@ def fail_limits_of_n(monkeypatch, tmp_path, runner, error):
             raise error
         return real(self, channel)
 
-    monkeypatch.setattr(bench_module.Instrument, "limits_for", limits_for)
+    monkeypatch.setattr(instrument_files_module.Instrument, "limits_for", limits_for)
 
 
 def test_a_failure_between_two_begins_makes_only_the_first_safe_and_is_refused(
@@ -260,7 +265,7 @@ def test_a_ctrl_c_during_the_second_begin_ends_both_runs_without_safe_or_blame(
 def test_an_error_in_the_runner_after_the_experiment_started_ends_safe(
     make, tmp_path, monkeypatch
 ):
-    rig = make(bench_data(tmp_path, limits=SLOW))
+    rig = make(instruments_data(tmp_path, limits=SLOW))
     runner = rig.runner
     directory = tmp_path / "m"
     calls = watch(runner)
@@ -281,14 +286,14 @@ def test_an_error_in_the_runner_after_the_experiment_started_ends_safe(
     stored = table.open_run(runner.run_folder())
     assert stored.record["state"] == "failed"
     assert "the runner broke" in stored.record["error"]
-    assert stored.record["source"]["bench"]["safe"] is True
+    assert stored.record["source"]["instruments"]["safe"] is True
     assert runner.wait(0.1) is None and runner._starting is False
     monkeypatch.undo()
     assert rig.run(exp("sweep")).state is RunState.DONE  # a later start works
 
 
 def test_a_worker_that_dies_during_start_ends_without_safe(make, tmp_path, monkeypatch):
-    rig = make(bench_data(tmp_path, limits=SLOW))
+    rig = make(instruments_data(tmp_path, limits=SLOW))
     calls = watch(rig.runner)
     real = WorkerProcess.check_declared
 
@@ -315,7 +320,7 @@ def test_a_worker_that_dies_during_start_ends_without_safe(make, tmp_path, monke
 def test_a_stop_during_the_checks_ends_the_start_before_anything_is_touched(
     make, tmp_path, monkeypatch, phase
 ):
-    rig = make(bench_data(tmp_path, limits=SLOW))
+    rig = make(instruments_data(tmp_path, limits=SLOW))
     runner = rig.runner
     calls = watch(runner)
     inside, answer = threading.Event(), []

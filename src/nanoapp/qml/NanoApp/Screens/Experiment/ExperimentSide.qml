@@ -53,7 +53,7 @@ ColumnLayout {
         const found = []
         for (const role of ExperimentConnections.roles) {
             for (const channel of (Run.picks[role.name] ?? []).map(pick => pick.channel)) {
-                const items = Bench.readings[channel] ?? []
+                const items = Instruments.readings[channel] ?? []
                 if (items.length > 0)
                     found.push({ role: role.candidates.find(item => item.channel === channel)?.label || role.label, items: items })
             }

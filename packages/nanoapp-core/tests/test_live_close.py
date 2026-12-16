@@ -1,4 +1,4 @@
-"""The live bench ends: close brings every output to zero, leaves no thread or worker, and
+"""The live instruments end: close brings every output to zero, leaves no thread or worker, and
 ends in time whatever a driver does."""
 
 from __future__ import annotations
@@ -10,19 +10,19 @@ import sys
 import threading
 import time
 from pathlib import Path
-from nanoapp_core import bench
+from nanoapp_core import instrument_files
 from nanoapp_core.live.views import NotSafe
 from nanoapp_core.problems import sentence
 from nanoapp_sdk.problem import Problem
 from core_support import live as support
 from core_support.rolespec import chosen, limited
 from core_support.live import FULL, instrument, project
-from core_support.live import bench_on_m1, finished, volts
+from core_support.live import instruments_on_m1, finished, volts
 from nanoapp_core import search
 
 
 def test_a_lost_instrument_is_returned_by_close(make_rig, tmp_path):
-    rig = bench_on_m1(make_rig, tmp_path)
+    rig = instruments_on_m1(make_rig, tmp_path)
     rig.live.walks.set("gate", "1")
     finished(rig)
     support.kill(rig.live.pids()[0])
@@ -31,7 +31,7 @@ def test_a_lost_instrument_is_returned_by_close(make_rig, tmp_path):
 
 
 def test_close_brings_the_output_to_zero_first_and_leaves_no_worker(make_rig, tmp_path):
-    rig = bench_on_m1(make_rig, tmp_path)
+    rig = instruments_on_m1(make_rig, tmp_path)
     rig.live.walks.set("gate", "2")
     finished(rig)
     assert rig.close() == ()
@@ -41,7 +41,7 @@ def test_close_brings_the_output_to_zero_first_and_leaves_no_worker(make_rig, tm
 
 
 def test_close_reports_what_it_could_not_make_safe(make_rig, tmp_path):
-    rig = bench_on_m1(make_rig, tmp_path)
+    rig = instruments_on_m1(make_rig, tmp_path)
     rig.live.walks.set("gate", "1")
     finished(rig)
     support.filemeter.set_flags(tmp_path / "m1", fail=["set_voltage"])
@@ -56,7 +56,7 @@ def test_close_reports_what_it_could_not_make_safe(make_rig, tmp_path):
 
 
 def test_close_ends_a_walk_in_progress_at_zero(make_rig, tmp_path):
-    rig = bench_on_m1(make_rig, tmp_path)
+    rig = instruments_on_m1(make_rig, tmp_path)
     rig.waits.hold(2)
     rig.live.walks.set("gate", "2")
     rig.waits.wait_for_steps(2)
@@ -70,7 +70,7 @@ def test_when_the_owner_is_killed_each_driver_brings_its_channel_to_zero(
 ):
     cfg, data = tmp_path / "cfg", tmp_path / "data"
     roles = project(gate=("m1:a", FULL), drain=("m1:b", FULL))
-    bench.save_instruments(
+    instrument_files.save_instruments(
         cfg / "instruments.toml", limited([instrument(tmp_path, "m1")], roles)
     )
     data.mkdir()
@@ -110,8 +110,10 @@ def test_when_the_owner_is_killed_each_driver_brings_its_channel_to_zero(
     assert sent[-1] == 0.0 and 2.0 in sent
 
 
-def test_after_close_no_thread_and_no_worker_of_the_bench_is_left(make_rig, tmp_path):
-    before = bench_threads()
+def test_after_close_no_thread_and_no_worker_of_the_instruments_is_left(
+    make_rig, tmp_path
+):
+    before = instruments_threads()
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1"), instrument(tmp_path, "m2")],
         roles=project(gate=("m1:a", FULL), drain=("m2:a", FULL)),
@@ -121,19 +123,19 @@ def test_after_close_no_thread_and_no_worker_of_the_bench_is_left(make_rig, tmp_
     rig.live.connections.search()
     rig.live.walks.set("gate", "1")
     pids = rig.live.pids()
-    assert len(pids) == 2 and bench_threads() - before
+    assert len(pids) == 2 and instruments_threads() - before
     rig.close()
-    assert bench_threads() - before == set()
+    assert instruments_threads() - before == set()
     waits_for(lambda: not any(support.alive(p) for p in pids), "the workers to end")
     assert rig.live.pids() == []
 
 
 def test_closing_in_the_middle_of_a_search_leaves_no_search_behind(make_rig, tmp_path):
-    before = bench_threads()
+    before = instruments_threads()
     rig = make_rig(simulated=True).open()
     rig.live.connections.search()
     assert rig.close() == ()
-    assert bench_threads() - before == set()
+    assert instruments_threads() - before == set()
     assert not rig.view().search.searching
 
 
@@ -155,11 +157,11 @@ def test_on_change_is_never_called_after_close_returns(make_rig, tmp_path):
 HERE = Path(__file__).resolve().parent
 
 
-def bench_threads():
+def instruments_threads():
     return {
         t
         for t in threading.enumerate()
-        if t.name.startswith(("livebench", "instruments-check", "search-"))
+        if t.name.startswith(("liveinstruments", "instruments-check", "search-"))
     }
 
 
@@ -171,7 +173,7 @@ def waits_for(predicate, what, timeout=support.WAIT):
 
 
 def test_close_twice_and_from_several_threads_gives_one_answer(make_rig, tmp_path):
-    rig = bench_on_m1(make_rig, tmp_path)
+    rig = instruments_on_m1(make_rig, tmp_path)
     rig.live.walks.set("gate", "1")
     finished(rig)
     answers = []
@@ -213,7 +215,7 @@ def test_close_from_inside_on_change_does_not_deadlock(make_rig, tmp_path):
 def test_a_close_that_raised_raises_the_same_error_on_every_later_call(
     make_rig, tmp_path, monkeypatch
 ):
-    rig = bench_on_m1(make_rig, tmp_path)
+    rig = instruments_on_m1(make_rig, tmp_path)
     rig.live.walks.set("gate", "1")
     finished(rig)
     boom = RuntimeError("the close broke")
@@ -233,7 +235,7 @@ def test_a_close_that_raised_raises_the_same_error_on_every_later_call(
 def test_a_second_close_that_times_out_does_not_say_all_is_safe(
     make_rig, tmp_path, monkeypatch
 ):
-    rig = bench_on_m1(make_rig, tmp_path)
+    rig = instruments_on_m1(make_rig, tmp_path)
     rig.live.walks.set("gate", "1")
     finished(rig)
     inside, release = threading.Event(), threading.Event()
@@ -262,7 +264,7 @@ def test_a_second_close_that_times_out_does_not_say_all_is_safe(
 def test_a_ctrl_c_in_the_close_propagates_once_and_is_not_replayed(
     make_rig, tmp_path, monkeypatch, signal
 ):
-    rig = bench_on_m1(make_rig, tmp_path)
+    rig = instruments_on_m1(make_rig, tmp_path)
     rig.live.walks.set("gate", "1")
     finished(rig)
 

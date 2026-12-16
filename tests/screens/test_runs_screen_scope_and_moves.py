@@ -25,7 +25,7 @@ from tests.screens.test_runs_screen import cell, header_words, scene_x
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.runs",
     "tests.runs_support",
 )
@@ -587,7 +587,7 @@ def test_a_run_of_another_project_names_its_project_and_waits_for_its_experiment
     assert crumbs == ["Runs", "MoS2", "S9"]
     assert not screen.handle("view.useButton").property(
         "enabled"
-    )  # this bench has no such experiment
+    )  # these instruments have no such experiment
     assert screen.visible("view.useReason").property("visible")
     assert screen.visible("view.useReason").property("text") == "Not in this project"
     assert screen.focus_name() != ""

@@ -14,7 +14,7 @@ AppSidebar {
     readonly property alias schemeSwitch: schemeSwitch
     readonly property alias backRow: backRow
     readonly property alias sectionsLabel: sectionsLabel
-    readonly property alias benchRow: benchRow
+    readonly property alias instrumentsRow: instrumentsRow
     readonly property alias experimentsRow: experimentsRow
     readonly property alias runsRow: runsRow
     readonly property alias queueDock: queueDock
@@ -81,7 +81,7 @@ AppSidebar {
         return found.sort((a, b) => a.mapToItem(root, 0, 0).y - b.mapToItem(root, 0, 0).y)
     }
 
-    readonly property var topNames: ["userRow", "newUserRow", "userProjectCard", "backRow", "benchRow", "experimentsRow", "runsRow", "queueDock"]  // lint-ok: a code or a format, not shown
+    readonly property var topNames: ["userRow", "newUserRow", "userProjectCard", "backRow", "instrumentsRow", "experimentsRow", "runsRow", "queueDock"]  // lint-ok: a code or a format, not shown
     readonly property var footNames: ["settingsRow", "languageSwitch", "schemeSwitch"]  // lint-ok: a code or a format, not shown
 
     function focusRow(index) {
@@ -100,15 +100,15 @@ AppSidebar {
             root.focusRow(0)
     }
 
-    function focusBench(reason) {
-        const rows = root.zone(["benchRow"])
+    function focusInstruments(reason) {
+        const rows = root.zone(["instrumentsRow"])
         if (rows.length > 0)
             rows[0].forceActiveFocus(reason ?? Qt.TabFocusReason)
     }
 
     // The row of the section that is shown.
     function focusSection(reason) {
-        const rows = root.zone(["benchRow", "experimentsRow", "runsRow"])  // lint-ok: a name or a tone code, not shown
+        const rows = root.zone(["instrumentsRow", "experimentsRow", "runsRow"])  // lint-ok: a name or a tone code, not shown
         const row = rows.find(item => item.selected) ?? rows[0]
         if (row)
             row.forceActiveFocus(reason ?? Qt.TabFocusReason)
@@ -228,20 +228,20 @@ AppSidebar {
         Layout.topMargin: Theme.space3
     }
     AppNavItem {
-        id: benchRow
-        objectName: "benchRow"
+        id: instrumentsRow
+        objectName: "instrumentsRow"
         visible: root.inProject
-        title: qsTr("Bench")
+        title: qsTr("Instruments")
         subtitle: qsTr("What is connected")
         number: 1
         folded: root.folded
         keys: ["1"]
-        selected: Shell.section === "bench"
+        selected: Shell.section === "instruments"
         hasMenu: true
         menuLabel: qsTr("Section menu")
-        onMenuRequested: where => root.sectionMenu("bench", title, keys, benchRow, where) // lint-ok: code or format, not shown
-        onClicked: root.sectionChosen("bench")  // lint-ok: a code or a format, not shown
-        onActivated: root.sectionChosen("bench")  // lint-ok: a code or a format, not shown
+        onMenuRequested: where => root.sectionMenu("instruments", title, keys, instrumentsRow, where) // lint-ok: code or format, not shown
+        onClicked: root.sectionChosen("instruments")  // lint-ok: a code or a format, not shown
+        onActivated: root.sectionChosen("instruments")  // lint-ok: a code or a format, not shown
     }
     AppNavItem {
         id: experimentsRow

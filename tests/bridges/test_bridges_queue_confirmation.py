@@ -63,7 +63,7 @@ def test_every_differs_row_has_a_kind_and_roles_say_their_channels(
     differs = (
         ("vds", 0.1, "V"),
         ("gate", ("k1:a", "k1:b"), None),  # a role of the experiment: its channels
-        ("drain", None, None),  # a role left to the bench's channels
+        ("drain", None, None),  # a role left to the instruments' channels
         ("gate[0].level", 1.5, "V"),
         ("drain.range", 3, None),
         ("gate[1].at_end", "zero", None),

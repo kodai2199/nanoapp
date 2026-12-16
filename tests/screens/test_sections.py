@@ -5,24 +5,24 @@ from __future__ import annotations
 import pytest
 from PySide6.QtCore import Qt
 
-from tools.fakes import bench as bench_fake
-from tests.harness.bench import Make as BenchMake
-from tests.harness.bench import ready
+from tools.fakes import instruments as instruments_fake
+from tests.harness.instruments import Make as InstrumentsMake
+from tests.harness.instruments import ready
 from tests.harness.runs import Make, RunsScreen, write_runs
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.runs",
 )
 
 SCREENS = {
-    "bench": "shell.bench",
+    "instruments": "shell.instruments",
     "experiments": "shell.experiments",
     "runs": "shell.runsScreen",
 }
 ROWS = {
-    "bench": "shell.nav.benchRow",
+    "instruments": "shell.nav.instrumentsRow",
     "experiments": "shell.nav.experimentsRow",
     "runs": "shell.nav.runsRow",
 }
@@ -45,9 +45,9 @@ def selected_rows(screen: RunsScreen) -> list[str]:
 def test_the_side_bar_of_a_project_lists_the_three_sections(
     runs_screen: Make,
 ) -> None:
-    screen = runs_screen(lambda project: write_runs(project, 2), section="bench")
+    screen = runs_screen(lambda project: write_runs(project, 2), section="instruments")
     assert [screen.visible(row).property("title") for row in ROWS.values()] == [
-        "Bench",
+        "Instruments",
         "Experiments",
         "Runs",
     ]
@@ -64,19 +64,19 @@ def test_the_side_bar_of_a_project_lists_the_three_sections(
         2,
         3,
     ]
-    assert selected_rows(screen) == ["bench"]
-    assert shown_screens(screen) == ["bench"]
+    assert selected_rows(screen) == ["instruments"]
+    assert shown_screens(screen) == ["instruments"]
     assert (
         screen.visible("shell.nav.sectionsLabel").property("text") == "In this project"
     )
 
 
 def test_the_keys_one_two_three_switch_the_section(runs_screen: Make) -> None:
-    screen = runs_screen(lambda project: write_runs(project, 2), section="bench")
+    screen = runs_screen(lambda project: write_runs(project, 2), section="instruments")
     for key, name in (
         (Qt.Key.Key_2, "experiments"),
         (Qt.Key.Key_3, "runs"),
-        (Qt.Key.Key_1, "bench"),
+        (Qt.Key.Key_1, "instruments"),
     ):
         screen.key(key)
         screen.wait(lambda: screen.section() == name, f"section {name}")
@@ -85,7 +85,7 @@ def test_the_keys_one_two_three_switch_the_section(runs_screen: Make) -> None:
 
 
 @pytest.mark.parametrize(
-    ("key", "name"), [(Qt.Key.Key_1, "bench"), (Qt.Key.Key_2, "experiments")]
+    ("key", "name"), [(Qt.Key.Key_1, "instruments"), (Qt.Key.Key_2, "experiments")]
 )
 def test_ctrl_and_a_digit_change_the_section_from_a_text_field(
     runs_screen: Make, key: Qt.Key, name: str
@@ -99,11 +99,11 @@ def test_ctrl_and_a_digit_change_the_section_from_a_text_field(
 
 
 def test_the_finder_goes_to_a_section_of_the_project(runs_screen: Make) -> None:
-    screen = runs_screen(lambda project: write_runs(project, 2), section="bench")
+    screen = runs_screen(lambda project: write_runs(project, 2), section="instruments")
     for query, name in (
         ("go to runs", "runs"),
         ("go to experiments", "experiments"),
-        ("go to the bench", "bench"),
+        ("go to the instruments", "instruments"),
     ):
         screen.ctrl(Qt.Key.Key_F)
         screen.open_at("shell.finder")
@@ -131,17 +131,19 @@ def test_esc_on_the_first_screen_of_a_section_goes_to_the_overview_and_leaves(
     screen.wait(lambda: screen.shown.bridges.shell.project == "", "left the project")
 
 
-def test_the_not_safe_banner_stays_on_every_section(bench_screen: BenchMake) -> None:
-    screen = ready(bench_screen, bench_fake.not_safe_view())
-    assert screen.present("shell.notSafeBanner") == []  # the bench shows its own
-    assert screen.present("shell.bench.banners.notSafeMessage")
+def test_the_not_safe_banner_stays_on_every_section(
+    instruments_screen: InstrumentsMake,
+) -> None:
+    screen = ready(instruments_screen, instruments_fake.not_safe_view())
+    assert screen.present("shell.notSafeBanner") == []  # the instruments show its own
+    assert screen.present("shell.instruments.banners.notSafeMessage")
     for key, name in ((Qt.Key.Key_3, "runs"), (Qt.Key.Key_2, "experiments")):
         screen.key(key)
         screen.wait(lambda: screen.shown.bridges.shell.section == name, name)
         screen.wait(
             lambda: len(screen.present("shell.notSafeBanner")) == 1, "the banner"
         )
-        assert screen.present("shell.bench.banners.notSafeMessage") == []
+        assert screen.present("shell.instruments.banners.notSafeMessage") == []
         assert "smu1" in screen.visible("shell.notSafeBanner").property("text")
         assert (
             screen.visible("shell.notSafeBanner.actionButton").property("text")
@@ -149,7 +151,7 @@ def test_the_not_safe_banner_stays_on_every_section(bench_screen: BenchMake) -> 
         )
     screen.key(Qt.Key.Key_1)
     screen.wait(
-        lambda: screen.present("shell.bench.banners.notSafeMessage"),
-        "the bench banner again",
+        lambda: screen.present("shell.instruments.banners.notSafeMessage"),
+        "the instruments banner again",
     )
     assert screen.present("shell.notSafeBanner") == []

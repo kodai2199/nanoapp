@@ -29,7 +29,7 @@ log = logging.getLogger("nanoapp.app")
 
 # Qt objects may only be destroyed on the GUI thread, and a PySide wrapper is destroyed when Python's cyclic
 # collector frees it. The collector runs on whichever thread happens to allocate (the bridge's and the core's
-# bench threads included), where destroying a QObject can wait for a lock the GUI thread holds while it waits
+# instruments threads included), where destroying a QObject can wait for a lock the GUI thread holds while it waits
 # for the interpreter: a deadlock that freezes the window. So while an app runs the automatic collector is off
 # and the app collects, on the GUI thread, from a timer: the young generations every `GC_INTERVAL_MS` and
 # everything every `GC_FULL_EVERY` ticks.
@@ -152,7 +152,7 @@ class Running:
 
         Safe to call twice and after a failed load. Whatever fails on the way, the collector is dealt with.
         The order is the point, with the automatic collector off throughout and everything on the GUI thread:
-        the timer stops; the bench is shut down and its threads joined; the window and the engine are
+        the timer stops; the instruments are shut down and its threads joined; the window and the engine are
         deleted for real and the deferred deletes run; the bridges' references to one another are cut so
         that reference counting frees them right here; one collection runs; the deferred deletes run once
         more. Only then does the automatic collector come back (`resume_gc` False: never, for a process
@@ -171,8 +171,8 @@ class Running:
                     # The window's own close went through the gate (asking, stopping, the
                     # sheets): nothing is going by now. A run still going (`--check`, a signal,
                     # tests) gets `run_wait` s (RUN_WAIT, 10 s), is then abandoned by force, and
-                    # the live bench closes after it: outputs to zero, workers ended, threads joined.
-            finally:  # a bench that would not close does not keep the window and the engine alive
+                    # the live instruments close after it: outputs to zero, workers ended, threads joined.
+            finally:  # a set of instruments that would not close does not keep the window and the engine alive
                 self._delete_window_and_engine()
         finally:
             if collector is not None:
@@ -215,7 +215,7 @@ def _release_bridges(bridges: Any) -> None:
         bridges.health.release()
     if bridges.plugins is not None:
         bridges.plugins.release()
-    bridges.bench.release()
+    bridges.instruments.release()
     bridges.runs.release()
     bridges.experiments.release()
     bridges.run.release()
@@ -277,7 +277,7 @@ def _close_later(window: Any) -> None:
 
 
 def _make_gate_class() -> Any:
-    """The close gate's class, made once: made per call it would hold the bench in a cycle of its own
+    """The close gate's class, made once: made per call it would hold the instruments in a cycle of its own
     (the class, its methods and their closures), which only a collection could free."""
     global _gate_class
     if _gate_class is None:
@@ -329,10 +329,10 @@ def _make_gate_class() -> Any:
 
 
 def _close_gate(window: Any, ask: Any) -> Any:
-    """Hold a close request of `window` while a live bench is open, until it has closed safely.
+    """Hold a close request of `window` while a live instruments are open, until it has closed safely.
 
     `ask` is the Run bridge's gate: a run going or entries waiting are asked about first
-    (`Run.leaving`), then the request is the bench's pending change, so asking again is the same
+    (`Run.leaving`), then the request is the instruments' pending change, so asking again is the same
     request; a close that leaves channels not safe keeps the window open (`leaveStuck`) until
     `leaveAnyway()`.
     """
@@ -361,7 +361,7 @@ def _system_dialogs(
 
 def _on_signals(running: Running) -> Any:
     """Ctrl+C in the terminal (SIGINT), or SIGTERM, closes the window as its close button does: a run
-    going is asked about and the bench closes safely. A second one quits at once; `Running.close` then
+    going is asked about and the instruments close safely. A second one quits at once; `Running.close` then
     gives a run still going RUN_WAIT s and puts the outputs to zero.
 
     Qt's event loop runs in C++, where Python never sees a signal until some Python code runs: a timer
@@ -652,4 +652,4 @@ def main(argv: Sequence[str] | None = None) -> int:
         finally:
             restore()
     finally:
-        running.close()  # the bench ends, the window and the engine go, the collector comes back
+        running.close()  # the instruments end, the window and the engine go, the collector comes back

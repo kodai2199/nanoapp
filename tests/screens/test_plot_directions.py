@@ -20,7 +20,7 @@ from tests.screens.test_plot_curves import PLOT, give
 pytestmark = pytest.mark.usefixtures("qapp")
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 NAMES = {"vg": "Vg", "ids": "Ids", "ig": "Ig"}

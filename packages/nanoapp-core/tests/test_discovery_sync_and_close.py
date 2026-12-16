@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 from nanoapp_core import cli, environments, formcheck, plugins
-from nanoapp_core.bench import Bench
+from nanoapp_core.instrument_files import InstrumentSet
 from nanoapp_core.plugins import Plugin
 from nanoapp_core.runcontrol import Request
 from nanoapp_core.runqueue import RunQueue
@@ -180,7 +180,9 @@ ENTRY = experiment_entry(
         RoleSpec("gate", "source", ("a",), shape="one"),
     ),
 )
-BENCH = Bench({}, {"gate": ("sim", "a")}, {"src": [("sim", "a"), ("sim", "b")]}, {})
+INSTRUMENTS = InstrumentSet(
+    {}, {"gate": ("sim", "a")}, {"src": [("sim", "a"), ("sim", "b")]}, {}
+)
 
 
 @pytest.mark.parametrize(
@@ -189,14 +191,14 @@ BENCH = Bench({}, {"gate": ("sim", "a")}, {"src": [("sim", "a"), ("sim", "b")]},
 )
 def test_an_unknown_role_names_the_roles(settings, at_ends, flag):
     with pytest.raises(cli.CliError, match="unknown role 'nope'.*src, gate"):
-        cli._roles_of(ENTRY, BENCH, [], settings, at_ends)
+        cli._roles_of(ENTRY, INSTRUMENTS, [], settings, at_ends)
 
 
 def test_an_end_that_is_not_zero_or_keep_keeps_its_own_message():
     with pytest.raises(cli.CliError, match="--at-end needs role"):
-        cli._roles_of(ENTRY, BENCH, [], [], ["gate=bogus"])
+        cli._roles_of(ENTRY, INSTRUMENTS, [], [], ["gate=bogus"])
 
 
 def test_the_old_at_end_name_is_refused_and_the_message_names_keep():
     with pytest.raises(cli.CliError, match=r"zero\|keep; got 'gate=hold'"):
-        cli._roles_of(ENTRY, BENCH, [], [], ["gate=hold"])
+        cli._roles_of(ENTRY, INSTRUMENTS, [], [], ["gate=hold"])

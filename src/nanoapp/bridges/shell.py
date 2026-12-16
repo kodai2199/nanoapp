@@ -18,11 +18,11 @@ log = logging.getLogger("nanoapp.app")
 
 DEFAULT_SIZE = (1120, 720)
 MIN_SIZE, MAX_SIZE = 200, 20000
-SECTIONS = ("overview", "bench", "experiments", "runs")
+SECTIONS = ("overview", "instruments", "experiments", "runs")
 # The guide the app ships (plain HTML, opened in the browser); none yet, so Help has no row for it.
 GUIDE_FILE = Path(__file__).resolve().parent.parent / "guide" / "index.html"
 # The pages of the guide's "use" part that Help opens, by the screen in hand.
-GUIDE_PAGES = ("start", "bench", "experiments", "run", "runs", "settings")
+GUIDE_PAGES = ("start", "instruments", "experiments", "run", "runs", "settings")
 
 
 class Shell(Bridge):
@@ -50,13 +50,13 @@ class Shell(Bridge):
         # the section each user was last in, by user folder: what "last" opens.
         self._left: dict[str, str] = {}
         # The user's last project as it was before the latest `chooseProject` saved the new one: the
-        # bench of a project that is new starts from it.
+        # instruments of a project that is new starts from it.
         self.previous_project = ""
         self._scheme = "system"
         # The scheme chosen with no user: it is what shows whenever no user is chosen.
         self._session_scheme = "system"
         self._font_family = self._family_of(context.settings.font)
-        # The gate of the project (the Bench bridge sets it): every way out of an open project asks it.
+        # The gate of the project (the Instruments bridge sets it): every way out of an open project asks it.
         self.gate: Callable[[Callable[[], None]], bool] | None = None
         self.fontFamilyChanged.connect(self.apply_font)
 
@@ -92,7 +92,7 @@ class Shell(Bridge):
             self.userNameChanged.emit()
 
     def gated(self, change: Callable[[], None]) -> bool:
-        """Ask the gate to make ``change`` once the open bench has closed safely.
+        """Ask the gate to make ``change`` once the open instruments have closed safely.
 
         True: it will be made later (nothing happens now); False: nothing is open, so the caller
         makes the change itself.
@@ -240,7 +240,7 @@ class Shell(Bridge):
     def chooseUser(self, folder: str) -> bool:
         """Work as the user in ``folder``: first use writes the settings, the project is cleared.
 
-        With a project open it waits for the bench to close (then ``True``; see `gated`).
+        With a project open it waits for the instruments to close (then ``True``; see `gated`).
         """
         if self._project and self.gated(lambda: self.chooseUser(folder)):
             return True
@@ -298,7 +298,7 @@ class Shell(Bridge):
 
     @action("setSection", str, result=bool, nothing=False)
     def setSection(self, name: str) -> bool:
-        """Show ``"overview"``, ``"bench"``, ``"experiments"`` or ``"runs"`` of the open project; the live bench is untouched."""
+        """Show ``"overview"``, ``"instruments"``, ``"experiments"`` or ``"runs"`` of the open project; the live instruments are untouched."""
         if name not in SECTIONS:
             refuse("invalid-value", value=name)
         if self._project and self._user is not None:
@@ -318,7 +318,7 @@ class Shell(Bridge):
 
     @action("leaveProject")
     def leaveProject(self) -> None:
-        """Work in no project (an open bench closes first, see `gated`)."""
+        """Work in no project (an open instruments close first, see `gated`)."""
         if self._project and self.gated(self.leaveProject):
             return
         self._set_project("")

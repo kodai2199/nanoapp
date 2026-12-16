@@ -3,7 +3,7 @@
 It holds no visible text: a refusal or a failure is a code and a detail (`message`, `refused`), what
 worked is `done(action, detail)`; the screen words them. The sources (`<settings>/plugins.toml`),
 Git, the plugin's manifest and its environment are the core's (`nanoapp_core.sources`, `plugins`,
-`environments`); this bridge lists them, asks the bench whether a run uses the plugin, runs what is
+`environments`); this bridge lists them, asks the instruments whether a run uses the plugin, runs what is
 slow (Git, an environment) off the GUI thread, one job at a time, and tells the Experiments bridge
 to read the plugins again after a change.
 """
@@ -42,7 +42,7 @@ from nanoapp.bridges.base import (
     said,
     state,
 )
-from nanoapp.bridges.bench import Bench
+from nanoapp.bridges.instruments import Instruments
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.experiments import Experiments
 
@@ -140,12 +140,12 @@ class Plugins(Bridge):
     def __init__(
         self,
         context: AppContext,
-        bench: Bench,
+        instruments: Instruments,
         experiments: Experiments,
         parent: QObject | None = None,
     ) -> None:
         super().__init__(context, parent)
-        self._hub = bench.hub
+        self._hub = instruments.hub
         self._experiments: Experiments | None = experiments
         self._updates: dict[str, str] = {}  # plugin folder -> a newer tag
         # plugin folder -> why its environment failed (an `environment` problem)
@@ -238,7 +238,7 @@ class Plugins(Bridge):
             return False
 
     def _reload(self, changed: bool = False) -> None:
-        """Read the list again; `changed`: a plugin was changed, so the bench's offers are read
+        """Read the list again; `changed`: a plugin was changed, so the instruments' offers are read
         again too (and the run control made for the new folders when they differ)."""
         items = self._read()
         self.items = items
@@ -305,14 +305,14 @@ class Plugins(Bridge):
     def _free(self, name: str = "", touches: bool = False) -> None:
         """Refuse while a job runs, while Experiments builds the environment of `name`
         (`touches`: the slot changes files or the environment), or while a run, a queued entry or
-        the bench uses `name`."""
+        the instruments use `name`."""
         if self._shut or self.launching():
             refuse("plugins-busy")
         if touches and name and self._hub.building(name):
             refuse("plugins-busy")
         if name and self._hub.uses_plugin(name):
             refuse("in-use")
-        if name and self._hub.bench_uses_plugin(name):
+        if name and self._hub.instruments_uses_plugin(name):
             refuse("in-use")
 
     def _name_at(self, path: str) -> str:
@@ -354,7 +354,7 @@ class Plugins(Bridge):
     @action("remove", str)
     def remove(self, path: str) -> None:
         """Move a Git plugin's clone to the trash and drop it from the list, in a job. Whether
-        a run or the bench uses it is asked again, in the job, right before the folder moves."""
+        a run or the instruments use it is asked again, in the job, right before the folder moves."""
         self.message = {}
         name = self._name_at(path)
         self._free(name, touches=True)
@@ -368,7 +368,7 @@ class Plugins(Bridge):
                 record,
                 trash.move_to_trash,  # looked up at call time: tests replace it
                 in_use=lambda plugin: (
-                    hub.uses_plugin(plugin) or hub.bench_uses_plugin(plugin)
+                    hub.uses_plugin(plugin) or hub.instruments_uses_plugin(plugin)
                 ),
                 shipped=shipped,
             )
@@ -596,7 +596,7 @@ class Plugins(Bridge):
                 self._reload()
 
     def _changed(self, name: str, detail: str, reread: bool = True) -> None:
-        """A plugin was added, changed or dropped: read the list (and, with `reread`, the bench's
+        """A plugin was added, changed or dropped: read the list (and, with `reread`, the instruments'
         offers), tell."""
         self._reload(changed=reread)
         self.done.emit(name, detail)

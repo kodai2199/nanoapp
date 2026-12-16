@@ -1,6 +1,6 @@
 """Review fixes of M6.4 steps 7-8, batch B: Before this run, the leaving sheet, kept words, the queue
 row's summary. A summary the plugin leaves empty is a ready one; a dialog never pushes its buttons off
-the window; the sheet lists the channels of a list role; kept channels are named as the bench names
+the window; the sheet lists the channels of a list role; kept channels are named as the instruments name
 them; the refusal "kept" is a list; "Show more" is a button; plugin lines are plain text."""
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ from tests.screens.test_queue_summary import FIRST, more, queue_page, shown
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
     "tests.run_support",
 )
@@ -145,18 +145,18 @@ def lists_running(monkeypatch: pytest.MonkeyPatch) -> str:
             opened=run_fake.LOCKIN,
             specs={run_fake.LOCKIN: run_fake.lockin_spec()},
             layout=run_fake.lockin_layout(),
-            bench="lists",
+            instruments="lists",
         )
 
     monkeypatch.setitem(run_fake.STATES, "lists-running", scene)
     return "lists-running"
 
 
-def test_the_stopping_sheet_lists_every_channel_the_bench_holds_by_its_label(
+def test_the_stopping_sheet_lists_every_channel_the_instruments_hold_by_its_label(
     experiments_screen: Make, lists_running: str
 ) -> None:
     screen, _ = stopping(experiments_screen, lists_running)
-    held = screen.shown.bridges.bench.held
+    held = screen.shown.bridges.instruments.held
     assert {r["label"] for r in held} >= {"Sources 1", "Sources 2"}
     assert len(screen.items("leavingRow")) == len(held)
     readings = [str(h.property("text")) for h in screen.items("leavingReading")]
@@ -176,7 +176,7 @@ def test_an_idle_map_plot_has_the_title_it_has_when_it_runs(
             opened=run_fake.LOCKIN,
             specs={run_fake.LOCKIN: run_fake.lockin_spec()},
             layout=run_fake.lockin_layout(),
-            bench="lockin-form",
+            instruments="lockin-form",
         )
 
     monkeypatch.setitem(run_fake.STATES, "map-idle", scene)
@@ -184,7 +184,7 @@ def test_an_idle_map_plot_has_the_title_it_has_when_it_runs(
     assert page.screen.one("idleTitle").property("text") == "R against Gate and bias"
 
 
-# --- B5: kept words name the role as the bench does -----------------------------------------------
+# --- B5: kept words name the role as the instruments do -----------------------------------------------
 
 
 @pytest.fixture
@@ -192,7 +192,7 @@ def kept_on_lists(monkeypatch: pytest.MonkeyPatch) -> str:
     monkeypatch.setitem(
         run_fake.STATES,
         "done-kept-lists",
-        lambda: replace(run_fake.STATES["done-kept"](), bench="lists"),
+        lambda: replace(run_fake.STATES["done-kept"](), instruments="lists"),
     )
     return "done-kept-lists"
 

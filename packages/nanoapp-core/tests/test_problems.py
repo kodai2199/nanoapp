@@ -72,8 +72,8 @@ def test_every_variant_of_an_entry_can_be_said(code: str) -> None:
 def test_a_sentence_fills_in_its_facts_in_each_language() -> None:
     problem = Problem("list-too-short", {"role": "sources", "have": 1, "min": 2})
     assert words(problem) == {
-        "en": "sources needs at least 2 channels; the bench gives 1",
-        "it": "sources richiede almeno 2 canali; il banco di misura ne dà 1",
+        "en": "sources needs at least 2 channels; the instruments give 1",
+        "it": "sources richiede almeno 2 canali; gli strumenti ne danno 1",
     }
     assert sentence(problem) == words(problem)["en"]
 
@@ -88,9 +88,12 @@ def test_a_variant_is_picked_by_its_fact() -> None:
     kept = Problem(
         "kept", {"role": "gate", "channel": "smu:a", "value": 1.25, "unit": "V"}
     )
-    assert sentence(kept) == "gate is kept on at 1.250 V: zero it on the bench first."
+    assert (
+        sentence(kept)
+        == "gate is kept on at 1.250 V: zero it on the instruments first."
+    )
     unknown = Problem("kept", {"role": "gate", "channel": "smu:a", "value": None})
-    assert sentence(unknown) == "gate is kept on: zero it on the bench first."
+    assert sentence(unknown) == "gate is kept on: zero it on the instruments first."
     assert sentence(Problem("run-active")) == "A run is going"
     assert sentence(Problem("run-active", {"experiment": "iv"})) == "A run is going: iv"
 

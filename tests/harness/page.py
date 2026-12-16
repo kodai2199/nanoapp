@@ -1,6 +1,6 @@
 """Helpers for the page of an experiment before a run (M6 step 9, part B): an offer with one parameter of
 every kind, opening it through the bridge and reading the page's items by name. Built on
-`tests/harness/experiments.py` (the fake control, the live bench, the plugin folders)."""
+`tests/harness/experiments.py` (the fake control, the live instruments, the plugin folders)."""
 
 from __future__ import annotations
 

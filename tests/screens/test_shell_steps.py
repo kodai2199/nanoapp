@@ -14,18 +14,18 @@ from tests.screens.test_screens import box
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.harness.bench",
+    "tests.harness.instruments",
     "tests.harness.experiments",
 )
 
 SIZES = [(1024, 768), (1280, 800), (2560, 1440)]
 STEPS = [
-    ("benchRow", 1, "Bench", "What is connected"),
+    ("instrumentsRow", 1, "Instruments", "What is connected"),
     ("experimentsRow", 2, "Experiments", "Set up and measure"),
     ("runsRow", 3, "Runs", "Results and notes"),
 ]
 ITALIAN = {
-    "benchRow": ("Banco di misura", "Cosa è collegato"),
+    "instrumentsRow": ("Strumenti", "Cosa è collegato"),
     "experimentsRow": ("Esperimenti", "Imposta e misura"),
     "runsRow": ("Misure", "Risultati e note"),
 }
@@ -33,7 +33,7 @@ FOLD_BELOW = 1100
 
 
 def shell(make: Make, size: tuple[int, int]) -> ExperimentsScreen:
-    screen = make(size=size, section="bench")
+    screen = make(size=size, section="instruments")
     screen.shown.window.grabWindow()
     screen.settle()
     return screen
@@ -94,7 +94,13 @@ def test_no_row_of_the_sidebar_is_clipped_or_overlaps_the_content(
 ) -> None:
     screen = shell(experiments_screen, size)
     side = box(screen.find("sidebar").item())
-    for name in ("backRow", "benchRow", "experimentsRow", "runsRow", "settingsRow"):
+    for name in (
+        "backRow",
+        "instrumentsRow",
+        "experimentsRow",
+        "runsRow",
+        "settingsRow",
+    ):
         x, y, w, h = box(screen.find(name).item())
         assert side[0] <= x and x + w <= side[0] + side[2], name
         assert y + h <= side[1] + side[3], name
@@ -102,7 +108,7 @@ def test_no_row_of_the_sidebar_is_clipped_or_overlaps_the_content(
         x, y, w, h = box(screen.find(name).item())
         assert side[0] <= x and x + w <= side[0] + side[2], name
         assert y + h <= side[1] + side[3], name
-    content = screen.find("benchScreen")
+    content = screen.find("instrumentsScreen")
     assert box(content.item())[0] >= side[0] + side[2]
 
 
@@ -119,13 +125,13 @@ def test_the_folded_steps_are_still_reached_by_the_keyboard(
     experiments_screen: Make,
 ) -> None:
     screen = shell(experiments_screen, (1024, 768))
-    screen.find("benchRow").item().forceActiveFocus(Qt.FocusReason.TabFocusReason)
+    screen.find("instrumentsRow").item().forceActiveFocus(Qt.FocusReason.TabFocusReason)
     screen.settle()
     names = []
     for _ in range(3):
         names.append(screen.shown.focus_name())
         screen.shown.key(Qt.Key.Key_Down)
-    assert names[:3] == ["benchRow", "experimentsRow", "runsRow"]
+    assert names[:3] == ["instrumentsRow", "experimentsRow", "runsRow"]
     screen.shown.key(Qt.Key.Key_Return)
     screen.wait(
         lambda: screen.shown.bridges.shell.section == "runs", "the Runs section"
@@ -138,5 +144,5 @@ def test_the_content_keeps_the_room_the_sidebar_leaves(
 ) -> None:
     screen = shell(experiments_screen, size)
     side = screen.find("sidebar").property("width")
-    content: Any = screen.find("benchScreen")
+    content: Any = screen.find("instrumentsScreen")
     assert content.property("width") == size[0] - side

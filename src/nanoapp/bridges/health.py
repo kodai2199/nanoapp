@@ -41,7 +41,7 @@ from nanoapp import __version__, shortcuts
 from nanoapp._shipped import shipped_plugins
 from nanoapp.bridges import run as run_module
 from nanoapp.bridges.base import Bridge, action, refuse, state
-from nanoapp.bridges.bench import Bench
+from nanoapp.bridges.instruments import Instruments
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.plugins import Plugins
 
@@ -199,12 +199,12 @@ class Health(Bridge):
         self,
         context: AppContext,
         plugins: Plugins,
-        bench: Bench,
+        instruments: Instruments,
         parent: QObject | None = None,
     ) -> None:
         super().__init__(context, parent)
         self._plugins: Plugins | None = plugins
-        self._hub = bench.hub
+        self._hub = instruments.hub
         self._made: list[Path] = []  # the folder(s) `update()` made for the script
         self._script: Path | None = (
             None  # the prepared hand-over, until leave() or cancelUpdate()
@@ -455,7 +455,7 @@ class Health(Bridge):
     @action("askToLeave")
     def askToLeave(self) -> None:
         """The answer to `readyToLeave()`: ask the app's leaving question (a run or entries
-        waiting, channels a run left on, the bench's own zero), then `leave()`. With nothing
+        waiting, channels a run left on, the instruments' own zero), then `leave()`. With nothing
         open it leaves at once. A way out asked after this one replaces it: nothing is started."""
         self.message = {}
         if self._script is None:

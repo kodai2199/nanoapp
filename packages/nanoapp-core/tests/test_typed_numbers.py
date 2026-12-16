@@ -1,4 +1,4 @@
-"""One rule for the numbers a user types, pinned: the live bench and the experiments use it."""
+"""One rule for the numbers a user types, pinned: the live instruments and the experiments use it."""
 
 from __future__ import annotations
 
@@ -86,14 +86,14 @@ def test_it_refuses_everything_else(text) -> None:
     ],
     ids=repr,
 )
-def test_the_live_bench_uses_it_and_says_why_not(text, code) -> None:
+def test_the_live_instruments_use_it_and_says_why_not(text, code) -> None:
     with pytest.raises(limits._Invalid) as caught:
         limits._typed(text)
     assert caught.value.args[0] == code
     assert not hasattr(limits, "_parse_number")  # the one copy is `numbers`'s
 
 
-def test_the_live_bench_reads_what_it_reads() -> None:
+def test_the_live_instruments_read_what_it_reads() -> None:
     assert limits._typed("0,5") == 0.5 and limits._typed("1,000") == 1.0
 
 

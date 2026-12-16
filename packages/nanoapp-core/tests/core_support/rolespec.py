@@ -1,13 +1,13 @@
-"""What a test says of a bench's roles: each role's channel and the limits that channel carries.
+"""What a test says of a instruments' roles: each role's channel and the limits that channel carries.
 
-`compose` and `limited` turn it into the bench's own shape: the limits go to the instruments'
+`compose` and `limited` turn it into the instruments' own shape: the limits go to the instruments'
 channels (that is where the app keeps them), the roles to their channels.
 """
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 
-from nanoapp_core import bench
+from nanoapp_core import instrument_files
 
 
 @dataclass(frozen=True)
@@ -40,7 +40,7 @@ def chosen(roles: Roles) -> dict[str, str | list[str]]:
     return found
 
 
-def limited(instruments, roles: Roles) -> dict[str, bench.Instrument]:
+def limited(instruments, roles: Roles) -> dict[str, instrument_files.Instrument]:
     """The instruments (a list or a dict) with the roles' limits on their channels."""
     named = (
         dict(instruments)
@@ -81,5 +81,5 @@ def limited(instruments, roles: Roles) -> dict[str, bench.Instrument]:
     }
 
 
-def compose(instruments, roles: Roles) -> bench.Composed:
-    return bench.compose(limited(instruments, roles), chosen(roles))
+def compose(instruments, roles: Roles) -> instrument_files.Composed:
+    return instrument_files.compose(limited(instruments, roles), chosen(roles))

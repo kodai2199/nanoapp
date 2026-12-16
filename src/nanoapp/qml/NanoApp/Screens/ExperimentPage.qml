@@ -10,7 +10,7 @@ import NanoApp.Bridge
 // An experiment's page, one column in the order of the work: 1 Connections and 2 Set up the run in one box (the
 // roles, the parameters under their headings, About this run, what the run will do, Start), 3 Live (the plot and
 // the readings), then the Log and the runs queue. While a run goes the box folds to thin rows and Pause and Stop
-// are in the title line. Reads `Run` (the form, what is wrong, why it cannot start) and `Bench` (readings); typing goes to
+// are in the title line. Reads `Run` (the form, what is wrong, why it cannot start) and `Instruments` (readings); typing goes to
 // `Run.setValue` at once and fields never take their text from the list of declared parameters, so the caret
 // stays where it is when `values` and `problems` come back. Esc (the frame) goes back to the list. Part C of
 // step 9 drives the same page during and after a run.
@@ -31,7 +31,7 @@ FocusScope {
         ? ExperimentWords.queueRefusal(root.refused.action, root.refused.problem)
         : ExperimentWords.pageRefusal(root.refused.action, root.refused.problem)
     // The red message says what the line under Start already says (the same cause, as the line has it): once is enough.
-    // The line stays: it has the way out ("Go to the bench"), and it goes when the cause does.
+    // The line stays: it has the way out ("Go to the instruments"), and it goes when the cause does.
     readonly property bool saysItTwice: root.refused !== null && !root.refused.queue && pageInfo.noteShown
         && root.message === ExperimentWords.couldNotStart(pageInfo.line.text)
     // Dropped after the change settles: clearing it inside would be a binding loop.
@@ -195,7 +195,7 @@ FocusScope {
     function start() {
         root.refused = null
         form.detailsCard.commit()
-        // one bench: while another experiment runs, Start waits and the form goes to the queue
+        // one instruments: while another experiment runs, Start waits and the form goes to the queue
         if (pageInfo.elsewhere)
             Queue.add()
         else if (!root.going)
@@ -224,10 +224,10 @@ FocusScope {
 
     // The line's way out.
     function act(action) {
-        if (action === "bench") {
-            root.goTo("bench") // lint-ok: code, not shown
+        if (action === "instruments") {
+            root.goTo("instruments") // lint-ok: code, not shown
         } else if (action === "zero") {
-            Bench.zero()
+            Instruments.zero()
         } else if (action === "prepare") {
             Experiments.prepare(root.experiment.ref)
         } else if (action === "cancel") {

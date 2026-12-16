@@ -90,7 +90,7 @@ def landing_choice(app: ShownApp) -> Any:
 @pytest.mark.parametrize(
     ("row", "section", "key"),
     [
-        ("benchRow", "bench", "1"),
+        ("instrumentsRow", "instruments", "1"),
         ("experimentsRow", "experiments", "2"),
         ("runsRow", "runs", "3"),
     ],
@@ -151,14 +151,14 @@ def test_go_to_opens_the_section(inside: ShownApp) -> None:
 
 def test_a_project_then_opens_where_the_menu_said(inside: ShownApp) -> None:
     shell = inside.bridges.shell
-    open_row_menu(inside, "benchRow", "click")
+    open_row_menu(inside, "instrumentsRow", "click")
     inside.key(keys()[0].Key_Return)
-    inside.wait_until(lambda: shell.landing == "bench", "the landing set")
+    inside.wait_until(lambda: shell.landing == "instruments", "the landing set")
     shell.leaveProject()
     inside.wait_until(lambda: shell.project == "", "out of the project")
     inside.click(cards(inside)[0])
     wait_project(inside, "Curves")
-    inside.wait_until(lambda: shell.section == "bench", "the Bench section")
+    inside.wait_until(lambda: shell.section == "instruments", "the Instruments section")
 
 
 def test_settings_offers_the_five_choices_and_follows_the_menu(
@@ -170,7 +170,7 @@ def test_settings_offers_the_five_choices_and_follows_the_menu(
     assert choice.isVisible()
     assert [entry["value"] for entry in choice.property("model").toVariant()] == [
         "overview",
-        "bench",
+        "instruments",
         "experiments",
         "runs",
         "last",
@@ -194,14 +194,14 @@ def test_a_choice_in_settings_applies_at_once_and_the_menu_follows(
             break
         inside.tab()
     assert inside.focus_name() == "settingsLanding"
-    inside.key(keys()[0].Key_Down)  # overview -> bench
-    inside.wait_until(lambda: shell.landing == "bench", "the choice applied")
-    assert choice.property("currentValue") == "bench"
+    inside.key(keys()[0].Key_Down)  # overview -> instruments
+    inside.wait_until(lambda: shell.landing == "instruments", "the choice applied")
+    assert choice.property("currentValue") == "instruments"
     inside.key(keys()[0].Key_End)
     inside.wait_until(lambda: shell.landing == "last", "the last choice applied")
     inside.key(keys()[0].Key_Escape)
     inside.wait_until(lambda: not open_state(inside, "settingsSheet"), "closed")
-    for row in ("benchRow", "experimentsRow", "runsRow"):
+    for row in ("instrumentsRow", "experimentsRow", "runsRow"):
         assert open_row_menu(inside, row, "menu")[0]["checked"] is False
         close_menu(inside)
     shell.setLanding("experiments")

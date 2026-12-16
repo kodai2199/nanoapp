@@ -1,4 +1,4 @@
-"""A series over the bench's temperature (M8.1 R6, P5), on fake control: each step starts
+"""A series over the instruments' temperature (M8.1 R6, P5), on fake control: each step starts
 with an ordinary queued Set temperature run, then the step's runs; the 200 cap counts them;
 a Set temperature that failed holds the queue and goes back first (Continue retries it,
 Remove skips it)."""
@@ -27,7 +27,7 @@ PARAMETERS = (
 
 
 class HeatControl(FakeControl):
-    """The fake control, on a bench with temperature controllers and the plugin."""
+    """The fake control, on a set of instruments with temperature controllers and the plugin."""
 
     def __init__(self, channels=("cryo:sample",), plugin=True):
         super().__init__()
@@ -83,7 +83,9 @@ def refs(queue):
     return [e.request.experiment for e in queue.view().entries if e.kind == "run"]
 
 
-def test_the_bench_temperature_is_offered_after_the_shared_parameters(heat, queue):
+def test_the_instruments_temperature_is_offered_after_the_shared_parameters(
+    heat, queue
+):
     a, b = queue.add(sweep()), queue.add(sweep())
     assert queue.shared_targets([a.id, b.id])[-1] == "temperature"
     assert queue.shared_targets([a.id, b.id])[:-1] == (

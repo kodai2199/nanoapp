@@ -23,7 +23,7 @@ def test_a_pick_that_does_not_fit_is_a_problem_in_check_and_refuses_start(contro
     b = control()
     request = keeps("keeps_gate", {"gate": Pick("m:zz"), "drain": Pick("n:a")})
     _, problems, blockers = b.rc.check(request)
-    assert list(problems) == ["gate"] and problems["gate"].code == "not-on-bench"
+    assert list(problems) == ["gate"] and problems["gate"].code == "not-on-instruments"
     assert blockers == ()
     with pytest.raises(RunRefused) as caught:
         b.rc.start(request)
@@ -47,7 +47,7 @@ def test_a_run_with_picks_ends_as_the_pick_says_and_the_next_one_takes_over(cont
     b.rc.start(again)
     result = b.rc.wait(WAIT)
     assert result.state is RunState.DONE and result.started_kept == ("gate",)
-    assert b.spy.lent[-1].bench.roles.keys() == {"gate"}
+    assert b.spy.lent[-1].instruments.roles.keys() == {"gate"}
 
 
 def test_a_run_of_one_role_lends_only_that_role(control):
@@ -56,7 +56,7 @@ def test_a_run_of_one_role_lends_only_that_role(control):
     assert b.rc.check(request)[1:] == ({}, ())
     b.rc.start(request)
     assert b.rc.wait(WAIT).state is RunState.DONE
-    assert b.spy.lent[-1].bench.roles.keys() == {"drain"}
+    assert b.spy.lent[-1].instruments.roles.keys() == {"drain"}
 
 
 def test_the_form_and_confirm_go_through_the_experiments_worker_and_close_ends_it(

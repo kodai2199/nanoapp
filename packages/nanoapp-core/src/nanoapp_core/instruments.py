@@ -1,4 +1,4 @@
-"""The instruments of a bench: one driver worker each, and whether it is there.
+"""The instruments of a set of instruments: one driver worker each, and whether it is there.
 
 Nothing starts until `connect`. Each instrument has a state; a worker that stops
 answering or ends puts it in NOT_RESPONDING, and `connect` can only fail into
@@ -17,7 +17,7 @@ from dataclasses import dataclass, replace
 from nanoapp_sdk.wire import Connect, Disconnect, Identify, Message, RemoteError
 
 from nanoapp_core import environments, plugins
-from nanoapp_core.bench import Bench, Instrument
+from nanoapp_core.instrument_files import InstrumentSet, Instrument
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.errors import ProblemError
 from nanoapp_core.plugins import Plugin, PluginEntry, PluginNotFound
@@ -173,11 +173,11 @@ class _Listener:
 
 
 class Instruments:
-    """Owns the driver workers of a bench and tells, per instrument, if it is there."""
+    """Owns the driver workers of a set of instruments and tells, per instrument, if it is there."""
 
     def __init__(
         self,
-        bench: Bench,
+        instruments: InstrumentSet,
         plugins: Sequence[Plugin],
         *,
         on_change: Callable[[Status], None] | None = None,
@@ -194,7 +194,8 @@ class Instruments:
         self._hello_timeout = hello_timeout
         self._env = dict(env or {})
         self._slots = {
-            name: _Slot(instrument) for name, instrument in bench.instruments.items()
+            name: _Slot(instrument)
+            for name, instrument in instruments.instruments.items()
         }
         self._lock = threading.Lock()  # state only; never held across a call out
         self._aliases: dict[str, _Slot] = {}  # old names of lent slots, for `release`
@@ -623,7 +624,7 @@ class Instruments:
     ) -> object:
         """Call `method` of the driver.
 
-        With neither `timeout` nor `quiet`, the bench's call_timeout is the total limit;
+        With neither `timeout` nor `quiet`, the instruments' call_timeout is the total limit;
         with `quiet` alone there is no total limit (a long call that keeps talking lives).
         """
         slot = self._slot(name)

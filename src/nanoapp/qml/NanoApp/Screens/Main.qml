@@ -8,7 +8,7 @@ import NanoApp.Bridge
 
 // The window: one frame in every state. The side bar on the left, the header, the body and the status line
 // on the right; the finder, the menus, the sheet and the dialogs float above it. What is on screen follows
-// `Shell`: a project in it means the bench, none means the start.
+// `Shell`: a project in it means the instruments, none means the start.
 ApplicationWindow {
     id: win
 
@@ -39,7 +39,7 @@ ApplicationWindow {
     readonly property bool ownFrame: !(Qt.platform.os === "osx" || Qt.platform.os === "macos")
     // The height of the system's title bar over our content, as Qt reports it (0 off macOS, or when it knows none).
     readonly property int safeTop: SafeArea.margins.top
-    readonly property bool overlayOpen: win.live && (Navigator.overlayOpen || (shell.bench?.overlayOpen ?? false)
+    readonly property bool overlayOpen: win.live && (Navigator.overlayOpen || (shell.instruments?.overlayOpen ?? false)
         || (shell.runsScreen?.overlayOpen ?? false) || (shell.experimentPage?.overlayOpen ?? false))
     // The data folder cannot be used: nothing can be made in it.
     readonly property bool blocked: win.live && Navigator.blocked
@@ -54,7 +54,7 @@ ApplicationWindow {
 
     // The keys the status line shows now: the screen's own in a project, the window's outside one.
     readonly property var hintsNow: win.inProject
-        ? (shell.bench.leaving ? shell.bench.hints : (win.sectionScreen?.hints ?? [])) // the leave sheet, wherever it began
+        ? (shell.instruments.leaving ? shell.instruments.hints : (win.sectionScreen?.hints ?? [])) // the leave sheet, wherever it began
         : (actions?.hints ?? [])
 
     // Whether the Experiments section shows the experiment's page instead of its list.
@@ -66,7 +66,7 @@ ApplicationWindow {
     // The screen of the section the project shows.
     readonly property var sectionScreen: !win.live ? null : Shell.section === "overview" ? shell.overview
         : Shell.section === "runs" ? shell.runsScreen
-        : Shell.section === "experiments" ? (win.showsExperimentPage ? shell.experimentPage : shell.experiments) : shell.bench
+        : Shell.section === "experiments" ? (win.showsExperimentPage ? shell.experimentPage : shell.experiments) : shell.instruments
 
     // The guide page of the screen in hand (what Help's Open guide opens).
     readonly property string guidePage: win.live ? Navigator.guidePage : ""
@@ -90,7 +90,7 @@ ApplicationWindow {
 
     // The rule of the focus: after every change of state (a user or project chosen or left, an
     // overlay closed, a list changed, the data folder changed, a row or card removed) it goes to
-    // the main item of the state now shown: the current card of the projects, the Bench row inside
+    // the main item of the state now shown: the current card of the projects, the Instruments row inside
     // a project, the main button of the welcome; with a ring when the focus last came by keyboard.
     property bool byKeyboard: true
 
@@ -113,8 +113,8 @@ ApplicationWindow {
                 shell.nav.focusSection(reason)
         } else if (win.inProject) {
             // Behind the sheet that brings outputs to zero nothing takes the focus.
-            if (!shell.bench.leaving && !shell.bench.focusMain(reason))
-                shell.nav.focusBench(reason)
+            if (!shell.instruments.leaving && !shell.instruments.focusMain(reason))
+                shell.nav.focusInstruments(reason)
         } else if (Navigator.toUsers) {
             shell.nav.focusChosen(reason)
         } else if (!shell.start.entering)
@@ -160,7 +160,7 @@ ApplicationWindow {
             win.chooseSection("overview") // lint-ok: code, not shown
     }
 
-    // Always through the bench: it brings the outputs to zero first, and the sheet shows it.
+    // Always through the instruments: it brings the outputs to zero first, and the sheet shows it.
     function leaveProject(toUsers) {
         Navigator.leaveProject(toUsers === true)
     }

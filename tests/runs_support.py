@@ -171,7 +171,7 @@ def record_of(
         else None,
         **({"series": series} if series else {}),
     }
-    bench = {
+    instruments = {
         key: record.pop(key)
         for key in (
             "roles",
@@ -183,7 +183,7 @@ def record_of(
         )
         if key in record
     }
-    record["source"] = {"bench": bench}
+    record["source"] = {"instruments": instruments}
     return record
 
 

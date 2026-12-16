@@ -32,14 +32,14 @@ AppDialog {
     // The name of the instrument that was added: the screen puts the focus on its card.
     signal added(string name)
 
-    // The rows found, kept in step with `Bench.found` by identity (driver and address): a row that stays is
+    // The rows found, kept in step with `Instruments.found` by identity (driver and address): a row that stays is
     // the same item, so a search that finds more never takes the focus from the row that has it.
     function foundKey(item) {
         return item.driver + "\n" + item.address
     }
 
     function syncFound() {
-        const found = Bench.found
+        const found = Instruments.found
         const keys = found.map(item => root.foundKey(item))
         const wasEmpty = foundModel.count === 0
         for (let i = foundModel.count - 1; i >= 0; i--) {
@@ -65,8 +65,8 @@ AppDialog {
     }
 
     // The driver chosen: the sheet says what it needs, in the plugin's own words.
-    readonly property var chosen: Bench.drivers.find(item => item.driver === driver)
-    readonly property var choosable: Bench.drivers.filter(item => !Messages.has(item.problem))
+    readonly property var chosen: Instruments.drivers.find(item => item.driver === driver)
+    readonly property var choosable: Instruments.drivers.filter(item => !Messages.has(item.problem))
     readonly property var nameCodes: ["empty-name", "bad-name", "exists"]  // lint-ok: refusal codes, not shown
     readonly property string nameError: nameCodes.includes(refused.code) ? Messages.said(refused) : ""
     readonly property string addressError: ["empty-address", "address-in-use"].includes(refused.code) ? Messages.said(refused) : "" // lint-ok: refusal codes, not shown
@@ -80,7 +80,7 @@ AppDialog {
 
     function suggest() {
         if (!nameEdited)
-            nameField.text = Bench.suggestName(driver)
+            nameField.text = Instruments.suggestName(driver)
     }
 
     function pick(item) {
@@ -93,7 +93,7 @@ AppDialog {
     function submit() {
         refused = ({})
         const name = nameField.text.trim()
-        Bench.addInstrument(name, driver, addressField.text.trim())
+        Instruments.addInstrument(name, driver, addressField.text.trim())
         if (!Messages.has(refused)) {
             root.close()
             root.added(name)
@@ -105,13 +105,13 @@ AppDialog {
         dynamicRoles: true
     }
     Connections {
-        target: Bench
+        target: Instruments
         function onFoundChanged() { root.syncFound() }
     }
 
     title: qsTr("Add instrument")
     width: parent ? Math.min(Theme.finderWidth + Theme.space7, parent.width - Theme.space6 * 2) : Theme.finderWidth
-    initialFocus: Bench.found.length > 0 ? foundList.itemAt(0) : addressField.field
+    initialFocus: Instruments.found.length > 0 ? foundList.itemAt(0) : addressField.field
 
     Component.onCompleted: syncFound()
     onAboutToShow: {
@@ -120,10 +120,10 @@ AppDialog {
         nameEdited = false
         addressField.text = ""
         driver = root.choosable.length > 0 ? root.choosable[0].driver : ""
-        nameField.text = Bench.suggestName(driver)
-        Bench.search()
+        nameField.text = Instruments.suggestName(driver)
+        Instruments.search()
     }
-    onClosed: Bench.cancelSearch()
+    onClosed: Instruments.cancelSearch()
     onChoosableChanged: if (opened && !root.choosable.some(item => item.driver === driver)) {
         driver = root.choosable.length > 0 ? root.choosable[0].driver : ""
         suggest()
@@ -164,7 +164,7 @@ AppDialog {
                     padding: Theme.space3
                     Layout.fillWidth: true
                     accessibleTitle: modelData.address
-                    Accessible.description: [BenchWords.found(modelData), modelData.known ? qsTr("already here") : ""].filter(s => s !== "").join(", ")
+                    Accessible.description: [InstrumentsWords.found(modelData), modelData.known ? qsTr("already here") : ""].filter(s => s !== "").join(", ")
                     onClicked: root.pick(modelData)
                     onActivated: root.pick(modelData)
 
@@ -193,7 +193,7 @@ AppDialog {
                                 Layout.fillWidth: true
                             }
                             AppLabel {
-                                text: BenchWords.found(row.modelData)
+                                text: InstrumentsWords.found(row.modelData)
                                 role: "detail"
                                 color: row.enabled ? Theme.textMuted : Theme.textDisabled
                                 Layout.fillWidth: true
@@ -218,7 +218,7 @@ AppDialog {
     }
     AppStateDot {
         id: searchingLine
-        visible: Bench.searching
+        visible: Instruments.searching
         quiet: true
         status: "busy"
         text: qsTr("Searching…")
@@ -226,13 +226,13 @@ AppDialog {
     }
     Repeater {
         id: searchedList
-        model: Bench.searching ? [] : Bench.searched.filter(item => item.outcome !== "found")
+        model: Instruments.searching ? [] : Instruments.searched.filter(item => item.outcome !== "found")
 
         AppLabel {
             required property var modelData
 
             objectName: "searchedLine"
-            text: BenchWords.searched(modelData)
+            text: InstrumentsWords.searched(modelData)
             role: "detail"
             color: Theme.textMuted
             wrap: true
@@ -244,9 +244,9 @@ AppDialog {
         objectName: "searchAgain"
         text: qsTr("Search again")
         small: true
-        enabled: !Bench.searching
+        enabled: !Instruments.searching
         Layout.fillWidth: false
-        onClicked: Bench.search()
+        onClicked: Instruments.search()
     }
 
     Rectangle {
@@ -268,14 +268,14 @@ AppDialog {
             id: driverChoice
             objectName: "driverChoice"
             label: qsTr("Model")
-            model: Bench.drivers.map(item => {
+            model: Instruments.drivers.map(item => {
                 const name = item.simulated ? qsTr("%1 · Simulated").arg(item.name) : item.name
                 return { value: item.driver, text: Messages.has(item.problem) ? qsTr("%1 · %2").arg(name).arg(Messages.said(item.problem)) : name }
             })
             currentValue: root.driver
             Accessible.name: qsTr("Model")
             onActivated: value => {
-                if (Bench.drivers.find(item => item.driver === value)?.problem.code === undefined) {
+                if (Instruments.drivers.find(item => item.driver === value)?.problem.code === undefined) {
                     if (root.refused.code === "address-in-use")
                         root.refused = ({})
                     root.driver = value
@@ -286,7 +286,7 @@ AppDialog {
         AppLabel {
             id: driverNeeds
             visible: text !== ""
-            text: root.chosen ? BenchWords.needsText(root.chosen.needs) : ""
+            text: root.chosen ? InstrumentsWords.needsText(root.chosen.needs) : ""
             role: "small"
             color: Theme.textMuted
             wrap: true
@@ -306,7 +306,7 @@ AppDialog {
         field.objectName: "addressInput"
         field.maximumLength: 200
         label: qsTr("Address")
-        placeholderText: BenchWords.addressExample
+        placeholderText: InstrumentsWords.addressExample
         errorText: root.addressError
         Layout.fillWidth: true
         onAccepted: root.submit()

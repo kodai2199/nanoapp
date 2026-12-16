@@ -1,7 +1,7 @@
 """`Run.canStart` is computed from what the window sees (M6 step 8 fix Y3).
 
 False whenever a run goes (`busy`, `locked`), the queue is on, a way out is under way or the control
-is unavailable; a start the queue made clears it too, with no `Run.start` and no bench signal.
+is unavailable; a start the queue made clears it too, with no `Run.start` and no instruments signal.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ def test_can_start_is_false_while_a_way_out_is_asked(queue_set: QueueSet) -> Non
     queue_set.fake.show(entries=(make_entry(1),), held=Problem("held-point"))
     until(lambda: queue_set.queue.waiting == 1, what="an entry waiting")
     assert run.canStart
-    queue_set.rs.base.bench.leave()
+    queue_set.rs.base.instruments.leave()
     until(lambda: run.leaving == "asking", what="the question")
     assert run.canStart is False
     run.leaveStay()

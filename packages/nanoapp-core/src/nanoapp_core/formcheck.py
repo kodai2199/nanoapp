@@ -55,7 +55,7 @@ class Pick:
     """One channel chosen for a role.
 
     `channel` is "instrument:channel", or "instrument" for a whole-instrument role, as the
-    bench names it. `settings` are the role's settings by name; `at_end` is "zero", "keep" or
+    instruments names it. `settings` are the role's settings by name; `at_end` is "zero", "keep" or
     None (the role's default at_end).
     """
 
@@ -106,14 +106,14 @@ def check_roles(
     *,
     at_ends: Callable[[RoleSpec, str], Sequence[str]] | None = None,
 ) -> tuple[list[Chosen], list[dict]]:
-    """`(chosen, problems)`: the request's `roles` against what the bench offers.
+    """`(chosen, problems)`: the request's `roles` against what the instruments offer.
 
-    `offered` is each role's bench channels (texts), in bench order; `at_ends(role, channel)`
+    `offered` is each role's instruments channels (texts), in instruments order; `at_ends(role, channel)`
     gives the at_end values the bound driver's kind allows when the role names none (None: not
-    checked here). A single role omitted takes the bench channel with defaults, an optional
-    one too; a list role omitted takes every bench channel. `problems` is a list of
+    checked here). A single role omitted takes the instruments channel with defaults, an optional
+    one too; a list role omitted takes every instruments channel. `problems` is a list of
     `{"field", "message", "code"}`, each on the field the SDK names; `chosen` is every pick
-    that fits. A role's `code`: `unknown-role`, `not-a-pick`, `not-on-bench`, `used-twice`,
+    that fits. A role's `code`: `unknown-role`, `not-a-pick`, `not-on-instruments`, `used-twice`,
     `bad-at-end`, `too-few`, `too-many`, `not-a-list`, `not-one`, `not-picked`,
     `not-picked`; a setting's: `bad-settings` (not an object), `no-settings`,
     `unknown-setting`, and the parameter code of the fault (`not-a-number`, `below-min`, ...).
@@ -152,9 +152,9 @@ def check_roles(
             problems.append(
                 _flaw(
                     label,
-                    f"'{label}': {pick.channel} is not one of this instrument's bench "
+                    f"'{label}': {pick.channel} is not one of this instrument's instruments "
                     f"channels ({', '.join(here) or 'none'})",
-                    "not-on-bench",
+                    "not-on-instruments",
                     channels=[pick.channel],
                 )
             )
@@ -251,7 +251,7 @@ def check_roles(
                     problems.append(
                         _flaw(
                             role.name,
-                            f"instrument '{role.name}' has no bench channel; "
+                            f"instrument '{role.name}' has no instruments channel; "
                             f"pick a channel for it",
                             "not-picked",
                             role=role.name,
@@ -440,7 +440,7 @@ class _Slot:
 class FormCheck:
     """One long-lived experiment worker per entry, for `form` and `confirm`.
 
-    `folders` are the plugin folders; `offered()` gives each role's bench channels
+    `folders` are the plugin folders; `offered()` gives each role's instruments channels
     (`{role: [channel text, ...]}`) for the picks' check; `at_ends(role, channel)` the at_end values
     the bound driver's kind allows. Workers start on first use, are reused, and are killed by
     `close()` and when the plugin's environment changes. A call may block up to `timeout`
@@ -539,7 +539,7 @@ class FormCheck:
     @staticmethod
     def _without_unbound(request, entry, chosen, problems: tuple) -> tuple:
         """The worker's problems, less those on a role nobody picked when no picks were
-        asked for: the bench leaves it unbound, and the bench's blocker tells, not a flaw
+        asked for: the instruments leave it unbound, and the instruments' blocker tells, not a flaw
         the worker would name."""
         if getattr(request, "roles", None) is not None:
             return problems
@@ -601,7 +601,7 @@ class FormCheck:
         decls = entry.spec.roles
         if roles is None:
             offered = self._offered() if self._offered is not None else {}
-            # no picks asked for: every bench channel, and the bench's blockers speak
+            # no picks asked for: every instruments channel, and the instruments' blockers speak
             chosen, _ = check_roles(decls, offered, {}, at_ends=self._at_ends)
             problems = []
         else:

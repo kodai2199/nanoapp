@@ -100,16 +100,18 @@ def _base(name: str) -> str:
     return name.partition("[")[0]
 
 
-def _channels(bench: Sequence[Mapping[str, Any]], role: str) -> list[dict[str, Any]]:
-    """The channels the bench has for `role`, in bench order: bound and usable ones only (the form
-    never offers a channel the bench has not limited or cannot reach)."""
+def _channels(
+    instruments: Sequence[Mapping[str, Any]], role: str
+) -> list[dict[str, Any]]:
+    """The channels the instruments have for `role`, in instruments order: bound and usable ones only (the form
+    never offers a channel the instruments have not limited or cannot reach)."""
     return [
         {
             "channel": str(entry["channel"]),
             "keep_only": bool(entry.get("keepOnly")),
             "at_ends": tuple(str(e) for e in entry.get("atEnds") or ()),
         }
-        for entry in bench
+        for entry in instruments
         if (entry.get("role") or _base(str(entry.get("name")))) == role
         and entry.get("channel")
         and not entry.get("missingCode")
@@ -119,7 +121,7 @@ def _channels(bench: Sequence[Mapping[str, Any]], role: str) -> list[dict[str, A
 def _at_ends(
     decl: RoleSpec, keep_only: bool, kind_at_ends: Sequence[str] = ()
 ) -> list[str]:
-    """The at_end values the role allows that the bench's kind allows; the first is the default."""
+    """The at_end values the role allows that the instruments' kind allows; the first is the default."""
     if decl.at_end is not None:
         base = decl.at_end
     else:
@@ -128,7 +130,7 @@ def _at_ends(
 
 
 def _offered(
-    decl: RoleSpec, bench: Sequence[Mapping[str, Any]]
+    decl: RoleSpec, instruments: Sequence[Mapping[str, Any]]
 ) -> list[dict[str, Any]]:
     return [
         {
@@ -137,14 +139,14 @@ def _offered(
             "label": found["channel"],
             "atEnds": _at_ends(decl, found["keep_only"], found["at_ends"]),
         }
-        for found in _channels(bench, decl.name)
+        for found in _channels(instruments, decl.name)
     ]
 
 
 def _role_map(
-    decl: RoleSpec, bench: Sequence[Mapping[str, Any]], language: str
+    decl: RoleSpec, instruments: Sequence[Mapping[str, Any]], language: str
 ) -> dict[str, Any]:
-    offered = _offered(decl, bench)
+    offered = _offered(decl, instruments)
     base = decl.at_end if decl.at_end is not None else ("zero", "keep")
     at_ends = (
         list(dict.fromkeys(e for o in offered for e in o["atEnds"]))
@@ -154,7 +156,7 @@ def _role_map(
     low, high = {"one": (1, 1), "optional": (0, 1)}.get(
         decl.shape, (decl.min, decl.max)
     )
-    entry = next((e for e in bench if _base(str(e.get("name"))) == decl.name), {})
+    entry = next((e for e in instruments if _base(str(e.get("name"))) == decl.name), {})
     return {
         "name": decl.name,
         "label": in_language(decl.label, language) or decl.name,
@@ -194,7 +196,7 @@ def _experiment_map(
     offer: Offer,
     language: str,
     found: ExperimentSpec | None = None,
-    bench: Sequence[Mapping[str, Any]] = (),
+    instruments: Sequence[Mapping[str, Any]] = (),
 ) -> dict[str, Any]:
     plots: list[dict[str, Any]] = []
     names: dict[str, None] = {}
@@ -236,7 +238,7 @@ def _experiment_map(
         "name": in_language(offer.name, language),
         "plugin": offer.plugin,
         "parameters": [_parameter(spec, language) for spec in offer.parameters],
-        "roles": [_role_map(decl, bench, language) for decl in decls],
+        "roles": [_role_map(decl, instruments, language) for decl in decls],
         "confirms": bool(found and found.confirm),
         "plans": bool(found and found.plan),
         "groups": _groups(offer.parameters, decls, language),
@@ -265,7 +267,7 @@ class _Form:
     )
     read: bool = False  # the last parameters were asked for
     # the picks of the instrument roles (None: not made yet), whether a person made one, the
-    # channels a request put back named that the bench no longer has, and what the last check said
+    # channels a request put back named that the instruments no longer has, and what the last check said
     # of the layout and of the plugin
     picks: dict[str, list[_Pick]] | None = None
     picked: bool = False

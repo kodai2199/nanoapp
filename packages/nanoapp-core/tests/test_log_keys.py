@@ -6,7 +6,7 @@ import signal
 import sys
 
 import pytest
-from nanoapp_core.record import LOG, BenchSnapshot, RecordWriter, read_log
+from nanoapp_core.record import LOG, InstrumentsSnapshot, RecordWriter, read_log
 from nanoapp_core.problems import sentence
 from nanoapp_core.store import read_json
 from nanoapp_core.runstate import RunState
@@ -28,7 +28,7 @@ RECORD = {
     "columns": [{"name": "vg", "unit": "V"}, {"name": "elapsed", "unit": "s"}],
     "made_by": {"kind": "experiment"},
     "started": STARTED,
-    "source": {"bench": BenchSnapshot(safe=True).to_json()},
+    "source": {"instruments": InstrumentsSnapshot(safe=True).to_json()},
 }
 
 
@@ -107,8 +107,8 @@ def test_an_interrupted_run_is_completed_with_the_interrupted_key(tmp_path):
 
 
 def test_a_failed_run_says_which_outputs_it_zeroed(make_rig, tmp_path, run):
-    bench = two_rig(make_rig, tmp_path)
-    out = run(bench, BOTH, kept.exp("keeps_then_fails"))
+    instruments = two_rig(make_rig, tmp_path)
+    out = run(instruments, BOTH, kept.exp("keeps_then_fails"))
     assert out.result.state is RunState.FAILED
     stored = open_run(out.result.folder)
     (line,) = of_run(stored)["outputs-zeroed"]
@@ -120,8 +120,8 @@ def test_a_failed_run_says_which_outputs_it_zeroed(make_rig, tmp_path, run):
 
 
 def test_a_run_that_keeps_a_channel_on_says_so_with_a_key(make_rig, tmp_path, run):
-    bench = two_rig(make_rig, tmp_path)
-    out = run(bench, BOTH, kept.exp("keeps_gate"), {"level": 0.5})
+    instruments = two_rig(make_rig, tmp_path)
+    out = run(instruments, BOTH, kept.exp("keeps_gate"), {"level": 0.5})
     assert out.result.state is RunState.DONE
     stored = open_run(out.result.folder)
     (line,) = of_run(stored)["kept-on"]
@@ -135,7 +135,7 @@ def test_a_run_that_keeps_a_channel_on_says_so_with_a_key(make_rig, tmp_path, ru
 
 @linux_only
 def test_a_lost_instrument_is_logged_with_keys(make, tmp_path):
-    rig = make(crashes.bench(tmp_path))
+    rig = make(crashes.instruments(tmp_path))
     start_slow(rig, save=target(tmp_path))
     (pid,) = set(rig.runner.worker_pids()) - set(rig.experiment_pids())
     os.kill(pid, signal.SIGKILL)
@@ -165,7 +165,7 @@ def test_a_lost_instrument_is_logged_with_keys(make, tmp_path):
 
 @linux_only
 def test_a_run_that_lost_an_instrument_ends_with_its_code_and_facts(make, tmp_path):
-    rig = make(crashes.bench(tmp_path))
+    rig = make(crashes.instruments(tmp_path))
     start_slow(rig, save=target(tmp_path))
     (pid,) = set(rig.runner.worker_pids()) - set(rig.experiment_pids())
     os.kill(pid, signal.SIGKILL)
@@ -209,7 +209,7 @@ def test_an_experiment_killed_after_the_grace_logs_the_overdue_key(make, tmp_pat
 
 
 def test_a_driver_that_refuses_to_be_made_safe_is_said_as_the_plugin_s(make, tmp_path):
-    rig = make(crashes.bench(tmp_path))
+    rig = make(crashes.instruments(tmp_path))
     start_slow(rig, save=target(tmp_path))
     filemeter.set_flags(tmp_path / "m", fail=["set_voltage"])
     result = rig.finish()

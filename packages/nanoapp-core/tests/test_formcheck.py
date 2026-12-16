@@ -86,13 +86,15 @@ def test_a_parameter_problem_comes_from_the_core_and_asks_no_worker(make):
     assert check.pids() == []  # the worker is asked only when the core has none
 
 
-def test_a_pick_the_bench_does_not_offer_is_a_core_problem(make):
+def test_a_pick_the_instruments_do_not_offer_is_a_core_problem(make):
     check = make()
     form = check.form(sweep({"sources": (Pick("lockin1:aux9"),)}))
     assert fields(form.problems) == ["sources[0]"] and check.pids() == []
 
 
-def test_a_role_the_bench_leaves_unbound_is_the_benchs_blocker_not_a_form_problem(make):
+def test_a_role_the_instruments_leave_unbound_is_the_instruments_blocker_not_a_form_problem(
+    make,
+):
     check = make(offered={"lockin": [], "sources": SRC, "meter": []})
     assert "lockin" not in fields(check.form(sweep()).problems)
     assert "lockin" not in fields(check.confirm(sweep()).problems)

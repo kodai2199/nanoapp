@@ -1,5 +1,5 @@
 """The Analyses bridge on the real core and stored runs (M8 step 7a): what fits, the form, a real
-run through a worker process (no bench), and the links between a record and the runs it read."""
+run through a worker process (no instruments), and the links between a record and the runs it read."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 from nanoapp_core import analyses as core_analyses
 from nanoapp_core import samples, table
-from nanoapp_core.bench import Bench as CoreBench
+from nanoapp_core.instrument_files import InstrumentSet as CoreInstrumentSet
 from nanoapp_core.record import Inputs, read_record
 from nanoapp_core.runner import Runner, RunSettings
 
@@ -70,7 +70,7 @@ def lab(rig: Callable[..., Rig], monkeypatch: pytest.MonkeyPatch) -> Any:
         "_runner",
         lambda found: Runner(
             found,
-            CoreBench({}, {}),
+            CoreInstrumentSet({}, {}),
             settings=RunSettings(env=support.ENV, stop_grace=2.0),
         ),
     )

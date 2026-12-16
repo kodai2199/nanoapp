@@ -71,7 +71,7 @@ AT_LEAST_4_5 = (
     + [("dangerFillText", "dangerFill")]
     + [(fg, "surfaceCard") for fg in ("danger", "success", "accentText")]
     + [("danger", "surfaceOverlay"), ("text", "segmentThumb"), ("textMuted", "surfaceSunken")]
-    # The bench: tags and buttons in the two new tones, state text on a card and on a selected one.
+    # The instruments: tags and buttons in the two new tones, state text on a card and on a selected one.
     + [("warning", "surfaceCard"), ("warning", "surfaceOverlay"), ("success", "surfaceOverlay")]
     + [("textSecondary", "surfaceCard"), ("textSecondary", "accentSoft"), ("danger", "accentSoft")]
     + [("warning", "accentSoft"), ("success", "accentSoft")]

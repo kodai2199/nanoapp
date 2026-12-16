@@ -151,9 +151,9 @@ def _with_roles(project: Any, name: str, rows: list | None) -> Path:
     )
     record = read_json(folder / "run.json")
     if rows is None:
-        record["source"]["bench"].pop("roles", None)
+        record["source"]["instruments"].pop("roles", None)
     else:
-        record["source"]["bench"]["roles"] = rows
+        record["source"]["instruments"]["roles"] = rows
     Store(folder / "run.json", None).write(record)
     return folder
 
@@ -218,7 +218,7 @@ def test_the_run_bridge_puts_the_old_picks_back(run_set: RunSet) -> None:
     assert run_set.run.picks["meter"] == []
 
 
-def test_a_channel_the_bench_no_longer_has_is_dropped_and_shown(
+def test_a_channel_the_instruments_no_longer_has_is_dropped_and_shown(
     run_set: RunSet,
 ) -> None:
     open_lockin(run_set)
@@ -238,6 +238,6 @@ def test_a_channel_the_bench_no_longer_has_is_dropped_and_shown(
     until(lambda: "sources" in run_set.run.problems, what="the problem")
     problem = run_set.run.problems["sources"]
     assert (problem["code"], problem["facts"]) == (
-        "not-on-bench",
+        "not-on-instruments",
         {"channels": ["gone:ch"]},
     )

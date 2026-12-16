@@ -1,4 +1,4 @@
-"""A helper for the owner-dies test: opens a LiveBench, sets a channel to 2 V and blocks.
+"""A helper for the owner-dies test: opens a LiveInstruments, sets a channel to 2 V and blocks.
 
 Arguments: instruments file, roles file (JSON: role -> channel), plugins folder. Prints `READY <pid> ...` (the
 driver workers) once the channel is at 2 V, then waits for the test to kill it.
@@ -11,12 +11,12 @@ import time
 from pathlib import Path
 
 from nanoapp_core import plugins
-from nanoapp_core.live import LiveBench
+from nanoapp_core.live import LiveInstruments
 from core_support.rolenames import bind_roles
 
 instruments_path, roles_path, plugin_folder = (Path(a) for a in sys.argv[1:4])
 changed = threading.Event()
-live = LiveBench(
+live = LiveInstruments(
     instruments_path=instruments_path,
     plugins=plugins.find([plugin_folder]),
     simulated=False,

@@ -41,7 +41,7 @@ __all__ = [
     "spec_from_data",
 ]
 
-FORMAT = 2  # the format of the blocks written and the only one read
+FORMAT = 3  # the format of the blocks written and the only one read
 SHAPES = ("one", "optional", "list")
 _AT_ENDS = ("zero", "keep")
 _TYPES = ("float", "int", "bool", "str", "file")

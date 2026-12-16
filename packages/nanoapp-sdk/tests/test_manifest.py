@@ -53,7 +53,7 @@ SOURCE_METER_METHODS = [
 DECLARED = {
     "entry": "transfer_curve:transfer_curve",
     "kind": "experiment",
-    "format": 2,
+    "format": 3,
     "name": "Transfer curve",
     "roles": [
         {"name": "gate", "kind": "SourceMeter", "methods": SOURCE_METER_METHODS},

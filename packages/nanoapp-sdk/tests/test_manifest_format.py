@@ -1,4 +1,4 @@
-"""Manifest format 2: kinds per channel, role shapes, and an out-of-date manifest."""
+"""The manifest format: kinds per channel, role shapes, and an out-of-date manifest."""
 
 import tomllib
 
@@ -16,7 +16,7 @@ from nanoapp_sdk import (
     experiment,
     kinds,
 )
-from nanoapp_sdk.spec import ManifestError, spec_from_data
+from nanoapp_sdk.spec import FORMAT, ManifestError, spec_from_data
 from nanoapp_sdk.tooling import manifest
 
 
@@ -93,7 +93,7 @@ def plots(run):
     pass
 
 
-def test_an_experiment_block_is_format_2_with_methods_on_every_role():
+def test_an_experiment_block_carries_the_format_with_methods_on_every_role():
     block = manifest.block_of("m:everything", everything)
     assert list(block) == [
         "entry",
@@ -108,7 +108,7 @@ def test_an_experiment_block_is_format_2_with_methods_on_every_role():
         "in_name",
         "parameters",
     ]
-    assert block["format"] == 2
+    assert block["format"] == FORMAT
     assert (
         block["layout"] is block["check"] is block["confirm"] is block["plan"] is True
     )
@@ -164,7 +164,7 @@ def test_plots_with_curves_families_and_maps_are_written():
 def test_a_driver_block_lists_kinds_as_data_and_kinds_per_channel():
     block = manifest.block_of("m:Two", Two)
     assert list(block) == ["entry", "kind", "format", "name", "kinds", "channels"]
-    assert block["format"] == 2
+    assert block["format"] == FORMAT
     assert [k["name"] for k in block["kinds"]] == ["DC", "Volt", "Sine"]
     assert block["kinds"][0] == DC.describe()
     assert block["channels"] == [
@@ -217,12 +217,12 @@ class Two(kinds.SourceMeter, Aux):
 
 @pytest.mark.parametrize("value", [[[1, 2], [3]], [{"a": [1, {"b": []}]}], {"a": [[]]}])
 def test_render_writes_nested_lists_and_tables_that_read_back(value):
-    block = {"entry": "m:f", "kind": "experiment", "format": 2, "x": value}
+    block = {"entry": "m:f", "kind": "experiment", "format": 3, "x": value}
     text = manifest.render([block])
     assert tomllib.loads(text)["tool"]["nanoapp"]["declared"] == [block]
 
 
 def test_older_format_refused():
-    block = {"entry": "m:x", "kind": "analysis", "format": 2, "name": "x"}
-    with pytest.raises(ManifestError, match="out of date.*format 2"):
+    block = {"entry": "m:x", "kind": "analysis", "format": FORMAT - 1, "name": "x"}
+    with pytest.raises(ManifestError, match=f"out of date.*format {FORMAT - 1}"):
         spec_from_data(block)

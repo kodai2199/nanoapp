@@ -28,7 +28,7 @@ def _driver(**extra):
     block = {
         "entry": "mod:Drv",
         "kind": "driver",
-        "format": 2,
+        "format": 3,
         "name": "Drv",
         "kinds": [sdk_kinds.SourceMeter.describe(), LOCKIN],
         "channels": [
@@ -56,7 +56,7 @@ def _experiment(*roles):
     return {
         "entry": "m:E",
         "kind": "experiment",
-        "format": 2,
+        "format": 3,
         "name": "E",
         "roles": list(roles),
     }
@@ -189,7 +189,7 @@ def _driver_plugins(tmp_path, kinds):
     block = {
         "entry": "drv:Drv",
         "kind": "driver",
-        "format": 2,
+        "format": 3,
         "name": "Drv",
         "kinds": kinds,
         "channels": [{"name": "a", "kinds": [k["name"] for k in kinds]}],

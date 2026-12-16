@@ -485,15 +485,15 @@
     <message numerus="yes">
         <source>%n connected</source>
         <translation>
-            <numerusform>%n connesso</numerusform>
-            <numerusform>%n connessi</numerusform>
+            <numerusform>%n&#xa0;connesso</numerusform>
+            <numerusform>%n&#xa0;connessi</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n channel(s)</source>
         <translation>
-            <numerusform>%n canale</numerusform>
-            <numerusform>%n canali</numerusform>
+            <numerusform>%n&#xa0;canale</numerusform>
+            <numerusform>%n&#xa0;canali</numerusform>
         </translation>
     </message>
     <message>
@@ -522,7 +522,7 @@
     </message>
     <message>
         <source>An instrument is a device on your bench that NanoApp talks to, such as a source meter. Add one by its address, or let NanoApp look for the ones it can reach.</source>
-        <translation>Uno strumento è un apparecchio del tuo banco con cui NanoApp comunica, per esempio un source meter. Aggiungine uno dal suo indirizzo, oppure lascia che NanoApp cerchi quelli che riesce a raggiungere.</translation>
+        <translation>Uno strumento è un apparecchio del banco con cui NanoApp comunica, per esempio un source meter. Lo si aggiunge dal suo indirizzo, oppure si fa cercare a NanoApp quelli che riesce a raggiungere.</translation>
     </message>
     <message>
         <source>Add instrument</source>

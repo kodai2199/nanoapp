@@ -7,6 +7,10 @@ from typing import Any
 
 CELL, GAP, ACROSS = 136, 12, 48  # Theme.cellWidth, space3, space7
 BELOW, INSIDE = 20, 8  # the gap above a line, and inside a choice's block
+CHAR, PAD = (
+    8,
+    24,
+)  # a bold detail character at most, and a button's padding (Theme.space3 a side)
 
 Field = dict[str, Any]
 
@@ -16,24 +20,32 @@ def _labels(field: Field) -> list[str]:
 
 
 def segmented(field: Field) -> bool:
-    """A choice or multi-select whose options fit two cells as buttons (P18)."""
-    labels = _labels(field)
-    return (
-        field["kind"] in ("choice", "multi")
-        and len(labels) <= 4
-        and sum(map(len, labels)) <= 24
-    )
+    """A choice of at most four options draws as a row of buttons (L1); more is a list."""
+    return field["kind"] == "choice" and len(_labels(field)) <= 4
+
+
+def _cells_for(px: int, cells: int) -> int:
+    """The fewest cells, at least two, that hold `px`; a whole line when none do."""
+    need = max(2, -(-(px + GAP) // (CELL + GAP)))
+    return need if need <= cells else cells
 
 
 def _span(field: Field, cells: int) -> int:
-    """The cells a field takes in a heading of `cells`; a whole line is all of them."""
-    kind = field["kind"]
-    if kind == "file" or (kind == "multi" and not segmented(field)):
+    """The cells a field takes in a heading of `cells`; a whole line is all of them. Text is
+    measured as CHAR px a character: buttons are equal, each as wide as the longest label, and
+    take as many cells as that needs, two at least."""
+    kind, labels = field["kind"], _labels(field)
+    if kind == "file":
         return cells
-    if kind == "multi" or (kind == "choice" and segmented(field)):
-        return min(2, cells)
+    if (
+        kind == "multi"
+    ):  # a box and its label each: two cells when they fit, else the line (L1)
+        fits = _cells_for(sum(CHAR * len(x) + 2 * PAD for x in labels), cells) == 2
+        return min(2, cells) if fits else cells
+    if segmented(field):
+        return _cells_for(len(labels) * (CHAR * max(map(len, labels)) + PAD), cells)
     if kind == "choice":
-        return min(2 if max(map(len, _labels(field)), default=0) > 16 else 1, cells)
+        return min(2 if max(map(len, labels), default=0) > 16 else 1, cells)
     return min(2 if field["slider"] else 1, cells)
 
 

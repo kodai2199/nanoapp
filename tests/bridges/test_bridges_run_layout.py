@@ -135,10 +135,10 @@ def test_cells_from_the_width(width, cells, half):
                 choices=["a", "amb", "i1", "i100"],
                 labels=["A", "A−B", "I 1 MΩ", "I 100 MΩ"],
             ),
-            2,
+            3,  # four equal buttons as wide as "I 100 MΩ"
             True,
         ),
-        # four options too long for two cells as buttons: a list, one cell
+        # up to four options are always buttons; too long for two cells, they take three
         (
             f(
                 "x",
@@ -146,8 +146,28 @@ def test_cells_from_the_width(width, cells, half):
                 choices=["6", "12", "18", "24"],
                 labels=["6 dB/oct", "12 dB/oct", "18 dB/oct", "24 dB/oct"],
             ),
-            1,
-            False,
+            3,
+            True,
+        ),
+        (
+            f(
+                "x",
+                "choice",
+                choices=["fixed", "inner", "outer"],
+                labels=["Fixed", "Inner axis", "Outer axis"],
+            ),
+            3,
+            True,
+        ),
+        (
+            f(
+                "x",
+                "choice",
+                choices=["single", "sweep", "map"],
+                labels=["Single point", "One sweep", "Serpentine map"],
+            ),
+            3,
+            True,
         ),
         (f("x", "choice", choices=list("abcde")), 1, False),
         # a list whose longest label passes 16 characters takes two cells
@@ -155,8 +175,14 @@ def test_cells_from_the_width(width, cells, half):
             f(
                 "x",
                 "choice",
-                choices=["sr570", "none", "divider"],
-                labels=["SR570 current amplifier", "None", "Voltage divider or gain"],
+                choices=["sr570", "none", "divider", "lna", "custom"],
+                labels=[
+                    "SR570 current amplifier",
+                    "None",
+                    "Voltage divider or gain",
+                    "LNA",
+                    "Custom",
+                ],
             ),
             2,
             False,
@@ -171,7 +197,16 @@ def test_cells_from_the_width(width, cells, half):
             2,
             False,
         ),
-        (f("x", "multi", choices=list("abcde")), 6, False),
+        (
+            f(
+                "x",
+                "multi",
+                choices=list("abcde"),
+                labels=["Harmonic %d" % n for n in range(1, 6)],
+            ),
+            6,
+            False,
+        ),
         (f("x", "file"), 6, False),
     ],
 )

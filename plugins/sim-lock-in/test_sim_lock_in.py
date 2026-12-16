@@ -2,7 +2,7 @@ import math
 from pathlib import Path
 
 import pytest
-from nanoapp_sdk import LimitError, experiment, testing
+from nanoapp_sdk import LimitError, Param, experiment, testing
 from nanoapp_sdk.manifest import read_table
 
 from sim_lock_in import (
@@ -28,11 +28,8 @@ def tiny(
     run,
     src: DCSource,
     lock: LockIn,
-    osc: FrequencySource,
-    frequency: float = 1000.0,
-    harmonic: int = 1,
+    harmonic: int = Param(1, min=1),
 ):
-    osc.set_frequency(frequency)
     lock.set_reference(harmonic)
     lock.set_filter(0.1, 12)
     for level in run.sweep(0.0, 1.0, 0.5):
@@ -72,7 +69,7 @@ def expected(level, frequency=1000.0, harmonic=1):
 
 
 def roles(sim, source="aux1"):
-    return {"src": (sim, source), "lock": (sim, "ref"), "osc": (sim, "ref")}
+    return {"src": (sim, source), "lock": (sim, "ref")}
 
 
 def declared():
@@ -124,7 +121,8 @@ def test_the_reads_follow_the_model_and_the_walk_obeys_max_step():
     assert [p["level"] for p in result.points] == [0.0, 0.5, 1.0]
     for point in result.points:
         for key, value in expected(point["level"]).items():
-            assert point[key] == pytest.approx(value, abs=1e-12)
+            if key != "phase" or point["level"]:  # no signal, no phase
+                assert point[key] == pytest.approx(value, abs=1e-12)
     assert sim.level("aux1") == 0.0  # zero walked back, default at_end
 
 
@@ -145,9 +143,10 @@ def test_the_walk_goes_in_steps_of_max_step():
 
 def test_frequency_and_harmonic_enter_the_model():
     sim = lock_in(noise=0)
+    sim.set_frequency("ref", 10_000.0)
     result = testing.start(
         tiny,
-        params={"frequency": 10_000.0, "harmonic": 2},
+        params={"harmonic": 2},
         roles=roles(sim),
         limits=FAST,
     ).wait()
@@ -361,11 +360,11 @@ def test_every_reading_limit_and_setting_has_a_label_in_two_languages():
         LockIn, FrequencySource, SineOutput, DCSource, Voltmeter, Multimeter,
     ):  # fmt: skip
         data = kind.describe()
-        names = [r[0] for r in data["readings"]] + data.get("limits", [])
+        names = [r[0] for r in data.get("readings", [])] + data.get("limits", [])
         if data.get("setting"):
             names.append(data["setting"][0])
-        assert set(data["field_labels"]) == set(names), kind.__name__
-        for text in data["field_labels"].values():
+        assert set(data.get("field_labels", ())) == set(names), kind.__name__
+        for text in data.get("field_labels", {}).values():
             assert set(text) == {"en", "it"}, kind.__name__
 
 

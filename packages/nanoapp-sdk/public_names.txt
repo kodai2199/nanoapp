@@ -11,8 +11,10 @@ handle.resume
 handle.stop
 handle.wait
 nanoapp_sdk.Aborted
+nanoapp_sdk.Analysis
 nanoapp_sdk.Column
 nanoapp_sdk.DeclarationError
+nanoapp_sdk.Experiment
 nanoapp_sdk.File
 nanoapp_sdk.Heading
 nanoapp_sdk.Input
@@ -23,6 +25,7 @@ nanoapp_sdk.LimitError
 nanoapp_sdk.Map
 nanoapp_sdk.Param
 nanoapp_sdk.ParameterError
+nanoapp_sdk.Params
 nanoapp_sdk.Plot
 nanoapp_sdk.Role
 nanoapp_sdk.Roles
@@ -31,6 +34,7 @@ nanoapp_sdk.analysis
 nanoapp_sdk.declare.params.File
 nanoapp_sdk.declare.params.Heading
 nanoapp_sdk.declare.params.Param
+nanoapp_sdk.declare.params.Params
 nanoapp_sdk.declare.params.Settings
 nanoapp_sdk.device
 nanoapp_sdk.driver

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import inspect
 import json
 import math
+import sys
 from dataclasses import dataclass
 
 from nanoapp_sdk.errors import DeclarationError, ParameterError
@@ -425,25 +427,38 @@ def analysis(
     ('analysis', 'runs')
     """
 
-    def decorate(func):
-        where = where_of(func)
-        refuse = refuser(where)
+    def decorate(target):
+        hooks = {"check": check, "layout": layout}
+        if isinstance(target, type):
+            from nanoapp_sdk.declare.classes import read
+
+            where, items, found, run_func = read(target, "analysis", hooks)
+            refuse, hooks = refuser(where), found
+            namespace = vars(sys.modules[target.__module__])
+        else:
+            where, run_func, namespace = where_of(target), target, target.__globals__
+            refuse = refuser(where)
+            items = (
+                (arg.name, arg.annotation, arg.default)
+                for arg in arguments_after_run(target, refuse, "parameter")
+            )
 
         text = checked_name(refuse, name, "the analysis's name", '"Threshold voltage"')
-        for option, given in (("check", check), ("layout", layout)):
+        for option, given in hooks.items():
             if given is not None and not takes_form(given):
                 refuse(
                     f"{option} must be a function of one argument, the form: "
                     f"write 'def {option}(form): ...'; got {given!r}"
                 )
-        if columns is not None and layout is not None:
+        shown_layout = hooks["layout"]
+        if columns is not None and shown_layout is not None:
             refuse("give columns={...} or layout=..., not both")
-        if columns is None and layout is None:
+        if columns is None and shown_layout is None:
             refuse(
                 "give columns={...} or layout=...; an analysis needs one of them, "
                 'for example columns={"vth": "V"}'
             )
-        if layout is not None:
+        if shown_layout is not None:
             if plots:
                 refuse(
                     "plots must be empty with layout=...: layout returns the "
@@ -455,8 +470,7 @@ def analysis(
             plot_list = _check_plots(plots, units, refuse)
 
         runs_argument, runs, parameters = None, None, []
-        for arg in arguments_after_run(func, refuse, "parameter"):
-            arg_name, annotation, default = arg.name, arg.annotation, arg.default
+        for arg_name, annotation, default in items:
             if isinstance(default, Inputs):
                 if runs is not None:
                     refuse(
@@ -482,9 +496,9 @@ def analysis(
                     arg_name,
                     annotation,
                     default,
-                    arg.empty,
+                    inspect.Parameter.empty,
                     _refuse_role,
-                    func.__globals__,
+                    namespace,
                 )
             except _NotAnArgument:
                 role = True
@@ -514,9 +528,9 @@ def analysis(
         except DeclarationError as error:
             refuse(str(error).removeprefix(where.rstrip(":") + ": "))
         listed = _check_in_name(in_name, parameters, refuse)
-        func.__nanoapp__ = DeclaredAnalysis(
+        target.__nanoapp__ = DeclaredAnalysis(
             spec=AnalysisSpec(
-                entry=f"{func.__module__}:{func.__name__}",
+                entry=f"{target.__module__}:{target.__name__}",
                 name=text,
                 runs=RunsSpec(
                     argument=runs_argument,
@@ -528,16 +542,16 @@ def analysis(
                 columns=_column_specs(units, labels),
                 plots=_plot_blocks(plot_list),
                 parameters=tuple(parameters),
-                layout=layout is not None,
-                check=check is not None,
+                layout=shown_layout is not None,
+                check=hooks["check"] is not None,
                 in_name=tuple(listed),
             ),
-            func=func,
-            check=check,
-            layout=layout,
+            func=run_func,
+            check=hooks["check"],
+            layout=shown_layout,
             log_columns=log_columns_of(plot_list),
             single=isinstance(runs, Input),
         )
-        return func
+        return target
 
     return decorate

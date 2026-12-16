@@ -9,7 +9,6 @@ from sdk_support import refused
 
 from nanoapp_sdk import (
     Analysis,
-    DeclarationError,
     Experiment,
     Heading,
     Input,
@@ -210,7 +209,10 @@ READINGS = Heading("Readings")
 class Loop(Experiment):
     before: float = Param(1.0)
     inputs = Params(
-        {f"in{i}": Param(i == 1, label=f"Input {i}", heading=READINGS) for i in (1, 2, 3)}
+        {
+            f"in{i}": Param(i == 1, label=f"Input {i}", heading=READINGS)
+            for i in (1, 2, 3)
+        }
     )
     after: float = Param(2.0)
 
@@ -229,13 +231,17 @@ def test_params_mapping_order_and_access():
         "in3",
         "after",
     ]
-    assert [p.type for p in parameters(Loop)] == ["float", "bool", "bool", "bool", "float"]
+    assert [p.type for p in parameters(Loop)] == [
+        "float",
+        "bool",
+        "bool",
+        "bool",
+        "float",
+    ]
     assert parameters(Loop)[2].heading == "Readings"
     Loop.seen.clear()
     run_of(Loop, in2=True)
-    assert Loop.seen == [
-        (True, True, False, {"in1": True, "in2": True, "in3": False})
-    ]
+    assert Loop.seen == [(True, True, False, {"in1": True, "in2": True, "in3": False})]
 
 
 @pytest.mark.parametrize(
@@ -376,27 +382,24 @@ def test_hooks_are_methods():
             return {"gate": [0.0, self.top]}
 
         def confirm(self):
-            return [f"Sweep to {self.top} V on {self.gate.channel}"]
+            return [f"Sweep to {self.top} V on {self.gate.kind}"]
 
         def measure(self, run):
             run.emit(x=self.top)
 
     spec = Hooks.__nanoapp__.spec
     assert (spec.check, spec.layout, spec.plan, spec.confirm) == (True,) * 4
-    roles = {"gate": {"channel": "a", "kind": "SourceMeter"}}
-    assert testing.check(Hooks, params={"top": 9}, roles=roles) == [
+    assert testing.check(Hooks, params={"top": 9}) == [
         {"field": "top", "message": "Too high"}
     ]
-    assert testing.check(Hooks, params={"flag": True}, roles=roles) == [
+    assert testing.check(Hooks, params={"flag": True}) == [
         {"field": "gate", "message": "No flag"}
     ]
-    assert list(testing.layout(Hooks, params={"top": 2}, roles=roles).columns) == ["x"]
-    assert testing.confirm(Hooks, params={"top": 2}, roles=roles) == [
-        "Sweep to 2.0 V on a"
+    assert list(testing.layout(Hooks, params={"top": 2}).columns) == ["x"]
+    assert testing.confirm(Hooks, params={"top": 2}) == [
+        "Sweep to 2.0 V on SourceMeter"
     ]
-    assert testing.plan(Hooks, params={"top": 2}, roles=roles)["levels"] == {
-        "gate": [0.0, 2.0]
-    }
+    assert testing.plan(Hooks, params={"top": 2})["levels"] == {"gate": [0.0, 2.0]}
 
 
 def test_a_hook_not_written_is_not_given():
@@ -425,10 +428,13 @@ def test_values_read_only():
         inputs = Params({"in1": Param(False)})
 
         def measure(self, run):
+            def item():
+                self.inputs["in1"] = True
+
             for change in (
                 lambda: setattr(self, "vds", 2.0),
                 lambda: setattr(self.reference, "frequency", 2.0),
-                lambda: self.inputs.__setitem__("in1", True),
+                item,
                 lambda: delattr(self, "vds"),
             ):
                 try:
@@ -571,7 +577,10 @@ def test_only_classes_of_the_base_are_taken():
 
 @analysis(name="Peak", columns={"run": "", "peak": "A"})
 def peak_function(
-    run, source=Input(vg="V", ids="A"), top: int = Param(1, min=1), flag: bool = Param(False)
+    run,
+    source=Input(vg="V", ids="A"),
+    top: int = Param(1, min=1),
+    flag: bool = Param(False),
 ):
     pass
 
@@ -615,9 +624,8 @@ def test_analysis_class_with_several_runs_and_a_check():
     assert testing.start(Many, params={"scale": 2}, runs=runs).wait(20).points == [
         {"n": 4.0}
     ]
-    assert testing.check(Many, params={"scale": 9}) == [
-        {"field": "scale", "message": "Too big"}
-    ]
+    refused_run = testing.start(Many, params={"scale": 9}, runs=runs).wait(20)
+    assert refused_run.problems == [{"field": "scale", "message": "Too big"}]
 
 
 @pytest.mark.parametrize(
@@ -649,7 +657,11 @@ def test_analysis_class_refusals(body, words):
 
 def test_dataclass_transform_declared():
     assert Experiment.__dataclass_transform__["kw_only_default"] is True
-    assert Experiment.__dataclass_transform__["field_specifiers"] == (Param, Role, Roles)
+    assert Experiment.__dataclass_transform__["field_specifiers"] == (
+        Param,
+        Role,
+        Roles,
+    )
     assert Analysis.__dataclass_transform__["kw_only_default"] is True
     assert Analysis.__dataclass_transform__["field_specifiers"] == (Param,)
     assert typing.get_type_hints(Experiment) == {}

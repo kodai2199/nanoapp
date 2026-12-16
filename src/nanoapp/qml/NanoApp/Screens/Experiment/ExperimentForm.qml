@@ -120,7 +120,8 @@ ColumnLayout {
         number: 1
         title: qsTr("Connections")
         summary: root.wiresSummary
-        ready: root.picksComplete
+        ready: root.picksComplete && root.confirmed
+        held: root.confirmed ? "" : qsTr("Not confirmed")
         folded: root.going || root.confirmed
         editable: !root.going
         Layout.alignment: Qt.AlignTop
@@ -197,7 +198,8 @@ ColumnLayout {
         number: root.wired ? 2 : 1
         title: qsTr("Set up the run")
         summary: root.setupSummary
-        ready: Object.keys(Run.problems).length === 0
+        ready: Object.keys(Run.problems).length === 0 && root.confirmed
+        held: root.confirmed ? "" : ExperimentWords.confirmFirst()
         folded: root.going
         Layout.alignment: Qt.AlignTop
         actions: AppButton {

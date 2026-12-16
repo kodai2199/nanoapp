@@ -518,6 +518,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Not confirmed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>This project&apos;s roles come from an older NanoApp: choose the channels again.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -748,11 +752,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Notes stay editable</source>
+        <source>· Notes stay editable</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Optional</source>
+        <source>· optional</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1646,6 +1650,10 @@
 </context>
 <context>
     <name>InstrumentsChannelRows</name>
+    <message>
+        <source>Channel %1</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>Zero</source>
         <translation type="unfinished"></translation>

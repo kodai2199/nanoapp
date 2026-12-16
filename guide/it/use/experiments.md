@@ -200,7 +200,7 @@ campo correggere. Quando tutto è a posto la sezione riceve una spunta, **✓ Pr
 
 #### Su questa misura {#details}
 
-**Su questa misura**{.ui}, indicato come **Facoltativo**{.ui}, contiene **Nome**{.ui}, **Campione**{.ui} e **Note**{.ui}; si veda [Una
+**Su questa misura**{.ui}, seguito da **· facoltativo**{.ui}, contiene **Nome**{.ui}, **Campione**{.ui} e **Note**{.ui}; si veda [Una
 misura](run.md#details). Vengono salvati con la misura e si possono modificare poi in Misure.
 
 #### Avviare, mettere in coda, ripetere {#foot}

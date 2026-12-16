@@ -11,7 +11,7 @@ salvati in una cartella propria. Si fa dalla pagina dell’esperimento; conviene
 
 ## Dare un nome alla misura {#details}
 
-**Su questa misura**{.ui}, nella scheda dell’impostazione e indicato come **Facoltativo**{.ui}, ha tre campi, tutti facoltativi e tutti utili per le ricerche successive: **Nome**{.ui} (un nome breve, ad esempio
+**Su questa misura**{.ui}, nella scheda dell’impostazione e seguito da **· facoltativo**{.ui}, ha tre campi, tutti facoltativi e tutti utili per le ricerche successive: **Nome**{.ui} (un nome breve, ad esempio
 `S12`), **Campione**{.ui} (`chip 4`) e **Note**{.ui} (vengono salvate quando si esce dal campo). Si salvano con la misura e si possono modificare poi in Misure.
 
 **Salvata come**{.ui} mostra il nome che avrà la cartella della misura: data e ora, esperimento, **Nome**{.ui} e i parametri che

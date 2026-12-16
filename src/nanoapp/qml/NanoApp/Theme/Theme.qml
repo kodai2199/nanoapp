@@ -184,6 +184,8 @@ QtObject {
     readonly property int compactFieldWidth: 112
     // The widest a compact field grows to fit its label (about 48 characters of the label font: 6 to 6.6 px each); a longer label elides.
     readonly property int compactFieldMaxWidth: 320
+    // The gap between two headings side by side on the run form (the hairline divider sits in its middle).
+    readonly property int headingGap: 56
     // The share of the window's height the plot's card aims at, live and when the run is done (less in a window too short for the Live card).
     readonly property real plotShare: 0.7
     // The most of a number field its unit may take (a longer unit elides).

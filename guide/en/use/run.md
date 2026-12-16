@@ -10,7 +10,7 @@ made from the experiment's page; read [Experiments](experiments.md) first.
 
 ## Name the run {#details}
 
-**About this run**{.ui}, in the set-up card and marked **Optional**{.ui}, has three fields, all optional and all searchable later: **Name**{.ui} (a short name, for example
+**About this run**{.ui}, in the set-up card and followed by **· optional**{.ui}, has three fields, all optional and all searchable later: **Name**{.ui} (a short name, for example
 `S12`), **Sample**{.ui} (`chip 4`) and **Notes**{.ui} (saved when you leave the field). They are saved with the run, and you can edit them later in Runs.
 
 **Saved as**{.ui} shows the name the run's folder will get: the date and time, the experiment, the **Name**{.ui} and the parameters

@@ -86,11 +86,52 @@ property string ref
     }
     // The width a segmented choice takes: the widest row of fields of the form (one column of headings), never
     // narrower than its own buttons (each as wide as its text, on one line) and never wider than the card.
-    // A two-column arrangement of the form gives the column width less its margin here instead.
-    function choiceWidth(param): real {
+    // Side by side with another heading, it fills its column less a margin instead (the heading only pairs
+    // when its buttons fit there).
+    function buttonsWidth(param): real {
         const widest = Math.max(...param.choices.map((choice, at) => segmentFont.advanceWidth(String(param.choiceLabels?.[at] ?? choice))))
         const buttons = param.choices.length * Math.max(Theme.controlHeight * 2, Math.ceil(widest) + Theme.space3 * 2) + Theme.focusWidth * 2 + 2
-        return Math.min(root.width - root.padding * 2, Math.max(buttons, root.widestRow))
+        return buttons
+    }
+    function choiceWidth(param): real {
+        const column = root.columnOf(param.group ?? "")
+        if (column > 0)
+            return column - Theme.space3
+        return Math.min(root.width - root.padding * 2, Math.max(root.buttonsWidth(param), root.widestRow))
+    }
+    // The width of a heading's fields in one row, the choices drawn as buttons at their own width and a margin
+    function naturalWidth(members, extra: int): real {
+        const widths = members.filter(p => !root.hiddenNames.includes(p.name)).map(p => root.segmented(p) ? root.buttonsWidth(p) + Theme.space3 : root.fieldWidth(p))
+        if (extra > 0)
+            widths.push(Theme.space7 * 3)
+        return widths.reduce((sum, width) => sum + width, 0) + Theme.space3 * Math.max(0, widths.length - 1)
+    }
+    // Where each heading goes (`places`, by section index: grid row and column, columns spanned, width of its
+    // column when it shares a row) and the rows with two (`pairs`: grid row of each). Headings keep their order;
+    // one shares a row with the next when each one's natural width fits in half the row, at most two a row.
+    readonly property var layoutPlan: {
+        const room = root.width - root.padding * 2
+        const half = (room - Theme.headingGap) / 2
+        const shown = root.sections.map((section, at) => at).filter(at => root.sections[at].members.some(p => !root.hiddenNames.includes(p.name)))
+        const fits = at => root.compact && root.naturalWidth(root.sections[at].members, root.drawsPath(root.sections[at].members) ? 1 : 0) <= half
+        const places = []
+        const pairs = []
+        let row = 0
+        for (let i = 0; i < shown.length; i++, row += 2) {
+            if (i + 1 < shown.length && fits(shown[i]) && fits(shown[i + 1])) {
+                places[shown[i]] = { row: row, column: 0, span: 1, width: half }
+                places[shown[i + 1]] = { row: row, column: 2, span: 1, width: half }
+                pairs.push(row)
+                i++
+            } else {
+                places[shown[i]] = { row: row, column: 0, span: 3, width: 0 }
+            }
+        }
+        return { places: places, pairs: pairs, rules: Math.max(0, row / 2 - 1) }
+    }
+    // The width of the column the heading named `group` shares a row in (0 when it has a row of its own)
+    function columnOf(group): real {
+        return root.layoutPlan.places[root.sections.findIndex(s => s.group.name === group)]?.width ?? 0
     }
     // the fields of a grid on one row (the segmented choices left out), side by side with the drawing that ends a row
     function rowWidth(members, extra: int): real {
@@ -135,7 +176,8 @@ property string ref
         const widths = members.filter(p => !root.hiddenNames.includes(p.name)).map(p => root.fieldWidth(p))
         if (extra > 0)
             widths.push(Theme.space7 * 3)
-        const room = root.width - root.padding * 2
+        const column = root.columnOf(members[0]?.group ?? "")
+        const room = column > 0 ? column : root.width - root.padding * 2
         for (let count = Math.max(1, widths.length); count > 1; count--) {
             const columns = Array.from({ length: count }, (_, at) => Math.max(...widths.filter((_, index) => index % count === at)))
             if (columns.reduce((sum, width) => sum + width, 0) + Theme.space3 * (count - 1) <= room)
@@ -234,68 +276,109 @@ property string ref
         Layout.fillWidth: true
         Layout.preferredWidth: 0
     }
-    Repeater {
-        id: groupViews
-        model: root.sections
+    // the headings: one to a row, or two side by side (see `layoutPlan`), a hairline between the two columns
+    // and a dashed rule between rows
+    GridLayout {
+        columns: 3
+        columnSpacing: 0
+        rowSpacing: Theme.space3
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
 
-        ColumnLayout {
-            id: section
+        Repeater {
+            id: groupViews
+            model: root.sections
 
-            required property var modelData
-            required property int index
-            readonly property bool open: root.isOpen(section.modelData.group)
-            // the path of a sweep and back, small, beside the switch that asks for it
-            readonly property bool drawn: root.drawsPath(section.modelData.members)
-            readonly property alias fields: memberFields
-            readonly property alias heading: groupHeading.heading
-            readonly property alias headingRow: groupHeading
+            ColumnLayout {
+                id: section
 
-            // a group whose fields a `when` all hides is not drawn
-            visible: section.modelData.members.some(p => !root.hiddenNames.includes(p.name))
+                required property var modelData
+                required property int index
+                readonly property bool open: root.isOpen(section.modelData.group)
+                // the path of a sweep and back, small, beside the switch that asks for it
+                readonly property bool drawn: root.drawsPath(section.modelData.members)
+                readonly property alias fields: memberFields
+                readonly property alias heading: groupHeading.heading
+                readonly property alias headingRow: groupHeading
 
-            spacing: Theme.space3
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
+                // a group whose fields a `when` all hides is not drawn
+                visible: section.modelData.members.some(p => !root.hiddenNames.includes(p.name))
 
-            RunGroupHeading {
-            id: groupHeading
-                label: section.modelData.group.label
-                open: section.open
-                onFoldAsked: root.fold(section.modelData.group)
-            }
-            GridLayout {
-                columns: root.columnsFor(section.modelData.members, section.drawn ? 1 : 0)
-                columnSpacing: Theme.space3
-                rowSpacing: Theme.space3
-                uniformCellWidths: !root.compact
-                visible: section.open
+                spacing: Theme.space3
+                Layout.row: root.layoutPlan.places[section.index]?.row ?? 0
+                Layout.column: root.layoutPlan.places[section.index]?.column ?? 0
+                Layout.columnSpan: root.layoutPlan.places[section.index]?.span ?? 3
+                Layout.alignment: Qt.AlignTop | Qt.AlignLeft
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                Layout.preferredWidth: root.layoutPlan.places[section.index]?.width ?? -1
 
-                Repeater {
-                    id: memberFields
-                    model: section.modelData.members
-                    delegate: paramDelegate
+                RunGroupHeading {
+                id: groupHeading
+                    label: section.modelData.group.label
+                    open: section.open
+                    onFoldAsked: root.fold(section.modelData.group)
                 }
-                RunPlanDrawing {
-                    objectName: "sweepDrawing"
-                    visible: section.drawn
-                    paths: [{ levels: root.sweptLevels, color: Theme.accent, dashed: false }]
-                    implicitWidth: Theme.space7 * 3
-                    implicitHeight: Theme.controlHeight
-                    Layout.alignment: Qt.AlignBottom
+                GridLayout {
+                    columns: root.columnsFor(section.modelData.members, section.drawn ? 1 : 0)
+                    columnSpacing: Theme.space3
+                    rowSpacing: Theme.space3
+                    uniformCellWidths: !root.compact
+                    visible: section.open
+                    Layout.fillWidth: true
+
+                    Repeater {
+                        id: memberFields
+                        model: section.modelData.members
+                        delegate: paramDelegate
+                    }
+                    RunPlanDrawing {
+                        objectName: "sweepDrawing"
+                        visible: section.drawn
+                        paths: [{ levels: root.sweptLevels, color: Theme.accent, dashed: false }]
+                        implicitWidth: Theme.space7 * 3
+                        implicitHeight: Theme.controlHeight
+                        Layout.alignment: Qt.AlignBottom
+                    }
+                }
+                AppLabel {
+                    objectName: "groupHelp"
+                    visible: section.open && text !== ""
+                    text: root.helpOf(section.modelData.members)
+                    role: "small"
+                    wrap: true
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 0
                 }
             }
-            AppLabel {
-                objectName: "groupHelp"
-                visible: section.open && text !== ""
-                text: root.helpOf(section.modelData.members)
-                role: "small"
-                wrap: true
-                Layout.fillWidth: true
-                Layout.preferredWidth: 0
+        }
+        Repeater {
+            model: root.layoutPlan.pairs
+
+            Item {
+                required property int modelData
+                objectName: "headingDivider"
+                implicitWidth: Theme.headingGap
+                Layout.row: modelData
+                Layout.column: 1
+                Layout.fillHeight: true
+
+                Rectangle {
+                    width: Theme.borderWidth
+                    height: parent.height
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    color: Theme.divider
+                }
             }
+        }
+        Repeater {
+            model: root.layoutPlan.rules
+
             AppDashedRule {
-                visible: section.index < root.sections.length - 1
+                required property int index
+                Layout.row: index * 2 + 1
+                Layout.column: 0
+                Layout.columnSpan: 3
             }
         }
     }

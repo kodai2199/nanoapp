@@ -18,6 +18,8 @@ Rectangle {
     property string summary
     // complete: tick, and a green number
     property bool ready: false
+    // what keeps the step from being ready (a step before it): a warning tag says it, instead of "Ready"
+    property string held
     property bool folded: false
     // the folded row asks to be opened with Edit, not Show
     property bool editable: false
@@ -117,9 +119,9 @@ Rectangle {
             AppTag {
                 id: readyTag
                 objectName: "sectionReady"
-                visible: root.ready && !root.folded
-                text: qsTr("✓ Ready")
-                tone: "success"
+                visible: (root.ready || root.held !== "") && !root.folded
+                text: root.held !== "" ? root.held : qsTr("✓ Ready")
+                tone: root.held !== "" ? "warning" : "success"
             }
             RowLayout {
                 id: actions

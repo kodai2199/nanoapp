@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -23,8 +24,44 @@ ColumnLayout {
     property string accessibleName
     property bool warn: false
     property bool compact: false
+    // above 0: two arrows (and the Up and Down keys, the wheel) ask for the value one step away
+    // within `lower` and `upper`, as `stepped(text)`: the form holding the value takes it
+    property real step: 0
+    property real lower: -Infinity
+    property real upper: Infinity
+    readonly property alias arrows: arrows
+    readonly property real arrowsWidth: step > 0 ? Theme.space4 + Theme.space1 : 0
     signal accepted
     signal edited
+    signal stepped(string text)
+
+    function decimals(number: real): int {
+        return (String(number).split(".")[1] ?? "").length
+    }
+    // asks for the value one step up (1) or down (-1) from the one typed, rounded to the digits of either
+    function stepBy(direction: int): bool {
+        const now = parseFloat(input.text.replace(",", "."))
+        if (step > 0 && isFinite(now))
+            stepped(String(Number(Math.min(Math.max(now + direction * step, lower), upper).toFixed(Math.max(decimals(now), decimals(step))))))
+        return step > 0
+    }
+    component Arrow: AbstractButton {
+        required property int modelData
+        implicitHeight: Theme.controlHeight / 2 - 1
+        implicitWidth: root.arrowsWidth
+        enabled: root.enabled
+        autoRepeat: true
+        focusPolicy: Qt.NoFocus
+        Accessible.ignored: true
+        onClicked: root.stepBy(modelData)
+        Icon {
+            anchors.centerIn: parent
+            name: "chevron-down"
+            size: Theme.space3
+            rotation: parent.modelData > 0 ? 180 : 0
+            color: parent.enabled ? (parent.hovered ? Theme.text : Theme.textMuted) : Theme.textDisabled
+        }
+    }
 
     spacing: Theme.space1
     implicitWidth: compact ? Theme.compactFieldWidth : Math.max(Theme.space7 * 2, labelItem.implicitWidth)
@@ -54,7 +91,7 @@ ColumnLayout {
 
         implicitHeight: Theme.controlHeight
         leftPadding: Theme.space3
-        rightPadding: Theme.space3 + (root.unit !== "" ? unitWidth + Theme.space2 : 0)
+        rightPadding: Theme.space3 + (root.unit !== "" ? unitWidth + Theme.space2 : 0) + root.arrowsWidth
         topPadding: 0
         bottomPadding: 0
         font.family: Theme.fontFamily
@@ -75,6 +112,12 @@ ColumnLayout {
         Accessible.name: root.label !== "" ? root.label : root.accessibleName !== "" ? root.accessibleName : placeholderText
         Accessible.description: [root.description, root.unit, root.errorText].filter(s => s !== "").join(" ")
 
+        Keys.onUpPressed: event => event.accepted = root.stepBy(1)
+        Keys.onDownPressed: event => event.accepted = root.stepBy(-1)
+        WheelHandler {
+            enabled: input.activeFocus && root.step > 0
+            onWheel: event => root.stepBy(event.angleDelta.y > 0 ? 1 : -1)
+        }
         onAccepted: {
             textAtFocus = text
             root.accepted()
@@ -115,8 +158,19 @@ ColumnLayout {
             font.family: Theme.fontFamily
             font.pixelSize: Theme.textDetail
             anchors.right: parent.right
-            anchors.rightMargin: Theme.space3
+            anchors.rightMargin: Theme.space3 + root.arrowsWidth
             anchors.verticalCenter: parent.verticalCenter
+        }
+        Column {
+            visible: root.step > 0
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.space1
+            anchors.verticalCenter: parent.verticalCenter
+            Repeater {
+                id: arrows
+                model: [1, -1]
+                Arrow {}
+            }
         }
     }
     AppLabel {

@@ -2967,10 +2967,6 @@
         <source>was %1</source>
         <translation>era %1</translation>
     </message>
-    <message>
-        <source>Off</source>
-        <translation>Disattivo</translation>
-    </message>
 </context>
 <context>
     <name>RunParametersCard</name>
@@ -3326,6 +3322,14 @@
     <message>
         <source>do that</source>
         <translation>farlo</translation>
+    </message>
+    <message>
+        <source>Tick at least %1</source>
+        <translation>Spuntare almeno %1</translation>
+    </message>
+    <message>
+        <source>Tick at most %1</source>
+        <translation>Spuntare al massimo %1</translation>
     </message>
     <message>
         <source>yes</source>

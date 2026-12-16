@@ -149,6 +149,42 @@ def test_the_leg_line_names_the_swept_role(experiments_screen: Make) -> None:
     assert re.fullmatch(r"gate going (up|down) · leg \d of 2", leg), leg
 
 
+def map_plan(lines: int = 4, per: int = 5) -> dict[str, Any]:
+    """A serpentine map: `lines` gate levels, each held for a drain sweep that turns round at each end."""
+    drain = [0.1 * i for i in range(per)]
+    return {
+        "levels": {
+            "gate": [-1.0 + 0.5 * n for n in range(lines) for _ in range(per)],
+            "drain": [
+                v for n in range(lines) for v in (drain if n % 2 == 0 else drain[::-1])
+            ],
+        },
+        "points": lines * per,
+        "seconds": 40.0,
+    }
+
+
+def test_a_map_says_the_line_and_the_inner_roles_way(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "running", instruments="accepted")
+    legs = []
+    for points in (
+        2,
+        7,
+        12,
+        18,
+    ):  # the plan with each, as the form's own answer may come between
+        page.run._set(plan=map_plan(), view={**page.run.view, "points": points})
+        legs.append(" ".join(page.texts("liveLeg")))
+    assert legs == [
+        "line 1 of 4 · drain going up",
+        "line 2 of 4 · drain going down",
+        "line 3 of 4 · drain going up",
+        "line 4 of 4 · drain going down",
+    ]
+
+
 LINES = (
     {"name": "order", "label": "Lines", "type": "str", "choices": ["raster", "serpentine"], "default": "raster", "group": "Lines"},
     {"name": "mode", "label": "Mode", "type": "str", "choices": ["a", "b"], "default": "a"},

@@ -273,8 +273,8 @@ number of points and lines and the estimated time; **Start**{.ui} then opens **B
 
 The plot has two maps, drain current and gate current, with a symmetric colour scale (the current changes sign across zero drain
 bias), and drain current against drain voltage, one curve per gate value (see [A family of curves](run.md#families)). The map
-fills point by point as they arrive, even at 2000 × 2000 cells, and the window stays usable; the curves show the latest 20 lines while the
-run goes, and all of them when it ends. In the record and in Compare, the family follows the usual rule.
+fills point by point as they arrive, even at 2000 × 2000 cells, and the window stays usable; the curves keep every line,
+while the run goes and after it.
 
 **Stop**{.ui} works at every point, not only between lines: the run ends within one point, and each channel then goes back to zero (see [A channel kept on](instruments.md#kept)).
 

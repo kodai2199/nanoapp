@@ -60,11 +60,6 @@ class RunPlots:
         )
         self.build(offer)
 
-    def end(self) -> None:
-        """The run ended: a family that showed its latest curves follows today's rules."""
-        for built in self._built:
-            built.end()
-
     def append(self, points: list) -> None:
         self._points += len(points)
         for built in self._built:
@@ -149,7 +144,6 @@ class RunPlots:
                         language,
                         self._parent,
                         self.grew,
-                        rolling=True,
                     )
                 )
         self._built = built

@@ -152,6 +152,13 @@ FocusScope {
         return backButton
     }
 
+    // The focus goes to `item` and the page does not scroll to it (a run ended: the view stays where the person is).
+    function focusStill(item) {
+        root.settling = true
+        item.forceActiveFocus(Qt.TabFocusReason)
+        root.settling = false
+    }
+
     // The run ended with the focus on its buttons (gone now): it goes to Start, or waits
     // on a result action until Start can have it.
     function settleAfterRun() {
@@ -160,11 +167,11 @@ FocusScope {
         if (root.startItem.visible && root.startItem.enabled) {
             root.focusPending = false
             root.parkedOn = null
-            root.startItem.forceActiveFocus(Qt.TabFocusReason)
+            root.focusStill(root.startItem)
             return
         }
         root.parkedOn = root.parkItem()
-        root.parkedOn.forceActiveFocus(Qt.TabFocusReason)
+        root.focusStill(root.parkedOn)
     }
 
     // Start is there and can be pressed: it takes the focus if it waits, or if there is
@@ -175,7 +182,7 @@ FocusScope {
         const now = root.focused
         const inOverlay = now !== null && root.holds(Overlay.overlay, now) // the queue's list: the user is there
         if (!inOverlay && (now === root.parkedOn || !now || now === root || !now.visible || !now.enabled))
-            root.startItem.forceActiveFocus(Qt.TabFocusReason)
+            root.focusStill(root.startItem)
         root.focusPending = false
         root.parkedOn = null
     }
@@ -251,7 +258,7 @@ FocusScope {
 
     // body shows the focused control: the page scrolls to it.
     function reveal(item) {
-        if (!item || root.settling || !root.holds(column, item))
+        if (!item || root.settling || !item.visible || !root.holds(column, item))
             return
         const top = item.mapToItem(column, 0, 0).y + column.y
         const bottom = top + item.height
@@ -261,6 +268,67 @@ FocusScope {
             body.contentY = Math.min(Math.max(0, body.contentHeight - body.height), bottom + Theme.space3 - body.height)
     }
 
+    // When a run starts the page scrolls by the least amount that shows the whole Live card with a margin under it
+    // (its top, when the card is taller than the view). Nothing else scrolls the page for the run: `followLive` keeps the
+    // card there while the layout settles (the cards above fold, the readings come) and, when the run ends, keeps it where
+    // it was on the screen (the cards above unfold). The person's own scroll ends that, and so does the next run's start.
+    property bool followLive: false
+    // where the card's top is in the view, when a run has ended; NaN: the least scroll that shows all of it
+    property real liveAt: NaN
+    // the page's own move (or the layout's, which may clamp it) is under way: not the person's scroll
+    property bool pageMoves: false
+    // the layout changed the content's or the view's size (Flickable may have moved the page to keep it in bounds)
+    property bool laidOut: false
+    property real laidHeight: 0
+    property real laidView: 0
+    function laidNow(moved) {
+        root.laidHeight = body.contentHeight
+        root.laidView = body.height
+        root.laidOut = moved
+        if (moved)
+            Qt.callLater(() => root.laidOut = false)
+    }
+    function showLive() {
+        const card = side.liveCard
+        const top = card.mapToItem(column, 0, 0).y + column.y
+        const room = body.height
+        const most = Math.max(0, body.contentHeight - room)
+        const fits = card.height + Theme.space3 <= room
+        const to = !isNaN(root.liveAt) ? top - root.liveAt
+            : fits ? Math.min(Math.max(body.contentY, top + card.height + Theme.space3 - room), top) : top
+        root.pageMoves = true
+        body.contentY = Math.min(most, Math.max(0, to))
+        root.pageMoves = false
+    }
+    Connections {
+        target: body
+        function onContentYChanged() {
+            // Flickable moves the page to keep it in bounds when a size changes, before or after it says so
+            if (!root.pageMoves && !root.laidOut && body.contentHeight === root.laidHeight && body.height === root.laidView)
+                root.followLive = false
+        }
+        function onContentHeightChanged() {
+            root.laidNow(true)
+            if (root.followLive)
+                root.showLive()
+        }
+        function onHeightChanged() {
+            root.laidNow(true)
+            if (root.followLive)
+                root.showLive()
+        }
+    }
+    Connections {
+        target: side.liveCard
+        function onYChanged() {
+            if (root.followLive)
+                root.showLive()
+        }
+        function onHeightChanged() {
+            if (root.followLive)
+                root.showLive()
+        }
+    }
     onFocusedChanged: root.reveal(root.focused)
     // a row that grows under the focus (a queue row shows its keys line) is shown whole again
     Connections {
@@ -278,8 +346,10 @@ FocusScope {
     }
     onGoingChanged: {
         if (root.going) {
-            // the folded rows stay in sight under the title
-            body.contentY = 0
+            root.followLive = true
+            root.liveAt = NaN
+            root.laidNow(false)
+            root.showLive()
             root.exportNote = ""
             root.showGoing = true
             // the gap between two runs of the queue: the focus waited, Stop is back
@@ -289,6 +359,11 @@ FocusScope {
             root.parkedOn = null
             Qt.callLater(root.keepFocusInRun, true)
         } else {
+            // the view stays where it is: a card the person sees keeps its place on the screen as the cards above unfold
+            const at = side.liveCard.mapToItem(column, 0, 0).y + column.y - body.contentY
+            root.liveAt = at
+            root.laidNow(false)
+            root.followLive = at < body.height && at + side.liveCard.height > 0
             // the form opened for the next run is the form again
             Run.setNext(false)
             // decided once, while Pause and Stop are still shown
@@ -484,6 +559,8 @@ FocusScope {
                     showGoing: root.showGoing
                     exportNote: root.exportNote
                     number: form.wired ? 3 : 2
+                    windowHeight: Window.window ? Window.window.height : root.height
+                    viewHeight: body.height
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     Layout.fillHeight: true

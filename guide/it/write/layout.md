@@ -51,7 +51,7 @@ per ogni valore di bias:
 Qui `Plot("gate", "current", by="bias")` si trova nel decoratore, ma lo si può restituire anche da un layout. `by` non si
 può combinare con un elenco di colonne y e non può indicare né `x` né `y`.
 
-Un grafico mostra al massimo 24 curve. Quelle in più vengono raccolte in un’unica curva grigia, che sullo schermo si
+Un grafico mostra al massimo 200 curve. Quelle in più vengono raccolte in un’unica curva grigia, che sullo schermo si
 chiama **Altri**{.ui} e nell’immagine esportata `others (N)`, dove N è il numero di valori che raccoglie: in questo modo
 nessuna riga va persa.
 

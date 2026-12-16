@@ -1247,6 +1247,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>line %1 of %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 going up</source>
         <translation type="unfinished"></translation>
     </message>

@@ -47,7 +47,7 @@ value in the legend. The pulses experiment draws one current curve per bias valu
 `Plot("gate", "current", by="bias")` is in the decorator here; a layout can return it as well. `by` cannot go
 with a list of y columns and cannot name `x` or `y`.
 
-A plot shows at most 24 curves. The rest are folded into one grey curve, **Others**{.ui} on screen and
+A plot shows at most 200 curves. The rest are folded into one grey curve, **Others**{.ui} on screen and
 `others (N)` in the exported image (N is how many values it holds), so no row is lost.
 
 ## Draw a map {#maps}

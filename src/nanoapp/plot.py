@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import math
 import time
-from array import array
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
@@ -497,8 +496,6 @@ _SAME = (
     1e-9  # relative: a step this small is no step (as the SDK's `InputRun.segments`)
 )
 _OTHERS = object()  # the key of that curve
-REPLAY = 10_000  # rows of a family's end made again in a turn of the event loop
-ROLLING = 20  # curves a family shows while its run goes, once it has more than MAX_CURVES values
 
 
 def _number(value: object) -> float:
@@ -536,7 +533,7 @@ class _Curve:
 
 class CurvesFeed(QObject):
     """The curves of one line plot, drawn on the same axes: one `PlotFeed` per y column, or per
-    distinct value of the `by` column (in order of first appearance, at most 24, then one "others").
+    distinct value of the `by` column (in order of first appearance, at most MAX_CURVES, then one "others").
 
     Every curve's `PlotFeed` reads its axes from all of them, so the ticks and the line agree.
     `feed` is the first curve's (an empty one before any arrives); `series()` lists them as
@@ -549,8 +546,6 @@ class CurvesFeed(QObject):
     With `directions` a curve that arrives point by point is cut where x turns round (as the SDK cuts a
     run, `InputRun.segments`): forward parts solid, backward ones dashed, a cycle after the other. With
     `explicit` no curve is made from the columns: `add_run` gives each one, parts and all (Compare).
-    While `rolling` (a run goes) a family with more than MAX_CURVES values shows its latest `ROLLING`
-    curves and no "others"; `end()` has it follow the rules above, from every point it took.
     """
 
     seriesChanged = Signal()
@@ -568,20 +563,11 @@ class CurvesFeed(QObject):
         *,
         directions: bool = False,
         explicit: bool = False,
-        rolling: bool = False,
     ) -> None:
         super().__init__(parent)
         self.x, self.ys, self.by = x, list(ys), by
         self.directions = directions
-        self.rolling = rolling and by is not None
-        self._rolled = False  # a curve was dropped: `end` makes them again
         self._made = 0  # curves made, which tells the next one its colour
-        # a rolling family's rows (x, y, index into `_levels`), for `end`
-        self._rows: tuple[array, array, array] = (array("d"), array("d"), array("I"))
-        self._levels: dict[object, int] = {}
-        self._replay: (
-            tuple[CurvesFeed, tuple[array, array, array], list[object], int] | None
-        ) = None
         self._dirty = False  # a part appeared, or changed how it is drawn
         self._log = (log_x, log_y)
         self._label = label or (lambda name: name)
@@ -744,11 +730,6 @@ class CurvesFeed(QObject):
                 curve = self._curve_for(value, y)
             except TypeError:  # a list cannot tell curves apart
                 continue
-            if self.rolling:
-                level = self._levels.setdefault(value, len(self._levels))
-                self._rows[0].append(xs[i])
-                self._rows[1].append(ys[i])
-                self._rows[2].append(level)
             bucket = buckets.setdefault(id(curve), (curve, [], []))
             bucket[1].append(xs[i])
             bucket[2].append(ys[i])
@@ -758,59 +739,6 @@ class CurvesFeed(QObject):
         if len(self._curves) != before:
             self._dirty = True
         self._told()
-
-    def end(self) -> None:
-        """The run ended: a family that rolled follows the rules of MAX_CURVES and "others" again,
-        from every point it took (those of the curves it dropped too). The curves are made again
-        in a spare family, `REPLAY` rows a turn of the event loop, and shown once they are whole."""
-        if not self.rolling:
-            return
-        self.rolling = False
-        rows, values = self._rows, list(self._levels)
-        self._rows, self._levels = (array("d"), array("d"), array("I")), {}
-        if not self._rolled:
-            return
-        spare = CurvesFeed(
-            self.x, self.ys, self.by, *self._log, self._label, self._units, self,
-            directions=self.directions,
-        )  # fmt: skip
-        self._replay = (spare, rows, values, 0)
-        self._replay_step()
-
-    def _replay_step(self) -> None:
-        spare, (xs, ys, levels), values, at = self._replay  # type: ignore[misc]
-        rows = slice(at, at + REPLAY)
-        spare.append_columns(
-            {
-                self.x: xs[rows],
-                self.ys[0]: ys[rows],
-                self.by: [values[i] for i in levels[rows]],
-            }
-        )
-        at += REPLAY
-        for curve in (
-            spare._curves
-        ):  # nothing is shown of the spare: its lines wait for the swap
-            curve.feed._timer.stop()
-        if at < len(xs):
-            self._replay = (spare, (xs, ys, levels), values, at)
-            QTimer.singleShot(0, self._replay_step)
-            return
-        self._replay = None
-        for curve in self._curves:
-            curve.feed.deleteLater()
-        for curve in spare._curves:
-            curve.feed.setParent(self)
-            curve.feed._family = self
-        if spare._spare is not None:
-            spare._spare.deleteLater()
-        self._curves, self._by, self._others = spare._curves, spare._by, spare._others
-        self._made, self._seen = spare._made, None
-        self._spare = None if self._curves else self._new_feed(self.ys[0])
-        spare.deleteLater()
-        for curve in self._curves:
-            curve.feed._schedule()
-        self.seriesChanged.emit()
 
     def _told(self) -> None:
         if self._dirty:
@@ -854,15 +782,6 @@ class CurvesFeed(QObject):
     def _curve_for(self, value: object, y: str) -> _Curve:
         found = self._by.get(value)
         if found is not None:
-            return found
-        if self.rolling:
-            self._rolled = self._rolled or len(self._by) >= MAX_CURVES
-            while self._rolled and len(self._by) >= ROLLING:  # the oldest curve goes
-                for part in self._by.pop(next(iter(self._by))).parts:
-                    self._curves.remove(part)
-                    part.feed.setParent(None)
-                self._dirty = True
-            found = self._by[value] = self._add(value, y)
             return found
         if len(self._by) < MAX_CURVES:
             found = self._by[value] = self._add(value, y)
@@ -946,7 +865,6 @@ class BuiltPlot:
         parent: QObject,
         on_series: Callable[[], None] | None = None,
         explicit: bool = False,
-        rolling: bool = False,
     ) -> None:
         self.spec, self.labels, self.units, self.language = (
             spec,
@@ -968,7 +886,6 @@ class BuiltPlot:
                 parent,
                 directions=spec.directions,
                 explicit=explicit,
-                rolling=rolling,
             )
             if on_series is not None:
                 self.curves.seriesChanged.connect(on_series)
@@ -1070,11 +987,6 @@ class BuiltPlot:
             "series": self.curves.series(),
             "map": {},
         }
-
-    def end(self) -> None:
-        """The run ended: a family that rolled follows today's rules."""
-        if self.curves is not None:
-            self.curves.end()
 
     def delete(self) -> None:
         (self.curves or self.map).deleteLater()  # type: ignore[union-attr]

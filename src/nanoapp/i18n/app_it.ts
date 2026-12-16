@@ -1247,6 +1247,10 @@
         <translation>Conferma prima i collegamenti</translation>
     </message>
     <message>
+        <source>line %1 of %2</source>
+        <translation>linea %1 di %2</translation>
+    </message>
+    <message>
         <source>%1 going up</source>
         <translation>%1 in salita</translation>
     </message>

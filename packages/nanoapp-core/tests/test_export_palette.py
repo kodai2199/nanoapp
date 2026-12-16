@@ -25,12 +25,16 @@ def test_several_curves_take_the_screens_palette_in_order() -> None:
 
 
 def test_a_family_takes_the_palette_not_a_ramp_and_its_others_are_the_grey() -> None:
-    values = [float(v) for v in range(30) for _ in range(2)]
-    table = pa.table({"x": [float(i) for i in range(60)], "y": [1.0] * 60, "g": values})
+    n = plotmodel.MAX_CURVES + 6
+    values = [float(v) for v in range(n) for _ in range(2)]
+    table = pa.table(
+        {"x": [float(i) for i in range(2 * n)], "y": [1.0] * 2 * n, "g": values}
+    )
     spec = plotmodel.LineSpec("x", ["y"], "g", False, False)
     colours = _line_colours(table, spec)
-    assert colours[:24] == [palette.curve_colour(i) for i in range(24)]
-    assert set(colours[24:]) == {palette.OTHERS[False]}
+    kept = plotmodel.MAX_CURVES
+    assert colours[:kept] == [palette.curve_colour(i) for i in range(kept)]
+    assert set(colours[kept:]) == {palette.OTHERS[False]}
 
 
 def test_the_map_colour_map_has_the_screens_stops_for_every_scale() -> None:

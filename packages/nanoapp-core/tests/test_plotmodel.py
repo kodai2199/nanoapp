@@ -7,6 +7,7 @@ import math
 import pytest
 from core_support.plots import grid_points
 from nanoapp_core.plotmodel import (
+    MAX_CURVES,
     GridAxis,
     LinesModel,
     MapSpec,
@@ -82,12 +83,16 @@ def test_tick_text_has_the_digits_the_step_needs() -> None:
 # --- families and the map grid -----------------------------------------------------------------------
 
 
-def test_families_fold_past_24_into_others() -> None:
-    values = [float(v) for v in range(30) for _ in range(2)]
+def test_families_fold_past_the_cap_into_others() -> None:
+    n = MAX_CURVES + 6
+    values = [float(v) for v in range(n) for _ in range(2)]
     found, others = families(values)
-    assert [v for v, _ in found] == [float(v) for v in range(24)]
-    assert found[0][1] == [0, 1] and found[23][1] == [46, 47]
-    assert others == list(range(48, 60))
+    assert [v for v, _ in found] == [float(v) for v in range(MAX_CURVES)]
+    assert found[0][1] == [0, 1] and found[-1][1] == [
+        2 * MAX_CURVES - 2,
+        2 * MAX_CURVES - 1,
+    ]
+    assert others == list(range(2 * MAX_CURVES, 2 * n))
     small, none = families([2.0, 1.0, 2.0, math.nan, None])
     assert small == [(2.0, [0, 2]), (1.0, [1])]
     assert none == []

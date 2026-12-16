@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 from nanoapp_core import table
-from nanoapp_core.plotmodel import LineSpec, MapSpec, map_grid, plot_spec
+from nanoapp_core.plotmodel import MAX_CURVES, LineSpec, MapSpec, map_grid, plot_spec
 from nanoapp_core.record import RecordWriter
 from PySide6.QtCore import QCoreApplication
 
@@ -135,22 +135,29 @@ def test_a_family_has_one_curve_per_value_in_order_of_first_appearance(
     assert [s["colour"] for s in series] == [0, 1]
 
 
-def test_a_family_of_thirty_has_twenty_four_curves_and_one_others(qapp: Any) -> None:
+def test_a_family_past_the_cap_has_every_curve_up_to_it_and_one_others(
+    qapp: Any,
+) -> None:
     family = CurvesFeed("vd", ["id"], "vg")
     told: list[int] = []
     family.seriesChanged.connect(lambda: told.append(len(family.series())))
-    family.append_rows(family_rows(30))
+    family.append_rows(family_rows(MAX_CURVES + 6))
     series = family.series()
-    assert len(series) == 25
-    assert [s["value"] for s in series[:24]] == [float(v) for v in range(24)]
-    last = series[24]
+    assert len(series) == MAX_CURVES + 1
+    assert [s["value"] for s in series[:MAX_CURVES]] == [
+        float(v) for v in range(MAX_CURVES)
+    ]
+    last = series[MAX_CURVES]
     assert last["others"] and last["colour"] == -1 and last["count"] == 6
     assert last["feed"].count == 18  # 6 values of 3 points: none lost
-    assert sum(s["feed"].count for s in series) == 90
-    assert told == [25]  # told once for the batch
+    assert sum(s["feed"].count for s in series) == 3 * (MAX_CURVES + 6)
+    assert told == [MAX_CURVES + 1]  # told once for the batch
     # a later point of a folded value joins the others; a new curve is not made
-    family.append_rows([{"vd": 9.0, "id": 1.0, "vg": 29.0}])
-    assert len(family.series()) == 25 and family.series()[24]["feed"].count == 19
+    family.append_rows([{"vd": 9.0, "id": 1.0, "vg": float(MAX_CURVES + 5)}])
+    assert (
+        len(family.series()) == MAX_CURVES + 1
+        and family.series()[MAX_CURVES]["feed"].count == 19
+    )
 
 
 def test_family_rows_with_no_value_to_tell_them_apart_are_left_out(qapp: Any) -> None:

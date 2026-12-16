@@ -248,8 +248,6 @@ class RunView:
             return
         now = self._clock()
         final = view.state in FINAL
-        if final and shown.started is not None:
-            self._plots.end()
         # the runner's last event comes while the core still holds the run (the loan is not back,
         # the exports have not begun): the page has no ending to show yet, it still says what the
         # run was doing, and no result that is not yet told whether it exports

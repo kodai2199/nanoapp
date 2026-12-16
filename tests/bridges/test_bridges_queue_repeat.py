@@ -58,8 +58,13 @@ def test_the_repeat_preview_counts_values_and_runs_in_all(queue_set: QueueSet) -
         "values": ["0.1", "0.2", "0.3"],
         "problem": {},
     }
-    (request, parameter, text) = queue_set.fake.called("series_values")[0]
-    assert (request.experiment, parameter, text) == (FORM_REF, "vds", "0.1:0.3:0.1")
+    (request, parameter, text, settle) = queue_set.fake.called("series_values")[0]
+    assert (request.experiment, parameter, text, settle) == (
+        FORM_REF,
+        "vds",
+        "0.1:0.3:0.1",
+        None,
+    )
 
 
 def test_the_repeat_preview_refuses_more_than_200_runs_in_all(

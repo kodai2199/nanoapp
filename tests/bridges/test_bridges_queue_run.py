@@ -29,8 +29,13 @@ def test_a_preview_gives_the_count_and_the_first_values_as_text(
         "values": ["0.1", "0.2", "0.3", "0.4", "0.5"],
         "problem": {},
     }
-    (request, parameter, text) = queue_set.fake.called("series_values")[0]
-    assert (request.experiment, parameter, text) == (FORM_REF, "vds", "0.1:2:0.1")
+    (request, parameter, text, settle) = queue_set.fake.called("series_values")[0]
+    assert (request.experiment, parameter, text, settle) == (
+        FORM_REF,
+        "vds",
+        "0.1:2:0.1",
+        None,
+    )
     assert queue_set.fake.called("add_series") == []
 
 

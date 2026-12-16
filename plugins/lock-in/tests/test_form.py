@@ -87,7 +87,7 @@ def test_map_needs_inner_and_outer():
     assert problems(MAP, **both) == {}
     twice = problems(MAP, aux=[sweeping(), aux(2, use="outer", start=0, stop=1)],
                      sine=sine(use="outer", start=0.1, stop=0.3))  # fmt: skip
-    assert list(twice) == ["sine.use"]
+    assert list(twice) == ["aux[1].use"]  # the sine came first
 
 
 def test_frequency_counts_as_source():
@@ -268,7 +268,7 @@ def test_confirm_lines():
     assert "Sample voltage = source voltage × 0.01" in text
     assert "Reference: 137 Hz, harmonic 1, input A-B, time constant 0.1 s" in text
     assert "12 dB/oct" in text
-    assert "aux1" in text and "left on" in text or "to 0 V" in text
+    assert "aux1" in text and ("left on" in text or "to 0 V" in text)
     assert "AC voltage, bandwidth 20 Hz" in text
     assert "SR570" in text and "raw and the converted" in text
     assert "Readings:" in text and "x (X, Y, R, phase)" in text

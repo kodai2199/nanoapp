@@ -11,6 +11,12 @@ class Bench(DCSource):
     def connect(self, address):
         pass
 
+    def set_level(self, channel, v):
+        pass
+
+    def level(self, channel):
+        return 0.0
+
 
 def test_measure_is_not_built_yet():
     roles = {"aux": [(Bench(), "aux1", {"use": "fixed"})]}

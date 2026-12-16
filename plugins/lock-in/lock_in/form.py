@@ -357,10 +357,10 @@ class LockinMeasurement(Experiment):
     )
     sine: SineOutput | None = Role(each=SineSource, label=t("SINE OUT", "SINE OUT"))
     aux: list[DCSource] = Roles(max=4, each=AuxSource, label=t("AUX OUT", "AUX OUT"))
-    sources: list[SourceMeter] = Roles(
+    keithley_sources: list[SourceMeter] = Roles(
         each=KeithleySource, label=t("Keithley sources", "Sorgenti Keithley")
     )
-    meters: list[DCMeter] = Roles(
+    keithley_meters: list[DCMeter] = Roles(
         each=MeterReading, label=t("Keithley meters", "Misuratori Keithley")
     )
     aux_in: list[Voltmeter] = Roles(

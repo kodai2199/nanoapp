@@ -21,7 +21,7 @@ def confirm(form):
     every, inner, outer = sequence(form)
     points, _ = points_and_seconds(form)
     lines = [_sequence(form, inner, outer, points)]
-    for pick in picks(form, ("sine", "aux", "sources")):
+    for pick in picks(form, ("sine", "aux", "keithley_sources")):
         lines += _source(form, pick)
     lines.append(_reference(form))
     lines += _readings(form)
@@ -112,10 +112,10 @@ def _readings(form):
             names.append(f"{named(pick)} ({', '.join(s.quantities)})")
         elif pick.role in ("aux_in", "multimeters"):
             names.append(named(pick))
-        elif pick.role == "sources":
+        elif pick.role == "keithley_sources":
             names += [named(pick, f"{x}_name", f"_{x.upper()}") for x in "vi"
                       if getattr(s, f"read_{x}")]  # fmt: skip
-        elif pick.role == "meters":
+        elif pick.role == "keithley_meters":
             mode = s.mode
             if mode in ("voltmeter", "as_is"):
                 names.append(named(pick, "v_name", "_V"))
@@ -154,7 +154,7 @@ def _conversion(pick):
         return None
     name = (
         named(pick, "v_name", "_V")
-        if pick.role in ("sources", "meters")
+        if pick.role in ("keithley_sources", "keithley_meters")
         else named(pick)
     )
     if kind == "sr570":

@@ -25,8 +25,8 @@ def test_every_role_and_heading_is_declared():
         ("lockin", "LockIn", "optional"),
         ("sine", "SineOutput", "optional"),
         ("aux", "DCSource", "list"),
-        ("sources", "SourceMeter", "list"),
-        ("meters", "DCMeter", "list"),
+        ("keithley_sources", "SourceMeter", "list"),
+        ("keithley_meters", "DCMeter", "list"),
         ("aux_in", "Voltmeter", "list"),
         ("multimeters", "Multimeter", "list"),
     ]
@@ -147,21 +147,21 @@ def test_same_sr830():
 
 
 def test_channel_twice_refused():
-    twice = problems(sources=[keithley("k:a", use="fixed")], meters=[meter("k:a")])
-    assert list(twice) == ["meters[0]"] and "k:a" in twice["meters[0]"]
+    twice = problems(keithley_sources=[keithley("k:a", use="fixed")], keithley_meters=[meter("k:a")])
+    assert list(twice) == ["keithley_meters[0]"] and "k:a" in twice["keithley_meters[0]"]
     dup = problems(aux=[aux(1, use="fixed"), aux(1, use="fixed")])
     assert list(dup) == ["aux[1]"]
 
 
 def test_conversion_only_on_voltage():
     ammeter = meter(mode="ammeter", conversion="sr570")
-    found = problems(meters=[ammeter])
+    found = problems(keithley_meters=[ammeter])
     assert (
-        list(found) == ["meters[0].conversion"]
-        and "current" in found["meters[0].conversion"]
+        list(found) == ["keithley_meters[0].conversion"]
+        and "current" in found["keithley_meters[0].conversion"]
     )
-    assert problems(meters=[meter(mode="voltmeter", conversion="sr570")]) == {}
-    assert problems(meters=[meter(mode="as_is", conversion="voltage")]) == {}
+    assert problems(keithley_meters=[meter(mode="voltmeter", conversion="sr570")]) == {}
+    assert problems(keithley_meters=[meter(mode="as_is", conversion="voltage")]) == {}
     current = {"input": "I 1M"}
     refused = problems(current, lockin=lockin(conversion="voltage"))
     assert list(refused) == ["lockin.conversion"]
@@ -210,9 +210,9 @@ def test_reading_names():
 
 def test_a_keithley_source_names_its_two_readings():
     both = keithley("k:a", use="fixed", v_name="v", i_name="v")
-    assert list(problems(sources=[both])) == ["sources[0].i_name"]
+    assert list(problems(keithley_sources=[both])) == ["keithley_sources[0].i_name"]
     quiet = keithley("k:a", use="fixed", read_v=False, read_i=False)
-    assert problems(sources=[quiet]) == {}
+    assert problems(keithley_sources=[quiet]) == {}
 
 
 # -- plan ---------------------------------------------------------------------------------
@@ -260,7 +260,7 @@ def test_confirm_lines():
         lockin=lockin(name="x"),
         sine=sine(use="outer", start=0.1, stop=0.3, points=2, ratio=0.01),
         aux=[sweeping()],
-        meters=[meter(mode="as_is", conversion="sr570", sensitivity=1e-6)],
+        keithley_meters=[meter(mode="as_is", conversion="sr570", sensitivity=1e-6)],
         multimeters=[multimeter(mode="ac", bandwidth=20.0)],
     )
     text = "\n".join(lines)

@@ -129,8 +129,6 @@ class RunStart:
         """The sheet a queued run shows when it is added, when its experiment declares `confirm`: True
         when asked (`confirmStart` then adds); False when there is none to show."""
         control, spec = self._hub.control, self._spec()
-        if self._get("confirming"):
-            return True
         if not (spec and spec.confirm and getattr(control, "confirm", None)):
             return False
         self._confirm.ask(control, request, adds=True)

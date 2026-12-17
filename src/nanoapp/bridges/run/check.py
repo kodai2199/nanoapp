@@ -274,10 +274,9 @@ class RunCheck:
                 (blocker_said(b, labels) for b in blockers if b.code not in passing),
                 {},
             )
+        # a file's hook is still to answer
         if not blocker and (offer := self._offer()) and self._files().owed(form, offer):
-            blocker = own = said(
-                Problem("checks-running")
-            )  # a file's hook is still to answer
+            blocker = own = said(Problem("checks-running"))
         error = result.error
         form.error = (
             None

@@ -63,7 +63,6 @@ class RunFiles:
         remap: Callable[[Offer], dict[str, Any]],
     ) -> None:
         self._remap = remap
-        self._asking: dict[str, tuple] = {}  # what each hook in flight was asked
         self._form = form
         self._offer = offer
         self._forms = forms
@@ -139,9 +138,6 @@ class RunFiles:
             new = form.keys.get(file, ("",))[0] != key[0]
             reading = file if new else reading
             launch = f"fields:{offer.ref}:{file}"
-            if self._launching(launch) and self._asking.get(launch) == key:
-                continue
-            self._asking[launch] = key
             done = partial(self._hooked, offer.ref, file, key, new)
             self._launch(
                 launch,
@@ -159,9 +155,7 @@ class RunFiles:
         if form is None or offer is None or offer.ref != ref or self._locked_for(ref):
             return
         if not _is_file(form.values.get(file)) or form.values[file]["sha256"] != key[0]:
-            return (
-                self._schedule()
-            )  # the file went or changed: the answer owed is the next one's
+            return self._schedule()  # the file went or changed: the next ask owes
         found = next(
             (p for p in result.problems if p.get("field") == file), result.error
         )
@@ -170,9 +164,7 @@ class RunFiles:
             form.file_problems[file] = said(
                 Problem("plugin-said", {"message": found.get("message")})
             )
-        elif (
-            result.problems
-        ):  # a problem of another field: no answer yet, and the next change asks again
+        elif result.problems:  # not the file's: no answer yet, asked again
             form.keys[file] = ("" if new else key[0], key[1])
             if new:
                 form.answers.pop(file, None)

@@ -51,8 +51,7 @@ class RunConfirm:
         return self._ready
 
     def ask(self, control: Any, request: Request, adds: bool = False) -> None:
-        """Ask the control for the sheet of `request` (`adds`: to accept before it joins the queue); the
-        answer comes through `_answered`."""
+        """Ask the control for the sheet of `request` (`adds`: to queue it); the answer comes through `_answered`."""
         self._asked, self._lines, self._ready = request, (), False
         self._publish(
             confirming=True, confirmation=[], confirmReady=False, confirmAdds=adds

@@ -298,7 +298,7 @@ def driver(*, name: str, channels, simulated: bool = False):
 
 
 _DECLARATIONS = (
-    "methods limits limit_units default_limits readings setting whole_instrument by_methods label "
+    "methods limits limit_units default_limits optional_limits readings setting whole_instrument by_methods label "
     "level bound zero safe at_end"
 ).split()
 

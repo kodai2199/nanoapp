@@ -111,7 +111,6 @@ class Link:
         return value
 
     def has(self, method):
-        """Whether the driver has its own ``method``."""
         return callable(getattr(self._binding.driver, method, None))
 
     def sleep(self, seconds):
@@ -150,7 +149,7 @@ class Port:
         if method.startswith("_") or method not in (*kind.methods, *kind.extra):
             raise AttributeError(
                 f"{kind.__name__} has no method '{method}'; "
-                f"its methods are: {', '.join(kind.methods)}"
+                f"its methods are: {', '.join((*kind.methods, *kind.extra))}"
             )
 
         def call(*args, **kwargs):

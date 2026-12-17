@@ -378,6 +378,7 @@ class KindSpec(_Data):
     limits: tuple[str, ...] = ()
     limit_units: Mapping[str, str] = field(default_factory=dict)
     default_limits: Mapping[str, float] = field(default_factory=dict)
+    optional_limits: tuple[str, ...] = ()
     readings: tuple[tuple[str, str, str], ...] = ()
     setting: tuple[str, str, str] | None = None
     level: str | None = None
@@ -411,6 +412,7 @@ class KindSpec(_Data):
         "limits": _strings,
         "limit_units": _table,
         "default_limits": _numbers,
+        "optional_limits": _strings,
         "readings": _triples,
         "setting": _triple,
         "level": _text,

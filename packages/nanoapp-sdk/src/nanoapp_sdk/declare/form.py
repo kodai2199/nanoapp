@@ -56,8 +56,7 @@ class Pick:
     """One picked channel of a role: ``role``, ``index`` (None for a single role),
     ``channel`` and ``kind`` (text) and ``settings`` (a ``Settings`` object, or None)
     and ``at_end`` ("zero" or "keep": how the run leaves the channel; the pick's own, else
-    its role's first at_end value) and ``limits`` (a read-only mapping: the channel's limits
-    from the instruments, ``{}`` when it has none).
+    its role's first at_end value) and ``limits`` (a read-only mapping: the channel's limits, ``{}`` if none).
     """
 
     def __init__(

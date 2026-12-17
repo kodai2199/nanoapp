@@ -1,0 +1,70 @@
+"""The plot options set read into one `PlotOptions` value (M9.2 P10), and the named colours."""
+
+from __future__ import annotations
+
+import re
+
+import pytest
+from nanoapp_core import palette
+from nanoapp_core.plotmodel import PlotOptions, RefLine, plot_spec
+
+NAMES = ("blue", "green", "red", "orange", "purple", "grey")
+
+
+def test_every_option_read():
+    spec = plot_spec(
+        {
+            "x": "point",
+            "y": "vg",
+            "y2": ["ids"],
+            "last": 300,
+            "title": {"en": "Gate", "it": "Gate"},
+            "x_title": "Point",
+            "y_title": "Vg",
+            "y2_title": "Ids",
+            "x_range": [0, 10],
+            "y_range": [-5, 5],
+            "y2_range": [1, 2],
+            "style": "both",
+            "colors": {"vg": "blue", "ids": "green"},
+            "lines": [{"y": 0}, {"x": 1.5, "label": "V_th"}],
+            "start": {"last": True, "log_y": True},
+            "log_y": True,
+        }
+    )
+    assert spec.log_y
+    assert spec.options == PlotOptions(
+        y2=("ids",),
+        last=300,
+        title={"en": "Gate", "it": "Gate"},
+        x_title="Point",
+        y_title="Vg",
+        y2_title="Ids",
+        x_range=(0, 10),
+        y_range=(-5, 5),
+        y2_range=(1, 2),
+        style="both",
+        colors={"vg": "blue", "ids": "green"},
+        lines=(RefLine(None, 0, None), RefLine(1.5, None, "V_th")),
+        start={"last": True, "log_y": True},
+    )
+
+
+def test_defaults_as_today():
+    assert PlotOptions() == PlotOptions(
+        y2=(), last=None, style="line", colors={}, lines=(), start={}
+    )
+    for plot in (["x", "y"], ("x", "y"), {"x": "x", "y": "y"}, {"x": "x", "y": ["y"]}):
+        assert plot_spec(plot).options == PlotOptions()
+
+
+def test_named_colours_both_themes():
+    for dark in (False, True):
+        shades = [palette.named(name, dark) for name in NAMES]
+        assert all(re.fullmatch(r"#[0-9a-f]{6}", shade) for shade in shades)
+        assert len(set(shades)) == 6
+    for name in NAMES:
+        assert palette.named(name, False) != palette.named(name, True)
+    assert palette.named("blue", False) == palette.curve_colour(0, False)
+    with pytest.raises(KeyError):
+        palette.named("pink", False)

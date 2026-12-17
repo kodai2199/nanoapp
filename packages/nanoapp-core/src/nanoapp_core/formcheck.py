@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from nanoapp_sdk.values import convert_values, sentences, shown_values
-from nanoapp_sdk.wire import Confirm, Form, Plan, RemoteError
+from nanoapp_sdk.wire import Confirm, FileFields, Form, Plan, RemoteError
 from nanoapp_sdk.spec import RoleSpec
 
 from nanoapp_core import environments, experiments, plugins
@@ -425,6 +425,17 @@ class PlanResult:
     request: object | None = None
 
 
+@dataclass(frozen=True)
+class FileFieldsResult:
+    """What a file fills in its heading's other fields: `fields` ({name: {"choices", "value",
+    "shown"}}, as the worker sent them), or `problems` (on the file field) or an `error`."""
+
+    fields: Mapping[str, Mapping] = field(default_factory=dict)
+    problems: tuple[Mapping, ...] = ()
+    error: Mapping | None = None
+    request: object | None = None
+
+
 @dataclass
 class _Held:
     worker: WorkerProcess
@@ -658,8 +669,38 @@ class FormCheck:
             request,
         )
 
+    def file_fields(self, request, new: bool = False) -> FileFieldsResult:
+        """What the file of `request` fills in the form (`new`: a file not seen before). The
+        saved values are the run's: a start never asks."""
+        found = plugins.find_experiment(self._folders, request.experiment)
+        if found is None:
+            name = request.experiment
+            problem = _flaw(
+                "", f"unknown experiment {name}", "unknown-experiment", experiment=name
+            )
+            return FileFieldsResult(problems=(problem,), request=request)
+        plugin, entry = found
+        chosen, problems = self._core(entry, request)
+        if problems:
+            return FileFieldsResult(problems=tuple(problems), request=request)
+        answer, error = self._ask(plugin, entry, FileFields, request, chosen, new=new)
+        if error is not None:
+            return FileFieldsResult(error=error, request=request)
+        return FileFieldsResult(
+            dict(answer.get("fields") or {}),
+            tuple(answer.get("problems") or ()),
+            answer.get("error"),
+            request,
+        )
+
     def _ask(
-        self, plugin, entry, message: type[Form | Confirm | Plan], request, chosen
+        self,
+        plugin,
+        entry,
+        message: type[Form | Confirm | Plan | FileFields],
+        request,
+        chosen,
+        **more,
     ) -> tuple[dict, dict | None]:
         """`(answer, error)`: the worker's reply, or the error that kept one from coming."""
         key = f"{plugin.name}:{entry.ref}"
@@ -679,7 +720,7 @@ class FormCheck:
         with held.lock:
             try:
                 answer = held.worker.ask(
-                    message(params=params, roles=roles), timeout=self._timeout
+                    message(params=params, roles=roles, **more), timeout=self._timeout
                 )
             except RemoteError as exc:
                 return {}, {"type": exc.type, "message": exc.message}

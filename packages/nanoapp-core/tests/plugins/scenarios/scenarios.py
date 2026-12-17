@@ -2,16 +2,7 @@
 
 import time
 
-from nanoapp_sdk import (
-    File,
-    FromFile,
-    Heading,
-    LimitError,
-    Param,
-    Path,
-    experiment,
-    kinds,
-)
+from nanoapp_sdk import Heading, LimitError, Param, Path, experiment, kinds
 
 
 class Thermometer(kinds.Kind):
@@ -172,6 +163,9 @@ def drawn(
     drain_v: float = Param(0.1, unit="V", min=-1, max=1),
 ):
     run.emit(vg=start)
+
+
+from nanoapp_sdk import File, FromFile  # noqa: E402
 
 
 def _from_file(form, new):

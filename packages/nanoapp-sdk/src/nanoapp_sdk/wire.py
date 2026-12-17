@@ -418,6 +418,20 @@ class Plan(Message):
     roles: dict | None = None
 
 
+@message("file_fields")
+@dataclass(frozen=True)
+class FileFields(Message):
+    """Request: the file of a ``from_file`` heading was chosen or the form reopened; ``new`` is
+    true for a file not seen before. Reply ``{"fields": {name: {"choices": [...] | null,
+    "value": ..., "shown": bool}}}`` (``value`` null unless ``new``), or ``{"fields": {},
+    "problems": [{"field": <file field>, "message"}]}`` when the file cannot be read, or
+    ``"error"`` as ``form`` does. Under the form hooks' 5 s limit; ``start`` never asks."""
+
+    params: dict | None = None
+    roles: dict | None = None
+    new: bool = False
+
+
 @message("start")
 @dataclass(frozen=True)
 class Start(Message):

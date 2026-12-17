@@ -326,6 +326,7 @@ class ParamSpec(_Data):
     heading: str | dict | None = None
     folded: bool = False
     drawing: bool = False  # the heading has a drawing beside its fields
+    from_file: str | None = None  # the file field that fills the heading's others
     line: int | None = None  # the number of the Line that holds the field
     when: When | None = None
     remember: str | None = None
@@ -350,6 +351,7 @@ class ParamSpec(_Data):
         "heading": _label,
         "folded": _flag,
         "drawing": _flag,
+        "from_file": _text,
         "line": _count,
         "when": _one(When),
         "remember": _text,

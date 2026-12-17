@@ -380,7 +380,9 @@ def test_file_fields_passed_through(make):
         "mode": {"choices": ["x", "y", "z"], "value": "x", "shown": True}
     }
     assert make().file_fields(request, new=False).fields["mode"]["value"] is None
-    missing = make().file_fields(Request("scenarios:scenarios:reads_file", {}), new=True)
+    missing = make().file_fields(
+        Request("scenarios:scenarios:reads_file", {}), new=True
+    )
     assert fields(missing.problems) == ["table"] and missing.fields == {}
 
 

@@ -27,6 +27,7 @@ entries = [
   "scenarios:needs_stage",
   "scenarios:planned",
   "scenarios:drawn",
+  "scenarios:reads_file",
 ]
 
 # >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.
@@ -246,5 +247,20 @@ parameters = [
   { name = "stop", type = "float", unit = "V", default = 2.0, label = "Stop", heading = "Sweep", drawing = true },
   { name = "step", type = "float", unit = "V", default = 0.5, min = 0.001, label = "Step" },
   { name = "drain_v", type = "float", unit = "V", default = 0.1, min = -1.0, max = 1.0, label = "Drain v" },
+]
+
+[[tool.nanoapp.declared]]
+entry = "scenarios:reads_file"
+kind = "experiment"
+format = 4
+name = "Reads a file"
+roles = []
+columns = [
+  { name = "vg", unit = "V", label = "Vg" },
+]
+plots = []
+parameters = [
+  { name = "table", type = "file", suffixes = [".csv"], max_kb = 512, label = "Table", heading = "Table", from_file = "table" },
+  { name = "mode", type = "str", default = "a", label = "Mode", heading = "Table", from_file = "table" },
 ]
 # <<< nanoapp

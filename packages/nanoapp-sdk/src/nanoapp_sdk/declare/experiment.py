@@ -28,6 +28,7 @@ from nanoapp_sdk.declare.params import (
     Settings,
     _check_folding,
     _check_when,
+    with_from_file,
 )
 from nanoapp_sdk.spec import ColumnSpec, ExperimentSpec, ParamSpec, RoleSpec
 
@@ -306,6 +307,9 @@ class DeclaredExperiment:
     plan: object = None  # plan(form), if given: each pick's levels, in the order set
     drawing: object = None  # drawing(form), if given: beside the fields with no heading
     drawings: Mapping = field(default_factory=dict)  # heading text -> drawing(form)
+    from_files: Mapping = field(
+        default_factory=dict
+    )  # heading text -> (file, fn(form, new))
     log_columns: frozenset = frozenset()
 
     def at_end_of(self, role: RoleSpec) -> tuple:
@@ -619,6 +623,7 @@ def experiment(
                 f"write 'def overview(form): ...'; got {drawing!r}"
             )
         parameters = _with_drawings(parameters, drawings, refuse)
+        parameters, from_files = with_from_file(items, parameters, refuse)
         listed = _check_in_name(in_name, parameters, refuse)
         listed_analyses = _check_analyses(analyses, refuse)
         target.__nanoapp__ = DeclaredExperiment(
@@ -645,6 +650,7 @@ def experiment(
             plan=hooks["plan"],
             drawing=drawing,
             drawings=drawings,
+            from_files=from_files,
             log_columns=log_columns_of(plot_list),
         )
         return target

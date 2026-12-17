@@ -40,7 +40,9 @@ def asked(hook, new=True):
 def test_heading_from_file_in_manifest():
     decl = make().__nanoapp__
     tables = {t["name"]: t for t in manifest.block_of("p:reads", make())["parameters"]}
-    assert tables["mode"]["from_file"] == "data" and tables["data"]["from_file"] == "data"
+    assert (
+        tables["mode"]["from_file"] == "data" and tables["data"]["from_file"] == "data"
+    )
     assert "from_file" not in tables["other"]
     assert set(decl.from_files) == {"Data"}
 
@@ -84,7 +86,7 @@ def test_file_must_be_member_and_a_file(given):
 
 
 def test_reply_shape():
-    assert asked(fill) == {
+    assert asked(fill)["fields"] == {
         "mode": {"choices": ["a", "b"], "value": "b", "shown": True},
         "scale": {"choices": None, "value": 2.0, "shown": False},
     }
@@ -108,9 +110,15 @@ def test_raising_hook_is_a_file_problem():
     def boom(form, new):
         raise ValueError("not a table")
 
-    with pytest.raises(PluginError, match="not a table"):
-        asked(boom)
+    assert asked(boom) == {
+        "fields": {},
+        "problems": [{"field": "data", "message": "not a table"}],
+    }
 
 
 def test_new_false_keeps_value():
-    assert asked(fill, new=False)["mode"] == {"choices": ["a", "b"], "value": None, "shown": True}
+    assert asked(fill, new=False)["fields"]["mode"] == {
+        "choices": ["a", "b"],
+        "value": None,
+        "shown": True,
+    }

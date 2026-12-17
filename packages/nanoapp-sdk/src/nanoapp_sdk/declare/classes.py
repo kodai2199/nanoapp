@@ -303,7 +303,9 @@ def _place_headings(entries, headings):
             continue
         shown = given.get(id(param), param.heading)
         if isinstance(shown, Heading) and shown.members:
-            shown = Heading(shown.text, folded=shown.folded)  # what the manifest keeps
+            shown = Heading(
+                shown.text, folded=shown.folded, from_file=shown.from_file
+            )  # what the manifest keeps
         number = lines.get(id(param))
         if shown is not param.heading or number:
             entry[2] = param = copy.copy(param)

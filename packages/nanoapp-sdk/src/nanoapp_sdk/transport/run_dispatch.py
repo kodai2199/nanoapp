@@ -24,6 +24,7 @@ from nanoapp_sdk.declare.form import (
     layout_parts,
     run_check,
     run_confirm,
+    file_hook,
     run_file_fields,
     run_layout,
     run_plan,
@@ -452,11 +453,9 @@ class _ExperimentWorker(_Worker):
         form, problems = collect_form(decl, message.params, message.roles)
         if problems:
             return {"fields": {}, "problems": problems}
-        self._checks.doing(
-            "file_fields", next((f for _, f in decl.from_files.values()), None)
-        )
+        self._checks.doing("file_fields", file_hook(decl, message.file))
         try:
-            return run_file_fields(decl, form, message.new)
+            return run_file_fields(decl, form, message.new, message.file)
         except PluginError as error:
             return {"fields": {}, "error": self._plugin_error(error)}
 

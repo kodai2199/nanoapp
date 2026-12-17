@@ -421,13 +421,14 @@ class Plan(Message):
 @message("file_fields")
 @dataclass(frozen=True)
 class FileFields(Message):
-    """Request: a ``from_file`` heading's file was chosen; ``new``: not seen before. Reply
-    ``{"fields": {name: {"choices", "value" (null unless new), "shown"}}}``, or ``{"fields":
+    """Request: the file in field ``file``, of a ``from_file`` heading, was chosen; ``new``: not
+    seen before. Reply ``{"fields": {name: {"choices", "value" (null unless new), "shown"}}}``, or ``{"fields":
     {}, "problems": [...]}`` on the file field, or ``"error"`` as ``form`` does. 5 s limit."""
 
     params: dict | None = None
     roles: dict | None = None
     new: bool = False
+    file: str = ""
 
 
 @message("start")

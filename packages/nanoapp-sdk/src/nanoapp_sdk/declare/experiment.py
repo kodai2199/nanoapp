@@ -307,9 +307,7 @@ class DeclaredExperiment:
     plan: object = None  # plan(form), if given: each pick's levels, in the order set
     drawing: object = None  # drawing(form), if given: beside the fields with no heading
     drawings: Mapping = field(default_factory=dict)  # heading text -> drawing(form)
-    from_files: Mapping = field(
-        default_factory=dict
-    )  # heading text -> (file, fn(form, new))
+    from_files: Mapping = field(default_factory=dict)  # heading -> (file, fn)
     log_columns: frozenset = frozenset()
 
     def at_end_of(self, role: RoleSpec) -> tuple:

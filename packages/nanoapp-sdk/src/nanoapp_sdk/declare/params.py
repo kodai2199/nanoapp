@@ -145,9 +145,7 @@ def with_from_file(items, parameters, refuse):
     for name, (file, _) in found.items():
         one = named.get(file)
         if one is None or one.type != "file" or plain(one.heading or "") != name:
-            refuse(
-                f"heading '{name}': from_file '{file}' must be a File field under it"
-            )
+            refuse(f"heading '{name}': from_file '{file}' is not a File under it")
     return [
         replace(p, from_file=found[plain(p.heading)][0])
         if p.heading is not None and plain(p.heading) in found

@@ -27,6 +27,7 @@ from nanoapp_sdk.declare.experiment import (
     log_columns_of,
 )
 from nanoapp_sdk.declare.params import Param, _check_folding, _check_when
+from nanoapp_sdk.declare.params import with_from_file
 from nanoapp_sdk.spec import AnalysisSpec, RunsSpec
 
 __all__ = ["DeclaredAnalysis", "Input", "InputRun", "Inputs", "Segment", "analysis"]
@@ -532,6 +533,8 @@ def analysis(
             refuse(str(error).removeprefix(where.rstrip(":") + ": "))
         if collect(items, drawn_by, refuse):
             refuse("a drawing is for an experiment's form; an analysis has none")
+        if with_from_file(items, parameters, refuse)[1]:
+            refuse("from_file is for an experiment's form; an analysis has none")
         listed = _check_in_name(in_name, parameters, refuse)
         target.__nanoapp__ = DeclaredAnalysis(
             spec=AnalysisSpec(

@@ -35,10 +35,10 @@ roles = [
   { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
 ]
 columns = [
-  { name = "vg", unit = "V", label = "Vg" },
-  { name = "vds", unit = "V", label = "Vds" },
-  { name = "ids", unit = "A", label = "Ids" },
-  { name = "ig", unit = "A", label = "Ig" },
+  { name = "vg", unit = "V", label = "V_g" },
+  { name = "vds", unit = "V", label = "V_ds" },
+  { name = "ids", unit = "A", label = "i_ds" },
+  { name = "ig", unit = "A", label = "i_g" },
 ]
 plots = [
   { x = "vg", y = "ids", directions = true },
@@ -49,7 +49,7 @@ plan = true
 in_name = ["vds"]
 analyses = ["fet-analyses:threshold_voltage", "fet-analyses:transconductance", "fet-analyses:gate_leakage"]
 parameters = [
-  { name = "vds", type = "float", unit = "V", default = 0.1, min = -40.0, max = 40.0, label = { en = "Drain voltage Vds", it = "Tensione di drain Vds" }, heading = { en = "Drain", it = "Drain" } },
+  { name = "vds", type = "float", unit = "V", default = 0.1, min = -40.0, max = 40.0, label = { en = "Drain voltage V_ds", it = "Tensione di drain V_ds" }, heading = { en = "Drain", it = "Drain" } },
   { name = "settle", type = "float", unit = "s", default = 0.02, min = 0.0, label = { en = "Settling time", it = "Tempo di assestamento" }, heading = { en = "Timing", it = "Tempi" } },
   { name = "sweep_back", type = "bool", default = false, label = { en = "Sweep back", it = "Ritorno" }, help = { en = "After the gate reaches its end, sweep it back to where it started.", it = "Dopo l'arrivo del gate, lo riporta al punto di partenza." }, heading = { en = "Direction", it = "Direzione" }, drawing = true },
   { name = "cycles", type = "int", default = 1, min = 1, max = 50, label = { en = "Cycles", it = "Cicli" }, help = { en = "How many times the gate goes there and back.", it = "Quante volte il gate va e torna." }, heading = { en = "Direction", it = "Direzione" }, drawing = true, when = { name = "sweep_back", values = [true] } },
@@ -68,10 +68,10 @@ roles = [
   { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
 ]
 columns = [
-  { name = "vds", unit = "V", label = "Vds" },
-  { name = "vg", unit = "V", label = "Vg" },
-  { name = "ids", unit = "A", label = "Ids" },
-  { name = "ig", unit = "A", label = "Ig" },
+  { name = "vds", unit = "V", label = "V_ds" },
+  { name = "vg", unit = "V", label = "V_g" },
+  { name = "ids", unit = "A", label = "i_ds" },
+  { name = "ig", unit = "A", label = "i_g" },
 ]
 plots = [
   { x = "vds", y = "ids", by = "vg" },
@@ -101,23 +101,25 @@ roles = [
   { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
 ]
 columns = [
-  { name = "vg", unit = "V", label = "Vg" },
-  { name = "vds", unit = "V", label = "Vds" },
-  { name = "ids", unit = "A", label = "Ids" },
-  { name = "ig", unit = "A", label = "Ig" },
+  { name = "vg", unit = "V", label = "V_g" },
+  { name = "vds", unit = "V", label = "V_ds" },
+  { name = "ids", unit = "A", label = "i_ds" },
+  { name = "ig", unit = "A", label = "i_g" },
   { name = "line", unit = "", label = "Line" },
+  { name = "leg", unit = "", label = "Leg" },
 ]
 plots = [
-  { map = true, x = "vds", y = "vg", z = "ids", scale = "symmetric" },
-  { map = true, x = "vds", y = "vg", z = "ig", scale = "symmetric" },
-  { x = "vds", y = "ids", by = "vg" },
+  { map = true, x = "vds", y = "vg", z = "ids", scale = "symmetric", leg = "leg" },
+  { map = true, x = "vds", y = "vg", z = "ig", scale = "symmetric", leg = "leg" },
+  { x = "vds", y = "ids", by = "vg", leg = "leg" },
+  { x = "vg", y = "ids", by = "vds", leg = "leg" },
 ]
 check = true
 confirm = true
 plan = true
 in_name = ["vg_start", "vg_stop"]
 parameters = [
-  { name = "lines", type = "str", default = "raster", choices = ["raster", "serpentine"], label = { en = "Lines", it = "Linee" }, help = { en = "Raster sweeps the drain the same way on every line and walks it back to its start between lines; serpentine sweeps back and forth.", it = "Raster percorre il drain nello stesso verso su ogni linea e lo riporta all'inizio tra una linea e l'altra; serpentina lo percorre avanti e indietro." }, heading = { en = "Lines", it = "Linee" }, choice_labels = { raster = { en = "raster", it = "Raster" }, serpentine = { en = "serpentine", it = "Serpentina" } } },
+  { name = "lines", type = "str", default = "raster", choices = ["raster", "serpentine", "up_and_back"], choice_labels = { raster = { en = "raster", it = "Raster" }, serpentine = { en = "serpentine", it = "Serpentina" }, up_and_back = { en = "Up and back", it = "Andata e ritorno" } }, label = { en = "Lines", it = "Linee" }, help = { en = "Raster sweeps the drain the same way on every line and walks it back to its start between lines; serpentine sweeps back and forth; up and back sweeps the drain from its start to its end and back at each gate level.", it = "Raster percorre il drain nello stesso verso su ogni linea e lo riporta all'inizio tra una linea e l'altra; serpentina lo percorre avanti e indietro; andata e ritorno lo percorre dall'inizio alla fine e di nuovo all'inizio a ogni livello di gate." }, heading = { en = "Lines", it = "Linee" }, drawing = true },
   { name = "settle", type = "float", unit = "s", default = 0.02, min = 0.0, label = { en = "Settling time", it = "Tempo di assestamento" }, heading = { en = "Timing", it = "Tempi" } },
   { name = "line_settle", type = "float", unit = "s", default = 0.5, min = 0.0, label = { en = "Settling time per line", it = "Tempo di assestamento per linea" }, heading = { en = "Timing", it = "Tempi" } },
   { name = "vg_start", type = "float", unit = "V", default = -20.0, label = { en = "Gate from", it = "Gate da" }, heading = { en = "Gate", it = "Gate" }, line = 1 },

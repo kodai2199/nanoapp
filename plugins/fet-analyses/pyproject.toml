@@ -33,7 +33,7 @@ name = { en = "Threshold voltage", it = "Tensione di soglia" }
 runs = { argument = "runs", min = 1, columns = { vg = "V", ids = "A", vds = { unit = "V", optional = true } } }
 columns = [
   { name = "run", unit = "", label = "Run" },
-  { name = "vds", unit = "V", label = "Vds" },
+  { name = "vds", unit = "V", label = "V_ds" },
   { name = "direction", unit = "", label = "Direction" },
   { name = "cycle", unit = "", label = "Cycle" },
   { name = "regime", unit = "", label = "Regime" },
@@ -65,10 +65,10 @@ name = { en = "Transconductance and mobility", it = "Transconduttanza e mobilit√
 runs = { argument = "runs", min = 1, columns = { vg = "V", ids = "A", vds = { unit = "V", optional = true } } }
 columns = [
   { name = "run", unit = "", label = "Run" },
-  { name = "vds", unit = "V", label = "Vds" },
+  { name = "vds", unit = "V", label = "V_ds" },
   { name = "direction", unit = "", label = "Direction" },
   { name = "cycle", unit = "", label = "Cycle" },
-  { name = "vg", unit = "V", label = "Vg" },
+  { name = "vg", unit = "V", label = "V_g" },
   { name = "gm", unit = "S", label = "gm" },
   { name = "mu", unit = "cm2/Vs", label = "Œº" },
 ]
@@ -91,7 +91,7 @@ name = { en = "Output resistance", it = "Resistenza di uscita" }
 runs = { argument = "runs", min = 1, columns = { vds = "V", ids = "A", vg = "V" } }
 columns = [
   { name = "run", unit = "", label = "Run" },
-  { name = "vg", unit = "V", label = "Vg" },
+  { name = "vg", unit = "V", label = "V_g" },
   { name = "ron", unit = "ohm", label = "Ron" },
 ]
 plots = [
@@ -109,7 +109,7 @@ name = { en = "Gate leakage", it = "Perdita di gate" }
 runs = { argument = "runs", min = 1, columns = { vg = "V", ids = "A", ig = "A" } }
 columns = [
   { name = "run", unit = "", label = "Run" },
-  { name = "vds", unit = "V", label = "Vds" },
+  { name = "vds", unit = "V", label = "V_ds" },
   { name = "ig_max", unit = "A", label = "Ig max" },
   { name = "ratio", unit = "", label = "Ratio" },
 ]

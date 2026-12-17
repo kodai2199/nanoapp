@@ -252,7 +252,7 @@ def sweep_drawing(form):
 class TransferCurve(Experiment):
     gate: kinds.SourceMeter = Role()
     drain: kinds.SourceMeter = Role()
-    vds: float = Param(0.1, unit="V", min=-40, max=40, label="Drain voltage Vds")
+    vds: float = Param(0.1, unit="V", min=-40, max=40, label="Drain voltage V_ds")
     settle: float = Param(0.02, unit="s", min=0, label="Settling time")
     sweep_back: bool = Param(False)
     cycles: int = Param(1, min=1, max=50, when=("sweep_back", True))

@@ -89,7 +89,10 @@ class Plot:
     curve of ``y`` for each value of it (``Plot("bias", "I", by="gate")``, a family of
     curves); it cannot go with a list ``y``, and it is neither ``x`` nor ``y``.
     ``directions`` (keyword only, ``False`` by default) asks for one curve per sweep
-    direction, drawn apart.
+    direction, drawn apart. ``leg`` (keyword only) names a column whose value is ``"up"`` or
+    ``"back"`` for each point: the plot card then offers an Up / Back choice, and every plot
+    that names the column draws the chosen leg's points only (a run whose points have no value
+    in it shows no choice). It is another column than ``x``, ``y`` and ``by``.
 
     Example:
 
@@ -113,6 +116,7 @@ class Plot:
     log_y: bool = field(default=False, kw_only=True)
     by: str | None = field(default=None, kw_only=True)
     directions: bool = field(default=False, kw_only=True)
+    leg: str | None = field(default=None, kw_only=True)
 
     def __post_init__(self):
         if isinstance(self.y, list):
@@ -127,6 +131,8 @@ class Plot:
             text += f", by={self.by!r}"
         if self.directions:
             text += ", directions=True"
+        if self.leg is not None:
+            text += f", leg={self.leg!r}"
         return text + ")"
 
 
@@ -138,7 +144,9 @@ class Map:
     values of the grid, in the order the axes show them: left out, the grid is built from
     the points as they arrive. A cell stays empty until its point comes, in any order.
     ``scale`` is ``"linear"``, ``"log"`` or ``"symmetric"`` (around zero, for signed
-    values such as X, Y or a phase). ``label`` is a text or one text per language.
+    values such as X, Y or a phase). ``label`` is a text or one text per language. ``leg``
+    names the column that says which leg of a sweep a point belongs to (``"up"`` or
+    ``"back"``), as for ``Plot``: the map draws the chosen leg's points only.
 
     Example:
 
@@ -161,6 +169,7 @@ class Map:
     ys: tuple | None = field(default=None, kw_only=True)
     scale: str = field(default="linear", kw_only=True)
     label: str | dict | None = field(default=None, kw_only=True)
+    leg: str | None = field(default=None, kw_only=True)
 
     def __post_init__(self):
         for key in ("xs", "ys"):
@@ -169,7 +178,16 @@ class Map:
 
     def __hash__(self):  # ``label`` may be a dict, which the generated hash cannot take
         return hash(
-            (self.x, self.y, self.z, self.xs, self.ys, self.scale, _freeze(self.label))
+            (
+                self.x,
+                self.y,
+                self.z,
+                self.xs,
+                self.ys,
+                self.scale,
+                _freeze(self.label),
+                self.leg,
+            )
         )
 
 
@@ -339,6 +357,8 @@ def _plot_block(plot) -> list | dict:
                 block[key] = list(getattr(plot, key))
         if plot.label is not None:
             block["label"] = copy.deepcopy(plot.label)
+        if plot.leg is not None:
+            block["leg"] = plot.leg
         return block
     if isinstance(plot, Plot):
         block = {
@@ -353,6 +373,8 @@ def _plot_block(plot) -> list | dict:
             block["log_y"] = True
         if plot.directions:
             block["directions"] = True
+        if plot.leg is not None:
+            block["leg"] = plot.leg
         return block
     return [plot[0], plot[1]]
 
@@ -502,7 +524,9 @@ def experiment(
 
             where, items, found, run_func, drawn_by = read(target, "experiment", hooks)
             refuse, hooks = refuser(where), found
-            namespace = run_func.__globals__  # the module's, registered in sys.modules or not
+            namespace = (
+                run_func.__globals__
+            )  # the module's, registered in sys.modules or not
         else:
             where, run_func, namespace = where_of(target), target, target.__globals__
             drawn_by = []
@@ -812,17 +836,34 @@ def _check_plots(plots, columns, refuse) -> list:
                 )
             if plot.by == plot.x or plot.by in curves:
                 refuse(f"plot {pair!r}: by must be a column other than x and y")
+        if isinstance(plot, Plot):
+            _check_leg(plot.leg, (plot.x, *curves, plot.by), pair, columns, refuse)
         keeps = isinstance(plot, Plot) and (
             plot.log_x
             or plot.log_y
             or plot.by is not None
             or plot.directions
+            or plot.leg is not None
             or isinstance(plot.y, tuple)
         )
         if (plot if keeps else pair) in plot_list:
             refuse(f"plot {pair!r} is listed twice; give each plot once")
         plot_list.append(plot if keeps else pair)
     return plot_list
+
+
+def _check_leg(leg, used, pair, columns, refuse):
+    """A plot's ``leg``: none, or a column that the plot does not draw."""
+    if leg is None:
+        return
+    if not isinstance(leg, str) or not leg:
+        refuse(f"plot {pair!r}: leg must be a column name; got {leg!r}")
+    if leg not in columns:
+        refuse(f"plot {pair!r}: leg '{leg}' is not in columns ({', '.join(columns)})")
+    if leg in used:
+        refuse(
+            f"plot {pair!r}: leg must be a column other than the ones the plot draws"
+        )
 
 
 def _check_map(plot, columns, refuse):
@@ -841,6 +882,7 @@ def _check_map(plot, columns, refuse):
             )
     if len(set(ids)) != 3:
         refuse(f"map {ids!r}: x, y and z must be three distinct columns")
+    _check_leg(plot.leg, ids, ids, columns, refuse)
     if plot.scale not in _SCALES:
         refuse(
             f"map {ids!r}: scale must be one of {', '.join(_SCALES)}; got {plot.scale!r}"

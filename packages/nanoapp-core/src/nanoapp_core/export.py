@@ -7,14 +7,16 @@ import logging
 import math
 import os
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
 import pyarrow as pa
+import pyarrow.compute as pc
 import pyarrow.feather as feather
 
-from nanoapp_core import palette
+from nanoapp_core import palette, quantity
 from nanoapp_core.names import folder_name, plain_text
 from nanoapp_core.plotmodel import (
     LinesModel,
@@ -257,6 +259,15 @@ def _family_label(
     return family_label(name, value, units.get(by, ""))
 
 
+def _names(labels: Mapping[str, object] | None) -> dict[str, str]:
+    """The text each labelled column goes by in a picture (its English label)."""
+    return {name: plain_text(label) for name, label in (labels or {}).items()}
+
+
+def _math(title: str | None) -> str | None:
+    return None if title is None else quantity.mathtext(title)
+
+
 def _no_numbers(y: str, x: str, column: str) -> None:
     log.warning(
         "Plot %s against %s has no numbers to draw: column '%s' is text or missing.",
@@ -277,6 +288,7 @@ def _draw_lines(
 
     False (and a warning) if the plot is skipped: a family value cannot be hashed.
     """
+    names = _names(labels)
     xs = _numbers(table, spec.x)
     if xs is None:
         _no_numbers(spec.ys[0], spec.x, spec.x)
@@ -307,7 +319,7 @@ def _draw_lines(
             for i, (value, rows) in enumerate(found):
                 curves.append(
                     (
-                        _family_label(spec.by, value, units, labels),
+                        quantity.mathtext(_family_label(spec.by, value, units, labels)),
                         [xs[i] for i in rows],
                         [ys[i] for i in rows],
                         palette.curve_colour(i),
@@ -336,23 +348,35 @@ def _draw_lines(
             elif xs:
                 curves.append(
                     (
-                        column_title(y, units, spec.log_y),
+                        quantity.mathtext(
+                            column_title(y, units, spec.log_y, "", names)
+                        ),
                         xs,
                         ys,
                         palette.curve_colour(len(curves)),
                     )
                 )
+    model = lines_model(
+        curves, spec.x, spec.ys, units, spec.log_x, spec.log_y, spec.directions, names
+    )
     paint_lines(
         axes,
-        lines_model(
-            curves, spec.x, spec.ys, units, spec.log_x, spec.log_y, spec.directions
+        replace(
+            model,
+            x=replace(model.x, title=_math(model.x.title)),
+            y=replace(model.y, title=_math(model.y.title)),
         ),
     )
     return True
 
 
 def _draw_map(
-    figure, axes, table: pa.Table, units: Mapping[str, str], spec: MapSpec
+    figure,
+    axes,
+    table: pa.Table,
+    units: Mapping[str, str],
+    spec: MapSpec,
+    labels: Mapping[str, object] | None = None,
 ) -> bool:
     """The map of ``spec`` with its colour bar; False (and a warning) if nothing to draw."""
     from matplotlib.colors import LogNorm, Normalize
@@ -367,7 +391,7 @@ def _draw_map(
         )
         return False
     try:
-        model = map_model(spec, columns, units)
+        model = map_model(spec, columns, units, _names(labels))
     except ValueError as refused:
         log.warning("%s", refused)
         return False
@@ -395,10 +419,10 @@ def _draw_map(
     axes.set_xticklabels(model.x_labels)
     axes.set_yticks(model.y_at)
     axes.set_yticklabels(model.y_labels)
-    axes.set_xlabel(model.x_title)
-    axes.set_ylabel(model.y_title)
+    axes.set_xlabel(quantity.mathtext(model.x_title))
+    axes.set_ylabel(quantity.mathtext(model.y_title))
     axes.set_facecolor(_EMPTY)
-    figure.colorbar(image, ax=axes, label=model.z_title)
+    figure.colorbar(image, ax=axes, label=quantity.mathtext(model.z_title))
     if model.hidden:
         axes.text(
             0.02,
@@ -437,6 +461,29 @@ def _save_figure(figure, path: Path) -> None:
         figure.savefig(part, dpi=_DPI, format="png")
 
 
+def _by_leg(
+    specs: Sequence[LineSpec | MapSpec], table: pa.Table
+) -> list[tuple[LineSpec | MapSpec, str]]:
+    """Each plot with the leg it draws: a plot that names a leg column gives one picture for each
+    leg the points have ("up", "back"), any other (and a run with no leg) one."""
+    found: list[tuple[LineSpec | MapSpec, str]] = []
+    for spec in specs:
+        present = (
+            set(table.column(spec.leg).to_pylist())
+            if spec.leg and spec.leg in table.schema.names
+            else set()
+        )
+        legs = [leg for leg in ("up", "back") if leg in present]
+        found += [(spec, leg) for leg in legs] if legs else [(spec, "")]
+    return found
+
+
+def _only_leg(table: pa.Table, spec: LineSpec | MapSpec, leg: str) -> pa.Table:
+    if not leg or not spec.leg:
+        return table
+    return table.filter(pc.equal(table.column(spec.leg), leg))
+
+
 class _Png:
     name = "png"
 
@@ -472,19 +519,20 @@ class _Png:
         z_names = [s.z for s in specs if isinstance(s, MapSpec)]
         shared_z = {z for z in z_names if z_names.count(z) > 1}
         written = []
-        for spec in specs:
+        for spec, leg in _by_leg(specs, table):
             figure, axes = _new_axes()
-            name = _png_name(spec, shared_z)
+            name = _png_name(spec, shared_z) + (f"-{leg}" if leg else "")
+            drawn = _only_leg(table, spec, leg)
             try:  # one plot that cannot be drawn must not lose the others
                 if isinstance(spec, MapSpec):
-                    if not _draw_map(figure, axes, table, units, spec):
+                    if not _draw_map(figure, axes, drawn, units, spec, labels):
                         continue
                     shown = f"{spec.label} · {title}" if spec.label else title
                 else:
-                    if not _draw_lines(axes, table, units, spec, labels):
+                    if not _draw_lines(axes, drawn, units, spec, labels):
                         continue
                     shown = title
-                axes.set_title(shown)
+                axes.set_title(f"{shown} · {leg}" if leg else shown)
                 path = free_path(out, name + ".png")
                 _save_figure(figure, path)
             except Exception as error:

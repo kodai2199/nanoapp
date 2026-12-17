@@ -12,7 +12,7 @@ from PySide6.QtCore import QObject, QTimer
 from nanoapp.bridges.labels import column_labels
 from nanoapp.bridges.run.parts import Face, drop_callbacks
 from nanoapp_core.plotmodel import plot_spec
-from nanoapp.plot import BuiltPlot
+from nanoapp.plot import BuiltPlot, built_plots
 
 GREW_MS = 100  # new curves are told to QML at most ten times a second
 
@@ -62,8 +62,13 @@ class RunPlots:
 
     def append(self, points: list) -> None:
         self._points += len(points)
+        before = [built.legged for built in self._built]
         for built in self._built:
             built.append_rows(points)
+        if before != [
+            built.legged for built in self._built
+        ]:  # the run turned out to have legs
+            self._publish(plots=self.entries())
 
     def use_run_layout(self, layout: Mapping[str, Any]) -> None:
         """The running experiment's own layout came: the plots follow it, until the first point."""
@@ -136,15 +141,8 @@ class RunPlots:
         for plot in declared:
             spec = plot_spec(plot)
             if spec is not None:
-                built.append(
-                    BuiltPlot(
-                        spec,
-                        labels,
-                        units,
-                        language,
-                        self._parent,
-                        self.grew,
-                    )
+                built += built_plots(
+                    spec, labels, units, language, self._parent, self.grew
                 )
         self._built = built
         self._points = 0

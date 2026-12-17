@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import NanoApp.Bridge
 import NanoApp.Theme
 
 // A switch with its label: Space toggles it, a click too. `labelBefore` puts the label on the left of the
@@ -9,11 +10,15 @@ Switch {
 
     property string label
     property bool labelBefore: false
+    // The label names a quantity (`V_ds`): drawn with its subscript, said plain.
+    property bool quantities: false
+    // ... and only a label with a subscript is rich text, which does not elide
+    readonly property bool subscripted: quantities && Format.plain(label) !== label
     // Key caps after the switch ("L"): the key that does the same.
     property var keys: []
     readonly property real keysSpace: keys.length > 0 ? caps.implicitWidth + Theme.space2 : 0
 
-    text: label
+    text: subscripted ? Format.rich(label) : quantities ? Format.plain(label) : label
     spacing: Theme.space2
     leftPadding: 0
     rightPadding: keysSpace
@@ -25,7 +30,7 @@ Switch {
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
 
-    Accessible.name: label
+    Accessible.name: quantities ? Format.plain(label) : label
     Accessible.role: Accessible.CheckBox
     Accessible.checkable: true
     Accessible.checked: checked
@@ -82,6 +87,8 @@ Switch {
         leftPadding: root.labelBefore ? 0 : track.width + root.spacing
         rightPadding: root.labelBefore ? track.width + root.spacing : 0
         text: root.text
+        textFormat: root.subscripted ? Text.RichText : root.quantities ? Text.PlainText : Text.AutoText
+        clip: root.subscripted
         elide: Text.ElideRight
         verticalAlignment: Text.AlignVCenter
         color: root.enabled ? Theme.text : Theme.textDisabled

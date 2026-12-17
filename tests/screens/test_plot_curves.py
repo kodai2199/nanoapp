@@ -311,9 +311,12 @@ def test_the_card_titles_the_plots_from_their_names_and_draws_the_curves(
     page = open_run(experiments_screen, "curves")
     screen = page.screen
     entries_ = screen.one("plotChooser").property("model").toVariant()
-    assert [e["text"] for e in entries_] == ["Ids, Ig against Vg", "Ids against Vg"]
-    assert screen.one("runPlot").property("accessibleTitle") == "Ids, Ig against Vg"
-    assert legend_words(page) == ["Ids", "Ig"]
+    assert [e["text"] for e in entries_] == [
+        "i_ds, i_g against V_g",
+        "i_ds against V_g",
+    ]
+    assert screen.one("runPlot").property("accessibleTitle") == "ids, ig against Vg"
+    assert legend_words(page) == ["i<sub>ds</sub>", "i<sub>g</sub>"]
     assert screen.one("logSwitch").property("label") == "Logarithmic scale"
     assert screen.items("logXSwitch") == []  # the plot's x axis is not declared log
     screen.shown.key(Qt.Key.Key_2, Qt.KeyboardModifier.AltModifier)
@@ -337,8 +340,10 @@ def test_a_family_in_the_card_grows_a_curve_at_a_time_and_the_plot_shown_stays(
 ) -> None:
     page = open_run(experiments_screen, "family")
     screen = page.screen
-    assert legend_words(page) == ["Vg -10 V", "Vg -5 V", "Vg 0 V", "Vg 5 V"]
-    assert screen.one("runPlot").property("accessibleTitle") == "Ids against Vds"
+    assert legend_words(page) == [
+        f"V<sub>g</sub> {v} V" for v in ("-10", "-5", "0", "5")
+    ]  # the label's subscript, drawn
+    assert screen.one("runPlot").property("accessibleTitle") == "ids against Vds"
     screen.shown.key(Qt.Key.Key_2, Qt.KeyboardModifier.AltModifier)
     until(lambda: page.run.plot == 1, what="the second plot")
     screen.shown.key(Qt.Key.Key_1, Qt.KeyboardModifier.AltModifier)
@@ -351,7 +356,7 @@ def test_a_family_in_the_card_grows_a_curve_at_a_time_and_the_plot_shown_stays(
     arrive(page, run_fake.OUTPUT_TOTAL)  # the fifth gate value
     until(lambda: len(page.run.plots[0]["series"]) == 5, what="the fifth curve")
     until(lambda: len(legend_words(page)) == 5, what="its legend entry")
-    assert legend_words(page)[-1] == "Vg 10 V"
+    assert legend_words(page)[-1] == "V<sub>g</sub> 10 V"
     assert page.run.plot == 0
     assert screen.one("runPlotCard").property("currentPlot") == 0
     assert [f._series for f in feeds] == kept  # the lines drawn are the same

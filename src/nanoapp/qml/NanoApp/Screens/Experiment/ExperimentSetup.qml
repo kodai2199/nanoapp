@@ -116,7 +116,7 @@ ColumnLayout {
                 AppLabel {
                     required property string modelData
                     objectName: "previewLine"
-                    text: qsTr("%1 %2").arg(ExperimentWords.planName(modelData, Run.experiment))
+                    quantity: qsTr("%1 %2").arg(ExperimentWords.planName(modelData, Run.experiment))
                         .arg(ExperimentWords.planPath(Run.plan.levels?.[modelData], root.unitOf(modelData)))
                     role: "small"
                     color: ExperimentWords.planPaths(Run.plan).find(item => item.role === modelData)?.swept ? Theme.accentText : Theme.success
@@ -172,7 +172,7 @@ ColumnLayout {
         id: writesLine
         objectName: "writesLine"
         visible: Run.columns.length > 0
-        text: ExperimentWords.writes(Run.columns)
+        quantity: ExperimentWords.writes(Run.columns)
         role: "detail"
         wrap: true
         Layout.fillWidth: true

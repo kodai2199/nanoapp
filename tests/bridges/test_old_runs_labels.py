@@ -16,7 +16,7 @@ from tests.runs_support import Rig, record_of, rig  # noqa: F401 (fixture)
 pytest_plugins = ("tests.bridges_support",)
 
 ROOT = Path(__file__).resolve().parents[2]
-# The first-party transfer curve: its manifest labels `vg` "Vg" and `ig` "Ig", not `i`.
+# The first-party transfer curve: its manifest labels `vg` "V_g" and `ig` "i_g", not `i`.
 ENTRY = "fet-sweeps:fet_sweeps:transfer_curve"
 
 
@@ -29,7 +29,10 @@ def test_an_old_run_opened_in_the_runs_screen_is_named_from_the_manifest(
     project.reload()
     assert project.open(folder) == []
     (plot,) = project.runs.plots
-    assert plot["titleLabels"] == {"x": "Vg", "ys": ["i"]}  # `i` is not in the manifest
+    assert plot["titleLabels"] == {
+        "x": "V_g",
+        "ys": ["i"],
+    }  # `i` is not in the manifest
 
 
 @pytest.fixture
@@ -57,4 +60,4 @@ def test_old_runs_compared_are_named_from_the_manifest_and_the_record_wins(
     )
     until(lambda: any(d[0] == "compare" for d in done), what="the comparison")
     plot = bridge.plots[1]
-    assert plot["titleLabels"] == {"x": "Gate voltage", "ys": ["Ig"]}
+    assert plot["titleLabels"] == {"x": "Gate voltage", "ys": ["i_g"]}

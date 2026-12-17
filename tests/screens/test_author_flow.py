@@ -178,7 +178,7 @@ def test_an_author_changes_an_experiment_and_sees_it_after_a_reload(
     flow.wait(lambda: flow.prop("startButton", "enabled"), "Start allowed")
     labels = [str(i.property("text")) for i in flow.named("parameterLabel")]
     assert labels == [
-        "Drain voltage Vds",
+        "Drain voltage V<sub>ds</sub>",  # drawn rich: V_ds
         "Settling time",
         "Gate offset",
         "Gate from",

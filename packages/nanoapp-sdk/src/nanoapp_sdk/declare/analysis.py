@@ -434,7 +434,9 @@ def analysis(
 
             where, items, found, run_func, drawn_by = read(target, "analysis", hooks)
             refuse, hooks = refuser(where), found
-            namespace = run_func.__globals__  # the module's, registered in sys.modules or not
+            namespace = (
+                run_func.__globals__
+            )  # the module's, registered in sys.modules or not
         else:
             where, run_func, namespace = where_of(target), target, target.__globals__
             refuse = refuser(where)

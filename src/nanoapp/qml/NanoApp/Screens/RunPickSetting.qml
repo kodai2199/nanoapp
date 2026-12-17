@@ -33,7 +33,7 @@ ColumnLayout {
         id: settingLabel
         // a switch carries its label itself; the line stays so a switch levels with the fields beside it
         readonly property bool blank: item.spec.kind === "switch"
-        text: blank ? "\u00a0" : item.spec.label
+        quantity: blank ? "\u00a0" : item.spec.label
         Accessible.ignored: blank
         role: "muted"
         // a label past its cells takes a second line, never cut (form_layout L1)

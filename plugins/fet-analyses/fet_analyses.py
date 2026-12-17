@@ -46,7 +46,7 @@ def _log_geometry(run, length, width, cox):
     name="Threshold voltage",
     columns={
         "run": "",
-        "vds": "V",
+        "vds": Column("V", label="V_ds"),
         "direction": "",
         "cycle": "",
         "regime": "",
@@ -136,10 +136,10 @@ def threshold_voltage(
     name="Transconductance and mobility",
     columns={
         "run": "",
-        "vds": "V",
+        "vds": Column("V", label="V_ds"),
         "direction": "",
         "cycle": "",
-        "vg": "V",
+        "vg": Column("V", label="V_g"),
         "gm": Column("S", label="gm"),
         "mu": Column("cm2/Vs", label="μ"),
     },
@@ -183,7 +183,7 @@ def transconductance(
 
 @analysis(
     name="Output resistance",
-    columns={"run": "", "vg": "V", "ron": "ohm"},
+    columns={"run": "", "vg": Column("V", label="V_g"), "ron": "ohm"},
     plots=[Plot("vg", "ron", log_y=True)],
 )
 def output_resistance(
@@ -212,7 +212,7 @@ def output_resistance(
 # --8<-- [start:leakage]
 @analysis(
     name="Gate leakage",
-    columns={"run": "", "vds": "V", "ig_max": "A", "ratio": ""},
+    columns={"run": "", "vds": Column("V", label="V_ds"), "ig_max": "A", "ratio": ""},
     plots=[Plot("vds", "ig_max")],
 )
 def gate_leakage(run, runs=Inputs(vg="V", ids="A", ig="A", min=1)):

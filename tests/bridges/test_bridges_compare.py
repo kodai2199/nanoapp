@@ -220,7 +220,12 @@ def test_the_legend_labels_the_parameters_of_an_experiment_run(compare) -> None:
     )
     opened(bridge, a, b)
     shown = [s["label"] for s in bridge.plots[0]["series"] if s["legend"]]
-    assert shown == ["Drain voltage Vds = 0.1 V", "Drain voltage Vds = 0.5 V"]
+    assert shown == ["Drain voltage V_ds = 0.1 V", "Drain voltage V_ds = 0.5 V"]
+    # a legend of parameters names quantities: QML draws the subscript; a run's name stays as typed
+    assert [s["quantity"] for s in bridge.plots[0]["series"] if s["legend"]] == [
+        True,
+        True,
+    ]
 
 
 def test_a_run_of_the_old_plugin_names_compares_beside_one_of_fet_sweeps(
@@ -239,7 +244,7 @@ def test_a_run_of_the_old_plugin_names_compares_beside_one_of_fet_sweeps(
     assert opened(bridge, a, b)[0] == []
     # the old plugin is not here: its run keeps the record's words, the new one has the manifest's
     shown = [s["label"] for s in bridge.plots[0]["series"] if s["legend"]]
-    assert shown == ["vds = 0.1", "Drain voltage Vds = 0.5"]
+    assert shown == ["vds = 0.1", "Drain voltage V_ds = 0.5"]
 
 
 def test_a_run_still_recording_is_refused_with_the_core_code_and_the_run(

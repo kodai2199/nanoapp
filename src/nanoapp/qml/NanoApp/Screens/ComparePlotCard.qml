@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
+import NanoApp.Bridge
 import NanoApp.Theme
 import NanoApp.Controls
 
@@ -11,6 +12,7 @@ AppCard {
     id: root
 
     property var entry: null
+    quantities: true
     property int place: 0
     // The window's height, and what the page's scrolling area shows of it: the card takes `Theme.plotShare` of the first,
     // less when the second could not show it whole with a margin under it.
@@ -46,7 +48,7 @@ AppCard {
         feed: root.entry ? root.entry.feed : null
         curves: root.entry?.series ?? []
         othersText: RunWords.othersText
-        accessibleTitle: root.title
+        accessibleTitle: Format.plain(root.title)
         emptyText: qsTr("No points were saved")
         Layout.fillWidth: true
         Layout.minimumWidth: 0

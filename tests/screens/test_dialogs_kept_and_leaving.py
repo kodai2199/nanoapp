@@ -181,7 +181,7 @@ def test_an_idle_map_plot_has_the_title_it_has_when_it_runs(
 
     monkeypatch.setitem(run_fake.STATES, "map-idle", scene)
     page = open_run(experiments_screen, "map-idle")
-    assert page.screen.one("idleTitle").property("text") == "R against Gate and bias"
+    assert page.screen.one("idleTitle").property("text") == "R against Gate and Bias"
 
 
 # --- B5: kept words name the role as the instruments do -----------------------------------------------

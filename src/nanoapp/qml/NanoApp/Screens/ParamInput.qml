@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
+import NanoApp.Bridge
 import NanoApp.Theme
 import NanoApp.Controls
 
@@ -54,7 +55,7 @@ Loader {
                 text: root.current
                 unit: root.param.unit
                 errorText: root.problem
-                accessibleName: root.param.label
+                accessibleName: Format.plain(root.param.label)
                 step: root.param.step ?? 0
                 lower: root.param.min ?? -Infinity
                 upper: root.param.max ?? Infinity
@@ -67,7 +68,7 @@ Loader {
                 id: slider
                 visible: parent.sliding
                 enabled: !root.locked
-                label: root.param.label
+                label: Format.plain(root.param.label)
                 lo: root.param.min ?? 0
                 hi: root.param.max ?? 1
                 log: root.param.slider === "log"
@@ -96,7 +97,7 @@ Loader {
             implicitHeight: Theme.controlHeight
             enabled: !root.locked
             objectName: root.inputName
-            label: root.param.label
+            label: Format.plain(root.param.label)
             model: root.options
             currentValue: root.current
             onActivated: value => root.edited(String(value))
@@ -109,7 +110,7 @@ Loader {
             model: root.options
             currentValue: root.current
             field.objectName: root.inputName
-            accessibleName: root.param.label
+            accessibleName: Format.plain(root.param.label)
             onActivated: value => root.edited(String(value))
         }
     }
@@ -118,6 +119,7 @@ Loader {
         AppSwitch {
             enabled: !root.locked
             label: root.param.label
+            quantities: true
             checked: root.held === true
             objectName: root.inputName
             onToggled: {
@@ -157,7 +159,7 @@ Loader {
             enabled: !root.locked
             entry: root.entry
             suffixes: root.param.suffixes ?? []
-            label: root.param.label
+            label: Format.plain(root.param.label)
             field.objectName: root.inputName
             onChosen: url => root.fileChosen(url)
             onReadAgain: root.fileAgain()

@@ -62,7 +62,7 @@ def test_fields_hidden_before_a_file(run_set: RunSet) -> None:
     assert {"mode", "skip"} <= set(run_set.run.hidden)
     assert "table" not in run_set.run.hidden
     assert field(run_set, "table")["fromFile"] and field(run_set, "mode")["fromFile"]
-    assert field(run_set, "mode")["shown"] is False and field(run_set, "table")["shown"]
+    assert "shown" not in field(run_set, "mode")
 
 
 def test_reading_state_blocks_start(run_set: RunSet, tmp_path: Path) -> None:
@@ -74,6 +74,7 @@ def test_reading_state_blocks_start(run_set: RunSet, tmp_path: Path) -> None:
     pick(run_set, tmp_path)
     until(lambda: run_set.run.reading == "table", what="reading")
     assert not run_set.run.canStart and "mode" in run_set.run.hidden
+    assert run_set.run.ownBlocker.get("code")  # so Add to runs queue waits too
     gate.set()
     until(lambda: run_set.run.canStart, what="Start on")
     assert run_set.run.reading == "" and not run_set.run.hidden
@@ -150,3 +151,43 @@ def test_stale_answer_dropped(run_set: RunSet, tmp_path: Path) -> None:
         what="the old one over",
     )
     assert field(run_set, "mode")["choices"] == ["new"]
+
+
+def test_edit_after_a_refusal_keeps_the_users_values(
+    run_set: RunSet, tmp_path: Path
+) -> None:
+    def hook(request: Any, file: str, new: bool) -> FileFieldsResult:
+        if request.values[file]["name"] == "b.csv":
+            return FileFieldsResult(
+                problems=({"field": file, "message": "no"},), request=request
+            )
+        return answer(request, mode={"value": "d"}, skip={"value": 5})
+
+    control = opened(run_set, hook)
+    pick(run_set, tmp_path, name="a.csv")
+    until(lambda: run_set.run.values.get("mode") == "d", what="read")
+    run_set.run.setValue("mode", "mine")
+    pick(run_set, tmp_path, "b\n", "b.csv")
+    until(lambda: run_set.run.problems.get("table"), what="the refusal")
+    run_set.run.setValue("skip", "7")
+    until(lambda: control.called("file_fields")[-1][1:] == ("table", False), what="asked")
+    until(lambda: not run_set.run.launching(), what="over")
+    assert run_set.run.values["mode"] == "mine" and run_set.run.values["skip"] == "7"
+
+
+def test_problem_off_the_file_is_asked_again(run_set: RunSet, tmp_path: Path) -> None:
+    def hook(request: Any, file: str, new: bool) -> FileFieldsResult:
+        if request.values.get("skip") in (None, 0, "0"):  # a problem of another field
+            return FileFieldsResult(
+                problems=({"field": "skip", "message": "x"},), request=request
+            )
+        return answer(request, mode={"value": "b"}, skip={})
+
+    control = opened(run_set, hook)
+    pick(run_set, tmp_path)
+    until(lambda: not run_set.run.launching(), what="the first ask")
+    assert "mode" in run_set.run.hidden
+    run_set.run.setValue("skip", "3")
+    until(lambda: run_set.run.values.get("mode") == "b", what="asked again, new")
+    assert control.called("file_fields")[-1][1:] == ("table", True)
+    assert not run_set.run.hidden

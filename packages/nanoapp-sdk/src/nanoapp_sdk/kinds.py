@@ -199,6 +199,7 @@ class Kind:
     limits: tuple = ()
     limit_units: dict = {}
     default_limits: dict = {}
+    optional_limits: tuple = ()  # limits a role may leave empty (empty means none)
     readings: tuple = ()
     setting: tuple | None = None
     whole_instrument: bool = False
@@ -600,6 +601,7 @@ class Kind:
             limits=tuple(cls.limits),
             limit_units=dict(cls.limit_units),
             default_limits={k: float(v) for k, v in cls.default_limits.items()},
+            optional_limits=tuple(cls.optional_limits),
             readings=tuple(tuple(r) for r in cls.readings),
             setting=None if cls.setting is None else tuple(cls.setting),
             level=cls.level,
@@ -631,9 +633,8 @@ class SourceMeter(Kind):
     ``set_current_limit(amps)`` once per run per channel, on the first call that touches the
     channel and before any voltage. The driver checks it against its own instrument's range.
 
-    ``max_edge`` (optional): ``jump(volts)`` sets one level in one command if the change is
-    within it, else ``LimitError``, never a walk. ``check_level(volts)`` refuses a level
-    the channel cannot give: the driver's own ``check_level(channel, volts)``, else 200 V.
+    ``max_edge`` (optional): ``jump(volts)`` is one command within it, else ``LimitError``, never a
+    walk. ``check_level(volts)`` refuses a level the channel cannot give (the driver's own, else 200 V).
 
     Safe state: the channel walks back to 0 V, under the same limits.
 
@@ -660,6 +661,7 @@ class SourceMeter(Kind):
         "max_edge": "V",
     }
     default_limits = {"current_limit": 1e-6, "max_voltage": 200.0}
+    optional_limits = ("max_edge",)
     field_labels = {
         "current_limit": {
             "en": "Current limit (compliance)",
@@ -700,16 +702,14 @@ class SourceMeter(Kind):
         volts = cls._level(link, args)
         edge, largest = link.limits.get("max_edge"), link.limits.get("max_voltage")
         if edge is None:
-            raise LimitError(f"{link.name} has no direct edges")
+            raise LimitError(f"the {link.name} has no direct edges")
         if largest is not None and abs(volts) > largest:
             raise LimitError(f"{link.name}: {volts} V beyond limit {largest} V")
         cls._first_touch(link)
         start = link.state.get("voltage")
         change = abs(volts - (cls._read_back(link) if start is None else start))
         if change > edge * (1 + 1e-9):
-            raise LimitError(
-                f"{link.name}: a {change:g} V jump; the channel allows {edge:g} V"
-            )
+            raise LimitError(f"a {change:g} V jump; the {link.name} allows {edge:g} V")
         link.send("set_voltage", volts)
         link.state["voltage"] = volts
 
@@ -842,7 +842,7 @@ def by_name(name: str) -> type[Kind]:
 
 
 _KEYS = frozenset(
-    "name label field_labels methods limits limit_units default_limits readings setting level bound zero safe "
+    "name label field_labels methods limits limit_units default_limits optional_limits readings setting level bound zero safe "
     "at_end whole_instrument by_methods".split()
 )
 
@@ -901,6 +901,7 @@ def from_data(data: dict) -> type[Kind]:
     space = {
         "methods": names("methods"),
         "limits": names("limits"),
+        "optional_limits": names("optional_limits"),
     }
     units = data.get("limit_units", {})
     if (

@@ -60,19 +60,15 @@ pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;fo
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
 
 <header class="space-y-5">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M9.2</span><span class="badge badge-success">Version 0.3</span><span class="badge badge-outline">Draft</span><span class="badge badge-outline">17 Dec 2026</span><span class="badge badge-outline">Needs M9.1</span><span class="badge badge-success badge-soft">completes 1.0</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M9.2</span><span class="badge badge-success">Version 0.4</span><span class="badge badge-outline">Draft</span><span class="badge badge-outline">17 Dec 2026</span><span class="badge badge-outline">Needs M9.1</span><span class="badge badge-success badge-soft">completes 1.0</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M9.2 · Pulse sequences</h1>
   <p class="text-xl opacity-90 max-w-3xl">The old app's pulse experiment, in the new app. The gate or the drain follows the voltages of a file (CSV, Feather or Parquet) that is kept with the run, and the other channel is fixed or swept. Edges are ramped or direct, a confirmation comes before the start, and every point keeps its times. This is the last milestone before 1.0.</p>
-  <div class="alert alert-info max-w-4xl"><span><b>Version 0.3</b>: your answers to version 0.2 are in.
+  <div class="alert alert-info max-w-4xl"><span><b>Version 0.4</b>: your answers to version 0.3 are in.
     <ul class="list-disc pl-5 mt-1">
-      <li><b>Settled</b>: Q3 (level set and <code class="p">elapsed</code>), Q12 (<code class="p">last=</code> on a plot), Q13 (CSV, Feather, Parquet) and Q14 (a form hook). The earlier answers stand: Q1, Q2, Q4, Q6 to Q11.</li>
-      <li><b>Your notes are answered</b> under <a class="link" href="#notes">Your notes, answered</a>:
-        <ul class="list-disc pl-5">
-          <li>Q5: an option on the Instruments page, and what a switched-off output reads;</li>
-          <li>Q14: the experiment code;</li>
-          <li>Q12: why plot options are a fixed list.</li>
-        </ul></li>
-      <li><b>Still open: three questions</b>. Q5, whether the check is a per-channel switch and its default; the new Q15, how far plot options go and when; the new Q16, how Live shows plots against time.</li>
+      <li><b>Q5 settled</b>: a per-channel switch on the Instruments page, off by default.</li>
+      <li><b>Q15 settled</b>: the plot options set is designed in this milestone, and 1.0 waits for it. It is in <a class="link" href="#plotset">The plot options set</a>, R10 and Done when.</li>
+      <li><b>Q16</b>: your choice, four entries in Plot, stands provisionally. The three options are now compared with mockups (<a class="link" href="#n-q16">comparison</a>) and asked again.</li>
+      <li><b>Still open: four questions</b>, Q16 to Q19. The set opens three: which options it holds, which colours, and what an axis range does with points outside it.</li>
     </ul>
     Version 0.1 was drafted from the old code (<code class="p">old/NanoAppBase2/Measure</code>: <code class="p">FET_pulses.py</code>, <code class="p">PulsePanel.py</code>, <code class="p">Instruments.py</code>, <code class="p">MesUtils.py</code>).</span></div>
 </header>
@@ -92,9 +88,9 @@ pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;fo
         <ul class="list-disc pl-4 mt-1">
           <li>The Keithley plugin (2400, 2420, 6430, 2612) and the simulated source meter already play Source meter: the 1 µA default compliance, the ±200 V bound, the 2420's envelope, no reset.</li>
           <li>Both gain the direct set of Q1.</li>
-          <li>The Keithley driver gains the output check (Q5: always, or as a per-channel switch).</li>
+          <li>The Keithley driver gains the output check, on channels whose switch is on (Q5).</li>
         </ul></td><td>Q1 in both; the output check in the Keithley plugin</td><td>M9, M9.1</td></tr>
-      <tr><th>SDK</th><td>No new kind, but changes to Source meter, the file parameter, plots and the form: <a class="link" href="#sdk">What changes outside the plugin</a>. They ship together as SDK 0.9.0.</td><td>see that list</td><td><code class="p">kinds.py</code>, <code class="p">values.py</code>, <code class="p">declare/</code></td></tr>
+      <tr><th>SDK</th><td>No new kind, but changes to Source meter, the file parameter, plots (with the plot options set, Q15), the form and driver channel options: <a class="link" href="#sdk">What changes outside the plugin</a>. They ship together as SDK 0.9.0.</td><td>see that list</td><td><code class="p">kinds.py</code>, <code class="p">values.py</code>, <code class="p">declare/</code></td></tr>
       <tr><th>Test plugin</th><td>The core's test-only <code class="p">pulses</code> plugin does not do what the old app does, and its name clashes with the new plugin (G5).</td><td>—</td><td><code class="p">packages/nanoapp-core/tests/plugins/pulses</code></td></tr>
     </tbody>
   </table></div>
@@ -115,7 +111,7 @@ pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;fo
       </ul></li>
     <li><b>A setting lives with the person who knows it</b> (M9.1 rule 2).
       <ul class="list-disc pl-5">
-        <li>On the Instruments page, set once by whoever wired the channel: the ramp step, the wait per step, the current limit and, new, the largest direct edge (Q1). The old panel asked them on every run.</li>
+        <li>On the Instruments page, set once by whoever wired the channel: the ramp step, the wait per step, the current limit and, new, the largest direct edge (Q1) and the output check switch (Q5). The old panel asked them on every run.</li>
         <li>In the form: what this run does.</li>
       </ul></li>
     <li><b>The old safety rules, all kept</b> (roadmap).
@@ -274,7 +270,7 @@ pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;fo
           <li><code class="p">vg_read</code>, <code class="p">vds_read</code>: the voltages the channels measure. <code class="p">ids</code> from the drain, <code class="p">ig</code> from the gate. On screen: V<sub>g</sub>, V<sub>g</sub> read, i<sub>ds</sub>, i<sub>g</sub>.</li>
           <li>No programmed level (Q4, settled: <a class="link" href="#n-q4">why</a>).</li>
           <li>Times (Q3, settled): <code class="p">t_set</code>, "Level set at" on screen, in seconds from the run's start: when the set or the walk to the row's value ended. Beside it the core's <code class="p">elapsed</code>, taken after the readings, on the same clock (<code class="p">run.elapsed()</code>, G8). Edge duration = <code class="p">t_set</code> − the previous <code class="p">elapsed</code>; time at the level before reading = <code class="p">elapsed</code> − <code class="p">t_set</code>.</li>
-          <li>Not per point: the outputs' on/off (a checked output found off stops the run, Q5) and the pulsed channel's name (in the record, once).</li>
+          <li>Not per point: the outputs' on/off (on a channel whose output check is on, an output found off stops the run, Q5) and the pulsed channel's name (in the record, once).</li>
         </ul></td></tr>
       <tr><th>R7</th><td>3 Live</td><td>
         <ul class="list-disc pl-4 space-y-1">
@@ -282,7 +278,7 @@ pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;fo
           <li><b>V<sub>g</sub> and i<sub>ds</sub></b>: the pulsed level on the left y axis and i<sub>ds</sub> on the right one, as in the old top plot (Q6, settled). With the drain pulsed: V<sub>ds</sub> and i<sub>ds</sub>.</li>
           <li><b>i<sub>g</sub></b>: the old bottom plot.</li>
           <li>Both against the point number, one colour per value of the other channel (<code class="p">by="repeat"</code>, Q7, settled).</li>
-          <li>Against time, as the old Time axis switch: <a class="link" href="#q16">Q16</a>. The mockup shows its proposal, four entries in Plot.</li>
+          <li>Against time, as the old Time axis switch: <a class="link" href="#q16">Q16</a>. The mockup shows your current choice, four entries in Plot. The SDK refuses <code class="p">elapsed</code> as a plot's x, so a time plot uses the plugin's own <code class="p">t_set</code> column ("Level set at", R6).</li>
           <li>Following the last points (Q12, settled): both pulse plots declare <code class="p">last=300</code>, so the plot view shows a "Last points" switch, off at the start, and its number, 300, beside "Logarithmic scale". On, the plot draws only the last N points and slides along. Plots that do not declare it show neither.</li>
           <li>Progress "repeat 2 of 3 · row 41 of 200", and the last point's values on Live's readings line.</li>
         </ul></td></tr>
@@ -300,7 +296,7 @@ pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;fo
               <li>the other channel's values;</li>
               <li>total points, the edges, and on Direct the largest jump (Q1, settled);</li>
               <li>the waits;</li>
-              <li>each channel with its instrument and current limit;</li>
+              <li>each channel with its instrument, current limit and output check (on or off, Q5);</li>
               <li>"Both outputs are switched on, and walked to 0 V at the end, on Stop and on an error".</li>
             </ul></li>
         </ul></td></tr>
@@ -318,6 +314,13 @@ pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;fo
             </ul></li>
           <li>The SDK changes (<a class="link" href="#sdk">list</a>) have their SDK tests on Python 3.11 to 3.14.</li>
           <li>The guide gets a "Pulses" page with pictures, in English and Italian.</li>
+        </ul></td></tr>
+      <tr><th>R10</th><td>The plot options set (Q15)</td><td>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>The options of <a class="link" href="#plotset">the set</a> that Q17 keeps, with colours as Q18 says and ranges as Q19 says, under rules P1 to P5.</li>
+          <li>Each is a keyword of <code class="p">Plot</code> in SDK 0.9.0, checked at load, kept in the manifest, and documented in the author guide with an example and a picture, in English and Italian.</li>
+          <li>Each is drawn the same in Live, Runs, Compare and the PNG export.</li>
+          <li>The first-party plugins use the set where it helps; the pulses plugin uses it as shown under the set.</li>
         </ul></td></tr>
     </tbody>
   </table></div>
@@ -349,6 +352,7 @@ pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;fo
       <tr><td>GPIB addresses, Refresh GPIB instruments</td><td>Instruments page (M5, M9)</td></tr>
       <tr><td>VDS / bias channel, Vgate channel</td><td>Connections: the drain and gate roles</td></tr>
       <tr><td>Current compliance (A)</td><td>Instruments page: the channel's current limit (M9)</td></tr>
+      <tr><td>— (output always checked in a pulse run)</td><td>Instruments page: "Stop a run if this output switches off", per channel, off by default (Q5) <span class="badge badge-sm badge-warning">new</span></td></tr>
       <tr><td>Ramp step (V), Ramp delay (s)</td><td>Instruments page: the channel's largest jump and wait per step</td></tr>
       <tr><td>— (no limit in the old app)</td><td>Instruments page: the channel's largest direct edge <span class="badge badge-sm badge-warning">new</span> (Q1)</td></tr>
       <tr><td>CSV file, Browse…, Load / preview CSV</td><td>Pulse file: the file field; read as soon as it is chosen</td></tr>
@@ -378,8 +382,8 @@ pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;fo
           <li>One call on Source meter sets a level in one command when the change is within it.</li>
           <li>The limit lives on the driver's side, so A8 holds.</li>
         </ul></td></tr>
-      <tr><th>G2</th><td><b>Keithley driver:</b> it never asks whether an output is still on.</td><td>The driver asks the instrument whether the output is on (<code class="p">:OUTP:STAT?</code>, <code class="p">smuX.source.output</code>), on each reading, and stops the run with "The gate's output was switched off during the run". Settled. Open: whether this is a per-channel switch (Q5).</td></tr>
-      <tr><th>G9</th><td><b>SDK:</b> a driver cannot declare a channel option of its own; a channel's fields on the Instruments page are its kind's limits, which are numbers.</td><td>Only if Q5 picks a switch: a driver may declare per-channel on/off options, shown on the channel's card and passed to the driver.</td></tr>
+      <tr><th>G2</th><td><b>Keithley driver:</b> it never asks whether an output is still on.</td><td>The driver asks the instrument whether the output is on (<code class="p">:OUTP:STAT?</code>, <code class="p">smuX.source.output</code>), on each reading, and stops the run with "The gate's output was switched off during the run". Settled (Q5): only on channels whose switch "Stop a run if this output switches off" is on; off by default.</td></tr>
+      <tr><th>G9</th><td><b>SDK:</b> a driver cannot declare a channel option of its own; a channel's fields on the Instruments page are its kind's limits, which are numbers.</td><td>Settled (Q5): a driver may declare per-channel on/off options with their default, shown on the channel's card and passed to the driver.</td></tr>
       <tr><th>G3</th><td><b>SDK, to confirm in the plan:</b> whether <code class="p">check</code> sees each pick's limits and model.</td><td>Where it does not, the run checks every level at its start, before any output is switched on.</td></tr>
       <tr><th>G4</th><td><b>SDK:</b> a file parameter is at most 1024 KB (<code class="p">values.MAX_KB</code>).</td><td>Settled (Q10): the ceiling becomes 10 MB, for every plugin's file parameters. A run's <code class="p">inputs/</code> holds up to 10 MB per file.</td></tr>
       <tr><th>G5</th><td><b>Core tests:</b> the test-only <code class="p">pulses</code> plugin differs from the old app (its "step" goes back to 0 V after each value; it skips blank rows), and it has the same name as the new <code class="p">plugins/pulses</code>.</td><td>It is renamed (for example <code class="p">pulse-check</code>), keeping only what the core's tests need (file parameters, <code class="p">check</code>, <code class="p">confirm</code>). Or the core's tests use the new plugin on the simulator. The plan picks one; neither changes what you see.</td></tr>
@@ -406,10 +410,56 @@ pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;fo
       <tr><td><code class="p">run.elapsed()</code></td><td>SDK</td><td>G8</td><td>settled (Q3)</td></tr>
       <tr><td>"Last points" as a plot option an author turns on</td><td>SDK <code class="p">Plot</code> and the app's plot view</td><td>Q12</td><td>settled (Q12): <code class="p">Plot(..., last=300)</code></td></tr>
       <tr><td>Output check on every reading</td><td>Keithley plugin</td><td>G2</td><td>settled</td></tr>
-      <tr><td>Per-channel on/off options a driver declares</td><td>SDK, the Instruments page</td><td>G9</td><td>only if Q5 picks a switch</td></tr>
+      <tr><td>Per-channel on/off options a driver declares</td><td>SDK, the Instruments page</td><td>G9</td><td>settled (Q5)</td></tr>
+      <tr><td>The plot options set: title, axis titles, ranges, line or points, colours, reference lines, starting switches (as Q17 to Q19 settle)</td><td>SDK <code class="p">Plot</code>; the app's plot (Live, Runs, Compare); the PNG export (<code class="p">export.py</code>)</td><td>Q15</td><td>settled (Q15); its contents Q17 to Q19</td></tr>
     </tbody>
   </table></div>
   <p class="max-w-4xl">The SDK changes ship as <b>SDK 0.9.0</b> (now 0.8.0). Plugins declare the SDK version they need, so <code class="p">plugins/pulses</code> needs 0.9.0. The first-party plugins move with it.</p>
+</section>
+
+<section class="space-y-4" id="plotset"><h2 class="text-2xl font-bold">The plot options set <span class="badge badge-warning align-middle">new in 0.4</span></h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Why it is here.</b> Q15, answered: "Design that set now, in M9.2: 1.0 waits for it". So this milestone also gives authors one designed set of plot options, beyond the two pulses needs (the second y axis and <code class="p">last</code>).</li>
+    <li><b>Where a plot is drawn today.</b> In four places:
+      <ul class="list-disc pl-5">
+        <li>Live, Runs and Compare, by the app's own plot (<code class="p">AppPlot.qml</code>);</li>
+        <li>the PNG export, by matplotlib in the core (<code class="p">nanoapp_core/export.py</code>).</li>
+      </ul>
+      Every option must look the same in all four.</li>
+  </ul>
+  <h3 class="text-lg font-semibold">Rules of the set</h3>
+  <ol class="list-decimal pl-6 space-y-1 max-w-4xl">
+    <li><b>P1 · Data, checked when the plugin loads.</b> An option is a keyword of <code class="p">Plot</code>, kept in the manifest. A misspelled option or a wrong value raises <code class="p">DeclarationError</code> naming it, at <code class="p">sync</code> and <code class="p">check</code>.</li>
+    <li><b>P2 · Drawn the same everywhere.</b> One test table per option covers Live, Runs, Compare and the PNG.</li>
+    <li><b>P3 · Options set the start; the switches are yours.</b> An option sets how a plot first appears. The switches in the plot view (Logarithmic, Last points, Fit to data) change only that view, as the log switches do today.</li>
+    <li><b>P4 · Words for people follow the house rules.</b> Titles and labels are text, or one text per language (<code class="p">"en"</code> required), like every label. Quantity names are drawn with subscripts (quantity_names).</li>
+    <li><b>P5 · Every option is optional.</b> A plot without options looks as it does today.</li>
+  </ol>
+  <h3 class="text-lg font-semibold">The options</h3>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Option</th><th>The author writes</th><th>What you see</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>Log axes, families, directions</td><td><code class="p">log_x=True</code>, <code class="p">log_y=True</code>, <code class="p">by="repeat"</code>, <code class="p">directions=True</code></td><td>as today</td><td>exists</td></tr>
+      <tr><td>Second y axis</td><td><code class="p">Plot("point", "vg", y2="ids")</code></td><td>the second quantity on a right axis, in its own colour; with <code class="p">by=</code>, one shade per value</td><td>settled (Q6)</td></tr>
+      <tr><td>Last points</td><td><code class="p">last=300</code></td><td>"Last points" switch, off at the start, and its number</td><td>settled (Q12)</td></tr>
+      <tr><td>Title</td><td><code class="p">title="Gate pulses"</code> or <code class="p">{"en": …, "it": …}</code></td><td>the plot's name in Plot, on the card and in the PNG; default "i<sub>ds</sub> against V<sub>g</sub>"</td><td>Q17</td></tr>
+      <tr><td>Axis titles</td><td><code class="p">x_title="Point"</code>, <code class="p">y_title=…</code></td><td>replaces the column's label on that axis</td><td>Q17</td></tr>
+      <tr><td>Axis ranges</td><td><code class="p">y_range=(-5, 5)</code>, <code class="p">x_range=…</code></td><td>the axis starts at that range (Q19 for what happens outside it)</td><td>Q17, Q19</td></tr>
+      <tr><td>Line or points</td><td><code class="p">style="line"</code> · <code class="p">"points"</code> · <code class="p">"both"</code></td><td>joined points, dots only, or both</td><td>Q17</td></tr>
+      <tr><td>Colours</td><td><code class="p">colors={"vg": "blue", "ids": "green"}</code></td><td>each curve in that colour (Q18 for which colours)</td><td>Q17, Q18</td></tr>
+      <tr><td>Reference lines</td><td><code class="p">lines=[Ref(y=0), Ref(x=1.5, label="V_th")]</code></td><td>a thin dashed line across the plot, with its label</td><td>Q17</td></tr>
+      <tr><td>Starting switches</td><td><code class="p">start={"log_y": True, "last": True}</code></td><td>which of the view's switches start on</td><td>Q17</td></tr>
+      <tr><td>The same for a map</td><td><code class="p">Map(…, title=…, x_range=…)</code></td><td>title and ranges on a map, too</td><td>Q17</td></tr>
+    </tbody>
+  </table></div>
+  <p class="max-w-4xl">How the pulses plugin would use it:</p>
+<pre class="code">plots=[
+    Plot("point", "vg", y2="ids", by="repeat", last=300, title="V_g and i_ds", style="both",
+         lines=[Ref(y=0)]),
+    Plot("point", "ig", by="repeat", last=300, title="i_g"),            # titles drawn with subscripts (quantity_names)
+    ...                                   # against time: Q16
+]</pre>
+  <p class="max-w-4xl">All names (<code class="p">y2</code>, <code class="p">Ref</code>, <code class="p">start</code>) are a sketch; the plan fixes them. Not in the set: zoom and pan (roadmap: deliberately later), and pictures a plugin draws itself.</p>
 </section>
 
 <section class="space-y-6" id="mockups"><h2 class="text-2xl font-bold">Mockups</h2>
@@ -492,6 +542,7 @@ pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;fo
       <li>600 points · about 6 min (wait 0.4 s after each value, plus walks and readings)</li>
       <li>Gate: smu1 a (Keithley 2612B), current limit 1 µA</li>
       <li>Drain: smu1 b (Keithley 2612B), current limit 1 µA</li>
+      <li>Output check: on for the gate, off for the drain (Instruments page)</li>
       <li>Both outputs are switched on, and walked to 0 V at the end, on Stop and on an error</li>
     </ul>
     <div style="display:flex;gap:10px;justify-content:flex-end"><span class="btn">Cancel</span><span class="btn primary">Start · Ctrl+Enter</span></div>
@@ -542,7 +593,7 @@ pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;fo
       <tr><td>Refused at the start</td><td>The run ends Failed, no output switched on, with the reason (a level beyond a limit, G3; an instrument error)</td><td>Fix it, Start again</td></tr>
       <tr><td>Running</td><td>Live, progress "repeat 2 of 3 · row 41 of 200"</td><td>Pause, Stop, ＋ Queue another run</td></tr>
       <tr><td>Paused</td><td>Paused chip; outputs held where they are; the log names the pause</td><td>Resume, Stop</td></tr>
-      <tr><td>Stopped by an instrument</td><td>The reason (overrange; a checked output switched off); the points so far; both channels walked to 0 V</td><td>Open in Runs, Start again</td></tr>
+      <tr><td>Stopped by an instrument</td><td>The reason (overrange; an output switched off, on a channel whose check is on); the points so far; both channels walked to 0 V</td><td>Open in Runs, Start again</td></tr>
       <tr><td>Stopped by you</td><td>The points so far; both channels walked to 0 V</td><td>Open in Runs, Start again</td></tr>
       <tr><td>Done</td><td>Done chip, green</td><td>Start again, Open in Runs; notes</td></tr>
     </tbody>
@@ -553,7 +604,7 @@ pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;fo
     <tbody>
       <tr><td>Largest direct edge empty (the default)</td><td>Beside the largest jump and wait per step: "Largest direct edge" empty, "No direct edges on this channel"</td><td>Type one</td></tr>
       <tr><td>Largest direct edge set</td><td>The value, e.g. 10 V</td><td>Change it, or empty it</td></tr>
-      <tr><td>Output check switch (only if Q5 picks a switch)</td><td>"Stop a run if this output switches off", on or off as Q5's default; the help says it adds a few milliseconds per reading</td><td>Turn it on or off</td></tr>
+      <tr><td>Output check switch, per Keithley channel</td><td>"Stop a run if this output switches off", off by default; the help says it adds a few milliseconds per reading</td><td>Turn it on or off</td></tr>
       <tr><td>Beyond the channel's largest voltage</td><td>The field red: "At most 60 V, the channel's largest voltage"</td><td>Type a smaller one</td></tr>
     </tbody>
   </table></div>
@@ -562,10 +613,11 @@ pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;fo
 <section class="space-y-4" id="done"><h2 class="text-2xl font-bold">Done when</h2>
   <ul class="list-disc pl-6 space-y-1 max-w-4xl">
     <li>The tests of R9 pass in CI: the plugin on Python 3.11 and 3.14 like the other plugins, and SDK 0.9.0's changes on 3.11 to 3.14.</li>
-    <li>A scripted Keithley shows: no reset; a direct edge within the limit is one command; an output switched off stops the run (and, if Q5 picks a switch, only with it on).</li>
+    <li>A scripted Keithley shows: no reset; a direct edge within the limit is one command; with the channel's output check on, an output switched off stops the run; with it off, the run goes on.</li>
     <li>A run of U1 to U4 on the simulator shows no raw "vg", "ids" or "_" on screen, and its CSV header reads the ids of R6.</li>
     <li>The same sequence as CSV, Feather and Parquet gives the same points.</li>
     <li>The guide has the Pulses page and pictures, in English and Italian.</li>
+    <li>Every option of the plot options set has a test that draws it in Live, Runs, Compare and the PNG export, and a declaration test for each wrong value (P1, P2); the author guide documents each with a picture.</li>
     <li><b>The lab check</b>, at the instruments, from an installed app, side by side with the old app for the same file and settings:
       <ul class="list-disc pl-6 space-y-1">
         <li>gate pulses with the drain fixed, ramped and direct;</li>
@@ -581,6 +633,87 @@ pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;fo
 </section>
 
 <section class="space-y-4" id="notes"><h2 class="text-2xl font-bold">Your notes, answered</h2>
+  <div class="card card-border bg-base-200 p-4 space-y-3" id="n-q16"><h3 class="font-semibold">Q16 · "Compare options with mockups"</h3>
+    <p class="max-w-4xl">The same run in each option: gate pulsed, drain swept over 3 values, 200 rows, ramped edges. The card is Live's plot card. The time plots show where walks and waits took time; the point plots space every point evenly.</p>
+    <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+      <thead><tr><th></th><th>A · Four entries</th><th>B · Time axis switch</th><th>C · Point only</th></tr></thead>
+      <tbody>
+        <tr><th>Entries in Plot</th><td>4</td><td>2</td><td>2</td></tr>
+        <tr><th>Switches in the view</th><td>Logarithmic, Last points</td><td>Time axis, Logarithmic, Last points</td><td>Logarithmic, Last points</td></tr>
+        <tr><th>PNGs per run</th><td>4</td><td>4 (each plot both ways)</td><td>2</td></tr>
+        <tr><th>SDK change</th><td>none beyond <code class="p">run.elapsed()</code> (Q3)</td><td>one more option in the plot options set</td><td>none</td></tr>
+        <tr><th>Walks and waits visible live</th><td>yes, on the time entries</td><td>yes, with the switch on</td><td>no</td></tr>
+        <tr><th>As the old app</th><td>same views, picked differently</td><td>yes</td><td>no time view</td></tr>
+        <tr><th>Other experiments</th><td>each author declares time plots</td><td>any author can offer the switch</td><td>—</td></tr>
+      </tbody></table></div>
+    <div class="grid gap-4">
+      <div><h4 class="font-semibold mb-1">A · Four entries in Plot <span class="badge badge-sm badge-info">your current choice</span></h4>
+      <div class="app" style="max-width:990px">
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+          <div class="seg" style="width:600px"><span>V<sub>g</sub> and i<sub>ds</sub></span><span>i<sub>g</sub></span><b>V<sub>g</sub> and i<sub>ds</sub>, time</b><span>i<sub>g</sub>, time</span></div>
+          <div class="sw off"><i></i>Logarithmic scale</div>
+          <div class="sw off"><i></i>Last points</div><div class="in" style="width:70px">300</div>
+        </div>
+        <div class="plot"><h6>V<sub>g</sub> and i<sub>ds</sub> against time</h6>
+          <svg viewBox="0 0 900 110" width="100%" height="110">
+            <text x="2" y="10" font-size="10" fill="#2563eb">V<tspan baseline-shift="sub" font-size="7">g</tspan> (V)</text><text x="836" y="10" font-size="10" fill="#059669">i<tspan baseline-shift="sub" font-size="7">ds</tspan> (A)</text><text x="420" y="108" font-size="9" fill="#6b7280">time (s)</text>
+            <line x1="30" y1="14" x2="30" y2="96" stroke="#2563eb"/><line x1="870" y1="14" x2="870" y2="96" stroke="#059669"/>
+            <polyline fill="none" stroke="#2563eb" stroke-width="1.5" points="30,60 60,60 110,20 140,20 190,60 220,60 270,20 300,20 350,60 380,60 430,92 460,92 510,60 540,60 590,92 620,92 670,60 700,60"/>
+            <polyline fill="none" stroke="#059669" stroke-width="1.5" points="30,70 60,70 110,30 140,33 190,70 220,70 270,30 300,34 350,70 380,70 430,88 460,88 510,70 540,70 590,88 620,88 670,70 700,70"/>
+          </svg></div>
+      </div>
+      <ul class="list-disc pl-6 text-sm mt-1">
+        <li>Each of the four is one click away, and each keeps its own title in the PNG export: four pictures.</li>
+        <li>Plot grows to four segments, stacked on a narrow window.</li>
+        <li>Four <code class="p">Plot</code> declarations. The SDK refuses <code class="p">elapsed</code> as a plot's x (checked: "uses 'elapsed', which is not in columns"), so the time plots use the plugin's own <code class="p">t_set</code> column, on the run's clock through <code class="p">run.elapsed()</code> (settled in Q3). No SDK change beyond that one.</li>
+      </ul></div>
+
+      <div><h4 class="font-semibold mb-1">B · Two entries and a "Time axis" switch</h4>
+      <div class="app" style="max-width:990px">
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+          <div class="seg" style="width:300px"><b>V<sub>g</sub> and i<sub>ds</sub></b><span>i<sub>g</sub></span></div>
+          <div class="sw new"><i></i>Time axis</div>
+          <div class="sw off"><i></i>Logarithmic scale</div>
+          <div class="sw off"><i></i>Last points</div><div class="in" style="width:70px">300</div>
+        </div>
+        <div class="plot"><h6>V<sub>g</sub> and i<sub>ds</sub> against time</h6>
+          <svg viewBox="0 0 900 110" width="100%" height="110">
+            <text x="2" y="10" font-size="10" fill="#2563eb">V<tspan baseline-shift="sub" font-size="7">g</tspan> (V)</text><text x="836" y="10" font-size="10" fill="#059669">i<tspan baseline-shift="sub" font-size="7">ds</tspan> (A)</text><text x="420" y="108" font-size="9" fill="#6b7280">time (s)</text>
+            <line x1="30" y1="14" x2="30" y2="96" stroke="#2563eb"/><line x1="870" y1="14" x2="870" y2="96" stroke="#059669"/>
+            <polyline fill="none" stroke="#2563eb" stroke-width="1.5" points="30,60 60,60 110,20 140,20 190,60 220,60 270,20 300,20 350,60 380,60 430,92 460,92 510,60 540,60 590,92 620,92 670,60 700,60"/>
+            <polyline fill="none" stroke="#059669" stroke-width="1.5" points="30,70 60,70 110,30 140,33 190,70 220,70 270,30 300,34 350,70 380,70 430,88 460,88 510,70 540,70 590,88 620,88 670,70 700,70"/>
+          </svg></div>
+      </div>
+      <ul class="list-disc pl-6 text-sm mt-1">
+        <li>As in the old app: one switch turns either plot to time and back, and the plot keeps its place.</li>
+        <li>The PNG export writes each plot both ways: four pictures, as in A.</li>
+        <li>Since the plot options set (Q15) changes <code class="p">Plot</code> in this milestone anyway, the switch is one more option of that set (<code class="p">time_axis="t_set"</code>, naming the time column), not a separate SDK change.</li>
+      </ul></div>
+
+      <div><h4 class="font-semibold mb-1">C · Point number only</h4>
+      <div class="app" style="max-width:990px">
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+          <div class="seg" style="width:300px"><b>V<sub>g</sub> and i<sub>ds</sub></b><span>i<sub>g</sub></span></div>
+          <div class="sw off"><i></i>Logarithmic scale</div>
+          <div class="sw off"><i></i>Last points</div><div class="in" style="width:70px">300</div>
+        </div>
+        <div class="plot"><h6>V<sub>g</sub> and i<sub>ds</sub> against point</h6>
+          <svg viewBox="0 0 900 110" width="100%" height="110">
+            <text x="2" y="10" font-size="10" fill="#2563eb">V<tspan baseline-shift="sub" font-size="7">g</tspan> (V)</text><text x="836" y="10" font-size="10" fill="#059669">i<tspan baseline-shift="sub" font-size="7">ds</tspan> (A)</text><text x="420" y="108" font-size="9" fill="#6b7280">point</text>
+            <line x1="30" y1="14" x2="30" y2="96" stroke="#2563eb"/><line x1="870" y1="14" x2="870" y2="96" stroke="#059669"/>
+            <polyline fill="none" stroke="#2563eb" stroke-width="1.5" points="30,60 80,60 80,20 130,20 130,60 180,60 180,20 230,20 230,60 280,60 280,92 330,92 330,60 380,60 380,92 430,92 430,60 480,60"/>
+            <polyline fill="none" stroke="#059669" stroke-width="1.5" points="30,70 80,70 80,30 130,33 130,70 180,70 180,30 230,34 230,70 280,70 280,88 330,88 330,70 380,70 380,88 430,88 430,70 480,70"/>
+          </svg></div>
+      </div>
+      <ul class="list-disc pl-6 text-sm mt-1">
+        <li>The simplest view. The times are still saved in every point (<code class="p">t_set</code>, <code class="p">elapsed</code>), so Runs, an analysis or the CSV can plot them later.</li>
+        <li>But Live cannot show where walks and waits took time.</li>
+      </ul></div>
+    </div>
+  </div>
+
+  <details class="max-w-4xl"><summary class="cursor-pointer font-semibold">Version 0.3's answers to the notes on Q5, Q14 and the plot options</summary>
+  <div class="space-y-3 mt-3">
 
   <div class="card card-border bg-base-200 p-4 space-y-2 max-w-4xl" id="n-q5"><h3 class="font-semibold">Q5 · "Can this be an option in the instrument setup? Also, if the output is switched off, wouldn't we get a 0 reading back instead of our set value?"</h3>
     <p><b>An option on the Instruments page: yes, and it fits rule 3</b> (a setting lives with the person who wired the channel). It would look like this:</p>
@@ -608,7 +741,7 @@ pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;fo
         </ul></li>
       <li><b>So the check asks the instrument</b>, as the old app did: a direct yes or no, one short query per channel per reading.</li>
     </ul>
-    <p>Still to choose: the switch's default, and whether there is a switch at all: <a class="link" href="#q5">Q5</a>.</p>
+    <p>Settled in 0.4: a switch per channel, off by default.</p>
   </div>
 
   <div class="card card-border bg-base-200 p-4 space-y-2 max-w-4xl" id="n-q14"><h3 class="font-semibold">Q14 · "How would it look in the experiment code?"</h3>
@@ -684,9 +817,10 @@ class pulses(Experiment):
           <li>pictures the plugin draws itself (for example with matplotlib in its own environment). They are not live and not switchable, but free in style: shown in Runs and exported.</li>
         </ul></li>
     </ul>
-    <p>Which of these, and when: <a class="link" href="#q15">Q15</a>.</p>
+    <p>Settled in 0.4: a designed set, in this milestone (<a class="link" href="#plotset">The plot options set</a>).</p>
   </div>
 
+  </div></details>
   <details class="max-w-4xl"><summary class="cursor-pointer font-semibold">Version 0.2's answers to the notes on Q3 and Q4</summary>
   <div class="space-y-3 mt-3">
 <div class="card card-border bg-base-200 p-4 space-y-2 max-w-4xl" id="n-q3"><h3 class="font-semibold">Q3 · "What additional information do they give that can't be recreated from the existing core elapsed?"</h3>
@@ -726,43 +860,59 @@ class pulses(Experiment):
 </section>
 
 <section class="space-y-4" id="questions"><h2 class="text-2xl font-bold">Questions for you</h2>
-<p class="max-w-4xl">Three questions are left. Each says what it is about, why it matters and what the old app did, and has its proposal chosen. Change what you want, add a note, then queue all the answers.</p>
-<form id="answers" class="space-y-4 max-w-4xl" onsubmit="event.preventDefault(); const f=new FormData(event.currentTarget); const out=[]; for (const q of ['Q5','Q15','Q16']) { const a=f.get(q); const n=(f.get(q+'-note')||'').trim(); out.push(q+': '+(a||'(no answer)')+(n?' | note: '+n:'')); } window.lavish.queuePrompt('M9.2 answers (v0.3):\n'+out.join('\n'), { tag: 'choice', text: 'M9.2 answers Q5, Q15, Q16', element: event.currentTarget, queueKey: 'm92-answers-v03', data: { answers: out } });">
-
-<fieldset class="card card-border bg-base-200 p-4 space-y-2" id="q5" data-lavish-question="Q5"><legend class="font-semibold">Q5 · An output switched off during a run: a switch per channel?</legend>
-<ul class="text-sm opacity-90 list-disc pl-5">
-  <li><b>What.</b> An output can switch off without the app asking: the front panel's OUTPUT button, a 2612's interlock, or an instrument error.</li>
-  <li><b>The old app</b> asked each channel "is the output on?" on every reading and stopped the run on a "no". A reading alone cannot tell: an output that is off and one at 0 V both read about 0 (<a class="link" href="#n-q5">details</a>).</li>
-  <li><b>What is settled</b>: the check asks the instrument and stops the run with the reason.</li>
-  <li><b>What is open</b>: whether it is a per-channel switch on the Instruments page, and its default. A switch is a small SDK addition (G9). Asking costs a few milliseconds per reading.</li>
-</ul>
-<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q5" value="A switch per Keithley channel on the Instruments page, Stop a run if this output switches off, on by default; the driver asks the instrument on each reading when it is on" checked><span>A switch per Keithley channel on the Instruments page, "Stop a run if this output switches off", <b>on</b> by default; the driver asks on each reading when it is on <span class="badge badge-sm badge-success">proposed</span></span></label>
-<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q5" value="The same switch, off by default: only channels where someone turned it on are checked"><span>The same switch, <b>off</b> by default: only channels where someone turned it on are checked, and other runs keep their speed</span></label>
-<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q5" value="No switch: the Keithley driver always checks, in every experiment (the v0.2 answer); no SDK addition"><span>No switch: the Keithley driver always checks, in every experiment (your v0.2 answer); no SDK addition</span></label>
-<textarea class="textarea textarea-sm w-full" name="Q5-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
-
-<fieldset class="card card-border bg-base-200 p-4 space-y-2" id="q15" data-lavish-question="Q15"><legend class="font-semibold">Q15 · Plot options beyond this milestone's</legend>
-<ul class="text-sm opacity-90 list-disc pl-5">
-  <li><b>What.</b> Today a plugin describes its plots with a short list of words the app knows how to draw. This milestone adds two: the second y axis and <code class="p">last</code>.</li>
-  <li><b>Why it matters.</b> A wider set means more choices for authors. But each word must be drawn by the app in Live, Runs, Compare and the PNGs, and tested and translated there, so a designed set is a milestone's work.</li>
-  <li><b>The old app</b> drew each plot with its own matplotlib code: free in style, one panel at a time (<a class="link" href="#n-plots">details</a>).</li>
-</ul>
-<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q15" value="This milestone: only the second y axis and last; a designed set of plot options (ranges, titles, line or points, colours, markers, reference lines, starting switches) becomes its own milestone after 1.0, on the roadmap" checked><span>This milestone: only the second y axis and <code class="p">last</code>. A designed set of plot options (ranges, titles, line or points, colours, markers, reference lines, starting switches) becomes its own milestone after 1.0, on the roadmap <span class="badge badge-sm badge-success">proposed</span></span></label>
-<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q15" value="Design that set now, in M9.2: 1.0 waits for it"><span>Design that set now, in M9.2: 1.0 waits for it</span></label>
-<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q15" value="After 1.0, also let a plugin draw its own pictures (static, in Runs and the export), beside the app's live plots"><span>After 1.0, the designed set and also pictures a plugin draws itself (static, in Runs and the export), beside the app's live plots</span></label>
-<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q15" value="No general set: words are added one at a time, when an experiment needs them"><span>No general set: words are added one at a time, when an experiment needs them</span></label>
-<textarea class="textarea textarea-sm w-full" name="Q15-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
+<p class="max-w-4xl">Four questions are left: Q16 again with its mockups, and three that the plot options set opens (Q17 to Q19). Each says what it is about, why it matters and what the old app did. Change what you want, add a note, then queue all the answers.</p>
+<form id="answers" class="space-y-4 max-w-4xl" onsubmit="event.preventDefault(); const f=new FormData(event.currentTarget); const out=[]; for (const q of ['Q16','Q17','Q18','Q19']) { const a=f.getAll(q).join('; '); const n=(f.get(q+'-note')||'').trim(); out.push(q+': '+(a||'(no answer)')+(n?' | note: '+n:'')); } window.lavish.queuePrompt('M9.2 answers (v0.4):\n'+out.join('\n'), { tag: 'choice', text: 'M9.2 answers Q16 to Q19', element: event.currentTarget, queueKey: 'm92-answers-v04', data: { answers: out } });">
 
 <fieldset class="card card-border bg-base-200 p-4 space-y-2" id="q16" data-lavish-question="Q16"><legend class="font-semibold">Q16 · Plots against time</legend>
 <ul class="text-sm opacity-90 list-disc pl-5">
-  <li><b>What.</b> The old live plot had a "Time axis" switch: the same plot, against the point number or against the elapsed time. Against time, the gaps from walks and waits show.</li>
-  <li><b>Today.</b> Live shows one plot at a time, picked in Plot. A plugin declares each plot with its x, so "against time" means more plots in the list, unless the plot view gets a switch.</li>
-  <li><b>Why it matters.</b> A switch needs the same small SDK and app change as <code class="p">last=</code> (Q12); more plots need nothing new.</li>
+  <li><b>What.</b> The old live plot had a "Time axis" switch: the same plot against the point number or against the elapsed time. Against time, the gaps from walks and waits show.</li>
+  <li><b>Why it matters.</b> It decides what Plot lists and how many PNGs a run exports. The three options are drawn side by side in <a class="link" href="#n-q16">the comparison</a>.</li>
+  <li><b>What changed since 0.3.</b> The plot options set (Q15) now changes <code class="p">Plot</code> in this milestone, so option B is no longer a separate SDK change. And a correction: the SDK refuses <code class="p">elapsed</code> as a plot's x, so A and B draw against the plugin's <code class="p">t_set</code> column ("Level set at"), which Q3 already added.</li>
 </ul>
-<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q16" value="Four entries in Plot: V_g and i_ds, i_g, and both against time; no SDK change" checked><span>Four entries in Plot: V<sub>g</sub> and i<sub>ds</sub>, i<sub>g</sub>, and both against time; no SDK change <span class="badge badge-sm badge-success">proposed</span></span></label>
-<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q16" value="A Time axis switch in the plot view, declared per plot like last= (for example time_axis=True); two entries in Plot; a small SDK change"><span>A "Time axis" switch in the plot view, declared per plot like <code class="p">last=</code> (for example <code class="p">time_axis=True</code>); two entries in Plot; a small SDK change</span></label>
-<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q16" value="Point number only; time is in the saved data for later plots"><span>Point number only; time is in the saved data for later plots</span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q16" value="A: four entries in Plot: V_g and i_ds, i_g, and both against time (t_set); four PNGs; no SDK change beyond run.elapsed()" checked><span>A · Four entries in Plot: V<sub>g</sub> and i<sub>ds</sub>, i<sub>g</sub>, and both against time; four PNGs <span class="badge badge-sm badge-info">your current choice</span></span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q16" value="B: two entries and a Time axis switch in the plot view (time_axis=t_set, part of the plot options set); the PNG export writes each plot both ways, four pictures"><span>B · Two entries and a "Time axis" switch in the plot view (<code class="p">time_axis="t_set"</code>, part of the plot options set), as in the old app; the PNG export writes each plot both ways, four pictures</span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q16" value="C: point number only; the times stay in the data for later plots"><span>C · Point number only; the times stay in the data for later plots</span></label>
 <textarea class="textarea textarea-sm w-full" name="Q16-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
+
+<fieldset class="card card-border bg-base-200 p-4 space-y-2" id="q17" data-lavish-question="Q17"><legend class="font-semibold">Q17 · Which options the set holds (tick any)</legend>
+<ul class="text-sm opacity-90 list-disc pl-5">
+  <li><b>What.</b> The options an author may give a plot, beyond the log axes, families, directions, the second y axis and last points (<a class="link" href="#plotset">the table</a>).</li>
+  <li><b>Why it matters.</b> Each option is drawn in four places (Live, Runs, Compare, PNG) and tested in each, so each one ticked is real work in this milestone. 1.0 waits for all of them.</li>
+  <li><b>The old app</b> styled each plot in its own matplotlib code: titles, two y axes, colours, line and markers, all fixed by whoever wrote the panel.</li>
+</ul>
+<label class="flex gap-2 items-start"><input type="checkbox" class="checkbox checkbox-sm mt-1" name="Q17" value="Title" checked><span>Title <span class="badge badge-sm badge-success">proposed</span></span></label>
+<label class="flex gap-2 items-start"><input type="checkbox" class="checkbox checkbox-sm mt-1" name="Q17" value="Axis titles" checked><span>Axis titles <span class="badge badge-sm badge-success">proposed</span></span></label>
+<label class="flex gap-2 items-start"><input type="checkbox" class="checkbox checkbox-sm mt-1" name="Q17" value="Axis ranges" checked><span>Axis ranges (Q19) <span class="badge badge-sm badge-success">proposed</span></span></label>
+<label class="flex gap-2 items-start"><input type="checkbox" class="checkbox checkbox-sm mt-1" name="Q17" value="Line or points" checked><span>Line or points <span class="badge badge-sm badge-success">proposed</span></span></label>
+<label class="flex gap-2 items-start"><input type="checkbox" class="checkbox checkbox-sm mt-1" name="Q17" value="Colours" checked><span>Colours (Q18) <span class="badge badge-sm badge-success">proposed</span></span></label>
+<label class="flex gap-2 items-start"><input type="checkbox" class="checkbox checkbox-sm mt-1" name="Q17" value="Reference lines" checked><span>Reference lines <span class="badge badge-sm badge-success">proposed</span></span></label>
+<label class="flex gap-2 items-start"><input type="checkbox" class="checkbox checkbox-sm mt-1" name="Q17" value="Starting switches" checked><span>Starting switches <span class="badge badge-sm badge-success">proposed</span></span></label>
+<label class="flex gap-2 items-start"><input type="checkbox" class="checkbox checkbox-sm mt-1" name="Q17" value="Title and ranges for maps too"><span>Title and ranges for maps too</span></label>
+<textarea class="textarea textarea-sm w-full" name="Q17-note" rows="1" placeholder="Note (optional): an option missing from the list?"></textarea></fieldset>
+
+<fieldset class="card card-border bg-base-200 p-4 space-y-2" id="q18" data-lavish-question="Q18"><legend class="font-semibold">Q18 · Which colours an author may give</legend>
+<ul class="text-sm opacity-90 list-disc pl-5">
+  <li><b>What.</b> Today the app picks every curve's colour from its own palette. That palette works in the light and dark themes and keeps families of curves readable.</li>
+  <li><b>Why it matters.</b>
+    <ul class="list-disc pl-5">
+      <li>Free colours can vanish on one of the themes, or clash between curves.</li>
+      <li>In Compare, each run already has its own colour, so an author's colours would collide with it there.</li>
+    </ul></li>
+  <li><b>The old app</b> fixed matplotlib colours in code: blue pulse, green i<sub>ds</sub>, red i<sub>g</sub>.</li>
+</ul>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q18" value="Names from the app's palette (blue, green, red, orange, purple, grey), each drawn in the theme's shade; in Compare each run keeps its own colour and the author's colours are not used" checked><span>Names from the app's palette (blue, green, red, orange, purple, grey), each drawn in the theme's shade; in Compare each run keeps its own colour and the author's are not used <span class="badge badge-sm badge-success">proposed</span></span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q18" value="Any colour as #rrggbb, drawn as given in both themes; Compare as above"><span>Any colour as <code class="p">#rrggbb</code>, drawn as given in both themes; Compare as above</span></label>
+<textarea class="textarea textarea-sm w-full" name="Q18-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
+
+<fieldset class="card card-border bg-base-200 p-4 space-y-2" id="q19" data-lavish-question="Q19"><legend class="font-semibold">Q19 · An axis range, and points outside it</legend>
+<ul class="text-sm opacity-90 list-disc pl-5">
+  <li><b>What.</b> Today every axis fits the data as it comes. A range from the author (for example V<sub>g</sub> from −5 to 5 V) fixes where the axis starts.</li>
+  <li><b>Why it matters.</b> A point outside the range is either hidden until someone notices, or makes the axis grow, which defeats the fixed range.</li>
+  <li><b>The old app</b> had an "Autoscale" switch: off, the axes stayed put and points could fall outside.</li>
+</ul>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q19" value="The range holds; the view shows a Fit to data switch (off while the range holds) and a note when points fall outside: 3 points outside the range" checked><span>The range holds. The view shows a "Fit to data" switch, off while the range holds, and a note when points fall outside: "3 points outside the range" <span class="badge badge-sm badge-success">proposed</span></span></label>
+<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q19" value="The range is the smallest view: the axis grows when points fall outside it, never shrinks below it"><span>The range is the smallest view: the axis grows when points fall outside it, and never shrinks below it</span></label>
+<textarea class="textarea textarea-sm w-full" name="Q19-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
 
 <button type="submit" class="btn btn-primary">Queue all answers</button>
 </form>
@@ -775,6 +925,7 @@ class pulses(Experiment):
     <li>Logarithmic sweeps of the other channel: the old app had linear ones only.</li>
     <li>Zoom and pan on the live plots (roadmap: deliberately later). Following the last points is in (Q12).</li>
     <li>Stacking two plots on Live at once: Live shows one, picked in Plot, for every run.</li>
+    <li>Pictures a plugin draws itself (Q15 chose the designed set instead).</li>
     <li>The old files: CSV and JSON beside a logbook, the QCoDeS database, plottr (decided 1 December).</li>
   </ul>
 </section>
@@ -789,7 +940,7 @@ class pulses(Experiment):
       <tr><td>1 Dec 2026</td><td>Live plots</td><td>The app's live plot replaces plottr (roadmap)</td></tr>
       <tr><td>15 Dec 2026</td><td>Keithley envelopes</td><td>The datasheet table per model, in the Keithley plugin (M9)</td></tr>
       <tr><td>16 Dec 2026</td><td>Compatibility</td><td>No legacy or compatibility code before 1.0.0 (M9.1)</td></tr>
-      <tr><td>16 Dec 2026</td><td>At the end, per pick</td><td>Asked on the pick's row, to 0 V by default; put back as found (M9.1 Q1, Q2). The old pulse panel always switched both off: this is the one deliberate difference</td></tr>
+      <tr><td>16 Dec 2026</td><td>At the end, per pick</td><td>Asked on the pick's row, to 0 V by default; put back as found (M9.1 Q1, Q2). The old pulse panel always switched both off: a deliberate difference</td></tr>
       <tr><td>16 Dec 2026</td><td>Form layout</td><td>L1–L6 for every form (form_layout)</td></tr>
       <tr><td>17 Dec 2026</td><td>Quantity names</td><td>V<sub>g</sub>, i<sub>ds</sub> on screen; vg, ids in files (quantity_names)</td></tr>
       <tr><td>17 Dec 2026</td><td>Q1 Direct edges</td><td>"A second limit per channel on the Instruments page, Largest direct edge (empty: none); a direct edge within it is one command, a larger one refused on the form; the summary names the largest jump"</td></tr>
@@ -803,10 +954,15 @@ class pulses(Experiment):
       <tr><td>17 Dec 2026</td><td>Q10 File size</td><td>"Raise the SDK's ceiling to 10 MB"</td></tr>
       <tr><td>17 Dec 2026</td><td>Q11 Where it lives</td><td>"A new first-party plugin, plugins/pulses"</td></tr>
       <tr><td>17 Dec 2026</td><td>Q3 Times</td><td>"Level set and elapsed: one column, on screen Level set at, beside the core's elapsed; run.elapsed() added to the SDK"</td></tr>
-      <tr><td>17 Dec 2026</td><td>Q5 Output check (part)</td><td>The check asks the instrument and stops the run with the reason; whether it is a per-channel switch is still Q5</td></tr>
+      <tr><td>17 Dec 2026</td><td>Q5 Output check (part)</td><td>The check asks the instrument and stops the run with the reason</td></tr>
       <tr><td>17 Dec 2026</td><td>Q12 Last points</td><td>"The author turns it on per plot with a Plot keyword (last=300, the starting N); the switch and N show in the plot view only on those plots; a small SDK change; pulses turns it on, off at the start"</td></tr>
       <tr><td>17 Dec 2026</td><td>Q13 Formats</td><td>"CSV (also .txt and .tsv, read the same way), Feather (.feather, .arrow) and Parquet"</td></tr>
       <tr><td>17 Dec 2026</td><td>Q14 Filling the form from the file</td><td>"A form hook in the SDK: the plugin's worker reads the file and returns, per field, its choices, its detected value and whether it shows; the app applies them; pyarrow stays in the plugin; usable by any experiment with a file"</td></tr>
+      <tr><td>17 Dec 2026</td><td>Q5 Output check</td><td>"The same switch, off by default: only channels where someone turned it on are checked"</td></tr>
+      <tr><td>17 Dec 2026</td><td>Q15 Plot options</td><td>"Design that set now, in M9.2: 1.0 waits for it"</td></tr>
+      <tr><td>17 Dec 2026</td><td>Q16 Plots against time (provisional)</td><td>"Four entries in Plot: V_g and i_ds, i_g, and both against time; no SDK change", with "compare options with mockups": asked again in 0.4</td></tr>
+      <tr><td>17 Dec 2026</td><td>Output check off by default</td><td>The old pulse rig always checked the outputs in a pulse run; now only channels whose switch is on (Q5): a second deliberate difference, shown in Before the run</td></tr>
+      <tr><td>17 Dec 2026</td><td>Second y axis</td><td>The roadmap lists "a second y axis" as deliberately later; Q6 and Q15 bring it into M9.2. The roadmap needs the matching edit</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -833,6 +989,14 @@ class pulses(Experiment):
           <li>The notes answered: Q5 (a switch on the Instruments page; a switched-off output does not reliably read 0, so the check asks the instrument); Q14 (the experiment code of the form hook); Q12 (why plot options are a fixed list).</li>
           <li>New gap G9; the R6 time column and the R7 last points written in.</li>
           <li>Open: Q5 (switch and default), the new Q15 (plot options, how far and when) and Q16 (plots against time, until now a proposal without answer controls).</li>
+        </ul></td></tr>
+      <tr><td>0.4</td><td>2026-12-17</td><td>
+        <ul class="list-disc pl-4">
+          <li>Q5 settled (a switch per channel, off by default).</li>
+          <li>Q15 settled: the plot options set, its rules P1 to P5, R10 and its checks.</li>
+          <li>Q16's three options compared side by side, in a table and with mockups, and asked again; a correction: plots cannot use <code class="p">elapsed</code> as x, so time plots use <code class="p">t_set</code>.</li>
+          <li>The output check is shown in Before the run and in the map; Decisions note the second deliberate difference and the roadmap's second y axis.</li>
+          <li>Open: Q16, and the new Q17 to Q19 on the set.</li>
         </ul></td></tr>
     </tbody>
   </table></div>

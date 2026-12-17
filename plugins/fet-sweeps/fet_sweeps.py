@@ -81,11 +81,25 @@ def check_gate_voltages(form):
 
 
 def sizes(form):
-    """The lines of the map, and the points on each."""
-    return (
-        count(form.vg_start, form.vg_stop, form.vg_step),
-        count(form.vds_start, form.vds_stop, form.vds_step),
-    )
+    """The lines of the map, and the points on each (both legs of an up and back line)."""
+    per_line = count(form.vds_start, form.vds_stop, form.vds_step)
+    if form.lines == "up_and_back":
+        per_line = 2 * per_line - 1  # the top is set once
+    return count(form.vg_start, form.vg_stop, form.vg_step), per_line
+
+
+def drain_sweep(form):
+    """What the drain is set to at each gate level: its values, and with up and back the way back."""
+    start, stop, step = form.vds_start, form.vds_stop, form.vds_step
+    return legs(start, stop, step, form.lines == "up_and_back")
+
+
+def map_walk(form):
+    """How ``walk`` takes the lines of the map: the arguments that say it."""
+    return {
+        "serpentine": form.lines == "serpentine",
+        "walk_back": form.lines == "raster",
+    }
 
 
 def check_size(form):
@@ -188,12 +202,23 @@ def plan_map(form):
         "gate",
         "drain",
         values(form.vg_start, form.vg_stop, form.vg_step),
-        values(form.vds_start, form.vds_stop, form.vds_step),
+        drain_sweep(form),
         form.settle,
         form.line_settle,
-        serpentine=form.lines == "serpentine",
-        walk_back=form.lines == "raster",
+        **map_walk(form),
     )
+
+
+def lines_drawing(form):
+    """The drain's levels over the first three gate lines, as the run sets them: raster up, walk back,
+    up; serpentine up, down, up; up and back up and down at each line. None when too large to plan."""
+    lines, per_line = sizes(form)
+    if lines * per_line > MAX_POINTS:
+        return []
+    gates = values(form.vg_start, form.vg_stop, form.vg_step)[:3]
+    swept = sets(gates, drain_sweep(form), **map_walk(form))[1]
+    shown = swept[:: -(-len(swept) // 10_000)]
+    return [Path(shown + swept[-1:] if shown[-1:] != swept[-1:] else shown)]
 
 
 @experiment(
@@ -304,11 +329,13 @@ class output_curve(Experiment):
 
 @experiment(
     name="Gate–drain map",
-    columns={**NAMES, "line": ""},
+    columns={**NAMES, "line": "", "leg": ""},
     plots=[
-        Map("vds", "vg", "ids", scale="symmetric"),
-        Map("vds", "vg", "ig", scale="symmetric"),
-        Plot("vds", "ids", by="vg"),
+        # each draws the leg the plot card chooses (an up and back run's `leg` column)
+        Map("vds", "vg", "ids", scale="symmetric", leg="leg"),
+        Map("vds", "vg", "ig", scale="symmetric", leg="leg"),
+        Plot("vds", "ids", by="vg", leg="leg"),
+        Plot("vg", "ids", by="vds", leg="leg"),
     ],
     in_name=("vg_start", "vg_stop"),
 )
@@ -317,10 +344,16 @@ class gate_drain_map(Experiment):
     drain: kinds.SourceMeter = Role()
     lines: str = Param(
         "raster",
-        choices=["raster", "serpentine"],
+        choices=["raster", "serpentine", "up_and_back"],
+        choice_labels={
+            "raster": "raster",
+            "serpentine": "serpentine",
+            "up_and_back": "Up and back",
+        },
         label="Lines",
         help="Raster sweeps the drain the same way on every line and walks it back "
-        "to its start between lines; serpentine sweeps back and forth.",
+        "to its start between lines; serpentine sweeps back and forth; up and back "
+        "sweeps the drain from its start to its end and back at each gate level.",
     )
     settle: float = Param(0.02, unit="s", min=0, label="Settling time")
     line_settle: float = Param(0.5, unit="s", min=0, label="Settling time per line")
@@ -331,7 +364,7 @@ class gate_drain_map(Experiment):
     vds_stop: float = Param(1, unit="V", label="Drain to")
     vds_step: float = Param(0.05, unit="V", min=0.0001, label="Drain step")
 
-    lines_heading = Heading("Lines", [lines])
+    lines_heading = Heading("Lines", [lines], drawing=lines_drawing)
     timing = Heading("Timing", [settle, line_settle])
     gate_heading = Heading("Gate", [Line(vg_start, vg_stop, vg_step)])
     drain_heading = Heading("Drain", [Line(vds_start, vds_stop, vds_step)])
@@ -346,21 +379,29 @@ class gate_drain_map(Experiment):
         return plan_map(self)
 
     def measure(self, run):
-        for line, vg, vds in walk(
-            run,
-            self.gate,
-            self.drain,
-            values(self.vg_start, self.vg_stop, self.vg_step),
-            values(self.vds_start, self.vds_stop, self.vds_step),
-            settle=self.settle,
-            level_settle=self.line_settle,
-            serpentine=self.lines == "serpentine",
-            walk_back=self.lines == "raster",
+        sweep = drain_sweep(self)
+        ups = count(self.vds_start, self.vds_stop, self.vds_step)
+        for number, (line, vg, vds) in enumerate(
+            walk(
+                run,
+                self.gate,
+                self.drain,
+                values(self.vg_start, self.vg_stop, self.vg_step),
+                sweep,
+                settle=self.settle,
+                level_settle=self.line_settle,
+                **map_walk(self),
+            )
         ):
+            # the first `ups` points of an up and back line go up; any other run has no leg
+            leg = ""
+            if self.lines == "up_and_back":
+                leg = "up" if number % len(sweep) < ups else "back"
             run.emit(
                 vg=vg,
                 vds=vds,
                 ids=self.drain.measure_current(),
                 ig=self.gate.measure_current(),
                 line=line,
+                leg=leg,
             )

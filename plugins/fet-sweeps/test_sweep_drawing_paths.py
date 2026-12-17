@@ -67,9 +67,36 @@ def test_a_sweep_too_large_to_plan_has_no_drawing():
     assert drawn(transfer_curve, vg_start=-1e5, vg_stop=1e5, step=0.001) == {}
 
 
-def test_the_map_has_no_drawing():
-    assert drawn(gate_drain_map) == {}
-    assert gate_drain_map.__nanoapp__.spec.drawing is False
+MAP = {
+    "vg_start": 0,
+    "vg_stop": 4,
+    "vg_step": 1,
+    "vds_start": 0,
+    "vds_stop": 1,
+    "vds_step": 0.5,
+}
+
+
+@pytest.mark.parametrize("lines", ["raster", "serpentine", "up_and_back"])
+def test_the_map_draws_the_drain_over_its_first_three_gate_lines(lines):
+    """Raster: up, walk back, up. Serpentine: up, down, up. Up and back: up, down at each line."""
+    shown = drawn(gate_drain_map, lines=lines, **MAP)
+    assert list(shown) == ["Lines"]  # beside Lines, and nowhere else
+    (path,) = shown["Lines"]
+    up, down = [0.0, 0.5, 1.0], [1.0, 0.5, 0.0]
+    if lines == "raster":
+        want = up + [0.0] + up + [0.0] + up
+    elif lines == "serpentine":
+        want = up + down + up
+    else:
+        want = (up + down[1:]) * 3
+    assert path["levels"] == want
+    assert path["dashed"] is False
+
+
+def test_a_map_too_large_to_plan_has_no_drawing():
+    big = {**MAP, "vg_step": 0.001, "vds_step": 0.0001}
+    assert drawn(gate_drain_map, **big) == {}
 
 
 def test_the_manifest_says_where_the_drawing_goes():
@@ -80,4 +107,5 @@ def test_the_manifest_says_where_the_drawing_goes():
             "cycles",
         }
         assert spec.drawing is False  # beside a heading, not beside the loose fields
-    assert not any(p.drawing for p in gate_drain_map.__nanoapp__.spec.parameters)
+    spec = gate_drain_map.__nanoapp__.spec  # beside Lines
+    assert {p.name for p in spec.parameters if p.drawing} == {"lines"}

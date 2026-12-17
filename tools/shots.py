@@ -1204,7 +1204,7 @@ entries = ["{module}:{module}"]
 [[tool.nanoapp.declared]]
 entry = "{module}:{module}"
 kind = "experiment"
-format = 3
+format = 4
 name = {{ en = "{label}" }}
 roles = []
 columns = [{{ name = "x", unit = "V" }}]

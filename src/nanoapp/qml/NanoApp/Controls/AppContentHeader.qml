@@ -88,6 +88,9 @@ Item {
             spacing: 0
             Layout.fillWidth: true
             Layout.minimumWidth: 0
+            // A column's largest width is the smallest of its rows' (a short crumb row caps the title row):
+            // it takes all the room the action leaves, as the title and the lines under it need it.
+            Layout.maximumWidth: Number.POSITIVE_INFINITY
             Layout.alignment: Qt.AlignTop
 
             RowLayout {

@@ -154,7 +154,7 @@ has no default.
 --8<-- "packages/nanoapp-core/tests/plugins/pulses/pulses.py:declaration"
 ```
 
-`suffixes` are lower case and start with a dot. `max_kb` is 512 unless given, and at most 1024; a bigger
+`suffixes` are lower case and start with a dot. `max_kb` is 512 unless given, and at most 10240 (10 MB); a bigger
 file is refused.
 
 The form shows **Choose…**{.ui} and the file's name. The file is read when picked. If it changes on disk

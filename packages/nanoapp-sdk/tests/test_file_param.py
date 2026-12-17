@@ -72,7 +72,7 @@ def test_another_type_needs_a_default():
         ({"suffixes": ".csv"}, "suffixes"),
         ({"suffixes": (".csv", ".csv")}, "suffixes"),
         ({"suffixes": (".csv",), "max_kb": 0}, "max_kb"),
-        ({"suffixes": (".csv",), "max_kb": 1025}, "max_kb"),
+        ({"suffixes": (".csv",), "max_kb": 10_241}, "max_kb"),
         ({"suffixes": (".csv",), "unit": "V"}, "unit"),
         ({"suffixes": (".csv",), "min": 0}, "min"),
     ],
@@ -141,7 +141,7 @@ def test_ceiling_is_10_mb():
 
 def test_larger_refused_with_size():
     spec = replace(SPEC, max_kb=10_240)
-    with pytest.raises(ParameterError, match=r"is 10\.1 MB; the largest is 10 MB"):
+    with pytest.raises(ParameterError, match=r"is 10\.1 MB; the largest is 10240 kB"):
         check_value(spec, File("v.csv", b"x" * (10 * 1024 * 1024 + 150_000)))
 
 

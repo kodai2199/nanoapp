@@ -1,8 +1,8 @@
 [project]
-name = "pulses"
+name = "pulse-check"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["nanoapp-sdk>=0.12,<0.13"]
+dependencies = ["nanoapp-sdk>=0.13,<0.14"]
 
 # test plugin: a gate that follows the voltages of a CSV file, one bias at a time.
 # No dev group, so its environment needs no network.
@@ -13,14 +13,14 @@ package = false
 nanoapp-sdk = { path = "../../../../nanoapp-sdk", editable = true }
 
 [tool.nanoapp]
-entries = ["pulses:pulses"]
+entries = ["pulse_check:pulse_check"]
 
 # >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.
 [[tool.nanoapp.declared]]
-entry = "pulses:pulses"
+entry = "pulse_check:pulse_check"
 kind = "experiment"
-format = 3
-name = { en = "Pulses", it = "Impulsi" }
+format = 4
+name = { en = "Pulse check", it = "Controllo impulsi" }
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
   { name = "bias", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
@@ -37,7 +37,6 @@ check = true
 confirm = true
 parameters = [
   { name = "voltages", type = "file", suffixes = [".csv"], max_kb = 512, label = { en = "Gate voltages (CSV)", it = "Tensioni del gate (CSV)" } },
-  { name = "mode", type = "str", default = "ramp", choices = ["ramp", "step"], label = { en = "Mode", it = "Modo" } },
   { name = "bias_start", type = "float", unit = "V", default = 0.0, min = -200.0, max = 200.0, label = { en = "Bias start", it = "Bias iniziale" } },
   { name = "bias_stop", type = "float", unit = "V", default = 0.1, min = -200.0, max = 200.0, label = { en = "Bias stop", it = "Bias finale" } },
   { name = "bias_points", type = "int", default = 3, min = 1, label = { en = "Bias values", it = "Valori di bias" } },

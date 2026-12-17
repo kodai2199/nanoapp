@@ -163,7 +163,7 @@ valore predefinito.
 ```
 
 I `suffixes` si scrivono in minuscolo e iniziano con un punto. Se non viene indicato, `max_kb` vale 512, e in ogni caso
-non può superare 1024; un file più grande viene rifiutato.
+non può superare 10240 (10 MB); un file più grande viene rifiutato.
 
 Nel modulo compaiono **Scegli…**{.ui} e il nome del file, che viene letto nel momento in cui lo si sceglie. Se in
 seguito il file cambia sul disco, il modulo lo segnala ("è cambiato sul disco") e propone **Rileggi**{.ui}; finché non

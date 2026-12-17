@@ -16,7 +16,7 @@ from core_support.roles import ENV, REAL_PLUGINS, TEST_PLUGINS, sweep
 from core_support.runner import alive
 
 FOLDERS = [TEST_PLUGINS, REAL_PLUGINS]
-PULSES = "pulses:pulses:pulses"
+PULSE_CHECK = "pulse-check:pulse_check:pulse_check"
 SRC = ["lockin1:aux1", "lockin1:aux2", "lockin1:aux3"]
 OFFERED = {"lockin": ["lockin1:ref"], "sources": SRC, "meter": []}
 INNER = {"use": "inner", "start": 0.0, "stop": 1.0, "points": 3}
@@ -213,7 +213,7 @@ def test_plan_of_an_unknown_experiment_is_a_problem_not_a_crash(make):
 
 def test_a_file_is_checked_by_the_core_then_by_the_author(make):
     check = make({"gate": ["m:a"], "bias": ["m:b"]})
-    request = lambda f, **v: Request(PULSES, {"voltages": f, **v})  # noqa: E731
+    request = lambda f, **v: Request(PULSE_CHECK, {"voltages": f, **v})  # noqa: E731
     form = check.form(request(csv()))
     assert form.ok, form
     lines = check.confirm(request(csv())).lines
@@ -227,7 +227,7 @@ def test_a_file_is_checked_by_the_core_then_by_the_author(make):
     ]
     changed = {**csv(), "sha256": hashlib.sha256(b"x").hexdigest()}
     assert [p["code"] for p in check.form(request(changed)).problems] == ["changed"]
-    assert check.form(Request(PULSES, {})).problems[0]["code"] == "missing-file"
+    assert check.form(Request(PULSE_CHECK, {})).problems[0]["code"] == "missing-file"
     assert check.pids() == pids  # all of it on the one worker
     # the author's own check reads the file's rows
     rows = check.form(request(csv(b"0.0\nabc\n")))

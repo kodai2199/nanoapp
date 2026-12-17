@@ -5,7 +5,7 @@ version = "0.3.1"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
-dependencies = ["nanoapp-sdk>=0.12,<0.13", "pyvisa", "pyvisa-py"]
+dependencies = ["nanoapp-sdk>=0.13,<0.14", "pyvisa", "pyvisa-py"]
 
 
 [dependency-groups]
@@ -41,7 +41,7 @@ entries = ["hp34401a.driver:HP34401A"]
 [[tool.nanoapp.declared]]
 entry = "hp34401a.driver:HP34401A"
 kind = "driver"
-format = 3
+format = 4
 name = { en = "HP / Agilent 34401A", it = "HP / Agilent 34401A" }
 kinds = [
   { name = "Multimeter", label = { en = "Multimeter", it = "Multimetro" }, field_labels = { voltage = { en = "Voltage", it = "Tensione" } }, methods = ["configure_voltage", "read_voltage"], readings = [["voltage", "V", "read_voltage"]], zero = 0.0, at_end = ["keep"] },

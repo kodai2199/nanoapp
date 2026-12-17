@@ -35,7 +35,7 @@ from nanoapp_sdk.file import file_name_problem
 from nanoapp_sdk.problem import Problem
 
 
-PULSES = "pulses:pulses:pulses"
+PULSE_CHECK = "pulse-check:pulse_check:pulse_check"
 LIM = {"max_voltage": 10.0, "max_step": 0.5, "step_delay": 0.0}
 _ENDED = Problem("not-running", {"name": "experiment", "exit_code": -9, "tail": []})
 _NO_ANSWER = Problem(
@@ -324,7 +324,7 @@ def _file(name, data=b"0.0\n1.0\n"):
     }
 
 
-def _pulses_rig(rig_for):
+def _pulse_check_rig(rig_for):
     smu = instrument_files.Instrument(
         "sim", "sim-source-meter", "SIM::1", {}, {}, check_every=0.0
     )
@@ -338,9 +338,9 @@ def _pulses_rig(rig_for):
     return rig_for(built, FOLDERS, env={"offline": False})
 
 
-def _pulses(rig, project, name):
+def _pulse_check(rig, project, name):
     return rig.runner.start(
-        PULSES,
+        PULSE_CHECK,
         {"voltages": _file(name), "bias_points": 2},
         save=SaveTo(
             project,
@@ -378,10 +378,10 @@ def _pulses(rig, project, name):
 def test_a_file_name_no_system_accepts_is_refused_and_leaves_no_folder(
     name, rig_for, tmp_path
 ):
-    rig = _pulses_rig(rig_for)
+    rig = _pulse_check_rig(rig_for)
     project = tmp_path / "data" / "P"
     with pytest.raises(Refused):
-        _pulses(rig, project, name)
+        _pulse_check(rig, project, name)
     assert list(project.rglob("*")) == []
     assert rig.experiment_pids() == []
 
@@ -454,9 +454,9 @@ def test_a_start_not_accepted_stays_unstarted_even_with_a_routed_call():
 # -- 2: no leftover run folder --------------------------------------------------------------
 
 
-def _start_pulses(rig, project):
+def _start_pulse_check(rig, project):
     return rig.runner.start(
-        PULSES,
+        PULSE_CHECK,
         {"voltages": _file("v.csv"), "bias_points": 2},
         save=SaveTo(project, user={"folder": "G", "name": "G"}, project_name="P"),
     )
@@ -469,9 +469,9 @@ def test_a_record_writer_that_fails_leaves_no_run_folder(
         raise RecordError(folder / "run.json", OSError(28, "no room"))
 
     monkeypatch.setattr(runner_module, "RecordWriter", refuse)
-    rig = _pulses_rig(rig_for)
+    rig = _pulse_check_rig(rig_for)
     with pytest.raises(Refused, match="no room"):
-        _start_pulses(rig, tmp_path / "project")
+        _start_pulse_check(rig, tmp_path / "project")
     assert list((tmp_path / "project").iterdir()) == []
     assert rig.experiment_pids() == []
 

@@ -13,7 +13,7 @@ import pytest
 from nanoapp_core import sources
 from nanoapp_core.sources import Source, SourceError
 
-PLUGIN = Path(__file__).parent / "plugins" / "pulses"
+PLUGIN = Path(__file__).parent / "plugins" / "pulse-check"
 needs_git = pytest.mark.skipif(
     shutil.which("git") is None, reason="git is not installed"
 )
@@ -235,7 +235,7 @@ def test_forget_is_refused_while_a_run_uses_the_plugin(
     with pytest.raises(SourceError) as error:
         sources.forget(settings, added, in_use=in_use)
     assert error.value.code == "in-use"
-    assert asked and asked[0] == "pulses"
+    assert asked and asked[0] == "pulse-check"
     assert sources.read(settings) == [added]
 
 
@@ -247,7 +247,7 @@ def test_forget_is_for_folder_sources_and_never_for_shipped_ones(
         sources.forget(settings, git_source)
     assert error.value.code == "not-folder"
     shipped = tmp_path / "app" / "plugins"
-    inside = Source("folder", shipped / "pulses")
+    inside = Source("folder", shipped / "pulse-check")
     with pytest.raises(SourceError) as error:
         sources.forget(settings, inside, shipped=shipped)
     assert error.value.code == "shipped"
@@ -267,7 +267,7 @@ def test_hide_marks_a_known_source_and_shows_it_again(
 def test_hiding_a_plugin_with_no_record_writes_a_shipped_record_and_showing_it_drops_it(
     settings: Path, tmp_path: Path
 ) -> None:
-    shipped = tmp_path / "app" / "plugins" / "pulses"
+    shipped = tmp_path / "app" / "plugins" / "pulse-check"
     sources.hide(settings, shipped, False)
     assert sources.read(settings) == []
     sources.hide(settings, shipped, True)
@@ -282,7 +282,7 @@ def test_hiding_a_plugin_with_no_record_writes_a_shipped_record_and_showing_it_d
 def test_a_hidden_shipped_record_is_refused_by_update_remove_and_forget(
     settings: Path, tmp_path: Path
 ) -> None:
-    shipped = tmp_path / "app" / "plugins" / "pulses"
+    shipped = tmp_path / "app" / "plugins" / "pulse-check"
     sources.hide(settings, shipped, True)
     record = sources.read(settings)[0]
     for call in (
@@ -305,11 +305,11 @@ def test_git_without_a_ref_takes_the_newest_tag(settings: Path, remote: Remote) 
     remote.release("v1.10", text="one ten")
     remote.release("v1.9", text="one nine")
     added = sources.add_git(settings, remote.url)
-    assert added == Source("git", settings / "plugins" / "pulses", remote.url, "")
+    assert added == Source("git", settings / "plugins" / "pulse-check", remote.url, "")
     assert sources.read(settings) == [added]
     assert (added.path / "notes.txt").read_text(encoding="utf-8") == "one ten"
     assert not (settings / "plugins" / ".incoming").exists()
-    assert [path.name for path in (settings / "plugins").iterdir()] == ["pulses"]
+    assert [path.name for path in (settings / "plugins").iterdir()] == ["pulse-check"]
 
 
 @needs_git
@@ -459,7 +459,7 @@ def test_update_is_refused_while_a_run_uses_the_plugin(
     first = head(added)
     remote.release("v1.1")
     with pytest.raises(SourceError) as error:
-        sources.update(settings, added, in_use=lambda name: name == "pulses")
+        sources.update(settings, added, in_use=lambda name: name == "pulse-check")
     assert error.value.code == "in-use"
     assert head(added) == first
     sources.update(settings, added, in_use=lambda name: False)
@@ -620,7 +620,9 @@ def test_remove_trashes_the_recorded_path_even_when_the_caller_spells_it_otherwi
     added = sources.add_git(settings, remote.url)
     moved: list[Path] = []
     sources.remove(
-        settings, Source("git", added.path / ".." / "pulses", "x", "y"), trashing(moved)
+        settings,
+        Source("git", added.path / ".." / "pulse-check", "x", "y"),
+        trashing(moved),
     )
     assert moved == [added.path]
 
@@ -704,7 +706,7 @@ def test_a_timeout_kills_git_and_the_children_that_hold_its_pipe(
 def test_a_name_taken_after_the_check_is_refused_and_the_clone_removed(
     settings: Path, remote: Remote, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    taken = settings / "plugins" / "pulses"
+    taken = settings / "plugins" / "pulse-check"
 
     def late(src, dst):
         taken.mkdir(parents=True)
@@ -715,5 +717,5 @@ def test_a_name_taken_after_the_check_is_refused_and_the_clone_removed(
     with pytest.raises(SourceError) as error:
         sources.add_git(settings, remote.url)
     assert error.value.code == "exists"
-    assert leftovers(settings) == ["pulses", "pulses/mine.txt"]
+    assert leftovers(settings) == ["pulse-check", "pulse-check/mine.txt"]
     assert sources.read(settings) == []

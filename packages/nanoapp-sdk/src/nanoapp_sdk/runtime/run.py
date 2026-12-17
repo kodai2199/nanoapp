@@ -22,6 +22,21 @@ class Run:
         self._count = 0
         self._began = time.monotonic()
 
+    def elapsed(self) -> float:
+        """Seconds since the run began: the clock of every point's ``elapsed``.
+
+        Example:
+
+            >>> from nanoapp_sdk import experiment, testing
+
+            >>> @experiment(name="Clock", columns={"x": ""})
+            ... def clock(run):
+            ...     run.emit(x=run.elapsed())
+            >>> testing.start(clock).wait().points[0]["x"] < 1
+            True
+        """
+        return time.monotonic() - self._began
+
     def emit(self, **values) -> None:
         """Record one point. Only emitted points are data.
 
@@ -71,7 +86,7 @@ class Run:
                 )
         self._sink.point(
             {column: values[column] for column in self._columns},
-            time.monotonic() - self._began,
+            self.elapsed(),
         )
         self._count += 1
         if self._stop_after is not None and self._count >= self._stop_after:

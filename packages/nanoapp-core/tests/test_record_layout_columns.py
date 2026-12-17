@@ -12,7 +12,7 @@ from nanoapp_core.store import read_json
 from nanoapp_core.runner import _input_name
 
 from core_support.cli_rig import (
-    PULSES,
+    PULSE_CHECK,
     SWEEP,
     lock_in_instruments,
     save_args,
@@ -109,13 +109,13 @@ def test_a_layout_run_records_the_columns_and_plots_the_layout_gave(tmp_path, co
     assert {"points.csv", "aux3-X-Y.png", "aux3-R.png"} <= exported
 
 
-def test_a_pulses_run_keeps_its_file_in_inputs_with_the_hash(tmp_path, command):
+def test_a_pulse_check_run_keeps_its_file_in_inputs_with_the_hash(tmp_path, command):
     voltages = tmp_path / "volts.csv"
     data = b"gate\n0.0\n1.0\n"
     voltages.write_bytes(data)
     folder = command(
         source_meter_instruments(tmp_path),
-        PULSES,
+        PULSE_CHECK,
         "--set",
         f"voltages=@{voltages}",
         "--set",

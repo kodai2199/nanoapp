@@ -91,27 +91,24 @@ def test_the_sheet_hosts_the_set_up_of_the_experiment_page(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "queue-idle")
-    page.run._set(
-        plan={"levels": {"gate": [0.0, 0.5, 1.0]}, "points": 3, "seconds": 6.0}
-    )
+    # the page asks its own plan in the background and an answer that lands later replaces
+    # whatever a test set: take the real one, the same for page and sheet
+    until(lambda: page.run.plan, what="the page's own plan")
     draw(page)
     on_page = field_labels(page.handle("form.paramsCard"))
     count = page.says("form.previewCount")
     assert on_page and count != ""
     open_sheet(page)
-    # opening the sheet checks the copy's values afresh: the same plan as the page's goes back in
-    page.run._set(
-        plan={"levels": {"gate": [0.0, 0.5, 1.0]}, "points": 3, "seconds": 6.0}
-    )
-    draw(page)
     setup = sheet(page).part("host.item")
     assert str(setup.item().objectName()) == "experimentSetup"
     # the same headings, fields and preview as the page's
     assert field_labels(setup.part("paramsCard")) == on_page
     assert setup.part("detailsCard").shown()
     assert setup.part("previewBox").shown()
-    assert str(setup.part("previewCount").property("text")) == count
-    assert str(setup.part("previewCount").property("text")) != ""
+    until(
+        lambda: str(setup.part("previewCount").property("text")) == count,
+        what="the sheet's preview as the page's",
+    )
 
 
 def test_the_preview_is_drawn_from_the_plan_with_its_points_and_time(

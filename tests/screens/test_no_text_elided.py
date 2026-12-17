@@ -23,7 +23,7 @@ APP_VIEWS = sorted(
 )
 
 # Long data, cut on purpose with an ellipsis (its full text is the accessible name): a project name
-# in the instruments breadcrumb, an experiment name in the Runs table, a run's settings line, a path.
+# in the instruments breadcrumb, an experiment name in the Runs table, a run's settings line, a path (the data folder's, below).
 MEANT_TO_ELIDE_PREFIXES = (
     "Project: ",
     "Progetto: ",
@@ -53,6 +53,11 @@ def test_no_text_is_elided_at_the_default_size(
         # (the tooltip says it whole), so the rows are the one place where a cut is by design.
         for row in items_named(content, "runRow"):
             for text in elided_texts(row):
+                found.remove(text)
+        # The data folder's path is cut in the middle by design (`SettingsData`): a runner's temp folder is
+        # longer than the line, a short path is not, so whether it is cut depends on where the test runs.
+        for path in items_named(content, "dataFolderPath"):
+            for text in elided_texts(path):
                 found.remove(text)
 
     problems: list[str] = []

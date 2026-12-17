@@ -178,3 +178,67 @@ def test_unset_options_not_written():
 def test_a_plot_with_options_is_not_a_duplicate_of_the_plain_pair():
     assert len(declared(("vg", "ids"), plot(style="both")).__nanoapp__.spec.plots) == 2
     assert hash(FULL) == hash(FULL)
+
+
+def test_no_y2_means_no_column_none():
+    message = refused_with("colors", colors={None: "blue"})
+    assert "(ids); got" in message
+    assert "(ids)" in refused_with("colors", colors={"ig": "blue"})
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"y2": "rep", "by": "rep"},
+        {"y2": "ig", "leg": "ig"},
+        {"y2": []},
+        {"y2": ["ig", "ig"]},
+        {"y2": ["ig", "nope"]},
+        {"y2": [["ig"]]},
+    ],
+)
+def test_y2_is_distinct_plotted_columns(options):
+    refused_with("y2", **options)
+
+
+def test_y2_title_and_range_need_a_real_y2():
+    refused_with("y2_title", y2_title="Ig")
+    refused_with("y2_title", "needs y2", y2_title="Ig")
+    refused_with("y2_range", "needs y2", y2_range=(0, 1))
+    refused_with("y2", y2=[], y2_title="Ig")
+    assert declared(plot(y2=["ig"], y2_title="Ig"))
+
+
+@pytest.mark.parametrize(
+    "key, value",
+    [
+        ("lines", None),
+        ("lines", Ref(y=0)),
+        ("colors", [("ids", "blue")]),
+        ("start", [("log_y", True)]),
+        ("y_range", (0, 10**400)),
+    ],
+)
+def test_wrong_container_types_are_declaration_errors(key, value):
+    refused_with(key, **{key: value})
+
+
+def test_a_ref_must_be_finite():
+    for value in (float("inf"), float("nan"), 10**400):
+        refused_with("lines", lines=[Ref(y=value)])
+
+
+def test_titles_are_not_blank():
+    for blank in ("", {"en": ""}):
+        refused_with("title", title=blank)
+    refused_with("lines label", lines=[Ref(y=0, label={"it": "Soglia"})])
+    refused_with("lines label", lines=[Ref(y=0, label="")])
+
+
+def test_y2_as_a_list_round_trips():
+    block = manifest.block_of("m:opts", declared(plot(y2=["ig", "rep"])))
+    assert block["plots"][0]["y2"] == ["ig", "rep"]
+    text = manifest.render([block])
+    assert (
+        tomllib.loads(text)["tool"]["nanoapp"]["declared"][0]["plots"] == block["plots"]
+    )

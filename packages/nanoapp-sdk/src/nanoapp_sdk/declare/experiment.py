@@ -104,7 +104,7 @@ class Plot:
     ``last``: an int of 2 or more, the "Last points" switch and its number. ``title``,
     ``x_title``, ``y_title``, ``y2_title``: a text or one text per language (``"en"`` required).
     ``x_range``, ``y_range``, ``y2_range``: ``(low, high)``, the axis holds it, above 0 on a log
-    axis. ``style``: ``"line"``, ``"points"`` or ``"both"``. ``colors``: ``{column: name}``, a name
+    axis (``y2_range`` follows ``log_y``). ``style``: ``"line"``, ``"points"`` or ``"both"``. ``colors``: ``{column: name}``, a name
     of ``blue``, ``green``, ``red``, ``orange``, ``purple``, ``grey``. ``lines``: ``Ref`` lines.
     ``start``: ``{"log_x" | "log_y" | "last" | "fit": bool}``, the switches that start on, only
     those the plot shows (``"last"`` needs ``last=``, ``"fit"`` a range).
@@ -926,6 +926,11 @@ def _check_plots(plots, columns, refuse) -> list:
     return plot_list
 
 
+def _finite(value) -> bool:
+    """A number (not a bool) that is neither nan nor inf nor too large to be one."""
+    return type(value) in (int, float) and abs(value) < 1e300
+
+
 def _check_options(plot, curves, columns, refuse):
     """The plot options set of ``plot``, or ``refuse(message)`` naming the keyword and value."""
     pair = (plot.x, plot.y)
@@ -933,14 +938,25 @@ def _check_options(plot, curves, columns, refuse):
     def bad(key, value, why):
         refuse(f"plot {pair!r}: {key} {why}; got {value!r}")
 
-    y2 = plot.y2 if isinstance(plot.y2, tuple) else (plot.y2,)
-    for name in y2 if plot.y2 is not None else ():
-        if name not in columns or name in (plot.x, *curves):
-            bad(
-                "y2",
-                plot.y2,
-                f"must be a column other than x and y ({', '.join(columns)})",
-            )
+    for key, kind in (("lines", tuple), ("colors", dict), ("start", dict)):
+        if not isinstance(getattr(plot, key), kind) and (
+            key == "lines" or getattr(plot, key) is not None
+        ):
+            bad(key, getattr(plot, key), f"must be a {kind.__name__}")
+    y2 = (
+        () if plot.y2 is None else plot.y2 if isinstance(plot.y2, tuple) else (plot.y2,)
+    )
+    taken = (plot.x, *curves, plot.by, plot.leg)
+    if plot.y2 is not None and (
+        any(not isinstance(n, str) or n not in columns or n in taken for n in y2)
+        or not y2
+        or len(set(y2)) < len(y2)
+    ):
+        bad(
+            "y2",
+            plot.y2,
+            f"must be columns, each once, other than x, y, by and leg ({', '.join(columns)})",
+        )
     if plot.last is not None and (type(plot.last) is not int or plot.last < 2):
         bad("last", plot.last, "must be a whole number of 2 or more")
     for key in _TEXTS:
@@ -958,7 +974,7 @@ def _check_options(plot, curves, columns, refuse):
         if not (
             isinstance(low_high, tuple)
             and len(low_high) == 2
-            and all(type(v) in (int, float) and math.isfinite(v) for v in low_high)
+            and all(_finite(v) for v in low_high)
             and low_high[0] < low_high[1]
         ):
             bad(
@@ -973,13 +989,13 @@ def _check_options(plot, curves, columns, refuse):
             bad(key, getattr(plot, key), "needs y2")
     if plot.style not in _STYLES:
         bad("style", plot.style, f"must be one of {', '.join(_STYLES)}")
-    plotted = (*curves, *y2, plot.by)
+    plotted = (*curves, *y2)
     for column, name in (plot.colors or {}).items():
         if column not in plotted:
             bad(
                 "colors",
                 column,
-                f"names a column the plot does not draw ({', '.join(map(str, plotted[:-1]))})",
+                f"names a column the plot does not draw ({', '.join(plotted)})",
             )
         if name not in _COLOURS:
             bad("colors", name, f"must be one of {', '.join(_COLOURS)}")
@@ -987,7 +1003,7 @@ def _check_options(plot, curves, columns, refuse):
         if not isinstance(ref, Ref) or (ref.x is None) == (ref.y is None):
             bad("lines", ref, "must be Ref(x=...) or Ref(y=...), exactly one")
         value = ref.x if ref.y is None else ref.y
-        if type(value) not in (int, float) or not math.isfinite(value):
+        if not _finite(value):
             bad("lines", ref, "needs a finite number")
         if ref.label is not None:
             check_text(

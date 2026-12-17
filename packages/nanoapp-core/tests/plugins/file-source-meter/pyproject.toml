@@ -29,4 +29,5 @@ channels = [
   { name = "a", kinds = ["SourceMeter", "Raw"] },
   { name = "b", kinds = ["SourceMeter", "Raw"] },
 ]
+switches = { spare = { label = "A test switch", help = "Does nothing; a test reads it.", default = false } }
 # <<< nanoapp

@@ -13,6 +13,7 @@ import bisect
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import NamedTuple
 
 from nanoapp_sdk import InputRun
@@ -60,9 +61,9 @@ class PlotOptions(NamedTuple):
     y_range: tuple[float, float] | None = None
     y2_range: tuple[float, float] | None = None
     style: str = "line"  # "line" | "points" | "both"
-    colors: Mapping[str, str] = {}  # column -> palette name
+    colors: Mapping[str, str] = MappingProxyType({})  # column -> palette name
     lines: tuple[RefLine, ...] = ()
-    start: Mapping[str, bool] = {}  # switches that start on or off
+    start: Mapping[str, bool] = MappingProxyType({})  # switches that start on or off
 
 
 _RANGES = ("x_range", "y_range", "y2_range")
@@ -155,7 +156,10 @@ def plot_spec(plot: object) -> LineSpec | MapSpec | None:
         return MapSpec(x, y, z, scale, xs, ys, plot.get("label"), _leg(plot))  # type: ignore[arg-type]
     log_x, log_y = bool(plot.get("log_x")), bool(plot.get("log_y"))
     directions = bool(plot.get("directions"))
-    options = plot_options(plot)
+    try:
+        options = plot_options(plot)
+    except TypeError, AttributeError, ValueError:
+        return None
     by = plot.get("by")
     if by is not None:
         if not isinstance(by, str) or not isinstance(y, str):

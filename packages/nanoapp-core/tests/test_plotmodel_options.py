@@ -68,3 +68,14 @@ def test_named_colours_both_themes():
     assert palette.named("blue", False) == palette.curve_colour(0, False)
     with pytest.raises(KeyError):
         palette.named("pink", False)
+
+
+def test_a_single_y2_string_is_one_column():
+    assert plot_spec({"x": "x", "y": "y", "y2": "ids"}).options.y2 == ("ids",)
+
+
+@pytest.mark.parametrize(
+    "bad", [{"lines": 5}, {"y_range": 5}, {"colors": [1]}, {"y2": 5}, {"start": 3}]
+)
+def test_malformed_options_are_no_plot(bad):
+    assert plot_spec({"x": "x", "y": "y", **bad}) is None

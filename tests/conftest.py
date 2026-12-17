@@ -262,6 +262,16 @@ class ShownWindow:
         QTest.mouseMove(self.window, self.centre(item))
         self.settle()
 
+    def park_pointer(self) -> None:
+        """Leave the pointer in the corner, away from anything that opens under it: a
+        menu that opens under a resting pointer highlights the row beneath it when the
+        next frame comes (late on a loaded machine)."""
+        from PySide6.QtCore import QPoint
+        from PySide6.QtTest import QTest
+
+        QTest.mouseMove(self.window, QPoint(0, 0))
+        self.settle()
+
     def press(self, item: Any) -> None:
         from PySide6.QtCore import Qt
         from PySide6.QtTest import QTest

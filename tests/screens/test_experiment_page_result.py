@@ -235,10 +235,14 @@ def test_export_offers_csv_feather_and_png_and_reaches_the_bridge(
     screen.shown.wait_until(
         lambda: page.handle("dialogs.exportMenu").property("opened"), "the menu"
     )
+    screen.shown.park_pointer()
+    # the menu may open under the pointer that clicked the button (the window's last
+    # rows): hover then picks that row, so start the keys from the first one
+    screen.shown.key(Qt.Key.Key_Home)
     for key in downs:
         screen.shown.key(key)
     screen.shown.key(Qt.Key.Key_Return)
-    until(lambda: seen["export"] == [kind], what=f"the {kind} export")
+    until(lambda: seen["export"] == [kind], what=f"the {kind} export {seen}", timeout=5)
     until(lambda: page.present("plotCard.exportNoteLine") != [], what="the export said")
     assert "exports." + kind in str(
         page.visible("plotCard.exportNoteLine").property("text")
@@ -256,6 +260,8 @@ def test_ctrl_e_opens_the_export_menu_and_a_finished_export_can_be_shown(
     screen.shown.wait_until(
         lambda: page.handle("dialogs.exportMenu").property("opened"), "the menu"
     )
+    screen.shown.park_pointer()
+    screen.shown.key(Qt.Key.Key_Home)  # a resting pointer may have hovered another row
     screen.shown.key(Qt.Key.Key_Return)
     until(lambda: len(seen["export"]) == 1, what="the export")
     until(lambda: page.present("plotCard.exportNoteShow") != [], what="the Show action")

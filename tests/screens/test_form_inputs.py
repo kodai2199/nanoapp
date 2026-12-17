@@ -116,7 +116,7 @@ def test_slider_and_field_in_step(experiments_screen: Make) -> None:
         screen, page, AMP, "55"
     )  # out of range: the slider holds at its end, the field says so
     until(lambda: slider.property("position") == 1.0, what="the slider at the end")
-    assert "amp" in page.run.problems
+    until(lambda: "amp" in page.run.problems, what="the out of range value flagged")
     assert field.property("text") == "55"
     # a whole number's slider moves by one
     pts = made(page, PTS, "slider")

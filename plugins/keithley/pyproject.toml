@@ -40,6 +40,7 @@ channels = [
   { name = "out", kinds = ["SourceMeter", "DCMeter"] },
 ]
 discover = true
+switches = { output_check = { label = { en = "Stop a run if this output switches off", it = "Ferma la misura se questa uscita si spegne" }, help = { en = "Asks the instrument on every reading whether the output is still on. Adds a few milliseconds per reading.", it = "Chiede allo strumento a ogni lettura se l'uscita è ancora accesa. Aggiunge qualche millisecondo per lettura." }, default = false } }
 
 [[tool.nanoapp.declared]]
 entry = "keithley.tsp:Keithley2612"
@@ -55,4 +56,5 @@ channels = [
   { name = "b", kinds = ["SourceMeter", "DCMeter"] },
 ]
 discover = true
+switches = { output_check = { label = { en = "Stop a run if this output switches off", it = "Ferma la misura se questa uscita si spegne" }, help = { en = "Asks the instrument on every reading whether the output is still on. Adds a few milliseconds per reading.", it = "Chiede allo strumento a ogni lettura se l'uscita è ancora accesa. Aggiunge qualche millisecondo per lettura." }, default = false } }
 # <<< nanoapp

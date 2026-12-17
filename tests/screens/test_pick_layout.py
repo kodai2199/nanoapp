@@ -43,7 +43,7 @@ def rect(handle: Handle) -> QRectF:
 
 
 def wide(experiments_screen: Make) -> tuple[ExperimentsScreen, PageScreen]:
-    screen = experiments_screen(state="lockin-form", real_open=True, size=WINDOW)
+    screen = experiments_screen(state="lockin-form", real_open=True, size=WINDOW, saved_lists=True)
     page = open_page(screen, run_fake.LOCKIN, confirm=False)
     draw(page)
     return screen, page
@@ -150,6 +150,13 @@ def open_lockin(start_app: Start, tmp_path: Path) -> tuple[ShownApp, Keys]:
     return shown, keys
 
 
+def add_first(keys: Keys, role: str) -> None:
+    """Add the first channel offered to a list role, as a user does with Add."""
+    (decl,) = [r for r in keys.run.experiment["roles"] if r["name"] == role]
+    keys.run.addPick(role, decl["offered"][0]["channel"])
+    keys.wait(lambda: keys.run.picks.get(role), f"a pick of {role}")
+
+
 def test_switch_and_name_share_a_line(
     start_app: Start,
     tmp_path: Path,
@@ -157,6 +164,7 @@ def test_switch_and_name_share_a_line(
 ) -> None:
     shown, keys = open_lockin(start_app, tmp_path)
     run = keys.run
+    add_first(keys, "keithley_sources")
     keys.shown.settle()
 
     def line() -> tuple[QRectF, QRectF | None]:
@@ -178,6 +186,8 @@ def test_switch_and_name_share_a_line(
     off, named = line()
     assert named is None  # off: its cell stays empty
     assert off == on  # nothing shifts
+    keys.bridges.shell.leaveProject()  # no worker is left for the next test
+    until(lambda: not keys.bridges.instruments.active, what="the project left")
 
 
 def test_a_half_pick_alone_keeps_half_the_width(experiments_screen: Make) -> None:
@@ -197,6 +207,8 @@ def test_a_pick_label_past_its_cell_wraps_and_is_not_cut(
     # L1: a label longer than its cells wraps onto a second line (Italian "Tempo di assestamento")
     screen = experiments_screen(state="lockin-real", real_open=True, size=WINDOW)
     page = open_page(screen, run_fake.REAL_LOCKIN, confirm=False)
+    page.run.addPick("aux", "lockin1:aux1")
+    wait_picks(page, "aux", ["lockin1:aux1"])
     page.handle("shell.nav.languageSwitch").activated.emit("it")
     draw(page)
     label = setting(rows(screen, "aux")[0], "settle").part("label")
@@ -218,3 +230,13 @@ def test_a_list_with_no_largest_count_offers_add(experiments_screen: Make) -> No
     # with no channel of its kind, a role still names the kind, never its code name
     texts = [b.part("addButton").property("text") for b in blocks(screen) if b.property("listed")]
     assert "Add a Source meter" in texts and "Add a DC meter" in texts, texts
+
+
+def test_a_list_starts_empty_until_channels_are_added(experiments_screen: Make) -> None:
+    # Giulio, 17 December: a list role starts with no pick unless the project saved its list;
+    # a channel is driven only once someone added it
+    screen = experiments_screen(state="lockin-real", real_open=True, size=WINDOW)
+    page = open_page(screen, run_fake.REAL_LOCKIN, confirm=False)
+    draw(page)
+    assert rows(screen, "aux") == [] and rows(screen, "aux_in") == []
+    assert rows(screen, "lockin")  # a role of one still takes its channel

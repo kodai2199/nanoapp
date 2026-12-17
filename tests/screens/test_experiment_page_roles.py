@@ -24,8 +24,10 @@ pytest_plugins = (
 )
 
 
-def lockin(make: Make) -> tuple[ExperimentsScreen, PageScreen]:
-    screen = make(state="lockin-form", real_open=True)
+def lockin(make: Make, saved: bool = True) -> tuple[ExperimentsScreen, PageScreen]:
+    """The lock-in sweep's page; its sources list starts with its channels when the project saved
+    it (`saved`), else empty."""
+    screen = make(state="lockin-form", real_open=True, saved_lists=saved)
     return screen, open_page(screen, run_fake.LOCKIN, confirm=False)
 
 
@@ -278,9 +280,12 @@ def test_a_problem_of_a_pick_and_of_a_list_shows_under_it(
 def test_a_pick_the_instruments_lost_says_it_is_not_on_the_instruments(
     experiments_screen: Make,
 ) -> None:
-    screen, page = lockin(experiments_screen)
+    screen, page = lockin(experiments_screen, saved=False)
+    for channel in ("lockin1:aux1", "lockin1:aux2"):  # picks made by hand: none is saved
+        page.run.addPick("sources", channel)
+    wait_picks(page, "sources", ["lockin1:aux1", "lockin1:aux2"])
     first, _ = rows(screen, "sources")
-    segment(screen, setting(first, "use").part("input"), 0.5)  # a pick was made by hand
+    segment(screen, setting(first, "use").part("input"), 0.5)
     view = instruments_fake.lockin_form_view()
     kept = tuple(r for r in view.roles if r.name != "sources[1]")
     fits = screen.live.fits["DCSource"]

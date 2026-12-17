@@ -359,6 +359,10 @@ def _show_update(bridge: Any, state: str, work: Path) -> None:
         bridge.outcome = want["outcome"]
 
 
+# a list role starts empty: the real lock-in's AUX OUT 1-2 and AUX IN 1 are added, as a user would
+LOCKIN_PICKS = ("add:aux:lockin1:aux1", "add:aux:lockin1:aux2", "add:aux_in:lockin1:in1")
+
+
 def _run_views() -> dict[str, AppView]:
     """The Experiments section and the experiment's page, one view per state of
     `tools.fakes.run` (and the series dialog open on the form): `run-<state>` for the page, the state's
@@ -427,6 +431,7 @@ def _run_views() -> dict[str, AppView]:
         ):  # the second source on an axis, the optional meter left out
             views["run-lockin-sweep"] = view(
                 state,
+                "add:sources:lockin1:aux1",
                 "add:sources:lockin1:aux2",
                 "pick:sources:1:use=inner",
                 "none:meter",
@@ -436,12 +441,14 @@ def _run_views() -> dict[str, AppView]:
         ):  # the real lock-in experiment: its form, then its wires
             views["run-lockin-form"] = view(
                 state,
+                *LOCKIN_PICKS,
                 "value:sequence=sweep",
                 "value:frequency_use=inner",
                 "scroll:runParametersCard",
             )
             views["run-lockin-wires"] = view(
                 state,
+                *LOCKIN_PICKS,
                 "pick:lockin:0:conversion=sr570",
                 "pick:aux:0:use=inner",
                 "scroll:connectionsNote",

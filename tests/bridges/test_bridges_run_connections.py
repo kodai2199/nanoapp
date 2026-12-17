@@ -239,8 +239,7 @@ def test_a_chosen_list_is_what_the_form_starts_with_when_the_experiment_opens_ag
     run_set: RunSet,
 ) -> None:
     open_wired(run_set)
-    default = [p["channel"] for p in run_set.run.picks["sources"]]
-    assert "sr830:aux1" in default and len(default) > 1
+    assert run_set.run.picks["sources"] == []  # a list starts empty until one is saved
     run_set.connections.choose("sources", "smu1:b, sr830:aux1")
     run_set.connections.close()
     run_set.connections.open(LOCKIN)

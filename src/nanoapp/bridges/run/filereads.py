@@ -5,17 +5,19 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Mapping
+from functools import partial
 from typing import Any
 
 from nanoapp_core.errors import Refused
 from nanoapp_core.experiments import Offer
+from nanoapp_core.formcheck import FileFieldsResult
 from nanoapp_core.plugins import ParamSpec
 from nanoapp_core.problems import Problem
 from PySide6.QtCore import QObject, QTimer
 
-from nanoapp.bridges.base import problem_of, said
+from nanoapp.bridges.base import one_line, problem_of, said
 from nanoapp.bridges.run.parts import cut, drop_callbacks
-from nanoapp.bridges.run.fields import _Form, _kind
+from nanoapp.bridges.run.fields import _Form, _kind, _typed
 from nanoapp.bridges.run.files import (
     FILE_CODES,
     WATCH_EVERY,
@@ -58,7 +60,12 @@ class RunFiles:
         launching: Callable[[str], bool],
         drop_launches: Callable[..., None],
         is_shut: Callable[[], bool],
+        remap: Callable[[Offer], dict[str, Any]],
     ) -> None:
+        self._remap = remap
+        self._asking: dict[
+            str, tuple
+        ] = {}  # the key each hook launch in flight was asked for
         self._form = form
         self._offer = offer
         self._forms = forms
@@ -100,12 +107,99 @@ class RunFiles:
         """A file field changed: values, files and problems shown again, and checked."""
         if self._form() is not form or self._offer() is None:
             return
+        if self.owed(form, self._offer()):
+            self._fail()  # Start waits for the hook
         self._set(
             values=dict(form.values),
             files=self.entries(form),
             hidden=self._hidden(self._offer(), form),
         )
         self._schedule()
+
+    @staticmethod
+    def _members(offer: Offer, file: str) -> dict[str, ParamSpec]:
+        """The fields the hook of `file` fills in."""
+        return {s.name: s for s in offer.parameters if s.from_file == file != s.name}
+
+    def _key(self, form: _Form, offer: Offer, file: str) -> tuple:
+        """What a file's hook is asked about: the file and the fields it fills in."""
+        names = sorted(self._members(offer, file))
+        return form.values[file]["sha256"], *(str(form.values.get(n)) for n in names)
+
+    def owed(self, form: _Form, offer: Offer | None) -> list[str]:
+        """The files whose hook has not answered for what the form holds now."""
+        files = (
+            sorted({s.from_file for s in offer.parameters if s.from_file})
+            if offer
+            else []
+        )
+        return [
+            f for f in files
+            if _is_file(form.values.get(f)) and form.keys.get(f) != self._key(form, offer, f)
+        ]  # fmt: skip
+
+    def ask(self, control: Any, request: Any) -> None:
+        """Ask the hook of every file whose answer is owed (`new` for a file not seen before); the
+        latest answer wins, and `reading` names a file being read the first time."""
+        form, offer = self._form(), self._offer()
+        if form is None or offer is None:
+            return
+        reading = ""
+        for file in self.owed(form, offer):
+            key, sha = self._key(form, offer, file), form.values[file]["sha256"]
+            new = form.seen.get(file) != sha
+            reading = file if new else reading
+            launch = f"fields:{offer.ref}:{file}"
+            if self._launching(launch) and self._asking.get(launch) == key:
+                continue
+            self._asking[launch] = key
+            done = partial(self._hooked, offer.ref, file, key, new)
+            self._launch(
+                launch,
+                lambda file=file, new=new: control.file_fields(request, file, new),
+                done,
+                lambda error: done(
+                    FileFieldsResult(error={"message": one_line(error)})
+                ),
+            )
+        self._set(reading=reading)
+
+    def _hooked(self, ref: str, file: str, key: tuple, new: bool, result: Any) -> None:
+        """A hook answered: its fields go in, or the file is refused and the fields stay as they were."""
+        form, offer = self._forms().get(ref), self._offer()
+        if form is None or offer is None or offer.ref != ref or self._locked_for(ref):
+            return
+        if not _is_file(form.values.get(file)) or form.values[file]["sha256"] != key[0]:
+            return (
+                self._schedule()
+            )  # the file went or changed: the answer owed is the next one's
+        found = next(
+            (p for p in result.problems if p.get("field") == file), result.error
+        )
+        if found is not None:
+            form.keys[file] = key
+            form.file_problems[file] = said(
+                Problem("plugin-said", {"message": found.get("message")})
+            )
+        else:
+            members = self._members(offer, file)
+            answers = form.answers.setdefault(file, {})
+            for name in members:
+                answers.setdefault(name, {"choices": None, "shown": True})
+            for name, one in result.fields.items():
+                answers[name] = {
+                    "choices": one.get("choices"),
+                    "shown": one.get("shown", True),
+                }
+                if new and one.get("value") is not None:
+                    form.values[name] = _typed(members[name], one["value"])
+            form.seen[file] = key[0]
+            form.keys[file] = self._key(form, offer, file) if new else key
+            form.file_problems.pop(file, None)
+        if self._form() is form:
+            shown = {k: v for k, v in self._problems().items() if k != file}
+            self._set(experiment=self._remap(offer), problems=shown, reading="")
+            self.moved(form)
 
     def stale(self, ref: str, *names: str) -> None:
         """Make the reads of the file fields `names` of experiment `ref` that are in flight
@@ -123,6 +217,8 @@ class RunFiles:
         if ref is not None:
             self.stale(ref, name)
         form.values[name] = None
+        for found in (form.answers, form.seen, form.keys):
+            found.pop(name, None)
         form.disk.pop(name, None)
         form.changed.discard(name)
         form.file_problems.pop(name, None)

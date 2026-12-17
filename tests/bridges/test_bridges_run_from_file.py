@@ -26,7 +26,10 @@ PARAMETERS = (
 
 def answer(request: Any, **fields: Any) -> FileFieldsResult:
     return FileFieldsResult(
-        {k: {"choices": None, "value": None, "shown": True, **v} for k, v in fields.items()},
+        {
+            k: {"choices": None, "value": None, "shown": True, **v}
+            for k, v in fields.items()
+        },
         request=request,
     )
 
@@ -64,7 +67,10 @@ def test_fields_hidden_before_a_file(run_set: RunSet) -> None:
 
 def test_reading_state_blocks_start(run_set: RunSet, tmp_path: Path) -> None:
     gate = threading.Event()
-    opened(run_set, lambda request, file, new: (gate.wait(5), answer(request, mode={}, skip={}))[1])
+    opened(
+        run_set,
+        lambda request, file, new: (gate.wait(5), answer(request, mode={}, skip={}))[1],
+    )
     pick(run_set, tmp_path)
     until(lambda: run_set.run.reading == "table", what="reading")
     assert not run_set.run.canStart and "mode" in run_set.run.hidden
@@ -74,7 +80,9 @@ def test_reading_state_blocks_start(run_set: RunSet, tmp_path: Path) -> None:
 
 
 def test_detected_values_applied_on_new(run_set: RunSet, tmp_path: Path) -> None:
-    control = opened(run_set, lambda r, f, new: answer(r, mode={"value": "b"}, skip={"value": 2}))
+    control = opened(
+        run_set, lambda r, f, new: answer(r, mode={"value": "b"}, skip={"value": 2})
+    )
     pick(run_set, tmp_path)
     until(lambda: run_set.run.values["skip"] == "2", what="the values")
     assert run_set.run.values["mode"] == "b"
@@ -82,7 +90,9 @@ def test_detected_values_applied_on_new(run_set: RunSet, tmp_path: Path) -> None
 
 
 def test_own_choice_kept(run_set: RunSet, tmp_path: Path) -> None:
-    control = opened(run_set, lambda r, f, new: answer(r, mode={"value": "b"}, skip={"value": 2}))
+    control = opened(
+        run_set, lambda r, f, new: answer(r, mode={"value": "b"}, skip={"value": 2})
+    )
     pick(run_set, tmp_path)
     until(lambda: run_set.run.values.get("mode") == "b", what="detected")
     run_set.run.setValue("mode", "c")
@@ -107,11 +117,13 @@ def test_refusal_keeps_fields(run_set: RunSet, tmp_path: Path) -> None:
     def hook(request: Any, file: str, new: bool) -> FileFieldsResult:
         if new:
             return answer(request, mode={"choices": ["u"]}, skip={})
-        return FileFieldsResult(problems=({"field": "table", "message": "no such column"},), request=request)
+        return FileFieldsResult(
+            problems=({"field": "table", "message": "no such column"},), request=request
+        )
 
     opened(run_set, hook)
     pick(run_set, tmp_path)
-    until(lambda: run_set.run.canStart, what="read")
+    until(lambda: run_set.run.canStart and not run_set.run.hidden, what="read")
     run_set.run.setValue("skip", "9")
     until(lambda: run_set.run.problems.get("table"), what="the refusal")
     assert not run_set.run.canStart and not run_set.run.hidden
@@ -133,5 +145,8 @@ def test_stale_answer_dropped(run_set: RunSet, tmp_path: Path) -> None:
     pick(run_set, tmp_path, "b\n", "two.csv")
     until(lambda: field(run_set, "mode")["choices"] == ["new"], what="the latest")
     first.set()
-    until(lambda: not run_set.run.launching("fields:" + REF + ":table"), what="the old one over")
+    until(
+        lambda: not run_set.run.launching("fields:" + REF + ":table"),
+        what="the old one over",
+    )
     assert field(run_set, "mode")["choices"] == ["new"]

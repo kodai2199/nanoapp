@@ -137,6 +137,8 @@ class Run(Bridge):
     confirming = state(bool, False)
     confirmation = state("QVariantList", [])
     confirmReady = state(bool, False)
+    confirmAdds = state(bool, False)  # the sheet is for adding to the queue
+    reading = state(str, "")  # the file field whose hook is being asked for a new file
     files = state("QVariantMap", {})
     plan = state("QVariantMap", {})
     drawings = state("QVariantMap", {})
@@ -161,6 +163,9 @@ class Run(Bridge):
         self._connections: Any = (
             None  # the connections bridge; `use_connections` sets it
         )
+        self.queue_add: Callable[[], None] = lambda: (
+            None
+        )  # the Queue bridge adds the form
         self.queue_on: Callable[[], bool] = (
             _never  # the Queue bridge says when it feeds
         )
@@ -217,6 +222,7 @@ class Run(Bridge):
             unavailable=lambda: self.unavailable,
             busy=lambda: self.view["busy"],
             use_layout=lambda ref, layout: self.use_layout(ref, layout),
+            files=lambda: self._edit.files,
         )
         self._plan = RunPlan(
             self,
@@ -285,6 +291,7 @@ class Run(Bridge):
             refused=self._refuse,
             is_leaving=lambda: self.is_leaving(),
             queue_on=lambda: self.queue_on(),
+            added=lambda: self.queue_add(),
             sync_can_start=self._sync_can_start,
             on_changed=lambda: self._watch.on_changed(),
             own_run=self._own_run,
@@ -618,6 +625,10 @@ class Run(Bridge):
         """Start the run with the lines on show (Ctrl+Enter, or the button). The form must be
         the confirmed one: `stale` otherwise, and the dialog goes."""
         self._start.confirm_start()
+
+    def ask_add(self, request: Request) -> bool:
+        """The sheet of a run about to be queued: True when it is shown (`confirmStart` then calls `queue_add`)."""
+        return self._start.ask_add(request)
 
     @action("cancelConfirm")
     def cancelConfirm(self) -> None:

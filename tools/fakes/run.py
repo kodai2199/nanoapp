@@ -747,7 +747,9 @@ class Scene:
     )
     confirm: tuple = ()  # the lines the plugin's `confirm` gives (`StillControl.confirm`)
     file: Mapping[str, Any] | None = None  # a file in the form, changed on disk
-    file_hook: Callable[[Request, str, bool], FileFieldsResult] | None = None  # a from_file answer
+    file_hook: Callable[[Request, str, bool], FileFieldsResult] | None = (
+        None  # a from_file answer
+    )
     wont_end: bool = False  # the run's program does not end unless `abandon` is forced
 
 

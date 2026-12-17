@@ -50,10 +50,13 @@ class RunConfirm:
     def ready(self) -> bool:
         return self._ready
 
-    def ask(self, control: Any, request: Request) -> None:
-        """Ask the control for the sheet of `request`; the answer comes through `_answered`."""
+    def ask(self, control: Any, request: Request, adds: bool = False) -> None:
+        """Ask the control for the sheet of `request` (`adds`: to accept before it joins the queue); the
+        answer comes through `_answered`."""
         self._asked, self._lines, self._ready = request, (), False
-        self._publish(confirming=True, confirmation=[], confirmReady=False)
+        self._publish(
+            confirming=True, confirmation=[], confirmReady=False, confirmAdds=adds
+        )
         self._launch(
             "confirm",
             lambda: control.confirm(request),
@@ -65,7 +68,9 @@ class RunConfirm:
         """No sheet: an answer still to come is stale."""
         self._drop_launches("confirm")
         self._asked, self._lines, self._ready = None, (), False
-        self._publish(confirming=False, confirmation=[], confirmReady=False)
+        self._publish(
+            confirming=False, confirmation=[], confirmReady=False, confirmAdds=False
+        )
 
     def relabel(self) -> None:
         """The app's language changed: the lines again."""

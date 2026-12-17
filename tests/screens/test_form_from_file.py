@@ -38,12 +38,16 @@ def labels(page: PageScreen) -> list[str]:
     ]
 
 
-def test_csv_fields_appear_after_reading(experiments_screen: Make, tmp_path: Path) -> None:
+def test_csv_fields_appear_after_reading(
+    experiments_screen: Make, tmp_path: Path
+) -> None:
     page = form(experiments_screen)
     assert "Column" not in labels(page) and "Delimiter" not in labels(page)
     choose(page, tmp_path, "p.csv")
     until(lambda: not page.run.hidden, what="the fields")
-    page.screen.shown.wait_until(lambda: {"Column", "Delimiter"} <= set(labels(page)), "both fields")
+    page.screen.shown.wait_until(
+        lambda: {"Column", "Delimiter"} <= set(labels(page)), "both fields"
+    )
 
 
 def test_parquet_shows_column_only(experiments_screen: Make, tmp_path: Path) -> None:
@@ -61,6 +65,9 @@ def test_queue_add_shows_summary(experiments_screen: Make) -> None:
     until(lambda: page.run.canStart, what="Start enabled")
     screen.shown.settle()
     page.screen.click(page.visible("form.addToQueueButton"))
-    screen.shown.wait_until(lambda: bool(page.handle("dialogs.beforeRunDialog").property("opened")), "the dialog")
+    screen.shown.wait_until(
+        lambda: bool(page.handle("dialogs.beforeRunDialog").property("opened")),
+        "the dialog",
+    )
     assert page.handle("dialogs.beforeRunDialog.startButton").property("text") == "Add"
     assert not [c for c in page.calls if c[0] == "add"]

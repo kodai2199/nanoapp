@@ -3,6 +3,7 @@ import QtQuick.Dialogs
 import QtQuick.Layouts
 import NanoApp.Theme
 import NanoApp.Controls
+import NanoApp.Bridge
 // A file parameter: "Choose…" opens a file dialog (filtered by `suffixes`); what was chosen shows by
 // name and size; when it changed on disk, "<name> changed on disk · Read again". The bytes never come
 // here: `entry` is what `Run.files[name]` says ({name, size, changed}; {} before one is chosen), and
@@ -15,6 +16,9 @@ ColumnLayout {
     // the field's name, said with the button (the button itself says only what it does)
     property string label
     readonly property bool has: (root.entry.name ?? "") !== ""
+    // a hook reads the file for the fields it fills in: what the line says meanwhile, and before a file is chosen
+    property bool hint: false
+    readonly property bool reading: Run.reading !== "" && root.has
     readonly property bool changed: root.has && root.entry.changed === true
     // The button, and the dialog it opens: tests reach them here.
     property alias field: chooser
@@ -51,7 +55,7 @@ ColumnLayout {
         AppLabel {
             id: nameLabel
             objectName: "fileName"
-            text: root.has ? root.entry.name : qsTr("No file chosen")
+            text: root.reading ? qsTr("Reading %1…").arg(root.entry.name) : root.has ? root.entry.name : qsTr("No file chosen")
             role: root.has ? "body" : "muted"
             elide: Text.ElideMiddle
             Layout.fillWidth: true
@@ -65,6 +69,15 @@ ColumnLayout {
             role: "muted"
             font.features: Theme.tabularDigits
         }
+    }
+    AppLabel {
+        objectName: "fileHint"
+        visible: root.hint && !root.has
+        text: qsTr("Choose a file: its columns and how it is read show here")
+        role: "small"
+        wrap: true
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
     }
     ColumnLayout {
         visible: root.changed

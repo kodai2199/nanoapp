@@ -413,6 +413,10 @@
         <source>Start</source>
         <translation></translation>
     </message>
+    <message>
+        <source>Add</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>ComparePlotCard</name>
@@ -2904,6 +2908,14 @@
     </message>
     <message>
         <source>No file chosen</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reading %1…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose a file: its columns and how it is read show here</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

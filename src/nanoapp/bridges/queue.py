@@ -237,6 +237,7 @@ class Queue(Bridge):
         self._feed.queue.connect(self._on_changed, Qt.ConnectionType.QueuedConnection)
         weak = weakref.ref(self)
         run.queue_on = lambda: (me := weak()) is not None and me.on
+        run.queue_add = lambda: me._add() if (me := weak()) is not None else None
         self.onChanged.connect(run.queue_moved)  # Start's `canStart` follows the queue
         self._hub.subscribe(self._control_moved)
         experiments.offersChanged.connect(
@@ -492,7 +493,14 @@ class Queue(Bridge):
 
     @action("add")
     def add(self) -> None:
-        """Line up the form as it is now: the check is Start's."""
+        """Line up the form as it is now: the check is Start's. An experiment with a summary shows
+        it first, to accept (Run's Before-run sheet, which then calls `_add`)."""
+        queue = self._ready("add")
+        request = self._request("add") if queue is not None else None
+        if request is not None and not self._run.ask_add(request):
+            self._add()
+
+    def _add(self) -> None:
         queue = self._ready("add")
         request = self._request("add") if queue is not None else None
         if request is None:
@@ -923,5 +931,6 @@ class Queue(Bridge):
         self._shut = True
         self.release_launches()
         self._run.queue_on = _no
+        self._run.queue_add = lambda: None
         self.leaving = _no
         self._later.clear()

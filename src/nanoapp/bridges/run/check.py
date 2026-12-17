@@ -48,7 +48,9 @@ class RunCheck:
         unavailable: Callable[[], str],
         busy: Callable[[], bool],
         use_layout: Callable[[str, Mapping | None], None],
+        files: Callable[[], Any],
     ) -> None:
+        self._files = files
         self._hub = hub
         self._experiments = experiments
         self._instruments = instruments
@@ -158,6 +160,7 @@ class RunCheck:
             self.form_ok = False
             self._set(problems={}, blocker={}, ownBlocker={}, folderName="")
             return
+        self._files().ask(control, request)  # a file's hook, when owed
         if self._launching("check"):
             self._again = True
             return
@@ -283,7 +286,14 @@ class RunCheck:
             }
         )
         form.columns = self._columns_of(result.layout)
-        self.form_ok = not blocker and form.error is None and not form.file_problems
+        self.form_ok = (
+            not blocker
+            and form.error is None
+            and not form.file_problems
+            and not self._files().owed(
+                form, self._offer()
+            )  # a file's hook has not answered
+        )
         self._set(
             problems=mine,
             blocker=blocker,

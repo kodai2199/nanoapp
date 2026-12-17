@@ -85,6 +85,22 @@ def curve_colour(slot: int, dark: bool = False) -> str:
     return _shade(base, 1 / DARKER) if round_ == 1 else _shade(base, LIGHTER)
 
 
+# The names an author may give a curve: (light, dark) shade of each, from the hues above.
+NAMED = {
+    "blue": (CURVE_HUES[False][0], CURVE_HUES[True][0]),
+    "green": (CURVE_HUES[False][2], CURVE_HUES[True][2]),
+    "red": ("#d92d20", "#ff6b5e"),
+    "orange": (CURVE_HUES[False][1], CURVE_HUES[True][1]),
+    "purple": (CURVE_HUES[False][3], CURVE_HUES[True][3]),
+    "grey": (OTHERS[False], OTHERS[True]),
+}
+
+
+def named(name: str, dark: bool = False) -> str:
+    """The shade of the palette colour ``name`` in the light or dark theme, ``#rrggbb``."""
+    return NAMED[name][dark]
+
+
 # Each later cycle of a sweep drawn there and back is this much lighter than the one before.
 CYCLE_LIGHTER = 1.2
 

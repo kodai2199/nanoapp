@@ -31,6 +31,7 @@ nanoapp_sdk.ParameterError
 nanoapp_sdk.Params
 nanoapp_sdk.Path
 nanoapp_sdk.Plot
+nanoapp_sdk.Ref
 nanoapp_sdk.Role
 nanoapp_sdk.Roles
 nanoapp_sdk.Settings

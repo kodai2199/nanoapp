@@ -13,6 +13,7 @@ import bisect
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import NamedTuple
 
 from nanoapp_sdk import InputRun
@@ -36,6 +37,60 @@ MAX_TICKS = 10  # labels on a map axis
 # --- the declared plot -------------------------------------------------------------------------------
 
 
+class RefLine(NamedTuple):
+    """A reference line across the plot: at ``x`` or at ``y`` (the other is None)."""
+
+    x: float | None
+    y: float | None
+    label: object
+
+
+class PlotOptions(NamedTuple):
+    """The options set an author declares on a plot (M9.2), read once for every drawer.
+
+    Unset, a plot looks as it always did. Titles are text or one text per language.
+    """
+
+    y2: tuple[str, ...] = ()  # columns on the right axis
+    last: int | None = None  # the "Last points" switch and its number
+    title: object = None
+    x_title: object = None
+    y_title: object = None
+    y2_title: object = None
+    x_range: tuple[float, float] | None = None
+    y_range: tuple[float, float] | None = None
+    y2_range: tuple[float, float] | None = None
+    style: str = "line"  # "line" | "points" | "both"
+    colors: Mapping[str, str] = MappingProxyType({})  # column -> palette name
+    lines: tuple[RefLine, ...] = ()
+    start: Mapping[str, bool] = MappingProxyType({})  # switches that start on or off
+
+
+_RANGES = ("x_range", "y_range", "y2_range")
+_TEXTS = ("title", "x_title", "y_title", "y2_title")
+
+
+def plot_options(plot: Mapping) -> PlotOptions:
+    """The options of a declared plot (a manifest block); a missing one is its default."""
+    y2 = plot.get("y2") or ()
+    found: dict[str, object] = {
+        "y2": (y2,) if isinstance(y2, str) else tuple(y2),
+        "last": plot.get("last"),
+        "style": plot.get("style", "line"),
+        "colors": dict(plot.get("colors") or {}),
+        "start": dict(plot.get("start") or {}),
+        "lines": tuple(
+            RefLine(r.get("x"), r.get("y"), r.get("label"))
+            for r in plot.get("lines") or ()
+        ),
+    }
+    for key in _TEXTS:
+        found[key] = plot.get(key)
+    for key in _RANGES:
+        found[key] = tuple(plot[key]) if plot.get(key) else None
+    return PlotOptions(**found)  # type: ignore[arg-type]
+
+
 class LineSpec(NamedTuple):
     """The curves of one plot: `ys` one by one, or one curve per value of `by`."""
 
@@ -48,6 +103,7 @@ class LineSpec(NamedTuple):
     leg: str | None = (
         None  # the column that says "up" or "back": a leg is drawn at a time
     )
+    options: PlotOptions = PlotOptions()
 
 
 class MapSpec(NamedTuple):
@@ -100,15 +156,19 @@ def plot_spec(plot: object) -> LineSpec | MapSpec | None:
         return MapSpec(x, y, z, scale, xs, ys, plot.get("label"), _leg(plot))  # type: ignore[arg-type]
     log_x, log_y = bool(plot.get("log_x")), bool(plot.get("log_y"))
     directions = bool(plot.get("directions"))
+    try:
+        options = plot_options(plot)
+    except TypeError, AttributeError, ValueError:
+        return None
     by = plot.get("by")
     if by is not None:
         if not isinstance(by, str) or not isinstance(y, str):
             return None
-        return LineSpec(x, [y], by, log_x, log_y, directions, _leg(plot))
+        return LineSpec(x, [y], by, log_x, log_y, directions, _leg(plot), options)
     if isinstance(y, str):
-        return LineSpec(x, [y], None, log_x, log_y, directions, _leg(plot))
+        return LineSpec(x, [y], None, log_x, log_y, directions, _leg(plot), options)
     if isinstance(y, list) and y and all(isinstance(n, str) for n in y):
-        return LineSpec(x, list(y), None, log_x, log_y, directions, _leg(plot))
+        return LineSpec(x, list(y), None, log_x, log_y, directions, _leg(plot), options)
     return None
 
 

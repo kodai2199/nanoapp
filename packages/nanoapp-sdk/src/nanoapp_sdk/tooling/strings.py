@@ -3,7 +3,7 @@
 Shape: ``[<language>."<entry>"]`` holds, for one declaration, ``name``, ``params.<argument>``
 (a text is the label; a table gives ``label``, ``help`` and ``choices.<value>``),
 ``columns.<column>``, ``roles.<role>`` (a text, or ``label`` and ``help``) and
-``groups.<group>`` (the group named by its default-language text). ``sync`` merges the table
+``headings.<heading>`` (the heading named by its default-language text). ``sync`` merges the table
 into the manifest as the per-language texts it already carries. The default language's
 texts may stay in the declaration; the table holds the others.
 """
@@ -22,7 +22,7 @@ from nanoapp_sdk.spec import ManifestError
 __all__ = ["FILE", "merge", "read", "translated"]
 
 FILE = "strings.toml"
-_KEYS = ("name", "params", "columns", "roles", "groups")
+_KEYS = ("name", "params", "columns", "roles", "headings")
 _PARAM_KEYS = ("label", "help", "choices")
 _ROLE_KEYS = ("label", "help")
 # where a parameter block keeps a key `describe` writes after the ones a translation adds
@@ -36,7 +36,10 @@ _HINTS = (
     ("Cannot declare", "; the same table or key is written twice"),
     ("Expected newline", '; one setting per line; look for a stray quote (")'),
 )
-_AFTER = {"help": ("group", "folded", "when", "remember"), "label": ("help", "group")}
+_AFTER = {
+    "help": ("heading", "folded", "when", "remember"),
+    "label": ("help", "heading"),
+}
 
 
 def read(folder) -> dict:
@@ -174,14 +177,17 @@ def _declaration(block: dict, lang: str, texts: dict, where: str) -> None:
                     None,
                     f"{what}.{key}",
                 )
-    groups = {plain(p["group"]): p for p in parameters if "group" in p}
-    for group, text in _table(texts, "groups", where).items():
-        if group not in groups:
-            raise ManifestError(f"{where} groups: {_nearest(group, groups, 'group')}")
-        text = _text(text, f"{where} groups.{group}")
+    headings = {plain(p["heading"]): p for p in parameters if "heading" in p}
+    for name, text in _table(texts, "headings", where).items():
+        if name not in headings:
+            raise ManifestError(
+                f"{where} headings: {_nearest(name, headings, 'heading')}"
+            )
+        at = f"{where} headings.{name}"
+        text = _text(text, at)
         for parameter in parameters:
-            if "group" in parameter and plain(parameter["group"]) == group:
-                _put(parameter, "group", lang, text, None, f"{where} groups.{group}")
+            if "heading" in parameter and plain(parameter["heading"]) == name:
+                _put(parameter, "heading", lang, text, None, at)
 
 
 def _table(texts: dict, key: str, where: str) -> dict:

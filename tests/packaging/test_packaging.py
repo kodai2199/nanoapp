@@ -20,11 +20,13 @@ REPO = Path(__file__).resolve().parent.parent.parent
 SHIPPED = [
     "fet-analyses",
     "fet-sweeps",
+    "hp34401a",
     "keithley",
+    "lock-in",
     "sim-cryostat",
     "sim-lock-in",
     "sim-source-meter",
-    "temperature",
+    "sr830",
 ]
 # What a plugin needs next to its sources to run, and what must stay behind.
 NEEDED = ["pyproject.toml", "uv.lock", "LICENSE"]

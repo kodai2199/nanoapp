@@ -61,7 +61,7 @@ INSTRUMENTS_VIEWS = (
     "instruments instruments-attention instruments-empty instruments-nodriver instruments-opening instruments-add instruments-menu "
     "instruments-zeroing instruments-zeroing-long instruments-stuck "
     "instruments-problem instruments-incomplete instruments-preparing instruments-notsafe instruments-back instruments-needs "
-    "instruments-lists instruments-lists-empty instruments-lockin-form instruments-inrun "
+    "instruments-lists instruments-lists-empty instruments-lockin-form instruments-lockin instruments-inrun "
     "settings"
 ).split()
 
@@ -75,7 +75,7 @@ RUNS_VIEWS = (
 
 RUN_VIEWS = (
     "experiments experiments-none experiments-preparing run-form run-form-wrong run-form-blocked "
-    "run-form-away run-lockin-form run-confirm-form run-starting run-running run-running-noprogress "
+    "run-form-away run-lockin-form run-lockin-wires run-lockin-sweep run-confirm-form run-starting run-running run-running-noprogress "
     "run-paused run-stopping run-making-safe run-done run-stopped run-failed run-notsafe run-lost "
     "run-awake run-nosave queue queue-holds queue-idle queue-held-stopped queue-held-failed queue-"
     "held-refused queue-held-notsafe queue-held-point series series-wait leaving-run leaving-queue "

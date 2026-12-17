@@ -9,14 +9,18 @@ A parameter as the manifest holds it (``ParamSpec.to_data``)::
     {"name": "vds", "type": "float", "unit": "V", "default": 0.1, "min": -1.0, "max": 1.0}
 
 Keys, in this order: ``name``, ``type`` (``"float"``, ``"int"``, ``"bool"`` or ``"str"``),
-``unit``, ``default``, ``min``, ``max``, ``choices``, ``choice_labels``, ``label``, ``help``, ``group``,
+``unit``, ``default``, ``min``, ``max``, ``slider``, ``step``, ``choices``, ``choice_labels``, ``label``, ``help``, ``heading``,
 ``folded``, ``when``. Only ``name``, ``type`` and ``default`` are always there; the others appear only
 when the author gave them. For a ``float`` parameter, ``default``, ``min``, ``max`` and
-``choices`` are stored as floats.
+``choices`` are stored as floats. ``slider`` (``"linear"`` or ``"log"``, from ``slider=True`` or
+``"log"``) and ``step`` are for a float or int with both bounds (and ``step`` above 0, whole
+for an int): the form draws a slider and arrows. ``"type": "list[str]"`` (or ``list[int]``,
+``list[float]``) is a multi-select: ``choices`` required, ``default`` the options ticked first,
+``min`` and ``max`` how many may be ticked, and the value a list in ``choices`` order.
 
-``group`` is a heading (text, or one text per language) under which the form collects
-fields; a ``Group(text, folded=True)`` also says the group starts folded, which adds
-``"folded": true`` right after ``group`` (the key is absent for any other group, which
+``heading`` is a heading (text, or one text per language) under which the form collects
+fields; a ``Heading(text, folded=True)`` also says the heading starts folded, which adds
+``"folded": true`` right after ``heading`` (the key is absent for any other heading, which
 starts open). ``when`` is ``{"name": other, "values": [...]}``: the field shows, and is checked
 and recorded, only when the field called ``other`` has one of those values.
 
@@ -25,7 +29,7 @@ A file parameter (annotation ``File``) has no default::
     {"name": "voltages", "type": "file", "suffixes": [".csv"], "max_kb": 512}
 
 Keys, in this order: ``name``, ``type``, ``suffixes``, ``max_kb``, ``label``, ``help``,
-``group`` (and ``folded``), ``when``. Its value is a ``File``.
+``heading`` (and ``folded``), ``when``. Its value is a ``File``.
 """
 
 from __future__ import annotations
@@ -41,42 +45,51 @@ from nanoapp_sdk.spec import ParamSpec, When
 from nanoapp_sdk.file import File
 from nanoapp_sdk.values import (
     DEFAULT_MAX_KB,
+    LIST_OF,
     MAX_KB,
     describe_type,
     fill_values,
     kind_of,
 )
 
-__all__ = ["File", "Group", "Param", "Settings"]
+__all__ = ["File", "Heading", "Line", "Param", "Params", "Settings"]
 
 _MISSING = object()  # Param(...) written without a default
 
 
-class Group:
+class Heading:
     """A heading of the form that says whether its fields start folded.
 
-    ``Group(text, folded=False)``; ``text`` is the heading (text, or one text per
-    language, as ``Param(group=...)`` takes it). Give it as ``group=`` of a ``Param``
-    or of a role's settings. A group written as plain text starts open; a ``Group``
+    ``Heading(text, members=None, folded=False, drawing=None)``; ``text`` is the heading (text,
+    or one text per language, as ``Param(heading=...)`` takes it). Give it as ``heading=`` of a
+    ``Param`` or of a role's settings. A heading written as plain text starts open; a ``Heading``
     with ``folded=True`` starts folded, and the operator can open it. Every field of
-    one experiment that names the same group must agree on ``folded``.
+    one experiment that names the same heading must agree on ``folded``.
+
+    ``drawing=fn`` (``fn(form)`` returns a list of ``Path``) puts a small drawing beside the
+    heading's fields; naming the same heading elsewhere, as text, shares it.
+
+    In a class, ``members`` lists its own parameters, ``Heading("Filter", [slope, tau])``,
+    as ``heading=`` on each would; a parameter has one heading. Functions have no use for it.
 
     Example:
 
-        >>> from nanoapp_sdk import Group, Param
-        >>> spec = Param(1.0, group=Group("Advanced", folded=True)).describe("x", float)
-        >>> spec.group, spec.folded
+        >>> from nanoapp_sdk import Heading, Param
+        >>> spec = Param(1.0, heading=Heading("Advanced", folded=True)).describe("x", float)
+        >>> spec.heading, spec.folded
         ('Advanced', True)
     """
 
-    __slots__ = ("text", "folded")
+    __slots__ = ("text", "members", "folded", "drawing")
 
-    def __init__(self, text, folded: bool = False):
+    def __init__(self, text, members=None, folded: bool = False, drawing=None):
         self.text = text
+        self.members = members
         self.folded = folded
+        self.drawing = drawing
 
     def __eq__(self, other):
-        if not isinstance(other, Group):
+        if not isinstance(other, Heading):
             return NotImplemented
         return (self.text, self.folded) == (other.text, other.folded)
 
@@ -84,7 +97,37 @@ class Group:
         return hash(repr((self.text, self.folded)))
 
     def __repr__(self):
-        return f"Group({self.text!r}, folded={self.folded!r})"
+        return f"Heading({self.text!r}, folded={self.folded!r})"
+
+
+class Line:
+    """Fields that stay on one line of the form: ``Line(a, b)``, written in a ``Heading``'s members.
+
+    The form puts the fields of a ``Line`` side by side when they fit, and never breaks the
+    line between them. A ``Line`` is for a class's ``Heading("Sweep", [Line(start, stop), step])``
+    only; anywhere else, and a field in two lines, is a ``DeclarationError``. The manifest keeps
+    each field's ``line``: the line's number in the experiment, from 1.
+
+    Example:
+
+        >>> from nanoapp_sdk import Experiment, Heading, Line, Param, experiment
+        >>> @experiment(name="Sweep", columns={"x": ""})
+        ... class Sweep(Experiment):
+        ...     start: float = Param(0.0)
+        ...     stop: float = Param(1.0)
+        ...     sweep = Heading("Sweep", [Line(start, stop)])
+        ...     def measure(self, run): pass
+        >>> [(p.name, p.line) for p in Sweep.__nanoapp__.spec.parameters]
+        [('start', 1), ('stop', 1)]
+    """
+
+    __slots__ = ("members",)
+
+    def __init__(self, *members):
+        self.members = members
+
+    def __repr__(self):
+        return f"Line({', '.join(map(repr, self.members))})"
 
 
 TYPES = {"float": float, "int": int, "bool": bool, "str": str, "file": File}
@@ -93,15 +136,15 @@ TYPES = {"float": float, "int": int, "bool": bool, "str": str, "file": File}
 class Param:
     """One field of an experiment's form, written as the default of an argument.
 
-    ``Param(default, unit=, min=, max=, choices=, choice_labels=, label=, help=, group=, when=, remember=)``. The
+    ``Param(default, unit=, min=, max=, slider=, step=, choices=, choice_labels=, label=, help=, heading=, when=, remember=)``. The
     type comes from the argument's annotation (``float``, ``int``, ``bool``, ``str`` or
     ``File``).
 
     ``label`` names the field, a text or one text per language; without one the argument's name
     is made readable (``vg_start`` shows as "Vg start").
 
-    ``group`` is a heading the form puts the field under: text, one text per language,
-    or a ``Group`` (which can say the group starts folded). ``when=(other, value)`` (or
+    ``heading`` is a heading the form puts the field under: text, one text per language,
+    or a ``Heading`` (which can say the heading starts folded). ``when=(other, value)`` (or
     ``(other, [values])``) shows the field only when the field called ``other`` has
     that value; a hidden field is neither checked nor recorded.
 
@@ -127,6 +170,11 @@ class Param:
         [{'x': 0.5}]
     """
 
+    def __new__(cls, *args, **kwargs) -> typing.Any:
+        return super().__new__(
+            cls
+        )  # typed Any: editors read ``x: float = Param()`` as float
+
     def __init__(
         self,
         default=_MISSING,
@@ -134,11 +182,13 @@ class Param:
         unit=None,
         min=None,
         max=None,
+        slider=None,
+        step=None,
         choices=None,
         choice_labels=None,
         label=None,
         help=None,
-        group=None,
+        heading=None,
         when=None,
         remember=None,
         suffixes=None,
@@ -148,11 +198,14 @@ class Param:
         self.unit = unit
         self.min = min
         self.max = max
+        self.slider = slider
+        self.step = step
         self.choices = choices
         self.choice_labels = choice_labels
         self.label = label
         self.help = help
-        self.group = group
+        self.heading = heading
+        self.line = None  # its Line's number: set by the class
         self.when = when
         self.remember = remember
         self._device = None  # set by ``nanoapp_sdk.device``: the one name it may take
@@ -166,17 +219,25 @@ class Param:
         not float, int, bool, str or File; a default, bound or choice of the wrong type; a
         missing default (a File has none); ``min`` above ``max``; bounds on a bool or
         str; empty ``choices``; a default outside its own bounds or choices; a bound or
-        default that is not a finite number; ``unit``, ``label``, ``help`` or ``group``
+        default that is not a finite number; ``unit``, ``label``, ``help`` or ``heading``
         that is not text; a ``when`` that is not ``(name, value)``; ``suffixes`` and
         ``max_kb`` of a File that are wrong.
         """
         optional_type = _optional_of(annotation)
         if optional_type is not None:
             annotation = optional_type
-        kind = next((key for key, t in TYPES.items() if annotation is t), None)
+        if typing.get_origin(annotation) is list and typing.get_args(annotation) in (
+            (str,),
+            (int,),
+            (float,),
+        ):
+            kind = f"list[{typing.get_args(annotation)[0].__name__}]"
+        else:
+            kind = next((key for key, t in TYPES.items() if annotation is t), None)
         if kind is None:
             raise DeclarationError(
-                f"argument '{name}': the type must be float, int, bool or str (or File, for a file), "
+                f"argument '{name}': the type must be float, int, bool or str (or File, for a file; "
+                "list[str], list[int] or list[float] for a multi-select), "
                 f"not {annotation!r}; write for example '{name}: float'"
             )
         if optional_type is not None and kind not in ("float", "int", "str"):
@@ -188,25 +249,30 @@ class Param:
         def refuse(key, problem):
             raise DeclarationError(f"argument '{name}': {key} {problem}")
 
-        group, folded = self.group, False
-        if isinstance(group, Group):
-            if not isinstance(group.folded, bool):
+        heading, folded = self.heading, False
+        if isinstance(heading, Heading):
+            if not isinstance(heading.folded, bool):
                 refuse(
                     "folded",
-                    f'must be True or False, for example Group("Advanced", folded=True); got {group.folded!r}',
+                    f'must be True or False, for example Heading("Advanced", folded=True); got {heading.folded!r}',
                 )
-            group, folded = group.text, group.folded
+            if heading.members:
+                refuse(
+                    "heading",
+                    "lists members, which only a class can; give heading= to each parameter",
+                )
+            heading, folded = heading.text, heading.folded
         label = readable(name) if self.label is None else self.label
-        texts = {"label": label, "help": self.help, "group": group}
+        texts = {"label": label, "help": self.help, "heading": heading}
         if self.unit is not None and not isinstance(self.unit, str):
             refuse("unit", f'must be text, for example unit="V"; got {self.unit!r}')
-        for key in ("label", "help", "group"):
+        for key in ("label", "help", "heading"):
             if texts[key] is None:
                 continue
-            example = '"Reference"' if key == "group" else f'"{key.capitalize()}"'
+            example = '"Reference"' if key == "heading" else f'"{key.capitalize()}"'
             try:
                 texts[key] = check_text(
-                    texts[key], key, example, blank_ok=key != "group"
+                    texts[key], key, example, blank_ok=key != "heading"
                 )
             except DeclarationError as error:
                 raise DeclarationError(f"argument '{name}': {error}") from None
@@ -227,6 +293,8 @@ class Param:
                 f"write for example '{name}: {kind} = Param(...)' with a value first"
             )
 
+        if kind in LIST_OF:
+            return self._describe_multi(name, kind, texts, when, refuse)
         for key in ("min", "max"):
             if getattr(self, key) is not None and kind in ("bool", "str"):
                 refuse(key, f"cannot be set on a {kind} parameter; remove {key}=")
@@ -264,6 +332,21 @@ class Param:
         if high is not None and default is not None and default > high:
             refuse("default", f"{default} is above max ({high})")
 
+        slider, step = self.slider, self.step
+        if not (slider is None or isinstance(slider, bool) or slider == "log"):
+            refuse("slider", f'must be True or "log"; got {slider!r}')
+        if slider and kind not in ("float", "int"):
+            refuse("slider", f"is for a float or int parameter, not {kind}")
+        if slider and (low is None or high is None):
+            refuse("slider", "needs both min= and max=; add them")
+        if slider == "log" and low <= 0:
+            refuse("slider", "log needs min above 0; write min=0.001 or slider=True")
+        if step is not None:
+            if kind not in ("float", "int"):
+                refuse("step", f"is for a float or int parameter, not {kind}")
+            if kind_of(step, kind) is None or step <= 0:
+                refuse("step", f"must be a {describe_type(kind)} above 0; got {step!r}")
+            step = step if kind == "int" else float(step)
         return ParamSpec(
             name,
             kind,
@@ -272,11 +355,72 @@ class Param:
             optional=optional,
             min=low,
             max=high,
+            slider=("log" if slider == "log" else "linear") if slider else None,
+            step=step,
             choices=None if choices is None else tuple(choices),
             choice_labels=choice_labels,
             label=texts["label"],
             help=texts["help"],
-            group=texts["group"],
+            heading=texts["heading"],
+            folded=bool(texts["folded"]),
+            when=when,
+            remember=self.remember,
+        )
+
+    def _describe_multi(self, name, kind, texts, when, refuse):
+        """The ``ParamSpec`` of a multi-select: ``choices`` and the ticked ``default``."""
+        for key in ("unit", "slider", "step"):
+            if getattr(self, key) is not None:
+                refuse(key, f"cannot be set on a {kind} parameter; remove {key}=")
+        element = LIST_OF[kind]
+        if not isinstance(self.choices, (list, tuple)) or not self.choices:
+            refuse(
+                "choices", "must be a non-empty list of the options, example ['X', 'Y']"
+            )
+
+        def convert(key, value):
+            if kind_of(value, element) is None:
+                refuse(key, f"must hold {describe_type(element)}s; got {value!r}")
+            return float(value) if element == "float" else value
+
+        options = [convert("choices", c) for c in self.choices]
+        if len(set(options)) != len(options):
+            refuse("choices", f"lists an option twice; got {options}")
+        if not isinstance(self.default, (list, tuple)):
+            refuse(
+                "default",
+                f"must list the options ticked first, example []; got {self.default!r}",
+            )
+        ticked = [convert("default", v) for v in self.default]
+        if any(v not in options for v in ticked):
+            refuse("default", f"{ticked} not all among the choices {options}")
+        ticked = [c for c in options if c in ticked]
+        low, high = self.min, self.max
+        for key, count in (("min", low), ("max", high)):
+            if count is not None and (
+                type(count) is not int or not 0 <= count <= len(options)
+            ):
+                refuse(
+                    key,
+                    f"counts the ticked options, 0 to {len(options)}; got {count!r}",
+                )
+        if low is not None and high is not None and low > high:
+            refuse("min", f"({low}) is above max ({high}); swap them")
+        if low is not None and len(ticked) < low:
+            refuse("default", f"ticks {len(ticked)}, below min ({low})")
+        if high is not None and len(ticked) > high:
+            refuse("default", f"ticks {len(ticked)}, above max ({high})")
+        return ParamSpec(
+            name,
+            kind,
+            default=ticked,
+            min=low,
+            max=high,
+            choices=tuple(options),
+            choice_labels=self._choice_labels(options, convert, refuse),
+            label=texts["label"],
+            help=texts["help"],
+            heading=texts["heading"],
             folded=bool(texts["folded"]),
             when=when,
             remember=self.remember,
@@ -346,7 +490,7 @@ class Param:
                 f"argument '{name}': a File parameter has no default; "
                 'write Param(suffixes=(".csv",))'
             )
-        for key in ("unit", "min", "max", "choices", "choice_labels"):
+        for key in ("unit", "min", "max", "slider", "step", "choices", "choice_labels"):
             if getattr(self, key) is not None:
                 refuse(key, f"cannot be set on a File parameter; remove {key}=")
         example = 'for example suffixes=(".csv",)'
@@ -388,7 +532,7 @@ class Param:
             max_kb=max_kb,
             label=texts["label"],
             help=texts["help"],
-            group=texts["group"],
+            heading=texts["heading"],
             folded=bool(texts["folded"]),
             when=when,
         )
@@ -411,23 +555,23 @@ def _choice_key(value) -> str:
 
 
 def _check_folding(specs: list, where: str) -> None:
-    """Refuse (``DeclarationError``) a group that ``specs`` write both folded and open.
+    """Refuse (``DeclarationError``) a heading that ``specs`` write both folded and open.
 
-    Groups are told apart by their English text (the name the form uses); ``specs``
+    Headings are told apart by their English text (the name the form uses); ``specs``
     are the parameters and the roles' settings of one experiment. ``where`` starts the
     message.
     """
     seen: dict[str, bool] = {}
     for spec in specs:
-        group = spec.group
-        if group is None:
+        heading = spec.heading
+        if heading is None:
             continue
-        name = plain(group)
+        name = plain(heading)
         folded = spec.folded
         if seen.setdefault(name, folded) != folded:
             raise DeclarationError(
-                f"{where}: group '{name}' is folded in some fields and open in others; "
-                f"write Group('{name}', folded=...) the same way on every field of the group"
+                f"{where}: heading '{name}' is folded in some fields and open in others; "
+                f"write Heading('{name}', folded=...) the same way on every field of the heading"
             )
 
 
@@ -460,13 +604,14 @@ def _check_when(specs: list, where: str) -> list:
         if other.type == "file":
             refuse(f"cannot depend on '{other_name}', a File; name another field")
         values = []
+        element = LIST_OF.get(other.type, other.type)  # a multi-select: its options
         for value in when.values:
-            if kind_of(value, other.type) is None:
+            if kind_of(value, element) is None:
                 refuse(
                     f"value {value!r} does not fit '{other_name}', "
                     f"a {describe_type(other.type)}"
                 )
-            values.append(float(value) if other.type == "float" else value)
+            values.append(float(value) if element == "float" else value)
         checked.append(replace(spec, when=When(other_name, tuple(values))))
     for spec in checked:
         trail, current = [spec.name], spec
@@ -481,6 +626,63 @@ def _check_when(specs: list, where: str) -> list:
                 break
             trail.append(current.name)
     return checked
+
+
+class Params:
+    """Parameters made by a loop: ``flags = Params({"in1": Param(False), ...})``.
+
+    Each entry becomes a parameter of the class, in the mapping's order, the key as its
+    name and the type of its default. The mapping must be the same at every import. Read
+    as ``self.in1`` and as ``self.flags["in1"]``.
+
+    Example:
+
+        >>> from nanoapp_sdk import Experiment, Param, Params, experiment
+        >>> @experiment(name="Many", columns={"x": ""})
+        ... class Many(Experiment):
+        ...     flags = Params({f"in{i}": Param(False) for i in (1, 2)})
+        ...     def measure(self, run): ...
+        >>> [p.name for p in Many.__nanoapp__.spec.parameters]
+        ['in1', 'in2']
+    """
+
+    def __init__(self, mapping):
+        if not isinstance(mapping, dict) or not all(
+            isinstance(param, Param) for param in mapping.values()
+        ):
+            raise DeclarationError(
+                'Params needs a dict of Param(...): {"in1": Param(False)}'
+            )
+        self.mapping = dict(mapping)
+
+
+class _Block:
+    """What ``Settings.under`` returns: a settings class placed in a class's body."""
+
+    def __init__(self, settings, heading, prefix):
+        self.settings, self.heading, self.prefix = settings, heading, prefix
+
+    def specs(self) -> list:
+        """The settings' fields as parameters: renamed by the prefix, under the heading."""
+        heading = (
+            self.heading if isinstance(self.heading, Heading) else Heading(self.heading)
+        )
+        text = check_text(heading.text, "heading", '"Reference"', blank_ok=False)
+        found = self.settings.describe()
+
+        def named(name):
+            return f"{self.prefix}_{name}" if self.prefix else name
+
+        return [
+            replace(
+                spec,
+                name=named(spec.name),
+                heading=text if spec.heading is None else spec.heading,
+                folded=heading.folded if spec.heading is None else spec.folded,
+                when=spec.when and When(named(spec.when.name), spec.when.values),
+            )
+            for spec in found
+        ]
 
 
 class Settings:
@@ -561,6 +763,19 @@ class Settings:
         return _check_when(specs, where)
 
     @classmethod
+    def under(cls, heading, prefix: str | None = None) -> _Block:
+        """Place these fields in a class's body under ``heading`` (a ``Heading`` or text).
+
+        ``reference = Reference.under("Reference")`` puts the fields into the experiment
+        as parameters, read as ``self.reference.frequency``. The fields keep their names,
+        which must be unique in the experiment; a block used twice takes ``prefix="b"``
+        (the fields become ``b_frequency``...).
+        """
+        if prefix is not None and not str(prefix).isidentifier():
+            raise DeclarationError(f'prefix must be a name like "b"; got {prefix!r}')
+        return _Block(cls, heading, prefix)
+
+    @classmethod
     def from_values(cls, values: dict | None = None):
         """Check ``values`` against the fields and return the settings, or ``ParameterError``."""
         checked = fill_values(cls.describe(), values)
@@ -601,7 +816,7 @@ class Settings:
         return self.__dict__ == other.__dict__
 
     def __hash__(self):
-        return hash((type(self), tuple(self.__dict__.items())))
+        return hash((type(self), repr(self.__dict__)))  # a multi-select holds a list
 
     def __repr__(self):
         return f"{type(self).__name__}({self.__dict__!r})"

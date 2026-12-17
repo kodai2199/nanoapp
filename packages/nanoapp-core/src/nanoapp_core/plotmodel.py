@@ -45,6 +45,9 @@ class LineSpec(NamedTuple):
     log_x: bool
     log_y: bool
     directions: bool = False  # drawn there and back: forward solid, backward dashed
+    leg: str | None = (
+        None  # the column that says "up" or "back": a leg is drawn at a time
+    )
 
 
 class MapSpec(NamedTuple):
@@ -55,6 +58,7 @@ class MapSpec(NamedTuple):
     xs: list[float] | None
     ys: list[float] | None
     label: object
+    leg: str | None = None
 
 
 def grid_values(value: object) -> list[float] | None | bool:
@@ -67,6 +71,11 @@ def grid_values(value: object) -> list[float] | None | bool:
         return False
     grid = [float(v) for v in value]
     return grid if all(math.isfinite(v) for v in grid) else False
+
+
+def _leg(plot: Mapping) -> str | None:
+    leg = plot.get("leg")
+    return leg if isinstance(leg, str) and leg else None
 
 
 def plot_spec(plot: object) -> LineSpec | MapSpec | None:
@@ -88,18 +97,18 @@ def plot_spec(plot: object) -> LineSpec | MapSpec | None:
             return None
         if xs is False or ys is False:
             return None
-        return MapSpec(x, y, z, scale, xs, ys, plot.get("label"))  # type: ignore[arg-type]
+        return MapSpec(x, y, z, scale, xs, ys, plot.get("label"), _leg(plot))  # type: ignore[arg-type]
     log_x, log_y = bool(plot.get("log_x")), bool(plot.get("log_y"))
     directions = bool(plot.get("directions"))
     by = plot.get("by")
     if by is not None:
         if not isinstance(by, str) or not isinstance(y, str):
             return None
-        return LineSpec(x, [y], by, log_x, log_y, directions)
+        return LineSpec(x, [y], by, log_x, log_y, directions, _leg(plot))
     if isinstance(y, str):
-        return LineSpec(x, [y], None, log_x, log_y, directions)
+        return LineSpec(x, [y], None, log_x, log_y, directions, _leg(plot))
     if isinstance(y, list) and y and all(isinstance(n, str) for n in y):
-        return LineSpec(x, list(y), None, log_x, log_y, directions)
+        return LineSpec(x, list(y), None, log_x, log_y, directions, _leg(plot))
     return None
 
 
@@ -410,10 +419,16 @@ class MapModel:
 
 
 def column_title(
-    name: str, units: Mapping[str, str], absolute: bool = False, prefix: str = ""
+    name: str,
+    units: Mapping[str, str],
+    absolute: bool = False,
+    prefix: str = "",
+    names: Mapping[str, str] | None = None,
 ) -> str:
-    """A column as an axis names it: ``Vg [mV]`` (``|I| [µA]`` on a log axis)."""
-    shown = f"|{name}|" if absolute else name
+    """A column as an axis names it: ``Vg [mV]`` (``|I| [µA]`` on a log axis); ``names`` gives
+    the text a column goes by instead of its id (its label)."""
+    text = (names or {}).get(name, name)
+    shown = f"|{text}|" if absolute else text
     return f"{shown} [{prefix}{units[name]}]" if units.get(name) else shown
 
 
@@ -445,6 +460,7 @@ def lines_model(
     log_x: bool,
     log_y: bool,
     directions: bool,
+    names: Mapping[str, str] | None = None,
 ) -> LinesModel:
     """The pieces and axes of ``curves`` (label, x, y, colour and optionally a ``Part`` list).
 
@@ -494,12 +510,17 @@ def lines_model(
     )
     y_title = None
     if len(y_names) == 1:
-        y_title = column_title(y_names[0], units, log_y, y_prefix)
+        y_title = column_title(y_names[0], units, log_y, y_prefix, names)
     elif len(y_units) == 1 and (unit := next(iter(y_units))):
         y_title = f"[{y_prefix}{unit}]"
     return LinesModel(
         tuple(pieces),
-        Axis(column_title(x_name, units, log_x, x_prefix), x_prefix, x_factor, log_x),
+        Axis(
+            column_title(x_name, units, log_x, x_prefix, names),
+            x_prefix,
+            x_factor,
+            log_x,
+        ),
         Axis(y_title, y_prefix, y_factor, log_y),
         len(curves),
         dropped,
@@ -510,6 +531,7 @@ def map_model(
     spec: MapSpec,
     columns: Sequence[Sequence[float]],
     units: Mapping[str, str],
+    names: Mapping[str, str] | None = None,
 ) -> MapModel:
     """The map of ``spec`` from its x, y and z columns.
 
@@ -548,7 +570,7 @@ def map_model(
         raise ValueError(
             f"Map of {spec.z} has nothing to draw on a {spec.scale} scale."
         )
-    z_title = column_title(spec.z, units)
+    z_title = column_title(spec.z, units, names=names)
     if any(math.isnan(v) for row in cells for v in row):
         z_title += "\n(grey: no point)"
     x_at, x_labels = grid_ticks(grid_x)
@@ -562,8 +584,8 @@ def map_model(
         hi,
         hidden,
         off,
-        column_title(spec.x, units),
-        column_title(spec.y, units),
+        column_title(spec.x, units, names=names),
+        column_title(spec.y, units, names=names),
         z_title,
         tuple(x_at),
         tuple(x_labels),

@@ -5,7 +5,7 @@ set -e
 uv run python -m zipfile -l release-files/nanoapp-*.whl > wheel-files.txt
 grep -F 'nanoapp/guide/en/index.html' wheel-files.txt
 grep -F 'nanoapp/guide/it/use/instruments.html' wheel-files.txt
-for plugin in fet-analyses fet-sweeps keithley sim-cryostat sim-lock-in sim-source-meter temperature; do
+for plugin in fet-analyses fet-sweeps hp34401a keithley lock-in sim-cryostat sim-lock-in sim-source-meter sr830; do
   grep -F "nanoapp/plugins/$plugin/pyproject.toml" wheel-files.txt
   grep -F "nanoapp/plugins/$plugin/uv.lock" wheel-files.txt
   grep -F "nanoapp/plugins/$plugin/LICENSE" wheel-files.txt

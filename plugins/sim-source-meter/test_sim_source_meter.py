@@ -29,17 +29,11 @@ def test_the_manifest_matches_the_code():
     testing.check_plugin()
 
 
-def test_the_same_address_gives_the_same_numbers():
+def test_every_session_gives_the_same_numbers():
     first, second = SimSourceMeter(), SimSourceMeter()
-    first.connect("SIM::3")
-    second.connect("SIM::3")
+    first.connect("SIM::1")
+    second.connect("SIM::1")
     assert readings(first) == readings(second)
-
-
-def test_the_address_number_is_the_seed():
-    meter = SimSourceMeter()
-    meter.connect("SIM::4")
-    assert readings(meter) == readings(testing.SimSourceMeter(seed=4))
 
 
 def test_a_sweep_runs_with_the_driver_on_both_roles():
@@ -59,20 +53,16 @@ def test_the_manifest_says_the_driver_is_simulated():
     assert declared[0]["simulated"] is True and declared[0]["discover"] is True
 
 
-def test_discover_offers_two_simulated_meters_without_a_connection():
-    assert SimSourceMeter().discover() == [
-        ("SIM::1", "Simulated source meter 1"),
-        ("SIM::2", "Simulated source meter 2"),
-    ]
+def test_discover_offers_one_simulated_meter_without_a_connection():
+    assert SimSourceMeter().discover() == [("SIM::1", "Simulated source meter")]
 
 
-@pytest.mark.parametrize("address", ["SIM::1", "SIM::2", "SIM::3", "SIM::4"])
-def test_the_four_simulated_addresses_connect(address):
-    SimSourceMeter().connect(address)
+def test_the_one_simulated_address_connects():
+    SimSourceMeter().connect("SIM::1")
 
 
 @pytest.mark.parametrize(
-    "address", ["SIM::9", "SIM::7", "SIM::0", "SIM::x", "SIM", "GPIB::5", ""]
+    "address", ["SIM::2", "SIM::4", "SIM::9", "SIM::0", "SIM::x", "SIM", "GPIB::5", ""]
 )
 def test_any_other_address_finds_nothing(address):
     meter = SimSourceMeter()

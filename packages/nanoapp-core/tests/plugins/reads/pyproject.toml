@@ -1,0 +1,32 @@
+[project]
+name = "reads"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["nanoapp-sdk>=0.12,<0.13"]
+
+# Test plugin: a run on a temperature controller.
+# No dev group, so the environment needs no network.
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+nanoapp-sdk = { path = "../../../../nanoapp-sdk", editable = true }
+
+[tool.nanoapp]
+entries = ["reads:read"]
+
+# >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.
+[[tool.nanoapp.declared]]
+entry = "reads:read"
+kind = "experiment"
+format = 3
+name = "Read temperature"
+roles = [
+  { name = "controller", kind = "TemperatureController", methods = ["set_temperature", "read_temperature"] },
+]
+columns = [
+  { name = "temperature", unit = "K", label = "Temperature" },
+]
+plots = []
+parameters = []
+# <<< nanoapp

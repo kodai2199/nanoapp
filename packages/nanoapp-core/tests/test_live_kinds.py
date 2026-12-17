@@ -214,6 +214,23 @@ def test_zero_leaves_a_keep_only_kind_where_it_is_and_still_zeroes_the_others(
     assert ("aux", "set_level", 0.0) in sent(tmp_path)
 
 
+def test_zero_walks_a_keep_only_kind_that_cannot_be_zero_to_its_floor(
+    make_rig, tmp_path
+):
+    """The SINE OUT only keeps, but 0 is not a level it can have: Zero takes it to its smallest."""
+    floored = {"floored": Role("probe:floor", {"max_step": 0.25, "step_delay": 0.0})}
+    instruments_ = probe_rig(make_rig, tmp_path, floored)
+    instruments_.live.walks.set("floored", "0.5")
+    instruments_.wait_until(
+        lambda v: instruments_.role("floored").output == 0.5, what="floored set"
+    )
+    instruments_.live.zeroing.zero()
+    view = instruments_.wait_until(zero_ended, what="the zero to end")
+    assert view.zero.state == "idle" and not view.zero.not_safe
+    assert instruments_.role("floored").output == 0.004
+    assert sent(tmp_path)[-1] == ("floor", "set_amp", 0.004)
+
+
 def test_closing_leaves_a_keep_only_kind_where_it_is_and_reports_nothing(
     make_rig, tmp_path
 ):
@@ -365,9 +382,9 @@ def test_a_zero_whose_read_back_after_safe_is_not_zero_ends_failed_and_not_safe(
 @pytest.mark.parametrize(
     "limits, target",
     [
-        # driver level 1.0 V beyond the bound of 0.5 V; and a walk of 100000 steps
+        # driver level 1.0 V beyond the bound of 0.5 V; and a walk of 10 million steps
         (dict(max_v=0.5, max_step=0.5, step_delay=0.0), "0.2"),
-        (dict(max_v=5.0, max_step=1e-5, step_delay=0.0), "2.0"),
+        (dict(max_v=5.0, max_step=1e-7, step_delay=0.0), "2.0"),
     ],
     ids=["beyond-the-bound", "too-many-steps"],
 )

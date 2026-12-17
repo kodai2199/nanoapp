@@ -1,8 +1,11 @@
 """Test experiment: a lock-in sweep, one point, a line or a serpentine map.
 
-The kinds below are this plugin's own copies of the ones the simulated lock-in declares
-(``sim-lock-in``), by name and listing only the methods used here: a driver that has the
-methods plays the kind, and nothing is imported from the driver's plugin.
+The kinds below are this plugin's own copies of the ones the SR830 and the simulated lock-in
+declare (``sr830``, ``sim-lock-in``), by name and listing only the methods used here: a driver
+that has the methods plays the kind, and nothing is imported from the driver's plugin
+(``test_kind_copies_agree`` keeps the copies true). The reference frequency is a field of the
+form: the run sets it through the lock-in role, which carries ``set_frequency`` (one role per
+channel).
 
 Each source (a DC output) is fixed (set once), the inner axis (swept fastest) or the outer
 axis (stepped once per row; the inner direction reverses on each row, a serpentine).
@@ -10,6 +13,8 @@ The table has one column per source, named after the channel's own name: the tex
 the last ":" of the channel (``Rack:aux1`` gives ``aux1``), the whole text when two sources
 would get the same name. Then X, Y, R, phase and, when a meter is given, ``meter``.
 """
+
+import math
 
 from nanoapp_sdk import Layout, Map, Param, Plot, Roles, Settings, experiment, kinds
 
@@ -20,14 +25,12 @@ _RESERVED = ("X", "Y", "R", "phase", "meter", "elapsed")
 # --8<-- [start:kinds]
 class LockIn(kinds.Kind):
     label = {"en": "Lock-in", "it": "Lock-in"}
-    methods = (
-        "read_x",
-        "read_y",
-        "read_r",
-        "read_phase",
-        "set_reference",
-        "set_time_constant",
-    )
+    methods = ("set_reference", "set_filter", "read_xy", "set_frequency", "frequency")
+    limits = ("max_frequency",)
+    limit_units = {"max_frequency": "Hz"}
+    setting = ("frequency", "Hz", "set_frequency")
+    level = "frequency"
+    bound = "max_frequency"
     at_end = ("keep",)
 
 
@@ -262,28 +265,28 @@ def lockin_sweep(
         min=0.001,
         max=102000,
         label={"en": "Frequency", "it": "Frequenza"},
-        group={"en": "Reference", "it": "Riferimento"},
+        heading={"en": "Reference", "it": "Riferimento"},
     ),
     harmonic: int = Param(
         1,
         min=1,
         max=19999,
         label={"en": "Harmonic", "it": "Armonica"},
-        group={"en": "Reference", "it": "Riferimento"},
+        heading={"en": "Reference", "it": "Riferimento"},
     ),
     tau: float = Param(
         0.1,
         unit="s",
-        min=0.0,
+        min=1e-5,
         label={"en": "Time constant", "it": "Costante di tempo"},
-        group="Timing",
+        heading="Timing",
     ),
     wait: float = Param(
         0.0,
         unit="s",
         min=0.0,
         label={"en": "Wait at each point", "it": "Attesa a ogni punto"},
-        group="Timing",
+        heading="Timing",
     ),
 ):
     # --8<-- [end:declaration]
@@ -291,8 +294,9 @@ def lockin_sweep(
     inner, outer = _axes(sources)
     if outer is not None and inner is None:
         raise ValueError("an outer axis needs an inner axis")
-    lockin.set_reference(frequency, harmonic)
-    lockin.set_time_constant(tau)
+    lockin.set_frequency(frequency)
+    lockin.set_reference(harmonic)
+    lockin.set_filter(tau, 12)
     levels = {}
     # --8<-- [start:settings-read]
     for source in sources:
@@ -314,11 +318,12 @@ def lockin_sweep(
                 outer.set_level(outer_level)
             run.sleep(wait)
             point = {names[id(s)]: levels[id(s)] for s in sources}
+            x, y = lockin.read_xy()
             point |= {
-                "X": lockin.read_x(),
-                "Y": lockin.read_y(),
-                "R": lockin.read_r(),
-                "phase": lockin.read_phase(),
+                "X": x,
+                "Y": y,
+                "R": math.hypot(x, y),
+                "phase": math.degrees(math.atan2(y, x)),
             }
             if meter is not None:
                 point["meter"] = meter.read_voltage()

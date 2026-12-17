@@ -33,7 +33,7 @@ BLOCKS = [
     {
         "entry": "m:E",
         "kind": "experiment",
-        "format": 2,
+        "format": 3,
         "name": "E",
         "roles": [
             {
@@ -56,7 +56,7 @@ BLOCKS = [
     {
         "entry": "m:D",
         "kind": "driver",
-        "format": 2,
+        "format": 3,
         "name": "D",
         "kinds": [KIND],
         "channels": [{"name": "a", "kinds": ["dc"]}],
@@ -65,7 +65,7 @@ BLOCKS = [
     {
         "entry": "m:A",
         "kind": "analysis",
-        "format": 2,
+        "format": 3,
         "name": "A",
         "runs": {
             "argument": "runs",

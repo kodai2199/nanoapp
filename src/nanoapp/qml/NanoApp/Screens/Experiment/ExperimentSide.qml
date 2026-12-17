@@ -68,7 +68,7 @@ ColumnLayout {
     readonly property alias plotCard: plotCard
     readonly property alias readingsLine: readingsLine
     // which way the swept role goes and which leg of its path this is ("gate going up · leg 1 of 2")
-    readonly property string legText: ExperimentWords.legText(Run.plan, Run.view.points, root.experiment.roles)
+    readonly property string legText: ExperimentWords.legText(Run.plan, Run.view.points, root.experiment)
     readonly property alias liveCard: liveCard
     readonly property alias liveNumber: liveCard.numberLabel
     property int number: 3
@@ -127,7 +127,7 @@ ColumnLayout {
             onNoteActivated: Run.showFolder()
             onCopyDetails: Run.copyDetails()
             plots: root.info.runPlots.length > 0 ? root.info.runPlots
-                : (root.experiment.plots ?? []).map(item => ({ title: item.kind === "map" ? RunWords.mapTitle(item.titleLabels?.ys[0] ?? item.z, item.titleLabels?.x ?? item.x, item.y) : RunWords.plotTitle(item.titleLabels?.ys ?? item.y, item.titleLabels?.x ?? item.x), feed: null, logY: false }))
+                : (root.experiment.plots ?? []).map(item => ({ title: item.kind === "map" ? RunWords.mapTitle(item.titleLabels?.ys[0] ?? item.z, item.titleLabels?.x ?? item.x, item.titleLabels?.y ?? item.y) : RunWords.plotTitle(item.titleLabels?.ys ?? item.y, item.titleLabels?.x ?? item.x), feed: null, logY: false }))
             AppButton {
                 id: exportButton
                 objectName: "exportButton"

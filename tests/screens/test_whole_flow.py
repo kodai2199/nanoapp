@@ -50,7 +50,7 @@ class Whole(Flow):
         raise AssertionError(f"Tab never reached {name}; focus {trail}")
 
     def type_fields(self, *texts: str) -> None:
-        """Type each text over the next field. The group headings are Tab stops too, so
+        """Type each text over the next field. The headings are Tab stops too, so
         Tab alone would land on a heading's button."""
         for text in texts:
             self.tab_name("parameterInput")
@@ -118,15 +118,22 @@ def drive(start_app: Start, tmp_path: Path) -> None:
         # the plot is named from the plugin's column labels, in the app's language
         (chooser,) = flow.named("plotChooser")
         titles = [str(e["text"]) for e in chooser.property("model").toVariant()]
-        assert len(titles) == 3 and titles[0] == "Ids against Vg"
+        assert (
+            len(titles) == 3 and titles[0] == "i_ds against V_g"
+        )  # the chooser draws its subscripts
         labels = [str(i.property("text")) for i in flow.named("parameterLabel")]
-        assert labels[:4] == [  # the plugin's labels, in English
-            "Drain voltage Vds",
+        assert labels[:5] == [  # the plugin's labels, in English
+            "Drain voltage V<sub>ds</sub>",  # drawn rich
+            "Settling time",
             "Gate from",
             "Gate to",
             "Gate step",
         ]
-        flow.type_fields("0.2", "0", "2", "0.5")  # VDS, then the gate's three
+        # VDS, the settling time, over the Sweep back switch, then the gate's three
+        flow.type_fields("0.2", "0")
+        flow.tab_name("parameterInput")
+        flow.key(Qt.Key.Key_Tab)
+        flow.type_fields("0", "2", "0.5")
         flow.wait(lambda: flow.run.canStart, "the new values checked")
         assert flow.run.values["vds"] == "0.2"
         flow.ctrl(Qt.Key.Key_Return)

@@ -45,17 +45,33 @@ first_party = true
 min_app = "0.2.0"
 
 [[plugin]]
-id = "temperature"
-name = {en = "Set temperature", it = "Imposta la temperatura"}
-description = {en = "Sets a temperature controller and waits until the temperature is stable.", it = "Imposta un controllore di temperatura e attende che la temperatura sia stabile."}
+id = "keithley"
+name = {en = "Keithley source meters", it = "Source meter Keithley"}
+description = {en = "Drivers for the Keithley 2400, 2420, 6430 and 2612 source meters, over GPIB with PyVISA.", it = "Driver per i source meter Keithley 2400, 2420, 6430 e 2612, su GPIB con PyVISA."}
 git = "https://github.com/kodai2199/nanoapp"
 first_party = true
 min_app = "0.2.0"
 
 [[plugin]]
-id = "keithley"
-name = {en = "Keithley source meters", it = "Source meter Keithley"}
-description = {en = "Drivers for the Keithley 2400, 2420, 6430 and 2612 source meters, over GPIB with PyVISA.", it = "Driver per i source meter Keithley 2400, 2420, 6430 e 2612, su GPIB con PyVISA."}
+id = "sr830"
+name = {en = "SR830 lock-in", it = "Lock-in SR830"}
+description = {en = "Driver for the Stanford Research SR830 lock-in amplifier: reference, input, filter, X and Y, SINE OUT, AUX OUT and AUX IN, over GPIB with PyVISA.", it = "Driver per il lock-in Stanford Research SR830: riferimento, ingresso, filtro, X e Y, SINE OUT, AUX OUT e AUX IN, su GPIB con PyVISA."}
+git = "https://github.com/kodai2199/nanoapp"
+first_party = true
+min_app = "0.2.0"
+
+[[plugin]]
+id = "hp34401a"
+name = {en = "HP / Agilent 34401A multimeter", it = "Multimetro HP / Agilent 34401A"}
+description = {en = "Driver for the HP, Agilent and Keysight 34401A multimeter: DC or AC voltage, over GPIB with PyVISA.", it = "Driver per il multimetro HP, Agilent e Keysight 34401A: tensione DC o AC, su GPIB con PyVISA."}
+git = "https://github.com/kodai2199/nanoapp"
+first_party = true
+min_app = "0.2.0"
+
+[[plugin]]
+id = "lock-in"
+name = {en = "Lock-in measurement", it = "Misura lock-in"}
+description = {en = "One experiment for the SR830 lock-in with any mix of SINE OUT, AUX OUT, frequency and Keithley sources, and lock-in, AUX IN, Keithley and multimeter readings: a single point, a 1D sweep or a serpentine map.", it = "Un esperimento per il lock-in SR830 con qualsiasi mix di sorgenti SINE OUT, AUX OUT, frequenza e Keithley, e letture di lock-in, AUX IN, Keithley e multimetro: un punto, uno sweep 1D o una mappa a serpentina."}
 git = "https://github.com/kodai2199/nanoapp"
 first_party = true
 min_app = "0.2.0"

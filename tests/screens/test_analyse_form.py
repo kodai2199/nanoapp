@@ -189,7 +189,7 @@ def test_start_runs_the_analysis_with_the_form_and_the_result_opens_in_the_run_v
 
 def device_params() -> list[dict]:
     """The SDK's three device fields as the manifest carries them."""
-    group = {"en": "Device", "it": "Dispositivo"}
+    heading = {"en": "Device", "it": "Dispositivo"}
     return [
         {
             "name": name,
@@ -197,7 +197,7 @@ def device_params() -> list[dict]:
             "unit": unit,
             "remember": "sample",
             "label": {"en": en, "it": it},
-            "group": group,
+            "heading": heading,
         }
         for name, unit, en, it in (
             ("channel_length", "m", "Channel length", "Lunghezza del canale"),

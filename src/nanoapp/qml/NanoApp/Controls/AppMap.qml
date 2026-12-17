@@ -54,7 +54,7 @@ Control {
 
     Accessible.role: Accessible.Graphic
     Accessible.name: accessibleTitle
-    Accessible.description: readingShown ? reading.xText + ", " + reading.yText + (reading.zText !== "" ? ", " + reading.zText : "")
+    Accessible.description: readingShown ? Format.plain(reading.xText + ", " + reading.yText + (reading.zText !== "" ? ", " + reading.zText : ""))
         : qsTr("%1 of %2 cells").arg(filled).arg(columns * rows)
     Accessible.focusable: true
 
@@ -174,7 +174,8 @@ Control {
                                  : Theme.space1 + (Theme.segmentedHeight - height) / 2
             width: Math.min(implicitWidth, Math.max(0, parent.width - x - Theme.space3))
             elide: Text.ElideRight
-            text: cells.zTitle
+            text: Format.plain(cells.zTitle) !== cells.zTitle ? Format.rich(cells.zTitle) : cells.zTitle
+            textFormat: Format.plain(cells.zTitle) !== cells.zTitle ? Text.RichText : Text.PlainText  // a rich text does not elide
             color: Theme.textMuted
             font.family: Theme.fontFamily
             font.pixelSize: Theme.textDetail
@@ -320,7 +321,8 @@ Control {
             y: Math.max(root.area.y, Math.min(root.area.y + root.area.height - height, mark.y + mark.height / 2 - height / 2))
             Text {
                 objectName: "readingX"
-                text: root.reading.xText ?? ""
+                text: Format.rich(root.reading.xText ?? "")
+                textFormat: Text.RichText
                 color: Theme.textMuted
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.textCaps
@@ -328,7 +330,8 @@ Control {
             }
             Text {
                 objectName: "readingY"
-                text: root.reading.yText ?? ""
+                text: Format.rich(root.reading.yText ?? "")
+                textFormat: Text.RichText
                 color: Theme.textMuted
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.textCaps
@@ -336,7 +339,8 @@ Control {
             }
             Text {
                 objectName: "readingZ"
-                text: (root.reading.zText ?? "") !== "" ? root.reading.zText : qsTr("No value yet")
+                text: (root.reading.zText ?? "") !== "" ? Format.rich(root.reading.zText) : qsTr("No value yet")
+                textFormat: Text.RichText
                 color: (root.reading.zText ?? "") !== "" ? Theme.text : Theme.textMuted
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.textDetail

@@ -1,4 +1,4 @@
-"""The form's parameters (M6.4 step 7b): groups that fold, fields shown only when needed, the
+"""The form's parameters (M6.4 step 7b): headings that fold, fields shown only when needed, the
 segmented choice, the file field. By keys and by mouse, on the fake control's offers; the file
 dialog is never shown (its `accepted` path is called in its place)."""
 
@@ -37,22 +37,22 @@ PARAMS: tuple[dict[str, Any], ...] = (
      "when": _when("use", "fixed")},
     {"name": "shape", "label": "Shape", "type": "str", "choices": list("abcde"), "default": "a"},
     {"name": "frequency", "label": "Frequency", "type": "float", "unit": "Hz", "default": 137.0,
-     "min": 0.0, "group": "Reference"},
+     "min": 0.0, "heading": "Reference"},
     {"name": "harmonic", "label": "Harmonic", "type": "int", "default": 1, "min": 1,
-     "group": "Reference"},
+     "heading": "Reference"},
     {"name": "tau", "label": "Time constant", "type": "float", "unit": "s", "default": 0.1,
-     "min": 0.0, "group": "Timing", "folded": True},
+     "min": 0.0, "heading": "Timing", "folded": True},
     {"name": "wait", "label": "Wait", "type": "float", "unit": "s", "default": 0.0, "min": 0.0,
-     "group": "Timing", "folded": True},
+     "heading": "Timing", "folded": True},
 )  # fmt: skip
-GROUPED = form_offer("Lock-in sweep", parameters=PARAMS)
-# a second experiment: its own "Timing" group, folded as declared
+HEADED = form_offer("Lock-in sweep", parameters=PARAMS)
+# a second experiment: its own "Timing" heading, folded as declared
 OTHER = form_offer(
     "Pulse train",
     parameters=(
         {"name": "n", "label": "Pulses", "type": "int", "default": 3},
         {"name": "period", "label": "Period", "type": "float", "unit": "s", "default": 1.0,
-         "group": "Timing", "folded": True},
+         "heading": "Timing", "folded": True},
     ),
 )  # fmt: skip
 FILES = form_offer(
@@ -65,28 +65,39 @@ FILES = form_offer(
 SPARE = offer("Spare", roles=())
 
 
-def opened(make: Make, shown: Any = GROUPED) -> tuple[ExperimentsScreen, PageScreen]:
+def opened(make: Make, shown: Any = HEADED) -> tuple[ExperimentsScreen, PageScreen]:
     screen = make((shown, OTHER, FILES, SPARE), real_open=True)
     return screen, open_page(screen, shown.ref)
 
 
 def labels(page: PageScreen) -> list[str]:
-    return page.parameter_texts("label")
+    """The labels of the shown fields in declared order: loose ones first, then each heading's (where the
+    plan puts a heading, beside the loose fields or under them, is the layout's business)."""
+    return [
+        str(f.part("label").property("text"))
+        for f in page.fields()
+        if f.shown() and f.part("label").shown()
+    ]
 
 
-def groups(page: PageScreen) -> list[Handle]:
-    return page.handle("paramsCard.groupViews").all()
+def inputs(page: PageScreen) -> list[Handle]:
+    """The inputs of the shown fields in declared order."""
+    return [f.part("input") for f in page.fields() if f.shown()]
+
+
+def sections(page: PageScreen) -> list[Handle]:
+    return page.handle("paramsCard.headingViews").all()
 
 
 def toggles(page: PageScreen) -> list[Handle]:
-    """The shown fold buttons of the groups, in order."""
-    found = [group.part("headingRow.toggle") for group in groups(page)]
+    """The shown fold buttons of the headings, in order."""
+    found = [heading.part("headingRow.toggle") for heading in sections(page)]
     return [h for h in found if h.shown()]
 
 
 def headings(page: PageScreen) -> list[Handle]:
-    """The shown headings of the groups, in order."""
-    found = [group.part("heading") for group in groups(page)]
+    """The shown headings, in order."""
+    found = [heading.part("heading") for heading in sections(page)]
     return [h for h in found if h.shown()]
 
 
@@ -101,7 +112,7 @@ def drawn(page: PageScreen) -> None:
 
 
 def folded(page: PageScreen) -> list[str]:
-    """The toggles' texts: what each group offers (`Show more` while folded)."""
+    """The toggles' texts: what each heading offers (`Show more` while folded)."""
     return [str(h.property("text")) for h in toggles(page)]
 
 
@@ -110,10 +121,10 @@ def toggled(page: PageScreen, texts: list[str]) -> None:
     page.screen.shown.settle()
 
 
-# 1. groups
+# 1. headings
 
 
-def test_ungrouped_parameters_come_first_then_each_group_under_its_heading(
+def test_parameters_without_a_heading_come_first_then_each_heading_with_its_fields(
     experiments_screen: Make,
 ) -> None:
     _, page = opened(experiments_screen)
@@ -122,30 +133,33 @@ def test_ungrouped_parameters_come_first_then_each_group_under_its_heading(
     assert labels(page) == ["Axis", "Start", "Shape", "Frequency", "Harmonic"]
     assert folded(page) == ["Show less", "Show more"]
     # loose fields first; headings after them in order (two may share a row), each over its own
-    inputs = page.inputs()
+    shown_inputs = inputs(page)
     heading_y = [h.item().mapToScene(h.item().position()).y() for h in headings(page)]
-    input_y = [i.item().mapToScene(i.item().position()).y() for i in inputs]
-    assert max(input_y[:3]) < min(heading_y)
+    input_y = [i.item().mapToScene(i.item().position()).y() for i in shown_inputs]
+    first = page.fields()[0].item()
+    assert first.mapToScene(first.position()).y() <= min(
+        heading_y
+    )  # a heading may sit beside them
     assert heading_y[0] <= heading_y[1]
     assert heading_y[0] < min(input_y[3:])
 
 
-def test_a_folded_group_shows_its_heading_and_opens_by_mouse_and_closes_again(
+def test_a_folded_heading_shows_its_heading_and_opens_by_mouse_and_closes_again(
     experiments_screen: Make,
 ) -> None:
     screen, page = opened(experiments_screen)
-    assert len(page.inputs()) == 5
+    assert len(inputs(page)) == 5
     screen.click(toggle(page, 1))
     toggled(page, ["Show less", "Show less"])
     assert {"Time constant", "Wait"} <= set(
         labels(page)
     )  # beside or under Reference's fields
-    assert len(page.inputs()) == 7
-    assert {"0.1", "0"} <= {str(i.property("text")) for i in page.inputs()}
+    assert len(inputs(page)) == 7
+    assert {"0.1", "0"} <= {str(i.property("text")) for i in inputs(page)}
     screen.click(toggle(page, 1))
     toggled(page, ["Show less", "Show more"])
-    assert len(page.inputs()) == 5
-    screen.click(toggle(page, 0))  # an open group folds too
+    assert len(inputs(page)) == 5
+    screen.click(toggle(page, 0))  # an open heading folds too
     toggled(page, ["Show more", "Show more"])
     assert labels(page) == ["Axis", "Start", "Shape"]
 
@@ -158,13 +172,13 @@ def test_space_and_enter_on_a_heading_fold_and_unfold_it(
     screen.focus_on(toggle(page, 1))
     screen.shown.key(key)
     toggled(page, ["Show less", "Show less"])
-    assert screen.focus_name() == "groupToggle"  # focus stays on the heading
+    assert screen.focus_name() == "headingToggle"  # focus stays on the heading
     screen.shown.key(key)
     toggled(page, ["Show less", "Show more"])
-    assert screen.focus_name() == "groupToggle"
+    assert screen.focus_name() == "headingToggle"
 
 
-def test_a_problem_in_a_folded_group_unfolds_it(experiments_screen: Make) -> None:
+def test_a_problem_in_a_folded_heading_unfolds_it(experiments_screen: Make) -> None:
     screen, page = opened(experiments_screen)
     assert folded(page) == ["Show less", "Show more"]
     page.run.setValue("tau", "-1")  # a value typed into a field now out of sight
@@ -192,14 +206,14 @@ def test_a_field_its_when_hides_is_not_shown_and_the_ones_after_it_close_up(
     assert "Value" not in labels(page) and "Start" in labels(page)
     # no gap: the cells are the three of the loose fields and the two of Reference
     assert len([f for f in page.fields() if f.shown()]) == 5
-    assert [str(i.property("text")) for i in page.inputs()[1:2]] == ["0"]
+    assert [str(i.property("text")) for i in inputs(page)[1:2]] == ["0"]
 
 
 def test_changing_the_choice_a_when_reads_swaps_the_fields_by_key_and_by_mouse(
     experiments_screen: Make,
 ) -> None:
     screen, page = opened(experiments_screen)
-    use = page.inputs()[0]
+    use = inputs(page)[0]
     assert use.property("currentValue") == "inner"
     screen.focus_on(use)
     screen.shown.key(Qt.Key.Key_Right)
@@ -211,9 +225,9 @@ def test_changing_the_choice_a_when_reads_swaps_the_fields_by_key_and_by_mouse(
     )  # the choice kept the focus through the swap
     assert labels(page)[:3] == ["Axis", "Value", "Shape"]
     assert "Start" not in labels(page)
-    assert str(page.inputs()[1].property("text")) == "0.5"
+    assert str(inputs(page)[1].property("text")) == "0.5"
     # back by mouse: the left segment
-    screen.shown.click_at(page.inputs()[0].item(), across=0.25)
+    screen.shown.click_at(inputs(page)[0].item(), across=0.25)
     until(lambda: page.run.values["use"] == "inner", what="the choice back")
     drawn(page)
     assert labels(page)[:3] == ["Axis", "Start", "Shape"]
@@ -231,7 +245,7 @@ def test_a_choice_list_follows_the_form_after_the_person_picked_in_it(
     experiments_screen: Make,
 ) -> None:
     screen, page = opened(experiments_screen)
-    shape = page.inputs()[2]
+    shape = inputs(page)[2]
     screen.focus_on(shape)
     screen.shown.key(Qt.Key.Key_Down)
     until(lambda: page.run.values["shape"] == "b", what="the pick")

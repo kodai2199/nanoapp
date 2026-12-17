@@ -136,16 +136,17 @@ Cambiare un canale toglie la conferma. Una pagina i cui collegamenti hanno tutti
       «Aggiungi: Sorgente DC» aggiunge il primo canale libero, **Togli**{.ui} ne toglie uno, <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> lo
       spostano e <kbd>Canc</kbd> lo elimina. Quando tutti i canali di quel tipo sono occupati compare **Nessun canale libero.**{.ui}.
 
-    ![La pagina dello sweep lock-in: un elenco di sorgenti, ciascuna con i suoi campi](../assets/pictures/run-lockin-form.png)
+    ![I collegamenti della misura lock-in: un canale scelto per ogni voce, con i suoi campi](../assets/pictures/run-lockin-wires.png)
 
-    Sotto il canale, una riga può avere anche dei **campi propri**. Nell’immagine ogni sorgente ha un campo **Uso**
-    (**Fisso**, **Interno** o **Esterno**) e i campi che ne dipendono: un **Valore** se la sorgente è fissa, **Inizio**, **Fine** e
-    **Punti** se fa da asse (si veda [Campi che compaiono quando servono](#when)). La coda e la registrazione della misura li
-    conservano come i parametri, mentre una serie può variare solo un parametro.
+    Sotto il canale, una voce può avere anche dei **campi propri**. Nell’immagine ogni AUX OUT ha un campo **Usa come**
+    (**Fisso**, **Asse interno** o **Asse esterno**) e i campi che ne dipendono: un **Valore** se la sorgente è fissa, **Inizio**,
+    **Fine** e **Punti** se fa da asse (si veda [Campi che compaiono quando servono](#when)). La coda e la registrazione della misura
+    li conservano come i parametri, mentre una serie può variare solo un parametro. La [misura lock-in](lockin.md#wires) li passa
+    in rassegna.
 
-    La pagina non ha interruttori per come finisce un canale. Una sorgente torna a 0 V alla fine della misura, a meno che l’autore
-    dell’esperimento l’abbia scritto per lasciarla accesa; in quel caso la sua riga riporta «lasciato acceso a 0.500 V» e sugli
-    strumenti il canale risulta [lasciato acceso](instruments.md#kept).
+    Un canale che può finire in due modi ha **Alla fine**{.ui}: **Azzera**{.ui} lo riporta a 0 V a fine misura, **Lascia acceso**{.ui} lo
+    lascia dov’è. Un canale che può solo restare acceso, come il riferimento di un lock-in, non lo chiede. Un canale lasciato acceso
+    riporta sulla sua riga «lasciato acceso a 0.500 V», e sugli strumenti risulta [lasciato acceso](instruments.md#kept).
 
 ??? note "Dettagli: un canale senza limiti, o un progetto più vecchio"
     Un canale senza limiti dice, sotto la sua riga, «Questo canale non ha limiti, quindi la misura viene rifiutata.» e offre
@@ -156,10 +157,27 @@ Cambiare un canale toglie la conferma. Una pagina i cui collegamenti hanno tutti
 ### 2 Imposta la misura {#setup}
 
 I parametri sono le impostazioni dell’esperimento per una misura (intervallo dello sweep, passo, attesa…). Ogni campo ha accanto
-l’unità di misura e, spesso, una riga di spiegazione sotto. Quasi tutti sono numeri; alcuni si scelgono da un elenco, altri sono
-interruttori. L’autore del plugin li ordina sotto dei **titoli** (si veda [Raggruppare i campi](../write/form.md#groups)): la
-curva di trasferimento ha **Drain**, **Sweep del gate**, **Direzione** e **Tempi**. I campi senza titolo vengono per primi, senza
-intestazione; quelli sotto lo stesso titolo stanno sulla stessa riga quando c’è posto.
+l’unità di misura e, spesso, una riga di spiegazione sotto. Quasi tutti sono numeri; alcuni sono una scelta, un insieme di caselle, un interruttore o un testo. L’autore del plugin li ordina
+sotto dei **titoli** (si veda [Mettere i campi sotto un titolo](../write/form.md#headings)): la curva di trasferimento ha **Drain**,
+**Direzione**, **Tempi** e **Sweep del gate**. I campi senza titolo vengono per primi, senza intestazione.
+
+Ogni campo occupa una larghezza fissa, in celle, quindi scegliere un valore non sposta nulla accanto:
+
+- **Un numero**: il campo con l’unità dentro. Dove l’autore ha dato un intervallo c’è accanto un **cursore** (sotto, in un modulo
+  stretto); i due mostrano sempre lo stesso valore, e un valore scritto non viene arrotondato alle posizioni del cursore. Dove
+  l’autore ha dato un passo, in fondo al campo compaiono due piccole **frecce**; fanno lo stesso <kbd>↑</kbd> <kbd>↓</kbd> nel campo e la
+  rotellina del mouse. Ogni pressione somma o toglie un passo e si ferma al minimo e al massimo; quello che si scrive resta libero.
+- **Una scelta**: pulsanti affiancati fino a quattro opzioni, un elenco a discesa da cinque.
+- **Più scelte**: una casella per ciascuna, spuntata o no, nell’ordine dell’autore (**Leggi** del lock-in: X, Y, R, θ). Un campo
+  può chiedere almeno o al massimo un certo numero di spunte («Spuntare almeno 1») e resta rosso finché non è a posto.
+- **Acceso o spento**: un interruttore con la sua etichetta (**Ritorno**).
+- **Un testo**: ad esempio il **Nome della colonna**.
+
+I campi che dipendono da una scelta, come **Inizio**, **Fine** e **Punti**{.ui} sotto **Asse interno**, restano nel suo blocco:
+stanno accanto quando ci stanno, altrimenti sulla riga sotto, e cresce o si riduce solo quel titolo. Un interruttore e il campo che
+accende condividono una riga; se è spento, il posto del campo resta vuoto. I titoli di mezza larghezza stanno affiancati, due per
+riga; uno che richiede di più, e ogni titolo quando la finestra è stretta, ha una riga tutta per sé. Le righe dentro un titolo vanno
+a capo per celle.
 
 All’apertura i campi riportano i parametri dell’ultima misura fatta con questo esperimento nel progetto (il campione, invece,
 viene dalla misura più recente del progetto); se non ce ne sono, si parte dai valori predefiniti dell’esperimento.
@@ -167,7 +185,7 @@ viene dalla misura più recente del progetto); se non ce ne sono, si parte dai v
 dimentica i file scelti (un parametro file non ha un valore predefinito: va scelto di nuovo con **Scegli…**{.ui}); i
 collegamenti, **Nome**, **Campione** e **Note** restano come sono.
 
-Uno sweep ha due campi suoi. **Ritorno** è un interruttore **Off | Ritorno**: quando è acceso la sorgente che varia arriva in fondo e
+Uno sweep ha due campi suoi. **Ritorno** è un interruttore: quando è acceso la sorgente che varia arriva in fondo e
 torna al punto di partenza, e compare **Cicli**: quante volte va e torna. Un piccolo disegno del percorso mostra che cosa si è
 scelto.
 
@@ -269,7 +287,7 @@ il grafico](run.md#plot).
 ## Gli esperimenti che arrivano con NanoApp {#shipped}
 
 NanoApp porta con sé la curva di trasferimento e la curva di uscita, le analisi FET ([Analizzare una misura](analyse.md)) e
-altre tre cose, descritte qui: una mappa della corrente di drain, un esperimento che aspetta una temperatura e un criostato simulato.
+altre due cose, descritte qui: una mappa della corrente di drain e un criostato simulato.
 
 ### Mappa gate–drain {#map}
 
@@ -281,7 +299,7 @@ source meter. I suoi campi stanno sotto i titoli **Gate**, **Drain**, **Linee** 
 |---|---|
 | **Gate da**, **Gate a**, **Passo del gate** | I valori del gate, uno per ogni linea della mappa. |
 | **Drain da**, **Drain a**, **Passo del drain** | I valori del drain su ogni linea. |
-| **Linee** | **Raster**: il drain viene percorso nello stesso verso su ogni linea e riportato all’inizio tra una linea e l’altra, alla velocità dei suoi limiti (mai con un salto solo). **Serpentina**: il drain viene percorso avanti e poi indietro, linea dopo linea, e non viene mai riportato all’inizio. |
+| **Linee** | **Raster**: il drain viene percorso nello stesso verso su ogni linea e riportato all’inizio tra una linea e l’altra, alla velocità dei suoi limiti (mai con un salto solo). **Serpentina**: il drain viene percorso avanti e poi indietro, linea dopo linea, e non viene mai riportato all’inizio. **Andata e ritorno**: a ogni valore del gate il drain viene percorso dall’inizio alla fine e di nuovo all’inizio, con il gate fermo; ogni punto è segnato come andata o ritorno, così si confrontano i due versi. Un piccolo disegno accanto a **Linee** mostra il percorso del drain nelle prime linee. |
 | **Tempo di assestamento** | L’attesa dopo aver impostato ogni punto, prima di leggerlo. |
 | **Tempo di assestamento per linea** | L’attesa dopo che il gate si è mosso, prima che la linea cominci. |
 
@@ -292,37 +310,19 @@ numeri e i tempi di assestamento.
 
 ![La mappa che si riempie mentre la misura va](../assets/pictures/run-map.png)
 
-Il grafico è fatto di due mappe, la corrente di drain e quella di gate, con una scala dei colori simmetrica (la corrente cambia segno attorno
-alla tensione di drain zero), e della corrente di drain in funzione della tensione di drain, con una curva per ogni valore del gate (si veda
-[Una famiglia di curve](run.md#families)). La mappa si riempie punto per punto man mano che arrivano, anche a 2000 × 2000 celle, e la finestra resta
+Il grafico è fatto di due mappe, i<sub>ds</sub> e i<sub>g</sub>, con una scala dei colori simmetrica (la corrente cambia segno attorno
+alla tensione di drain zero), poi di i<sub>ds</sub> in funzione di V<sub>ds</sub>, con una curva per ogni valore del gate, e di i<sub>ds</sub> in funzione di V<sub>g</sub>, con una curva per ogni valore del drain (si veda
+[Una famiglia di curve](run.md#families)). Una misura **Andata e ritorno** ha un secondo selettore accanto ai grafici, **Andata**{.ui} e **Ritorno**{.ui}: ogni grafico mostra
+allora solo i punti di quel verso, mentre la misura va e nella pagina Misure. Il file ha una colonna `leg` che dice `up` o `back` per ogni punto; un'immagine
+esportata viene scritta una volta per verso. La mappa si riempie punto per punto man mano che arrivano, anche a 2000 × 2000 celle, e la finestra resta
 utilizzabile; le curve tengono ogni linea,
 mentre la misura va e dopo.
 
 **Ferma**{.ui} funziona a ogni punto, non solo tra una linea e l’altra: la misura termina entro un punto e ogni canale torna poi a zero (si veda [Un canale lasciato acceso](instruments.md#kept)).
 
-### Imposta la temperatura {#set-temperature}
-
-**Imposta la temperatura** imposta un controllore di temperatura e aspetta che la temperatura si sia stabilizzata. Usa un solo collegamento,
-`controller`, un canale del tipo **Controllore di temperatura**, e si comporta come ogni esperimento: si può mettere in coda e una
-[serie](run.md#series) può farne variare i valori.
-
-| Campo | Significato |
-|---|---|
-| **Temperatura da raggiungere** | La temperatura da raggiungere, in K (300 di base). |
-| **Tolleranza** | Quanto ci si può allontanare dal valore da raggiungere e contare ancora come arrivati, in K (0,1). |
-| **Tempo di permanenza** | Per quanto la temperatura deve restare entro la tolleranza, in s (60). Se ne esce, il conteggio ricomincia. |
-| **Tempo massimo** | Quanto aspettare in tutto, in s (1800, cioè 30 minuti). |
-
-Il grafico mostra la temperatura nel tempo, letta una volta al secondo. La misura finisce quando la temperatura è rimasta entro la tolleranza per tutto il
-tempo di permanenza. Se al tempo massimo non è successo, la misura fallisce con una frase che dice a che punto era arrivata: «79,2 K, non entro 0,1 K da
-80 K dopo 30 min». La coda si ferma su una misura fallita (si veda [quando la coda aspetta](run.md#hold)).
-
-Alla fine il controllore resta acceso, sul valore da raggiungere, sia che la misura finisca bene sia che fallisca: la temperatura resta per le misure
-successive. Lascia quel valore solo quando un’altra misura lo cambia o quando lo si porta a zero dagli strumenti (si veda [Un canale lasciato acceso](instruments.md#kept)).
-
 ### Il criostato simulato {#cryostat}
 
-Come il source meter simulato, **Criostato simulato** permette di provare **Imposta la temperatura** senza hardware, e compare quando **Strumenti simulati**{.ui}
+Come il source meter simulato, **Criostato simulato** permette di provare una [serie sulla temperatura](run.md#series-temperature) senza hardware, e compare quando **Strumenti simulati**{.ui}
 è **Attivo**{.ui} (si veda [Provare con gli strumenti simulati](instruments.md#simulated)). Il suo unico canale, `sample`, parte a 300 K e segue il setpoint con un ritardo
 e un po’ di rumore: `CRYO::5` ritarda di 5 s e `CRYO::1` di 1 s. I limiti sono quelli di ogni controllore di temperatura: **Temperatura massima**, in K, che
 nessun setpoint può superare, e **Velocità massima**, in K/min, con cui il setpoint viene portato verso un obiettivo lontano.

@@ -163,21 +163,21 @@ def fet_map(name: str) -> dict[str, Any]:
 HEADINGS = {
     "transfer_curve": [
         ("Drain", "Drain", ["vds"]),
-        ("Gate sweep", "Sweep del gate", ["vg_start", "vg_stop", "step"]),
-        ("Direction", "Direzione", ["sweep_back", "cycles"]),
         ("Timing", "Tempi", ["settle"]),
+        ("Direction", "Direzione", ["sweep_back", "cycles"]),
+        ("Gate sweep", "Sweep del gate", ["vg_start", "vg_stop", "step"]),
     ],
     "output_curve": [
+        ("Timing", "Tempi", ["settle"]),
+        ("Direction", "Direzione", ["sweep_back", "cycles"]),
         ("Drain", "Drain", ["vds_start", "vds_stop", "vds_step"]),
         ("Gate sweep", "Sweep del gate", ["gate_voltages"]),
-        ("Direction", "Direzione", ["sweep_back", "cycles"]),
-        ("Timing", "Tempi", ["settle"]),
     ],
     "gate_drain_map": [
-        ("Gate", "Gate", ["vg_start", "vg_stop", "vg_step"]),
-        ("Drain", "Drain", ["vds_start", "vds_stop", "vds_step"]),
         ("Lines", "Linee", ["lines"]),
         ("Timing", "Tempi", ["settle", "line_settle"]),
+        ("Gate", "Gate", ["vg_start", "vg_stop", "vg_step"]),
+        ("Drain", "Drain", ["vds_start", "vds_stop", "vds_step"]),
     ],
 }
 
@@ -185,10 +185,10 @@ HEADINGS = {
 def test_every_fet_sweeps_field_sits_under_a_heading_in_the_declared_order() -> None:
     for name, wanted in HEADINGS.items():
         shown = fet_map(name)
-        assert [(g["name"]) for g in shown["groups"]] == [w[0] for w in wanted], name
-        assert [g["label"] for g in shown["groups"]] == [w[1] for w in wanted], name
-        assert not any(g["folded"] for g in shown["groups"])
+        assert [(g["name"]) for g in shown["headings"]] == [w[0] for w in wanted], name
+        assert [g["label"] for g in shown["headings"]] == [w[1] for w in wanted], name
+        assert not any(g["folded"] for g in shown["headings"])
         for heading, _label, fields in wanted:
-            under = [p["name"] for p in shown["parameters"] if p["group"] == heading]
+            under = [p["name"] for p in shown["parameters"] if p["heading"] == heading]
             assert under == fields, (name, heading)
         assert shown["plans"] is True

@@ -30,7 +30,7 @@ from typing import Any, BinaryIO, ClassVar, Self
 
 from nanoapp_sdk.errors import ParameterError
 
-PROTOCOL = 7
+PROTOCOL = 8
 
 
 class ProtocolError(Exception):
@@ -404,10 +404,13 @@ class Confirm(Message):
 @dataclass(frozen=True)
 class Plan(Message):
     """Request: what the run will set, for the preview the page draws from the form. Reply
-    ``{"levels": {role: [...]}, "counts": {role: n}, "seconds": float | null, "points": int |
-    null}``: each role's levels in the order the run sets them, spread evenly down to 20,000
-    numbers, the full number of levels of each role, and the time the run is expected to take
-    and the points it measures when the plan says so. ``{"levels": {}, ...}`` with ``"problems"`` when the parameters or picks do not fit, or
+    ``{"levels": {key: [...]}, "counts": {key: n}, "seconds": float | null, "points": int |
+    null, "drawings": {heading: [{"levels": [...], "dashed": bool}, ...]}}``: the levels in the
+    order the run sets them, by pick (``"sine"``, ``"aux[1]"``) or parameter, spread evenly down
+    to 20,000 numbers, the full number of levels of each key, the time the run is expected to
+    take and the points it measures when the plan says so, and the drawings the author's
+    functions made (up to 8 paths of 10,000 levels), by the heading's text, ``""`` for the
+    fields with no heading; one that failed or took over 1 s is left out. ``{"levels": {}, ...}`` with ``"problems"`` when the parameters or picks do not fit, or
     with ``"error"`` when the author's code fails or overruns, as for ``confirm``; an
     experiment without ``plan`` answers with no levels. An analysis has no ``plan``."""
 

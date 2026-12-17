@@ -63,13 +63,13 @@ class RunPicks:
 
     def _initial(self, decl: RoleSpec, taken: Collection[str] = ()) -> list[_Pick]:
         """The picks a form starts with: the instruments' channel of a role of one (or an optional
-        one), every instruments channel of a list up to its largest (or the list the project saved)."""
+        one); a list starts empty, or with the list the project saved: a channel is driven only
+        once someone added it (Giulio, 17 December)."""
         offered = self.offered(decl)
         if decl.shape == "list":
             rows = [r for r in self._instruments_roles() if r.get("role") == decl.name]
-            if any("saved" in r for r in rows):  # the project's saved list
-                kept = {r["channel"] for r in rows if r["saved"]}
-                offered = [o for o in offered if o["channel"] in kept]
+            kept = {r["channel"] for r in rows if r.get("saved")}
+            offered = [o for o in offered if o["channel"] in kept]
             offered = offered[: decl.max] if decl.max is not None else offered
         else:
             offered = [o for o in offered if o["channel"] not in taken][:1]

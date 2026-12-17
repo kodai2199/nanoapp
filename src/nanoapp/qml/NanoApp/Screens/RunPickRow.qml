@@ -7,7 +7,7 @@ import NanoApp.Controls
 // One pick of a role in the form: the channel it takes (a box of the channels the instruments offer, with "None" first
 // for an optional role), its settings, and the problems and the kept value under it. A role of one channel is one
 // line: its name, the box, the channel's limits read-only. How a pick ends is not asked here: it keeps its
-// default (`atEndDefault`; the bridge still takes `Run.setPickAtEnd`). A list role's pick is a row of its own with a
+// default (`atEndDefault`) unless its channel allows two ways (`atEndChoices`): then "At the end" asks. A list role's pick is a row of its own with a
 // remove button, its limits under it. Alt+Up and Alt+Down move a pick of a list, Delete
 // removes it. Reads what the form holds, says what the person did through signals; the card wires them to `Run`.
 FocusScope {
@@ -26,6 +26,8 @@ FocusScope {
     // names of the fields the form hides (`Run.hidden`), problems by field (`Run.problems`)
     property var hidden: []
     property var problems: ({})
+    // this pick's heading of `Run.picksLayout` (its lines, in cells): where each setting goes
+    property var plan: ({ cells: 0, lines: [], drawing: null })
     // what the instruments say this pick's channel is kept at (`{value, unit}`), or null
     property var kept: null
     // the instruments' word on this channel's missing limits (`{accepted, remaining}`), or null
@@ -39,6 +41,8 @@ FocusScope {
     // what the SDK calls the pick: `sources[1]`, or `gate` for a role of one channel
     readonly property string field: root.listed ? root.role.name + "[" + root.index + "]" : root.role.name
     readonly property string channel: root.pick ? root.pick.channel : ""
+    // the ways this pick's channel may end ("zero", "keep"); asked when there are two
+    readonly property var atEndChoices: root.role.offered.find(item => item.channel === root.channel)?.atEnds ?? []
     readonly property var candidate: root.candidateOf(root.channel)
     readonly property bool onInstruments: root.pick === null || root.role.offered.some(item => item.channel === root.channel)
     readonly property var problem: {
@@ -58,7 +62,8 @@ FocusScope {
     readonly property alias channelBox: channelBox
     readonly property alias roleLabel: roleLabel
     readonly property alias removeButton: removeButton
-    readonly property alias settingViews: settingsRepeater
+    readonly property alias atEndChoice: atEndChoice
+    readonly property alias settingViews: settings.fields
     readonly property alias keptLine: keptLine
     readonly property Item limitsLine: root.listed ? limitsBelow : limitsInline
     readonly property alias noLimitsLine: noLimitsLine
@@ -74,6 +79,7 @@ FocusScope {
     signal noLimitsRequested
     signal moveRequested(int by)
     signal settingEdited(string name, var value)
+    signal atEndEdited(string value)
 
     objectName: "pickRow"
     implicitHeight: box.implicitHeight
@@ -111,9 +117,10 @@ FocusScope {
 
         ColumnLayout {
             id: column
-            x: root.listed ? Theme.space3 : 0
+            // space2 a side, not space3: a half pick of a 952 px card then holds three cells (L3)
+            x: root.listed ? Theme.space2 : 0
             y: root.listed ? Theme.space3 : 0
-            width: parent.width - (root.listed ? Theme.space3 * 2 : 0)
+            width: parent.width - (root.listed ? Theme.space2 * 2 : 0)
             spacing: Theme.space2
 
         RowLayout {
@@ -164,36 +171,30 @@ FocusScope {
                 Layout.minimumWidth: 0
             }
         }
-        Flow {
+        PlanLines {
             id: settings
-            visible: root.pick !== null && settingsRepeater.count > 0
+            visible: root.pick !== null && settings.fields.count > 0
+            plan: root.plan
+            members: root.pick ? root.role.settings : []
+            delegate: settingDelegate
+        }
+        RowLayout {
+            visible: root.pick !== null && root.atEndChoices.length > 1
             spacing: Theme.space3
             Layout.fillWidth: true
-            Layout.preferredWidth: 0
             Layout.minimumWidth: 0
-
-            Repeater {
-                id: settingsRepeater
-                model: root.pick ? root.role.settings : []
-
-                RunPickSetting {
-                    id: setting
-
-                    required property var modelData
-
-                    spec: setting.modelData
-                    visible: !root.hidden.includes(root.field + "." + setting.modelData.name)
-                    held: root.pick ? root.pick.settings[setting.modelData.name] : undefined
-                    problem: {
-                        const found = root.problems[root.field + "." + setting.modelData.name]
-                        return found !== undefined ? Messages.said(found) : ""
-                    }
-                    locked: root.locked
-                    property string settingName: setting.modelData.name
-                    width: Math.min(settings.width, Math.max(implicitWidth, Theme.compactFieldWidth))
-                    onValueEdited: (name, text) => root.settingEdited(name, text)
-                    onSwitchEdited: (name, on) => root.settingEdited(name, on)
-                }
+            AppLabel {
+                text: ExperimentWords.atEnd()
+                role: "muted"
+            }
+            AppSegmented {
+                id: atEndChoice
+                objectName: "atEndChoice"
+                enabled: !root.locked
+                label: ExperimentWords.atEnd()
+                model: root.atEndChoices.map(code => ({ value: code, text: ExperimentWords.atEndValue(code) }))
+                currentValue: root.pick?.atEnd ?? root.pick?.atEndDefault ?? ""
+                onActivated: value => root.atEndEdited(String(value))
             }
         }
         AppLabel {
@@ -256,6 +257,27 @@ FocusScope {
                 Layout.preferredWidth: 0
                 Layout.minimumWidth: 0
             }
+        }
+    }
+
+    Component {
+        id: settingDelegate
+
+        RunPickSetting {
+            id: setting
+
+            required property var modelData
+            property string settingName: setting.modelData.name
+
+            spec: setting.modelData
+            visible: !root.hidden.includes(root.field + "." + setting.modelData.name)
+            held: root.pick ? root.pick.settings[setting.modelData.name] : undefined
+            problem: {
+                const found = root.problems[root.field + "." + setting.modelData.name]
+                return found !== undefined ? Messages.said(found) : ""
+            }
+            locked: root.locked
+            onEdited: (name, value) => root.settingEdited(name, value)
         }
     }
 }

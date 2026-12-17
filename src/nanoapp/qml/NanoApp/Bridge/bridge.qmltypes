@@ -562,8 +562,8 @@ Module {
         Property { name: "offers"; type: "QVariantList"; notify: "offersChanged"; index: 0; isReadonly: true }
         Property { name: "shown"; type: "QVariantList"; notify: "shownChanged"; index: 1; isReadonly: true }
         Property { name: "lastUsed"; type: "QString"; notify: "lastUsedChanged"; index: 2; isReadonly: true }
-        Property { name: "prepareProgress"; type: "QVariantMap"; notify: "prepareProgressChanged"; index: 3; isReadonly: true }
-        Property { name: "lastParameters"; type: "QVariantMap"; notify: "lastParametersChanged"; index: 4; isReadonly: true }
+        Property { name: "latest"; type: "QVariantList"; notify: "latestChanged"; index: 3; isReadonly: true }
+        Property { name: "prepareProgress"; type: "QVariantMap"; notify: "prepareProgressChanged"; index: 4; isReadonly: true }
         Property { name: "loading"; type: "bool"; notify: "loadingChanged"; index: 5; isReadonly: true }
         Property { name: "pluginFolders"; type: "QVariantList"; index: 6; isReadonly: true; isConstant: true }
         Property { name: "filter"; type: "QString"; notify: "filterChanged"; index: 7 }
@@ -581,8 +581,8 @@ Module {
         Signal { name: "offersChanged" }
         Signal { name: "shownChanged" }
         Signal { name: "lastUsedChanged" }
+        Signal { name: "latestChanged" }
         Signal { name: "prepareProgressChanged" }
-        Signal { name: "lastParametersChanged" }
         Signal { name: "loadingChanged" }
         Method { name: "refresh" }
         Method { name: "reload" }
@@ -672,8 +672,9 @@ Module {
         Property { name: "confirmReady"; type: "bool"; notify: "confirmReadyChanged"; index: 29; isReadonly: true }
         Property { name: "files"; type: "QVariantMap"; notify: "filesChanged"; index: 30; isReadonly: true }
         Property { name: "plan"; type: "QVariantMap"; notify: "planChanged"; index: 31; isReadonly: true }
-        Property { name: "nextOpen"; type: "bool"; notify: "nextOpenChanged"; index: 32; isReadonly: true }
-        Property { name: "log"; type: "QObject"; isPointer: true; index: 33; isReadonly: true; isConstant: true }
+        Property { name: "drawings"; type: "QVariantMap"; notify: "drawingsChanged"; index: 32; isReadonly: true }
+        Property { name: "nextOpen"; type: "bool"; notify: "nextOpenChanged"; index: 33; isReadonly: true }
+        Property { name: "log"; type: "QObject"; isPointer: true; index: 34; isReadonly: true; isConstant: true }
         Signal {
             name: "done"
             Parameter { name: "arg1"; type: "QString" }
@@ -715,7 +716,18 @@ Module {
         Signal { name: "confirmReadyChanged" }
         Signal { name: "filesChanged" }
         Signal { name: "planChanged" }
+        Signal { name: "drawingsChanged" }
         Signal { name: "nextOpenChanged" }
+        Method {
+            name: "formLayout"
+            type: "QVariantMap"
+            Parameter { name: "width"; type: "int" }
+        }
+        Method {
+            name: "picksLayout"
+            type: "QVariantMap"
+            Parameter { name: "width"; type: "int" }
+        }
         Method {
             name: "addPick"
             Parameter { name: "role"; type: "QString" }
@@ -830,8 +842,9 @@ Module {
         Property { name: "total"; type: "int"; notify: "totalChanged"; index: 4; isReadonly: true }
         Property { name: "held"; type: "QVariantMap"; notify: "heldChanged"; index: 5; isReadonly: true }
         Property { name: "holdAfter"; type: "bool"; notify: "holdAfterChanged"; index: 6; isReadonly: true }
-        Property { name: "busy"; type: "bool"; notify: "busyChanged"; index: 7; isReadonly: true }
-        Property { name: "seriesTargets"; type: "QVariantList"; notify: "seriesTargetsChanged"; index: 8; isReadonly: true }
+        Property { name: "settling"; type: "QVariantMap"; notify: "settlingChanged"; index: 7; isReadonly: true }
+        Property { name: "busy"; type: "bool"; notify: "busyChanged"; index: 8; isReadonly: true }
+        Property { name: "seriesTargets"; type: "QVariantList"; notify: "seriesTargetsChanged"; index: 9; isReadonly: true }
         Signal { name: "seriesTargetsChanged" }
         Signal {
             name: "done"
@@ -845,6 +858,7 @@ Module {
         Signal { name: "totalChanged" }
         Signal { name: "heldChanged" }
         Signal { name: "holdAfterChanged" }
+        Signal { name: "settlingChanged" }
         Signal { name: "busyChanged" }
         Method { name: "add" }
         Method {
@@ -852,12 +866,14 @@ Module {
             Parameter { name: "target"; type: "QString" }
             Parameter { name: "text"; type: "QString" }
             Parameter { name: "waitBetween"; type: "bool" }
+            Parameter { name: "settle"; type: "QVariantMap" }
         }
         Method {
             name: "seriesPreview"
             type: "QVariantMap"
             Parameter { name: "target"; type: "QString" }
             Parameter { name: "text"; type: "QString" }
+            Parameter { name: "settle"; type: "QVariantMap" }
         }
         Method {
             name: "sharedTargets"
@@ -870,6 +886,7 @@ Module {
             Parameter { name: "ids"; type: "QVariantList" }
             Parameter { name: "target"; type: "QString" }
             Parameter { name: "text"; type: "QString" }
+            Parameter { name: "settle"; type: "QVariantMap" }
         }
         Method {
             name: "repeatSeries"
@@ -877,6 +894,7 @@ Module {
             Parameter { name: "target"; type: "QString" }
             Parameter { name: "text"; type: "QString" }
             Parameter { name: "waitBetween"; type: "bool" }
+            Parameter { name: "settle"; type: "QVariantMap" }
         }
         Method {
             name: "removeSeries"
@@ -1263,6 +1281,21 @@ Module {
             name: "fileName"
             type: "QString"
             Parameter { name: "path"; type: "QString" }
+        }
+        Method {
+            name: "rich"
+            type: "QString"
+            Parameter { name: "text"; type: "QString" }
+        }
+        Method {
+            name: "escaped"
+            type: "QString"
+            Parameter { name: "text"; type: "QString" }
+        }
+        Method {
+            name: "plain"
+            type: "QString"
+            Parameter { name: "text"; type: "QString" }
         }
         Method {
             name: "elapsed"

@@ -32,13 +32,15 @@ COLUMNS = [
 ]
 
 
-def make(folder: Path, points: list[dict], plots: list) -> StoredRun:
+def make(
+    folder: Path, points: list[dict], plots: list, columns: list[dict] = COLUMNS
+) -> StoredRun:
     record = {
         "run": "r1",
         "name": "S12",
         "made_by": {"kind": "experiment", "name": "Map"},
         "source": {"bench": {}},
-        "columns": COLUMNS,
+        "columns": columns,
         "plots": plots,
         "started": STARTED,
         "safe": True,
@@ -422,3 +424,66 @@ def test_an_empty_cell_is_the_neutral_grey_not_a_value_and_a_full_map_has_none(
 
     assert count(set()) < 1000  # only anti-aliased text edges
     assert count({(1, 1)}) > least  # one cell of nine, at 300 dpi
+
+
+def test_a_picture_draws_the_labels_with_their_subscripts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Axis titles, the colour bar and a family's legend say V_g as V with a g below (Q4)."""
+    seen: list[tuple[str, str, str, list[str]]] = []
+
+    def keep(figure, path: Path) -> None:
+        axes = figure.axes[0]
+        legend = axes.get_legend()
+        seen.append(
+            (
+                axes.get_xlabel(),
+                axes.get_ylabel(),
+                figure.axes[-1].get_ylabel(),
+                [t.get_text() for t in legend.get_texts()] if legend else [],
+            )
+        )
+
+    monkeypatch.setattr(export_module, "_save_figure", keep)
+    labelled = [
+        {"name": "vg", "unit": "V", "label": {"en": "V_g", "it": "V_g"}},
+        {"name": "bias", "unit": "V", "label": "V_ds"},
+        {"name": "ids", "unit": "µA", "label": "i_ds"},
+        {"name": "x", "unit": "V"},
+        {"name": "y", "unit": "V"},
+    ]
+    points = [
+        {"vg": i, "ids": i * g * 1.0, "bias": g, "x": i, "y": g}
+        for g in (1, 2)
+        for i in range(4)
+    ]
+    plots = [
+        {"x": "vg", "y": "ids", "by": "bias"},
+        {"x": "vg", "y": "ids"},
+        {"map": True, "x": "vg", "y": "bias", "z": "ids"},
+    ]
+    run = make(tmp_path / "run", points, plots, labelled)
+    export(run, ["png"], tmp_path / "out")
+    family, single, grid = seen
+    assert family[:2] == (r"V$_\mathregular{g}$ [V]", r"i$_\mathregular{ds}$ [µA]")
+    assert family[3][0] == r"V$_\mathregular{ds}$ 1 V"
+    assert single[0] == r"V$_\mathregular{g}$ [V]"
+    assert grid[:2] == (r"V$_\mathregular{g}$ [V]", r"V$_\mathregular{ds}$ [V]")
+    assert grid[2].startswith(r"i$_\mathregular{ds}$ [µA]")
+    assert "_" not in family[0].replace("$_", "")
+
+
+def test_a_plot_with_a_leg_gives_a_picture_for_each_leg_and_one_without(
+    tmp_path: Path,
+) -> None:
+    columns = [*COLUMNS, {"name": "leg", "unit": ""}]
+    up = [{"vg": i, "ids": i + 1.0, "bias": 1.0, "leg": "up"} for i in range(3)]
+    back = [{"vg": 2 - i, "ids": 9.0 - i, "bias": 1.0, "leg": "back"} for i in range(3)]
+    plots = [{"x": "vg", "y": "ids", "leg": "leg"}]
+    legged = make(tmp_path / "a", up + back, plots, columns)
+    names = sorted(p.name for p in export(legged, ["png"], tmp_path / "a-out"))
+    assert names == ["vg-ids-back.png", "vg-ids-up.png"]
+    plain = make(tmp_path / "b", [{**p, "leg": ""} for p in up], plots, columns)
+    assert [p.name for p in export(plain, ["png"], tmp_path / "b-out")] == [
+        "vg-ids.png"
+    ]

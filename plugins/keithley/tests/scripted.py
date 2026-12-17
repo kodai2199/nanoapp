@@ -31,6 +31,9 @@ class ScriptedKeithley:
         self.func = {c: "VOLT" for c in self.channels}
         self.level = {c: 0.0 for c in self.channels}
         self.limit = {c: 1e-6 for c in self.channels}
+        self.ilevel = {c: 0.0 for c in self.channels}  # level while sourcing current
+        self.vlimit = {c: 21.0 for c in self.channels}  # voltage limit, current source
+        self.external = {c: 0.0 for c in self.channels}  # what a voltmeter finds
         self.terminals = "FRON"
         self.errors = []
         self.lines = []  # ("write" or "query", text), in order
@@ -38,8 +41,9 @@ class ScriptedKeithley:
         self.closed = False
 
     # What a test sets up before the driver connects.
-    def preset(self, channel, *, on, func="VOLT", level=0.0):
+    def preset(self, channel, *, on, func="VOLT", level=0.0, external=0.0):
         self.output[channel], self.func[channel], self.level[channel] = on, func, level
+        self.external[channel] = external
 
     @property
     def writes(self):
@@ -51,8 +55,21 @@ class ScriptedKeithley:
     def current(self, channel):
         if not self.output[channel]:
             return 0.0
+        if self.func[channel] == "CURR":
+            return self.ilevel[channel]
         amps = self.level[channel] / RESISTOR
         return max(-self.limit[channel], min(self.limit[channel], amps))
+
+    def volts(self, channel):
+        """The voltage a reading gives: the level, or across the terminals of a 0 A source."""
+        if self.func[channel] == "CURR":
+            top = self.vlimit[channel]
+            return (
+                max(-top, min(top, self.external[channel]))
+                if self.output[channel]
+                else 0.0
+            )
+        return self.level[channel]
 
     # The link the drivers are given.
     def close(self):
@@ -98,6 +115,16 @@ class ScriptedKeithley:
             self.level[ch] = float(found.group(1))
         elif found := re.fullmatch(r":SENS:CURR:PROT (\S+)", command):
             self.limit[ch] = float(found.group(1))
+        elif found := re.fullmatch(r":SOUR:CURR:LEV (\S+)", command):
+            self.ilevel[ch] = float(found.group(1))
+        elif found := re.fullmatch(r":SENS:VOLT:PROT (\S+)", command):
+            self.vlimit[ch] = float(found.group(1))
+        elif command in (
+            ":SOUR:CURR:MODE FIXED",
+            ":SOUR:CURR:RANG:AUTO ON",
+            ":SENS:VOLT:RANG:AUTO ON",
+        ):
+            pass
         elif command in (
             ":SOUR:VOLT:MODE FIXED",
             ":SOUR:VOLT:RANG:AUTO ON",
@@ -127,7 +154,7 @@ class ScriptedKeithley:
             return self.errors.pop(0) if self.errors else '0,"No error"'
         if command in (":READ?", ":MEAS?", ":INIT"):
             self.output[ch] = True  # the real one switches its output on by itself
-            return f"{self.level[ch]:+.6E},{self.current(ch):+.6E}"
+            return f"{self.volts(ch):+.6E},{self.current(ch):+.6E}"
         return None
 
     # TSP: the 2600 series
@@ -151,8 +178,18 @@ class ScriptedKeithley:
             self.level[ch] = float(value)
         elif name == "source.limiti":
             self.limit[ch] = float(value)
+        elif name == "source.leveli":
+            self.ilevel[ch] = float(value)
+        elif name == "source.limitv":
+            self.vlimit[ch] = float(value)
         elif (
-            name in ("source.autorangev", "measure.autorangei")
+            name
+            in (
+                "source.autorangev",
+                "measure.autorangei",
+                "source.autorangei",
+                "measure.autorangev",
+            )
             and value == f"{smu}.AUTORANGE_ON"
         ):
             pass
@@ -177,7 +214,7 @@ class ScriptedKeithley:
         if what == "source.levelv":
             return f"{self.level[ch]:.5e}"
         if what == "measure.v()":
-            return f"{self.level[ch] if self.output[ch] else 0.0:.5e}"
+            return f"{self.volts(ch) if self.output[ch] else 0.0:.5e}"
         if what == "measure.i()":
             return f"{self.current(ch):.5e}"
         return None

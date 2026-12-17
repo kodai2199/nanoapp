@@ -24,7 +24,22 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>No instruments found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n driver(s) could not search</source>
+        <translation>
+            <numerusform>%n driver could not search</numerusform>
+            <numerusform>%n drivers could not search</numerusform>
+        </translation>
+    </message>
+    <message>
         <source>Search again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search details</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1683,20 +1698,6 @@
         <source>Instruments</source>
         <translation type="unfinished"></translation>
     </message>
-    <message numerus="yes">
-        <source>%n connected</source>
-        <translation type="unfinished">
-            <numerusform>%n connected</numerusform>
-            <numerusform>%n connected</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n channel(s)</source>
-        <translation type="unfinished">
-            <numerusform>%n channel</numerusform>
-            <numerusform>%n channels</numerusform>
-        </translation>
-    </message>
     <message>
         <source>Opening the instruments…</source>
         <translation type="unfinished"></translation>
@@ -1937,6 +1938,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 goes to %2 %3, its smallest: it cannot be 0</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No instrument connected</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1963,6 +1968,27 @@
     <message>
         <source>Ready</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n connected</source>
+        <translation type="unfinished">
+            <numerusform>%n connected</numerusform>
+            <numerusform>%n connected</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 of %n connected</source>
+        <translation type="unfinished">
+            <numerusform>%1 of %n connected</numerusform>
+            <numerusform>%1 of %n connected</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n channel(s)</source>
+        <translation type="unfinished">
+            <numerusform>%n channel</numerusform>
+            <numerusform>%n channels</numerusform>
+        </translation>
     </message>
     <message>
         <source>Next: add an instrument.</source>
@@ -2070,11 +2096,15 @@
         </translation>
     </message>
     <message>
-        <source>%1: nothing found</source>
+        <source>Not searched</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1: %2</source>
+        <source>Could not search: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not search</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2118,15 +2148,15 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 · %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>GPIB and USB instruments cannot be searched: type the address</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1: not searched</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1: could not search</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -2511,7 +2541,15 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>sample %1</source>
+        <source>%1 · %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Running</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Latest experiments</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2527,14 +2565,6 @@
     <name>OverviewInstrumentsCard</name>
     <message>
         <source>Instruments</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 · %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No limits</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2890,7 +2920,7 @@
     </message>
 </context>
 <context>
-    <name>RunGroupHeading</name>
+    <name>RunHeading</name>
     <message>
         <source>Show less</source>
         <translation type="unfinished"></translation>
@@ -2967,10 +2997,6 @@
         <source>was %1</source>
         <translation type="unfinished"></translation>
     </message>
-    <message>
-        <source>Off</source>
-        <translation type="unfinished"></translation>
-    </message>
 </context>
 <context>
     <name>RunParametersCard</name>
@@ -3006,6 +3032,18 @@
     </message>
     <message>
         <source>Plot</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Leg</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Back</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3325,6 +3363,14 @@
     </message>
     <message>
         <source>do that</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tick at least %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tick at most %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3738,6 +3784,17 @@
     </message>
 </context>
 <context>
+    <name>SearchDetailsDialog</name>
+    <message>
+        <source>What each driver found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>SeriesDialog</name>
     <message>
         <source>Add a series</source>
@@ -3757,6 +3814,18 @@
     </message>
     <message>
         <source>0.1, 0.2, 0.5 or 0.1:0.5:0.1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tolerance (K)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dwell (s)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Time limit (s)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

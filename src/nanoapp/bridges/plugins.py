@@ -158,6 +158,11 @@ class Plugins(Bridge):
         self.fetch_index: Callable[[str], str] = updates.fetch_text
         self.today: Callable[[], date] = date.today
         self._listing: plugin_index.Listing | None = None
+        # a shipped plugin's name as its index entry words it ("FET sweeps"), by plugin
+        self._names = {
+            e.id: dict(e.name)
+            for e in plugin_index.parse(shipped_index().read_text(encoding="utf-8"))
+        }
         self.refusedProblem.connect(self._remember)
         clear_incoming(context.folders.settings)  # an add that was cut short by a quit
         if experiments is not None:
@@ -205,6 +210,9 @@ class Plugins(Bridge):
         return {
             "name": plugin.name,
             "label": _label(plugin.name),
+            "names": self._names.get(
+                plugin.name, {}
+            ),  # by language, from the shipped index
             "version": plugin.version,
             "sourceKind": kind,
             "path": path,

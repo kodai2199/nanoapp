@@ -47,11 +47,10 @@ def test_the_sheet_searches_when_it_opens_and_lists_what_is_found(
     open_add(screen)
     assert calls(screen, "search") != []
     rows = screen.shown_in("popups.addSheet.found")
-    assert [accessible(r, "Name") for r in rows] == ["SIM::1", "SIM::2"]
-    assert [r.property("enabled") for r in rows] == [False, True]
-    assert "already here" in accessible(rows[0], "Description")
-    lines = [x.property("text") for x in screen.shown_in("popups.addSheet.searched")]
-    assert lines == ["GPIB and USB instruments cannot be searched: type the address"]
+    assert [accessible(r, "Name") for r in rows] == ["GPIB0::25::INSTR", "SIM::1"]
+    assert [r.property("enabled") for r in rows] == [True, False]
+    assert "already here" in accessible(rows[1], "Description")
+    assert screen.shown_at("popups.addSheet.noneFound") == []
     assert not screen.handle("popups.addSheet.searchingLine").shown()
 
 
@@ -60,15 +59,18 @@ def test_choosing_a_found_row_fills_the_fields_and_selects_the_row(
 ) -> None:
     screen = ready(instruments_screen, instruments_fake.add_view())
     open_add(screen)
-    row = screen.shown_in("popups.addSheet.found")[1]
+    row = screen.shown_in("popups.addSheet.found")[0]
     assert screen.shown.selection_ring(row) is None
     screen.shown.click(row)
-    assert screen.handle("popups.addSheet.addressField").property("text") == "SIM::2"
+    assert (
+        screen.handle("popups.addSheet.addressField").property("text")
+        == "GPIB0::25::INSTR"
+    )
     assert (
         screen.handle("popups.addSheet.driverChoice").property("currentValue")
-        == "sim-source-meter"
+        == "keithley-2400"
     )
-    suggested = screen.instruments.suggestName("sim-source-meter")
+    suggested = screen.instruments.suggestName("keithley-2400")
     assert (
         screen.handle("popups.addSheet.instrumentName").property("text")
         == suggested
@@ -82,11 +84,14 @@ def test_editing_the_address_or_the_driver_by_hand_clears_the_selection(
 ) -> None:
     screen = ready(instruments_screen, instruments_fake.add_view())
     open_add(screen)
-    row = screen.shown_in("popups.addSheet.found")[1]
+    row = screen.shown_in("popups.addSheet.found")[0]
     screen.shown.click(row)
     assert screen.shown.selection_ring(row) is not None
     screen.type_into(screen.visible("popups.addSheet.addressField"), "x", replace=False)
-    assert screen.handle("popups.addSheet.addressField").property("text") == "SIM::2x"
+    assert (
+        screen.handle("popups.addSheet.addressField").property("text")
+        == "GPIB0::25::INSTRx"
+    )
     assert screen.shown.selection_ring(row) is None
     screen.shown.click(row)
     assert screen.shown.selection_ring(row) is not None
@@ -106,14 +111,14 @@ def test_add_sends_the_three_fields_closes_the_sheet_and_focuses_the_new_card(
     screen = ready(instruments_screen, instruments_fake.add_view())
     adds_instruments(screen)
     open_add(screen)
-    screen.shown.click(screen.shown_in("popups.addSheet.found")[1])
+    screen.shown.click(screen.shown_in("popups.addSheet.found")[0])
     screen.type_into(screen.visible("popups.addSheet.instrumentName"), "smu7")
     screen.key(Qt.Key.Key_Return)
     until(lambda: calls(screen, "add_instrument") != [], what="the add call")
     assert calls(screen, "add_instrument")[0][1:] == (
         "smu7",
-        "sim-source-meter",
-        "SIM::2",
+        "keithley-2400",
+        "GPIB0::25::INSTR",
     )
     sheet = screen.handle("popups.addSheet")
     until(lambda: not sheet.property("opened"), what="the sheet closing")

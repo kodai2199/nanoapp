@@ -54,7 +54,7 @@ The Overview is the project itself, not a fourth section. A line under the name 
 was. Three cards follow, **Instruments**{.ui}, **Experiments**{.ui} and **Runs**{.ui}, in the order of work, each with its state
 and its main action: **Open instruments**{.ui}, **Use these parameters**{.ui} or **Choose experiment**{.ui}, **Open runs**{.ui}. The button at top right does the next
 step, and so does <kbd>↵</kbd>: **Open Transfer curve**, for instance, opens that experiment with the parameters of its last run and
-the focus on **Start**{.ui}. <kbd>←</kbd> <kbd>→</kbd> move between the cards.
+the focus on **Start**{.ui}. <kbd>←</kbd> <kbd>→</kbd> move between the cards. Each card is a short summary: **Instruments**{.ui} says how many instruments are connected and how many channels they have, **Experiments**{.ui} names the last experiment with its state and lists the latest three, each with the day it last ran, and **Runs**{.ui} lists the latest three runs. The instruments, their channels and the parameters are in their own sections.
 
 ![The Overview of a project](../assets/pictures/overview.png)
 

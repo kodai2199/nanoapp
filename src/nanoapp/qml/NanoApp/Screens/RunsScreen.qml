@@ -69,7 +69,7 @@ FocusScope {
     // An export asked from a row of the list: the run is opened, exported, and left again.
     property string pendingExport
     // What the status line says; Esc, F3 and the sections are the window's keys, the others this screen's.
-    readonly property var hints: keys.hints
+    readonly property var hints: root.keys.hints
     // The window's keys, to name them in `keys`.
     property var windowActions
     // Where the focus is (a hint for the tests): "view" when a run is opened, else "list".
@@ -389,19 +389,18 @@ FocusScope {
     // field takes the letter as its own), Shift+A analyses, C compares; in an open run Ctrl+E exports, F2
     // asks for the details and Shift+A for the analysis; Alt+1 .. Alt+9 choose a plot from anywhere in the
     // view, the notes field too (which would type the digit).
-    AppActions {
-        id: keys
+    readonly property AppActions keys: AppActions {
         objectName: "runsActions"
         inherit: root.windowActions
         readonly property bool onList: !root.opened && !root.comparing
         readonly property bool inView: root.opened && view.hasFocus
         actions: [
-            { id: "scope", key: "A", label: qsTr("all projects"), enabled: keys.onList, run: () => { Runs.scope = root.all ? "project" : "all" } }, // lint-ok: keys and ids, not shown: A, all, project, scope
-            { id: "analyse", key: "Shift+A", label: qsTr("analyse"), enabled: keys.onList, run: () => dialogs.askAnalyse(root.chosenFolders(), Qt.Key_A) }, // lint-ok: keys and ids, not shown: Shift+A, analyse
-            { id: "compare", key: "C", label: qsTr("compare"), enabled: keys.onList && Runs.selection.length > 1, shown: keys.onList, run: () => root.askCompare() }, // lint-ok: keys and ids, not shown: C, compare
-            { id: "export", key: "Ctrl+E", label: qsTr("export"), enabled: keys.inView, shown: root.opened, run: () => view.openExport() }, // lint-ok: keys and ids, not shown: Ctrl+E, export
-            { id: "edit-run", key: "F2", silent: true, enabled: keys.inView && !view.going, run: () => view.editRequested() }, // lint-ok: an action id and a key, not shown
-            { id: "analyse-run", key: "Shift+A", silent: true, enabled: keys.inView && !view.going, run: () => view.analyseRequested() } // lint-ok: an action id and a key, not shown
+            { id: "scope", key: "A", label: qsTr("all projects"), enabled: onList, run: () => { Runs.scope = root.all ? "project" : "all" } }, // lint-ok: keys and ids, not shown: A, all, project, scope
+            { id: "analyse", key: "Shift+A", label: qsTr("analyse"), enabled: onList, run: () => dialogs.askAnalyse(root.chosenFolders(), Qt.Key_A) }, // lint-ok: keys and ids, not shown: Shift+A, analyse
+            { id: "compare", key: "C", label: qsTr("compare"), enabled: onList && Runs.selection.length > 1, shown: onList, run: () => root.askCompare() }, // lint-ok: keys and ids, not shown: C, compare
+            { id: "export", key: "Ctrl+E", label: qsTr("export"), enabled: inView, shown: root.opened, run: () => view.openExport() }, // lint-ok: keys and ids, not shown: Ctrl+E, export
+            { id: "edit-run", key: "F2", silent: true, enabled: inView && !view.going, run: () => view.editRequested() }, // lint-ok: an action id and a key, not shown
+            { id: "analyse-run", key: "Shift+A", silent: true, enabled: inView && !view.going, run: () => view.analyseRequested() } // lint-ok: an action id and a key, not shown
         ].concat(Array.from({ length: 9 }, (_, index) => ({
             id: "plot-" + (index + 1), key: "Alt+" + (index + 1), silent: true, global: true, // lint-ok: an action id and a key, not shown
             enabled: view.visible && Runs.plots.length > 1, run: () => view.choosePlot(index)
@@ -420,7 +419,7 @@ FocusScope {
             "none": [{ ids: ["find-runs"], label: qsTr("filter") }, { ids: ["section-1", "section-2", "section-3"], label: qsTr("sections") }] // lint-ok: keys and ids, not shown: none, section-1, section-2, section-3
         })
     }
-    Keys.onPressed: event => { event.accepted = keys.handle(event) }
+    Keys.onPressed: event => { event.accepted = root.keys.handle(event) }
 
     Keys.onTabPressed: event => {
     const focused = Window.window ? Window.window.activeFocusItem : null

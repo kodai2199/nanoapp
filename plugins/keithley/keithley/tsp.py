@@ -26,7 +26,7 @@ class Keithley2612(Keithley):
     def _programmed(self, channel):
         return self._get(channel, "source.levelv")
 
-    def _configure(self, channel, amps):
+    def _configure(self, channel, amps, switch_function=True):
         smu = f"smu{channel}"
         for command in (
             f"{smu}.source.func = {smu}.OUTPUT_DCVOLTS",
@@ -34,7 +34,11 @@ class Keithley2612(Keithley):
             f"{smu}.measure.autorangei = {smu}.AUTORANGE_ON",
             f"{smu}.source.limiti = {amps:.9g}",
         ):
-            self._link.write(command)
+            if (
+                switch_function
+                or command != f"{smu}.source.func = {smu}.OUTPUT_DCVOLTS"
+            ):
+                self._link.write(command)
 
     def _errors(self, channel):
         found = []
@@ -51,3 +55,22 @@ class Keithley2612(Keithley):
 
     def _read(self, channel):
         return self._get(channel, "measure.v()"), self._get(channel, "measure.i()")
+
+    def _configure_voltmeter(self, channel, volts):
+        """A 0 A source under a voltage limit; the output is off."""
+        smu = f"smu{channel}"
+        for command in (
+            f"{smu}.source.func = {smu}.OUTPUT_DCAMPS",
+            f"{smu}.source.autorangei = {smu}.AUTORANGE_ON",
+            f"{smu}.measure.autorangev = {smu}.AUTORANGE_ON",
+            f"{smu}.source.leveli = 0",
+            f"{smu}.source.limitv = {volts:.9g}",
+        ):
+            self._link.write(command)
+
+    def _output_off(self, channel):
+        self._link.write(f"smu{channel}.source.output = smu{channel}.OUTPUT_OFF")
+
+    def _voltage_function(self, channel):
+        smu = f"smu{channel}"
+        self._link.write(f"{smu}.source.func = {smu}.OUTPUT_DCVOLTS")

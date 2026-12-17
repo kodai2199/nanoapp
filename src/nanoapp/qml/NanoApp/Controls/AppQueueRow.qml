@@ -132,7 +132,7 @@ AppRow {
             AppLabel {
                 id: parametersText
                 objectName: "parameters"
-                text: root.parameters
+                quantity: root.parameters
                 elide: Text.ElideRight
                 color: Theme.textSecondary
                 role: "detail"
@@ -167,8 +167,7 @@ AppRow {
                     required property string modelData
 
                     objectName: "summaryLine"
-                    text: modelData
-                    textFormat: Text.PlainText  // a plugin's words, not markup
+                    quantity: modelData  // a plugin's words: never markup
                     role: "detail"
                     color: Theme.textSecondary
                     wrap: true

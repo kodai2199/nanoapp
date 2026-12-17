@@ -156,21 +156,21 @@ def test_a_form_the_run_would_not_take_has_no_plan():
 HEADINGS = {
     "transfer_curve": {
         "Drain": ("Drain", ["vds"]),
-        "Gate sweep": ("Sweep del gate", ["vg_start", "vg_stop", "step"]),
-        "Direction": ("Direzione", ["sweep_back", "cycles"]),
         "Timing": ("Tempi", ["settle"]),
+        "Direction": ("Direzione", ["sweep_back", "cycles"]),
+        "Gate sweep": ("Sweep del gate", ["vg_start", "vg_stop", "step"]),
     },
     "output_curve": {
+        "Timing": ("Tempi", ["settle"]),
+        "Direction": ("Direzione", ["sweep_back", "cycles"]),
         "Drain": ("Drain", ["vds_start", "vds_stop", "vds_step"]),
         "Gate sweep": ("Sweep del gate", ["gate_voltages"]),
-        "Direction": ("Direzione", ["sweep_back", "cycles"]),
-        "Timing": ("Tempi", ["settle"]),
     },
     "gate_drain_map": {
-        "Gate": ("Gate", ["vg_start", "vg_stop", "vg_step"]),
-        "Drain": ("Drain", ["vds_start", "vds_stop", "vds_step"]),
         "Lines": ("Linee", ["lines"]),
         "Timing": ("Tempi", ["settle", "line_settle"]),
+        "Gate": ("Gate", ["vg_start", "vg_stop", "vg_step"]),
+        "Drain": ("Drain", ["vds_start", "vds_stop", "vds_step"]),
     },
 }
 
@@ -180,14 +180,16 @@ def test_every_field_sits_under_a_heading_with_english_and_italian_labels(name):
     spec = Manifest.read(Path(__file__).parent).spec(f"fet_sweeps:{name}")
     assert spec.plan is True
     wanted = HEADINGS[name]
-    heads = list(dict.fromkeys(plain(p.group) for p in spec.parameters))
+    heads = list(dict.fromkeys(plain(p.heading) for p in spec.parameters))
     assert heads == list(wanted)  # in the order of the fields
     for heading, (italian, fields) in wanted.items():
-        under = [p for p in spec.parameters if p.group and plain(p.group) == heading]
+        under = [
+            p for p in spec.parameters if p.heading and plain(p.heading) == heading
+        ]
         assert [p.name for p in under] == fields
-        assert {p.group["it"] for p in under} == {italian}
-        assert {p.group["en"] for p in under} == {heading}
+        assert {p.heading["it"] for p in under} == {italian}
+        assert {p.heading["en"] for p in under} == {heading}
 
 
-def plain(group):
-    return group["en"]
+def plain(heading):
+    return heading["en"]

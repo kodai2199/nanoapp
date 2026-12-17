@@ -95,7 +95,7 @@ def test_a_label_and_the_limits_of_a_channel_round_trip(tmp_path):
                 "b": {"max_voltage": 2.0},
             },
         ),
-        "dmm": meter("dmm", address="SIM::2", limits={"max_voltage": 5.0}),
+        "dmm": meter("dmm", address="DMM::1", limits={"max_voltage": 5.0}),
         "hostile": meter("hostile", wired_to={HOSTILE: HOSTILE}),
     }
     save_instruments(path, instruments)
@@ -249,7 +249,7 @@ def test_a_failing_replace_keeps_the_old_file_and_leaves_no_temp_file(
 
     monkeypatch.setattr(os, "replace", broken)
     with pytest.raises(OSError, match="disk gone"):
-        save_instruments(path, {"smu1": meter(address="SIM::2")})
+        save_instruments(path, {"smu1": meter(address="USB::2")})
     monkeypatch.undo()
     assert path.read_bytes() == before
     assert [p.name for p in tmp_path.iterdir()] == ["file.toml"]
@@ -266,7 +266,7 @@ def test_saving_creates_the_folder(tmp_path):
 def test_roles_land_on_their_channels_and_the_limits_are_the_channels():
     instruments = {
         "smu1": meter(channel_limits={"a": {"max_voltage": 25.0, "max_step": 1.0}}),
-        "dmm": meter("dmm", address="SIM::2", limits={"max_voltage": 5.0}),
+        "dmm": meter("dmm", address="DMM::1", limits={"max_voltage": 5.0}),
     }
     composed = compose(
         instruments, {"gate": "smu1:a", "drain": "smu1:b", "meter": "dmm", "idle": None}

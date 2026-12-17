@@ -19,32 +19,34 @@ pytest_plugins = (
     "tests.harness.experiments",
 )
 
-GAP = 56  # Theme.headingGap
-MARGIN = 12  # Theme.space3
+GAP = 48  # Theme.space7
+CELL = 136  # Theme.cellWidth
+SPACE3 = 12
+CELLS2 = 284  # two cells: 2 * Theme.cellWidth + Theme.space3
 SIZES = [(1920, 1080), (1280, 800)]
 
 
-def number(name: str, label: str, group: str) -> dict[str, Any]:
+def number(name: str, label: str, heading: str) -> dict[str, Any]:
     return {
         "name": name,
         "label": label,
         "type": "float",
         "unit": "V",
         "default": 0.0,
-        "group": group,
+        "heading": heading,
     }
 
 
-def trio(group: str, long: bool = False) -> tuple[dict[str, Any], ...]:
+def trio(heading: str, long: bool = False) -> tuple[dict[str, Any], ...]:
     tail = " of the whole sweep, volts" if long else ""
     first = {
-        **number(f"{group}0", f"{group} from{tail}", group),
+        **number(f"{heading}0", f"{heading} from{tail}", heading),
         "help": "Where the sweep starts.",
     }
     return (
         first,
         *(
-            number(f"{group}{i}", f"{group} {word}{tail}", group)
+            number(f"{heading}{i}", f"{heading} {word}{tail}", heading)
             for i, word in ((1, "to"), (2, "step"))
         ),
     )
@@ -56,12 +58,12 @@ LINES = {
     "type": "str",
     "choices": ["raster", "serpentine"],
     "default": "raster",
-    "group": "Lines",
+    "heading": "Lines",
     "help": "Raster goes the same way every line.",
 }
 TIMING = (
-    {"name": "settle", "label": "Settling time", "type": "float", "unit": "s", "default": 0.02, "group": "Timing"},
-    {"name": "line", "label": "Settling time per line", "type": "float", "unit": "s", "default": 0.5, "group": "Timing"},
+    {"name": "settle", "label": "Settling time", "type": "float", "unit": "s", "default": 0.02, "heading": "Timing"},
+    {"name": "line", "label": "Settling time per line", "type": "float", "unit": "s", "default": 0.5, "heading": "Timing"},
 )  # fmt: skip
 SMALL = (*trio("Gate"), LINES, *TIMING)
 
@@ -76,7 +78,7 @@ def opened(
 
 
 def sections(page: PageScreen) -> list[Any]:
-    return [scene_rect(g.item()) for g in page.handle("paramsCard.groupViews").all()]
+    return [scene_rect(g.item()) for g in page.handle("paramsCard.headingViews").all()]
 
 
 def dividers(page: PageScreen) -> list[Any]:
@@ -115,25 +117,31 @@ def test_two_small_headings_share_a_row_in_equal_columns(
 
 
 def test_two_wide_headings_keep_a_row_each(experiments_screen: Make) -> None:
-    page = opened(
-        experiments_screen,
-        (*trio("Gate", long=True), *trio("Drain", long=True), LINES, *TIMING),
-        (1280, 800),
+    """Four fields held on one line (`Line`) need four cells, more than half the card holds at 1280 px."""
+    first = tuple(
+        {**f, "line": 1} for f in (*trio("Gate"), number("Gate3", "Gate hold", "Gate"))
     )
+    second = tuple(
+        {**f, "line": 1}
+        for f in (*trio("Drain"), number("Drain3", "Drain hold", "Drain"))
+    )
+    page = opened(experiments_screen, (*first, *second, LINES, *TIMING), (1280, 800))
     gate, drain, lines, timing = sections(page)
     assert drain.top() >= gate.bottom() - 1
     assert gate.left() == pytest.approx(drain.left(), abs=1)
     assert gate.width() == pytest.approx(drain.width(), abs=1)
-    # the small ones after them still pair
+    # small ones after still
     assert lines.top() == pytest.approx(timing.top(), abs=1)
     assert len(dividers(page)) == 1
 
 
 def test_a_help_line_stays_under_its_own_heading(experiments_screen: Make) -> None:
     page = opened(experiments_screen, SMALL, (1920, 1080))
-    gate = page.handle("paramsCard.groupViews").at(0)
+    gate = page.handle("paramsCard.headingViews").at(0)
     column = sections(page)[0]
-    help_ = next(i for i in walk(gate.item(), "Gate") if i.objectName() == "groupHelp")
+    help_ = next(
+        i for i in walk(gate.item(), "Gate") if i.objectName() == "headingHelp"
+    )
     box = scene_rect(help_)
     assert help_.property("text") == "Where the sweep starts."
     assert column.left() - 1 <= box.left() and box.right() <= column.right() + 1
@@ -141,7 +149,7 @@ def test_a_help_line_stays_under_its_own_heading(experiments_screen: Make) -> No
 
 
 @pytest.mark.parametrize("size", SIZES)
-def test_a_choice_in_a_column_fills_it_less_the_margin(
+def test_a_segmented_choice_takes_two_cells_in_its_heading(
     experiments_screen: Make, size: tuple[int, int]
 ) -> None:
     page = opened(experiments_screen, SMALL, size)
@@ -149,24 +157,24 @@ def test_a_choice_in_a_column_fills_it_less_the_margin(
     assert gate.width() == pytest.approx(lines.width(), abs=1)
     choice = next(f for f in page.fields() if f.property("param")["name"] == "order")
     box = scene_rect(choice.part("input").item())
-    assert box.width() == pytest.approx(lines.width() - MARGIN, abs=1)
+    assert box.width() == pytest.approx(CELLS2, abs=1)
     assert box.left() == pytest.approx(lines.left(), abs=1)
 
 
-def test_a_choice_whose_buttons_need_more_takes_its_heading_a_row(
+def test_a_choice_of_four_long_options_draws_as_buttons_over_three_cells(
     experiments_screen: Make,
 ) -> None:
+    """A choice of up to four options is always buttons; long labels grow it to three cells."""
     wide = {
         **LINES,
-        "choices": [
-            "raster, every line the same way",
-            "serpentine, back and forth on the lines",
-        ],
-        "default": "raster, every line the same way",
-        "group": "Lines",
+        "choices": ["6 dB/oct", "12 dB/oct", "18 dB/oct", "24 dB/oct"],
+        "default": "12 dB/oct",
     }
     page = opened(experiments_screen, (*trio("Gate"), wide, *TIMING), (1280, 800))
-    gate, lines, timing = sections(page)
-    assert lines.top() >= gate.bottom() - 1
-    assert timing.top() >= lines.bottom() - 1
-    assert dividers(page) == []
+    choice = next(f for f in page.fields() if f.property("param")["name"] == "order")
+    box = choice.part("input").item()
+    assert not str(box.metaObject().className()).startswith("ComboBox")
+    texts = [i for i in walk(box) if i.property("text") in wide["choices"]]
+    assert len(texts) == 4
+    assert all(i.property("lineCount") == 1 for i in texts)
+    assert scene_rect(box).width() == pytest.approx(3 * CELL + 2 * SPACE3, abs=1)

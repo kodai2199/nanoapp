@@ -155,16 +155,10 @@ def test_one_field_per_declared_parameter_by_kind_with_label_help_and_unit(
         "TextField"
     )  # number, integer
     assert kinds[2].startswith("AppSegmented")  # choice of up to four
-    assert kinds[3].startswith("AppSegmented")  # switch, drawn as Off | its label
+    assert kinds[3].startswith("AppSwitch")  # switch, drawn as a switch (M9.1 P6)
     assert kinds[4].startswith("TextField")  # text
-    # the switch carries its label itself; the others are labelled above
-    assert page.parameter_texts("label") == [
-        "Drain voltage",
-        "Repeats",
-        "Mode",
-        "\u00a0",
-        "Tag",
-    ]
+    # the switch carries its label itself (no line above it, M9.1 P6); the others are labelled above
+    assert page.parameter_texts("label") == ["Drain voltage", "Repeats", "Mode", "Tag"]
     # the choice's help is under it; the number's and the switch's make one line under the row
     assert page.parameter_texts("help") == ["How the sweep goes"]
     from tests.harness.items import items_named
@@ -227,14 +221,14 @@ def test_an_integer_a_choice_a_switch_and_a_text_reach_the_bridge(
     screen.shown.settle()
     assert page.inputs()[2].property("currentValue") == "b"
     screen.focus_on(page.inputs()[3])
-    screen.shown.key(Qt.Key.Key_Right)
+    screen.shown.key(Qt.Key.Key_Space)
     until(lambda: page.run.values["fast"] is True, what="the switch on")
     screen.shown.settle()
-    assert page.inputs()[3].property("currentValue") is True
-    screen.shown.key(Qt.Key.Key_Left)
+    assert page.inputs()[3].property("checked") is True
+    screen.shown.key(Qt.Key.Key_Space)
     until(lambda: page.run.values["fast"] is False, what="the switch off")
     screen.shown.settle()
-    assert page.inputs()[3].property("currentValue") is False
+    assert page.inputs()[3].property("checked") is False
 
 
 PROBLEMS = {

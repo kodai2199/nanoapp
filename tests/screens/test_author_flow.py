@@ -84,11 +84,14 @@ def author_changes(copy: Path) -> None:
     )
     edit(
         source,
-        '    settle: float = Param(0.02, unit="s", min=0, label="Settling time", group="Timing"),\n'
-        "):\n    sweep = legs(vg_start",
-        '    settle: float = Param(0.02, unit="s", min=0, label="Settling time", group="Timing"),\n'
-        '    offset: float = Param(0.0, unit="V", min=-1, max=1, label="Gate offset", group="Timing"),\n'
-        "):\n    sweep = legs(vg_start",
+        '    step: float = Param(0.1, unit="V", min=0.001, label="Gate step")\n',
+        '    step: float = Param(0.1, unit="V", min=0.001, label="Gate step")\n'
+        '    offset: float = Param(0.0, unit="V", min=-1, max=1, label="Gate offset")\n',
+    )
+    edit(
+        source,
+        'drain_heading = Heading("Drain", [vds])\n    timing = Heading("Timing", [settle])\n',
+        'drain_heading = Heading("Drain", [vds])\n    timing = Heading("Timing", [settle, offset])\n',
     )
 
 
@@ -147,7 +150,7 @@ def test_an_author_changes_an_experiment_and_sees_it_after_a_reload(
     flow.wait(lambda: offer(shown) is not None, "the offer of the copy")
     first = offer(shown)
     assert first is not None
-    assert names(first)[-1] == "settle" and len(first.plots) == 3
+    assert names(first)[-1] == "step" and len(first.plots) == 3
 
     # The author's changes, then sync in the plugin's own environment, then reload.
     author_changes(copy)
@@ -175,13 +178,12 @@ def test_an_author_changes_an_experiment_and_sees_it_after_a_reload(
     flow.wait(lambda: flow.prop("startButton", "enabled"), "Start allowed")
     labels = [str(i.property("text")) for i in flow.named("parameterLabel")]
     assert labels == [
-        "Drain voltage Vds",
+        "Drain voltage V<sub>ds</sub>",  # drawn rich: V_ds
+        "Settling time",
+        "Gate offset",
         "Gate from",
         "Gate to",
         "Gate step",
-        "\xa0",  # the Sweep back box carries its own words
-        "Settling time",
-        "Gate offset",
     ]
     fields = flow.named("parameterInput")
     # the unit is the text inside the box, to its right
@@ -193,8 +195,8 @@ def test_an_author_changes_an_experiment_and_sees_it_after_a_reload(
         ]
         for f in fields
     ]
-    # Sweep back is the Off | Sweep back switch: its words are its segments, it has no unit
-    assert units == [["V"], ["V"], ["V"], ["V"], [], ["s"], ["V"]], units
+    # Sweep back is a switch (M9.1 P6): its only text is its own label, it has no unit
+    assert units == [["V"], ["s"], ["V"], ["Sweep back"], ["V"], ["V"], ["V"]], units
     assert len(fields) == 7 and str(fields[0].property("text")) == "0.2"
     chooser = flow.named("plotChooser")
     assert chooser and chooser[0].property("visible")
@@ -218,11 +220,12 @@ def test_an_author_changes_an_experiment_and_sees_it_after_a_reload(
     assert flow.shown.focus_name() == "parameterInput"
     flow.type_over("0.2")
     flow.key(Qt.Key.Key_Tab)
-    flow.type_fields("0", "2", "0.5")
-    for _ in ("the Sweep back box", "settle"):
-        flow.tab_name("parameterInput")
-        flow.key(Qt.Key.Key_Tab)
+    flow.tab_name("parameterInput")  # over the settling time
+    flow.key(Qt.Key.Key_Tab)
     flow.type_fields("0.3")  # the new field
+    flow.tab_name("parameterInput")  # over the Sweep back switch
+    flow.key(Qt.Key.Key_Tab)
+    flow.type_fields("0", "2", "0.5")
     flow.wait(lambda: flow.run.canStart, "the new values checked")
     assert flow.run.values["offset"] == "0.3"
     flow.ctrl(Qt.Key.Key_Return)

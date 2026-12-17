@@ -7,12 +7,13 @@ names) and offers it all to QML as `NanoApp.Bridge` 1.0 `Format`. It holds no st
 from __future__ import annotations
 
 from datetime import datetime
+from html import escape
 from typing import Any
 
 from PySide6.QtCore import QDate, QDateTime, QLocale, QObject, QTime, Slot
 from PySide6.QtQml import QQmlEngine, qmlRegisterSingletonType
 
-from nanoapp_core import numbers
+from nanoapp_core import numbers, quantity
 from nanoapp_core.numbers import local_time
 
 URI = "NanoApp.Bridge"
@@ -63,6 +64,21 @@ class Format(QObject):
     def fileName(self, path: str) -> str:
         """The last part of a path, whichever slash it uses."""
         return path.split("/")[-1].split("\\")[-1]
+
+    @Slot(str, result=str)
+    def rich(self, text: str) -> str:
+        """A label as rich text: ``V_ds`` with its subscript, the rest escaped."""
+        return quantity.html(text)
+
+    @Slot(str, result=str)
+    def escaped(self, text: str) -> str:
+        """Text as rich text with nothing in it taken for a subscript or a tag (a user's own words)."""
+        return escape(text, quote=False)
+
+    @Slot(str, result=str)
+    def plain(self, text: str) -> str:
+        """A label for a place with no subscript: ``V_ds`` as ``Vds``."""
+        return quantity.plain(text)
 
     @Slot(float, result=str)
     def elapsed(self, seconds: float) -> str:

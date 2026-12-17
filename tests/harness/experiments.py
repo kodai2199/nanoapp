@@ -220,6 +220,7 @@ def experiments_screen(
         slow: bool = False,
         real_open: bool = False,
         state: str = "",
+        saved_lists: bool = False,
     ) -> ExperimentsScreen:
         if state:  # one of the fake's states, as `run_fake.seams(state)` builds it
             scene = run_fake.STATES[state]()
@@ -249,6 +250,25 @@ def experiments_screen(
                             offer.ref,
                             role,
                             wired[role],
+                        )
+        if (
+            saved_lists
+        ):  # the project saved each list role's channels: the form starts with them
+            for offer in scene.offers:
+                for role, _kind in offer.roles:
+                    kept = [
+                        r.channel
+                        for r in instruments_fake.STATES[instruments]().roles
+                        if r.role == role
+                        and r.channel
+                        and r.name.startswith(role + "[")
+                    ]
+                    if kept:
+                        wiring.choose(
+                            data_folder.connections_path(user, PROJECT),
+                            offer.ref,
+                            role,
+                            kept,
                         )
 
         builds: list[str] = []
@@ -286,7 +306,9 @@ def experiments_screen(
             # the channels that fit each kind: the ones the view's roles hold
             for role in live.current.roles:
                 if role.channel and role.kind:
-                    live.fits.setdefault(role.kind, []).append(Candidate(role.channel))
+                    live.fits.setdefault(role.kind, []).append(
+                        Candidate(role.channel, "", role.at_ends)
+                    )
 
         fake.setup = prepare
         context = make_context(tmp_path, fake)

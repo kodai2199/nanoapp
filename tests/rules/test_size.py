@@ -21,7 +21,7 @@ AREAS = {
     "sdk": (["packages/nanoapp-sdk/src"], "*.py"),
 }
 
-BUDGET = {"tests": 122697, "app": 21305, "qml": 27787, "core": 26394, "sdk": 11379}
+BUDGET = {"tests": 143501, "app": 24500, "qml": 32126, "core": 30380, "sdk": 14188}
 
 
 def lines(area: str) -> int:

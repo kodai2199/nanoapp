@@ -70,6 +70,22 @@ questi valori viene rifiutato e non si invia nulla.
 La tabella limita lo strumento, non l’esperimento. La **Tensione massima**{.ui} degli strumenti è 200 V per impostazione
 predefinita (la regola della vecchia app per un back gate): si può abbassare, o alzare fino al limite del modello.
 
+## Usato come misuratore {#meter}
+
+Un canale Keithley si può usare anche solo per misurare, in un esperimento che lo offre come misuratore (la
+[misura lock-in](lockin.md#wires) lo fa, con **Misuratori Keithley**). Il suo **Modo del misuratore** è uno di tre:
+
+- **Voltmetro (sorgente 0 A)**: il canale eroga 0 A sotto un **Limite di tensione** (10 V all’inizio) e legge la tensione.
+  Il limite deve essere uno di quelli che il modello consente; l’uscita deve essere spenta quando la misura parte, altrimenti la
+  misura viene rifiutata («Spegnere l’uscita prima di usarla come voltmetro»).
+- **Amperometro (sorgente 0 V)**: il canale eroga 0 V sotto il suo limite di corrente e legge la corrente. Se l’uscita è già
+  accesa a una tensione, prima va a 0 V con i passi del canale; un’uscita che eroga corrente viene rifiutata.
+- **Leggi com’è**: nulla viene cambiato e si leggono sia la tensione sia la corrente. Un’uscita spenta viene rifiutata («L’uscita
+  è spenta: usarla come voltmetro o amperometro»).
+
+Alla fine della misura il canale viene rimesso come era: un’uscita accesa dalla misura va a 0 V e si spegne; una già accesa va a
+0 V e resta accesa. In una misura un canale è sorgente o misuratore, non entrambi. Nessun reset, come sempre.
+
 ## Le regole di sicurezza {#safety}
 
 Il driver rispetta le regole della vecchia app del laboratorio, e le porta un passo più in là:

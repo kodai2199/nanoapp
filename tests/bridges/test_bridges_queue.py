@@ -85,6 +85,36 @@ def test_every_signal_is_told_once_every_property_is_set(queue_set: QueueSet) ->
     assert seen and set(seen) == {(2, 2, True, 2, 5)}
 
 
+def test_a_step_waiting_for_the_temperature_is_said_in_both_languages(
+    queue_set: QueueSet,
+) -> None:
+    ready(queue_set)
+    q = queue_set.queue
+    assert q.settling == {}
+    waits = Problem("settling", {"target": 80.0, "temperature": 79.6})
+    queue_set.fake.show(entries=(make_entry(1),), on=True, settling=waits)
+    until(lambda: q.settling.get("code") == "settling", what="the wait")
+    assert q.settling["words"]["en"] == "Reaching 80 K: 79.6 K now"
+    assert "79,6" in q.settling["words"]["it"] or "79.6" in q.settling["words"]["it"]
+    assert q.settling["words"]["it"].startswith("Verso 80 K")
+    queue_set.fake.show(entries=(make_entry(1),), on=True, settling=None)
+    until(lambda: q.settling == {}, what="the wait over")
+
+
+def test_a_temperature_that_never_settled_holds_the_queue_with_its_sentence(
+    queue_set: QueueSet,
+) -> None:
+    ready(queue_set)
+    q = queue_set.queue
+    never = Problem(
+        "held-failed",
+        {"error": "79.2 K, not within 0.1 K of 80 K after 30 min"},
+    )
+    queue_set.fake.show(entries=(make_entry(1),), held=never)
+    until(lambda: q.held.get("code") == "held-failed", what="the hold")
+    assert "79.2 K, not within 0.1 K of 80 K after 30 min" in q.held["words"]["en"]
+
+
 def test_each_hold_reads_as_a_said_map(queue_set: QueueSet) -> None:
     ready(queue_set)
     q = queue_set.queue

@@ -2,7 +2,7 @@
 
 import os
 
-from nanoapp_sdk import Param, Plot, Runs, analysis
+from nanoapp_sdk import Param, Plot, Inputs, analysis
 
 
 @analysis(
@@ -12,7 +12,7 @@ from nanoapp_sdk import Param, Plot, Runs, analysis
 )
 def mean(
     run,
-    runs=Runs(vg="V", ids="A", vds=("V", None), min=1),
+    runs=Inputs(vg="V", ids="A", vds=("V", None), min=1),
     scale: float = Param(1.0, min=0.0),
     length: float | None = Param(None, unit="m", remember="sample"),
 ):
@@ -32,7 +32,7 @@ def mean(
 @analysis(name="Lengths", columns={"run": "", "length": "m"}, plots=[])
 def lengths(
     run,
-    runs=Runs(vg="V", ids="A", min=1),
+    runs=Inputs(vg="V", ids="A", min=1),
     length: float | None = Param(None, unit="m", remember="sample"),
 ):
     for r in runs:
@@ -40,13 +40,13 @@ def lengths(
 
 
 @analysis(name="Breaks", columns={"x": ""}, plots=[])
-def breaks(run, runs=Runs(vg="V")):
+def breaks(run, runs=Inputs(vg="V")):
     run.emit(x=1.0)
     raise RuntimeError("the analysis broke")
 
 
 @analysis(name="Slow", columns={"n": ""}, plots=[])
-def slow(run, runs=Runs(vg="V")):
+def slow(run, runs=Inputs(vg="V")):
     run.log("slow: started")
     for n in range(10_000):
         run.check()
@@ -55,5 +55,5 @@ def slow(run, runs=Runs(vg="V")):
 
 
 @analysis(name="Crashes", columns={"x": ""}, plots=[])
-def crashes(run, runs=Runs(vg="V")):
+def crashes(run, runs=Inputs(vg="V")):
     os._exit(3)

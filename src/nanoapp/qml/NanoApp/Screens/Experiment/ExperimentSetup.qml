@@ -25,7 +25,6 @@ ColumnLayout {
             found[name] = Messages.said(Run.problems[name])
         return found
     }
-    readonly property var roles: root.experiment.roles ?? []
 
     readonly property alias paramsCard: paramsCard
     readonly property alias detailsCard: detailsCard
@@ -35,9 +34,12 @@ ColumnLayout {
     readonly property alias previewLines: previewLines
     readonly property alias previewDrawing: previewDrawing
 
-    // unit a role sets its channel in (the set reading's, "" while unknown)
-    function unitOf(role) {
-        const channel = (Run.picks[role] ?? [])[0]?.channel ?? ""
+    // the unit of a plan key's levels: the set reading of the pick's channel, or the parameter's unit ("" while unknown)
+    function unitOf(key) {
+        const at = ExperimentWords.planKey(key)
+        const channel = (Run.picks[at.role] ?? [])[at.index]?.channel
+        if (channel === undefined)
+            return Run.experiment.parameters?.find(item => item.name === key)?.unit ?? ""
         return (Instruments.readings[channel] ?? []).find(item => item.set)?.unit ?? ""
     }
     signal startRequested
@@ -53,7 +55,7 @@ ColumnLayout {
         editable: true
         titled: false
         compact: true
-        plan: Run.plan
+        drawings: Run.drawings
         locked: root.formLocked
         cornerText: qsTr("Locked while measuring")
         padding: 0
@@ -62,14 +64,13 @@ ColumnLayout {
         parameters: root.parameters
         values: Run.values
         problems: root.problemTexts
-        groups: root.experiment.groups ?? []
+        headings: root.experiment.headings ?? []
         hidden: Run.hidden
         files: Run.files
         ref: root.ref
         onFileChosen: (name, url) => Run.chooseFile(name, url)
         onFileAgain: name => Run.readFileAgain(name)
-        onValueEdited: (name, text) => Run.setValue(name, text)
-        onSwitchEdited: (name, on) => Run.setValue(name, on)
+        onEdited: (name, value) => Run.setValue(name, value)
         Layout.fillWidth: true
         Layout.preferredWidth: 0
         Layout.minimumWidth: 0
@@ -115,7 +116,7 @@ ColumnLayout {
                 AppLabel {
                     required property string modelData
                     objectName: "previewLine"
-                    text: qsTr("%1 %2").arg(root.roles.find(item => item.name === modelData)?.label ?? modelData)
+                    quantity: qsTr("%1 %2").arg(ExperimentWords.planName(modelData, Run.experiment))
                         .arg(ExperimentWords.planPath(Run.plan.levels?.[modelData], root.unitOf(modelData)))
                     role: "small"
                     color: ExperimentWords.planPaths(Run.plan).find(item => item.role === modelData)?.swept ? Theme.accentText : Theme.success
@@ -171,7 +172,7 @@ ColumnLayout {
         id: writesLine
         objectName: "writesLine"
         visible: Run.columns.length > 0
-        text: ExperimentWords.writes(Run.columns)
+        quantity: ExperimentWords.writes(Run.columns)
         role: "detail"
         wrap: true
         Layout.fillWidth: true

@@ -285,14 +285,19 @@ serie ancora in attesa; una misura in corso non viene toccata.
 
 ### Una serie sulla temperatura {#series-temperature}
 
-Con il parametro **Temperatura**, ogni passo comincia con una misura [Imposta la temperatura](experiments.md#set-temperature) che
-porta il controllore al valore del passo e aspetta che si stabilizzi; poi arrivano le misure del passo. Il controllore
-resta su quel valore durante le misure del passo, anche con una coda o una serie in attesa o fermata, finché una misura lo cambia
-o lo si azzera dagli strumenti (si veda [Un canale lasciato acceso](instruments.md#kept)).
+Con il parametro **Temperatura**, la finestra chiede anche che cosa aspetta ogni passo: la **Tolleranza (K)**{.ui} (in K, 0,1 di base),
+la **Permanenza (s)**{.ui} (in s, 60) e il **Tempo massimo (s)**{.ui} (in s, 1800, cioè 30 minuti). Appartengono alla serie.
+Ogni passo porta prima il controllore al valore del passo, alla **Velocità massima**{.ui} del suo canale e mai oltre la sua
+**Temperatura massima**{.ui}, e legge la temperatura circa una volta al secondo. Le misure del passo partono quando la temperatura
+è rimasta entro la tolleranza dal valore per tutta la permanenza; se ne esce, il conteggio ricomincia. Mentre aspetta, la coda lo dice
+(«Verso 80 K: ora 79,6 K»). Per l’attesa non si crea nessuna misura né cartella. Il controllore resta su quel valore durante le
+misure del passo, anche con una coda in attesa o fermata e dopo la serie, finché lo si cambia o lo si azzera dagli strumenti (si veda
+[Un canale lasciato acceso](instruments.md#kept)).
 
-Se la temperatura non si stabilizza in tempo, la misura **Imposta la temperatura** fallisce («79,2 K, non entro 0,1 K da 80 K dopo 30
-min») e la coda aspetta per ogni misura fallita (si veda [Quando la coda aspetta](#hold)); le misure di quel passo restano dietro.
-**Continua**{.ui} riprova la temperatura; **Rimuovi**{.ui} sulla misura la salta.
+**Ferma**{.ui} funziona anche durante l’attesa e mette la coda in attesa, con la prima misura del passo ancora in coda; **Attendi dopo questa misura**{.ui} fa aspettare la coda quando quella misura è finita.
+Se la temperatura non si stabilizza entro il tempo massimo, la coda aspetta come per una misura fallita (si veda [Quando la coda aspetta](#hold))
+e dice «79,2 K, non entro 0,1 K da 80 K dopo 30 min»; le misure di quel passo restano in coda.
+**Continua**{.ui} imposta di nuovo il controllore e riaspetta; **Rimuovi**{.ui} sulla prima misura del passo la toglie dalla coda.
 
 In [Misure](runs.md) una misura di una serie indica il suo posto nell’etichetta, «Serie, passo 3 di 30, 80 K». Selezionandole e
 premendo <kbd>C</kbd> si [confrontano](analyse.md#compare): una curva per ogni passo, colorata secondo il valore del passo.

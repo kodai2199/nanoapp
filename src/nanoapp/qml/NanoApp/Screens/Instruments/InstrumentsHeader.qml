@@ -11,6 +11,7 @@ AppContentHeader {
     id: root
     readonly property alias status: statusDot
     readonly property alias zeroReason: zeroReason
+    readonly property alias zeroFloor: zeroFloor
     objectName: "instrumentsHeader"
 
     // A run has the instruments: the zero button is off then.
@@ -43,8 +44,7 @@ AppContentHeader {
         objectName: "instrumentCounts"
         // It gives way when the title, the queue chip and the buttons leave it no room.
         visible: Instruments.instruments.length > 0 && implicitWidth <= root.besideRoom
-        text: qsTr("%n connected", "", Instruments.instruments.filter(item => item.state === "connected").length)
-            + " · " + qsTr("%n channel(s)", "", Instruments.instruments.reduce((sum, item) => sum + item.channelKinds.length, 0))
+        text: InstrumentsWords.counts(Instruments.instruments)
         role: "detail"
     }
     subtitle: InstrumentsWords.nextText(Instruments.todo, [])
@@ -78,6 +78,14 @@ AppContentHeader {
             id: zeroReason
             text: InstrumentsWords.zeroReason(root.inRun)
             visible: zeroHover.hovered && !zeroButton.enabled && !Instruments.zeroing
+        }
+        // The SINE OUT cannot be 0: say where it goes before it starts.
+        AppToolTip {
+            id: zeroFloor
+            objectName: "zeroFloor"
+            readonly property string said: InstrumentsWords.zeroFloorText(Instruments.held)
+            text: said
+            visible: zeroHover.hovered && zeroButton.enabled && said !== ""
         }
         KeyNavigation.backtab: root.lastLink ?? root.prevItem
         onClicked: Instruments.zero()

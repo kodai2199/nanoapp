@@ -3,7 +3,7 @@
 !!! abstract "In breve"
     Un’analisi è un esperimento che legge misure già concluse anziché strumenti. Ha lo stesso modulo, produce righe
     e dichiara grafici nello stesso modo, e alla fine lascia anch’essa una misura. Si dichiara con `@analysis` al
-    posto di `@experiment`, e uno dei suoi argomenti ha come valore predefinito `Runs(...)`, cioè le misure scelte
+    posto di `@experiment`, e uno dei suoi argomenti ha come valore predefinito `Inputs(...)`, cioè le misure scelte
     dall’utente. Le firme complete sono nel [riferimento delle API](api.md).
 
 Questa pagina tratta solo ciò che cambia rispetto a un esperimento, quindi conviene aver letto prima
@@ -27,7 +27,7 @@ L’esempio seguente prende le correnti più grandi di ogni misura e produce una
 mettere in una cartella di plugin come si è fatto per la curva IV.
 
 ```python
-from nanoapp_sdk import Param, Plot, Runs, analysis, testing
+from nanoapp_sdk import Param, Plot, Inputs, analysis, testing
 
 
 @analysis(
@@ -37,7 +37,7 @@ from nanoapp_sdk import Param, Plot, Runs, analysis, testing
 )
 def peak(
     run,
-    runs=Runs(vg="V", ids="A", vds=("V", None), min=1),
+    runs=Inputs(vg="V", ids="A", vds=("V", None), min=1),
     top: int = Param(1, min=1, label="Letture mediate"),
 ):
     for r in runs:
@@ -54,7 +54,7 @@ def peak(
   stesso significato, e `columns` sono le colonne del risultato.
 - Come sempre, il primo argomento è `run`, con cui si producono le righe, si scrive nel registro e si comunica
   l’avanzamento. Ogni sua chiamata è un punto di controllo, quindi **Ferma**{.ui} funziona.
-- Uno e un solo altro argomento ha come valore predefinito `Runs(...)`, con il nome che si preferisce; tutti gli
+- Uno e un solo altro argomento ha come valore predefinito `Inputs(...)` (o `Input(...)`), con il nome che si preferisce; tutti gli
   altri sono `Param`. Un argomento strumento viene rifiutato, perché un’analisi non tocca alcuno strumento.
 
 Poi, come per un esperimento, si aggiunge il file a `entries` in `pyproject.toml` e si esegue
@@ -63,12 +63,29 @@ Poi, come per un esperimento, si aggiunge il file a `entries` in `pyproject.toml
 ## Dichiarare le colonne in ingresso {#columns}
 
 ```python
-runs = Runs(vg="V", ids="A", vds=("V", None), min=1, max=None)
+runs = Inputs(vg="V", ids="A", vds=("V", None), min=1, max=None)
 ```
 
 Ogni parola chiave è il nome con cui la colonna viene letta, e il suo valore è l’unità in cui la colonna deve essere
 misurata: `"V"`, `"A"`, oppure `""` se non ha unità. Con `("V", None)` la colonna diventa facoltativa. `min` e `max`
 fissano quante misure l’utente può scegliere, al minimo e al massimo; `max=None` vuol dire nessun limite superiore.
+
+Un’analisi che legge una sola misura scrive invece `Input(vg="V", ids="A")`: le stesse colonne, e l’argomento è
+quella misura, un `InputRun`, non una lista. Se ne vengono date due, l’analisi viene rifiutata.
+
+
+```python
+from nanoapp_sdk import Input, analysis
+
+
+@analysis(name="Picco di una misura", columns={"peak": "A"})
+def one_peak(run, source=Input(ids="A")):
+    run.emit(peak=max(source["ids"]))
+```
+
+
+Un’analisi si può scrivere anche come classe, `class Peak(Analysis)`, con `analyse(self, run, source=Input(...))`:
+l’argomento resta un argomento e non viene messo su `self`. Si veda [Esperimenti come classi](classes.md#analyses).
 
 Quali analisi l’app propone dipende dall’unità, non dal nome: **Analizza…**{.ui} elenca solo quelle le cui colonne
 esistono, con l’unità giusta, in tutte le misure selezionate. I nomi servono soltanto a preselezionare una colonna
@@ -160,7 +177,7 @@ Per un’altra proprietà, come lo spessore di un film, si dichiara un proprio `
     La funzione viene chiamata una volta per ogni insieme di misure in ingresso che hanno gli stessi valori nei campi
     del campione, e riceve quei valori come argomenti; righe, grafici e registro di tutte le chiamate confluiscono in
     un unico risultato. Con un solo campione, che è il caso più comune, la chiamata è una sola. Se un insieme ha meno
-    misure di `Runs(min=...)` o più di `Runs(max=...)`, l’analisi fallisce prima di qualunque chiamata, con un
+    misure di `Inputs(min=...)` o più di `Inputs(max=...)`, l’analisi fallisce prima di qualunque chiamata, con un
     messaggio che indica il campione. La funzione va scritta pensando a un solo insieme di misure.
 
 ## Produrre righe e grafici {#rows}

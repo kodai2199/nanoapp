@@ -93,7 +93,7 @@ class PageScreen(Screen):
         return self.one("experimentPage")
 
     def fields(self) -> list[Handle]:
-        """Every parameter field of the card now, the loose ones first, then each group's."""
+        """Every parameter field of the card now, the loose ones first, then each heading's."""
         return card_fields(self, "paramsCard")
 
     def inputs(self) -> list[Handle]:
@@ -165,15 +165,15 @@ class PageScreen(Screen):
 
 def card_fields(screen: Screen, card: str) -> list[Handle]:
     """Every parameter field of the card at `card` (the page's `paramsCard`, a run's
-    `view.parametersCard`): the loose ones first, then each group's."""
+    `view.parametersCard`): the loose ones first, then each heading's."""
     return fields_of(screen.handle(card))
 
 
 def fields_of(card: Handle) -> list[Handle]:
-    """Every parameter field of a parameters card handle: the loose ones, then each group's."""
+    """Every parameter field of a parameters card handle: the loose ones, then each heading's."""
     found = card.part("looseFields").all()
-    for group in card.part("groupViews").all():
-        found += group.part("fields").all()
+    for heading in card.part("headingViews").all():
+        found += heading.part("fields").all()
     return found
 
 

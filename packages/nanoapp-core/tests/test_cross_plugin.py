@@ -7,18 +7,19 @@ from nanoapp_sdk.wire import PROTOCOL
 
 from core_support.roles import REAL_PLUGINS, TEST_PLUGINS, compose
 
-REF_LIMITS = {"max_frequency": 102000.0}
 SRC_LIMITS = {"max_level": 5.0, "max_step": 0.5, "step_delay": 0.0}
 SWEEP = "lockin-sweep:lockin_sweep:lockin_sweep"
 FOLDERS = (TEST_PLUGINS, REAL_PLUGINS)
 
 
-def lockin_instruments(sources=("lockin1:aux1", "lockin1:aux2"), meter=None):
+def lockin_instruments(
+    sources=("lockin1:aux1", "lockin1:aux2"), meter=None, max_frequency=102000.0
+):
     instrument = instrument_files.Instrument(
         "lockin1", "sim-lock-in", "SIM830::1", {}, {}, check_every=0.0
     )
     roles = {
-        "lockin": Role("lockin1:ref", REF_LIMITS),
+        "lockin": Role("lockin1:ref", {"max_frequency": max_frequency}),
         "sources": Role(channels=tuple(RoleChannel(c, SRC_LIMITS) for c in sources)),
     }
     if meter is not None:
@@ -64,3 +65,11 @@ def test_a_list_of_two_sources_sets_each(rig_for):
     rig = run(rig_for, lockin_instruments())
     (point,) = rig.points()
     assert point["aux1"] == 0.0 and point["aux2"] == 0.0
+
+
+def test_the_frequency_goes_through_the_lock_in_role_under_its_limit(rig_for):
+    for largest, state in ((102000.0, RunState.DONE), (100.0, RunState.FAILED)):
+        built = lockin_instruments(max_frequency=largest)
+        rig = rig_for(built, FOLDERS, env={"offline": False})
+        result = rig.run(SWEEP, {"tau": 0.01, "frequency": 500.0})
+        assert result.state is state, result

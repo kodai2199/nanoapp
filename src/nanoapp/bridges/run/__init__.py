@@ -26,8 +26,9 @@ from PySide6.QtCore import (
     QObject,
     Qt,
     Signal,
+    Slot,
 )
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtGui import QFont, QFontMetricsF, QGuiApplication
 
 from nanoapp.bridges._hub import Feed
 from nanoapp.bridges._text import in_language
@@ -40,10 +41,12 @@ from nanoapp.bridges.base import (
 from nanoapp.bridges.instruments import Instruments
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.experiments import Experiments
+from nanoapp.bridges.run import layout
 from nanoapp.bridges.run.ask import RunAsk
 from nanoapp.bridges.run.check import RunCheck
 from nanoapp.bridges.run.confirm import RunConfirm
 from nanoapp.bridges.run.fields import (
+    _field,
     _Form,
 )
 from nanoapp.bridges.run.form import RunForm
@@ -71,12 +74,24 @@ def copy_text(text: str) -> None:
     QGuiApplication.clipboard().setText(text)
 
 
+DETAIL_PX, BOLD = 12, 600  # Theme.textDetail and Theme.weightBold: the buttons' labels
+
+
+def _measure() -> layout.Measure:
+    """A label's width as the buttons draw it, in the app's font."""
+    font = QFont(QGuiApplication.font())
+    font.setPixelSize(DETAIL_PX)
+    font.setWeight(QFont.Weight(BOLD))
+    return QFontMetricsF(font).horizontalAdvance
+
+
 class Run(Bridge):
     """The form of the opened experiment and the run that goes or went last.
 
     Form: `experiment`, `values`, `problems` (name -> problem), `name`, `sample`, `notes`,
-    `folderName`, `nextOpen` (the running form open for edits, for the next run), `plan` (`{levels, counts, points, seconds}` of the levels the run will set, `{}`
-    when the experiment declares none), `canStart`, `blocker` (a problem; a wrong field is code "field", facts {field},
+    `folderName`, `nextOpen` (the running form open for edits, for the next run), `plan` (`{levels, counts, points, seconds}` of the levels the run will set, keyed by
+    pick or parameter, `{}` when the experiment declares none), `drawings` (heading name, "" for the
+    fields with no heading, to the author's paths `[{levels, dashed}]`; `{}` for none), `canStart`, `blocker` (a problem; a wrong field is code "field", facts {field},
     before a set of instruments blocker), `ownBlocker` (the same without a run going or the instruments moving: what is
     wrong with the form itself, which the queue will not take), `locked`. Run: `view` (the run's snapshot, as `RunSnapshot.to_json` says it, with
     `name`, `errorFacts`, `exported` and `kept` as rows), `usedRoles`, `plots`, `plot`, `log`. The run is one,
@@ -124,6 +139,7 @@ class Run(Bridge):
     confirmReady = state(bool, False)
     files = state("QVariantMap", {})
     plan = state("QVariantMap", {})
+    drawings = state("QVariantMap", {})
     nextOpen = state(bool, False)
     log = Property(QObject, lambda s: s._log.model, constant=True)
 
@@ -327,7 +343,9 @@ class Run(Bridge):
 
     def _declares_plan(self) -> bool:
         spec = self._spec(self._offer)
-        return spec is not None and spec.plan
+        return spec is not None and (
+            spec.plan or spec.drawing or any(p.drawing for p in spec.parameters)
+        )
 
     def _own_run(self, ref: str) -> None:
         """The run (going, or last) belongs to experiment `ref`."""
@@ -420,6 +438,38 @@ class Run(Bridge):
 
     def _spec(self, offer: Offer | None) -> ExperimentSpec | None:
         return self._experiments.spec(offer.ref) if offer is not None else None
+
+    @Slot(int, result="QVariantMap")
+    def formLayout(self, width: int) -> dict[str, Any]:
+        """The plan of the parameters card at `width` px (layout.py); empty without an experiment."""
+        sections = (
+            layout.form_sections(
+                self.experiment,
+                set(self.hidden),
+                {n for n, paths in self.drawings.items() if paths},
+            )
+            if self.experiment
+            else []
+        )
+        return layout.plan(sections, width, _measure())
+
+    @Slot(int, result="QVariantMap")
+    def picksLayout(self, width: int) -> dict[str, Any]:
+        """The plan of the picks' settings: one section per pick that has settings, named as
+        `_field` (`sources[1]`), in role then pick order; the picks of a list role pair."""
+        roles = {r["name"]: r for r in self.experiment.get("roles", ())}
+        picks = (self._form.picks if self._form else None) or {}
+        hidden = self.hidden
+        sections = []
+        for decl in self._edit.picks.specs():
+            fields = roles[decl.name]["settings"] if decl.name in roles else []
+            for index in range(len(picks.get(decl.name, ())) if fields else 0):
+                key = _field(decl, index)
+                sections.append({
+                    "name": key, "role": decl.name, "fields": fields, "drawing": False,
+                    "hidden": [h[len(key) + 1 :] for h in hidden if h.startswith(f"{key}.")],
+                })  # fmt: skip
+        return layout.plan(sections, width, _measure())
 
     @action("addPick", str, str)
     def addPick(self, role: str, channel: str) -> None:

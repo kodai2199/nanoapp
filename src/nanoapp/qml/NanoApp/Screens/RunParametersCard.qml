@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Layouts
 import NanoApp.Theme
 import NanoApp.Controls
+import NanoApp.Bridge
 
 // The parameters of a run, each as it ran (or, with `editable`, as a form lets them be changed: step 9).
 // `parameters`: a list of `{name, label, value, unit, text}`. `locked` shows them read-only while a run goes.
@@ -18,10 +19,10 @@ AppCard {
     property bool editable: false
     // the title row (title, Defaults, corner) shows; the experiment page draws its own
     property bool titled: true
-    // an editable form's fields sit side by side, each its own width, and a switch reads "Off | label"
+    // an editable form's fields sit side by side, each its own width
     property bool compact: false
-    // `Run.plan`: its path is drawn beside the "sweep_back" switch
-    property var plan: ({})
+    // `Run.drawings`: the author's paths by heading name ("" for the fields with no heading), drawn beside their fields
+    property var drawings: ({})
     property bool locked: false
     // editable: what each field holds, by name (text; a switch holds true or false), and why a field is wrong
     // (a sentence by name; none when right).
@@ -29,17 +30,15 @@ AppCard {
     // an editable copy: what each field held when it opened (`was` is said beside a field that changed)
     property var was: ({})
     property var problems: ({})
-// editable: the declared groups (`Run.experiment.groups`: `{name, label, folded}`), the names a `when`
+// editable: the declared headings (`Run.experiment.headings`: `{name, label, folded}`), the names a `when`
 // hides (`Run.hidden`), a file parameter's chosen file by name (`Run.files`), and the experiment's ref
-// (a group's fold is remembered for it).
-property var groups: []
+// (a heading's fold is remembered for it).
+property var headings: []
 property var hidden: []
 property var files: ({})
 property string ref
-    // A field was changed (an editable card): the parameter's name and the text typed.
-    signal valueEdited(string name, string text)
-    // a switch was turned.
-    signal switchEdited(string name, bool on)
+    // A field was changed (an editable card): the parameter's name and what it now holds (text; true or false for a switch; the ticked options of a multi-select).
+    signal edited(string name, var value)
     // "Defaults" in the corner of an editable card.
     signal defaultsClicked
     // "Choose..." accepted a file for the parameter: its name and the URL the dialog gave.
@@ -47,173 +46,96 @@ property string ref
     // "Read again" on a file that changed on disk.
     signal fileAgain(string name)
 
-    // A group's fold is view state, kept per experiment while the app runs: `"<ref>\n<group>"` -> open.
-    // A group not in it is as declared.
+    // A heading's fold is view state, kept per experiment while the app runs: `"<ref>\n<heading>"` -> open.
+    // A heading not in it is as declared.
     property var folds: ({})
-    readonly property alias looseFields: looseFields
-    readonly property alias groupViews: groupViews
+    // the fields and the drawing of the fields with no heading (set when their section is made)
+    property var looseView
+    readonly property Repeater looseFields: root.looseView?.fields ?? null
+    readonly property Item looseDrawing: root.looseView?.drawing ?? null
+    readonly property alias headingViews: headingViews
     readonly property alias defaultsButton: defaultsButton
     readonly property alias parametersCorner: corner
     readonly property int columns: width - Theme.space4 * 2 >= Theme.space7 * 5 ? 2 : 1
     // The names a `when` hides: their fields stay made (focus and caret are not lost when another
     // field swaps them) but are not visible, so the layout leaves no gap.
     readonly property var hiddenNames: Array.from(root.hidden ?? [])
-    readonly property var loose: root.parameters.filter(p => (p.group ?? "") === "")
-    readonly property var sections: root.groups
-        .map(g => ({ group: g, members: root.parameters.filter(p => p.group === g.name) }))
+    readonly property var loose: root.parameters.filter(p => (p.heading ?? "") === "")
+    readonly property var sections: root.headings
+        .map(g => ({ heading: g, members: root.parameters.filter(p => p.heading === g.name) }))
         .filter(s => s.members.length > 0)
 
-    function foldKey(group): string {
-        return root.ref + "\n" + group.name
+    function foldKey(heading): string {
+        return root.ref + "\n" + heading.name
     }
-    function isOpen(group): bool {
-        const key = root.foldKey(group)
-        return key in root.folds ? root.folds[key] : !group.folded
+    function isOpen(heading): bool {
+        const key = root.foldKey(heading)
+        return key in root.folds ? root.folds[key] : !heading.folded
     }
-    function setOpen(group, open: bool): void {
+    function setOpen(heading, open: bool): void {
         const next = Object.assign({}, root.folds)
-        next[root.foldKey(group)] = open
+        next[root.foldKey(heading)] = open
         root.folds = next
     }
-    // a field labelled as its group's heading (ignoring case and spaces) says it already: no label line of its own
+    // a field labelled as its heading's heading (ignoring case and spaces) says it already: no label line of its own
     function isHeading(param): bool {
-        const group = root.groups.find(g => g.name === param.group)
-        return group !== undefined && String(group.label ?? "").trim().toLowerCase() === String(param.label ?? "").trim().toLowerCase()
+        const heading = root.headings.find(g => g.name === param.heading)
+        return heading !== undefined && String(heading.label ?? "").trim().toLowerCase() === String(param.label ?? "").trim().toLowerCase()
     }
-    // a choice drawn as a row of segments (`RunParameter.segments` is the most it draws so)
-    function segmented(param): bool {
-        return param.kind === "choice" && param.choices.length <= 4
+    // the author's paths of a heading (the loose fields: ""), in the accent colour
+    function pathsOf(heading): var {
+        return (root.drawings[heading] ?? []).map(path => ({ levels: path.levels, color: Theme.accent, dashed: path.dashed }))
     }
-    // The width a segmented choice takes: the widest row of fields of the form (one column of headings), never
-    // narrower than its own buttons (each as wide as its text, on one line) and never wider than the card.
-    // Side by side with another heading, it fills its column less a margin instead (the heading only pairs
-    // when its buttons fit there).
-    function buttonsWidth(param): real {
-        const widest = Math.max(...param.choices.map((choice, at) => segmentFont.advanceWidth(String(param.choiceLabels?.[at] ?? choice))))
-        const buttons = param.choices.length * Math.max(Theme.controlHeight * 2, Math.ceil(widest) + Theme.space3 * 2) + Theme.focusWidth * 2 + 2
-        return buttons
+    // The plan of a compact form (`Run.formLayout`): the headings in rows, each with its lines. It follows the card's
+    // width and what the bridge reads for it, named in `follows` (the hidden names, the drawings, the parameters).
+    function planFor(width: int, ...follows): var {
+        return Run.formLayout(width)
     }
-    function choiceWidth(param): real {
-        const column = root.columnOf(param.group ?? "")
-        if (column > 0)
-            return column - Theme.space3
-        return Math.min(root.width - root.padding * 2, Math.max(root.buttonsWidth(param), root.widestRow))
+    readonly property var plan: root.compact ? root.planFor(Math.max(0, Math.floor(root.width - root.padding * 2)), root.hidden, root.drawings, root.parameters) : ({ rows: [] })
+    // the plan of each heading, by name
+    readonly property var planOf: {
+        const found = {}
+        for (const row of root.plan.rows)
+            for (const heading of row)
+                found[heading.name] = heading
+        return found
     }
-    // The width of a heading's fields in one row, the choices drawn as buttons at their own width and a margin
-    function naturalWidth(members, extra: int): real {
-        const widths = members.filter(p => !root.hiddenNames.includes(p.name)).map(p => root.segmented(p) ? root.buttonsWidth(p) + Theme.space3 : root.fieldWidth(p))
-        if (extra > 0)
-            widths.push(Theme.space7 * 3)
-        return widths.reduce((sum, width) => sum + width, 0) + Theme.space3 * Math.max(0, widths.length - 1)
+    // The names of the headings in each grid row: the plan's, else one to a row (the loose fields first).
+    readonly property var rows: root.compact ? root.plan.rows.map(row => row.map(h => h.name))
+        : [{ heading: { name: "" }, members: root.loose }, ...root.sections].filter(s => s.members.some(p => !root.hiddenNames.includes(p.name))).map(s => [s.heading.name])
+    // Where each heading goes (by name): grid row and column, and the columns it spans (3: the row; 1: half of it).
+    readonly property var places: {
+        const found = {}
+        root.rows.forEach((names, row) => names.forEach((name, at) => { found[name] = { row: row * 2, column: at * 2, span: names.length > 1 ? 1 : 3 } }))
+        return found
     }
-    // Where each heading goes (`places`, by section index: grid row and column, columns spanned, width of its
-    // column when it shares a row) and the rows with two (`pairs`: grid row of each). Headings keep their order;
-    // one shares a row with the next when each one's natural width fits in half the row, at most two a row.
-    readonly property var layoutPlan: {
-        const room = root.width - root.padding * 2
-        const half = (room - Theme.headingGap) / 2
-        const shown = root.sections.map((section, at) => at).filter(at => root.sections[at].members.some(p => !root.hiddenNames.includes(p.name)))
-        const fits = at => root.compact && root.naturalWidth(root.sections[at].members, root.drawsPath(root.sections[at].members) ? 1 : 0) <= half
-        const places = []
-        const pairs = []
-        let row = 0
-        for (let i = 0; i < shown.length; i++, row += 2) {
-            if (i + 1 < shown.length && fits(shown[i]) && fits(shown[i + 1])) {
-                places[shown[i]] = { row: row, column: 0, span: 1, width: half }
-                places[shown[i + 1]] = { row: row, column: 2, span: 1, width: half }
-                pairs.push(row)
-                i++
-            } else {
-                places[shown[i]] = { row: row, column: 0, span: 3, width: 0 }
-            }
-        }
-        return { places: places, pairs: pairs, rules: Math.max(0, row / 2 - 1) }
-    }
-    // The width of the column the heading named `group` shares a row in (0 when it has a row of its own)
-    function columnOf(group): real {
-        return root.layoutPlan.places[root.sections.findIndex(s => s.group.name === group)]?.width ?? 0
-    }
-    // the fields of a grid on one row (the segmented choices left out), side by side with the drawing that ends a row
-    function rowWidth(members, extra: int): real {
-        const widths = members.filter(p => !root.hiddenNames.includes(p.name) && !root.segmented(p)).map(p => root.fieldWidth(p))
-        if (extra > 0)
-            widths.push(Theme.space7 * 3)
-        return widths.reduce((sum, width) => sum + width, 0) + Theme.space3 * Math.max(0, widths.length - 1)
-    }
-    // the widest such row of the form
-    readonly property real widestRow: Math.max(root.rowWidth(root.loose, 0), ...root.sections.map(section => root.rowWidth(section.members, root.drawsPath(section.members) ? 1 : 0)))
-    // the path drawing sits beside the "sweep_back" switch
-    function drawsPath(members): bool {
-        return root.compact && root.sweptLevels.length > 0 && members.some(p => p.name === "sweep_back")
-    }
-    // width of a field beside others: a number as wide as its label needs (one line), from `compactFieldWidth` to `compactFieldMaxWidth`
-    function fieldWidth(param): real {
-        if (param.kind === "switch")
-            return Theme.compactFieldWidth * 2
-        if (root.segmented(param))
-            return root.choiceWidth(param)
-        if (param.kind !== "number" && param.kind !== "integer")
-            return Theme.compactFieldWidth
-        return Math.min(Theme.compactFieldMaxWidth, Math.max(Theme.compactFieldWidth, Math.ceil(labelFont.advanceWidth(param.label ?? ""))))
-    }
-    FontMetrics {
-        id: segmentFont
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.textDetail
-        font.weight: Theme.weightBold
-    }
-    FontMetrics {
-        id: labelFont
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.textBody
-        font.weight: Theme.weightRegular
-    }
-    // how many columns a grid of `members` has: all one row while they fit, each its own width (a column is as wide
-    // as its widest field; `extra` is the drawing that ends a row)
-    function columnsFor(members, extra: int): int {
-        if (!root.compact)
-            return root.columns
-        const widths = members.filter(p => !root.hiddenNames.includes(p.name)).map(p => root.fieldWidth(p))
-        if (extra > 0)
-            widths.push(Theme.space7 * 3)
-        const column = root.columnOf(members[0]?.group ?? "")
-        const room = column > 0 ? column : root.width - root.padding * 2
-        for (let count = Math.max(1, widths.length); count > 1; count--) {
-            const columns = Array.from({ length: count }, (_, at) => Math.max(...widths.filter((_, index) => index % count === at)))
-            if (columns.reduce((sum, width) => sum + width, 0) + Theme.space3 * (count - 1) <= room)
-                return count
-        }
-        return 1
-    }
-    // the levels of the role a run sweeps (the one with most values), for the small drawing
-    readonly property var sweptLevels: ExperimentWords.planPaths(root.plan).find(item => item.swept)?.levels ?? []
     // what the fields beside each other say (their help), as one line under them
     function helpOf(members): string {
-        return members.filter(p => root.compact && p.kind !== "text" && p.kind !== "choice" && p.kind !== "file" && !root.hiddenNames.includes(p.name))
+        return members.filter(p => root.compact && p.kind !== "text" && p.kind !== "choice" && p.kind !== "multi" && p.kind !== "file" && !root.hiddenNames.includes(p.name))
             .map(p => p.help ?? "").filter(text => text !== "").join(" ")
     }
-    function fold(group): void {
-        root.setOpen(group, !root.isOpen(group))
+    function fold(heading): void {
+        root.setOpen(heading, !root.isOpen(heading))
     }
-    // The fields that were wrong when the groups were last looked at.
+    // The fields that were wrong when the headings were last looked at.
     property var knownWrong: []
-    // A folded group opens when a field in it turns wrong (the set of wrong fields gains a member), so the
-    // reason is seen; a group the person folded again stays folded while the same fields stay wrong.
+    // A folded heading opens when a field in it turns wrong (the set of wrong fields gains a member), so the
+    // reason is seen; a heading the person folded again stays folded while the same fields stay wrong.
     function openWrong(fresh: bool): void {
         const wrong = root.problems ?? ({})
         const names = Object.keys(wrong).filter(name => (wrong[name] ?? "") !== "")
         const known = fresh ? [] : root.knownWrong
         root.knownWrong = names
         for (const section of Array.from(root.sections ?? [])) {
-            if (root.isOpen(section.group))
+            if (root.isOpen(section.heading))
                 continue
             if (section.members.some(p => names.includes(p.name) && !known.includes(p.name)))
-                root.setOpen(section.group, true)
+                root.setOpen(section.heading, true)
         }
     }
     onProblemsChanged: root.openWrong(false)
     onParametersChanged: root.openWrong(true)
-    onGroupsChanged: root.openWrong(true)
+    onHeadingsChanged: root.openWrong(true)
     onRefChanged: root.openWrong(true)
 
 
@@ -252,32 +174,8 @@ property string ref
             Layout.minimumWidth: 0
         }
     }
-    // parameters without a group, as they were declared; then each group under its heading
-    GridLayout {
-        columns: root.columnsFor(root.loose, 0)
-        columnSpacing: Theme.space3
-        rowSpacing: Theme.space3
-        uniformCellWidths: !root.compact
-        Layout.fillWidth: true
-        visible: root.loose.some(p => !root.hiddenNames.includes(p.name))
-
-        Repeater {
-            id: looseFields
-            model: root.loose
-            delegate: paramDelegate
-        }
-    }
-    AppLabel {
-        objectName: "looseHelp"
-        visible: text !== ""
-        text: root.helpOf(root.loose)
-        role: "small"
-        wrap: true
-        Layout.fillWidth: true
-        Layout.preferredWidth: 0
-    }
-    // the headings: one to a row, or two side by side (see `layoutPlan`), a hairline between the two columns
-    // and a dashed rule between rows
+    // the fields with no heading, then each heading: one to a row, or two side by side (`rows`), a hairline between the
+    // two and a dashed rule between rows
     GridLayout {
         columns: 3
         columnSpacing: 0
@@ -286,80 +184,23 @@ property string ref
         Layout.minimumWidth: 0
 
         Repeater {
-            id: groupViews
-            model: root.sections
-
-            ColumnLayout {
-                id: section
-
-                required property var modelData
-                required property int index
-                readonly property bool open: root.isOpen(section.modelData.group)
-                // the path of a sweep and back, small, beside the switch that asks for it
-                readonly property bool drawn: root.drawsPath(section.modelData.members)
-                readonly property alias fields: memberFields
-                readonly property alias heading: groupHeading.heading
-                readonly property alias headingRow: groupHeading
-
-                // a group whose fields a `when` all hides is not drawn
-                visible: section.modelData.members.some(p => !root.hiddenNames.includes(p.name))
-
-                spacing: Theme.space3
-                Layout.row: root.layoutPlan.places[section.index]?.row ?? 0
-                Layout.column: root.layoutPlan.places[section.index]?.column ?? 0
-                Layout.columnSpan: root.layoutPlan.places[section.index]?.span ?? 3
-                Layout.alignment: Qt.AlignTop | Qt.AlignLeft
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                Layout.preferredWidth: root.layoutPlan.places[section.index]?.width ?? -1
-
-                RunGroupHeading {
-                id: groupHeading
-                    label: section.modelData.group.label
-                    open: section.open
-                    onFoldAsked: root.fold(section.modelData.group)
-                }
-                GridLayout {
-                    columns: root.columnsFor(section.modelData.members, section.drawn ? 1 : 0)
-                    columnSpacing: Theme.space3
-                    rowSpacing: Theme.space3
-                    uniformCellWidths: !root.compact
-                    visible: section.open
-                    Layout.fillWidth: true
-
-                    Repeater {
-                        id: memberFields
-                        model: section.modelData.members
-                        delegate: paramDelegate
-                    }
-                    RunPlanDrawing {
-                        objectName: "sweepDrawing"
-                        visible: section.drawn
-                        paths: [{ levels: root.sweptLevels, color: Theme.accent, dashed: false }]
-                        implicitWidth: Theme.space7 * 3
-                        implicitHeight: Theme.controlHeight
-                        Layout.alignment: Qt.AlignBottom
-                    }
-                }
-                AppLabel {
-                    objectName: "groupHelp"
-                    visible: section.open && text !== ""
-                    text: root.helpOf(section.modelData.members)
-                    role: "small"
-                    wrap: true
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: 0
-                }
-            }
+            model: [{ heading: { name: "", label: "" }, members: root.loose }]
+            delegate: sectionDelegate
+            onItemAdded: (index, item) => root.looseView = item
         }
         Repeater {
-            model: root.layoutPlan.pairs
+            id: headingViews
+            model: root.sections
+            delegate: sectionDelegate
+        }
+        Repeater {
+            model: root.rows.map((names, row) => names.length > 1 ? row : -1).filter(row => row >= 0)
 
             Item {
                 required property int modelData
                 objectName: "headingDivider"
-                implicitWidth: Theme.headingGap
-                Layout.row: modelData
+                implicitWidth: Theme.space7
+                Layout.row: modelData * 2
                 Layout.column: 1
                 Layout.fillHeight: true
 
@@ -372,13 +213,88 @@ property string ref
             }
         }
         Repeater {
-            model: root.layoutPlan.rules
+            model: Math.max(0, root.rows.length - 1)
 
             AppDashedRule {
                 required property int index
                 Layout.row: index * 2 + 1
                 Layout.column: 0
                 Layout.columnSpan: 3
+            }
+        }
+    }
+    // a heading (the loose fields: named ""): its title, then its fields (the plan's lines of a compact card)
+    Component {
+        id: sectionDelegate
+
+        ColumnLayout {
+            id: section
+
+            required property var modelData
+            readonly property string name: section.modelData.heading.name
+            readonly property bool open: section.name === "" || root.isOpen(section.modelData.heading)
+            readonly property var place: root.places[section.name]
+            readonly property Repeater fields: root.compact ? lines.fields : memberFields
+            readonly property alias heading: runHeading.heading
+            readonly property alias headingRow: runHeading
+            // the author's drawing of this heading, small, beside its fields
+            readonly property Item drawing: lines.drawn
+
+            // a heading whose fields a `when` all hides is not drawn
+            visible: section.modelData.members.some(p => !root.hiddenNames.includes(p.name))
+            spacing: Theme.space3
+            Layout.row: section.place?.row ?? 0
+            Layout.column: section.place?.column ?? 0
+            Layout.columnSpan: section.place?.span ?? 3
+            Layout.alignment: Qt.AlignTop | Qt.AlignLeft
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.preferredWidth: section.place?.span === 1 ? (root.width - root.padding * 2 - Theme.space7) / 2 : -1
+
+            RunHeading {
+                id: runHeading
+                visible: section.name !== ""
+                label: section.modelData.heading.label
+                open: section.open
+                onFoldAsked: root.fold(section.modelData.heading)
+            }
+            PlanLines {
+                id: lines
+                visible: root.compact && section.open
+                plan: root.planOf[section.name] ?? ({ cells: 0, lines: [], drawing: null })
+                members: root.compact ? section.modelData.members : []
+                delegate: paramDelegate
+                drawing: Component {
+                    RunPlanDrawing {
+                        objectName: section.name === "" ? "looseDrawing" : "headingDrawing"
+                        paths: root.pathsOf(section.name)
+                        implicitWidth: Theme.cellWidth
+                        implicitHeight: Theme.controlHeight
+                    }
+                }
+            }
+            GridLayout {
+                columns: root.columns
+                columnSpacing: Theme.space3
+                rowSpacing: Theme.space3
+                uniformCellWidths: true
+                visible: !root.compact && section.open
+                Layout.fillWidth: true
+
+                Repeater {
+                    id: memberFields
+                    model: root.compact ? [] : section.modelData.members
+                    delegate: paramDelegate
+                }
+            }
+            AppLabel {
+                objectName: section.name === "" ? "looseHelp" : "headingHelp"
+                visible: section.open && text !== ""
+                text: root.helpOf(section.modelData.members)
+                role: "small"
+                wrap: true
+                Layout.fillWidth: true
+                Layout.preferredWidth: 0
             }
         }
     }
@@ -390,9 +306,6 @@ property string ref
 
             param: modelData
             visible: !root.hiddenNames.includes(modelData.name)
-            span: modelData.kind === "file" ? Math.max(1, (parent as GridLayout)?.columns ?? 1) : 1
-            asChoice: root.compact
-            fieldWidth: root.fieldWidth(modelData)
             nameless: root.isHeading(modelData)
             compact: root.compact && ["number", "integer", "switch"].includes(modelData.kind) // lint-ok: field kinds, not shown
             held: root.values[modelData.name]
@@ -401,8 +314,7 @@ property string ref
             entry: root.files[modelData.name] ?? ({})
             editable: root.editable
             locked: root.locked
-            onValueEdited: (name, text) => root.valueEdited(name, text)
-            onSwitchEdited: (name, on) => root.switchEdited(name, on)
+            onEdited: (name, value) => root.edited(name, value)
             onFileChosen: (name, url) => root.fileChosen(name, url)
             onFileAgain: name => root.fileAgain(name)
         }

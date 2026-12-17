@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
+import NanoApp.Bridge
 import NanoApp.Theme
 
 // One row of the Runs list: when, experiment, name, sample, parameters (tabular digits), points,
@@ -90,7 +91,7 @@ AppRow {
         // A fixed column's width (a value of `widths`, else that of the text); negative: it takes a share.
         property real fixedWidth: -1
         // The tooltip's text: the text itself unless the caller knows a longer way to say it.
-        property string full: text
+        property string full: subscripted ? Format.plain(quantity) : text
         elide: Text.ElideRight
         // A fixed column grows no wider than its width, and shrinks only in a window too narrow for all.
         Layout.fillWidth: true
@@ -170,7 +171,7 @@ AppRow {
             visible: root.roomy
             share: Theme.runColumns.parameters
             least: root.minimums.parameters
-            text: root.parameters
+            quantity: root.parameters
             role: "detail"
             color: Theme.textSecondary
             font.features: Theme.tabularDigits

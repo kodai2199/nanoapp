@@ -293,7 +293,7 @@ FocusScope {
                         visible: root.parameters.length > 0 // an analysis without parameters has no card
                         cornerText: qsTr("as they ran")
                         parameters: root.parameters
-                        groups: root.run.groups ?? []
+                        headings: root.run.headings ?? []
                     }
                     RunDetailsCard {
                         id: detailsCard

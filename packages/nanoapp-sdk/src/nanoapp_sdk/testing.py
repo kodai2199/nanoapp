@@ -83,9 +83,9 @@ def start(
     analysis's ``remember="sample"`` parameters for that run: the function is called once
     per set of runs with the same ``fields`` (and all the rows go to the one result).
 
-    >>> from nanoapp_sdk import Runs, analysis, testing
+    >>> from nanoapp_sdk import Inputs, analysis, testing
     >>> @analysis(name="Peak", columns={"peak": "A"})
-    ... def peak(run, runs=Runs(ids="A")):
+    ... def peak(run, runs=Inputs(ids="A")):
     ...     for r in runs:
     ...         run.emit(peak=max(r["ids"]))
     >>> testing.start(peak, runs=[{"columns": {"ids": [1e-6, 3e-6, 2e-6]}}]).wait().points
@@ -471,8 +471,46 @@ def _with_defaults(decl, roles):
     return roles
 
 
+class DCMeter(_kinds.Kind):
+    """The Keithley plugin's kind, copied by name: the simulator plays it too."""
+
+    label = {"en": "DC meter", "it": "Misuratore DC"}
+    methods = (
+        "start_meter",
+        "meter_voltage",
+        "meter_current",
+        "end_meter",
+        "set_voltage",
+        "measure_voltage",
+    )
+    limits = ("max_voltage", "max_step", "step_delay", "current_limit")
+    limit_units = {
+        "max_voltage": "V",
+        "max_step": "V",
+        "step_delay": "s",
+        "current_limit": "A",
+    }
+    setting = ("voltage", "V", "set_voltage")
+    level = "measure_voltage"
+    bound = "max_voltage"
+    safe = "end_meter"
+    at_end = ("zero",)
+
+    @classmethod
+    def call(cls, link, method, *args):
+        if method in ("start_meter", "end_meter"):
+            link.send("_meter_walker", cls.walker(link))
+        return super().call(link, method, *args)
+
+    @classmethod
+    def make_safe(cls, link):
+        """``end_meter`` only: it walks what it must, and a voltmeter's channel is not sourcing."""
+        link.send("_meter_walker", cls.walker(link))
+        link.send(cls.safe)
+
+
 @driver(name="Simulated source meter", channels=("a", "b", "c"))
-class SimSourceMeter(_kinds.SourceMeter):
+class SimSourceMeter(_kinds.SourceMeter, DCMeter):
     """A three-channel source meter with a made-up transistor and a made-up diode.
 
     Channel ``a`` is the transistor's gate, ``b`` its drain and ``c`` a diode between
@@ -493,6 +531,8 @@ class SimSourceMeter(_kinds.SourceMeter):
     ``-IS`` in reverse, rising steeply from about 0.5 V to a milliampere near 0.7 V and bending to a straight line
     of slope ``1 / RS`` far above. ``query("*IDN?")`` answers a line starting with ``NanoApp,SimSourceMeter``; any
     other raw command is a ``ValueError``.
+    It plays the Keithley's ``DCMeter`` too, ``meters`` holding the mode of each started
+    meter: a voltmeter reads the channel's voltage and no current, an ammeter sources 0 V.
 
     Example:
 
@@ -521,6 +561,8 @@ class SimSourceMeter(_kinds.SourceMeter):
         self._noise = noise
         self._random = random.Random(seed)
         self._rising = True  # the gate's last step direction, which picks the threshold
+        self.meters = {}  # channel -> the mode of its meter, from start_meter to end_meter
+        self._walkers = {}  # channel -> the walk the DC meter kind gave: the channel's steps
 
     def connect(self, address=None):
         return None
@@ -572,6 +614,46 @@ class SimSourceMeter(_kinds.SourceMeter):
         if limit is not None:  # the instrument's clamp: the current sits at the limit
             current = max(-limit, min(limit, current))
         return float(current)
+
+    def start_meter(self, channel, mode, limit):
+        """``"voltmeter"`` reads the channel's voltage and no current; ``"ammeter"`` sources 0 V."""
+        if mode not in ("voltmeter", "ammeter", "as_is"):
+            raise ValueError(f'mode {mode!r} is not "voltmeter", "ammeter" or "as_is"')
+        if mode == "ammeter":
+            self._walk_to_zero(channel)
+        self.meters[channel] = mode
+
+    def meter_voltage(self, channel):
+        self._metered(channel)
+        return self.voltages[channel]
+
+    def meter_current(self, channel):
+        if self._metered(channel) == "voltmeter":
+            return 0.0
+        return self.measure_current(channel)
+
+    def end_meter(self, channel):
+        if self.meters.pop(channel, None) == "ammeter":
+            self._walk_to_zero(channel)
+
+    def _meter_walker(self, channel, walk):
+        self._walkers[channel] = walk
+
+    def _walk_to_zero(self, channel):
+        """The channel down to 0 V under the steps the kind gave; one step without them."""
+        walk = self._walkers.get(channel) or (lambda start, target, send: send(target))
+        walk(
+            self.voltages[self._channel(channel)],
+            0.0,
+            lambda volts: self.set_voltage(channel, volts),
+        )
+
+    def _metered(self, channel):
+        if channel not in self.meters:
+            raise RuntimeError(
+                f"channel {channel!r} is not a meter: call start_meter first"
+            )
+        return self.meters[channel]
 
     def _diode(self, volts):
         """The diode's current at ``volts`` across diode and series resistance."""

@@ -26,11 +26,13 @@ WINDOWS = sys.platform == "win32"
 SHIPPED = [
     "fet-analyses",
     "fet-sweeps",
+    "hp34401a",
     "keithley",
+    "lock-in",
     "sim-cryostat",
     "sim-lock-in",
     "sim-source-meter",
-    "temperature",
+    "sr830",
 ]
 needs_zip = pytest.mark.skipif(
     os.environ.get("NANOAPP_ZIP_TEST") != "1",

@@ -51,7 +51,8 @@ righe ci sono sia che lo strumento sia connesso sia che no, perché è il driver
 ## Provare con gli strumenti simulati {#simulated}
 
 Insieme a NanoApp arriva un **source meter simulato** che risponde come uno vero. Dei suoi canali, `a` e `b` fanno da gate e da
-drain di un transistor immaginario, mentre `c` è un diodo. Tutto quello che produce è contrassegnato come **Simulato**{.ui}.
+drain di un transistor immaginario, mentre `c` è un diodo. Ha un solo indirizzo, `SIM::1`, quindi si aggiunge una volta sola. Un **lock-in simulato**
+fa da [SR830 e 34401A](#sr830) a `SIM830::1` e `SIM830::2`. Tutto quello che producono è contrassegnato come **Simulato**{.ui}.
 
 Il simulatore all’inizio è spento. Se la pagina mostra **Nessun modello di strumento tra cui scegliere**{.ui}, quella
 schermata ha il pulsante **Mostra gli strumenti simulati**{.ui}; altrimenti si aprono le **Impostazioni**{.ui} con
@@ -69,7 +70,8 @@ Finché non c’è alcuno strumento, la pagina mostra una scheda vuota, **Ancora
 uno strumento e ha due pulsanti: **Aggiungi strumento**{.ui} e **Cerca strumenti**{.ui}.
 
 1. Premere **Aggiungi strumento**{.ui} (<kbd>Ctrl I</kbd>). Il pannello comincia subito a cercare e mostra sotto
-   **Trovati**{.ui} gli strumenti che trova; i source meter simulati vanno da `SIM::1` a `SIM::4`.
+   **Trovati**{.ui} solo ciò che i driver hanno trovato, non ogni modello installato; il source meter simulato è `SIM::1`. Se non
+   trova nulla dice **Nessuno strumento trovato**{.ui}: si aggiunge allora lo strumento **Per indirizzo**{.ui} (Dettagli qui sotto).
 2. Selezionare uno strumento: il pannello compila da solo **Modello**{.ui}, **Indirizzo**{.ui} e **Nome**{.ui} (`smu1` per il
    primo source meter).
 3. Se serve, modificare il nome e premere **Aggiungi**{.ui} (<kbd>↵</kbd>).
@@ -90,8 +92,33 @@ usa gli strumenti non si può cambiare nulla.
     non due volte dallo stesso modello.
 
     Uno strumento già presente nella pagina è segnato **già presente**{.ui} nel pannello; **Cerca di nuovo**{.ui} ripete la
-    ricerca. Quando un driver richiede un software sul computer (ad esempio NI-VISA), la scheda aggiunge una riga, «Richiede
+    ricerca. **Dettagli della ricerca**{.ui}, a ricerca finita, apre **Cosa ha trovato ogni driver**{.ui}: ogni driver con la sua
+    risposta, cioè gli indirizzi trovati, **Nessun risultato**{.ui}, **Non cercato**{.ui} (per GPIB e USB, con il consiglio di scrivere
+    l’indirizzo) oppure **Ricerca non riuscita**{.ui} con il motivo. Sotto l’elenco, se una ricerca è fallita, una riga come «2 driver non
+    hanno potuto cercare» rimanda lì.
+
+    ![Il dialogo Dettagli della ricerca: ogni driver con quello che ha trovato](../assets/pictures/search-details.png)
+
+    Quando un driver richiede un software sul computer (ad esempio NI-VISA), la scheda aggiunge una riga, «Richiede
     NI-VISA: …», con il motivo e un collegamento.
+
+## L’SR830 e il 34401A {#sr830}
+
+Il lock-in **SR830** è un solo strumento con molti canali, chiamati come sul suo pannello: `ref` (il lock-in e la sua frequenza di
+riferimento), `sine` (SINE OUT), da `aux1` ad `aux4` (gli AUX OUT) e da `in1` a `in4` (gli AUX IN). Il tipo di ciascuno dice che cosa
+fa: **Lock-in** e **Sorgente di frequenza**, **Uscita sinusoidale**, **Sorgente DC**, **Voltmetro**. Il multimetro
+**HP / Agilent 34401A** ha un solo canale, `in`, un **Multimetro**. Parlano entrambi via GPIB (come il [Keithley](keithley.md#connect)):
+la ricerca elenca gli strumenti GPIB che rispondono come un SR830 o un 34401A, e l’indirizzo si può anche scrivere.
+
+Connettersi vuol dire solo chiedere chi è, e uno strumento che non lo è viene rifiutato. Come i Keithley non vengono mai
+azzerati con un reset, e un canale lasciato stare non viene mai toccato. Che cosa fa ogni canale in una misura lo decide
+l’esperimento: si veda [La misura lock-in](lockin.md).
+
+I limiti seguono il tipo. Il lock-in ha **Frequenza massima**; SINE OUT ha **Salto massimo**{.ui} e **Attesa tra i passi**{.ui} (2 mV e
+0,1 s all’inizio); un AUX OUT ha in più **Livello massimo**, e gli stessi due (1 mV e 0,1 s all’inizio). SINE OUT non ha lo zero: la
+sua ampiezza minima è 4 mV.
+
+![Il lock-in simulato e il 34401A nella pagina Strumenti, ogni canale con il suo tipo e i suoi limiti](../assets/pictures/instruments-lockin.png)
 
 ## Connessione e stati della scheda {#states}
 
@@ -155,8 +182,8 @@ tipo di canale**. Una sorgente di tensione ne ha tre; un source meter ne ha un q
 | **Attesa tra i passi**{.ui} | La pausa tra due passi, in secondi, al massimo 60. |
 | **Limite di corrente (compliance)**{.ui} | La corrente più grande che il source meter lascia passare, in ampere, di qualunque segno. Solo per i source meter. |
 
-Un controllore di temperatura ne ha due, in K e K/min: **Temperatura massima**{.ui}, il setpoint più alto, e **Velocità massima**{.ui}, con quanta rapidità il setpoint viene portato verso un obiettivo lontano (si veda [Imposta la
-temperatura](experiments.md#set-temperature)).
+Un controllore di temperatura ne ha due, in K e K/min: **Temperatura massima**{.ui}, il setpoint più alto, e **Velocità massima**{.ui}, con quanta rapidità il setpoint viene portato verso un obiettivo lontano (si veda [Una serie sulla
+temperatura](run.md#series-temperature)).
 
 Un canale che si limita a leggere (un misuratore, un ingresso del lock-in) non ne ha bisogno e non blocca mai un esperimento.
 

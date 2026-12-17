@@ -12,7 +12,6 @@ from pathlib import Path
 from typing import Any
 
 from nanoapp_core import environments, wiring
-from nanoapp_core.datafolder import last_parameters
 from nanoapp_core.errors import Refused
 from nanoapp_core.experiments import Offer, sdk_kind_label
 from nanoapp_core.names import plain_text
@@ -34,7 +33,7 @@ from nanoapp.bridges.base import (
 from nanoapp.bridges.instruments import Instruments
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.finder import fold_words
-from nanoapp.bridges.runs.wording import _choice_label, _labelled, _value_and_unit
+from nanoapp.bridges.runs.common import LATEST
 from nanoapp.bridges.shell import Shell
 
 log = logging.getLogger("nanoapp.experiments")
@@ -128,31 +127,6 @@ def _offer_map(
     }
 
 
-def _last_map(
-    offer: Offer | None, last: Mapping | None, language: str = "en"
-) -> dict[str, Any]:
-    """The parameters of the last used experiment's last run in the project, as the Runs list's
-    `values` say them (`name`, `value`, `unit`) and the sample; {} for none. Files are left out."""
-    if offer is None or last is None:
-        return {}
-    specs = {p.name: p for p in offer.parameters}
-    shown = []
-    for name, value in last["parameters"].items():
-        spec = specs.get(name)
-        if (spec is not None and spec.type == "file") or value is None:
-            continue
-        shown.append(
-            {
-                "name": name,
-                **_value_and_unit(value, spec.unit if spec else None),
-                **_labelled(
-                    _choice_label(spec.choice_labels if spec else None, value, language)
-                ),
-            }
-        )
-    return {"values": shown, "sample": str(last["sample"])}
-
-
 def _haystack(offer: Mapping[str, Any]) -> list[str]:
     """The words a filter looks in: the name's, the plugin's and, for a damaged plugin, the file's."""
     words = fold_words(str(offer["name"]), _BLANKS) + fold_words(
@@ -165,27 +139,32 @@ def _haystack(offer: Mapping[str, Any]) -> list[str]:
 
 def _read(
     control: Any, project_folder: Path | None, data_folder: Any, picks: Any = None
-) -> tuple[list, str, dict[str, Mapping], Mapping | None]:
+) -> tuple[list, str, dict[str, Mapping], list[tuple[Any, str]]]:
     """The offers, the experiment of the project's newest run, as a name ("" when none), the
-    manifest block of each experiment that can be read (the form's roles, settings and groups)
-    and the parameters of that experiment's last run (what its page starts from; None for none)."""
+    manifest block of each experiment that can be read (the form's roles, settings and headings)
+    and the experiments of the newest runs, distinct, newest first, as (name as recorded, start)."""
     offers = list(control.offers() if picks is None else control.offers(picks))
     newest = ""
-    values = None
+    recent: list[tuple[Any, str]] = []
+    seen: set[str] = set()
     if project_folder is not None:
         runs = data_folder.runs(project_folder, below=False)
+        for run in runs:  # newest first
+            name = plain_text(run.experiment)
+            if run.kind == "experiment" and name not in seen:
+                seen.add(name)
+                recent.append((run.experiment, run.started))
         if runs:
             newest = plain_text(
                 max(runs, key=lambda run: (run.started, run.folder.name)).experiment
             )
-            values = last_parameters(project_folder, newest)
     specs: dict[str, ExperimentSpec] = {}
     ask = getattr(control, "spec", None)
     for offer in offers if ask is not None else ():
         found = None if offer.problem else ask(offer.ref)
         if found is not None:
             specs[offer.ref] = found
-    return offers, newest, specs, values
+    return offers, newest, specs, recent
 
 
 class Experiments(Bridge):
@@ -194,7 +173,8 @@ class Experiments(Bridge):
     `shown` (the offers that match `filter`, in the same order: every word of the filter starts a word
     of an offer's name or plugin; all of them when it is blank),
     `offers` (maps: ref, name, plugin, version, roles, parameters (name, label), canStart, blocker, blockers, problem, file,
-    preparing, since), `lastUsed` (the ref of the experiment of the project's newest run), `pluginFolders`
+    preparing, since), `lastUsed` (the ref of the experiment of the project's newest run), `latest` (up to three
+    `{ref, name, when}`: the experiments of its newest runs, each once, newest first; `ref` is "" for one that is not offered), `pluginFolders`
     and `loading`. `open(ref)` shows an experiment's page; `prepare(ref)` builds its plugin's
     environment. `refusedProblem(action, problem)` says why a slot did nothing (the problem as `said`
     gives it: `unknown-experiment`, `plugin-damaged`, `plugin-changing`, an environment's own,
@@ -207,8 +187,8 @@ class Experiments(Bridge):
     offers = state("QVariantList", [])
     shown = state("QVariantList", [])
     lastUsed = state(str, "")
+    latest = state("QVariantList", [])
     prepareProgress = state("QVariantMap", {})
-    lastParameters = state("QVariantMap", {})
     loading = state(bool, False)
     filterChanged = Signal()
     done = Signal(str, str)  # action, detail
@@ -230,7 +210,7 @@ class Experiments(Bridge):
         self._filter = ""
         self._found: dict[str, Offer] = {}
         self._specs: dict[str, ExperimentSpec] = {}
-        self._last_read: Mapping | None = None
+        self._recent: list[tuple[Any, str]] = []
         self._preparing: dict[str, float] = {}
         self._stops: dict[str, threading.Event] = {}
         self._again = False  # the offers changed again meanwhile
@@ -308,7 +288,7 @@ class Experiments(Bridge):
 
     def spec(self, ref: str) -> ExperimentSpec | None:
         """The manifest spec of the experiment `ref` as last read (None: unknown or unreadable;
-        Python side, for the Run bridge: the form's roles, settings and groups)."""
+        Python side, for the Run bridge: the form's roles, settings and headings)."""
         return self._specs.get(ref)
 
     # Following the instruments.
@@ -472,8 +452,15 @@ class Experiments(Bridge):
             (o.ref for o in found if plain_text(o.name) == newest and not o.problem), ""
         )
         self.lastUsed = last
-        values = _last_map(fresh.get(last), self._last_read, self._context.language)
-        self.lastParameters = values
+        refs = {plain_text(o.name): o.ref for o in reversed(found)}
+        self.latest = [
+            {
+                "ref": refs.get(plain_text(name), ""),
+                "name": in_language(name, self._context.language),
+                "when": when,
+            }
+            for name, when in self._recent[:LATEST]
+        ]
 
     def _read_done(self, outcome: Any, number: int = 0) -> None:
         again, self._again = self._again, False
@@ -486,7 +473,7 @@ class Experiments(Bridge):
                 self._recompute()
             return
         if self._hub.control is not None:
-            offers, newest, specs, self._last_read = outcome
+            offers, newest, specs, self._recent = outcome
             self._listed = True
             moved = specs != self._specs
             self._specs = specs

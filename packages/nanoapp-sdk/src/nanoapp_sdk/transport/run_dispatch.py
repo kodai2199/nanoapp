@@ -29,6 +29,7 @@ from nanoapp_sdk.declare.form import (
     thin_levels,
 )
 from nanoapp_sdk._text import plain
+from nanoapp_sdk.declare.drawing import run_drawings
 from nanoapp_sdk.declare.analysis import input_sets
 from nanoapp_sdk.wire import (
     Confirm,
@@ -70,7 +71,7 @@ class _StreamSink(_Sink):
         self._event("point", sent)
 
 
-_NO_PLAN = {"levels": {}, "counts": {}, "seconds": None, "points": None}
+_NO_PLAN = {"levels": {}, "counts": {}, "seconds": None, "points": None, "drawings": {}}
 
 
 class _Checks:
@@ -417,7 +418,8 @@ class _ExperimentWorker(_Worker):
             return {"lines": [], "error": self._plugin_error(error)}
 
     def _plan(self, message):
-        """The levels the run will set, thinned for drawing; problems on fields, or the error."""
+        """The levels the run will set, thinned for drawing, and the form's drawings; problems on
+        fields, or the error."""
         return self._later(self._plan_job, message, dict(_NO_PLAN))
 
     def _plan_job(self, message):
@@ -436,6 +438,7 @@ class _ExperimentWorker(_Worker):
             "counts": counts,
             "seconds": found["seconds"],
             "points": found["points"],
+            "drawings": run_drawings(decl, form, self._entry),
         }
 
     def _work(self, run, decl, values, form, layout, plan, control) -> None:

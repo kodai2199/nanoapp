@@ -14,8 +14,8 @@ Item {
     readonly property alias seriesDialog: seriesDialog
     readonly property alias beforeRunDialog: beforeRunDialog
     readonly property bool overlayOpen: exportMenu.opened || seriesDialog.opened || beforeRunDialog.opened
-    signal seriesAdded(string parameter, string text, bool waitBetween)
-    signal seriesRepeated(var ids, string parameter, string text, bool waitBetween)
+    signal seriesAdded(string parameter, string text, bool waitBetween, var settle)
+    signal seriesRepeated(var ids, string parameter, string text, bool waitBetween, var settle)
 
     // The series dialog: for the waiting runs `ids`, or (empty) for the open experiment's form.
     function askSeries(ids) {
@@ -52,7 +52,7 @@ Item {
     SeriesDialog {
         id: seriesDialog
         parameters: root.parameters
-        onAdded: (parameter, text, waitBetween) => root.seriesAdded(parameter, text, waitBetween)
-        onRepeated: (ids, parameter, text, waitBetween) => root.seriesRepeated(ids, parameter, text, waitBetween)
+        onAdded: (parameter, text, waitBetween, settle) => root.seriesAdded(parameter, text, waitBetween, settle)
+        onRepeated: (ids, parameter, text, waitBetween, settle) => root.seriesRepeated(ids, parameter, text, waitBetween, settle)
     }
 }

@@ -96,6 +96,56 @@ def test_last_used_is_the_experiment_of_the_projects_newest_run(
     until(lambda: run_set.experiments.lastUsed == "p:m:b", what="the last used")
 
 
+def test_latest_is_the_distinct_experiments_of_the_newest_runs_three_at_most(
+    run_set: RunSet,
+) -> None:
+    run_set.controls.setup = lambda control: setattr(
+        control,
+        "offer_list",
+        [
+            make_offer(n, "p", f"m:{n.lower()}")
+            for n in ("Alpha", "Beta", "Gamma", "Delta")
+        ],
+    )
+    open_project(run_set)
+    assert run_set.experiments.latest == []
+    folder = project_folder(run_set)
+    for name, started, day in (
+        ("a1", "Alpha", "01"),
+        ("d1", "Delta", "02"),
+        ("b1", "Beta", "03"),
+        ("g1", "Gamma", "04"),
+        ("b2", "Beta", "05"),
+    ):
+        record_run(folder / name, started, f"2026-05-{day}T10:00:00+02:00")
+    run_set.experiments.reload()
+    until(lambda: len(run_set.experiments.latest) == 3, what="the latest experiments")
+    assert [
+        (row["ref"], row["name"], row["when"][:10])
+        for row in run_set.experiments.latest
+    ] == [
+        ("p:m:beta", "Beta", "2026-05-05"),
+        ("p:m:gamma", "Gamma", "2026-05-04"),
+        ("p:m:delta", "Delta", "2026-05-02"),
+    ]
+
+
+def test_latest_keeps_an_experiment_that_is_no_longer_offered(run_set: RunSet) -> None:
+    run_set.controls.setup = lambda control: setattr(
+        control, "offer_list", [make_offer("Alpha", "p", "m:a")]
+    )
+    open_project(run_set)
+    folder = project_folder(run_set)
+    record_run(folder / "old", "Gone", "2026-05-01T10:00:00+02:00")
+    record_run(folder / "new", "Alpha", "2026-05-02T10:00:00+02:00")
+    run_set.experiments.reload()
+    until(lambda: len(run_set.experiments.latest) == 2, what="the latest experiments")
+    assert [(row["ref"], row["name"]) for row in run_set.experiments.latest] == [
+        ("p:m:a", "Alpha"),
+        ("", "Gone"),
+    ]
+
+
 def test_the_list_is_read_again_when_the_instruments_changes_and_after_reload(
     run_set: RunSet,
 ) -> None:

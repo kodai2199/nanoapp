@@ -17,107 +17,51 @@ ColumnLayout {
     // why it is wrong, one sentence ("" when right)
     property string problem
     property bool locked: false
-    readonly property string current: String(item.held ?? "")
-    // the most options a choice draws as a segmented row
-    readonly property int segments: 4
     readonly property alias label: settingLabel
     readonly property alias problemLine: problemLine
     // the control that takes the value: its text field or box when it has one, else itself
-    readonly property var made: fieldLoader.item
-    readonly property Item input: made ? (made.field ?? made) : null
+    readonly property var made: paramInput.item
+    readonly property Item input: paramInput.input
+    // foot of its input: what the lines of a plan keep level
+    readonly property real inputBottom: paramInput.y + paramInput.height
 
-    signal valueEdited(string name, string text)
-    signal switchEdited(string name, bool on)
+    signal edited(string name, var value)
 
     spacing: Theme.space1
-    Layout.alignment: Qt.AlignTop
 
     AppLabel {
         id: settingLabel
         // a switch carries its label itself; the line stays so a switch levels with the fields beside it
         readonly property bool blank: item.spec.kind === "switch"
-        text: blank ? "\u00a0" : item.spec.label
+        quantity: blank ? "\u00a0" : item.spec.label
         Accessible.ignored: blank
         role: "muted"
+        // a label past its cells takes a second line, never cut (form_layout L1)
+        wrap: true
         Layout.fillWidth: true
         Layout.minimumWidth: 0
     }
-    Loader {
-        id: fieldLoader
-        sourceComponent: item.spec.kind === "choice" ? (item.spec.choices.length <= item.segments ? segmentedField : choiceField)
-            : item.spec.kind === "switch" ? switchField
-            : item.spec.kind === "text" ? textField : numberField
+    ParamInput {
+        id: paramInput
+
+        param: item.spec
+        held: item.held
+        problem: item.problem
+        locked: item.locked
+        inputName: "pickInput" // lint-ok: object name, not shown
+        onEdited: value => item.edited(item.spec.name, value)
         Layout.fillWidth: true
         Layout.minimumWidth: 0
     }
     AppLabel {
         id: problemLine
         visible: item.problem !== "" && item.spec.kind !== "number" && item.spec.kind !== "integer" && item.spec.kind !== "text"
-        text: item.problem
+        text: item.spec.kind === "multi" ? RunWords.ticks(item.spec, item.held, item.problem) : item.problem
         role: "small"
         color: Theme.danger
         wrap: true
         Layout.fillWidth: true
         Layout.preferredWidth: 0
         Layout.minimumWidth: 0
-    }
-
-    Component {
-        id: numberField
-        AppNumberField {
-            enabled: !item.locked
-            text: item.current
-            unit: item.spec.unit
-            errorText: item.problem
-            Accessible.name: item.spec.label
-            field.objectName: "pickInput"
-            field.onTextEdited: item.valueEdited(item.spec.name, field.text)
-        }
-    }
-    Component {
-        id: textField
-        AppTextField {
-            enabled: !item.locked
-            text: item.current
-            errorText: item.problem
-            Accessible.name: item.spec.label
-            field.objectName: "pickInput"
-            field.onTextEdited: item.valueEdited(item.spec.name, field.text)
-        }
-    }
-    Component {
-        id: segmentedField
-        AppSegmented {
-            objectName: "pickInput"
-            enabled: !item.locked
-            label: item.spec.label
-            model: item.spec.choices.map((choice, at) => ({ value: String(choice), text: item.spec.choiceLabels?.[at] ?? String(choice) }))
-            currentValue: item.current
-            onActivated: value => item.valueEdited(item.spec.name, String(value))
-        }
-    }
-    Component {
-        id: choiceField
-        AppComboBox {
-            enabled: !item.locked
-            model: item.spec.choices.map((choice, at) => ({ value: String(choice), text: item.spec.choiceLabels?.[at] ?? String(choice) }))
-            currentValue: item.current
-            field.objectName: "pickInput"
-            accessibleName: item.spec.label
-            onActivated: value => item.valueEdited(item.spec.name, String(value))
-        }
-    }
-    Component {
-        id: switchField
-        AppSwitch {
-            objectName: "pickInput"
-            enabled: !item.locked
-            label: item.spec.label
-            checked: item.held === true
-            onToggled: {
-                item.switchEdited(item.spec.name, checked)
-                checked = Qt.binding(() => item.held === true)
-            }
-        }
     }
 }

@@ -448,10 +448,12 @@ def add_view() -> InstrumentsView:
     found = (
         Found("sim", "sim-source-meter", "Simulated source meter", "SIM::1",
               "Simulated source meter", True),
-        Found("sim", "sim-source-meter", "Simulated source meter", "SIM::2", None, True),
+        Found("keithley", "keithley-2400", "Keithley 2400 / 2420 / 6430", "GPIB0::25::INSTR",
+              None, False),
     )  # fmt: skip
     searched = (
         Searched("sim-source-meter", "Simulated source meter", "found", None),
+        Searched("keithley-2400", "Keithley 2400 / 2420 / 6430", "found", None),
         Searched("visa-raw", "VISA instrument", "cannot-search", None),
     )
     return view(
@@ -463,10 +465,29 @@ def add_view() -> InstrumentsView:
         search=SearchView(False, found, searched),
         drivers=(
             driver(),
+            driver(driver="keithley-2400", name="Keithley 2400 / 2420 / 6430", channels=("out",),
+                   simulated=False, plugin="keithley"),
             driver(driver="visa-raw", name="VISA instrument", simulated=False,
                    can_search=False, plugin="visa"),
         ),
     )  # fmt: skip
+
+
+def search_details_view() -> InstrumentsView:
+    """The add sheet after a search where one driver found, one found nothing, one cannot
+    search and one failed."""
+    base = add_view()
+    searched = (
+        *base.search.searched,
+        Searched("keithley-2612", "Keithley 2612", "nothing", None),
+        Searched(
+            "lock-in",
+            "Lock-in amplifier",
+            "failed",
+            Problem("error", {"detail": "nothing answers at GPIB0::8"}),
+        ),
+    )
+    return replace(base, search=replace(base.search, searched=searched))
 
 
 def walking_view() -> InstrumentsView:
@@ -741,17 +762,21 @@ def stuck_view() -> InstrumentsView:
     return not_safe_view()
 
 
-# The simulated SR830 lock-in: one instrument, each channel with the kinds it plays.
+# The simulated SR830 and 34401A: one instrument, each channel with the kinds it plays.
 LOCKIN_KINDS = (
     ("ref", ("LockIn", "FrequencySource")),
+    ("sine", ("SineOutput",)),
     *((f"aux{n}", ("DCSource",)) for n in range(1, 5)),
     *((f"in{n}", ("Voltmeter",)) for n in range(1, 5)),
+    ("in", ("Multimeter",)),
 )
 KIND_LABELS = (
     ("LockIn", {"en": "Lock-in", "it": "Lock-in"}),
     ("FrequencySource", {"en": "Frequency source", "it": "Sorgente di frequenza"}),
+    ("SineOutput", {"en": "Sine output", "it": "Uscita sinusoidale"}),
     ("DCSource", {"en": "DC source", "it": "Sorgente DC"}),
     ("Voltmeter", {"en": "Voltmeter", "it": "Voltmetro"}),
+    ("Multimeter", {"en": "Multimeter", "it": "Multimetro"}),
 )
 DC = dict(KIND_LABELS)["DCSource"]
 SOURCE_LIMITS = (
@@ -761,20 +786,41 @@ SOURCE_LIMITS = (
 )
 
 
-# what the lock-in kind calls its readings and its limit (a reading with no label is shown by name)
+# What the lock-in kinds call their readings and limits (a name with no label is shown by name).
 LOCKIN_FIELD_LABELS = {
-    "x": "X",
-    "y": "Y",
-    "r": "R",
-    "phase": {"en": "Phase", "it": "Fase"},
-    "max_frequency": {"en": "Maximum frequency", "it": "Frequenza massima"},
+    "frequency": {"en": "Frequency", "it": "Frequenza"},
+    "max_frequency": {"en": "Largest frequency", "it": "Frequenza massima"},
 }
-
-
+SINE_FIELD_LABELS = {
+    "amplitude": {"en": "Amplitude", "it": "Ampiezza"},
+    "max_step": {"en": "Largest jump", "it": "Salto massimo"},
+    "step_delay": {"en": "Wait between steps", "it": "Attesa tra i passi"},
+}
 DC_FIELD_LABELS = {
     "level": {"en": "Level", "it": "Livello"},
-    "max_level": {"en": "Maximum level", "it": "Livello massimo"},
+    "max_level": {"en": "Largest level", "it": "Livello massimo"},
 }
+# The limits the SR830's channels carry: the largest frequency, the SINE OUT's steps (2 mV
+# every 0.1 s) and the AUX OUT's (10.5 V, 1 mV every 0.1 s), as the kinds declare them.
+REF_LIMITS = (
+    LimitView(
+        "max_frequency",
+        "Hz",
+        102000.0,
+        None,
+        None,
+        LOCKIN_FIELD_LABELS["max_frequency"],
+    ),
+)
+SINE_LIMITS = (
+    LimitView("max_step", "V", None, None, 0.002, SINE_FIELD_LABELS["max_step"]),
+    LimitView("step_delay", "s", None, None, 0.1, SINE_FIELD_LABELS["step_delay"]),
+)
+AUX_LIMITS = (
+    LimitView("max_level", "V", 10.5, None, None, DC_FIELD_LABELS["max_level"]),
+    LimitView("max_step", "V", None, None, 0.001, SINE_FIELD_LABELS["max_step"]),
+    LimitView("step_delay", "s", None, None, 0.1, SINE_FIELD_LABELS["step_delay"]),
+)
 
 
 def lockin(**changes: Any) -> InstrumentView:
@@ -792,6 +838,16 @@ def lockin(**changes: Any) -> InstrumentView:
         problem=None,
         channel_kinds=LOCKIN_KINDS,
         kind_labels=KIND_LABELS,
+        channel_limits=(
+            ("ref", REF_LIMITS),
+            ("sine", SINE_LIMITS),
+            *((f"aux{n}", AUX_LIMITS) for n in range(1, 5)),
+        ),
+        channel_settings=(
+            ("ref", "Hz"),
+            ("sine", "V"),
+            *((f"aux{n}", "V") for n in range(1, 5)),
+        ),
     )
     return replace(base, **changes)
 
@@ -812,7 +868,8 @@ def dc_choices(name: str, owners: dict[str, str]) -> tuple[Choice, ...]:
 
 
 def lockin_ref(**changes: Any) -> RoleView:
-    """The reference: a lock-in kind that only keeps, so it never blocks anything."""
+    """The reference: a lock-in kind that only keeps, so it never blocks anything. It reads and
+    sets the frequency (the lock-in kind carries it, or the frequency source beside it)."""
     base = RoleView(
         name="lockin",
         kind="LockIn",
@@ -820,27 +877,44 @@ def lockin_ref(**changes: Any) -> RoleView:
         channel="lockin1:ref",
         choices=(Choice("lockin1:ref", "lockin1", "ref", None),),
         missing=None,
-        limits=(LimitView("max_frequency", "Hz", 1000.0),),
+        limits=REF_LIMITS,
         limits_state="set",
         accepted=False,
         warning_remaining=None,
-        readings=(
-            ReadingView("x", "V", 0.0012, READ_AT),
-            ReadingView("y", "V", 0.0003, READ_AT),
-            ReadingView("r", "V", 0.0012, READ_AT),
-            ReadingView("phase", "deg", 14.0, READ_AT),
-        ),
-        setting=None,
-        can_set=False,
-        cannot_set_why="no-setting",
+        readings=(ReadingView("frequency", "Hz", 1000.0, READ_AT),),
+        setting=SettingView("frequency", "Hz"),
+        can_set=True,
+        cannot_set_why=None,
         walk=None,
-        kind_methods=("read_x", "read_y", "read_r", "read_phase"),
+        kind_methods=("set_reference", "set_input", "input", "set_filter", "read_xy"),
         role="lockin",
         label="Lock-in",
         field_labels=LOCKIN_FIELD_LABELS,
         keep_only=True,
         at_ends=("keep",),
         kind_label=dict(KIND_LABELS)["LockIn"],
+    )
+    return replace(base, **changes)
+
+
+def sine_role(**changes: Any) -> RoleView:
+    """The SINE OUT: a keep-only kind with no zero, so its smallest amplitude (4 mV) is its floor."""
+    base = replace(
+        lockin_ref(),
+        name="sine",
+        kind="SineOutput",
+        channel="lockin1:sine",
+        choices=(Choice("lockin1:sine", "lockin1", "sine", None),),
+        limits=SINE_LIMITS,
+        readings=(ReadingView("amplitude", "V", 0.004, READ_AT),),
+        setting=SettingView("amplitude", "V"),
+        kind_methods=("set_amplitude", "amplitude"),
+        role="sine",
+        label="Sine output",
+        field_labels=SINE_FIELD_LABELS,
+        kind_label=dict(KIND_LABELS)["SineOutput"],
+        output=0.004,
+        zero=0.004,
     )
     return replace(base, **changes)
 
@@ -902,7 +976,14 @@ def lists_view() -> InstrumentsView:
                 driver="sim-lock-in",
                 name="SR830 lock-in (simulated)",
                 channels=tuple(name for name, _ in LOCKIN_KINDS),
-                kinds=("LockIn", "FrequencySource", "DCSource", "Voltmeter"),
+                kinds=(
+                    "LockIn",
+                    "FrequencySource",
+                    "SineOutput",
+                    "DCSource",
+                    "Voltmeter",
+                    "Multimeter",
+                ),
             ),
         ),
     )
@@ -936,6 +1017,54 @@ def voltmeter(**changes: Any) -> RoleView:
     return replace(base, **changes)
 
 
+def multimeter(**changes: Any) -> RoleView:
+    """The 34401A beside the lock-in: its one channel `in`, only reads."""
+    base = replace(
+        voltmeter(),
+        name="multimeter",
+        kind="Multimeter",
+        channel="lockin1:in",
+        choices=(Choice("lockin1:in", "lockin1", "in", None),),
+        kind_methods=("configure_voltage", "read_voltage"),
+        role="multimeter",
+        label="Multimeter",
+        kind_label=dict(KIND_LABELS)["Multimeter"],
+    )
+    return replace(base, **changes)
+
+
+def lockin_view() -> InstrumentsView:
+    """The simulated SR830 and 34401A in use: the reference and the SINE OUT (at 0.50 V, so
+    "All outputs to 0 V" has the SINE OUT's floor to say), an AUX OUT away from zero, an AUX IN
+    and the multimeter. The drivers' words are the Wired-to labels."""
+    away = source(
+        0,
+        output=0.5,
+        readings=(ReadingView("level", "V", 0.5, READ_AT),),
+        choices=dc_choices("sources[0]", {"lockin1:aux1": "sources[0]"}),
+    )
+    wired = (
+        ("ref", "Reference"),
+        ("sine", "SINE OUT"),
+        ("aux1", "AUX OUT 1"),
+        ("in1", "AUX IN 1"),
+        ("in", "34401A"),
+    )
+    return replace(
+        lists_view(),
+        instruments=(lockin(wired_to=wired),),
+        roles=(
+            lockin_ref(),
+            sine_role(
+                output=0.5, readings=(ReadingView("amplitude", "V", 0.5, READ_AT),)
+            ),
+            away,
+            voltmeter(),
+            multimeter(),
+        ),
+    )
+
+
 def lockin_form_view() -> InstrumentsView:
     """What the lock-in sweep's form is drawn against: the `lists` instruments with the voltmeter its optional
     meter may take."""
@@ -948,6 +1077,22 @@ def lockin_form_view() -> InstrumentsView:
     )
     return replace(
         base, instruments=(lockin(wired_to=wired),), roles=(*base.roles, voltmeter())
+    )
+
+
+def lockin_wires_view() -> InstrumentsView:
+    """The same instruments with nothing left on by an earlier run: the real lock-in experiment's wires."""
+    base = lockin_form_view()
+    wired = (
+        ("ref", "Reference"),
+        ("aux1", "AUX OUT 1"),
+        ("aux2", "AUX OUT 2"),
+        ("in1", "AUX IN 1"),
+    )
+    return replace(
+        base,
+        instruments=(lockin(wired_to=wired),),
+        roles=(lockin_ref(), source(0), source(1), voltmeter()),
     )
 
 
@@ -999,6 +1144,7 @@ STATES: dict[str, Callable[[], InstrumentsView]] = {
     "empty": empty_view,
     "nodriver": nodriver_view,
     "add": add_view,
+    "search-details": search_details_view,
     "warning": warning_view,
     "accepted": accepted_view,
     "walking": walking_view,
@@ -1018,5 +1164,7 @@ STATES: dict[str, Callable[[], InstrumentsView]] = {
     "lists": lists_view,
     "lists-empty": lists_empty_view,
     "lockin-form": lockin_form_view,
+    "lockin-wires": lockin_wires_view,
+    "lockin": lockin_view,
     "zero-kind": zero_kind_view,
 }

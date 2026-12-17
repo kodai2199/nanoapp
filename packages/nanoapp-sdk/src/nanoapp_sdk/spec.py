@@ -41,10 +41,10 @@ __all__ = [
     "spec_from_data",
 ]
 
-FORMAT = 2  # the format of the blocks written and the only one read
+FORMAT = 3  # the format of the blocks written and the only one read
 SHAPES = ("one", "optional", "list")
 _AT_ENDS = ("zero", "keep")
-_TYPES = ("float", "int", "bool", "str", "file")
+_TYPES = ("float", "int", "bool", "str", "file", *values.LIST_OF)
 
 
 class ManifestError(ValueError):
@@ -297,9 +297,10 @@ class When(_Data):
 class ParamSpec(_Data):
     """One parameter of an experiment, an analysis or a role's settings.
 
-    `type` is "float", "int", "bool", "str" or "file". A file has `suffixes` and
-    `max_kb` and no default; `optional` says the value may be None. `label`, `help` and
-    `group` are text, or one text per language. `to_data` is the table the manifest and
+    `type` is "float", "int", "bool", "str", "file" or "list[str]" (also int, float: a
+    multi-select, `min` and `max` count what is ticked). `slider` and `step` draw a
+    number's slider and arrows. A file has `suffixes` and `max_kb` and no default; `optional` says the value may be None. `label`, `help` and
+    `heading` are text, or one text per language. `to_data` is the table the manifest and
     the protocol hold; `from_data` reads it back.
     """
 
@@ -312,12 +313,16 @@ class ParamSpec(_Data):
     optional: bool = False
     min: float | None = None
     max: float | None = None
+    slider: str | None = None  # "linear" or "log"; needs min and max
+    step: float | None = None  # arrows move by it
     choices: tuple | None = None
     choice_labels: Mapping[str, Any] | None = None
     label: str | dict | None = None
     help: str | dict | None = None
-    group: str | dict | None = None
+    heading: str | dict | None = None
     folded: bool = False
+    drawing: bool = False  # the heading has a drawing beside its fields
+    line: int | None = None  # the number of the Line that holds the field
     when: When | None = None
     remember: str | None = None
 
@@ -332,15 +337,27 @@ class ParamSpec(_Data):
         "optional": _flag,
         "min": _number,
         "max": _number,
+        "slider": _one_of(("linear", "log")),
+        "step": _number,
         "choices": lambda value, what: tuple(_any(_list(value, what), what)),
         "choice_labels": _table,
         "label": _label,
         "help": _label,
-        "group": _label,
+        "heading": _label,
         "folded": _flag,
+        "drawing": _flag,
+        "line": _count,
         "when": _one(When),
         "remember": _text,
     }
+
+    def _check(self) -> None:
+        if self.step is not None and self.step <= 0:
+            raise ManifestError(f"parameter {self.name} step must be above 0")
+        if self.slider and (self.min is None or self.max is None):
+            raise ManifestError(f"parameter {self.name} slider needs min and max")
+        if self.line == 0:
+            raise ManifestError(f"parameter {self.name} line counts from 1")
 
     def convert(
         self, value: object, *, form: bool = False
@@ -378,10 +395,10 @@ class KindSpec(_Data):
 
     @property
     def zeroable(self) -> bool:
-        """A walk may end at zero: the kind has a setting and does not only keep."""
-        return self.setting is not None and not (
-            self.at_end and "zero" not in self.at_end
-        )
+        """A walk may end at zero: the kind has a setting and does not only keep, or it only
+        keeps but cannot be 0 (its `zero` is a floor, as the SINE OUT's 4 mV)."""
+        keeps = bool(self.at_end) and "zero" not in self.at_end
+        return self.setting is not None and (not keeps or self.zero != 0)
 
     _noun = "kind"
     _must = ("methods", "zero", "at_end")
@@ -583,6 +600,7 @@ class ExperimentSpec(_Measured):
     check: bool = False
     confirm: bool = False
     plan: bool = False
+    drawing: bool = False  # a drawing beside the fields with no heading
     in_name: tuple[str, ...] = ()
     analyses: tuple[str, ...] = ()
     parameters: tuple[ParamSpec, ...] = ()
@@ -596,6 +614,7 @@ class ExperimentSpec(_Measured):
         "roles": _each(RoleSpec),
         "confirm": _flag,
         "plan": _flag,
+        "drawing": _flag,
         "analyses": _strings,
     }
 

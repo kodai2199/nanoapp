@@ -163,3 +163,13 @@ def test_the_found_instruments_and_the_searches_are_sorted_for_the_sheet() -> No
         ("beta", "ADDR::2"),
     ]
     assert [s["driverName"] for s in data["searched"]] == ["Alpha", "beta"]
+
+
+# the SINE OUT's floor
+def test_a_channel_whose_kind_has_a_floor_says_it_for_the_zero() -> None:
+    """The SINE OUT cannot be 0: its kind's zero is 4 mV, and the entry names it where
+    "All outputs to 0 V" goes (in the unit that reads it); every other channel says nothing."""
+    held = {e["channel"]: e for e in convert(fake.lockin_view(), {})["held"]}
+    assert held["lockin1:sine"]["zeroFloor"] == {"value": "4", "unit": "mV"}
+    assert held["lockin1:aux1"]["zeroFloor"] == {}
+    assert held["lockin1:ref"]["zeroFloor"] == {}

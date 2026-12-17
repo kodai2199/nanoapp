@@ -12,7 +12,7 @@ import NanoApp.Screens
 Rectangle {
     id: root
     required property var parameters
-    required property var groups
+    required property var headings
     required property string ref
     // what is wrong with each field, in words
     required property var problems
@@ -72,16 +72,16 @@ Rectangle {
             border.width: 0
             color: Theme.clear
             parameters: root.parameters
-        groups: root.groups
+        headings: root.headings
         compact: true
+            drawings: Run.drawings
             values: Run.values
             problems: root.problems
             was: root.was
             hidden: Run.hidden
             files: Run.files
             ref: root.ref + "\nnext" // lint-ok: a key, not shown
-            onValueEdited: (name, text) => Run.setValue(name, text)
-            onSwitchEdited: (name, on) => Run.setValue(name, on)
+            onEdited: (name, value) => Run.setValue(name, value)
             onFileChosen: (name, url) => Run.chooseFile(name, url)
             onFileAgain: name => Run.readFileAgain(name)
         }

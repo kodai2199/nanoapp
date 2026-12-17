@@ -2,7 +2,7 @@
 name = "file-source-meter"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["nanoapp-sdk"]
+dependencies = ["nanoapp-sdk>=0.12,<0.13"]
 
 # A test plugin: its state lives in a folder, so a test can read it after the worker is killed.
 # No dev group, so its environment needs no network.
@@ -19,7 +19,7 @@ entries = ["file_source_meter:FileSourceMeter"]
 [[tool.nanoapp.declared]]
 entry = "file_source_meter:FileSourceMeter"
 kind = "driver"
-format = 2
+format = 3
 name = "File source meter"
 kinds = [
   { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, field_labels = { current_limit = { en = "Current limit (compliance)", it = "Limite di corrente (compliance)" } }, methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"], limits = ["max_voltage", "max_step", "step_delay", "current_limit"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s", current_limit = "A" }, default_limits = { current_limit = 1e-06, max_voltage = 200.0 }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "keep"] },

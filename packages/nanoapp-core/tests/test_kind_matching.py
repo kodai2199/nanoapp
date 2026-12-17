@@ -40,7 +40,7 @@ def driver_block(kinds, channels):
     return {
         "entry": "drv:Drv",
         "kind": "driver",
-        "format": 2,
+        "format": 3,
         "name": "Drv",
         "kinds": kinds,
         "channels": [{"name": n, "kinds": k} for n, k in channels],
@@ -51,7 +51,7 @@ def experiment_block(methods, kind="DCSource"):
     return {
         "entry": "exp:run",
         "kind": "experiment",
-        "format": 2,
+        "format": 3,
         "name": "Exp",
         "roles": [{"name": "src", "kind": kind, "methods": methods}],
         "columns": [],
@@ -223,7 +223,7 @@ def test_a_live_kind_comes_from_the_drivers_declaration():
     block = {
         "entry": "drv:Drv",
         "kind": "driver",
-        "format": 2,
+        "format": 3,
         "name": "Drv",
         "kinds": [
             {

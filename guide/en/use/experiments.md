@@ -125,15 +125,16 @@ A page whose connections all have a saved choice opens already confirmed.
       adds the next free channel, **Take off**{.ui} removes one, <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> move it and <kbd>Del</kbd>
       removes it. **No free channel.**{.ui} appears when all channels of that kind are in use.
 
-    ![The page of the lock-in sweep: a list of sources, each with its own fields](../assets/pictures/run-lockin-form.png)
+    ![The connections of the lock-in measurement: a pick for each channel, with its own fields](../assets/pictures/run-lockin-wires.png)
 
-    A line can carry **fields of its own** under its channel. In the picture each source has **Use** (**fixed**, **inner** or
-    **outer**) and fields that go with it: **Value** for a fixed source, **Start**, **Stop** and **Points** for
+    A pick carries **fields of its own** under its channel. In the picture each AUX OUT has **Use as** (**Fixed**, **Inner axis** or
+    **Outer axis**) and fields that go with it: **Value** for a fixed source, **Start**, **Stop** and **Points** for
     an axis (see [fields that appear when needed](#when)). The queue and the run's record keep them like parameters;
-    a series varies only parameters.
+    a series varies only parameters. The [lock-in measurement](lockin.md#wires) goes through each.
 
-    The page has no switch for how a channel ends. A source goes back to 0 V when the run ends, unless the experiment's author wrote it to
-    be kept on; such a channel is then shown "kept on at 0.500 V" on its line, and is [kept on](instruments.md#kept) on the instruments.
+    A channel that can end two ways has **At the end**{.ui}: **Zero**{.ui} brings it back to 0 V when the run ends, **Keep on**{.ui} leaves
+    it where it is. A channel that can only be kept on, such as a lock-in reference, does not ask. A channel kept on is shown
+    "kept on at 0.500 V" on its line, and is [kept on](instruments.md#kept) on the instruments.
 
 ??? note "Details: a channel with no limits, or an older project"
     A channel without limits says "No limits are set for this channel, so the run is refused." under its line, with
@@ -143,16 +144,33 @@ A page whose connections all have a saved choice opens already confirmed.
 ### 2 Set up the run {#setup}
 
 The parameters are the experiment's settings for one run (sweep range, step, wait…). Each field has the unit beside its value, and
-often a line of help under it. Most are numbers; a few are a list of choices, or a switch. A plugin's author sorts them under
-**headings** (see [Group the fields](../write/form.md#groups)): the transfer curve has **Drain**, **Gate sweep**, **Direction** and
-**Timing**. Fields without a heading come first, under no title; fields under one heading share a row when there is room.
+often a line of help under it. Most are numbers; a few are a choice, a set of boxes, a switch or a text. A plugin's author sorts them under
+**headings** (see [Put fields under headings](../write/form.md#headings)): the transfer curve has **Drain**, **Direction**, **Timing**
+and **Gate sweep**. Fields without a heading come first, under no title.
+
+Every field takes a fixed width in cells, so choosing a value never moves anything beside it:
+
+- **A number**: the field with its unit inside. Where the author gave a range, a **slider** sits beside it (under it on a narrow form);
+  the two always show the same value, and a value you type is not rounded to the slider's positions. Where the author gave a
+  step, two small **arrows** appear at the end of the field; <kbd>↑</kbd> <kbd>↓</kbd> in the field and the mouse wheel do the same.
+  Each press adds or takes off one step and stops at the minimum and maximum; what you type stays free.
+- **A choice**: buttons side by side up to four options, a drop-down from five.
+- **Several choices**: a box for each, ticked or not, in the author's order (the lock-in's **Read**: X, Y, R, θ). A
+  field can ask for a least or most number ticked ("Tick at least 1") and stays red until it is right.
+- **On or off**: a switch with its label (**Sweep back**).
+- **A text**: **Name**{.ui} of a column, for example.
+
+Fields that belong to a choice, such as **Start**{.ui}, **Stop**{.ui} and **Points**{.ui} under **Inner axis**, stay in its block: they stand
+beside it when they fit, else on the line under it, and only that heading grows or shrinks. A switch and the field it turns on
+share a line; switched off, the field's place stays empty. Headings of half the width stand side by side, two to a row; one
+that needs more, and every heading when the window is narrow, takes a row of its own. The lines inside a heading wrap by cells.
 
 The fields start from the parameters of your last run of this experiment in the project (the sample of the project's newest
 run), or from the experiment's own defaults when there is none. **↺ Reset to defaults**{.ui}, at the top right of the card, sets every parameter to the
 experiment's default and forgets chosen files (a file parameter has no default: choose it again with **Choose…**{.ui}).
 Connections, **Name**, **Sample** and **Notes** stay as they are.
 
-A sweep has two fields of its own. **Sweep back** is an **Off | Sweep back** switch: when on, the swept source goes to the end and
+A sweep has two fields of its own. **Sweep back** is a switch: when on, the swept source goes to the end and
 returns to where it started, and **Cycles** appears: how many times it goes there and back. A small drawing of the path shows
 what you chose.
 
@@ -248,8 +266,8 @@ beside each value you change, and has its own **＋ Add to runs queue**{.ui}; no
 
 ## The experiments that ship with NanoApp {#shipped}
 
-NanoApp brings the transfer curve and the output curve, FET analyses ([Analyse a run](analyse.md)) and three more things, described here:
-a map of drain current, an experiment that waits for a temperature, and a simulated cryostat.
+NanoApp brings the transfer curve and the output curve, FET analyses ([Analyse a run](analyse.md)) and two more things, described here:
+a map of drain current and a simulated cryostat.
 
 ### Gate–drain map {#map}
 
@@ -261,7 +279,7 @@ Its fields sit under the headings **Gate**, **Drain**, **Lines** and **Timing**.
 |---|---|
 | **Gate from**, **Gate to**, **Gate step** | The gate values, one line of the map each. |
 | **Drain from**, **Drain to**, **Drain step** | The drain values on each line. |
-| **Lines** | **Raster**: the drain is swept the same way on every line, and walked back to the start between lines, at the speed of its limits (never in one jump). **Serpentine**: the drain is swept forwards and then backwards, line after line, and is never walked back. |
+| **Lines** | **Raster**: the drain is swept the same way on every line, and walked back to the start between lines, at the speed of its limits (never in one jump). **Serpentine**: the drain is swept forwards and then backwards, line after line, and is never walked back. **Up and back**: at each gate value the drain is swept from start to stop and back to start, the gate held; each point is marked up or back, so you can compare the two legs. A small drawing beside **Lines** shows the drain's path over the first lines. |
 | **Settling time** | The wait after each point is set, before it is read. |
 | **Settling time per line** | The wait after the gate is moved, before a line starts. |
 
@@ -271,35 +289,18 @@ number of points and lines and the estimated time; **Start**{.ui} then opens **B
 
 ![The map filling in while the run goes](../assets/pictures/run-map.png)
 
-The plot has two maps, drain current and gate current, with a symmetric colour scale (the current changes sign across zero drain
-bias), and drain current against drain voltage, one curve per gate value (see [A family of curves](run.md#families)). The map
+The plot has two maps, i<sub>ds</sub> and i<sub>g</sub>, with a symmetric colour scale (the current changes sign across zero drain
+bias), then i<sub>ds</sub> against V<sub>ds</sub>, one curve per gate value, and i<sub>ds</sub> against V<sub>g</sub>, one curve per drain value (see [A family of curves](run.md#families)).
+An **Up and back** run has a second selector beside the plots, **Up**{.ui} and **Back**{.ui}: every plot then shows only that leg's points, while the run goes and on the Runs page.
+The file has a column `leg` saying `up` or `back` for each point; an exported picture is written once per leg. The map
 fills point by point as they arrive, even at 2000 × 2000 cells, and the window stays usable; the curves keep every line,
 while the run goes and after it.
 
 **Stop**{.ui} works at every point, not only between lines: the run ends within one point, and each channel then goes back to zero (see [A channel kept on](instruments.md#kept)).
 
-### Set temperature {#set-temperature}
-
-**Set temperature** sets a temperature controller and waits until the temperature has settled. It takes one connection, `controller`, of channel
-kind **Temperature controller**, and runs the way any experiment does: it can be queued, and a [series](run.md#series) can step it.
-
-| Field | Meaning |
-|---|---|
-| **Target** | The temperature to reach, in K (300 by default). |
-| **Tolerance** | How far from the target still counts as there, in K (0.1). |
-| **Dwell** | How long the temperature must stay within the tolerance, in s (60). If it leaves, the count starts again. |
-| **Timeout** | How long to wait in all, in s (1800, 30 minutes). |
-
-The plot shows temperature against time, read once a second. The run ends when the temperature has stayed within the tolerance for the
-dwell. If it has not by the timeout, the run fails with a sentence that says how far it got: "79.2 K, not within 0.1 K of 80 K after 30 min".
-A queue holds on a failed run (see [when the queue waits](run.md#hold)).
-
-The controller is kept on at the end, at the target, whether the run ends well or not: the temperature stays and the runs that
-follow can use it. It leaves that value only when another run sets it or you zero it on the instruments (see [A channel kept on](instruments.md#kept)).
-
 ### The simulated cryostat {#cryostat}
 
-Like the simulated source meter, **Simulated cryostat** lets you try **Set temperature** with no hardware, and appears when **Simulated instruments**{.ui}
+Like the simulated source meter, **Simulated cryostat** lets you try [a series over the temperature](run.md#series-temperature) with no hardware, and appears when **Simulated instruments**{.ui}
 is **On**{.ui} (see [Try it with simulated instruments](instruments.md#simulated)). Its one channel, `sample`, starts at 300 K and follows the set point with a lag
 and some noise: `CRYO::5` lags by 5 s and `CRYO::1` by 1 s. The limits are those of any temperature controller: **Maximum temperature**, in K, which
 no set point may pass, and **Maximum rate**, in K/min, at which the set point is walked towards a far target.

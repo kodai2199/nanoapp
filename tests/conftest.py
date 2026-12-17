@@ -6,6 +6,7 @@ fixtures only, so a test that needs no Qt pays nothing. The repository's root
 """
 
 import os
+import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -210,7 +211,6 @@ class ShownWindow:
         """Run the event loop until `predicate()` is true; fail with `message` after `timeout` ms."""
         from PySide6.QtCore import QElapsedTimer
         from PySide6.QtGui import QGuiApplication
-        from PySide6.QtTest import QTest
 
         clock = QElapsedTimer()
         clock.start()
@@ -218,7 +218,9 @@ class ShownWindow:
             if clock.hasExpired(timeout):
                 pytest.fail(f"timeout after {timeout} ms: {message}")
             QGuiApplication.processEvents()
-            QTest.qWait(1)
+            # not `QTest.qWait`: it holds the GIL while it sleeps, so a bridge's worker thread
+            # (a run opening, a plugin scan) gets it back only every 5 ms and takes seconds
+            time.sleep(0.001)
 
     def wait_images(self) -> None:
         """Wait until no Image of the window is still loading."""
@@ -541,14 +543,15 @@ def start_app(
     from nanoapp_core import plugins
     from nanoapp_core.names import SystemFolders
     from nanoapp_core.settings import AppSettings
+    from core_support.live import VISA_PLUGINS
 
-    # The Keithley driver is a real one: with it a set of instruments is never "without a driver" and its
+    # The VISA drivers are real ones: with them a set of instruments is never "without a driver" and its
     # search asks the host's VISA. These tests are about the app, so the PC has none.
     find = plugins.find
     monkeypatch.setattr(
         plugins,
         "find",
-        lambda *a, **k: [p for p in find(*a, **k) if p.name != "keithley"],
+        lambda *a, **k: [p for p in find(*a, **k) if p.name not in VISA_PLUGINS],
     )
     started: list[Any] = []
 

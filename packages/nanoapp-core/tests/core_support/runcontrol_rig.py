@@ -59,6 +59,7 @@ class Spy:
         self.live, self.order = live, order
         self.lent, self.given, self.kwargs, self.reclaims = [], [], [], []
         self.channels = live.channels
+        self.walks = live.walks
         self.loans = self  # run control reaches `lend` and `reclaim` through the part
         self.simulated = frozenset()
         self.refuse = None

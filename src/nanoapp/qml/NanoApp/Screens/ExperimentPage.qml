@@ -75,7 +75,7 @@ FocusScope {
     readonly property bool inField: root.focused !== null && root.focused.cursorPosition !== undefined
     readonly property int pad: Theme.space2
     // What the status line says: Esc and the sections are the window's keys, the others this page's.
-    readonly property var hints: keys.hints
+    readonly property var hints: root.keys.hints
     // The window's keys, to name them in `keys`.
     property var windowActions
 
@@ -222,16 +222,16 @@ FocusScope {
     // The form as it stands (notes kept first) goes to the end of the queue; a refusal comes
     // back through `Queue.refused`.
     // One entry for each value of one parameter; the notes first, as for one entry.
-    function addSeries(parameter, text, waitBetween) {
+    function addSeries(parameter, text, waitBetween, settle) {
         root.refused = null
         form.detailsCard.commit()
-        Queue.addSeries(parameter, text, waitBetween)
+        Queue.addSeries(parameter, text, waitBetween, settle)
     }
 
     // The waiting runs `ids` replaced by one block per value.
-    function repeatSeries(ids, parameter, text, waitBetween) {
+    function repeatSeries(ids, parameter, text, waitBetween, settle) {
         root.refused = null
-        Queue.repeatSeries(ids, parameter, text, waitBetween)
+        Queue.repeatSeries(ids, parameter, text, waitBetween, settle)
     }
     function addToQueue() {
         if (form.needsConfirm)
@@ -417,8 +417,7 @@ FocusScope {
     // in the Notes is text. A key held down repeats: its repeats are taken and do nothing (a held
     // Ctrl+Enter must not start runs). Ctrl+H and Alt+1 .. Alt+9 (a plot) work also in a text field (Notes,
     // which would type the digit): shortcuts, not keys.
-    AppActions {
-        id: keys
+    readonly property AppActions keys: AppActions {
         objectName: "experimentPageActions"
         inherit: root.windowActions
         actions: [
@@ -443,7 +442,7 @@ FocusScope {
                       { ids: ["section-1", "section-2", "section-3"], label: qsTr("sections") }] // lint-ok: keys and ids, not shown: section-1, section-2, section-3
         })
     }
-    Keys.onPressed: event => { event.accepted = keys.handle(event) }
+    Keys.onPressed: event => { event.accepted = root.keys.handle(event) }
 
     Keys.onTabPressed: event => {
         const next = root.focused ? root.focused.nextItemInFocusChain(true) : null
@@ -589,7 +588,7 @@ FocusScope {
         id: dialogs
         parameters: root.parameters
         anchors.fill: parent
-        onSeriesAdded: (parameter, text, waitBetween) => root.addSeries(parameter, text, waitBetween)
-        onSeriesRepeated: (ids, parameter, text, waitBetween) => root.repeatSeries(ids, parameter, text, waitBetween)
+        onSeriesAdded: (parameter, text, waitBetween, settle) => root.addSeries(parameter, text, waitBetween, settle)
+        onSeriesRepeated: (ids, parameter, text, waitBetween, settle) => root.repeatSeries(ids, parameter, text, waitBetween, settle)
     }
 }

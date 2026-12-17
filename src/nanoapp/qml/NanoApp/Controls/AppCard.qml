@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import NanoApp.Bridge
 import NanoApp.Theme
 
 // The card of a page: a frame, a heading with `actions` at its end, and what is declared inside
@@ -8,6 +9,8 @@ Rectangle {
     id: root
 
     property string title
+    // The title names quantities (`V_ds`): drawn with their subscripts.
+    property bool quantities: false
     // Space between the heading and the content, and between content items.
     property int spacing: Theme.space2
     // Room between the frame and the content.
@@ -49,7 +52,11 @@ Rectangle {
 
             AppLabel {
                 id: heading
-                text: root.title
+                readonly property bool drawn: root.quantities && Format.plain(root.title) !== root.title
+                text: drawn ? Format.rich(root.title) : root.quantities ? Format.plain(root.title) : root.title
+                textFormat: drawn ? Text.RichText : Text.PlainText
+                clip: drawn && implicitWidth > width  // cut only when too wide: a subscript's tail stays
+                Accessible.name: root.quantities ? Format.plain(root.title) : root.title
                 role: "name"
                 elide: Text.ElideRight
                 Layout.fillWidth: true

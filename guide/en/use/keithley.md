@@ -67,6 +67,22 @@ refused, and nothing is sent.
 The table caps the instrument, not the experiment. The instruments' **Maximum voltage**{.ui} is 200 V by default (the rule of
 the old app for a back gate) and you can lower it, or raise it up to the model's range.
 
+## Used as a meter {#meter}
+
+A Keithley channel can also be used only to measure, in an experiment that offers it as a meter (the
+[lock-in measurement](lockin.md#wires) does, as **Keithley meters**). Its **Meter mode** is one of three:
+
+- **Voltmeter (sources 0 A)**: the channel sources 0 A under a **Voltage limit** (10 V at first) and reads the voltage. The
+  limit has to be one the model allows; the output must be off when the run starts, or the run is refused ("Switch the output
+  off before using it as a voltmeter").
+- **Ammeter (sources 0 V)**: the channel sources 0 V under its current limit and reads the current. On an output that is
+  already on at a voltage, it first walks to 0 V in the channel's steps; one sourcing current is refused.
+- **Read it as it is**: nothing is changed and both voltage and current are read. An output that is off is refused ("The output is
+  off: use it as a voltmeter or an ammeter").
+
+When the run ends the channel is put back as found: an output the run switched on goes to 0 V and off; one that was on goes to
+0 V and stays on. In one run a channel is a source or a meter, not both. Nothing is reset, as ever.
+
 ## The safety rules {#safety}
 
 The driver keeps the rules of the lab's old app, and keeps them one step further:

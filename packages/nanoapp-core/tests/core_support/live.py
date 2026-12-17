@@ -19,6 +19,9 @@ TESTS = Path(__file__).resolve().parents[1]
 REPO = TESTS.parents[2]
 PLUGINS = TESTS / "plugins"
 FOLDERS = [REPO / "plugins", PLUGINS]
+# Plugins whose drivers speak VISA: their environment needs packages an offline build cannot
+# fetch, and their discovery asks the host's VISA. Tests about the core and the app leave them out.
+VISA_PLUGINS = {"keithley", "hp34401a", "sr830"}
 ENV = {"offline": True, "python": sys.executable}
 WAIT = 20.0
 READ = 0.05  # the reading tick the rigs use
@@ -26,10 +29,12 @@ STEP = 0.0123  # the step delay the walks use (not the tick's READ)
 
 
 def all_plugins():
-    """The first-party and test plugins, but not the Keithley one: its driver would search the
+    """The first-party and test plugins, but not the VISA ones: their drivers would search the
     host's VISA (these tests are about the core, whatever the host has)."""
     return [
-        p for p in plugins.find([REPO / "plugins", PLUGINS]) if p.name != "keithley"
+        p
+        for p in plugins.find([REPO / "plugins", PLUGINS])
+        if p.name not in VISA_PLUGINS
     ]
 
 

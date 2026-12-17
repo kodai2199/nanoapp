@@ -1,4 +1,4 @@
-"""The Run bridge's form of M6.4: roles and their picks, settings, groups, `when`, the plugin's own
+"""The Run bridge's form of M6.4: roles and their picks, settings, headings, `when`, the plugin's own
 problems and error, the Writes line (step 6a). Fake control and instruments roles; one test on the real
 core with the lock-in sweep test plugin."""
 
@@ -72,7 +72,7 @@ def test_the_experiment_gives_roles_with_their_settings_and_offered_channels(
     by_name = {s["name"]: s for s in sources["settings"]}
     assert by_name["use"]["kind"] == "choice" and by_name["use"]["when"] is None
     assert by_name["start"]["when"] == {"name": "use", "values": ["inner", "outer"]}
-    assert by_name["start"]["unit"] == "V" and by_name["start"]["group"] == ""
+    assert by_name["start"]["unit"] == "V" and by_name["start"]["heading"] == ""
     assert by_name["points"]["kind"] == "integer" and by_name["points"]["max"] == 201
     assert lockin["settings"] == [] and meter["offered"][0]["channel"] == "dmm:v"
 
@@ -96,26 +96,30 @@ def test_a_role_offers_only_the_channels_the_instruments_have_usable(
     assert run_set.run.picks["meter"] == []  # an optional role without a channel: None
 
 
-def test_parameters_carry_group_when_and_groups_come_in_order(run_set: RunSet) -> None:
+def test_parameters_carry_heading_when_and_headings_come_in_order(
+    run_set: RunSet,
+) -> None:
     open_lockin(run_set)
     experiment = run_set.run.experiment
     by_name = {p["name"]: p for p in experiment["parameters"]}
-    assert [by_name[n]["group"] for n in ("frequency", "harmonic", "tau", "wait")] == [
+    assert [
+        by_name[n]["heading"] for n in ("frequency", "harmonic", "tau", "wait")
+    ] == [
         "Reference",
         "Reference",
         "Timing",
         "Timing",
     ]
     assert by_name["frequency"]["when"] is None
-    assert experiment["groups"] == [
+    assert experiment["headings"] == [
         {"name": "Reference", "label": "Reference", "folded": False},
         {"name": "Timing", "label": "Timing", "folded": True},
     ]
     run_set.base.context.language = "it"
     run_set.run.relabel()
     experiment = run_set.run.experiment
-    assert [g["label"] for g in experiment["groups"]] == ["Reference", "Tempi"]
-    assert [g["name"] for g in experiment["groups"]] == ["Reference", "Timing"]
+    assert [g["label"] for g in experiment["headings"]] == ["Reference", "Tempi"]
+    assert [g["name"] for g in experiment["headings"]] == ["Reference", "Timing"]
     by_name = {r["name"]: r for r in experiment["roles"]}
     assert by_name["sources"]["label"] == "Sorgenti"
 
@@ -406,7 +410,7 @@ def test_the_form_on_the_real_core_and_the_lockin_sweep_plugin(
         "stop",
         "points",
     }
-    assert [g["name"] for g in experiment["groups"]] == ["Reference", "Timing"]
+    assert [g["name"] for g in experiment["headings"]] == ["Reference", "Timing"]
     # no instrument on these instruments: the core says so on the role, and no worker starts
     until(lambda: run_set.run.problems, what="the core's problems")
     assert run_set.run.problems["lockin"]["code"] == "not-picked"

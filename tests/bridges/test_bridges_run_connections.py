@@ -169,6 +169,8 @@ def test_the_rows_offer_the_chosen_channel_first_then_the_others(
         "role": "lockin",
         "channel": "sr830:other",
         "kindLabel": "LockIn",
+        "atEnds": [],
+        "keepOnly": False,
     }
     places = [r["name"] for r in run_set.connections.rows() if r["role"] == "sources"]
     assert places == ["sources[0]", "sources[1]", "sources[2]"]
@@ -237,8 +239,7 @@ def test_a_chosen_list_is_what_the_form_starts_with_when_the_experiment_opens_ag
     run_set: RunSet,
 ) -> None:
     open_wired(run_set)
-    default = [p["channel"] for p in run_set.run.picks["sources"]]
-    assert "sr830:aux1" in default and len(default) > 1
+    assert run_set.run.picks["sources"] == []  # a list starts empty until one is saved
     run_set.connections.choose("sources", "smu1:b, sr830:aux1")
     run_set.connections.close()
     run_set.connections.open(LOCKIN)
@@ -249,3 +250,26 @@ def test_a_chosen_list_is_what_the_form_starts_with_when_the_experiment_opens_ag
         ),
         what="the saved list",
     )
+
+
+def test_a_channel_of_a_keep_only_kind_offers_no_way_to_end(run_set: RunSet) -> None:
+    """An input (a voltmeter) has no output to put back: its kind's at_end reaches the form."""
+    open_wired(
+        run_set,
+        {
+            **FITS,
+            "Voltmeter": [Candidate("dmm:v", "", ("keep",))],
+            "DCSource": [Candidate("smu1:a", "sources", ("zero", "keep"))],
+        },
+    )
+    [row] = [r for r in run_set.connections.rows() if r["role"] == "meter"]
+    assert (row["atEnds"], row["keepOnly"]) == (["keep"], True)
+    ends = {r["name"]: r["atEnds"] for r in run_set.run.experiment["roles"]}
+    assert ends["meter"] == ["keep"] and ends["sources"] == ["zero", "keep"]
+
+
+def test_the_real_lock_in_offer_names_their_kinds_in_both_languages() -> None:
+    """The add button words the kind: a kind with no label per language shows its name."""
+    offer = run_fake.real_lockin_offer()
+    for _, kind in offer.roles:
+        assert set(offer.kind_labels[kind]) == {"en", "it"}, kind

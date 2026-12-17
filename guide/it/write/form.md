@@ -1,32 +1,33 @@
 # Il modulo
 
 !!! abstract "In breve"
-    Il modulo viene costruito a partire dalle dichiarazioni `Param`, senza scrivere codice per la finestra. Con `group`
+    Il modulo viene costruito a partire dalle dichiarazioni `Param`, senza scrivere codice per la finestra. Con `heading`
     i campi si raccolgono sotto un titolo, con `when` un campo compare solo quando serve, `choice_labels` dà un nome
-    alle scelte e un parametro `File` accetta un file. Ci sono poi due funzioni facoltative: `check` controlla i campi
+    alle scelte e un parametro `File` accetta un file. Una lista di scelte è una scelta multipla, `step=` dà le frecce, `slider=` un cursore, un `bool` un
+    interruttore e `Heading(drawing=...)` un piccolo disegno accanto a un’intestazione. Ci sono poi due funzioni facoltative: `check` controlla i campi
     l’uno rispetto all’altro, mentre `confirm` riassume la misura prima che parta. Le firme sono nel [riferimento delle
     API](api.md).
 
-## Raggruppare i campi {#groups}
+## Mettere i campi sotto un titolo {#headings}
 
-Se si assegna un `group` a ogni `Param`, il modulo raccoglie i campi sotto un titolo, nell’ordine in cui sono scritti.
-Il lock-in sweep, ad esempio, ha un gruppo **Reference** e un gruppo **Timing**:
+Se si assegna un `heading` a ogni `Param`, il modulo raccoglie i campi sotto un titolo, nell’ordine in cui sono scritti.
+Il lock-in sweep, ad esempio, ha un titolo **Reference** e un titolo **Timing**:
 
 ```python
 --8<-- "packages/nanoapp-core/tests/plugins/lockin-sweep/lockin_sweep.py:declaration"
 ```
 
-`group="Reference"` è un semplice titolo, scritto come testo oppure come un testo per lingua. Un gruppo indicato come
-testo è aperto all’inizio; `Group(testo, folded=True)` invece lo fa partire chiuso, cioè come un titolo con
+`heading="Reference"` è un semplice titolo, scritto come testo oppure come un testo per lingua. Un titolo indicato come
+testo è aperto all’inizio; `Heading(testo, folded=True)` invece lo fa partire chiuso, cioè come un titolo con
 **Mostra altro**{.ui}, che diventa **Mostra meno**{.ui} una volta aperto. È la scelta giusta per le impostazioni che la
 maggior parte degli utenti non tocca.
 
 ```python
---8<-- "packages/nanoapp-sdk/tests/test_group_folded.py:folded"
+--8<-- "packages/nanoapp-sdk/tests/test_heading_folded.py:folded"
 ```
 
-Tutti i campi che indicano lo stesso gruppo devono avere lo stesso `folded`, altrimenti il file viene rifiutato al
-caricamento. `Group` si può usare anche per le impostazioni di un ruolo e per un `File`.
+Tutti i campi che indicano lo stesso titolo devono avere lo stesso `folded`, altrimenti il file viene rifiutato al
+caricamento. `Heading` si può usare anche per le impostazioni di un ruolo e per un `File`.
 
 ## Mostrare un campo solo quando serve {#when}
 
@@ -67,6 +68,90 @@ L’etichetta cambia solo ciò che si vede: la funzione riceve, e la misura regi
 `choice_labels` richiede `choices`, e ogni chiave deve essere una delle scelte. Funziona anche per le impostazioni di un
 ruolo; per dare un nome a una lettura, a un limite o a un’impostazione di un tipo si veda invece come si dichiara
 [un tipo proprio](driver.md#own-kind).
+
+## Scegliere più voci {#multi}
+
+Un parametro annotato `list[str]`, `list[int]` o `list[float]` che ha `choices` è una scelta multipla: una casella per
+ogni voce, nell’ordine di `choices`, che vanno a capo secondo la larghezza del campo. `default` elenca ciò che è spuntato
+all’inizio, e può non elencare nulla.
+
+```python
+from nanoapp_sdk import Experiment, Param, experiment, testing
+
+
+@experiment(name="Readout", columns={"n": ""})
+class Readout(Experiment):
+    quantities: list[str] = Param(
+        ("X", "Y", "R", "phase"),
+        choices=("X", "Y", "R", "phase"),
+        choice_labels={"phase": "θ"},
+        min=1,
+    )
+
+    def measure(self, run):
+        run.emit(n=len(self.quantities))
+
+
+print(testing.start(Readout, params={"quantities": ["R", "X"]}).wait().points)
+```
+
+- Il valore è un elenco nell’ordine di `choices`, qualunque sia l’ordine in cui le caselle sono state spuntate; la
+  registrazione della misura e la coda conservano quell’elenco.
+- `min` e `max` contano le caselle spuntate. Il campo dice "Tick at least one" oppure "Tick at most 2", e finché è così
+  la misura non può partire.
+- Un `when=` di un altro campo può nominare la scelta multipla: quel campo compare finché almeno uno dei valori indicati
+  è spuntato.
+- Una serie non può far variare una scelta multipla, perciò la finestra della serie non la propone.
+
+## Numeri: frecce e cursore {#numbers}
+
+`step=` su un `float` o un `int` dà al campo due piccole frecce. `slider=True` aggiunge un cursore accanto al campo e
+richiede sia `min` sia `max`; `slider="log"` lo distribuisce per decadi e richiede `min` maggiore di 0.
+
+```python
+from nanoapp_sdk import Experiment, Param, experiment
+
+
+@experiment(name="Tone", columns={"v": "V"})
+class Tone(Experiment):
+    amplitude: float = Param(0.004, unit="V", min=0.004, max=5.0, slider=True)
+    frequency: float = Param(137.0, unit="Hz", min=0.001, max=102_000.0, slider="log")
+    points: int = Param(21, min=2, max=10_001)  # senza step=: niente frecce
+    wait: float = Param(1.0, unit="s", min=0.0, step=0.1)  # frecce, 0,1 s a ogni pressione
+
+    def measure(self, run):
+        run.emit(v=self.amplitude)
+```
+
+- Premere una freccia, <kbd>↑</kbd> o <kbd>↓</kbd> nel campo, oppure usare la rotellina del mouse sul campo selezionato,
+  aggiunge o toglie un `step`, fermandosi a `min` e `max`; tenendo premuta una freccia l’azione si ripete. Lo step di un
+  `int` è un numero intero.
+- Il valore non viene riportato a multipli dello step: 0,13 più uno step di 0,1 dà 0,23. Il risultato è arrotondato ai
+  decimali dello step, così 0,1 più 0,2 mostra 0,3. Un valore scritto a mano resta libero.
+- Il campo resta accanto al cursore e i due mostrano sempre lo stesso valore: trascinare il cursore scrive nel campo, e
+  scrivere nel campo sposta il cursore quando il valore è valido. In un modulo stretto il cursore va sotto il campo. Con
+  `step=` il cursore si muove di uno step; senza, un `int` si muove di 1 e un `float` liberamente.
+- `slider` e `step` funzionano anche nelle impostazioni di un ruolo.
+
+## Un interruttore, o due pulsanti {#switch}
+
+Un `bool` è un interruttore, con la sua etichetta accanto, in ogni pagina dell’app. Due pulsanti con un nome non sono un
+`bool`: si dichiara una scelta tra due voci, che viene disegnata come pulsanti, come ogni scelta di al massimo quattro voci
+brevi.
+
+```python
+from nanoapp_sdk import Param
+
+sweep_back = Param(False, label="Sweep back")  # un interruttore
+direction = Param(
+    "up",
+    choices=("up", "both"),
+    choice_labels={"up": "Forward only", "both": "Forward and back"},
+)  # due pulsanti: il valore è una delle due voci
+```
+
+Un interruttore e il campo che `when=(interruttore, True)` mostra stanno sulla stessa riga, così il posto del campo resta
+vuoto finché l’interruttore è spento e nulla attorno si sposta.
 
 ## Usare un file come parametro {#files}
 
@@ -175,5 +260,72 @@ disegna al massimo 20 000 punti di una lista di livelli, diradati in modo unifor
 non mostra il riquadro. Si prova con `testing.plan(experiment, params=...)`; il plugin fet-sweeps ne dichiara uno per ciascuno dei suoi tre
 esperimenti, e un test verifica che il piano coincida con ciò che una misura vera imposta.
 
-I titoli dei `group` delle sezioni precedenti vengono disegnati nella pagina come righe con titolo della scheda di impostazione, nell’ordine
-in cui sono scritti; i campi senza gruppo vengono per primi, senza titolo, e quelli sotto lo stesso titolo stanno sulla stessa riga quando c’è posto.
+I titoli delle sezioni precedenti vengono disegnati nella pagina come righe con titolo della scheda di impostazione, nell’ordine
+in cui sono scritti; i campi che non stanno sotto un titolo vengono per primi, senza intestazione, e quelli sotto lo stesso titolo stanno sulla stessa riga quando c’è posto.
+
+## Un piccolo disegno accanto a un’intestazione {#drawings}
+
+Un’intestazione, o il modulo nel suo insieme, può portare un piccolo disegno di ciò che farà la misura: una funzione del
+modulo che restituisce fino a 8 `Path(levels, dashed=False)`, ciascuno con al massimo 10 000 livelli. L’app li disegna
+piccoli, in ordine, con i livelli equidistanti e i propri colori. Un `Path` tratteggiato è un ritorno o una guida.
+
+```python
+from nanoapp_sdk import Experiment, Heading, Param, Path, drawn, experiment
+
+
+def sweep_path(form):
+    return [Path([0, form.top, 0]), Path([0, -form.top, 0], dashed=True)]
+
+
+sweep = Heading("Sweep", drawing=sweep_path)  # accanto ai campi di questa intestazione
+
+
+@experiment(name="Ramp", columns={"v": "V"})
+def ramp(run, top: float = Param(1.0, unit="V", heading=sweep)):
+    run.emit(v=top)
+
+
+@experiment(name="Ramp as a class", columns={"v": "V"})
+class RampClass(Experiment):
+    top: float = Param(1.0, unit="V")
+    sweep = Heading("Sweep", [top])
+
+    @drawn(sweep)  # forma a classe: il metodo che disegna accanto a quell’intestazione
+    def sweep_path(self):
+        return [Path([0, self.top, 0]), Path([0, -self.top, 0], dashed=True)]
+
+    def measure(self, run):
+        run.emit(v=self.top)
+```
+
+- `Heading("Sweep", drawing=fn)` funziona in entrambe le forme, `@drawn(intestazione)` su un metodo solo in una classe, e
+  `@experiment(drawing=fn)` disegna accanto ai campi che non stanno sotto alcuna intestazione. Un’intestazione con due
+  disegni viene rifiutata.
+- Il manifest dice solo che un disegno esiste. La funzione gira nel worker del plugin, dopo che le impostazioni cambiano,
+  e l’app ridisegna.
+- Se solleva un’eccezione, impiega più di un secondo o restituisce un’altra forma, il disegno non compare e una riga del
+  registro indica il plugin e l’errore; il modulo continua a funzionare.
+
+fet-sweeps disegna così lo sweep della sua intestazione **Direction**: in avanti e, tratteggiato, all’indietro quando
+**Sweep back** è attivo.
+
+## Come è disposto il modulo {#layout}
+
+La disposizione segue la dichiarazione e la larghezza della scheda, mai i valori del momento, perciò una scelta non sposta
+mai ciò che le sta accanto.
+
+- **Celle.** Il modulo è una griglia di celle della stessa larghezza. Un numero, un intero, una scelta a elenco e un
+  interruttore occupano una cella; una scelta disegnata come pulsanti, un numero con cursore e una scelta multipla le cui
+  voci ci stanno ne occupano due; testo, file e una scelta multipla che non ci sta occupano tutta la riga.
+- **Righe.** Sotto un’intestazione i campi riempiono le righe da sinistra a destra, nell’ordine dichiarato; `Line(a, b, c)`
+  tra i membri dell’intestazione tiene dei campi su una sola riga ([Esperimenti come classi](classes.md#headings)).
+- **Una scelta e i suoi campi.** Una scelta e i campi che la nominano in `when=` formano un blocco. I campi che mostra
+  stanno sulla riga della scelta quando entrano nelle celle rimaste, e subito sotto quando non entrano: "Use | Value" su
+  una riga se è fisso, "Use" e sotto "Start, Stop, Points" se varia. Cambiare scelta può cambiare l’altezza della sua
+  intestazione, mai la larghezza.
+- **Intestazioni mezze e intere.** Un’intestazione è mezza, accanto a un’altra mezza, quando ogni riga che può avere, in
+  ogni stato, sta in metà scheda; altrimenti è intera. Le intestazioni mezze consecutive si accoppiano nell’ordine
+  dichiarato, e un’intestazione intera occupa la propria riga. Conviene mettere le intere per ultime: le corte si
+  accoppiano e nulla resta mezzo vuoto.
+- **Etichette.** Sotto il titolo di un’intestazione ogni etichetta si legge da sola: "Column name", non "Name". `check`
+  elenca le etichette che due campi della stessa intestazione hanno in comune.

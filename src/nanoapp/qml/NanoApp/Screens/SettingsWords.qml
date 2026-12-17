@@ -198,10 +198,15 @@ QtObject {
             : state === "missing" ? "x" : "circle-question-mark" // lint-ok: an icon name, not words
     }
 
+    // A plugin's name as shown: its index entry's words in the app's language, else its label.
+    function pluginLabel(item) {
+        return item.names[Language.language] ?? item.label
+    }
+
     // A plugin's label from its name (a check names the plugin).
     function labelOf(name) {
         const found = Plugins.items.find(item => item.name === name)
-        return found ? found.label : name
+        return found ? pluginLabel(found) : name
     }
 
     // One check as `{title, text, action, actionText, url}`: `action` is "open", or "icons".

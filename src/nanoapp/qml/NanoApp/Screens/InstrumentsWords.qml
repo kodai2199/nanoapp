@@ -110,6 +110,13 @@ QtObject {
         return number === "–" ? number : "<b>" + escaped(number) + "</b>" + (unit !== "" ? " " + escaped(unit) : "") // lint-ok: StyledText tags, not shown words
     }
 
+    // What "All outputs to 0 V" does with a channel that only keeps and cannot be 0 (the SINE OUT):
+    // "SINE OUT goes to 4 mV, its smallest: it cannot be 0"; "" when no channel has such a floor.
+    function zeroFloorText(held) {
+        return held.filter(entry => entry.zeroFloor.unit !== undefined)
+            .map(entry => qsTr("%1 goes to %2 %3, its smallest: it cannot be 0").arg(heldName(entry)).arg(entry.zeroFloor.value).arg(entry.zeroFloor.unit)).join("; ")
+    }
+
     // Why "All outputs to 0 V" is off.
     function zeroReason(inRun) {
         return inRun ? qsTr("In a run") : qsTr("No instrument connected")
@@ -165,6 +172,15 @@ QtObject {
     // "smu1·a": the channel as the header says it.
     function channelName(value) {
         return value.split(":").join(" · ")
+    }
+
+    // "2 connected · 4 channels", or "1 of 2 connected · 4 channels" when not all are: the Instruments header and
+    // the Overview card say it alike.
+    function counts(instruments) {
+        const connected = instruments.filter(item => item.state === "connected").length
+        const channels = instruments.reduce((sum, item) => sum + (item.channelKinds ?? []).length, 0)
+        const head = connected === instruments.length ? qsTr("%n connected", "", connected) : qsTr("%1 of %n connected", "", instruments.length).arg(connected)
+        return head + " · " + qsTr("%n channel(s)", "", channels)
     }
 
     // The line under the instruments' title: what to do next (the bridge's `todo`: a code and the name it is about).
@@ -426,21 +442,36 @@ QtObject {
         return item.description !== "" ? item.description : item.driverName
     }
 
-    function searched(item) {
+    // How one driver's search came out: "found", "nothing", "not-searched" or "failed".
+    function searchKind(item) {
         switch (item.outcome) {
-        case "nothing":
-            return qsTr("%1: nothing found").arg(item.driverName)
-        case "cannot-search":
-            return qsTr("GPIB and USB instruments cannot be searched: type the address")
-        case "unsupported-system":
-            return qsTr("%1: not searched").arg(item.driverName)
+        case "found": case "nothing":
+            return item.outcome
+        case "cannot-search": case "unsupported-system":
+            return "not-searched" // lint-ok: kind code, not shown
         default:
-            // a problem of the plugin itself is said once, in the Model list above
-                if (["manifest", "not-generated", "duplicate", "wrong-system"].includes(item.problem.code)) // lint-ok: problem codes, not shown
-                return qsTr("%1: not searched").arg(item.driverName)
+            // a problem of the plugin itself is said once, in the Model list
+            return ["manifest", "not-generated", "duplicate", "wrong-system"].includes(item.problem.code) ? "not-searched" : "failed" // lint-ok: problem codes and kinds, not shown
+        }
+    }
+
+    // What the Search details dialog says of one driver; `items` are the instruments it found.
+    function searchResult(item, items) {
+        switch (searchKind(item)) {
+        case "found":
+            if (items.length > 0)
+                return items.map(entry => qsTr("%1 · %2").arg(entry.address).arg(found(entry))).join("\n")
+            return qsTr("Nothing found")
+        case "nothing":
+            return qsTr("Nothing found")
+        case "not-searched":
+            return item.outcome === "cannot-search"
+                ? qsTr("Not searched") + "\n" + qsTr("GPIB and USB instruments cannot be searched: type the address")
+                : qsTr("Not searched")
+        default:
             return Messages.has(item.problem)
-                ? qsTr("%1: %2").arg(item.driverName).arg(Messages.said(item.problem))
-                : qsTr("%1: could not search").arg(item.driverName)
-            }
+                ? qsTr("Could not search: %1").arg(Messages.said(item.problem))
+                : qsTr("Could not search")
+        }
     }
 }

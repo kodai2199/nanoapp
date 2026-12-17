@@ -15,7 +15,8 @@ from PySide6.QtQml import QQmlEngine, QQmlExpression
 from tests.bridges_support import until
 from tests.harness.experiments import ExperimentsScreen, Make
 from tests.harness.page import open_run, page
-from tests.runs_support import quick_run
+from tests.runs_support import quick_run, stamp
+from tools.fakes.run import make_offer, transfer_offer
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -72,6 +73,10 @@ def main_text(screen: ExperimentsScreen) -> str:
     return says(screen, "overviewMain")
 
 
+def latest_names(screen: ExperimentsScreen) -> list[str]:
+    return [str(h.property("text")) for h in screen.items("latestExperimentName")]
+
+
 def focus_card(screen: ExperimentsScreen, name: str) -> None:
     screen.find(name).item().forceActiveFocus(Qt.FocusReason.TabFocusReason)
     screen.shown.settle()
@@ -98,13 +103,11 @@ def test_the_cards_of_a_project_in_use(overview: Overview) -> None:
     assert str(header.property("subtitle")).startswith("Project · 1 run · last ")
     instruments = says(screen, "instrumentsState")
     assert instruments.startswith("Ready")
-    assert len(screen.items("instrumentsInstrument")) >= 1
-    assert len(screen.items("instrumentsChannel")) == 2  # back gate and drain
-    assert says(screen, "experimentName") == TRANSFER
-    assert says(screen, "experimentState") == "Ready"
-    chips = [str(h.property("modelData")) for h in screen.items("experimentChip")]
-    assert any("sample chip 4" in chip for chip in chips)
-    assert any("Drain voltage" in chip for chip in chips)
+    assert says(screen, "instrumentsCounts") == "1 connected · 2 channels"
+    assert says(screen, "experimentState") == f"{TRANSFER} · Ready"
+    assert latest_names(screen) == [TRANSFER]
+    for gone in ("instrumentsInstrument", "instrumentsChannel", "experimentChip"):
+        assert not screen.items(gone)
     assert "experiment" in says(screen, "experimentsCount")
     assert says(screen, "runsState") == "Nothing running · queue empty"
     assert len(screen.items("latestRun")) == 1
@@ -147,6 +150,39 @@ def test_enter_on_a_card_does_its_action(
 # The header's next step.
 
 
+def test_the_instruments_card_counts_what_is_connected(overview: Overview) -> None:
+    screen = overview(instruments="connecting")
+    assert says(screen, "instrumentsCounts") == "0 of 1 connected · 2 channels"
+
+
+def test_the_experiments_card_lists_the_latest_experiments_newest_first(
+    overview: Overview,
+) -> None:
+    offers = (
+        transfer_offer(),
+        make_offer("Output curve", "p", "m:output"),
+        make_offer("Lock-in", "p", "m:lockin"),
+        make_offer("Gate sweep", "p", "m:gate"),
+    )
+    screen = overview(offers=offers)
+    shown = screen.shown
+    folder = shown.context.data_folder
+    project = folder.project_folder(folder.users()[0], "g")
+    for run, experiment, day in (
+        ("run2", "Gate sweep", 2),
+        ("run3", "Lock-in", 3),
+        ("run4", "Output curve", 4),
+        ("run5", "Lock-in", 5),
+    ):
+        quick_run(project / run, experiment=experiment, started=stamp(0, day=day))
+    shown.bridges.experiments.reload()
+    shown.wait_until(
+        lambda: latest_names(screen) == ["Lock-in", "Output curve", "Gate sweep"],
+        "the three latest experiments, each once",
+    )
+    assert says(screen, "experimentState").startswith("Lock-in · ")
+
+
 def test_a_set_of_instruments_set_and_no_run_asks_for_an_experiment(
     overview: Overview,
 ) -> None:
@@ -163,11 +199,12 @@ def test_the_header_s_main_action_sets_up_the_instruments(overview: Overview) ->
 
 
 def test_the_main_action_follows_a_run_going(experiments_screen: Make) -> None:
-    found = open_run(experiments_screen, "running")
+    found = open_run(experiments_screen, "running", last=TRANSFER)
     screen = found.screen
     assert screen.shown.bridges.shell.setSection("overview")
     screen.shown.wait_until(lambda: main_text(screen) == "Show the run", "the step")
     assert says(screen, "runsState").startswith("Running")
+    assert says(screen, "experimentState") == f"{TRANSFER} · Running"
     assert shown_(screen, "showRun")
     click(screen, "showRun")
     on_section(screen, "experiments")
@@ -195,7 +232,8 @@ def test_a_new_project_is_a_checklist_with_its_first_step_ringed(
         "Project · new"
     )
     assert shown_(screen, "instrumentsStep") and shown_(screen, "runsPlaceholder")
-    assert not screen.items("latestRun") and not screen.items("instrumentsInstrument")
+    assert not screen.items("latestRun") and not screen.items("latestExperiment")
+    assert not shown_(screen, "instrumentsCounts")
     assert screen.find("instrumentsCard").property("title") == "Set up the instruments"
     # dimmed does not mean off: the other steps still work
     click(screen, "chooseExperiment")
@@ -389,3 +427,15 @@ def test_the_runs_card_says_paused_while_the_run_is_paused(
         lambda: says(screen, "runsState").startswith("Paused: "), "paused"
     )
     assert "S12" in says(screen, "runsState")
+
+
+def test_the_overview_keys_survive_the_engines_collector(overview: Overview) -> None:
+    """The key table was held by nothing but its `id`: a collection of the engine left it without its
+    functions. It is a property of the screen now, and answers."""
+    item = overview().find("overviewScreen").item()
+    assert item.metaObject().indexOfProperty("keys") >= 0
+    QQmlEngine.contextForObject(item).engine().collectGarbage()
+    expression = QQmlExpression(
+        QQmlEngine.contextForObject(item), item, "typeof keys.handle"
+    )
+    assert expression.evaluate() == ("function", False)

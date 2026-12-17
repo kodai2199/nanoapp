@@ -10,17 +10,26 @@ from nanoapp_sdk import LimitError
 @dataclass(frozen=True)
 class Model:
     """``envelope``: (largest |volts|, largest current limit allowed up to those volts), by
-    rising volts. ``limit_range``: (smallest, largest) current limit."""
+    rising volts. ``limit_range``: (smallest, largest) current limit. ``voltage_limit``:
+    (smallest, largest) voltage limit of a voltmeter."""
 
     name: str
     envelope: tuple
     limit_range: tuple
+    voltage_limit: tuple
 
     def check_limit(self, amps):
         low, high = self.limit_range
         if not low * (1 - 1e-9) <= amps <= high * (1 + 1e-9):
             raise LimitError(
                 f"current limit {amps:g} A is outside the {self.name}'s {low:g} to {high:g} A"
+            )
+
+    def check_voltage_limit(self, volts):
+        low, high = self.voltage_limit
+        if not low * (1 - 1e-9) <= volts <= high * (1 + 1e-9):
+            raise LimitError(
+                f"voltage limit {volts:g} V is outside the {self.name}'s {low:g} to {high:g} V"
             )
 
     def check_level(self, volts, limit):
@@ -39,13 +48,14 @@ class Model:
         )
 
 
-_2400 = Model("2400", ((21, 1.05), (210, 0.105)), (1e-9, 1.05))
-_2420 = Model("2420", ((21, 3.15), (63, 1.05)), (1e-8, 3.15))
-_6430 = Model("6430", ((210, 0.105),), (1e-15, 0.105))
+_2400 = Model("2400", ((21, 1.05), (210, 0.105)), (1e-9, 1.05), (0.02, 200))
+_2420 = Model("2420", ((21, 3.15), (63, 1.05)), (1e-8, 3.15), (0.02, 60))
+_6430 = Model("6430", ((210, 0.105),), (1e-15, 0.105), (2e-4, 200))
 _2612 = ((20.2, 1.5), (202, 0.1))
 SCPI_MODELS = {"2400": _2400, "2420": _2420, "6430": _6430}
 TSP_MODELS = {
-    name: Model(name, _2612, (1e-8, 1.5)) for name in ("2612", "2612A", "2612B")
+    name: Model(name, _2612, (1e-8, 1.5), (0.02, 200))
+    for name in ("2612", "2612A", "2612B")
 }
 
 

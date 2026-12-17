@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import NanoApp.Bridge
 import NanoApp.Theme
 
 // A row of mutually exclusive choices. `model`: `{value, text, iconName, keys, enabled, reason}` (with an icon the text is the
@@ -16,6 +17,8 @@ Control {
     property string label
     // one choice under the other, when the row does not fit
     property bool stacked: false
+    // The texts name quantities (`V_ds`): drawn with their subscripts, said plain.
+    property bool quantities: false
     signal activated(var value)
 
     readonly property int currentIndex: {
@@ -54,12 +57,16 @@ Control {
             widest = Math.max(widest, (segments.itemAt(i) as Segment)?.wanted ?? 0)
         return widest
     }
+    function said(text: string): string {
+        return quantities ? Format.plain(text) : text
+    }
+
     implicitWidth: model.length * segmentWidth
     padding: Theme.focusWidth
     focusPolicy: Qt.StrongFocus
     Accessible.role: Accessible.Grouping
     Accessible.name: label
-    Accessible.description: currentIndex >= 0 ? model[currentIndex].text : ""
+    Accessible.description: currentIndex >= 0 ? said(model[currentIndex].text) : ""
 
     Keys.onLeftPressed: choose(currentIndex < 0 ? neighbour(-1, 1) : neighbour(currentIndex, -1))
     Keys.onRightPressed: choose(neighbour(currentIndex, 1))
@@ -101,7 +108,7 @@ Control {
                 Layout.preferredWidth: 1
                 Layout.minimumWidth: 0
                 Accessible.role: Accessible.RadioButton
-                Accessible.name: modelData.text
+                Accessible.name: root.said(modelData.text)
                 Accessible.checked: on
             Accessible.checkable: true
             Accessible.focusable: true
@@ -129,7 +136,11 @@ Control {
                         id: segmentLabel
                         width: Math.min(implicitWidth, segment.width - Theme.space2 - keyCaps.width)
                         horizontalAlignment: Text.AlignHCenter
-                        text: segment.modelData.text
+                        readonly property bool drawn: root.quantities && Format.plain(segment.modelData.text) !== segment.modelData.text
+                        text: drawn ? Format.rich(segment.modelData.text) : root.said(segment.modelData.text)
+                        textFormat: drawn ? Text.RichText : root.quantities ? Text.PlainText : Text.AutoText
+                        // a rich text does not elide: cut it only when too wide, so a subscript's tail stays
+                        clip: drawn && implicitWidth > width
                         role: "detail"
                         font.weight: Theme.weightBold
                         color: !segment.available ? Theme.textDisabled : segment.on ? Theme.text : Theme.textMuted

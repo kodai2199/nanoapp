@@ -40,8 +40,10 @@ def test_the_points_and_the_voltages_are_those_of_the_old_plugins(name, case):
     ).wait()
     assert result.state == "done"
     history = [list(step) for step in smu.history]
+    # the map's `leg` is empty on these runs: the old plugins' points had no such column
+    points = [{k: v for k, v in p.items() if k != "leg"} for p in result.points]
     for found, wanted in (
-        (result.points, pinned["points"]),
+        (points, pinned["points"]),
         (history, pinned["history"]),
     ):
         assert (digest(found) if isinstance(wanted, dict) else found) == wanted

@@ -509,7 +509,7 @@ def test_a_name_hidden_in_the_file_is_never_suggested(
             "instrument1", "sim-source-meter", "SIM::1", {}, {}
         ),
         "x": instrument_files.Instrument(
-            "x", "sim-source-meter", "SIM::2", {}, {}, aliases=("instrument2",)
+            "x", "keithley-2400", "GPIB0::25::INSTR", {}, {}, aliases=("instrument2",)
         ),
     }
     instrument_files.save_instruments(path, kept)

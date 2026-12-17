@@ -143,8 +143,17 @@ VIEWS: dict[str, AppView] = {
     "instruments-empty": AppView("full", ("enter",), instruments="empty"),
     "instruments-nodriver": AppView("full", ("enter",), instruments="nodriver"),
     "instruments-opening": AppView("full", ("enter",), instruments="opening"),
-    "instruments-add": AppView(
-        "full", ("enter", "ctrl+i"), "addInstrumentSheet", instruments="add"
+    "instruments-add": AppView(  # the first Found row chosen, as Enter or a click does: it fills Model and Address
+        "full",
+        ("enter", "ctrl+i", "press:foundRow"),
+        "addInstrumentSheet",
+        instruments="add",
+    ),
+    "search-details": AppView(
+        "full",
+        ("enter", "ctrl+i", "press:searchDetails"),
+        "searchDetailsDialog",
+        instruments="search-details",
     ),
     "instruments-menu": AppView(
         "full", ("enter", "enter"), "instrumentMenu", instruments="ready"
@@ -184,6 +193,9 @@ VIEWS: dict[str, AppView] = {
     ),
     "instruments-lockin-form": AppView(
         "full", ("enter",), instruments="lockin-form", height=1300
+    ),
+    "instruments-lockin": AppView(
+        "full", ("enter",), instruments="lockin", height=2200
     ),
     "runs": AppView("full", ("enter", "3"), runs="list"),
     "runs-empty": AppView("full", ("enter", "3"), runs="empty"),
@@ -347,6 +359,14 @@ def _show_update(bridge: Any, state: str, work: Path) -> None:
         bridge.outcome = want["outcome"]
 
 
+# a list role starts empty: the real lock-in's AUX OUT 1-2 and AUX IN 1 are added, as a user would
+LOCKIN_PICKS = (
+    "add:aux:lockin1:aux1",
+    "add:aux:lockin1:aux2",
+    "add:aux_in:lockin1:in1",
+)
+
+
 def _run_views() -> dict[str, AppView]:
     """The Experiments section and the experiment's page, one view per state of
     `tools.fakes.run` (and the series dialog open on the form): `run-<state>` for the page, the state's
@@ -365,10 +385,11 @@ def _run_views() -> dict[str, AppView]:
             height=1200
             if state.startswith("queue")
             else 1500
-            if state == "lockin-form"
+            if state in ("lockin-form", "inputs-form")
             else 2200
             if state
             in (
+                "lockin-real",
                 "done",
                 "done-kept",
                 "curves",
@@ -412,11 +433,29 @@ def _run_views() -> dict[str, AppView]:
         elif (
             state == "lockin-form"
         ):  # the second source on an axis, the optional meter left out
-            views[name] = view(
+            views["run-lockin-sweep"] = view(
                 state,
+                "add:sources:lockin1:aux1",
                 "add:sources:lockin1:aux2",
                 "pick:sources:1:use=inner",
                 "none:meter",
+            )
+        elif (
+            state == "lockin-real"
+        ):  # the real lock-in experiment: its form, then its wires
+            views["run-lockin-form"] = view(
+                state,
+                *LOCKIN_PICKS,
+                "value:sequence=sweep",
+                "value:frequency_use=inner",
+                "scroll:runParametersCard",
+            )
+            views["run-lockin-wires"] = view(
+                state,
+                *LOCKIN_PICKS,
+                "pick:lockin:0:conversion=sr570",
+                "pick:aux:0:use=inner",
+                "scroll:connectionsNote",
             )
         elif state in (
             "done",
@@ -568,7 +607,7 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
     from PySide6.QtTest import QTest
 
     if step.startswith(
-        ("pick:", "none:", "add:")
+        ("pick:", "none:", "add:", "value:")
     ):  # done by `_after_run_step`: the form's picks
         return
     if step in ("page", "leave"):  # done by `_after_run_step`, not by a key
@@ -736,7 +775,7 @@ def _fake_instruments(name: str) -> tuple[Any, list[Any]]:
                     for channel, label in item.wired_to
                 }
                 live.fits.setdefault(role.kind, []).append(
-                    Candidate(role.channel, wired.get(channel, ""))
+                    Candidate(role.channel, wired.get(channel, ""), role.at_ends)
                 )
         if name == "opening":
             live.open_gate = threading.Event()
@@ -1165,7 +1204,7 @@ entries = ["{module}:{module}"]
 [[tool.nanoapp.declared]]
 entry = "{module}:{module}"
 kind = "experiment"
-format = 2
+format = 3
 name = {{ en = "{label}" }}
 roles = []
 columns = [{{ name = "x", unit = "V" }}]
@@ -1384,6 +1423,10 @@ def _after_run_step(window, running, view: AppView, seams, step: str) -> None:  
             lambda: run.picks[role][int(index)]["settings"].get(name) == value,
             f"the form did not take {step}",
         )
+    elif step.startswith("value:"):  # a field of the form: "value:frequency_use=inner"
+        name, _, value = step[6:].partition("=")
+        run.setValue(name, value)
+        _wait(lambda: run.values.get(name) == value, f"the form did not take {step}")
     elif step == "press:addSeriesButton":
         dialog = window.findChild(QObject, "seriesDialog")
         _wait(lambda: dialog.property("opened"), "the series dialog did not open")

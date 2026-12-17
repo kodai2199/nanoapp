@@ -51,7 +51,7 @@ AppDialog {
     }
 
     // Ctrl+Enter: the key the page starts with. The dialog is a popup, so the page never hears it.
-    AppActions {
+    readonly property AppActions acceptKeys: AppActions {
         enabled: root.opened
         actions: [
             { id: "accept", key: "Ctrl+Return", silent: true, global: true, run: () => root.accept() }, // lint-ok: a key sequence, not shown
@@ -104,8 +104,7 @@ AppDialog {
             required property string modelData
 
             objectName: "confirmLine"
-            text: modelData
-            textFormat: Text.PlainText  // a plugin's words, not markup
+            quantity: modelData  // a plugin's words: never markup
             wrap: true
             Layout.fillWidth: true
             Layout.minimumWidth: 0

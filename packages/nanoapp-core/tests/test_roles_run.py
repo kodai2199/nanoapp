@@ -6,7 +6,14 @@ import copy
 from nanoapp_core import instrument_files
 from nanoapp_sdk.tooling import manifest
 
-from core_support.roles import LIMITS, REAL_PLUGINS, TEST_PLUGINS, found, lockin
+from core_support.roles import (
+    LIMITS,
+    REAL_PLUGINS,
+    REF_LIMITS,
+    TEST_PLUGINS,
+    found,
+    lockin,
+)
 
 
 def test_a_list_role_is_one_view_per_channel_and_an_optional_one_is_not_missing(
@@ -14,7 +21,7 @@ def test_a_list_role_is_one_view_per_channel_and_an_optional_one_is_not_missing(
 ):
     roles = Roles(
         {
-            "lockin": Role("lockin1:ref", {"max_frequency": 1000.0}),
+            "lockin": Role("lockin1:ref", REF_LIMITS),
             "sources": Role(
                 channels=(
                     RoleChannel("lockin1:aux1", LIMITS),

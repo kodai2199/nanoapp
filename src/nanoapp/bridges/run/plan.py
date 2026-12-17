@@ -1,4 +1,5 @@
-"""The form's plan: the levels the run will set, asked of the control as the form changes."""
+"""The form's plan: the levels the run will set and the author's drawings, asked of the control as the
+form changes."""
 
 from __future__ import annotations
 
@@ -19,12 +20,15 @@ DEBOUNCE_MS = 250
 
 
 class RunPlan:
-    """Owns the `plan` the page draws: for an experiment that declares one, each role's levels
-    (thinned by the worker), their full `counts`, `points` (what the plan says the run measures, else the most levels of a role) and the
-    `seconds` the run is expected to take (None when the plan gives no time). `{}` when there is
-    nothing to draw: no plan declared, a form that does not fit, or a plan that failed (the
-    form's own check shows the first, the log the last). One ask is out at a time; changes made
-    meanwhile are asked in one more, and an answer for a form that went on is dropped."""
+    """Owns the `plan` and the `drawings` the page draws. `plan`, for an experiment that declares one:
+    each pick's or parameter's levels (thinned by the worker), their full `counts`, `points` (what
+    the plan says the run measures, else the most levels of a key) and the `seconds` the run is
+    expected to take (None when the plan gives no time); `drawings`, for one that declares any:
+    heading name (or "" for the fields with no heading) to the author's paths. Each is `{}` when
+    there is nothing to draw: none declared, a form that does not fit, or a plan that failed (the
+    form's own check shows the first, the log the last); a drawing the worker left out has no
+    entry. One ask is out at a time; changes made meanwhile are asked in one more, and an answer
+    for a form that went on is dropped."""
 
     def __init__(
         self,
@@ -49,7 +53,7 @@ class RunPlan:
         self._drop_launches = drop_launches
         self._unavailable = unavailable
         self._again = False  # the form changed while an ask was out
-        self._shown = False  # a plan is on the page
+        self._shown = False  # a plan or a drawing is on the page
         self.timer = QTimer(parent)
         self.timer.setSingleShot(True)
         self.timer.setInterval(DEBOUNCE_MS)
@@ -83,7 +87,7 @@ class RunPlan:
     def _clear(self) -> None:
         if self._shown:
             self._shown = False
-            self._set(plan={})
+            self._set(plan={}, drawings={})
 
     def ask(self) -> None:
         request, control = self._request(), self._hub.control
@@ -114,27 +118,32 @@ class RunPlan:
         if again or self._request() != sent:  # the form went on: this answer is stale
             self.ask()
             return
-        shown = _shown(result, error)
-        self._shown = bool(shown)
-        self._set(plan=shown)
+        plan, drawings = _shown(result, error)
+        self._shown = bool(plan or drawings)
+        self._set(plan=plan, drawings=drawings)
 
 
-def _shown(result: PlanResult | None, error: BaseException | None) -> dict[str, Any]:
-    """What the page gets of an answer: `levels`, `counts`, `points`, `seconds`; `{}` when
-    there is no plan to draw."""
+def _shown(
+    result: PlanResult | None, error: BaseException | None
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """What the page gets of an answer: the plan (`levels`, `counts`, `points`, `seconds`) and the
+    drawings; `{}` each when there is nothing to draw."""
     if error is not None:
         log.error("The plan was not asked: %s", error)
-        return {}
-    if result is None or result.problems or not result.levels:
-        return {}
+        return {}, {}
+    if result is None or result.problems:
+        return {}, {}
     if result.error:
         log.warning("The plan failed: %s", result.error)
-        return {}
+        return {}, {}
+    drawings = {name: list(found) for name, found in result.drawings.items()}
+    if not result.levels:
+        return {}, drawings
     return {
-        "levels": {role: list(found) for role, found in result.levels.items()},
+        "levels": {key: list(found) for key, found in result.levels.items()},
         "counts": dict(result.counts),
         "points": result.points
         if result.points is not None
         else max(result.counts.values(), default=0),
         "seconds": result.seconds,
-    }
+    }, drawings

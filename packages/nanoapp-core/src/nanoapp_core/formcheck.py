@@ -404,16 +404,19 @@ class ConfirmResult:
 
 @dataclass(frozen=True)
 class PlanResult:
-    """What the run will set, for the form's preview: each role's `levels` in the order the run
-    sets them (thinned by the worker to 20,000 numbers), the full `counts` of them, and the
-    `seconds` the run is expected to take and the `points` it measures (None when the plan does
-    not say; the longest count is the page's guess then). No levels, with
-    `problems` or an `error`, when the form does not fit or the plan failed."""
+    """What the run will set, for the form's preview: the `levels` of each pick ("sine",
+    "aux[1]") or parameter in the order the run sets them (thinned by the worker to 20,000
+    numbers), the full `counts` of them, and the `seconds` the run is expected to take and the
+    `points` it measures (None when the plan does not say; the longest count is the page's guess
+    then), and the author's `drawings` as the worker sent them: heading text (or "" for the
+    fields with no heading) to paths. No levels, with `problems` or an `error`, when the form
+    does not fit or the plan failed."""
 
     levels: Mapping[str, tuple] = field(default_factory=dict)
     counts: Mapping[str, int] = field(default_factory=dict)
     seconds: float | None = None
     points: int | None = None
+    drawings: Mapping[str, list] = field(default_factory=dict)
     problems: tuple[Mapping, ...] = ()
     error: Mapping | None = None
     request: object | None = None
@@ -642,6 +645,7 @@ class FormCheck:
             dict(answer.get("counts") or {}),
             answer.get("seconds"),
             answer.get("points"),
+            dict(answer.get("drawings") or {}),
             self._without_unbound(
                 request, entry, chosen, tuple(answer.get("problems") or ())
             ),

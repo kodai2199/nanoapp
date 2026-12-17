@@ -21,6 +21,7 @@ FOLDERS = (TEST_PLUGINS, REAL_PLUGINS)
 SRC = ["lockin1:aux1", "lockin1:aux2", "lockin1:aux3"]
 OFFERED = {"lockin": ["lockin1:ref"], "sources": SRC, "meter": []}
 SRC_LIMITS = {"max_level": 5.0, "max_step": 0.5, "step_delay": 0.0}
+REF_LIMITS = {"max_frequency": 102000.0}
 
 
 def _decls():
@@ -234,7 +235,7 @@ def gated_instruments(unlimited):
         "lockin1", "sim-lock-in", "SIM830::1", {}, {}, check_every=0.0
     )
     roles = {
-        "lockin": Role("lockin1:ref", {"max_frequency": 102000.0}),
+        "lockin": Role("lockin1:ref", REF_LIMITS),
         "sources": Role(
             channels=tuple(
                 RoleChannel(c, {} if c in unlimited else SRC_LIMITS) for c in SRC
@@ -268,6 +269,13 @@ def test_the_record_names_the_picked_channels_accepted_without_limits(
     assert result.state == RunState.DONE, result
     record = table.open_run(result.folder).record
     assert record["source"]["bench"]["no_limits"]["instruments"] == [SRC[2]]
+
+
+def test_a_kind_with_no_limits_to_give_is_not_refused_for_having_none(rig_for):
+    # the lock-in's reference channel has no limits and its kind has none to take
+    rig = rig_for(gated_instruments(()), FOLDERS, env={"offline": False})
+    result = rig.run(SWEEP, {"tau": 0.01}, roles={"sources": (Pick(SRC[0]),)})
+    assert result.state == RunState.DONE and result.safe, result
 
 
 def test_the_refusal_of_a_start_has_a_code_and_its_facts(rig_for):

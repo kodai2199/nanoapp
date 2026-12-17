@@ -5,7 +5,7 @@ from core_support.rolespec import Role, RoleChannel, Roles
 from nanoapp_core.runstate import RunResult, RunState
 
 from core_support.lend import until
-from core_support.roles import LIMITS, lockin, lockin_plugins
+from core_support.roles import LIMITS, REF_LIMITS, lockin, lockin_plugins
 
 
 def result(kept, *, safe=True):
@@ -28,7 +28,7 @@ def finish(rig_, loan, outcome):
 def lock_rig(make_rig):
     roles = Roles(
         {
-            "lockin": Role("lockin1:ref", {"max_frequency": 1000.0}),
+            "lockin": Role("lockin1:ref", REF_LIMITS),
             "sources": Role(
                 channels=tuple(
                     RoleChannel(f"lockin1:aux{n}", LIMITS) for n in (1, 2, 3)

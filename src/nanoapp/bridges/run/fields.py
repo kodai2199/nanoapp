@@ -7,6 +7,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from PySide6.QtQml import QJSValue
+
 from nanoapp_core.experiments import (
     Offer,
     check_parameter_specs,
@@ -15,7 +17,9 @@ from nanoapp_core.formcheck import Pick
 from nanoapp_core.plugins import ExperimentSpec, ParamSpec, RoleSpec, When
 from nanoapp_core.problems import Problem
 
-from nanoapp.bridges._text import column_label, group_name, in_language
+from nanoapp.bridges._text import column_label, heading_name, in_language
+from nanoapp.bridges.experiments import _kind_label
+from nanoapp.bridges.run import layout
 from nanoapp.bridges.run.files import _is_file
 from nanoapp_core.plotmodel import MapSpec, plot_spec
 from nanoapp.plot import title_ids
@@ -35,6 +39,8 @@ def _text(value: object) -> str:
 def _kind(spec: ParamSpec) -> str:
     if spec.type == "file":
         return "file"
+    if spec.type.startswith("list["):
+        return "multi"
     if spec.choices:
         return "choice"
     return {"float": "number", "int": "integer", "bool": "switch"}.get(
@@ -48,6 +54,17 @@ def _typed(spec: ParamSpec, value: object) -> object:
         return dict(value) if _is_file(value) else None
     if _kind(spec) == "switch":
         return bool(value)
+    if _kind(spec) == "multi":
+        if isinstance(value, QJSValue):  # a list typed in QML
+            value = value.toVariant()
+        # the ticked choices as the core takes them, in the choices' order; one that is none
+        # of them stays last, for the core to refuse
+        given = list(value) if isinstance(value, (list, tuple)) else []
+        known = {_text(c): c for c in spec.choices or ()}
+        ticked = {_text(v) for v in given}
+        return [c for t, c in known.items() if t in ticked] + [
+            v for v in given if _text(v) not in known
+        ]
     return value if isinstance(value, str) else _text(value)
 
 
@@ -70,12 +87,16 @@ def _parameter(spec: ParamSpec, language: str) -> dict[str, Any]:
         "unit": spec.unit or "",
         "min": spec.min,
         "max": spec.max,
+        "slider": spec.slider or "",
+        "step": spec.step or 0,
         "choices": [_text(c) for c in spec.choices or ()],
         "choiceLabels": _choice_labels(spec, language),
         "default": _typed(spec, spec.default),
-        "group": group_name(spec.group),
+        "heading": heading_name(spec.heading),
         "when": _when(spec.when),
+        "line": spec.line,
     }
+    found["segmented"] = found["kind"] == "choice" and layout.segmented(found)
     if found["kind"] == "file":
         found["suffixes"] = list(spec.suffixes or ())
         found["maxKb"] = spec.max_kb
@@ -144,8 +165,13 @@ def _offered(
 
 
 def _role_map(
-    decl: RoleSpec, instruments: Sequence[Mapping[str, Any]], language: str
+    decl: RoleSpec,
+    instruments: Sequence[Mapping[str, Any]],
+    language: str,
+    labels: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
+    """A role of the form; `labels` are the offer's kind labels, so a role with no channel
+    still names its kind ("Add a source meter", never the kind's code name)."""
     offered = _offered(decl, instruments)
     base = decl.at_end if decl.at_end is not None else ("zero", "keep")
     at_ends = (
@@ -156,12 +182,11 @@ def _role_map(
     low, high = {"one": (1, 1), "optional": (0, 1)}.get(
         decl.shape, (decl.min, decl.max)
     )
-    entry = next((e for e in instruments if _base(str(e.get("name"))) == decl.name), {})
     return {
         "name": decl.name,
         "label": in_language(decl.label, language) or decl.name,
         "kind": decl.kind,
-        "kindLabel": in_language(entry.get("kindLabel"), language) or decl.kind,
+        "kindLabel": _kind_label(decl.kind, language, labels),
         "shape": decl.shape,
         "min": low,
         "max": high,
@@ -171,19 +196,19 @@ def _role_map(
     }
 
 
-def _groups(
+def _headings(
     parameters: Sequence[ParamSpec],
     decls: Sequence[RoleSpec],
     language: str,
 ) -> list[dict[str, Any]]:
-    """The groups of the form in declared order (parameters first); a group starts open
+    """The headings of the form in declared order (parameters first); a heading starts open
     unless the author's specs flag it `"folded": true`."""
     found: dict[str, Any] = {}
     folded: dict[str, bool] = {}
     for spec in (*parameters, *(s for decl in decls for s in decl.settings)):
-        name = group_name(spec.group)
+        name = heading_name(spec.heading)
         if name and name not in found:
-            found[name] = in_language(spec.group, language) or name
+            found[name] = in_language(spec.heading, language) or name
         if name and spec.folded:
             folded[name] = True
     return [
@@ -226,6 +251,12 @@ def _experiment_map(
                         column_label(offer.column_labels, n, language)
                         for n in ids["ys"]
                     ],
+                    # a map's title names its other axis too
+                    **(
+                        {"y": column_label(offer.column_labels, spec.y, language)}
+                        if isinstance(spec, MapSpec)
+                        else {}
+                    ),
                 },
             }
         )
@@ -238,10 +269,12 @@ def _experiment_map(
         "name": in_language(offer.name, language),
         "plugin": offer.plugin,
         "parameters": [_parameter(spec, language) for spec in offer.parameters],
-        "roles": [_role_map(decl, instruments, language) for decl in decls],
+        "roles": [
+            _role_map(decl, instruments, language, offer.kind_labels) for decl in decls
+        ],
         "confirms": bool(found and found.confirm),
         "plans": bool(found and found.plan),
-        "groups": _groups(offer.parameters, decls, language),
+        "headings": _headings(offer.parameters, decls, language),
         "plots": plots,
         # the plots' columns by id, named in the language (the plugin gives no label)
         "columns": {

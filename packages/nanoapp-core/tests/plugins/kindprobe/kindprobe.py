@@ -50,17 +50,35 @@ class OddSource(kinds.Kind):
     at_end = ("zero", "keep")
 
 
+class FloorSource(kinds.Kind):
+    label = {"en": "Floor source", "it": "Sorgente con minimo"}
+    methods = ("set_amp", "get_amp")
+    limits = ("max_step", "step_delay")
+    limit_units = {"max_step": "V", "step_delay": "s"}
+    readings = (("amp", "V", "get_amp"),)
+    setting = ("amp", "V", "set_amp")
+    level = "get_amp"
+    zero = 0.004  # cannot be 0: its smallest level
+    at_end = ("keep",)
+
+
 @driver(
     name="Kind probe",
     simulated=True,  # off unless the instruments show simulated instruments: no search finds it
-    channels={"ref": (FrequencySource,), "aux": (DCSource,), "odd": (OddSource,)},
+    channels={
+        "ref": (FrequencySource,),
+        "aux": (DCSource,),
+        "odd": (OddSource,),
+        "floor": (FloorSource,),
+    },
 )
-class KindProbe(FrequencySource, DCSource, OddSource):
+class KindProbe(FrequencySource, DCSource, OddSource, FloorSource):
     def __init__(self):
         self._dir = None
         self._frequency = 1000.0
         self._level = 0.0
         self._odd = 1.0
+        self._amp = 0.004
 
     def connect(self, address):
         self._dir = Path(address)
@@ -99,6 +117,13 @@ class KindProbe(FrequencySource, DCSource, OddSource):
         self._sent(channel, "set_v", volts)
         self._odd = float(volts)
 
+    def set_amp(self, channel, volts):
+        self._sent(channel, "set_amp", volts)
+        self._amp = float(volts)
+
+    def get_amp(self, channel):
+        return self._junk(self._amp)
+
     def get_v(self, channel):
         return self._junk(self._odd)
 
@@ -111,3 +136,8 @@ def probe(run, osc: FrequencySource, dc: DCSource):
 @experiment(name="Odd probe", columns={"v": "V"})
 def odd_probe(run, odd: OddSource):
     run.emit(v=1.0)
+
+
+@experiment(name="Floor probe", columns={"a": "V"})
+def floor_probe(run, floored: FloorSource):
+    run.emit(a=1.0)

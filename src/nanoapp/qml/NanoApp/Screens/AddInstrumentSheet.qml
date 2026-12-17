@@ -17,9 +17,15 @@ AppDialog {
     property string driver
     // The driver box's list is open.
     readonly property bool choosing: driverChoice.field.popup.visible
-    // Handles for a test: the found rows, the searched lines, and each part of the form.
+    // Drivers that could not search (not "nothing found", not "not searched").
+    readonly property int failedCount: Instruments.searching ? 0
+        : Instruments.searched.filter(item => InstrumentsWords.searchKind(item) === "failed").length
+    // Handles for a test: the found rows, the lines under them, the details dialog, and each part of the form.
     readonly property Item found: foundList
-    readonly property Item searched: searchedList
+    readonly property alias noneFound: noneFound
+    readonly property alias failedLine: failedLine
+    readonly property alias searchDetails: searchDetails
+    readonly property alias details: details
     readonly property alias searchingLine: searchingLine
     readonly property alias searchAgain: searchAgain
     readonly property alias driverChoice: driverChoice
@@ -224,29 +230,56 @@ AppDialog {
         text: qsTr("Searching…")
         Layout.fillWidth: true
     }
-    Repeater {
-        id: searchedList
-        model: Instruments.searching ? [] : Instruments.searched.filter(item => item.outcome !== "found")
+    AppLabel {
+        id: noneFound
 
-        AppLabel {
-            required property var modelData
+        visible: !Instruments.searching && foundModel.count === 0
+        text: qsTr("No instruments found")
+        role: "detail"
+        color: Theme.textMuted
+        Layout.fillWidth: true
+    }
 
-            objectName: "searchedLine"
-            text: InstrumentsWords.searched(modelData)
-            role: "detail"
-            color: Theme.textMuted
-            wrap: true
-            Layout.fillWidth: true
+    AppLabel {
+        id: failedLine
+
+        visible: root.failedCount > 0
+        text: qsTr("%n driver(s) could not search", "", root.failedCount)
+        role: "detail"
+        color: Theme.warning
+        wrap: true
+        Layout.fillWidth: true
+    }
+
+    RowLayout {
+        spacing: Theme.space2
+        Layout.fillWidth: true
+
+        AppButton {
+            id: searchAgain
+
+            objectName: "searchAgain"
+            text: qsTr("Search again")
+            small: true
+            enabled: !Instruments.searching
+            Layout.fillWidth: false
+            onClicked: Instruments.search()
+        }
+
+        AppButton {
+            id: searchDetails
+
+            objectName: "searchDetails"
+            text: qsTr("Search details")
+            small: true
+            enabled: !Instruments.searching && Instruments.searched.length > 0
+            Layout.fillWidth: false
+            onClicked: details.open()
         }
     }
-    AppButton {
-        id: searchAgain
-        objectName: "searchAgain"
-        text: qsTr("Search again")
-        small: true
-        enabled: !Instruments.searching
-        Layout.fillWidth: false
-        onClicked: Instruments.search()
+
+    SearchDetailsDialog {
+        id: details
     }
 
     Rectangle {

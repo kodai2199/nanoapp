@@ -2,7 +2,7 @@
 
 import time
 
-from nanoapp_sdk import LimitError, Param, experiment, kinds
+from nanoapp_sdk import Heading, LimitError, Param, Path, experiment, kinds
 
 
 class Thermometer(kinds.Kind):
@@ -138,3 +138,28 @@ def planned(
     for vg in run.sweep(start, stop, step):
         gate.set_voltage(vg)
         run.emit(vg=vg)
+
+
+def sweep_drawing(form):
+    """A solid path up to `stop` and a dashed one back."""
+    return [Path([form.start, form.stop]), Path([form.stop, form.start], dashed=True)]
+
+
+@experiment(
+    name="Drawn",
+    columns={"vg": "V"},
+    plan=sweep_plan,
+    drawing=lambda form: [Path([form.drain_v])],
+)
+def drawn(
+    run,
+    gate: kinds.SourceMeter,
+    drain: kinds.SourceMeter,
+    start: float = Param(
+        0.0, unit="V", heading=Heading("Sweep", drawing=sweep_drawing)
+    ),
+    stop: float = Param(2.0, unit="V", heading="Sweep"),
+    step: float = Param(0.5, unit="V", min=0.001),
+    drain_v: float = Param(0.1, unit="V", min=-1, max=1),
+):
+    run.emit(vg=start)

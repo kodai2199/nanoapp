@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Shapes
+import NanoApp.Bridge
 import NanoApp.Theme
 
 // A plot card: the curves (Qt Quick Shapes, one path each) and our own axes, grid,
@@ -72,8 +73,8 @@ Control {
 
     Accessible.role: Accessible.Graphic
     Accessible.name: accessibleTitle !== "" ? accessibleTitle
-        : feed ? qsTr("%1 against %2").arg(feed.yTitle).arg(feed.xTitle) : ""
-    Accessible.description: readingShown ? reading.xText + ", " + reading.yText
+        : feed ? Format.plain(qsTr("%1 against %2").arg(feed.yTitle).arg(feed.xTitle)) : ""
+    Accessible.description: readingShown ? Format.plain(reading.xText + ", " + reading.yText)
         : qsTr("%1 points").arg(count)
     Accessible.focusable: true
 
@@ -381,7 +382,8 @@ Control {
             Text {
                 objectName: "readingCurve"
                 visible: root.legendShown && root.readingEntry !== null && root.readingEntry.value !== null
-                text: root.readingEntry ? (root.readingEntry.others ? root.othersText : root.readingEntry.label) : ""
+                text: root.readingEntry ? (root.readingEntry.others ? root.othersText : legend.shown(root.readingEntry)) : ""
+                textFormat: Text.RichText
                 color: root.readingEntry ? root.colourOf(root.readingEntry) : Theme.text
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.textCaps
@@ -390,7 +392,8 @@ Control {
             }
             Text {
                 objectName: "readingX"
-                text: root.reading.xText
+                text: Format.rich(root.reading.xText)
+                textFormat: Text.RichText
                 color: Theme.textMuted
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.textCaps
@@ -398,7 +401,8 @@ Control {
             }
             Text {
                 objectName: "readingY"
-                text: root.reading.yText
+                text: Format.rich(root.reading.yText)
+                textFormat: Text.RichText
                 color: Theme.text
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.textDetail

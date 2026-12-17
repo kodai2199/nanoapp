@@ -3,7 +3,7 @@
 !!! abstract "At a glance"
     An analysis is an experiment that reads finished runs instead of instruments. It has the same form, emits
     rows and declares plots the same way, and leaves a run behind. `@analysis` replaces `@experiment`, and one
-    argument defaults to `Runs(...)`: the runs the user picked. Signatures: [API reference](api.md).
+    argument defaults to `Inputs(...)`: the runs the user picked. Signatures: [API reference](api.md).
 
 Read [Your first experiment](first-experiment.md) first; this page only covers what differs. To use an
 analysis, see [Comparing and analysing runs](../use/analyse.md).
@@ -25,7 +25,7 @@ This one reads the largest currents of each run and emits one row per run. It is
 plugin folder as for the IV curve.
 
 ```python
-from nanoapp_sdk import Param, Plot, Runs, analysis, testing
+from nanoapp_sdk import Param, Plot, Inputs, analysis, testing
 
 
 @analysis(
@@ -35,7 +35,7 @@ from nanoapp_sdk import Param, Plot, Runs, analysis, testing
 )
 def peak(
     run,
-    runs=Runs(vg="V", ids="A", vds=("V", None), min=1),
+    runs=Inputs(vg="V", ids="A", vds=("V", None), min=1),
     top: int = Param(1, min=1, label="Readings averaged"),
 ):
     for r in runs:
@@ -52,7 +52,7 @@ def peak(
   same; `columns` are the columns of the result.
 - `run` is the first argument, as ever: it emits rows, writes the log and reports progress. Every call is a
   checkpoint, so **Stop**{.ui} works.
-- Exactly one other argument defaults to `Runs(...)`; its name is yours. Every other argument is a `Param`.
+- Exactly one other argument defaults to `Inputs(...)` (or `Input(...)`); its name is yours. Every other argument is a `Param`.
   An instrument argument is refused: an analysis touches no instrument.
 
 Add the file to `entries` in `pyproject.toml` and run `python -m nanoapp_sdk sync`, as for an experiment.
@@ -60,12 +60,29 @@ Add the file to `entries` in `pyproject.toml` and run `python -m nanoapp_sdk syn
 ## Declare the input columns {#columns}
 
 ```python
-runs = Runs(vg="V", ids="A", vds=("V", None), min=1, max=None)
+runs = Inputs(vg="V", ids="A", vds=("V", None), min=1, max=None)
 ```
 
 Each keyword is the name the column is read by; its value is the unit it must measure: `"V"`, `"A"`, or `""`
 for none. `("V", None)` makes the column optional. `min` and `max` bound how many runs the user may pick;
 `max=None` means no upper bound.
+
+An analysis that reads exactly one run writes `Input(vg="V", ids="A")` instead: the same columns, and the
+argument is that run, an `InputRun`, not a list. Two runs given are refused.
+
+
+```python
+from nanoapp_sdk import Input, analysis
+
+
+@analysis(name="Peak of one run", columns={"peak": "A"})
+def one_peak(run, source=Input(ids="A")):
+    run.emit(peak=max(source["ids"]))
+```
+
+
+An analysis can also be written as a class, `class Peak(Analysis)`, with `analyse(self, run, source=Input(...))`; the
+argument stays an argument, and is not put on `self`. See [Experiments as classes](classes.md#analyses).
 
 The unit, not the name, decides which analyses the app offers: **Analyse…**{.ui} lists those whose columns
 exist, in the right unit, in every selected run. Names only pre-pick a column in the form, first match wins:
@@ -148,7 +165,7 @@ Another property, such as a film thickness, is your own `Param(None, unit="m", r
 ??? note "Details: runs from several samples"
     The function is called once per set of input runs whose sample fields have the same values, with those
     values as arguments; rows, plots and log of all calls go into the one result. With one sample, the usual
-    case, it is called once. If a set has fewer runs than `Runs(min=...)` or more than `Runs(max=...)`, the
+    case, it is called once. If a set has fewer runs than `Inputs(min=...)` or more than `Inputs(max=...)`, the
     analysis fails before any call and the message names the sample. Write the function for one set of runs.
 
 ## Emit rows and plots {#rows}

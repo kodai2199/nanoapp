@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 import copy
+import inspect
 import math
 import re
 import types
 import typing
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from nanoapp_sdk import kinds as _kinds
-from nanoapp_sdk._text import check_text, readable
+from nanoapp_sdk._text import check_text, plain, readable
 from nanoapp_sdk.errors import DeclarationError
 from nanoapp_sdk.declare._signature import (
     arguments_after_run,
@@ -20,8 +21,15 @@ from nanoapp_sdk.declare._signature import (
     takes_form,
     where_of,
 )
-from nanoapp_sdk.declare.params import Param, Settings, _check_folding, _check_when
-from nanoapp_sdk.spec import ColumnSpec, ExperimentSpec, RoleSpec
+from nanoapp_sdk.declare.drawing import collect
+from nanoapp_sdk.declare.params import (
+    Line,
+    Param,
+    Settings,
+    _check_folding,
+    _check_when,
+)
+from nanoapp_sdk.spec import ColumnSpec, ExperimentSpec, ParamSpec, RoleSpec
 
 __all__ = [
     "Column",
@@ -81,7 +89,10 @@ class Plot:
     curve of ``y`` for each value of it (``Plot("bias", "I", by="gate")``, a family of
     curves); it cannot go with a list ``y``, and it is neither ``x`` nor ``y``.
     ``directions`` (keyword only, ``False`` by default) asks for one curve per sweep
-    direction, drawn apart.
+    direction, drawn apart. ``leg`` (keyword only) names a column whose value is ``"up"`` or
+    ``"back"`` for each point: the plot card then offers an Up / Back choice, and every plot
+    that names the column draws the chosen leg's points only (a run whose points have no value
+    in it shows no choice). It is another column than ``x``, ``y`` and ``by``.
 
     Example:
 
@@ -105,6 +116,7 @@ class Plot:
     log_y: bool = field(default=False, kw_only=True)
     by: str | None = field(default=None, kw_only=True)
     directions: bool = field(default=False, kw_only=True)
+    leg: str | None = field(default=None, kw_only=True)
 
     def __post_init__(self):
         if isinstance(self.y, list):
@@ -119,6 +131,8 @@ class Plot:
             text += f", by={self.by!r}"
         if self.directions:
             text += ", directions=True"
+        if self.leg is not None:
+            text += f", leg={self.leg!r}"
         return text + ")"
 
 
@@ -130,7 +144,9 @@ class Map:
     values of the grid, in the order the axes show them: left out, the grid is built from
     the points as they arrive. A cell stays empty until its point comes, in any order.
     ``scale`` is ``"linear"``, ``"log"`` or ``"symmetric"`` (around zero, for signed
-    values such as X, Y or a phase). ``label`` is a text or one text per language.
+    values such as X, Y or a phase). ``label`` is a text or one text per language. ``leg``
+    names the column that says which leg of a sweep a point belongs to (``"up"`` or
+    ``"back"``), as for ``Plot``: the map draws the chosen leg's points only.
 
     Example:
 
@@ -153,6 +169,7 @@ class Map:
     ys: tuple | None = field(default=None, kw_only=True)
     scale: str = field(default="linear", kw_only=True)
     label: str | dict | None = field(default=None, kw_only=True)
+    leg: str | None = field(default=None, kw_only=True)
 
     def __post_init__(self):
         for key in ("xs", "ys"):
@@ -161,7 +178,16 @@ class Map:
 
     def __hash__(self):  # ``label`` may be a dict, which the generated hash cannot take
         return hash(
-            (self.x, self.y, self.z, self.xs, self.ys, self.scale, _freeze(self.label))
+            (
+                self.x,
+                self.y,
+                self.z,
+                self.xs,
+                self.ys,
+                self.scale,
+                _freeze(self.label),
+                self.leg,
+            )
         )
 
 
@@ -277,7 +303,9 @@ class DeclaredExperiment:
     check: object = None  # check(form), if given
     layout: object = None  # layout(form), if given: returns columns and plots
     confirm: object = None  # confirm(form), if given
-    plan: object = None  # plan(form), if given: each role's levels, in the order set
+    plan: object = None  # plan(form), if given: each pick's levels, in the order set
+    drawing: object = None  # drawing(form), if given: beside the fields with no heading
+    drawings: Mapping = field(default_factory=dict)  # heading text -> drawing(form)
     log_columns: frozenset = frozenset()
 
     def at_end_of(self, role: RoleSpec) -> tuple:
@@ -329,6 +357,8 @@ def _plot_block(plot) -> list | dict:
                 block[key] = list(getattr(plot, key))
         if plot.label is not None:
             block["label"] = copy.deepcopy(plot.label)
+        if plot.leg is not None:
+            block["leg"] = plot.leg
         return block
     if isinstance(plot, Plot):
         block = {
@@ -343,6 +373,8 @@ def _plot_block(plot) -> list | dict:
             block["log_y"] = True
         if plot.directions:
             block["directions"] = True
+        if plot.leg is not None:
+            block["leg"] = plot.leg
         return block
     return [plot[0], plot[1]]
 
@@ -400,6 +432,7 @@ def experiment(
     layout=None,
     confirm=None,
     plan=None,
+    drawing=None,
     analyses=(),
 ):
     """Mark a function as an experiment and return it unchanged, with ``__nanoapp__`` set.
@@ -425,9 +458,11 @@ def experiment(
     form that returns a ``Layout`` with the columns and plots for these parameters and
     roles. ``check`` (the form's own problems) and ``confirm`` (the summary shown before
     the start) are functions of the form too, and so is ``plan``: it returns what the
-    run will set, ``{role: [level, ...]}`` with each role's levels in the order the run
-    sets them (or ``{"levels": {...}, "seconds": 90.0, "points": 861}``, which adds the time the
+    run will set, ``{key: [level, ...]}`` with the levels of each pick (``"sine"``, ``"aux[1]"``)
+    or parameter, in the order the run sets them (or ``{"levels": {...}, "seconds": 90.0, "points": 861}``, which adds the time the
     run is expected to take and the points it measures). The window draws it as a preview from the form, before the run.
+    ``drawing=fn`` (``fn(form)`` returns a list of ``Path``) draws a small picture beside the
+    fields that have no heading; ``Heading("Sweep", drawing=fn)`` does so beside a heading.
 
     ``in_name`` lists the parameters (``in_name=("vds",)``) whose values go into the name
     of the run's folder; each must be a parameter of the function (not a ``File``), and
@@ -482,30 +517,43 @@ def experiment(
     (['swept up to 1.0 V'], (2, 2))
     """
 
-    def decorate(func):
-        where = where_of(func)
-        refuse = refuser(where)
+    def decorate(target):
+        hooks = {"check": check, "layout": layout, "confirm": confirm, "plan": plan}
+        if isinstance(target, type):
+            from nanoapp_sdk.declare.classes import read
+
+            where, items, found, run_func, drawn_by = read(target, "experiment", hooks)
+            refuse, hooks = refuser(where), found
+            namespace = (
+                run_func.__globals__
+            )  # the module's, registered in sys.modules or not
+        else:
+            where, run_func, namespace = where_of(target), target, target.__globals__
+            drawn_by = []
+            refuse = refuser(where)
+            items = [
+                (arg.name, arg.annotation, arg.default)
+                for arg in arguments_after_run(
+                    target, refuse, "parameter or instrument"
+                )
+            ]
 
         text = checked_name(refuse, name, "the experiment's name", '"Transfer curve"')
-        for option, given in (
-            ("check", check),
-            ("layout", layout),
-            ("confirm", confirm),
-            ("plan", plan),
-        ):
+        for option, given in hooks.items():
             if given is not None and not takes_form(given):
                 refuse(
                     f"{option} must be a function of one argument, the form: "
                     f"write 'def {option}(form): ...'; got {given!r}"
                 )
-        if columns is not None and layout is not None:
+        shown_layout = hooks["layout"]
+        if columns is not None and shown_layout is not None:
             refuse("give columns={...} or layout=..., not both")
-        if columns is None and layout is None:
+        if columns is None and shown_layout is None:
             refuse(
-                "give columns={...} or layout=...; the experiment needs one of them "
+                "give columns={...} or layout=...; the experiment needs one of them, "
                 'for example columns={"v": "V"}'
             )
-        if layout is not None:
+        if shown_layout is not None:
             if plots:
                 refuse(
                     "plots must be empty with layout=...: the layout returns the "
@@ -517,16 +565,31 @@ def experiment(
             plot_list = _check_plots(plots, units, refuse)
 
         roles, kinds, parameters = [], {}, []
-        for arg in arguments_after_run(func, refuse, "parameter or instrument"):
-            arg_name, annotation, default = arg.name, arg.annotation, arg.default
+        for item in items:
+            if isinstance(item, ParamSpec):  # a field of a block, described already
+                parameters.append(item)
+                continue
+            arg_name, annotation, default = item
             if isinstance(default, Param):
                 try:
-                    parameters.append(default.describe(arg_name, annotation))
+                    spec = default.describe(arg_name, annotation)
+                    parameters.append(
+                        replace(spec, line=default.line) if default.line else spec
+                    )
                 except DeclarationError as error:
                     refuse(str(error))
                 continue
+            if isinstance(default, Line):
+                refuse(
+                    f"'{arg_name}': a Line goes in a class's Heading members, not here"
+                )
             role = _role(
-                arg_name, annotation, default, arg.empty, refuse, func.__globals__
+                arg_name,
+                annotation,
+                default,
+                inspect.Parameter.empty,
+                refuse,
+                namespace,
             )
             if role is None:
                 refuse(
@@ -549,34 +612,60 @@ def experiment(
             )
         except DeclarationError as error:
             refuse(str(error).removeprefix(where.rstrip(":") + ": "))
+        drawings = collect(items, drawn_by, refuse)
+        if drawing is not None and not takes_form(drawing):
+            refuse(
+                "drawing must be a function of one argument, form: "
+                f"write 'def overview(form): ...'; got {drawing!r}"
+            )
+        parameters = _with_drawings(parameters, drawings, refuse)
         listed = _check_in_name(in_name, parameters, refuse)
         listed_analyses = _check_analyses(analyses, refuse)
-        func.__nanoapp__ = DeclaredExperiment(
+        target.__nanoapp__ = DeclaredExperiment(
             spec=ExperimentSpec(
-                entry=f"{func.__module__}:{func.__name__}",
+                entry=f"{target.__module__}:{target.__name__}",
                 name=text,
                 roles=tuple(roles),
                 columns=_column_specs(units, labels),
                 plots=_plot_blocks(plot_list),
                 parameters=tuple(parameters),
-                layout=layout is not None,
-                check=check is not None,
-                confirm=confirm is not None,
-                plan=plan is not None,
+                layout=shown_layout is not None,
+                check=hooks["check"] is not None,
+                confirm=hooks["confirm"] is not None,
+                plan=hooks["plan"] is not None,
+                drawing=drawing is not None,
                 in_name=tuple(listed),
                 analyses=tuple(listed_analyses),
             ),
-            func=func,
+            func=run_func,
             kinds=kinds,
-            check=check,
-            layout=layout,
-            confirm=confirm,
-            plan=plan,
+            check=hooks["check"],
+            layout=shown_layout,
+            confirm=hooks["confirm"],
+            plan=hooks["plan"],
+            drawing=drawing,
+            drawings=drawings,
             log_columns=log_columns_of(plot_list),
         )
-        return func
+        return target
 
     return decorate
+
+
+def _with_drawings(parameters, drawings, refuse) -> list:
+    """``parameters`` with ``drawing`` set on every field under a heading that has one."""
+    heads = {plain(p.heading) for p in parameters if p.heading is not None}
+    for name in drawings:
+        if name not in heads:
+            refuse(
+                f"heading '{name}' is drawn (drawing=, @drawn) but no parameter is under it"
+            )
+    return [
+        replace(p, drawing=True)
+        if p.heading is not None and plain(p.heading) in drawings
+        else p
+        for p in parameters
+    ]
 
 
 def _check_in_name(in_name, parameters, refuse) -> list:
@@ -747,17 +836,34 @@ def _check_plots(plots, columns, refuse) -> list:
                 )
             if plot.by == plot.x or plot.by in curves:
                 refuse(f"plot {pair!r}: by must be a column other than x and y")
+        if isinstance(plot, Plot):
+            _check_leg(plot.leg, (plot.x, *curves, plot.by), pair, columns, refuse)
         keeps = isinstance(plot, Plot) and (
             plot.log_x
             or plot.log_y
             or plot.by is not None
             or plot.directions
+            or plot.leg is not None
             or isinstance(plot.y, tuple)
         )
         if (plot if keeps else pair) in plot_list:
             refuse(f"plot {pair!r} is listed twice; give each plot once")
         plot_list.append(plot if keeps else pair)
     return plot_list
+
+
+def _check_leg(leg, used, pair, columns, refuse):
+    """A plot's ``leg``: none, or a column that the plot does not draw."""
+    if leg is None:
+        return
+    if not isinstance(leg, str) or not leg:
+        refuse(f"plot {pair!r}: leg must be a column name; got {leg!r}")
+    if leg not in columns:
+        refuse(f"plot {pair!r}: leg '{leg}' is not in columns ({', '.join(columns)})")
+    if leg in used:
+        refuse(
+            f"plot {pair!r}: leg must be a column other than the ones the plot draws"
+        )
 
 
 def _check_map(plot, columns, refuse):
@@ -776,6 +882,7 @@ def _check_map(plot, columns, refuse):
             )
     if len(set(ids)) != 3:
         refuse(f"map {ids!r}: x, y and z must be three distinct columns")
+    _check_leg(plot.leg, ids, ids, columns, refuse)
     if plot.scale not in _SCALES:
         refuse(
             f"map {ids!r}: scale must be one of {', '.join(_SCALES)}; got {plot.scale!r}"

@@ -20,6 +20,7 @@ import itertools
 import math
 import threading
 import time
+import tomllib
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
@@ -28,7 +29,8 @@ from typing import Any
 
 from nanoapp_core import names
 from nanoapp_core.errors import RunRefused
-from nanoapp_core.experiments import Offer
+from nanoapp_core import plugins
+from nanoapp_core.experiments import Offer, check_parameter_specs, driver_kind_labels
 from nanoapp_core.formcheck import ConfirmResult, FormResult, PlanResult
 from nanoapp_core.runcontrol import LeftBehind, Request
 from nanoapp_core.runsnapshot import RunSnapshot
@@ -58,6 +60,12 @@ VALUES: dict[str, object] = {
     "cycles": 1,
 }
 COLUMNS = {"vg": "V", "vds": "V", "ids": "A", "ig": "A"}
+NAMES = {
+    "vg": "V_g",
+    "vds": "V_ds",
+    "ids": "i_ds",
+    "ig": "i_g",
+}  # as the FET plugins label them
 UNSAFE = "smu1 did not answer while gate was at 3.000 V"
 RAISED = "The experiment stopped: division by zero"
 UNSAVED = "The data could not be saved: no space left on the disk. The points up to then are kept."
@@ -72,24 +80,24 @@ def parameters(vds: float = 0.1) -> tuple[dict[str, Any], ...]:
     timing = {"en": "Timing", "it": "Tempi"}
     return (
         {"name": "vds", "label": {"en": "Drain voltage Vds", "it": "Tensione di drain Vds"},
-         "type": "float", "unit": "V", "default": vds, "min": -1.0, "max": 1.0, "group": drain},
+         "type": "float", "unit": "V", "default": vds, "min": -1.0, "max": 1.0, "heading": drain},
         {"name": "vg_start", "label": {"en": "Gate from", "it": "Gate da"},
-         "type": "float", "unit": "V", "default": -20.0, "group": sweep},
+         "type": "float", "unit": "V", "default": -20.0, "heading": sweep},
         {"name": "vg_stop", "label": {"en": "Gate to", "it": "Gate a"},
-         "type": "float", "unit": "V", "default": 20.0, "group": sweep},
+         "type": "float", "unit": "V", "default": 20.0, "heading": sweep},
         {"name": "step", "label": {"en": "Gate step", "it": "Passo del gate"},
-         "type": "float", "unit": "V", "default": 0.5, "min": 0.001, "group": sweep},
+         "type": "float", "unit": "V", "default": 0.5, "min": 0.001, "heading": sweep},
         {"name": "sweep_back", "label": {"en": "Sweep back", "it": "Ritorno"},
-         "type": "bool", "default": True, "group": direction,
+         "type": "bool", "default": True, "heading": direction, "drawing": True,
          "help": {"en": "After the gate reaches its end, sweep it back to where it started.",
                   "it": "Dopo l'arrivo del gate, lo riporta al punto di partenza."}},
         {"name": "cycles", "label": {"en": "Cycles", "it": "Cicli"},
-         "type": "int", "default": 1, "min": 1, "max": 50, "group": direction,
+         "type": "int", "default": 1, "min": 1, "max": 50, "heading": direction, "drawing": True,
          "when": {"name": "sweep_back", "values": [True]},
          "help": {"en": "How many times the gate goes there and back.",
                   "it": "Quante volte il gate va e torna."}},
         {"name": "settle", "label": {"en": "Settling time", "it": "Tempo di assestamento"},
-         "type": "float", "unit": "s", "default": 0.02, "min": 0.0, "group": timing},
+         "type": "float", "unit": "s", "default": 0.02, "min": 0.0, "heading": timing},
     )  # fmt: skip
 
 
@@ -130,6 +138,7 @@ def transfer_plan(request: Request) -> PlanResult:
         {"drain": 1, "gate": points},
         points * (float(values["settle"]) + 0.41),
         points,
+        drawings={"Direction": [{"levels": path, "dashed": False}]},
         request=request,
     )
 
@@ -153,7 +162,7 @@ def transfer_offer(blockers: tuple[Problem, ...] = (), vds: float = 0.1) -> Offe
         in_name=("vds",),
         blockers=blockers,
         column_labels={
-            name: {"en": name.capitalize(), "it": name.capitalize()} for name in COLUMNS
+            name: {"en": NAMES[name], "it": NAMES[name]} for name in COLUMNS
         },
     )
 
@@ -192,7 +201,7 @@ def unreadable_offer() -> Offer:
 def lockin_spec() -> ExperimentSpec:
     """The manifest spec of a lock-in sweep, as the test plugin `lockin-sweep` declares it: one
     lock-in, a list of sources (use, value, start, stop, points with `when`), an optional meter,
-    two parameter groups, and a layout the worker gives."""
+    two parameter headings, and a layout the worker gives."""
     when_fixed = {"name": "use", "values": ["fixed"]}
     when_axis = {"name": "use", "values": ["inner", "outer"]}
     return ExperimentSpec.from_data(
@@ -204,7 +213,7 @@ def lockin_spec() -> ExperimentSpec:
                 {
                     "name": "lockin",
                     "kind": "LockIn",
-                    "methods": ["read_x"],
+                    "methods": ["read_xy"],
                     "label": {"en": "Lock-in", "it": "Lock-in"},
                 },
                 {
@@ -289,7 +298,7 @@ def lockin_parameters() -> tuple[dict[str, Any], ...]:
             "default": 137.0,
             "min": 0.001,
             "max": 102000.0,
-            "group": "Reference",
+            "heading": "Reference",
             "label": {"en": "Frequency", "it": "Frequenza"},
         },
         {
@@ -298,7 +307,7 @@ def lockin_parameters() -> tuple[dict[str, Any], ...]:
             "default": 1,
             "min": 1,
             "max": 19999,
-            "group": "Reference",
+            "heading": "Reference",
             "label": {"en": "Harmonic", "it": "Armonica"},
         },
         {
@@ -310,7 +319,7 @@ def lockin_parameters() -> tuple[dict[str, Any], ...]:
                 "external": {"en": "External", "it": "Esterno"},
             },
             "default": "internal",
-            "group": "Reference",
+            "heading": "Reference",
             "label": {"en": "Source", "it": "Sorgente"},
         },
         {
@@ -320,7 +329,7 @@ def lockin_parameters() -> tuple[dict[str, Any], ...]:
             "default": 0.1,
             "min": 0.004,
             "max": 5.0,
-            "group": "Reference",
+            "heading": "Reference",
             "when": {"name": "reference", "values": ["internal"]},
             "label": {"en": "Amplitude", "it": "Ampiezza"},
         },
@@ -329,7 +338,7 @@ def lockin_parameters() -> tuple[dict[str, Any], ...]:
             "type": "float",
             "unit": "V",
             "default": 1.0,
-            "group": "Reference",
+            "heading": "Reference",
             "when": {"name": "reference", "values": ["external"]},
             "label": {"en": "Trigger level", "it": "Livello di trigger"},
         },
@@ -339,7 +348,7 @@ def lockin_parameters() -> tuple[dict[str, Any], ...]:
             "unit": "s",
             "default": 0.1,
             "min": 0.0,
-            "group": {"en": "Timing", "it": "Tempi"},
+            "heading": {"en": "Timing", "it": "Tempi"},
             "folded": True,
             "label": {"en": "Time constant", "it": "Costante di tempo"},
         },
@@ -349,7 +358,7 @@ def lockin_parameters() -> tuple[dict[str, Any], ...]:
             "unit": "s",
             "default": 0.0,
             "min": 0.0,
-            "group": {"en": "Timing", "it": "Tempi"},
+            "heading": {"en": "Timing", "it": "Tempi"},
             "folded": True,
             "label": {"en": "Wait at each point", "it": "Attesa a ogni punto"},
         },
@@ -383,6 +392,77 @@ def lockin_offer(blockers: tuple[Problem, ...] = ()) -> Offer:
         in_name=(),
         blockers=blockers,
         kind_labels={"DCSource": "DC source"},
+    )
+
+
+REAL_LOCKIN = "lock-in:lock_in.form:LockinMeasurement"
+
+
+def real_lockin_spec() -> ExperimentSpec:
+    """The manifest spec of the real lock-in plugin: its generated declaration, read as it stands."""
+    path = Path(__file__).parents[2] / "plugins" / "lock-in" / "pyproject.toml"
+    declared = tomllib.loads(path.read_text(encoding="utf-8"))["tool"]["nanoapp"][
+        "declared"
+    ]
+    return ExperimentSpec.from_data(declared[0])
+
+
+def real_lockin_layout() -> dict[str, Any]:
+    """What `lock_in.layout` gives, in short: the frequency, the four readings and a plot."""
+    return {
+        "columns": [
+            {"name": "frequency", "unit": "Hz"},
+            {"name": "X", "unit": "V"},
+            {"name": "Y", "unit": "V"},
+            {"name": "R", "unit": "V"},
+            {"name": "phase", "unit": "deg", "label": {"en": "θ", "it": "θ"}},
+        ],
+        "plots": [("frequency", "X"), ("frequency", "R")],
+    }
+
+
+def real_lockin_plan(request: Request) -> PlanResult:
+    """What `lock_in.summary` says of the default run: a frequency sweep on the reference, as a few levels."""
+    values = request.values
+    points = int(values.get("freq_points", 21))
+    start, stop = (
+        float(values.get("freq_start", 10.0)),
+        float(values.get("freq_stop", 1000.0)),
+    )
+    levels = tuple(start + (stop - start) * at / (points - 1) for at in range(points))
+    return PlanResult(
+        {"frequency": levels},
+        {"frequency": points},
+        points * 1.6,
+        points,
+        request=request,
+    )
+
+
+def real_kind_labels() -> dict[str, Any]:
+    """What the shipped drivers call their kinds, as core reads them for an offer."""
+    folders = sorted(
+        p for p in (Path(__file__).parents[2] / "plugins").iterdir() if p.is_dir()
+    )
+    return driver_kind_labels(plugins.find(folders))
+
+
+def real_lockin_offer(blockers: tuple[Problem, ...] = ()) -> Offer:
+    """The real lock-in experiment as the core offers it, its roles read from the declaration."""
+    spec = real_lockin_spec()
+    return Offer(
+        ref=REAL_LOCKIN,
+        name={"en": "Lock-in measurement", "it": "Misura lock-in"},
+        plugin="lock-in",
+        version="0.1.0",
+        folder=Path("/plugins/lock-in"),
+        roles=tuple((r.name, r.kind) for r in spec.roles),
+        parameters=spec.parameters,
+        columns={"frequency": "Hz", "X": "V", "Y": "V", "R": "V", "phase": "deg"},
+        plots=(("frequency", "X"), ("frequency", "R")),
+        in_name=(),
+        blockers=blockers,
+        kind_labels=real_kind_labels(),
     )
 
 
@@ -830,7 +910,7 @@ OUTPUT_VALUES: dict[str, object] = {"vds_stop": 4.0, "vds_step": 0.1}
 
 def output_offer(blockers: tuple[Problem, ...] = ()) -> Offer:
     """An experiment that draws a family (Ids against Vds, a curve for each value of Vg: `by`) and one curve."""
-    names = {"vds": "Vds", "vg": "Vg", "ids": "Ids"}
+    names = {name: NAMES[name] for name in ("vds", "vg", "ids")}
     return Offer(
         ref=OUTPUT,
         name={"en": "Output characteristic", "it": "Caratteristica di uscita"},
@@ -974,6 +1054,31 @@ def _mapped(first: str, count: int = 7 * len(MAP_GATES) + 14) -> Scene:
     )  # fmt: skip
 
 
+INPUTS = "lockin-sweep:lockin_sweep:inputs"
+
+
+def inputs_offer() -> Offer:
+    """A form holding each input M9.1 adds, beside a plain number and a choice, for the pictures."""
+    tables = (
+        {"name": "quantities", "type": "list[str]", "choices": ["X", "Y", "R", "theta"],
+         "choice_labels": {"theta": "θ"}, "default": ["X", "Y"], "min": 1, "max": 3,
+         "label": "Quantities"},
+        {"name": "amplitude", "type": "float", "unit": "V", "default": 0.5, "min": 0.01,
+         "max": 5.0, "slider": "linear", "label": "Amplitude"},
+        {"name": "frequency", "type": "float", "unit": "Hz", "default": 137.0, "min": 1.0,
+         "max": 100000.0, "slider": "log", "label": "Frequency"},
+        {"name": "wait", "type": "float", "unit": "s", "default": 0.2, "min": 0.0, "max": 10.0,
+         "step": 0.1, "label": "Wait"},
+        {"name": "averages", "type": "int", "default": 4, "min": 1, "max": 100, "slider": "linear",
+         "label": "Averages"},
+        {"name": "autorange", "type": "bool", "default": True, "label": "Autorange"},
+        {"name": "mode", "type": "str", "choices": ["a", "b"], "default": "a", "label": "Mode"},
+    )  # fmt: skip
+    return make_offer(
+        "Inputs", "lockin-sweep", "lockin_sweep:inputs", parameters=tables
+    )
+
+
 STATES: dict[str, Callable[[], Scene]] = {
     "none": lambda: Scene(()),
     "list": lambda: Scene(_listed(transfer_offer())),
@@ -981,12 +1086,20 @@ STATES: dict[str, Callable[[], Scene]] = {
         (transfer_offer((Problem("preparing", {"plugin": "fet-sweeps"}),)),)
     ),
     "form": lambda: _form(),
+    "inputs-form": lambda: Scene((inputs_offer(), resistance_offer()), opened=INPUTS),
     "lockin-form": lambda: Scene(
         (lockin_offer(), resistance_offer()),
         opened=LOCKIN,
         specs={LOCKIN: lockin_spec()},
         layout=lockin_layout(),
         instruments="lockin-form",  # the lock-in, a list of two sources (one kept on) and the voltmeter its meter may take
+    ),
+    "lockin-real": lambda: Scene(
+        (real_lockin_offer(), resistance_offer()),
+        opened=REAL_LOCKIN,
+        specs={REAL_LOCKIN: real_lockin_spec()},
+        layout=real_lockin_layout(),
+        instruments="lockin-wires",
     ),
     "confirm-form": lambda: Scene(
         (pulses_offer(), transfer_offer()),
@@ -1103,7 +1216,10 @@ def _flaw(field: str, problem: Problem) -> dict[str, Any]:
 
 
 def _problem(spec: ParamSpec | None, value: object) -> Problem | None:
-    """What the core says of a number typed in a field (a number's range, nothing else)."""
+    """What the core says of a number typed in a field (a number's range) or of a multi-select's
+    ticks (how many, by the core's own check); nothing else."""
+    if spec is not None and spec.type.startswith("list["):
+        return check_parameter_specs([spec], {spec.name: value})[1].get(spec.name)
     if spec is None or spec.type not in ("float", "int"):
         return None
     try:
@@ -1332,6 +1448,9 @@ class StillControl(FakeControl):
         if request.experiment == REF and self.plan_hook is None:
             self._do("plan", request)
             return transfer_plan(request)
+        if request.experiment == REAL_LOCKIN and self.plan_hook is None:
+            self._do("plan", request)
+            return real_lockin_plan(request)
         return super().plan(request)
 
     def spec(self, ref: str) -> ExperimentSpec | None:
@@ -1480,9 +1599,14 @@ class FakeQueue:
         self._changed()
         return entry
 
-    def series_values(self, request: Request, parameter: str, text: str) -> tuple:
-        self._do("series_values", request, parameter, text)
+    def series_values(
+        self, request: Request, parameter: str, text: str, settle: Any = None
+    ) -> tuple:
+        self._do("series_values", request, parameter, text, settle)
         return self.series
+
+    def sets_temperature(self, request: Request, parameter: str) -> bool:
+        return parameter == "temperature"
 
     def add_series(
         self,
@@ -1491,8 +1615,9 @@ class FakeQueue:
         text: str,
         *,
         wait_between: bool = False,
+        settle: Any = None,
     ) -> tuple[QueueEntry, ...]:
-        self._do("add_series", request, parameter, text, wait_between)
+        self._do("add_series", request, parameter, text, wait_between, settle)
         entries = tuple(
             make_entry(next(self._ids), value, request.experiment)
             for value in self.series[0]
@@ -1513,8 +1638,7 @@ class FakeQueue:
     def series_runs(
         self, requests: Sequence[Request], parameter: str, steps: int
     ) -> int:
-        """Runs in all: a series over the temperature adds one to each step."""
-        return steps * (len(requests) + (parameter == "temperature"))
+        return steps * len(requests)
 
     def series_note(self, parameter: str) -> Problem | None:
         self._do("series_note", parameter)
@@ -1527,9 +1651,10 @@ class FakeQueue:
         text: str,
         *,
         wait_between: bool = False,
+        settle: Any = None,
     ) -> tuple[QueueEntry, ...]:
         """The runs `ids` become one block per value of `series`, at the first one's place."""
-        self._do("repeat_series", tuple(ids), parameter, text, wait_between)
+        self._do("repeat_series", tuple(ids), parameter, text, wait_between, settle)
         chosen = [e for e in self._entries() if e.id in ids]
         entries = tuple(
             make_entry(next(self._ids), value, e.request.experiment)
@@ -1669,18 +1794,20 @@ class StillQueue:
         self.calls.append(("add", request))
         return entries(float(request.values.get("vds", 0.1)))[0]  # type: ignore[arg-type]
 
-    def series_values(self, request: Request, parameter: str, text: str) -> tuple:
+    def series_values(
+        self, request: Request, parameter: str, text: str, settle: Any = None
+    ) -> tuple:
         """What the core says of the text: its own `RunQueue.series_values`, which only
         needs the experiment's parameters (`_spec_of`, here from the scene's offers)."""
-        self.calls.append(("series_values", request, parameter, text))
-        return RunQueue.series_values(self, request, parameter, text)  # type: ignore[arg-type]
+        self.calls.append(("series_values", request, parameter, text, settle))
+        return RunQueue.series_values(self, request, parameter, text, settle)  # type: ignore[arg-type]
 
     # the pure series functions are the core's own (they read the experiment's parameters
     # through `_spec_of`, the instruments' controllers through `_control`)
     _series_spec = RunQueue._series_spec
     _setting_spec = RunQueue._setting_spec
     _over_temperature = RunQueue._over_temperature
-    _set_temperature = RunQueue._set_temperature
+    sets_temperature = RunQueue.sets_temperature
     controllers = RunQueue.controllers
     series_runs = RunQueue.series_runs
 
@@ -1695,9 +1822,17 @@ class StillQueue:
         )
 
     def add_series(
-        self, request: Request, parameter: str, text: str, *, wait_between: bool = False
+        self,
+        request: Request,
+        parameter: str,
+        text: str,
+        *,
+        wait_between: bool = False,
+        settle: Any = None,
     ) -> tuple:
-        self.calls.append(("add_series", request, parameter, text, wait_between))
+        self.calls.append(
+            ("add_series", request, parameter, text, wait_between, settle)
+        )
         return ()
 
     def shared_targets(self, ids: Sequence[int]) -> tuple[str, ...]:
@@ -1714,8 +1849,9 @@ class StillQueue:
         text: str,
         *,
         wait_between: bool = False,
+        settle: Any = None,
     ) -> tuple:
-        self._record("repeat_series", tuple(ids), parameter, text, wait_between)
+        self._record("repeat_series", tuple(ids), parameter, text, wait_between, settle)
         return ()
 
     def remove_series(self, series: str) -> int:

@@ -166,6 +166,23 @@ def test_plan_gives_the_levels_their_counts_and_the_time(make):
     assert result.request is request
 
 
+def test_plan_reply_passed_through(make):
+    """The drawings come as the worker sent them (one entry per heading, "" for the form)."""
+    request = Request("scenarios:scenarios:drawn", {"start": 0.5, "stop": 1.5})
+    result = make(SWEEPS).plan(request)
+    assert result.error is None and result.problems == ()
+    assert result.levels["gate"] == (0.5, 1.0, 1.5)
+    assert result.drawings == {
+        "Sweep": [
+            {"levels": [0.5, 1.5], "dashed": False},
+            {"levels": [1.5, 0.5], "dashed": True},
+        ],
+        "": [{"levels": [0.1], "dashed": False}],
+    }
+    plain = make(SWEEPS).plan(Request("scenarios:scenarios:planned", {}))
+    assert plain.drawings == {}
+
+
 def test_plan_thins_a_long_sweep_and_keeps_the_count(make):
     request = Request("scenarios:scenarios:planned", {"stop": 100.0, "step": 0.001})
     result = make(SWEEPS).plan(request)

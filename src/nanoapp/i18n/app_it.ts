@@ -24,8 +24,23 @@
         <translation>Ricerca in corso…</translation>
     </message>
     <message>
+        <source>No instruments found</source>
+        <translation>Nessuno strumento trovato</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n driver(s) could not search</source>
+        <translation>
+            <numerusform>%n&#xa0;driver non ha potuto cercare</numerusform>
+            <numerusform>%n&#xa0;driver non hanno potuto cercare</numerusform>
+        </translation>
+    </message>
+    <message>
         <source>Search again</source>
         <translation>Cerca di nuovo</translation>
+    </message>
+    <message>
+        <source>Search details</source>
+        <translation>Dettagli della ricerca</translation>
     </message>
     <message>
         <source>By address</source>
@@ -1683,20 +1698,6 @@
         <source>Instruments</source>
         <translation>Strumenti</translation>
     </message>
-    <message numerus="yes">
-        <source>%n connected</source>
-        <translation>
-            <numerusform>%n&#xa0;connesso</numerusform>
-            <numerusform>%n&#xa0;connessi</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n channel(s)</source>
-        <translation>
-            <numerusform>%n&#xa0;canale</numerusform>
-            <numerusform>%n&#xa0;canali</numerusform>
-        </translation>
-    </message>
     <message>
         <source>Opening the instruments…</source>
         <translation>Apertura degli strumenti…</translation>
@@ -1937,6 +1938,10 @@
         <translation>misurato</translation>
     </message>
     <message>
+        <source>%1 goes to %2 %3, its smallest: it cannot be 0</source>
+        <translation>%1 va a %2 %3, il minimo: non può essere 0</translation>
+    </message>
+    <message>
         <source>No instrument connected</source>
         <translation>Nessuno strumento connesso</translation>
     </message>
@@ -1963,6 +1968,27 @@
     <message>
         <source>Ready</source>
         <translation>Pronto</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n connected</source>
+        <translation>
+            <numerusform>%n&#xa0;connesso</numerusform>
+            <numerusform>%n&#xa0;connessi</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 of %n connected</source>
+        <translation>
+            <numerusform>%1 di %n&#xa0;connesso</numerusform>
+            <numerusform>%1 di %n&#xa0;connessi</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n channel(s)</source>
+        <translation>
+            <numerusform>%n&#xa0;canale</numerusform>
+            <numerusform>%n&#xa0;canali</numerusform>
+        </translation>
     </message>
     <message>
         <source>Next: add an instrument.</source>
@@ -2070,12 +2096,16 @@
         </translation>
     </message>
     <message>
-        <source>%1: nothing found</source>
-        <translation>%1: nessun risultato</translation>
+        <source>Not searched</source>
+        <translation>Non cercato</translation>
     </message>
     <message>
-        <source>%1: %2</source>
-        <translation>%1: %2</translation>
+        <source>Could not search: %1</source>
+        <translation>Ricerca non riuscita: %1</translation>
+    </message>
+    <message>
+        <source>Could not search</source>
+        <translation>Ricerca non riuscita</translation>
     </message>
     <message>
         <source>%1 not responding</source>
@@ -2118,16 +2148,16 @@
         <translation>Non pronto</translation>
     </message>
     <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>Nothing found</source>
+        <translation>Nessun risultato</translation>
+    </message>
+    <message>
         <source>GPIB and USB instruments cannot be searched: type the address</source>
         <translation>Gli strumenti GPIB e USB non si possono cercare: scrivere l’indirizzo</translation>
-    </message>
-    <message>
-        <source>%1: not searched</source>
-        <translation>%1: non cercato</translation>
-    </message>
-    <message>
-        <source>%1: could not search</source>
-        <translation>%1: ricerca non riuscita</translation>
     </message>
 </context>
 <context>
@@ -2511,8 +2541,16 @@
         <translation>Esperimenti</translation>
     </message>
     <message>
-        <source>sample %1</source>
-        <translation>campione %1</translation>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>Running</source>
+        <translation>In corso</translation>
+    </message>
+    <message>
+        <source>Latest experiments</source>
+        <translation>Ultimi esperimenti</translation>
     </message>
     <message>
         <source>Use these parameters</source>
@@ -2528,14 +2566,6 @@
     <message>
         <source>Instruments</source>
         <translation>Strumenti</translation>
-    </message>
-    <message>
-        <source>%1 · %2</source>
-        <translation>%1 · %2</translation>
-    </message>
-    <message>
-        <source>No limits</source>
-        <translation>Senza limiti</translation>
     </message>
     <message>
         <source>Open instruments</source>
@@ -2890,7 +2920,7 @@
     </message>
 </context>
 <context>
-    <name>RunGroupHeading</name>
+    <name>RunHeading</name>
     <message>
         <source>Show less</source>
         <translation>Mostra meno</translation>
@@ -2967,10 +2997,6 @@
         <source>was %1</source>
         <translation>era %1</translation>
     </message>
-    <message>
-        <source>Off</source>
-        <translation>Disattivo</translation>
-    </message>
 </context>
 <context>
     <name>RunParametersCard</name>
@@ -3007,6 +3033,18 @@
     <message>
         <source>Plot</source>
         <translation>Grafico</translation>
+    </message>
+    <message>
+        <source>Leg</source>
+        <translation>Andata o ritorno</translation>
+    </message>
+    <message>
+        <source>Up</source>
+        <translation>Andata</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Ritorno</translation>
     </message>
     <message>
         <source>Logarithmic x axis</source>
@@ -3326,6 +3364,14 @@
     <message>
         <source>do that</source>
         <translation>farlo</translation>
+    </message>
+    <message>
+        <source>Tick at least %1</source>
+        <translation>Spuntare almeno %1</translation>
+    </message>
+    <message>
+        <source>Tick at most %1</source>
+        <translation>Spuntare al massimo %1</translation>
     </message>
     <message>
         <source>yes</source>
@@ -3738,6 +3784,17 @@
     </message>
 </context>
 <context>
+    <name>SearchDetailsDialog</name>
+    <message>
+        <source>What each driver found</source>
+        <translation>Cosa ha trovato ogni driver</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+</context>
+<context>
     <name>SeriesDialog</name>
     <message>
         <source>Add a series</source>
@@ -3758,6 +3815,18 @@
     <message>
         <source>0.1, 0.2, 0.5 or 0.1:0.5:0.1</source>
         <translation>0.1, 0.2, 0.5 oppure 0.1:0.5:0.1</translation>
+    </message>
+    <message>
+        <source>Tolerance (K)</source>
+        <translation>Tolleranza (K)</translation>
+    </message>
+    <message>
+        <source>Dwell (s)</source>
+        <translation>Permanenza (s)</translation>
+    </message>
+    <message>
+        <source>Time limit (s)</source>
+        <translation>Tempo massimo (s)</translation>
     </message>
     <message>
         <source>Wait for me between runs</source>

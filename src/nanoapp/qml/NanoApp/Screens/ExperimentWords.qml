@@ -468,27 +468,32 @@ QtObject {
 
     // Why the queue waits for "Continue"; `held` is `Queue.held` (the hold said and, for a check at the
     // turn, its `blockers`, `problems` and `refusal`, each said).
-    function heldText(held, parameters) {
+    // `rich`: as rich text for the card (a label's subscript drawn, everything else escaped), else plain.
+    function heldText(held, parameters, rich) {
+        const say = text => rich === true ? Format.escaped(text) : text
         if (held.code !== "held-refused")
-            return Messages.said(held)
+            return say(Messages.said(held))
         // a summary that changed is no failure to start: it stands as its own sentence
         if (held.refusal?.code === "confirm-changed" && (held.blockers ?? []).length === 0 && Object.keys(held.problems ?? {}).length === 0)
-            return Messages.said(held.refusal)
-        return qsTr("Cannot start: %1").arg(heldCause(held, parameters))
+            return say(Messages.said(held.refusal))
+        return qsTr("Cannot start: %1").arg(heldCause(held, parameters, rich === true))
     }
 
     // What stopped a queued run from starting: the blocker, else the first wrong field, else what
     // has no field (the summary, the runner's own refusal), else the hold's own words.
-    function heldCause(held, parameters) {
+    function heldCause(held, parameters, rich) {
+        const say = text => rich ? Format.escaped(text) : text
         const blockers = held.blockers ?? []
         if (blockers.length > 0)
-            return Messages.said(blockers[0])
+            return say(Messages.said(blockers[0]))
         const names = Object.keys(held.problems ?? {})
-        if (names.length > 0)
-            return qsTr("%1: %2").arg(labelOf(parameters, names[0])).arg(Messages.said(held.problems[names[0]]))
+        if (names.length > 0) {
+            const label = labelOf(parameters, names[0])
+            return qsTr("%1: %2").arg(rich ? Format.rich(label) : Format.plain(label)).arg(say(Messages.said(held.problems[names[0]])))
+        }
         if (Messages.has(held.refusal))
-            return Messages.said(held.refusal)
-        return Messages.said(held)
+            return say(Messages.said(held.refusal))
+        return say(Messages.said(held))
     }
 
     // The lines a `confirm-changed` hold differs by, to tell it in full: "Was: <line>" and "Now: <line>" for the
@@ -600,6 +605,19 @@ QtObject {
     }
 
     // The role a plan sweeps (the one with most different levels) first, then the others, each `{role, levels, swept}`.
+    // a plan key is a pick ("sine", or "aux[1]": the role and its place in a list) or a parameter's name
+    function planKey(key) {
+        const found = /^(.+)\[(\d+)\]$/.exec(key)
+        return { role: found ? found[1] : key, index: found ? Number(found[2]) : 0, listed: found !== null }
+    }
+    // what a plan key names: the pick's role (a list's picks counted from 1) or the parameter's label
+    function planName(key, experiment) {
+        const at = planKey(key)
+        const role = (experiment?.roles ?? []).find(item => item.name === at.role)
+        if (role !== undefined)
+            return at.listed ? qsTr("%1 %2").arg(role.label).arg(at.index + 1) : role.label
+        return (experiment?.parameters ?? []).find(item => item.name === key)?.label ?? key
+    }
     function planPaths(plan) {
         const levels = plan?.levels ?? ({})
         const found = Object.keys(levels).map(role => ({ role: role, levels: levels[role], swept: false, distinct: new Set(levels[role]).size }))
@@ -625,12 +643,12 @@ QtObject {
     // Under the plot while a run goes, read from the plan's paths and how many points came; "" without a plan.
     // One role varies ("gate going up · leg 1 of 2"): which way it goes and which leg of its path it is on.
     // Two vary, a map ("line 12 of 41 · drain going up"): the line the outer role is on and the way the inner one goes.
-    // `roles`: the experiment's roles, to say a role by its label.
-    function legText(plan, points, roles) {
+    // `experiment`: `Run.experiment`, to say a pick or a parameter by its label.
+    function legText(plan, points, experiment) {
         const varying = planPaths(plan).filter(item => item.distinct > 1)
         if (varying.length === 0 || !(plan.points > 0))
             return ""
-        const nameOf = role => (roles ?? []).find(item => item.name === role)?.label ?? role
+        const nameOf = key => planName(key, experiment)
         const length = varying[0].levels.length
         const here = Math.min(length - 1, Math.max(0, Math.round((points ?? 0) / plan.points * (length - 1))))
         if (varying.length > 1) {

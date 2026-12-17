@@ -11,7 +11,6 @@ Item {
     readonly property alias shell: shell
     readonly property var overlays: overlaysLoader.item
     readonly property alias commands: commands
-    readonly property alias actions: actions
 
     WindowShell {
         id: shell
@@ -31,8 +30,8 @@ Item {
         id: commands
         win: root.win
     }
-    WindowActions {
-        id: actions
+    // A property, not an `id`: see RunDetailsCard.
+    readonly property WindowActions actions: WindowActions {
         win: root.win
     }
     Wiring {

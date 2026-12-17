@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
+import NanoApp.Bridge
 import NanoApp.Theme
 import NanoApp.Controls
 
@@ -15,6 +16,11 @@ AppCard {
 
     property var plots: []
     property int currentPlot: 0
+    // The leg the plots show ("up" or "back") when the run has legs (`plots` entries with a `leg`, `legged` once a
+    // point says which): one entry of each plot per leg, and the choice beside the plot chooser picks the ones shown.
+    property string leg: "up"  // lint-ok: the value is a leg code (up, back), not shown
+    readonly property bool legged: plots.some(entry => entry.legged === true)
+    readonly property var shownPlots: plots.filter(entry => (entry.leg ?? "") === "" || entry.leg === (legged ? leg : "up")) // lint-ok: the value is a leg code (up, back), not shown
     property string resultTone: "done"  // lint-ok: a code or a format, not shown
     property string resultText
     property string resultDetail
@@ -60,7 +66,8 @@ AppCard {
     readonly property alias exportNoteShow: noteShow
     readonly property alias factRows: factRows
     readonly property alias factList: factList
-    readonly property var chosen: plots[Math.min(currentPlot, plots.length - 1)] ?? null
+    readonly property alias legChooser: legs
+    readonly property var chosen: shownPlots[Math.min(currentPlot, shownPlots.length - 1)] ?? null
     readonly property bool isMap: chosen !== null && chosen.kind === "map"
     signal copyDetails
     signal noteActivated
@@ -79,7 +86,7 @@ AppCard {
     function titleOf(entry) {
         const labels = entry.titleLabels
         if (entry.kind === "map" && labels && entry.title === labels.ys[0])
-            return RunWords.mapTitle(labels.ys[0], labels.x, entry.map.y)
+            return RunWords.mapTitle(labels.ys[0], labels.x, labels.y ?? entry.map.y)
         return entry.kind === "lines" && labels && labels.ys.length > 0
             ? RunWords.plotTitle(labels.ys, labels.x) : entry.title
     }
@@ -87,7 +94,7 @@ AppCard {
         return KeyLabels.alt + " " + (index + 1)
     }
     function choose(index) {
-        if (index >= 0 && index < plots.length)
+        if (index >= 0 && index < shownPlots.length)
             currentPlot = index
     }
 
@@ -103,11 +110,11 @@ AppCard {
             event.accepted = true
         }
     }
-    onPlotsChanged: if (currentPlot >= plots.length) currentPlot = 0
+    onShownPlotsChanged: if (currentPlot >= shownPlots.length) currentPlot = 0
 
     Repeater {
         id: titleProbes
-        model: root.plots
+        model: root.shownPlots
         Row {
             id: probe
             required property int index
@@ -116,7 +123,7 @@ AppCard {
             spacing: Theme.space2
             onImplicitWidthChanged: root.measureTitles()
             AppLabel {
-                text: root.titleOf(probe.modelData)
+                quantity: root.titleOf(probe.modelData)
                 role: "detail"
                 font.weight: Theme.weightBold
             }
@@ -134,9 +141,9 @@ AppCard {
         // what shares the row with the chooser: the switch, or the idle note
         readonly property real sideWidth: switches.visible ? switches.implicitWidth : idleNote.visible ? idleNote.implicitWidth : 0
         readonly property bool wrapped: chooser.visible && sideWidth > 0
-            && chooser.implicitWidth + columnSpacing * 2 + sideWidth > root.width - Theme.space3 * 2
-        visible: root.plots.length > 1 || root.chosen !== null || root.idle
-        columns: wrapped ? 1 : 5
+            && chooser.implicitWidth + (legs.visible ? legs.implicitWidth + columnSpacing : 0) + columnSpacing * 2 + sideWidth > root.width - Theme.space3 * 2
+        visible: root.shownPlots.length > 1 || root.chosen !== null || root.idle
+        columns: wrapped ? 1 : 6
         columnSpacing: Theme.space3
         rowSpacing: Theme.space2
         Layout.fillWidth: true
@@ -145,30 +152,44 @@ AppCard {
         AppSegmented {
             id: chooser
             objectName: "plotChooser"
-            visible: root.plots.length > 1
+            visible: root.shownPlots.length > 1
             label: qsTr("Plot")
-            model: root.plots.map((entry, index) => ({ value: index, text: root.titleOf(entry), keys: [root.keyOf(index)] }))
+            quantities: true
+            model: root.shownPlots.map((entry, index) => ({ value: index, text: root.titleOf(entry), keys: [root.keyOf(index)] }))
             currentValue: root.currentPlot
             onActivated: value => root.choose(value)
             // equal segments, each wide enough for the longest title (never elided)
-            readonly property real rowWidth: root.plots.length * (root.titleWidth + Theme.space4) + Theme.focusWidth * 2
+            readonly property real rowWidth: root.shownPlots.length * (root.titleWidth + Theme.space4) + Theme.focusWidth * 2
             // titles too long side by side: one under the other
             stacked: rowWidth > root.width - Theme.space3 * 2
             implicitWidth: stacked ? root.titleWidth + Theme.space4 + Theme.focusWidth * 2 : rowWidth
-            Layout.maximumWidth: header.wrapped ? root.width - Theme.space3 * 2 : root.width - Theme.space3 * 2 - header.columnSpacing - header.sideWidth
+            Layout.maximumWidth: header.wrapped ? root.width - Theme.space3 * 2 : root.width - Theme.space3 * 2 - header.columnSpacing - header.sideWidth - (legs.visible ? legs.implicitWidth + header.columnSpacing : 0)
+        }
+        // which leg of the sweep every plot shows (a run whose points have legs: "up" and "back")
+        AppSegmented {
+            id: legs
+            objectName: "legChooser"
+            visible: root.legged
+            label: qsTr("Leg")
+            model: [
+                { value: "up", text: qsTr("Up") },  // lint-ok: the value is a leg code (up), not shown
+                { value: "back", text: qsTr("Back") }  // lint-ok: the value is a leg code (back), not shown
+            ]
+            currentValue: root.leg
+            onActivated: value => root.leg = value
         }
         AppLabel {
             id: idleTitleLabel
             objectName: "idleTitle"
-            visible: root.idle && root.plots.length <= 1
-            text: root.chosen ? root.titleOf(root.chosen) : ""
+            visible: root.idle && root.shownPlots.length <= 1
+            quantity: root.chosen ? root.titleOf(root.chosen) : ""
             role: "name"
             elide: Text.ElideRight
             Layout.fillWidth: true
             Layout.minimumWidth: 0
         }
         Item {
-            visible: !header.wrapped && !(root.idle && root.plots.length <= 1)
+            visible: !header.wrapped && !(root.idle && root.shownPlots.length <= 1)
             Layout.fillWidth: true
         }
         AppLabel {
@@ -386,7 +407,7 @@ AppCard {
         curves: root.chosen?.series ?? []
         othersText: RunWords.othersText
         logXAllowed: logXSwitch.visible
-        accessibleTitle: root.chosen ? root.titleOf(root.chosen) : ""
+        accessibleTitle: root.chosen ? Format.plain(root.titleOf(root.chosen)) : ""
         emptyText: root.emptyText
         visible: root.chosen !== null && !root.isMap
         Layout.fillWidth: true
@@ -402,7 +423,7 @@ AppCard {
         objectName: "runMap"
         KeyNavigation.tab: root.tabTarget
         feed: root.isMap ? root.chosen.feed : null
-        accessibleTitle: root.chosen ? root.titleOf(root.chosen) : ""
+        accessibleTitle: root.chosen ? Format.plain(root.titleOf(root.chosen)) : ""
         emptyText: root.emptyText
         visible: root.isMap
         Layout.fillWidth: true

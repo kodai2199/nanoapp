@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import NanoApp.Bridge
 import NanoApp.Theme
 
 // The frame of a chart: axis lines or a border, the ticks with their labels and the two axis
@@ -113,7 +114,8 @@ Item {
         objectName: "xTitle"
         x: root.area.x + (root.area.width - width) / 2
         y: parent.height - height - Theme.space1
-        text: root.xTitle
+        text: Format.rich(root.xTitle)
+        textFormat: Text.RichText  // a name may carry a subscript (V_ds)
         color: Theme.textMuted
         font.family: Theme.fontFamily
         font.pixelSize: Theme.textDetail
@@ -124,7 +126,8 @@ Item {
         x: Theme.space3 - width / 2
         y: root.area.y + (root.area.height - height) / 2
         rotation: -90
-        text: root.yTitle
+        text: Format.rich(root.yTitle)
+        textFormat: Text.RichText
         color: Theme.textMuted
         font.family: Theme.fontFamily
         font.pixelSize: Theme.textDetail

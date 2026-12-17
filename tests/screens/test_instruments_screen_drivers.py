@@ -4,7 +4,6 @@ accepted role, incomplete limits, and the hints of the status line packed at the
 
 from __future__ import annotations
 
-from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -236,18 +235,18 @@ def test_the_found_rows_and_the_driver_choices_of_the_add_sheet_carry_the_tag(
     instruments_screen: Make,
 ) -> None:
     base = instruments_fake.add_view()
-    found = (base.search.found[0], replace(base.search.found[1], simulated=False))
-    view = replace(base, search=replace(base.search, found=found))
-    screen = ready(instruments_screen, view)
+    screen = ready(instruments_screen, base)
     open_add(screen)
-    assert [row_tags(screen, i) for i in range(2)] == [["Simulated"], []]
+    # the rows come by driver name: the Keithley (real) first, the simulator second
+    assert [row_tags(screen, i) for i in range(2)] == [[], ["Simulated"]]
     model = screen.handle("popups.addSheet.driverChoice").property("model").toVariant()
     assert [m["text"] for m in model] == [
         "Simulated source meter · Simulated",
+        "Keithley 2400 / 2420 / 6430",
         "VISA instrument",
     ]
     language(screen, "it")
-    assert row_tags(screen, 0) == ["Simulato"]
+    assert row_tags(screen, 1) == ["Simulato"]
     model = screen.handle("popups.addSheet.driverChoice").property("model").toVariant()
     assert model[0]["text"] == "Simulated source meter · Simulato"
 

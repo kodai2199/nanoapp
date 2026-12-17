@@ -97,11 +97,6 @@ ALLOWED: list[Allowed] = [
         "uv's dependency groups (`[dependency-groups]`, the `dev` group): a tool's word",
     ),
     Allowed(
-        r"^guide/(en|it)/(use/experiments|write/(form|reference|languages))\.md$",
-        r"(?i)group|gruppo|gruppi",
-        "a form's parameter group, the heading its fields sit under (M6.4 F10), not the retired sense",
-    ),
-    Allowed(
         r"^guide/en/use/runs\.md$",
         r"the form with their values and units",
         "each parameter's number and unit: values in the one-number sense",
@@ -146,13 +141,13 @@ class Hit(NamedTuple):
 
 
 def _manifest_texts(node: object) -> list[str]:
-    """The texts of a manifest a user sees: each text per language (`{en=..., it=...}`) and each `group`."""
+    """The texts of a manifest a user sees: each text per language (`{en=..., it=...}`) and each `heading`."""
     found: list[str] = []
     if isinstance(node, dict):
         if "en" in node:
             found.extend(v for v in node.values() if isinstance(v, str))
         for key, value in node.items():
-            if key == "group" and isinstance(value, str):
+            if key == "heading" and isinstance(value, str):
                 found.append(value)
             else:
                 found.extend(_manifest_texts(value))

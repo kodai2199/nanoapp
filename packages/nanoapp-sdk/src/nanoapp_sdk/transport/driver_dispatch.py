@@ -15,7 +15,6 @@ from nanoapp_sdk.runtime.engine import (
     Link,
     _plays,
     bind,
-    give_switches,
     kept_state,
 )
 from nanoapp_sdk._text import plain
@@ -385,9 +384,7 @@ class _DriverWorker(_Worker):
         decl = DeclaredExperiment(
             ExperimentSpec(entry="", name="", roles=tuple(roles)), None, played_as
         )
-        bound = bind(decl, chosen, limits, ends, picked)
-        give_switches(bound)
-        return bound
+        return bind(decl, chosen, limits, ends, picked)
 
     @staticmethod
     def _kind(name, kind_name, info, played):

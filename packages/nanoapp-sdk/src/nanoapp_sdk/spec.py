@@ -163,11 +163,8 @@ def _labels(value: object, what: str) -> dict:
     return table
 
 
-def _labels_of_tables(value: object, what: str) -> dict:
-    table = _table(value, what)
-    if not all(isinstance(item, dict) for item in table.values()):
-        raise ManifestError(f"{what} must hold tables")
-    return table
+def _tables(value: object, what: str) -> dict:
+    return {key: _table(item, what) for key, item in _table(value, what).items()}
 
 
 def _any(value: object, what: str) -> Any:
@@ -515,7 +512,7 @@ class DriverSpec(_Block):
         "channels": _each(ChannelSpec),
         "simulated": _flag,
         "discover": _flag,
-        "switches": _labels_of_tables,
+        "switches": _tables,
     }
 
     def _check(self) -> None:

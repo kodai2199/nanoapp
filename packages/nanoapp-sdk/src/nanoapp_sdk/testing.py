@@ -73,7 +73,7 @@ def start(
     with this run only. ``stop_after=N`` presses Stop after N points. ``at_end`` maps a role
     argument (or one item of a list, ``"sources[1]"``) to ``"zero"`` or ``"keep"``: how the run
     leaves it (see ``result.kept``). ``switches`` maps a role argument to
-    ``{switch name: bool}``, what the driver reads as ``self.switches[channel]``. A refused parameter, binding or limit raises
+    ``{switch name: bool}`` (``self.switches[channel]``). A refused parameter, binding or limit raises
     ``ParameterError`` here, on the calling thread, before the thread starts.
 
     An analysis (``@analysis``) is run on ``runs=[...]``: each item a dict ``{"name", "columns":

@@ -180,11 +180,7 @@ def _raise_again(error: RemoteError, control):
     if name == "Aborted":
         control.request_stop()  # the run ends as "stopped"
         raise Aborted() from None
-    known = {
-        "LimitError": LimitError,
-        "OutputOff": OutputOff,
-        "ParameterError": ParameterError,
-    }
+    known = {c.__name__: c for c in (LimitError, OutputOff, ParameterError)}
     kind = known.get(name) or getattr(builtins, name, None)
     if isinstance(kind, type) and issubclass(kind, Exception):
         try:

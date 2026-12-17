@@ -23,8 +23,8 @@ class Switch:
     Example:
 
         >>> from nanoapp_sdk import Switch
-        >>> Switch("Check the output", default=True).default
-        True
+        >>> Switch("Check").default
+        False
     """
 
     label: str | dict
@@ -32,31 +32,26 @@ class Switch:
     default: bool = False
 
 
-MAX_SWITCHES = 4
-
-
 def _switches_of(cls, refuse, switches) -> dict:
     """The manifest form of ``switches``, or ``refuse(message)``."""
     if not isinstance(switches, dict):
         refuse('switches must be a dict, example switches={"name": Switch("Label")}')
-    if len(switches) > MAX_SWITCHES:
-        refuse(f"{cls.__name__} has {len(switches)} switches; at most {MAX_SWITCHES}")
+    if len(switches) > 4:
+        refuse(f"{cls.__name__} has {len(switches)} switches; at most 4")
     data = {}
     for key, item in switches.items():
         if not isinstance(key, str) or not key.isidentifier() or keyword.iskeyword(key):
             refuse(f"switch name {key!r} is not a Python name, such as output_check")
         if not isinstance(item, Switch) or not isinstance(item.default, bool):
             refuse(f"switch '{key}' must be Switch(label, help=None, default=False)")
-        entry = {
-            "label": checked_name(
-                refuse, item.label, f"switch '{key}' label", '"Label"'
-            )
-        }
-        if item.help is not None:
-            entry["help"] = checked_name(
-                refuse, item.help, f"switch '{key}' help", '"Help"'
-            )
-        data[key] = {**entry, "default": item.default}
+        entry = {"default": item.default}
+        for part in ("label", "help"):
+            if part == "label" or item.help is not None:
+                text = getattr(item, part)
+                entry[part] = checked_name(
+                    refuse, text, f"switch '{key}' {part}", '"Text"'
+                )
+        data[key] = entry
     return data
 
 
@@ -87,9 +82,8 @@ def driver(*, name: str, channels, simulated: bool = False, switches=None):
     that the driver only pretends to be an instrument, so that NanoApp tags it as such
     (a plain ``True`` or ``False``; anything else is refused).
     ``switches={name: Switch(label, help=None, default=False)}`` (at most 4) adds on/off
-    options to the channel card on Instruments. Before a run's first call NanoApp sets
-    ``self.switches``, ``{channel: {name: bool}}`` read-only with defaults filled in. A
-    driver that finds an output off raises ``OutputOff(channel)``: the run fails.
+    options to the channel card; the driver reads ``self.switches[channel][name]``.
+    ``raise OutputOff(channel)`` fails the run when an output went off.
 
     How NanoApp uses the class. It builds the class with no arguments, so do not rely on
     ``__init__``: set up all state (the link, the identification answer) in

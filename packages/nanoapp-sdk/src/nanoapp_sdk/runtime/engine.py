@@ -83,9 +83,6 @@ class Binding:
     at_end: str = "zero"  # "zero" or "keep": how the run leaves the channel
     text: str = ""  # the channel as people read it: "Rack:c1"
     role_kind: type | None = None  # the experiment's own kind when it is not ``kind``
-    switches: dict = field(
-        default_factory=dict
-    )  # the driver's switches, defaults filled
 
 
 class Link:
@@ -103,11 +100,11 @@ class Link:
 
     def send(self, method, *args):
         driver = getattr(self._binding.driver, method)
-        channel = (
-            () if self._binding.kind.whole_instrument else (self._binding.channel,)
-        )
         try:
-            value = driver(*channel, *args)
+            if self._binding.kind.whole_instrument:
+                value = driver(*args)
+            else:
+                value = driver(self._binding.channel, *args)
         except OutputOff:
             raise OutputOff(
                 f"The {self.name}'s output was switched off during the run"
@@ -260,9 +257,8 @@ def bind(
     name that no bound kind understands, a value that is not a finite number, a negative
     value or a ``max_step`` of zero is refused with ``ParameterError``.
 
-    ``switches`` maps a role argument (or one item) to ``{switch name: bool}``; a name the
-    driver does not declare, or a value that is not a bool, is refused. Missing names
-    keep their declared default.
+    ``switches`` maps a role argument (or one item) to ``{switch name: bool}``; an undeclared
+    name or a non-bool is refused. Missing names keep their default.
     ``at_end`` maps a role argument (or one item, ``"sources[1]"``) to ``"zero"`` or
     ``"keep"``; the rest take the role's first value. A value the role does not allow is
     refused.
@@ -293,20 +289,20 @@ def bind(
         for name, value in binding.kind.default_limits.items():
             binding.limits.setdefault(name, float(value))
     _set_at_ends(decl, bindings, at_end)
-    _set_switches(bindings, switches)
+    _give_switches(bindings, switches)
     return bindings
 
 
-def _set_switches(bindings, given):
-    """Fill each binding's switches: the driver's defaults, then what the run chose."""
+def _give_switches(bindings, given):
+    """Check the chosen switches, then set ``driver.switches``: ``{channel: {name: bool}}``."""
     given = dict(given or {})
-    names = {binding.argument for binding in bindings} | {b.role for b in bindings}
-    for key in given:
-        if key not in names:
-            raise ParameterError(f"switches names '{key}', which is not an instrument")
+    names = {b.argument for b in bindings} | {b.role for b in bindings}
+    for key in given.keys() - names:
+        raise ParameterError(f"switches names '{key}', which is not an instrument")
+    own = {}
     for binding in bindings:
-        declared = getattr(binding.driver, "__nanoapp__", None)
-        declared = declared.spec.switches if declared else {}
+        spec = getattr(getattr(binding.driver, "__nanoapp__", None), "spec", None)
+        declared = spec.switches if spec else {}
         chosen = given.get(binding.argument, given.get(binding.role)) or {}
         for name, value in chosen.items():
             if name not in declared or not isinstance(value, bool):
@@ -314,20 +310,13 @@ def _set_switches(bindings, given):
                     f"'{binding.argument}': switch {name!r} must be true or false and "
                     f"one of: {', '.join(declared) or 'none'}"
                 )
-        binding.switches = {k: v["default"] for k, v in declared.items()} | chosen
-
-
-def give_switches(bindings):
-    """Set ``driver.switches``: ``{channel: {name: bool}}``, read-only, for the run."""
-    for driver in {id(b.driver): b.driver for b in bindings}.values():
-        if getattr(driver, "__nanoapp__", None) and driver.__nanoapp__.spec.switches:
-            driver.switches = MappingProxyType(
-                {
-                    b.channel: MappingProxyType(dict(b.switches))
-                    for b in bindings
-                    if b.driver is driver and b.channel is not None
-                }
-            )
+        if declared and binding.channel is not None:
+            values = {k: v["default"] for k, v in declared.items()} | chosen
+            own.setdefault(id(binding.driver), (binding.driver, {}))[1][
+                binding.channel
+            ] = MappingProxyType(values)
+    for driver, channels in own.values():
+        driver.switches = MappingProxyType(channels)
 
 
 def _check_distinct(bindings):
@@ -797,7 +786,6 @@ def execute(
         return _analyse(decl, params, inputs, control, stop_after, on_event)
     values = fill_values(decl.spec.parameters, params)
     bindings = bind(decl, roles, limits, at_end, switches)
-    give_switches(bindings)
     form = (
         build_form(decl, values, _roles_data(decl, bindings))
         if decl.layout is not None or decl.check is not None

@@ -331,3 +331,43 @@ def test_raw_follows_one_rule_in_both_forms_it_is_played_when_the_channel_lists_
     assert _channel_kinds(AsDictNamed.__nanoapp__) == _channel_kinds(
         AsTuple.__nanoapp__
     )
+
+
+def _with_switches(switches):
+    return driver(name="Sw", channels=("a",), switches=switches)(
+        type("Sw", (Meter,), {})
+    )
+
+
+def test_switches_in_manifest():
+    from nanoapp_sdk import Switch
+
+    cls = _with_switches(
+        {
+            "output_check": Switch({"en": "Check", "it": "Controlla"}, help="Slow."),
+            "plain": Switch("Plain", default=True),
+        }
+    )
+    spec = cls.__nanoapp__.spec
+    assert spec.to_data()["switches"] == {
+        "output_check": {
+            "label": {"en": "Check", "it": "Controlla"},
+            "help": "Slow.",
+            "default": False,
+        },
+        "plain": {"label": "Plain", "default": True},
+    }
+    assert type(spec).from_data(spec.to_data()) == spec
+    assert "switches" not in driver(name="N", channels=("a",))(
+        type("N", (Meter,), {})
+    ).__nanoapp__.spec.to_data()
+
+
+def test_switch_name_and_count_refused():
+    from nanoapp_sdk import Switch
+
+    assert "Not a name" in refused(Meter, switches={"Not a name": Switch("x")})
+    assert "Switch" in refused(Meter, switches={"a": "x"})
+    five = {f"s{i}": Switch("x") for i in range(5)}
+    assert "at most 4" in refused(Meter, switches=five)
+    assert "label" in refused(Meter, switches={"a": Switch("")})

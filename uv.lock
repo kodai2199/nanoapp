@@ -568,7 +568,7 @@ wheels = [
 
 [[package]]
 name = "nanoapp"
-version = "0.3.0"
+version = "0.3.1"
 source = { editable = "." }
 dependencies = [
     { name = "nanoapp-core" },
@@ -607,7 +607,7 @@ dev = [
 
 [[package]]
 name = "nanoapp-core"
-version = "0.3.0"
+version = "0.3.1"
 source = { editable = "packages/nanoapp-core" }
 dependencies = [
     { name = "matplotlib" },

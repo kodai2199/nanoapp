@@ -223,6 +223,11 @@ def test_render_writes_nested_lists_and_tables_that_read_back(value):
 
 
 def test_older_format_refused():
+    assert FORMAT == 4
+    block = {"entry": "m:x", "kind": "analysis", "format": 3, "name": "x"}
+    with pytest.raises(ManifestError, match="out of date.*format 3"):
+        spec_from_data(block)
+
     block = {"entry": "m:x", "kind": "analysis", "format": FORMAT - 1, "name": "x"}
     with pytest.raises(ManifestError, match=f"out of date.*format {FORMAT - 1}"):
         spec_from_data(block)

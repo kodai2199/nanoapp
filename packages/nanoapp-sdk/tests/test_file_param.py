@@ -129,6 +129,22 @@ def test_a_wrong_suffix_is_refused():
         check_value(spec, File("a.txt", b""))
 
 
+def test_ceiling_is_10_mb():
+    from nanoapp_sdk.values import MAX_KB
+
+    assert MAX_KB == 10_240
+    spec = replace(SPEC, max_kb=10_240)
+    assert (
+        check_value(spec, File("v.csv", b"x" * 10 * 1024 * 1024)).size == 10 * 1024**2
+    )
+
+
+def test_larger_refused_with_size():
+    spec = replace(SPEC, max_kb=10_240)
+    with pytest.raises(ParameterError, match=r"is 10\.1 MB; the largest is 10 MB"):
+        check_value(spec, File("v.csv", b"x" * (10 * 1024 * 1024 + 150_000)))
+
+
 def test_a_file_above_max_kb_is_refused():
     big = File("v.csv", b"x" * (2 * 1024 * 1024 + 150_000))
     with pytest.raises(ParameterError, match=r"is 2\.1 MB; the largest is 512 kB"):

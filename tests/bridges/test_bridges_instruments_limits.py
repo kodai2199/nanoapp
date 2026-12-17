@@ -59,3 +59,18 @@ def test_max_edge_above_max_voltage_refused(
     bridge.setChannelLimit("smu1", "a", "max_edge", "60")
     until(lambda: not limit_rows(bridge, "a")["max_edge"]["error"], what="accepted")
     leave_and_check(instruments_set, bridge)
+
+
+def test_max_voltage_below_max_edge_refused(
+    instruments_set: Set, worker_token: str
+) -> None:
+    bridge = meter(instruments_set)
+    bridge.setChannelLimit("smu1", "a", "max_edge", "5")
+    until(lambda: limit_rows(bridge, "a")["max_edge"]["text"] == "5", what="the edge")
+    bridge.setChannelLimit("smu1", "a", "max_voltage", "4")
+    until(lambda: limit_rows(bridge, "a")["max_voltage"]["error"], what="the refusal")
+    row = limit_rows(bridge, "a")["max_voltage"]
+    assert row["error"]["words"]["en"] == "At least 5 V, the largest direct edge"
+    bridge.setChannelLimit("smu1", "a", "max_voltage", "5")
+    until(lambda: not limit_rows(bridge, "a")["max_voltage"]["error"], what="accepted")
+    leave_and_check(instruments_set, bridge)

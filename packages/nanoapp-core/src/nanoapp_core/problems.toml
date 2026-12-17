@@ -433,6 +433,7 @@ zero-step = "Above zero."
 not-finite = "A finite number."
 too-large = "At most {max:short} s."
 above-voltage = "At most {max:short} V, the channel's largest voltage"
+below-edge = "At least {min:short} V, the largest direct edge"
 other = "A number, please."
 
 [invalid.it]
@@ -441,6 +442,7 @@ zero-step = "Maggiore di zero."
 not-finite = "Serve un numero finito."
 too-large = "Al massimo {max:short} s."
 above-voltage = "Al massimo {max:short} V, la tensione massima del canale"
+below-edge = "Almeno {min:short} V, il salto diretto massimo"
 other = "Serve un numero."
 
 [no-direct-edges]

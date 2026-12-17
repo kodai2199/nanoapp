@@ -3,7 +3,7 @@
 import os
 import time
 
-from nanoapp_sdk import Layout, Param, Plot, Role, experiment, kinds
+from nanoapp_sdk import File, Heading, Layout, Param, Plot, Role, experiment, kinds
 
 
 # --8<-- [start:at_end]
@@ -180,3 +180,18 @@ def _hangs(form):
 @experiment(name="Check hangs", columns={"vg": "V"}, check=_hangs)
 def check_hangs(run, gate: kinds.SourceMeter):
     gate.set_voltage(0.1)
+
+
+def _slow_fill(form, new):
+    time.sleep(30)
+
+
+@experiment(name="File hook hangs", columns={"vg": "V"})
+def file_hangs(
+    run,
+    table: File = Param(
+        suffixes=(".csv",), heading=Heading("Table", from_file=("table", _slow_fill))
+    ),
+    mode: str = Param("a", heading="Table"),
+):
+    pass

@@ -85,6 +85,16 @@ def focus_card(keys: Keys, name: str) -> None:
         keys.shown.settle()  # the key has been handled
         return keys.reading("shell.experiments.grid", "currentIndex")
 
+    def laid_out() -> bool:
+        # the arrows go by where the cards are: until the grid has laid them out they all sit on one row,
+        # and Down leaves the grid (late on a loaded machine)
+        cards = keys.handle("shell.experiments.grid.cards")
+        columns = int(keys.reading("shell.experiments.grid", "columns") or 0)
+        if columns < 1 or cards.count() <= columns:
+            return False
+        return cards.at(columns).item().y() > cards.at(0).item().y()
+
+    keys.wait(laid_out, "the cards laid out in rows")
     assert index() == 0
     keys.key(Qt.Key.Key_Down)  # a row down is as many cards as a row holds
     columns = index()

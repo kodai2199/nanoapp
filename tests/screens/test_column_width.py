@@ -224,6 +224,14 @@ def test_a_second_user_has_their_own_width(experiments_screen: Make) -> None:
     screen.settle()
     folder = bridges.users.create("Bea Verdi")
     assert bridges.shell.chooseUser(folder)
+    # With a project open the change waits for its instruments to close: wait for the user, not for a turn.
+    screen.shown.wait_until(
+        lambda: (
+            getattr(bridges.shell.current_user(), "folder", None) is not None
+            and bridges.shell.current_user().folder.name == folder
+        ),
+        "Bea as the user",
+    )
     screen.settle()
     assert bridges.settings.columnShare == 0
     bridges.shell.chooseUser(
@@ -233,8 +241,9 @@ def test_a_second_user_has_their_own_width(experiments_screen: Make) -> None:
             if u.folder.name != folder
         )
     )
-    screen.settle()
-    assert bridges.settings.columnShare == 0.8
+    screen.shown.wait_until(
+        lambda: bridges.settings.columnShare == 0.8, "the first user's width back"
+    )
 
 
 def test_start_and_user_select_use_the_default_width(experiments_screen: Make) -> None:

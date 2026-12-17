@@ -265,7 +265,6 @@ def _channel_kinds(
     labels = dict(item.kind_labels)
     wired = dict(item.wired_to)
     declared = dict(item.channel_limits)
-    switches = dict(item.channel_switches)
     units = dict(item.channel_settings)
     return [
         {
@@ -287,7 +286,8 @@ def _channel_kinds(
                     "help": in_language(one.help, language),
                     "on": one.value,
                 }
-                for one in switches.get(name, ())
+                for one in item.switches
+                if one.channel == name
             ],
         }
         for name, kinds in item.channel_kinds

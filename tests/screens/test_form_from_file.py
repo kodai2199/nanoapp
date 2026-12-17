@@ -3,8 +3,12 @@ the fields after, a parquet without its CSV fields; and a queued run shows its s
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
+from typing import Any
 
+import pytest
+from PySide6.QtCore import QMetaObject, Qt
 from tests.bridges_support import until
 from tests.harness.experiments import Make
 from tests.harness.page import PageScreen, open_page
@@ -15,6 +19,9 @@ pytest_plugins = (
     "tests.harness.instruments",
     "tests.harness.experiments",
 )
+
+
+DIALOG = "dialogs.beforeRunDialog"
 
 
 def form(make: Make, state: str = "from-file") -> PageScreen:
@@ -58,16 +65,67 @@ def test_parquet_shows_column_only(experiments_screen: Make, tmp_path: Path) -> 
     assert "Delimiter" not in labels(page)
 
 
-def test_queue_add_shows_summary(experiments_screen: Make) -> None:
+def file_field(page: PageScreen) -> Any:
+    found = [f.part("fileField") for f in page.fields()]
+    return next(h for h in found if h.exists() and h.shown())
+
+
+def test_reading_label_and_hint(
+    experiments_screen: Make, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    gate, real = threading.Event(), run_fake.read_file_fields
+
+    def slow(request: Any, file: str, new: bool) -> Any:
+        gate.wait(5)
+        return real(request, file, new)
+
+    monkeypatch.setattr(run_fake, "read_file_fields", slow)
+    page = form(experiments_screen)
+    hint = file_field(page).part("fileHint")
+    page.screen.shown.wait_until(hint.shown, "the hint")
+    assert str(hint.property("text")).startswith("Choose a file")
+    choose(page, tmp_path, "p.csv")
+    name = file_field(page).part("fileName")
+    page.screen.shown.wait_until(
+        lambda: name.property("text") == "Reading p.csv\u2026", "the label"
+    )
+    assert not hint.shown()
+    gate.set()
+    page.screen.shown.wait_until(lambda: name.property("text") == "p.csv", "the name")
+
+
+def adding(experiments_screen: Make) -> PageScreen:
+    """The pulses page with Add to runs queue pressed: the sheet is open, its lines in."""
     screen = experiments_screen(state="confirm-form", real_open=True)
     page = open_page(screen, run_fake.PULSES)
     screen.seams.fill(page.run)
     until(lambda: page.run.canStart, what="Start enabled")
     screen.shown.settle()
     page.screen.click(page.visible("form.addToQueueButton"))
-    screen.shown.wait_until(
-        lambda: bool(page.handle("dialogs.beforeRunDialog").property("opened")),
-        "the dialog",
-    )
-    assert page.handle("dialogs.beforeRunDialog.startButton").property("text") == "Add"
-    assert not [c for c in page.calls if c[0] == "add"]
+    screen.shown.wait_until(lambda: page.run.confirmReady, "the lines")
+    screen.shown.settle()
+    assert page.handle(f"{DIALOG}.startButton").property("text") == "Add"
+    return page
+
+
+def added(page: PageScreen) -> list:
+    return [c for c in page.screen.seams.queues[-1].calls if c[0] == "add"]
+
+
+def test_queue_add_shows_summary_and_cancel_adds_nothing(
+    experiments_screen: Make,
+) -> None:
+    page = adding(experiments_screen)
+    assert not added(page)
+    page.screen.key(Qt.Key.Key_Escape)
+    page.screen.shown.wait_until(lambda: not page.run.confirming, "the sheet closed")
+    assert not added(page)
+
+
+def test_queue_add_accepts_once(experiments_screen: Make) -> None:
+    page = adding(experiments_screen)
+    button = page.handle(f"{DIALOG}.startButton").item()
+    assert QMetaObject.invokeMethod(button, "clicked")
+    until(lambda: added(page), what="added")
+    page.screen.shown.wait_until(lambda: not page.run.confirming, "the sheet closed")
+    assert len(added(page)) == 1

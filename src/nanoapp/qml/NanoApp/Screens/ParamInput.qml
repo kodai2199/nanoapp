@@ -159,6 +159,7 @@ Loader {
             enabled: !root.locked
             entry: root.entry
             hint: root.param.fromFile ?? false
+            reading: Run.reading === root.param.name
             suffixes: root.param.suffixes ?? []
             label: Format.plain(root.param.label)
             field.objectName: root.inputName

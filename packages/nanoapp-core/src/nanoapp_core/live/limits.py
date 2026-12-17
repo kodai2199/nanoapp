@@ -11,6 +11,7 @@ from nanoapp_sdk.values import parse_number
 
 
 _NAME = re.compile(r"[A-Za-z0-9_-]{1,40}")
+OPTIONAL_LIMITS = ("max_edge",)  # a role needs no value for these: empty means "none"
 _MAX_STEP_DELAY = 60.0  # seconds: the one limit with an upper bound
 
 
@@ -75,6 +76,13 @@ def _parse_limit(name: str, text: str, unit: str = "") -> float:
     if name == "step_delay" and value > _MAX_STEP_DELAY:
         raise _Invalid("too-large", max=_MAX_STEP_DELAY)
     return value
+
+
+def _edge_within(name: str, value: float | None, limits: Mapping[str, float]) -> None:
+    """`_Invalid` when a `max_edge` is above the channel's `max_voltage`."""
+    top = limits.get("max_voltage")
+    if name == "max_edge" and value is not None and top is not None and value > top:
+        raise _Invalid("above-voltage", max=top)
 
 
 def _limit_error(name: str, value: float | None) -> str | None:

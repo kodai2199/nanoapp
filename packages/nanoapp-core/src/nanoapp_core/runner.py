@@ -1005,6 +1005,12 @@ class Runner:
             raise Refused(Problem("error", {"detail": str(exc)})) from None
         return entry, {}, [], values, {}
 
+    def _limits_of(self, text: str) -> dict[str, float]:
+        """The merged limits of the channel `instrument:channel` (a whole instrument: its own)."""
+        name, _, channel = text.partition(":")
+        item = self._instrument_set.instruments.get(name)
+        return item.limits_for(channel or None) if item else {}
+
     def _allowed_at_ends(self, item, channel: str) -> tuple[str, ...]:
         """The at_end values the driver bound to `channel` declares for the role's kind."""
         try:
@@ -1224,6 +1230,7 @@ class Runner:
                     run.picks.values(),
                     bindings=True,
                     at_ends={name: decl[1] for name, decl in run.kind_decls.items()},
+                    limits=self._limits_of,
                 )
             }
             if run.inputs is None

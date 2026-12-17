@@ -411,6 +411,7 @@ class RunControl:
             self._folders,
             offered=self._offered_channels,
             at_ends=self._at_ends_of,
+            limits=self._live.channels.limits_of,
             env=self._settings.env,
         )
         # `_go` is written only by the start that holds the slot (the model says which:

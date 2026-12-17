@@ -10,6 +10,7 @@ from nanoapp_core.instrument_files import Instrument
 from nanoapp_core.instruments import State
 from nanoapp_core.live.parts import Part
 from nanoapp_core.live.limits import (
+    OPTIONAL_LIMITS,
     _limit_error,
 )
 from nanoapp_core.live.records import _RoleInfo
@@ -299,11 +300,12 @@ class Viewing(Part):
         )
         if not limits:
             return limits, "not-needed"
-        have = [limit.value is not None for limit in limits]
         if any(limit.error for limit in limits):
             return limits, "incomplete"  # until corrected
+        needed = [limit for limit in limits if limit.name not in OPTIONAL_LIMITS]
+        have = [limit.value is not None for limit in needed]
         if all(
-            h or limit.name in kind.default_limits for h, limit in zip(have, limits)
+            h or limit.name in kind.default_limits for h, limit in zip(have, needed)
         ):
             return limits, "set"  # a limit the kind defaults needs no value
         return limits, "incomplete" if any(have) else "none"

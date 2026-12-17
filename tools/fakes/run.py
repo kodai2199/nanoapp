@@ -31,7 +31,12 @@ from nanoapp_core import names
 from nanoapp_core.errors import RunRefused
 from nanoapp_core import plugins
 from nanoapp_core.experiments import Offer, check_parameter_specs, driver_kind_labels
-from nanoapp_core.formcheck import ConfirmResult, FormResult, PlanResult
+from nanoapp_core.formcheck import (
+    ConfirmResult,
+    FileFieldsResult,
+    FormResult,
+    PlanResult,
+)
 from nanoapp_core.runcontrol import LeftBehind, Request
 from nanoapp_core.runsnapshot import RunSnapshot
 from nanoapp_core.runqueue import QueueEntry, QueueView, RunQueue
@@ -517,6 +522,31 @@ def pulses_offer() -> Offer:
     )
 
 
+def read_file_fields(request: Request, file: str, new: bool) -> FileFieldsResult:
+    """A CSV-only from_file hook: a .csv gives its columns and delimiter, a .parquet its column only."""
+    name = request.values[file]["name"]
+    if name.endswith(".parquet"):
+        fields = {"column": {"choices": ["vg"], "value": "vg", "shown": True},
+                  "delimiter": {"choices": None, "value": None, "shown": False}}  # fmt: skip
+    else:
+        fields = {"column": {"choices": ["vg", "id"], "value": "vg" if new else None, "shown": True},
+                  "delimiter": {"choices": None, "value": ";" if new else None, "shown": True}}  # fmt: skip
+    return FileFieldsResult(fields, request=request)
+
+
+def from_file_offer() -> Offer:
+    """Pulses read from a file: the file, its column and delimiter filled in from it."""
+    offer = pulses_offer()
+    file = {"from_file": "table", "heading": "Pulse file"}
+    more = (
+        {"name": "table", "type": "file", "suffixes": [".csv", ".parquet"], "max_kb": 64,
+         "label": "Pulse file", **file},
+        {"name": "column", "type": "str", "default": "", "label": "Column", **file},
+        {"name": "delimiter", "type": "str", "default": ",", "label": "Delimiter", **file},
+    )  # fmt: skip
+    return replace(offer, parameters=specs(more))
+
+
 FORM_PARAMETERS = (
     {
         "name": "vds",
@@ -717,6 +747,7 @@ class Scene:
     )
     confirm: tuple = ()  # the lines the plugin's `confirm` gives (`StillControl.confirm`)
     file: Mapping[str, Any] | None = None  # a file in the form, changed on disk
+    file_hook: Callable[[Request, str, bool], FileFieldsResult] | None = None  # a from_file answer
     wont_end: bool = False  # the run's program does not end unless `abandon` is forced
 
 
@@ -1108,6 +1139,9 @@ STATES: dict[str, Callable[[], Scene]] = {
         confirm=PULSES_LINES,
         file={"name": "gate-pulses.csv", "path": "/data/Anna/gate-pulses.csv"},
     ),
+    "from-file": lambda: Scene(
+        (from_file_offer(),), opened=PULSES, file_hook=read_file_fields
+    ),
     "form-wrong": lambda: _form(vds=2.0),
     "form-blocked": lambda: _form(
         (Problem("no-limits", {"role": "gate"}),), instruments="warning"
@@ -1276,6 +1310,8 @@ class FakeControl:
         # `plan_gate` holds the answer back
         self.plan_hook: Callable[[Request], PlanResult] | None = None
         self.plan_gate: threading.Event | None = None
+        # what a from_file hook answers: `file_hook(request, file, new)` -> FileFieldsResult
+        self.file_hook: Callable[[Request, str, bool], FileFieldsResult] | None = None
 
     def _do(self, name: str, *args: Any) -> None:
         self.threads[name] = threading.current_thread().name
@@ -1324,6 +1360,14 @@ class FakeControl:
         if self.plan_hook is not None:
             return self.plan_hook(request)
         return PlanResult(request=request)
+
+    def file_fields(
+        self, request: Request, file: str, new: bool = False
+    ) -> FileFieldsResult:
+        self._do("file_fields", request, file, new)
+        if self.file_hook is None:
+            return FileFieldsResult(request=request)
+        return self.file_hook(request, file, new)
 
     def folder_name(self, request: Request) -> str:
         self._do("folder_name", request)
@@ -1424,6 +1468,7 @@ class StillControl(FakeControl):
         self.scene = scene
         self.on_change, self.on_points, self.on_log = on_change, on_points, on_log
         self.begun = False
+        self.file_hook = scene.file_hook
 
     def _find(self, ref: str) -> Offer | None:
         return next((o for o in self.scene.offers if o.ref == ref), None)

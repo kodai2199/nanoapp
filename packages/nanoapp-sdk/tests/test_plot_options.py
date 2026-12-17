@@ -89,7 +89,7 @@ def test_a_colour_column_must_be_plotted():
 
 def test_a_ref_has_exactly_one_of_x_and_y():
     refused_with("lines", "x=1, y=2", lines=[Ref(x=1, y=2)])
-    refused_with("lines", "Ref()", lines=[Ref()])
+    refused_with("lines", "Ref(x=None, y=None", lines=[Ref()])
     refused_with("lines", "'a'", lines=[Ref(x="a")])
     refused_with("lines", "7", lines=[7])
 
@@ -162,13 +162,15 @@ def test_options_round_trip_in_manifest():
         }
     ]
     text = manifest.render([block])
-    assert tomllib.loads(text)["tool"]["nanoapp"]["declared"][0]["plots"] == block["plots"]
+    assert (
+        tomllib.loads(text)["tool"]["nanoapp"]["declared"][0]["plots"] == block["plots"]
+    )
 
 
 def test_unset_options_not_written():
     block = manifest.block_of("m:opts", declared(plot(), plot(style="both")))
     assert block["plots"] == [
-        {"x": "vg", "y": "ids"},
+        ["vg", "ids"],
         {"x": "vg", "y": "ids", "style": "both"},
     ]
 

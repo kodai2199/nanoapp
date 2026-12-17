@@ -48,6 +48,7 @@ def test_the_roles_are_the_union_of_every_experiment_in_plugin_order(
         ("max_step", "V", None),
         ("step_delay", "s", None),
         ("current_limit", "A", None),
+        ("max_edge", "V", None),
     ]
     assert gate.limits_state == "none"
     assert {c.name: c.default for c in gate.limits} == {  # what the kind uses unset

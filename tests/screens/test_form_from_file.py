@@ -4,6 +4,7 @@ the fields after, a parquet without its CSV fields; and a queued run shows its s
 from __future__ import annotations
 
 import threading
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -65,9 +66,17 @@ def test_parquet_shows_column_only(experiments_screen: Make, tmp_path: Path) -> 
     assert "Delimiter" not in labels(page)
 
 
+def file_fields(page: PageScreen) -> dict[str, Any]:
+    """The shown file fields by label."""
+    found = {
+        str(f.part("label").property("text")): f.part("fileField")
+        for f in page.fields()
+    }
+    return {k: h for k, h in found.items() if h.exists() and h.shown()}
+
+
 def file_field(page: PageScreen) -> Any:
-    found = [f.part("fileField") for f in page.fields()]
-    return next(h for h in found if h.exists() and h.shown())
+    return file_fields(page)["Pulse file"]
 
 
 def test_reading_label_and_hint(
@@ -92,6 +101,43 @@ def test_reading_label_and_hint(
     assert not hint.shown()
     gate.set()
     page.screen.shown.wait_until(lambda: name.property("text") == "p.csv", "the name")
+
+
+def test_only_the_hooked_file_says_reading(
+    experiments_screen: Make, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    gate, real = threading.Event(), run_fake.read_file_fields
+    monkeypatch.setattr(
+        run_fake,
+        "read_file_fields",
+        lambda request, file, new: (gate.wait(5), real(request, file, new))[1],
+    )
+    offer = run_fake.from_file_offer()
+    extra = {
+        "name": "extra",
+        "type": "file",
+        "suffixes": [".csv"],
+        "max_kb": 64,
+        "label": "Extra file",
+    }
+    monkeypatch.setattr(
+        run_fake,
+        "from_file_offer",
+        lambda: replace(
+            offer, parameters=(*offer.parameters, *run_fake.specs((extra,)))
+        ),
+    )
+    page = form(experiments_screen)
+    (tmp_path / "e.csv").write_bytes(b"x\n")
+    page.run.chooseFile("extra", str(tmp_path / "e.csv"))
+    choose(page, tmp_path, "p.csv")
+    until(lambda: page.run.reading == "table", what="reading")
+    fields = file_fields(page)
+    assert (
+        fields["Pulse file"].part("fileName").property("text") == "Reading p.csv\u2026"
+    )
+    assert fields["Extra file"].part("fileName").property("text") == "e.csv"
+    gate.set()
 
 
 def adding(experiments_screen: Make) -> PageScreen:

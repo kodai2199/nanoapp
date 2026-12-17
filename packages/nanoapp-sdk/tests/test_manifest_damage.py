@@ -4,6 +4,7 @@ import copy
 from dataclasses import fields
 
 import pytest
+from nanoapp_sdk.spec import FORMAT
 
 from nanoapp_sdk import spec
 from nanoapp_sdk.spec import ManifestError, spec_from_data
@@ -33,7 +34,7 @@ BLOCKS = [
     {
         "entry": "m:E",
         "kind": "experiment",
-        "format": 3,
+        "format": FORMAT,
         "name": "E",
         "roles": [
             {
@@ -56,7 +57,7 @@ BLOCKS = [
     {
         "entry": "m:D",
         "kind": "driver",
-        "format": 3,
+        "format": FORMAT,
         "name": "D",
         "kinds": [KIND],
         "channels": [{"name": "a", "kinds": ["dc"]}],
@@ -65,7 +66,7 @@ BLOCKS = [
     {
         "entry": "m:A",
         "kind": "analysis",
-        "format": 3,
+        "format": FORMAT,
         "name": "A",
         "runs": {
             "argument": "runs",

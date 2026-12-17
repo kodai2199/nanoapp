@@ -72,7 +72,7 @@ def test_another_type_needs_a_default():
         ({"suffixes": ".csv"}, "suffixes"),
         ({"suffixes": (".csv", ".csv")}, "suffixes"),
         ({"suffixes": (".csv",), "max_kb": 0}, "max_kb"),
-        ({"suffixes": (".csv",), "max_kb": 1025}, "max_kb"),
+        ({"suffixes": (".csv",), "max_kb": 10_241}, "max_kb"),
         ({"suffixes": (".csv",), "unit": "V"}, "unit"),
         ({"suffixes": (".csv",), "min": 0}, "min"),
     ],
@@ -127,6 +127,22 @@ def test_a_wrong_suffix_is_refused():
     spec = replace(SPEC, suffixes=(".csv", ".tsv"))
     with pytest.raises(ParameterError, match=r"\.csv or \.tsv file"):
         check_value(spec, File("a.txt", b""))
+
+
+def test_ceiling_is_10_mb():
+    from nanoapp_sdk.values import MAX_KB
+
+    assert MAX_KB == 10_240
+    spec = replace(SPEC, max_kb=10_240)
+    assert (
+        check_value(spec, File("v.csv", b"x" * 10 * 1024 * 1024)).size == 10 * 1024**2
+    )
+
+
+def test_larger_refused_with_size():
+    spec = replace(SPEC, max_kb=10_240)
+    with pytest.raises(ParameterError, match=r"is 10\.1 MB; the largest is 10240 kB"):
+        check_value(spec, File("v.csv", b"x" * (10 * 1024 * 1024 + 150_000)))
 
 
 def test_a_file_above_max_kb_is_refused():

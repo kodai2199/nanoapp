@@ -4,7 +4,7 @@ version = "0.3.1"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
-dependencies = ["nanoapp-sdk>=0.12,<0.13"]
+dependencies = ["nanoapp-sdk>=0.13,<0.14"]
 
 [dependency-groups]
 dev = ["pytest>=8"]
@@ -30,7 +30,7 @@ entries = ["sim_lock_in:SimLockIn"]
 [[tool.nanoapp.declared]]
 entry = "sim_lock_in:SimLockIn"
 kind = "driver"
-format = 3
+format = 4
 name = { en = "SR830 lock-in (simulated)", it = "Lock-in SR830 (simulato)" }
 kinds = [
   { name = "LockIn", label = { en = "Lock-in", it = "Lock-in" }, field_labels = { frequency = { en = "Frequency", it = "Frequenza" }, max_frequency = { en = "Largest frequency", it = "Frequenza massima" } }, methods = ["set_reference", "set_input", "input", "set_filter", "read_xy", "overloads", "state", "set_frequency", "frequency"], limits = ["max_frequency"], limit_units = { max_frequency = "Hz" }, readings = [["frequency", "Hz", "frequency"]], setting = ["frequency", "Hz", "set_frequency"], level = "frequency", bound = "max_frequency", zero = 0.0, at_end = ["keep"] },

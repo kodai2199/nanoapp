@@ -30,7 +30,7 @@ from typing import Any, BinaryIO, ClassVar, Self
 
 from nanoapp_sdk.errors import ParameterError
 
-PROTOCOL = 8
+PROTOCOL = 9
 
 
 class ProtocolError(Exception):

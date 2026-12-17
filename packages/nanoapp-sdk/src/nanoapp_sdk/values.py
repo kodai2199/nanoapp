@@ -35,7 +35,7 @@ __all__ = [
 
 LIST_OF = {"list[str]": "str", "list[int]": "int", "list[float]": "float"}
 DEFAULT_MAX_KB = 512  # what a file may weigh unless the author says otherwise
-MAX_KB = 1024  # the hard ceiling for any file
+MAX_KB = 10_240  # the hard ceiling for any file
 
 
 def kind_of(value, kind: str):

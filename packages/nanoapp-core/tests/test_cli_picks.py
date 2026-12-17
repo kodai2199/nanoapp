@@ -5,7 +5,7 @@ import pytest
 from nanoapp_core import cli
 
 from core_support.cli_rig import (
-    PULSES,
+    PULSE_CHECK,
     SWEEP,
     cli_run,
     lock_in_instruments,
@@ -115,7 +115,7 @@ def test_a_file_parameter_is_read_from_a_path_and_the_run_follows_it(tmp_path, i
     voltages.write_text("gate\n0.0\n1.0\n", encoding="utf-8")
     code, header, points, err = inside(
         source_meter_instruments(tmp_path),
-        PULSES,
+        PULSE_CHECK,
         "--set",
         f"voltages=@{voltages}",
         "--set",
@@ -130,11 +130,13 @@ def test_a_file_parameter_is_read_from_a_path_and_the_run_follows_it(tmp_path, i
 
 def test_a_missing_or_wrong_file_is_one_error_line(env, tmp_path):
     cfg = source_meter_instruments(tmp_path)
-    code, out, err = run(env, cfg, tmp_path, PULSES, "--set", "voltages=@/no/such.csv")
+    code, out, err = run(
+        env, cfg, tmp_path, PULSE_CHECK, "--set", "voltages=@/no/such.csv"
+    )
     assert code == 1 and err.startswith("error: cannot read") and out == ""
-    code, out, err = run(env, cfg, tmp_path, PULSES, "--set", "voltages=1.0")
+    code, out, err = run(env, cfg, tmp_path, PULSE_CHECK, "--set", "voltages=1.0")
     assert code == 1 and "@PATH" in err
     other = tmp_path / "volts.txt"
     other.write_text("0.0\n", encoding="utf-8")
-    code, out, err = run(env, cfg, tmp_path, PULSES, "--set", f"voltages=@{other}")
+    code, out, err = run(env, cfg, tmp_path, PULSE_CHECK, "--set", f"voltages=@{other}")
     assert code == 1 and ".csv file" in err

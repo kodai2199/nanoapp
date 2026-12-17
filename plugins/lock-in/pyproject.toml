@@ -4,7 +4,7 @@ version = "0.3.1"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
-dependencies = ["nanoapp-sdk>=0.12,<0.13"]
+dependencies = ["nanoapp-sdk>=0.13,<0.14"]
 
 [dependency-groups]
 dev = ["pytest>=8"]
@@ -28,7 +28,7 @@ entries = ["lock_in.form:LockinMeasurement"]
 [[tool.nanoapp.declared]]
 entry = "lock_in.form:LockinMeasurement"
 kind = "experiment"
-format = 3
+format = 4
 name = { en = "Lock-in measurement", it = "Misura lock-in" }
 roles = [
   { name = "lockin", kind = "LockIn", methods = ["set_reference", "set_input", "input", "set_filter", "read_xy", "overloads", "state", "set_frequency", "frequency"], shape = "optional", settings = [{ name = "name", type = "str", default = "", label = { en = "Column name", it = "Nome della colonna" }, help = { en = "The column's name; left empty, the channel's own name.", it = "Il nome della colonna; se vuoto, il nome del canale." } }, { name = "quantities", type = "list[str]", default = ["X", "Y", "R", "phase"], min = 1, choices = ["X", "Y", "R", "phase"], choice_labels = { phase = "θ" }, label = { en = "Read", it = "Leggi" }, help = { en = "X and Y are read at the same instant; the ones not ticked get no column.", it = "X e Y si leggono nello stesso istante; quelle senza spunta non hanno colonna." } }, { name = "conversion", type = "str", default = "none", choices = ["none", "sr570", "voltage"], choice_labels = { none = { en = "None", it = "Nessuna" }, sr570 = { en = "SR570 current amplifier", it = "Amplificatore di corrente SR570" }, voltage = { en = "Voltage divider or gain", it = "Partitore o guadagno di tensione" } }, label = { en = "Convert the reading", it = "Converti la lettura" }, help = { en = "The SR570 and the divider are typed here, never controlled.", it = "L'SR570 e il partitore si scrivono qui, non si controllano." } }, { name = "sensitivity", type = "float", unit = "A/V", default = 1e-06, min = 1e-12, max = 0.001, label = { en = "SR570 sensitivity", it = "Sensibilità SR570" }, when = { name = "conversion", values = ["sr570"] } }, { name = "polarity", type = "int", default = 1, choices = [1, -1], label = { en = "SR570 polarity", it = "Polarità SR570" }, when = { name = "conversion", values = ["sr570"] } }, { name = "multiplier", type = "float", default = 1.0, min = 0.0, label = { en = "Gain multiplier", it = "Moltiplicatore di guadagno" }, when = { name = "conversion", values = ["voltage"] } }, { name = "notes", type = "str", default = "", label = { en = "Conversion notes", it = "Note sulla conversione" }, when = { name = "conversion", values = ["sr570", "voltage"] } }], label = { en = "Lock-in", it = "Lock-in" }, help = { en = "Left empty, the reference is not touched.", it = "Se vuoto, il riferimento non è toccato." } },

@@ -2,7 +2,7 @@
 name = "scenarios"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["nanoapp-sdk>=0.12,<0.13"]
+dependencies = ["nanoapp-sdk>=0.13,<0.14"]
 
 # test plugin: experiments for the session tests, each a few lines.
 # No dev group, so its environment needs no network.
@@ -33,7 +33,7 @@ entries = [
 [[tool.nanoapp.declared]]
 entry = "scenarios:sweep"
 kind = "experiment"
-format = 3
+format = 4
 name = "Sweep"
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
@@ -55,7 +55,7 @@ parameters = [
 [[tool.nanoapp.declared]]
 entry = "scenarios:tagged"
 kind = "experiment"
-format = 3
+format = 4
 name = "Tagged"
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
@@ -78,7 +78,7 @@ parameters = [
 [[tool.nanoapp.declared]]
 entry = "scenarios:divides"
 kind = "experiment"
-format = 3
+format = 4
 name = "Divides"
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
@@ -93,7 +93,7 @@ parameters = []
 [[tool.nanoapp.declared]]
 entry = "scenarios:says_sorry"
 kind = "experiment"
-format = 3
+format = 4
 name = "Says sorry"
 roles = []
 columns = [
@@ -105,7 +105,7 @@ parameters = []
 [[tool.nanoapp.declared]]
 entry = "scenarios:beyond"
 kind = "experiment"
-format = 3
+format = 4
 name = "Beyond"
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
@@ -120,7 +120,7 @@ parameters = []
 [[tool.nanoapp.declared]]
 entry = "scenarios:catches_limit"
 kind = "experiment"
-format = 3
+format = 4
 name = "Catches limit"
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
@@ -135,7 +135,7 @@ parameters = []
 [[tool.nanoapp.declared]]
 entry = "scenarios:swallows"
 kind = "experiment"
-format = 3
+format = 4
 name = "Swallows"
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
@@ -150,7 +150,7 @@ parameters = []
 [[tool.nanoapp.declared]]
 entry = "scenarios:ignores_stop"
 kind = "experiment"
-format = 3
+format = 4
 name = "Ignores stop"
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
@@ -165,7 +165,7 @@ parameters = []
 [[tool.nanoapp.declared]]
 entry = "scenarios:prints"
 kind = "experiment"
-format = 3
+format = 4
 name = "Prints"
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
@@ -180,7 +180,7 @@ parameters = []
 [[tool.nanoapp.declared]]
 entry = "scenarios:asks"
 kind = "experiment"
-format = 3
+format = 4
 name = "Asks"
 roles = [
   { name = "inst", kind = "Raw", methods = ["write", "query"] },
@@ -194,7 +194,7 @@ parameters = []
 [[tool.nanoapp.declared]]
 entry = "scenarios:needs_stage"
 kind = "experiment"
-format = 3
+format = 4
 name = "Needs a stage"
 roles = [
   { name = "stage", kind = "Thermometer", methods = ["read_temperature"] },
@@ -208,7 +208,7 @@ parameters = []
 [[tool.nanoapp.declared]]
 entry = "scenarios:planned"
 kind = "experiment"
-format = 3
+format = 4
 name = "Planned"
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
@@ -229,7 +229,7 @@ parameters = [
 [[tool.nanoapp.declared]]
 entry = "scenarios:drawn"
 kind = "experiment"
-format = 3
+format = 4
 name = "Drawn"
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },

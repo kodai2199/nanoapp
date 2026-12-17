@@ -6,7 +6,7 @@ from pathlib import Path
 from nanoapp_core import plugins, sources
 from nanoapp_core.settings import plugin_folders
 
-PLUGIN = Path(__file__).parent / "plugins" / "pulses"
+PLUGIN = Path(__file__).parent / "plugins" / "pulse-check"
 
 
 def make_plugin(folder: Path) -> Path:
@@ -71,7 +71,7 @@ def test_a_folder_added_in_place_is_found_as_the_plugin_it_is(tmp_path: Path) ->
     (settings / "plugins").mkdir()
     found = plugins.find(plugin_folders(settings, None))
     assert [(plugin.name, plugin.folder, plugin.problem) for plugin in found] == [
-        ("pulses", mine.resolve(), None)
+        ("pulse-check", mine.resolve(), None)
     ]
 
 

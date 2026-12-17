@@ -2,7 +2,7 @@
 
 `plugins_set` is the Plugins bridge on the fake instruments and fake control (`run_set`), with the shipped
 folder, the settings folder and the system's trash all inside `tmp_path`. A plugin here is a copy of
-the core's test plugin `pulses` under another name; its environment is never built: `environments`
+the core's test plugin `pulse-check` under another name; its environment is never built: `environments`
 is faked where a test needs it to be.
 """
 
@@ -37,21 +37,23 @@ PULSES = (
     / "nanoapp-core"
     / "tests"
     / "plugins"
-    / "pulses"
+    / "pulse-check"
 )
 needs_git = pytest.mark.skipif(
     shutil.which("git") is None, reason="git is not installed"
 )
 
 
-def make_plugin(folder: Path, name: str = "pulses", version: str | None = None) -> Path:
-    """A plugin folder: the core's `pulses` under `name` (and `version`)."""
+def make_plugin(
+    folder: Path, name: str = "pulse-check", version: str | None = None
+) -> Path:
+    """A plugin folder: the core's `pulse-check` under `name` (and `version`)."""
     shutil.copytree(
         PULSES, folder, ignore=shutil.ignore_patterns(".venv", "__pycache__")
     )
     path = folder / "pyproject.toml"
     text = path.read_text(encoding="utf-8")
-    text = re.sub(r'(?m)^name = "pulses"', f'name = "{name}"', text, count=1)
+    text = re.sub(r'(?m)^name = "pulse-check"', f'name = "{name}"', text, count=1)
     if version is not None:
         text = re.sub(
             r'(?m)^version = "[^"]*"', f'version = "{version}"', text, count=1

@@ -151,10 +151,10 @@ Annotate the parameter `File` and give the suffixes it accepts and its largest s
 has no default.
 
 ```python
---8<-- "packages/nanoapp-core/tests/plugins/pulses/pulses.py:declaration"
+--8<-- "packages/nanoapp-core/tests/plugins/pulse-check/pulse_check.py:declaration"
 ```
 
-`suffixes` are lower case and start with a dot. `max_kb` is 512 unless given, and at most 1024; a bigger
+`suffixes` are lower case and start with a dot. `max_kb` is 512 unless given, and at most 10240 (10 MB); a bigger
 file is refused.
 
 The form shows **Choose…**{.ui} and the file's name. The file is read when picked. If it changes on disk
@@ -170,7 +170,7 @@ The function gets a `File`:
 | `file.text` | The content as UTF-8 text, byte-order mark dropped. Anything not UTF-8 raises `ParameterError`. |
 | `file.data`, `file.size`, `file.sha256` | The bytes, their number and their hash. |
 
-The SDK does not parse CSV or anything else: reading the rows is plain code of the plugin. The pulses
+The SDK does not parse CSV or anything else: reading the rows is plain code of the plugin. The Pulse check
 experiment has a short function for it and uses it in its check.
 
 ## Check fields against each other {#check}
@@ -180,7 +180,7 @@ give the experiment a `check` function. It gets the form (every parameter, the r
 settings) and returns the problems, each attached to a field:
 
 ```python
---8<-- "packages/nanoapp-core/tests/plugins/pulses/pulses.py:check"
+--8<-- "packages/nanoapp-core/tests/plugins/pulse-check/pulse_check.py:check"
 ```
 
 - Return a dict of field to message, or `None` (or an empty dict) when all is well. A message is text, or
@@ -210,7 +210,7 @@ Give the experiment a `confirm` function that returns a list of lines (levels ap
 outputs that go on):
 
 ```python
---8<-- "packages/nanoapp-core/tests/plugins/pulses/pulses.py:summary"
+--8<-- "packages/nanoapp-core/tests/plugins/pulse-check/pulse_check.py:summary"
 ```
 
 **Start**{.ui} then opens **Before this run**{.ui} with the summary, **Start**{.ui} and **Cancel**{.ui};
@@ -222,7 +222,7 @@ experiment without `confirm` starts at once.
     A run added to the queue shows its summary when it is added. A series shows one summary for all its runs,
     and the queue never stops for it later.
 
-Wire both in the decorator, as the pulses declaration above does with `check=check` and `confirm=summary`.
+Wire both in the decorator, as the Pulse check declaration above does with `check=check` and `confirm=summary`.
 
 Next: [columns and plots from the parameters](layout.md).
 

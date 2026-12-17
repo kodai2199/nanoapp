@@ -2,6 +2,7 @@
 
 from core_support.rolespec import Role, RoleChannel, Roles, compose
 import pytest
+from nanoapp_sdk.spec import FORMAT
 
 from nanoapp_core import instrument_files, plugins
 
@@ -95,7 +96,7 @@ def entry_with(tmp_path, roles):
     block = {
         "entry": "demo_mod:demo",
         "kind": "experiment",
-        "format": 3,
+        "format": FORMAT,
         "name": "Demo",
         "roles": roles,
         "columns": [{"name": "vg", "unit": "V"}],

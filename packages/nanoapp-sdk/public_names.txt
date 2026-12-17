@@ -104,6 +104,7 @@ result.started
 result.state
 result.times
 run.check
+run.elapsed
 run.emit
 run.log
 run.progress

@@ -1,12 +1,8 @@
 """Test experiment: the gate follows the voltages of a CSV file, for each bias value.
 
-The file holds one number (a voltage, in V) per row; blank lines are skipped and so is a
-first row that is not a number (a header). Any other row that is not a number, and any
-voltage beyond +-200 V, is a problem the form shows on the file field.
-
-``mode`` says how the gate goes from one value to the next: ``ramp`` moves straight from
-value to value (the SDK walks it in steps when ``max_step`` asks), ``step`` takes each
-value as a pulse from rest and sends the gate back to 0 V after reading it.
+The file holds one number (a voltage, in V) per row; a first row that is not a number (a
+header) is skipped. Any other row that is not a number, and any voltage beyond +-200 V,
+is a problem the form shows on the file field.
 """
 
 import math
@@ -21,8 +17,6 @@ def read_column(text):
     values, problems, seen = [], [], False
     for number, row in enumerate(text.splitlines(), 1):
         row = row.strip()
-        if not row:
-            continue
         first, seen = not seen, True
         try:
             value = float(row)
@@ -96,8 +90,8 @@ def summary(form):
     points = len(values) * form.bias_points
     return [
         {
-            "en": f"Gate follows {name}: {len(values)} values from {min(values):g} to {max(values):g} V ({form.mode})",
-            "it": f"Il gate segue {name}: {len(values)} valori da {min(values):g} a {max(values):g} V ({form.mode})",
+            "en": f"Gate follows {name}: {len(values)} values from {min(values):g} to {max(values):g} V",
+            "it": f"Il gate segue {name}: {len(values)} valori da {min(values):g} a {max(values):g} V",
         },
         {
             "en": f"Bias from {form.bias_start:g} to {form.bias_stop:g} V in {form.bias_points} values: {points} points",
@@ -115,13 +109,13 @@ def summary(form):
 
 # --8<-- [start:declaration]
 @experiment(
-    name={"en": "Pulses", "it": "Impulsi"},
+    name={"en": "Pulse check", "it": "Controllo impulsi"},
     columns={"gate": "V", "bias": "V", "current": "A"},
     plots=[Plot("gate", "current", by="bias")],
     check=check,
     confirm=summary,
 )
-def pulses(
+def pulse_check(
     run,
     gate: kinds.SourceMeter,
     bias: kinds.SourceMeter,
@@ -129,9 +123,6 @@ def pulses(
         suffixes=(".csv",),
         max_kb=512,
         label={"en": "Gate voltages (CSV)", "it": "Tensioni del gate (CSV)"},
-    ),
-    mode: str = Param(
-        "ramp", choices=("ramp", "step"), label={"en": "Mode", "it": "Modo"}
     ),
     bias_start: float = Param(
         0.0,
@@ -167,7 +158,5 @@ def pulses(
             gate.set_voltage(volts)
             run.sleep(settle)
             run.emit(gate=volts, bias=volts_bias, current=bias.measure_current())
-            if mode == "step":
-                gate.set_voltage(0.0)
             done += 1
             run.progress(done, total)

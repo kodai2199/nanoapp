@@ -41,11 +41,11 @@ con una sola curva.
 ## Disegnare una famiglia di curve {#families}
 
 `Plot(x, y, by=colonna)` disegna una curva di `y` in funzione di `x` per ogni valore della colonna `by`, e in legenda
-ciascuna curva prende come nome il proprio valore. L’esperimento degli impulsi, ad esempio, traccia una curva di corrente
+ciascuna curva prende come nome il proprio valore. L’esperimento Pulse check, ad esempio, traccia una curva di corrente
 per ogni valore di bias:
 
 ```python
---8<-- "packages/nanoapp-core/tests/plugins/pulses/pulses.py:declaration"
+--8<-- "packages/nanoapp-core/tests/plugins/pulse-check/pulse_check.py:declaration"
 ```
 
 Qui `Plot("gate", "current", by="bias")` si trova nel decoratore, ma lo si può restituire anche da un layout. `by` non si

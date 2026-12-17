@@ -159,11 +159,11 @@ Il parametro si annota con `File`, indicando i suffissi accettati e la dimension
 valore predefinito.
 
 ```python
---8<-- "packages/nanoapp-core/tests/plugins/pulses/pulses.py:declaration"
+--8<-- "packages/nanoapp-core/tests/plugins/pulse-check/pulse_check.py:declaration"
 ```
 
 I `suffixes` si scrivono in minuscolo e iniziano con un punto. Se non viene indicato, `max_kb` vale 512, e in ogni caso
-non può superare 1024; un file più grande viene rifiutato.
+non può superare 10240 (10 MB); un file più grande viene rifiutato.
 
 Nel modulo compaiono **Scegli…**{.ui} e il nome del file, che viene letto nel momento in cui lo si sceglie. Se in
 seguito il file cambia sul disco, il modulo lo segnala ("è cambiato sul disco") e propone **Rileggi**{.ui}; finché non
@@ -180,7 +180,7 @@ La funzione riceve un oggetto `File`:
 | `file.data`, `file.size`, `file.sha256` | I byte, quanti sono e il loro hash. |
 
 L’SDK non interpreta né il CSV né altri formati: leggere le righe è compito del normale codice del plugin. L’esperimento
-degli impulsi ha una breve funzione apposta, che usa anche nel proprio controllo.
+Pulse check ha una breve funzione apposta, che usa anche nel proprio controllo.
 
 ## Controllare i campi tra loro {#check}
 
@@ -189,7 +189,7 @@ si dà all’esperimento una funzione `check`. Questa riceve il modulo (tutti i 
 impostazioni) e restituisce i problemi trovati, ognuno associato a un campo:
 
 ```python
---8<-- "packages/nanoapp-core/tests/plugins/pulses/pulses.py:check"
+--8<-- "packages/nanoapp-core/tests/plugins/pulse-check/pulse_check.py:check"
 ```
 
 - La funzione restituisce un dizionario che associa un messaggio a ciascun campo, oppure `None` (o un dizionario vuoto)
@@ -220,7 +220,7 @@ Per mostrare un riepilogo prima della misura si dà all’esperimento una funzio
 righe (livelli applicati, punti, durata, uscite che verranno accese):
 
 ```python
---8<-- "packages/nanoapp-core/tests/plugins/pulses/pulses.py:summary"
+--8<-- "packages/nanoapp-core/tests/plugins/pulse-check/pulse_check.py:summary"
 ```
 
 In questo caso **Avvia**{.ui} apre la finestra **Prima di questa misura**{.ui} con il riepilogo e i pulsanti
@@ -232,7 +232,7 @@ superato, e il riepilogo resta nella registrazione della misura. Un esperimento 
     Per una misura aggiunta alla coda il riepilogo compare al momento dell’aggiunta. Una serie mostra un unico
     riepilogo per tutte le sue misure, e in seguito la coda non si ferma più per chiederlo.
 
-Entrambe le funzioni si collegano nel decoratore, come fa la dichiarazione degli impulsi vista sopra con `check=check` e
+Entrambe le funzioni si collegano nel decoratore, come fa la dichiarazione di Pulse check vista sopra con `check=check` e
 `confirm=summary`.
 
 Avanti: [colonne e grafici dai parametri](layout.md).

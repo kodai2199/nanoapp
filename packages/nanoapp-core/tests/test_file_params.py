@@ -55,9 +55,9 @@ def test_the_size_stays_within_max_kb_and_the_hard_ceiling():
     assert problems == {"f": Problem("too-large", {"max_kb": 1})}
     _, problems = experiments.check_parameters(entry(), {"f": value(b"x" * 1024)})
     assert problems == {}
-    big = b"x" * (1025 * 1024)  # asks for more than 1024 kB: the ceiling holds
-    _, problems = experiments.check_parameters(entry(max_kb=4096), {"f": value(big)})
-    assert problems == {"f": Problem("too-large", {"max_kb": 1024})}
+    big = b"x" * (10_241 * 1024)  # asks for more than 10240 kB: the ceiling holds
+    _, problems = experiments.check_parameters(entry(max_kb=20_000), {"f": value(big)})
+    assert problems == {"f": Problem("too-large", {"max_kb": 10_240})}
 
 
 def test_a_file_whose_data_no_longer_matches_its_sha_has_changed():

@@ -2,7 +2,7 @@
 name = "finders"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["nanoapp-sdk>=0.12,<0.13"]
+dependencies = ["nanoapp-sdk>=0.13,<0.14"]
 
 # test plugin: one driver per way a search can end (found, nothing, slow, raising,
 # crashing, no search, simulated). No dev group, so its environment needs no network.
@@ -28,7 +28,7 @@ entries = [
 [[tool.nanoapp.declared]]
 entry = "finders:Pair"
 kind = "driver"
-format = 3
+format = 4
 name = "Pair finder"
 kinds = [
   { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, field_labels = { current_limit = { en = "Current limit (compliance)", it = "Limite di corrente (compliance)" } }, methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"], limits = ["max_voltage", "max_step", "step_delay", "current_limit"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s", current_limit = "A" }, default_limits = { current_limit = 1e-06, max_voltage = 200.0 }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "keep"] },
@@ -41,7 +41,7 @@ discover = true
 [[tool.nanoapp.declared]]
 entry = "finders:Bare"
 kind = "driver"
-format = 3
+format = 4
 name = "Bare finder"
 kinds = [
   { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, field_labels = { current_limit = { en = "Current limit (compliance)", it = "Limite di corrente (compliance)" } }, methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"], limits = ["max_voltage", "max_step", "step_delay", "current_limit"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s", current_limit = "A" }, default_limits = { current_limit = 1e-06, max_voltage = 200.0 }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "keep"] },
@@ -54,7 +54,7 @@ discover = true
 [[tool.nanoapp.declared]]
 entry = "finders:Empty"
 kind = "driver"
-format = 3
+format = 4
 name = "Empty finder"
 kinds = [
   { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, field_labels = { current_limit = { en = "Current limit (compliance)", it = "Limite di corrente (compliance)" } }, methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"], limits = ["max_voltage", "max_step", "step_delay", "current_limit"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s", current_limit = "A" }, default_limits = { current_limit = 1e-06, max_voltage = 200.0 }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "keep"] },
@@ -67,7 +67,7 @@ discover = true
 [[tool.nanoapp.declared]]
 entry = "finders:Sleeper"
 kind = "driver"
-format = 3
+format = 4
 name = "Sleeping finder"
 kinds = [
   { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, field_labels = { current_limit = { en = "Current limit (compliance)", it = "Limite di corrente (compliance)" } }, methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"], limits = ["max_voltage", "max_step", "step_delay", "current_limit"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s", current_limit = "A" }, default_limits = { current_limit = 1e-06, max_voltage = 200.0 }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "keep"] },
@@ -80,7 +80,7 @@ discover = true
 [[tool.nanoapp.declared]]
 entry = "finders:Raiser"
 kind = "driver"
-format = 3
+format = 4
 name = "Raising finder"
 kinds = [
   { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, field_labels = { current_limit = { en = "Current limit (compliance)", it = "Limite di corrente (compliance)" } }, methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"], limits = ["max_voltage", "max_step", "step_delay", "current_limit"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s", current_limit = "A" }, default_limits = { current_limit = 1e-06, max_voltage = 200.0 }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "keep"] },
@@ -93,7 +93,7 @@ discover = true
 [[tool.nanoapp.declared]]
 entry = "finders:Crasher"
 kind = "driver"
-format = 3
+format = 4
 name = "Crashing finder"
 kinds = [
   { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, field_labels = { current_limit = { en = "Current limit (compliance)", it = "Limite di corrente (compliance)" } }, methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"], limits = ["max_voltage", "max_step", "step_delay", "current_limit"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s", current_limit = "A" }, default_limits = { current_limit = 1e-06, max_voltage = 200.0 }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "keep"] },
@@ -106,7 +106,7 @@ discover = true
 [[tool.nanoapp.declared]]
 entry = "finders:Plain"
 kind = "driver"
-format = 3
+format = 4
 name = "Plain driver"
 kinds = [
   { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, field_labels = { current_limit = { en = "Current limit (compliance)", it = "Limite di corrente (compliance)" } }, methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"], limits = ["max_voltage", "max_step", "step_delay", "current_limit"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s", current_limit = "A" }, default_limits = { current_limit = 1e-06, max_voltage = 200.0 }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "keep"] },
@@ -118,7 +118,7 @@ channels = [
 [[tool.nanoapp.declared]]
 entry = "finders:Pretend"
 kind = "driver"
-format = 3
+format = 4
 name = "Pretend finder"
 kinds = [
   { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, field_labels = { current_limit = { en = "Current limit (compliance)", it = "Limite di corrente (compliance)" } }, methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"], limits = ["max_voltage", "max_step", "step_delay", "current_limit"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s", current_limit = "A" }, default_limits = { current_limit = 1e-06, max_voltage = 200.0 }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "keep"] },

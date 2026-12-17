@@ -4,6 +4,7 @@ Plain data only. A driver is kept as the text of a plugin reference; nothing is 
 started or opened here.
 """
 
+import json
 import math
 import re
 import tomllib
@@ -59,10 +60,6 @@ class Instrument:
     wired_to: Mapping[str, str] = field(default_factory=dict)
     # channel -> {switch name: on}; a name left out means the driver's default
     switches: Mapping[str, Mapping[str, bool]] = field(default_factory=dict)
-
-    def switches_for(self, channel: str | None) -> dict[str, bool]:
-        """The switches the file sets for ``channel`` (only the ones it names)."""
-        return dict(self.switches.get(channel, {}))
 
     def limits_for(self, channel: str | None) -> dict[str, float]:
         """Return the limits of ``channel``: the instrument-wide ones, overlaid by its own."""
@@ -168,14 +165,9 @@ def _instrument(name: str, raw: object, source: str) -> Instrument:
             raise InstrumentsError(f"{source}: {where}.{key} must be 0 or more")
         times[key] = value
     limits, channel_limits = _limits(raw.get("limits", {}), f"{where}.limits", source)
+    times["switches"] = _switches(raw.get("switches", {}), f"{where}.switches", source)
     return Instrument(
-        name,
-        texts["plugin"],
-        texts["address"],
-        limits,
-        channel_limits,
-        switches=_switches(raw.get("switches", {}), f"{where}.switches", source),
-        **times,
+        name, texts["plugin"], texts["address"], limits, channel_limits, **times
     )
 
 
@@ -195,12 +187,12 @@ def _limits(raw: object, where: str, source: str):
 
 
 def _switches(raw: object, where: str, source: str) -> dict:
-    out = {}
-    for channel, table in _table(raw, where, source).items():
-        table = _table(table, f"{where}.{channel}", source)
-        if not all(isinstance(on, bool) for on in table.values()):
-            raise InstrumentsError(f"{source}: {where}.{channel} must be true or false")
-        out[str(channel)] = {str(name): on for name, on in table.items()}
+    out = {
+        channel: dict(_table(table, f"{where}.{channel}", source))
+        for channel, table in _table(raw, where, source).items()
+    }
+    if not all(isinstance(on, bool) for table in out.values() for on in table.values()):
+        raise InstrumentsError(f"{source}: {where} must be true or false")
     return out
 
 
@@ -504,28 +496,17 @@ def save_instruments(path: Path, instruments: Mapping[str, Instrument]) -> None:
             ]
             lines.append(f"aliases = [{', '.join(aliases)}]")
         if item.limits or item.channel_limits:
-            pairs = [
-                f"{_key(_utf8(k, path, where))} = {_number_text(v)}"
-                for k, v in item.limits.items()
-            ]
+            pairs = [_pairs(item.limits, _number_text, path, where)] * bool(item.limits)
             for channel, values in item.channel_limits.items():
                 if values:
-                    inner = ", ".join(
-                        f"{_key(_utf8(k, path, where))} = {_number_text(v)}"
-                        for k, v in values.items()
-                    )
+                    inner = _pairs(values, _number_text, path, where)
                     pairs.append(f"{_key(_utf8(channel, path, where))} = {{ {inner} }}")
             lines.append(f"limits = {{ {', '.join(pairs)} }}")
-        chosen = [(c, names) for c, names in item.switches.items() if names]
-        if chosen:
+        if any(item.switches.values()):
             inner = ", ".join(
-                f"{_key(_utf8(c, path, where))} = {{ "
-                + ", ".join(
-                    f"{_key(_utf8(k, path, where))} = {'true' if on else 'false'}"
-                    for k, on in names.items()
-                )
-                + " }"
-                for c, names in chosen
+                f"{_key(_utf8(c, path, where))} = {{ {_pairs(on, json.dumps, path, where)} }}"
+                for c, on in item.switches.items()
+                if on
             )
             lines.append(f"switches = {{ {inner} }}")
         if item.wired_to:
@@ -580,6 +561,13 @@ def _string(value: str) -> str:
         else:
             out.append(char)
     return '"' + "".join(out) + '"'
+
+
+def _pairs(values: Mapping, text, path: Path, where: str) -> str:
+    """``a = 1, b = 2``: the keys of ``values`` with ``text(value)``."""
+    return ", ".join(
+        f"{_key(_utf8(k, path, where))} = {text(v)}" for k, v in values.items()
+    )
 
 
 def _key(name: str) -> str:

@@ -374,8 +374,8 @@ def test_switches_round_trip_and_default(tmp_path: Path):
         encoding="utf-8",
     )
     item = load_instruments(path)["smu1"]
-    assert item.switches_for("a") == {"output_check": True}
-    assert item.switches_for("c") == {}  # a missing name means its default
+    assert item.switches["a"] == {"output_check": True}
+    assert "c" not in item.switches  # a missing name means its default
     save_instruments(path, {"smu1": item})
     assert load_instruments(path)["smu1"].switches == item.switches
     for bad in ("{ a = { x = 1 } }", "{ a = true }", '"no"'):

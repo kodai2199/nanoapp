@@ -476,12 +476,11 @@ class Connections(Part):
         with self._lock:
             self._life.check_open()
             item = self.instrument(name)
-            if not isinstance(on, bool) or not (channel and switch):
-                raise Refused(Problem("invalid", {"reason": "not-a-switch"}))
-            table = {
-                **item.switches,
-                channel: {**item.switches_for(channel), switch: on},
-            }
+            spec = self.declares(self.lookup(item.driver)[0])
+            if not spec or switch not in spec.switches:
+                raise Refused(Problem("not-found", {"name": switch}))
+            chosen = {**item.switches.get(channel, {}), switch: on}
+            table = {**item.switches, channel: chosen}
             self.put(dataclasses.replace(item, switches=table))
         self._notify.mark("instruments", "roles", "ready")
 

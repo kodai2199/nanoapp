@@ -16,8 +16,8 @@ HELP = "Asks the instrument on every reading whether the output is still on."
 
 def test_switch_drawn_with_help(instruments_screen: Make) -> None:
     view = instruments_fake.view()
-    option = SwitchView("output_check", LABEL, HELP, True, False)
-    smu1 = replace(view.instruments[0], channel_switches=(("a", (option,)),))
+    option = SwitchView("a", "output_check", LABEL, HELP, True)
+    smu1 = replace(view.instruments[0], switches=(option,))
     screen = ready(
         instruments_screen, replace(view, instruments=(smu1, *view.instruments[1:]))
     )

@@ -216,7 +216,7 @@ class Viewing(Part):
             ),
             channel_limits=self._channel_limits(item, offer),
             channel_settings=self._channel_settings(offer),
-            channel_switches=self._channel_switches(item, offer),
+            switches=self._switches(item, offer),
         )
 
     def _channel_settings(self, offer: Any) -> tuple[tuple[str, str], ...]:
@@ -231,25 +231,18 @@ class Viewing(Part):
         return tuple(found)
 
     @staticmethod
-    def _channel_switches(item: Instrument, offer: Any):
+    def _switches(item: Instrument, offer: Any) -> tuple[SwitchView, ...]:
         """The driver's switches on each channel, with the value the file gives."""
-        if not offer or not offer.switches:
-            return ()
         return tuple(
-            (
+            SwitchView(
                 channel.name,
-                tuple(
-                    SwitchView(
-                        name,
-                        data["label"],
-                        data.get("help"),
-                        item.switches_for(channel.name).get(name, data["default"]),
-                        data["default"],
-                    )
-                    for name, data in offer.switches.items()
-                ),
+                name,
+                data["label"],
+                data.get("help"),
+                item.switches.get(channel.name, {}).get(name, data["default"]),
             )
-            for channel in offer.channels
+            for channel in (offer.channels if offer else ())
+            for name, data in (offer.switches if offer else {}).items()
         )
 
     def _channel_limits(

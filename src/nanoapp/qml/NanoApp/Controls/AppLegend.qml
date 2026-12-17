@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import NanoApp.Bridge
 import NanoApp.Theme
 
 // The curves of a plot with several, one under the other: a line in the curve's colour and its name.
@@ -30,6 +31,20 @@ AppChoiceList {
 
     signal toggled(var entry)
 
+    // A curve's name as rich text: a quantity's subscripts drawn (`V_g 1 V`); the name of a run
+    // (`quantity` false: the comparison's legend) is the user's own words, shown as they are.
+    function shown(entry): string {
+        return entry.quantity === false ? Format.escaped(entry.label) : Format.rich(entry.label)
+    }
+
+    // Only a name with a subscript is drawn as rich text, which does not elide.
+    function drawn(entry): bool {
+        return !entry.others && entry.quantity !== false && Format.plain(entry.label) !== entry.label
+    }
+    function textOf(entry): string {
+        return drawn(entry) ? shown(entry) : nameOf(entry)
+    }
+
     function isHidden(entry): bool {
         return hidden[entry.colour] === true
     }
@@ -49,7 +64,7 @@ AppChoiceList {
     items: entries
     rowHeight: Theme.space5
     reserve: overflowing && fitRows > 1 ? rowHeight : 0
-    nameOf: entry => entry.others ? root.othersText : entry.label
+    nameOf: entry => entry.others ? root.othersText : (entry.quantity === false ? entry.label : Format.plain(entry.label))
     implicitWidth: Math.min(maximumWidth, Theme.space2 + swatchWidth + Theme.space2 + labelWidth + Theme.space2)
     implicitHeight: (listRows + (overflowing && fitRows > 1 ? 1 : 0)) * rowHeight
     activeFocusOnTab: true
@@ -71,7 +86,8 @@ AppChoiceList {
             required property var modelData
 
             visible: false
-            text: root.nameOf(modelData)
+            text: root.textOf(modelData)
+            textFormat: root.drawn(modelData) ? Text.RichText : Text.PlainText
             role: "detail"
             onImplicitWidthChanged: root.measure()
         }
@@ -136,7 +152,9 @@ AppChoiceList {
                 width: parent.width - x - Theme.space1
                 height: parent.height
                 verticalAlignment: Text.AlignVCenter
-                text: root.nameOf(row.entry)
+                text: root.textOf(row.entry)
+                textFormat: root.drawn(row.entry) ? Text.RichText : Text.PlainText
+                clip: root.drawn(row.entry)
                 elide: Text.ElideRight
                 color: row.off ? Theme.textFaint : Theme.textSecondary
                 role: "detail"

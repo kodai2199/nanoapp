@@ -32,12 +32,12 @@ def test_the_two_maps_of_a_run_are_two_tabs_one_map_shown_at_a_time(
     assert screen.one("runMap").property("visible")
     assert screen.items("runPlot") == []  # items() finds the ones on show
     first = screen.one("runMap").property("accessibleTitle")
-    assert first == "R against Gate and bias"
+    assert first == "R against Gate and Bias"
     assert screen.one("scaleChoice").property("currentValue") == "linear"
     shown.key(Qt.Key.Key_2, Qt.KeyboardModifier.AltModifier)
     until(lambda: page.run.plot == 1, what="the second map")
     shown.settle()
-    assert screen.one("runMap").property("accessibleTitle") == "X against Gate and bias"
+    assert screen.one("runMap").property("accessibleTitle") == "X against Gate and Bias"
     assert screen.one("scaleChoice").property("currentValue") == "symmetric"
     assert screen.one("runMap").property("filled") == feed_of(page, 1).filled > 0
     assert page.run.plots[0]["feed"] is not feed_of(page, 1)

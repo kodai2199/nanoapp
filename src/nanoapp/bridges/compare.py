@@ -300,6 +300,7 @@ class Compare(Bridge):
                     )
                     for one in series.segments
                 ],
+                series.run,
             )
         built.flush()  # stored runs are drawn at once
         built.curves.feed.logYChanged.connect(self._scales_changed)
@@ -354,7 +355,7 @@ class Compare(Bridge):
         self._comparison.runs = names
         for built in self._plots:
             if built.curves is not None:
-                built.curves.retext(texts)
+                built.curves.retext(texts, names)
         self.runsChanged.emit()
         self.plotsChanged.emit()
 

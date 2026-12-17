@@ -60,7 +60,7 @@ ColumnLayout {
         id: labelLine
         objectName: "parameterLabel"
         visible: !item.nameless && !item.ownLabel
-        text: item.param.label
+        quantity: item.param.label
         role: "muted"
         // a long label takes a second line, never cut
         wrap: true

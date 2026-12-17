@@ -520,6 +520,7 @@ class _Curve:
         cycle: int = 1,
         text: str | None = None,
     ) -> None:
+        self.name = ""  # Compare: the run's own name, which `text` is when nothing else tells the runs apart
         self.key, self.feed, self.y, self.colour = key, feed, y, colour
         self.legend, self.dashed, self.cycle, self.text = legend, dashed, cycle, text
         self.distinct: set[object] = set()  # "others": the values folded into it
@@ -649,6 +650,7 @@ class CurvesFeed(QObject):
         xs: Sequence[float],
         ys: Sequence[float],
         parts: Sequence[tuple[bool, int, Sequence[int], int]],
+        name: str = "",
     ) -> None:
         """One whole curve (Compare), labelled `text`, in palette slot `colour`, from its points and its
         `parts` (backward?, cycle, row indices, group). A part starts at the last point of the one
@@ -675,6 +677,8 @@ class CurvesFeed(QObject):
         if head is None:  # no points at all: the curve is still named
             head = self._add(key, self.ys[0], text)
             head.colour = colour
+        for curve in head.parts:
+            curve.name = name
         self.seriesChanged.emit()
 
     @property
@@ -818,6 +822,8 @@ class CurvesFeed(QObject):
                     "legend": curve.legend,
                     "dashed": curve.dashed,
                     "cycle": curve.cycle,
+                    "quantity": curve.text is None
+                    or curve.text != curve.name,  # else a run's name: the user's words
                 }
             )
         return out
@@ -827,12 +833,12 @@ class CurvesFeed(QObject):
         unit = self._units.get(self.by, "")
         return family_label(self._label(self.by), value, unit)
 
-    def retext(self, texts: Sequence[str]) -> None:
-        """Compare: the legend's texts, one per whole curve in the order `add_run` made them."""
+    def retext(self, texts: Sequence[str], names: Sequence[str]) -> None:
+        """Compare: the legend's texts and the runs' names, one each per whole curve in the order `add_run` made them."""
         heads = [c for c in self._curves if c.legend]
-        for head, text in zip(heads, texts):
+        for head, text, name in zip(heads, texts, names):
             for curve in head.parts:
-                curve.text = text
+                curve.text, curve.name = text, name
 
     def relabel(self, label: Callable[[str], str]) -> None:
         """The app's language changed."""
@@ -841,6 +847,25 @@ class CurvesFeed(QObject):
             self._name(curve.feed, curve.y)
         if self._spare is not None:
             self._name(self._spare, self.ys[0])
+
+
+LEGS = ("up", "back")  # what a leg column holds
+
+
+def built_plots(
+    spec: LineSpec | MapSpec,
+    labels: Mapping[str, object],
+    units: Mapping[str, str],
+    language: str,
+    parent: QObject,
+    on_series: Callable[[], None] | None = None,
+    explicit: bool = False,
+) -> list[BuiltPlot]:
+    """The feeds of one declared plot: one, or one for each leg when it names a leg column."""
+    return [
+        BuiltPlot(spec, labels, units, language, parent, on_series, explicit, leg)
+        for leg in (LEGS if spec.leg is not None else ("",))
+    ]
 
 
 # --- the plots a run or a record declares, as feeds ---------------------------------------------------
@@ -865,7 +890,11 @@ class BuiltPlot:
         parent: QObject,
         on_series: Callable[[], None] | None = None,
         explicit: bool = False,
+        leg: str = "",
     ) -> None:
+        # a plot that names a leg column ("up" or "back") is built once for each leg, which takes
+        # only its leg's points; a run whose points have no leg is drawn whole by the "up" one
+        self.leg, self.legged = leg, False
         self.spec, self.labels, self.units, self.language = (
             spec,
             labels,
@@ -907,7 +936,17 @@ class BuiltPlot:
         self.map.yName, self.map.yUnit = self._label(spec.y), units.get(spec.y, "")
         self.map.zName, self.map.zUnit = self._label(spec.z), units.get(spec.z, "")
 
+    def _mine(self, leg: object) -> bool:
+        """Whether a point with this leg value is drawn here."""
+        if leg in LEGS:
+            self.legged = True
+            return leg == self.leg
+        return self.leg == LEGS[0]
+
     def append_rows(self, rows: list[Mapping[str, object]]) -> None:
+        column = getattr(self.spec, "leg", None)
+        if column is not None:
+            rows = [row for row in rows if self._mine(row.get(column))]
         if self.curves is not None:
             self.curves.append_rows(rows)
         elif self.map is not None:
@@ -920,6 +959,15 @@ class BuiltPlot:
             )
 
     def append_columns(self, columns: Mapping[str, Sequence[object]]) -> None:
+        column = getattr(self.spec, "leg", None)
+        if column is not None:
+            first = next(iter(columns.values()), ())
+            legs = columns.get(column) or [None] * len(first)
+            mine = [self._mine(leg) for leg in legs]
+            columns = {
+                name: [v for v, keep in zip(values, mine) if keep]
+                for name, values in columns.items()
+            }
         if self.curves is not None:
             self.curves.append_columns(columns)
         elif self.map is not None:
@@ -960,6 +1008,8 @@ class BuiltPlot:
         title from."""
         ids = title_ids(self.spec)
         labels = {"x": self._label(ids["x"]), "ys": [self._label(n) for n in ids["ys"]]}
+        if isinstance(self.spec, MapSpec):  # a map's title names its other axis too
+            labels["y"] = self._label(self.spec.y)
         return {"titleIds": ids, "titleLabels": labels}
 
     def entry(self) -> dict[str, Any]:
@@ -974,6 +1024,8 @@ class BuiltPlot:
                 "logY": False,
                 "series": [],
                 "map": {"x": spec.x, "y": spec.y, "z": spec.z, "scale": spec.scale},
+                "leg": self.leg,
+                "legged": self.legged,
             }
         assert self.curves is not None
         return {
@@ -986,6 +1038,8 @@ class BuiltPlot:
             "directions": spec.directions,
             "series": self.curves.series(),
             "map": {},
+            "leg": self.leg,
+            "legged": self.legged,
         }
 
     def delete(self) -> None:

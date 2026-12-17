@@ -253,7 +253,8 @@ AppCard {
         AppLabel {
             id: heldText
             objectName: "queueHeldText"
-            text: root.held ? ExperimentWords.heldText(Queue.held, root.parameters) : ""
+            text: root.held ? ExperimentWords.heldText(Queue.held, root.parameters, true) : ""
+            textFormat: Text.RichText
             color: root.held && ExperimentWords.heldTone(Queue.held.code) === "danger" ? Theme.danger : Theme.warning
             wrap: true
             Layout.fillWidth: true
@@ -268,8 +269,7 @@ AppCard {
                 required property string modelData
                 id: heldLine
                 objectName: "queueHeldLine"
-                text: modelData
-                textFormat: Text.PlainText // plugin's words, not markup
+                quantity: modelData // plugin's words: never markup
                 role: "detail"
                 color: Theme.textSecondary
                 wrap: true

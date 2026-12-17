@@ -1283,6 +1283,21 @@ Module {
             Parameter { name: "path"; type: "QString" }
         }
         Method {
+            name: "rich"
+            type: "QString"
+            Parameter { name: "text"; type: "QString" }
+        }
+        Method {
+            name: "escaped"
+            type: "QString"
+            Parameter { name: "text"; type: "QString" }
+        }
+        Method {
+            name: "plain"
+            type: "QString"
+            Parameter { name: "text"; type: "QString" }
+        }
+        Method {
             name: "elapsed"
             type: "QString"
             Parameter { name: "seconds"; type: "double" }

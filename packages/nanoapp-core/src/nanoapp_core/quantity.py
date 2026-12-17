@@ -37,7 +37,9 @@ def plain(text: str) -> str:
 def html(text: str) -> str:
     """``text`` as rich text: the subscripts in ``<sub>``, everything else escaped."""
     return "".join(
-        f"<sub>{_html.escape(chunk)}</sub>" if sub else _html.escape(chunk)
+        f"<sub>{_html.escape(chunk, quote=False)}</sub>"
+        if sub
+        else _html.escape(chunk, quote=False)
         for chunk, sub in parts(text)
     )
 

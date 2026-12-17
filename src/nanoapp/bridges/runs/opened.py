@@ -13,7 +13,7 @@ from nanoapp.bridges._text import analysis_name, heading_name, in_language
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.runs.common import _nothing
 from nanoapp.bridges.runs.reading import _exports_of, _worded_choice
-from nanoapp.plot import BuiltPlot
+from nanoapp.plot import BuiltPlot, built_plots
 
 
 def _no_project() -> None:
@@ -74,7 +74,7 @@ class OpenedRun:
         """An open job ended: show what it read."""
         self._opening = None
         self._drop_plots()
-        self._plots = [self._feed(spec) for spec in found["plots"]]
+        self._plots = [built for spec in found["plots"] for built in self._feed(spec)]
         self._title = found["opened"]["title"]
         self._name = found["opened"]["name"]
         self._name_parts = found["opened"]["nameParts"]
@@ -166,16 +166,17 @@ class OpenedRun:
 
     # Plots.
 
-    def _feed(self, item: dict[str, Any]) -> BuiltPlot:
-        built = BuiltPlot(
+    def _feed(self, item: dict[str, Any]) -> list[BuiltPlot]:
+        built = built_plots(
             item["spec"],
             item["labels"],
             item["units"],
             self._context.language,
             self._parent,
         )
-        built.append_columns(item["columns"])
-        built.flush()  # a saved run is drawn at once
+        for each in built:
+            each.append_columns(item["columns"])
+            each.flush()  # a saved run is drawn at once
         return built
 
     def _entries(self) -> list[dict[str, Any]]:

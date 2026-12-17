@@ -396,13 +396,17 @@ def _read_opened(
         else:
             by = spec.by
             names = [spec.x, *spec.ys, *([by] if by else [])]
+        if spec.leg:
+            names.append(spec.leg)
         plots.append(
             {
                 "spec": spec,
                 "units": units,
                 "labels": labels,  # as recorded: a text or one per language
                 "columns": {
-                    name: _values(table, name) if name == by else _numbers(table, name)
+                    name: _values(table, name)
+                    if name in (by, spec.leg)
+                    else _numbers(table, name)
                     for name in dict.fromkeys(names)
                     if name in table.column_names
                 },

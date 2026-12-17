@@ -104,8 +104,7 @@ AppDialog {
             required property string modelData
 
             objectName: "confirmLine"
-            text: modelData
-            textFormat: Text.PlainText  // a plugin's words, not markup
+            quantity: modelData  // a plugin's words: never markup
             wrap: true
             Layout.fillWidth: true
             Layout.minimumWidth: 0

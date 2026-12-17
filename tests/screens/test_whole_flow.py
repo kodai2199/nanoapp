@@ -118,10 +118,12 @@ def drive(start_app: Start, tmp_path: Path) -> None:
         # the plot is named from the plugin's column labels, in the app's language
         (chooser,) = flow.named("plotChooser")
         titles = [str(e["text"]) for e in chooser.property("model").toVariant()]
-        assert len(titles) == 3 and titles[0] == "Ids against Vg"
+        assert (
+            len(titles) == 3 and titles[0] == "i_ds against V_g"
+        )  # the chooser draws its subscripts
         labels = [str(i.property("text")) for i in flow.named("parameterLabel")]
         assert labels[:5] == [  # the plugin's labels, in English
-            "Drain voltage Vds",
+            "Drain voltage V<sub>ds</sub>",  # drawn rich
             "Settling time",
             "Gate from",
             "Gate to",

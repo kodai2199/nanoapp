@@ -60,6 +60,12 @@ VALUES: dict[str, object] = {
     "cycles": 1,
 }
 COLUMNS = {"vg": "V", "vds": "V", "ids": "A", "ig": "A"}
+NAMES = {
+    "vg": "V_g",
+    "vds": "V_ds",
+    "ids": "i_ds",
+    "ig": "i_g",
+}  # as the FET plugins label them
 UNSAFE = "smu1 did not answer while gate was at 3.000 V"
 RAISED = "The experiment stopped: division by zero"
 UNSAVED = "The data could not be saved: no space left on the disk. The points up to then are kept."
@@ -156,7 +162,7 @@ def transfer_offer(blockers: tuple[Problem, ...] = (), vds: float = 0.1) -> Offe
         in_name=("vds",),
         blockers=blockers,
         column_labels={
-            name: {"en": name.capitalize(), "it": name.capitalize()} for name in COLUMNS
+            name: {"en": NAMES[name], "it": NAMES[name]} for name in COLUMNS
         },
     )
 
@@ -904,7 +910,7 @@ OUTPUT_VALUES: dict[str, object] = {"vds_stop": 4.0, "vds_step": 0.1}
 
 def output_offer(blockers: tuple[Problem, ...] = ()) -> Offer:
     """An experiment that draws a family (Ids against Vds, a curve for each value of Vg: `by`) and one curve."""
-    names = {"vds": "Vds", "vg": "Vg", "ids": "Ids"}
+    names = {name: NAMES[name] for name in ("vds", "vg", "ids")}
     return Offer(
         ref=OUTPUT,
         name={"en": "Output characteristic", "it": "Caratteristica di uscita"},

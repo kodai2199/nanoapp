@@ -7,6 +7,7 @@ names) and offers it all to QML as `NanoApp.Bridge` 1.0 `Format`. It holds no st
 from __future__ import annotations
 
 from datetime import datetime
+from html import escape
 from typing import Any
 
 from PySide6.QtCore import QDate, QDateTime, QLocale, QObject, QTime, Slot
@@ -68,6 +69,11 @@ class Format(QObject):
     def rich(self, text: str) -> str:
         """A label as rich text: ``V_ds`` with its subscript, the rest escaped."""
         return quantity.html(text)
+
+    @Slot(str, result=str)
+    def escaped(self, text: str) -> str:
+        """Text as rich text with nothing in it taken for a subscript or a tag (a user's own words)."""
+        return escape(text, quote=False)
 
     @Slot(str, result=str)
     def plain(self, text: str) -> str:

@@ -468,27 +468,32 @@ QtObject {
 
     // Why the queue waits for "Continue"; `held` is `Queue.held` (the hold said and, for a check at the
     // turn, its `blockers`, `problems` and `refusal`, each said).
-    function heldText(held, parameters) {
+    // `rich`: as rich text for the card (a label's subscript drawn, everything else escaped), else plain.
+    function heldText(held, parameters, rich) {
+        const say = text => rich === true ? Format.escaped(text) : text
         if (held.code !== "held-refused")
-            return Messages.said(held)
+            return say(Messages.said(held))
         // a summary that changed is no failure to start: it stands as its own sentence
         if (held.refusal?.code === "confirm-changed" && (held.blockers ?? []).length === 0 && Object.keys(held.problems ?? {}).length === 0)
-            return Messages.said(held.refusal)
-        return qsTr("Cannot start: %1").arg(heldCause(held, parameters))
+            return say(Messages.said(held.refusal))
+        return qsTr("Cannot start: %1").arg(heldCause(held, parameters, rich === true))
     }
 
     // What stopped a queued run from starting: the blocker, else the first wrong field, else what
     // has no field (the summary, the runner's own refusal), else the hold's own words.
-    function heldCause(held, parameters) {
+    function heldCause(held, parameters, rich) {
+        const say = text => rich ? Format.escaped(text) : text
         const blockers = held.blockers ?? []
         if (blockers.length > 0)
-            return Messages.said(blockers[0])
+            return say(Messages.said(blockers[0]))
         const names = Object.keys(held.problems ?? {})
-        if (names.length > 0)
-            return qsTr("%1: %2").arg(labelOf(parameters, names[0])).arg(Messages.said(held.problems[names[0]]))
+        if (names.length > 0) {
+            const label = labelOf(parameters, names[0])
+            return qsTr("%1: %2").arg(rich ? Format.rich(label) : Format.plain(label)).arg(say(Messages.said(held.problems[names[0]])))
+        }
         if (Messages.has(held.refusal))
-            return Messages.said(held.refusal)
-        return Messages.said(held)
+            return say(Messages.said(held.refusal))
+        return say(Messages.said(held))
     }
 
     // The lines a `confirm-changed` hold differs by, to tell it in full: "Was: <line>" and "Now: <line>" for the

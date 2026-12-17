@@ -258,11 +258,11 @@ def test_the_plot_card_is_live_with_the_points_the_run_has(
     assert [p["feed"].count for p in page.run.plots] == [47, 47]
     assert plot_count(page) == 47
     assert (
-        page.visible("plotCard.runPlot").property("accessibleTitle") == "Ids against Vg"
+        page.visible("plotCard.runPlot").property("accessibleTitle") == "ids against Vg"
     )
     chooser = page.visible("plotCard.plotChooser")
     entries = chooser.property("model").toVariant()
-    assert [e["text"] for e in entries] == ["Ids against Vg", "Ig against Vg"]
+    assert [e["text"] for e in entries] == ["i_ds against V_g", "i_g against V_g"]
     assert [e["keys"] for e in entries] == [
         ["Alt 1"],
         ["Alt 2"],
@@ -281,7 +281,7 @@ def test_alt_digits_choose_the_plot_and_the_bridge_follows(
     until(lambda: page.run.plot == 1, what="the second plot")
     screen.shown.settle()
     assert (
-        page.visible("plotCard.runPlot").property("accessibleTitle") == "Ig against Vg"
+        page.visible("plotCard.runPlot").property("accessibleTitle") == "ig against Vg"
     )
     assert plot_count(page) == 47
     assert page.visible("plotCard.plotChooser").property("currentValue") == 1

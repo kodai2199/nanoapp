@@ -3035,6 +3035,18 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Leg</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Logarithmic x axis</source>
         <translation type="unfinished"></translation>
     </message>

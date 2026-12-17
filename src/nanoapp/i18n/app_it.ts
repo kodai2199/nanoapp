@@ -3035,6 +3035,18 @@
         <translation>Grafico</translation>
     </message>
     <message>
+        <source>Leg</source>
+        <translation>Andata o ritorno</translation>
+    </message>
+    <message>
+        <source>Up</source>
+        <translation>Andata</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Ritorno</translation>
+    </message>
+    <message>
         <source>Logarithmic x axis</source>
         <translation>Asse x logaritmico</translation>
     </message>

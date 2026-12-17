@@ -251,6 +251,12 @@ def _experiment_map(
                         column_label(offer.column_labels, n, language)
                         for n in ids["ys"]
                     ],
+                    # a map's title names its other axis too
+                    **(
+                        {"y": column_label(offer.column_labels, spec.y, language)}
+                        if isinstance(spec, MapSpec)
+                        else {}
+                    ),
                 },
             }
         )

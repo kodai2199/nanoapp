@@ -67,9 +67,7 @@ class RunConfirm:
         """No sheet: an answer still to come is stale."""
         self._drop_launches("confirm")
         self._asked, self._lines, self._ready = None, (), False
-        self._publish(
-            confirming=False, confirmation=[], confirmReady=False, confirmAdds=False
-        )
+        self._publish(confirming=False, confirmation=[], confirmReady=False)
 
     def relabel(self) -> None:
         """The app's language changed: the lines again."""

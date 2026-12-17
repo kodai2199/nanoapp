@@ -11,10 +11,11 @@ from typing import Any
 from nanoapp_core.formcheck import FileFieldsResult
 from tests.bridges.test_bridges_run_file import REF, write
 from tests.bridges_support import until
-from tests.run_support import RunSet, open_project
+from tests.queue_support import QueueSet
+from tests.run_support import RunSet, collect_codes, open_project
 from tools.fakes.run import make_offer
 
-pytest_plugins = ("tests.bridges_support", "tests.run_support")
+pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")
 
 FROM = {"from_file": "table", "heading": "Table"}
 PARAMETERS = (
@@ -199,3 +200,75 @@ def test_problem_off_the_file_is_asked_again(run_set: RunSet, tmp_path: Path) ->
     until(lambda: run_set.run.values.get("mode") == "b", what="asked again, new")
     assert control.called("file_fields")[-1][1:] == ("table", True)
     assert not run_set.run.hidden
+
+
+def test_start_and_add_wait_for_the_hook(queue_set: QueueSet, tmp_path: Path) -> None:
+    gate = threading.Event()
+    rs = queue_set.rs
+    opened(
+        rs,
+        lambda request, file, new: (gate.wait(5), answer(request, mode={}, skip={}))[1],
+    )
+    until(lambda: queue_set.queue._hub.queue is not None, what="the queue")
+    seen = collect_codes(queue_set.queue.refusedProblem)
+    pick(rs, tmp_path)
+    until(lambda: rs.run.files.get("table"), what="the file")  # no check yet
+    assert rs.run.owed()
+    said = collect_codes(rs.run.refusedProblem)
+    rs.run.start()
+    assert said == [("start", "checks-running")]
+    queue_set.queue.add()
+    assert seen == [("add", "checks-running")] and not queue_set.fake.calls
+    gate.set()
+    until(lambda: rs.run.canStart, what="Start on")
+    assert not rs.run.owed()
+
+
+def test_typing_does_not_multiply_the_ask(run_set: RunSet, tmp_path: Path) -> None:
+    gate = threading.Event()
+    control = opened(
+        run_set,
+        lambda request, file, new: (gate.wait(5), answer(request, mode={}, skip={}))[1],
+    )
+    pick(run_set, tmp_path)
+    until(lambda: control.called("file_fields"), what="the ask")
+    for text in "abc":
+        run_set.run.setName(text)
+        until(lambda: not run_set.run.launching("check"), what="the check")
+    gate.set()
+    until(lambda: run_set.run.canStart, what="answered")
+    assert len(control.called("file_fields")) == 1
+
+
+def test_first_good_answer_after_a_refusal_applies_the_detected_values(
+    run_set: RunSet, tmp_path: Path
+) -> None:
+    def hook(request: Any, file: str, new: bool) -> FileFieldsResult:
+        if request.values.get("other") in (None, 0, "0"):
+            return FileFieldsResult(
+                problems=({"field": file, "message": "no"},), request=request
+            )
+        return answer(request, mode={"value": "b"}, skip={})
+
+    control = opened(run_set, hook)
+    pick(run_set, tmp_path)
+    until(lambda: run_set.run.problems.get("table"), what="the refusal")
+    run_set.run.setValue("other", "3")
+    until(lambda: run_set.run.values.get("mode") == "b", what="the detected value")
+    assert control.called("file_fields")[-1][1:] == ("table", True)
+
+
+def test_an_answer_to_an_older_request_is_not_taken(
+    run_set: RunSet, tmp_path: Path
+) -> None:
+    opened(run_set, lambda request, file, new: answer(request, mode={}, skip={}))
+    pick(run_set, tmp_path)
+    until(lambda: run_set.run.files.get("table"), what="the file")
+    until(lambda: not run_set.run.launching(), what="read")
+    files = run_set.run._edit.files
+    form, ref = run_set.run._edit.form, run_set.run._offer.ref
+    form.answers.clear()
+    form.keys["table"] = ("", "")
+    old = (files._key(form, "table")[0], "an older request")
+    files._hooked(ref, "table", old, True, answer(None, mode={}, skip={}))
+    assert "table" not in form.answers and form.keys["table"] == ("", "")

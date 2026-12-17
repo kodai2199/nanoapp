@@ -483,9 +483,8 @@ class RunForm:
         for name, value in request.values.items():
             if name in known and known[name].type == "file":
                 self.files.stale(offer.ref, name)  # a read in flight is not this value
-            if _is_file(
-                value
-            ):  # taken back: read before (so not watched), its values the request's
+            # taken back: read before (so not watched), its values the request's
+            if _is_file(value):
                 form.keys[name] = (str(value.get("sha256")), "")
                 form.disk.pop(name, None)
                 form.changed.discard(name)

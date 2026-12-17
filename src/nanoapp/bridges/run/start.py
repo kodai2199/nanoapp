@@ -106,6 +106,8 @@ class RunStart:
             raise Refused(Problem("queue-on"))
         if self.going:
             raise Refused(Problem("run-active"))
+        if self._check.owed():  # a file's hook has not answered
+            raise Refused(Problem("checks-running"))
         changing = self._hub.changing_for(request)
         if changing:
             raise Refused(Problem("plugin-changing", {"plugin": changing}))
@@ -119,19 +121,17 @@ class RunStart:
         if self._get("confirming"):
             raise Refused(Problem("confirming"))
         request, control = self.preflight()
-        spec = self._spec()
-        if spec and spec.confirm and getattr(control, "confirm", None):
-            self._confirm.ask(control, request)
+        if self.ask_add(request, adds=False):
             return
         self.begin(control, request)
 
-    def ask_add(self, request: Request) -> bool:
-        """The sheet a queued run shows when it is added, when its experiment declares `confirm`: True
-        when asked (`confirmStart` then adds); False when there is none to show."""
+    def ask_add(self, request: Request, adds: bool = True) -> bool:
+        """The sheet a run shows before it starts (or is queued: `adds`), when the experiment
+        declares `confirm`: True when asked (`confirmStart` goes on); False none show."""
         control, spec = self._hub.control, self._spec()
         if not (spec and spec.confirm and getattr(control, "confirm", None)):
             return False
-        self._confirm.ask(control, request, adds=True)
+        self._confirm.ask(control, request, adds=adds)
         return True
 
     def confirm_start(self) -> None:

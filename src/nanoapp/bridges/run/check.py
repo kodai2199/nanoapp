@@ -233,6 +233,10 @@ class RunCheck:
         }
         return said(Problem("field", {"field": name, "problem": code, "label": label}))
 
+    def owed(self) -> bool:
+        form, offer = self._form(), self._offer()
+        return bool(form and offer and self._files().owed(form, offer))
+
     def show(self, outcome: Any, error: BaseException | None) -> None:
         if error is not None:
             log.error("The form was not checked: %s", error)
@@ -275,7 +279,7 @@ class RunCheck:
                 {},
             )
         # a file's hook is still to answer
-        if not blocker and (offer := self._offer()) and self._files().owed(form, offer):
+        if not blocker and self.owed():
             blocker = own = said(Problem("checks-running"))
         error = result.error
         form.error = (

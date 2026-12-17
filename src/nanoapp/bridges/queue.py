@@ -446,6 +446,9 @@ class Queue(Bridge):
         if request is None:
             self._refuse(action, "no-experiment")
             return None
+        if self._run.owed():  # the same wait as Start's
+            self._refuse(action, "checks-running")
+            return None
         own = self._run.ownBlocker
         # a form that cannot run is not lined up to wait for a set of instruments it does not get
         if own.get("code"):

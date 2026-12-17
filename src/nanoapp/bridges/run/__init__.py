@@ -138,7 +138,7 @@ class Run(Bridge):
     confirmation = state("QVariantList", [])
     confirmReady = state(bool, False)
     confirmAdds = state(bool, False)  # the sheet is for adding to the queue
-    reading = state(str, "")  # the file field whose hook is being asked for a new file
+    reading = state(str, "")  # the file field whose hook is asked about a new file
     files = state("QVariantMap", {})
     plan = state("QVariantMap", {})
     drawings = state("QVariantMap", {})
@@ -296,6 +296,8 @@ class Run(Bridge):
             ran=self._edit.ran,
             shown_started=lambda: self._watch.shown.started,
         )
+        self.ask_add = self._start.ask_add  # the queue's Add: the sheet first
+        self.owed = self._check.owed  # and its wait for a file's hook
         self._asks = RunAsk(
             hub=self._hub,
             get=lambda name: getattr(self, name),
@@ -623,10 +625,6 @@ class Run(Bridge):
         """Start the run with the lines on show (Ctrl+Enter, or the button). The form must be
         the confirmed one: `stale` otherwise, and the dialog goes."""
         self._start.confirm_start()
-
-    def ask_add(self, request: Request) -> bool:
-        """The sheet of a run about to be queued: True when it is shown (`confirmStart` then calls `queue_add`)."""
-        return self._start.ask_add(request)
 
     @action("cancelConfirm")
     def cancelConfirm(self) -> None:

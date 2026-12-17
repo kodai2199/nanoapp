@@ -239,8 +239,9 @@ def _experiment_map(
     language: str,
     found: ExperimentSpec | None = None,
     instruments: Sequence[Mapping[str, Any]] = (),
-    answers: Mapping[str, Mapping[str, Any]] = {},
+    answers: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
+    answers = answers or {}
     plots: list[dict[str, Any]] = []
     names: dict[str, None] = {}
     for plot in offer.plots:

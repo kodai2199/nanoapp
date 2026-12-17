@@ -63,6 +63,7 @@ class RunFiles:
         remap: Callable[[Offer], dict[str, Any]],
     ) -> None:
         self._remap = remap
+        self._asking: dict[tuple[str, str], tuple] = {}
         self._form = form
         self._offer = offer
         self._forms = forms
@@ -115,8 +116,10 @@ class RunFiles:
 
     def _key(self, form: _Form, file: str) -> tuple[str, str]:
         """What the hook of `file` is asked about: the file's sha and the whole request."""
-        rest = {k: v["sha256"] if _is_file(v) else v for k, v in form.values.items()}
-        return form.values[file]["sha256"], f"{rest}{form.picks}"
+        rest = {
+            k: v.get("sha256") if _is_file(v) else v for k, v in form.values.items()
+        }
+        return form.values[file].get("sha256", ""), f"{rest}{form.picks}"
 
     def owed(self, form: _Form, offer: Offer) -> list[str]:
         """The files whose hook has not answered for what the form holds now."""
@@ -135,9 +138,13 @@ class RunFiles:
         reading = ""
         for file in self.owed(form, offer):
             key = self._key(form, file)
-            new = form.keys.get(file, ("",))[0] != key[0]
+            new = form.keys.get(file, ("",))[0] != key[0] or file not in form.answers
             reading = file if new else reading
             launch = f"fields:{offer.ref}:{file}"
+            slot, asked = (offer.ref, file), (key, new)
+            if self._asking.get(slot) == asked and self._launching(launch):
+                continue  # the same ask is in flight
+            self._asking[slot] = asked
             done = partial(self._hooked, offer.ref, file, key, new)
             self._launch(
                 launch,
@@ -154,8 +161,9 @@ class RunFiles:
         form, offer = self._forms().get(ref), self._offer()
         if form is None or offer is None or offer.ref != ref or self._locked_for(ref):
             return
-        if not _is_file(form.values.get(file)) or form.values[file]["sha256"] != key[0]:
-            return self._schedule()  # the file went or changed: the next ask owes
+        self._asking.pop((ref, file), None)
+        if not _is_file(form.values.get(file)) or self._key(form, file) != key:
+            return self._schedule()  # the file or the request moved: the next ask owes
         found = next(
             (p for p in result.problems if p.get("field") == file), result.error
         )
@@ -166,8 +174,6 @@ class RunFiles:
             )
         elif result.problems:  # not the file's: no answer yet, asked again
             form.keys[file] = ("" if new else key[0], key[1])
-            if new:
-                form.answers.pop(file, None)
         else:
             members = {
                 s.name: s for s in offer.parameters if s.from_file == file != s.name

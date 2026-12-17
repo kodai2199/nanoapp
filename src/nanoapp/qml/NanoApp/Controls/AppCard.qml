@@ -55,7 +55,7 @@ Rectangle {
                 readonly property bool drawn: root.quantities && Format.plain(root.title) !== root.title
                 text: drawn ? Format.rich(root.title) : root.quantities ? Format.plain(root.title) : root.title
                 textFormat: drawn ? Text.RichText : Text.PlainText
-                clip: drawn
+                clip: drawn && implicitWidth > width  // cut only when too wide: a subscript's tail stays
                 Accessible.name: root.quantities ? Format.plain(root.title) : root.title
                 role: "name"
                 elide: Text.ElideRight

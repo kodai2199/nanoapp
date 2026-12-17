@@ -128,3 +128,23 @@ def test_a_legend_of_run_names_keeps_the_names_as_typed(show_window: Any) -> Non
     }
     assert set(found) >= {"V<sub>g</sub> 1 V", "chip_01"}
     assert rich(found["V<sub>g</sub> 1 V"]) and not rich(found["chip_01"])
+
+
+SEGMENTS = """
+AppSegmented {
+    objectName: "tabs"
+    x: 0; y: 0
+    quantities: true
+    model: [{ text: "i_ds against V_ds", value: 0 }, { text: "i_ds against V_g", value: 1 }]
+}
+"""
+
+
+def test_a_subscript_in_a_tab_keeps_its_tail(show_window: Any) -> None:
+    # the g of V_g hangs below the line: a label cut to its own height read it as a q
+    shown = show_window(SEGMENTS, width=800, height=200)
+    shown.settle()
+    labels = [i for i in walk(shown.find("tabs"), "texts") if "<sub>" in str(i.property("text"))]
+    assert len(labels) == 2
+    for label in labels:
+        assert rich(label) and label.property("clip") is False

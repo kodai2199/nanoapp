@@ -139,7 +139,8 @@ Control {
                         readonly property bool drawn: root.quantities && Format.plain(segment.modelData.text) !== segment.modelData.text
                         text: drawn ? Format.rich(segment.modelData.text) : root.said(segment.modelData.text)
                         textFormat: drawn ? Text.RichText : root.quantities ? Text.PlainText : Text.AutoText
-                        clip: drawn  // a rich text does not elide
+                        // a rich text does not elide: cut it only when too wide, so a subscript's tail stays
+                        clip: drawn && implicitWidth > width
                         role: "detail"
                         font.weight: Theme.weightBold
                         color: !segment.available ? Theme.textDisabled : segment.on ? Theme.text : Theme.textMuted

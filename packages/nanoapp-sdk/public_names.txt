@@ -24,6 +24,7 @@ nanoapp_sdk.Layout
 nanoapp_sdk.LimitError
 nanoapp_sdk.Line
 nanoapp_sdk.Map
+nanoapp_sdk.OutputOff
 nanoapp_sdk.Param
 nanoapp_sdk.ParameterError
 nanoapp_sdk.Params
@@ -32,6 +33,7 @@ nanoapp_sdk.Plot
 nanoapp_sdk.Role
 nanoapp_sdk.Roles
 nanoapp_sdk.Settings
+nanoapp_sdk.Switch
 nanoapp_sdk.analysis
 nanoapp_sdk.declare.params.File
 nanoapp_sdk.declare.params.Heading

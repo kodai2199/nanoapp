@@ -284,20 +284,16 @@ def test_output_off_fails_run_with_role_name():
     )
     class Checked(DC):
         def __init__(self):
-            self.seen = []
             self.levels = {"a": 0.0}
 
         def connect(self, address=None):
             pass
 
-        def _switches(self, channel, switches):
-            self.seen.append((channel, dict(switches)))
-
         def set_level(self, channel, volts):
             self.levels[channel] = volts
 
         def level(self, channel):
-            if self.seen[-1][1]["output_check"] and self.levels[channel]:
+            if self.switches[channel]["output_check"] and self.levels[channel]:
                 raise OutputOff(channel)
             return self.levels[channel]
 
@@ -308,12 +304,12 @@ def test_output_off_fails_run_with_role_name():
 
     off = Checked()
     done = testing.start(gate, roles={"gate": (off, "a")}).wait()
-    assert done.state == "done" and off.seen == [("a", {"output_check": False})]
+    assert done.state == "done" and dict(off.switches["a"]) == {"output_check": False}
     on = Checked()
     result = testing.start(
         gate, roles={"gate": (on, "a")}, switches={"gate": {"output_check": True}}
     ).wait()
-    assert on.seen == [("a", {"output_check": True})]
+    assert dict(on.switches["a"]) == {"output_check": True}
     assert result.state == "failed" and result.error.type == "OutputOff"
     assert result.error.message == "The gate's output was switched off during the run"
     assert on.levels["a"] == 0.0  # walked back as on any error

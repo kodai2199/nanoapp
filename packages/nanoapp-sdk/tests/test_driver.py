@@ -358,9 +358,12 @@ def test_switches_in_manifest():
         "plain": {"label": "Plain", "default": True},
     }
     assert type(spec).from_data(spec.to_data()) == spec
-    assert "switches" not in driver(name="N", channels=("a",))(
-        type("N", (Meter,), {})
-    ).__nanoapp__.spec.to_data()
+    assert (
+        "switches"
+        not in driver(name="N", channels=("a",))(
+            type("N", (Meter,), {})
+        ).__nanoapp__.spec.to_data()
+    )
 
 
 def test_switch_name_and_count_refused():

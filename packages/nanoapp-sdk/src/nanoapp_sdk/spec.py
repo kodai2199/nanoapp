@@ -163,6 +163,13 @@ def _labels(value: object, what: str) -> dict:
     return table
 
 
+def _labels_of_tables(value: object, what: str) -> dict:
+    table = _table(value, what)
+    if not all(isinstance(item, dict) for item in table.values()):
+        raise ManifestError(f"{what} must hold tables")
+    return table
+
+
 def _any(value: object, what: str) -> Any:
     return copy.deepcopy(value)
 
@@ -458,6 +465,8 @@ class DriverSpec(_Block):
     channels: tuple[ChannelSpec, ...] = ()
     simulated: bool = False  # the driver only pretends to be an instrument
     discover: bool = False  # the driver lists the instruments it finds
+    # switch name -> {"label", "help"?, "default"}: what a channel's card can turn on
+    switches: Mapping[str, Any] = field(default_factory=dict)
 
     kind = "driver"
 
@@ -506,6 +515,7 @@ class DriverSpec(_Block):
         "channels": _each(ChannelSpec),
         "simulated": _flag,
         "discover": _flag,
+        "switches": _labels_of_tables,
     }
 
     def _check(self) -> None:

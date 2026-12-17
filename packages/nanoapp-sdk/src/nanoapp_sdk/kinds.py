@@ -176,6 +176,10 @@ class Kind:
     ``link.checkpoint()``         lets Stop and Pause act in the middle of a long call
     ``link.log(message)``         a line in the run log
 
+    A driver never sees the link. What the user chose for the driver's switches
+    (``@driver(switches=...)``) is ``self.switches[channel][name]`` on the driver, set
+    before the run's first call; a kind reads it from ``link.send`` only through the driver.
+
     Example:
 
         >>> from nanoapp_sdk import driver, experiment, kinds, testing

@@ -39,6 +39,20 @@ class LimitError(Exception):
     """
 
 
+class OutputOff(Exception):
+    """A driver found that a channel's output was switched off during a run.
+
+    ``raise OutputOff(channel)``; the run fails with "The <role>'s output was switched
+    off during the run" and every channel is walked to zero as on any error.
+
+    Example:
+
+        >>> from nanoapp_sdk import OutputOff
+        >>> str(OutputOff("a"))
+        'a'
+    """
+
+
 class DeclarationError(TypeError):
     """An ``@experiment``, ``@driver`` or ``Param`` is written wrongly.
 

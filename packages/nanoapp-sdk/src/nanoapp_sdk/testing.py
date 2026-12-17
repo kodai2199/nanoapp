@@ -48,6 +48,7 @@ def start(
     stop_after=None,
     at_end=None,
     runs=None,
+    switches=None,
 ):
     """Start an experiment or an analysis on another thread and return a handle at once.
 
@@ -71,7 +72,8 @@ def start(
     meter, is refused with ``ParameterError`` asking for ``roles``. ``limits`` is passed
     with this run only. ``stop_after=N`` presses Stop after N points. ``at_end`` maps a role
     argument (or one item of a list, ``"sources[1]"``) to ``"zero"`` or ``"keep"``: how the run
-    leaves it (see ``result.kept``). A refused parameter, binding or limit raises
+    leaves it (see ``result.kept``). ``switches`` maps a role argument to
+    ``{switch name: bool}``, what the driver reads as ``self.switches[channel]``. A refused parameter, binding or limit raises
     ``ParameterError`` here, on the calling thread, before the thread starts.
 
     An analysis (``@analysis``) is run on ``runs=[...]``: each item a dict ``{"name", "columns":
@@ -136,7 +138,7 @@ def start(
             decl, params, {}, limits, stop_after, None, inputs=_input_runs(decl, runs)
         )
     roles = _with_defaults(decl, roles)
-    return _launch(decl, params, roles, limits, stop_after, at_end)
+    return _launch(decl, params, roles, limits, stop_after, at_end, switches=switches)
 
 
 def _launch(
@@ -149,6 +151,7 @@ def _launch(
     inputs=None,
     on_event=None,
     before=None,
+    switches=None,
 ):
     """Check a run's request, then start it on a thread; the one way a run is started.
 
@@ -159,13 +162,15 @@ def _launch(
     """
     if inputs is None:
         fill_values(decl.spec.parameters, params)
-        bind(decl, roles, limits, at_end)
+        bind(decl, roles, limits, at_end, switches)
     else:
         for fields, _runs in inputs:
             fill_values(decl.spec.parameters, {**(params or {}), **fields})
     if before is not None:
         before()
-    return _Handle(decl, params, roles, limits, stop_after, at_end, inputs, on_event)
+    return _Handle(
+        decl, params, roles, limits, stop_after, at_end, inputs, on_event, switches
+    )
 
 
 def _form_of(experiment, params, roles):
@@ -309,7 +314,16 @@ class _Handle:
     """A run on another thread. See ``start``."""
 
     def __init__(
-        self, decl, params, roles, limits, stop_after, at_end, inputs, on_event
+        self,
+        decl,
+        params,
+        roles,
+        limits,
+        stop_after,
+        at_end,
+        inputs,
+        on_event,
+        switches=None,
     ):
         self._control = Control()
         self._points = []
@@ -329,6 +343,7 @@ class _Handle:
                     on_event=self._on_event,
                     at_end=at_end,
                     inputs=inputs,
+                    switches=switches,
                 )
             except BaseException as exc:  # a fault of the SDK itself, not of the author
                 self._result = Result(state="failed", error=_run_error(exc))

@@ -2,8 +2,14 @@
 
 from nanoapp_sdk import device, kinds
 from nanoapp_sdk.declare.analysis import Input, InputRun, Inputs, analysis
-from nanoapp_sdk.declare.driver import driver
-from nanoapp_sdk.errors import Aborted, DeclarationError, LimitError, ParameterError
+from nanoapp_sdk.declare.driver import Switch, driver
+from nanoapp_sdk.errors import (
+    Aborted,
+    DeclarationError,
+    LimitError,
+    OutputOff,
+    ParameterError,
+)
 from nanoapp_sdk.declare.experiment import (
     Column,
     Layout,
@@ -34,6 +40,7 @@ __all__ = [
     "LimitError",
     "Line",
     "Map",
+    "OutputOff",
     "Param",
     "ParameterError",
     "Params",
@@ -42,6 +49,7 @@ __all__ = [
     "Role",
     "Roles",
     "Settings",
+    "Switch",
     "analysis",
     "device",
     "drawn",

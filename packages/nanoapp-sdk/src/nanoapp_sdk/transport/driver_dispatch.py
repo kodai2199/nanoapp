@@ -15,6 +15,7 @@ from nanoapp_sdk.runtime.engine import (
     Link,
     _plays,
     bind,
+    give_switches,
     kept_state,
 )
 from nanoapp_sdk._text import plain
@@ -360,11 +361,11 @@ class _DriverWorker(_Worker):
         played = list(info.kinds)
         if kinds.Raw not in played and _plays(self._driver, kinds.Raw):
             played.append(kinds.Raw)
-        roles, played_as, chosen, limits, ends = [], {}, {}, {}, {}
+        roles, played_as, chosen, limits, ends, picked = [], {}, {}, {}, {}, {}
         for item in given:
             if not isinstance(item, dict) or not isinstance(item.get("name"), str):
                 raise ParameterError(
-                    'each binding must be {"name", "channel", "kind", "limits"}'
+                    'each binding must be {"name", "channel", "kind", "limits", "at_end"?, "switches"?}'
                 )
             name = item["name"]
             if name in chosen:
@@ -379,10 +380,14 @@ class _DriverWorker(_Worker):
             limits[name] = own
             if item.get("at_end") is not None:
                 ends[name] = item["at_end"]
+            if item.get("switches"):
+                picked[name] = item["switches"]
         decl = DeclaredExperiment(
             ExperimentSpec(entry="", name="", roles=tuple(roles)), None, played_as
         )
-        return bind(decl, chosen, limits, ends)
+        bound = bind(decl, chosen, limits, ends, picked)
+        give_switches(bound)
+        return bound
 
     @staticmethod
     def _kind(name, kind_name, info, played):

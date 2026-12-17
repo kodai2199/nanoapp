@@ -369,3 +369,31 @@ def test_limits_reach_the_form():
     assert sent["gate"]["limits"] == {"max_voltage": 5.0, "max_edge": 1.0}
     assert sent["sources"][0]["limits"] == {}
     assert "limits" not in formcheck.roles_payload(decls, chosen)["gate"]
+
+
+def test_file_fields_passed_through(make):
+    """The worker's answer comes as it was sent; `new` reaches the author's hook."""
+    request = Request("scenarios:scenarios:reads_file", {"table": csv(b"x y z")})
+    result = make().file_fields(request, "table", new=True)
+    assert result.error is None and result.problems == ()
+    assert result.fields == {
+        "mode": {"choices": ["x", "y", "z"], "value": "x", "shown": True}
+    }
+    assert (
+        make().file_fields(request, "table", new=False).fields["mode"]["value"] is None
+    )
+    missing = make().file_fields(
+        Request("scenarios:scenarios:reads_file", {}), "table", new=True
+    )
+    assert fields(missing.problems) == ["table"] and missing.fields == {}
+    unknown = make().file_fields(request, "mode", new=True)
+    assert fields(unknown.problems) == ["mode"] and unknown.fields == {}
+
+
+def test_file_fields_overrun(make):
+    """The hook has the form hooks' limit: the SDK answers `Timeout`, the worker is dropped."""
+    check = make()
+    request = Request("keeps:keeps:file_hangs", {"table": csv()})
+    first = check.file_fields(request, "table", new=True)
+    assert first.error["type"] == "Timeout" and first.fields == {}
+    assert check.pids() == []

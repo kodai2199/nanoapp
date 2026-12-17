@@ -24,6 +24,8 @@ from nanoapp_sdk.declare.form import (
     layout_parts,
     run_check,
     run_confirm,
+    file_hook,
+    run_file_fields,
     run_layout,
     run_plan,
     thin_levels,
@@ -34,6 +36,7 @@ from nanoapp_sdk.declare.analysis import input_sets
 from nanoapp_sdk.wire import (
     Confirm,
     Deferred,
+    FileFields,
     Form,
     KindCall,
     Plan,
@@ -251,6 +254,7 @@ class _ExperimentWorker(_Worker):
         self._handlers[Form] = self._form
         self._handlers[Confirm] = self._confirm
         self._handlers[Plan] = self._plan
+        self._handlers[FileFields] = self._file_fields
         self._notices.update(
             {
                 RunStop: lambda m: self._control_of(m, "request_stop"),
@@ -440,6 +444,20 @@ class _ExperimentWorker(_Worker):
             "points": found["points"],
             "drawings": run_drawings(decl, form, self._entry),
         }
+
+    def _file_fields(self, message):
+        return self._later(self._file_fields_job, message, {"fields": {}})
+
+    def _file_fields_job(self, message):
+        decl = self._obj.__nanoapp__
+        form, problems = collect_form(decl, message.params, message.roles)
+        if problems:
+            return {"fields": {}, "problems": problems}
+        self._checks.doing("file_fields", file_hook(decl, message.file))
+        try:
+            return run_file_fields(decl, form, message.new, message.file)
+        except PluginError as error:
+            return {"fields": {}, "error": self._plugin_error(error)}
 
     def _work(self, run, decl, values, form, layout, plan, control) -> None:
         points = _Points(lambda batch: self.send(RunPoints(run=run, points=batch)))

@@ -16,6 +16,7 @@ nanoapp_sdk.Column
 nanoapp_sdk.DeclarationError
 nanoapp_sdk.Experiment
 nanoapp_sdk.File
+nanoapp_sdk.FromFile
 nanoapp_sdk.Heading
 nanoapp_sdk.Input
 nanoapp_sdk.InputRun
@@ -36,6 +37,7 @@ nanoapp_sdk.Settings
 nanoapp_sdk.Switch
 nanoapp_sdk.analysis
 nanoapp_sdk.declare.params.File
+nanoapp_sdk.declare.params.FromFile
 nanoapp_sdk.declare.params.Heading
 nanoapp_sdk.declare.params.Line
 nanoapp_sdk.declare.params.Param

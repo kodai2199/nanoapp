@@ -29,6 +29,7 @@ entries = [
   "keeps:laid_out",
   "keeps:check_raises",
   "keeps:check_hangs",
+  "keeps:file_hangs",
 ]
 
 # >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.
@@ -267,4 +268,19 @@ columns = [
 plots = []
 check = true
 parameters = []
+
+[[tool.nanoapp.declared]]
+entry = "keeps:file_hangs"
+kind = "experiment"
+format = 4
+name = "File hook hangs"
+roles = []
+columns = [
+  { name = "vg", unit = "V", label = "Vg" },
+]
+plots = []
+parameters = [
+  { name = "table", type = "file", suffixes = [".csv"], max_kb = 512, label = "Table", heading = "Table", from_file = "table" },
+  { name = "mode", type = "str", default = "a", label = "Mode", heading = "Table", from_file = "table" },
+]
 # <<< nanoapp

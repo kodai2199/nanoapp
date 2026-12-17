@@ -163,3 +163,22 @@ def drawn(
     drain_v: float = Param(0.1, unit="V", min=-1, max=1),
 ):
     run.emit(vg=start)
+
+
+from nanoapp_sdk import File, FromFile  # noqa: E402
+
+
+def _from_file(form, new):
+    rows = form.table.data.decode().split()
+    return {"mode": FromFile(choices=rows, value=rows[0] if new else None)}
+
+
+@experiment(name="Reads a file", columns={"vg": "V"})
+def reads_file(
+    run,
+    table: File = Param(
+        suffixes=(".csv",), heading=Heading("Table", from_file=("table", _from_file))
+    ),
+    mode: str = Param("a", heading="Table"),
+):
+    run.emit(vg=0.0)

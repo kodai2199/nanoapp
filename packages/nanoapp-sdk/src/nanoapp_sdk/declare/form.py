@@ -38,6 +38,7 @@ from nanoapp_sdk.declare.experiment import (
     _check_plots,
     log_columns_of,
 )
+from nanoapp_sdk.declare.params import FromFile
 from nanoapp_sdk.values import convert_values, sentences
 
 
@@ -454,6 +455,60 @@ def run_confirm(decl, form: Form) -> list:
         except DeclarationError as error:
             raise _misuse(decl.confirm, "TypeError", str(error)) from None
     return lines
+
+
+def file_hook(decl, file: str):
+    """The ``from_file`` function of the heading whose file field is ``file``, or None."""
+    return next((f for n, f in decl.from_files.values() if n == file), None)
+
+
+def run_file_fields(decl, form: Form, new: bool, file: str) -> dict:
+    """``{"fields": {name: {"choices", "value", "shown"}}}`` from the hook of ``file``'s heading.
+    A hook that raises is a problem on its file field; any other mistake is a
+    ``PluginError``. ``value`` is sent only when ``new``."""
+    func = file_hook(decl, file)
+    try:
+        if func is None:
+            raise ValueError("no from_file heading on this field")
+        returned = func(form, new)
+    except Exception as exc:
+        problem = {"field": file, "message": str(exc) or type(exc).__name__}
+        return {"fields": {}, "problems": [problem]}
+    if not isinstance(returned, dict):
+        raise _misuse(
+            func,
+            "TypeError",
+            f"from_file returns {{field: FromFile(...)}}; got {returned!r}",
+        )
+    members = {p.name for p in decl.spec.parameters if p.from_file == file} - {file}
+    fields: dict = {}
+    for name, one in returned.items():
+        if name not in members:
+            raise _misuse(
+                func,
+                "ValueError",
+                f"from_file returned '{name}': not a field under {file}'s heading",
+            )
+        if not (
+            isinstance(one, FromFile)
+            and isinstance(one.shown, bool)
+            and (one.choices is None or isinstance(one.choices, (list, tuple)))
+        ):
+            raise _misuse(
+                func, "TypeError", f"'{name}': give FromFile(choices, value, shown)"
+            )
+        if one.choices is not None and one.value not in (None, *one.choices):
+            raise _misuse(
+                func,
+                "ValueError",
+                f"'{name}': value {one.value!r} is not among its choices",
+            )
+        fields[name] = {
+            "choices": None if one.choices is None else list(one.choices),
+            "value": one.value if new else None,
+            "shown": one.shown,
+        }
+    return {"fields": fields}
 
 
 # the most levels of a role a worker sends for a preview; the core keeps the full count

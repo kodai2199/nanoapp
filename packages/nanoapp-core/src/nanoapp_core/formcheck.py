@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from nanoapp_sdk.values import convert_values, sentences, shown_values
-from nanoapp_sdk.wire import Confirm, Form, Plan, RemoteError
+from nanoapp_sdk.wire import Confirm, FileFields, Form, Plan, RemoteError
 from nanoapp_sdk.spec import RoleSpec
 
 from nanoapp_core import environments, experiments, plugins
@@ -425,6 +425,17 @@ class PlanResult:
     request: object | None = None
 
 
+@dataclass(frozen=True)
+class FileFieldsResult:
+    """What a file fills in its heading's other fields: `fields` ({name: {"choices", "value",
+    "shown"}}, as the worker sent them), or `problems` (on the file field) or an `error`."""
+
+    fields: Mapping[str, Mapping] = field(default_factory=dict)
+    problems: tuple[Mapping, ...] = ()
+    error: Mapping | None = None
+    request: object | None = None
+
+
 @dataclass
 class _Held:
     worker: WorkerProcess
@@ -481,25 +492,24 @@ class FormCheck:
 
     # the calls
 
-    def form(self, request) -> FormResult:
+    def _enter(self, request) -> tuple:
+        """`(plugin, entry, chosen, problems)` for a request; the core's own problems, or an
+        unknown experiment's (plugin and entry None), come first and the worker is not asked."""
         found = plugins.find_experiment(self._folders, request.experiment)
         if found is None:
-            return FormResult(
-                (
-                    _flaw(
-                        "",
-                        f"unknown experiment {request.experiment}",
-                        "unknown-experiment",
-                        experiment=request.experiment,
-                    ),
-                ),
-                request=request,
+            name = request.experiment
+            problem = _flaw(
+                "", f"unknown experiment {name}", "unknown-experiment", experiment=name
             )
-        plugin, entry = found
-        key = f"{plugin.name}:{entry.ref}"
-        chosen, problems = self._core(entry, request)
+            return None, None, [], [problem]
+        return (*found, *self._core(found[1], request))
+
+    def form(self, request) -> FormResult:
+        plugin, entry, chosen, problems = self._enter(request)
+        key = f"{plugin.name}:{entry.ref}" if entry else ""
         if problems:
-            return FormResult(tuple(problems), self._kept(key, entry), request=request)
+            kept = self._kept(key, entry) if entry else None
+            return FormResult(tuple(problems), kept, request=request)
         answer, error = self._ask(plugin, entry, Form, request, chosen)
         if error is not None:
             return FormResult((), self._kept(key, entry), error, request)
@@ -514,22 +524,7 @@ class FormCheck:
         return FormResult(found_problems, layout, answer.get("error"), request)
 
     def confirm(self, request) -> ConfirmResult:
-        found = plugins.find_experiment(self._folders, request.experiment)
-        if found is None:
-            return ConfirmResult(
-                (),
-                (
-                    _flaw(
-                        "",
-                        f"unknown experiment {request.experiment}",
-                        "unknown-experiment",
-                        experiment=request.experiment,
-                    ),
-                ),
-                request=request,
-            )
-        plugin, entry = found
-        chosen, problems = self._core(entry, request)
+        plugin, entry, chosen, problems = self._enter(request)
         if problems:
             return ConfirmResult((), tuple(problems), request=request)
         answer, error = self._ask(plugin, entry, Confirm, request, chosen)
@@ -625,21 +620,7 @@ class FormCheck:
     def plan(self, request) -> PlanResult:
         """The levels the run would set for `request`, asked of the experiment's worker like
         `confirm`; the same problems and errors, and none for an experiment without a plan."""
-        found = plugins.find_experiment(self._folders, request.experiment)
-        if found is None:
-            return PlanResult(
-                problems=(
-                    _flaw(
-                        "",
-                        f"unknown experiment {request.experiment}",
-                        "unknown-experiment",
-                        experiment=request.experiment,
-                    ),
-                ),
-                request=request,
-            )
-        plugin, entry = found
-        chosen, problems = self._core(entry, request)
+        plugin, entry, chosen, problems = self._enter(request)
         if problems:
             return PlanResult(problems=tuple(problems), request=request)
         answer, error = self._ask(plugin, entry, Plan, request, chosen)
@@ -658,8 +639,33 @@ class FormCheck:
             request,
         )
 
+    def file_fields(self, request, file: str, new: bool = False) -> FileFieldsResult:
+        """The fields the `from_file` hook of the heading of file field `file` fills in for
+        `request` (`new`: the file was not seen before). Saved values are the run's: start
+        never asks."""
+        plugin, entry, chosen, problems = self._enter(request)
+        if problems:
+            return FileFieldsResult(problems=tuple(problems), request=request)
+        answer, error = self._ask(
+            plugin, entry, FileFields, request, chosen, new=new, file=file
+        )
+        if error is not None:
+            return FileFieldsResult(error=error, request=request)
+        return FileFieldsResult(
+            dict(answer.get("fields") or {}),
+            tuple(answer.get("problems") or ()),
+            answer.get("error"),
+            request,
+        )
+
     def _ask(
-        self, plugin, entry, message: type[Form | Confirm | Plan], request, chosen
+        self,
+        plugin,
+        entry,
+        message: type[Form | Confirm | Plan | FileFields],
+        request,
+        chosen,
+        **more,
     ) -> tuple[dict, dict | None]:
         """`(answer, error)`: the worker's reply, or the error that kept one from coming."""
         key = f"{plugin.name}:{entry.ref}"
@@ -679,7 +685,7 @@ class FormCheck:
         with held.lock:
             try:
                 answer = held.worker.ask(
-                    message(params=params, roles=roles), timeout=self._timeout
+                    message(params=params, roles=roles, **more), timeout=self._timeout
                 )
             except RemoteError as exc:
                 return {}, {"type": exc.type, "message": exc.message}

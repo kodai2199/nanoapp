@@ -34,10 +34,11 @@ Keys, in this order: ``name``, ``type``, ``suffixes``, ``max_kb``, ``label``, ``
 
 from __future__ import annotations
 
+import inspect
 import math
 import types
 import typing
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 from nanoapp_sdk._text import check_text, plain, readable
 from nanoapp_sdk.errors import DeclarationError
@@ -52,7 +53,7 @@ from nanoapp_sdk.values import (
     kind_of,
 )
 
-__all__ = ["File", "Heading", "Line", "Param", "Params", "Settings"]
+__all__ = ["File", "FromFile", "Heading", "Line", "Param", "Params", "Settings"]
 
 _MISSING = object()  # Param(...) written without a default
 
@@ -68,6 +69,7 @@ class Heading:
 
     ``drawing=fn`` (``fn(form)`` returns a list of ``Path``) puts a small drawing beside the
     heading's fields; naming the same heading elsewhere, as text, shares it.
+    ``from_file=("file", fn)``: ``fn(form, new)`` returns ``{field: FromFile(...)}``.
 
     In a class, ``members`` lists its own parameters, ``Heading("Filter", [slope, tau])``,
     as ``heading=`` on each would; a parameter has one heading. Functions have no use for it.
@@ -80,13 +82,16 @@ class Heading:
         ('Advanced', True)
     """
 
-    __slots__ = ("text", "members", "folded", "drawing")
+    __slots__ = ("text", "members", "folded", "drawing", "from_file")
 
-    def __init__(self, text, members=None, folded: bool = False, drawing=None):
+    def __init__(
+        self, text, members=None, folded: bool = False, drawing=None, from_file=None
+    ):
         self.text = text
         self.members = members
         self.folded = folded
         self.drawing = drawing
+        self.from_file = from_file
 
     def __eq__(self, other):
         if not isinstance(other, Heading):
@@ -98,6 +103,55 @@ class Heading:
 
     def __repr__(self):
         return f"Heading({self.text!r}, folded={self.folded!r})"
+
+
+@dataclass(frozen=True)
+class FromFile:
+    """What a ``from_file`` hook says of one field: its ``choices`` (None: unchanged), the
+    ``value`` the file suggests (applied when the file is new) and whether it is ``shown``.
+
+    >>> from nanoapp_sdk import FromFile
+    >>> FromFile(choices=["a", "b"], value="b").shown
+    True
+    """
+
+    choices: list | tuple | None = None
+    value: object = None
+    shown: bool = True
+
+
+def with_from_file(items, parameters, refuse):
+    """``(parameters with ``from_file`` set, {heading text: (file field, function)})``."""
+    found: dict = {}
+    for item in (i for i in items if isinstance(i, tuple)):
+        heading = getattr(item[2], "heading", None)
+        hook = getattr(heading, "from_file", None)
+        if hook is None:
+            continue
+        name = plain(heading.text)
+        try:
+            inspect.signature(hook[1]).bind(None, None)
+            ok = isinstance(hook[0], str) and len(hook) == 2
+        except (TypeError, ValueError, IndexError, KeyError):
+            ok = False
+        if not ok:
+            refuse(
+                f"heading '{name}': from_file is (\"file field\", function(form, new)); "
+                f"got {hook!r}"
+            )
+        if found.setdefault(name, hook) != hook:
+            refuse(f"heading '{name}' has two from_file; give it one")
+    named = {p.name: p for p in parameters}
+    for name, (file, _) in found.items():
+        one = named.get(file)
+        if one is None or one.type != "file" or plain(one.heading or "") != name:
+            refuse(f"heading '{name}': from_file '{file}' is not a File under it")
+    return [
+        replace(p, from_file=found[plain(p.heading)][0])
+        if p.heading is not None and plain(p.heading) in found
+        else p
+        for p in parameters
+    ], found
 
 
 class Line:

@@ -75,6 +75,8 @@ class InstrumentView:
     channel_limits: tuple[tuple[str, tuple["LimitView", ...]], ...] = ()
     # channel -> unit of the value it can be set to by hand (channels that only read: none)
     channel_settings: tuple[tuple[str, str], ...] = ()
+    # channel -> the driver's switches with the value the file gives (all channels the same)
+    channel_switches: tuple[tuple[str, tuple["SwitchView", ...]], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -85,6 +87,17 @@ class Choice:
     instrument: str
     channel: str | None
     taken_by: str | None
+
+
+@dataclass(frozen=True)
+class SwitchView:
+    """One on/off option of a driver's channel: text (or per-language map), state, default."""
+
+    name: str
+    label: str | dict
+    help: str | dict | None
+    value: bool
+    default: bool
 
 
 @dataclass(frozen=True)

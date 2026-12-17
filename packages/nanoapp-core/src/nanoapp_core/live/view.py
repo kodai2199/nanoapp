@@ -18,6 +18,7 @@ from nanoapp_core.live.views import (
     Choice,
     InstrumentView,
     LimitView,
+    SwitchView,
     ReadingView,
     RoleView,
     SearchView,
@@ -215,6 +216,7 @@ class Viewing(Part):
             ),
             channel_limits=self._channel_limits(item, offer),
             channel_settings=self._channel_settings(offer),
+            channel_switches=self._channel_switches(item, offer),
         )
 
     def _channel_settings(self, offer: Any) -> tuple[tuple[str, str], ...]:
@@ -227,6 +229,28 @@ class Viewing(Part):
             if setting:
                 found.append((channel.name, setting[1]))
         return tuple(found)
+
+    @staticmethod
+    def _channel_switches(item: Instrument, offer: Any):
+        """The driver's switches on each channel, with the value the file gives."""
+        if not offer or not offer.switches:
+            return ()
+        return tuple(
+            (
+                channel.name,
+                tuple(
+                    SwitchView(
+                        name,
+                        data["label"],
+                        data.get("help"),
+                        item.switches_for(channel.name).get(name, data["default"]),
+                        data["default"],
+                    )
+                    for name, data in offer.switches.items()
+                ),
+            )
+            for channel in offer.channels
+        )
 
     def _channel_limits(
         self, item: Instrument, offer: Any

@@ -293,6 +293,11 @@ def press(page: PageScreen, path: str) -> None:
         rect = page.visible(path).rect_in(body)
         return rect.top() >= -1 and rect.bottom() <= body.height() + 1
 
+    # the page reveals the focused item once, when focus moves; a layout that was still
+    # growing then (a note line just added) leaves it short of the item: finish the scroll
+    page.screen.shown.settle()
+    if not in_view():
+        reveal(page, page.visible(path))
     page.screen.shown.wait_until(in_view, f"{path} in view")
     page.screen.click(page.visible(path))
 

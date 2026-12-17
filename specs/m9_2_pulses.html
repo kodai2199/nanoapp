@@ -60,10 +60,10 @@ pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;fo
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
 
 <header class="space-y-5">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M9.2</span><span class="badge badge-success">Version 0.5</span><span class="badge badge-warning">Ready for approval</span><span class="badge badge-outline">17 Dec 2026</span><span class="badge badge-outline">Needs M9.1</span><span class="badge badge-success badge-soft">completes 1.0</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M9.2</span><span class="badge badge-success">Version 1.0</span><span class="badge badge-success">Approved</span><span class="badge badge-outline">17 Dec 2026</span><span class="badge badge-outline">Needs M9.1</span><span class="badge badge-success badge-soft">completes 1.0</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M9.2 · Pulse sequences</h1>
   <p class="text-xl opacity-90 max-w-3xl">The old app's pulse experiment, in the new app. The gate or the drain follows the voltages of a file (CSV, Feather or Parquet) that is kept with the run, and the other channel is fixed or swept. Edges are ramped or direct, a confirmation comes before the start, and every point keeps its times. This is the last milestone before 1.0.</p>
-  <div class="alert alert-info max-w-4xl"><span><b>Version 0.5 · Ready for approval</b>: your answers to version 0.4 are in, and no question is open.
+  <div class="alert alert-success max-w-4xl"><span><b>Version 1.0 · Approved</b> by Giulio on 17 December 2026: this spec is the M9.2 contract. The plan comes next; it may fill gaps but not change what is settled here. Last answers, from version 0.4:
     <ul class="list-disc pl-5 mt-1">
       <li><b>Q16</b>: four entries in Plot; the time plots are drawn against <code class="p">t_set</code>.</li>
       <li><b>Q17</b>: the plot options set holds title, axis titles, axis ranges, line or points, colours, reference lines and starting switches. Maps stay as they are.</li>
@@ -873,12 +873,8 @@ class pulses(Experiment):
   </div></details>
 </section>
 
-<section class="space-y-4" id="approve"><h2 class="text-2xl font-bold">Ready for approval</h2>
-<p class="max-w-4xl">No question is open. Approving fixes this spec as the M9.2 contract: the plan comes next, and it may fill gaps but not change what is settled here.</p>
-<form id="approval" class="card card-border bg-base-200 p-4 space-y-3 max-w-4xl" onsubmit="event.preventDefault(); const n=(new FormData(event.currentTarget).get('note')||'').trim(); const choice=event.submitter.value; window.lavish.queuePrompt('M9.2 spec 0.5: '+choice+(n?' | note: '+n:''), { tag: 'choice', text: 'M9.2 spec 0.5: '+choice, element: event.currentTarget, queueKey: 'm92-approval-v05', data: { decision: choice, note: n } });">
-<textarea class="textarea textarea-sm w-full" name="note" rows="2" placeholder="Note (optional): anything to change before or after approval"></textarea>
-<div class="flex gap-3"><button type="submit" class="btn btn-primary" value="Approved">Approve version 0.5</button><button type="submit" class="btn" value="Changes requested (see note)">Request changes</button></div>
-</form>
+<section class="space-y-4" id="approve"><h2 class="text-2xl font-bold">Approved</h2>
+<p class="max-w-4xl">Giulio approved version 0.5 on 17 December 2026, unchanged, as version 1.0. This spec is the M9.2 contract: the plan comes next, and it may fill gaps but not change what is settled here.</p>
 <details class="max-w-4xl"><summary class="cursor-pointer font-semibold">The last questions, as answered (Q16 to Q19)</summary>
 <p class="mt-2">Q16 four entries in Plot; Q17 the seven options, not maps; Q18 palette names; Q19 the range holds, with Fit to data and a note. Their context is in the comparison above and in Decisions on record.</p></details>
 </section>
@@ -931,6 +927,7 @@ class pulses(Experiment):
       <tr><td>17 Dec 2026</td><td>Q18 Colours</td><td>"Names from the app's palette (blue, green, red, orange, purple, grey), each drawn in the theme's shade; in Compare each run keeps its own colour and the author's colours are not used"</td></tr>
       <tr><td>17 Dec 2026</td><td>Q19 Axis ranges</td><td>"The range holds; the view shows a Fit to data switch (off while the range holds) and a note when points fall outside: 3 points outside the range"</td></tr>
       <tr><td>17 Dec 2026</td><td>Output check off by default</td><td>The old pulse rig always checked the outputs in a pulse run; now only channels whose switch is on (Q5): a second deliberate difference, shown in Before the run</td></tr>
+      <tr><td>17 Dec 2026</td><td>Approval</td><td>"approve the spec for M9.2": version 0.5 approved unchanged, as 1.0</td></tr>
       <tr><td>17 Dec 2026</td><td>Second y axis</td><td>The roadmap listed "a second y axis" as deliberately later; Q6 and Q15 bring it into M9.2, and the roadmap now says so (its version 2.1)</td></tr>
     </tbody>
   </table></div>
@@ -973,6 +970,7 @@ class pulses(Experiment):
           <li>roadmap.html updated for M9.2's scope.</li>
           <li>No open question: Ready for approval, with an Approve control.</li>
         </ul></td></tr>
+      <tr><td>1.0</td><td>2026-12-17</td><td>Approved by Giulio, unchanged from 0.5.</td></tr>
     </tbody>
   </table></div>
 </section>

@@ -299,7 +299,7 @@ source meter. I suoi campi stanno sotto i titoli **Gate**, **Drain**, **Linee** 
 |---|---|
 | **Gate da**, **Gate a**, **Passo del gate** | I valori del gate, uno per ogni linea della mappa. |
 | **Drain da**, **Drain a**, **Passo del drain** | I valori del drain su ogni linea. |
-| **Linee** | **Raster**: il drain viene percorso nello stesso verso su ogni linea e riportato all’inizio tra una linea e l’altra, alla velocità dei suoi limiti (mai con un salto solo). **Serpentina**: il drain viene percorso avanti e poi indietro, linea dopo linea, e non viene mai riportato all’inizio. **Andata e ritorno**: a ogni valore del gate il drain viene percorso dall’inizio alla fine e di nuovo all’inizio, con il gate fermo; ogni punto è segnato come andata o ritorno, così si confrontano i due versi. Un piccolo disegno accanto a **Linee** mostra il percorso del drain nelle prime linee. |
+| **Linee** | **Raster**: il drain viene percorso nello stesso verso su ogni linea e riportato all’inizio tra una linea e l’altra, alla velocità dei suoi limiti (mai con un salto solo). **Serpentina**: il drain viene percorso avanti e poi indietro, linea dopo linea, e non viene mai riportato all’inizio. **Andata e ritorno**: a ogni valore del gate il drain viene percorso dall’inizio alla fine e di nuovo all’inizio, con il gate fermo; ogni punto è segnato come andata o ritorno, e la misura dà due mappe, una per l’andata e una per il ritorno, così si confrontano. Un piccolo disegno accanto a **Linee** mostra il percorso del drain nelle prime linee. |
 | **Tempo di assestamento** | L’attesa dopo aver impostato ogni punto, prima di leggerlo. |
 | **Tempo di assestamento per linea** | L’attesa dopo che il gate si è mosso, prima che la linea cominci. |
 

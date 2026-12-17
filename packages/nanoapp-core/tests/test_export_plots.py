@@ -471,3 +471,19 @@ def test_a_picture_draws_the_labels_with_their_subscripts(
     assert grid[:2] == (r"V$_\mathregular{g}$ [V]", r"V$_\mathregular{ds}$ [V]")
     assert grid[2].startswith(r"i$_\mathregular{ds}$ [µA]")
     assert "_" not in family[0].replace("$_", "")
+
+
+def test_a_plot_with_a_leg_gives_a_picture_for_each_leg_and_one_without(
+    tmp_path: Path,
+) -> None:
+    columns = [*COLUMNS, {"name": "leg", "unit": ""}]
+    up = [{"vg": i, "ids": i + 1.0, "bias": 1.0, "leg": "up"} for i in range(3)]
+    back = [{"vg": 2 - i, "ids": 9.0 - i, "bias": 1.0, "leg": "back"} for i in range(3)]
+    plots = [{"x": "vg", "y": "ids", "leg": "leg"}]
+    legged = make(tmp_path / "a", up + back, plots, columns)
+    names = sorted(p.name for p in export(legged, ["png"], tmp_path / "a-out"))
+    assert names == ["vg-ids-back.png", "vg-ids-up.png"]
+    plain = make(tmp_path / "b", [{**p, "leg": ""} for p in up], plots, columns)
+    assert [p.name for p in export(plain, ["png"], tmp_path / "b-out")] == [
+        "vg-ids.png"
+    ]

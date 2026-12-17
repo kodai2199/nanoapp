@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Protocol
 
 import pyarrow as pa
+import pyarrow.compute as pc
 import pyarrow.feather as feather
 
 from nanoapp_core import palette, quantity
@@ -460,6 +461,29 @@ def _save_figure(figure, path: Path) -> None:
         figure.savefig(part, dpi=_DPI, format="png")
 
 
+def _by_leg(
+    specs: Sequence[LineSpec | MapSpec], table: pa.Table
+) -> list[tuple[LineSpec | MapSpec, str]]:
+    """Each plot with the leg it draws: a plot that names a leg column gives one picture for each
+    leg the points have ("up", "back"), any other (and a run with no leg) one."""
+    found: list[tuple[LineSpec | MapSpec, str]] = []
+    for spec in specs:
+        present = (
+            set(table.column(spec.leg).to_pylist())
+            if spec.leg and spec.leg in table.schema.names
+            else set()
+        )
+        legs = [leg for leg in ("up", "back") if leg in present]
+        found += [(spec, leg) for leg in legs] if legs else [(spec, "")]
+    return found
+
+
+def _only_leg(table: pa.Table, spec: LineSpec | MapSpec, leg: str) -> pa.Table:
+    if not leg or not spec.leg:
+        return table
+    return table.filter(pc.equal(table.column(spec.leg), leg))
+
+
 class _Png:
     name = "png"
 
@@ -495,19 +519,20 @@ class _Png:
         z_names = [s.z for s in specs if isinstance(s, MapSpec)]
         shared_z = {z for z in z_names if z_names.count(z) > 1}
         written = []
-        for spec in specs:
+        for spec, leg in _by_leg(specs, table):
             figure, axes = _new_axes()
-            name = _png_name(spec, shared_z)
+            name = _png_name(spec, shared_z) + (f"-{leg}" if leg else "")
+            drawn = _only_leg(table, spec, leg)
             try:  # one plot that cannot be drawn must not lose the others
                 if isinstance(spec, MapSpec):
-                    if not _draw_map(figure, axes, table, units, spec, labels):
+                    if not _draw_map(figure, axes, drawn, units, spec, labels):
                         continue
                     shown = f"{spec.label} · {title}" if spec.label else title
                 else:
-                    if not _draw_lines(axes, table, units, spec, labels):
+                    if not _draw_lines(axes, drawn, units, spec, labels):
                         continue
                     shown = title
-                axes.set_title(shown)
+                axes.set_title(f"{shown} · {leg}" if leg else shown)
                 path = free_path(out, name + ".png")
                 _save_figure(figure, path)
             except Exception as error:

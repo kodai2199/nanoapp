@@ -45,6 +45,9 @@ class LineSpec(NamedTuple):
     log_x: bool
     log_y: bool
     directions: bool = False  # drawn there and back: forward solid, backward dashed
+    leg: str | None = (
+        None  # the column that says "up" or "back": a leg is drawn at a time
+    )
 
 
 class MapSpec(NamedTuple):
@@ -55,6 +58,7 @@ class MapSpec(NamedTuple):
     xs: list[float] | None
     ys: list[float] | None
     label: object
+    leg: str | None = None
 
 
 def grid_values(value: object) -> list[float] | None | bool:
@@ -67,6 +71,11 @@ def grid_values(value: object) -> list[float] | None | bool:
         return False
     grid = [float(v) for v in value]
     return grid if all(math.isfinite(v) for v in grid) else False
+
+
+def _leg(plot: Mapping) -> str | None:
+    leg = plot.get("leg")
+    return leg if isinstance(leg, str) and leg else None
 
 
 def plot_spec(plot: object) -> LineSpec | MapSpec | None:
@@ -88,18 +97,18 @@ def plot_spec(plot: object) -> LineSpec | MapSpec | None:
             return None
         if xs is False or ys is False:
             return None
-        return MapSpec(x, y, z, scale, xs, ys, plot.get("label"))  # type: ignore[arg-type]
+        return MapSpec(x, y, z, scale, xs, ys, plot.get("label"), _leg(plot))  # type: ignore[arg-type]
     log_x, log_y = bool(plot.get("log_x")), bool(plot.get("log_y"))
     directions = bool(plot.get("directions"))
     by = plot.get("by")
     if by is not None:
         if not isinstance(by, str) or not isinstance(y, str):
             return None
-        return LineSpec(x, [y], by, log_x, log_y, directions)
+        return LineSpec(x, [y], by, log_x, log_y, directions, _leg(plot))
     if isinstance(y, str):
-        return LineSpec(x, [y], None, log_x, log_y, directions)
+        return LineSpec(x, [y], None, log_x, log_y, directions, _leg(plot))
     if isinstance(y, list) and y and all(isinstance(n, str) for n in y):
-        return LineSpec(x, list(y), None, log_x, log_y, directions)
+        return LineSpec(x, list(y), None, log_x, log_y, directions, _leg(plot))
     return None
 
 

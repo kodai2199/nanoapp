@@ -13,7 +13,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from nanoapp_core import palette
+from nanoapp_core import palette, quantity
 from nanoapp_core.analyses import column_numbers, going, same_unit
 from nanoapp_core.errors import ProblemValueError, Refused
 from nanoapp_core.export import _no_numbers, write_table, free_path
@@ -399,13 +399,16 @@ def write_png(comparison: Comparison, out_folder: Path) -> list[Path]:
         units = {plot.x: plot.x_unit, plot.y: plot.y_unit}
         curves = [
             (
-                s.label,
+                # a legend of parameters names quantities (V_ds); a run's name is the user's own
+                s.label
+                if s.label == comparison.runs[n]
+                else quantity.mathtext(s.label),
                 s.x,
                 s.y,
                 s.colour,
                 [Part(g.direction, g.cycle, g.rows, g.curve) for g in s.segments],
             )
-            for s in plot.series
+            for n, s in enumerate(plot.series)
         ]
         paint_lines(
             axes,

@@ -86,6 +86,7 @@ def test_an_instrument_lists_its_channels_with_their_kinds() -> None:
             "kinds": [{"name": "SourceMeter", "label": "SourceMeter"}],
             "wiredTo": "",
             "limits": [],
+            "switches": [],
             "settable": False,
             "setUnit": "",
             "setText": "",

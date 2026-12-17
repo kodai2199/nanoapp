@@ -362,3 +362,23 @@ def test_limit_zero_is_allowed():
     smu = parse(data).instruments["smu1"]
     assert smu.limits == {"max_voltage": 0.0}
     assert smu.limits_for("a") == {"max_voltage": 0.0}
+
+
+def test_switches_round_trip_and_default(tmp_path: Path):
+    from nanoapp_core.instrument_files import load_instruments, save_instruments
+
+    head = 'format = 2\n[instruments.smu1]\nplugin = "d"\naddress = "x"\n'
+    path = tmp_path / "instruments.toml"
+    path.write_text(
+        head + "switches = { a = { output_check = true }, b = { x = false } }\n",
+        encoding="utf-8",
+    )
+    item = load_instruments(path)["smu1"]
+    assert item.switches["a"] == {"output_check": True}
+    assert "c" not in item.switches  # a missing name means its default
+    save_instruments(path, {"smu1": item})
+    assert load_instruments(path)["smu1"].switches == item.switches
+    for bad in ("{ a = { x = 1 } }", "{ a = true }", '"no"'):
+        path.write_text(head + f"switches = {bad}\n", encoding="utf-8")
+        with pytest.raises(InstrumentsError, match="switches"):
+            load_instruments(path)

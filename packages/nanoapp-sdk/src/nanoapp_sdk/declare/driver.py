@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import inspect
+import keyword
 import os
 from dataclasses import dataclass
 
@@ -10,6 +11,48 @@ from nanoapp_sdk import kinds as _kinds
 from nanoapp_sdk.declare._signature import checked_name, refuser
 from nanoapp_sdk.errors import DeclarationError
 from nanoapp_sdk.spec import ChannelSpec, DriverSpec
+
+
+@dataclass(frozen=True)
+class Switch:
+    """One on/off option of a driver's channel, on its Instruments card.
+
+    ``label`` and ``help`` are text or one text per language; the driver reads
+    ``self.switches[channel][name]``.
+
+    Example:
+
+        >>> from nanoapp_sdk import Switch
+        >>> Switch("Check").default
+        False
+    """
+
+    label: str | dict
+    help: str | dict | None = None
+    default: bool = False
+
+
+def _switches_of(cls, refuse, switches) -> dict:
+    """The manifest form of ``switches``, or ``refuse(message)``."""
+    if not isinstance(switches, dict):
+        refuse('switches must be a dict, example switches={"name": Switch("Label")}')
+    if len(switches) > 4:
+        refuse(f"{cls.__name__} has {len(switches)} switches; at most 4")
+    data = {}
+    for key, item in switches.items():
+        if not isinstance(key, str) or not key.isidentifier() or keyword.iskeyword(key):
+            refuse(f"switch name {key!r} is not a Python name, such as output_check")
+        if not isinstance(item, Switch) or not isinstance(item.default, bool):
+            refuse(f"switch '{key}' must be Switch(label, help=None, default=False)")
+        entry = {"default": item.default}
+        for part in ("label", "help"):
+            if part == "label" or item.help is not None:
+                text = getattr(item, part)
+                entry[part] = checked_name(
+                    refuse, text, f"switch '{key}' {part}", '"Text"'
+                )
+        data[key] = entry
+    return data
 
 
 @dataclass(frozen=True)
@@ -26,7 +69,7 @@ class DeclaredDriver:
     kinds: tuple
 
 
-def driver(*, name: str, channels, simulated: bool = False):
+def driver(*, name: str, channels, simulated: bool = False, switches=None):
     """Mark a class as a driver and return it unchanged, with ``__nanoapp__`` set.
 
     The class builds on at least one kind class and has ``connect(address)`` and every
@@ -38,6 +81,9 @@ def driver(*, name: str, channels, simulated: bool = False):
     excepted). ``simulated=True`` says
     that the driver only pretends to be an instrument, so that NanoApp tags it as such
     (a plain ``True`` or ``False``; anything else is refused).
+    ``switches={name: Switch(label, help=None, default=False)}`` (at most 4) adds on/off
+    options to the channel card; the driver reads ``self.switches[channel][name]``.
+    ``raise OutputOff(channel)`` fails the run when an output went off.
 
     How NanoApp uses the class. It builds the class with no arguments, so do not rely on
     ``__init__``: set up all state (the link, the identification answer) in
@@ -288,6 +334,7 @@ def driver(*, name: str, channels, simulated: bool = False):
                 ),
                 simulated=simulated,
                 discover=callable(getattr(cls, "discover", None)),
+                switches=_switches_of(cls, refuse, switches or {}),
             ),
             cls=cls,
             kinds=played,

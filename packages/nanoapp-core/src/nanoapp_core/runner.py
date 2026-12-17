@@ -1184,6 +1184,9 @@ class Runner:
                         if channel is not None
                         else {}
                     ),
+                    "switches": self._instrument_set.instruments[name].switches.get(
+                        channel, {}
+                    ),
                     **_at_end_of(run, argument),
                 }
                 for argument, (instrument, channel) in roles.items()

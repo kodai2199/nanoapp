@@ -390,6 +390,13 @@ Module {
             Parameter { name: "label"; type: "QString" }
         }
         Method {
+            name: "setChannelSwitch"
+            Parameter { name: "instrument"; type: "QString" }
+            Parameter { name: "channel"; type: "QString" }
+            Parameter { name: "switch"; type: "QString" }
+            Parameter { name: "on"; type: "bool" }
+        }
+        Method {
             name: "setChannelLimit"
             Parameter { name: "instrument"; type: "QString" }
             Parameter { name: "channel"; type: "QString" }

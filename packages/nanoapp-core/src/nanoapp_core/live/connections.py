@@ -471,6 +471,19 @@ class Connections(Part):
             self.put(dataclasses.replace(item, wired_to=wired))
             self._notify.mark("instruments", "roles", "ready")
 
+    def set_switch(self, name: str, channel: str, switch: str, on: bool) -> None:
+        """Set one declared switch of a channel; saved at once, refused as ``put`` does."""
+        with self._lock:
+            self._life.check_open()
+            item = self.instrument(name)
+            spec = self.declares(self.lookup(item.driver)[0])
+            if not spec or switch not in spec.switches:
+                raise Refused(Problem("not-found", {"name": switch}))
+            chosen = {**item.switches.get(channel, {}), switch: on}
+            table = {**item.switches, channel: chosen}
+            self.put(dataclasses.replace(item, switches=table))
+        self._notify.mark("instruments", "roles", "ready")
+
     def remove(self, name: str) -> None:
         """Take the instrument off the file; refused "not-saved" when it cannot be written."""
         before = dict(self._file)

@@ -49,7 +49,7 @@ from nanoapp_sdk.wire import (
     RunStop,
     Start,
 )
-from nanoapp_sdk.errors import Aborted, LimitError, ParameterError
+from nanoapp_sdk.errors import Aborted, LimitError, OutputOff, ParameterError
 from nanoapp_sdk.declare.experiment import _plot_block
 from nanoapp_sdk.values import fill_values
 from nanoapp_sdk.transport.supervision import Busy, _remote, _Watcher, _Worker
@@ -180,7 +180,7 @@ def _raise_again(error: RemoteError, control):
     if name == "Aborted":
         control.request_stop()  # the run ends as "stopped"
         raise Aborted() from None
-    known = {"LimitError": LimitError, "ParameterError": ParameterError}
+    known = {c.__name__: c for c in (LimitError, OutputOff, ParameterError)}
     kind = known.get(name) or getattr(builtins, name, None)
     if isinstance(kind, type) and issubclass(kind, Exception):
         try:

@@ -279,6 +279,16 @@ def _channel_kinds(
                 _limit(f"{item.name}:{name}", limit, typed, language)
                 for limit in declared.get(name, ())
             ],
+            "switches": [
+                {
+                    "name": one.name,
+                    "label": in_language(one.label, language),
+                    "help": in_language(one.help, language),
+                    "on": one.value,
+                }
+                for one in item.switches
+                if one.channel == name
+            ],
         }
         for name, kinds in item.channel_kinds
     ]

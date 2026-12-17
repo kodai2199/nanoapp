@@ -2,7 +2,7 @@
 
 from nanoapp_sdk import driver
 
-from keithley.base import Keithley
+from keithley.base import OUTPUT_CHECK, Keithley
 from keithley.models import SCPI_MODELS
 
 
@@ -10,7 +10,7 @@ def _number(text):
     return float(text.strip().split(",")[0])
 
 
-@driver(name="Keithley 2400 / 2420 / 6430", channels=("out",))
+@driver(name="Keithley 2400 / 2420 / 6430", channels=("out",), switches=OUTPUT_CHECK)
 class KeithleySCPI(Keithley):
     """A 2400-family source meter, its source function kept on voltage."""
 
@@ -54,6 +54,9 @@ class KeithleySCPI(Keithley):
 
     def _set_level(self, channel, volts):
         self._link.write(f":SOUR:VOLT:LEV {volts:.9g}")
+
+    def _output_is_on(self, channel):
+        return int(_number(self._link.query(":OUTP:STAT?"))) == 1
 
     def _output_on(self, channel):
         self._link.write(":OUTP ON")

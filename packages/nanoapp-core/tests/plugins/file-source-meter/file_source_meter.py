@@ -14,12 +14,16 @@ import json
 import time
 from pathlib import Path
 
-from nanoapp_sdk import driver, kinds
+from nanoapp_sdk import Switch, driver, kinds
 
 CHANNELS = ("a", "b")
 
 
-@driver(name="File source meter", channels=CHANNELS)
+@driver(
+    name="File source meter",
+    channels=CHANNELS,
+    switches={"spare": Switch("A test switch", help="Does nothing; a test reads it.")},
+)
 class FileSourceMeter(kinds.SourceMeter):
     def __init__(self):
         self._dir = None

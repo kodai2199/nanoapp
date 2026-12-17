@@ -115,6 +115,10 @@ class InstrumentsScreen(Screen):
         """The limit fields of the channel "smu1:a", left to right."""
         return [h for h in self.row(key).part("limitFields").all() if h.shown()]
 
+    def switches(self, key: str) -> list[Handle]:
+        """The switches of channel "smu1:a" (`toggle`, `note`), top to bottom."""
+        return self.row(key).part("switchRows").all()
+
     def wired(self, key: str) -> Handle:
         """The "Wired to" box of the channel "smu1:a"."""
         return self.row(key).part("wired")

@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 import os
 import traceback
+from types import MappingProxyType
 from dataclasses import dataclass, field
 
 from nanoapp_sdk.declare.form import (
@@ -22,7 +23,7 @@ from nanoapp_sdk.declare.form import (
 from nanoapp_sdk.runtime.run import Run
 from nanoapp_sdk._text import plain
 from nanoapp_sdk.declare.driver import DeclaredDriver
-from nanoapp_sdk.errors import Aborted, ParameterError
+from nanoapp_sdk.errors import Aborted, OutputOff, ParameterError
 from nanoapp_sdk.values import fill_values
 
 _SDK_FOLDER = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + os.sep
@@ -99,10 +100,15 @@ class Link:
 
     def send(self, method, *args):
         driver = getattr(self._binding.driver, method)
-        if self._binding.kind.whole_instrument:
-            value = driver(*args)
-        else:
-            value = driver(self._binding.channel, *args)
+        try:
+            if self._binding.kind.whole_instrument:
+                value = driver(*args)
+            else:
+                value = driver(self._binding.channel, *args)
+        except OutputOff:
+            raise OutputOff(
+                f"The {self.name}'s output was switched off during the run"
+            ) from None
         setting = self._binding.kind.setting
         if setting and method == setting[2] and len(args) == 1:
             number = _number(args[0])
@@ -227,7 +233,13 @@ def _check_limit(argument, name, value):
     return float(value)
 
 
-def bind(decl, roles: dict, limits: dict | None, at_end: dict | None = None):
+def bind(
+    decl,
+    roles: dict,
+    limits: dict | None,
+    at_end: dict | None = None,
+    switches: dict | None = None,
+):
     """Check the bindings and limits of a run before it starts; return what ``execute`` needs.
 
     ``roles`` maps each role argument of the experiment to what fills it: a driver instance,
@@ -245,6 +257,8 @@ def bind(decl, roles: dict, limits: dict | None, at_end: dict | None = None):
     name that no bound kind understands, a value that is not a finite number, a negative
     value or a ``max_step`` of zero is refused with ``ParameterError``.
 
+    ``switches`` maps a role argument (or one item) to ``{switch name: bool}``; an undeclared
+    name or a non-bool is refused. Missing names keep their default.
     ``at_end`` maps a role argument (or one item, ``"sources[1]"``) to ``"zero"`` or
     ``"keep"``; the rest take the role's first value. A value the role does not allow is
     refused.
@@ -275,7 +289,34 @@ def bind(decl, roles: dict, limits: dict | None, at_end: dict | None = None):
         for name, value in binding.kind.default_limits.items():
             binding.limits.setdefault(name, float(value))
     _set_at_ends(decl, bindings, at_end)
+    _give_switches(bindings, switches)
     return bindings
+
+
+def _give_switches(bindings, given):
+    """Check the chosen switches, then set ``driver.switches``: ``{channel: {name: bool}}``."""
+    given = dict(given or {})
+    names = {b.argument for b in bindings} | {b.role for b in bindings}
+    for key in given.keys() - names:
+        raise ParameterError(f"switches names '{key}', which is not an instrument")
+    own = {}
+    for binding in bindings:
+        spec = getattr(getattr(binding.driver, "__nanoapp__", None), "spec", None)
+        declared = spec.switches if spec else {}
+        chosen = given.get(binding.argument, given.get(binding.role)) or {}
+        for name, value in chosen.items():
+            if name not in declared or not isinstance(value, bool):
+                raise ParameterError(
+                    f"'{binding.argument}': switch {name!r} must be true or false and "
+                    f"one of: {', '.join(declared) or 'none'}"
+                )
+        if declared and binding.channel is not None:
+            values = {k: v["default"] for k, v in declared.items()} | chosen
+            own.setdefault(id(binding.driver), (binding.driver, {}))[1][
+                binding.channel
+            ] = MappingProxyType(values)
+    for driver, channels in own.values():
+        driver.switches = MappingProxyType(channels)
 
 
 def _check_distinct(bindings):
@@ -706,6 +747,7 @@ def execute(
     on_event=None,
     at_end: dict | None = None,
     inputs: list | None = None,
+    switches: dict | None = None,
 ) -> Result:
     """Run ``decl.func`` on the calling thread and return the result.
 
@@ -743,7 +785,7 @@ def execute(
     if inputs is not None:
         return _analyse(decl, params, inputs, control, stop_after, on_event)
     values = fill_values(decl.spec.parameters, params)
-    bindings = bind(decl, roles, limits, at_end)
+    bindings = bind(decl, roles, limits, at_end, switches)
     form = (
         build_form(decl, values, _roles_data(decl, bindings))
         if decl.layout is not None or decl.check is not None

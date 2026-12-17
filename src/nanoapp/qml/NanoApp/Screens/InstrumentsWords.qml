@@ -6,7 +6,7 @@ import NanoApp.Bridge
 QtObject {
     // A limit field that outlives its limit for a moment (the role changed, or the card is going away) reads blank.
     // A channel row outlives its channel for a moment (the instrument went), reads blank.
-    readonly property var blankChannel: ({ name: "", kinds: [], wiredTo: "", limits: [], settable: false, setUnit: "", setText: "", setError: ({}), cannotSet: ({}) })
+    readonly property var blankChannel: ({ name: "", kinds: [], wiredTo: "", limits: [], switches: [], settable: false, setUnit: "", setText: "", setError: ({}), cannotSet: ({}) })
     readonly property var blankInstrument: ({ name: "", driverName: "", identity: "", reason: ({}), since: 0, simulated: false, address: "", status: "idle", state: "", needs: [], problem: ({}), channels: [], channelKinds: [], limits: ({}), wiredTo: ({}) })
     readonly property var blankLimit: ({ name: "", label: "", unit: "", text: "", defaultText: "", error: ({}), hint: ({}), good: "", fromFile: false })
 

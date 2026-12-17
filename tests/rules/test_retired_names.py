@@ -82,7 +82,7 @@ class Allowed(NamedTuple):
 # and an entry that no longer matches a text fails, so the list stays honest.
 ALLOWED: list[Allowed] = [
     Allowed(
-        r"^guide/(en|it)/contribute/index\.md$",
+        r"^(guide/(en|it)/contribute/index\.md|specs/m9_2_plan\.html)$",
         r"uv workspace|workspace uv|--dist loadgroup",
         "the uv workspace and pytest-xdist's `--dist loadgroup`: tools' words",
     ),

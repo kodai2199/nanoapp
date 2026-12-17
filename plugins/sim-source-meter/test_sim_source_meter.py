@@ -74,3 +74,18 @@ def test_the_name_is_given_in_english_and_italian():
     # the Italian name is in strings.toml; the manifest carries both languages
     spec = Manifest.read(Path(__file__).parent).spec("sim_source_meter:SimSourceMeter")
     assert spec.name == {"en": "Simulated source meter", "it": "Source meter simulato"}
+
+
+@experiment(name="Edge", columns={"v": "V"})
+def edge(run, out: kinds.SourceMeter):
+    out.check_level(1.0)
+    out.jump(1.0)
+    run.emit(v=out.measure_voltage())
+
+
+def test_the_simulator_jumps_in_one_command_and_checks_levels_by_default():
+    meter = SimSourceMeter(noise=0)
+    limits = {"max_edge": 1.0, "max_step": 0.1, "max_voltage": 5.0}
+    result = testing.start(edge, roles={"out": (meter, "a")}, limits=limits).wait()
+    assert result.state == "done", result.error
+    assert meter.history[0] == ("a", 1.0)  # one command, no steps of 0.1 V

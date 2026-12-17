@@ -453,3 +453,15 @@ def test_a_layout_without_a_check_is_also_called_once():
 
     assert testing.start(once).wait().state == "done"
     assert calls == [1]
+
+
+def test_pick_carries_limits():
+    roles = {
+        **ROLES,
+        "gate": {**pick("Rack:c1"), "limits": {"max_voltage": 5.0, "max_edge": 1.0}},
+    }
+    form = build_form(make(), None, roles)
+    assert dict(form.gate.limits) == {"max_voltage": 5.0, "max_edge": 1.0}
+    assert dict(form.sources[0].limits) == {}  # none sent: empty, not missing
+    with pytest.raises(TypeError):
+        form.gate.limits["max_voltage"] = 99.0  # read-only

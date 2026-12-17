@@ -414,3 +414,45 @@ def test_with_pyvisa_py_only_gpib_is_asked(monkeypatch):
 
     monkeypatch.setattr(PyVisaLibrary, "list_resources", every_interface)
     assert isinstance(link.list_resources(), list)
+
+
+@experiment(name="Edge", columns={"v": "V"})
+def edge(run, out: kinds.SourceMeter):
+    out.jump(20.0)
+    run.emit(v=out.measure_voltage())
+
+
+@experiment(name="Level check", columns={"v": "V"})
+def level_check(run, out: kinds.SourceMeter):
+    out.check_level(30.0)
+    run.emit(v=0.0)
+
+
+def test_jump_is_one_command(connect):
+    meter, fake = connect("2420")
+    run(
+        meter,
+        "out",
+        edge,
+        limits={"max_edge": 25.0, "max_step": 1.0, "max_voltage": 40.0},
+    )
+    sets = [line for line in fake.writes if line.startswith(":SOUR:VOLT:LEV")]
+    assert float(sets[0].split()[1]) == 20.0  # one command up, not 1 V steps
+    assert float(sets[1].split()[1]) == 19.0  # the walk back to 0 V keeps its steps
+
+
+def test_check_level_uses_envelope(connect):
+    meter, fake = connect("2420")
+    result = testing.start(
+        level_check,
+        roles={"out": (meter, "out")},
+        limits={"current_limit": 3.0, "max_voltage": 100.0},
+    ).wait()
+    assert result.state == "failed" and "envelope" in result.error.message
+    assert fake.level.get("out", 0.0) == 0.0  # nothing was driven
+    ok = testing.start(
+        level_check,
+        roles={"out": (meter, "out")},
+        limits={"current_limit": 1.0, "max_voltage": 100.0},
+    ).wait()
+    assert ok.state == "done", ok.error

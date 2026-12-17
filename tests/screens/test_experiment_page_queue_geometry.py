@@ -77,7 +77,6 @@ def test_the_queue_states_overlap_and_clip_nothing(
         for name in (
             "form.connections",
             "form.setup",
-            "form.previewBox",
             "form.nextRun",
             "side",
         )

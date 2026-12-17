@@ -91,7 +91,7 @@ class Choice:
 
 @dataclass(frozen=True)
 class SwitchView:
-    """One on/off option of a driver's channel: text (or per-language map), state, default."""
+    """One on/off option of a driver's channel."""
 
     name: str
     label: str | dict

@@ -15,12 +15,10 @@ from nanoapp_sdk.spec import ChannelSpec, DriverSpec
 
 @dataclass(frozen=True)
 class Switch:
-    """One on/off option of a driver's channel, shown on its Instruments card.
+    """One on/off option of a driver's channel, on its Instruments card.
 
-    ``Switch(label, help=None, default=False)``: ``label`` and ``help`` are text, or one
-    text per language. The driver reads the state as ``self.switches[channel][name]``
-    (a ``bool``; ``default`` fills in until the user sets it) and raises ``OutputOff``
-    when it finds that a channel's output went off while an experiment used it.
+    ``label`` and ``help`` are text or one text per language; the driver reads
+    ``self.switches[channel][name]``.
 
     Example:
 
@@ -88,12 +86,10 @@ def driver(*, name: str, channels, simulated: bool = False, switches=None):
     excepted). ``simulated=True`` says
     that the driver only pretends to be an instrument, so that NanoApp tags it as such
     (a plain ``True`` or ``False``; anything else is refused).
-    ``switches={name: Switch(label, help=None, default=False)}`` (at most 4, names are
-    Python names) adds on/off options to the channel card on Instruments. Before a run's
-    first call NanoApp sets ``self.switches`` on the instance: a read-only mapping
-    ``{channel: {name: bool}}`` with every declared default filled in, so
-    ``self.switches[channel]["output_check"]`` says what the user chose. A driver that
-    finds a channel's output off raises ``OutputOff(channel)``; the run fails and says so.
+    ``switches={name: Switch(label, help=None, default=False)}`` (at most 4) adds on/off
+    options to the channel card on Instruments. Before a run's first call NanoApp sets
+    ``self.switches``, ``{channel: {name: bool}}`` read-only with defaults filled in. A
+    driver that finds an output off raises ``OutputOff(channel)``: the run fails.
 
     How NanoApp uses the class. It builds the class with no arguments, so do not rely on
     ``__init__``: set up all state (the link, the identification answer) in

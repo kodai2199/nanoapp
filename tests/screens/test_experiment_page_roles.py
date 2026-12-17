@@ -281,7 +281,10 @@ def test_a_pick_the_instruments_lost_says_it_is_not_on_the_instruments(
     experiments_screen: Make,
 ) -> None:
     screen, page = lockin(experiments_screen, saved=False)
-    for channel in ("lockin1:aux1", "lockin1:aux2"):  # picks made by hand: none is saved
+    for channel in (
+        "lockin1:aux1",
+        "lockin1:aux2",
+    ):  # picks made by hand: none is saved
         page.run.addPick("sources", channel)
     wait_picks(page, "sources", ["lockin1:aux1", "lockin1:aux2"])
     first, _ = rows(screen, "sources")

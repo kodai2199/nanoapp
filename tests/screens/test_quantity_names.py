@@ -144,7 +144,11 @@ def test_a_subscript_in_a_tab_keeps_its_tail(show_window: Any) -> None:
     # the g of V_g hangs below the line: a label cut to its own height read it as a q
     shown = show_window(SEGMENTS, width=800, height=200)
     shown.settle()
-    labels = [i for i in walk(shown.find("tabs"), "texts") if "<sub>" in str(i.property("text"))]
+    labels = [
+        i
+        for i in walk(shown.find("tabs"), "texts")
+        if "<sub>" in str(i.property("text"))
+    ]
     assert len(labels) == 2
     for label in labels:
         assert rich(label) and label.property("clip") is False

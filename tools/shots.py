@@ -360,7 +360,11 @@ def _show_update(bridge: Any, state: str, work: Path) -> None:
 
 
 # a list role starts empty: the real lock-in's AUX OUT 1-2 and AUX IN 1 are added, as a user would
-LOCKIN_PICKS = ("add:aux:lockin1:aux1", "add:aux:lockin1:aux2", "add:aux_in:lockin1:in1")
+LOCKIN_PICKS = (
+    "add:aux:lockin1:aux1",
+    "add:aux:lockin1:aux2",
+    "add:aux_in:lockin1:in1",
+)
 
 
 def _run_views() -> dict[str, AppView]:

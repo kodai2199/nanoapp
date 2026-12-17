@@ -251,17 +251,24 @@ def experiments_screen(
                             role,
                             wired[role],
                         )
-        if saved_lists:  # the project saved each list role's channels: the form starts with them
+        if (
+            saved_lists
+        ):  # the project saved each list role's channels: the form starts with them
             for offer in scene.offers:
                 for role, _kind in offer.roles:
                     kept = [
                         r.channel
                         for r in instruments_fake.STATES[instruments]().roles
-                        if r.role == role and r.channel and r.name.startswith(role + "[")
+                        if r.role == role
+                        and r.channel
+                        and r.name.startswith(role + "[")
                     ]
                     if kept:
                         wiring.choose(
-                            data_folder.connections_path(user, PROJECT), offer.ref, role, kept
+                            data_folder.connections_path(user, PROJECT),
+                            offer.ref,
+                            role,
+                            kept,
                         )
 
         builds: list[str] = []

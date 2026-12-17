@@ -43,7 +43,9 @@ def rect(handle: Handle) -> QRectF:
 
 
 def wide(experiments_screen: Make) -> tuple[ExperimentsScreen, PageScreen]:
-    screen = experiments_screen(state="lockin-form", real_open=True, size=WINDOW, saved_lists=True)
+    screen = experiments_screen(
+        state="lockin-form", real_open=True, size=WINDOW, saved_lists=True
+    )
     page = open_page(screen, run_fake.LOCKIN, confirm=False)
     draw(page)
     return screen, page
@@ -228,7 +230,11 @@ def test_a_list_with_no_largest_count_offers_add(experiments_screen: Make) -> No
         (block,) = [b for b in blocks(screen) if b.property("roleName") == role]
         assert block.part("addButton").property("visible"), role
     # with no channel of its kind, a role still names the kind, never its code name
-    texts = [b.part("addButton").property("text") for b in blocks(screen) if b.property("listed")]
+    texts = [
+        b.part("addButton").property("text")
+        for b in blocks(screen)
+        if b.property("listed")
+    ]
     assert "Add a Source meter" in texts and "Add a DC meter" in texts, texts
 
 

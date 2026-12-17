@@ -21,6 +21,7 @@ PARAMETERS = (
     {"name": "table", "type": "file", "suffixes": [".csv"], "max_kb": 1, **FROM},
     {"name": "mode", "type": "str", "default": "a", **FROM},
     {"name": "skip", "type": "int", "default": 0, **FROM},
+    {"name": "other", "type": "int", "default": 0},
 )
 
 
@@ -170,24 +171,31 @@ def test_edit_after_a_refusal_keeps_the_users_values(
     pick(run_set, tmp_path, "b\n", "b.csv")
     until(lambda: run_set.run.problems.get("table"), what="the refusal")
     run_set.run.setValue("skip", "7")
-    until(lambda: control.called("file_fields")[-1][1:] == ("table", False), what="asked")
+    until(
+        lambda: control.called("file_fields")[-1][1:] == ("table", False), what="asked"
+    )
     until(lambda: not run_set.run.launching(), what="over")
     assert run_set.run.values["mode"] == "mine" and run_set.run.values["skip"] == "7"
 
 
 def test_problem_off_the_file_is_asked_again(run_set: RunSet, tmp_path: Path) -> None:
     def hook(request: Any, file: str, new: bool) -> FileFieldsResult:
-        if request.values.get("skip") in (None, 0, "0"):  # a problem of another field
+        if request.values.get("other") in (
+            None,
+            0,
+            "0",
+        ):  # a problem of a field that is not the file's
             return FileFieldsResult(
-                problems=({"field": "skip", "message": "x"},), request=request
+                problems=({"field": "other", "message": "x"},), request=request
             )
         return answer(request, mode={"value": "b"}, skip={})
 
     control = opened(run_set, hook)
     pick(run_set, tmp_path)
-    until(lambda: not run_set.run.launching(), what="the first ask")
+    until(lambda: control.called("file_fields"), what="the first ask")
+    until(lambda: not run_set.run.launching(), what="its answer")
     assert "mode" in run_set.run.hidden
-    run_set.run.setValue("skip", "3")
+    run_set.run.setValue("other", "3")
     until(lambda: run_set.run.values.get("mode") == "b", what="asked again, new")
     assert control.called("file_fields")[-1][1:] == ("table", True)
     assert not run_set.run.hidden

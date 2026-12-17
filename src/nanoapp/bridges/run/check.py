@@ -274,6 +274,10 @@ class RunCheck:
                 (blocker_said(b, labels) for b in blockers if b.code not in passing),
                 {},
             )
+        if not blocker and (offer := self._offer()) and self._files().owed(form, offer):
+            blocker = own = said(
+                Problem("checks-running")
+            )  # a file's hook is still to answer
         error = result.error
         form.error = (
             None
@@ -286,14 +290,7 @@ class RunCheck:
             }
         )
         form.columns = self._columns_of(result.layout)
-        self.form_ok = (
-            not blocker
-            and form.error is None
-            and not form.file_problems
-            and not self._files().owed(
-                form, self._offer()
-            )  # a file's hook has not answered
-        )
+        self.form_ok = not blocker and form.error is None and not form.file_problems
         self._set(
             problems=mine,
             blocker=blocker,

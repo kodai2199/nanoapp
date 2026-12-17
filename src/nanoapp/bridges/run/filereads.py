@@ -63,9 +63,7 @@ class RunFiles:
         remap: Callable[[Offer], dict[str, Any]],
     ) -> None:
         self._remap = remap
-        self._asking: dict[
-            str, tuple
-        ] = {}  # the key each hook launch in flight was asked for
+        self._asking: dict[str, tuple] = {}  # what each hook in flight was asked
         self._form = form
         self._offer = offer
         self._forms = forms
@@ -116,38 +114,29 @@ class RunFiles:
         )
         self._schedule()
 
-    @staticmethod
-    def _members(offer: Offer, file: str) -> dict[str, ParamSpec]:
-        """The fields the hook of `file` fills in."""
-        return {s.name: s for s in offer.parameters if s.from_file == file != s.name}
+    def _key(self, form: _Form, file: str) -> tuple[str, str]:
+        """What the hook of `file` is asked about: the file's sha and the whole request."""
+        rest = {k: v["sha256"] if _is_file(v) else v for k, v in form.values.items()}
+        return form.values[file]["sha256"], f"{rest}{form.picks}"
 
-    def _key(self, form: _Form, offer: Offer, file: str) -> tuple:
-        """What a file's hook is asked about: the file and the fields it fills in."""
-        names = sorted(self._members(offer, file))
-        return form.values[file]["sha256"], *(str(form.values.get(n)) for n in names)
-
-    def owed(self, form: _Form, offer: Offer | None) -> list[str]:
+    def owed(self, form: _Form, offer: Offer) -> list[str]:
         """The files whose hook has not answered for what the form holds now."""
-        files = (
-            sorted({s.from_file for s in offer.parameters if s.from_file})
-            if offer
-            else []
-        )
+        files = sorted({s.from_file for s in offer.parameters if s.from_file})
         return [
             f for f in files
-            if _is_file(form.values.get(f)) and form.keys.get(f) != self._key(form, offer, f)
+            if _is_file(form.values.get(f)) and form.keys.get(f, ("", ""))[1] != self._key(form, f)[1]
         ]  # fmt: skip
 
     def ask(self, control: Any, request: Any) -> None:
-        """Ask the hook of every file whose answer is owed (`new` for a file not seen before); the
+        """Ask the hook of every file whose answer is owed (`new` for a file not read before); the
         latest answer wins, and `reading` names a file being read the first time."""
         form, offer = self._form(), self._offer()
         if form is None or offer is None:
             return
         reading = ""
         for file in self.owed(form, offer):
-            key, sha = self._key(form, offer, file), form.values[file]["sha256"]
-            new = form.seen.get(file) != sha
+            key = self._key(form, file)
+            new = form.keys.get(file, ("",))[0] != key[0]
             reading = file if new else reading
             launch = f"fields:{offer.ref}:{file}"
             if self._launching(launch) and self._asking.get(launch) == key:
@@ -181,20 +170,24 @@ class RunFiles:
             form.file_problems[file] = said(
                 Problem("plugin-said", {"message": found.get("message")})
             )
+        elif (
+            result.problems
+        ):  # a problem of another field: no answer yet, and the next change asks again
+            form.keys[file] = ("" if new else key[0], key[1])
+            if new:
+                form.answers.pop(file, None)
         else:
-            members = self._members(offer, file)
-            answers = form.answers.setdefault(file, {})
-            for name in members:
-                answers.setdefault(name, {"choices": None, "shown": True})
+            members = {
+                s.name: s for s in offer.parameters if s.from_file == file != s.name
+            }
+            form.answers[file] = {
+                name: {"choices": one.get("choices"), "shown": one.get("shown", True)}
+                for name, one in result.fields.items()
+            }
             for name, one in result.fields.items():
-                answers[name] = {
-                    "choices": one.get("choices"),
-                    "shown": one.get("shown", True),
-                }
                 if new and one.get("value") is not None:
                     form.values[name] = _typed(members[name], one["value"])
-            form.seen[file] = key[0]
-            form.keys[file] = self._key(form, offer, file) if new else key
+            form.keys[file] = self._key(form, file) if new else key
             form.file_problems.pop(file, None)
         if self._form() is form:
             shown = {k: v for k, v in self._problems().items() if k != file}
@@ -217,7 +210,7 @@ class RunFiles:
         if ref is not None:
             self.stale(ref, name)
         form.values[name] = None
-        for found in (form.answers, form.seen, form.keys):
+        for found in (form.answers, form.keys):
             found.pop(name, None)
         form.disk.pop(name, None)
         form.changed.discard(name)

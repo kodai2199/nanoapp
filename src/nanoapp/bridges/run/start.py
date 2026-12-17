@@ -64,7 +64,7 @@ class RunStart:
         self._language = face.language
         self._is_leaving = is_leaving
         self._queue_on = queue_on
-        self.added = added  # the queue bridge adds the form the sheet was for
+        self.added = added
         self._sync_can_start = sync_can_start
         self._on_changed = on_changed
         self._own_run = own_run

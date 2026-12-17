@@ -163,9 +163,7 @@ class Run(Bridge):
         self._connections: Any = (
             None  # the connections bridge; `use_connections` sets it
         )
-        self.queue_add: Callable[[], None] = lambda: (
-            None
-        )  # the Queue bridge adds the form
+        self.queue_add: Callable[[], None] = lambda: None  # the Queue adds
         self.queue_on: Callable[[], bool] = (
             _never  # the Queue bridge says when it feeds
         )

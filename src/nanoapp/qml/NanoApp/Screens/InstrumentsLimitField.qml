@@ -16,6 +16,8 @@ AppNumberField {
     property string saved
     // What a run uses while nothing is typed (the kind's default, worded), shown where the dash is.
     property string preset
+    // What the empty field says when the limit has no default (a map, empty: none).
+    property var hint: ({})
     // The refusal the field shows, as the bridge said it (an empty map: none).
     property var error: ({})
     // What the core holds, which Esc brings back (the bridge says it: a refused text is not it).
@@ -28,7 +30,7 @@ AppNumberField {
     // focus leaving the field both send: the bridge is told once).
     property string sentText
 
-    placeholderText: root.preset !== "" ? root.preset : "–"
+    placeholderText: root.preset !== "" ? root.preset : Messages.has(hint) ? Messages.said(hint) : "–"
     description: InstrumentsWords.limitDescription(limit)
     errorText: Messages.said(error)
     onSavedChanged: {

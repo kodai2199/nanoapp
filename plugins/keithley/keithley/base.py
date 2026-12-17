@@ -103,14 +103,18 @@ class Keithley(kinds.SourceMeter, DCMeter):
         self._on[channel] = on
         self._held.add(channel)
 
+    def check_level(self, channel, volts):
+        """Refuse a level outside the model's envelope with the channel's current limit."""
+        self._model.check_level(
+            volts, self._limit.get(channel, self._model.limit_range[1])
+        )
+
     def set_voltage(self, channel, volts):
         if channel in self._meter:
             raise RuntimeError(
                 f"channel {channel} is a meter in this run: a channel is a source or a meter"
             )
-        self._model.check_level(
-            volts, self._limit.get(channel, self._model.limit_range[1])
-        )
+        self.check_level(channel, volts)
         self._set_level(channel, volts)
         if volts == 0.0:
             self._held.discard(channel)  # walked back: the source's run is over

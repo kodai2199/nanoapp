@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import inspect
 import math
+from types import MappingProxyType
 
 from nanoapp_sdk._text import check_text
 from nanoapp_sdk.errors import DeclarationError, ParameterError
@@ -55,16 +56,27 @@ class Pick:
     """One picked channel of a role: ``role``, ``index`` (None for a single role),
     ``channel`` and ``kind`` (text) and ``settings`` (a ``Settings`` object, or None)
     and ``at_end`` ("zero" or "keep": how the run leaves the channel; the pick's own, else
-    its role's first at_end value).
+    its role's first at_end value) and ``limits`` (a read-only mapping: the channel's limits, ``{}`` if none).
     """
 
-    def __init__(self, role, index, channel, kind, settings, fields=(), at_end="zero"):
+    def __init__(
+        self,
+        role,
+        index,
+        channel,
+        kind,
+        settings,
+        fields=(),
+        at_end="zero",
+        limits=None,
+    ):
         self.role = role
         self.index = index
         self.channel = channel
         self.kind = kind
         self.settings = settings
         self.at_end = at_end
+        self.limits = MappingProxyType(dict(limits or {}))
         self._fields = tuple(fields)
 
     def field(self, setting: str | None = None) -> str:
@@ -320,7 +332,14 @@ def _pick(decl, role, index, item, add) -> Pick | None:
         return None
     fields = tuple(s.name for s in role.settings)
     return Pick(
-        role.name, index, item["channel"], item["kind"], settings, fields, at_end
+        role.name,
+        index,
+        item["channel"],
+        item["kind"],
+        settings,
+        fields,
+        at_end,
+        item.get("limits"),
     )
 
 

@@ -55,6 +55,7 @@ Repeater {
         good: field.shown.good
         fromFile: field.shown.fromFile
         error: field.shown.error
+        hint: field.shown.hint
         Layout.fillWidth: true
         Layout.minimumWidth: 0
     }

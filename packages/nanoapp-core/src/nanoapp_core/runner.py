@@ -1161,6 +1161,10 @@ class Runner:
             self._observe(run, "folder", run.folder)
         kinds = _binding_kinds(entry, roles)
         run.kinds = kinds
+        limits_at = {
+            _channel_text(i, c): self._instrument_set.instruments[i].limits_for(c)
+            for i, c in roles.values()
+        }
         run.kind_decls = self._kind_decls(entry, roles, run.picks)
         run.lent = True
         try:
@@ -1224,6 +1228,7 @@ class Runner:
                     run.picks.values(),
                     bindings=True,
                     at_ends={name: decl[1] for name, decl in run.kind_decls.items()},
+                    limits=lambda text: limits_at.get(text, {}),
                 )
             }
             if run.inputs is None

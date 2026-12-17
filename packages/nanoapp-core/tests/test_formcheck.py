@@ -11,6 +11,7 @@ import pytest
 from nanoapp_core import environments, formcheck
 from nanoapp_core.formcheck import FormCheck
 from nanoapp_core.runcontrol import Pick, Request
+from nanoapp_sdk.spec import RoleSpec
 
 from core_support.roles import ENV, REAL_PLUGINS, TEST_PLUGINS, sweep
 from core_support.runner import alive
@@ -349,3 +350,22 @@ def test_a_form_worker_is_stamped_with_the_plugins_python_files(tmp_path):
     assert formcheck._stamp(folder) is not None
     (folder / "pyproject.toml").unlink()
     assert formcheck._stamp(folder) is None
+
+
+def test_limits_reach_the_form():
+    """Every pick the worker is asked about carries its channel's merged limits."""
+    decls = (
+        RoleSpec("gate", "SourceMeter"),
+        RoleSpec("sources", "SourceMeter", shape="list"),
+    )
+    chosen = [
+        formcheck.Chosen("gate", "gate", None, "smu1:a", {}, None),
+        formcheck.Chosen("sources[0]", "sources", 0, "smu1:b", {}, None),
+    ]
+    table = {"smu1:a": {"max_voltage": 5.0, "max_edge": 1.0}}
+    sent = formcheck.roles_payload(
+        decls, chosen, limits=lambda text: table.get(text, {})
+    )
+    assert sent["gate"]["limits"] == {"max_voltage": 5.0, "max_edge": 1.0}
+    assert sent["sources"][0]["limits"] == {}
+    assert "limits" not in formcheck.roles_payload(decls, chosen)["gate"]

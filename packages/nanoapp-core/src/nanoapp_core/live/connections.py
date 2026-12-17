@@ -434,23 +434,28 @@ class Connections(Part):
         self, name: str, channel: str | None, limit: str, value: float | None
     ) -> None:
         """Set one limit of a channel of instrument ``name`` (None: the whole instrument);
-        None clears it. Saved at once; refused "not-saved" (and nothing changes) when the
+        None clears it. A max_edge above the max_voltage is refused, whichever was
+        written last, at either scope. Saved at once; refused "not-saved" (and nothing changes) when the
         file cannot be written."""
         item = self._file[name]
-        if channel is None:
-            limits = {k: v for k, v in item.limits.items() if k != limit}
-            if value is not None:
-                limits[limit] = value
-            self.put(dataclasses.replace(item, limits=limits))
-            return
+        limits = dict(item.limits)
         table = {k: dict(v) for k, v in item.channel_limits.items()}
-        own = table.setdefault(channel, {})
+        own = limits if channel is None else table.setdefault(channel, {})
         own.pop(limit, None)
         if value is not None:
             own[limit] = value
-        if not own:
+        if not own and channel is not None:
             del table[channel]
-        self.put(dataclasses.replace(item, channel_limits=table))
+        if limit in ("max_edge", "max_voltage"):
+            for key in (None, *table):
+                now = {**limits, **table.get(key, {})}
+                edge, top = now.get("max_edge"), now.get("max_voltage")
+                if edge and top and edge > top:
+                    reason = "above-voltage" if limit == "max_edge" else "below-edge"
+                    raise Refused(
+                        Problem("invalid", {"reason": reason, "max": top, "min": edge})
+                    )
+        self.put(dataclasses.replace(item, limits=limits, channel_limits=table))
 
     def set_wired_to(self, name: str, channel: str, label: str) -> None:
         """Wire a channel of instrument ``name`` to ``label`` (free text; empty clears it).

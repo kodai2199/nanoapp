@@ -277,3 +277,123 @@ def test_a_huge_read_back_without_a_bound_is_stopped_by_the_step_count():
     with pytest.raises(LimitError, match="max_step"):
         kinds.SourceMeter.call(link, "set_voltage", 1.0)
     assert link.sent == []
+
+
+# --- jump and check_level (M9.2 A2) -------------------------------------------------
+
+
+class Checked(kinds.SourceMeter):
+    """A driver with its own check_level, the Keithley's way."""
+
+
+class JumpLink(Link):
+    def __init__(self, *args, has=(), **kwargs):
+        super().__init__(*args, **kwargs)
+        self._has = set(has)
+
+    def has(self, method):
+        return method in self._has
+
+    def send(self, method, *args):
+        if method == "check_level" and "check_level" in self._has:
+            self.calls.append((method, *args))
+            if abs(args[0]) > 30:
+                raise LimitError("the model's envelope")
+            return None
+        return super().send(method, *args)
+
+
+def test_jump_within_edge_is_one_command():
+    link = JumpLink({"max_edge": 1.0, "max_step": 0.1, "max_voltage": 10.0}, read=0.5)
+    kinds.SourceMeter.call(link, "jump", 1.5)
+    assert link.sent == [1.5]  # one command, not a walk of steps of 0.1
+    kinds.SourceMeter.call(link, "jump", 0.6)
+    assert link.sent == [1.5, 0.6]
+    assert link.slept == []
+
+
+def test_jump_beyond_edge_refused():
+    link = JumpLink({"max_edge": 1.0, "max_voltage": 20.0}, read=0.0)
+    with pytest.raises(LimitError, match=r"\Aa 10 V jump; the out allows 1 V\Z"):
+        kinds.SourceMeter.call(link, "jump", 10.0)
+    assert link.sent == []  # nothing sent, and never walked quietly
+
+
+def test_jump_without_edge_refused():
+    link = JumpLink({"max_voltage": 20.0}, read=0.0)
+    with pytest.raises(LimitError, match=r"\Athe out has no direct edges\Z"):
+        kinds.SourceMeter.call(link, "jump", 0.1)
+    assert link.sent == []
+
+
+def test_jump_beyond_max_voltage_refused():
+    link = JumpLink({"max_edge": 50.0, "max_voltage": 5.0}, read=0.0)
+    with pytest.raises(LimitError, match="beyond limit"):
+        kinds.SourceMeter.call(link, "jump", 6.0)
+    assert link.sent == []
+
+
+def test_check_level_default():
+    link = JumpLink({"max_voltage": 10.0})
+    kinds.SourceMeter.call(link, "check_level", -10.0)
+    with pytest.raises(LimitError, match="beyond"):
+        kinds.SourceMeter.call(link, "check_level", 10.5)
+    wide = JumpLink({"max_voltage": 500.0})
+    with pytest.raises(LimitError, match="200"):
+        kinds.SourceMeter.call(wide, "check_level", 250.0)
+    assert link.sent == [] and link.calls == []  # it touches no instrument
+
+
+def test_check_level_uses_the_drivers_own_when_it_has_one():
+    link = JumpLink({"max_voltage": 100.0}, has=("check_level",))
+    kinds.SourceMeter.call(link, "check_level", 20.0)
+    with pytest.raises(LimitError, match="envelope"):
+        kinds.SourceMeter.call(link, "check_level", 40.0)
+    assert link.calls == [("check_level", 20.0), ("check_level", 40.0)]
+
+
+@pytest.mark.parametrize(
+    "limits, read, volts, sent",
+    [
+        ({"max_edge": 2.0, "max_voltage": 10.0}, 0.5, -1.5, [-1.5]),  # negative volts
+        ({"max_edge": 0, "max_voltage": 10.0}, 2.0, 2.0, [2.0]),  # only the same level
+        ({"max_edge": 1.0, "max_voltage": 10.0}, 0.0, 1.0, [1.0]),  # exactly the edge
+        ({"max_edge": 0.3, "max_voltage": 10.0}, 0.1, 0.4, [0.4]),  # float noise
+    ],
+)
+def test_jump_edge_cases_pass(limits, read, volts, sent):
+    link = JumpLink(limits, read=read)
+    kinds.SourceMeter.call(link, "jump", volts)
+    assert link.sent == sent
+
+
+@pytest.mark.parametrize(
+    "limits, read, volts",
+    [
+        ({"max_edge": 0, "max_voltage": 10.0}, 2.0, 2.5),  # zero edge: no change at all
+        ({"max_edge": 1.0, "max_voltage": 10.0}, 0.5, -0.6),  # across zero counts
+        ({"max_edge": 1.0, "max_voltage": 10.0}, 0.0, 1.001),  # just beyond the edge
+    ],
+)
+def test_jump_edge_cases_refused(limits, read, volts):
+    link = JumpLink(limits, read=read)
+    with pytest.raises(LimitError, match="jump"):
+        kinds.SourceMeter.call(link, "jump", volts)
+    assert link.sent == []
+
+
+def test_jump_after_a_walked_set_voltage_starts_from_the_new_level():
+    link = JumpLink({"max_edge": 1.0, "max_step": 0.5, "max_voltage": 10.0}, read=0.0)
+    kinds.SourceMeter.call(link, "set_voltage", 3.0)  # walked, not read again
+    with pytest.raises(LimitError, match="jump"):
+        kinds.SourceMeter.call(link, "jump", 0.5)  # 2.5 V away from 3 V
+    kinds.SourceMeter.call(link, "jump", 3.8)
+    assert link.sent[-1] == 3.8
+
+
+@pytest.mark.parametrize("bad", [9.9e37, float("nan"), "x", None])
+def test_first_jump_with_an_unusable_read_back_sends_nothing(bad):
+    link = JumpLink({"max_edge": 1.0, "max_voltage": 10.0}, read=bad)
+    with pytest.raises(LimitError, match="read back"):
+        kinds.SourceMeter.call(link, "jump", 0.5)
+    assert link.sent == []

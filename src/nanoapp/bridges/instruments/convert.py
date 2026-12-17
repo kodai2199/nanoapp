@@ -332,6 +332,9 @@ def _limit(
         "defaultText": si_number(limit.default, step),
         "good": si_number(limit.value, step),
         "error": _told(problem, None) if problem is not None else {},
+        "hint": _told(Problem("no-direct-edges"), None)
+        if limit.name == "max_edge" and limit.value is None
+        else {},
         "fromFile": not refused and bool(limit.error),
     }
 

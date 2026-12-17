@@ -21,7 +21,9 @@ MODULES = sorted(p.stem for p in CORE.glob("*.py") if p.stem != "__init__")
 def _imports(module: str) -> set[str]:
     """The core modules `module` imports, anywhere in its source."""
     found: set[str] = set()
-    for node in ast.walk(ast.parse((CORE / f"{module}.py").read_text(encoding="utf-8"))):
+    for node in ast.walk(
+        ast.parse((CORE / f"{module}.py").read_text(encoding="utf-8"))
+    ):
         if isinstance(node, ast.ImportFrom) and node.module:
             if node.module == "nanoapp_core":
                 found.update(a.name for a in node.names if a.name in MODULES)

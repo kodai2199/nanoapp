@@ -195,7 +195,7 @@ class Kind:
     """
 
     methods: tuple = ()
-    extra: tuple = ()  # calls the kind carries out itself: allowed on a port, not asked of a driver
+    extra: tuple = ()  # calls the kind makes itself: on a port, not asked of a driver
     limits: tuple = ()
     limit_units: dict = {}
     default_limits: dict = {}
@@ -631,11 +631,9 @@ class SourceMeter(Kind):
     ``set_current_limit(amps)`` once per run per channel, on the first call that touches the
     channel and before any voltage. The driver checks it against its own instrument's range.
 
-    ``max_edge`` (optional) is the largest change ``jump(volts)`` may make: one
-    ``set_voltage`` command, never a walk. A larger change, or any jump when no
-    ``max_edge`` is set, is a ``LimitError`` and nothing is sent. ``check_level(volts)``
-    refuses a level the channel cannot give, before anything is switched on: the driver's
-    own ``check_level(channel, volts)`` when it has one, else ``max_voltage`` and 200 V.
+    ``max_edge`` (optional): ``jump(volts)`` sets one level in one command if the change is
+    within it, else ``LimitError``, never a walk. ``check_level(volts)`` refuses a level
+    the channel cannot give: the driver's own ``check_level(channel, volts)``, else 200 V.
 
     Safe state: the channel walks back to 0 V, under the same limits.
 
@@ -689,32 +687,25 @@ class SourceMeter(Kind):
 
     @classmethod
     def _level(cls, link, args):
-        if len(args) != 1 or isinstance(args[0], bool):
-            raise TypeError(f"{link.name}: takes one voltage, in V; got {args!r}")
-        volts = args[0]
-        if not isinstance(volts, (int, float)) or not math.isfinite(volts):
+        number = len(args) == 1 and isinstance(args[0], (int, float))
+        if not number or isinstance(args[0], bool) or not math.isfinite(args[0]):
             raise TypeError(
-                f"{link.name}: voltage must be a finite number, in V; got {volts!r}"
+                f"{link.name}: takes one finite voltage, in V; got {args!r}"
             )
-        return float(volts)
+        return float(args[0])
 
     @classmethod
     def _jump(cls, link, *args):
         """One ``set_voltage`` when the change is within ``max_edge``; never a walk."""
         volts = cls._level(link, args)
-        edge = link.limits.get("max_edge")
+        edge, largest = link.limits.get("max_edge"), link.limits.get("max_voltage")
         if edge is None:
             raise LimitError(f"{link.name} has no direct edges")
-        largest = link.limits.get("max_voltage")
         if largest is not None and abs(volts) > largest:
-            raise LimitError(
-                f"{link.name}: {volts} V beyond limit {largest} V (max_voltage)"
-            )
+            raise LimitError(f"{link.name}: {volts} V beyond limit {largest} V")
         cls._first_touch(link)
         start = link.state.get("voltage")
-        if start is None:
-            start = cls._read_back(link)
-        change = abs(volts - start)
+        change = abs(volts - (cls._read_back(link) if start is None else start))
         if change > edge * (1 + 1e-9):
             raise LimitError(
                 f"{link.name}: a {change:g} V jump; the channel allows {edge:g} V"
@@ -724,16 +715,14 @@ class SourceMeter(Kind):
 
     @classmethod
     def _check_level(cls, link, *args):
-        """Refuse a level the channel cannot give; nothing is sent to the instrument."""
+        """Refuse a level the channel cannot give; the default sends nothing."""
         volts = cls._level(link, args)
         if link.has("check_level"):
             cls._first_touch(link)  # the driver judges with the channel's current limit
             return link.send("check_level", volts)
         largest = min(link.limits.get("max_voltage", 200.0), 200.0)
         if abs(volts) > largest:
-            raise LimitError(
-                f"{link.name}: {volts:g} V beyond the largest {largest:g} V"
-            )
+            raise LimitError(f"{link.name}: {volts:g} V beyond {largest:g} V")
 
     @classmethod
     def _first_touch(cls, link):

@@ -14,7 +14,6 @@ from nanoapp_core.live.limits import (
     _MAX_STEP_DELAY,
     _below_output,
     _Invalid,
-    _edge_within,
     _limit_error,
     _parse_limit,
 )
@@ -505,11 +504,6 @@ class Channels(Part):
             if text is not None and text.strip():
                 try:
                     value = _parse_limit(limit, text, units[limit])
-                    _edge_within(
-                        limit,
-                        value,
-                        self.limits_of(getattr(self.entry(role), "channel", None)),
-                    )
                 except _Invalid as error:
                     raise Refused(error.problem) from None
             self._walks.check_still(role)
@@ -580,7 +574,6 @@ class Channels(Part):
             if text is not None and text.strip():
                 try:
                     value = _parse_limit(limit, text, units[limit])
-                    _edge_within(limit, value, item.limits_for(channel))
                 except _Invalid as error:
                     raise Refused(error.problem) from None
             self._connections.set_limit(instrument, channel, limit, value)

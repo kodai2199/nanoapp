@@ -78,13 +78,6 @@ def _parse_limit(name: str, text: str, unit: str = "") -> float:
     return value
 
 
-def _edge_within(name: str, value: float | None, limits: Mapping[str, float]) -> None:
-    """`_Invalid` when a `max_edge` is above the channel's `max_voltage`."""
-    top = limits.get("max_voltage")
-    if name == "max_edge" and value is not None and top is not None and value > top:
-        raise _Invalid("above-voltage", max=top)
-
-
 def _limit_error(name: str, value: float | None) -> str | None:
     """Why a value a file holds cannot be used: only a `step_delay` over the bound."""
     if name == "step_delay" and value is not None and value > _MAX_STEP_DELAY:

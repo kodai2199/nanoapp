@@ -1006,7 +1006,6 @@ class Runner:
         return entry, {}, [], values, {}
 
     def _limits_of(self, text: str) -> dict[str, float]:
-        """The merged limits of the channel `instrument:channel` (a whole instrument: its own)."""
         name, _, channel = text.partition(":")
         item = self._instrument_set.instruments.get(name)
         return item.limits_for(channel or None) if item else {}

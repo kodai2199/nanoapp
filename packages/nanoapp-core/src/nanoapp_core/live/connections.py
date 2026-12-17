@@ -437,6 +437,11 @@ class Connections(Part):
         None clears it. Saved at once; refused "not-saved" (and nothing changes) when the
         file cannot be written."""
         item = self._file[name]
+        top = (
+            item.limits_for(channel).get("max_voltage") if limit == "max_edge" else None
+        )
+        if top is not None and (value or 0) > top:
+            raise Refused(Problem("invalid", {"reason": "above-voltage", "max": top}))
         if channel is None:
             limits = {k: v for k, v in item.limits.items() if k != limit}
             if value is not None:

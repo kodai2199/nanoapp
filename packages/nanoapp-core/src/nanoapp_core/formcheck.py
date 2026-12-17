@@ -346,8 +346,8 @@ def roles_payload(
     """The `roles` the worker's `form`, `confirm` and `start` take, in plain data.
 
     `bindings` adds each pick's binding name (for `start`); `at_ends` gives each binding's
-    resolved at_end where the pick has none of its own (sent only for `start`); `limits` gives
-    a channel text's merged limits, which every pick carries (`Pick.limits` in the form).
+    resolved at_end where the pick has none of its own (sent only for `start`); `limits(channel
+    text)` gives the limits every pick carries.
     """
     sent: dict = {}
     for role in decls:

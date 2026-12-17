@@ -78,7 +78,20 @@ def _choice_labels(spec: ParamSpec, language: str) -> list[str]:
     ]
 
 
-def _parameter(spec: ParamSpec, language: str) -> dict[str, Any]:
+def _unshown(offer: Offer, form: _Form) -> list[str]:
+    """The fields a file fills in that show nothing yet: the file has not been read, or its hook says not."""
+    hidden = []
+    for s in offer.parameters:
+        if s.from_file and s.from_file != s.name:
+            answered = form.answers.get(s.from_file)
+            if answered is None or not answered.get(s.name, {}).get("shown", True):
+                hidden.append(s.name)
+    return hidden
+
+
+def _parameter(
+    spec: ParamSpec, language: str, answer: Mapping[str, Any] | None = None
+) -> dict[str, Any]:
     found: dict[str, Any] = {
         "name": spec.name,
         "label": in_language(spec.label, language) or spec.name,
@@ -96,6 +109,10 @@ def _parameter(spec: ParamSpec, language: str) -> dict[str, Any]:
         "when": _when(spec.when),
         "line": spec.line,
     }
+    found["fromFile"] = bool(spec.from_file)
+    if answer and answer.get("choices"):  # the file's own choices
+        found["kind"] = "choice"
+        found["choices"] = found["choiceLabels"] = [_text(c) for c in answer["choices"]]
     found["segmented"] = found["kind"] == "choice" and layout.segmented(found)
     if found["kind"] == "file":
         found["suffixes"] = list(spec.suffixes or ())
@@ -222,7 +239,9 @@ def _experiment_map(
     language: str,
     found: ExperimentSpec | None = None,
     instruments: Sequence[Mapping[str, Any]] = (),
+    answers: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
+    answers = answers or {}
     plots: list[dict[str, Any]] = []
     names: dict[str, None] = {}
     for plot in offer.plots:
@@ -268,7 +287,12 @@ def _experiment_map(
         "ref": offer.ref,
         "name": in_language(offer.name, language),
         "plugin": offer.plugin,
-        "parameters": [_parameter(spec, language) for spec in offer.parameters],
+        "parameters": [
+            _parameter(
+                spec, language, answers.get(spec.from_file or "", {}).get(spec.name)
+            )
+            for spec in offer.parameters
+        ],
         "roles": [
             _role_map(decl, instruments, language, offer.kind_labels) for decl in decls
         ],
@@ -312,8 +336,14 @@ class _Form:
     disk: dict[str, tuple[int, int]] = field(default_factory=dict)
     changed: set[str] = field(default_factory=set)
     file_problems: dict[str, dict[str, Any]] = field(default_factory=dict)
+    # a file's hook (M9.2): what it answered per file, then per member ({choices, shown}), and per
+    # file the (sha read, request answered) of its last answer (see `RunFiles.owed`)
+    answers: dict[str, dict[str, dict[str, Any]]] = field(default_factory=dict)
+    keys: dict[str, tuple[str, str]] = field(default_factory=dict)
 
     def forget_files(self) -> None:
+        self.answers.clear()
+        self.keys.clear()
         self.disk.clear()
         self.changed.clear()
         self.file_problems.clear()

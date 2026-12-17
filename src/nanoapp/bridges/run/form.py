@@ -120,6 +120,7 @@ class RunForm:
             schedule=schedule,
             fail=fail,
             hidden=self.picks.hidden,
+            remap=self.experiment_map,
             problems=problems,
             not_locked=not_locked,
             locked_for=locked_for,
@@ -253,7 +254,11 @@ class RunForm:
 
     def experiment_map(self, offer: Offer) -> dict[str, Any]:
         return _experiment_map(
-            offer, self._context.language, self._spec(offer), self._instruments_roles()
+            offer,
+            self._context.language,
+            self._spec(offer),
+            self._instruments_roles(),
+            self.form.answers if self.form is not None else {},
         )
 
     def picks_changed(self, form: _Form, role: str | None = None) -> None:
@@ -478,7 +483,9 @@ class RunForm:
         for name, value in request.values.items():
             if name in known and known[name].type == "file":
                 self.files.stale(offer.ref, name)  # a read in flight is not this value
-            if _is_file(value):  # taken back: read before, so not watched
+            # taken back: read before (so not watched), its values the request's
+            if _is_file(value):
+                form.keys[name] = (str(value.get("sha256")), "")
                 form.disk.pop(name, None)
                 form.changed.discard(name)
                 form.file_problems.pop(name, None)

@@ -19,6 +19,7 @@ from nanoapp.bridges.run.fields import (
     _field,
     _Form,
     _hidden_in,
+    _unshown,
     _native,
     _offered,
     _Pick,
@@ -138,6 +139,7 @@ class RunPicks:
     def hidden(self, offer: Offer, form: _Form) -> list[str]:
         """The fields `when` hides now: parameters, and settings of picks (`sources[1].start`)."""
         _, _, hidden = _hidden_in(offer.parameters, form.values)
+        hidden += _unshown(offer, form)
         for decl in self.specs():
             for index, pick in enumerate((form.picks or {}).get(decl.name, ())):
                 _, _, names = _hidden_in(decl.settings, pick.settings)

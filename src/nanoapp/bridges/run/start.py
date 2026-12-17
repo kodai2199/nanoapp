@@ -42,6 +42,7 @@ class RunStart:
         refused: Callable[[str, dict[str, Any]], None],
         is_leaving: Callable[[], bool],
         queue_on: Callable[[], bool],
+        added: Callable[[], None],
         sync_can_start: Callable[[], None],
         on_changed: Callable[[], None],
         own_run: Callable[[str], None],
@@ -63,6 +64,7 @@ class RunStart:
         self._language = face.language
         self._is_leaving = is_leaving
         self._queue_on = queue_on
+        self.added = added
         self._sync_can_start = sync_can_start
         self._on_changed = on_changed
         self._own_run = own_run
@@ -104,6 +106,8 @@ class RunStart:
             raise Refused(Problem("queue-on"))
         if self.going:
             raise Refused(Problem("run-active"))
+        if self._check.owed():  # a file's hook has not answered
+            raise Refused(Problem("checks-running"))
         changing = self._hub.changing_for(request)
         if changing:
             raise Refused(Problem("plugin-changing", {"plugin": changing}))
@@ -117,18 +121,29 @@ class RunStart:
         if self._get("confirming"):
             raise Refused(Problem("confirming"))
         request, control = self.preflight()
-        spec = self._spec()
-        if spec and spec.confirm and getattr(control, "confirm", None):
-            self._confirm.ask(control, request)
+        if self.ask_add(request, adds=False):
             return
         self.begin(control, request)
+
+    def ask_add(self, request: Request, adds: bool = True) -> bool:
+        """The sheet a run shows before it starts (or is queued: `adds`), when the experiment
+        declares `confirm`: True when asked (`confirmStart` goes on); False none show."""
+        control, spec = self._hub.control, self._spec()
+        if not (spec and spec.confirm and getattr(control, "confirm", None)):
+            return False
+        self._confirm.ask(control, request, adds=adds)
+        return True
 
     def confirm_start(self) -> None:
         """Start the run with the lines on show (Ctrl+Enter, or the button). The form must be
         the confirmed one: `stale` otherwise, and the dialog goes."""
         if not self._get("confirming") or not self._confirm.ready:
             raise Refused(Problem("no-confirmation"))
+        adds = self._get("confirmAdds")
         lines = self._confirm.accept()
+        if adds:  # added to the queue, not started: the queue checks it as it does any
+            self.added()
+            return
         request, control = self.preflight()
         self.begin(control, replace(request, confirmation=lines))
 

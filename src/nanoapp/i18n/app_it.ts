@@ -413,6 +413,10 @@
         <source>Start</source>
         <translation>Avvia</translation>
     </message>
+    <message>
+        <source>Add</source>
+        <translation>Aggiungi</translation>
+    </message>
 </context>
 <context>
     <name>ComparePlotCard</name>
@@ -2905,6 +2909,14 @@
     <message>
         <source>No file chosen</source>
         <translation>Nessun file scelto</translation>
+    </message>
+    <message>
+        <source>Reading %1…</source>
+        <translation>Lettura di %1…</translation>
+    </message>
+    <message>
+        <source>Choose a file: its columns and how it is read show here</source>
+        <translation>Scegli un file: qui compaiono le sue colonne e come viene letto</translation>
     </message>
     <message>
         <source>%1 changed on disk</source>

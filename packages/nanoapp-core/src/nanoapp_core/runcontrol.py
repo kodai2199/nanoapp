@@ -491,6 +491,11 @@ class RunControl:
         May block like `form`."""
         return self._forms.plan(request)
 
+    def file_fields(self, request: Request, file: str, new: bool = False):
+        """What the `from_file` hook of file field `file` fills in for `request` (`new`: the
+        file was not seen before). May block like `form`."""
+        return self._forms.file_fields(request, file, new)
+
     def spec(self, ref: str) -> ExperimentSpec | None:
         """The manifest spec of an experiment (`Offer.ref`), None when unknown: the queue
         reads the settings of its roles from it."""

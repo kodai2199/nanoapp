@@ -1,0 +1,177 @@
+"""The form's file fields on screen (M9.2 B2, R2): only the file before one is read, "Reading ..." while it is,
+the fields after, a parquet without its CSV fields; and a queued run shows its summary to accept. Drawing on."""
+
+from __future__ import annotations
+
+import threading
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+import pytest
+from PySide6.QtCore import QMetaObject, Qt
+from tests.bridges_support import until
+from tests.harness.experiments import Make
+from tests.harness.page import PageScreen, open_page
+from tools.fakes import run as run_fake
+
+pytest_plugins = (
+    "tests.bridges_support",
+    "tests.harness.instruments",
+    "tests.harness.experiments",
+)
+
+
+DIALOG = "dialogs.beforeRunDialog"
+
+
+def form(make: Make, state: str = "from-file") -> PageScreen:
+    screen = make(state=state, real_open=True)
+    return open_page(screen, run_fake.PULSES)
+
+
+def choose(page: PageScreen, tmp_path: Path, name: str) -> None:
+    path = tmp_path / name
+    path.write_bytes(b"vg;id\n1;2\n")
+    page.run.chooseFile("table", str(path))
+    until(lambda: page.run.files.get("table"), what="the file")
+
+
+def labels(page: PageScreen) -> list[str]:
+    """The labels of the fields shown."""
+    return [
+        str(f.part("label").property("text"))
+        for f in page.fields()
+        if f.shown() and f.part("label").shown()
+    ]
+
+
+def test_csv_fields_appear_after_reading(
+    experiments_screen: Make, tmp_path: Path
+) -> None:
+    page = form(experiments_screen)
+    assert "Column" not in labels(page) and "Delimiter" not in labels(page)
+    choose(page, tmp_path, "p.csv")
+    until(lambda: not page.run.hidden, what="the fields")
+    page.screen.shown.wait_until(
+        lambda: {"Column", "Delimiter"} <= set(labels(page)), "both fields"
+    )
+
+
+def test_parquet_shows_column_only(experiments_screen: Make, tmp_path: Path) -> None:
+    page = form(experiments_screen)
+    choose(page, tmp_path, "p.parquet")
+    until(lambda: page.run.hidden == ["delimiter"], what="the column only")
+    page.screen.shown.wait_until(lambda: "Column" in labels(page), "the column")
+    assert "Delimiter" not in labels(page)
+
+
+def file_fields(page: PageScreen) -> dict[str, Any]:
+    """The shown file fields by label."""
+    found = {
+        str(f.part("label").property("text")): f.part("fileField")
+        for f in page.fields()
+    }
+    return {k: h for k, h in found.items() if h.exists() and h.shown()}
+
+
+def file_field(page: PageScreen) -> Any:
+    return file_fields(page)["Pulse file"]
+
+
+def test_reading_label_and_hint(
+    experiments_screen: Make, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    gate, real = threading.Event(), run_fake.read_file_fields
+
+    def slow(request: Any, file: str, new: bool) -> Any:
+        gate.wait(5)
+        return real(request, file, new)
+
+    monkeypatch.setattr(run_fake, "read_file_fields", slow)
+    page = form(experiments_screen)
+    hint = file_field(page).part("fileHint")
+    page.screen.shown.wait_until(hint.shown, "the hint")
+    assert str(hint.property("text")).startswith("Choose a file")
+    choose(page, tmp_path, "p.csv")
+    name = file_field(page).part("fileName")
+    page.screen.shown.wait_until(
+        lambda: name.property("text") == "Reading p.csv\u2026", "the label"
+    )
+    assert not hint.shown()
+    gate.set()
+    page.screen.shown.wait_until(lambda: name.property("text") == "p.csv", "the name")
+
+
+def test_only_the_hooked_file_says_reading(
+    experiments_screen: Make, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    gate, real = threading.Event(), run_fake.read_file_fields
+    monkeypatch.setattr(
+        run_fake,
+        "read_file_fields",
+        lambda request, file, new: (gate.wait(5), real(request, file, new))[1],
+    )
+    offer = run_fake.from_file_offer()
+    extra = {
+        "name": "extra",
+        "type": "file",
+        "suffixes": [".csv"],
+        "max_kb": 64,
+        "label": "Extra file",
+    }
+    monkeypatch.setattr(
+        run_fake,
+        "from_file_offer",
+        lambda: replace(
+            offer, parameters=(*offer.parameters, *run_fake.specs((extra,)))
+        ),
+    )
+    page = form(experiments_screen)
+    (tmp_path / "e.csv").write_bytes(b"x\n")
+    page.run.chooseFile("extra", str(tmp_path / "e.csv"))
+    choose(page, tmp_path, "p.csv")
+    until(lambda: page.run.reading == "table", what="reading")
+    fields = file_fields(page)
+    assert (
+        fields["Pulse file"].part("fileName").property("text") == "Reading p.csv\u2026"
+    )
+    assert fields["Extra file"].part("fileName").property("text") == "e.csv"
+    gate.set()
+
+
+def adding(experiments_screen: Make) -> PageScreen:
+    """The pulses page with Add to runs queue pressed: the sheet is open, its lines in."""
+    screen = experiments_screen(state="confirm-form", real_open=True)
+    page = open_page(screen, run_fake.PULSES)
+    screen.seams.fill(page.run)
+    until(lambda: page.run.canStart, what="Start enabled")
+    screen.shown.settle()
+    page.screen.click(page.visible("form.addToQueueButton"))
+    screen.shown.wait_until(lambda: page.run.confirmReady, "the lines")
+    screen.shown.settle()
+    assert page.handle(f"{DIALOG}.startButton").property("text") == "Add"
+    return page
+
+
+def added(page: PageScreen) -> list:
+    return [c for c in page.screen.seams.queues[-1].calls if c[0] == "add"]
+
+
+def test_queue_add_shows_summary_and_cancel_adds_nothing(
+    experiments_screen: Make,
+) -> None:
+    page = adding(experiments_screen)
+    assert not added(page)
+    page.screen.key(Qt.Key.Key_Escape)
+    page.screen.shown.wait_until(lambda: not page.run.confirming, "the sheet closed")
+    assert not added(page)
+
+
+def test_queue_add_accepts_once(experiments_screen: Make) -> None:
+    page = adding(experiments_screen)
+    button = page.handle(f"{DIALOG}.startButton").item()
+    assert QMetaObject.invokeMethod(button, "clicked")
+    until(lambda: added(page), what="added")
+    page.screen.shown.wait_until(lambda: not page.run.confirming, "the sheet closed")
+    assert len(added(page)) == 1

@@ -237,6 +237,7 @@ class Queue(Bridge):
         self._feed.queue.connect(self._on_changed, Qt.ConnectionType.QueuedConnection)
         weak = weakref.ref(self)
         run.queue_on = lambda: (me := weak()) is not None and me.on
+        run.queue_add = lambda: me._add(True) if (me := weak()) is not None else None
         self.onChanged.connect(run.queue_moved)  # Start's `canStart` follows the queue
         self._hub.subscribe(self._control_moved)
         experiments.offersChanged.connect(
@@ -445,6 +446,9 @@ class Queue(Bridge):
         if request is None:
             self._refuse(action, "no-experiment")
             return None
+        if self._run.owed():  # the same wait as Start's
+            self._refuse(action, "checks-running")
+            return None
         own = self._run.ownBlocker
         # a form that cannot run is not lined up to wait for a set of instruments it does not get
         if own.get("code"):
@@ -492,10 +496,14 @@ class Queue(Bridge):
 
     @action("add")
     def add(self) -> None:
-        """Line up the form as it is now: the check is Start's."""
+        """Line up the form as it is now: the check is Start's. An experiment with a summary shows
+        it first, to accept (Run's Before-run sheet, which then calls `_add(True)`)."""
+        self._add()
+
+    def _add(self, asked: bool = False) -> None:
         queue = self._ready("add")
         request = self._request("add") if queue is not None else None
-        if request is None:
+        if request is None or (not asked and self._run.ask_add(request)):
             return
         follow = self._follows()
         self._submit(
@@ -923,5 +931,6 @@ class Queue(Bridge):
         self._shut = True
         self.release_launches()
         self._run.queue_on = _no
+        self._run.queue_add = lambda: None
         self.leaving = _no
         self._later.clear()

@@ -48,7 +48,9 @@ class RunCheck:
         unavailable: Callable[[], str],
         busy: Callable[[], bool],
         use_layout: Callable[[str, Mapping | None], None],
+        files: Callable[[], Any],
     ) -> None:
+        self._files = files
         self._hub = hub
         self._experiments = experiments
         self._instruments = instruments
@@ -158,6 +160,7 @@ class RunCheck:
             self.form_ok = False
             self._set(problems={}, blocker={}, ownBlocker={}, folderName="")
             return
+        self._files().ask(control, request)  # a file's hook, when owed
         if self._launching("check"):
             self._again = True
             return
@@ -230,6 +233,10 @@ class RunCheck:
         }
         return said(Problem("field", {"field": name, "problem": code, "label": label}))
 
+    def owed(self) -> bool:
+        form, offer = self._form(), self._offer()
+        return bool(form and offer and self._files().owed(form, offer))
+
     def show(self, outcome: Any, error: BaseException | None) -> None:
         if error is not None:
             log.error("The form was not checked: %s", error)
@@ -271,6 +278,9 @@ class RunCheck:
                 (blocker_said(b, labels) for b in blockers if b.code not in passing),
                 {},
             )
+        # a file's hook is still to answer
+        if not blocker and self.owed():
+            blocker = own = said(Problem("checks-running"))
         error = result.error
         form.error = (
             None

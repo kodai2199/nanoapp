@@ -15,12 +15,16 @@ ColumnLayout {
     // the field's name, said with the button (the button itself says only what it does)
     property string label
     readonly property bool has: (root.entry.name ?? "") !== ""
+    // a hook reads the file for the fields it fills in: what the line says meanwhile, and before a file is chosen
+    property bool hint: false
+    property bool reading: false
     readonly property bool changed: root.has && root.entry.changed === true
     // The button, and the dialog it opens: tests reach them here.
     property alias field: chooser
     property alias dialog: dialog
     readonly property alias fileName: nameLabel
     readonly property alias fileSize: sizeLabel
+    readonly property alias fileHint: hintLabel
     readonly property alias fileChanged: changedLabel
     readonly property alias readAgainButton: readButton
 
@@ -51,7 +55,7 @@ ColumnLayout {
         AppLabel {
             id: nameLabel
             objectName: "fileName"
-            text: root.has ? root.entry.name : qsTr("No file chosen")
+            text: root.reading && root.has ? qsTr("Reading %1…").arg(root.entry.name) : root.has ? root.entry.name : qsTr("No file chosen")
             role: root.has ? "body" : "muted"
             elide: Text.ElideMiddle
             Layout.fillWidth: true
@@ -65,6 +69,16 @@ ColumnLayout {
             role: "muted"
             font.features: Theme.tabularDigits
         }
+    }
+    AppLabel {
+        id: hintLabel
+        objectName: "fileHint"
+        visible: root.hint && !root.has
+        text: qsTr("Choose a file: its columns and how it is read show here")
+        role: "small"
+        wrap: true
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
     }
     ColumnLayout {
         visible: root.changed

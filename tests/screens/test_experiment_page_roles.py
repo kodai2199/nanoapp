@@ -25,7 +25,7 @@ pytest_plugins = (
 
 
 def lockin(make: Make) -> tuple[ExperimentsScreen, PageScreen]:
-    screen = make(state="lockin-form", real_open=True)
+    screen = make(state="lockin-form", real_open=True, saved_lists=True)
     return screen, open_page(screen, run_fake.LOCKIN, confirm=False)
 
 

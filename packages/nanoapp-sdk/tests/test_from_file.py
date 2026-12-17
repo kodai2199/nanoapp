@@ -31,10 +31,10 @@ def make(hook=fill, member="mode"):
     return reads
 
 
-def asked(hook, new=True):
+def asked(hook, new=True, file="data"):
     decl = make(hook).__nanoapp__
     form = build_form(decl, {"data": {"name": "v.csv", "data": b"1\n"}}, {})
-    return run_file_fields(decl, form, new)
+    return run_file_fields(decl, form, new, file)
 
 
 def test_heading_from_file_in_manifest():
@@ -122,3 +122,53 @@ def test_new_false_keeps_value():
         "value": None,
         "shown": True,
     }
+
+
+def test_only_the_named_file_runs_its_hook():
+    ran = []
+
+    @experiment(name="Two", columns={"x": "V"})
+    def two(
+        run,
+        a: File = Param(
+            suffixes=(".csv",),
+            heading=Heading("A", from_file=("a", lambda f, n: ran.append("a") or {})),
+        ),
+        b: File = Param(
+            suffixes=(".csv",),
+            heading=Heading("B", from_file=("b", lambda f, n: ran.append("b") or {})),
+        ),
+    ):
+        run.emit(x=0.0)
+
+    decl = two.__nanoapp__
+    form = build_form(
+        decl,
+        {
+            "a": {"name": "a.csv", "data": b"1\n"},
+            "b": {"name": "b.csv", "data": b"1\n"},
+        },
+        {},
+    )
+    run_file_fields(decl, form, True, "b")
+    assert ran == ["b"]
+    problems = run_file_fields(decl, form, True, "nope")["problems"]
+    assert problems[0]["field"] == "nope" and ran == ["b"]
+
+
+def test_an_analysis_has_no_from_file():
+    from nanoapp_sdk import Inputs, analysis
+
+    def build():
+        @analysis(name="A", columns={"x": ""})
+        def a(
+            run,
+            runs=Inputs(vg="V"),
+            data: File = Param(
+                suffixes=(".csv",),
+                heading=Heading("D", from_file=("data", lambda f, n: {})),
+            ),
+        ):
+            pass
+
+    assert "from_file" in refused(build)

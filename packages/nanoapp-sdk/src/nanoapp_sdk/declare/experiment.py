@@ -939,10 +939,9 @@ def _check_options(plot, curves, columns, refuse):
         refuse(f"plot {pair!r}: {key} {why}; got {value!r}")
 
     for key, kind in (("lines", tuple), ("colors", dict), ("start", dict)):
-        if not isinstance(getattr(plot, key), kind) and (
-            key == "lines" or getattr(plot, key) is not None
-        ):
-            bad(key, getattr(plot, key), f"must be a {kind.__name__}")
+        value = getattr(plot, key)
+        if not isinstance(value, kind) and (value is not None or kind is tuple):
+            bad(key, value, f"must be a {kind.__name__}")
     y2 = (
         () if plot.y2 is None else plot.y2 if isinstance(plot.y2, tuple) else (plot.y2,)
     )
@@ -952,11 +951,7 @@ def _check_options(plot, curves, columns, refuse):
         or not y2
         or len(set(y2)) < len(y2)
     ):
-        bad(
-            "y2",
-            plot.y2,
-            f"must be columns, each once, other than x, y, by and leg ({', '.join(columns)})",
-        )
+        bad("y2", plot.y2, "must be columns, each once, not x, y, by or leg")
     if plot.last is not None and (type(plot.last) is not int or plot.last < 2):
         bad("last", plot.last, "must be a whole number of 2 or more")
     for key in _TEXTS:

@@ -279,7 +279,7 @@ Its fields sit under the headings **Gate**, **Drain**, **Lines** and **Timing**.
 |---|---|
 | **Gate from**, **Gate to**, **Gate step** | The gate values, one line of the map each. |
 | **Drain from**, **Drain to**, **Drain step** | The drain values on each line. |
-| **Lines** | **Raster**: the drain is swept the same way on every line, and walked back to the start between lines, at the speed of its limits (never in one jump). **Serpentine**: the drain is swept forwards and then backwards, line after line, and is never walked back. |
+| **Lines** | **Raster**: the drain is swept the same way on every line, and walked back to the start between lines, at the speed of its limits (never in one jump). **Serpentine**: the drain is swept forwards and then backwards, line after line, and is never walked back. **Up and back**: at each gate value the drain is swept from start to stop and back to start, the gate held; each point is marked up or back, so you can compare the two legs. A small drawing beside **Lines** shows the drain's path over the first lines. |
 | **Settling time** | The wait after each point is set, before it is read. |
 | **Settling time per line** | The wait after the gate is moved, before a line starts. |
 
@@ -289,8 +289,10 @@ number of points and lines and the estimated time; **Start**{.ui} then opens **B
 
 ![The map filling in while the run goes](../assets/pictures/run-map.png)
 
-The plot has two maps, drain current and gate current, with a symmetric colour scale (the current changes sign across zero drain
-bias), and drain current against drain voltage, one curve per gate value (see [A family of curves](run.md#families)). The map
+The plot has two maps, i<sub>ds</sub> and i<sub>g</sub>, with a symmetric colour scale (the current changes sign across zero drain
+bias), then i<sub>ds</sub> against V<sub>ds</sub>, one curve per gate value, and i<sub>ds</sub> against V<sub>g</sub>, one curve per drain value (see [A family of curves](run.md#families)).
+An **Up and back** run has a second selector beside the plots, **Up**{.ui} and **Back**{.ui}: every plot then shows only that leg's points, while the run goes and on the Runs page.
+The file has a column `leg` saying `up` or `back` for each point; an exported picture is written once per leg. The map
 fills point by point as they arrive, even at 2000 × 2000 cells, and the window stays usable; the curves keep every line,
 while the run goes and after it.
 

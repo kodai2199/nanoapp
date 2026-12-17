@@ -299,7 +299,7 @@ source meter. I suoi campi stanno sotto i titoli **Gate**, **Drain**, **Linee** 
 |---|---|
 | **Gate da**, **Gate a**, **Passo del gate** | I valori del gate, uno per ogni linea della mappa. |
 | **Drain da**, **Drain a**, **Passo del drain** | I valori del drain su ogni linea. |
-| **Linee** | **Raster**: il drain viene percorso nello stesso verso su ogni linea e riportato all’inizio tra una linea e l’altra, alla velocità dei suoi limiti (mai con un salto solo). **Serpentina**: il drain viene percorso avanti e poi indietro, linea dopo linea, e non viene mai riportato all’inizio. |
+| **Linee** | **Raster**: il drain viene percorso nello stesso verso su ogni linea e riportato all’inizio tra una linea e l’altra, alla velocità dei suoi limiti (mai con un salto solo). **Serpentina**: il drain viene percorso avanti e poi indietro, linea dopo linea, e non viene mai riportato all’inizio. **Andata e ritorno**: a ogni valore del gate il drain viene percorso dall’inizio alla fine e di nuovo all’inizio, con il gate fermo; ogni punto è segnato come andata o ritorno, così si confrontano i due versi. Un piccolo disegno accanto a **Linee** mostra il percorso del drain nelle prime linee. |
 | **Tempo di assestamento** | L’attesa dopo aver impostato ogni punto, prima di leggerlo. |
 | **Tempo di assestamento per linea** | L’attesa dopo che il gate si è mosso, prima che la linea cominci. |
 
@@ -310,9 +310,11 @@ numeri e i tempi di assestamento.
 
 ![La mappa che si riempie mentre la misura va](../assets/pictures/run-map.png)
 
-Il grafico è fatto di due mappe, la corrente di drain e quella di gate, con una scala dei colori simmetrica (la corrente cambia segno attorno
-alla tensione di drain zero), e della corrente di drain in funzione della tensione di drain, con una curva per ogni valore del gate (si veda
-[Una famiglia di curve](run.md#families)). La mappa si riempie punto per punto man mano che arrivano, anche a 2000 × 2000 celle, e la finestra resta
+Il grafico è fatto di due mappe, i<sub>ds</sub> e i<sub>g</sub>, con una scala dei colori simmetrica (la corrente cambia segno attorno
+alla tensione di drain zero), poi di i<sub>ds</sub> in funzione di V<sub>ds</sub>, con una curva per ogni valore del gate, e di i<sub>ds</sub> in funzione di V<sub>g</sub>, con una curva per ogni valore del drain (si veda
+[Una famiglia di curve](run.md#families)). Una misura **Andata e ritorno** ha un secondo selettore accanto ai grafici, **Andata**{.ui} e **Ritorno**{.ui}: ogni grafico mostra
+allora solo i punti di quel verso, mentre la misura va e nella pagina Misure. Il file ha una colonna `leg` che dice `up` o `back` per ogni punto; un'immagine
+esportata viene scritta una volta per verso. La mappa si riempie punto per punto man mano che arrivano, anche a 2000 × 2000 celle, e la finestra resta
 utilizzabile; le curve tengono ogni linea,
 mentre la misura va e dopo.
 

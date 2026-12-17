@@ -34,6 +34,7 @@ _INSTRUMENT_KEYS = (
     "call_timeout",
     "connect_timeout",
     "limits",
+    "switches",
 )
 
 
@@ -56,6 +57,12 @@ class Instrument:
     aliases: tuple[str, ...] = ()
     # channel -> the label it is wired to (free text; a channel without one is not here)
     wired_to: Mapping[str, str] = field(default_factory=dict)
+    # channel -> {switch name: on}; a name left out means the driver's default
+    switches: Mapping[str, Mapping[str, bool]] = field(default_factory=dict)
+
+    def switches_for(self, channel: str | None) -> dict[str, bool]:
+        """The switches the file sets for ``channel`` (only the ones it names)."""
+        return dict(self.switches.get(channel, {}))
 
     def limits_for(self, channel: str | None) -> dict[str, float]:
         """Return the limits of ``channel``: the instrument-wide ones, overlaid by its own."""
@@ -162,7 +169,13 @@ def _instrument(name: str, raw: object, source: str) -> Instrument:
         times[key] = value
     limits, channel_limits = _limits(raw.get("limits", {}), f"{where}.limits", source)
     return Instrument(
-        name, texts["plugin"], texts["address"], limits, channel_limits, **times
+        name,
+        texts["plugin"],
+        texts["address"],
+        limits,
+        channel_limits,
+        switches=_switches(raw.get("switches", {}), f"{where}.switches", source),
+        **times,
     )
 
 
@@ -179,6 +192,16 @@ def _limits(raw: object, where: str, source: str):
         else:
             limits[str(key)] = _limit(str(key), value, where, source)
     return limits, channels
+
+
+def _switches(raw: object, where: str, source: str) -> dict:
+    out = {}
+    for channel, table in _table(raw, where, source).items():
+        table = _table(table, f"{where}.{channel}", source)
+        if not all(isinstance(on, bool) for on in table.values()):
+            raise InstrumentsError(f"{source}: {where}.{channel} must be true or false")
+        out[str(channel)] = {str(name): on for name, on in table.items()}
+    return out
 
 
 def _limit(name: str, value: object, where: str, source: str) -> float:
@@ -260,6 +283,7 @@ _FILE_INSTRUMENT_KEYS = (
     "connect_timeout",
     "aliases",
     "limits",
+    "switches",
     "wired_to",
 )
 _ONE_ROLE = "a channel plays one role: one channel never fills two roles"
@@ -492,6 +516,18 @@ def save_instruments(path: Path, instruments: Mapping[str, Instrument]) -> None:
                     )
                     pairs.append(f"{_key(_utf8(channel, path, where))} = {{ {inner} }}")
             lines.append(f"limits = {{ {', '.join(pairs)} }}")
+        chosen = [(c, names) for c, names in item.switches.items() if names]
+        if chosen:
+            inner = ", ".join(
+                f"{_key(_utf8(c, path, where))} = {{ "
+                + ", ".join(
+                    f"{_key(_utf8(k, path, where))} = {'true' if on else 'false'}"
+                    for k, on in names.items()
+                )
+                + " }"
+                for c, names in chosen
+            )
+            lines.append(f"switches = {{ {inner} }}")
         if item.wired_to:
             labels = ", ".join(
                 f"{_key(_utf8(channel, path, where))} = "

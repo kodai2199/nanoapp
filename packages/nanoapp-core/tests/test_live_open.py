@@ -56,6 +56,7 @@ def test_the_roles_are_the_union_of_every_experiment_in_plugin_order(
         "max_step": None,
         "step_delay": None,
         "current_limit": 1e-6,
+        "max_edge": None,
     }
     assert [(r.name, r.unit, r.value, r.at) for r in gate.readings] == [
         ("voltage", "V", None, None),

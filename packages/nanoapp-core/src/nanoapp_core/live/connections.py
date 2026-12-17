@@ -478,10 +478,12 @@ class Connections(Part):
             item = self.instrument(name)
             if not isinstance(on, bool) or not (channel and switch):
                 raise Refused(Problem("invalid", {"reason": "not-a-switch"}))
-            table = {**item.switches, channel: {**item.switches_for(channel), switch: on}}
+            table = {
+                **item.switches,
+                channel: {**item.switches_for(channel), switch: on},
+            }
             self.put(dataclasses.replace(item, switches=table))
         self._notify.mark("instruments", "roles", "ready")
-
 
     def remove(self, name: str) -> None:
         """Take the instrument off the file; refused "not-saved" when it cannot be written."""

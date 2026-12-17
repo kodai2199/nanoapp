@@ -56,6 +56,7 @@ ColumnLayout {
             readonly property alias wired: wired
             readonly property alias confirm: confirm
             readonly property alias limitFields: limits
+            readonly property alias switchRows: options
         readonly property alias setRow: setRow
             required property int index
             // `root` is null while the holder is torn down and a delegate is still told to update.
@@ -167,6 +168,35 @@ ColumnLayout {
                     instrument: root.instrument.name
                     entry: line.channel
                     locked: root.locked
+                }
+            }
+
+            // A driver's on/off options for this channel, each with its help under it.
+            Repeater {
+                id: options
+                model: line.channel.switches
+                ColumnLayout {
+                    id: option
+                    required property var modelData
+                    readonly property alias toggle: toggle
+                    readonly property alias note: note
+                    spacing: 0
+                    Layout.fillWidth: true
+                    AppSwitch {
+                        id: toggle
+                        label: option.modelData.label
+                        checked: option.modelData.on
+                        enabled: !root.locked
+                        onToggled: Instruments.setChannelSwitch(root.instrument.name, line.channel.name, option.modelData.name, checked)
+                    }
+                    AppLabel {
+                        id: note
+                        visible: text !== ""
+                        text: option.modelData.help
+                        role: "detail"
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
                 }
             }
 

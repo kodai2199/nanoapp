@@ -22,9 +22,7 @@ CHANNELS = ("a", "b")
 @driver(
     name="File source meter",
     channels=CHANNELS,
-    switches={
-        "spare": Switch("A test switch", help="Does nothing; a test reads it.")
-    },
+    switches={"spare": Switch("A test switch", help="Does nothing; a test reads it.")},
 )
 class FileSourceMeter(kinds.SourceMeter):
     def __init__(self):

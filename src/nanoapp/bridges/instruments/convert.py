@@ -265,6 +265,7 @@ def _channel_kinds(
     labels = dict(item.kind_labels)
     wired = dict(item.wired_to)
     declared = dict(item.channel_limits)
+    switches = dict(item.channel_switches)
     units = dict(item.channel_settings)
     return [
         {
@@ -278,6 +279,15 @@ def _channel_kinds(
             "limits": [
                 _limit(f"{item.name}:{name}", limit, typed, language)
                 for limit in declared.get(name, ())
+            ],
+            "switches": [
+                {
+                    "name": one.name,
+                    "label": in_language(one.label, language),
+                    "help": in_language(one.help, language),
+                    "on": one.value,
+                }
+                for one in switches.get(name, ())
             ],
         }
         for name, kinds in item.channel_kinds

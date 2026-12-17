@@ -49,6 +49,7 @@ ACTIONS = {
         "rename_instrument",
         "set_address",
         "set_wired_to",
+        "set_switch",
         "remove_instrument",
         "connect",
         "disconnect",

@@ -365,6 +365,20 @@ class Instruments(Bridge):
             "setChannelLabel", "connections.set_wired_to", instrument, channel, label
         )
 
+    @action("setChannelSwitch", str, str, str, bool)
+    def setChannelSwitch(
+        self, instrument: str, channel: str, switch: str, on: bool
+    ) -> None:
+        """Turn one of a channel's driver switches on or off; saved at once."""
+        self._calls.act(
+            "setChannelSwitch",
+            "connections.set_switch",
+            instrument,
+            channel,
+            switch,
+            on,
+        )
+
     @action("setChannelLimit", str, str, str, str)
     def setChannelLimit(
         self, instrument: str, channel: str, limit: str, text: str

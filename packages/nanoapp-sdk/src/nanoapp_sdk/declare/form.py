@@ -459,10 +459,8 @@ def run_confirm(decl, form: Form) -> list:
 
 def run_file_fields(decl, form: Form, new: bool) -> dict:
     """``{"fields": {name: {"choices", "value", "shown"}}}`` from the ``from_file`` hooks.
-
-    A hook that raises answers a problem on its file field (``"problems"``); a name that is not
-    another field of its heading, a value outside its choices or any other shape is the author's
-    mistake (``PluginError``). ``value`` is sent only when ``new``: the file is a new one.
+    A hook that raises is a problem on its file field; any other mistake is a ``PluginError``.
+    ``value`` is sent only when ``new``.
     """
     fields: dict = {}
     for file, func in decl.from_files.values():

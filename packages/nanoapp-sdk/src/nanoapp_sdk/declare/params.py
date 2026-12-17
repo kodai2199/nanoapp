@@ -69,8 +69,7 @@ class Heading:
 
     ``drawing=fn`` (``fn(form)`` returns a list of ``Path``) puts a small drawing beside the
     heading's fields; naming the same heading elsewhere, as text, shares it.
-    ``from_file=("file_param", fn)``: ``fn(form, new)`` reads the file and returns
-    ``{field: FromFile(...)}`` for the heading's other fields.
+    ``from_file=("file", fn)``: ``fn(form, new)`` returns ``{field: FromFile(...)}``.
 
     In a class, ``members`` lists its own parameters, ``Heading("Filter", [slope, tau])``,
     as ``heading=`` on each would; a parameter has one heading. Functions have no use for it.
@@ -122,8 +121,7 @@ class FromFile:
 
 
 def with_from_file(items, parameters, refuse):
-    """``(parameters, {heading text: (file field, function)})``: every ``Heading(from_file=)``
-    in ``items`` checked, and its fields given ``from_file`` (the file field's name)."""
+    """``(parameters with ``from_file`` set, {heading text: (file field, function)})``."""
     found: dict = {}
     for item in (i for i in items if isinstance(i, tuple)):
         heading = getattr(item[2], "heading", None)

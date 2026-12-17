@@ -445,7 +445,6 @@ class _ExperimentWorker(_Worker):
         }
 
     def _file_fields(self, message):
-        """What the file fills in the heading's other fields (the author's ``from_file``)."""
         return self._later(self._file_fields_job, message, {"fields": {}})
 
     def _file_fields_job(self, message):

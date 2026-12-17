@@ -564,7 +564,11 @@ class Channels(Part):
             item = self._connections.instrument(instrument)
             spec = self._connections.declares(self._connections.lookup(item.driver)[0])
             played = spec.channel_kinds(channel) if spec and channel else None
-            kinds = [spec.kind_named(k) for k in played or (spec.kinds if spec else ())]
+            kinds = (
+                [spec.kind_named(k) for k in played]
+                if played
+                else list(spec.kinds if spec else ())
+            )
             units = {n: u for kind in kinds if kind for n, u in kind.limit_pairs}
             if limit not in units:
                 raise Refused(Problem("not-found", {"name": limit}))

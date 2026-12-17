@@ -11,7 +11,6 @@ from nanoapp_sdk.values import parse_number
 
 
 _NAME = re.compile(r"[A-Za-z0-9_-]{1,40}")
-OPTIONAL_LIMITS = ("max_edge",)  # a role needs no value for these: empty means "none"
 _MAX_STEP_DELAY = 60.0  # seconds: the one limit with an upper bound
 
 

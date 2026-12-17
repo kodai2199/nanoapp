@@ -346,14 +346,15 @@ class gate_drain_map(Experiment):
         "raster",
         choices=["raster", "serpentine", "up_and_back"],
         choice_labels={
-            "raster": "raster",
-            "serpentine": "serpentine",
+            "raster": "Raster",
+            "serpentine": "Serpentine",
             "up_and_back": "Up and back",
         },
         label="Lines",
         help="Raster sweeps the drain the same way on every line and walks it back "
         "to its start between lines; serpentine sweeps back and forth; up and back "
-        "sweeps the drain from its start to its end and back at each gate level.",
+        "sweeps the drain from its start to its end and back at each gate level, and "
+        "gives two maps, one for the way up and one for the way back.",
     )
     settle: float = Param(0.02, unit="s", min=0, label="Settling time")
     line_settle: float = Param(0.5, unit="s", min=0, label="Settling time per line")

@@ -279,7 +279,7 @@ Its fields sit under the headings **Gate**, **Drain**, **Lines** and **Timing**.
 |---|---|
 | **Gate from**, **Gate to**, **Gate step** | The gate values, one line of the map each. |
 | **Drain from**, **Drain to**, **Drain step** | The drain values on each line. |
-| **Lines** | **Raster**: the drain is swept the same way on every line, and walked back to the start between lines, at the speed of its limits (never in one jump). **Serpentine**: the drain is swept forwards and then backwards, line after line, and is never walked back. **Up and back**: at each gate value the drain is swept from start to stop and back to start, the gate held; each point is marked up or back, so you can compare the two legs. A small drawing beside **Lines** shows the drain's path over the first lines. |
+| **Lines** | **Raster**: the drain is swept the same way on every line, and walked back to the start between lines, at the speed of its limits (never in one jump). **Serpentine**: the drain is swept forwards and then backwards, line after line, and is never walked back. **Up and back**: at each gate value the drain is swept from start to stop and back to start, the gate held; each point is marked up or back, and the run gives two maps, one for the way up and one for the way back, so you can compare them. A small drawing beside **Lines** shows the drain's path over the first lines. |
 | **Settling time** | The wait after each point is set, before it is read. |
 | **Settling time per line** | The wait after the gate is moved, before a line starts. |
 

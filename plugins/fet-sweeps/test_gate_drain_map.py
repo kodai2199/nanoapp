@@ -264,7 +264,8 @@ def test_lines_offers_three_choices_named_in_english_and_italian():
     spec = Manifest.read(Path(__file__).parent).spec("fet_sweeps:gate_drain_map")
     lines = next(p for p in spec.parameters if p.name == "lines")
     assert list(lines.choices) == ["raster", "serpentine", "up_and_back"]
-    assert lines.choice_labels["up_and_back"] == {
-        "en": "Up and back",
-        "it": "Andata e ritorno",
+    assert lines.choice_labels == {
+        "raster": {"en": "Raster", "it": "Raster"},
+        "serpentine": {"en": "Serpentine", "it": "Serpentina"},
+        "up_and_back": {"en": "Up and back", "it": "Andata e ritorno"},
     }

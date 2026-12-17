@@ -346,8 +346,8 @@ class gate_drain_map(Experiment):
         "raster",
         choices=["raster", "serpentine", "up_and_back"],
         choice_labels={
-            "raster": "raster",
-            "serpentine": "serpentine",
+            "raster": "Raster",
+            "serpentine": "Serpentine",
             "up_and_back": "Up and back",
         },
         label="Lines",

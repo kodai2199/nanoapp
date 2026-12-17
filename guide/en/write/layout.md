@@ -38,10 +38,10 @@ absolute value of each axis. A plain pair `("gate", "R")` is a plot with one cur
 ## Draw a family of curves {#families}
 
 `Plot(x, y, by=column)` draws one curve of `y` against `x` for each value of the `by` column, named by that
-value in the legend. The pulses experiment draws one current curve per bias value:
+value in the legend. The Pulse check experiment draws one current curve per bias value:
 
 ```python
---8<-- "packages/nanoapp-core/tests/plugins/pulses/pulses.py:declaration"
+--8<-- "packages/nanoapp-core/tests/plugins/pulse-check/pulse_check.py:declaration"
 ```
 
 `Plot("gate", "current", by="bias")` is in the decorator here; a layout can return it as well. `by` cannot go

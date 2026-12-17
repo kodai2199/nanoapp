@@ -32,12 +32,11 @@ ACTIONS = {
     "startLineRow": "header.startLineRow",
     "holdRow": "header.holdRow",
 }
-# the page's blocks, in one column: the set-up box (its two sections, what it will do, the next run),
-# the side (plot and what the run did), the queue
+# the page's blocks, in one column: the set-up box (its two sections, the next run), the side (plot and
+# what the run did), the queue; not the boxes inside a block, such as "What it will do" in the set-up
 CARDS = {
     "connections": "form.connections",
     "setup": "form.setup",
-    "previewBox": "form.previewBox",
     "nextRun": "form.nextRun",
     "side": "side",
 }

@@ -331,7 +331,14 @@ def child(env, tmp_path, script, mode, *args, **extra):
             *map(str, common(path)),
             *map(str, args[1:]),
         ],
-        env={**env, "EARLY_CTRL_C": mode, "EARLY_CTRL_C_METER": str(tmp_path / "m")},
+        # the script calls `cli.main` itself, past `__main__`, which says UTF-8: on Windows a pipe would take
+        # cp1252, and a name the UTF-8 reader cannot decode leaves `err` None
+        env={
+            **env,
+            "PYTHONIOENCODING": "utf-8",
+            "EARLY_CTRL_C": mode,
+            "EARLY_CTRL_C_METER": str(tmp_path / "m"),
+        },
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,

@@ -125,13 +125,19 @@ def section(app: ShownApp, name: str) -> None:
 
 
 def named(app: ShownApp, root: str, name: str) -> list[Any]:
-    """The visible items called `name` under `root`, top to bottom (found anew each time)."""
+    """The visible items called `name` under `root`, top to bottom (found anew each time).
+
+    `walk` goes last child first, so the reverse is the declared order: it settles items that sit at one `y`,
+    as every row of a list does before the layout has run (the Windows runner polls that early).
+    """
     found = [
         item
         for item in walk(app.find(root), f"the {name} items")
         if item.objectName() == name and item.isVisible()
     ]
-    return sorted(found, key=lambda i: i.mapToScene(i.boundingRect().topLeft()).y())
+    return sorted(
+        reversed(found), key=lambda i: i.mapToScene(i.boundingRect().topLeft()).y()
+    )
 
 
 def rows(app: ShownApp) -> dict[str, dict[str, Any]]:

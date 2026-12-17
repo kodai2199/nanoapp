@@ -252,8 +252,17 @@ def open_run(make: Make, state: str, **more: Any) -> PageScreen:
         timeout=30_000,
     )
     screen.wait(lambda: drawn(found), "the points", timeout=30_000)
+    # The page asks its plan in the background (after a debounce): its preview box grows the page when the
+    # answer lands, so a test that measures the page waits for it first, as a person's eyes do.
+    screen.wait(lambda: planned(found), "the page's plan", timeout=30_000)
     screen.settle()
     return found
+
+
+def planned(page_: PageScreen) -> bool:
+    """The plan the page asks has landed (or the page asks none)."""
+    run = page_.screen.shown.bridges.run
+    return bool(page_.run.plan) or not run._declares_plan()
 
 
 def go(found: PageScreen, state: str) -> None:
@@ -293,6 +302,11 @@ def press(page: PageScreen, path: str) -> None:
         rect = page.visible(path).rect_in(body)
         return rect.top() >= -1 and rect.bottom() <= body.height() + 1
 
+    # the page reveals the focused item once, when focus moves; a layout that was still
+    # growing then (a note line just added) leaves it short of the item: finish the scroll
+    page.screen.shown.settle()
+    if not in_view():
+        reveal(page, page.visible(path))
     page.screen.shown.wait_until(in_view, f"{path} in view")
     page.screen.click(page.visible(path))
 

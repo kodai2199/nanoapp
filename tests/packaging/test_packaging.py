@@ -117,8 +117,9 @@ def test_the_wheel_holds_only_the_shipped_plugins(wheel: zipfile.ZipFile):
 def test_the_wheel_carries_the_plugin_index_the_app_falls_back_to(
     wheel: zipfile.ZipFile,
 ):
-    shipped = wheel.read("nanoapp/plugins-index.toml").decode("utf-8")
-    assert shipped == (REPO / "plugins-index.toml").read_text(encoding="utf-8")
+    # bytes: a Windows checkout has CRLF lines, and the wheel carries the file as checked out
+    shipped = wheel.read("nanoapp/plugins-index.toml")
+    assert shipped == (REPO / "plugins-index.toml").read_bytes()
 
 
 def test_the_licence_is_in_the_dist_info_and_the_metadata(wheel: zipfile.ZipFile):

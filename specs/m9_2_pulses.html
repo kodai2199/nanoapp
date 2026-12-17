@@ -60,15 +60,17 @@ pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;fo
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
 
 <header class="space-y-5">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M9.2</span><span class="badge badge-success">Version 0.4</span><span class="badge badge-outline">Draft</span><span class="badge badge-outline">17 Dec 2026</span><span class="badge badge-outline">Needs M9.1</span><span class="badge badge-success badge-soft">completes 1.0</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M9.2</span><span class="badge badge-success">Version 0.5</span><span class="badge badge-warning">Ready for approval</span><span class="badge badge-outline">17 Dec 2026</span><span class="badge badge-outline">Needs M9.1</span><span class="badge badge-success badge-soft">completes 1.0</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M9.2 · Pulse sequences</h1>
   <p class="text-xl opacity-90 max-w-3xl">The old app's pulse experiment, in the new app. The gate or the drain follows the voltages of a file (CSV, Feather or Parquet) that is kept with the run, and the other channel is fixed or swept. Edges are ramped or direct, a confirmation comes before the start, and every point keeps its times. This is the last milestone before 1.0.</p>
-  <div class="alert alert-info max-w-4xl"><span><b>Version 0.4</b>: your answers to version 0.3 are in.
+  <div class="alert alert-info max-w-4xl"><span><b>Version 0.5 · Ready for approval</b>: your answers to version 0.4 are in, and no question is open.
     <ul class="list-disc pl-5 mt-1">
-      <li><b>Q5 settled</b>: a per-channel switch on the Instruments page, off by default.</li>
-      <li><b>Q15 settled</b>: the plot options set is designed in this milestone, and 1.0 waits for it. It is in <a class="link" href="#plotset">The plot options set</a>, R10 and Done when.</li>
-      <li><b>Q16</b>: your choice, four entries in Plot, stands provisionally. The three options are now compared with mockups (<a class="link" href="#n-q16">comparison</a>) and asked again.</li>
-      <li><b>Still open: four questions</b>, Q16 to Q19. The set opens three: which options it holds, which colours, and what an axis range does with points outside it.</li>
+      <li><b>Q16</b>: four entries in Plot; the time plots are drawn against <code class="p">t_set</code>.</li>
+      <li><b>Q17</b>: the plot options set holds title, axis titles, axis ranges, line or points, colours, reference lines and starting switches. Maps stay as they are.</li>
+      <li><b>Q18</b>: colours by name from the app's palette.</li>
+      <li><b>Q19</b>: a range holds, with a "Fit to data" switch and a note when points fall outside.</li>
+      <li>The roadmap now carries M9.2's wider scope.</li>
+      <li><a class="link" href="#approve">Approve</a> at the end, or add a note.</li>
     </ul>
     Version 0.1 was drafted from the old code (<code class="p">old/NanoAppBase2/Measure</code>: <code class="p">FET_pulses.py</code>, <code class="p">PulsePanel.py</code>, <code class="p">Instruments.py</code>, <code class="p">MesUtils.py</code>).</span></div>
 </header>
@@ -262,7 +264,7 @@ pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;fo
             </ul></li>
           <li>At the end, on Stop or on an error: each pick's at-end (R1), both walked; the final state is logged.</li>
         </ol>
-        <p class="mt-1">Stop acts between two steps of a walk and during every wait, and keeps the points taken. Pause holds the outputs where they are, as in every run; the times show the pause and the log names it (Q8, settled).</p></td></tr>
+        <p class="mt-1">Stop acts between two steps of a walk and during every wait, and keeps the points taken. Pause leaves the outputs where they are, as in every run; the times show the pause and the log names it (Q8, settled).</p></td></tr>
       <tr><th>R6</th><td>What each point records</td><td>
         <ul class="list-disc pl-4 space-y-1">
           <li><code class="p">point</code>, from 1, the x of the plots. <code class="p">repeat</code>: which value of the other channel, from 1. <code class="p">row</code>: which value of the file, from 1, in file order.</li>
@@ -278,7 +280,7 @@ pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;fo
           <li><b>V<sub>g</sub> and i<sub>ds</sub></b>: the pulsed level on the left y axis and i<sub>ds</sub> on the right one, as in the old top plot (Q6, settled). With the drain pulsed: V<sub>ds</sub> and i<sub>ds</sub>.</li>
           <li><b>i<sub>g</sub></b>: the old bottom plot.</li>
           <li>Both against the point number, one colour per value of the other channel (<code class="p">by="repeat"</code>, Q7, settled).</li>
-          <li>Against time, as the old Time axis switch: <a class="link" href="#q16">Q16</a>. The mockup shows your current choice, four entries in Plot. The SDK refuses <code class="p">elapsed</code> as a plot's x, so a time plot uses the plugin's own <code class="p">t_set</code> column ("Level set at", R6).</li>
+          <li>Against time, as the old Time axis switch (Q16, settled): the same two plots against <code class="p">t_set</code>, so Plot lists four entries, "V<sub>g</sub> and i<sub>ds</sub>", "i<sub>g</sub>", "V<sub>g</sub> and i<sub>ds</sub>, time", "i<sub>g</sub>, time", and a run exports four PNGs. The SDK refuses <code class="p">elapsed</code> as a plot's x, so a time plot uses the plugin's own <code class="p">t_set</code> column ("Level set at", R6).</li>
           <li>Following the last points (Q12, settled): both pulse plots declare <code class="p">last=300</code>, so the plot view shows a "Last points" switch, off at the start, and its number, 300, beside "Logarithmic scale". On, the plot draws only the last N points and slides along. Plots that do not declare it show neither.</li>
           <li>Progress "repeat 2 of 3 · row 41 of 200", and the last point's values on Live's readings line.</li>
         </ul></td></tr>
@@ -317,7 +319,15 @@ pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;fo
         </ul></td></tr>
       <tr><th>R10</th><td>The plot options set (Q15)</td><td>
         <ul class="list-disc pl-4 space-y-1">
-          <li>The options of <a class="link" href="#plotset">the set</a> that Q17 keeps, with colours as Q18 says and ranges as Q19 says, under rules P1 to P5.</li>
+          <li>The options of <a class="link" href="#plotset">the set</a> (Q17, settled): title, axis titles, axis ranges, line or points, colours, reference lines, starting switches; under rules P1 to P5. Maps keep their own options.</li>
+          <li><b>Colours</b> (Q18, settled): only the palette's names, "blue", "green", "red", "orange", "purple" and "grey". Each is drawn in the light or dark theme's shade. Another name is refused at load, listing the six. In Compare each run keeps its own colour, and the author's colours are not used.</li>
+          <li><b>Axis ranges</b> (Q19, settled):
+            <ul class="list-disc pl-4">
+              <li>A range holds: the axis does not move when points fall outside it.</li>
+              <li>The plot view shows a "Fit to data" switch, off while the range holds; on, the axis fits the data as today.</li>
+              <li>While points fall outside, a note under the plot counts them: "3 points outside the range".</li>
+              <li>A range's low end must be below its high end, and above 0 on a log axis, else it is refused at load.</li>
+            </ul></li>
           <li>Each is a keyword of <code class="p">Plot</code> in SDK 0.9.0, checked at load, kept in the manifest, and documented in the author guide with an example and a picture, in English and Italian.</li>
           <li>Each is drawn the same in Live, Runs, Compare and the PNG export.</li>
           <li>The first-party plugins use the set where it helps; the pulses plugin uses it as shown under the set.</li>
@@ -362,7 +372,7 @@ pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;fo
       <tr><td>Wait after each CSV value</td><td>Pulses › Wait after each value</td></tr>
       <tr><td>CSV transitions: Ramped, Direct steps</td><td>Pulses › Edges</td></tr>
       <tr><td>Autoscale</td><td>Every plot autoscales</td></tr>
-      <tr><td>Time axis</td><td>Q16</td></tr>
+      <tr><td>Time axis</td><td>Plot: the two "time" entries, against <code class="p">t_set</code> (Q16)</td></tr>
       <tr><td>Follow last 300 points</td><td>The plot view: "Last points" and its number (Q12)</td></tr>
       <tr><td>Database / Inspectr</td><td>Runs (decided 1 December)</td></tr>
       <tr><td>Review and start</td><td>Start, then Before the run (R8)</td></tr>
@@ -411,7 +421,7 @@ pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;fo
       <tr><td>"Last points" as a plot option an author turns on</td><td>SDK <code class="p">Plot</code> and the app's plot view</td><td>Q12</td><td>settled (Q12): <code class="p">Plot(..., last=300)</code></td></tr>
       <tr><td>Output check on every reading</td><td>Keithley plugin</td><td>G2</td><td>settled</td></tr>
       <tr><td>Per-channel on/off options a driver declares</td><td>SDK, the Instruments page</td><td>G9</td><td>settled (Q5)</td></tr>
-      <tr><td>The plot options set: title, axis titles, ranges, line or points, colours, reference lines, starting switches (as Q17 to Q19 settle)</td><td>SDK <code class="p">Plot</code>; the app's plot (Live, Runs, Compare); the PNG export (<code class="p">export.py</code>)</td><td>Q15</td><td>settled (Q15); its contents Q17 to Q19</td></tr>
+      <tr><td>The plot options set: title, axis titles, ranges, line or points, colours, reference lines, starting switches (Q17 to Q19)</td><td>SDK <code class="p">Plot</code>; the app's plot (Live, Runs, Compare); the PNG export (<code class="p">export.py</code>)</td><td>Q15</td><td>settled (Q15); its contents Q17 to Q19</td></tr>
     </tbody>
   </table></div>
   <p class="max-w-4xl">The SDK changes ship as <b>SDK 0.9.0</b> (now 0.8.0). Plugins declare the SDK version they need, so <code class="p">plugins/pulses</code> needs 0.9.0. The first-party plugins move with it.</p>
@@ -442,14 +452,14 @@ pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;fo
       <tr><td>Log axes, families, directions</td><td><code class="p">log_x=True</code>, <code class="p">log_y=True</code>, <code class="p">by="repeat"</code>, <code class="p">directions=True</code></td><td>as today</td><td>exists</td></tr>
       <tr><td>Second y axis</td><td><code class="p">Plot("point", "vg", y2="ids")</code></td><td>the second quantity on a right axis, in its own colour; with <code class="p">by=</code>, one shade per value</td><td>settled (Q6)</td></tr>
       <tr><td>Last points</td><td><code class="p">last=300</code></td><td>"Last points" switch, off at the start, and its number</td><td>settled (Q12)</td></tr>
-      <tr><td>Title</td><td><code class="p">title="Gate pulses"</code> or <code class="p">{"en": …, "it": …}</code></td><td>the plot's name in Plot, on the card and in the PNG; default "i<sub>ds</sub> against V<sub>g</sub>"</td><td>Q17</td></tr>
-      <tr><td>Axis titles</td><td><code class="p">x_title="Point"</code>, <code class="p">y_title=…</code></td><td>replaces the column's label on that axis</td><td>Q17</td></tr>
-      <tr><td>Axis ranges</td><td><code class="p">y_range=(-5, 5)</code>, <code class="p">x_range=…</code></td><td>the axis starts at that range (Q19 for what happens outside it)</td><td>Q17, Q19</td></tr>
-      <tr><td>Line or points</td><td><code class="p">style="line"</code> · <code class="p">"points"</code> · <code class="p">"both"</code></td><td>joined points, dots only, or both</td><td>Q17</td></tr>
-      <tr><td>Colours</td><td><code class="p">colors={"vg": "blue", "ids": "green"}</code></td><td>each curve in that colour (Q18 for which colours)</td><td>Q17, Q18</td></tr>
-      <tr><td>Reference lines</td><td><code class="p">lines=[Ref(y=0), Ref(x=1.5, label="V_th")]</code></td><td>a thin dashed line across the plot, with its label</td><td>Q17</td></tr>
-      <tr><td>Starting switches</td><td><code class="p">start={"log_y": True, "last": True}</code></td><td>which of the view's switches start on</td><td>Q17</td></tr>
-      <tr><td>The same for a map</td><td><code class="p">Map(…, title=…, x_range=…)</code></td><td>title and ranges on a map, too</td><td>Q17</td></tr>
+      <tr><td>Title</td><td><code class="p">title="Gate pulses"</code> or <code class="p">{"en": …, "it": …}</code></td><td>the plot's name in Plot, on the card and in the PNG; default "i<sub>ds</sub> against V<sub>g</sub>"</td><td>settled (Q17)</td></tr>
+      <tr><td>Axis titles</td><td><code class="p">x_title="Point"</code>, <code class="p">y_title=…</code></td><td>replaces the column's label on that axis</td><td>settled (Q17)</td></tr>
+      <tr><td>Axis ranges</td><td><code class="p">y_range=(-5, 5)</code>, <code class="p">x_range=…</code></td><td>the axis holds that range; "Fit to data" switch; "3 points outside the range"</td><td>settled (Q17, Q19)</td></tr>
+      <tr><td>Line or points</td><td><code class="p">style="line"</code> · <code class="p">"points"</code> · <code class="p">"both"</code></td><td>joined points, dots only, or both</td><td>settled (Q17)</td></tr>
+      <tr><td>Colours</td><td><code class="p">colors={"vg": "blue", "ids": "green"}</code></td><td>each curve in that palette colour, in the theme's shade; not in Compare</td><td>settled (Q17, Q18)</td></tr>
+      <tr><td>Reference lines</td><td><code class="p">lines=[Ref(y=0), Ref(x=1.5, label="V_th")]</code></td><td>a thin dashed line across the plot, with its label</td><td>settled (Q17)</td></tr>
+      <tr><td>Starting switches</td><td><code class="p">start={"log_y": True, "last": True}</code></td><td>which of the view's switches start on</td><td>settled (Q17)</td></tr>
+      <tr><td>The same for a map</td><td>—</td><td>not in the set (Q17): maps keep <code class="p">xs</code>, <code class="p">ys</code>, <code class="p">scale</code></td><td>left out</td></tr>
     </tbody>
   </table></div>
   <p class="max-w-4xl">How the pulses plugin would use it:</p>
@@ -457,7 +467,8 @@ pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;fo
     Plot("point", "vg", y2="ids", by="repeat", last=300, title="V_g and i_ds", style="both",
          lines=[Ref(y=0)]),
     Plot("point", "ig", by="repeat", last=300, title="i_g"),            # titles drawn with subscripts (quantity_names)
-    ...                                   # against time: Q16
+    Plot("t_set", "vg", y2="ids", by="repeat", last=300, title="V_g and i_ds, time", style="both"),
+    Plot("t_set", "ig", by="repeat", last=300, title="i_g, time"),     # Q16
 ]</pre>
   <p class="max-w-4xl">All names (<code class="p">y2</code>, <code class="p">Ref</code>, <code class="p">start</code>) are a sketch; the plan fixes them. Not in the set: zoom and pan (roadmap: deliberately later), and pictures a plugin draws itself.</p>
 </section>
@@ -592,7 +603,7 @@ pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;fo
       <tr><td>Added to the queue</td><td>The same summary, to accept when added</td><td>Add, Cancel</td></tr>
       <tr><td>Refused at the start</td><td>The run ends Failed, no output switched on, with the reason (a level beyond a limit, G3; an instrument error)</td><td>Fix it, Start again</td></tr>
       <tr><td>Running</td><td>Live, progress "repeat 2 of 3 · row 41 of 200"</td><td>Pause, Stop, ＋ Queue another run</td></tr>
-      <tr><td>Paused</td><td>Paused chip; outputs held where they are; the log names the pause</td><td>Resume, Stop</td></tr>
+      <tr><td>Paused</td><td>Paused chip; outputs left where they are; the log names the pause</td><td>Resume, Stop</td></tr>
       <tr><td>Stopped by an instrument</td><td>The reason (overrange; an output switched off, on a channel whose check is on); the points so far; both channels walked to 0 V</td><td>Open in Runs, Start again</td></tr>
       <tr><td>Stopped by you</td><td>The points so far; both channels walked to 0 V</td><td>Open in Runs, Start again</td></tr>
       <tr><td>Done</td><td>Done chip, green</td><td>Start again, Open in Runs; notes</td></tr>
@@ -617,6 +628,9 @@ pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;fo
     <li>A run of U1 to U4 on the simulator shows no raw "vg", "ids" or "_" on screen, and its CSV header reads the ids of R6.</li>
     <li>The same sequence as CSV, Feather and Parquet gives the same points.</li>
     <li>The guide has the Pulses page and pictures, in English and Italian.</li>
+    <li>A pulse run exports four PNGs, the two plots against point and against <code class="p">t_set</code>, and Plot lists the four entries with subscripts (Q16).</li>
+    <li>In Live and Runs, a colour given by name is drawn in each theme's shade; in Compare the run's own colours are used; an unknown colour name is refused at load (Q18).</li>
+    <li>A plot with a range holds it while points come in outside; the note counts them; "Fit to data" fits the axis and gives the range back when turned off (Q19).</li>
     <li>Every option of the plot options set has a test that draws it in Live, Runs, Compare and the PNG export, and a declaration test for each wrong value (P1, P2); the author guide documents each with a picture.</li>
     <li><b>The lab check</b>, at the instruments, from an installed app, side by side with the old app for the same file and settings:
       <ul class="list-disc pl-6 space-y-1">
@@ -647,7 +661,7 @@ pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;fo
         <tr><th>Other experiments</th><td>each author declares time plots</td><td>any author can offer the switch</td><td>—</td></tr>
       </tbody></table></div>
     <div class="grid gap-4">
-      <div><h4 class="font-semibold mb-1">A · Four entries in Plot <span class="badge badge-sm badge-info">your current choice</span></h4>
+      <div><h4 class="font-semibold mb-1">A · Four entries in Plot <span class="badge badge-sm badge-success">chosen</span></h4>
       <div class="app" style="max-width:990px">
         <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
           <div class="seg" style="width:600px"><span>V<sub>g</sub> and i<sub>ds</sub></span><span>i<sub>g</sub></span><b>V<sub>g</sub> and i<sub>ds</sub>, time</b><span>i<sub>g</sub>, time</span></div>
@@ -859,63 +873,14 @@ class pulses(Experiment):
   </div></details>
 </section>
 
-<section class="space-y-4" id="questions"><h2 class="text-2xl font-bold">Questions for you</h2>
-<p class="max-w-4xl">Four questions are left: Q16 again with its mockups, and three that the plot options set opens (Q17 to Q19). Each says what it is about, why it matters and what the old app did. Change what you want, add a note, then queue all the answers.</p>
-<form id="answers" class="space-y-4 max-w-4xl" onsubmit="event.preventDefault(); const f=new FormData(event.currentTarget); const out=[]; for (const q of ['Q16','Q17','Q18','Q19']) { const a=f.getAll(q).join('; '); const n=(f.get(q+'-note')||'').trim(); out.push(q+': '+(a||'(no answer)')+(n?' | note: '+n:'')); } window.lavish.queuePrompt('M9.2 answers (v0.4):\n'+out.join('\n'), { tag: 'choice', text: 'M9.2 answers Q16 to Q19', element: event.currentTarget, queueKey: 'm92-answers-v04', data: { answers: out } });">
-
-<fieldset class="card card-border bg-base-200 p-4 space-y-2" id="q16" data-lavish-question="Q16"><legend class="font-semibold">Q16 · Plots against time</legend>
-<ul class="text-sm opacity-90 list-disc pl-5">
-  <li><b>What.</b> The old live plot had a "Time axis" switch: the same plot against the point number or against the elapsed time. Against time, the gaps from walks and waits show.</li>
-  <li><b>Why it matters.</b> It decides what Plot lists and how many PNGs a run exports. The three options are drawn side by side in <a class="link" href="#n-q16">the comparison</a>.</li>
-  <li><b>What changed since 0.3.</b> The plot options set (Q15) now changes <code class="p">Plot</code> in this milestone, so option B is no longer a separate SDK change. And a correction: the SDK refuses <code class="p">elapsed</code> as a plot's x, so A and B draw against the plugin's <code class="p">t_set</code> column ("Level set at"), which Q3 already added.</li>
-</ul>
-<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q16" value="A: four entries in Plot: V_g and i_ds, i_g, and both against time (t_set); four PNGs; no SDK change beyond run.elapsed()" checked><span>A · Four entries in Plot: V<sub>g</sub> and i<sub>ds</sub>, i<sub>g</sub>, and both against time; four PNGs <span class="badge badge-sm badge-info">your current choice</span></span></label>
-<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q16" value="B: two entries and a Time axis switch in the plot view (time_axis=t_set, part of the plot options set); the PNG export writes each plot both ways, four pictures"><span>B · Two entries and a "Time axis" switch in the plot view (<code class="p">time_axis="t_set"</code>, part of the plot options set), as in the old app; the PNG export writes each plot both ways, four pictures</span></label>
-<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q16" value="C: point number only; the times stay in the data for later plots"><span>C · Point number only; the times stay in the data for later plots</span></label>
-<textarea class="textarea textarea-sm w-full" name="Q16-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
-
-<fieldset class="card card-border bg-base-200 p-4 space-y-2" id="q17" data-lavish-question="Q17"><legend class="font-semibold">Q17 · Which options the set holds (tick any)</legend>
-<ul class="text-sm opacity-90 list-disc pl-5">
-  <li><b>What.</b> The options an author may give a plot, beyond the log axes, families, directions, the second y axis and last points (<a class="link" href="#plotset">the table</a>).</li>
-  <li><b>Why it matters.</b> Each option is drawn in four places (Live, Runs, Compare, PNG) and tested in each, so each one ticked is real work in this milestone. 1.0 waits for all of them.</li>
-  <li><b>The old app</b> styled each plot in its own matplotlib code: titles, two y axes, colours, line and markers, all fixed by whoever wrote the panel.</li>
-</ul>
-<label class="flex gap-2 items-start"><input type="checkbox" class="checkbox checkbox-sm mt-1" name="Q17" value="Title" checked><span>Title <span class="badge badge-sm badge-success">proposed</span></span></label>
-<label class="flex gap-2 items-start"><input type="checkbox" class="checkbox checkbox-sm mt-1" name="Q17" value="Axis titles" checked><span>Axis titles <span class="badge badge-sm badge-success">proposed</span></span></label>
-<label class="flex gap-2 items-start"><input type="checkbox" class="checkbox checkbox-sm mt-1" name="Q17" value="Axis ranges" checked><span>Axis ranges (Q19) <span class="badge badge-sm badge-success">proposed</span></span></label>
-<label class="flex gap-2 items-start"><input type="checkbox" class="checkbox checkbox-sm mt-1" name="Q17" value="Line or points" checked><span>Line or points <span class="badge badge-sm badge-success">proposed</span></span></label>
-<label class="flex gap-2 items-start"><input type="checkbox" class="checkbox checkbox-sm mt-1" name="Q17" value="Colours" checked><span>Colours (Q18) <span class="badge badge-sm badge-success">proposed</span></span></label>
-<label class="flex gap-2 items-start"><input type="checkbox" class="checkbox checkbox-sm mt-1" name="Q17" value="Reference lines" checked><span>Reference lines <span class="badge badge-sm badge-success">proposed</span></span></label>
-<label class="flex gap-2 items-start"><input type="checkbox" class="checkbox checkbox-sm mt-1" name="Q17" value="Starting switches" checked><span>Starting switches <span class="badge badge-sm badge-success">proposed</span></span></label>
-<label class="flex gap-2 items-start"><input type="checkbox" class="checkbox checkbox-sm mt-1" name="Q17" value="Title and ranges for maps too"><span>Title and ranges for maps too</span></label>
-<textarea class="textarea textarea-sm w-full" name="Q17-note" rows="1" placeholder="Note (optional): an option missing from the list?"></textarea></fieldset>
-
-<fieldset class="card card-border bg-base-200 p-4 space-y-2" id="q18" data-lavish-question="Q18"><legend class="font-semibold">Q18 · Which colours an author may give</legend>
-<ul class="text-sm opacity-90 list-disc pl-5">
-  <li><b>What.</b> Today the app picks every curve's colour from its own palette. That palette works in the light and dark themes and keeps families of curves readable.</li>
-  <li><b>Why it matters.</b>
-    <ul class="list-disc pl-5">
-      <li>Free colours can vanish on one of the themes, or clash between curves.</li>
-      <li>In Compare, each run already has its own colour, so an author's colours would collide with it there.</li>
-    </ul></li>
-  <li><b>The old app</b> fixed matplotlib colours in code: blue pulse, green i<sub>ds</sub>, red i<sub>g</sub>.</li>
-</ul>
-<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q18" value="Names from the app's palette (blue, green, red, orange, purple, grey), each drawn in the theme's shade; in Compare each run keeps its own colour and the author's colours are not used" checked><span>Names from the app's palette (blue, green, red, orange, purple, grey), each drawn in the theme's shade; in Compare each run keeps its own colour and the author's are not used <span class="badge badge-sm badge-success">proposed</span></span></label>
-<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q18" value="Any colour as #rrggbb, drawn as given in both themes; Compare as above"><span>Any colour as <code class="p">#rrggbb</code>, drawn as given in both themes; Compare as above</span></label>
-<textarea class="textarea textarea-sm w-full" name="Q18-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
-
-<fieldset class="card card-border bg-base-200 p-4 space-y-2" id="q19" data-lavish-question="Q19"><legend class="font-semibold">Q19 · An axis range, and points outside it</legend>
-<ul class="text-sm opacity-90 list-disc pl-5">
-  <li><b>What.</b> Today every axis fits the data as it comes. A range from the author (for example V<sub>g</sub> from −5 to 5 V) fixes where the axis starts.</li>
-  <li><b>Why it matters.</b> A point outside the range is either hidden until someone notices, or makes the axis grow, which defeats the fixed range.</li>
-  <li><b>The old app</b> had an "Autoscale" switch: off, the axes stayed put and points could fall outside.</li>
-</ul>
-<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q19" value="The range holds; the view shows a Fit to data switch (off while the range holds) and a note when points fall outside: 3 points outside the range" checked><span>The range holds. The view shows a "Fit to data" switch, off while the range holds, and a note when points fall outside: "3 points outside the range" <span class="badge badge-sm badge-success">proposed</span></span></label>
-<label class="flex gap-2 items-start"><input type="radio" class="radio radio-sm mt-1" name="Q19" value="The range is the smallest view: the axis grows when points fall outside it, never shrinks below it"><span>The range is the smallest view: the axis grows when points fall outside it, and never shrinks below it</span></label>
-<textarea class="textarea textarea-sm w-full" name="Q19-note" rows="1" placeholder="Note (optional)"></textarea></fieldset>
-
-<button type="submit" class="btn btn-primary">Queue all answers</button>
+<section class="space-y-4" id="approve"><h2 class="text-2xl font-bold">Ready for approval</h2>
+<p class="max-w-4xl">No question is open. Approving fixes this spec as the M9.2 contract: the plan comes next, and it may fill gaps but not change what is settled here.</p>
+<form id="approval" class="card card-border bg-base-200 p-4 space-y-3 max-w-4xl" onsubmit="event.preventDefault(); const n=(new FormData(event.currentTarget).get('note')||'').trim(); const choice=event.submitter.value; window.lavish.queuePrompt('M9.2 spec 0.5: '+choice+(n?' | note: '+n:''), { tag: 'choice', text: 'M9.2 spec 0.5: '+choice, element: event.currentTarget, queueKey: 'm92-approval-v05', data: { decision: choice, note: n } });">
+<textarea class="textarea textarea-sm w-full" name="note" rows="2" placeholder="Note (optional): anything to change before or after approval"></textarea>
+<div class="flex gap-3"><button type="submit" class="btn btn-primary" value="Approved">Approve version 0.5</button><button type="submit" class="btn" value="Changes requested (see note)">Request changes</button></div>
 </form>
+<details class="max-w-4xl"><summary class="cursor-pointer font-semibold">The last questions, as answered (Q16 to Q19)</summary>
+<p class="mt-2">Q16 four entries in Plot; Q17 the seven options, not maps; Q18 palette names; Q19 the range holds, with Fit to data and a note. Their context is in the comparison above and in Decisions on record.</p></details>
 </section>
 
 <section class="space-y-4" id="not"><h2 class="text-2xl font-bold">Not in this milestone</h2>
@@ -926,6 +891,7 @@ class pulses(Experiment):
     <li>Zoom and pan on the live plots (roadmap: deliberately later). Following the last points is in (Q12).</li>
     <li>Stacking two plots on Live at once: Live shows one, picked in Plot, for every run.</li>
     <li>Pictures a plugin draws itself (Q15 chose the designed set instead).</li>
+    <li>Titles and ranges on maps (Q17 left them out).</li>
     <li>The old files: CSV and JSON beside a logbook, the QCoDeS database, plottr (decided 1 December).</li>
   </ul>
 </section>
@@ -960,9 +926,12 @@ class pulses(Experiment):
       <tr><td>17 Dec 2026</td><td>Q14 Filling the form from the file</td><td>"A form hook in the SDK: the plugin's worker reads the file and returns, per field, its choices, its detected value and whether it shows; the app applies them; pyarrow stays in the plugin; usable by any experiment with a file"</td></tr>
       <tr><td>17 Dec 2026</td><td>Q5 Output check</td><td>"The same switch, off by default: only channels where someone turned it on are checked"</td></tr>
       <tr><td>17 Dec 2026</td><td>Q15 Plot options</td><td>"Design that set now, in M9.2: 1.0 waits for it"</td></tr>
-      <tr><td>17 Dec 2026</td><td>Q16 Plots against time (provisional)</td><td>"Four entries in Plot: V_g and i_ds, i_g, and both against time; no SDK change", with "compare options with mockups": asked again in 0.4</td></tr>
+      <tr><td>17 Dec 2026</td><td>Q16 Plots against time</td><td>"A: four entries in Plot: V_g and i_ds, i_g, and both against time (t_set); four PNGs; no SDK change beyond run.elapsed()" (after the comparison with mockups)</td></tr>
+      <tr><td>17 Dec 2026</td><td>Q17 The set's options</td><td>"Title; Axis titles; Axis ranges; Line or points; Colours; Reference lines; Starting switches" (not maps)</td></tr>
+      <tr><td>17 Dec 2026</td><td>Q18 Colours</td><td>"Names from the app's palette (blue, green, red, orange, purple, grey), each drawn in the theme's shade; in Compare each run keeps its own colour and the author's colours are not used"</td></tr>
+      <tr><td>17 Dec 2026</td><td>Q19 Axis ranges</td><td>"The range holds; the view shows a Fit to data switch (off while the range holds) and a note when points fall outside: 3 points outside the range"</td></tr>
       <tr><td>17 Dec 2026</td><td>Output check off by default</td><td>The old pulse rig always checked the outputs in a pulse run; now only channels whose switch is on (Q5): a second deliberate difference, shown in Before the run</td></tr>
-      <tr><td>17 Dec 2026</td><td>Second y axis</td><td>The roadmap lists "a second y axis" as deliberately later; Q6 and Q15 bring it into M9.2. The roadmap needs the matching edit</td></tr>
+      <tr><td>17 Dec 2026</td><td>Second y axis</td><td>The roadmap listed "a second y axis" as deliberately later; Q6 and Q15 bring it into M9.2, and the roadmap now says so (its version 2.1)</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -997,6 +966,12 @@ class pulses(Experiment):
           <li>Q16's three options compared side by side, in a table and with mockups, and asked again; a correction: plots cannot use <code class="p">elapsed</code> as x, so time plots use <code class="p">t_set</code>.</li>
           <li>The output check is shown in Before the run and in the map; Decisions note the second deliberate difference and the roadmap's second y axis.</li>
           <li>Open: Q16, and the new Q17 to Q19 on the set.</li>
+        </ul></td></tr>
+      <tr><td>0.5</td><td>2026-12-17</td><td>
+        <ul class="list-disc pl-4">
+          <li>Q16 to Q19 settled into R7, R10, the set's table and Done when.</li>
+          <li>roadmap.html updated for M9.2's scope.</li>
+          <li>No open question: Ready for approval, with an Approve control.</li>
         </ul></td></tr>
     </tbody>
   </table></div>

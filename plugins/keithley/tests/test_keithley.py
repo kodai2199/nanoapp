@@ -478,7 +478,7 @@ def test_output_check_on_stops(connect, model):
     assert result.state == "failed" and result.error.type == "OutputOff"
     assert result.error.message == "The out's output was switched off during the run"
     assert fake.level[channel] == 0.0
-    assert state in fake.all_lines()[-12:] or state in fake.all_lines()
+    assert state in fake.all_lines()
 
 
 @pytest.mark.parametrize("model", ("2420", "2612"))

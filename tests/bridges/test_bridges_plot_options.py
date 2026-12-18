@@ -37,7 +37,9 @@ def test_y2_feed_and_families(qapp: Any) -> None:
     # one family per value on each axis: the left in blue, the right in green, a shade each
     assert [(s["named"], s["tone"]) for s in left] == [("blue", 0), ("blue", 1)]
     assert [(s["named"], s["tone"]) for s in right] == [("green", 0), ("green", 1)]
-    assert [s["colour"] for s in right] == [s["colour"] for s in left]  # one key to hide both
+    assert [s["colour"] for s in right] == [
+        s["colour"] for s in left
+    ]  # one key to hide both
     assert all(s["legend"] is False for s in right)
     assert entry["feed"].yRange != entry["y2Feed"].yRange  # each axis its own
     assert entry["y2Feed"].yTitle.startswith("ids")

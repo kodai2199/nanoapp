@@ -268,18 +268,15 @@ class PlotFeed(QObject):
 
     def _count_outside(self, xr: tuple[float, float]) -> None:
         """Count the points outside the held ranges once per flush, not on every read."""
-        yr, before = self._yrange(), self._outside
-        self._outside = (
-            sum(
-                math.isfinite(x + y)
-                and not (xr[0] <= x <= xr[1] and yr[0] <= y <= yr[1])
-                for x, y in zip(self._tx, self._ty)
-            )
-            if self.held
-            else 0
+        before, yr = self._outside, self._yrange()
+        self._outside = self.held and sum(
+            math.isfinite(x + y) and not (xr[0] <= x <= xr[1] and yr[0] <= y <= yr[1])
+            for x, y in zip(self._tx, self._ty)
         )
-        if self._outside != before and self._family and self._family.feed is not self:
-            self._family.feed.axesChanged.emit()  # the family's count is read from its first feed
+        if (
+            self._family and self._outside != before
+        ):  # read from the family's first feed
+            self._family.feed.axesChanged.emit()
 
     def _pixel_paths(
         self, xr: tuple[float, float], yr: tuple[float, float]
@@ -359,11 +356,8 @@ class PlotFeed(QObject):
 
     @Property(bool, notify=axesChanged)
     def held(self) -> bool:
-        """Whether a declared range holds an axis (it has one and "Fit to data" is off)."""
-        family = self._family
-        return bool(
-            family and (family.held("x", self._log_x) or family.held("y", self._log))
-        )
+        f = self._family
+        return bool(f and (f.held("x", self._log_x) or f.held("y", self._log)))
 
     @Property(int, notify=axesChanged)
     def outside(self) -> int:
@@ -564,11 +558,9 @@ class _Curve:
         dashed: bool = False,
         cycle: int = 1,
         text: str | None = None,
-        shades: tuple[str, str] | None = None,
     ) -> None:
-        self.shades = (
-            shades  # an author's palette colour in the light and the dark theme
-        )
+        # an author's palette colour in the light and the dark theme
+        self.shades: tuple[str, str] | None = None
         self.name = ""  # Compare: the run's own name, which `text` is when nothing else tells the runs apart
         self.key, self.feed, self.y, self.colour = key, feed, y, colour
         self.legend, self.dashed, self.cycle, self.text = legend, dashed, cycle, text
@@ -622,12 +614,9 @@ class CurvesFeed(QObject):
         self.directions = directions
         self.options, self.right = options, right
         self.fit = False  # "Fit to data": the declared ranges let go
-        self.peer: CurvesFeed | None = (
-            None  # the right axis reads its x from the left one
-        )
-        self._slot = self._made = (
-            slot  # `_made`: curves made, which tells the next its colour
-        )
+        # the right axis reads its x extent from the left one; `_made` (curves made) is the next colour
+        self.peer: CurvesFeed | None = None
+        self._slot = self._made = slot
         self._dirty = False  # a part appeared, or changed how it is drawn
         self._log = (log_x, log_y)
         self._label = label or (lambda name: name)
@@ -649,14 +638,13 @@ class CurvesFeed(QObject):
         found = o.x_range if axis == "x" else o.y2_range if self.right else o.y_range
         if (
             found is None or self.fit or (log and found[0] <= 0)
-        ):  # a log axis cannot draw it
+        ):  # a log axis cannot draw 0
             return None
         return (math.log10(found[0]), math.log10(found[1])) if log else found
 
     def outside(self) -> int:
-        """Points outside the held ranges, counted as rows: a row that several columns draw
-        counts once, so the figure is the most any one column has outside, and a family's
-        values (each its own rows) add. The right axis's family counts the same way, apart."""
+        """Points (rows) outside the held ranges: a row several columns draw counts once (the
+        most any one column has outside), a family's values hold other rows (they add)."""
         per: dict[str, int] = {}
         for curve in self._curves:
             per[curve.y] = per.get(curve.y, 0) + curve.feed._outside
@@ -709,17 +697,10 @@ class CurvesFeed(QObject):
         if self.by and o.y2 and not named:
             named = "blue"  # a family beside a right one: a hue each, a shade for every value
         tone = self._made - self._slot if self.by else 0
-        curve = _Curve(
-            key,
-            feed,
-            y,
-            -1 if key is _OTHERS else self._made,
-            legend=not (self.right and self.by),
-            text=text,
-            shades=palette.tinted(named, tone)
-            if named and key is not _OTHERS
-            else None,
-        )
+        curve = _Curve(key, feed, y, -1 if key is _OTHERS else self._made, text=text)
+        curve.legend = not (self.right and self.by)  # one family, one entry
+        if named and key is not _OTHERS:
+            curve.shades = palette.tinted(named, tone)
         self._made += key is not _OTHERS
         self._curves.append(curve)
         self._spare = None  # the spare is the first curve's feed: never without both
@@ -739,8 +720,8 @@ class CurvesFeed(QObject):
             dashed=dashed,
             cycle=cycle,
             text=head.text if text is None else text,
-            shades=head.shades,
         )
+        part.shades = head.shades
         self._curves.append(part)
         head.parts.append(part)
         self._dirty = True
@@ -791,16 +772,13 @@ class CurvesFeed(QObject):
 
     def extent(self) -> tuple[float, float, float, float]:
         feeds = [c.feed for c in self._curves] or [self._spare]
-        xs = (
-            self.peer.extent()[:2]
-            if self.peer
-            else (  # one x axis, the left one's
-                min(f._xmin for f in feeds if f is not None),
-                max(f._xmax for f in feeds if f is not None),
-            )
-        )
+        x0 = min(f._xmin for f in feeds if f is not None)
+        x1 = max(f._xmax for f in feeds if f is not None)
+        if self.peer:  # one x axis for both sides: the left one's
+            x0, x1 = self.peer.extent()[:2]
         return (
-            *xs,
+            x0,
+            x1,
             min(f._ymin for f in feeds if f is not None),
             max(f._ymax for f in feeds if f is not None),
         )
@@ -932,8 +910,7 @@ class CurvesFeed(QObject):
                     "legend": curve.legend,
                     "dashed": curve.dashed,
                     "cycle": curve.cycle,
-                    "shades": curve.shades
-                    and list(curve.shades),  # QML reads a list, not a tuple
+                    "shades": curve.shades and list(curve.shades),  # a list for QML
                     "quantity": curve.text is None
                     or curve.text != curve.name,  # else a run's name: the user's words
                 }
@@ -1170,10 +1147,7 @@ class BuiltPlot:
             "series": [s for curves in self._each() for s in curves.series()],
             "y2Feed": self.y2.feed if self.y2 else None,
             "style": spec.options.style,
-            "refs": [
-                {"x": r.x, "y": r.y, "label": r.label}
-                for r in self.curves.options.lines  # type: ignore[union-attr]
-            ],
+            "refs": [r._asdict() for r in self.curves.options.lines],  # type: ignore[union-attr]
             "map": {},
             "leg": self.leg,
             "legged": self.legged,

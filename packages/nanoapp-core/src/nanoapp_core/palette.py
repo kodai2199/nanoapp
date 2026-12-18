@@ -101,16 +101,14 @@ def named(name: str, dark: bool = False) -> str:
     return NAMED[name][dark]
 
 
-# The right axis's colours, in turn, when an author names none.
-RIGHT = ("green", "orange", "purple", "red", "grey")
-# A family's value number n is its palette colour lightened TONE per step; the TONES shades come
-# round again past the last, so 20 values reuse 8 shades (the cheaper rule: no extra state).
-TONE, TONES = 0.15, 8
+RIGHT = ("green", "orange", "purple", "red", "grey")  # the right axis, none named
+TONE, TONES = 0.1, 8
 
 
 def tinted(name: str, tone: int = 0) -> tuple[str, str]:
-    """The (light, dark) shades of the palette colour ``name`` for a family's value number ``tone``."""
-    factor = 1 + TONE * (tone % TONES)
+    """The (light, dark) shades of ``name`` for a family's value ``tone``: TONE darker a value (none
+    clamps to white); past TONES values they come round again."""
+    factor = 1 / (1 + TONE * (tone % TONES))
     return _shade(NAMED[name][0], factor), _shade(NAMED[name][1], factor)
 
 

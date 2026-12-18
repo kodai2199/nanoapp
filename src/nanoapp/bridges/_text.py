@@ -5,18 +5,11 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 
+from nanoapp_core.plotmodel import say
 from PySide6.QtCore import QCoreApplication
 
-DEFAULT_LANGUAGE = "en"
 
-
-def in_language(value: object, language: str) -> str:
-    """``value`` as the text of ``language``: a text as it is; a mapping its ``language`` text,
-    else its English one (none: an empty text)."""
-    if isinstance(value, Mapping):
-        text = value.get(language) or value.get(DEFAULT_LANGUAGE) or ""
-        return str(text)
-    return "" if value is None else str(value)
+in_language = say  # the core's: a text as the text of a language
 
 
 def every_text(value: object) -> list[str]:

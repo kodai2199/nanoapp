@@ -74,15 +74,15 @@ _TEXTS = ("title", "x_title", "y_title", "y2_title")
 def say(value: object, language: str) -> str:
     """An author's text in ``language`` (text, or one per language; English, then none)."""
     if isinstance(value, Mapping):
-        return str(value.get(language) or value.get(DEFAULT_LANGUAGE) or "")
+        value = value.get(language) or value.get(DEFAULT_LANGUAGE)
     return "" if value is None else str(value)
 
 
 def spoken(options: PlotOptions, language: str) -> PlotOptions:
-    """``options`` with the titles and the reference lines' labels as text in ``language``."""
+    """``options`` with its titles and reference-line labels as text in ``language``."""
+    lines = tuple(r._replace(label=say(r.label, language)) for r in options.lines)
     return options._replace(
-        lines=tuple(r._replace(label=say(r.label, language)) for r in options.lines),
-        **{k: say(getattr(options, k), language) or None for k in _TEXTS},
+        lines=lines, **{k: say(getattr(options, k), language) or None for k in _TEXTS}
     )
 
 

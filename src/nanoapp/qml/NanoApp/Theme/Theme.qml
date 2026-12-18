@@ -58,6 +58,10 @@ QtObject {
     readonly property color segmentThumb: dark ? "#1d2431" : "#ffffff"
     // The curve of the mark.
     readonly property color markStroke: dark ? "#ffffff" : "#ffffff"
+    // The colour of a curve of a plot's `series`: its author's palette colour (`shades`: light, dark) or its slot.
+    function seriesColor(entry): color {
+        return entry.shades ? entry.shades[dark ? 1 : 0] : curveColor(entry.colour)
+    }
     // The colour of curve number `slot` of a plot with several: eight hues apart in light and in dark; past
     // eight the same hues come again darker, then lighter. -1 is "others" (a family's folded curves), grey.
     function curveColor(slot: int): color {

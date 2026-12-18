@@ -101,6 +101,17 @@ def named(name: str, dark: bool = False) -> str:
     return NAMED[name][dark]
 
 
+RIGHT = ("green", "orange", "purple", "red", "grey")  # the right axis, none named
+TONE, TONES = 0.1, 8
+
+
+def tinted(name: str, tone: int = 0) -> tuple[str, str]:
+    """The (light, dark) shades of ``name`` for a family's value ``tone``: TONE darker a value (none
+    clamps to white); past TONES values they come round again."""
+    factor = 1 / (1 + TONE * (tone % TONES))
+    return _shade(NAMED[name][0], factor), _shade(NAMED[name][1], factor)
+
+
 # Each later cycle of a sweep drawn there and back is this much lighter than the one before.
 CYCLE_LIGHTER = 1.2
 

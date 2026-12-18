@@ -10,7 +10,7 @@ from nanoapp_core.live.views import InstrumentsView, RoleView
 
 from nanoapp_core.numbers import reading_parts
 from nanoapp_core.problems import LANGUAGES, Problem
-from nanoapp.bridges._text import in_language
+from nanoapp_core.plotmodel import say
 from nanoapp.bridges.base import said
 
 # a reason the instruments are not ready, said as a few words for the header: the entry of a code the header
@@ -85,12 +85,12 @@ def _role_names(view: InstrumentsView | None) -> Callable[[str], dict[str, str]]
         for language in LANGUAGES:
             if role in roles:
                 found = roles[role]
-                label = in_language(found.label, language) or found.role or found.name
+                label = say(found.label, language) or found.role or found.name
                 names[language] = (
                     label if found.index is None else f"{label} {found.index + 1}"
                 )
             elif role in lists:
-                names[language] = in_language(lists[role].label, language) or role
+                names[language] = say(lists[role].label, language) or role
             elif place := re.fullmatch(r"(.+)\[(\d+)\]", role):
                 base = place[1][:1].upper() + place[1][1:]
                 names[language] = f"{base} {int(place[2]) + 1}"

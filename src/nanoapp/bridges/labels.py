@@ -18,7 +18,7 @@ from nanoapp_core import plugins as plugins_module
 from nanoapp_core.settings import plugin_folders
 
 from nanoapp._shipped import shipped_plugins
-from nanoapp.bridges._text import in_language
+from nanoapp_core.plotmodel import say
 from nanoapp.bridges.context import AppContext
 
 
@@ -94,7 +94,7 @@ def parameter_labels(
 ) -> dict[str, str]:
     """`{parameter name: label in language}` for what `declared_parameters` finds."""
     return {
-        item.name: in_language(item.label, language)
+        item.name: say(item.label, language)
         for item in declared_parameters(made_by, folders)
-        if in_language(item.label, language)
+        if say(item.label, language)
     }

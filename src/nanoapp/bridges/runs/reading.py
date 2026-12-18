@@ -395,7 +395,7 @@ def _read_opened(
             names, by = [spec.x, spec.y, spec.z], None
         else:
             by = spec.by
-            names = [spec.x, *spec.ys, *([by] if by else [])]
+            names = [spec.x, *spec.ys, *spec.options.y2, *([by] if by else [])]
         if spec.leg:
             names.append(spec.leg)
         plots.append(

@@ -18,6 +18,12 @@ Control {
 
     // the first curve's feed: the axes, the ticks and the log scales are read from it
     property var feed: null
+    // the right axis's first feed (its curves are in `curves` too), and what the plot options set asks of
+    // the drawing: "line", "points" or "both", the reference lines `{x, y, label}`, and "Fit to data"
+    property var y2Feed: null
+    property string style: "line" // lint-ok: a code, not shown
+    property var refs: []
+    property bool fit: false
     // `{label, colour, feed, value, others}` of each curve
     property var curves: []
     property string emptyText
@@ -34,6 +40,9 @@ Control {
         : feed ? [{ label: "", colour: 0, feed: feed, value: null, others: false }] : []
     // the legend lists one entry a curve: the later parts of a curve drawn there and back have none
     readonly property var legendEntries: curves.filter(entry => entry.legend !== false)
+    // whether a declared range holds an axis, and how many points lie outside it (`CurvesFeed.outside`)
+    readonly property bool held: (feed?.held ?? false) || (y2Feed?.held ?? false)
+    readonly property int outside: feed?.outside ?? 0
     readonly property bool legendShown: legendEntries.length >= 2
     readonly property alias legendView: legend
     readonly property int count: {
@@ -54,7 +63,7 @@ Control {
     readonly property bool readingShown: reading.index >= 0 && (hover.hovered || pinned)
     property bool pinned: false
     readonly property real marginLeft: frame.leftRoom
-    readonly property real marginRight: legendShown ? legend.width + Theme.space5 : Theme.space4
+    readonly property real marginRight: (legendShown ? legend.width + Theme.space5 : Theme.space4) + frame.rightRoom
     readonly property real marginTop: Theme.space3
     readonly property real marginBottom: Theme.space7
     readonly property rect area: Qt.rect(marginLeft, marginTop,
@@ -79,9 +88,13 @@ Control {
     Accessible.focusable: true
 
     function colourOf(entry): color {
-        const base = Theme.curveColor(entry.colour)
+        const base = Theme.seriesColor(entry)
         // later cycles of a sweep there and back are lighter (`palette.cycle_colour`)
         return (entry.cycle ?? 1) > 1 ? Qt.lighter(base, Math.pow(1.2, entry.cycle - 1)) : base
+    }
+    // where a reference line's value falls along an axis (0..1), in the axis's drawn space
+    function along(value: real, span, log: bool): real {
+        return ((log ? Math.log10(Math.abs(value)) : value) - span[0]) / ((span[1] - span[0]) || 1)
     }
     function isHidden(entry): bool {
         return hidden[entry.colour] === true
@@ -179,7 +192,7 @@ Control {
     // paths stay in the logical pixels, the min/max columns are the physical ones)
     readonly property real pixelRatio: Screen.devicePixelRatio
 
-    function fit(feed): void {
+    function size(feed): void {
         feed.setWidth(Math.round(area.width))
         feed.setHeight(Math.round(area.height))
         feed.setPixelRatio(pixelRatio)
@@ -188,7 +201,7 @@ Control {
     function refit(): void {
         for (const line of lines)
             if (line.feed)
-                fit(line.feed)
+                size(line.feed)
     }
 
     // One shape for each curve; a curve that arrives adds one, and the lines of the others are
@@ -196,7 +209,7 @@ Control {
     function bind(series, entry): void {
         series.lineColour = Qt.binding(() => root.colourOf(entry))
         series.dashed = entry.dashed === true
-        series.visible = Qt.binding(() => !root.isHidden(entry))
+        series.visible = Qt.binding(() => !root.isHidden(entry) && root.style !== "points")
     }
     function syncLines(): void {
         if (!ready)
@@ -219,11 +232,17 @@ Control {
             root.bind(series, entry)
             kept.push({ feed: entry.feed, series: series })
             // the size first: attach draws the points already held, and the first frame maps with it
-            root.fit(entry.feed)
+            root.size(entry.feed)
             entry.feed.attach(series)
         }
         lines = kept
     }
+
+    // the right axis follows the log switches; "Fit to data" reaches both axes
+    Binding { target: root.y2Feed; property: "logY"; value: root.feed?.logY ?? false; when: root.y2Feed !== null && root.feed !== null }
+    Binding { target: root.y2Feed; property: "logX"; value: root.feed?.logX ?? false; when: root.y2Feed !== null && root.feed !== null }
+    Binding { target: root.feed; property: "fit"; value: root.fit; when: root.feed !== null }
+    Binding { target: root.y2Feed; property: "fit"; value: root.fit; when: root.y2Feed !== null }
 
     Connections {
         target: root.readingEntry ? root.readingEntry.feed : null
@@ -301,6 +320,9 @@ Control {
             yTicks: root.feed ? root.feed.yTicks : []
             xTitle: root.feed ? root.feed.xTitle : ""
             yTitle: root.feed ? root.feed.yTitle : ""
+            y2Ticks: root.y2Feed ? root.y2Feed.yTicks : []
+            y2Title: root.y2Feed ? root.y2Feed.yTitle : ""
+            y2Colour: Theme.seriesColor(root.curves.find(entry => entry.feed === root.y2Feed) ?? { colour: 0 })
         }
 
         // the curves, drawn over the grid and axes (above), in the plot area's pixels
@@ -310,25 +332,70 @@ Control {
             y: root.area.y
             width: root.area.width
             height: root.area.height
-        }
+            // a held range cuts what lies outside it
+            clip: root.held
 
-        // a mark on each point, while few are drawn
-        Repeater {
-            model: root.drawn
-            delegate: Item {
-                id: markSet
-                required property var modelData
-                visible: !root.isHidden(modelData)
-                Repeater {
-                    model: markSet.modelData.feed ? markSet.modelData.feed.marks : []
-                    delegate: Rectangle {
-                        required property var modelData
-                        x: root.area.x + modelData.x * root.area.width - width / 2
-                        y: root.area.y + (1 - modelData.y) * root.area.height - height / 2
-                        width: Theme.space1 + Theme.borderWidth
-                        height: width
-                        radius: width / 2
-                        color: root.colourOf(markSet.modelData)
+            // a mark on each point, while few are drawn (every point, in the "points" and "both" styles)
+            Repeater {
+                model: root.drawn
+                delegate: Item {
+                    id: markSet
+                    required property var modelData
+                    z: 1
+                    visible: !root.isHidden(modelData)
+                    Repeater {
+                        model: markSet.modelData.feed ? markSet.modelData.feed.marks : []
+                        delegate: Rectangle {
+                            required property var modelData
+                            objectName: "mark"
+                            x: modelData.x * root.area.width - width / 2
+                            y: (1 - modelData.y) * root.area.height - height / 2
+                            width: Theme.space1 + Theme.borderWidth
+                            height: width
+                            radius: width / 2
+                            color: root.colourOf(markSet.modelData)
+                        }
+                    }
+                }
+            }
+
+            // the reference lines, dashed across the plot, each with its label
+            Repeater {
+                model: root.feed ? root.refs : []
+                delegate: Item {
+                    id: ref
+                    required property var modelData
+                    readonly property bool vertical: (modelData.x ?? null) !== null
+                    readonly property real at: vertical
+                        ? root.along(modelData.x, root.feed.xRange, root.feed.logX) * root.area.width
+                        : (1 - root.along(modelData.y, root.feed.yRange, root.feed.logY)) * root.area.height
+                    visible: at >= 0 && at <= (vertical ? root.area.width : root.area.height)
+                    z: 1
+                    Shape {
+                        preferredRendererType: Shape.CurveRenderer
+                        ShapePath {
+                            strokeWidth: 1
+                            strokeColor: Theme.textMuted
+                            strokeStyle: ShapePath.DashLine
+                            dashPattern: [4, 3]
+                            fillColor: Theme.clear
+                            startX: ref.vertical ? ref.at : 0
+                            startY: ref.vertical ? 0 : ref.at
+                            PathLine {
+                                x: ref.vertical ? ref.at : root.area.width
+                                y: ref.vertical ? root.area.height : ref.at
+                            }
+                        }
+                    }
+                    Text {
+                        objectName: "refLabel"
+                        x: ref.vertical ? ref.at + Theme.space1 : root.area.width - width - Theme.space1
+                        y: ref.vertical ? 0 : ref.at - height
+                        text: Format.rich(ref.modelData.label)
+                        textFormat: Text.RichText
+                        color: Theme.textMuted
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.textCaps
                     }
                 }
             }

@@ -31,7 +31,7 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QFont, QFontMetricsF, QGuiApplication
 
 from nanoapp.bridges._hub import Feed
-from nanoapp.bridges._text import in_language
+from nanoapp_core.plotmodel import say
 from nanoapp.bridges.base import (
     Bridge,
     action,
@@ -357,7 +357,7 @@ class Run(Bridge):
     def _own_run(self, ref: str) -> None:
         """The run (going, or last) belongs to experiment `ref`."""
         offer = self._experiments.offer(ref) if ref else None
-        name = in_language(offer.name, self._context.language) if offer else ref
+        name = say(offer.name, self._context.language) if offer else ref
         self._set(runRef=ref, runExperiment=name)
         self._sync_shown()
 

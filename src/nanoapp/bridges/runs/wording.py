@@ -16,7 +16,8 @@ from nanoapp_core.record import (
     read_record,
 )
 
-from nanoapp.bridges._text import every_text, in_language
+from nanoapp_core.plotmodel import say
+from nanoapp.bridges._text import every_text
 from nanoapp_core.numbers import DASH, duration, quantity
 
 
@@ -148,10 +149,8 @@ def _analysis_labels(
 ) -> dict[str, dict[str, str]]:
     """`_declared_labels` for the analyses of `specs` (`_entry_specs`), in `language`."""
     return {
-        _label_key("analysis", in_language(name, language)): {
-            item.name: in_language(item.label, language)
-            for item in parameters
-            if item.label
+        _label_key("analysis", say(name, language)): {
+            item.name: say(item.label, language) for item in parameters if item.label
         }
         for kind, name, parameters in specs
         if kind == "analysis"
@@ -168,7 +167,7 @@ def _choice_words(
 ) -> dict[str, dict[str, Mapping[str, object]]]:
     """The declared labels of the values of choice parameters, of each entry of `specs`."""
     return {
-        _label_key(kind, in_language(name, language)): {
+        _label_key(kind, say(name, language)): {
             item.name: item.choice_labels
             for item in parameters
             if isinstance(item.choice_labels, Mapping)
@@ -182,7 +181,7 @@ def _choice_label(given: object, value: object, language: str) -> str:
     empty when it has none (the value then shows as recorded)."""
     if not isinstance(given, Mapping) or value is None:
         return ""
-    return in_language(given.get(_value_text(value)), language)
+    return say(given.get(_value_text(value)), language)
 
 
 def _choice_texts(given: object, value: object) -> list[str]:
@@ -205,4 +204,4 @@ def _entry_ref(record: Mapping[str, Any]) -> str | None:
 
 def _labels_of(summary: RunSummary, language: str) -> str:
     """The key of `summary`'s labels in `declared`."""
-    return _label_key(summary.kind, in_language(summary.experiment, language))
+    return _label_key(summary.kind, say(summary.experiment, language))

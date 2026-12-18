@@ -19,6 +19,7 @@ from typing import NamedTuple
 from nanoapp_sdk import InputRun
 
 from nanoapp_core import palette
+from nanoapp_core.languages import DEFAULT_LANGUAGE
 from nanoapp_core.numbers import (
     PREFIXES,
     axis_scale,
@@ -68,6 +69,21 @@ class PlotOptions(NamedTuple):
 
 _RANGES = ("x_range", "y_range", "y2_range")
 _TEXTS = ("title", "x_title", "y_title", "y2_title")
+
+
+def say(value: object, language: str) -> str:
+    """An author's text in ``language`` (text, or one per language; English, then none)."""
+    if isinstance(value, Mapping):
+        value = value.get(language) or value.get(DEFAULT_LANGUAGE)
+    return "" if value is None else str(value)
+
+
+def spoken(options: PlotOptions, language: str) -> PlotOptions:
+    """``options`` with its titles and reference-line labels as text in ``language``."""
+    lines = tuple(r._replace(label=say(r.label, language)) for r in options.lines)
+    return options._replace(
+        lines=lines, **{k: say(getattr(options, k), language) or None for k in _TEXTS}
+    )
 
 
 def plot_options(plot: Mapping) -> PlotOptions:

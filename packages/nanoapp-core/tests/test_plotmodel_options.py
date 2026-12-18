@@ -79,3 +79,14 @@ def test_a_single_y2_string_is_one_column():
 )
 def test_malformed_options_are_no_plot(bad):
     assert plot_spec({"x": "x", "y": "y", **bad}) is None
+
+
+def test_a_familys_shades_differ_and_come_round_after_eight() -> None:
+    for name, base in palette.NAMED.items():
+        shades = [palette.tinted(name, n) for n in range(palette.TONES)]
+        assert (
+            shades[0] == base and palette.tinted(name, palette.TONES + 3) == shades[3]
+        )
+        for theme in (0, 1):  # in each theme: all apart, none gone white
+            found = {pair[theme] for pair in shades}
+            assert len(found) == palette.TONES and "#ffffff" not in found

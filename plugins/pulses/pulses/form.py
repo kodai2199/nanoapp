@@ -131,8 +131,8 @@ class pulses(Experiment):
         choice_labels={"fixed": t("Fixed", "Fisso"), "swept": t("Swept", "Spazzato")},
         label=t("Use", "Uso"),
         help=t(
-            "Vds when the gate is pulsed, Vg when the drain is.",
-            "Vds quando si pulsa il gate, Vg quando si pulsa il drain.",
+            "The drain voltage when the gate is pulsed, the gate voltage when the drain is.",
+            "La tensione di drain quando si pulsa il gate, quella di gate quando si pulsa il drain.",
         ),
     )
     other_value: float = Param(

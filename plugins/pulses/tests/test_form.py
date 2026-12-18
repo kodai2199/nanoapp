@@ -154,7 +154,7 @@ def test_confirm_lists_r8():
     )
     # ramped: no jump; fixed: one value
     again = "\n".join(confirm(file=rows(0, 1), other_value=0.1))
-    assert "largest jump" not in again and "Vds: 0.1 V" in again
+    assert "largest jump" not in again and "V_ds: 0.1 V" in again
 
 
 def test_every_heading_and_the_italian():

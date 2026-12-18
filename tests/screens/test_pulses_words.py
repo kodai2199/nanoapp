@@ -35,7 +35,7 @@ def pyarrow_cached(folder: Path) -> bool:
 
 Start = Callable[..., ShownApp]
 PULSES = "pulses:pulses.form:pulses"
-RAW = re.compile(r"\b(vg|vds|ids|ig)\b|_")
+RAW = re.compile(r"\b(vg|vds|ids|ig)\b|_", re.IGNORECASE)
 FILE_NAME = re.compile(
     r"YYYY-MM-DD|\d{4}-\d\d-\d\d_"
 )  # a run folder's name, and its pattern
@@ -60,9 +60,11 @@ def raw(keys: Keys) -> list[str]:
     return [t for t in shown_words(keys) if RAW.search(t)]
 
 
-def test_a_pulses_run_shows_no_raw_names(start_app: Start, tmp_path: Path) -> None:
-    if not pyarrow_cached(tmp_path / "arrow"):
-        pytest.skip("pyarrow is not in the offline uv cache")
+@pytest.mark.parametrize("language", ["en", "it"])
+def test_a_pulses_run_shows_no_raw_names(
+    start_app: Start, tmp_path: Path, language: str
+) -> None:
+    require_pyarrow(pyarrow_cached(tmp_path / "arrow"))
     levels = tmp_path / "pulses.csv"
     levels.write_text("level\n0\n1\n2\n0\n", encoding="utf-8")
     keys = open_experiment(
@@ -70,6 +72,8 @@ def test_a_pulses_run_shows_no_raw_names(start_app: Start, tmp_path: Path) -> No
         (1280, 900), files={"file": levels}, wait="0.05", other_wait="0.05",
         other_use="swept", other_start="0", other_stop="0.2", other_points="2",
     )  # fmt: skip
+    assert keys.shown.bridges.language.setLanguage(language)
+    keys.shown.settle()
     assert not (found := raw(keys)), found  # U1, U2: the form, the preview, the summary
     keys.ctrl(Qt.Key.Key_Return)
     keys.wait(lambda: keys.run.confirmReady, "the summary")
@@ -85,6 +89,7 @@ def test_a_pulses_run_shows_no_raw_names(start_app: Start, tmp_path: Path) -> No
     assert not (found := raw(keys)), found  # U3: Live while it goes
     keys.wait(lambda: keys.run.view["state"] in END, "the run's end")
     assert keys.run.view["state"] == "done", keys.run.view.get("error") or keys.run.view
+    seen = []
     for plot in range(
         1, 5
     ):  # U4: each of the four plots, its axis titles and legend drawn
@@ -93,7 +98,7 @@ def test_a_pulses_run_shows_no_raw_names(start_app: Start, tmp_path: Path) -> No
             keys.shown.window.grabWindow()
             keys.shown.settle()
         assert not (found := raw(keys)), (plot, found)
-    assert keys.shown.bridges.language.setLanguage("it")
-    keys.shown.settle()
-    assert not (found := raw(keys)), found  # the same words in Italian
+        seen.append(shown_words(keys))
+    # Alt+n shows plot n: no two plots say the same words
+    assert all(a != b for i, a in enumerate(seen) for b in seen[i + 1 :]), seen
     leave(keys)

@@ -147,6 +147,7 @@ AppCard {
         columnSpacing: Theme.space3
         rowSpacing: Theme.space2
         Layout.fillWidth: true
+        Layout.maximumWidth: Number.POSITIVE_INFINITY  // not the widest child's: the switches may need the room
         Layout.margins: Theme.space3
 
         AppSegmented {
@@ -204,9 +205,8 @@ AppCard {
             feed: plot.feed
             entry: root.chosen
             visible: root.chosen !== null && !root.idle
-            // wrapped under the chooser it takes the row, and the switches go to the card's right edge
-            Layout.fillWidth: header.wrapped
-            Layout.minimumWidth: 0
+            // at the card's right edge, on more lines when they do not fit the card
+            Layout.maximumWidth: root.width - Theme.space3 * 2
             Layout.alignment: Qt.AlignRight
         }
     }

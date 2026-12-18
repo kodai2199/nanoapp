@@ -137,11 +137,13 @@ def test_outside_note_counts(qapp: Any, show_window: Callable[..., Any]) -> None
     with language("it"):  # the plural forms follow the language
         one = card(show_window, qapp, held, 12)
         assert (
-            item(one, "outsideNote").property("text") == "1 punto fuori dall'intervallo"
+            item(one, "outsideNote").property("text")
+            == "1\u00a0punto fuori dall'intervallo"
         )
         more(one, 12, 14)
         assert (
-            item(one, "outsideNote").property("text") == "3 punti fuori dall'intervallo"
+            item(one, "outsideNote").property("text")
+            == "3\u00a0punti fuori dall'intervallo"
         )
 
 
@@ -163,3 +165,22 @@ def test_start_switches(qapp: Any, show_window: Callable[..., Any]) -> None:
     assert item(free, "logXSwitch").property("checked") is True
     off = card(show_window, qapp, {"log_y": True, "start": {"log_y": False}}, 5)
     assert item(off, "logSwitch").property("checked") is False
+
+
+def test_every_switch_stays_inside_the_card_at_every_width(
+    qapp: Any, show_window: Callable[..., Any]
+) -> None:
+    shown = card(show_window, qapp, {"last": 300, "x_range": [0, 5]}, 5)
+    card_item = named(shown.window.contentItem(), "runPlotCard")[0]
+    for width in range(400, 700, 7):
+        card_item.setWidth(width)
+        for _ in range(2):  # a layout is polished on the next frame
+            shown.settle()
+            shown.window.grabWindow()
+        edge = card_item.mapRectToScene(card_item.boundingRect()).right()
+        for name in ("logSwitch", "lastSwitch", "lastField", "fitSwitch"):
+            box = item(shown, name)
+            assert box.mapRectToScene(box.boundingRect()).right() <= edge - 12, (
+                width,
+                name,
+            )

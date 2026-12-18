@@ -273,8 +273,8 @@
     <message numerus="yes">
         <source>%n points outside the range</source>
         <translation>
-            <numerusform>%n punto fuori dall&apos;intervallo</numerusform>
-            <numerusform>%n punti fuori dall&apos;intervallo</numerusform>
+            <numerusform>%n&#xa0;punto fuori dall&apos;intervallo</numerusform>
+            <numerusform>%n&#xa0;punti fuori dall&apos;intervallo</numerusform>
         </translation>
     </message>
     <message>

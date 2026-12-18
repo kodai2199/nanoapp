@@ -1140,11 +1140,6 @@ Module {
         }
         Method { name: "close" }
         Method {
-            name: "setLogY"
-            Parameter { name: "index"; type: "int" }
-            Parameter { name: "on"; type: "bool" }
-        }
-        Method {
             name: "exportPng"
             Parameter { name: "folder"; type: "QString" }
         }
@@ -1368,26 +1363,29 @@ Module {
         Property { name: "pending"; type: "int"; notify: "axesChanged"; index: 3; isReadonly: true }
         Property { name: "held"; type: "bool"; notify: "axesChanged"; index: 4; isReadonly: true }
         Property { name: "outside"; type: "int"; notify: "axesChanged"; index: 5; isReadonly: true }
-        Property { name: "fit"; type: "bool"; index: 6 }
-        Property { name: "dropped"; type: "int"; notify: "droppedChanged"; index: 7; isReadonly: true }
-        Property { name: "xRange"; type: "QVariantList"; notify: "axesChanged"; index: 8; isReadonly: true }
-        Property { name: "yRange"; type: "QVariantList"; notify: "axesChanged"; index: 9; isReadonly: true }
-        Property { name: "xTitle"; type: "QString"; notify: "axesChanged"; index: 10; isReadonly: true }
-        Property { name: "yTitle"; type: "QString"; notify: "axesChanged"; index: 11; isReadonly: true }
-        Property { name: "xTicks"; type: "QVariantList"; notify: "axesChanged"; index: 12; isReadonly: true }
-        Property { name: "yTicks"; type: "QVariantList"; notify: "axesChanged"; index: 13; isReadonly: true }
-        Property { name: "marks"; type: "QVariantList"; notify: "axesChanged"; index: 14; isReadonly: true }
-        Property { name: "xName"; type: "QString"; notify: "namesChanged"; index: 15 }
-        Property { name: "xUnit"; type: "QString"; notify: "namesChanged"; index: 16 }
-        Property { name: "yName"; type: "QString"; notify: "namesChanged"; index: 17 }
-        Property { name: "yUnit"; type: "QString"; notify: "namesChanged"; index: 18 }
-        Property { name: "logY"; type: "bool"; notify: "logYChanged"; index: 19 }
-        Property { name: "logX"; type: "bool"; notify: "logXChanged"; index: 20 }
+        Property { name: "dropped"; type: "int"; notify: "droppedChanged"; index: 6; isReadonly: true }
+        Property { name: "xRange"; type: "QVariantList"; notify: "axesChanged"; index: 7; isReadonly: true }
+        Property { name: "yRange"; type: "QVariantList"; notify: "axesChanged"; index: 8; isReadonly: true }
+        Property { name: "xTitle"; type: "QString"; notify: "axesChanged"; index: 9; isReadonly: true }
+        Property { name: "yTitle"; type: "QString"; notify: "axesChanged"; index: 10; isReadonly: true }
+        Property { name: "xTicks"; type: "QVariantList"; notify: "axesChanged"; index: 11; isReadonly: true }
+        Property { name: "yTicks"; type: "QVariantList"; notify: "axesChanged"; index: 12; isReadonly: true }
+        Property { name: "marks"; type: "QVariantList"; notify: "axesChanged"; index: 13; isReadonly: true }
+        Property { name: "xName"; type: "QString"; notify: "namesChanged"; index: 14 }
+        Property { name: "xUnit"; type: "QString"; notify: "namesChanged"; index: 15 }
+        Property { name: "yName"; type: "QString"; notify: "namesChanged"; index: 16 }
+        Property { name: "yUnit"; type: "QString"; notify: "namesChanged"; index: 17 }
+        Property { name: "logY"; type: "bool"; notify: "logYChanged"; index: 18 }
+        Property { name: "logX"; type: "bool"; notify: "logXChanged"; index: 19 }
+        Property { name: "last"; type: "bool"; notify: "viewChanged"; index: 20 }
+        Property { name: "lastN"; type: "int"; notify: "viewChanged"; index: 21 }
+        Property { name: "fit"; type: "bool"; notify: "viewChanged"; index: 22 }
         Signal { name: "countChanged" }
         Signal { name: "namesChanged" }
         Signal { name: "axesChanged" }
         Signal { name: "logYChanged" }
         Signal { name: "logXChanged" }
+        Signal { name: "viewChanged" }
         Signal { name: "droppedChanged" }
         Signal { name: "pathsChanged" }
         Method {

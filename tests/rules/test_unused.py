@@ -30,6 +30,8 @@ MEMBERS: dict[str, str] = {
     "PlotFeed.held": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.outside": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.fit": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
+    "PlotFeed.last": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
+    "PlotFeed.lastN": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.xRange": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.yRange": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.xTitle": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",

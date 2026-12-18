@@ -19,11 +19,10 @@ Control {
     // the first curve's feed: the axes, the ticks and the log scales are read from it
     property var feed: null
     // the right axis's first feed (its curves are in `curves` too), and what the plot options set asks of
-    // the drawing: "line", "points" or "both", the reference lines `{x, y, label}`, and "Fit to data"
+    // the drawing: "line", "points" or "both" and the reference lines `{x, y, label}`
     property var y2Feed: null
     property string style: "line" // lint-ok: a code, not shown
     property var refs: []
-    property bool fit: false
     // `{label, colour, feed, value, others}` of each curve
     property var curves: []
     property string emptyText
@@ -43,6 +42,7 @@ Control {
     // whether a declared range holds an axis, and how many points lie outside it (`CurvesFeed.outside`)
     readonly property bool held: (feed?.held ?? false) || (y2Feed?.held ?? false)
     readonly property int outside: feed?.outside ?? 0
+    readonly property string outsideText: outside > 0 ? qsTr("%n points outside the range", "", outside) : ""
     readonly property bool legendShown: legendEntries.length >= 2
     readonly property alias legendView: legend
     readonly property int count: {
@@ -237,12 +237,6 @@ Control {
         }
         lines = kept
     }
-
-    // the right axis follows the log switches; "Fit to data" reaches both axes
-    Binding { target: root.y2Feed; property: "logY"; value: root.feed?.logY ?? false; when: root.y2Feed !== null && root.feed !== null }
-    Binding { target: root.y2Feed; property: "logX"; value: root.feed?.logX ?? false; when: root.y2Feed !== null && root.feed !== null }
-    Binding { target: root.feed; property: "fit"; value: root.fit; when: root.feed !== null }
-    Binding { target: root.y2Feed; property: "fit"; value: root.fit; when: root.y2Feed !== null }
 
     Connections {
         target: root.readingEntry ? root.readingEntry.feed : null

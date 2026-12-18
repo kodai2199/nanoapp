@@ -8,6 +8,7 @@ worked out here and drawn there.
 
 from __future__ import annotations
 
+import bisect
 import math
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -63,6 +64,16 @@ def _drawn(y: float, log: bool) -> float:
     return math.log10(abs(y)) if y != 0 else math.nan
 
 
+def _switch(kind: type, key: str, signal: Signal) -> Property:
+    """A switch of the view, held once for every curve of a plot (`CurvesFeed.view`)."""
+    return Property(
+        kind,
+        lambda self: self._family.view[key] if self._family else kind(),
+        lambda self, value: self._family.set_view(**{key: kind(value)}),
+        notify=signal,
+    )
+
+
 class PlotFeed(QObject):
     """Every point of one (x, y) pair, the axes that fit them, and the line for the plot width.
 
@@ -80,6 +91,7 @@ class PlotFeed(QObject):
     axesChanged = Signal()
     logYChanged = Signal()
     logXChanged = Signal()
+    viewChanged = Signal()  # "Last points", its number or "Fit to data"
     droppedChanged = Signal()
     pathsChanged = Signal()
 
@@ -91,13 +103,14 @@ class PlotFeed(QObject):
             float
         ] = []  # y as drawn: the same numbers, or log10 of their size
         self._tx: list[float] = []  # x as drawn, the same way
-        self._log_x = False
+        self._from = (
+            0  # the first point shown: "Last points" leaves the earlier ones out
+        )
         self._family: CurvesFeed | None = None  # the curves that share these axes
         self._names = {"x": "", "xu": "", "y": "", "yu": ""}
         self._axis_y: tuple[str, str] | None = (
             None  # (name, unit) of the y axis of several curves
         )
-        self._log = False
         self._outside: set[int] = set()  # rows with a point outside a held range
         self._rows: list[int] = []  # the row each point came from
         self._dropped = 0
@@ -135,13 +148,16 @@ class PlotFeed(QObject):
         xs, ys = [float(v) for v in xs[:n]], [float(v) for v in ys[:n]]
         self._xs.extend(xs)
         self._ys.extend(ys)
-        tys = ys if not self._log else [_drawn(y, True) for y in ys]
-        txs = xs if not self._log_x else [_drawn(x, True) for x in xs]
+        tys = ys if not self.logY else [_drawn(y, True) for y in ys]
+        txs = xs if not self.logX else [_drawn(x, True) for x in xs]
         self._ty.extend(tys)
         self._tx.extend(txs)
         base = len(self._rows)
         self._rows.extend(rows[:n] if rows is not None else range(base, base + n))
-        self._take_ranges(txs, tys)
+        if self._from == self._start():
+            self._take_ranges(txs, tys)
+        else:
+            self._refresh()  # the window of "Last points" moved on
         self.countChanged.emit()
         self._schedule()
         if self._family is not None:
@@ -165,15 +181,31 @@ class PlotFeed(QObject):
             self._ymin = min(self._ymin, min(good_y))
             self._ymax = max(self._ymax, max(good_y))
 
-    def _retake(self) -> None:
-        """Work everything out again from the raw points (the scale changed)."""
-        self._ty = [_drawn(y, self._log) for y in self._ys]
-        self._tx = [_drawn(x, self._log_x) for x in self._xs]
+    def _start(self) -> int:
+        """The first point "Last points" shows: those of the last N rows of the plot."""
+        f = self._family
+        if f is None or not f.view["last"]:
+            return 0
+        return bisect.bisect_left(self._rows, f._row - f.view["n"])
+
+    def _slide(self) -> None:
+        if self._from != self._start():
+            self._refresh()
+
+    def _refresh(self, scales: bool = False) -> None:
+        """A switch turned, or the window moved: work out what is shown again (`scales`: the points
+        as drawn too, as a log axis changes them)."""
+        self._from = self._start()
+        self._thinner = self._order = None
+        if scales:
+            self._ty = [_drawn(y, self.logY) for y in self._ys]
+            self._tx = [_drawn(x, self.logX) for x in self._xs]
         self._xmin = self._ymin = math.inf
         self._xmax = self._ymax = -math.inf
         self._dropped = 0
-        self._take_ranges(self._tx, self._ty)
+        self._take_ranges(self._tx[self._from :], self._ty[self._from :])
         self.droppedChanged.emit()
+        self._schedule()
 
     @Slot()
     def clear(self) -> None:
@@ -246,7 +278,7 @@ class PlotFeed(QObject):
             or thinner.columns != self._columns
         ):
             thinner = self._thinner = Thinner(xr[0], xr[1], self._columns)
-            self._fed = 0
+            self._fed = self._from
         xs, tys = self._tx[self._fed :], self._ty[self._fed :]
         if not thinner.extend(xs, tys):  # a fixed range leaves some of the points out
             lo, hi = xr
@@ -273,10 +305,12 @@ class PlotFeed(QObject):
 
     def _count_outside(self, xr: tuple[float, float]) -> None:
         """Find the rows outside the held ranges once per flush, not on every read."""
-        before, yr = self._outside, self._yrange()
+        before, yr, f = self._outside, self._yrange(), self._from  # the points shown
         self._outside = {
             row
-            for row, x, y in (zip(self._rows, self._tx, self._ty) if self.held else ())
+            for row, x, y in (
+                zip(self._rows[f:], self._tx[f:], self._ty[f:]) if self.held else ()
+            )
             if math.isfinite(x + y)
             if not (xr[0] <= x <= xr[1] and yr[0] <= y <= yr[1])
         }
@@ -322,22 +356,22 @@ class PlotFeed(QObject):
         return self._xmin, self._xmax, self._ymin, self._ymax
 
     def _xrange(self) -> tuple[float, float]:
-        if held := self._family and self._family.held("x", self._log_x):
+        if held := self._family and self._family.held("x"):
             return held
         xmin, xmax, _, _ = self._extent()
         if xmin > xmax:
-            return (-1.0, 0.0) if self._log_x else (0.0, 1.0)
-        if self._log_x:
+            return (-1.0, 0.0) if self.logX else (0.0, 1.0)
+        if self.logX:
             return decades(xmin, xmax)
         return nice_bounds(xmin, xmax, 6)
 
     def _yrange(self) -> tuple[float, float]:
-        if held := self._family and self._family.held("y", self._log):
+        if held := self._family and self._family.held("y"):
             return held
         _, _, ymin, ymax = self._extent()
         if ymin > ymax:
-            return (-1.0, 0.0) if self._log else (0.0, 1.0)
-        if self._log:
+            return (-1.0, 0.0) if self.logY else (0.0, 1.0)
+        if self.logY:
             return decades(ymin, ymax)
         return nice_bounds(ymin, ymax, 5)
 
@@ -364,18 +398,12 @@ class PlotFeed(QObject):
     @Property(bool, notify=axesChanged)
     def held(self) -> bool:
         f = self._family
-        return bool(f and (f.held("x", self._log_x) or f.held("y", self._log)))
+        return bool(f and (f.held("x") or f.held("y")))
 
     @Property(int, notify=axesChanged)
     def outside(self) -> int:
         """Points outside the held ranges, of the whole plot (`CurvesFeed.outside`)."""
         return self._family.outside() if self._family else len(self._outside)
-
-    fit = Property(
-        bool,
-        lambda self: self._family is not None and self._family.fit,
-        lambda self, on: self._family.set_fit(bool(on)),  # type: ignore[union-attr]
-    )
 
     @Property(int, notify=droppedChanged)
     def dropped(self) -> int:
@@ -393,19 +421,19 @@ class PlotFeed(QObject):
     def xTitle(self) -> str:
         lo, hi = self._xrange()
         return axis_title(
-            self._names["x"], self._names["xu"], lo, hi, prefix=not self._log_x
+            self._names["x"], self._names["xu"], lo, hi, prefix=not self.logX
         )
 
     @Property(str, notify=axesChanged)
     def yTitle(self) -> str:
         lo, hi = self._yrange()
         name, unit = self._y_axis()
-        return axis_title(name, unit, lo, hi, prefix=not self._log)
+        return axis_title(name, unit, lo, hi, prefix=not self.logY)
 
     @Property("QVariantList", notify=axesChanged)
     def xTicks(self) -> list[dict[str, Any]]:
         lo, hi = self._xrange()
-        if self._log_x:
+        if self.logX:
             return log_labels(lo, hi, self._names["xu"])
         return linear_ticks(lo, hi, self._names["xu"])
 
@@ -413,7 +441,7 @@ class PlotFeed(QObject):
     def yTicks(self) -> list[dict[str, Any]]:
         lo, hi = self._yrange()
         unit = self._y_axis()[1]
-        if self._log:
+        if self.logY:
             return log_labels(lo, hi, unit)
         return linear_ticks(lo, hi, unit)
 
@@ -454,36 +482,11 @@ class PlotFeed(QObject):
         notify=namesChanged,
     )
 
-    def _get_log(self) -> bool:
-        return self._log
-
-    def _set_log(self, value: bool) -> None:
-        if bool(value) != self._log:
-            self._log = bool(value)
-            self._thinner = None
-            self._retake()
-            self.logYChanged.emit()
-            self._schedule()
-            if self._family is not None:
-                self._family.follow(y=self._log)
-
-    logY = Property(bool, _get_log, _set_log, notify=logYChanged)
-
-    def _get_log_x(self) -> bool:
-        return self._log_x
-
-    def _set_log_x(self, value: bool) -> None:
-        if bool(value) != self._log_x:
-            self._log_x = bool(value)
-            self._thinner = None
-            self._order = None
-            self._retake()
-            self.logXChanged.emit()
-            self._schedule()
-            if self._family is not None:
-                self._family.follow(x=self._log_x)
-
-    logX = Property(bool, _get_log_x, _set_log_x, notify=logXChanged)
+    logY = _switch(bool, "log_y", logYChanged)
+    logX = _switch(bool, "log_x", logXChanged)
+    last = _switch(bool, "last", viewChanged)
+    lastN = _switch(int, "n", viewChanged)
+    fit = _switch(bool, "fit", viewChanged)
 
     # --- the reading under the cursor --------------------------------------------------------------
 
@@ -620,12 +623,20 @@ class CurvesFeed(QObject):
         self.x, self.ys, self.by = x, list(ys), by
         self.directions = directions
         self.options, self.right = options, right
-        self.fit = False  # "Fit to data": the declared ranges let go
+        self.explicit = explicit
+        start = options.start
+        # the view's switches, shared with the right axis: log scales, "Last points" with its number, "Fit to data"
+        self.view: dict[str, Any] = {
+            "log_x": start.get("log_x", log_x),
+            "log_y": start.get("log_y", log_y),
+            "last": bool(start.get("last")) and not explicit,
+            "n": options.last or 0,
+            "fit": bool(start.get("fit")),
+        }
         # the right axis reads its x extent from the left one; `_made` (curves made) is the next colour
         self.peer: CurvesFeed | None = None
         self._slot = self._made = slot
         self._dirty = False  # a part appeared, or changed how it is drawn
-        self._log = (log_x, log_y)
         self._label = label or (lambda name: name)
         self._units: Mapping[str, str] = units or {}
         self._curves: list[_Curve] = []
@@ -640,12 +651,12 @@ class CurvesFeed(QObject):
             for y in self.ys:
                 self._add(y, y)
 
-    def held(self, axis: str, log: bool) -> tuple[float, float] | None:
+    def held(self, axis: str) -> tuple[float, float] | None:
         """The declared range of an axis, as drawn (log10 on a log axis), while it holds."""
-        o = self.options
+        o, log = self.options, self.view["log_" + axis]
         found = o.x_range if axis == "x" else o.y2_range if self.right else o.y_range
         if (
-            found is None or self.fit or (log and found[0] <= 0)
+            found is None or self.view["fit"] or (log and found[0] <= 0)
         ):  # a log axis cannot draw 0
             return None
         return (math.log10(found[0]), math.log10(found[1])) if log else found
@@ -655,32 +666,46 @@ class CurvesFeed(QObject):
         values) lies outside a held range: a row counts once however many columns or
         parts (a direction's turn point) show it."""
         sides = [self, self.peer] if self.peer else [self]
-        return len(set().union(*(c.feed._outside for s in sides for c in s._curves)))
+        # in Compare each run numbers its rows alike: a row is the run's and the row
+        found = {
+            (c.key if self.explicit else 0, r)
+            for s in sides
+            for c in s._curves
+            for r in c.feed._outside
+        }
+        return len(found)
 
-    def set_fit(self, on: bool) -> None:
-        self.fit = on
-        for curve in self._curves:
-            curve.feed._schedule()
+    def set_view(self, **changed: Any) -> None:
+        """A switch turned: every curve, on both axes, follows (and so do the ones still to come)."""
+        if all(self.view[key] == value for key, value in changed.items()):
+            return
+        self.view.update(changed)
+        for side in (self, self.peer) if self.peer else (self,):
+            for feed in [c.feed for c in side._curves] + [side._spare]:
+                if feed is None:
+                    continue
+                if (
+                    "log_x" in changed
+                    or "log_y" in changed
+                    or "last" in changed
+                    or "n" in changed
+                ):
+                    feed._refresh(scales="log_x" in changed or "log_y" in changed)
+                else:  # fit: the points stay, the axes are read again on the next flush
+                    feed._schedule()
+                if "log_x" in changed:
+                    feed.logXChanged.emit()
+                if "log_y" in changed:
+                    feed.logYChanged.emit()
+                feed.viewChanged.emit()
 
     def _new_feed(self, y: str) -> PlotFeed:
         feed = PlotFeed(self)
-        feed.logX, feed.logY = self._log
         feed._family = (
             self  # after the scales: a curve that is new takes the ones the others have
         )
         self._name(feed, y)
         return feed
-
-    def follow(self, x: bool | None = None, y: bool | None = None) -> None:
-        """A curve's axis turned log (or linear): every curve follows, and the next to come too."""
-        self._log = (self._log[0] if x is None else x, self._log[1] if y is None else y)
-        for feed in [c.feed for c in self._curves] + [self._spare]:
-            if feed is None:
-                continue
-            if feed.logX != self._log[0]:
-                feed.logX = self._log[0]
-            if feed.logY != self._log[1]:
-                feed.logY = self._log[1]
 
     def _name(self, feed: PlotFeed, y: str) -> None:
         o, x = self.options, self.x
@@ -699,13 +724,17 @@ class CurvesFeed(QObject):
         self._name(feed, y)
         o = self.options
         named = o.colors.get(y) or (
-            palette.RIGHT[o.y2.index(y) % len(palette.RIGHT)] if self.right else ""
+            palette.RIGHT[o.y2.index(y) % len(palette.RIGHT)]
+            if self.right and not self.explicit
+            else ""
         )
         if self.by and o.y2 and not named:
             named = "blue"  # a family beside a right one: a hue each, a shade for every value
         tone = self._made - self._slot if self.by else 0
         curve = _Curve(key, feed, y, -1 if key is _OTHERS else self._made, text=text)
-        curve.legend = not (self.right and self.by)  # one family, one entry
+        curve.legend = not (
+            self.right and (self.by or self.explicit)
+        )  # one family, one entry
         if named and key is not _OTHERS:
             curve.shades = palette.tinted(named, tone)
         self._made += key is not _OTHERS
@@ -742,6 +771,7 @@ class CurvesFeed(QObject):
         ys: Sequence[float],
         parts: Sequence[tuple[bool, int, Sequence[int], int]],
         name: str = "",
+        y: str | None = None,
     ) -> None:
         """One whole curve (Compare), labelled `text`, in palette slot `colour`, from its points and its
         `parts` (backward?, cycle, row indices, group). A part starts at the last point of the one
@@ -753,20 +783,22 @@ class CurvesFeed(QObject):
         for backward, cycle, rows, group in parts or [(False, 1, range(len(xs)), 0)]:
             px = [float(xs[i]) for i in rows]
             py = [float(ys[i]) for i in rows]
+            ids = list(rows)  # the run's own row numbers, the same on both axes
             if before is not None and before[0] == group and before[1]:
                 px.insert(0, float(xs[before[1][-1]]))
                 py.insert(0, float(ys[before[1][-1]]))
+                ids.insert(0, before[1][-1])
             if head is None:
-                head = self._add(key, self.ys[0], text)
+                head = self._add(key, y or self.ys[0], text)
                 head.colour = colour
                 head.dashed, head.cycle = backward, cycle
                 part = head
             else:
                 part = self._add_part(head, backward, cycle)
-            part.feed.append(px, py)
+            part.feed.append(px, py, ids)
             before = (group, rows)
         if head is None:  # no points at all: the curve is still named
-            head = self._add(key, self.ys[0], text)
+            head = self._add(key, y or self.ys[0], text)
             head.colour = colour
         for curve in head.parts:
             curve.name = name
@@ -779,6 +811,8 @@ class CurvesFeed(QObject):
 
     def _own(self) -> tuple[float, float, float, float]:
         feeds = [c.feed for c in self._curves] or [self._spare]
+        for f in feeds:
+            f._slide()  # type: ignore[union-attr]
         return (
             min(f._xmin for f in feeds if f is not None),
             max(f._xmax for f in feeds if f is not None),
@@ -797,7 +831,7 @@ class CurvesFeed(QObject):
         """A curve took points: the others redraw too, when the axes may have moved (the
         extent of the family changed)."""
         extent = self.extent()
-        if extent == self._seen:
+        if extent == self._seen and not self.view["last"]:
             return
         self._seen = extent
         for curve in self._curves + (self.peer._curves if self.peer else []):
@@ -1047,6 +1081,7 @@ class BuiltPlot:
                     made.seriesChanged.connect(on_series)
                 if right:
                     self.y2, made.peer, self.curves.peer = made, self.curves, made
+                    made.view = self.curves.view
                 else:
                     self.curves = made
             self.feed: QObject = self.curves.feed  # type: ignore[union-attr]
@@ -1154,16 +1189,20 @@ class BuiltPlot:
                 "legged": self.legged,
             }
         assert self.curves is not None
+        o = spec.options
         return {
             "title": self.title(),
             **title_parts(self.spec, self._label, self.language),
             "kind": "lines",
             "feed": self.curves.feed,
-            "logX": spec.log_x,
+            "logX": spec.log_x
+            or bool(o.start.get("log_x")),  # a start key may turn the axis log
             "logY": spec.log_y,
             "directions": spec.directions,
             "series": [s for curves in self._each() for s in curves.series()],
             "y2Feed": self.y2.feed if self.y2 else None,
+            "last": 0 if self.curves.explicit else o.last or 0,
+            "ranged": any((o.x_range, o.y_range, o.y2_range)),
             "style": spec.options.style,
             "refs": [r._asdict() for r in self.curves.options.lines],  # type: ignore[union-attr]
             "map": {},

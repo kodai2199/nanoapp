@@ -116,6 +116,7 @@ COMPONENTS: dict[str, str] = {
         'AppProgress { width: 400; leftText: "47 of 81 points"; middleText: "00:38 elapsed"; value: 0.5 }'
     ),
     "AppSwitch": 'AppSwitch { label: "Hold after this run"; checked: true }',
+    "AppPlotSwitches": 'AppPlotSwitches { entry: ({ kind: "lines", logX: true, last: 300, ranged: true }) }',
     "AppCheckBox": 'AppCheckBox { label: "Quantity X" }',
     "AppSlider": "AppSlider { width: 200; lo: 0; hi: 10; number: 4 }",
     "AppTextArea": 'AppTextArea { label: "Notes"; optionalText: "optional"; width: 300 }',

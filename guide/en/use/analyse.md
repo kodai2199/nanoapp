@@ -80,7 +80,7 @@ per plot, a colour per run.
 - The legend names what makes the runs differ: the parameters with different values (`Vds = 5 V`), else the columns holding one
   value per run, else the run names.
 - The runs of a [series](run.md#series-repeat) are drawn one curve per step, coloured by the value of the step.
-- Each card has **Linear**{.ui} and **Log**{.ui} for the y axis; a log axis draws the absolute value, as a transfer curve is read.
+- Each card has the plot's switches, as on a run's plot: **Logarithmic scale**{.ui} draws the absolute value, as a transfer curve is read. The plot's own options (a right axis, ranges, reference lines, style) are drawn too; each run keeps its own colour. **Last points**{.ui} is not offered here: runs differ in length, so a window of the last points means nothing across them.
 
 **Export PNG**{.ui} writes one image per plot (`compare-<x>-<y>.png`) and **Export CSV**{.ui} writes `compare.csv`, a series per
 run, both into the `exports` folder of the first run. **Show folder**{.ui} opens it; nothing is overwritten, as with

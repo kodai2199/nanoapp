@@ -6,27 +6,11 @@ import threading
 
 import pytest
 from nanoapp_sdk import LimitError, testing
-from nanoapp_sdk.runtime import engine
 
 from pulses.form import pulses
 
 WAIT = 20
 LEVELS = (0.0, 1.0, 2.0, 0.0)
-
-
-@pytest.fixture(autouse=True)
-def pick_limits(monkeypatch):
-    """The testing harness leaves a pick's limits out of the form, as the app's start does not:
-    put them in, so the form's own checks (Direct edges, R4) see what a run's limits say."""
-    original = engine._roles_data
-
-    def with_limits(decl, bindings):
-        data = original(decl, bindings)
-        for role, item in data.items():
-            item["limits"] = next(b.limits for b in bindings if b.role == role)
-        return data
-
-    monkeypatch.setattr(engine, "_roles_data", with_limits)
 
 
 def file(*values, name="pulses.csv"):

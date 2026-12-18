@@ -671,6 +671,7 @@ def _roles_data(decl, bindings) -> dict:
                 "channel": binding.text,
                 "kind": binding.kind.__name__,
                 "settings": binding.settings.as_dict() if binding.settings else {},
+                "limits": dict(binding.limits),
             }
             for binding in bindings
             if binding.role == role.name

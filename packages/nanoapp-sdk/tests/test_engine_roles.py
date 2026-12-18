@@ -274,6 +274,31 @@ def test_limits_by_role_and_by_binding_name():
     )
 
 
+def test_testing_start_gives_the_form_and_check_the_pick_limits():
+    @driver(name="Lim2", channels=("a",))
+    class Lim2(Limited):
+        def connect(self, address=None):
+            pass
+
+        def set_level(self, channel, volts):
+            pass
+
+        def level(self, channel):
+            return 0.0
+
+    seen = []
+
+    def check(form):
+        seen.append(dict(form.out.limits))
+
+    @experiment(name="Lims2", columns={"n": ""}, check=check)
+    def lims2(run, out: Limited):
+        pass
+
+    testing.start(lims2, roles={"out": (Lim2(), "a")}, limits={"max_step": 0.5}).wait()
+    assert seen == [{"max_step": 0.5}]
+
+
 def test_output_off_fails_run_with_role_name():
     from nanoapp_sdk import OutputOff, Switch
 

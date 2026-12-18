@@ -373,3 +373,13 @@ def test_a_plot_whose_units_are_not_the_same_quantity_is_left_out_and_said(
         result.clashes
     )  # the facts behind the sentence, for a window to say its own way
     assert (x, y) == ("vg", "ig") and found == [("ig", "A", "V")]
+
+
+def test_a_plot_with_right_axis_columns_is_shared_with_a_series_each(
+    tmp_path: Path,
+) -> None:
+    plots = [{"x": "vg", "y": "ids", "y2": ["ig", "vds"]}]
+    runs = [make(tmp_path / n, name=n, plots=plots) for n in "ab"]
+    (one,) = compare(runs).plots
+    assert [[s.run for s in group] for group in one.y2] == [["a", "b"], ["a", "b"]]
+    assert one.y2_units == ["A", "V"] and not one.options.colors

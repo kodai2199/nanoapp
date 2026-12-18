@@ -1,4 +1,4 @@
-"""CompareView (M8 step 7b): one card a shared plot with a curve per run, the legend, Linear and Log, the
+"""CompareView (M8 step 7b): one card a shared plot with a curve per run, the legend, the plot's switches, the
 exports and Esc, on stored runs through the real Compare bridge."""
 
 from __future__ import annotations
@@ -181,7 +181,7 @@ def test_a_card_takes_the_plot_share_of_the_window_and_clips_nothing(
     one = view(width=size[0], height=size[1])
     for card in one.cards():
         assert card.item().height() == pytest.approx(0.7 * size[1], abs=1.5)
-        for part in ("scaleItem", "plotItem", "plotItem.legendView"):
+        for part in ("logSwitch", "plotItem", "plotItem.legendView"):
             inner = card.part(part)
             if not inner.shown():
                 continue

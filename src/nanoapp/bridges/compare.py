@@ -289,12 +289,16 @@ class Compare(Bridge):
             plot.options,
         )
         units = {plot.x: plot.x_unit, plot.y: plot.y_unit}
-        units.update(dict.fromkeys(plot.options.y2, plot.y2_unit))
+        units.update(zip(plot.options.y2, plot.y2_units))
         built = BuiltPlot(
             spec, labels, units, self._context.language, self, explicit=True
         )
         assert built.curves is not None
-        for curves, group in ((built.curves, plot.series), (built.y2, plot.y2)):
+        sides = [(built.curves, plot.series, None)]
+        sides += [
+            (built.y2, group, name) for group, name in zip(plot.y2, plot.options.y2)
+        ]
+        for curves, group, column in sides:
             for number, series in enumerate(group):
                 curves.add_run(  # type: ignore[union-attr]
                     series.label,
@@ -311,6 +315,7 @@ class Compare(Bridge):
                         for one in series.segments
                     ],
                     series.run,
+                    column,
                 )
         built.flush()  # stored runs are drawn at once
         return built

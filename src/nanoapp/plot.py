@@ -759,6 +759,7 @@ class CurvesFeed(QObject):
         ys: Sequence[float],
         parts: Sequence[tuple[bool, int, Sequence[int], int]],
         name: str = "",
+        y: str | None = None,
     ) -> None:
         """One whole curve (Compare), labelled `text`, in palette slot `colour`, from its points and its
         `parts` (backward?, cycle, row indices, group). A part starts at the last point of the one
@@ -774,7 +775,7 @@ class CurvesFeed(QObject):
                 px.insert(0, float(xs[before[1][-1]]))
                 py.insert(0, float(ys[before[1][-1]]))
             if head is None:
-                head = self._add(key, self.ys[0], text)
+                head = self._add(key, y or self.ys[0], text)
                 head.colour = colour
                 head.dashed, head.cycle = backward, cycle
                 part = head
@@ -783,7 +784,7 @@ class CurvesFeed(QObject):
             part.feed.append(px, py)
             before = (group, rows)
         if head is None:  # no points at all: the curve is still named
-            head = self._add(key, self.ys[0], text)
+            head = self._add(key, y or self.ys[0], text)
             head.colour = colour
         for curve in head.parts:
             curve.name = name
@@ -1180,7 +1181,8 @@ class BuiltPlot:
             **title_parts(self.spec, self._label, self.language),
             "kind": "lines",
             "feed": self.curves.feed,
-            "logX": spec.log_x,
+            "logX": spec.log_x
+            or "log_x" in o.start,  # a start key may turn the axis log
             "logY": spec.log_y,
             "directions": spec.directions,
             "series": [s for curves in self._each() for s in curves.series()],

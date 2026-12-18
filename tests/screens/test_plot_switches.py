@@ -157,5 +157,9 @@ def test_start_switches(qapp: Any, show_window: Callable[..., Any]) -> None:
     plain = card(show_window, qapp, {"last": 3, "x_range": [0, 5]}, 10)
     for name in ("logSwitch", "lastSwitch", "fitSwitch"):
         assert item(plain, name).property("checked") is False, name
+    free = card(
+        show_window, qapp, {"start": {"log_x": True}}, 5
+    )  # a start key may turn log x on
+    assert item(free, "logXSwitch").property("checked") is True
     off = card(show_window, qapp, {"log_y": True, "start": {"log_y": False}}, 5)
     assert item(off, "logSwitch").property("checked") is False

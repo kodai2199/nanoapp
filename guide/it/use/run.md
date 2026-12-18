@@ -86,7 +86,9 @@ Sotto il grafico una riga mostra le **letture dal vivo**: per ogni canale in uso
 
 Puntando la curva, oppure facendo clic sul grafico e usando <kbd>←</kbd> <kbd>→</kbd>, si legge un punto.
 **Scala logaritmica**{.ui} (<kbd>L</kbd>) mette l’asse verticale in scala logaritmica, utile per le correnti che coprono più
-decadi. Il grafico non ha zoom. La griglia, gli assi e le linee dello zero sono disegnati dietro ai dati, quindi nessuna linea taglia mai una curva o un marcatore.
+decadi. Il grafico non ha zoom. Un grafico che segue gli ultimi punti di una misura ha **Ultimi punti**{.ui} e il loro numero: attivo,
+disegna solo quegli ultimi punti e scorre. Un grafico con un intervallo fisso ha **Adatta ai dati**{.ui} e dice quanti punti
+cadono fuori dall’intervallo. Gli interruttori cambiano solo ciò che vedi. La griglia, gli assi e le linee dello zero sono disegnati dietro ai dati, quindi nessuna linea taglia mai una curva o un marcatore.
 
 ??? note "Dettagli: i tasti del grafico"
     <kbd>Home</kbd> e <kbd>Fine</kbd> vanno al primo e all’ultimo punto; <kbd>Esc</kbd> termina la lettura avviata con i tasti. Il grafico

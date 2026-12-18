@@ -81,8 +81,10 @@ class ComparedPlot:
     options: PlotOptions = (
         PlotOptions()
     )  # the author's, but for the colours: a run has its own
-    y2: list[Series] = field(default_factory=list)  # one per run, on the right axis
-    y2_unit: str = ""
+    y2: list[list[Series]] = field(
+        default_factory=list
+    )  # a series per run for each right-axis column
+    y2_units: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -102,7 +104,7 @@ class Comparison:
 def _line_spec(plot: object) -> LineSpec | None:
     """The plot as one curve per run: a single y column (maps and several y do not compare)."""
     spec = plot_spec(plot)
-    if isinstance(spec, LineSpec) and len(spec.ys) == 1 and len(spec.options.y2) < 2:
+    if isinstance(spec, LineSpec) and len(spec.ys) == 1:
         return spec
     return None
 
@@ -389,8 +391,8 @@ def compare(
                 spec.directions,
                 found[0],
                 spec.options._replace(colors={}),
-                found[1] if y2 else [],
-                units.get(y2[0], "") if y2 else "",
+                found[1:],
+                [units.get(name, "") for name in y2],
             )
         )
     shown_names = list(run_names) if run_names else [_name(run) for run in runs]

@@ -32,7 +32,7 @@ def form(make: Make, state: str = "from-file") -> PageScreen:
 
 def choose(page: PageScreen, tmp_path: Path, name: str) -> None:
     path = tmp_path / name
-    path.write_bytes(b"vg;id\n1;2\n")
+    path.write_bytes(b"vg;id\n1;2\n" + name.encode())  # each file its own bytes
     page.run.chooseFile("table", str(path))
     until(lambda: page.run.files.get("table"), what="the file")
 
@@ -64,6 +64,29 @@ def test_parquet_shows_column_only(experiments_screen: Make, tmp_path: Path) -> 
     until(lambda: page.run.hidden == ["delimiter"], what="the column only")
     page.screen.shown.wait_until(lambda: "Column" in labels(page), "the column")
     assert "Delimiter" not in labels(page)
+
+
+def test_choosing_a_file_keeps_the_focus_on_its_field(
+    experiments_screen: Make, tmp_path: Path
+) -> None:
+    """A file's answer changes the column's choices, not the fields: the field in use stays."""
+    page = form(experiments_screen)
+    choose(page, tmp_path, "p.csv")
+    until(lambda: not page.run.hidden, what="the fields")
+    other = next(
+        f.part("input")
+        for f in page.fields()
+        if f.shown() and f.property("param")["name"] == "column"
+    )
+    page.screen.focus_on(other.item())
+    page.screen.settle()
+    before = page.screen.focus_id()
+    assert before is not None and page.screen.has_focus(other)
+    choose(page, tmp_path, "q.parquet")
+    until(lambda: page.run.hidden == ["delimiter"], what="the new answer")
+    page.screen.settle()
+    assert page.screen.focus_id() == before
+    assert page.screen.has_focus(other)
 
 
 def file_fields(page: PageScreen) -> dict[str, Any]:

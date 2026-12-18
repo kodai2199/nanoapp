@@ -21,10 +21,10 @@ from nanoapp_core.names import folder_name, natural_key, plain_text
 from nanoapp_core.numbers import number_text
 from nanoapp_core import plotmodel
 from nanoapp_core.plotmodel import (
-    PlotOptions,
     MAX_CURVES,
     LineSpec,
     Part,
+    PlotOptions,
     lines_model,
     plot_spec,
 )
@@ -78,9 +78,8 @@ class ComparedPlot:
     log_y: bool
     directions: bool
     series: list[Series]
-    options: PlotOptions = (
-        PlotOptions()
-    )  # the author's, but for the colours: a run has its own
+    # the author's, but for the colours: a run has its own
+    options: PlotOptions = field(default_factory=PlotOptions)
     y2: list[list[Series]] = field(
         default_factory=list
     )  # a series per run for each right-axis column
@@ -347,7 +346,8 @@ def compare(
         clash = [
             (name, units.get(name, ""), run.units.get(name, ""))
             for name in (spec.x, y, *y2)
-            for run in runs[1:]
+            for run, table in zip(runs[1:], tables[1:])
+            if name in table.schema.names  # a missing column is said where it is read
             if not same_unit(units.get(name, ""), run.units.get(name, ""))
         ]
         if clash:

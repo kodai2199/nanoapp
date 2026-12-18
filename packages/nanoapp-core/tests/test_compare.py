@@ -383,3 +383,19 @@ def test_a_plot_with_right_axis_columns_is_shared_with_a_series_each(
     (one,) = compare(runs).plots
     assert [[s.run for s in group] for group in one.y2] == [["a", "b"], ["a", "b"]]
     assert one.y2_units == ["A", "V"] and not one.options.colors
+
+
+def test_a_run_without_a_right_axis_column_is_left_out_of_it_not_called_a_unit_clash(
+    tmp_path: Path,
+) -> None:
+    plots = [{"x": "vg", "y": "ids", "y2": ["ig"]}]
+    plain = [c for c in COLUMNS if c["name"] != "ig"]
+    points = [{"vds": 0.1, "vg": v, "ids": 1e-9} for v in (0.0, 1.0)]
+    runs = [
+        make(tmp_path / "a", name="a", plots=plots),
+        make(tmp_path / "b", name="b", plots=plots, columns=plain, points=points),
+    ]
+    result = compare(runs)
+    assert not result.notes and not result.clashes
+    (one,) = result.plots
+    assert [len(s.x) for s in one.y2[0]] == [3, 0]  # b has no ig: nothing drawn for it

@@ -1,12 +1,14 @@
 """The pulses run on screen (M9.2 D2): U1 to U4 through the app on the simulated source meter, real
-worker, and no raw "vg", "ids" or "_" in any word the window shows, before, while and after."""
+worker, and no raw "vg", "ids" or "_" in any word the window shows, before, while and after, on each of the four plots, in English and Italian."""
 
 from __future__ import annotations
 
 import re
+import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
 from PySide6.QtCore import Qt
 
 from tests.bridges_support import until, worker_token  # noqa: F401
@@ -16,6 +18,20 @@ from tests.harness.keys import Keys
 from tests.screens.test_experiment_page_live_real import END, leave, open_experiment
 
 pytest_plugins = ("tests.bridges_support",)
+
+PYARROW = "pyarrow==26.0.1"  # what the plugin pins; its environment is built offline
+
+
+def pyarrow_cached(folder: Path) -> bool:
+    """Whether uv can install pyarrow with no network: CI's quick run has no such cache (D1 leaves
+    the plugin out of the offline builds for that), the full run and a developer's machine have."""
+    done = subprocess.run(
+        ["uv", "pip", "install", "--offline", "--target", str(folder), PYARROW],
+        capture_output=True,
+        check=False,
+    )
+    return done.returncode == 0
+
 
 Start = Callable[..., ShownApp]
 PULSES = "pulses:pulses.form:pulses"
@@ -45,6 +61,8 @@ def raw(keys: Keys) -> list[str]:
 
 
 def test_a_pulses_run_shows_no_raw_names(start_app: Start, tmp_path: Path) -> None:
+    if not pyarrow_cached(tmp_path / "arrow"):
+        pytest.skip("pyarrow is not in the offline uv cache")
     levels = tmp_path / "pulses.csv"
     levels.write_text("level\n0\n1\n2\n0\n", encoding="utf-8")
     keys = open_experiment(
@@ -63,18 +81,18 @@ def test_a_pulses_run_shows_no_raw_names(start_app: Start, tmp_path: Path) -> No
     assert not (found := raw(keys)), found
     keys.ctrl(Qt.Key.Key_Return)
     keys.wait(lambda: keys.run.view["state"] in ("starting", "running"), "the run")
+    keys.wait(lambda: keys.run.view["points"] > 0, "a first point")
+    assert not (found := raw(keys)), found  # U3: Live while it goes
     keys.wait(lambda: keys.run.view["state"] in END, "the run's end")
-    assert keys.run.view["state"] == "done", {
-        k: v
-        for k, v in keys.run.view.items()
-        if k in ("reason", "error", "log", "problem", "message")
-    } or keys.run.view
-    for _ in range(3):
-        keys.shown.window.grabWindow()
-        keys.shown.settle()
-    assert not (found := raw(keys)), (
-        found
-    )  # U3, U4: Live, the readings, the progress, the log
+    assert keys.run.view["state"] == "done", keys.run.view.get("error") or keys.run.view
+    for plot in range(
+        1, 5
+    ):  # U4: each of the four plots, its axis titles and legend drawn
+        keys.key(getattr(Qt.Key, f"Key_{plot}"), Qt.KeyboardModifier.AltModifier)
+        for _ in range(3):
+            keys.shown.window.grabWindow()
+            keys.shown.settle()
+        assert not (found := raw(keys)), (plot, found)
     assert keys.shown.bridges.language.setLanguage("it")
     keys.shown.settle()
     assert not (found := raw(keys)), found  # the same words in Italian

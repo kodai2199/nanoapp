@@ -348,7 +348,10 @@ def test_four_plots_and_pngs():
     ]
     assert all(p["last"] == 300 and p["by"] == "repeat" for p in spec.plots)
     titles = [p["title"] for p in spec.plots]
-    assert titles[0] == "V_g and i_ds" and titles[3]["it"] == "i_g, tempo"
+    assert (
+        titles[0] == {"en": "V_g and i_ds", "it": "V_g e i_ds"}
+        and titles[3]["it"] == "i_g, tempo"
+    )
     _, result = run(values=(0, 1))
     assert result.state == "done", result.error
     used = {c for p in spec.plots for c in (p["x"], p["y"], p.get("y2"), p["by"]) if c}

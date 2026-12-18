@@ -49,7 +49,7 @@ columns = [
   { name = "t_set", unit = "s", label = { en = "Level set at", it = "Livello impostato a" } },
 ]
 plots = [
-  { x = "point", y = "vg", by = "repeat", y2 = "ids", last = 300, title = "V_g and i_ds", style = "both", lines = [{ y = 0 }] },
+  { x = "point", y = "vg", by = "repeat", y2 = "ids", last = 300, title = { en = "V_g and i_ds", it = "V_g e i_ds" }, style = "both", lines = [{ y = 0 }] },
   { x = "point", y = "ig", by = "repeat", last = 300, title = "i_g" },
   { x = "t_set", y = "vg", by = "repeat", y2 = "ids", last = 300, title = { en = "V_g and i_ds, time", it = "V_g e i_ds, tempo" }, style = "both" },
   { x = "t_set", y = "ig", by = "repeat", last = 300, title = { en = "i_g, time", it = "i_g, tempo" } },

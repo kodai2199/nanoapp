@@ -18,7 +18,7 @@ PLOTS = [
         y2="ids",
         by="repeat",
         last=LAST,
-        title="V_g and i_ds",
+        title=_t("V_g and i_ds", "V_g e i_ds"),
         style="both",
         lines=[Ref(y=0)],
     ),

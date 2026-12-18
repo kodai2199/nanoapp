@@ -14,7 +14,8 @@ from nanoapp_core import tidy
 from nanoapp_core.datafolder import User
 from PySide6.QtCore import QDate, QLocale, QObject
 
-from nanoapp.bridges._text import analysis_name, every_text, in_language
+from nanoapp_core.plotmodel import say
+from nanoapp.bridges._text import analysis_name, every_text
 from nanoapp.bridges.base import Bridge, action, refuse
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.projects import Projects
@@ -203,7 +204,7 @@ class Finder(Bridge):
         language = self._context.language
         entries = []
         for project, run in tidy.user_runs(data_folder, user):
-            experiment = in_language(run.experiment, language)
+            experiment = say(run.experiment, language)
             name = analysis_name(run.name, run.name_parts, language)
             # a part the name already says (an analysis's experiment and sample) is not said twice
             said = {fold(part) for part in (name, *name.split(" · "))}

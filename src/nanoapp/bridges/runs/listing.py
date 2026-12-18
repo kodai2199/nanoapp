@@ -14,7 +14,8 @@ from nanoapp_core.datafolder import (
     User,
 )
 
-from nanoapp.bridges._text import analysis_name, every_text, in_language
+from nanoapp_core.plotmodel import say
+from nanoapp.bridges._text import analysis_name, every_text
 from nanoapp.bridges.finder import fold_words
 from nanoapp.bridges.runs.common import _WORD, _is_active, _resolved, outcome_of
 from nanoapp.bridges.runs.wording import (
@@ -66,7 +67,7 @@ def _row(
         "folder": str(summary.folder),
         "project": summary.folder.parent.name,
         "when": summary.started,
-        "experiment": in_language(summary.experiment, language),
+        "experiment": say(summary.experiment, language),
         "kind": summary.kind,  # "experiment", or "analysis" (the list marks it)
         "name": analysis_name(summary.name, summary.name_parts, language),
         "sample": summary.sample,

@@ -29,7 +29,7 @@ from nanoapp_core.settings import plugin_folders
 from PySide6.QtCore import QObject, QTimer, Signal, Slot
 
 from nanoapp._shipped import shipped_plugins
-from nanoapp.bridges._text import in_language
+from nanoapp_core.plotmodel import say
 from nanoapp.bridges.base import Bridge, action, one_line, refuse, said, state
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.run.fields import _headings, _parameter, _text, _typed
@@ -135,7 +135,7 @@ def _column_map(column: analyses.InputColumn) -> dict[str, Any]:
 def _offer_map(offer: analyses.Offer, language: str) -> dict[str, Any]:
     return {
         "ref": offer.ref,
-        "name": in_language(offer.name, language),
+        "name": say(offer.name, language),
         "plugin": offer.plugin,
         "fits": True,
         "suggested": offer.suggested,
@@ -148,7 +148,7 @@ def _offer_map(offer: analyses.Offer, language: str) -> dict[str, Any]:
 def _unfit_map(item: analyses.Unfit, language: str) -> dict[str, Any]:
     return {
         "ref": item.ref,
-        "name": in_language(item.name, language),
+        "name": say(item.name, language),
         "plugin": item.plugin,
         "fits": False,
         "suggested": False,
@@ -307,7 +307,7 @@ class Analyses(Bridge):
                 values[field] = {n: _text(kept.get(n, {}).get(field)) for n in names}
         return {
             "ref": offer.ref,
-            "name": in_language(offer.name, language),
+            "name": say(offer.name, language),
             "plugin": offer.plugin,
             "count": len(runIds),
             "columns": [_column_map(c) for c in offer.columns],
@@ -473,7 +473,7 @@ class Analyses(Bridge):
             {
                 "folder": str(found.folder),
                 "name": found.name,
-                "analysis": in_language(found.experiment, language),
+                "analysis": say(found.experiment, language),
                 "when": _local(found.started),
                 "outcome": outcome_of(found.state),
             }

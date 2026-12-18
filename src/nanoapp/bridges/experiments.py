@@ -21,7 +21,7 @@ from nanoapp_core.problems import LANGUAGES, Problem
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from nanoapp._shipped import shipped_plugins
-from nanoapp.bridges._text import in_language
+from nanoapp_core.plotmodel import say
 from nanoapp.bridges.base import (
     Bridge,
     action,
@@ -58,9 +58,7 @@ def _plain(value: object) -> Any:
 def _kind_label(kind: str, language: str, labels: Mapping[str, Any] | None) -> str:
     """The words of a kind in the app's language: the SDK's label for a kind it ships, else
     the label a driver plugin declares (`labels`, from the core's offer), else the name."""
-    return (
-        in_language(sdk_kind_label(kind) or (labels or {}).get(kind), language) or kind
-    )
+    return say(sdk_kind_label(kind) or (labels or {}).get(kind), language) or kind
 
 
 def _kind_words(kinds: object, labels: Mapping[str, Any] | None) -> dict[str, str]:
@@ -98,7 +96,7 @@ def _offer_map(
     building = offer.plugin in preparing
     return {
         "ref": offer.ref,
-        "name": in_language(offer.name, language),
+        "name": say(offer.name, language),
         "plugin": offer.plugin,
         "version": offer.version,
         "roles": [
@@ -113,7 +111,7 @@ def _offer_map(
         "parameters": [
             {
                 "name": p.name,
-                "label": in_language(p.label, language) or p.name,
+                "label": say(p.label, language) or p.name,
             }
             for p in offer.parameters
         ],
@@ -456,7 +454,7 @@ class Experiments(Bridge):
         self.latest = [
             {
                 "ref": refs.get(plain_text(name), ""),
-                "name": in_language(name, self._context.language),
+                "name": say(name, self._context.language),
                 "when": when,
             }
             for name, when in self._recent[:LATEST]

@@ -9,9 +9,6 @@ from nanoapp_core.plotmodel import say
 from PySide6.QtCore import QCoreApplication
 
 
-in_language = say  # the core's: a text as the text of a language
-
-
 def every_text(value: object) -> list[str]:
     """Every text of an author's text, in each language (what a filter looks in)."""
     if isinstance(value, Mapping):
@@ -28,7 +25,7 @@ def heading_name(heading: object) -> str:
 
 def column_label(labels: Mapping[str, object], name: str, language: str) -> str:
     """The label of column ``name`` in ``language``, or the column's id when the plugin gives none."""
-    return in_language(labels.get(name), language) or name
+    return say(labels.get(name), language) or name
 
 
 _UNIT_GAP = re.compile(r"(?<=\d) (?=[^\W\d_]{1,3}(?![^\W\d_]))")
@@ -47,7 +44,7 @@ def analysis_name(name: str, parts: Mapping[str, object], language: str) -> str:
     record without parts, or with parts not whole, shows."""
     if not parts:
         return name
-    declared = in_language(parts.get("name"), language)
+    declared = say(parts.get("name"), language)
     runs = parts.get("runs")
     if not declared or not isinstance(runs, int) or isinstance(runs, bool) or runs < 1:
         return name

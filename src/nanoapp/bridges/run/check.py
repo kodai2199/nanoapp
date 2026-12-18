@@ -11,7 +11,7 @@ from nanoapp_core.problems import LANGUAGES, Problem
 from nanoapp_core.runcontrol import Request
 from PySide6.QtCore import QObject, QTimer
 
-from nanoapp.bridges._text import in_language
+from nanoapp_core.plotmodel import say
 from nanoapp.bridges.base import one_line, said
 from nanoapp.bridges.experiments import blocker_said
 from nanoapp.bridges.run.fields import _Form
@@ -228,8 +228,7 @@ class RunCheck:
         offer = self._offer()
         labels = {p.name: p.label for p in (offer.parameters if offer else ())}
         label = {
-            language: in_language(labels.get(name), language) or name
-            for language in LANGUAGES
+            language: say(labels.get(name), language) or name for language in LANGUAGES
         }
         return said(Problem("field", {"field": name, "problem": code, "label": label}))
 
@@ -329,7 +328,7 @@ class RunCheck:
             found.append(
                 {
                     "name": name,
-                    "label": in_language(item.get("label"), language) or name,
+                    "label": say(item.get("label"), language) or name,
                     "unit": str(item.get("unit") or ""),
                 }
             )

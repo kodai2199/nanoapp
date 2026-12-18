@@ -9,7 +9,7 @@ from nanoapp_core.runcontrol import Request
 
 from nanoapp_core.errors import Refused
 from nanoapp_core.problems import LANGUAGES, Problem
-from nanoapp.bridges._text import in_language
+from nanoapp_core.plotmodel import say
 from nanoapp.bridges.base import said
 from nanoapp.bridges.run.parts import drop_callbacks
 
@@ -85,7 +85,7 @@ class RunConfirm:
 
     def _text(self) -> list[str]:
         language = self._language()
-        return [in_language(line, language) for line in self._lines]
+        return [say(line, language) for line in self._lines]
 
     def _answered(self, result: Any, error: BaseException | None) -> None:
         if self._asked is None or self._request() != self._asked:
@@ -122,11 +122,9 @@ class RunConfirm:
         labels = self._labels()
 
         def line(name: str, messages: list[Any], language: str) -> str:
-            said = ", ".join(in_language(message, language) for message in messages)
+            said = ", ".join(say(message, language) for message in messages)
             return (
-                f"{in_language(labels.get(name), language) or name}: {said}"
-                if name
-                else said
+                f"{say(labels.get(name), language) or name}: {said}" if name else said
             )
 
         return list(found), {

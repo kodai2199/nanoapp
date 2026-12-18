@@ -17,7 +17,8 @@ from nanoapp_core.formcheck import Pick
 from nanoapp_core.plugins import ExperimentSpec, ParamSpec, RoleSpec, When
 from nanoapp_core.problems import Problem
 
-from nanoapp.bridges._text import column_label, heading_name, in_language
+from nanoapp_core.plotmodel import say
+from nanoapp.bridges._text import column_label, heading_name
 from nanoapp.bridges.experiments import _kind_label
 from nanoapp.bridges.run import layout
 from nanoapp.bridges.run.files import _is_file
@@ -72,10 +73,7 @@ def _choice_labels(spec: ParamSpec, language: str) -> list[str]:
     """The labels of a choice's values in the app's language, aligned with `choices`; a value
     with no label shows its text."""
     given = spec.choice_labels or {}
-    return [
-        in_language(given.get(_text(c)), language) or _text(c)
-        for c in spec.choices or ()
-    ]
+    return [say(given.get(_text(c)), language) or _text(c) for c in spec.choices or ()]
 
 
 def _unshown(offer: Offer, form: _Form) -> list[str]:
@@ -94,8 +92,8 @@ def _parameter(
 ) -> dict[str, Any]:
     found: dict[str, Any] = {
         "name": spec.name,
-        "label": in_language(spec.label, language) or spec.name,
-        "help": in_language(spec.help, language),
+        "label": say(spec.label, language) or spec.name,
+        "help": say(spec.help, language),
         "kind": _kind(spec),
         "unit": spec.unit or "",
         "min": spec.min,
@@ -201,7 +199,7 @@ def _role_map(
     )
     return {
         "name": decl.name,
-        "label": in_language(decl.label, language) or decl.name,
+        "label": say(decl.label, language) or decl.name,
         "kind": decl.kind,
         "kindLabel": _kind_label(decl.kind, language, labels),
         "shape": decl.shape,
@@ -225,7 +223,7 @@ def _headings(
     for spec in (*parameters, *(s for decl in decls for s in decl.settings)):
         name = heading_name(spec.heading)
         if name and name not in found:
-            found[name] = in_language(spec.heading, language) or name
+            found[name] = say(spec.heading, language) or name
         if name and spec.folded:
             folded[name] = True
     return [
@@ -275,7 +273,7 @@ def _experiment_map(
     decls = _decls(offer, found)
     return {
         "ref": offer.ref,
-        "name": in_language(offer.name, language),
+        "name": say(offer.name, language),
         "plugin": offer.plugin,
         "parameters": [
             _parameter(

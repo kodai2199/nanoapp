@@ -18,17 +18,30 @@ Item {
     property var yTicks: []
     property string xTitle
     property string yTitle
+    // a plot's right axis: its labels and title, in `y2Colour`
+    property var y2Ticks: []
+    property string y2Title
+    property color y2Colour: Theme.textMuted
     property bool framed: false
 
     // the widest y label and the rotated title (its right edge at space3 + half its height) side by side
     readonly property real leftRoom: Math.max(Theme.space7 + Theme.space2,
         Math.ceil(Theme.space3 + yTitleText.height / 2) + Theme.space1 + yProbe.widest + Theme.space2)
 
+    // the room the right axis needs: its labels, then its rotated title
+    readonly property real rightRoom: y2Ticks.length === 0 ? 0
+        : Theme.space2 + y2Probe.widest + Theme.space2 + y2TitleText.height + Theme.space1
+
     anchors.fill: parent
 
     TickProbe {
         id: yProbe
         labels: root.yTicks
+    }
+
+    TickProbe {
+        id: y2Probe
+        labels: root.y2Ticks
     }
 
     Repeater {
@@ -81,6 +94,22 @@ Item {
         }
     }
 
+    Repeater {
+        model: root.y2Ticks
+        delegate: Text {
+            id: y2Tick
+            required property var modelData
+            objectName: "y2Label"
+            x: root.area.x + root.area.width + Theme.space2
+            y: root.area.y + (1 - modelData.at) * root.area.height - height / 2
+            text: modelData.label
+            color: root.y2Colour
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.textCaps
+            font.features: Theme.tabularDigits
+        }
+    }
+
     // a plot's two axis lines
     Rectangle {
         visible: !root.framed
@@ -117,6 +146,19 @@ Item {
         text: Format.rich(root.xTitle)
         textFormat: Text.RichText  // a name may carry a subscript (V_ds)
         color: Theme.textMuted
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.textDetail
+    }
+    Text {
+        id: y2TitleText
+        objectName: "y2Title"
+        visible: root.y2Ticks.length > 0
+        x: root.area.x + root.area.width + Theme.space2 * 2 + y2Probe.widest + height / 2 - width / 2
+        y: root.area.y + (root.area.height - height) / 2
+        rotation: 90
+        text: Format.rich(root.y2Title)
+        textFormat: Text.RichText
+        color: root.y2Colour
         font.family: Theme.fontFamily
         font.pixelSize: Theme.textDetail
     }

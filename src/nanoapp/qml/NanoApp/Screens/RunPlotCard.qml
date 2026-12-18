@@ -405,6 +405,9 @@ AppCard {
         KeyNavigation.tab: root.tabTarget
         feed: root.chosen && !root.isMap ? root.chosen.feed : null
         curves: root.chosen?.series ?? []
+        y2Feed: root.chosen?.y2Feed ?? null
+        style: root.chosen?.style ?? "line"
+        refs: root.chosen?.refs ?? []
         othersText: RunWords.othersText
         logXAllowed: logXSwitch.visible
         accessibleTitle: root.chosen ? Format.plain(root.titleOf(root.chosen)) : ""

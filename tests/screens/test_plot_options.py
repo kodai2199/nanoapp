@@ -9,11 +9,11 @@ from nanoapp_core import palette
 from nanoapp_core.plotmodel import plot_spec
 from PySide6.QtCore import QPointF
 from PySide6.QtGui import QColor
-from PySide6.QtQml import QQmlEngine, QQmlExpression
 
 from nanoapp.plot import BuiltPlot
 from tests.harness.items import walk
 from tests.screens.test_controls_frame import child_named
+from tests.screens.test_quantity_names import rich
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -143,7 +143,6 @@ def test_reference_line_and_label(show_window: Any, qapp: Any) -> None:
     plain = show(show_window, qapp, {}, line())
     refs = {"lines": [{"y": 3.0, "label": "V_th"}]}
     shown = show(show_window, qapp, refs, line())
-    area = shown.find("plot").property("area")
     row = spot(shown, 0, 0.7)[1]  # y = 3 of 0 to 10
     before, after = plain.grab(), shown.grab()
     left = spot(shown, 0.02, 0)[0]
@@ -155,15 +154,10 @@ def test_reference_line_and_label(show_window: Any, qapp: Any) -> None:
     assert changed > (right - left) / 4  # dashed: part of the row
     label = child_named(shown.find("plot"), "refLabel")
     assert label.property("text") == "V<sub>th</sub>"
-    assert label.property("textFormat") == 2 or QQmlExpression(
-        QQmlEngine.contextForObject(label), label, "textFormat"
-    ).evaluate() == (1, False)
+    assert rich(label)
     assert (
-        area.y()
-        <= label.mapToScene(QPointF(0, 0)).y()
-        - shown.find("plot").mapToScene(QPointF(0, 0)).y()
-        + 1
-    )
+        abs(label.mapToScene(QPointF(0, label.height())).y() - row) <= 3
+    )  # sits on its line
 
 
 def test_title_with_subscripts(show_window: Any, qapp: Any) -> None:

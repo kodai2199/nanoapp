@@ -133,7 +133,7 @@ AppChoiceList {
                     width: parent.width
                     height: 2
                     radius: 1
-                    color: Theme.curveColor(row.entry.colour)
+                    color: Theme.seriesColor(row.entry)
                 }
 
                 Rectangle {
@@ -141,7 +141,7 @@ AppChoiceList {
                     width: Theme.space2 - 1
                     height: width
                     radius: width / 2
-                    color: Theme.curveColor(row.entry.colour)
+                    color: Theme.seriesColor(row.entry)
                 }
             }
 

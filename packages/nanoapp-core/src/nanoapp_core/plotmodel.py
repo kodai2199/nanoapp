@@ -14,7 +14,7 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 from nanoapp_sdk import InputRun
 
@@ -150,6 +150,12 @@ def _leg(plot: Mapping) -> str | None:
     return leg if isinstance(leg, str) and leg else None
 
 
+def start_log(plot: Any) -> tuple[bool, bool]:
+    """Whether the x and y axes are log at the start: the options' start keys, else the declaration."""
+    start = plot.options.start
+    return start.get("log_x", plot.log_x), start.get("log_y", plot.log_y)
+
+
 def plot_spec(plot: object) -> LineSpec | MapSpec | None:
     """A declared plot (as the manifest, the layout and a record give it); None if it is none."""
     if isinstance(plot, (list, tuple)) and len(plot) == 2:
@@ -175,8 +181,7 @@ def plot_spec(plot: object) -> LineSpec | MapSpec | None:
         options = plot_options(plot)
     except TypeError, AttributeError, ValueError:
         return None
-    log_x = options.start.get("log_x", bool(plot.get("log_x")))
-    log_y = options.start.get("log_y", bool(plot.get("log_y")))
+    log_x, log_y = bool(plot.get("log_x")), bool(plot.get("log_y"))
     by = plot.get("by")
     if by is not None:
         if not isinstance(by, str) or not isinstance(y, str):

@@ -167,6 +167,12 @@ def test_start_switches(qapp: Any, show_window: Callable[..., Any]) -> None:
     assert not visible(never, "logXSwitch")  # off at start is not a declared log x
     off = card(show_window, qapp, {"log_y": True, "start": {"log_y": False}}, 5)
     assert item(off, "logSwitch").property("checked") is False
+    declared = card(show_window, qapp, {"log_x": True, "start": {"log_x": False}}, 5)
+    assert visible(declared, "logXSwitch")  # declared log x: offered, off at the start
+    assert item(declared, "logXSwitch").property("checked") is False
+    assert feed_of(declared).logX is False
+    click(declared, "logXSwitch")
+    assert feed_of(declared).logX is True
 
 
 def test_every_switch_stays_inside_the_card_at_every_width(

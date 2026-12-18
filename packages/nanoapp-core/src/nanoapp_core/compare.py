@@ -28,6 +28,7 @@ from nanoapp_core.plotmodel import (
     PlotOptions,
     plot_spec,
     spoken,
+    start_log,
 )
 from nanoapp_core.table import StoredRun
 
@@ -441,7 +442,7 @@ def write_png(comparison: Comparison, out_folder: Path) -> list[Path]:
             (list(options.y2), right) if options.y2 else None,
             options,
             units,
-            (plot.log_x, plot.log_y, plot.directions),
+            (*start_log(plot), plot.directions),
         )
         title = f"Comparison of {len(plot.series)} runs"
         axes.set_title(

@@ -333,3 +333,23 @@ def test_record_names_column_and_settings():
     assert (
         "column vg" in text and "delimiter comma" in text and "header row yes" in text
     )
+
+
+def test_four_plots_and_pngs():
+    """R7, Q16: the pulse and ids (two y axes) and ig, against the point and the time set; every
+    plotted column is one the run emits. The PNGs are the core's (tests/core/test_pulses_png.py)."""
+    spec = pulses.__nanoapp__.spec
+    plots = [{"x": p["x"], "y": p["y"], "y2": p.get("y2")} for p in spec.plots]
+    assert plots == [
+        {"x": "point", "y": "vg", "y2": "ids"},
+        {"x": "point", "y": "ig", "y2": None},
+        {"x": "t_set", "y": "vg", "y2": "ids"},
+        {"x": "t_set", "y": "ig", "y2": None},
+    ]
+    assert all(p["last"] == 300 and p["by"] == "repeat" for p in spec.plots)
+    titles = [p["title"] for p in spec.plots]
+    assert titles[0] == "V_g and i_ds" and titles[3]["it"] == "i_g, tempo"
+    _, result = run(values=(0, 1))
+    assert result.state == "done", result.error
+    used = {c for p in spec.plots for c in (p["x"], p["y"], p.get("y2"), p["by"]) if c}
+    assert used <= set(result.points[0])

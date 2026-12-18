@@ -15,7 +15,7 @@ from nanoapp_sdk import (
     kinds,
 )
 
-from pulses import checks, measure, summary
+from pulses import checks, measure, plots, summary
 from pulses.table import TableError
 
 DRAWN = 10_000  # the levels of the file's drawing: longer files are thinned
@@ -70,6 +70,7 @@ def levels_drawing(form):
         "ig": Column("A", label="i_g"),
         "t_set": Column("s", label=t("Level set at", "Livello impostato a")),
     },
+    plots=plots.PLOTS,
 )  # fmt: skip
 class pulses(Experiment):
     gate: kinds.SourceMeter = Role(label=t("Gate", "Gate"))

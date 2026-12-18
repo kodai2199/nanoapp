@@ -83,7 +83,6 @@ class PlotFeed(QObject):
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
-        self._outside = 0  # points outside a held range, as of the last flush
         self._xs: list[float] = []
         self._ys: list[float] = []
         self._ty: list[
@@ -257,17 +256,7 @@ class PlotFeed(QObject):
                     replace(points)
                 elif hasattr(self._series, "clear"):
                     self._series.clear()
-        yr = self._yrange()
-        self._outside = (
-            sum(
-                math.isfinite(x + y)
-                and not (xr[0] <= x <= xr[1] and yr[0] <= y <= yr[1])
-                for x, y in zip(self._tx, self._ty)
-            )
-            if self.held
-            else 0
-        )
-        self._paths = self._pixel_paths(xr, yr)
+        self._paths = self._pixel_paths(xr, self._yrange())
         self.pathsChanged.emit()
         self._marks = self._make_marks(xr)
         self._last_flush = time.monotonic()
@@ -361,16 +350,21 @@ class PlotFeed(QObject):
 
     @Property(int, notify=axesChanged)
     def outside(self) -> int:
-        return self._outside
+        """How many points lie outside the held ranges."""
+        if not self.held:
+            return 0
+        (x0, x1), (y0, y1) = self._xrange(), self._yrange()
+        return sum(
+            math.isfinite(x + y) and not (x0 <= x <= x1 and y0 <= y <= y1)
+            for x, y in zip(self._tx, self._ty)
+        )
 
-    def _get_fit(self) -> bool:
-        return self._family is not None and self._family.fit
-
-    def _set_fit(self, value: bool) -> None:
-        if self._family is not None and bool(value) != self._family.fit:
-            self._family.set_fit(bool(value))
-
-    fit = Property(bool, _get_fit, _set_fit, notify=fitChanged)
+    fit = Property(
+        bool,
+        lambda self: self._family is not None and self._family.fit,
+        lambda self, on: self._family.set_fit(bool(on)),  # type: ignore[union-attr]
+        notify=fitChanged,
+    )
 
     @Property(int, notify=droppedChanged)
     def dropped(self) -> int:
@@ -563,10 +557,7 @@ class _Curve:
         named: str = "",
         tone: int = 0,
     ) -> None:
-        self.named, self.tone = (
-            named,
-            tone,
-        )  # an author's palette name, and the family's shade of it
+        self.named, self.tone = named, tone  # an author's palette colour, its shade
         self.name = ""  # Compare: the run's own name, which `text` is when nothing else tells the runs apart
         self.key, self.feed, self.y, self.colour = key, feed, y, colour
         self.legend, self.dashed, self.cycle, self.text = legend, dashed, cycle, text
@@ -618,14 +609,12 @@ class CurvesFeed(QObject):
         super().__init__(parent)
         self.x, self.ys, self.by = x, list(ys), by
         self.directions = directions
-        self.options, self.right = (
-            options,
-            right,
-        )  # the right axis's family has its own y
+        self.options, self.right = options, right
         self.fit = False  # "Fit to data": the declared ranges let go
         self.dots = options.style != "line"
-        self._slot = slot  # the colour slot of its first curve
-        self._made = slot  # curves made, which tells the next one its colour
+        self._slot = self._made = (
+            slot  # `_made`: curves made, which tells the next its colour
+        )
         self._dirty = False  # a part appeared, or changed how it is drawn
         self._log = (log_x, log_y)
         self._label = label or (lambda name: name)
@@ -677,9 +666,7 @@ class CurvesFeed(QObject):
 
     def _name(self, feed: PlotFeed, y: str) -> None:
         o = self.options
-        title = (
-            o.y2_title if self.right else o.y_title
-        )  # an author's words replace the quantity's
+        title = o.y2_title if self.right else o.y_title  # replaces the quantity's name
         feed.xName, feed.xUnit = (
             o.x_title or self._label(self.x),
             self._units.get(self.x, ""),
@@ -696,11 +683,11 @@ class CurvesFeed(QObject):
         feed = self._spare or self._new_feed(y)
         self._name(feed, y)
         o = self.options
-        named = o.colors.get(
-            y, "" if not self.right else RIGHT[o.y2.index(y) % len(RIGHT)]
+        named = o.colors.get(y) or (
+            RIGHT[o.y2.index(y) % len(RIGHT)] if self.right else ""
         )
-        if not named and self.by and o.y2 and not self.right:
-            named = "blue"  # a family beside a right one: one hue each, a shade for every value
+        if self.by and o.y2 and not named:
+            named = "blue"  # a family beside a right one: a hue each, a shade for every value
         curve = _Curve(
             key,
             feed,
@@ -947,13 +934,8 @@ class CurvesFeed(QObject):
 
 
 TEXTS = ("title", "x_title", "y_title", "y2_title")
-RIGHT = (
-    "green",
-    "orange",
-    "purple",
-    "red",
-    "grey",
-)  # the right axis's colours when none is named
+# the right axis's colours when none is named
+RIGHT = ("green", "orange", "purple", "red", "grey")
 LEGS = ("up", "back")  # what a leg column holds
 
 
@@ -1136,9 +1118,7 @@ class BuiltPlot:
         ids = title_ids(self.spec)
         labels = {"x": self._label(ids["x"]), "ys": [self._label(n) for n in ids["ys"]]}
         if isinstance(self.spec, LineSpec) and self._texts().title:
-            labels[
-                "ys"
-            ] = []  # a declared title is the card's, not worded from the columns
+            labels["ys"] = []  # a declared title is not worded from the columns
         if isinstance(self.spec, MapSpec):  # a map's title names its other axis too
             labels["y"] = self._label(self.spec.y)
         return {"titleIds": ids, "titleLabels": labels}

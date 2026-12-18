@@ -238,3 +238,4 @@ def test_shift_tab_from_the_first_crumb_leaves_the_page_for_the_side_bar(
     assert walk(page, page.visible("header.backButton"), Qt.Key.Key_Backtab, 1) == [
         "runsRow"
     ]
+

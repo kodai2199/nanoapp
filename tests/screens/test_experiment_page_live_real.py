@@ -89,11 +89,7 @@ def open_experiment(
     for field, value in values.items():
         keys.run.setValue(field, value)
     keys.wait(lambda: keys.run.canStart, "the form checked")
-    if files:  # a file field takes the page's focus: press the button
-        keys.shown.click(keys.visible("form.confirmButton").item())
-        keys.wait(lambda: not keys.present("form.confirmButton"), "confirmed")
-    else:
-        keys.confirm_connections()
+    keys.confirm_connections()
     keys.wait(lambda: keys.reading("form.startButton", "enabled"), "Start allowed")
     return keys
 

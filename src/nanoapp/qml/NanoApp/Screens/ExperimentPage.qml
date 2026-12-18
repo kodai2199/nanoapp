@@ -445,6 +445,12 @@ FocusScope {
     Keys.onPressed: event => { event.accepted = root.keys.handle(event) }
 
     Keys.onTabPressed: event => {
+        // Focus on the page itself (the item that had it was rebuilt): Tab starts again at the first crumb.
+        if (root.focused === root) {
+            root.firstItem.forceActiveFocus(Qt.TabFocusReason)
+            event.accepted = true
+            return
+        }
         const next = root.focused ? root.focused.nextItemInFocusChain(true) : null
         if (root.nextItem && next && !root.holds(root, next)) {
             root.nextItem.forceActiveFocus(Qt.TabFocusReason)

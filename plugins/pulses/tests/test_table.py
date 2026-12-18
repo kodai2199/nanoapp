@@ -148,7 +148,11 @@ def test_arrow_suffix_is_feather(name):
 
 
 def test_integer_columns_are_number_columns():
-    assert read_table(arrow({"vg": [1, 2, 3]}, "parquet")).values("vg") == [1.0, 2.0, 3.0]
+    assert read_table(arrow({"vg": [1, 2, 3]}, "parquet")).values("vg") == [
+        1.0,
+        2.0,
+        3.0,
+    ]
 
 
 def test_csv_never_imports_pyarrow(monkeypatch):
@@ -172,9 +176,9 @@ def test_every_row_is_kept_in_order_with_repeats():
     values = [0, 5, 5, 0, 5, -5, -5, 0, 0]
     text = "vg\n" + "".join(f"{v}\n" for v in values)
     assert read_table(csv(text)).values("vg") == [float(v) for v in values]
-    assert read_table(arrow({"vg": [float(v) for v in values]}, "parquet")).values("vg") == [
-        float(v) for v in values
-    ]
+    assert read_table(arrow({"vg": [float(v) for v in values]}, "parquet")).values(
+        "vg"
+    ) == [float(v) for v in values]
 
 
 # ---- refusals ---------------------------------------------------------------
@@ -182,17 +186,28 @@ def test_every_row_is_kept_in_order_with_repeats():
 
 def test_non_numeric_value_names_the_row_and_the_value():
     lines = ["1"] * 40 + ["1,2x"] + ["1"] * 5
-    table = read_table(csv("vg\n" + "\n".join(lines) + "\n", "pulses.csv"), header=True, delimiter=";", decimal=",")
+    table = read_table(
+        csv("vg\n" + "\n".join(lines) + "\n", "pulses.csv"),
+        header=True,
+        delimiter=";",
+        decimal=",",
+    )
     with pytest.raises(TableError) as refused:
         table.values("vg")
-    assert str(refused.value) == "pulses.csv, row 41: '1,2x' is not a number. No row was skipped."
+    assert (
+        str(refused.value)
+        == "pulses.csv, row 41: '1,2x' is not a number. No row was skipped."
+    )
 
 
 def test_the_refusal_in_italian():
     table = read_table(csv("vg\n1\nabc\n"))
     with pytest.raises(TableError) as refused:
         table.values("vg")
-    assert refused.value.say("it") == "pulses.csv, riga 2: 'abc' non è un numero. Nessuna riga è stata saltata."
+    assert (
+        refused.value.say("it")
+        == "pulses.csv, riga 2: 'abc' non è un numero. Nessuna riga è stata saltata."
+    )
 
 
 def test_missing_value_names_the_row():
@@ -300,5 +315,11 @@ def test_describe_short_file_has_no_ellipsis_and_tabs_and_no_header():
 
 def test_describe_parquet_and_italian_decimal_comma():
     table = read_table(arrow({"vg": [0.5, 1.5]}, "parquet"))
-    assert describe(table, "vg") == "Read as Parquet. Column vg (1 of 1), 2 values, 0.5 to 1.5 V; first: 0.5, 1.5"
-    assert describe(table, "vg", "it") == "Letto come Parquet. Colonna vg (1 di 1), 2 valori, da 0,5 a 1,5 V; primi: 0,5; 1,5"
+    assert (
+        describe(table, "vg")
+        == "Read as Parquet. Column vg (1 of 1), 2 values, 0.5 to 1.5 V; first: 0.5, 1.5"
+    )
+    assert (
+        describe(table, "vg", "it")
+        == "Letto come Parquet. Colonna vg (1 di 1), 2 valori, da 0,5 a 1,5 V; primi: 0,5; 1,5"
+    )

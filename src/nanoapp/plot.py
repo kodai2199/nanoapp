@@ -627,8 +627,8 @@ class CurvesFeed(QObject):
         start = options.start
         # the view's switches, shared with the right axis: log scales, "Last points" with its number, "Fit to data"
         self.view: dict[str, Any] = {
-            "log_x": start.get("log_x", log_x),
-            "log_y": start.get("log_y", log_y),
+            "log_x": log_x,
+            "log_y": log_y,
             "last": bool(start.get("last")) and not explicit,
             "n": options.last or 0,
             "fit": bool(start.get("fit")),
@@ -1195,8 +1195,7 @@ class BuiltPlot:
             **title_parts(self.spec, self._label, self.language),
             "kind": "lines",
             "feed": self.curves.feed,
-            "logX": spec.log_x
-            or bool(o.start.get("log_x")),  # a start key may turn the axis log
+            "logX": spec.log_x,
             "logY": spec.log_y,
             "directions": spec.directions,
             "series": [s for curves in self._each() for s in curves.series()],

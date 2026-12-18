@@ -21,7 +21,7 @@ Control {
     // the right axis's first feed (its curves are in `curves` too), and what the plot options set asks of
     // the drawing: "line", "points" or "both", the reference lines `{x, y, label}`, and "Fit to data"
     property var y2Feed: null
-    property string style: "line"
+    property string style: "line" // lint-ok: a code, not shown
     property var refs: []
     property bool fit: false
     // `{label, colour, feed, value, others}` of each curve

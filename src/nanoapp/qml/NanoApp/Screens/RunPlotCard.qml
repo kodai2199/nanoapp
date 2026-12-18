@@ -406,7 +406,7 @@ AppCard {
         feed: root.chosen && !root.isMap ? root.chosen.feed : null
         curves: root.chosen?.series ?? []
         y2Feed: root.chosen?.y2Feed ?? null
-        style: root.chosen?.style ?? "line"
+        style: root.chosen?.style ?? "line" // lint-ok: a code, not shown
         refs: root.chosen?.refs ?? []
         othersText: RunWords.othersText
         logXAllowed: logXSwitch.visible

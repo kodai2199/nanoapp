@@ -487,3 +487,83 @@ def test_a_plot_with_a_leg_gives_a_picture_for_each_leg_and_one_without(
     assert [p.name for p in export(plain, ["png"], tmp_path / "b-out")] == [
         "vg-ids.png"
     ]
+
+
+def figures(monkeypatch: pytest.MonkeyPatch) -> list:
+    """The figures the next export draws, kept instead of saved."""
+    seen: list = []
+    monkeypatch.setattr(export_module, "_save_figure", lambda f, path: seen.append(f))
+    return seen
+
+
+def lines_of(axes) -> list:
+    """The data lines of ``axes``, not the reference lines."""
+    return [ln for ln in axes.lines if ln.get_gid() != "reference"]
+
+
+def test_png_right_axis(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """``y2`` is a second axis (twinx) in its own named colour, with its title and one legend."""
+    seen = figures(monkeypatch)
+    plot = {"x": "vg", "y": "ids", "y2": "igs", "y2_title": "Leak_g", "title": "Both"}
+    export(make(tmp_path / "a", sweep(), [plot]), ["png"], tmp_path / "out")
+    (figure,) = seen
+    left, right = figure.axes
+    (one,), (two,) = lines_of(left), lines_of(right)
+    assert list(two.get_ydata()) == [-i for i in range(5)]  # igs in µA, as stored
+    assert one.get_color() == palette.curve_colour(0)
+    assert two.get_color() == palette.named("green")
+    assert right.get_ylabel() == r"Leak$_\mathregular{g}$ [µA]"
+    assert left.get_ylabel() == "ids [µA]"
+    assert left.get_title().startswith("Both · ")
+    assert [t.get_text() for t in right.get_legend().get_texts()] == [
+        "ids [µA]",
+        "igs [µA]",
+    ]
+    # a family beside a right column: the left in blue, the right in green, a shade a value
+    points = [{**p, "bias": b} for b in (1.0, 2.0) for p in sweep(3)]
+    by = {"x": "vg", "y": "ids", "y2": "igs", "by": "bias"}
+    export(make(tmp_path / "b", points, [by]), ["png"], tmp_path / "out")
+    left, right = seen[1].axes
+    assert [ln.get_color() for ln in lines_of(left)] == [
+        palette.tinted("blue", t)[0] for t in (0, 1)
+    ]
+    assert [ln.get_color() for ln in lines_of(right)] == [
+        palette.tinted("green", t)[0] for t in (0, 1)
+    ]
+    assert (
+        len(right.get_legend().get_texts()) == 2
+    )  # one entry a value, not a value a side
+
+
+def test_png_range_and_refs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ranges (in the axis' unit), titles, style, colours, reference lines and the start log keys."""
+    seen = figures(monkeypatch)
+    plot = {
+        "x": "vg",
+        "y": "ids",
+        "x_range": [0.1, 0.3],
+        "y_range": [0, 10],
+        "x_title": "Gate_g",
+        "style": "points",
+        "colors": {"ids": "purple"},
+        "lines": [{"y": 4, "label": "four"}, {"x": 0.2, "label": "V_th"}],
+        "start": {"log_y": True},
+        "last": 2,
+    }
+    export(make(tmp_path / "a", sweep()[1:], [plot]), ["png"], tmp_path / "out")
+    (axes,) = seen[0].axes
+    (data,) = lines_of(axes)
+    assert axes.get_xlim() == pytest.approx((100, 300))  # mV: the range is volts
+    assert axes.get_ylim() == pytest.approx((0, 10))
+    assert axes.get_xlabel() == r"Gate$_\mathregular{g}$ [mV]"
+    assert data.get_linestyle() == "None" and data.get_marker() == "o"
+    assert data.get_color() == palette.named("purple")
+    assert len(data.get_xdata()) == 4  # the whole run: "last" is a view switch
+    assert axes.get_yscale() == "log"  # the start key
+    horizontal, vertical = [ln for ln in axes.lines if ln.get_gid() == "reference"]
+    assert list(horizontal.get_ydata()) == [4, 4]
+    assert list(vertical.get_xdata()) == pytest.approx([200, 200])  # mV
+    assert {t.get_text() for t in axes.texts} >= {
+        "four",
+        r"V$_\mathregular{th}$",
+    }

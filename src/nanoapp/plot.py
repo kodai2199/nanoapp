@@ -643,8 +643,10 @@ class CurvesFeed(QObject):
         return (math.log10(found[0]), math.log10(found[1])) if log else found
 
     def outside(self) -> int:
-        """Points (rows) outside the held ranges: a row several columns draw counts once (the
-        most any one column has outside), a family's values hold other rows (they add)."""
+        """Rule: count points, not curves. A column's figure is its points outside the held ranges
+        (a family's values hold other rows, so they add); the plot's is the largest such figure,
+        so a row drawn by several columns is not counted twice (it may undercount when columns
+        leave a held y range on different rows)."""
         per: dict[str, int] = {}
         for curve in self._curves:
             per[curve.y] = per.get(curve.y, 0) + curve.feed._outside

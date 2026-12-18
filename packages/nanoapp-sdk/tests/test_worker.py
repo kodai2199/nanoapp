@@ -341,7 +341,9 @@ def test_jump_and_check_level_reach_the_driver(start, folder):
     core.request("connect", address=str(path))
     begin(core, binding("out", max_voltage=5.0, max_step=0.25, max_edge=2.0))
     call = {"run": 1, "name": "out"}
-    assert core.request("call", **call, method="check_level", args=[3.0]) == {"value": None}
+    assert core.request("call", **call, method="check_level", args=[3.0]) == {
+        "value": None
+    }
     assert core.request("call", **call, method="jump", args=[1.5]) == {"value": None}
     assert volts(path)[-1] == 1.5
     with pytest.raises(RemoteError) as caught:

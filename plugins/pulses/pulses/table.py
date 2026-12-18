@@ -17,7 +17,7 @@ from pathlib import Path
 
 from nanoapp_sdk import File, ParameterError
 
-__all__ = ["Table", "TableError", "describe", "read_table"]
+__all__ = ["Table", "TableError", "describe", "number", "read_table", "text"]
 
 MAX_BYTES = 10 * 1024 * 1024
 _FORMATS = {
@@ -42,6 +42,18 @@ def _words() -> dict:
 def _say(lang: str, key: str, fields: dict) -> str:
     words = _words()
     return words.get(lang, words["en"])[key].format(**fields)
+
+
+def text(key: str, **fields) -> dict:
+    """The sentence ``key`` in every language. A field may itself be ``{"en": ..., "it": ...}``."""
+    return {
+        lang: _say(
+            lang,
+            key,
+            {k: v[lang] if isinstance(v, dict) else v for k, v in fields.items()},
+        )
+        for lang in ("en", "it")
+    }
 
 
 class TableError(ParameterError):
@@ -248,7 +260,7 @@ def _read_arrow(file, fmt) -> Table:
     return Table(file, fmt, columns, numeric)
 
 
-def _number(value: float, lang: str) -> str:
+def number(value: float, lang: str = "en") -> str:
     text = (
         format(value, ".6g").replace("-0", "0") if value == 0 else format(value, ".6g")
     )
@@ -275,7 +287,7 @@ def describe(table: Table, column: str, lang: str = "en") -> str:
     else:
         head = say("read_other", format=_NAMES[table.format])
     sep = say("separator")
-    shown = [_number(v, lang) for v in values[:6]] + (["…"] if len(values) > 6 else [])
+    shown = [number(v, lang) for v in values[:6]] + (["…"] if len(values) > 6 else [])
     return head + say(
         "column",
         name=name,
@@ -284,7 +296,7 @@ def describe(table: Table, column: str, lang: str = "en") -> str:
         else 0,
         count=len(table.number_columns),
         n=len(values),
-        low=_number(min(values), lang),
-        high=_number(max(values), lang),
+        low=number(min(values), lang),
+        high=number(max(values), lang),
         first=sep.join(shown),
     )

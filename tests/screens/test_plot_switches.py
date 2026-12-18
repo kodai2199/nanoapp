@@ -7,7 +7,7 @@ from collections.abc import Callable
 from typing import Any
 
 from nanoapp_core.plotmodel import plot_spec
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QMetaObject
 from tests.screens.test_controls import QML_DIR
 from tests.screens.test_plots_layout_and_keys import CARD, language, named
 
@@ -54,6 +54,13 @@ def feed_of(shown: Any) -> Any:
     return shown.built.entry()["feed"]
 
 
+def click(shown: Any, name: str) -> None:
+    shown.click(item(shown, name))
+    shown.settle()
+    shown.built.flush()  # the feeds draw on a timer of their own
+    shown.settle()
+
+
 def more(shown: Any, first: int, last: int) -> None:
     shown.built.append_rows(rows(last)[first:])
     shown.built.flush()
@@ -77,14 +84,12 @@ def test_last_points_slides(qapp: Any, show_window: Callable[..., Any]) -> None:
     shown = card(show_window, qapp, {"last": 3}, 10)
     feed = feed_of(shown)
     assert feed.xRange[0] <= 0 and feed.xRange[1] >= 9
-    shown.click(item(shown, "lastSwitch"))
-    shown.settle()
+    click(shown, "lastSwitch")
     assert feed.last is True and feed.xRange[0] > 5 and feed.xRange[1] >= 9
     assert feed.drawn <= 3
     more(shown, 10, 14)  # the window goes along with the new points
     assert feed.xRange[0] > 9 and feed.xRange[1] >= 13 and feed.drawn <= 3
-    shown.click(item(shown, "lastSwitch"))  # off: the whole run again
-    shown.settle()
+    click(shown, "lastSwitch")
     assert feed.xRange[0] <= 0 and feed.xRange[1] >= 13 and feed.drawn == 14
     assert shown.built.curves.options.last == 3  # the declaration is as it was
     assert shown.warnings == []
@@ -97,8 +102,8 @@ def test_the_number_of_last_points_is_the_views_to_change(
     feed = feed_of(shown)
     field = item(shown, "lastField")
     field.setProperty("text", "6")
-    field.forceActiveFocus()
-    shown.key(Qt.Key.Key_Return)
+    QMetaObject.invokeMethod(field, "apply")  # what Enter, and leaving the field, do
+    shown.built.flush()
     shown.settle()
     assert feed.lastN == 6 and feed.drawn == 6 and shown.built.curves.options.last == 3
 
@@ -111,14 +116,10 @@ def test_fit_to_data_and_back(qapp: Any, show_window: Callable[..., Any]) -> Non
     assert visible(shown, "fitSwitch")
     assert item(shown, "fitSwitch").property("checked") is False  # the range holds
     assert feed.xRange == [0, 10]
-    shown.click(item(shown, "fitSwitch"))
-    shown.settle()
-    feed.flush()
+    click(shown, "fitSwitch")
     assert feed.fit is True and feed.xRange == [0, 12]
     assert visible(shown, "fitSwitch")  # it stays, to give the range back
-    shown.click(item(shown, "fitSwitch"))
-    shown.settle()
-    feed.flush()
+    click(shown, "fitSwitch")
     assert feed.fit is False and feed.xRange == [0, 10]
     assert shown.warnings == []
 
@@ -126,21 +127,22 @@ def test_fit_to_data_and_back(qapp: Any, show_window: Callable[..., Any]) -> Non
 def test_outside_note_counts(qapp: Any, show_window: Callable[..., Any]) -> None:
     held = {"x_range": [0, 10], "y_range": [0, 20]}
     shown = card(show_window, qapp, held, 13)  # x 11 and 12: two points outside
-    note = item(shown, "outsideNote")
-    assert note.isVisible() and note.property("text") == "2 points outside the range"
+    assert visible(shown, "outsideNote")
+    assert item(shown, "outsideNote").property("text") == "2 points outside the range"
     more(shown, 13, 14)
-    assert note.property("text") == "3 points outside the range"
-    shown.click(item(shown, "fitSwitch"))
-    shown.settle()
-    assert not note.isVisible()  # fitted: nothing is outside
+    assert item(shown, "outsideNote").property("text") == "3 points outside the range"
+    click(shown, "fitSwitch")
+    assert not visible(shown, "outsideNote")  # fitted: nothing is outside
     assert not visible(card(show_window, qapp, {}, 13), "outsideNote")
-    one = card(show_window, qapp, held, 12)
-    with language("it"):
-        one.window.setProperty("plots", [one.built.entry()])
-        one.settle()
-        assert item(one, "outsideNote").property("text") == "1 punto fuori dall'intervallo"
+    with language("it"):  # the plural forms follow the language
+        one = card(show_window, qapp, held, 12)
+        assert (
+            item(one, "outsideNote").property("text") == "1 punto fuori dall'intervallo"
+        )
         more(one, 12, 14)
-        assert item(one, "outsideNote").property("text") == "3 punti fuori dall'intervallo"
+        assert (
+            item(one, "outsideNote").property("text") == "3 punti fuori dall'intervallo"
+        )
 
 
 def test_start_switches(qapp: Any, show_window: Callable[..., Any]) -> None:

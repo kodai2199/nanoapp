@@ -270,12 +270,46 @@
 </context>
 <context>
     <name>AppPlot</name>
+    <message numerus="yes">
+        <source>%n points outside the range</source>
+        <translation>
+            <numerusform>%n point outside the range</numerusform>
+            <numerusform>%n points outside the range</numerusform>
+        </translation>
+    </message>
     <message>
         <source>%1 against %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>%1 points</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>AppPlotSwitches</name>
+    <message>
+        <source>Logarithmic x axis</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Logarithmic y axis</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Logarithmic scale</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Last points</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Number of last points</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fit to data</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -420,18 +454,6 @@
 </context>
 <context>
     <name>ComparePlotCard</name>
-    <message>
-        <source>Y axis</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Linear</source>
-        <translation>Linear</translation>
-    </message>
-    <message>
-        <source>Log</source>
-        <translation>Log</translation>
-    </message>
     <message>
         <source>No points were saved</source>
         <translation type="unfinished"></translation>
@@ -3056,18 +3078,6 @@
     </message>
     <message>
         <source>Back</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Logarithmic x axis</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Logarithmic scale</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Logarithmic y axis</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

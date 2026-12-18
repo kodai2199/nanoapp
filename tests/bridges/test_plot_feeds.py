@@ -16,7 +16,7 @@ from nanoapp_core.record import RecordWriter
 from PySide6.QtCore import QCoreApplication
 
 from nanoapp.mapfeed import MapFeed
-from nanoapp.plot import BuiltPlot, CurvesFeed, PlotFeed
+from nanoapp.plot import BuiltPlot, CurvesFeed
 from tests.bridges_support import until
 from tests.run_support import ready, RunSet
 from tools.fakes.run import FakeControl, make_offer
@@ -100,7 +100,7 @@ def test_log_axes_apply_to_every_curve(qapp: Any) -> None:
 def test_a_log_x_axis_ranges_in_decades_and_reads_back_the_nearest_point(
     qapp: Any,
 ) -> None:
-    feed = PlotFeed()
+    feed = CurvesFeed("x", ["y"]).feed
     feed.logX = True
     feed.xName, feed.xUnit = "f", "Hz"
     feed.append([1.0, 10.0, 100.0, 1000.0], [1.0, 2.0, 3.0, 4.0])

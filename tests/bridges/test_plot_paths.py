@@ -7,11 +7,11 @@ from typing import Any
 
 import pytest
 
-from nanoapp.plot import PlotFeed
+from nanoapp.plot import CurvesFeed, PlotFeed
 
 
 def make(width: int = 200, height: int = 100) -> PlotFeed:
-    feed = PlotFeed()
+    feed = CurvesFeed("x", ["y"]).feed
     feed.xName, feed.xUnit, feed.yName, feed.yUnit = "Vg", "V", "Ids", "A"
     feed.setWidth(width)
     feed.setHeight(height)

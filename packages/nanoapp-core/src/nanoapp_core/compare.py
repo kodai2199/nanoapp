@@ -21,6 +21,7 @@ from nanoapp_core.names import folder_name, natural_key, plain_text
 from nanoapp_core.numbers import number_text
 from nanoapp_core import plotmodel
 from nanoapp_core.plotmodel import (
+    PlotOptions,
     MAX_CURVES,
     LineSpec,
     Part,
@@ -77,6 +78,11 @@ class ComparedPlot:
     log_y: bool
     directions: bool
     series: list[Series]
+    options: PlotOptions = (
+        PlotOptions()
+    )  # the author's, but for the colours: a run has its own
+    y2: list[Series] = field(default_factory=list)  # one per run, on the right axis
+    y2_unit: str = ""
 
 
 @dataclass
@@ -96,7 +102,7 @@ class Comparison:
 def _line_spec(plot: object) -> LineSpec | None:
     """The plot as one curve per run: a single y column (maps and several y do not compare)."""
     spec = plot_spec(plot)
-    if isinstance(spec, LineSpec) and len(spec.ys) == 1:
+    if isinstance(spec, LineSpec) and len(spec.ys) == 1 and len(spec.options.y2) < 2:
         return spec
     return None
 
@@ -334,11 +340,11 @@ def compare(
     for plot in shared_plots(runs):
         spec = _line_spec(plot)
         assert spec is not None
-        y = spec.ys[0]
+        y, y2 = spec.ys[0], spec.options.y2
         units = runs[0].units
         clash = [
             (name, units.get(name, ""), run.units.get(name, ""))
-            for name in (spec.x, y)
+            for name in (spec.x, y, *y2)
             for run in runs[1:]
             if not same_unit(units.get(name, ""), run.units.get(name, ""))
         ]
@@ -347,27 +353,30 @@ def compare(
             clashes.append((spec.x, y, clash))
             log.warning(notes[-1])
             continue
-        series = []
-        for n, (run, table) in enumerate(zip(runs, tables)):
-            try:
-                xs = _points(run, table, spec.x, units)
-                ys = _points(run, table, y, units)
-            except ProblemValueError as error:  # a column that is text, or missing
-                _no_numbers(y, spec.x, error.problem.facts["column"])
-                xs, ys = [], []
-            by_values = None
-            if spec.by is not None and spec.by in table.schema.names and xs:
-                by_values = table.column(spec.by).to_pylist()
-            series.append(
-                Series(
-                    _name(run),
-                    labels[n],
-                    palette.curve_colour(steps[1][n] if steps else n),
-                    xs,
-                    ys,
-                    _segments(spec, xs, by_values) if xs else [],
+        found = []
+        for column in (y, *y2):
+            series = []
+            for n, (run, table) in enumerate(zip(runs, tables)):
+                try:
+                    xs = _points(run, table, spec.x, units)
+                    ys = _points(run, table, column, units)
+                except ProblemValueError as error:  # a column that is text, or missing
+                    _no_numbers(column, spec.x, error.problem.facts["column"])
+                    xs, ys = [], []
+                by_values = None
+                if spec.by is not None and spec.by in table.schema.names and xs:
+                    by_values = table.column(spec.by).to_pylist()
+                series.append(
+                    Series(
+                        _name(run),
+                        labels[n],
+                        palette.curve_colour(steps[1][n] if steps else n),
+                        xs,
+                        ys,
+                        _segments(spec, xs, by_values) if xs else [],
+                    )
                 )
-            )
+            found.append(series)
         plots.append(
             ComparedPlot(
                 folder_name(f"{spec.x}-{y}", fallback="plot"),
@@ -378,7 +387,10 @@ def compare(
                 spec.log_x,
                 spec.log_y,
                 spec.directions,
-                series,
+                found[0],
+                spec.options._replace(colors={}),
+                found[1] if y2 else [],
+                units.get(y2[0], "") if y2 else "",
             )
         )
     shown_names = list(run_names) if run_names else [_name(run) for run in runs]

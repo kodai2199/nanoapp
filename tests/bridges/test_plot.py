@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from nanoapp.plot import PlotFeed
+from nanoapp.plot import CurvesFeed, PlotFeed
 from tests.screens.test_controls_frame import child_named
 
 
@@ -25,7 +25,7 @@ class Series:
 
 
 def make(**names: str) -> PlotFeed:
-    feed = PlotFeed()
+    feed = CurvesFeed("x", ["y"]).feed  # the switches are the plot's: a curve has one
     feed.xName, feed.xUnit = names.get("x", "Vg"), "V"
     feed.yName, feed.yUnit = names.get("y", "Ids"), "A"
     return feed

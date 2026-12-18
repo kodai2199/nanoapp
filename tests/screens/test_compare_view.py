@@ -80,32 +80,28 @@ def test_each_card_has_the_legend_of_the_runs(view) -> None:
         assert one.legend(card) == ["vds = 0.1 V", "vds = 0.5 V"]
 
 
-def test_the_log_choice_turns_the_y_axis_log_and_back(view) -> None:
+def test_the_log_switch_turns_the_y_axis_log_and_back(view) -> None:
     one = view()
-    scale = one.cards()[0].part("scaleItem")
-    assert scale.property("currentValue") is False
-    scale.forceActiveFocus()
-    one.shown.key(Qt.Key.Key_Right)
+    switch = one.cards()[0].part("logSwitch")
+    assert switch.property("checked") is False
+    one.shown.click(switch)
     one.shown.settle()
-    assert scale.property("currentValue") is True
-    assert one.bridge._comparison.plots[0].log_y is True
+    assert switch.property("checked") is True
     assert all(s["feed"].logY for s in one.bridge.plots[0]["series"])
     assert not any(s["feed"].logY for s in one.bridge.plots[1]["series"])
-    assert one.cards()[1].part("scaleItem").property("currentValue") is False
-    one.shown.key(Qt.Key.Key_Left)
+    assert one.cards()[1].part("logSwitch").property("checked") is False
+    one.shown.click(switch)
     one.shown.settle()
-    assert scale.property("currentValue") is False
-    assert one.bridge._comparison.plots[0].log_y is False
+    assert switch.property("checked") is False
 
 
-def test_the_l_key_on_the_plot_and_the_choice_agree(view) -> None:
+def test_the_l_key_on_the_plot_and_the_switch_agree(view) -> None:
     one = view()
     card = one.cards()[0]
     card.part("plotItem").forceActiveFocus()
     one.shown.key(Qt.Key.Key_L)
     one.shown.settle()
-    assert card.part("scaleItem").property("currentValue") is True
-    assert one.bridge._comparison.plots[0].log_y is True
+    assert card.part("logSwitch").property("checked") is True
 
 
 def test_export_png_and_csv_write_into_the_first_runs_exports_and_say_so(view) -> None:

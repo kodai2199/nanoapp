@@ -66,6 +66,7 @@ AppLogView 1.0 AppLogView.qml
 AppResultLine 1.0 AppResultLine.qml
 AppBanner 1.0 AppBanner.qml
 AppSwitch 1.0 AppSwitch.qml
+AppPlotSwitches 1.0 AppPlotSwitches.qml
 AppCheckBox 1.0 AppCheckBox.qml
 AppSlider 1.0 AppSlider.qml
 AppTextArea 1.0 AppTextArea.qml

@@ -13,7 +13,7 @@ from nanoapp.bridges.run.fields import _experiment_map
 from nanoapp.mapfeed import MapFeed
 from nanoapp_core.plotmodel import GridAxis
 
-from nanoapp.plot import PlotFeed
+from nanoapp.plot import CurvesFeed
 from tests.bridges_support import until
 from tests.run_support import ready_with_plot as ready, RunSet, open_project
 from tools.fakes.run import FakeControl, make_offer
@@ -29,7 +29,7 @@ def labels(ticks: list[dict[str, Any]]) -> list[str]:
 
 def test_a_log_axis_scales_its_ticks_only_for_a_plain_unit(qapp: Any) -> None:
     for axis in ("x", "y"):
-        feed = PlotFeed()
+        feed = CurvesFeed("x", ["y"]).feed
         setattr(feed, f"log{axis.upper()}", True)
         feed.append([1e-3, 1e-2, 1.0, 100.0], [1e-3, 1e-2, 1.0, 100.0])
         feed.flush()

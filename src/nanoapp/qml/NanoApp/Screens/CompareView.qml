@@ -215,12 +215,9 @@ FocusScope {
 
                     ComparePlotCard {
                         required property var modelData
-                        required property int index
                         entry: modelData
-                        place: index
                         windowHeight: root.Window.window ? root.Window.window.height : root.height
                         viewHeight: body.height - column.y * 2
-                        onScaleChosen: log => Compare.setLogY(place, log)
                     }
                 }
             }

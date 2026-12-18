@@ -270,6 +270,13 @@
 </context>
 <context>
     <name>AppPlot</name>
+    <message numerus="yes">
+        <source>%n points outside the range</source>
+        <translation>
+            <numerusform>%n punto fuori dall&apos;intervallo</numerusform>
+            <numerusform>%n punti fuori dall&apos;intervallo</numerusform>
+        </translation>
+    </message>
     <message>
         <source>%1 against %2</source>
         <translation>%1 in funzione di %2</translation>
@@ -277,6 +284,33 @@
     <message>
         <source>%1 points</source>
         <translation>%1 punti</translation>
+    </message>
+</context>
+<context>
+    <name>AppPlotSwitches</name>
+    <message>
+        <source>Logarithmic x axis</source>
+        <translation>Asse x logaritmico</translation>
+    </message>
+    <message>
+        <source>Logarithmic y axis</source>
+        <translation>Asse y logaritmico</translation>
+    </message>
+    <message>
+        <source>Logarithmic scale</source>
+        <translation>Scala logaritmica</translation>
+    </message>
+    <message>
+        <source>Last points</source>
+        <translation>Ultimi punti</translation>
+    </message>
+    <message>
+        <source>Number of last points</source>
+        <translation>Numero di ultimi punti</translation>
+    </message>
+    <message>
+        <source>Fit to data</source>
+        <translation>Adatta ai dati</translation>
     </message>
 </context>
 <context>
@@ -420,18 +454,6 @@
 </context>
 <context>
     <name>ComparePlotCard</name>
-    <message>
-        <source>Y axis</source>
-        <translation>Asse y</translation>
-    </message>
-    <message>
-        <source>Linear</source>
-        <translation>Lineare</translation>
-    </message>
-    <message>
-        <source>Log</source>
-        <translation>Log</translation>
-    </message>
     <message>
         <source>No points were saved</source>
         <translation>Non è stato salvato nessun punto</translation>
@@ -3057,18 +3079,6 @@
     <message>
         <source>Back</source>
         <translation>Ritorno</translation>
-    </message>
-    <message>
-        <source>Logarithmic x axis</source>
-        <translation>Asse x logaritmico</translation>
-    </message>
-    <message>
-        <source>Logarithmic scale</source>
-        <translation>Scala logaritmica</translation>
-    </message>
-    <message>
-        <source>Logarithmic y axis</source>
-        <translation>Asse y logaritmico</translation>
     </message>
     <message>
         <source>Details</source>

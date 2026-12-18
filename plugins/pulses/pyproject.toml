@@ -37,16 +37,16 @@ roles = [
   { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"], label = { en = "Drain", it = "Drain" } },
 ]
 columns = [
-  { name = "point", unit = "", label = "Point" },
-  { name = "repeat", unit = "", label = "Repeat" },
-  { name = "row", unit = "", label = "Row" },
-  { name = "vg", unit = "V", label = "Vg" },
-  { name = "vds", unit = "V", label = "Vds" },
-  { name = "vg_read", unit = "V", label = "Vg read" },
-  { name = "vds_read", unit = "V", label = "Vds read" },
-  { name = "ids", unit = "A", label = "Ids" },
-  { name = "ig", unit = "A", label = "Ig" },
-  { name = "t_set", unit = "s", label = "T set" },
+  { name = "point", unit = "", label = { en = "Point", it = "Punto" } },
+  { name = "repeat", unit = "", label = { en = "Repeat", it = "Ripetizione" } },
+  { name = "row", unit = "", label = { en = "Row", it = "Riga" } },
+  { name = "vg", unit = "V", label = "V_g" },
+  { name = "vds", unit = "V", label = "V_ds" },
+  { name = "vg_read", unit = "V", label = { en = "V_g read", it = "V_g letta" } },
+  { name = "vds_read", unit = "V", label = { en = "V_ds read", it = "V_ds letta" } },
+  { name = "ids", unit = "A", label = "i_ds" },
+  { name = "ig", unit = "A", label = "i_g" },
+  { name = "t_set", unit = "s", label = { en = "Level set at", it = "Livello impostato a" } },
 ]
 plots = []
 check = true

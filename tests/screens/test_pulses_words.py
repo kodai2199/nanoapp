@@ -12,7 +12,7 @@ import pytest
 from PySide6.QtCore import Qt
 
 from tests.bridges_support import until, worker_token  # noqa: F401
-from tests.conftest import ShownApp
+from tests.conftest import ShownApp, require_pyarrow
 from tests.harness.items import walk
 from tests.harness.keys import Keys
 from tests.screens.test_experiment_page_live_real import END, leave, open_experiment

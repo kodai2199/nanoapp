@@ -61,6 +61,8 @@ no display is needed.
   of a desktop.
 - `NANOAPP_REQUIRE_DRAW=1` turns a screen test that could not draw its window from a skip into a failure. CI sets it;
   set it too before trusting a green screen test.
+- `NANOAPP_REQUIRE_PYARROW=1` does the same for the pulses screen test, which needs pyarrow from uv's offline cache. The
+  nightly run warms that cache and sets it.
 
 ??? note "Details: tests with real worker processes"
     Core tests start real worker processes on fake instruments. They wait on events, never on fixed sleeps, and leave

@@ -2,7 +2,7 @@
 
 import pytest
 
-from tests.conftest import require_exposed
+from tests.conftest import require_exposed, require_pyarrow
 
 
 def test_a_drawn_window_passes_either_way(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -26,3 +26,15 @@ def test_with_the_variable_a_window_that_is_not_drawn_fails(
     monkeypatch.setenv("NANOAPP_REQUIRE_DRAW", "1")
     with pytest.raises(pytest.fail.Exception, match="NANOAPP_REQUIRE_DRAW"):
         require_exposed(False)
+
+
+def test_pyarrow_skips_without_the_variable_and_fails_with_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    require_pyarrow(True)
+    monkeypatch.delenv("NANOAPP_REQUIRE_PYARROW", raising=False)
+    with pytest.raises(pytest.skip.Exception, match="pyarrow"):
+        require_pyarrow(False)
+    monkeypatch.setenv("NANOAPP_REQUIRE_PYARROW", "1")
+    with pytest.raises(pytest.fail.Exception, match="NANOAPP_REQUIRE_PYARROW"):
+        require_pyarrow(False)

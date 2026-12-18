@@ -135,7 +135,7 @@ def _problem_of(error: BaseException) -> Problem:
 class Compare(Bridge):
     """The plots the runs given to ``open`` all declare, one curve per run on each.
 
-    ``plots`` (a list of ``{name, title, titleIds, titleLabels, kind: "lines", feed, logX, logY,
+    ``plots`` (a list of ``{name, title, titleLabels, kind: "lines", feed, logX, logY,
     directions, series, map}``, the shape the run's own ``plots`` has, so the same plot code draws them;
     a series is ``{label, colour, feed, value, legend, dashed, cycle, ...}`` and every run is one colour),
     ``runs`` (the runs' names, in the order given), ``notes`` (plots the core left out: ``{text, x, y, parts}``, ``parts`` the units that clash), ``count`` (runs), ``shared`` (plots), ``loading``.

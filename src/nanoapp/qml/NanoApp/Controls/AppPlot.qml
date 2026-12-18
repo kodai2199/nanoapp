@@ -42,7 +42,7 @@ Control {
     readonly property var legendEntries: curves.filter(entry => entry.legend !== false)
     // whether a declared range holds an axis, and how many points lie outside it (`CurvesFeed.outside`)
     readonly property bool held: (feed?.held ?? false) || (y2Feed?.held ?? false)
-    readonly property int outside: Math.max(feed?.outside ?? 0, y2Feed?.outside ?? 0)
+    readonly property int outside: feed?.outside ?? 0
     readonly property bool legendShown: legendEntries.length >= 2
     readonly property alias legendView: legend
     readonly property int count: {

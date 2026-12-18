@@ -123,3 +123,43 @@ def test_outside_counts_rows_not_curve_points(qapp: Any) -> None:
     assert built(plot, rows, qapp).entry()["feed"].outside == 2  # 11 and 12, once each
     both = built({**plot, "y": "vg", "y2": "ids"}, rows, qapp).entry()
     assert both["feed"].outside == both["y2Feed"].outside == 2
+
+
+def test_the_left_axis_sparse_does_not_hide_the_right_axis_points(qapp: Any) -> None:
+    """Both sides take the union of the two x extents: neither loses points to the other."""
+    rows = [{"vds": float(k), "vg": 1.0 * k, "ids": 1.0 * k} for k in range(10)]
+    for blanks in ({0, 1, 2}, {0, 9}):
+        sparse = [
+            {**r, "vg": None if int(r["vds"]) in blanks else r["vg"]} for r in rows
+        ]
+        entry = built({"y2": "ids"}, sparse, qapp).entry()
+        left, right = entry["feed"], entry["y2Feed"]
+        assert left.xRange == right.xRange == [0, 10]
+        assert right.drawn == right.count == 10
+
+
+def test_a_turn_point_is_outside_once(qapp: Any) -> None:
+    rows = [{"vds": float(x), "vg": 1.0} for x in (0, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0)]
+    plot = built({"x_range": [0, 4.5], "directions": True}, rows, qapp)
+    assert plot.entry()["feed"].outside == 1
+
+
+def test_outside_counts_the_rows_where_any_column_is_outside(qapp: Any) -> None:
+    rows = [
+        {"vds": float(k), "vg": 5.0 if k < 3 else 0.5, "ids": 5.0 if k >= 5 else 0.5}
+        for k in range(10)
+    ]
+    entry = built({"y": ["vg", "ids"], "y_range": [0, 1]}, rows, qapp).entry()
+    assert entry["feed"].outside == 8  # rows 0-2 and 5-9: each row once
+    both = built(
+        {"y": "vg", "y2": "ids", "y_range": [0, 1], "y2_range": [0, 1]}, rows, qapp
+    )
+    assert both.entry()["feed"].outside == 8  # the right side adds its rows
+    family = [
+        {"vds": float(k), "vg": 5.0 if k % 3 == 0 else 0.5, "rep": k % 2}
+        for k in range(10)
+    ]
+    plot = built({"by": "rep", "y_range": [0, 1]}, family, qapp)
+    assert (
+        plot.entry()["feed"].outside == 4
+    )  # rows 0, 3, 6, 9: values of both curves add

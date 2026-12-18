@@ -1392,8 +1392,8 @@ Module {
         Signal { name: "pathsChanged" }
         Method {
             name: "append"
-            Parameter { name: "xs"; type: "QVariantList" }
-            Parameter { name: "ys"; type: "QVariantList" }
+            Parameter { name: "arg1"; type: "QVariantList" }
+            Parameter { name: "arg2"; type: "QVariantList" }
         }
         Method { name: "clear" }
         Method {

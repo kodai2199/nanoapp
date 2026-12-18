@@ -200,7 +200,6 @@ def test_the_experiment_map_describes_every_kind_of_plot() -> None:
         (False, False),
     ]
     assert plots[1]["x"] == "vg" and plots[1]["y"] == "ids"  # the keys QML reads
-    assert plots[1]["titleIds"] == {"x": "vg", "ys": ["ids", "ig"]}
     assert plots[1]["titleLabels"] == {"x": "Porta", "ys": ["ids", "ig"]}
     assert set(_experiment_map(offer, "it")["columns"]) == {"vg", "ids", "ig", "vds"}
 
@@ -258,3 +257,16 @@ def test_a_layout_without_labels_falls_back_to_the_manifests_column_labels(
         lambda: named() == [{"x": "Own gate", "ys": ["Current"]}],
         what="the record's own label",
     )
+
+
+def test_the_idle_chooser_shows_the_declared_title() -> None:
+    offer = make_offer(
+        plots=(
+            {"x": "vg", "y": "ids", "title": {"en": "Pulses", "it": "Impulsi"}},
+            {"x": "vg", "y": "ig"},
+        )
+    )
+    first, second = _experiment_map(offer, "it")["plots"]
+    assert first["title"] == "Impulsi" and "titleLabels" not in first
+    assert _experiment_map(offer, "fr")["plots"][0]["title"] == "Pulses"
+    assert "title" not in second and second["titleLabels"]["x"] == "vg"

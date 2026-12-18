@@ -74,7 +74,14 @@ class _StreamSink(_Sink):
         self._event("point", sent)
 
 
-_NO_PLAN = {"levels": {}, "counts": {}, "seconds": None, "points": None, "drawings": {}}
+_NO_PLAN = {
+    "levels": {},
+    "counts": {},
+    "seconds": None,
+    "points": None,
+    "rows": None,
+    "drawings": {},
+}
 
 
 class _Checks:

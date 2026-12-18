@@ -305,10 +305,12 @@ class PlotFeed(QObject):
 
     def _count_outside(self, xr: tuple[float, float]) -> None:
         """Find the rows outside the held ranges once per flush, not on every read."""
-        before, yr = self._outside, self._yrange()
+        before, yr, f = self._outside, self._yrange(), self._from  # the points shown
         self._outside = {
             row
-            for row, x, y in (zip(self._rows, self._tx, self._ty) if self.held else ())
+            for row, x, y in (
+                zip(self._rows[f:], self._tx[f:], self._ty[f:]) if self.held else ()
+            )
             if math.isfinite(x + y)
             if not (xr[0] <= x <= xr[1] and yr[0] <= y <= yr[1])
         }
@@ -672,7 +674,14 @@ class CurvesFeed(QObject):
         values) lies outside a held range: a row counts once however many columns or
         parts (a direction's turn point) show it."""
         sides = [self, self.peer] if self.peer else [self]
-        return len(set().union(*(c.feed._outside for s in sides for c in s._curves)))
+        # in Compare each run numbers its rows alike: a row is the run's and the row
+        found = {
+            (c.key if self.explicit else 0, r)
+            for s in sides
+            for c in s._curves
+            for r in c.feed._outside
+        }
+        return len(found)
 
     def set_view(self, **changed: Any) -> None:
         """A switch turned: every curve, on both axes, follows (and so do the ones still to come)."""
@@ -681,11 +690,22 @@ class CurvesFeed(QObject):
         self.view.update(changed)
         for side in (self, self.peer) if self.peer else (self,):
             for feed in [c.feed for c in side._curves] + [side._spare]:
-                if feed is not None:
-                    feed._refresh(scales=True)
+                if feed is None:
+                    continue
+                if (
+                    "log_x" in changed
+                    or "log_y" in changed
+                    or "last" in changed
+                    or "n" in changed
+                ):
+                    feed._refresh(scales="log_x" in changed or "log_y" in changed)
+                else:  # fit: the points stay, the axes are read again on the next flush
+                    feed._schedule()
+                if "log_x" in changed:
                     feed.logXChanged.emit()
+                if "log_y" in changed:
                     feed.logYChanged.emit()
-                    feed.viewChanged.emit()
+                feed.viewChanged.emit()
 
     def _new_feed(self, y: str) -> PlotFeed:
         feed = PlotFeed(self)
@@ -771,9 +791,11 @@ class CurvesFeed(QObject):
         for backward, cycle, rows, group in parts or [(False, 1, range(len(xs)), 0)]:
             px = [float(xs[i]) for i in rows]
             py = [float(ys[i]) for i in rows]
+            ids = list(rows)  # the run's own row numbers, the same on both axes
             if before is not None and before[0] == group and before[1]:
                 px.insert(0, float(xs[before[1][-1]]))
                 py.insert(0, float(ys[before[1][-1]]))
+                ids.insert(0, before[1][-1])
             if head is None:
                 head = self._add(key, y or self.ys[0], text)
                 head.colour = colour
@@ -781,7 +803,7 @@ class CurvesFeed(QObject):
                 part = head
             else:
                 part = self._add_part(head, backward, cycle)
-            part.feed.append(px, py)
+            part.feed.append(px, py, ids)
             before = (group, rows)
         if head is None:  # no points at all: the curve is still named
             head = self._add(key, y or self.ys[0], text)

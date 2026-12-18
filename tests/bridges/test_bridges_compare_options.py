@@ -8,6 +8,8 @@ from typing import Any
 from tests.bridges.test_bridges_compare import compare, opened, two  # noqa: F401
 from tests.runs_support import rig  # noqa: F401  (fixture)
 
+pytest_plugins = ("tests.bridges_support",)
+
 OPTIONS = {
     "x": "vg",
     "y": "i",
@@ -45,3 +47,12 @@ def test_compare_draws_y2_and_refs(compare: Any) -> None:  # noqa: F811
         s["legend"] for s in right
     )
     assert len([s for s in entry["series"] if s["legend"]]) == 2
+
+
+def test_compare_counts_the_points_outside_for_every_run(compare: Any) -> None:  # noqa: F811
+    bridge, one = compare
+    opened(bridge, *two(one, plots=({**OPTIONS, "y_range": [0, 3.5e-9]},)))
+    feed = bridge.plots[0]["feed"]
+    feed.flush()
+    # 9 points a run, 1 nA a step: A has 6 above 3.5 nA, B (twice the current) has 8
+    assert feed.outside == 14

@@ -185,7 +185,9 @@ def test_order_of_r5():
 
 
 def test_direct_within_edge_one_command():
-    meter, result = run(values=(0, 1, 0), edges="direct", limits={"max_edge": 1.0})
+    meter, result = run(
+        values=(0, 1, 0), edges="direct", limits={"max_edge": 1.0, "max_step": 0.5}
+    )
     assert result.state == "done", result.error
     # every row after the first is a single jump; no intermediate level appears
     assert meter.sets_of("a")[:4] == [0.0, 0.0, 1.0, 0.0]
@@ -309,6 +311,9 @@ def test_csv_feather_parquet_same_points():
             roles={"gate": (meter, "a"), "drain": (meter, "b")},
         ).wait(WAIT)
         assert result.state == "done", (name, result.error)
+        assert ("delimiter" in "\n".join(result.log)) == (
+            name == "csv"
+        )  # no false line
         found[name] = [
             {k: v for k, v in p.items() if k != "t_set"} for p in result.points
         ]
@@ -333,6 +338,9 @@ def test_record_names_column_and_settings():
     assert (
         "column vg" in text and "delimiter comma" in text and "header row yes" in text
     )
+    assert (
+        "Start: gate voltage source at 0 V, drain voltage source at 0 V" in text
+    )  # R5
 
 
 def test_four_plots_and_pngs():

@@ -30,16 +30,23 @@ def levels_ok(pulsed, other, values, others):
 
 
 def measure(form, run):
-    values = checks.reading(form)[2]
+    table, column, values = checks.reading(form)
     others = checks.other_levels(form)
     pulsed, other = getattr(form, form.pulsed), getattr(form, checks.OTHER[form.pulsed])
     gate_pulsed = form.pulsed == "gate"
     levels_ok(pulsed, other, values, others)
-    table, column, _ = checks.reading(form)
-    run.log(
-        f"Pulsed channel: {form.pulsed}; file {form.file.name}, column {column}, "
-        f"{len(values)} rows; header row {'yes' if table.header else 'no'}, "
-        f"delimiter {form.delimiter}, decimal mark '{form.decimal}'"
+    text = f"Pulsed channel: {form.pulsed}; file {form.file.name}, column {column}, {len(values)} rows"
+    if (
+        table.format == "csv"
+    ):  # Feather and Parquet have no header row, delimiter or decimal mark
+        text += f"; header row {'yes' if table.header else 'no'}, delimiter {form.delimiter}, decimal mark '{form.decimal}'"
+    run.log(text)
+    run.log(  # the kind offers voltage sources only, and no output switch to read
+        "Start: "
+        + ", ".join(
+            f"{name} voltage source at {number(source.measure_voltage())} V"
+            for name, source in (("gate", form.gate), ("drain", form.drain))
+        )
     )
     total, done = len(values) * len(others), 0
     for repeat, level in enumerate(others, 1):

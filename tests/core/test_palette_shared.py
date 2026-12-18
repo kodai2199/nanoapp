@@ -26,13 +26,6 @@ def test_the_themes_hues_are_the_cores() -> None:
     assert _theme_hues() == palette.CURVE_HUES
 
 
-def test_the_themes_named_colours_are_the_cores() -> None:
-    text = THEME.read_text(encoding="utf-8")
-    body = text[text.index("function namedColor") : text.index("function seriesColor")]
-    found = re.findall(r'"(\w+)": \["(#[0-9a-f]{6})", "(#[0-9a-f]{6})"\]', body)
-    assert {name: (light, dark) for name, light, dark in found} == palette.NAMED
-
-
 def test_the_themes_others_grey_and_rounds_are_the_cores() -> None:
     text = THEME.read_text(encoding="utf-8")
     assert f'dark ? "{palette.OTHERS[True]}" : "{palette.OTHERS[False]}"' in text

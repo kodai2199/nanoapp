@@ -183,3 +183,51 @@ def test_an_empty_parquet_column_is_a_problem_and_a_plan_of_nothing():
     file = {"name": "empty.parquet", "data": out.getvalue()}
     assert "column vg has no values" in problems(file)["file"]
     assert plan(file=file)["points"] is None
+
+
+def test_a_file_is_read_once_for_all_the_hooks_of_a_form_change(monkeypatch):
+    from pulses import checks
+
+    reads = []
+    real = checks.read_table
+    monkeypatch.setattr(
+        checks, "read_table", lambda *a, **k: reads.append(a) or real(*a, **k)
+    )
+    checks._TABLES.clear()
+    file = csv("t;vg;ids\n0;0,5;1\n1;1,5;2\n")
+    found = fields(file)
+    applied = {
+        "column": found["column"]["value"],
+        "header": found["header"]["value"],
+        "delimiter": found["delimiter"]["value"],
+        "decimal": found["decimal"]["value"],
+    }
+    problems(file, **applied)
+    fields(file, new=False, **applied)
+    plan(file=file, **applied)
+    confirm(file=file, **applied)
+    assert len(reads) == 1
+
+
+def test_only_two_tables_are_kept(monkeypatch):
+    from pulses import checks
+
+    checks._TABLES.clear()
+    for n in range(4):
+        fields(rows(n, n + 1))
+    kept = {id(t) for t in checks._TABLES.values()}
+    assert len(kept) == checks.KEPT == 2
+
+
+def test_a_file_just_under_10_mb_is_read_well_inside_the_hook_limit():
+    import time
+
+    n = 1_350_000
+    body = "".join(f"{(i % 2001 - 1000) / 200:.4f}\n" for i in range(n))
+    file = csv("vg\n" + body)
+    assert 9 * 2**20 < len(file["data"]) < 10 * 2**20
+    start = time.perf_counter()
+    found = fields(file)
+    applied = {k: v["value"] for k, v in found.items()}
+    assert problems(file, **applied) == {}
+    assert time.perf_counter() - start < 3.0  # the SDK's CHECK_LIMIT is 5 s per hook

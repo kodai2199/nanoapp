@@ -109,8 +109,7 @@ TONE, TONES = 0.1, 8
 def hue(
     colors: Mapping[str, str], y2: Sequence[str], y: str, right: bool, family: bool
 ) -> str:
-    """The named colour of ``y``: the author's, the right axis' own, or a family's blue beside a right
-    axis; "" for none."""
+    """The named colour of ``y``: the author's, the right axis' own, a family's blue, or ""."""
     if colors.get(y):
         return colors[y]
     if right:

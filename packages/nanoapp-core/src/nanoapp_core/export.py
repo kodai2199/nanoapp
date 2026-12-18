@@ -238,9 +238,8 @@ def paint_curves(
         lines_model(curves, x, ys, units, *view, names, *shown)
         for (ys, curves), shown in zip(filter(None, (left, right)), titles)
     ]
-    model, *rest = models
-    other = rest[0] if rest else None
-    sides = [(axes, model)] + ([(axes.twinx(), other)] if other else [])
+    model = models[0]
+    sides = [(axes, model)] + [(axes.twinx(), m) for m in models[1:]]
     for ax, side in sides:
         drawn = _pieces(ax, side, model.x, o.style)
         if model.x.log and drawn:  # a log axis with no point to show cannot be drawn
@@ -278,7 +277,7 @@ def paint_curves(
         (axes, "x", o.x_range, model.x),
         (axes, "y", o.y_range, model.y),
     ]
-    held += [(sides[1][0], "y", o.y2_range, other.y)] if other else []
+    held += [(ax, "y", o.y2_range, m.y) for ax, m in sides[1:]]
     for ax, name, found, axis in held:
         if found and not (axis.log and found[0] <= 0):  # 0 has no place on a log axis
             getattr(ax, f"set_{name}lim")(*(v / axis.factor for v in found))
@@ -291,20 +290,17 @@ def paint_curves(
             at = value / axis.factor
             axes.axvline(at, **_REF) if across else axes.axhline(at, **_REF)
             if ref.label:
-                where = (
-                    {"rotation": 90, "ha": "right", "va": "top"}
-                    if across
-                    else {"ha": "left", "va": "bottom"}
-                )
-                axes.text(
+                axes.text(  # clipped with its line when outside the held range
                     *((at, 1.0) if across else (0.0, at)),
                     _math(str(ref.label)),
                     transform=(
                         axes.get_xaxis_transform if across else axes.get_yaxis_transform
                     )(),
                     fontsize=7,
-                    clip_on=True,  # a label outside the held range goes with its line
-                    **where,
+                    clip_on=True,
+                    rotation=90 if across else 0,
+                    ha="right" if across else "left",
+                    va="top" if across else "bottom",
                 )
     axes.grid(True)
     axes.set_xlabel(_math(model.x.title))

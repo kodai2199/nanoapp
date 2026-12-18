@@ -148,8 +148,8 @@ class PlotFeed(QObject):
         xs, ys = [float(v) for v in xs[:n]], [float(v) for v in ys[:n]]
         self._xs.extend(xs)
         self._ys.extend(ys)
-        tys = ys if not self._log else [_drawn(y, True) for y in ys]
-        txs = xs if not self._log_x else [_drawn(x, True) for x in xs]
+        tys = ys if not self.logY else [_drawn(y, True) for y in ys]
+        txs = xs if not self.logX else [_drawn(x, True) for x in xs]
         self._ty.extend(tys)
         self._tx.extend(txs)
         base = len(self._rows)
@@ -198,8 +198,8 @@ class PlotFeed(QObject):
         self._from = self._start()
         self._thinner = self._order = None
         if scales:
-            self._ty = [_drawn(y, self._log) for y in self._ys]
-            self._tx = [_drawn(x, self._log_x) for x in self._xs]
+            self._ty = [_drawn(y, self.logY) for y in self._ys]
+            self._tx = [_drawn(x, self.logX) for x in self._xs]
         self._xmin = self._ymin = math.inf
         self._xmax = self._ymax = -math.inf
         self._dropped = 0
@@ -360,8 +360,8 @@ class PlotFeed(QObject):
             return held
         xmin, xmax, _, _ = self._extent()
         if xmin > xmax:
-            return (-1.0, 0.0) if self._log_x else (0.0, 1.0)
-        if self._log_x:
+            return (-1.0, 0.0) if self.logX else (0.0, 1.0)
+        if self.logX:
             return decades(xmin, xmax)
         return nice_bounds(xmin, xmax, 6)
 
@@ -370,8 +370,8 @@ class PlotFeed(QObject):
             return held
         _, _, ymin, ymax = self._extent()
         if ymin > ymax:
-            return (-1.0, 0.0) if self._log else (0.0, 1.0)
-        if self._log:
+            return (-1.0, 0.0) if self.logY else (0.0, 1.0)
+        if self.logY:
             return decades(ymin, ymax)
         return nice_bounds(ymin, ymax, 5)
 
@@ -421,19 +421,19 @@ class PlotFeed(QObject):
     def xTitle(self) -> str:
         lo, hi = self._xrange()
         return axis_title(
-            self._names["x"], self._names["xu"], lo, hi, prefix=not self._log_x
+            self._names["x"], self._names["xu"], lo, hi, prefix=not self.logX
         )
 
     @Property(str, notify=axesChanged)
     def yTitle(self) -> str:
         lo, hi = self._yrange()
         name, unit = self._y_axis()
-        return axis_title(name, unit, lo, hi, prefix=not self._log)
+        return axis_title(name, unit, lo, hi, prefix=not self.logY)
 
     @Property("QVariantList", notify=axesChanged)
     def xTicks(self) -> list[dict[str, Any]]:
         lo, hi = self._xrange()
-        if self._log_x:
+        if self.logX:
             return log_labels(lo, hi, self._names["xu"])
         return linear_ticks(lo, hi, self._names["xu"])
 
@@ -441,7 +441,7 @@ class PlotFeed(QObject):
     def yTicks(self) -> list[dict[str, Any]]:
         lo, hi = self._yrange()
         unit = self._y_axis()[1]
-        if self._log:
+        if self.logY:
             return log_labels(lo, hi, unit)
         return linear_ticks(lo, hi, unit)
 
@@ -487,14 +487,6 @@ class PlotFeed(QObject):
     last = _switch(bool, "last", viewChanged)
     lastN = _switch(int, "n", viewChanged)
     fit = _switch(bool, "fit", viewChanged)
-
-    @property
-    def _log(self) -> bool:
-        return self.logY
-
-    @property
-    def _log_x(self) -> bool:
-        return self.logX
 
     # --- the reading under the cursor --------------------------------------------------------------
 

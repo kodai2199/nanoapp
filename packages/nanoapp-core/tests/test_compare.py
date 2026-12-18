@@ -280,6 +280,35 @@ def test_png_directions_draw_backward_dashed(tmp_path: Path, monkeypatch) -> Non
     assert colours[4] == palette.curve_colour(1)
 
 
+def test_png_draws_the_right_axis_and_follows_the_start_keys(
+    tmp_path: Path, monkeypatch
+) -> None:
+    plot = {
+        "x": "vg",
+        "y": "ids",
+        "y2": "ig",
+        "title": "Gate",
+        "y2_title": "Leak",
+        "start": {"log_y": True},
+        "lines": [{"y": 2e-9}],
+    }
+    runs = [
+        make(tmp_path / n, plots=[plot], vds=v) for n, v in (("a", 1.0), ("b", 2.0))
+    ]
+    seen = spy_axes(monkeypatch)
+    write_png(compare(runs), tmp_path / "out")
+    (left,) = seen
+    right = left.figure.axes[1]
+    assert left.get_yscale() == right.get_yscale() == "log"  # the start key, both sides
+    assert right.get_ylabel() == "Leak [A]" and left.get_title().startswith("Gate · ")
+    assert len(left.get_lines()) == 3 and len(right.get_lines()) == 2  # a curve a run
+    assert [ln.get_color() for ln in right.get_lines()] == [
+        palette.curve_colour(0),
+        palette.curve_colour(1),
+    ]
+    assert len(right.get_legend().get_texts()) == 2  # one entry a run, not a run a side
+
+
 def test_csv_columns_and_rows(tmp_path: Path) -> None:
     plots = [{"x": "vg", "y": "ids", "directions": True}, ["vg", "ig"]]
     runs = [

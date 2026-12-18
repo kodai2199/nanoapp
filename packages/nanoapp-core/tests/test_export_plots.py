@@ -542,7 +542,7 @@ def test_png_range_and_refs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
         "x": "vg",
         "y": "ids",
         "x_range": [0.1, 0.3],
-        "y_range": [0, 10],
+        "y_range": [1, 10],
         "x_title": "Gate_g",
         "style": "points",
         "colors": {"ids": "purple"},
@@ -554,7 +554,7 @@ def test_png_range_and_refs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     (axes,) = seen[0].axes
     (data,) = lines_of(axes)
     assert axes.get_xlim() == pytest.approx((100, 300))  # mV: the range is volts
-    assert axes.get_ylim() == pytest.approx((0, 10))
+    assert axes.get_ylim() == pytest.approx((1, 10))
     assert axes.get_xlabel() == r"Gate$_\mathregular{g}$ [mV]"
     assert data.get_linestyle() == "None" and data.get_marker() == "o"
     assert data.get_color() == palette.named("purple")

@@ -15,6 +15,7 @@ from pathlib import Path
 
 from nanoapp_core import palette, quantity
 from nanoapp_core.analyses import column_numbers, going, same_unit
+from nanoapp_core.languages import DEFAULT_LANGUAGE
 from nanoapp_core.errors import ProblemValueError, Refused
 from nanoapp_core.export import _no_numbers, write_table, free_path
 from nanoapp_core.names import folder_name, natural_key, plain_text
@@ -25,8 +26,8 @@ from nanoapp_core.plotmodel import (
     LineSpec,
     Part,
     PlotOptions,
-    lines_model,
     plot_spec,
+    spoken,
 )
 from nanoapp_core.table import StoredRun
 
@@ -403,40 +404,47 @@ def write_png(comparison: Comparison, out_folder: Path) -> list[Path]:
     """One PNG per shared plot, ``compare-x-y.png``: the run export's look, the legend
     inside, y linear or log as the plot says (|y| on a log axis). Returns the files
     written; never overwrites one."""
-    from nanoapp_core.export import _new_axes, _save_figure, paint_lines
+    from nanoapp_core.export import _new_axes, _save_figure, paint_curves
 
     out = Path(out_folder)
     out.mkdir(parents=True, exist_ok=True)
     written = []
     for plot in comparison.plots:
         figure, axes = _new_axes()
-        units = {plot.x: plot.x_unit, plot.y: plot.y_unit}
-        curves = [
-            (
-                # a legend of parameters names quantities (V_ds); a run's name is the user's own
-                s.label
-                if s.label == comparison.runs[n]
-                else quantity.mathtext(s.label),
-                s.x,
-                s.y,
-                s.colour,
-                [Part(g.direction, g.cycle, g.rows, g.curve) for g in s.segments],
-            )
-            for n, s in enumerate(plot.series)
-        ]
-        paint_lines(
+        options = spoken(plot.options, DEFAULT_LANGUAGE)
+        units = {
+            plot.x: plot.x_unit,
+            plot.y: plot.y_unit,
+            **dict(zip(options.y2, plot.y2_units)),
+        }
+
+        def curves(series: list[Series]) -> list[tuple]:
+            # a parameter legend names quantities (V_ds); a run's name is the user's own
+            return [
+                (
+                    s.label
+                    if s.label == comparison.runs[n]
+                    else quantity.mathtext(s.label),
+                    s.x,
+                    s.y,
+                    s.colour,
+                    [Part(g.direction, g.cycle, g.rows, g.curve) for g in s.segments],
+                )
+                for n, s in enumerate(series)
+            ]
+
+        right = [("", *c[1:]) for group in plot.y2 for c in curves(group)]
+        paint_curves(
             axes,
-            lines_model(
-                curves,
-                plot.x,
-                [plot.y],
-                units,
-                plot.log_x,
-                plot.log_y,
-                plot.directions,
-            ),
+            plot.x,
+            ([plot.y], curves(plot.series)),
+            (list(options.y2), right) if options.y2 else None,
+            options,
+            units,
+            (plot.log_x, plot.log_y, plot.directions),
         )
-        axes.set_title(f"Comparison of {len(plot.series)} runs")
+        title = f"Comparison of {len(plot.series)} runs"
+        axes.set_title(f"{options.title} · {title}" if options.title else title)
         path = free_path(out, f"compare-{plot.name}.png")
         _save_figure(figure, path)
         written.append(path)

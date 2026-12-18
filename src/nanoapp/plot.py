@@ -21,6 +21,7 @@ from nanoapp_core.numbers import (
     axis_title,
     reading_parts,
 )
+from nanoapp_core import palette
 from nanoapp_core.plotmodel import (
     MAX_CURVES,
     LineSpec,
@@ -31,6 +32,8 @@ from nanoapp_core.plotmodel import (
     linear_ticks,
     log_labels,
     nice_bounds,
+    say,
+    spoken,
 )
 
 from nanoapp.mapfeed import MapFeed
@@ -79,7 +82,6 @@ class PlotFeed(QObject):
     logXChanged = Signal()
     droppedChanged = Signal()
     pathsChanged = Signal()
-    fitChanged = Signal()
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -96,6 +98,7 @@ class PlotFeed(QObject):
             None  # (name, unit) of the y axis of several curves
         )
         self._log = False
+        self._outside = 0
         self._dropped = 0
         self._xmin = self._ymin = math.inf
         self._xmax = self._ymax = -math.inf
@@ -260,7 +263,23 @@ class PlotFeed(QObject):
         self.pathsChanged.emit()
         self._marks = self._make_marks(xr)
         self._last_flush = time.monotonic()
+        self._count_outside(xr)
         self.axesChanged.emit()
+
+    def _count_outside(self, xr: tuple[float, float]) -> None:
+        """Count the points outside the held ranges once per flush, not on every read."""
+        yr, before = self._yrange(), self._outside
+        self._outside = (
+            sum(
+                math.isfinite(x + y)
+                and not (xr[0] <= x <= xr[1] and yr[0] <= y <= yr[1])
+                for x, y in zip(self._tx, self._ty)
+            )
+            if self.held
+            else 0
+        )
+        if self._outside != before and self._family and self._family.feed is not self:
+            self._family.feed.axesChanged.emit()  # the family's count is read from its first feed
 
     def _pixel_paths(
         self, xr: tuple[float, float], yr: tuple[float, float]
@@ -284,7 +303,7 @@ class PlotFeed(QObject):
 
     def _make_marks(self, xr: tuple[float, float]) -> list[dict[str, float]]:
         xs, ys = self._line
-        dots = self._family is not None and self._family.dots
+        dots = self._family is not None and self._family.options.style != "line"
         if not xs or (len(xs) > MARK_LIMIT and not dots):
             return []
         yr = self._yrange()
@@ -298,13 +317,8 @@ class PlotFeed(QObject):
             return self._family.extent()
         return self._xmin, self._xmax, self._ymin, self._ymax
 
-    def _held(self, axis: str) -> tuple[float, float] | None:
-        family = self._family
-        log = self._log_x if axis == "x" else self._log
-        return None if family is None else family.held(axis, log)
-
     def _xrange(self) -> tuple[float, float]:
-        if held := self._held("x"):
+        if held := self._family and self._family.held("x", self._log_x):
             return held
         xmin, xmax, _, _ = self._extent()
         if xmin > xmax:
@@ -314,7 +328,7 @@ class PlotFeed(QObject):
         return nice_bounds(xmin, xmax, 6)
 
     def _yrange(self) -> tuple[float, float]:
-        if held := self._held("y"):
+        if held := self._family and self._family.held("y", self._log):
             return held
         _, _, ymin, ymax = self._extent()
         if ymin > ymax:
@@ -346,24 +360,20 @@ class PlotFeed(QObject):
     @Property(bool, notify=axesChanged)
     def held(self) -> bool:
         """Whether a declared range holds an axis (it has one and "Fit to data" is off)."""
-        return bool(self._held("x") or self._held("y"))
+        family = self._family
+        return bool(
+            family and (family.held("x", self._log_x) or family.held("y", self._log))
+        )
 
     @Property(int, notify=axesChanged)
     def outside(self) -> int:
-        """How many points lie outside the held ranges."""
-        if not self.held:
-            return 0
-        (x0, x1), (y0, y1) = self._xrange(), self._yrange()
-        return sum(
-            math.isfinite(x + y) and not (x0 <= x <= x1 and y0 <= y <= y1)
-            for x, y in zip(self._tx, self._ty)
-        )
+        """Points outside the held ranges, of the whole plot (`CurvesFeed.outside`)."""
+        return self._family.outside() if self._family else self._outside
 
     fit = Property(
         bool,
         lambda self: self._family is not None and self._family.fit,
         lambda self, on: self._family.set_fit(bool(on)),  # type: ignore[union-attr]
-        notify=fitChanged,
     )
 
     @Property(int, notify=droppedChanged)
@@ -554,10 +564,11 @@ class _Curve:
         dashed: bool = False,
         cycle: int = 1,
         text: str | None = None,
-        named: str = "",
-        tone: int = 0,
+        shades: tuple[str, str] | None = None,
     ) -> None:
-        self.named, self.tone = named, tone  # an author's palette colour, its shade
+        self.shades = (
+            shades  # an author's palette colour in the light and the dark theme
+        )
         self.name = ""  # Compare: the run's own name, which `text` is when nothing else tells the runs apart
         self.key, self.feed, self.y, self.colour = key, feed, y, colour
         self.legend, self.dashed, self.cycle, self.text = legend, dashed, cycle, text
@@ -611,7 +622,9 @@ class CurvesFeed(QObject):
         self.directions = directions
         self.options, self.right = options, right
         self.fit = False  # "Fit to data": the declared ranges let go
-        self.dots = options.style != "line"
+        self.peer: CurvesFeed | None = (
+            None  # the right axis reads its x from the left one
+        )
         self._slot = self._made = (
             slot  # `_made`: curves made, which tells the next its colour
         )
@@ -634,14 +647,24 @@ class CurvesFeed(QObject):
         """The declared range of an axis, as drawn (log10 on a log axis), while it holds."""
         o = self.options
         found = o.x_range if axis == "x" else o.y2_range if self.right else o.y_range
-        if found is None or self.fit:
+        if (
+            found is None or self.fit or (log and found[0] <= 0)
+        ):  # a log axis cannot draw it
             return None
         return (math.log10(found[0]), math.log10(found[1])) if log else found
+
+    def outside(self) -> int:
+        """Points outside the held ranges, counted as rows: a row that several columns draw
+        counts once, so the figure is the most any one column has outside, and a family's
+        values (each its own rows) add. The right axis's family counts the same way, apart."""
+        per: dict[str, int] = {}
+        for curve in self._curves:
+            per[curve.y] = per.get(curve.y, 0) + curve.feed._outside
+        return max(per.values(), default=0)
 
     def set_fit(self, on: bool) -> None:
         self.fit = on
         for curve in self._curves:
-            curve.feed.fitChanged.emit()
             curve.feed._schedule()
 
     def _new_feed(self, y: str) -> PlotFeed:
@@ -665,12 +688,9 @@ class CurvesFeed(QObject):
                 feed.logY = self._log[1]
 
     def _name(self, feed: PlotFeed, y: str) -> None:
-        o = self.options
+        o, x = self.options, self.x
         title = o.y2_title if self.right else o.y_title  # replaces the quantity's name
-        feed.xName, feed.xUnit = (
-            o.x_title or self._label(self.x),
-            self._units.get(self.x, ""),
-        )
+        feed.xName, feed.xUnit = o.x_title or self._label(x), self._units.get(x, "")
         feed.yName, feed.yUnit = title or self._label(y), self._units.get(y, "")
         feed._axis_y = None
         if self.by is None and len(self.ys) > 1:  # the axis serves every y column
@@ -684,10 +704,11 @@ class CurvesFeed(QObject):
         self._name(feed, y)
         o = self.options
         named = o.colors.get(y) or (
-            RIGHT[o.y2.index(y) % len(RIGHT)] if self.right else ""
+            palette.RIGHT[o.y2.index(y) % len(palette.RIGHT)] if self.right else ""
         )
         if self.by and o.y2 and not named:
             named = "blue"  # a family beside a right one: a hue each, a shade for every value
+        tone = self._made - self._slot if self.by else 0
         curve = _Curve(
             key,
             feed,
@@ -695,8 +716,9 @@ class CurvesFeed(QObject):
             -1 if key is _OTHERS else self._made,
             legend=not (self.right and self.by),
             text=text,
-            named="" if key is _OTHERS else named,
-            tone=self._made - self._slot if self.by else 0,
+            shades=palette.tinted(named, tone)
+            if named and key is not _OTHERS
+            else None,
         )
         self._made += key is not _OTHERS
         self._curves.append(curve)
@@ -717,8 +739,7 @@ class CurvesFeed(QObject):
             dashed=dashed,
             cycle=cycle,
             text=head.text if text is None else text,
-            named=head.named,
-            tone=head.tone,
+            shades=head.shades,
         )
         self._curves.append(part)
         head.parts.append(part)
@@ -770,9 +791,16 @@ class CurvesFeed(QObject):
 
     def extent(self) -> tuple[float, float, float, float]:
         feeds = [c.feed for c in self._curves] or [self._spare]
+        xs = (
+            self.peer.extent()[:2]
+            if self.peer
+            else (  # one x axis, the left one's
+                min(f._xmin for f in feeds if f is not None),
+                max(f._xmax for f in feeds if f is not None),
+            )
+        )
         return (
-            min(f._xmin for f in feeds if f is not None),
-            max(f._xmax for f in feeds if f is not None),
+            *xs,
             min(f._ymin for f in feeds if f is not None),
             max(f._ymax for f in feeds if f is not None),
         )
@@ -904,8 +932,8 @@ class CurvesFeed(QObject):
                     "legend": curve.legend,
                     "dashed": curve.dashed,
                     "cycle": curve.cycle,
-                    "named": curve.named,
-                    "tone": curve.tone,
+                    "shades": curve.shades
+                    and list(curve.shades),  # QML reads a list, not a tuple
                     "quantity": curve.text is None
                     or curve.text != curve.name,  # else a run's name: the user's words
                 }
@@ -933,10 +961,21 @@ class CurvesFeed(QObject):
             self._name(self._spare, self.ys[0])
 
 
-TEXTS = ("title", "x_title", "y_title", "y2_title")
-# the right axis's colours when none is named
-RIGHT = ("green", "orange", "purple", "red", "grey")
 LEGS = ("up", "back")  # what a leg column holds
+
+
+def title_parts(
+    spec: LineSpec | MapSpec, label: Callable[[str], str], language: str
+) -> dict[str, Any]:
+    """`titleIds` and `titleLabels` (`{x, ys}`, `label`led names): what QML words a title from.
+    A declared title is the entry's `title` as it is, with no labels."""
+    ids = title_ids(spec)
+    if isinstance(spec, LineSpec) and spec.options.title:
+        return {"titleIds": ids, "title": say(spec.options.title, language)}
+    labels = {"x": label(ids["x"]), "ys": [label(n) for n in ids["ys"]]}
+    if isinstance(spec, MapSpec):  # a map's title names its other axis too
+        labels["y"] = label(spec.y)
+    return {"titleIds": ids, "titleLabels": labels}
 
 
 def built_plots(
@@ -992,7 +1031,7 @@ class BuiltPlot:
         self.y2: CurvesFeed | None = None  # the right axis's curves
         self.map: MapFeed | None = None
         if isinstance(spec, LineSpec):
-            options = self._texts()
+            options = spoken(spec.options, language)
             for right in (False, True) if options.y2 else (False,):
                 made = CurvesFeed(
                     spec.x,
@@ -1012,7 +1051,7 @@ class BuiltPlot:
                 if on_series is not None:
                     made.seriesChanged.connect(on_series)
                 if right:
-                    self.y2 = made
+                    self.y2, made.peer = made, self.curves
                 else:
                     self.curves = made
             self.feed: QObject = self.curves.feed  # type: ignore[union-attr]
@@ -1025,16 +1064,6 @@ class BuiltPlot:
         from nanoapp.bridges._text import column_label
 
         return column_label(self.labels, name, self.language)
-
-    def _texts(self) -> PlotOptions:
-        """The plot's options with their titles as text in the app's language."""
-        o = self.spec.options  # type: ignore[union-attr]
-        return o._replace(**{k: self._say(getattr(o, k)) or None for k in TEXTS})
-
-    def _say(self, value: object) -> str:
-        from nanoapp.bridges._text import in_language
-
-        return in_language(value, self.language)
 
     def _each(self) -> list[CurvesFeed]:
         return [c for c in (self.curves, self.y2) if c is not None]
@@ -1093,7 +1122,7 @@ class BuiltPlot:
     def relabel(self, language: str) -> None:
         self.language = language
         for curves in self._each():
-            curves.options = self._texts()
+            curves.options = spoken(self.spec.options, language)  # type: ignore[union-attr]
             curves.relabel(self._label)
         if self.map is not None:
             self._name_map()
@@ -1101,8 +1130,10 @@ class BuiltPlot:
     def title(self) -> str:
         spec = self.spec
         if isinstance(spec, MapSpec):
-            return self._say(spec.label) or self._label(spec.z)
-        return self._texts().title or f"{', '.join(spec.ys)} / {spec.x}"
+            return say(spec.label, self.language) or self._label(spec.z)
+        return (
+            say(spec.options.title, self.language) or f"{', '.join(spec.ys)} / {spec.x}"
+        )
 
     def flush(self) -> None:
         """Bring the feeds up to date now (a saved run is drawn at once)."""
@@ -1112,23 +1143,12 @@ class BuiltPlot:
         if self.map is not None:
             self.map.flush()
 
-    def _title_parts(self) -> dict[str, Any]:
-        """`titleIds` and `titleLabels` (`{x, ys}`, labels in the language): what QML words the
-        title from."""
-        ids = title_ids(self.spec)
-        labels = {"x": self._label(ids["x"]), "ys": [self._label(n) for n in ids["ys"]]}
-        if isinstance(self.spec, LineSpec) and self._texts().title:
-            labels["ys"] = []  # a declared title is not worded from the columns
-        if isinstance(self.spec, MapSpec):  # a map's title names its other axis too
-            labels["y"] = self._label(self.spec.y)
-        return {"titleIds": ids, "titleLabels": labels}
-
     def entry(self) -> dict[str, Any]:
         spec = self.spec
         if isinstance(spec, MapSpec):
             return {
                 "title": self.title(),
-                **self._title_parts(),
+                **title_parts(self.spec, self._label, self.language),
                 "kind": "map",
                 "feed": self.feed,
                 "logX": False,
@@ -1141,7 +1161,7 @@ class BuiltPlot:
         assert self.curves is not None
         return {
             "title": self.title(),
-            **self._title_parts(),
+            **title_parts(self.spec, self._label, self.language),
             "kind": "lines",
             "feed": self.curves.feed,
             "logX": spec.log_x,
@@ -1151,8 +1171,8 @@ class BuiltPlot:
             "y2Feed": self.y2.feed if self.y2 else None,
             "style": spec.options.style,
             "refs": [
-                {"x": r.x, "y": r.y, "label": self._say(r.label)}
-                for r in spec.options.lines
+                {"x": r.x, "y": r.y, "label": r.label}
+                for r in self.curves.options.lines  # type: ignore[union-attr]
             ],
             "map": {},
             "leg": self.leg,

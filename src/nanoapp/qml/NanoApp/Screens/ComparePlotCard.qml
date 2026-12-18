@@ -22,8 +22,8 @@ AppCard {
     readonly property Item plotItem: plot
     readonly property Item scaleItem: scale
     readonly property bool log: root.entry !== null && root.entry.feed ? root.entry.feed.logY : false
-    title: root.entry !== null && root.entry.titleLabels
-        ? RunWords.plotTitle(root.entry.titleLabels.ys, root.entry.titleLabels.x) : ""
+    title: root.entry === null ? "" : root.entry.titleLabels
+        ? RunWords.plotTitle(root.entry.titleLabels.ys, root.entry.titleLabels.x) : root.entry.title
     signal scaleChosen(bool log)
 
     padding: Theme.space3

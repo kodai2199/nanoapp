@@ -22,7 +22,7 @@ from nanoapp.bridges.experiments import _kind_label
 from nanoapp.bridges.run import layout
 from nanoapp.bridges.run.files import _is_file
 from nanoapp_core.plotmodel import MapSpec, plot_spec
-from nanoapp.plot import title_ids
+from nanoapp.plot import title_parts
 
 
 def _text(value: object) -> str:
@@ -248,7 +248,6 @@ def _experiment_map(
         spec = plot_spec(plot)
         if spec is None:
             continue
-        ids = title_ids(spec)
         if isinstance(spec, MapSpec):
             ys, by, z, log_x, log_y = [spec.y], None, spec.z, False, False
         else:
@@ -263,20 +262,11 @@ def _experiment_map(
                 "z": z,
                 "logX": log_x,
                 "logY": log_y,
-                "titleIds": ids,
-                "titleLabels": {
-                    "x": column_label(offer.column_labels, ids["x"], language),
-                    "ys": [
-                        column_label(offer.column_labels, n, language)
-                        for n in ids["ys"]
-                    ],
-                    # a map's title names its other axis too
-                    **(
-                        {"y": column_label(offer.column_labels, spec.y, language)}
-                        if isinstance(spec, MapSpec)
-                        else {}
-                    ),
-                },
+                **title_parts(
+                    spec,
+                    lambda n: column_label(offer.column_labels, n, language),
+                    language,
+                ),
             }
         )
         names.update(

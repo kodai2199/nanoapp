@@ -1368,7 +1368,7 @@ Module {
         Property { name: "pending"; type: "int"; notify: "axesChanged"; index: 3; isReadonly: true }
         Property { name: "held"; type: "bool"; notify: "axesChanged"; index: 4; isReadonly: true }
         Property { name: "outside"; type: "int"; notify: "axesChanged"; index: 5; isReadonly: true }
-        Property { name: "fit"; type: "bool"; notify: "fitChanged"; index: 6 }
+        Property { name: "fit"; type: "bool"; index: 6 }
         Property { name: "dropped"; type: "int"; notify: "droppedChanged"; index: 7; isReadonly: true }
         Property { name: "xRange"; type: "QVariantList"; notify: "axesChanged"; index: 8; isReadonly: true }
         Property { name: "yRange"; type: "QVariantList"; notify: "axesChanged"; index: 9; isReadonly: true }
@@ -1390,7 +1390,6 @@ Module {
         Signal { name: "logXChanged" }
         Signal { name: "droppedChanged" }
         Signal { name: "pathsChanged" }
-        Signal { name: "fitChanged" }
         Method {
             name: "append"
             Parameter { name: "xs"; type: "QVariantList" }

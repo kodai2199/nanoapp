@@ -58,23 +58,9 @@ QtObject {
     readonly property color segmentThumb: dark ? "#1d2431" : "#ffffff"
     // The curve of the mark.
     readonly property color markStroke: dark ? "#ffffff" : "#ffffff"
-    // An author's palette colour by name, in this theme's shade (`palette.NAMED`).
-    function namedColor(name: string): color {
-        const shades = {
-            "blue": ["#2563eb", "#5b8cff"],
-            "green": ["#12926a", "#3ddc97"],
-            "red": ["#d92d20", "#ff6b5e"],
-            "orange": ["#e8590c", "#ff9248"],
-            "purple": ["#8b3fd9", "#c08bff"],
-            "grey": ["#7d8799", "#8a94a6"]
-        }
-        return shades[name][dark ? 1 : 0]
-    }
-    // The colour of a curve of a plot's `series`: its own palette colour or slot, lighter for each tone
-    // (a family drawn in one colour's shades).
+    // The colour of a curve of a plot's `series`: its author's palette colour (`shades`: light, dark) or its slot.
     function seriesColor(entry): color {
-        const base = entry.named ? namedColor(entry.named) : curveColor(entry.colour)
-        return entry.tone > 0 ? Qt.lighter(base, 1 + 0.15 * Math.min(entry.tone, 8)) : base
+        return entry.shades ? entry.shades[dark ? 1 : 0] : curveColor(entry.colour)
     }
     // The colour of curve number `slot` of a plot with several: eight hues apart in light and in dark; past
     // eight the same hues come again darker, then lighter. -1 is "others" (a family's folded curves), grey.

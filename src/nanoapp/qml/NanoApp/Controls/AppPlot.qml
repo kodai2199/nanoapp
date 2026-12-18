@@ -40,14 +40,9 @@ Control {
         : feed ? [{ label: "", colour: 0, feed: feed, value: null, others: false }] : []
     // the legend lists one entry a curve: the later parts of a curve drawn there and back have none
     readonly property var legendEntries: curves.filter(entry => entry.legend !== false)
-    // whether a declared range holds an axis, and how many points lie outside it
+    // whether a declared range holds an axis, and how many points lie outside it (`CurvesFeed.outside`)
     readonly property bool held: (feed?.held ?? false) || (y2Feed?.held ?? false)
-    readonly property int outside: {
-        let total = 0
-        for (const entry of drawn)
-            total += entry.feed ? entry.feed.outside : 0
-        return total
-    }
+    readonly property int outside: Math.max(feed?.outside ?? 0, y2Feed?.outside ?? 0)
     readonly property bool legendShown: legendEntries.length >= 2
     readonly property alias legendView: legend
     readonly property int count: {

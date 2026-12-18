@@ -31,6 +31,7 @@ from nanoapp_core.plotmodel import (
     map_model,
     plot_spec,
     spoken,
+    start_log,
 )
 from nanoapp_core.record import EXPORTS_DIR, read_record
 from nanoapp_core.store import Store
@@ -221,16 +222,27 @@ def _pieces(axes, model: LinesModel, x: Axis, style: str) -> int:
     return sum(len(piece.xs) for piece in model.pieces)
 
 
-def paint_lines(
+def paint_curves(
     axes,
-    model: LinesModel,
-    options: PlotOptions = PlotOptions(),
-    right: LinesModel | None = None,
+    x: str,
+    left: tuple[list[str], list[tuple]],
+    right: tuple[list[str], list[tuple]] | None,
+    o: PlotOptions,
+    units: Mapping[str, str],
+    view: tuple[bool, bool, bool],
+    names: Mapping[str, str] | None = None,
 ) -> None:
-    """Paint ``model`` on ``axes``, ``right`` on a second y axis, with ``options``' ranges, lines, style."""
-    sides = [(axes, model)] + ([(axes.twinx(), right)] if right else [])
+    """Paint each side's (columns, curves) of (label, x, y, colour); ``view``: log x, log y, directions."""
+    titles = (o.x_title, o.y_title), (None, o.y2_title)
+    models = [
+        lines_model(curves, x, ys, units, *view, names, *shown)
+        for (ys, curves), shown in zip(filter(None, (left, right)), titles)
+    ]
+    model, *rest = models
+    other = rest[0] if rest else None
+    sides = [(axes, model)] + ([(axes.twinx(), other)] if other else [])
     for ax, side in sides:
-        drawn = _pieces(ax, side, model.x, options.style)
+        drawn = _pieces(ax, side, model.x, o.style)
         if model.x.log and drawn:  # a log axis with no point to show cannot be drawn
             ax.set_xscale("log")
         if side.y.log and drawn:
@@ -240,7 +252,7 @@ def paint_lines(
         axes.text(
             0.02,
             0.02,
-            f"{dropped} point(s) not shown: zero on log axis",
+            f"{dropped} point(s) not shown: zero on a log axis",
             transform=axes.transAxes,
             fontsize=8,
         )
@@ -263,16 +275,16 @@ def paint_lines(
             **(outside if n > _MAX_LEGEND else {}),
         )
     held = [
-        (axes, "x", options.x_range, model.x),
-        (axes, "y", options.y_range, model.y),
+        (axes, "x", o.x_range, model.x),
+        (axes, "y", o.y_range, model.y),
     ]
-    held += [(sides[1][0], "y", options.y2_range, right.y)] if right else []
+    held += [(sides[1][0], "y", o.y2_range, other.y)] if other else []
     for ax, name, found, axis in held:
         if found and not (axis.log and found[0] <= 0):  # 0 has no place on a log axis
             getattr(ax, f"set_{name}lim")(*(v / axis.factor for v in found))
     axes.set_xlim(axes.get_xlim())  # a reference line does not move the view
     axes.set_ylim(axes.get_ylim())
-    for ref in options.lines:
+    for ref in o.lines:
         for value, axis, across in ((ref.x, model.x, True), (ref.y, model.y, False)):
             if value is None or (axis.log and value <= 0):
                 continue
@@ -284,12 +296,15 @@ def paint_lines(
                     if across
                     else {"ha": "left", "va": "bottom"}
                 )
-                trans = (
-                    axes.get_xaxis_transform() if across else axes.get_yaxis_transform()
-                )
-                xy = (at, 1.0) if across else (0.0, at)
                 axes.text(
-                    *xy, _math(str(ref.label)), transform=trans, fontsize=7, **where
+                    *((at, 1.0) if across else (0.0, at)),
+                    _math(str(ref.label)),
+                    transform=(
+                        axes.get_xaxis_transform if across else axes.get_yaxis_transform
+                    )(),
+                    fontsize=7,
+                    clip_on=True,  # a label outside the held range goes with its line
+                    **where,
                 )
     axes.grid(True)
     axes.set_xlabel(_math(model.x.title))
@@ -327,36 +342,6 @@ def _no_numbers(y: str, x: str, column: str) -> None:
     )
 
 
-def paint_curves(
-    axes,
-    x: str,
-    left: tuple[list[str], list[tuple]],
-    right: tuple[list[str], list[tuple]] | None,
-    o: PlotOptions,
-    units: Mapping[str, str],
-    view: tuple[bool, bool, bool],
-    names: Mapping[str, str] | None = None,
-) -> None:
-    """Paint each side's (columns, curves) of (label, x, y, colour); ``view``: log x, log y, directions."""
-    titles = (o.x_title, o.y_title), (None, o.y2_title)
-    models = [
-        lines_model(curves, x, ys, units, *view, names, *shown)
-        for (ys, curves), shown in zip(filter(None, (left, right)), titles)
-    ]
-    paint_lines(axes, models[0], o, *models[1:])
-
-
-def _hue(o: PlotOptions, y: str, right: bool, family: bool) -> str:
-    """The named colour of ``y``: the author's, the right axis' own, or a family's blue beside one."""
-    return o.colors.get(y) or (
-        palette.RIGHT[o.y2.index(y) % len(palette.RIGHT)]
-        if right
-        else "blue"
-        if family and o.y2
-        else ""
-    )
-
-
 def _side(
     table: pa.Table,
     xs: list[float],
@@ -376,11 +361,11 @@ def _side(
             if found is None:
                 _no_numbers(y, spec.x, y)
             elif xs:
-                hue = _hue(o, y, right, False)
+                hue = palette.hue(o.colors, o.y2, y, right, False)
                 colour = (
                     palette.tinted(hue)[0] if hue else palette.curve_colour(len(curves))
                 )
-                title = column_title(y, units, spec.log_y, "", _names(labels))
+                title = column_title(y, units, start_log(spec)[1], "", _names(labels))
                 curves.append((quantity.mathtext(title), xs, found, colour))
         return curves
     y = ys[0]
@@ -402,7 +387,7 @@ def _side(
                 spec.by,
             )
             return None
-        hue = _hue(o, y, right, True)
+        hue = palette.hue(o.colors, o.y2, y, right, True)
 
         def curve(label: str, rows: list[int], colour: str) -> tuple:
             return label, [xs[i] for i in rows], [found[i] for i in rows], colour
@@ -446,7 +431,7 @@ def _draw_lines(
         right,
         o,
         units,
-        (spec.log_x, spec.log_y, spec.directions),
+        (*start_log(spec), spec.directions),
         _names(labels),
     )
     return True
@@ -609,12 +594,11 @@ class _Png:
                 if isinstance(spec, MapSpec):
                     if not _draw_map(figure, axes, drawn, units, spec, labels):
                         continue
-                    own = spec.label
-                else:
-                    if not _draw_lines(axes, drawn, units, spec, labels):
-                        continue
-                    own = spec.options.title
-                own = plain_text(own)
+                elif not _draw_lines(axes, drawn, units, spec, labels):
+                    continue
+                own = plain_text(
+                    spec.label if isinstance(spec, MapSpec) else spec.options.title
+                )
                 shown = f"{_math(own)} · {title}" if own else title
                 axes.set_title(f"{shown} · {leg}" if leg else shown)
                 path = free_path(out, name + ".png")

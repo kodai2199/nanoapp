@@ -68,13 +68,13 @@ def param(name: str, value: object, unit: str = "") -> dict:
 
 def spy_axes(monkeypatch) -> list:
     seen: list = []
-    real = export_module.paint_lines
+    real = export_module.paint_curves
 
     def spy(axes, *args, **kwargs):
         real(axes, *args, **kwargs)
         seen.append(axes)
 
-    monkeypatch.setattr(export_module, "paint_lines", spy)
+    monkeypatch.setattr(export_module, "paint_curves", spy)
     return seen
 
 

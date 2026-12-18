@@ -546,7 +546,11 @@ def test_png_range_and_refs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
         "x_title": "Gate_g",
         "style": "points",
         "colors": {"ids": "purple"},
-        "lines": [{"y": 4, "label": "four"}, {"x": 0.2, "label": "V_th"}],
+        "lines": [
+            {"y": 4, "label": "four"},
+            {"x": 0.2, "label": "V_th"},
+            {"x": 0.35, "label": "far"},
+        ],
         "start": {"log_y": True},
         "last": 2,
     }
@@ -560,10 +564,12 @@ def test_png_range_and_refs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     assert data.get_color() == palette.named("purple")
     assert len(data.get_xdata()) == 4  # the whole run: "last" is a view switch
     assert axes.get_yscale() == "log"  # the start key
-    horizontal, vertical = [ln for ln in axes.lines if ln.get_gid() == "reference"]
+    horizontal, vertical, _ = [ln for ln in axes.lines if ln.get_gid() == "reference"]
     assert list(horizontal.get_ydata()) == [4, 4]
     assert list(vertical.get_xdata()) == pytest.approx([200, 200])  # mV
     assert {t.get_text() for t in axes.texts} >= {
         "four",
         r"V$_\mathregular{th}$",
+        "far",
     }
+    assert all(t.get_clip_on() for t in axes.texts if t.get_text() == "far")

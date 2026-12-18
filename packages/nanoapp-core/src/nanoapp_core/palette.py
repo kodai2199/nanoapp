@@ -8,6 +8,7 @@ arithmetic: no Qt, no matplotlib.
 from __future__ import annotations
 
 import colorsys
+from collections.abc import Mapping, Sequence
 
 # Eight hues apart, per theme; past eight the same hues come again darker, then lighter.
 CURVE_HUES = {
@@ -103,6 +104,18 @@ def named(name: str, dark: bool = False) -> str:
 
 RIGHT = ("green", "orange", "purple", "red", "grey")  # the right axis, none named
 TONE, TONES = 0.1, 8
+
+
+def hue(
+    colors: Mapping[str, str], y2: Sequence[str], y: str, right: bool, family: bool
+) -> str:
+    """The named colour of ``y``: the author's, the right axis' own, or a family's blue beside a right
+    axis; "" for none."""
+    if colors.get(y):
+        return colors[y]
+    if right:
+        return RIGHT[y2.index(y) % len(RIGHT)]
+    return "blue" if family and y2 else ""
 
 
 def tinted(name: str, tone: int = 0) -> tuple[str, str]:

@@ -21,9 +21,13 @@ from nanoapp_core.table import open_run, seal
 
 from nanoapp.plot import BuiltPlot
 from tests.bridges.test_bridges_compare import compare, opened  # noqa: F401  (fixture)
+from tests.bridges_support import (  # noqa: F401  (fixtures)
+    bridges,
+    context,
+    folders,
+    make_set,
+)
 from tests.runs_support import record_of, rig, stamp  # noqa: F401  (fixture)
-
-pytest_plugins = ("tests.bridges_support",)
 
 STARTED = "2026-11-28T13:02:13.512+00:00"
 COLUMNS = [
@@ -66,6 +70,7 @@ def series_shades(entry: dict[str, Any]) -> list[Any]:
     return [s["shades"] for s in entry["series"]]
 
 
+START = {"log_x": True, "log_y": True, "last": True, "fit": True}
 TABLE = [
     Row(
         "y2",
@@ -178,11 +183,14 @@ TABLE = [
     ),
     Row(
         "start",
-        {"start": {"log_y": True}},
-        {"log_y": True},
-        lambda e: e["feed"].logY,
-        lambda e: e["feed"].logY,
-        lambda f: f.axes[0].get_yscale() == "log",
+        {"last": 3, "start": START},
+        START,
+        lambda e: (
+            e["feed"].logX and e["feed"].logY and e["feed"].last and e["feed"].fit
+        ),
+        lambda e: e["feed"].logX and e["feed"].logY and not e["feed"].last,
+        lambda f: (f.axes[0].get_xscale(), f.axes[0].get_yscale()) == ("log", "log"),
+        "Compare and the PNG show whole runs: log axes only",
     ),
 ]
 ROW_IDS = [row.option for row in TABLE]
@@ -268,3 +276,12 @@ def test_compare_shows_it(row: Row, compare: Any) -> None:  # noqa: F811
 def test_the_png_shows_it(row: Row, tmp_path: Path, monkeypatch: Any) -> None:
     figure = png_figure(declared(row), tmp_path / "run", monkeypatch)
     assert row.png(figure), row.option
+
+
+def test_a_log_axis_has_no_place_for_a_zero_range(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    """A range from 0 on a log axis is left to the axis (the start key makes y log here)."""
+    plot = {**BASE, "y_range": [0, 10], "start": {"log_y": True}}
+    axes = png_figure(plot, tmp_path / "run", monkeypatch).axes[0]
+    assert axes.get_yscale() == "log" and axes.get_ylim()[0] > 0

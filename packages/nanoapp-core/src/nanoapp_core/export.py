@@ -7,7 +7,6 @@ import logging
 import math
 import os
 from collections.abc import Mapping, Sequence
-from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from typing import Protocol
@@ -17,17 +16,22 @@ import pyarrow.compute as pc
 import pyarrow.feather as feather
 
 from nanoapp_core import palette, quantity
+from nanoapp_core.languages import DEFAULT_LANGUAGE
 from nanoapp_core.names import folder_name, plain_text
 from nanoapp_core.plotmodel import (
+    Axis,
     LinesModel,
     LineSpec,
     MapSpec,
+    PlotOptions,
     column_title,
     families,
     family_label,
     lines_model,
     map_model,
     plot_spec,
+    spoken,
+    start_log,
 )
 from nanoapp_core.record import EXPORTS_DIR, read_record
 from nanoapp_core.store import Store
@@ -198,51 +202,108 @@ def _cmap(scale: str):
     ).with_extremes(bad=(0.0, 0.0, 0.0, 0.0))
 
 
-def paint_lines(axes, model: LinesModel) -> None:
-    """Paint ``model`` on ``axes``: the pieces, log axes, the legend, the axis labels."""
+_REF = {"color": "grey", "linewidth": 0.8, "linestyle": "--", "gid": "reference"}
+
+
+def _pieces(axes, model: LinesModel, x: Axis, style: str) -> int:
+    """Draw ``model``'s pieces on ``axes`` over ``x`` (one x axis, both sides); points drawn."""
     for piece in model.pieces:
         kwargs = {"color": piece.colour} if piece.colour is not None else {}
         axes.plot(
-            [v / model.x.factor for v in piece.xs],
+            [v / x.factor for v in piece.xs],
             [v / model.y.factor for v in piece.ys],
             marker="o",
             markersize=3,
             linewidth=1,
-            linestyle="--" if piece.backward else "-",
+            linestyle="None" if style == "points" else "--" if piece.backward else "-",
             label=piece.label,
             **kwargs,
         )
-    drawn = sum(len(piece.xs) for piece in model.pieces)
-    if model.x.log and drawn:  # a log axis with no point to show cannot be drawn
-        axes.set_xscale("log")
-    if model.y.log and drawn:
-        axes.set_yscale("log")
-    if model.dropped:
+    return sum(len(piece.xs) for piece in model.pieces)
+
+
+def paint_curves(
+    axes,
+    x: str,
+    left: tuple[list[str], list[tuple]],
+    right: tuple[list[str], list[tuple]] | None,
+    o: PlotOptions,
+    units: Mapping[str, str],
+    view: tuple[bool, bool, bool],
+    names: Mapping[str, str] | None = None,
+) -> None:
+    """Paint each side's (columns, curves) of (label, x, y, colour); ``view``: log x, log y, directions."""
+    titles = (o.x_title, o.y_title), (None, o.y2_title)
+    models = [
+        lines_model(curves, x, ys, units, *view, names, *shown)
+        for (ys, curves), shown in zip(filter(None, (left, right)), titles)
+    ]
+    model = models[0]
+    sides = [(axes, model)] + [(axes.twinx(), m) for m in models[1:]]
+    for ax, side in sides:
+        drawn = _pieces(ax, side, model.x, o.style)
+        if model.x.log and drawn:  # a log axis with no point to show cannot be drawn
+            ax.set_xscale("log")
+        if side.y.log and drawn:
+            ax.set_yscale("log")
+        ax.set_ylabel(_math(side.y.title))
+    if dropped := sum(side.dropped for _, side in sides):
         axes.text(
             0.02,
             0.02,
-            f"{model.dropped} point(s) not shown: zero on a log axis",
+            f"{dropped} point(s) not shown: zero on a log axis",
             transform=axes.transAxes,
             fontsize=8,
         )
-    entries = sum(1 for piece in model.pieces if piece.label)
-    if entries > _MAX_LEGEND:
-        axes.legend(
-            fontsize=7,
-            ncol=2 if entries > 16 else 1,
-            loc="upper left",
-            bbox_to_anchor=(1.01, 1.0),
-            borderaxespad=0.0,
+    handles, texts = [], []
+    for ax, _ in sides:
+        found = ax.get_legend_handles_labels()
+        handles, texts = handles + found[0], texts + found[1]
+    n = len(texts)
+    if n > 1:  # past _MAX_LEGEND it goes outside the axes, so it covers no curve
+        outside = {
+            "loc": "upper left",
+            "bbox_to_anchor": (1.01, 1.0),
+            "borderaxespad": 0.0,
+        }
+        sides[-1][0].legend(  # the last axes: its legend lies over both
+            handles,
+            texts,
+            fontsize=7 if n > 6 else None,
+            ncol=2 if n > (16 if n > _MAX_LEGEND else 12) else 1,
+            **(outside if n > _MAX_LEGEND else {}),
         )
-    elif model.curves > 1:
-        axes.legend(
-            fontsize=7 if model.curves > 6 else None,
-            ncol=2 if model.curves > 12 else 1,
-        )
+    held = [
+        (axes, "x", o.x_range, model.x),
+        (axes, "y", o.y_range, model.y),
+    ]
+    held += [(ax, "y", o.y2_range, m.y) for ax, m in sides[1:]]
+    for ax, name, found, axis in held:
+        if found and not (axis.log and found[0] <= 0):  # 0 has no place on a log axis
+            getattr(ax, f"set_{name}lim")(*(v / axis.factor for v in found))
+    axes.set_xlim(axes.get_xlim())  # a reference line does not move the view
+    axes.set_ylim(axes.get_ylim())
+    for ref in o.lines:
+        for value, axis, across in ((ref.x, model.x, True), (ref.y, model.y, False)):
+            if value is None or (axis.log and value <= 0):
+                continue
+            at = value / axis.factor
+            axes.axvline(at, **_REF) if across else axes.axhline(at, **_REF)
+            if ref.label:
+                axes.text(  # clipped with its line when outside the held range
+                    *((at, 1.0) if across else (0.0, at)),
+                    _math(str(ref.label)),
+                    transform=(
+                        axes.get_xaxis_transform if across else axes.get_yaxis_transform
+                    )(),
+                    fontsize=7,
+                    clip_on=True,
+                    rotation=90 if across else 0,
+                    ha="right" if across else "left",
+                    va="top" if across else "bottom",
+                )
     axes.grid(True)
-    axes.set_xlabel(model.x.title)
-    if model.y.title:
-        axes.set_ylabel(model.y.title)
+    axes.set_xlabel(_math(model.x.title))
 
 
 def _family_label(
@@ -277,6 +338,70 @@ def _no_numbers(y: str, x: str, column: str) -> None:
     )
 
 
+def _side(
+    table: pa.Table,
+    xs: list[float],
+    spec: LineSpec,
+    o: PlotOptions,
+    ys: list[str],
+    right: bool,
+    units: Mapping[str, str],
+    labels: Mapping[str, object] | None,
+) -> list[tuple] | None:
+    """The curves of one axis, as (label, x, y, colour); None (and a warning) when a family
+    cannot be told apart. A right axis' family is in the legend by the left one's entries."""
+    curves: list[tuple] = []
+    if spec.by is None:
+        for y in ys:
+            found = _numbers(table, y)
+            if found is None:
+                _no_numbers(y, spec.x, y)
+            elif xs:
+                hue = palette.hue(o.colors, o.y2, y, right, False)
+                colour = (
+                    palette.tinted(hue)[0] if hue else palette.curve_colour(len(curves))
+                )
+                title = column_title(y, units, start_log(spec)[1], "", _names(labels))
+                curves.append((quantity.mathtext(title), xs, found, colour))
+        return curves
+    y = ys[0]
+    found = _numbers(table, y)
+    by_values = (
+        table.column(spec.by).to_pylist() if spec.by in table.schema.names else None
+    )
+    if found is None or by_values is None:
+        _no_numbers(y, spec.x, y if found is None else spec.by)
+    elif xs:
+        try:
+            values, others = families(by_values)
+        except TypeError:  # a value list cannot tell curves apart
+            log.warning(
+                "Plot %s against %s skipped: column '%s' cannot be told apart "
+                "(lists, for example).",
+                y,
+                spec.x,
+                spec.by,
+            )
+            return None
+        hue = palette.hue(o.colors, o.y2, y, right, True)
+
+        def curve(label: str, rows: list[int], colour: str) -> tuple:
+            return label, [xs[i] for i in rows], [found[i] for i in rows], colour
+
+        for i, (value, rows) in enumerate(values):
+            label = "" if right else _family_label(spec.by, value, units, labels)
+            colour = palette.tinted(hue, i)[0] if hue else palette.curve_colour(i)
+            curves.append(curve(quantity.mathtext(label), rows, colour))
+        # one grey curve: the later values' rows, drawn value by value
+        rest: dict[object, list[int]] = {}
+        for i in others:
+            rest.setdefault(by_values[i], []).append(i)
+        for n, rows in enumerate(rest.values()):
+            label = f"others ({len(rest)})" if n == 0 and not right else ""
+            curves.append(curve(label, rows, palette.OTHERS[False]))
+    return curves
+
+
 def _draw_lines(
     axes,
     table: pa.Table,
@@ -284,88 +409,26 @@ def _draw_lines(
     spec: LineSpec,
     labels: Mapping[str, object] | None = None,
 ) -> bool:
-    """The curves of ``spec`` on ``axes``; a column that is missing or text gets a warning.
-
-    False (and a warning) if the plot is skipped: a family value cannot be hashed.
-    """
-    names = _names(labels)
+    """The curves of ``spec`` on ``axes``; False (and a warning) if the plot is skipped."""
+    o = spoken(spec.options, DEFAULT_LANGUAGE)
     xs = _numbers(table, spec.x)
     if xs is None:
         _no_numbers(spec.ys[0], spec.x, spec.x)
         xs = []
-    curves: list[tuple[str, list[float], list[float], str | None]] = []
-    # label, x, y, colour (the screen's palette, in order)
-    if spec.by is not None:
-        y = spec.ys[0]
-        ys = _numbers(table, y)
-        by_values = (
-            table.column(spec.by).to_pylist() if spec.by in table.schema.names else None
-        )
-        if ys is None or by_values is None:
-            bad = y if ys is None else spec.by
-            _no_numbers(y, spec.x, bad)
-        elif xs:
-            try:
-                found, others = families(by_values)
-            except TypeError:  # a value that is a list cannot tell curves apart
-                log.warning(
-                    "Plot %s against %s skipped: column '%s' cannot be told apart "
-                    "(lists, for example).",
-                    y,
-                    spec.x,
-                    spec.by,
-                )
-                return False
-            for i, (value, rows) in enumerate(found):
-                curves.append(
-                    (
-                        quantity.mathtext(_family_label(spec.by, value, units, labels)),
-                        [xs[i] for i in rows],
-                        [ys[i] for i in rows],
-                        palette.curve_colour(i),
-                    )
-                )
-            if others:
-                # one grey curve: the later values' rows, drawn value by value
-                rest: dict[object, list[int]] = {}
-                for i in others:
-                    rest.setdefault(by_values[i], []).append(i)
-                for n, rows in enumerate(rest.values()):
-                    label = f"others ({len(rest)})" if n == 0 else ""
-                    curves.append(
-                        (
-                            label,
-                            [xs[i] for i in rows],
-                            [ys[i] for i in rows],
-                            palette.OTHERS[False],
-                        )
-                    )
-    else:
-        for y in spec.ys:
-            ys = _numbers(table, y)
-            if ys is None:
-                _no_numbers(y, spec.x, y)
-            elif xs:
-                curves.append(
-                    (
-                        quantity.mathtext(
-                            column_title(y, units, spec.log_y, "", names)
-                        ),
-                        xs,
-                        ys,
-                        palette.curve_colour(len(curves)),
-                    )
-                )
-    model = lines_model(
-        curves, spec.x, spec.ys, units, spec.log_x, spec.log_y, spec.directions, names
-    )
-    paint_lines(
+    sides = [(list(spec.ys), False)] + ([(list(o.y2), True)] if o.y2 else [])
+    found = [_side(table, xs, spec, o, ys, right, units, labels) for ys, right in sides]
+    if None in found:
+        return False
+    right = (list(o.y2[:1] if spec.by else o.y2), found[1]) if o.y2 else None
+    paint_curves(
         axes,
-        replace(
-            model,
-            x=replace(model.x, title=_math(model.x.title)),
-            y=replace(model.y, title=_math(model.y.title)),
-        ),
+        spec.x,
+        (list(spec.ys), found[0]),
+        right,
+        o,
+        units,
+        (*start_log(spec), spec.directions),
+        _names(labels),
     )
     return True
 
@@ -527,11 +590,12 @@ class _Png:
                 if isinstance(spec, MapSpec):
                     if not _draw_map(figure, axes, drawn, units, spec, labels):
                         continue
-                    shown = f"{spec.label} · {title}" if spec.label else title
-                else:
-                    if not _draw_lines(axes, drawn, units, spec, labels):
-                        continue
-                    shown = title
+                elif not _draw_lines(axes, drawn, units, spec, labels):
+                    continue
+                own = plain_text(
+                    spec.label if isinstance(spec, MapSpec) else spec.options.title
+                )
+                shown = f"{_math(own)} · {title}" if own else title
                 axes.set_title(f"{shown} · {leg}" if leg else shown)
                 path = free_path(out, name + ".png")
                 _save_figure(figure, path)

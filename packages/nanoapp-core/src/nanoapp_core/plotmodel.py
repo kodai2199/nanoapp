@@ -14,7 +14,7 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 from nanoapp_sdk import InputRun
 
@@ -150,6 +150,12 @@ def _leg(plot: Mapping) -> str | None:
     return leg if isinstance(leg, str) and leg else None
 
 
+def start_log(plot: Any) -> tuple[bool, bool]:
+    """Whether the x and y axes are log at the start: the options' start keys, else the declaration."""
+    start = plot.options.start
+    return start.get("log_x", plot.log_x), start.get("log_y", plot.log_y)
+
+
 def plot_spec(plot: object) -> LineSpec | MapSpec | None:
     """A declared plot (as the manifest, the layout and a record give it); None if it is none."""
     if isinstance(plot, (list, tuple)) and len(plot) == 2:
@@ -170,12 +176,12 @@ def plot_spec(plot: object) -> LineSpec | MapSpec | None:
         if xs is False or ys is False:
             return None
         return MapSpec(x, y, z, scale, xs, ys, plot.get("label"), _leg(plot))  # type: ignore[arg-type]
-    log_x, log_y = bool(plot.get("log_x")), bool(plot.get("log_y"))
     directions = bool(plot.get("directions"))
     try:
         options = plot_options(plot)
     except TypeError, AttributeError, ValueError:
         return None
+    log_x, log_y = bool(plot.get("log_x")), bool(plot.get("log_y"))
     by = plot.get("by")
     if by is not None:
         if not isinstance(by, str) or not isinstance(y, str):
@@ -537,6 +543,8 @@ def lines_model(
     log_y: bool,
     directions: bool,
     names: Mapping[str, str] | None = None,
+    x_title: str | None = None,
+    y_title: str | None = None,
 ) -> LinesModel:
     """The pieces and axes of ``curves`` (label, x, y, colour and optionally a ``Part`` list).
 
@@ -584,20 +592,25 @@ def lines_model(
         if log_y or len(y_units) != 1
         else _prefix(next(iter(y_units)), [p.ys for p in pieces])
     )
-    y_title = None
+
+    def title(name: str, log: bool, prefix: str, given: str | None) -> str:
+        names_ = {name: given} if given else names
+        return column_title(name, units, log and not given, prefix, names_)
+
+    shown = y_title
     if len(y_names) == 1:
-        y_title = column_title(y_names[0], units, log_y, y_prefix, names)
+        shown = title(y_names[0], log_y, y_prefix, y_title)
     elif len(y_units) == 1 and (unit := next(iter(y_units))):
-        y_title = f"[{y_prefix}{unit}]"
+        shown = " ".join(filter(None, [y_title, f"[{y_prefix}{unit}]"]))
     return LinesModel(
         tuple(pieces),
         Axis(
-            column_title(x_name, units, log_x, x_prefix, names),
+            title(x_name, log_x, x_prefix, x_title),
             x_prefix,
             x_factor,
             log_x,
         ),
-        Axis(y_title, y_prefix, y_factor, log_y),
+        Axis(shown, y_prefix, y_factor, log_y),
         len(curves),
         dropped,
     )

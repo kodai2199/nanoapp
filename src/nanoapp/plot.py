@@ -35,6 +35,7 @@ from nanoapp_core.plotmodel import (
     nice_bounds,
     say,
     spoken,
+    start_log,
 )
 
 from nanoapp.mapfeed import MapFeed
@@ -627,8 +628,8 @@ class CurvesFeed(QObject):
         start = options.start
         # the view's switches, shared with the right axis: log scales, "Last points" with its number, "Fit to data"
         self.view: dict[str, Any] = {
-            "log_x": start.get("log_x", log_x),
-            "log_y": start.get("log_y", log_y),
+            "log_x": log_x,
+            "log_y": log_y,
             "last": bool(start.get("last")) and not explicit,
             "n": options.last or 0,
             "fit": bool(start.get("fit")),
@@ -723,13 +724,9 @@ class CurvesFeed(QObject):
         feed = self._spare or self._new_feed(y)
         self._name(feed, y)
         o = self.options
-        named = o.colors.get(y) or (
-            palette.RIGHT[o.y2.index(y) % len(palette.RIGHT)]
-            if self.right and not self.explicit
-            else ""
+        named = palette.hue(
+            o.colors, o.y2, y, self.right and not self.explicit, bool(self.by)
         )
-        if self.by and o.y2 and not named:
-            named = "blue"  # a family beside a right one: a hue each, a shade for every value
         tone = self._made - self._slot if self.by else 0
         curve = _Curve(key, feed, y, -1 if key is _OTHERS else self._made, text=text)
         curve.legend = not (
@@ -1066,8 +1063,7 @@ class BuiltPlot:
                     spec.x,
                     list(options.y2) if right else spec.ys,
                     spec.by,
-                    spec.log_x,
-                    spec.log_y,
+                    *start_log(spec),
                     self._label,
                     units,
                     parent,

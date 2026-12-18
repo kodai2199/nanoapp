@@ -15,7 +15,7 @@ from nanoapp_sdk import (
 )
 
 from pulses import checks, summary
-from pulses.table import TableError, read_table
+from pulses.table import TableError
 
 DRAWN = 10_000  # the levels of the file's drawing: longer files are thinned
 
@@ -28,10 +28,7 @@ def file_fields(form, new):
     """The columns and, for a CSV, the reading settings the file shows once it is chosen.
     A new file is read with every guess left to the reader; a change of a field reads it again."""
     pulsed = form.pulsed
-    if new:
-        table = read_table(form.file)
-    else:
-        table = checks.table_of(form)
+    table = checks.table_of(form, guess=new)
     csv = table.format == "csv"
     return {
         "column": FromFile(table.number_columns, table.pick(pulsed) if new else None),

@@ -74,7 +74,7 @@ def _amps(value) -> dict:
     for unit, scale in (("A", 1), ("mA", 1e-3), ("µA", 1e-6), ("nA", 1e-9)):
         if value >= scale * 0.999:
             break
-    return {lang: f"{number(value / scale, lang)} {unit}" for lang in LANGS}
+    return {lang: f"{number(value / scale)} {unit}" for lang in LANGS}
 
 
 def confirm(form):
@@ -119,6 +119,7 @@ def confirm(form):
                 high=both(others[-1]),
             )
         )
+    lines.append(text("sum_wait", wait=both(form.other_wait)))
     lines.append(
         text(
             "sum_points",

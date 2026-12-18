@@ -4,11 +4,10 @@ The file is read once per change of its fields: ``reading`` is cached on the fil
 the reading settings, since every hook of one form change asks for it again.
 """
 
-from functools import lru_cache
+import hashlib
+from collections import OrderedDict
 
-from nanoapp_sdk import File
-
-from pulses.table import TableError, number, read_table, text
+from pulses.table import Table, TableError, number, read_table, text
 
 MAX_VOLTS = 200.0  # V: the bound of every channel, whatever its own limit
 DELIMITERS = {"comma": ",", "semicolon": ";", "tab": "\t"}
@@ -16,7 +15,7 @@ OTHER = {"gate": "drain", "drain": "gate"}
 
 
 def both(value: float) -> dict:
-    return {lang: number(value, lang) for lang in ("en", "it")}
+    return dict.fromkeys(("en", "it"), number(value))
 
 
 def words(key: str, role: str, **fields) -> dict:
@@ -25,29 +24,42 @@ def words(key: str, role: str, **fields) -> dict:
     return text(key, **nouns, **fields)
 
 
-@lru_cache(maxsize=4)
-def _table(name, data, header, delimiter, decimal):
-    try:
-        file = File(name, data)
-        return read_table(file, header=header, delimiter=delimiter, decimal=decimal)
-    except TableError as error:
-        return error
+_TABLES = (
+    OrderedDict()
+)  # (name, content, header, delimiter, decimal) -> Table or TableError
+KEPT = 2  # the tables kept: a 10 MB file read is 100 MB or more of cells
 
 
-@lru_cache(maxsize=4)
-def _values(table, column):
-    try:
-        return table.values(column)
-    except TableError as error:
-        return error
+def _table(file, header, delimiter, decimal):
+    """``file`` read once per content and settings. A table is also kept under the settings it
+    was read with, so the form's own values find it; at most ``KEPT`` tables stay."""
+    digest = hashlib.blake2b(file.data, digest_size=16).digest()
+    key = (file.name, digest, header, delimiter, decimal)
+    if key not in _TABLES:
+        try:
+            found = read_table(
+                file, header=header, delimiter=delimiter, decimal=decimal
+            )
+            _TABLES[
+                (file.name, digest, found.header, found.delimiter, found.decimal)
+            ] = found
+        except TableError as error:
+            found = error
+        _TABLES[key] = found
+        while (
+            len({id(t) for t in _TABLES.values() if isinstance(t, Table)}) > KEPT
+            or len(_TABLES) > 4 * KEPT
+        ):
+            _TABLES.popitem(last=False)
+    _TABLES.move_to_end(key)
+    return _TABLES[key]
 
 
-def table_of(form):
-    """The file read with the form's settings; none yet (no column) means detect them all.
-    Raises the ``TableError`` that refuses it."""
+def table_of(form, guess=False):
+    """The file read with the form's settings, or with all of them detected when ``guess`` or
+    when no column is set yet. Raises the ``TableError`` that refuses it."""
     given = (form.header, DELIMITERS[form.delimiter], form.decimal)
-    guess = (None, None, None) if not form.column else given
-    found = _table(form.file.name, form.file.data, *guess)
+    found = _table(form.file, *((None,) * 3 if guess or not form.column else given))
     if isinstance(found, TableError):
         raise found
     return found
@@ -57,10 +69,7 @@ def reading(form):
     """``(table, column, values)`` of the pulse file, or the ``TableError`` that refuses it."""
     table = table_of(form)
     column = table.resolve(form.column) if form.column else table.pick(form.pulsed)
-    found = _values(table, column)
-    if isinstance(found, TableError):
-        raise found
-    return table, column, found
+    return table, column, table.values(column)
 
 
 def largest(pick) -> float:

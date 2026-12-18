@@ -9,6 +9,7 @@ that is missing, not a number or not finite refuses the whole file and names its
 
 import csv
 import io
+import itertools
 import math
 import re
 import tomllib
@@ -20,6 +21,7 @@ from nanoapp_sdk import File, ParameterError
 __all__ = ["Table", "TableError", "describe", "number", "read_table", "text"]
 
 MAX_BYTES = 10 * 1024 * 1024
+SAMPLE = 1000  # the lines the delimiter is chosen on
 _FORMATS = {
     ".csv": "csv", ".txt": "csv", ".tsv": "csv",
     ".feather": "feather", ".arrow": "feather", ".parquet": "parquet",
@@ -27,7 +29,8 @@ _FORMATS = {
 _NAMES = {"csv": "CSV", "feather": "Feather", "parquet": "Parquet"}
 _DELIMITERS = {",": "csv_comma", ";": "csv_semicolon", "\t": "csv_tab"}
 _NUMBER = re.compile(
-    r"[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?|[+-]?(?:inf|infinity|nan)", re.I
+    r"\s*(?:[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:e[+-]?[0-9]+)?|[+-]?(?:inf|infinity|nan))\s*",
+    re.I,
 )
 _COMMA_NUMBER = re.compile(r"\s*[+-]?\d*,\d+(?:e[+-]?\d+)?\s*", re.I)
 # a column's name says what it holds: (prefixes, words) per pulsed channel
@@ -85,6 +88,9 @@ class Table:
         self._columns = columns  # name -> cells: str, a number, or None when missing
         self.number_columns = number_columns
         self.header, self.delimiter, self.decimal = header, delimiter, decimal
+        self._last = (
+            None  # (column, values or the TableError): the one column asked for last
+        )
 
     def pick(self, pulsed: str) -> str:
         """The column to pulse ``pulsed`` ("gate" or "drain") with: the only number
@@ -97,11 +103,11 @@ class Table:
         return self.number_columns[0]
 
     def resolve(self, column: str) -> str:
-        """``column`` by name, or by its number (from 1) when no name matches."""
+        """``column`` by name, or by its number among the number columns (from 1)
+        when no name matches."""
         if column not in self._columns and column.strip().isdigit():
-            names = list(self._columns)
-            if 1 <= int(column) <= len(names):
-                return names[int(column) - 1]
+            if 1 <= int(column) <= len(self.number_columns):
+                return self.number_columns[int(column) - 1]
         if column not in self._columns:
             raise TableError(
                 "unknown_column",
@@ -112,23 +118,42 @@ class Table:
         return column
 
     def values(self, column: str) -> list[float]:
-        """Every row of ``column``, in order, repeats kept. ``TableError`` names the
-        row and the value of the first one that is missing, not a number or not finite."""
-        name, out = self.file.name, []
-        for row, cell in enumerate(self._columns[self.resolve(column)], 1):
-            shown = cell.strip() if isinstance(cell, str) else cell
-            if cell is None or shown == "":
-                raise TableError("missing", file=name, row=row)
-            if isinstance(cell, str):
-                text = shown.replace(",", ".") if self.decimal == "," else shown
-                if not _NUMBER.fullmatch(text):
-                    raise TableError("not_a_number", file=name, row=row, value=shown)
-                number = float(text)
-            else:
-                number = float(cell)
-            if not math.isfinite(number):
-                raise TableError("not_finite", file=name, row=row, value=shown)
-            out.append(number)
+        """Every row of ``column``, in order, repeats kept (do not change the list).
+        ``TableError`` names the row and the value of the first one that is missing,
+        not a number or not finite. The last column asked for is kept."""
+        name = self.resolve(column)
+        if self._last is None or self._last[0] != name:
+            try:
+                found = self._parse(name)
+            except TableError as error:
+                found = error
+            self._last = (name, found)
+        if isinstance(self._last[1], TableError):
+            raise self._last[1]
+        return self._last[1]
+
+    def _parse(self, name: str) -> list[float]:
+        file, cells = self.file.name, self._columns[name]
+        if self.format != "csv":
+            for row, cell in enumerate(cells, 1):
+                if cell is None:
+                    raise TableError("missing", file=file, row=row)
+            out = [float(cell) for cell in cells]
+        else:
+            comma, match, out = self.decimal == ",", _NUMBER.fullmatch, []
+            for row, cell in enumerate(cells, 1):
+                if cell is None:
+                    raise TableError("missing", file=file, row=row)
+                shown = cell.replace(",", ".") if comma else cell
+                if not match(shown):
+                    raise TableError(
+                        "not_a_number", file=file, row=row, value=cell.strip()
+                    )
+                out.append(float(shown))
+        if not all(map(math.isfinite, out)):
+            row = next(i for i, v in enumerate(out) if not math.isfinite(v))
+            shown = cells[row].strip() if self.format == "csv" else cells[row]
+            raise TableError("not_finite", file=file, row=row + 1, value=shown)
         return out
 
 
@@ -139,7 +164,11 @@ def read_table(file: File, *, header=None, delimiter=None, decimal=None) -> Tabl
     if fmt is None:
         raise TableError("bad_suffix", file=file.name)
     if file.size > MAX_BYTES:
-        raise TableError("too_large", file=file.name, size=round(file.size / 2**20))
+        raise TableError(
+            "too_large",
+            file=file.name,
+            size=f"{file.size / 2**20:.1f}".removesuffix(".0"),
+        )
     if fmt == "csv":
         table = _read_csv(file, header, delimiter, decimal)
     else:
@@ -159,41 +188,49 @@ def _unique(names):
 
 
 def _is_number(cell, mark) -> bool:
-    return bool(
-        _NUMBER.fullmatch(
-            cell.strip().replace(",", ".") if mark == "," else cell.strip()
-        )
-    )
+    return bool(_NUMBER.fullmatch(cell.replace(",", ".") if mark == "," else cell))
 
 
 def _split(text, delimiter):
     try:
         rows = list(csv.reader(io.StringIO(text), delimiter=delimiter))
     except csv.Error:
-        return []
+        raise TableError("not_csv") from None
     while rows and not rows[-1]:
         rows.pop()
     return rows
 
 
-def _detect_delimiter(text) -> str:
-    """The one that splits every row into the same number of fields (two or more),
-    then the one that makes the most cells numbers."""
-    best, best_score = ",", None
+def _lengths(rows) -> set:
+    """The numbers of fields the rows have; a blank line is not a row of fields."""
+    return set(map(len, rows)) - {0}
+
+
+def _detect(text):
+    """``(delimiter, rows)``: the delimiter that splits every row into the same number of
+    fields (one counts), then the one that makes the most cells numbers, then the one giving
+    most fields. Chosen on the first rows; the winner's whole file must agree."""
+    head = "".join(itertools.islice(io.StringIO(text), SAMPLE))
+    ranked = []
     for candidate in _DELIMITERS:
-        rows = [row for row in _split(text, candidate) if row]
+        try:
+            rows = [row for row in _split(head, candidate) if row]
+        except TableError:
+            rows = []
         cells = [cell for row in rows for cell in row]
         mark = "." if candidate == "," else ","
-        regular = (
-            len({len(row) for row in rows}) == 1 and len(rows[0]) > 1 if rows else False
+        regular = len(_lengths(rows)) == 1
+        fraction = (
+            sum(_is_number(c, mark) for c in cells) / len(cells) if cells else 0.0
         )
-        score = (
-            regular,
-            sum(_is_number(c, mark) for c in cells) / len(cells) if cells else 0.0,
-        )
-        if best_score is None or score > best_score:
-            best, best_score = candidate, score
-    return best
+        ranked.append((regular, fraction, len(rows[0]) if regular else 0, candidate))
+    ranked.sort(key=lambda r: r[:3], reverse=True)  # a stable sort: ties keep the order
+    for regular, _, _, candidate in ranked:
+        if regular:
+            rows = _split(text, candidate)
+            if len(_lengths(rows)) <= 1:
+                return candidate, rows
+    return ranked[0][3], _split(text, ranked[0][3])
 
 
 def _read_csv(file, header, delimiter, decimal) -> Table:
@@ -203,21 +240,29 @@ def _read_csv(file, header, delimiter, decimal) -> Table:
         raise TableError("not_text", file=file.name) from None
     if delimiter is not None and delimiter == decimal:
         raise TableError("same_mark")
-    delimiter = delimiter or _detect_delimiter(text)
-    rows = _split(text, delimiter)
+    delimiter, rows = (
+        (delimiter, _split(text, delimiter)) if delimiter else _detect(text)
+    )
     if decimal is None:
         holds = delimiter != "," and any(
             _COMMA_NUMBER.fullmatch(c) for row in rows for c in row
         )
         decimal = "," if holds else "."
-    if header is None:
-        header = bool(rows) and not all(_is_number(c, decimal) for c in rows[0])
-    width = max((len(row) for row in rows), default=0)
-    names = _unique(
-        rows[0] + [""] * (width - len(rows[0]))
-        if header and rows
-        else range(1, width + 1)
-    )
+    top = rows[0] if rows else []
+    first = next((row for row in rows if row), [])
+    if header is None:  # some cell that is not empty and not a number
+        header = any(c.strip() and not _is_number(c, decimal) for c in top)
+    if len(_lengths(rows)) > 1:
+        bad = next(i for i, row in enumerate(rows) if row and len(row) != len(first))
+        raise TableError(
+            "ragged",
+            file=file.name,
+            row=bad + 1 - header,
+            found=len(rows[bad]),
+            expected=len(first),
+        )
+    width = len(first)
+    names = _unique(top + [""] * (width - len(top)) if header else range(1, width + 1))
     data = rows[1:] if header else rows
     columns = {
         name: [row[i] if i < len(row) and row[i].strip() else None for row in data]
@@ -226,7 +271,9 @@ def _read_csv(file, header, delimiter, decimal) -> Table:
     numeric = []
     for name, cells in columns.items():
         seen = [c for c in cells if c is not None]
-        count = sum(_is_number(c, decimal) for c in seen)
+        if decimal == ",":
+            seen = [c.replace(",", ".") for c in seen]
+        count = sum(1 for _ in filter(None, map(_NUMBER.fullmatch, seen)))
         if count and 2 * count >= len(seen):
             numeric.append(name)
     return Table(file, "csv", columns, numeric, header, delimiter, decimal)
@@ -257,15 +304,15 @@ def _read_arrow(file, fmt) -> Table:
             or pa.types.is_decimal(kind)
         ):
             numeric.append(name)
+    if numeric and table.num_rows == 0:
+        raise TableError("no_values", file=file.name, column=numeric[0])
     return Table(file, fmt, columns, numeric)
 
 
-def number(value: float, lang: str = "en") -> str:
-    text = (
-        format(value, ".6g").replace("-0", "0") if value == 0 else format(value, ".6g")
-    )
-    text = text.replace("-", "−")
-    return text.replace(".", ",") if lang == "it" else text
+def number(value: float) -> str:
+    """``value`` as shown, in either language: the decimal point, a true minus sign."""
+    text = format(value, ".6g")
+    return "0" if value == 0 else text.replace("-", "−")
 
 
 def describe(table: Table, column: str, lang: str = "en") -> str:
@@ -286,8 +333,7 @@ def describe(table: Table, column: str, lang: str = "en") -> str:
         )
     else:
         head = say("read_other", format=_NAMES[table.format])
-    sep = say("separator")
-    shown = [number(v, lang) for v in values[:6]] + (["…"] if len(values) > 6 else [])
+    shown = [number(v) for v in values[:6]] + (["…"] if len(values) > 6 else [])
     return head + say(
         "column",
         name=name,
@@ -296,7 +342,7 @@ def describe(table: Table, column: str, lang: str = "en") -> str:
         else 0,
         count=len(table.number_columns),
         n=len(values),
-        low=number(min(values), lang),
-        high=number(max(values), lang),
-        first=sep.join(shown),
+        low=number(min(values)),
+        high=number(max(values)),
+        first=", ".join(shown),
     )

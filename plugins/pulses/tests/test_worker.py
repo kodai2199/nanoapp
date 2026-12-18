@@ -27,13 +27,19 @@ class Core:
             stderr=subprocess.DEVNULL,
         )
         self.hello = threading.Event()
-        self.channel = Channel(
-            self.proc.stdout,
-            self.proc.stdin,
-            on_request=self._request,
-            on_notice=lambda method, _: self.hello.set() if method == "hello" else None,
-        )
-        self.channel.start()
+        try:
+            self.channel = Channel(
+                self.proc.stdout,
+                self.proc.stdin,
+                on_request=self._request,
+                on_notice=lambda method, _: (
+                    self.hello.set() if method == "hello" else None
+                ),
+            )
+            self.channel.start()
+        except BaseException:
+            self.stop()
+            raise
 
     @staticmethod
     def _request(method, params):
@@ -50,9 +56,11 @@ class Core:
 @pytest.fixture
 def core():
     one = Core()
-    assert one.hello.wait(WAIT)
-    yield one
-    one.stop()
+    try:
+        assert one.hello.wait(WAIT)
+        yield one
+    finally:
+        one.stop()
 
 
 def request(data=CSV, name="pulses.csv", **params):
@@ -84,3 +92,16 @@ def test_a_refused_file_is_a_problem_on_the_file_field(core):
     assert got["fields"] == {}
     assert "no column of numbers" in got["problems"][0]["message"]
     assert got["problems"][0]["field"] == "file"
+
+
+def test_the_hook_reads_a_real_parquet_file_in_the_worker(core):
+    import io
+
+    pa = pytest.importorskip("pyarrow")
+    import pyarrow.parquet as parquet
+
+    out = io.BytesIO()
+    parquet.write_table(pa.table({"vg": [0.5, -5.0, 10.0]}), out)
+    got = core.ask(new=True, **request(out.getvalue(), "pulses.parquet"))
+    assert got["fields"]["column"]["choices"] == ["vg"]
+    assert got["fields"]["delimiter"]["shown"] is False

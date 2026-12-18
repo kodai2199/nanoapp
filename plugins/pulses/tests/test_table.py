@@ -216,10 +216,14 @@ def test_missing_value_names_the_row():
         table.values("a")
 
 
-def test_short_row_is_a_missing_value():
-    table = read_table(csv("a,b\n1,2\n3\n"), delimiter=",")
-    with pytest.raises(TableError, match=r"row 2: .*missing"):
-        table.values("b")
+@pytest.mark.parametrize("mark", [",", ";", "\t"])
+def test_ragged_file_is_refused_with_its_first_bad_row(mark):
+    with pytest.raises(TableError, match=r"row 2: 1 fields against 2 in the first row"):
+        read_table(csv(f"a{mark}b\n1{mark}2\n3\n"), delimiter=mark)
+    with pytest.raises(TableError, match=r"row 3: 3 fields against 2"):
+        read_table(
+            csv("1,2\n3,4\n5,6,7\n".replace(",", mark)), header=False, delimiter=mark
+        )
 
 
 @pytest.mark.parametrize("word", ["inf", "-inf", "nan", "Infinity"])
@@ -266,7 +270,7 @@ def test_file_over_10_mb():
     big = csv("vg\n" + "1\n" * (6 * 1024 * 1024))
     with pytest.raises(TableError) as refused:
         read_table(big)
-    assert str(refused.value) == "pulses.csv 12 MB; largest file is 10 MB"
+    assert str(refused.value) == "pulses.csv is 12 MB; the largest file is 10 MB"
 
 
 def test_unknown_suffix_and_unknown_column_and_bad_bytes():
@@ -287,12 +291,12 @@ def test_describe_csv_in_both_languages():
     text = "t;V_g;ids\n0;0;1\n1;5;1\n2;0;1\n3;5;1\n4;0;1\n5;-5;1\n6;0;1\n"
     table = read_table(csv(text))
     assert describe(table, "V_g") == (
-        "Read as CSV: semicolons, decimal points, header row. "
+        "Read as a CSV: semicolons, decimal points, a header row. "
         "Column V_g (2 of 3), 7 values, −5 to 5 V; first: 0, 5, 0, 5, 0, −5, …"
     )
     assert describe(table, "V_g", "it") == (
-        "Letto come CSV: punti e virgola, punti decimali, riga di intestazione. "
-        "Colonna V_g (2 di 3), 7 valori, da −5 a 5 V; primi: 0; 5; 0; 5; 0; −5; …"
+        "Letto come CSV: punti e virgola, punti decimali, una riga di intestazione. "
+        "Colonna V_g (2 di 3), 7 valori, da −5 a 5 V; primi: 0, 5, 0, 5, 0, −5, …"
     )
 
 
@@ -301,7 +305,7 @@ def test_describe_the_example_of_the_spec():
     text = "t;V_g;ids\n" + "".join(f"{i};{v},0;1\n" for i, v in enumerate(values))
     table = read_table(csv(text))
     assert describe(table, "V_g") == (
-        "Read as CSV: semicolons, decimal commas, header row. "
+        "Read as a CSV: semicolons, decimal commas, a header row. "
         "Column V_g (2 of 3), 200 values, \u22125 to 5 V; first: 0, 5, 0, 5, 0, \u22125, \u2026"
     )
 
@@ -309,11 +313,11 @@ def test_describe_the_example_of_the_spec():
 def test_describe_short_file_has_no_ellipsis_and_tabs_and_no_header():
     table = read_table(csv("0.25\t1\n0.5\t2\n"))
     assert describe(table, "1") == (
-        "Read as CSV: tabs, decimal points, no header row. Column 1 (1 of 2), 2 values, 0.25 to 0.5 V; first: 0.25, 0.5"
+        "Read as a CSV: tabs, decimal points, no header row. Column 1 (1 of 2), 2 values, 0.25 to 0.5 V; first: 0.25, 0.5"
     )
 
 
-def test_describe_parquet_and_italian_decimal_comma():
+def test_describe_parquet_and_italian_keeps_the_decimal_point():
     table = read_table(arrow({"vg": [0.5, 1.5]}, "parquet"))
     assert (
         describe(table, "vg")
@@ -321,5 +325,43 @@ def test_describe_parquet_and_italian_decimal_comma():
     )
     assert (
         describe(table, "vg", "it")
-        == "Letto come Parquet. Colonna vg (1 di 1), 2 valori, da 0,5 a 1,5 V; primi: 0,5; 1,5"
+        == "Letto come Parquet. Colonna vg (1 di 1), 2 valori, da 0.5 a 1.5 V; primi: 0.5, 1.5"
     )
+
+
+def test_one_column_with_decimal_commas_is_not_read_as_two_columns():
+    table = read_table(csv("vg\n0,5\n1,5\n"))
+    assert (table.delimiter, table.decimal, table.header) == (";", ",", True)
+    assert table.number_columns == ["vg"]
+    assert table.values("vg") == [0.5, 1.5]
+
+
+def test_the_delimiter_giving_most_fields_wins_among_even_ones():
+    table = read_table(csv("a,b,c\n1,2,3\n4,5,6\n"))
+    assert table.delimiter == "," and len(table.number_columns) == 3
+
+
+@pytest.mark.parametrize("kind", ["feather", "parquet"])
+def test_an_empty_arrow_column_is_refused_at_read(kind):
+    with pytest.raises(TableError, match=r"pulses\.\w+: column vg has no values"):
+        read_table(arrow({"vg": pa.array([], pa.float64())}, kind))
+
+
+@pytest.mark.parametrize("text", ["1,2,\n3,4,\n", "1,\n3,4\n"])
+def test_a_first_row_with_an_empty_cell_is_not_a_header(text):
+    table = read_table(csv(text))
+    assert table.header is False
+    assert table.values("1")[0] == 1.0
+
+
+def test_a_column_by_number_counts_number_columns_only():
+    table = read_table(csv("name;vg;vds\nx;1;2\ny;3;4\n"))
+    assert table.resolve("2") == "vds"
+    assert table.values("1") == [1.0, 3.0]
+    with pytest.raises(TableError, match="has no column '3'"):
+        table.resolve("3")
+
+
+def test_the_last_column_values_are_kept():
+    table = read_table(csv("vg;vds\n1;2\n"))
+    assert table.values("vg") is table.values("vg")

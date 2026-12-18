@@ -146,6 +146,7 @@ def test_confirm_lists_r8():
     assert "largest jump 15 V (the gate allows 20 V)" in text
     assert "3 values, 0 to 0.01 V" in text  # the drain, swept
     assert "9 points" in text and "wait 0.4 s" in text
+    assert "Wait after a change: 0.4 s" in text
     assert "Gate: k:a" in text and "Drain: k:b" in text and "1 µA" in text
     assert lines[-1] == (
         "Both outputs are switched on, and walked to 0 V at the end, on Stop and on an error"
@@ -171,3 +172,14 @@ def test_every_sentence_has_its_italian():
 
     words = _words()
     assert set(words["en"]) == set(words["it"])
+
+
+def test_an_empty_parquet_column_is_a_problem_and_a_plan_of_nothing():
+    pa = pytest.importorskip("pyarrow")
+    import pyarrow.parquet as parquet
+
+    out = io.BytesIO()
+    parquet.write_table(pa.table({"vg": pa.array([], pa.float64())}), out)
+    file = {"name": "empty.parquet", "data": out.getvalue()}
+    assert "column vg has no values" in problems(file)["file"]
+    assert plan(file=file)["points"] is None

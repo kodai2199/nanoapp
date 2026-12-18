@@ -20,6 +20,10 @@ from nanoapp_core.record import RecordWriter
 from nanoapp_core.table import open_run, seal
 
 from nanoapp.plot import BuiltPlot
+from tests.bridges.test_bridges_compare import compare, opened  # noqa: F401  (fixture)
+from tests.runs_support import record_of, rig, stamp  # noqa: F401  (fixture)
+
+pytest_plugins = ("tests.bridges_support",)
 
 STARTED = "2026-11-28T13:02:13.512+00:00"
 COLUMNS = [
@@ -68,7 +72,10 @@ TABLE = [
         {"y2": "ids"},
         ("ids",),
         lambda e: e["y2Feed"] is not None and e["y2Feed"].count == 13,
-        lambda e: e["y2Feed"] is not None and e["y2Feed"].count > 0,
+        lambda e: (
+            e["y2Feed"] is not None
+            and [s["feed"].count for s in e["series"] if not s["legend"]] == [13, 13]
+        ),  # a curve a run
         lambda f: len(f.axes) == 2 and len(data(right_of(f))) == 1,
     ),
     Row(
@@ -194,25 +201,22 @@ def live_entry(plot: dict[str, Any], owner: Any) -> dict[str, Any]:
     return built.entry()
 
 
-def compare_entry(plot: dict[str, Any], owner: Any) -> dict[str, Any]:
-    """Two runs, drawn as Compare does (`bridges/compare.py`): a curve a run and a column."""
-    spec = plot_spec(plot)
-    assert spec is not None
-    spec = spec._replace(
-        options=spec.options._replace(colors={})
-    )  # as `compare()` does
-    built = BuiltPlot(spec, {}, UNITS, "en", owner, explicit=True)
-    for curves, column in [(built.curves, None), (built.y2, "ids")]:
-        if curves is None:
-            continue
-        for number in range(2):
-            xs = [r["vds"] for r in ROWS]
-            ys = [r[column or "vg"] for r in ROWS]
-            curves.add_run(
-                f"run {number}", number, xs, ys, [(False, 1, range(13), 0)], "", column
-            )
-    built.flush()
-    return built.entry()
+def stored_run(folder: Path, name: str, plot: dict[str, Any]) -> Path:
+    folder.mkdir(parents=True)
+    record = record_of(name=name, plots=(plot,), started=stamp(0), ended=stamp(1))
+    record["columns"] = COLUMNS
+    state, ended = record.pop("state"), record.pop("ended")
+    writer = RecordWriter(folder, record)
+    writer.points(ROWS)
+    seal(folder, writer.close(state=state, ended=ended))
+    return folder
+
+
+def compare_entry(plot: dict[str, Any], compare: Any) -> dict[str, Any]:  # noqa: F811
+    """The entry the Compare bridge makes of two stored runs that declare ``plot``."""
+    bridge, one = compare
+    opened(bridge, *(stored_run(one.project / n, n, plot) for n in ("a", "b")))
+    return bridge.plots[0]
 
 
 def png_figure(plot: dict[str, Any], folder: Path, monkeypatch: Any) -> Any:
@@ -256,8 +260,8 @@ def test_live_and_runs_show_it(row: Row, qapp: Any) -> None:
 
 
 @pytest.mark.parametrize("row", TABLE, ids=ROW_IDS)
-def test_compare_shows_it(row: Row, qapp: Any) -> None:
-    assert row.compare(compare_entry(declared(row), qapp)), row.option
+def test_compare_shows_it(row: Row, compare: Any) -> None:  # noqa: F811
+    assert row.compare(compare_entry(declared(row), compare)), row.option
 
 
 @pytest.mark.parametrize("row", TABLE, ids=ROW_IDS)

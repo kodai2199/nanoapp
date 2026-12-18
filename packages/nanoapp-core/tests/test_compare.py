@@ -287,7 +287,7 @@ def test_png_draws_the_right_axis_and_follows_the_start_keys(
         "x": "vg",
         "y": "ids",
         "y2": "ig",
-        "title": "Gate",
+        "title": "Gate_g",
         "y2_title": "Leak",
         "start": {"log_y": True},
         "lines": [{"y": 2e-9}],
@@ -300,7 +300,9 @@ def test_png_draws_the_right_axis_and_follows_the_start_keys(
     (left,) = seen
     right = left.figure.axes[1]
     assert left.get_yscale() == right.get_yscale() == "log"  # the start key, both sides
-    assert right.get_ylabel() == "Leak [A]" and left.get_title().startswith("Gate · ")
+    assert right.get_ylabel() == "Leak [A]" and left.get_title().startswith(
+        r"Gate$_\mathregular{g}$ · "
+    )
     assert len(left.get_lines()) == 3 and len(right.get_lines()) == 2  # a curve a run
     assert [ln.get_color() for ln in right.get_lines()] == [
         palette.curve_colour(0),

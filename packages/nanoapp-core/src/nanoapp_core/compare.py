@@ -444,7 +444,9 @@ def write_png(comparison: Comparison, out_folder: Path) -> list[Path]:
             (plot.log_x, plot.log_y, plot.directions),
         )
         title = f"Comparison of {len(plot.series)} runs"
-        axes.set_title(f"{options.title} · {title}" if options.title else title)
+        axes.set_title(
+            f"{quantity.mathtext(options.title)} · {title}" if options.title else title
+        )
         path = free_path(out, f"compare-{plot.name}.png")
         _save_figure(figure, path)
         written.append(path)

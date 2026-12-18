@@ -76,6 +76,7 @@ def test_a_plan_gives_each_roles_levels_in_order_as_floats():
         "levels": {"gate": [0.0, 2.0], "drain": [1.0, 2.0, 3.0]},
         "seconds": None,
         "points": None,
+        "rows": None,
     }
 
 
@@ -85,6 +86,7 @@ def test_a_plan_may_add_the_time_the_run_takes():
         "levels": {"drain": [0.0, 1.0]},
         "seconds": 1.0,
         "points": None,
+        "rows": None,
     }
 
 
@@ -93,12 +95,23 @@ def test_a_plan_may_say_how_many_points_the_run_measures():
     assert planned(spec)["points"] == 5
 
 
+def test_a_plan_may_say_how_many_points_one_repeat_has():
+    spec = make(lambda form: {"levels": {"drain": [0, 1]}, "points": 6, "rows": 3})
+    assert planned(spec)["rows"] == 3
+
+
 def test_no_plan_or_a_plan_that_gives_none_has_no_levels():
-    assert planned(make(None)) == {"levels": {}, "seconds": None, "points": None}
+    assert planned(make(None)) == {
+        "levels": {},
+        "seconds": None,
+        "points": None,
+        "rows": None,
+    }
     assert planned(make(lambda form: None)) == {
         "levels": {},
         "seconds": None,
         "points": None,
+        "rows": None,
     }
 
 
@@ -120,6 +133,8 @@ def test_no_plan_or_a_plan_that_gives_none_has_no_levels():
         ({"levels": {"gate": [1]}, "points": 1.5}, "points"),
         ({"levels": {"gate": [1]}, "points": -1}, "points"),
         ({"levels": {"gate": [1]}, "points": True}, "points"),
+        ({"levels": {"gate": [1]}, "rows": 1.5}, "rows"),
+        ({"levels": {"gate": [1]}, "rows": True}, "rows"),
     ],
 )
 def test_a_plan_that_returns_something_unusable_is_the_plugins_error(returned, wanted):

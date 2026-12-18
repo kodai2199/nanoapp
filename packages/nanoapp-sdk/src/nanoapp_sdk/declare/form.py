@@ -543,17 +543,18 @@ def _levels_of(decl, given) -> list:
 
 
 def run_plan(decl, form: Form) -> dict:
-    """What ``decl.plan(form)`` says the run sets: ``{"levels": {key: [float, ...]}, "seconds", "points"}``.
+    """What ``decl.plan(form)`` says the run sets: ``{"levels": {key: [float, ...]}, "seconds", "points", "rows"}``.
 
     ``plan`` returns either ``{key: [level, ...]}`` (the levels the run sets, in order) or
     ``{"levels": {key: [...]}, "seconds": 90.0}``, which adds the time the run is expected to take
     and ``"points": 861``, the number of points it measures (the longest list when not given);
-    ``seconds`` and ``points`` are None for the first shape. The second shape is the one whose
+    ``"rows": 200``, the points of one repeat (the page's "row 41 of 200"; a run of repeats
+    says it, else None); ``seconds``, ``points`` and ``rows`` are None for the first shape. The second shape is the one whose
     ``"levels"`` is itself a dict (a parameter may be called ``levels``). A key is a pick
     (``"sine"``, or ``"aux[1]"`` in a list of instruments) or a parameter's name; any other is
     refused, a whole list of instruments too. No ``plan`` (or None returned) has no levels.
     """
-    empty = {"levels": {}, "seconds": None, "points": None}
+    empty = {"levels": {}, "seconds": None, "points": None, "rows": None}
     if decl.plan is None:
         return empty
     returned = _call(decl.plan, form)
@@ -567,12 +568,12 @@ def run_plan(decl, form: Form) -> dict:
         raise refuse(
             f'a dict {{role: [levels]}} or {{"levels": ..., "seconds": ...}}; got {returned!r}'
         )
-    seconds = points = None
+    seconds = points = rows = None
     if isinstance(returned.get("levels"), dict):
-        extra = sorted(set(returned) - {"levels", "seconds", "points"}, key=str)
+        extra = sorted(set(returned) - {"levels", "seconds", "points", "rows"}, key=str)
         if extra:
             raise refuse(
-                f"only 'levels', 'seconds' and 'points'; got '{extra[0]}' as well"
+                f"only 'levels', 'seconds', 'points' and 'rows'; got '{extra[0]}' as well"
             )
         seconds = returned.get("seconds")
         if seconds is not None and (
@@ -590,6 +591,11 @@ def run_plan(decl, form: Form) -> dict:
             isinstance(points, bool) or not isinstance(points, int) or points < 0
         ):
             raise refuse(f"'points' as a whole number, 0 or more; got {points!r}")
+        rows = returned.get("rows")
+        if rows is not None and (
+            isinstance(rows, bool) or not isinstance(rows, int) or rows < 0
+        ):
+            raise refuse(f"'rows' as a whole number, 0 or more; got {rows!r}")
         returned = returned["levels"]
     names = [p.name for p in decl.spec.parameters]
     picks = [
@@ -609,7 +615,7 @@ def run_plan(decl, form: Form) -> dict:
         if not isinstance(given, (list, tuple)):
             raise refuse(f"a list of numbers for '{key}'; got {given!r}")
         levels[key] = _levels_of(decl, given)
-    return {"levels": levels, "seconds": seconds, "points": points}
+    return {"levels": levels, "seconds": seconds, "points": points, "rows": rows}
 
 
 def thin_levels(levels: dict, limit: int = PLAN_POINTS) -> tuple:

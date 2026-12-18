@@ -442,6 +442,7 @@ class _ExperimentWorker(_Worker):
             "counts": counts,
             "seconds": found["seconds"],
             "points": found["points"],
+            "rows": found["rows"],
             "drawings": run_drawings(decl, form, self._entry),
         }
 

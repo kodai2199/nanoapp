@@ -110,6 +110,7 @@ def test_plan_points_and_time():
         other_wait=0.5,
     )
     assert planned["points"] == 9
+    assert planned["rows"] == 3
     assert planned["seconds"] == pytest.approx(9 * 0.4 + 3 * 0.5)
     assert planned["levels"]["gate"] == [0, 1, 0] * 3
     assert planned["levels"]["drain"] == [0.0] * 3 + [0.1] * 3 + [0.2] * 3

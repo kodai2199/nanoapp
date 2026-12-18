@@ -405,7 +405,8 @@ class Confirm(Message):
 class Plan(Message):
     """Request: what the run will set, for the preview the page draws from the form. Reply
     ``{"levels": {key: [...]}, "counts": {key: n}, "seconds": float | null, "points": int |
-    null, "drawings": {heading: [{"levels": [...], "dashed": bool}, ...]}}``: the levels in the
+    null, "rows": int | null,
+    "drawings": {heading: [{"levels": [...], "dashed": bool}, ...]}}``: the levels in the
     order the run sets them, by pick (``"sine"``, ``"aux[1]"``) or parameter, spread evenly down
     to 20,000 numbers, the full number of levels of each key, the time the run is expected to
     take and the points it measures when the plan says so, and the drawings the author's

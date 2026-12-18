@@ -59,6 +59,7 @@ def plan(form):
         },
         "seconds": seconds_of(form, values, others),
         "points": total,
+        "rows": rows,
     }
 
 

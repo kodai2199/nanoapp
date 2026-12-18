@@ -536,7 +536,7 @@ def experiment(
     the start) are functions of the form too, and so is ``plan``: it returns what the
     run will set, ``{key: [level, ...]}`` with the levels of each pick (``"sine"``, ``"aux[1]"``)
     or parameter, in the order the run sets them (or ``{"levels": {...}, "seconds": 90.0, "points": 861}``, which adds the time the
-    run is expected to take and the points it measures). The window draws it as a preview from the form, before the run.
+    run is expected to take and the points it measures, and ``"rows"``, the points of one repeat). The window draws it as a preview from the form, before the run.
     ``drawing=fn`` (``fn(form)`` returns a list of ``Path``) draws a small picture beside the
     fields that have no heading; ``Heading("Sweep", drawing=fn)`` does so beside a heading.
 

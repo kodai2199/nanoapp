@@ -20,6 +20,8 @@ AppCard {
     readonly property real fittedHeight: Theme.plotCardHeight(root.windowHeight, root.viewHeight, Theme.space3)
     readonly property Item plotItem: plot
     readonly property Item logSwitch: switches.logSwitch
+    readonly property Item fitSwitch: switches.fitSwitch
+    readonly property Item outsideNote: note
     title: root.entry === null ? "" : root.entry.titleLabels
         ? RunWords.plotTitle(root.entry.titleLabels.ys, root.entry.titleLabels.x) : root.entry.title
     padding: Theme.space3
@@ -50,6 +52,7 @@ AppCard {
         Layout.fillHeight: true
     }
     AppLabel {
+        id: note
         objectName: "outsideNote"
         visible: plot.outsideText !== ""
         text: plot.outsideText

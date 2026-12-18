@@ -93,7 +93,7 @@ riporta su un’unica figura ogni grafico che tutte dichiarano, con una scheda p
 - Le misure di una [serie](run.md#series-repeat) sono disegnate con una curva per passo, colorata secondo il valore del passo.
 - Ogni scheda ha gli interruttori del grafico, come quello di una misura: **Scala logaritmica**{.ui} disegna il valore assoluto, che
   è il modo in cui si legge una curva di trasferimento. Sono disegnate anche le opzioni del grafico (secondo asse, intervalli, linee
-  di riferimento, stile); ogni misura tiene il suo colore.
+  di riferimento, stile); ogni misura tiene il suo colore. **Ultimi punti**{.ui} qui non c’è: le misure hanno lunghezze diverse, quindi una finestra sugli ultimi punti non avrebbe senso fra l’una e l’altra.
 
 **Esporta PNG**{.ui} salva un’immagine per ogni grafico (`compare-<x>-<y>.png`), mentre **Esporta CSV**{.ui} scrive
 `compare.csv`, con una serie per misura; entrambi finiscono nella cartella `exports` della prima misura.

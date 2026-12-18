@@ -13,6 +13,7 @@ Flow {
     property var entry: null
     readonly property alias logXSwitch: logXSwitch
     readonly property alias logSwitch: logSwitch
+    readonly property alias fitSwitch: fitSwitch
 
     spacing: Theme.space4
 

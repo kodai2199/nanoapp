@@ -195,3 +195,22 @@ def test_a_window_too_short_for_the_share_shows_the_whole_card(view) -> None:
     card = one.cards()[0].item()
     assert card.height() <= body.height() + 0.5
     assert card.height() >= 280  # Theme.cardMinWidth
+
+
+def test_a_held_range_gives_the_fit_switch_and_the_outside_note(view) -> None:
+    held = ({"x": "vg", "y": "i", "y_range": [0, 3.5e-9]},)
+    folders = [
+        compare_run(view.project / "a", "A", vds=0.1, plots=held),  # type: ignore[attr-defined]
+        compare_run(view.project / "b", "B", vds=0.5, scale=2.0, plots=held),  # type: ignore[attr-defined]
+    ]
+    one = view(folders)
+    card = one.cards()[0]
+    fit, note = card.part("fitSwitch"), card.part("outsideNote")
+    assert fit.shown() and fit.property("checked") is False
+    assert note.property("text") == "14 points outside the range"  # 6 of A and 8 of B
+    one.shown.click(fit)
+    one.shown.settle()
+    assert fit.property("checked") is True
+    until(
+        lambda: not note.shown(), what="the note to go"
+    )  # the feeds redraw on their timers

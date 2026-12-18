@@ -23,6 +23,7 @@ SHIPPED = [
     "hp34401a",
     "keithley",
     "lock-in",
+    "pulses",
     "sim-cryostat",
     "sim-lock-in",
     "sim-source-meter",

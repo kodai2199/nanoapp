@@ -22,6 +22,8 @@ FOLDERS = [REPO / "plugins", PLUGINS]
 # Plugins whose drivers speak VISA: their environment needs packages an offline build cannot
 # fetch, and their discovery asks the host's VISA. Tests about the core and the app leave them out.
 VISA_PLUGINS = {"keithley", "hp34401a", "sr830"}
+# pulses reads Feather and Parquet with pyarrow, a large wheel an offline build cannot fetch.
+PYARROW_PLUGINS = {"pulses"}
 ENV = {"offline": True, "python": sys.executable}
 WAIT = 20.0
 READ = 0.05  # the reading tick the rigs use
@@ -34,7 +36,7 @@ def all_plugins():
     return [
         p
         for p in plugins.find([REPO / "plugins", PLUGINS])
-        if p.name not in VISA_PLUGINS
+        if p.name not in VISA_PLUGINS | PYARROW_PLUGINS
     ]
 
 

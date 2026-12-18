@@ -306,7 +306,7 @@
     </message>
     <message>
         <source>Number of last points</source>
-        <translation>Numero di ultimi punti</translation>
+        <translation>Numero degli ultimi punti</translation>
     </message>
     <message>
         <source>Fit to data</source>

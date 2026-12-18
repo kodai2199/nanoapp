@@ -163,6 +163,8 @@ def test_start_switches(qapp: Any, show_window: Callable[..., Any]) -> None:
         show_window, qapp, {"start": {"log_x": True}}, 5
     )  # a start key may turn log x on
     assert item(free, "logXSwitch").property("checked") is True
+    never = card(show_window, qapp, {"start": {"log_x": False}}, 5)
+    assert not visible(never, "logXSwitch")  # off at start is not a declared log x
     off = card(show_window, qapp, {"log_y": True, "start": {"log_y": False}}, 5)
     assert item(off, "logSwitch").property("checked") is False
 

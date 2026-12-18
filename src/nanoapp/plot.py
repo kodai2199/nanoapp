@@ -1204,7 +1204,7 @@ class BuiltPlot:
             "kind": "lines",
             "feed": self.curves.feed,
             "logX": spec.log_x
-            or "log_x" in o.start,  # a start key may turn the axis log
+            or bool(o.start.get("log_x")),  # a start key may turn the axis log
             "logY": spec.log_y,
             "directions": spec.directions,
             "series": [s for curves in self._each() for s in curves.series()],

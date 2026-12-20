@@ -36,6 +36,7 @@ nav = [
  { "The form" = "write/form.md" },
  { "Experiments as classes" = "write/classes.md" },
  { "Columns and plots from the parameters" = "write/layout.md" },
+ { "Plots, option by option" = "write/plots.md" },
       { "Writing an analysis" = "write/analysis.md" },
       { "Testing" = "write/testing.md" },
       { "Labels in languages" = "write/languages.md" },

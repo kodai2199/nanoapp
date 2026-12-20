@@ -25,6 +25,7 @@ COLUMNS = {
 }
 
 
+# --8<-- [start:plots]
 def plots(pulsed):
     """The four plots: the pulsed channel's voltage (``vg`` for the gate, ``vds`` for the drain) and
     ids on two y axes, and ig, each against the point number and the time the level was set."""
@@ -61,6 +62,13 @@ def plots(pulsed):
     ]
 
 
+# --8<-- [end:plots]
+
+
+# --8<-- [start:layout]
 def layout(form):
     """Called as the experiment's ``layout(form)``: fixed columns, plots by the pulsed channel."""
     return Layout(COLUMNS, plots(form.pulsed))
+
+
+# --8<-- [end:layout]

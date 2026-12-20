@@ -2,9 +2,8 @@
 
 !!! abstract "In breve"
     Quando le colonne dipendono dalle scelte dell’utente, invece di indicare `columns=` e `plots=` nel decoratore si dà
-    all’esperimento una funzione `layout(form)`, che restituisce `Layout(columns, plots)`. I grafici possono essere di
-    tre tipi: più curve in funzione dello stesso `x`, una famiglia di curve (una per ogni valore di una colonna) e una
-    mappa, `Map`, per gli sweep 2D. Le firme sono nel [riferimento delle API](api.md).
+    all’esperimento una funzione `layout(form)`, che restituisce `Layout(columns, plots)`: colonne e grafici seguono
+    così le risposte dell’utente. I grafici e le loro opzioni sono in [I grafici](plots.md). Le firme sono nel [riferimento delle API](api.md).
 
 ## Dichiarare le colonne in base ai parametri {#layout}
 
@@ -31,46 +30,10 @@ e l’esportazione usano le stesse colonne.
 Come `check`, anche `layout` gira nel worker del plugin mentre l’utente scrive: deve quindi essere rapida e non aprire né
 file né strumenti. Per provarla senza l’app c’è `testing.layout`, descritto nella pagina sui [test](testing.md).
 
-## Disegnare più curve nello stesso grafico {#curves}
+## Disegnare i grafici {#plots}
 
-`Plot(x, [y1, y2])` disegna più colonne in funzione di `x`, con una legenda: `Plot("gate", ["X", "Y"])`, ad esempio,
-traccia X e Y in funzione di gate, e dalla legenda l’utente può nascondere una curva. Con `log_x=True` e `log_y=True` si
-usa il valore assoluto dei dati sull’asse corrispondente. Una semplice coppia come `("gate", "R")` equivale a un grafico
-con una sola curva.
-
-## Disegnare una famiglia di curve {#families}
-
-`Plot(x, y, by=colonna)` disegna una curva di `y` in funzione di `x` per ogni valore della colonna `by`, e in legenda
-ciascuna curva prende come nome il proprio valore. L’esperimento Pulse check, ad esempio, traccia una curva di corrente
-per ogni valore di bias:
-
-```python
---8<-- "packages/nanoapp-core/tests/plugins/pulse-check/pulse_check.py:declaration"
-```
-
-Qui `Plot("gate", "current", by="bias")` si trova nel decoratore, ma lo si può restituire anche da un layout. `by` non si
-può combinare con un elenco di colonne y e non può indicare né `x` né `y`.
-
-Un grafico mostra al massimo 200 curve. Quelle in più vengono raccolte in un’unica curva grigia, che sullo schermo si
-chiama **Altri**{.ui} e nell’immagine esportata `others (N)`, dove N è il numero di valori che raccoglie: in questo modo
-nessuna riga va persa.
-
-## Disegnare una mappa {#maps}
-
-Per uno sweep 2D, `Map(x, y, z)` disegna la colonna `z` come celle colorate su una griglia di `x` e `y`. Le tre colonne
-devono essere diverse. Il lock-in sweep, come si vede nel layout riportato sopra, restituisce due mappe quando ha un asse
-esterno.
-
-- Ogni cella resta vuota finché non arriva il suo punto, in qualunque ordine arrivino i punti (anche con uno sweep a
-  serpentina), così la mappa si riempie man mano che la misura procede. Una misura può avere più mappe (R, X, Y, fase),
-  e la scheda del grafico le mostra tutte. Passando con il mouse su una cella se ne leggono x, y e z.
-- `xs` e `ys` elencano i valori della griglia nell’ordine in cui compaiono sugli assi. Se mancano, la griglia viene
-  costruita a partire dai punti, man mano che arrivano. Conviene indicarli quando lo sweep è noto, perché in questo caso
-  le celle vuote vengono disegnate fin dall’inizio: da sola, l’app non può distinguere le celle ancora da misurare da
-  quelle che non esistono.
-- `scale` può valere `"linear"` (il valore predefinito), `"log"` per valori che coprono più decadi oppure `"symmetric"`
-  per valori con segno, come X, Y o una fase, in modo che lo zero resti al centro.
-- `label`, un testo o un testo per lingua, è l’etichetta della barra dei colori.
+`Plot`, `Map`, famiglie, due assi, intervalli, colori e il resto sono in [I grafici, opzione per opzione](plots.md). Un
+layout può restituirne uno qualsiasi; [Grafici che seguono una risposta del modulo](plots.md#follow) ne mostra uno.
 
 ## Mettere i parametri nel nome della misura {#in-name}
 

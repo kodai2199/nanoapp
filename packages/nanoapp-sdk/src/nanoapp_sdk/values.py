@@ -201,7 +201,7 @@ def _file(spec: ParamSpec, value: object) -> tuple[object, Problem | None]:
         data = value.get("data")
         if isinstance(data, str):
             if len(data) * 3 // 4 > limit * 1024 + 2:  # too big to be worth decoding
-                return None, Problem("too-large", {"max_kb": limit})
+                return None, _too_large(value.get("name"), _size_of(value), limit)
             try:
                 data = base64.b64decode(data, validate=True)
             except (binascii.Error, ValueError):
@@ -222,7 +222,7 @@ def _file(spec: ParamSpec, value: object) -> tuple[object, Problem | None]:
     if suffixes and not name.lower().endswith(tuple(s.lower() for s in suffixes)):
         return None, Problem("wrong-suffix", {"suffixes": list(suffixes)})
     if len(data) > limit * 1024:
-        return None, Problem("too-large", {"max_kb": limit})
+        return None, _too_large(name, len(data), limit)
     digest = hashlib.sha256(data).hexdigest()
     if sha is not None and (not isinstance(sha, str) or sha.lower() != digest):
         return None, Problem("changed")
@@ -266,6 +266,11 @@ def sentence(spec: ParamSpec, value: object, problem: Problem) -> str:
     if spec.type == "file":
         return f"{who} must be a file; got {value!r}"
     return f"{who} must be a {describe_type(spec.type)}; got {value!r}"
+
+
+def _too_large(name: object, size: int, limit: int) -> Problem:
+    """The `too-large` problem for a file of `size` bytes against `limit` kB."""
+    return Problem("too-large", {"name": str(name), "size": size, "max_kb": limit})
 
 
 def _size_of(value: object) -> int:

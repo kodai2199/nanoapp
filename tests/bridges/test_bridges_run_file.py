@@ -123,8 +123,12 @@ def test_a_file_over_the_limit_is_refused_with_the_limit(
     chosen(run_set, write(tmp_path / "big.csv", "x" * 2048))
     assert run_set.run.files == {}
     problem = run_set.run.problems["table"]
-    assert (problem["code"], problem["facts"]) == ("too-large", {"max_kb": 1})
-    assert problem["words"]["en"] == "larger than 1 kB"
+    assert (problem["code"], problem["facts"]) == (
+        "too-large",
+        {"name": "big.csv", "size": 2048, "max_kb": 1},
+    )
+    assert problem["words"]["en"] == "big.csv is 2 kB, over the 1 kB limit"
+    assert problem["words"]["it"] == "big.csv pesa 2 kB, oltre il limite di 1 kB"
 
 
 def test_a_change_on_disk_is_told_and_nothing_else_changes_until_read_again(

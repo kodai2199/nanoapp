@@ -52,6 +52,10 @@ def _local_path(text: str) -> str:
     return "" if _URL.match(text) else text
 
 
+def _too_large(name: str, size: int, limit: int) -> Problem:
+    return Problem("too-large", {"name": name, "size": size, "max_kb": limit})
+
+
 def _read_file(path: str, spec: ParamSpec) -> dict[str, Any]:
     """Read `path` for the file parameter `spec`, off the window's thread: `{"value": {name, data,
     sha256, path}, "disk": (mtime_ns, size)}`, or a `Refused` (`wrong-suffix`, `too-large`, `file-unreadable`)."""
@@ -64,14 +68,14 @@ def _read_file(path: str, spec: ParamSpec) -> dict[str, Any]:
         with open(path, "rb") as handle:
             found = os.fstat(handle.fileno())
             if found.st_size > limit * 1024:
-                raise Refused(Problem("too-large", {"max_kb": limit}))
+                raise Refused(_too_large(name, found.st_size, limit))
             data = handle.read(limit * 1024 + 1)
     except OSError as error:
         raise Refused(
             Problem("file-unreadable", {"reason": error.strerror or str(error)})
         ) from error
     if len(data) > limit * 1024:
-        raise Refused(Problem("too-large", {"max_kb": limit}))
+        raise Refused(_too_large(name, max(len(data), found.st_size), limit))
     value = {
         "name": name,
         "data": data,

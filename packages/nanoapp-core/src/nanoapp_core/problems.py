@@ -14,6 +14,8 @@ facts as `{name}` placeholders (`str.format` rules). Two things go beyond that:
   between ("none" for an empty one).
 - `{kind:kind}` says an entry's kind ("experiment" as "esperimento").
 - `{value:short}` says a number in the fewest digits (25.0 as “25”).
+- `{size:bytes}` says a size in bytes as whole MB, or whole kB below 1 MB, rounded up (so a file
+  over a limit never reads like it); `{max_kb:kb}` says a size in kB so, rounded down.
 - `{choices:shorts}` says a list of numbers so, with a comma between.
 - `{lines:lines}` says a list of lines on one line, stripped, with " / " between them.
 - `{lines:joined}` says a list of lines (each text, or the author's own words in each language) on
@@ -31,6 +33,7 @@ sentence's language. The core never says a sentence in the window: the window as
 
 from __future__ import annotations
 
+import math
 import string
 import tomllib
 from decimal import Decimal
@@ -84,6 +87,18 @@ def _short_number(value: object) -> str:
     return text[:-2] if text.endswith(".0") else text
 
 
+def _size_text(size: object, down: bool, factor: int) -> str:
+    """A size in bytes (`factor` bytes per unit given) in whole MB, or whole kB below 1 MB; rounded
+    up for a file's size, down for a limit. "?" for what is no number."""
+    try:
+        size = float(size) * factor  # type: ignore[arg-type]
+    except TypeError, ValueError:
+        return "?"
+    unit, divisor = ("MB", 1024 * 1024) if size >= 1024 * 1024 else ("kB", 1024)
+    whole = size / divisor
+    return f"{math.floor(whole) if down else math.ceil(whole)} {unit}"
+
+
 class _Said(string.Formatter):
     def __init__(self, language: str) -> None:
         self._language = language
@@ -116,6 +131,10 @@ class _Said(string.Formatter):
             return ", ".join(_SYSTEMS.get(str(one), str(one)) for one in value)
         if format_spec == "short":
             return _short_number(value)
+        if format_spec in ("bytes", "kb"):
+            return _size_text(
+                value, format_spec == "kb", 1024 if format_spec == "kb" else 1
+            )
         if format_spec == "shorts":
             return ", ".join(_short_number(one) for one in value)
         if format_spec == "lines":

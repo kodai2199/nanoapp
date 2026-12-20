@@ -36,24 +36,7 @@ roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"], label = { en = "Gate", it = "Gate" } },
   { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"], label = { en = "Drain", it = "Drain" } },
 ]
-columns = [
-  { name = "point", unit = "", label = { en = "Point", it = "Punto" } },
-  { name = "repeat", unit = "", label = { en = "Repeat", it = "Ripetizione" } },
-  { name = "row", unit = "", label = { en = "Row", it = "Riga" } },
-  { name = "vg", unit = "V", label = "V_g" },
-  { name = "vds", unit = "V", label = "V_ds" },
-  { name = "vg_read", unit = "V", label = { en = "V_g read", it = "V_g letta" } },
-  { name = "vds_read", unit = "V", label = { en = "V_ds read", it = "V_ds letta" } },
-  { name = "ids", unit = "A", label = "i_ds" },
-  { name = "ig", unit = "A", label = "i_g" },
-  { name = "t_set", unit = "s", label = { en = "Level set at", it = "Livello impostato a" } },
-]
-plots = [
-  { x = "point", y = "vg", by = "repeat", y2 = "ids", last = 300, title = { en = "V_g and i_ds", it = "V_g e i_ds" }, style = "both", lines = [{ y = 0 }] },
-  { x = "point", y = "ig", by = "repeat", last = 300, title = "i_g" },
-  { x = "t_set", y = "vg", by = "repeat", y2 = "ids", last = 300, title = { en = "V_g and i_ds, time", it = "V_g e i_ds, tempo" }, style = "both" },
-  { x = "t_set", y = "ig", by = "repeat", last = 300, title = { en = "i_g, time", it = "i_g, tempo" } },
-]
+layout = true
 check = true
 confirm = true
 plan = true

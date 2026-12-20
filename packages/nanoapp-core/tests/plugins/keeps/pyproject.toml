@@ -27,6 +27,7 @@ entries = [
   "keeps:refused",
   "keeps:flaky_layout",
   "keeps:laid_out",
+  "keeps:styled_layout",
   "keeps:check_raises",
   "keeps:check_hangs",
   "keeps:file_hangs",
@@ -233,6 +234,17 @@ entry = "keeps:laid_out"
 kind = "experiment"
 format = 4
 name = "Laid out"
+roles = [
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
+]
+layout = true
+parameters = []
+
+[[tool.nanoapp.declared]]
+entry = "keeps:styled_layout"
+kind = "experiment"
+format = 4
+name = "Styled layout"
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
 ]

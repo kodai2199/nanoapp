@@ -241,6 +241,9 @@ QtObject {
     // One note of a comparison (a plot the core left out, `Compare.notes` item): its sentence, in the
     // language of the window when the core gave the facts, else the core's own sentence.
     function compareNote(note) {
+        if (note.leftOut && note.leftOut.length > 0)
+            return qsTr("Not in every run, left out: %1.").arg(note.leftOut
+                .map(plot => plot.title !== "" ? plot.title : plotTitle(plot.y, plot.x)).join("; "))
         if (!note.parts || note.parts.length === 0)
             return note.text
         const quantities = note.parts.map(part => qsTr("%1 in %2 and in %3").arg(part.name)

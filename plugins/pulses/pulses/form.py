@@ -2,7 +2,6 @@
 other channel, fixed or swept (R1 to R4). ``checks`` and ``summary`` are its hooks; the run is D2."""
 
 from nanoapp_sdk import (
-    Column,
     Experiment,
     File,
     FromFile,
@@ -58,19 +57,6 @@ def levels_drawing(form):
 
 @experiment(
     name=t("Pulses", "Impulsi"),
-    columns={
-        "point": Column("", label=t("Point", "Punto")),
-        "repeat": Column("", label=t("Repeat", "Ripetizione")),
-        "row": Column("", label=t("Row", "Riga")),
-        "vg": Column("V", label="V_g"),
-        "vds": Column("V", label="V_ds"),
-        "vg_read": Column("V", label=t("V_g read", "V_g letta")),
-        "vds_read": Column("V", label=t("V_ds read", "V_ds letta")),
-        "ids": Column("A", label="i_ds"),
-        "ig": Column("A", label="i_g"),
-        "t_set": Column("s", label=t("Level set at", "Livello impostato a")),
-    },
-    plots=plots.PLOTS,
 )  # fmt: skip
 class pulses(Experiment):
     gate: kinds.SourceMeter = Role(label=t("Gate", "Gate"))
@@ -176,6 +162,9 @@ class pulses(Experiment):
             other_wait,
         ],
     )
+
+    def layout(self):
+        return plots.layout(self)
 
     def check(self):
         return checks.check(self)

@@ -27,6 +27,7 @@ from nanoapp_core.plotmodel import (
     Part,
     PlotOptions,
     plot_spec,
+    say,
     spoken,
     start_log,
 )
@@ -100,6 +101,8 @@ class Comparison:
     clashes: list[tuple[str, str, list[tuple[str, str, str]]]] = field(
         default_factory=list
     )
+    # plots not in every run, left out: (x, y, the declared title or None); one note for them all
+    left_out: list[tuple[str, str, object]] = field(default_factory=list)
 
 
 def _line_spec(plot: object) -> LineSpec | None:
@@ -134,6 +137,34 @@ def shared_plots(runs: Sequence[StoredRun]) -> list:
         seen.add(key)
         found.append(plot)
     return found
+
+
+def unshared_plots(runs: Sequence[StoredRun]) -> list[tuple[str, str, object]]:
+    """The line plots some run declares and not every run does: ``(x, y, title)``, in the order
+    the runs list them, each once."""
+    shared = {(s.x, s.ys[0]) for p in shared_plots(runs) if (s := _line_spec(p))}
+    found: dict[tuple[str, str], object] = {}
+    for run in runs:
+        for plot in run.record.get("plots") or []:
+            spec = _line_spec(plot)
+            key = (spec.x, spec.ys[0]) if spec else None
+            if key and key not in shared and key not in found:
+                found[key] = spec.options.title
+    return [(x, y, title) for (x, y), title in found.items()]
+
+
+def _left_out_note(left_out: Sequence[tuple[str, str, object]], runs) -> str:
+    """The sentence for the plots not in every run, named in English."""
+    names = {}
+    for run in runs:
+        for column in run.record.get("columns") or ():
+            if isinstance(column, Mapping) and column.get("label"):
+                names.setdefault(column["name"], say(column["label"], DEFAULT_LANGUAGE))
+    named = [
+        say(title, DEFAULT_LANGUAGE) or f"{names.get(y, y)} against {names.get(x, x)}"
+        for x, y, title in left_out
+    ]
+    return f"Not in every run, left out: {'; '.join(named)}."
 
 
 def _name(run: StoredRun) -> str:
@@ -397,8 +428,12 @@ def compare(
                 [units.get(name, "") for name in y2],
             )
         )
+    left_out = unshared_plots(runs)
+    if left_out:
+        notes.append(_left_out_note(left_out, runs))  # last: notes[n] is clashes[n]
+        log.warning(notes[-1])
     shown_names = list(run_names) if run_names else [_name(run) for run in runs]
-    return Comparison(shown_names, labels, plots, notes, clashes)
+    return Comparison(shown_names, labels, plots, notes, clashes, left_out)
 
 
 def write_png(comparison: Comparison, out_folder: Path) -> list[Path]:

@@ -17,7 +17,7 @@ from PySide6.QtCore import QObject, QTimer
 
 from nanoapp.bridges.base import one_line, problem_of, said
 from nanoapp.bridges.run.parts import cut, drop_callbacks
-from nanoapp.bridges.run.fields import _Form, _kind, _typed
+from nanoapp.bridges.run.fields import _Form, _kind, _typed, notes_of
 from nanoapp.bridges.run.files import (
     FILE_CODES,
     WATCH_EVERY,
@@ -60,6 +60,7 @@ class RunFiles:
         launching: Callable[[str], bool],
         drop_launches: Callable[..., None],
         is_shut: Callable[[], bool],
+        language: Callable[[], str],
         remap: Callable[[Offer], dict[str, Any]],
     ) -> None:
         self._remap = remap
@@ -81,6 +82,7 @@ class RunFiles:
         self._launching = launching
         self._drop_launches = drop_launches
         self._is_shut = is_shut
+        self._language = language
         self.watch_timer = QTimer(parent)
         self.watch_timer.setInterval(WATCH_EVERY)
         self.watch_timer.timeout.connect(self.watch)
@@ -111,6 +113,7 @@ class RunFiles:
             values=dict(form.values),
             files=self.entries(form),
             hidden=self._hidden(self._offer(), form),
+            fieldNotes=notes_of(form, self._language()),
         )
         self._schedule()
 
@@ -169,6 +172,7 @@ class RunFiles:
         )
         if found is not None:
             form.keys[file] = key
+            form.file_notes.pop(file, None)  # a note on a file that is no longer there
             form.file_problems[file] = said(
                 Problem("plugin-said", {"message": found.get("message")})
             )
@@ -187,6 +191,7 @@ class RunFiles:
                     form.values[name] = _typed(members[name], one["value"])
             form.keys[file] = self._key(form, file) if new else key
             form.file_problems.pop(file, None)
+            form.file_notes[file] = dict(result.notes)
         if self._form() is form:
             shown = {k: v for k, v in self._problems().items() if k != file}
             self._set(experiment=self._remap(offer), problems=shown, reading="")
@@ -211,6 +216,7 @@ class RunFiles:
         for found in (form.answers, form.keys):
             found.pop(name, None)
         form.disk.pop(name, None)
+        form.file_notes.pop(name, None)
         form.changed.discard(name)
         form.file_problems.pop(name, None)
         self._clear_problem(form, name)

@@ -48,6 +48,7 @@ from nanoapp.bridges.run.confirm import RunConfirm
 from nanoapp.bridges.run.fields import (
     _field,
     _Form,
+    notes_of,
 )
 from nanoapp.bridges.run.form import RunForm
 from nanoapp.bridges.run.leave import RunLeave
@@ -88,7 +89,7 @@ def _measure() -> layout.Measure:
 class Run(Bridge):
     """The form of the opened experiment and the run that goes or went last.
 
-    Form: `experiment`, `values`, `problems` (name -> problem), `name`, `sample`, `notes`,
+    Form: `experiment`, `values`, `problems` (name -> problem), `fieldNotes` (name -> the small text a plugin put under a field, in the app's language), `name`, `sample`, `notes`,
     `folderName`, `nextOpen` (the running form open for edits, for the next run), `plan` (`{levels, counts, points, seconds}` of the levels the run will set, keyed by
     pick or parameter, `{}` when the experiment declares none), `drawings` (heading name, "" for the
     fields with no heading, to the author's paths `[{levels, dashed}]`; `{}` for none), `canStart`, `blocker` (a problem; a wrong field is code "field", facts {field},
@@ -140,6 +141,7 @@ class Run(Bridge):
     confirmAdds = state(bool, False)  # the sheet is for adding to the queue
     reading = state(str, "")  # the file field whose hook is asked about a new file
     files = state("QVariantMap", {})
+    fieldNotes = state("QVariantMap", {})
     plan = state("QVariantMap", {})
     drawings = state("QVariantMap", {})
     nextOpen = state(bool, False)
@@ -603,6 +605,8 @@ class Run(Bridge):
         self._plots.relabel()
         if self._offer is not None:
             self._set(experiment=self._edit.experiment_map(self._offer))
+            if self._edit.form is not None:
+                self._set(fieldNotes=notes_of(self._edit.form, self._context.language))
         if self.runRef:
             self._own_run(self.runRef)
         if self.confirming:

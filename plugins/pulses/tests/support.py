@@ -65,6 +65,10 @@ def fields(file, new=True, **params):
     return run_file_fields(DECL, form(file, **params), new, "file")["fields"]
 
 
+def notes(file, new=True, **params):
+    return run_file_fields(DECL, form(file, **params), new, "file")["notes"]
+
+
 def plan(**kw):
     return run_plan(DECL, form(**kw))
 

@@ -375,7 +375,8 @@ class Form(Message):
     """Request, any number of times, with or without a run: the problems of the author's
     ``check`` and the ``layout`` for these ``params`` and ``roles`` (``{role: null | pick
     | [pick, ...]}``; a pick is ``{"channel", "kind", "settings"}``). Reply
-    ``{"problems": [{"field", "message"}], "layout": {"columns", "plots"} | null}``:
+    ``{"problems": [{"field", "message"}], "layout": {"columns", "plots"} | null, "notes":
+    {field: text}}`` (the notes ``check`` gave with ``Noted``, ``{}`` when none, ``null`` when ``check`` did not run):
     every parameter or pick that does not fit is a problem on its field (``"top"``,
     ``"gate"``, ``"sources[1].value"``), ``check`` runs only when there are none, and
     ``layout`` is still given when it can be computed. An error of the author's own code,
@@ -423,7 +424,7 @@ class Plan(Message):
 @dataclass(frozen=True)
 class FileFields(Message):
     """Request: the file in field ``file``, of a ``from_file`` heading, was chosen; ``new``: not
-    seen before. Reply ``{"fields": {name: {"choices", "value" (null unless new), "shown"}}}``, or ``{"fields":
+    seen before. Reply ``{"fields": {name: {"choices", "value" (null unless new), "shown"}}, "notes": {field: text}}``, or ``{"fields":
     {}, "problems": [...]}`` on the file field, or ``"error"`` as ``form`` does. 5 s limit."""
 
     params: dict | None = None

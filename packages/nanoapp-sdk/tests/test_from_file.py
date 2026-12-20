@@ -2,7 +2,7 @@
 declared on a heading, kept in the manifest, run in the worker and checked."""
 
 import pytest
-from nanoapp_sdk import Experiment, File, FromFile, Heading, Param, experiment
+from nanoapp_sdk import Experiment, File, FromFile, Heading, Noted, Param, experiment
 from nanoapp_sdk.declare.form import PluginError, build_form, run_file_fields
 from nanoapp_sdk.tooling import manifest
 from sdk_support import refused
@@ -172,3 +172,24 @@ def test_an_analysis_has_no_from_file():
             pass
 
     assert "from_file" in refused(build)
+
+
+# --- notes (M9.2 G4) -----------------------------------------------------------------------
+def test_notes_under_any_field_the_file_field_too():
+    note = {"en": "200 values", "it": "200 valori"}
+    answer = asked(lambda form, new: Noted({}, {"data": note, "other": "plain"}))
+    assert answer == {"fields": {}, "notes": {"data": note, "other": "plain"}}
+
+
+def test_no_notes_is_an_empty_map():
+    assert asked(lambda form, new: {})["notes"] == {}
+
+
+def test_a_note_on_an_unknown_field_is_the_authors_mistake():
+    with pytest.raises(PluginError, match="unknown field 'nope'"):
+        asked(lambda form, new: Noted({}, {"nope": "x"}))
+
+
+def test_a_note_must_be_text():
+    with pytest.raises(PluginError, match="note for 'data'"):
+        asked(lambda form, new: Noted({}, {"data": 5}))

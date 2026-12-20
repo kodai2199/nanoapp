@@ -38,7 +38,8 @@ import inspect
 import math
 import types
 import typing
-from dataclasses import dataclass, replace
+from collections.abc import Mapping
+from dataclasses import dataclass, field, replace
 
 from nanoapp_sdk._text import check_text, plain, readable
 from nanoapp_sdk.errors import DeclarationError
@@ -118,6 +119,21 @@ class FromFile:
     choices: list | tuple | None = None
     value: object = None
     shown: bool = True
+
+
+@dataclass(frozen=True)
+class Noted:
+    """What a ``check`` or ``from_file`` hook returns when it also has ``notes``: its usual
+    answer as ``result``, and ``notes`` ``{field name: text}`` (text, or ``{"en": ..., "it": ...}``),
+    a small line the form shows under any of its fields (the file field too).
+
+    >>> from nanoapp_sdk import Noted
+    >>> Noted(None, {"file": "200 values"}).notes
+    {'file': '200 values'}
+    """
+
+    result: object = None
+    notes: Mapping = field(default_factory=dict)
 
 
 def with_from_file(items, parameters, refuse):

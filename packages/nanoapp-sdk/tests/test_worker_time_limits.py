@@ -343,6 +343,7 @@ def test_form_and_confirm_are_answered_while_a_run_is_in_progress(plugin):
         assert core.request("form", params={}, roles=GOOD) == {
             "problems": [],
             "layout": None,
+            "notes": {},
         }
         assert core.request("confirm", params={}, roles=GOOD) == {"lines": []}
         assert core.count("run.state") == 0  # the run is still in progress

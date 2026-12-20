@@ -38,7 +38,7 @@ from nanoapp_sdk.declare.experiment import (
     _check_plots,
     log_columns_of,
 )
-from nanoapp_sdk.declare.params import FromFile
+from nanoapp_sdk.declare.params import FromFile, Noted
 from nanoapp_sdk.values import convert_values, sentences
 
 
@@ -397,17 +397,26 @@ def _message(func, what: str, field: str, message):
 
 
 def run_check(decl, form: Form) -> list:
-    """The problems ``decl.check(form)`` finds: ``[{"field", "message"}]``, in order.
+    """The problems ``decl.check(form)`` finds: ``[{"field", "message"}]``, in order."""
+    return checked(decl, form)[0]
+
+
+def checked(decl, form: Form) -> tuple[list, dict]:
+    """``(problems, notes)`` of ``decl.check(form)``.
 
     ``check`` may return None, a dict ``{field: message}`` or a list of ``(field, message)``
-    pairs. A field must be a key ``Form.field`` or ``Pick.field`` gives; a message is text or
-    a dict with an ``"en"`` text.
+    pairs, alone or as ``Noted(that, notes)``. A field must be a key ``Form.field`` or
+    ``Pick.field`` gives; a message is text or a dict with an ``"en"`` text.
     """
     if decl.check is None:
-        return []
+        return [], {}
     returned = _call(decl.check, form)
+    notes: dict = {}
+    if isinstance(returned, Noted):
+        notes = _notes(decl.check, form, returned.notes)
+        returned = returned.result
     if returned is None:
-        return []
+        return [], notes
     if isinstance(returned, dict):
         pairs = list(returned.items())
     elif isinstance(returned, (list, tuple)) and all(
@@ -432,7 +441,24 @@ def run_check(decl, form: Form) -> list:
         problems.append(
             {"field": field, "message": _message(decl.check, "check", field, message)}
         )
-    return problems
+    return problems, notes
+
+
+def _notes(func, form: Form, given) -> dict:
+    """``{field: text}`` of the notes a hook gave: each on a field of the form, each a text."""
+    if not isinstance(given, dict):
+        raise _misuse(
+            func, "TypeError", f"notes must be {{field: text}}; got {given!r}"
+        )
+    notes = {}
+    for field, text in given.items():
+        if not isinstance(field, str) or field not in form._keys:
+            raise _misuse(func, "ValueError", f"notes names an unknown field {field!r}")
+        try:
+            notes[field] = check_text(text, f"the note for '{field}'", '"200 values"')
+        except DeclarationError as error:
+            raise _misuse(func, "TypeError", str(error)) from None
+    return notes
 
 
 def run_layout(decl, form: Form) -> Layout | None:
@@ -480,7 +506,7 @@ def file_hook(decl, file: str):
 
 
 def run_file_fields(decl, form: Form, new: bool, file: str) -> dict:
-    """``{"fields": {name: {"choices", "value", "shown"}}}`` from the hook of ``file``'s heading.
+    """``{"fields": {name: {"choices", "value", "shown"}}, "notes": {field: text}}`` from the hook of ``file``'s heading.
     A hook that raises is a problem on its file field; any other mistake is a
     ``PluginError``. ``value`` is sent only when ``new``."""
     func = file_hook(decl, file)
@@ -488,6 +514,9 @@ def run_file_fields(decl, form: Form, new: bool, file: str) -> dict:
         if func is None:
             raise ValueError("no from_file heading on this field")
         returned = func(form, new)
+        notes = {}
+        if isinstance(returned, Noted):
+            notes, returned = returned.notes, returned.result
     except Exception as exc:
         problem = {"field": file, "message": str(exc) or type(exc).__name__}
         return {"fields": {}, "problems": [problem]}
@@ -525,7 +554,7 @@ def run_file_fields(decl, form: Form, new: bool, file: str) -> dict:
             "value": one.value if new else None,
             "shown": one.shown,
         }
-    return {"fields": fields}
+    return {"fields": fields, "notes": _notes(func, form, notes)}
 
 
 # the most levels of a role a worker sends for a preview; the core keeps the full count

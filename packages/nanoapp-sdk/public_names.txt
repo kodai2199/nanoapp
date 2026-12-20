@@ -25,6 +25,7 @@ nanoapp_sdk.Layout
 nanoapp_sdk.LimitError
 nanoapp_sdk.Line
 nanoapp_sdk.Map
+nanoapp_sdk.Noted
 nanoapp_sdk.OutputOff
 nanoapp_sdk.Param
 nanoapp_sdk.ParameterError

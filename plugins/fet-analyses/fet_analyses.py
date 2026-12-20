@@ -10,6 +10,12 @@ import fet_methods as fm
 
 NAN = float("nan")
 
+
+def against(y, x):
+    """A plot's title as the card words it by default, ``y`` against ``x``, in both languages."""
+    return {"en": f"{y} against {x}", "it": f"{y} in funzione di {x}"}
+
+
 WINDOW = Param(
     5,
     min=3,
@@ -61,7 +67,10 @@ def _log_geometry(run, length, width, cox):
         "mu_sat": Column("cm2/Vs", label="μsat"),
         "dvth": Column("V", label="ΔVth"),
     },
-    plots=[Plot("vds", "vth", by="direction"), Plot("vds", "ss")],
+    plots=[
+        Plot("vds", "vth", by="direction", title=against("Vth", "V_ds")),
+        Plot("vds", "ss", title=against("SS", "V_ds")),
+    ],
 )
 def threshold_voltage(
     run,
@@ -144,8 +153,8 @@ def threshold_voltage(
         "mu": Column("cm2/Vs", label="μ"),
     },
     plots=[
-        Plot("vg", "gm", by="run", directions=True),
-        Plot("vg", "mu", by="run", directions=True),
+        Plot("vg", "gm", by="run", directions=True, title=against("gm", "V_g")),
+        Plot("vg", "mu", by="run", directions=True, title=against("μ", "V_g")),
     ],
 )
 def transconductance(
@@ -184,7 +193,7 @@ def transconductance(
 @analysis(
     name="Output resistance",
     columns={"run": "", "vg": Column("V", label="V_g"), "ron": "ohm"},
-    plots=[Plot("vg", "ron", log_y=True)],
+    plots=[Plot("vg", "ron", log_y=True, title=against("|ron|", "V_g"))],
 )
 def output_resistance(
     run,
@@ -213,7 +222,7 @@ def output_resistance(
 @analysis(
     name="Gate leakage",
     columns={"run": "", "vds": Column("V", label="V_ds"), "ig_max": "A", "ratio": ""},
-    plots=[Plot("vds", "ig_max")],
+    plots=[Plot("vds", "ig_max", title=against("ig_max", "V_ds"))],
 )
 def gate_leakage(run, runs=Inputs(vg="V", ids="A", ig="A", min=1)):
     for r in runs:

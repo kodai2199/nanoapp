@@ -17,6 +17,10 @@ def inner_aux(rig, **more):
     }
 
 
+def named(y, x):
+    return {"en": f"{y} against {x}", "it": f"{y} in funzione di {x}"}
+
+
 def test_layout_per_sequence():
     rig = Rig()
     single = layout({"lockin": lockin(rig, name="li"), "aux": [aux(rig, 1, value=0.5)]})
@@ -25,9 +29,9 @@ def test_layout_per_sequence():
     )  # a single point has no plot: its values go on the readings line
     sweep = layout(inner_aux(rig), {"sequence": "sweep"})
     assert sweep.plots == (
-        Plot("aux1", ("li_X", "li_Y")),
-        ("aux1", "li_R"),
-        ("aux1", "li_phase"),
+        Plot("aux1", ("li_X", "li_Y"), title=named("li_X, li_Y", "aux1")),
+        Plot("aux1", "li_R", title=named("li_R", "aux1")),
+        Plot("aux1", "li_phase", title=named("li_phase", "aux1")),
     )
     roles = inner_aux(rig)
     roles["aux"].append(aux(rig, 2, **outer(0.0, 1.0, 2)))
@@ -48,7 +52,7 @@ def test_a_sweep_has_one_plot_per_other_reading_and_the_converted_value_is_the_o
     roles = inner_aux(rig)
     roles["aux_in"] = [(rig, "in1", {"name": "bias", "conversion": "voltage"})]
     plots = layout(roles, {"sequence": "sweep"}).plots
-    assert ("aux1", "bias") in plots and ("aux1", "bias_raw") not in plots
+    assert [p.y for p in plots if str(p.y).startswith("bias")] == ["bias"]
 
 
 def test_a_downward_axis_is_drawn_on_an_increasing_one():
@@ -65,7 +69,7 @@ def test_the_frequency_is_an_axis_like_the_others():
     rig = Rig()
     params = {"sequence": "sweep", "frequency_use": "inner", "freq_points": 3}
     plots = layout({"lockin": lockin(rig, name="li")}, params).plots
-    assert plots[1] == ("frequency", "li_R")
+    assert plots[1] == Plot("frequency", "li_R", title=named("li_R", "frequency"))
 
 
 def test_columns_and_units():

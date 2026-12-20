@@ -151,7 +151,7 @@ def test_confirm_lists_r8():
     assert "Gate: k:a (Keithley 2612), current limit 1 µA" in text
     assert "Drain: k:b (Keithley 2612), current limit 1 µA" in text
     assert (
-        "Output check (stop a run if an output switches off): on for the gate, off"
+        "Stop a run if this output switches off: on for the gate, off for the drain"
         in text
     )
     assert lines[-1] == (
@@ -171,11 +171,11 @@ def test_confirm_names_the_model_and_the_check_in_both_languages():
     lines = run_confirm(DECL, form(gate=gate, drain=pick("k:b", "Keithley 2612")))
     it = "\n".join(line["it"] for line in lines)
     assert "Gate: k:a (Keithley 2612), limite di corrente 1 µA" in it
-    assert "attivo per il gate, non disponibile per il drain" in it
+    assert "Ferma la misura: attivo per il gate, non disponibile per il drain" in it
     # a driver without the switch, or an unknown model, says less and is not an error
     bare = "\n".join(confirm(gate=pick("k:a"), drain=pick("k:b")))
     assert "Gate: k:a" in bare and "(" not in bare.split("Gate:")[1].split("\n")[0]
-    assert "Output check" not in bare
+    assert "switches off" not in bare
 
 
 def test_every_heading_and_the_italian():

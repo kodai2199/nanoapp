@@ -7,7 +7,6 @@ from pulses.table import TableError, describe, number, text
 
 LIMIT = 20_000  # the levels a plan sends: the form spreads longer ones evenly
 LANGS = ("en", "it")
-CHECK_SWITCH = "output_check"  # the key the Keithley driver gives "Stop a run if this output switches off"
 
 
 def _steps(delta, pick) -> int:
@@ -85,10 +84,29 @@ def _model(pick) -> dict:
     return {lang: shown for lang in LANGS}
 
 
-def _check(pick) -> str:
-    """ "on" or "off" for the output check switch of the pick's channel, "none" if it has none."""
-    found = pick.switches.get(CHECK_SWITCH)
-    return "none" if found is None else ("on" if found["on"] else "off")
+def _switch_lines(picks) -> list[dict]:
+    """One line for each switch the channels' drivers declare (any driver, by its label):
+    "<label>: on for the gate, off for the drain". A channel without it says "not offered"."""
+    labels = {}
+    for pick in picks.values():
+        for item in pick.switches.values():
+            labels.setdefault(item["label"]["en"], item["label"])
+    lines = []
+    for name, label in labels.items():
+        states = {}
+        for role, pick in picks.items():
+            found = next(
+                (i for i in pick.switches.values() if i["label"]["en"] == name), None
+            )
+            states[role] = "none" if found is None else ("on" if found["on"] else "off")
+        lines.append(
+            text(
+                "sum_switch",
+                label={lang: label.get(lang, name) for lang in LANGS},
+                **{role: text(f"check_{state}") for role, state in states.items()},
+            )
+        )
+    return lines
 
 
 def confirm(form):
@@ -155,13 +173,6 @@ def confirm(form):
             lines.append(text("sum_channel_free", **shown))
         else:
             lines.append(text("sum_channel", **shown, current=_amps(current)))
-    states = {role: _check(picks[role]) for role in ("gate", "drain")}
-    if any(state != "none" for state in states.values()):
-        lines.append(
-            text(
-                "sum_check",
-                **{role: text(f"check_{state}") for role, state in states.items()},
-            )
-        )
+    lines += _switch_lines(picks)
     lines.append(text("sum_end"))
     return lines

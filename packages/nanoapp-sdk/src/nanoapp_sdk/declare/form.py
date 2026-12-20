@@ -58,6 +58,10 @@ class Pick:
     ``channel`` and ``kind`` (text) and ``settings`` (a ``Settings`` object, or None)
     and ``at_end`` ("zero" or "keep": how the run leaves the channel; the pick's own, else
     its role's first at_end value) and ``limits`` (a read-only mapping: the channel's limits, ``{}`` if none).
+
+    Two more facts are read-only and known without connecting: ``model`` (the driver's declared
+    name, ``None`` if unknown) and ``switches`` (``{key: {"label": {"en", "it"}, "on": bool}}``:
+    the switches the channel's driver declares, and whether each is on in this run).
     """
 
     def __init__(
@@ -70,6 +74,8 @@ class Pick:
         fields=(),
         at_end="zero",
         limits=None,
+        model=None,
+        switches=None,
     ):
         self.role = role
         self.index = index
@@ -78,6 +84,15 @@ class Pick:
         self.settings = settings
         self.at_end = at_end
         self.limits = MappingProxyType(dict(limits or {}))
+        self.model = model
+        self.switches = MappingProxyType(
+            {
+                key: MappingProxyType(
+                    {"label": MappingProxyType(dict(item["label"])), "on": item["on"]}
+                )
+                for key, item in (switches or {}).items()
+            }
+        )
         self._fields = tuple(fields)
 
     def field(self, setting: str | None = None) -> str:
@@ -341,6 +356,8 @@ def _pick(decl, role, index, item, add) -> Pick | None:
         fields,
         at_end,
         item.get("limits"),
+        item.get("model"),
+        item.get("switches"),
     )
 
 

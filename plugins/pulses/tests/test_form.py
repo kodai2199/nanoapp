@@ -240,8 +240,9 @@ def test_a_file_just_under_10_mb_is_read_well_inside_the_hook_limit():
 )
 def test_a_file_the_csv_module_cannot_read_is_refused_in_both_languages(text):
     assert problems(csv(text))["file"] == "pulses.csv cannot be read as CSV"
+    from nanoapp_sdk import File
     from pulses.table import TableError, read_table
 
     with pytest.raises(TableError) as refused:
-        read_table(csv(text))
+        read_table(File("pulses.csv", text.encode()))
     assert refused.value.say("it") == "pulses.csv non si legge come CSV"

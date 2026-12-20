@@ -506,3 +506,10 @@ def test_the_core_and_the_sdk_judge_a_file_name_alike(name):
     assert (refusal == Problem("bad-file-name", {"name": name})) is (
         problem is not None
     )
+
+
+def test_a_started_run_gives_the_worker_the_facts_of_each_pick(make_rig, tmp_path, run):
+    instruments_ = two_rig(make_rig, tmp_path)
+    out = run(instruments_, ["gate"], exp("facts"))
+    (problem,) = out.result.problems
+    assert problem["message"].startswith("File source meter|{'spare': False}|")

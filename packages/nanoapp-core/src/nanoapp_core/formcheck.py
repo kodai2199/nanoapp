@@ -341,7 +341,7 @@ def roles_payload(
     *,
     bindings: bool = False,
     at_ends: Mapping[str, str | None] | None = None,
-    limits: Callable[[str], Mapping[str, float]] | None = None,
+    facts: Callable[[str], Mapping[str, object]] | None = None,
 ) -> dict:
     """The `roles` the worker's `form`, `confirm` and `start` take, in plain data.
 
@@ -366,8 +366,8 @@ def roles_payload(
                 pick["at_end"] = at_end
             if bindings:
                 pick["binding"] = item.binding
-            if limits is not None:
-                pick["limits"] = dict(limits(item.channel))
+            if facts is not None:
+                pick.update(facts(item.channel))
             picks.append(pick)
         sent[role.name] = (
             picks if role.shape == "list" else (picks[0] if picks else None)
@@ -471,7 +471,7 @@ class FormCheck:
         *,
         offered: Callable[[], Mapping[str, Sequence[str]]] | None = None,
         at_ends: Callable[[RoleSpec, str], Sequence[str]] | None = None,
-        limits: Callable[[str], Mapping[str, float]] | None = None,
+        facts: Callable[[str], Mapping[str, object]] | None = None,
         env: Mapping[str, object] | None = None,
         timeout: float = _CALL_TIMEOUT,
         hello_timeout: float = HELLO_TIMEOUT,
@@ -479,7 +479,7 @@ class FormCheck:
         self._folders = list(folders)
         self._offered = offered
         self._at_ends = at_ends
-        self._limits = limits
+        self._facts = facts
         self._env = dict(env or {})
         self._timeout = timeout
         self._hello_timeout = hello_timeout
@@ -674,7 +674,7 @@ class FormCheck:
         converted, _ = experiments.check_parameters(entry, request.values)
         decls = entry.spec.roles
         params = dict(converted)
-        roles = roles_payload(decls, chosen, limits=self._limits)
+        roles = roles_payload(decls, chosen, facts=self._facts)
         try:
             held = self._worker(key, plugin, entry)
         except (

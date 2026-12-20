@@ -247,6 +247,12 @@ outputs that go on):
 function gets the same form as `check`, already passed, and the record of the run keeps the summary. An
 experiment without `confirm` starts at once.
 
+Each picked channel (`form.gate`) also carries facts about its instrument, read-only and known without connecting
+(`check`, `plan` and `confirm` all see them): `limits` (the channel's limits, `{}` for none), `model` (the driver's
+declared name) and `switches`, `{key: {"label": {"en": ..., "it": ...}, "on": True or False}}`: the switches the
+driver declares for the channel, as set on the Instruments page. A channel never shows its address. In a test, give
+the switches with `testing.confirm(experiment, roles=..., switches={"gate": {"output_check": True}})`.
+
 ??? note "Details: queue and series"
     A run added to the queue shows its summary when it is added. A series shows one summary for all its runs,
     and the queue never stops for it later.

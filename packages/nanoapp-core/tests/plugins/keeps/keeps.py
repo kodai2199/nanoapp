@@ -135,6 +135,18 @@ def refused(
     gate.set_voltage(level)
 
 
+def _facts(form):
+    """Refuse always, saying the facts the gate's pick carries: a test reads them back."""
+    gate = form.gate
+    on = {k: v["on"] for k, v in gate.switches.items()}
+    return {form.field("gate"): f"{gate.model}|{on}|{dict(gate.limits)}"}
+
+
+@experiment(name="Facts", columns={"vg": "V"}, check=_facts)
+def facts(run, gate: kinds.SourceMeter):
+    gate.set_voltage(0.0)
+
+
 class _Unchecked(Layout):
     """A layout whose ``check`` hands back what it was given, unchecked.
 

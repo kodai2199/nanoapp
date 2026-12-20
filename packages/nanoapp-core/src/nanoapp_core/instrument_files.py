@@ -12,9 +12,11 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+from nanoapp_core.names import plain_text
 from nanoapp_core.store import Store
 
 __all__ = [
+    "facts_of",
     "InstrumentSet",
     "InstrumentsError",
     "Composed",
@@ -67,6 +69,26 @@ class Instrument:
         if channel is not None:
             merged.update(self.channel_limits.get(channel, {}))
         return merged
+
+
+def facts_of(item: Instrument | None, spec, channel: str | None) -> dict:
+    """What a plugin may read of the instrument behind a channel: ``{"limits", "model", "switches"}``.
+
+    ``spec`` is the instrument's driver declaration (None when it is not installed). Only
+    what the driver declares and the file chose goes in: never an address, a VISA string or a
+    path. A whole-instrument role (no channel) has no switches.
+    """
+    if item is None:
+        return {"limits": {}, "model": None, "switches": {}}
+    return {
+        "limits": item.limits_for(channel),
+        "model": plain_text(spec.name) if spec else None,
+        "switches": (
+            spec.switch_facts(item.switches.get(channel, {}))
+            if spec and channel is not None
+            else {}
+        ),
+    }
 
 
 @dataclass(frozen=True)

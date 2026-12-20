@@ -173,11 +173,11 @@ def _launch(
     )
 
 
-def _form_of(experiment, params, roles):
+def _form_of(experiment, params, roles, switches=None):
     """The ``decl`` and ``Form`` of an experiment for these values and instruments."""
     decl = _spec_of(experiment)
     values = fill_values(decl.spec.parameters, params)
-    bindings = bind(decl, _with_defaults(decl, roles), None)
+    bindings = bind(decl, _with_defaults(decl, roles), None, None, switches)
     return decl, build_form(decl, values, _roles_data(decl, bindings))
 
 
@@ -222,7 +222,7 @@ def _as_raised(call, decl, form, what):
         ) from None
 
 
-def check(experiment, *, params=None, roles=None):
+def check(experiment, *, params=None, roles=None, switches=None):
     """The problems the experiment's ``check`` finds: ``[{"field", "message"}]``, in order.
 
     ``params`` and ``roles`` are as for ``start``: a driver, ``(driver, channel)``,
@@ -245,11 +245,11 @@ def check(experiment, *, params=None, roles=None):
         >>> testing.check(top)
         []
     """
-    decl, form = _form_of(experiment, params, roles)
+    decl, form = _form_of(experiment, params, roles, switches)
     return _as_raised(run_check, decl, form, "check")
 
 
-def layout(experiment, *, params=None, roles=None):
+def layout(experiment, *, params=None, roles=None, switches=None):
     """The ``Layout`` the experiment's ``layout`` gives for these values, or None without one.
 
     Arguments as for ``check``. A refused layout raises as it would fail a run.
@@ -265,14 +265,15 @@ def layout(experiment, *, params=None, roles=None):
         >>> list(testing.layout(many, params={"n": 3}).columns)
         ['v0', 'v1', 'v2']
     """
-    decl, form = _form_of(experiment, params, roles)
+    decl, form = _form_of(experiment, params, roles, switches)
     return _as_raised(run_layout, decl, form, "layout")
 
 
-def confirm(experiment, *, params=None, roles=None):
+def confirm(experiment, *, params=None, roles=None, switches=None):
     """The lines the experiment's ``confirm`` shows before a run: text or language dicts.
 
-    Arguments as for ``check``. An experiment without ``confirm`` has no lines.
+    Arguments as for ``check``. An experiment without ``confirm`` has no lines. Each pick carries
+    its driver's ``model`` and ``switches``; ``switches`` is as for ``start`` (``{role: {name: bool}}``).
 
     Example:
 
@@ -284,11 +285,11 @@ def confirm(experiment, *, params=None, roles=None):
         >>> testing.confirm(say, params={"top": 2})
         ['Sweep to 2.0 V']
     """
-    decl, form = _form_of(experiment, params, roles)
+    decl, form = _form_of(experiment, params, roles, switches)
     return _as_raised(run_confirm, decl, form, "confirm")
 
 
-def plan(experiment, *, params=None, roles=None):
+def plan(experiment, *, params=None, roles=None, switches=None):
     """What the experiment's ``plan`` says the run sets: ``{"levels": {role: [...]}, "seconds", "points", "rows"}``.
 
     Arguments as for ``check``. The levels are the whole lists, in the order the run sets them
@@ -306,7 +307,7 @@ def plan(experiment, *, params=None, roles=None):
         >>> testing.plan(up, params={"top": 2})
         {'levels': {'out': [0.0, 2.0]}, 'seconds': None, 'points': None, 'rows': None}
     """
-    decl, form = _form_of(experiment, params, roles)
+    decl, form = _form_of(experiment, params, roles, switches)
     return _as_raised(run_plan, decl, form, "plan")
 
 

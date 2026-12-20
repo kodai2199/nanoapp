@@ -39,7 +39,14 @@ from nanoapp_sdk.wire import (
     parse,
 )
 
-from nanoapp_core import environments, experiments, names, plugins, table
+from nanoapp_core import (
+    environments,
+    experiments,
+    instrument_files,
+    names,
+    plugins,
+    table,
+)
 from nanoapp_core.actor import Actor, Lane, LaneEffectors
 from nanoapp_core.instrument_files import InstrumentSet
 from nanoapp_core.environments import EnvironmentProblem
@@ -1005,6 +1012,15 @@ class Runner:
             raise Refused(Problem("error", {"detail": str(exc)})) from None
         return entry, {}, [], values, {}
 
+    def _facts_of(self, instrument: str, channel: str | None) -> dict:
+        """The facts a plugin reads of ``channel`` (see ``instrument_files.facts_of``)."""
+        item = self._instrument_set.instruments[instrument]
+        try:
+            spec = plugins.resolve(self.plugins, item.driver, "driver").spec
+        except PluginNotFound:
+            spec = None
+        return instrument_files.facts_of(item, spec, channel)
+
     def _allowed_at_ends(self, item, channel: str) -> tuple[str, ...]:
         """The at_end values the driver bound to `channel` declares for the role's kind."""
         try:
@@ -1161,9 +1177,8 @@ class Runner:
             self._observe(run, "folder", run.folder)
         kinds = _binding_kinds(entry, roles)
         run.kinds = kinds
-        limits_at = {
-            _channel_text(i, c): self._instrument_set.instruments[i].limits_for(c)
-            for i, c in roles.values()
+        facts_at = {
+            _channel_text(i, c): self._facts_of(i, c) for i, c in roles.values()
         }
         run.kind_decls = self._kind_decls(entry, roles, run.picks)
         run.lent = True
@@ -1231,7 +1246,7 @@ class Runner:
                     run.picks.values(),
                     bindings=True,
                     at_ends={name: decl[1] for name, decl in run.kind_decls.items()},
-                    limits=lambda text: limits_at.get(text, {}),
+                    facts=lambda text: facts_at.get(text, {}),
                 )
             }
             if run.inputs is None

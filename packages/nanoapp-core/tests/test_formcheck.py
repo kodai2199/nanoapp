@@ -365,13 +365,26 @@ def test_limits_reach_the_form():
         formcheck.Chosen("gate", "gate", None, "smu1:a", {}, None),
         formcheck.Chosen("sources[0]", "sources", 0, "smu1:b", {}, None),
     ]
-    table = {"smu1:a": {"max_voltage": 5.0, "max_edge": 1.0}}
+    table = {
+        "smu1:a": {
+            "limits": {"max_voltage": 5.0, "max_edge": 1.0},
+            "model": "Meter",
+            "switches": {"s": {"label": {"en": "S", "it": "S"}, "on": True}},
+        }
+    }
     sent = formcheck.roles_payload(
-        decls, chosen, limits=lambda text: table.get(text, {})
+        decls,
+        chosen,
+        facts=lambda text: table.get(
+            text, {"limits": {}, "model": None, "switches": {}}
+        ),
     )
     assert sent["gate"]["limits"] == {"max_voltage": 5.0, "max_edge": 1.0}
-    assert sent["sources"][0]["limits"] == {}
-    assert "limits" not in formcheck.roles_payload(decls, chosen)["gate"]
+    assert sent["gate"]["model"] == "Meter"
+    assert sent["gate"]["switches"]["s"]["on"] is True
+    assert sent["sources"][0]["limits"] == {} and sent["sources"][0]["model"] is None
+    bare = formcheck.roles_payload(decls, chosen)["gate"]
+    assert not {"limits", "model", "switches"} & set(bare)
 
 
 def test_file_fields_passed_through(make):

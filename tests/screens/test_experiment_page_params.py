@@ -395,13 +395,21 @@ def test_a_chosen_file_that_changed_on_disk_says_so_and_can_be_read_again(
 
 # by the name each case goes under: the code, its facts and the sentence under the field
 FILE_PROBLEMS = {
-    "missing-file": ("missing-file", {}, "choose a file"),
+    "missing-file": (
+        "missing-file",
+        {"label": "Gate values"},
+        "Choose a file for “Gate values”",
+    ),
     "wrong-suffix": (
         "wrong-suffix",
         {"suffixes": [".csv", ".txt"]},
         "must be a .csv or .txt file",
     ),
-    "too-large": ("too-large", {"max_kb": 64}, "larger than 64 kB"),
+    "too-large": (
+        "too-large",
+        {"name": "t.csv", "size": 70_000, "max_kb": 64},
+        "t.csv is 69 kB, over the 64 kB limit",
+    ),
     "changed": ("changed", {}, "changed on disk: read it again"),
 }
 

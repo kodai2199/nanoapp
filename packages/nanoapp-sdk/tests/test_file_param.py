@@ -141,16 +141,18 @@ def test_ceiling_is_10_mb():
 
 def test_larger_refused_with_size():
     spec = replace(SPEC, max_kb=10_240)
-    with pytest.raises(ParameterError, match=r"is 10\.1 MB; the largest is 10240 kB"):
+    with pytest.raises(ParameterError, match=r"v\.csv is 11 MB, over the 10 MB limit"):
         check_value(spec, File("v.csv", b"x" * (10 * 1024 * 1024 + 150_000)))
 
 
 def test_a_file_above_max_kb_is_refused():
     big = File("v.csv", b"x" * (2 * 1024 * 1024 + 150_000))
-    with pytest.raises(ParameterError, match=r"is 2\.1 MB; the largest is 512 kB"):
+    with pytest.raises(ParameterError, match=r"v\.csv is 3 MB, over the 512 kB limit"):
         check_value(SPEC, big)
     assert check_value(SPEC, File("v.csv", b"x" * 512 * 1024)).size == 512 * 1024
-    with pytest.raises(ParameterError, match=r"is 512\.1 kB; the largest is 512 kB"):
+    with pytest.raises(
+        ParameterError, match=r"v\.csv is 513 kB, over the 512 kB limit"
+    ):
         check_value(SPEC, File("v.csv", b"x" * (512 * 1024 + 100)))
 
 
@@ -171,7 +173,7 @@ def test_a_sha256_that_does_not_match_is_refused():
     ],
 )
 def test_what_is_not_a_file_is_refused_naming_the_parameter(value):
-    with pytest.raises(ParameterError, match="parameter 'voltages'"):
+    with pytest.raises(ParameterError, match="parameter 'voltages'|Choose a file for"):
         check_value(SPEC, value)
 
 
@@ -181,7 +183,7 @@ def test_a_file_parameter_in_an_experiment_declaration():
         run.emit(v=float(voltages.text.split()[0]))
 
     assert pulses.__nanoapp__.spec.parameters[0].type == "file"
-    with pytest.raises(ParameterError, match="needs a file"):
+    with pytest.raises(ParameterError, match="Choose a file for \u201cVoltages\u201d"):
         testing.start(pulses).wait()
 
 
@@ -228,14 +230,10 @@ def test_an_empty_file_is_accepted_when_the_name_fits():
     assert check_value(SPEC, {"name": "v.csv", "data": ""}).size == 0
 
 
-def test_the_size_message_never_shows_two_numbers_that_read_the_same():
-    spec = replace(SPEC, max_kb=1)
-    with pytest.raises(ParameterError) as caught:
-        check_value(spec, File("v.csv", b"x" * 1034))
-    message = str(caught.value)
-    assert "1034 bytes" in message and "1024 bytes" in message
-    assert "1.0 kB" not in message
-    assert "1 kB is 1024 bytes" in message
+def test_a_size_that_rounds_up_to_1024_kb_reads_1_mb():
+    spec = replace(SPEC, max_kb=512)
+    with pytest.raises(ParameterError, match=r"v\.csv is 1 MB, over the 512 kB limit"):
+        check_value(spec, File("v.csv", b"x" * (1023 * 1024 + 5)))
 
 
 @pytest.mark.parametrize("digest", [123, True])

@@ -228,7 +228,10 @@ def test_a_file_is_checked_by_the_core_then_by_the_author(make):
     ]
     changed = {**csv(), "sha256": hashlib.sha256(b"x").hexdigest()}
     assert [p["code"] for p in check.form(request(changed)).problems] == ["changed"]
-    assert check.form(Request(PULSE_CHECK, {})).problems[0]["code"] == "missing-file"
+    none = check.form(Request(PULSE_CHECK, {})).problems[0]
+    assert none["code"] == "missing-file"
+    assert "\u201c?\u201d" not in none["message"]
+    assert none["message"].startswith("Choose a file for \u201c")
     assert check.pids() == pids  # all of it on the one worker
     # the author's own check reads the file's rows
     rows = check.form(request(csv(b"0.0\nabc\n")))

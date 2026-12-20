@@ -52,12 +52,18 @@ def test_the_suffix_must_be_one_the_parameter_names_in_either_case():
 
 def test_the_size_stays_within_max_kb_and_the_hard_ceiling():
     _, problems = experiments.check_parameters(entry(), {"f": value(b"x" * 1025)})
-    assert problems == {"f": Problem("too-large", {"max_kb": 1})}
+    assert problems == {
+        "f": Problem("too-large", {"name": "v.csv", "size": 1025, "max_kb": 1})
+    }
     _, problems = experiments.check_parameters(entry(), {"f": value(b"x" * 1024)})
     assert problems == {}
     big = b"x" * (10_241 * 1024)  # asks for more than 10240 kB: the ceiling holds
     _, problems = experiments.check_parameters(entry(max_kb=20_000), {"f": value(big)})
-    assert problems == {"f": Problem("too-large", {"max_kb": 10_240})}
+    assert problems == {
+        "f": Problem(
+            "too-large", {"name": "v.csv", "size": 10_241 * 1024, "max_kb": 10_240}
+        )
+    }
 
 
 def test_a_file_whose_data_no_longer_matches_its_sha_has_changed():
@@ -68,9 +74,9 @@ def test_a_file_whose_data_no_longer_matches_its_sha_has_changed():
 
 def test_no_file_is_a_missing_file_and_a_wrong_shape_a_wrong_type():
     _, problems = experiments.check_parameters(entry(), {})
-    assert problems == {"f": Problem("missing-file")}
+    assert problems == {"f": Problem("missing-file", {"label": "f"})}
     _, problems = experiments.check_parameters(entry(), {"f": None})
-    assert problems == {"f": Problem("missing-file")}
+    assert problems == {"f": Problem("missing-file", {"label": "f"})}
     _, problems = experiments.check_parameters(entry(), {"f": "v.csv"})
     assert problems == {"f": Problem("wrong-type", {"type": "file"})}
     _, problems = experiments.check_parameters(entry(), {"f": {"name": "v.csv"}})

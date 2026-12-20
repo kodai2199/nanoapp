@@ -225,12 +225,16 @@ class RunCheck:
     def field_blocker(self, name: str, code: str) -> dict[str, Any]:
         """The blocker for the first wrong field: the parameter is named by its label (a role by
         its name); a field with no channel chosen says it needs one."""
+        label = self._label(name)
+        return said(Problem("field", {"field": name, "problem": code, "label": label}))
+
+    def _label(self, name: str) -> dict[str, str]:
+        """A parameter's shown name in each language (its own name where it has no label)."""
         offer = self._offer()
         labels = {p.name: p.label for p in (offer.parameters if offer else ())}
-        label = {
+        return {
             language: say(labels.get(name), language) or name for language in LANGUAGES
         }
-        return said(Problem("field", {"field": name, "problem": code, "label": label}))
 
     def owed(self) -> bool:
         form, offer = self._form(), self._offer()

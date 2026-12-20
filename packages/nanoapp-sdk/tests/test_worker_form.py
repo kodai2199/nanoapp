@@ -214,7 +214,7 @@ def test_a_bad_file_is_refused_before_the_run_starts(start):
     core = start("table")
     for value, word in (
         (wire("v.txt", b"1"), "voltages"),
-        (wire("v.csv", b"x" * 2048), "voltages"),
+        (wire("v.csv", b"x" * 2048), "v.csv is 2 kB"),
         ({**wire("v.csv", b"1"), "sha256": "0" * 64}, "sha256"),
     ):
         with pytest.raises(RemoteError) as caught:

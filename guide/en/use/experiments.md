@@ -192,8 +192,8 @@ tick, **✓ Ready**{.ui}, when everything in it is right.
     | **choose one of the list** | A list parameter holds no valid choice. | Choose one from the list. |
     | **not a parameter of this experiment** | The form holds a parameter the experiment does not have. | Press **↺ Reset to defaults**{.ui}, or open the experiment again. |
     | **not a valid value** | The experiment's own check refuses the field. Under a parameter the author's reason is not shown. | Change the value and the fields it depends on; see [the experiment's own checks](#own-problems). |
-    | **choose a file** | A file parameter has no file yet. | Press **Choose…**{.ui}. |
-    | **must be a .csv file**, **larger than 64 kB**, **cannot be read: …**, **not a file on this computer**, **the file name cannot be used** | The file has the wrong ending, is too big, could not be opened (the system's reason follows), is not a local file, or its name is reserved or has forbidden characters. | Choose another file, or fix the one named. |
+    | **Choose a file for “Pulse file”** | A file parameter has no file yet. | Press **Choose…**{.ui}. |
+    | **must be a .csv file**, **pulses.csv is 14 MB, over the 10 MB limit**, **cannot be read: …**, **not a file on this computer**, **the file name cannot be used** | The file has the wrong ending, is too big, could not be opened (the system's reason follows), is not a local file, or its name is reserved or has forbidden characters. | Choose another file, or fix the one named. |
     | **changed on disk: read it again** | The file changed after it was read. | Press **Read again**{.ui}. |
     | **choose a channel**, **this channel is already used** | A connection has no channel, or the same channel is chosen twice. | Choose a different channel for it. |
     | **pick at least 2** / **pick at most 4** | A list holds fewer or more channels than the experiment accepts. | Add or take off lines. |

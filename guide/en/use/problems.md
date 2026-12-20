@@ -135,8 +135,8 @@ The message is under the parameter's field, and **Start**{.ui} stays off while a
 [Connections](experiments.md#connections).
 
 ??? note "Details: file fields"
-    - "choose a file": a file parameter has no default, so one must be chosen.
-    - "must be a .csv file" and "larger than 512 kB": the type and the size the field accepts (these two are examples; they depend
+    - "Choose a file for “Pulse file”": a file parameter has no default, so one must be chosen.
+    - "must be a .csv file" and "pulses.csv is 14 MB, over the 10 MB limit": the type and the size the field accepts (these two are examples; they depend
       on the experiment).
     - "cannot be read: %1": the system refused to open the file; %1 says why.
     - "changed on disk: read it again": the file changed after it was read, and the run would still use the old content. Press

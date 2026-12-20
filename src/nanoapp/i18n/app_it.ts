@@ -1299,6 +1299,10 @@
         <translation>Conferma prima i collegamenti</translation>
     </message>
     <message>
+        <source>row %1 of %2</source>
+        <translation>riga %1 di %2</translation>
+    </message>
+    <message>
         <source>repeat %1 of %2 · row %3 of %4</source>
         <translation>ripetizione %1 di %2 · riga %3 di %4</translation>
     </message>

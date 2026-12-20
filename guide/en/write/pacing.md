@@ -72,7 +72,7 @@ What lets a jump through is the channel's `max_edge`, the "Largest direct edge" 
 It is optional and empty by default, which means the channel allows no direct edge:
 
 - `jump` raises `LimitError` when no `max_edge` is set, when the target is beyond `max_voltage`, or when the change from
-  the last level is larger than `max_edge`. Nothing is sent in any of these cases.
+  the last level is larger than `max_edge`. No level is set in any of these cases.
 - If the run has set no level on the channel yet, `jump` reads the voltage back first to know the change.
 - It is a checkpoint like any call to an instrument, so Stop and Pause act on it.
 
@@ -80,9 +80,9 @@ A run that jumps should say so before it starts: check the sequence against `pic
 `check`, as in [What a pick tells the code](roles.md#limits), so the user sees the row that is too large instead of a
 failed run.
 
-`check_level(volts)` refuses a level the channel cannot give, and sends nothing. If the driver has a `check_level(channel,
+`check_level(volts)` refuses a level the channel cannot give, and sets no level. If the driver has a `check_level(channel,
 volts)` method, it decides, and the Keithley driver does so against the instrument's envelope; otherwise the limit is
-`max_voltage` or 200 V, whichever is smaller. Call it in a `check` or at the start of a run to refuse a bad level before
+`max_voltage` or 200 V, whichever is smaller. Call it at the start of the run, on the channel, to refuse a bad level before
 the first change:
 
 ```python

@@ -101,7 +101,7 @@ and removing it takes them away. The experiment's `check` reads `source.settings
 --8<-- "plugins/pulses/pulses/checks.py:edge"
 ```
 
-Here `max_edge` is optional, so `.get` gives `None` when the user set none. The form can then say the instrument has no
+Here `picks` maps a role name to its `Pick` and `words` builds the message in both languages. `max_edge` is optional, so `.get` gives `None` when the user set none. The form can then say the instrument has no
 direct edges before the run starts. What `max_edge` is, and how a run uses it: [Direct edges](pacing.md#edges).
 
 ## At end: zero or keep {#at-end}

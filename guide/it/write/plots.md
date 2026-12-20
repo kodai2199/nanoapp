@@ -16,6 +16,8 @@ sugli ultimi 300 punti:
 --8<-- "plugins/pulses/pulses/plots.py:plots"
 ```
 
+`LAST` vale 300 e `_t(en, it)` produce `{"en": en, "it": it}`, un testo in due lingue; entrambi sono definiti in cima a quel file.
+
 Le stesse opzioni compaiono sullo schermo come interruttori e legende: [Una misura](../use/run.md#curves).
 
 ## Quali colonne {#columns}
@@ -88,7 +90,7 @@ layout](layout.md#layout)).
 - Ogni cella resta vuota finché non arriva il suo punto, in qualunque ordine, anche con uno sweep a serpentina. Una
   misura può avere più mappe (R, X, Y, fase), e la scheda del grafico le mostra tutte. Passando con il mouse su una
   cella se ne leggono x, y e z.
-- `xs` e `ys` elencano i valori della griglia nell’ordine in cui compaiono sugli assi. Se mancano, la griglia viene
+- `xs` e `ys` elencano i valori della griglia in ordine strettamente crescente (niente ripetizioni; uno sweep in discesa si disegna su un asse crescente: `sorted(set(values))`). Se mancano, la griglia viene
   costruita dai punti, man mano che arrivano. Conviene indicarli quando lo sweep è noto: le celle vuote sono disegnate
   fin dall’inizio. L’app non può distinguere le celle ancora da misurare da quelle che non esistono.
 - `scale` può valere `"linear"` (predefinito), `"log"` per valori su più decadi oppure `"symmetric"` per valori con

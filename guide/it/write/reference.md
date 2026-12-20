@@ -35,7 +35,7 @@ si importa allo stesso modo, ma è un modulo e non fa parte di questo elenco.
 | `device` | Campi già pronti, ricordati per campione: `channel_length()`, `channel_width()`, `oxide_capacitance()`. |
 | `kinds` | Quello che un esperimento può chiedere a uno strumento, descritto in [Tipi](#kinds). |
 | `Aborted` | Viene sollevata al primo punto di controllo dopo Ferma. Essendo una `BaseException`, i blocchi `finally` vengono eseguiti, ma `except Exception` non la intercetta. Non va mai sollevata né intercettata. |
-| `OutputOff` | Sollevata da un driver, `raise OutputOff(canale)`, quando un’uscita si è spenta: la misura fallisce nominando il canale. Si veda [Interruttori](driver.md#switches). |
+| `OutputOff` | Sollevata da un driver, `raise OutputOff(canale)`, quando un’uscita si è spenta: la misura fallisce nominando il ruolo e tutti i canali vengono portati a zero. Si veda [Interruttori](driver.md#switches). |
 | `LimitError`, `ParameterError`, `DeclarationError` | Nell’ordine: una richiesta che supera un limite di sicurezza, un valore di parametro rifiutato, una dichiarazione sbagliata (è un `TypeError`) e un layout sbagliato; questi ultimi due vengono sollevati quando si carica il file. |
 | `InputRun` | Ciò che un’analisi riceve per ogni misura in ingresso; non lo si costruisce mai. Vedi [Leggere una misura](analysis.md#input-run). |
 

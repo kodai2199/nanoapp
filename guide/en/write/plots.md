@@ -15,6 +15,8 @@ The pulses run draws the pulsed voltage and the drain current on two y axes, one
 --8<-- "plugins/pulses/pulses/plots.py:plots"
 ```
 
+`LAST` is 300 and `_t(en, it)` makes `{"en": en, "it": it}`, a text in two languages; both are defined at the top of that file.
+
 The same options are on screen as switches and legends: [A run](../use/run.md#curves).
 
 ## Which columns {#columns}
@@ -82,7 +84,7 @@ differ. The lock-in sweep returns two maps when it has an outer axis (see [the l
 
 - A cell stays empty until its point arrives, in any order, a serpentine sweep included. A run can have several maps
   (R, X, Y, phase); the plot card shows each. Hovering a cell shows its x, y and z.
-- `xs` and `ys` list the grid values in the order the axes show them. Without them the grid is built from the points as
+- `xs` and `ys` list the grid values, strictly increasing (no repeats; a downward sweep is drawn on an increasing axis: `sorted(set(values))`). Without them the grid is built from the points as
   they arrive. Give them when the sweep is known: the empty cells are then drawn from the start. The app cannot tell
   cells yet to come from cells that do not exist.
 - `scale` is `"linear"` (default), `"log"` for values spanning decades, or `"symmetric"` for signed values such as X, Y

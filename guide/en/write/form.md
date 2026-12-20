@@ -198,7 +198,7 @@ answers:
 - `shown`: `False` hides the field, for a delimiter that means nothing to an Excel file.
 
 The hook runs in the worker like `check`, while the user types: be quick and do not touch the disk, the `File` has the
-bytes. A heading has one `from_file`, and the file must be a `File` parameter under that heading; any other form is
+bytes. A `value` must be one of the `choices` when both are given. If the hook raises, the error becomes a problem on the file field. An analysis refuses `from_file`: it has no form of its own. A heading has one `from_file`, and the file must be a `File` parameter under that heading; any other form is
 refused when the file loads. The fields it names keep their own `Param`: a `str` field that gets `choices` here still
 needs a default of its own.
 

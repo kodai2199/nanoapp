@@ -64,9 +64,9 @@ Il numero dopo `stopped:` è il punto in cui Ctrl+C ha fermato la misura e cambi
 
 ## Salti diretti: jump, max_edge e check_level {#edges}
 
-`set_voltage` su un source meter cammina: una variazione più grande di `max_step` viene fatta a gradini, con un’attesa
+`set_voltage` su un source meter procede a gradini: una variazione più grande di `max_step` viene fatta in più passi, con un’attesa
 fra l’uno e l’altro. Un impulso è il contrario, un solo comando verso il nuovo livello. `jump(volts)` invia esattamente
-un `set_voltage` e non cammina mai:
+un `set_voltage` e non procede mai a gradini:
 
 ```python
 --8<-- "plugins/pulses/pulses/measure.py:jump"
@@ -76,7 +76,7 @@ Ciò che lascia passare un salto è il `max_edge` del canale, il "Salto diretto 
 strumento, in V. È facoltativo e vuoto di default, e in quel caso il canale non ammette salti diretti:
 
 - `jump` solleva `LimitError` se non c’è un `max_edge`, se il livello supera `max_voltage` o se la variazione rispetto
-  all’ultimo livello è più grande di `max_edge`. In nessuno di questi casi viene inviato qualcosa.
+  all’ultimo livello è più grande di `max_edge`. In nessuno di questi casi viene impostato un livello.
 - Se la misura non ha ancora impostato un livello sul canale, `jump` rilegge prima la tensione per conoscere la variazione.
 - È un punto di controllo come ogni chiamata a uno strumento: Stop e Pausa agiscono anche qui.
 
@@ -84,9 +84,9 @@ Una misura che salta dovrebbe dirlo prima di partire: si controlla la sequenza c
 in `check`, come in [Che cosa dice una scelta al codice](roles.md#limits), così l’utente vede la riga troppo grande e
 non una misura fallita.
 
-`check_level(volts)` rifiuta un livello che il canale non può dare e non invia nulla. Se il driver ha un metodo
+`check_level(volts)` rifiuta un livello che il canale non può dare e non imposta alcun livello. Se il driver ha un metodo
 `check_level(channel, volts)`, decide lui, e il driver Keithley lo fa rispetto all’inviluppo dello strumento; altrimenti
-il limite è il minore fra `max_voltage` e 200 V. Si chiama in un `check` o all’inizio della misura, per rifiutare un
+il limite è il minore fra `max_voltage` e 200 V. Si chiama all’inizio della misura, sul canale, per rifiutare un
 livello sbagliato prima del primo cambio:
 
 ```python

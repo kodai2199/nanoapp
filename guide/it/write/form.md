@@ -208,7 +208,7 @@ impulsi legge la tabella e risponde così:
 - `shown`: con `False` il campo sparisce, ad esempio il separatore, che per un file Excel non significa nulla.
 
 La funzione gira nel worker come `check`, mentre l’utente scrive: deve essere rapida e non toccare il disco, perché il
-`File` contiene già i byte. Un’intestazione ha un solo `from_file`, e il file deve essere un parametro `File` sotto
+`File` contiene già i byte. Se si danno sia `choices` sia `value`, il valore deve essere fra le scelte. Se la funzione solleva un errore, questo diventa un problema sul campo del file. Un’analisi rifiuta `from_file`: non ha un modulo suo. Un’intestazione ha un solo `from_file`, e il file deve essere un parametro `File` sotto
 quell’intestazione; ogni altra forma viene rifiutata al caricamento. I campi nominati restano dichiarati con il loro
 `Param`: un campo `str` che qui riceve `choices` ha comunque un valore predefinito suo.
 

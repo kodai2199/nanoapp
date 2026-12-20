@@ -225,7 +225,7 @@ nome a `Switch(label, help=None, default=False)`; etichetta e aiuto sono un test
 ```
 
 Il driver legge la scelta dell’utente come `self.switches[canale][nome]`, un `bool`, e non prima che `connect` sia stato
-eseguito. Quando un’uscita si è spenta, `raise OutputOff(canale)` fa fallire la misura nominando quel canale:
+eseguito. Quando un’uscita si è spenta, `raise OutputOff(canale)` fa fallire la misura con «L’uscita di <ruolo> è stata spenta durante la misura», che nomina il ruolo a cui il canale era assegnato, e porta tutti i canali a zero:
 
 ```python
 --8<-- "plugins/keithley/keithley/base.py:checked"

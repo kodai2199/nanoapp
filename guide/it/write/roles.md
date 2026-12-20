@@ -107,7 +107,7 @@ chiavi:
 --8<-- "plugins/pulses/pulses/checks.py:edge"
 ```
 
-Qui `max_edge` è facoltativo, quindi `.get` dà `None` se l’utente non ne ha impostato uno. Il modulo può così dire che lo
+Qui `picks` associa il nome di un ruolo al suo `Pick` e `words` costruisce il messaggio nelle due lingue. `max_edge` è facoltativo, quindi `.get` dà `None` se l’utente non ne ha impostato uno. Il modulo può così dire che lo
 strumento non ammette salti diretti prima che la misura parta. Che cos’è `max_edge` e come lo usa una misura: [Salti
 diretti](pacing.md#edges).
 

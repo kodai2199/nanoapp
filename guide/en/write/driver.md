@@ -216,7 +216,7 @@ Python name. The Keithley drivers have one, a check that the output is still on:
 ```
 
 The driver reads the user's choice as `self.switches[channel][name]`, a `bool`, and not before `connect` has run. When an
-output has gone off, `raise OutputOff(channel)` fails the run with that channel named:
+output has gone off, `raise OutputOff(channel)` fails the run with "The <role>'s output was switched off during the run", naming the role the channel was picked for, and walks every channel to zero:
 
 ```python
 --8<-- "plugins/keithley/keithley/base.py:checked"

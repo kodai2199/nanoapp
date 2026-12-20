@@ -35,7 +35,7 @@ same way but is a module, not a name in this list.
 | `device` | Ready fields remembered by sample: `channel_length()`, `channel_width()`, `oxide_capacitance()`. |
 | `kinds` | What an experiment can ask of an instrument; see [Kinds](#kinds). |
 | `Aborted` | Raised at the next checkpoint after Stop. A `BaseException`: `finally` runs, `except Exception` does not catch it. Never raise or catch it. |
-| `OutputOff` | Raised by a driver, `raise OutputOff(channel)`, when an output went off: the run fails naming the channel. See [Switches](driver.md#switches). |
+| `OutputOff` | Raised by a driver, `raise OutputOff(channel)`, when an output went off: the run fails naming the role and every channel is walked to zero. See [Switches](driver.md#switches). |
 | `LimitError`, `ParameterError`, `DeclarationError` | A request beyond a safety limit; a refused parameter value; a wrong declaration (a `TypeError`) or layout, raised when the file loads. |
 | `InputRun` | What an analysis receives for each input run; you never build it. See [One run](analysis.md#input-run). |
 

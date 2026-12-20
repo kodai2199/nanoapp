@@ -201,11 +201,14 @@ pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;fo
               <li>else the first whose name says the pulsed quantity ("vg", "V_g", "gate" for the gate; "vds", "bias", "drain" for the drain, in any case);</li>
               <li>else the first number column.</li>
             </ul></li>
-          <li><b>A CSV</b> is read automatically:
+          <li><b>A CSV</b> is read automatically, and its first row decides (Q15, settled):
             <ul class="list-disc pl-4">
-              <li>a header row if its first row is not all numbers;</li>
-              <li>the delimiter (comma, semicolon or tab) that splits every row into the same number of fields;</li>
-              <li>the decimal mark: "," when the delimiter is not a comma and the values hold commas, else ".".</li>
+              <li>the delimiter: a semicolon or a tab if the first row holds one, else a comma;</li>
+              <li>a header row if the first row is not all numbers;</li>
+              <li>the decimal mark: "," when the delimiter is not a comma, else ".";</li>
+              <li>every row must have as many fields as the first, or the file is refused, naming the row and both counts;</li>
+              <li>a file with no header row whose commas do not split every row alike is one column with decimal commas.</li>
+              <li>A file that can be read two ways (<code class="p">0,5 / 1,5</code> without a header) is read by these rules; the preview shows how (Q16, settled).</li>
             </ul></li>
           <li><b>Fields only once a file is loaded</b> (your comment):
             <ul class="list-disc pl-4">
@@ -249,7 +252,7 @@ pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;fo
               <li>The first level beyond names its row: "Row 12, 70 V: beyond the gate's largest voltage, 60 V".</li>
               <li>Where the form's check cannot see the channel's limits (G3), the run refuses at its start, before any output is switched on.</li>
             </ul></li>
-          <li><b>Direct edges</b> (Q1, settled): every jump between two rows, and between the last row and 0 V, must be within the pulsed channel's largest direct edge. A larger one turns Edges red: "Row 12 to 13 jumps 10 V; the gate allows direct edges up to 1 V". If the channel has no largest direct edge: "The gate has no direct edges: set one on the Instruments page".</li>
+          <li><b>Direct edges</b> (Q1, settled): every jump between two rows must be within the pulsed channel's largest direct edge. A larger one turns Edges red: "Row 12 to 13 jumps 10 V; the gate allows direct edges up to 1 V". If the channel has no largest direct edge: "The gate has no direct edges: set one on the Instruments page". The last row is not checked against 0 V: the end of the run walks back (R5, Q17, settled).</li>
         </ul></td></tr>
       <tr><th>R5</th><td>What the run does, in order</td><td>
         <ol class="list-decimal pl-4 space-y-1">
@@ -282,7 +285,7 @@ pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;fo
           <li>Both against the point number, one colour per value of the other channel (<code class="p">by="repeat"</code>, Q7, settled).</li>
           <li>Against time, as the old Time axis switch (Q16, settled): the same two plots against <code class="p">t_set</code>, so Plot lists four entries, "V<sub>g</sub> and i<sub>ds</sub>", "i<sub>g</sub>", "V<sub>g</sub> and i<sub>ds</sub>, time", "i<sub>g</sub>, time", and a run exports four PNGs. The SDK refuses <code class="p">elapsed</code> as a plot's x, so a time plot uses the plugin's own <code class="p">t_set</code> column ("Level set at", R6).</li>
           <li>Following the last points (Q12, settled): both pulse plots declare <code class="p">last=300</code>, so the plot view shows a "Last points" switch, off at the start, and its number, 300, beside "Logarithmic scale". On, the plot draws only the last N points and slides along. Plots that do not declare it show neither.</li>
-          <li>Progress "repeat 2 of 3 · row 41 of 200", and the last point's values on Live's readings line.</li>
+          <li>Progress "repeat 2 of 3 · row 41 of 200"; with one repeat only "row 41 of 200" (Q18, settled); and the last point's values on Live's readings line.</li>
         </ul></td></tr>
       <tr><th>R8</th><td>What it will do, and the summary</td><td>
         <ul class="list-disc pl-4 space-y-1">
@@ -971,7 +974,13 @@ class pulses(Experiment):
           <li>No open question: Ready for approval, with an Approve control.</li>
         </ul></td></tr>
       <tr><td>1.0</td><td>2026-12-17</td><td>Approved by Giulio, unchanged from 0.5.</td></tr>
-    </tbody>
+          <tr><td>0.6</td><td>2026-12-20</td><td>
+        <ul class="list-disc pl-4">
+          <li>Giulio's answers to the build questions on #151 (here Q15 to Q18): a CSV's first row decides how it is read (R2); a file read two ways is accepted, the preview shows how; the last row is not checked against 0 V (R4); one repeat shows only "row N of M".</li>
+          <li>Also settled, built in a later part: a short note under any form field (the file's preview line uses it), and one wording for every plugin's file refusals.</li>
+          <li>Open: the model and output check in the confirmation, the plots when the drain is pulsed, R5's start line.</li>
+        </ul></td></tr>
+</tbody>
   </table></div>
 </section>
 

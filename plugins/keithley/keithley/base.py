@@ -16,6 +16,7 @@ from keithley.models import describe, model_of
 MODES = ("voltmeter", "ammeter", "as_is")
 
 
+# --8<-- [start:switch]
 OUTPUT_CHECK = {
     "output_check": Switch(
         {
@@ -30,6 +31,7 @@ OUTPUT_CHECK = {
         },
     )
 }
+# --8<-- [end:switch]
 
 
 class LiveOutputError(RuntimeError):
@@ -119,11 +121,14 @@ class Keithley(kinds.SourceMeter, DCMeter):
         self._on[channel] = on
         self._held.add(channel)
 
+    # --8<-- [start:check_level]
     def check_level(self, channel, volts):
         """Refuse a level outside the model's envelope with the channel's current limit."""
         self._model.check_level(
             volts, self._limit.get(channel, self._model.limit_range[1])
         )
+
+    # --8<-- [end:check_level]
 
     def set_voltage(self, channel, volts):
         if channel in self._meter:
@@ -139,11 +144,14 @@ class Keithley(kinds.SourceMeter, DCMeter):
             self._output_on(channel)
             self._on[channel] = True
 
+    # --8<-- [start:checked]
     def _checked(self, channel):
         """Raise ``OutputOff`` if the user asked for the check and the output is off."""
         on = getattr(self, "switches", {}).get(channel, {}).get("output_check")
         if on and not self._output_is_on(channel):
             raise OutputOff(channel)
+
+    # --8<-- [end:checked]
 
     def measure_voltage(self, channel):
         if not self._on.get(channel):

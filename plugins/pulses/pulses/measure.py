@@ -56,11 +56,13 @@ def measure(form, run):
         pulsed.set_voltage(0.0)
         other.set_voltage(level)
         run.sleep(form.other_wait)
+        # --8<-- [start:jump]
         for row, value in enumerate(values, 1):
             if row == 1 or form.edges == "ramped":
                 pulsed.set_voltage(value)
             else:
                 pulsed.jump(value)
+            # --8<-- [end:jump]
             t_set = run.elapsed()
             run.sleep(form.wait)
             vg_read, vds_read = (

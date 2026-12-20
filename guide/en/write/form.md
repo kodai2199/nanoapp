@@ -173,6 +173,35 @@ The function gets a `File`:
 The SDK does not parse CSV or anything else: reading the rows is plain code of the plugin. The Pulse check
 experiment has a short function for it and uses it in its check.
 
+## Fill fields from the file {#from-file}
+
+When a file is picked, some fields depend on what is in it: a CSV has columns to choose from, a delimiter, a header. Give
+the heading that holds the file `from_file=("file", fn)`, where `"file"` names the `File` parameter under that heading:
+
+```python
+--8<-- "plugins/pulses/pulses/form.py:from_file_heading"
+```
+
+`fn(form, new)` returns `{field: FromFile(...)}` for the other fields of the heading. `new` is `True` when the file was
+just picked and `False` when the user changed a field and the file is read again. The pulses plugin reads the table and
+answers:
+
+```python
+--8<-- "plugins/pulses/pulses/form.py:from_file"
+```
+
+`FromFile` has three parts, all optional:
+
+- `choices`: the values the field offers (`None` leaves the field as it is).
+- `value`: the value the file suggests. It is applied only when `new` is `True`, so a change the user made is never
+  overwritten; give `None` otherwise.
+- `shown`: `False` hides the field, for a delimiter that means nothing to an Excel file.
+
+The hook runs in the worker like `check`, while the user types: be quick and do not touch the disk, the `File` has the
+bytes. A `value` must be one of the `choices` when both are given. If the hook raises, the error becomes a problem on the file field. An analysis refuses `from_file`: it has no form of its own. A heading has one `from_file`, and the file must be a `File` parameter under that heading; any other form is
+refused when the file loads. The fields it names keep their own `Param`: a `str` field that gets `choices` here still
+needs a default of its own.
+
 ## Check fields against each other {#check}
 
 `min`, `max` and `choices` check one field at a time. For several fields together, or the content of a file,

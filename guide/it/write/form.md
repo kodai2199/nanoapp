@@ -182,6 +182,36 @@ La funzione riceve un oggetto `File`:
 L’SDK non interpreta né il CSV né altri formati: leggere le righe è compito del normale codice del plugin. L’esperimento
 Pulse check ha una breve funzione apposta, che usa anche nel proprio controllo.
 
+## Riempire i campi dal file {#from-file}
+
+Quando si sceglie un file, alcuni campi dipendono da ciò che contiene: un CSV ha colonne tra cui scegliere, un
+separatore, un’intestazione. All’intestazione che contiene il file si dà `from_file=("file", fn)`, dove `"file"` è il
+nome del parametro `File` sotto quell’intestazione:
+
+```python
+--8<-- "plugins/pulses/pulses/form.py:from_file_heading"
+```
+
+`fn(form, new)` restituisce `{campo: FromFile(...)}` per gli altri campi dell’intestazione. `new` è `True` quando il
+file è stato appena scelto e `False` quando l’utente ha cambiato un campo e il file viene letto di nuovo. Il plugin degli
+impulsi legge la tabella e risponde così:
+
+```python
+--8<-- "plugins/pulses/pulses/form.py:from_file"
+```
+
+`FromFile` ha tre parti, tutte facoltative:
+
+- `choices`: i valori che il campo offre (`None` lascia il campo com’è).
+- `value`: il valore che il file suggerisce. Si applica solo quando `new` è `True`, così una modifica dell’utente non
+  viene mai sovrascritta; altrimenti si dà `None`.
+- `shown`: con `False` il campo sparisce, ad esempio il separatore, che per un file Excel non significa nulla.
+
+La funzione gira nel worker come `check`, mentre l’utente scrive: deve essere rapida e non toccare il disco, perché il
+`File` contiene già i byte. Se si danno sia `choices` sia `value`, il valore deve essere fra le scelte. Se la funzione solleva un errore, questo diventa un problema sul campo del file. Un’analisi rifiuta `from_file`: non ha un modulo suo. Un’intestazione ha un solo `from_file`, e il file deve essere un parametro `File` sotto
+quell’intestazione; ogni altra forma viene rifiutata al caricamento. I campi nominati restano dichiarati con il loro
+`Param`: un campo `str` che qui riceve `choices` ha comunque un valore predefinito suo.
+
 ## Controllare i campi tra loro {#check}
 
 `min`, `max` e `choices` controllano un campo alla volta. Per controllare più campi insieme, o il contenuto di un file,

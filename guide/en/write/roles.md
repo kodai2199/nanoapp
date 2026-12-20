@@ -91,6 +91,19 @@ Settings sit on the role, not in a long list of parameters, so that adding a sou
 and removing it takes them away. The experiment's `check` reads `source.settings.use` with no matching of
 "source 3" to "start source 3".
 
+## What a pick tells the code: its limits {#limits}
+
+`check`, `layout`, `plan` and `confirm` get each picked channel as a `Pick`: `role`, `index`, `channel`, `kind`,
+`settings`, `at_end` and `limits`. `limits` is a read-only mapping of the limits the channel has for this run, such as
+`max_voltage` or `max_edge`; it is `{}` when the kind has none. A limit the user left empty is not a key:
+
+```python
+--8<-- "plugins/pulses/pulses/checks.py:edge"
+```
+
+Here `picks` maps a role name to its `Pick` and `words` builds the message in both languages. `max_edge` is optional, so `.get` gives `None` when the user set none. The form can then say the instrument has no
+direct edges before the run starts. What `max_edge` is, and how a run uses it: [Direct edges](pacing.md#edges).
+
 ## At end: zero or keep {#at-end}
 
 When a run ends, every channel it used goes to its safe state: a DC source walks back to 0 V. A kind

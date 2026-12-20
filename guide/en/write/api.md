@@ -2,7 +2,7 @@
 
 This page lists everything the plugin SDK (`nanoapp_sdk`) exports, with its signatures and docstrings, generated from the source.
 For worked examples and the reasons behind each name, see [Reference](reference.md).
-The class form (`Experiment`, `Analysis`, `Heading`, `Line`, `Params`, `Settings`), the drawings (`Path`, `drawn`) and `Kind.walker` are listed below with the rest.
+The class form (`Experiment`, `Analysis`, `Heading`, `Line`, `Params`, `Settings`), the plots (`Plot`, `Map`, `Ref`), `FromFile`, `Switch`, the drawings (`Path`, `drawn`) and `Kind.walker` are listed below with the rest.
 
 ## The decorators {#decorators}
 

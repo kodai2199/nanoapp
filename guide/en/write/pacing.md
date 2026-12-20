@@ -59,6 +59,38 @@ stopped: 3 points; the instruments are at their safe state
 
 The number after `stopped:` is where Ctrl+C caught the run; it differs from one run to the next.
 
+## Direct edges: jump, max_edge and check_level {#edges}
+
+`set_voltage` on a source meter walks: a change larger than `max_step` is made in steps, with a wait between them. A
+pulse is the opposite, one command to the new level. `jump(volts)` sends exactly one `set_voltage`, and never a walk:
+
+```python
+--8<-- "plugins/pulses/pulses/measure.py:jump"
+```
+
+What lets a jump through is the channel's `max_edge`, the "Largest direct edge" the user sets on the instrument, in V.
+It is optional and empty by default, which means the channel allows no direct edge:
+
+- `jump` raises `LimitError` when no `max_edge` is set, when the target is beyond `max_voltage`, or when the change from
+  the last level is larger than `max_edge`. No level is set in any of these cases.
+- If the run has set no level on the channel yet, `jump` reads the voltage back first to know the change.
+- It is a checkpoint like any call to an instrument, so Stop and Pause act on it.
+
+A run that jumps should say so before it starts: check the sequence against `picks[...].limits.get("max_edge")` in
+`check`, as in [What a pick tells the code](roles.md#limits), so the user sees the row that is too large instead of a
+failed run.
+
+`check_level(volts)` refuses a level the channel cannot give, and sets no level. If the driver has a `check_level(channel,
+volts)` method, it decides, and the Keithley driver does so against the instrument's envelope; otherwise the limit is
+`max_voltage` or 200 V, whichever is smaller. Call it at the start of the run, on the channel, to refuse a bad level before
+the first change:
+
+```python
+--8<-- "plugins/keithley/keithley/base.py:check_level"
+```
+
+A driver's `check_level` raises `LimitError` with a sentence the user can act on.
+
 ## The elapsed column {#elapsed}
 
 NanoApp appends one column to every point, `elapsed`: seconds since the run began, pauses included.

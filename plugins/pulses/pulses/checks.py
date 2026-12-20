@@ -107,10 +107,12 @@ def check(form):
                 "beyond_row", pulsed, row=row, volts=both(volts), limit=both(limit)
             )
             break
+    # --8<-- [start:edge]
     if form.edges == "direct":
         edge = picks[pulsed].limits.get("max_edge")
         if edge is None:
             problems["edges"] = words("no_edges", pulsed)
+        # --8<-- [end:edge]
         elif values:
             steps = [
                 (k, abs(b - a)) for k, (a, b) in enumerate(zip(values, values[1:]), 1)

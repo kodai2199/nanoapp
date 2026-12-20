@@ -24,6 +24,7 @@ def t(en, it):
     return {"en": en, "it": it}
 
 
+# --8<-- [start:from_file]
 def file_fields(form, new):
     """The columns and, for a CSV, the reading settings the file shows once it is chosen.
     A new file is read with every guess left to the reader; a change of a field reads it again."""
@@ -41,6 +42,9 @@ def file_fields(form, new):
         ),
         "decimal": FromFile(value=table.decimal if new else None, shown=csv),
     }
+
+
+# --8<-- [end:from_file]
 
 
 def levels_drawing(form):
@@ -147,12 +151,14 @@ class pulses(Experiment):
     )
 
     pulses_heading = Heading(t("Pulses", "Impulsi"), [pulsed, edges, wait])
+    # --8<-- [start:from_file_heading]
     file_heading = Heading(
         t("Pulse file", "File degli impulsi"),
         [file, column, header, delimiter, decimal],
         from_file=("file", file_fields),
         drawing=levels_drawing,
     )
+    # --8<-- [end:from_file_heading]
     other_heading = Heading(
         t("Other channel", "Altro canale"),
         [

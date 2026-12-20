@@ -85,7 +85,7 @@ Under the plot a line shows the **live readings**: for each channel in use, the 
 Point at the curve, or click the plot and use <kbd>←</kbd> <kbd>→</kbd>, to read a point.
 **Logarithmic scale**{.ui} (<kbd>L</kbd>) puts the vertical axis in logarithms, for currents that span decades. The plot has
 no zoom. A plot that follows the last points of a run has **Last points**{.ui} and its number: on, the plot draws only that many
-last points and slides along. A plot with a fixed range keeps it while points fall outside; **Fit to data**{.ui} (off while the range holds) fits the axis to the data instead, and a note under the plot counts the points outside, for example "3 points outside the range".
+last points and slides along. A plot with a fixed range keeps it while points fall outside; **Fit to data**{.ui} (off at first, so the range holds) fits the axis to the data instead, and a note under the plot counts the points outside, for example "3 points outside the range".
 The switches change only what you see. The grid, the axes and the zero lines are drawn behind the data, so no line ever cuts a curve or a marker.
 
 ??? note "Details: plot keys"

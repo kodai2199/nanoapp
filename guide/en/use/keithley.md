@@ -111,7 +111,7 @@ Each Keithley channel has a switch, **Stop a run if this output switches off**, 
 driver asks the instrument on every reading whether the output is still on. If it is not, the run stops with "The gate's output
 was switched off during the run" (the role's name, here the gate), and every channel is walked to 0 V as on any error. The question adds a few milliseconds
 to each reading, so leave the switch off unless a run must not go on with a dead output. The switch is read at the start of
-a run; it is off while a run uses the instruments.
+a run; it is greyed out while a run uses the instruments.
 
 ## The largest direct edge {#edge}
 

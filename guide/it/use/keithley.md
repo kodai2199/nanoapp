@@ -114,8 +114,8 @@ Il driver non passa dai morsetti frontali a quelli posteriori e viceversa: resta
 Ogni canale Keithley ha un interruttore, **Ferma la misura se questa uscita si spegne**, negli strumenti, spento all’inizio.
 Se è attivo, il driver chiede allo strumento a ogni lettura se l’uscita è ancora accesa. Se non lo è, la misura si ferma con
 «The gate's output was switched off during the run» (il messaggio è in inglese, con il nome del ruolo) e ogni canale torna a 0 V, come in ogni errore. La domanda aggiunge qualche
-millisecondo a ogni lettura: lascia l’interruttore spento, a meno che una misura non debba continuare con l’uscita spenta.
-L’interruttore si legge all’avvio di una misura; è spento mentre una misura usa gli strumenti.
+millisecondo a ogni lettura: lascia l’interruttore spento, a meno che una misura non debba mai continuare con l’uscita spenta.
+L’interruttore si legge all’avvio di una misura; è disattivato (in grigio) mentre una misura usa gli strumenti.
 
 ## Il salto diretto massimo {#edge}
 

@@ -186,7 +186,7 @@ tipo di canale**. Una sorgente di tensione ne ha tre; un source meter ne ha altr
 Un controllore di temperatura ne ha due, in K e K/min: **Temperatura massima**{.ui}, il setpoint più alto, e **Velocità massima**{.ui}, con quanta rapidità il setpoint viene portato verso un obiettivo lontano (si veda [Una serie sulla
 temperatura](run.md#series-temperature)).
 
-Il salto diretto massimo non può superare la **Tensione massima**{.ui}: «Al massimo 60 V, la tensione massima del canale». La tensione massima non può stare sotto di lui: «Almeno 5 V, il salto diretto massimo». Lo leggono gli esperimenti che inviano un impulso ([Impulsi](pulses.md#edges)).
+Il salto diretto massimo non può superare la **Tensione massima**{.ui}: «Al massimo 60 V, la tensione massima del canale». E la tensione massima non può essere inferiore al salto diretto massimo: «Almeno 5 V, il salto diretto massimo». Lo leggono gli esperimenti che inviano un impulso ([Impulsi](pulses.md#edges)).
 
 Un canale che si limita a leggere (un misuratore, un ingresso del lock-in) non ne ha bisogno e non blocca mai un esperimento.
 

@@ -49,14 +49,18 @@ empty cell is refused.
 
 If the file has one column of numbers, that one. Otherwise the first whose name looks like the pulsed channel (a name
 starting with `vg` or containing `gate` for the gate; starting with `vds` or `vd`, or containing `drain` or `bias`, for the drain), else the first column of numbers.
-Type a name or a number (the first column is 1) to pick another.
+Pick another from the list.
 
 ### The preview {#preview}
 
-A small drawing under the fields shows the levels of the file. A long file is thinned to what fits. If the file is
+A small drawing beside the fields shows the levels of the file. A long file is thinned to what fits. If the file is
 refused, the field turns red with the row and the reason, for example "pulses.csv, row 41: '1,2x' is not a number. No row
 was skipped." The app never skips a row: a missing, non-numeric or infinite value refuses the whole file. Fix the file, or
-change **Column** or a CSV field.
+change **Column** or a CSV field. A file that is not UTF-8 text is refused ("pulses.csv is not UTF-8 text"), and so is a
+CSV whose **Delimiter** and **Decimal separator** are the same ("The delimiter and the decimal separator must differ").
+
+If the file changes on disk after it was read, the field says "changed on disk: read it again" and offers **Read again**{.ui}.
+Nothing changes until you press it ([A parameter that is a file](experiments.md#file)).
 
 The reading itself (CSV or Feather, the delimiter, the column) is listed on the first line of
 [Before this run](#confirm).
@@ -139,8 +143,9 @@ run, and the other channel walks to 0 V.
 Each value of the other channel has its own colour. Each plot has **Last points**{.ui}, off at first, with its number (300):
 on, the plot draws only the last points and slides along ([Read the plot](run.md#plot)).
 
-Under the plot, the progress reads "repeat 2 of 3 · row 41 of 200". With one repeat it reads only "row 41 of 200". The
-readings line shows the last point's values.
+The progress line counts points: "41 of 200 points". Under the plot, the readings line shows the last point's values, and
+the line beneath it says where the run is in the file: "repeat 2 of 3 · row 41 of 200". With one repeat it reads only
+"row 41 of 200". The log names each repeat as it starts.
 
 ## The saved data {#data}
 
@@ -162,7 +167,7 @@ settings. A CSV and a PNG of each of the four plots are saved as for any run ([E
 **Start**{.ui} (<kbd>Ctrl ↵</kbd>) opens **Before this run**{.ui}. It lists:
 
 - how the file was read, for example "Read as a CSV: semicolons, decimal commas, a header row. Column V_g (2 of 3), 200
-  values, −5 to 5 V; first: 0, 5, 0, 5, …";
+  values, −5 to 5 V; first: 0, 5, 0, 5, 0, 5, …";
 - the pulsed column, the number of values, their range, and the edges (on **Direct**, the largest jump and the channel's limit);
 - the other channel's value or values, and the wait after a change;
 - the number of points, the time ("about 3 min", with the wait after each value, plus walks and readings);

@@ -50,14 +50,19 @@ nascosti. Una colonna con una cella vuota è rifiutata.
 
 Se il file ha una sola colonna di numeri, quella. Altrimenti la prima il cui nome somiglia al canale a impulsi (un nome che
 inizia con `vg` o contiene `gate` per il gate; che inizia con `vds` o `vd`, o contiene `drain` o `bias`, per il drain),
-altrimenti la prima colonna di numeri. Scrivi un nome o un numero (la prima colonna è 1) per sceglierne un’altra.
+altrimenti la prima colonna di numeri. Sceglierne un’altra dall’elenco.
 
 ### L’anteprima {#preview}
 
-Un piccolo disegno sotto i campi mostra i livelli del file. Un file lungo è sfoltito fino a ciò che sta nello spazio. Se il
+Un piccolo disegno accanto ai campi mostra i livelli del file. Un file lungo è sfoltito fino a ciò che sta nello spazio. Se il
 file è rifiutato, il campo diventa rosso con la riga e il motivo, ad esempio «pulses.csv, riga 41: '1,2x' non è un numero.
 Nessuna riga è stata saltata.» L’app non salta mai una riga: un valore mancante, non numerico o infinito rifiuta l’intero
-file. Correggi il file, oppure cambia **Colonna** o un campo del CSV.
+file. Correggi il file, oppure cambia **Colonna** o un campo del CSV. Un file che non è testo UTF-8 è rifiutato («pulses.csv non è
+testo UTF-8»), e lo stesso vale per un CSV con **Delimitatore** e **Separatore decimale** uguali («Il delimitatore e il
+separatore decimale devono essere diversi»).
+
+Se il file cambia sul disco dopo essere stato letto, il campo dice «cambiato sul disco: rileggerlo» e offre
+**Rileggi**{.ui}. Nulla cambia finché non lo premi ([Un parametro che è un file](experiments.md#file)).
 
 Come è stato letto il file (CSV o Feather, il delimitatore, la colonna) è scritto nella prima riga di
 [Prima di questa misura](#confirm).
@@ -145,8 +150,9 @@ dall’uno all’altro. Sono quattro:
 Ogni valore dell’altro canale ha il suo colore. Ogni grafico ha **Ultimi punti**{.ui}, spento all’inizio, con il suo numero
 (300): attivo, il grafico disegna solo gli ultimi punti e scorre ([Leggere il grafico](run.md#plot)).
 
-Sotto il grafico l’avanzamento dice «ripetizione 2 di 3 · riga 41 di 200». Con una sola ripetizione dice solo «riga 41 di
-200». La riga delle letture mostra i valori dell’ultimo punto.
+La riga di avanzamento conta i punti: «41 di 200 punti». Sotto il grafico, la riga delle letture mostra i valori dell’ultimo
+punto, e la riga sotto dice a che punto del file è la misura: «ripetizione 2 di 3 · riga 41 di 200». Con una sola ripetizione
+dice solo «riga 41 di 200». Il registro nomina ogni ripetizione quando comincia.
 
 ## I dati salvati {#data}
 
@@ -169,7 +175,7 @@ colonna e le impostazioni di lettura. Di ciascuno dei quattro grafici si salvano
 **Avvia**{.ui} (<kbd>Ctrl ↵</kbd>) apre **Prima di questa misura**{.ui}. Vi si legge:
 
 - come è stato letto il file, ad esempio «Letto come CSV: punti e virgola, virgole decimali, una riga di intestazione.
-  Colonna V_g (2 di 3), 200 valori, da −5 a 5 V; primi: 0, 5, 0, 5, …»;
+  Colonna V_g (2 di 3), 200 valori, da −5 a 5 V; primi: 0, 5, 0, 5, 0, 5, …»;
 - la colonna a impulsi, il numero di valori, il loro intervallo e i fronti (con **Diretti**, il salto più grande e il limite
   del canale);
 - il valore o i valori dell’altro canale, e l’attesa dopo una modifica;

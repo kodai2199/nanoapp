@@ -41,9 +41,9 @@ columns = [
   { name = "ig", unit = "A", label = "i_g" },
 ]
 plots = [
-  { x = "vg", y = "ids", directions = true },
-  { x = "vg", y = "ids", log_y = true, directions = true },
-  { x = "vg", y = "ig", directions = true },
+  { x = "vg", y = "ids", directions = true, title = { en = "i_ds against V_g", it = "i_ds in funzione di V_g" } },
+  { x = "vg", y = "ids", log_y = true, directions = true, title = { en = "|i_ds| against V_g", it = "|i_ds| in funzione di V_g" } },
+  { x = "vg", y = "ig", directions = true, title = { en = "i_g against V_g", it = "i_g in funzione di V_g" } },
 ]
 plan = true
 in_name = ["vds"]
@@ -74,8 +74,8 @@ columns = [
   { name = "ig", unit = "A", label = "i_g" },
 ]
 plots = [
-  { x = "vds", y = "ids", by = "vg" },
-  { x = "vds", y = "ig", by = "vg" },
+  { x = "vds", y = "ids", by = "vg", title = { en = "i_ds against V_ds", it = "i_ds in funzione di V_ds" } },
+  { x = "vds", y = "ig", by = "vg", title = { en = "i_g against V_ds", it = "i_g in funzione di V_ds" } },
 ]
 check = true
 plan = true
@@ -111,8 +111,8 @@ columns = [
 plots = [
   { map = true, x = "vds", y = "vg", z = "ids", scale = "symmetric", leg = "leg" },
   { map = true, x = "vds", y = "vg", z = "ig", scale = "symmetric", leg = "leg" },
-  { x = "vds", y = "ids", by = "vg", leg = "leg" },
-  { x = "vg", y = "ids", by = "vds", leg = "leg" },
+  { x = "vds", y = "ids", by = "vg", leg = "leg", title = { en = "i_ds against V_ds", it = "i_ds in funzione di V_ds" } },
+  { x = "vg", y = "ids", by = "vds", leg = "leg", title = { en = "i_ds against V_g", it = "i_ds in funzione di V_g" } },
 ]
 check = true
 confirm = true

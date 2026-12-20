@@ -55,8 +55,8 @@ def test_direct_edge_beyond():
     assert found == {
         "edges": "Row 2 to 3 jumps 10 V; the gate allows direct edges up to 1 V"
     }
-    back = problems(rows(0, 0.5, 1.2), edges="direct", gate=gate)  # the way back to 0 V
-    assert back["edges"].startswith("Row 3 to 0 V jumps 1.2 V")
+    # the run walks back to 0 V itself: the last level is not checked against the edge
+    assert problems(rows(0, 0.5, 1.2), edges="direct", gate=gate) == {}
     # the first row is always walked; a jump within the limit passes; ramped never asks
     steps = rows(3, 2.5, 2, 1.5, 1, 0.5, 0)
     assert problems(steps, edges="direct", gate=gate) == {}

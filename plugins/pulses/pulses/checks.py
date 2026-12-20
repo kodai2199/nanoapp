@@ -125,14 +125,6 @@ def check(form):
                     jump=both(found[1]),
                     limit=both(edge),
                 )
-            elif abs(values[-1]) > edge + 1e-9:
-                text_ = words(
-                    "edge_back",
-                    pulsed,
-                    a=len(values),
-                    jump=both(abs(values[-1])),
-                    limit=both(edge),
-                )
             else:
                 text_ = None
             if text_:

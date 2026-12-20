@@ -84,12 +84,14 @@ def confirm(form):
     others = other_levels(form)
     quantity = {"gate": "Vg", "drain": "Vds"}
     if form.edges == "direct":
-        jumps = [abs(b - a) for a, b in zip(values, values[1:])] + [abs(values[-1])]
+        jumps = [abs(b - a) for a, b in zip(values, values[1:])]
         edge = picks[pulsed].limits.get("max_edge")
         shown = (
-            words("sum_direct", pulsed, jump=both(max(jumps)), limit=both(edge))
+            words(
+                "sum_direct", pulsed, jump=both(max(jumps, default=0)), limit=both(edge)
+            )
             if edge is not None
-            else text("sum_direct_free", jump=both(max(jumps)))
+            else text("sum_direct_free", jump=both(max(jumps, default=0)))
         )
     else:
         shown = text("sum_ramped")

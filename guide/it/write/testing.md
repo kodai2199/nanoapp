@@ -93,9 +93,9 @@ misura:
 
 | Chiamata | Restituisce |
 |---|---|
-| `testing.check(experiment, params=..., roles=...)` | I problemi trovati dalla funzione `check` del plugin, nella forma `[{"field", "message"}]`; un elenco vuoto se il modulo è accettabile. |
-| `testing.layout(experiment, params=..., roles=...)` | Il `Layout` che la funzione `layout` produce per quei parametri, oppure `None`. |
-| `testing.confirm(experiment, params=..., roles=...)` | Le righe prodotte dalla funzione `confirm`; un elenco vuoto se la funzione non c’è. |
+| `testing.check(experiment, params=..., roles=..., switches=...)` | I problemi trovati dalla funzione `check` del plugin, nella forma `[{"field", "message"}]`; un elenco vuoto se il modulo è accettabile. |
+| `testing.layout(experiment, params=..., roles=..., switches=...)` | Il `Layout` che la funzione `layout` produce per quei parametri, oppure `None`. |
+| `testing.confirm(experiment, params=..., roles=..., switches=...)` | Le righe prodotte dalla funzione `confirm`; un elenco vuoto se la funzione non c’è. |
 
 I ruoli si collegano come per `testing.start`, con in più, come terzo elemento, le impostazioni del canale:
 `(driver, "a", {"use": "inner"})`. Se una di queste funzioni restituisce qualcosa di inutilizzabile,

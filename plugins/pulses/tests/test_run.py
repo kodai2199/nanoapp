@@ -343,24 +343,57 @@ def test_record_names_column_and_settings():
     )  # R5
 
 
+def plots_of(pulsed):
+    return testing.layout(pulses, params=params(0, 1, pulsed=pulsed)).plots
+
+
 def test_four_plots_and_pngs():
     """R7, Q16: the pulse and ids (two y axes) and ig, against the point and the time set; every
     plotted column is one the run emits. The PNGs are the core's (tests/core/test_pulses_png.py)."""
-    spec = pulses.__nanoapp__.spec
-    plots = [{"x": p["x"], "y": p["y"], "y2": p.get("y2")} for p in spec.plots]
-    assert plots == [
-        {"x": "point", "y": "vg", "y2": "ids"},
-        {"x": "point", "y": "ig", "y2": None},
-        {"x": "t_set", "y": "vg", "y2": "ids"},
-        {"x": "t_set", "y": "ig", "y2": None},
+    plots = plots_of("gate")
+    assert [(p.x, p.y, p.y2) for p in plots] == [
+        ("point", "vg", "ids"),
+        ("point", "ig", None),
+        ("t_set", "vg", "ids"),
+        ("t_set", "ig", None),
     ]
-    assert all(p["last"] == 300 and p["by"] == "repeat" for p in spec.plots)
-    titles = [p["title"] for p in spec.plots]
+    assert all(p.last == 300 and p.by == "repeat" for p in plots)
+    titles = [p.title for p in plots]
     assert (
         titles[0] == {"en": "V_g and i_ds", "it": "V_g e i_ds"}
         and titles[3]["it"] == "i_g, tempo"
     )
     _, result = run(values=(0, 1))
     assert result.state == "done", result.error
-    used = {c for p in spec.plots for c in (p["x"], p["y"], p.get("y2"), p["by"]) if c}
+    used = {c for p in plots for c in (p.x, p.y, p.y2, p.by) if c}
     assert used <= set(result.points[0])
+
+
+def test_a_drain_pulsed_run_plots_the_drain_voltage():
+    """Q7 (b): the plots follow the Pulsed channel answer; titles name V_ds, options stay."""
+    gate, drain = plots_of("gate"), plots_of("drain")
+    assert [(p.x, p.y) for p in drain] == [
+        ("point", "vds"),
+        ("point", "ig"),
+        ("t_set", "vds"),
+        ("t_set", "ig"),
+    ]
+    assert [p.title for p in drain] == [
+        {"en": "V_ds and i_ds", "it": "V_ds e i_ds"},
+        "i_g",
+        {"en": "V_ds and i_ds, time", "it": "V_ds e i_ds, tempo"},
+        {"en": "i_g, time", "it": "i_g, tempo"},
+    ]
+    for a, b in zip(gate, drain):  # only the pulsed quantity and its title differ
+        assert (a.y2, a.by, a.last, a.style, a.lines) == (
+            b.y2,
+            b.by,
+            b.last,
+            b.style,
+            b.lines,
+        )
+    _, result = run(values=(0, 1), pulsed="drain")
+    assert result.state == "done", result.error
+    assert {c for p in drain for c in (p.x, p.y, p.y2, p.by) if c} <= set(
+        result.points[0]
+    )

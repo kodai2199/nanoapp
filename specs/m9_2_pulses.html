@@ -256,7 +256,7 @@ pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;fo
         </ul></td></tr>
       <tr><th>R5</th><td>What the run does, in order</td><td>
         <ol class="list-decimal pl-4 space-y-1">
-          <li>Logs both channels' state (level, source function, output on or off) and each instrument's identity.</li>
+          <li>Logs each instrument's identity and what the run sets on each channel at its start: voltage source and level (Q19, settled: the SourceMeter kind sets these and cannot read them back).</li>
           <li>For each value of the other channel: the pulsed channel walks to 0 V; the other channel walks to its value; then the wait after a change.</li>
           <li>Then for each row of the file:
             <ul class="list-disc pl-4">
@@ -978,7 +978,7 @@ class pulses(Experiment):
         <ul class="list-disc pl-4">
           <li>Giulio's answers to the build questions on #151 (here Q15 to Q18): a CSV's first row decides how it is read (R2); a file read two ways is accepted, the preview shows how; the last row is not checked against 0 V (R4); one repeat shows only "row N of M".</li>
           <li>Also settled, built in a later part: a short note under any form field (the file's preview line uses it), and one wording for every plugin's file refusals.</li>
-          <li>Open: the model and output check in the confirmation, the plots when the drain is pulsed, R5's start line.</li>
+          <li>Round 2: the plugin reads each channel's model and switches, read-only, and the confirmation lists them (R8); the plots follow the pulsed channel through the form's layout (R7); R5's start line records what the run sets (Q19). Built as plan parts G1 to G4.</li>
         </ul></td></tr>
 </tbody>
   </table></div>

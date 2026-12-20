@@ -2,28 +2,56 @@
 
 from __future__ import annotations
 
-import tomllib
+import importlib.util
 from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from nanoapp_sdk.transport.run_dispatch import _layout_payload
 
 from nanoapp_core.export import export
 from nanoapp_core.record import InstrumentsSnapshot, RecordWriter
 from nanoapp_core.table import open_run, seal
 
-PLUGIN = Path(__file__).resolve().parents[2] / "plugins" / "pulses" / "pyproject.toml"
+PLOTS = (
+    Path(__file__).resolve().parents[2] / "plugins" / "pulses" / "pulses" / "plots.py"
+)
 STARTED = "2026-12-18T10:00:00.000+00:00"
 
 
-def test_the_four_plots_make_four_pngs(tmp_path: Path) -> None:
-    declared = tomllib.loads(PLUGIN.read_text(encoding="utf-8"))["tool"]["nanoapp"][
-        "declared"
-    ][0]
+def layout_of(pulsed: str) -> dict:
+    """What the pulses worker reports for the Pulsed channel answer: its columns and plots."""
+    spec = importlib.util.spec_from_file_location("pulses_plots", PLOTS)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    layout = module.layout(SimpleNamespace(pulsed=pulsed)).check()
+    return _layout_payload(layout)
+
+
+@pytest.mark.parametrize(
+    ("pulsed", "titles"),
+    [
+        ("gate", ["V_g and i_ds", "i_g", "V_g and i_ds, time", "i_g, time"]),
+        ("drain", ["V_ds and i_ds", "i_g", "V_ds and i_ds, time", "i_g, time"]),
+    ],
+)
+def test_the_four_plots_make_four_pngs(
+    tmp_path: Path, pulsed: str, titles: list[str]
+) -> None:
+    declared = layout_of(pulsed)
+    assert [
+        p["title"]["en"] if isinstance(p["title"], dict) else p["title"]
+        for p in declared["plots"]
+    ] == titles
+    columns = [*declared["columns"], {"name": "elapsed", "unit": "s"}]
     folder = tmp_path / "run"
     folder.mkdir()
     record = {
         "run": "r1",
         "name": "S1",
         "made_by": {"kind": "experiment", "name": "Pulses"},
-        "columns": declared["columns"],
+        "columns": columns,
         "plots": declared["plots"],
         "started": STARTED,
         "source": {"bench": InstrumentsSnapshot(safe=True).to_json()},

@@ -5,6 +5,7 @@ from nanoapp_sdk import (
     Layout,
     Param,
     Plot,
+    Ref,
     Roles,
     Settings,
     driver,
@@ -14,6 +15,7 @@ from nanoapp_sdk import (
 )
 from nanoapp_sdk.runtime.control import Control
 from nanoapp_sdk.runtime.engine import bind, execute
+from nanoapp_sdk.transport.run_dispatch import _layout_payload
 from sdk_support import DC, refused_parameter as refused
 
 
@@ -221,6 +223,53 @@ def test_the_layout_event_comes_before_the_first_point():
     kinds_seen = [kind for kind, _ in events]
     assert kinds_seen.index("layout") < kinds_seen.index("point")
     assert events[kinds_seen.index("layout")][1] is result.layout
+
+
+def test_a_plot_with_options_comes_through_the_layout_unchanged():
+    styled = Plot(
+        "x",
+        "y",
+        y2="z",
+        by="k",
+        last=300,
+        title={"en": "Styled", "it": "Con stile"},
+        style="both",
+        lines=[Ref(y=0)],
+    )
+    events = []
+
+    @experiment(
+        name="Styled",
+        layout=lambda form: Layout(
+            {"x": "V", "y": "A", "z": "A", "k": ""}, plots=[styled]
+        ),
+    )
+    def styled_run(run):
+        run.emit(x=0.0, y=1.0, z=2.0, k=1)
+
+    result = execute(
+        styled_run.__nanoapp__,
+        None,
+        {},
+        None,
+        Control(),
+        on_event=lambda kind, payload: events.append((kind, payload)),
+    )
+    assert result.state == "done"
+    (plot,) = result.layout.plots
+    assert plot == styled and plot.last == 300 and plot.style == "both"
+    assert plot.title == {"en": "Styled", "it": "Con stile"} and plot.y2 == "z"
+    assert plot.by == "k" and plot.lines == (Ref(y=0),)
+    assert dict(events)["layout"] is result.layout
+    (sent,) = _layout_payload(result.layout)["plots"]
+    assert sent["title"] == {"en": "Styled", "it": "Con stile"}
+    assert (sent["y2"], sent["by"], sent["last"], sent["style"]) == (
+        "z",
+        "k",
+        300,
+        "both",
+    )
+    assert sent["lines"] == [{"y": 0}]
 
 
 def test_a_layout_refusal_fails_the_run_before_any_instrument_call():

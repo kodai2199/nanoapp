@@ -164,6 +164,30 @@ def laid_out(run, gate: kinds.SourceMeter):
     run.emit(vg=0.3)
 
 
+def _styled(form):
+    return Layout(
+        {"vg": "V", "ids": "A", "ig": "A", "step": ""},
+        plots=[
+            Plot(
+                "vg",
+                "ids",
+                y2="ig",
+                by="step",
+                last=300,
+                title={"en": "Styled", "it": "Con stile"},
+                style="both",
+            )
+        ],
+    )
+
+
+@experiment(name="Styled layout", layout=_styled)
+def styled_layout(run, gate: kinds.SourceMeter):
+    for level in (0.1, 0.2, 0.3):
+        gate.set_voltage(level)
+        run.emit(vg=level, ids=level * 1e-6, ig=level * 1e-9, step=round(level * 10))
+
+
 def _explodes(form):
     raise ValueError("the author's check broke")
 

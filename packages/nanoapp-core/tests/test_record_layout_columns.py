@@ -7,6 +7,7 @@ import json
 
 import pytest
 from nanoapp_core import cli, table
+from nanoapp_core.export import export
 from nanoapp_core.record import RECORD_FORMAT
 from nanoapp_core.store import read_json
 from nanoapp_core.runner import _input_name
@@ -65,6 +66,17 @@ def test_a_fixed_run_has_no_layout_flag_and_records_that_it_ran(
     ]
     assert record["ran"] is True and record["source"]["bench"]["started_kept"] == []
     assert "problems" not in record
+
+
+def test_a_layouts_plot_options_reach_the_record_and_the_png(make_rig, tmp_path, run):
+    out = run(two_rig(make_rig, tmp_path), BOTH, exp("styled_layout"))
+    folder = folder_of(out)
+    (plot,) = read(folder)["plots"]
+    assert (plot["x"], plot["y"], plot["y2"], plot["by"]) == ("vg", "ids", "ig", "step")
+    assert plot["last"] == 300 and plot["style"] == "both"
+    assert plot["title"] == {"en": "Styled", "it": "Con stile"}
+    names = [p.name for p in export(table.open_run(folder), ["png"])]
+    assert len(names) == 1 and names[0].endswith(".png")
 
 
 def test_a_layout_run_records_the_columns_and_plots_the_layout_gave(tmp_path, command):

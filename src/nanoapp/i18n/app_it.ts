@@ -3408,6 +3408,10 @@
         <translation>no</translation>
     </message>
     <message>
+        <source>Not in every run, left out: %1.</source>
+        <translation>Non in tutte le misure, escluse: %1.</translation>
+    </message>
+    <message>
         <source>%1 in %2 and in %3</source>
         <translation>%1 in %2 e in %3</translation>
     </message>

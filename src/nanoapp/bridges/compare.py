@@ -35,7 +35,7 @@ from nanoapp.bridges.labels import (
 )
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import show_folder
-from nanoapp_core.plotmodel import LineSpec
+from nanoapp_core.plotmodel import LineSpec, say
 from nanoapp.plot import BuiltPlot
 
 log = logging.getLogger("nanoapp.compare")
@@ -158,6 +158,7 @@ class Compare(Bridge):
         super().__init__(context, parent)
         self._shell = shell
         self._plots: list[BuiltPlot] = []
+        self._labels: dict[str, object] = {}
         self._comparison: core_compare.Comparison | None = None
         self._folders: list[Path] = []
         self._exported: Path | None = None  # the folder the last export went to
@@ -182,6 +183,7 @@ class Compare(Bridge):
         found = getattr(self._comparison, "notes", None) or []
         facts = getattr(self._comparison, "clashes", None) or []
         notes = []
+        left_out = getattr(self._comparison, "left_out", None) or []
         for n, note in enumerate(found):
             note_facts = facts[n] if n < len(facts) else None
             notes.append(
@@ -194,9 +196,19 @@ class Compare(Bridge):
                     ]
                     if note_facts
                     else [],
+                    "leftOut": [],
                 }
             )
+        if left_out and notes:  # the last note: the plots not in every run, by title
+            notes[-1]["leftOut"] = [self._left_out_name(*found) for found in left_out]
         return notes
+
+    def _left_out_name(self, x: str, y: str, title: object) -> dict:
+        """A plot left out, in the window's language: its title, else the columns' names for the
+        page to word ("Ids against Vg")."""
+        language = self._context.language
+        label = lambda name: say(self._labels.get(name), language) or name  # noqa: E731
+        return {"title": say(title, language), "x": label(x), "y": label(y)}
 
     def _get_count(self) -> int:
         return len(self._folders)
@@ -256,6 +268,7 @@ class Compare(Bridge):
         if self._shut:
             return
         self._comparison = loaded.comparison
+        self._labels = loaded.labels
         self._plots = [
             self._build(plot, loaded.labels) for plot in loaded.comparison.plots
         ]

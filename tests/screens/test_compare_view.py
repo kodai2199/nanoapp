@@ -214,3 +214,21 @@ def test_a_held_range_gives_the_fit_switch_and_the_outside_note(view) -> None:
     until(
         lambda: not note.shown(), what="the note to go"
     )  # the feeds redraw on their timers
+
+
+def test_the_plots_not_in_every_run_are_named_in_the_notes_line(view) -> None:
+    gate = {"x": "vg", "y": "i", "title": {"en": "V_g and i", "it": "V_g e i"}}
+    drain = {"x": "ig", "y": "i", "title": {"en": "V_ds and i", "it": "V_ds e i"}}
+    shared = {"x": "vg", "y": "ig"}
+    a = compare_run(view.project / "x", "X", plots=(shared, gate))
+    b = compare_run(view.project / "y", "Y", plots=(shared, drain))
+    one = view([a, b])
+    one.visible("notesLine")
+    assert one.text("notesLine") == "Not in every run, left out: V_g and i; V_ds and i."
+    one.bridge._context.language = "it"  # the page words it again from the titles
+    one.bridge.runsChanged.emit()
+    one.shown.settle()
+    assert [p["title"] for p in one.bridge.notes[-1]["leftOut"]] == [
+        "V_g e i",
+        "V_ds e i",
+    ]

@@ -98,7 +98,7 @@ columns = [
   { name = "ron", unit = "ohm", label = "Ron" },
 ]
 plots = [
-  { x = "vg", y = "ron", log_y = true, title = { en = "|ron| against V_g", it = "|ron| in funzione di V_g" } },
+  { x = "vg", y = "ron", log_y = true, title = { en = "Ron against V_g", it = "Ron in funzione di V_g" } },
 ]
 parameters = [
   { name = "range", type = "float", default = 0.1, min = 0.01, max = 0.5, label = { en = "Fraction of the VDS range", it = "Frazione dell'intervallo di VDS" }, help = { en = "The first part of the drain sweep the slope is read over.", it = "La prima parte dello sweep del drain su cui si legge la pendenza." } },
@@ -117,7 +117,7 @@ columns = [
   { name = "ratio", unit = "", label = "Ratio" },
 ]
 plots = [
-  { x = "vds", y = "ig_max", title = { en = "ig_max against V_ds", it = "ig_max in funzione di V_ds" } },
+  { x = "vds", y = "ig_max", title = { en = "Ig max against V_ds", it = "Ig max in funzione di V_ds" } },
 ]
 parameters = []
 # <<< nanoapp

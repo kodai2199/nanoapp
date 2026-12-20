@@ -193,7 +193,7 @@ def transconductance(
 @analysis(
     name="Output resistance",
     columns={"run": "", "vg": Column("V", label="V_g"), "ron": "ohm"},
-    plots=[Plot("vg", "ron", log_y=True, title=against("|ron|", "V_g"))],
+    plots=[Plot("vg", "ron", log_y=True, title=against("Ron", "V_g"))],
 )
 def output_resistance(
     run,
@@ -222,7 +222,7 @@ def output_resistance(
 @analysis(
     name="Gate leakage",
     columns={"run": "", "vds": Column("V", label="V_ds"), "ig_max": "A", "ratio": ""},
-    plots=[Plot("vds", "ig_max", title=against("ig_max", "V_ds"))],
+    plots=[Plot("vds", "ig_max", title=against("Ig max", "V_ds"))],
 )
 def gate_leakage(run, runs=Inputs(vg="V", ids="A", ig="A", min=1)):
     for r in runs:

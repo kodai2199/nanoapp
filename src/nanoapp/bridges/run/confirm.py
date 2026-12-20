@@ -8,7 +8,7 @@ from typing import Any
 from nanoapp_core.runcontrol import Request
 
 from nanoapp_core.errors import Refused
-from nanoapp_core.problems import LANGUAGES, Problem
+from nanoapp_core.problems import LANGUAGES, Problem, words
 from nanoapp_core.plotmodel import say
 from nanoapp.bridges.base import said
 from nanoapp.bridges.run.parts import drop_callbacks
@@ -115,16 +115,24 @@ class RunConfirm:
         """The summary's problems, one line per field, `label: message, message`: the fields (the
         facts) and the lines in each language (`shown`: the author's own words for the sentence)."""
         found: dict[str, list[Any]] = {}
+        names_itself: set[str] = (
+            set()
+        )  # "Choose a file for “X”" already names its field
         for item in problems:
-            found.setdefault(str(item.get("field") or ""), []).append(
-                item.get("message")
-            )
+            field = str(item.get("field") or "")
+            message = item.get("message")
+            if item.get("code") == "missing-file":
+                names_itself.add(field)
+                message = words(Problem("missing-file", item.get("facts") or {}))
+            found.setdefault(field, []).append(message)
         labels = self._labels()
 
         def line(name: str, messages: list[Any], language: str) -> str:
             said = ", ".join(say(message, language) for message in messages)
             return (
-                f"{say(labels.get(name), language) or name}: {said}" if name else said
+                f"{say(labels.get(name), language) or name}: {said}"
+                if name and name not in names_itself
+                else said
             )
 
         return list(found), {

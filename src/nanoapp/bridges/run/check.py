@@ -208,10 +208,7 @@ class RunCheck:
                 problem = Problem("plugin-said", {"message": item.get("message")})
             else:
                 problem = Problem(code, dict(item.get("facts") or {}))
-            field = str(item.get("field", ""))
-            if code == "missing-file":
-                problem = Problem("missing-file", {"label": self._label(field)})
-            mine.setdefault(field, said(problem))
+            mine.setdefault(str(item.get("field", "")), said(problem))
         # what the request picked, and is gone from the instruments
         for role, channels in self._off_instruments(form).items():
             mine[role] = said(

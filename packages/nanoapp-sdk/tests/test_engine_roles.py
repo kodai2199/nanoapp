@@ -163,7 +163,7 @@ def test_a_file_value_arrives_as_a_file_from_a_dict_or_a_file():
     assert testing.start(table, params={"voltages": wire}).wait().points == [{"n": 3}]
     result = testing.start(table, params={"voltages": File("v.csv", b"1 2\n")}).wait()
     assert result.log == ["File v.csv"] and result.points == [{"n": 2}]
-    assert "voltages" in refused(lambda: testing.start(table).wait())
+    assert "Choose a file" in refused(lambda: testing.start(table).wait())
 
 
 # --- layout ----------------------------------------------------------------------------------

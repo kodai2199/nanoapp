@@ -229,3 +229,25 @@ def test_a_missing_file_names_the_field_in_each_language() -> None:
         "en": "Choose a file for \u201cPulse file\u201d",
         "it": "Scegliere un file per \u201cFile degli impulsi\u201d",
     }
+
+
+def test_a_size_that_rounds_up_to_1024_kb_reads_1_mb() -> None:
+    said = words(
+        Problem("too-large", {"name": "a.csv", "size": 1023 * 1024 + 5, "max_kb": 512})
+    )
+    assert said["en"] == "a.csv is 1 MB, over the 512 kB limit"
+
+
+def test_the_sdk_and_the_catalog_say_a_file_refusal_alike() -> None:
+    from nanoapp_sdk.spec import ParamSpec
+    from nanoapp_sdk.values import sentence
+
+    spec = ParamSpec(
+        name="f", type="file", label={"en": "Pulse file", "it": "File"}, max_kb=512
+    )
+    missing = Problem("missing-file", {"label": spec.label})
+    assert sentence(spec, None, missing) == words(missing)["en"]
+    big = Problem(
+        "too-large", {"name": "p.csv", "size": 3 * 1024 * 1024, "max_kb": 512}
+    )
+    assert sentence(spec, None, big) == words(big)["en"]

@@ -254,7 +254,7 @@ def up(run, out: kinds.SourceMeter, top: float = Param(1.0)):
 ```
 
 Per aggiungere il tempo che la misura dovrebbe richiedere e i punti che misura si restituisce invece
-`{"levels": {...}, "seconds": 90.0, "points": 861}` (`points` vale per impostazione predefinita la lista più lunga). Con `"rows": 200`, i punti di una ripetizione, la pagina scrive «ripetizione 2 di 3 · riga 41 di 200» sotto il grafico mentre la misura procede. I ruoli devono essere
+`{"levels": {...}, "seconds": 90.0, "points": 861}` (`points` vale per impostazione predefinita la lista più lunga). Con `"rows": 200`, i punti di una ripetizione, la pagina scrive «ripetizione 2 di 3 · riga 41 di 200» sotto il grafico mentre la misura procede (con una sola ripetizione, solo «riga 41 di 200»). I ruoli devono essere
 quelli dell’esperimento, i livelli numeri finiti, e un piano che restituisce altro viene rifiutato con un `TypeError` che lo dice. La pagina
 disegna al massimo 20 000 punti di una lista di livelli, diradati in modo uniforme, e conta punti e tempo sull’intera lista. Un esperimento senza `plan`
 non mostra il riquadro. Si prova con `testing.plan(experiment, params=...)`; il plugin fet-sweeps ne dichiara uno per ciascuno dei suoi tre

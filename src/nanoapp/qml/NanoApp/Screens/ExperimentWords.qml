@@ -644,16 +644,16 @@ QtObject {
     // One role varies ("gate going up · leg 1 of 2"): which way it goes and which leg of its path it is on.
     // Two vary, a map ("line 12 of 41 · drain going up"): the line the outer role is on and the way the inner one goes.
     // A plan with `rows` (the points of one repeat) says "repeat 2 of 3 · row 41 of 200" instead, or
-// only "row 41 of 200" with one repeat.
+    // only "row 41 of 200" with one repeat.
     // `experiment`: `Run.experiment`, to say a pick or a parameter by its label.
     function legText(plan, points, experiment) {
         if (plan?.rows > 0 && plan.points > 0) {
             const at = Math.min(points ?? 0, plan.points - 1)
             const repeats = Math.ceil(plan.points / plan.rows)
-        const row = at % plan.rows + 1
-        if (repeats === 1)
-            return qsTr("row %1 of %2").arg(row).arg(plan.rows)
-        return qsTr("repeat %1 of %2 · row %3 of %4").arg(Math.floor(at / plan.rows) + 1).arg(repeats).arg(row).arg(plan.rows)
+            const row = at % plan.rows + 1
+            if (repeats === 1)
+                return qsTr("row %1 of %2").arg(row).arg(plan.rows)
+            return qsTr("repeat %1 of %2 · row %3 of %4").arg(Math.floor(at / plan.rows) + 1).arg(repeats).arg(row).arg(plan.rows)
         }
         const varying = planPaths(plan).filter(item => item.distinct > 1)
         if (varying.length === 0 || !(plan.points > 0))

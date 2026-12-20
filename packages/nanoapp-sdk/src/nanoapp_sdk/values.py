@@ -194,7 +194,7 @@ def _file(spec: ParamSpec, value: object) -> tuple[object, Problem | None]:
     """A `File`, or a dict `{"name", "data", "sha256"?}` (data bytes or base64 text;
     a `path` may come with it and is ignored), as a `File`."""
     if value is None:
-        return None, Problem("missing-file")
+        return None, Problem("missing-file", {"label": spec.label or spec.name})
     limit = file_limit_kb(spec)
     sha = None
     if isinstance(value, Mapping):
@@ -235,7 +235,7 @@ def sentence(spec: ParamSpec, value: object, problem: Problem) -> str:
     who = f"parameter '{name}'"
     code = problem.code
     if code == "missing-file":
-        return f"{who} needs a file"
+        return f"Choose a file for \u201c{file_label(spec)}\u201d"
     if code == "bad-file-name":
         return f"{who}: file name {facts['name']!r} {file_name_problem(facts['name'])}"
     if code == "wrong-suffix":
@@ -244,7 +244,10 @@ def sentence(spec: ParamSpec, value: object, problem: Problem) -> str:
             f"{who} must be a {' or '.join(facts['suffixes'])} file; got {name_given}"
         )
     if code == "too-large":
-        return str(_too_big(name, _size_of(value), facts["max_kb"]))
+        return (
+            f"{facts['name']} is {size_text(facts['size'], True)}, "
+            f"over the {size_text(facts['max_kb'] * 1024, False)} limit"
+        )
     if code == "changed":
         sha = value.get("sha256")
         if not isinstance(sha, str):
@@ -283,23 +286,23 @@ def _size_of(value: object) -> int:
     return len(data)
 
 
-def _too_big(name: str, size: int, max_kb: int) -> ParameterError:
-    """The refusal for a file of `size` bytes above `max_kb` (1 kB is 1024 bytes).
+def size_text(size: float, up: bool) -> str:
+    """A size in bytes as whole kB below 1 MB, else whole MB: rounded up for a file's size, down for a
+    limit. A size that rounds up to 1024 kB reads "1 MB". The one place the words get sizes."""
+    mb = 1024 * 1024
+    if size < mb:
+        kb = math.ceil(size / 1024) if up else math.floor(size / 1024)
+        if kb < 1024:
+            return f"{kb} kB"
+    return f"{math.ceil(size / mb) if up else math.floor(size / mb)} MB"
 
-    Sizes are read in kB or MB; a rounded size would read like the limit, so both are
-    also given in bytes.
-    """
-    if round(size / 1024, 1) <= max_kb:
-        return ParameterError(
-            f"parameter '{name}' is {size} bytes; the largest is {max_kb} kB "
-            f"({max_kb * 1024} bytes; 1 kB is 1024 bytes)"
-        )
-    shown = (
-        f"{size / (1024 * 1024):.1f} MB"
-        if size >= 1024 * 1024
-        else f"{size / 1024:.1f} kB"
-    )
-    return ParameterError(f"parameter '{name}' is {shown}; the largest is {max_kb} kB")
+
+def file_label(spec: ParamSpec, language: str = "en") -> str:
+    """A file parameter's shown name in `language` (English where it has none), else its name."""
+    label = spec.label
+    if isinstance(label, Mapping):
+        label = label.get(language) or label.get("en") or next(iter(label.values()), "")
+    return str(label or spec.name)
 
 
 def _matches(value, values) -> bool:
@@ -364,7 +367,10 @@ def _walk(
         if spec.name in values:
             value, problem = spec.convert(values[spec.name], form=form)
         elif spec.type == "file":  # a file has no default: one must be chosen
-            value, problem = None, Problem("missing-file")
+            value, problem = (
+                None,
+                Problem("missing-file", {"label": spec.label or spec.name}),
+            )
         else:
             value, problem = spec.default, None
         return (value if problem is None else spec.default), problem

@@ -33,7 +33,6 @@ sentence's language. The core never says a sentence in the window: the window as
 
 from __future__ import annotations
 
-import math
 import string
 import tomllib
 from decimal import Decimal
@@ -42,6 +41,7 @@ from pathlib import Path
 from typing import Any
 
 from nanoapp_sdk.problem import Problem
+from nanoapp_sdk.values import size_text
 
 __all__ = ["CODES", "LANGUAGES", "Problem", "reason_text", "sentence", "short", "words"]
 
@@ -87,16 +87,12 @@ def _short_number(value: object) -> str:
     return text[:-2] if text.endswith(".0") else text
 
 
-def _size_text(size: object, down: bool, factor: int) -> str:
-    """A size in bytes (`factor` bytes per unit given) in whole MB, or whole kB below 1 MB; rounded
-    up for a file's size, down for a limit. "?" for what is no number."""
+def _size_text(size: object, up: bool, factor: int) -> str:
+    """A size (`factor` bytes per unit given) as the SDK words it; "?" for what is no number."""
     try:
-        size = float(size) * factor  # type: ignore[arg-type]
+        return size_text(float(size) * factor, up)  # type: ignore[arg-type]
     except TypeError, ValueError:
         return "?"
-    unit, divisor = ("MB", 1024 * 1024) if size >= 1024 * 1024 else ("kB", 1024)
-    whole = size / divisor
-    return f"{math.floor(whole) if down else math.ceil(whole)} {unit}"
 
 
 class _Said(string.Formatter):
@@ -133,7 +129,7 @@ class _Said(string.Formatter):
             return _short_number(value)
         if format_spec in ("bytes", "kb"):
             return _size_text(
-                value, format_spec == "kb", 1024 if format_spec == "kb" else 1
+                value, format_spec == "bytes", 1024 if format_spec == "kb" else 1
             )
         if format_spec == "shorts":
             return ", ".join(_short_number(one) for one in value)

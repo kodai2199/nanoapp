@@ -75,7 +75,7 @@ def test_a_hidden_file_is_not_required_and_a_bad_hidden_one_does_not_block():
     )
     assert problems == {} and converted == {"use": "fixed"}
     _, problems = experiments.check_parameters(entry(USE, TABLE), {"use": "file"})
-    assert problems == {"table": Problem("missing-file")}
+    assert problems == {"table": Problem("missing-file", {"label": "table"})}
 
 
 def test_a_parameter_hidden_behind_a_hidden_one_is_hidden_too():

@@ -74,9 +74,9 @@ def test_a_file_whose_data_no_longer_matches_its_sha_has_changed():
 
 def test_no_file_is_a_missing_file_and_a_wrong_shape_a_wrong_type():
     _, problems = experiments.check_parameters(entry(), {})
-    assert problems == {"f": Problem("missing-file")}
+    assert problems == {"f": Problem("missing-file", {"label": "f"})}
     _, problems = experiments.check_parameters(entry(), {"f": None})
-    assert problems == {"f": Problem("missing-file")}
+    assert problems == {"f": Problem("missing-file", {"label": "f"})}
     _, problems = experiments.check_parameters(entry(), {"f": "v.csv"})
     assert problems == {"f": Problem("wrong-type", {"type": "file"})}
     _, problems = experiments.check_parameters(entry(), {"f": {"name": "v.csv"}})

@@ -395,7 +395,11 @@ def test_a_chosen_file_that_changed_on_disk_says_so_and_can_be_read_again(
 
 # by the name each case goes under: the code, its facts and the sentence under the field
 FILE_PROBLEMS = {
-    "missing-file": ("missing-file", {}, "Choose a file for “Gate values”"),
+    "missing-file": (
+        "missing-file",
+        {"label": "Gate values"},
+        "Choose a file for “Gate values”",
+    ),
     "wrong-suffix": (
         "wrong-suffix",
         {"suffixes": [".csv", ".txt"]},

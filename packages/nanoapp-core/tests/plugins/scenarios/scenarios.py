@@ -165,15 +165,22 @@ def drawn(
     run.emit(vg=start)
 
 
-from nanoapp_sdk import File, FromFile  # noqa: E402
+from nanoapp_sdk import File, FromFile, Noted  # noqa: E402
 
 
 def _from_file(form, new):
     rows = form.table.data.decode().split()
-    return {"mode": FromFile(choices=rows, value=rows[0] if new else None)}
+    fields = {"mode": FromFile(choices=rows, value=rows[0] if new else None)}
+    return Noted(
+        fields, {"table": {"en": f"{len(rows)} rows", "it": f"{len(rows)} righe"}}
+    )
 
 
-@experiment(name="Reads a file", columns={"vg": "V"})
+def _check_mode(form):
+    return Noted(None, {"mode": f"mode is {form.mode}"})
+
+
+@experiment(name="Reads a file", columns={"vg": "V"}, check=_check_mode)
 def reads_file(
     run,
     table: File = Param(

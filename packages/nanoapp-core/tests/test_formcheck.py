@@ -406,6 +406,17 @@ def test_file_fields_passed_through(make):
     assert fields(unknown.problems) == ["mode"] and unknown.fields == {}
 
 
+def test_notes_come_from_the_hook_and_from_the_check(make):
+    """A hook's or a check's notes reach the result; a failed check gives none (None)."""
+    request = Request("scenarios:scenarios:reads_file", {"table": csv(b"x y z")})
+    assert make().file_fields(request, "table", new=True).notes == {
+        "table": {"en": "3 rows", "it": "3 righe"}
+    }
+    form = make().form(request)
+    assert form.error is None and form.notes == {"mode": "mode is a"}
+    assert make().form(Request("scenarios:scenarios:reads_file", {})).notes is None
+
+
 def test_file_fields_overrun(make):
     """The hook has the form hooks' limit: the SDK answers `Timeout`, the worker is dropped."""
     check = make()

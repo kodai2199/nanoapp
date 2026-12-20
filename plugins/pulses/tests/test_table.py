@@ -365,3 +365,107 @@ def test_a_column_by_number_counts_number_columns_only():
 def test_the_last_column_values_are_kept():
     table = read_table(csv("vg;vds\n1;2\n"))
     assert table.values("vg") is table.values("vg")
+
+
+# ---- the first row decides (R2) ---------------------------------------------
+
+# text -> (header, delimiter, decimal, {column: values}); a column that is a message is
+# refused when its values are asked, a string for the file is refused at read.
+_PROBES = {
+    "1,5;2,5": (False, ";", ",", {"1": [1.5], "2": [2.5]}),
+    "0,5;1,5": (False, ";", ",", {"1": [0.5], "2": [1.5]}),
+    "vg;vds\n1.5;2,5": (True, ";", ",", {"vg": [1.5], "vds": [2.5]}),
+    "Gate voltage, V\n0,5\n1,5": (
+        True,
+        ",",
+        ".",
+        {"Gate voltage": [0, 1], "V": [5, 5]},
+    ),  # fmt: skip
+    "vg\n0,5\n1,5": (True, ";", ",", {"vg": [0.5, 1.5]}),
+    "vg\r\n0,5\r\n1,5\r\n": (True, ";", ",", {"vg": [0.5, 1.5]}),
+    "﻿vg\n0,5\n1,5": (True, ";", ",", {"vg": [0.5, 1.5]}),
+    "0,5\n1,5\n2\n": (False, ";", ",", {"1": [0.5, 1.5, 2]}),
+    "1,2\n3,4\n5\n": (False, ";", ",", {"1": [1.2, 3.4, 5]}),
+    "0,5\n1,5\n": (False, ",", ".", {"1": [0, 1], "2": [5, 5]}),
+    "0,5\n": (False, ",", ".", {"1": [0], "2": [5]}),
+    "0.5,1.5": (False, ",", ".", {"1": [0.5], "2": [1.5]}),
+    "vg,vds\n1,2\n3,\n5,6\n": (
+        True,
+        ",",
+        ".",
+        {"vg": [1, 3, 5], "vds": "row 2: the value is missing"},
+    ),  # fmt: skip
+    "1,2\n3,\n": (
+        False,
+        ",",
+        ".",
+        {"1": [1, 3], "2": "row 2: the value is missing"},
+    ),  # fmt: skip
+    "1,\n3,4\n": (
+        False,
+        ",",
+        ".",
+        {"1": [1, 3], "2": "row 1: the value is missing"},
+    ),  # fmt: skip
+    "vg;vds\n1;2\n3;4\n5\n": "row 3: 1 fields against 2",
+    "vg,vds\n1,2\n3,4\n5\n": "row 3: 1 fields against 2",
+    "vg,vds\n1.5,2\n3,4\n5\n": "row 3: 1 fields against 2",
+    "vg\tvds\n1\t2\n3\t4\n5\n": "row 3: 1 fields against 2",
+    "vg,vds\n1,2\n3\n": "row 2: 1 fields against 2",
+    "vg,vds\n1,2,3\n": "row 1: 3 fields against 2",
+    "a,b,c\n1,2,3\n4,5\n6,7,8\n": "row 2: 2 fields against 3",
+    "vg;vds\n1,5;2\n3,5\n": "row 2: 1 fields against 2",
+    "1;2\n" * 1500 + "7\n": "row 1501: 1 fields against 2",
+    "vg\tvds\n0,5\t1,5": (True, "\t", ",", {"vg": [0.5], "vds": [1.5]}),
+    "0,5\t1,5": (False, "\t", ",", {"1": [0.5], "2": [1.5]}),
+    'vg;vds\n"1,5";2': (True, ";", ",", {"vg": [1.5], "vds": [2]}),
+    "V,g;I\n1;2": (True, ";", ".", {"V,g": [1], "I": [2]}),
+    "vg,vds,\n1,2,\n": (True, ",", ".", {"vg": [1], "vds": [2]}),
+    "vg,vds\n": "has no column of numbers",
+    "vg\n1\n\n2\n": (True, ";", ".", {"vg": "row 2: the value is missing"}),
+    "\n\nvg\n1\n": (True, ";", ".", {"vg": [1]}),
+    "vg\n3,\n": "has no column of numbers",  # '3,' is not a number
+    "a;b,c\n1,2\n": "row 1: 1 fields against 2",
+}
+
+
+@pytest.mark.parametrize("text", _PROBES)
+def test_the_first_row_decides_the_reading(text):
+    want = _PROBES[text]
+    if isinstance(want, str):
+        with pytest.raises(TableError, match=want):
+            read_table(csv(text)).values("vg")
+        return
+    header, delimiter, decimal, columns = want
+    table = read_table(csv(text))
+    assert (table.header, table.delimiter, table.decimal) == (
+        header,
+        delimiter,
+        decimal,
+    )
+    for name, values in columns.items():
+        if isinstance(values, str):
+            with pytest.raises(TableError, match=values):
+                table.values(name)
+        else:
+            assert table.values(name) == values
+
+
+def test_a_comma_file_with_a_header_and_the_wrong_row_count_names_the_row():
+    with pytest.raises(TableError, match=r"row 2: 1 fields against 2"):
+        read_table(csv("vg,vds\n1,2\n3\n"), delimiter=",")
+
+
+def test_the_worst_ten_mb_file_is_read_inside_the_hook_limit():
+    import time
+
+    # headerless, one column of decimal commas, ending in an integer: two full splits
+    body = "".join(
+        f"{(i % 2001 - 1000) / 200:.4f}\n".replace(".", ",") for i in range(1_350_000)
+    )
+    file = csv(body + "7\n")
+    assert 9 * 2**20 < file.size < 10 * 2**20
+    start = time.perf_counter()
+    table = read_table(file)
+    assert time.perf_counter() - start < 3.0
+    assert table.values("1")[-1] == 7

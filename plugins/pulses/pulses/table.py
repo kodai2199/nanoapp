@@ -2,14 +2,16 @@
 
 A CSV needs only the standard library. Feather and Parquet need pyarrow, imported
 only when one of them is read. Every guess (header row, delimiter, decimal mark,
-column) can be overridden; ``None`` means detect. The reading is strict: a value
+column) can be overridden; ``None`` means detect, and the first row decides: a semicolon
+or a tab there is the delimiter, else a comma; a headerless file whose commas do not split
+every row alike is one column with decimal commas; every row must have as many fields as
+the first, or the file is refused naming the row. The reading is strict: a value
 that is missing, not a number or not finite refuses the whole file and names its row
 (counted from 1 in file order, without the header row).
 """
 
 import csv
 import io
-import itertools
 import math
 import re
 import tomllib
@@ -21,7 +23,6 @@ from nanoapp_sdk import File, ParameterError
 __all__ = ["Table", "TableError", "describe", "number", "read_table", "text"]
 
 MAX_BYTES = 10 * 1024 * 1024
-SAMPLE = 1000  # the lines the delimiter is chosen on
 _FORMATS = {
     ".csv": "csv", ".txt": "csv", ".tsv": "csv",
     ".feather": "feather", ".arrow": "feather", ".parquet": "parquet",
@@ -188,7 +189,10 @@ def _unique(names):
 
 
 def _is_number(cell, mark) -> bool:
-    return bool(_NUMBER.fullmatch(cell.replace(",", ".") if mark == "," else cell))
+    """A number: plain, or with ``mark`` "," also digits-comma-digits."""
+    return bool(_NUMBER.fullmatch(cell)) or bool(
+        mark == "," and _COMMA_NUMBER.fullmatch(cell)
+    )
 
 
 def _split(text, delimiter):
@@ -201,36 +205,28 @@ def _split(text, delimiter):
     return rows
 
 
-def _lengths(rows) -> set:
-    """The numbers of fields the rows have; a blank line is not a row of fields."""
-    return set(map(len, rows)) - {0}
+def _fields(text, mark) -> int:
+    """How many fields ``mark`` splits the first row of ``text`` into."""
+    try:
+        return len(next(csv.reader(io.StringIO(text), delimiter=mark), []))
+    except csv.Error:
+        raise TableError("not_csv") from None
 
 
-def _detect(text):
-    """``(delimiter, rows)``: the delimiter that splits every row into the same number of
-    fields (one counts), then the one that makes the most cells numbers, then the one giving
-    most fields. Chosen on the first rows; the winner's whole file must agree."""
-    head = "".join(itertools.islice(io.StringIO(text), SAMPLE))
-    ranked = []
-    for candidate in _DELIMITERS:
-        try:
-            rows = [row for row in _split(head, candidate) if row]
-        except TableError:
-            rows = []
-        cells = [cell for row in rows for cell in row]
-        mark = "." if candidate == "," else ","
-        regular = len(_lengths(rows)) == 1
-        fraction = (
-            sum(_is_number(c, mark) for c in cells) / len(cells) if cells else 0.0
-        )
-        ranked.append((regular, fraction, len(rows[0]) if regular else 0, candidate))
-    ranked.sort(key=lambda r: r[:3], reverse=True)  # a stable sort: ties keep the order
-    for regular, _, _, candidate in ranked:
-        if regular:
-            rows = _split(text, candidate)
-            if len(_lengths(rows)) <= 1:
-                return candidate, rows
-    return ranked[0][3], _split(text, ranked[0][3])
+def _delimiter(text):
+    """The first row decides: ";" or tab if it splits it, else ",", else one column.
+    A comma file is read as one column of decimal commas when its first row is all
+    numbers and the comma does not split every row alike."""
+    for mark in ";\t":
+        if _fields(text, mark) > 1:
+            return mark
+    if _fields(text, ",") < 2:
+        return ";"
+    first = next(csv.reader(io.StringIO(text)))
+    if all(_NUMBER.fullmatch(c) for c in first if c.strip()):
+        if len({len(row) for row in _split(text, ",") if row}) > 1:
+            return ";"
+    return ","
 
 
 def _read_csv(file, header, delimiter, decimal) -> Table:
@@ -240,29 +236,30 @@ def _read_csv(file, header, delimiter, decimal) -> Table:
         raise TableError("not_text", file=file.name) from None
     if delimiter is not None and delimiter == decimal:
         raise TableError("same_mark")
-    delimiter, rows = (
-        (delimiter, _split(text, delimiter)) if delimiter else _detect(text)
-    )
+    text = text.lstrip("\r\n")
+    if delimiter is None:
+        delimiter = _delimiter(text)
+    rows = _split(text, delimiter)
     if decimal is None:
-        holds = delimiter != "," and any(
-            _COMMA_NUMBER.fullmatch(c) for row in rows for c in row
+        decimal = (
+            ","
+            if delimiter != ","
+            and any(_COMMA_NUMBER.fullmatch(c) for row in rows for c in row)
+            else "."
         )
-        decimal = "," if holds else "."
     top = rows[0] if rows else []
-    first = next((row for row in rows if row), [])
     if header is None:  # some cell that is not empty and not a number
         header = any(c.strip() and not _is_number(c, decimal) for c in top)
-    if len(_lengths(rows)) > 1:
-        bad = next(i for i, row in enumerate(rows) if row and len(row) != len(first))
-        raise TableError(
-            "ragged",
-            file=file.name,
-            row=bad + 1 - header,
-            found=len(rows[bad]),
-            expected=len(first),
-        )
-    width = len(first)
-    names = _unique(top + [""] * (width - len(top)) if header else range(1, width + 1))
+    for index, row in enumerate(rows):
+        if row and len(row) != len(top):
+            raise TableError(
+                "ragged",
+                file=file.name,
+                row=index + 1 - header,
+                found=len(row),
+                expected=len(top),
+            )
+    names = _unique(top if header else range(1, len(top) + 1))
     data = rows[1:] if header else rows
     columns = {
         name: [row[i] if i < len(row) and row[i].strip() else None for row in data]
@@ -271,9 +268,7 @@ def _read_csv(file, header, delimiter, decimal) -> Table:
     numeric = []
     for name, cells in columns.items():
         seen = [c for c in cells if c is not None]
-        if decimal == ",":
-            seen = [c.replace(",", ".") for c in seen]
-        count = sum(1 for _ in filter(None, map(_NUMBER.fullmatch, seen)))
+        count = sum(_is_number(c, decimal) for c in seen)
         if count and 2 * count >= len(seen):
             numeric.append(name)
     return Table(file, "csv", columns, numeric, header, delimiter, decimal)

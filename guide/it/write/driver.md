@@ -210,6 +210,31 @@ L’app cerca la corrispondenza in base al nome e ai metodi indicati dall’espe
 
 In una copia bastano il nome, l’etichetta e i metodi chiamati.
 
+## Interruttori sulla scheda del canale {#switches}
+
+Un driver può aggiungere opzioni sì/no alla scheda di ogni canale in **Strumenti**. `switches` nel decoratore associa un
+nome a `Switch(label, help=None, default=False)`; etichetta e aiuto sono un testo oppure un testo per lingua. Al massimo
+4, e il nome è un nome Python. I driver Keithley ne hanno uno, un controllo che l’uscita sia ancora accesa:
+
+```python
+--8<-- "plugins/keithley/keithley/base.py:switch"
+```
+
+```python
+@driver(name="Keithley 2612", channels=("a", "b"), switches=OUTPUT_CHECK)
+```
+
+Il driver legge la scelta dell’utente come `self.switches[canale][nome]`, un `bool`, e non prima che `connect` sia stato
+eseguito. Quando un’uscita si è spenta, `raise OutputOff(canale)` fa fallire la misura nominando quel canale:
+
+```python
+--8<-- "plugins/keithley/keithley/base.py:checked"
+```
+
+Un interruttore cambia il comportamento del driver; non arriva al modulo dell’esperimento. Una dichiarazione sbagliata
+(non è un dizionario, più di 4, un nome non valido, un `default` che non è un `bool`) è un `DeclarationError` al
+caricamento del file.
+
 ## Provare un driver nei test {#fake}
 
 I test non aprono mai uno strumento reale: una sessione vera può accendere un’uscita vera, e fallisce su qualunque

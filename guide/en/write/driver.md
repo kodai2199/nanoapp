@@ -201,6 +201,30 @@ The app matches by name and by the methods the experiment names:
 
 Name, label and the methods called are enough in a copy.
 
+## Switches on the channel card {#switches}
+
+A driver can add on/off options to each channel's card on **Instruments**. `switches` in the decorator maps a name to
+`Switch(label, help=None, default=False)`; label and help are text, or one text per language. At most 4, and a name is a
+Python name. The Keithley drivers have one, a check that the output is still on:
+
+```python
+--8<-- "plugins/keithley/keithley/base.py:switch"
+```
+
+```python
+@driver(name="Keithley 2612", channels=("a", "b"), switches=OUTPUT_CHECK)
+```
+
+The driver reads the user's choice as `self.switches[channel][name]`, a `bool`, and not before `connect` has run. When an
+output has gone off, `raise OutputOff(channel)` fails the run with that channel named:
+
+```python
+--8<-- "plugins/keithley/keithley/base.py:checked"
+```
+
+A switch changes how the driver behaves; it does not reach the experiment's form. A wrong declaration (not a dict, more
+than 4, a bad name, a `default` that is not a `bool`) is a `DeclarationError` when the file loads.
+
 ## Testing a driver {#fake}
 
 Tests never open a real instrument: a real session can switch a real output on and fails on every

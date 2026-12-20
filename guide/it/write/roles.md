@@ -96,6 +96,21 @@ Le impostazioni stanno sul ruolo, e non in un lungo elenco di parametri, perché
 sé le relative impostazioni e toglierla le fa sparire. Il `check` dell’esperimento legge direttamente
 `source.settings.use`, senza dover associare "sorgente 3" a "start sorgente 3".
 
+## Che cosa dice una scelta al codice: i suoi limiti {#limits}
+
+`check`, `layout`, `plan` e `confirm` ricevono ogni canale scelto come un `Pick`: `role`, `index`, `channel`, `kind`,
+`settings`, `at_end` e `limits`. `limits` è un dizionario in sola lettura dei limiti che il canale ha per questa misura,
+come `max_voltage` o `max_edge`; è `{}` se il tipo non ne ha. Un limite lasciato vuoto dall’utente non compare fra le
+chiavi:
+
+```python
+--8<-- "plugins/pulses/pulses/checks.py:edge"
+```
+
+Qui `max_edge` è facoltativo, quindi `.get` dà `None` se l’utente non ne ha impostato uno. Il modulo può così dire che lo
+strumento non ammette salti diretti prima che la misura parta. Che cos’è `max_edge` e come lo usa una misura: [Salti
+diretti](pacing.md#edges).
+
 ## A fine misura: azzerare o lasciare acceso {#at-end}
 
 Quando una misura finisce, ogni canale che ha usato torna nel suo stato sicuro: una sorgente DC, ad esempio, scende a

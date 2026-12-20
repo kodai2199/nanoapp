@@ -3,7 +3,7 @@
 Questa pagina elenca tutto quello che l’SDK dei plugin (`nanoapp_sdk`) esporta, con le firme e le docstring ricavate
 direttamente dal sorgente. Gli esempi completi e le ragioni dietro ciascun nome si trovano invece nel
 [Riferimento rapido](reference.md).
-La forma a classe (`Experiment`, `Analysis`, `Heading`, `Line`, `Params`, `Settings`), i disegni (`Path`, `drawn`) e `Kind.walker` compaiono più sotto, con il resto.
+La forma a classe (`Experiment`, `Analysis`, `Heading`, `Line`, `Params`, `Settings`), i grafici (`Plot`, `Map`, `Ref`), `FromFile`, `Switch`, i disegni (`Path`, `drawn`) e `Kind.walker` compaiono più sotto, con il resto.
 
 ## Decoratori {#decorators}
 

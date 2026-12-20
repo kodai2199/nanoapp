@@ -56,13 +56,25 @@ def shown_words(keys: Keys) -> list[str]:
     return found
 
 
+def drawn_titles(keys: Keys) -> list[str]:
+    """The texts of the visible items that begin with a voltage (a plot title, an axis title), with their subscripts."""
+    return [
+        text
+        for item in walk(keys.shown.window.contentItem(), "reading the titles")
+        if isinstance(text := item.property("text"), str)
+        and item.isVisible()
+        and text.startswith("V<sub>")
+    ]
+
+
 def raw(keys: Keys) -> list[str]:
     return [t for t in shown_words(keys) if RAW.search(t)]
 
 
+@pytest.mark.parametrize("pulsed", ["gate", "drain"])
 @pytest.mark.parametrize("language", ["en", "it"])
 def test_a_pulses_run_shows_no_raw_names(
-    start_app: Start, tmp_path: Path, language: str
+    start_app: Start, tmp_path: Path, language: str, pulsed: str
 ) -> None:
     require_pyarrow(pyarrow_cached(tmp_path / "arrow"))
     levels = tmp_path / "pulses.csv"
@@ -70,7 +82,7 @@ def test_a_pulses_run_shows_no_raw_names(
     keys = open_experiment(
         start_app, tmp_path, PULSES, "Pulses",
         (1280, 900), files={"file": levels}, wait="0.05", other_wait="0.05",
-        other_use="swept", other_start="0", other_stop="0.2", other_points="2",
+        pulsed=pulsed, other_use="swept", other_start="0", other_stop="0.2", other_points="2",
     )  # fmt: skip
     assert keys.shown.bridges.language.setLanguage(language)
     keys.shown.settle()
@@ -99,6 +111,9 @@ def test_a_pulses_run_shows_no_raw_names(
             keys.shown.settle()
         assert not (found := raw(keys)), (plot, found)
         seen.append(shown_words(keys))
+        titles = drawn_titles(keys)
+        wrong = "g" if pulsed == "drain" else "ds"
+        assert not [t for t in titles if f"V<sub>{wrong}</sub>" in t], (plot, titles)
     # Alt+n shows plot n: no two plots say the same words
     assert all(a != b for i, a in enumerate(seen) for b in seen[i + 1 :]), seen
     leave(keys)

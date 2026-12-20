@@ -1,0 +1,71 @@
+[project]
+name = "pulses"
+version = "0.3.1"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = ["nanoapp-sdk>=0.13,<0.14", "pyarrow==26.0.1"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+# A plugin is a project of its own, not a package to install and not a member of
+# the app's workspace. Inside this repository it takes the SDK from the folder beside it.
+# The path below is relative to this repository: for a plugin kept elsewhere, change it
+# to where the SDK is (or drop the [tool.uv.sources] table and install nanoapp-sdk).
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+nanoapp-sdk = { path = "../../packages/nanoapp-sdk", editable = true }
+
+# Keeps pytest from climbing to the repository's own settings.
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+[tool.nanoapp]
+entries = ["pulses.form:pulses"]
+
+# >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.
+[[tool.nanoapp.declared]]
+entry = "pulses.form:pulses"
+kind = "experiment"
+format = 4
+name = { en = "Pulses", it = "Impulsi" }
+roles = [
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"], label = { en = "Gate", it = "Gate" } },
+  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"], label = { en = "Drain", it = "Drain" } },
+]
+columns = [
+  { name = "point", unit = "", label = "Point" },
+  { name = "repeat", unit = "", label = "Repeat" },
+  { name = "row", unit = "", label = "Row" },
+  { name = "vg", unit = "V", label = "Vg" },
+  { name = "vds", unit = "V", label = "Vds" },
+  { name = "vg_read", unit = "V", label = "Vg read" },
+  { name = "vds_read", unit = "V", label = "Vds read" },
+  { name = "ids", unit = "A", label = "Ids" },
+  { name = "ig", unit = "A", label = "Ig" },
+  { name = "t_set", unit = "s", label = "T set" },
+]
+plots = []
+check = true
+confirm = true
+plan = true
+parameters = [
+  { name = "pulsed", type = "str", default = "gate", choices = ["gate", "drain"], choice_labels = { gate = { en = "Gate", it = "Gate" }, drain = { en = "Drain", it = "Drain" } }, label = { en = "Pulsed channel", it = "Canale a impulsi" }, heading = { en = "Pulses", it = "Impulsi" } },
+  { name = "edges", type = "str", default = "ramped", choices = ["ramped", "direct"], choice_labels = { ramped = { en = "Ramped", it = "A rampa" }, direct = { en = "Direct", it = "Diretti" } }, label = { en = "Edges", it = "Fronti" }, heading = { en = "Pulses", it = "Impulsi" } },
+  { name = "wait", type = "float", unit = "s", default = 0.4, min = 0.0, max = 86400.0, step = 0.1, label = { en = "Wait after each value", it = "Attesa dopo ogni valore" }, help = { en = "Software timing: the wait starts once the level is set. It is not a pulse width: walks and readings add time, and the real times are saved.", it = "Tempi del software: l'attesa inizia quando il livello è impostato. Non è la larghezza di un impulso: rampe e letture aggiungono tempo, e i tempi reali sono salvati." }, heading = { en = "Pulses", it = "Impulsi" } },
+  { name = "file", type = "file", suffixes = [".csv", ".txt", ".tsv", ".feather", ".arrow", ".parquet"], max_kb = 10240, label = { en = "File", it = "File" }, heading = { en = "Pulse file", it = "File degli impulsi" }, drawing = true, from_file = "file" },
+  { name = "column", type = "str", default = "", label = { en = "Column", it = "Colonna" }, heading = { en = "Pulse file", it = "File degli impulsi" }, drawing = true, from_file = "file" },
+  { name = "header", type = "bool", default = true, label = { en = "Header row", it = "Riga di intestazione" }, heading = { en = "Pulse file", it = "File degli impulsi" }, drawing = true, from_file = "file" },
+  { name = "delimiter", type = "str", default = "comma", choices = ["comma", "semicolon", "tab"], choice_labels = { comma = { en = "Comma", it = "Virgola" }, semicolon = { en = "Semicolon", it = "Punto e virgola" }, tab = { en = "Tab", it = "Tabulazione" } }, label = { en = "Delimiter", it = "Delimitatore" }, heading = { en = "Pulse file", it = "File degli impulsi" }, drawing = true, from_file = "file" },
+  { name = "decimal", type = "str", default = ".", choices = [".", ","], label = { en = "Decimal separator", it = "Separatore decimale" }, heading = { en = "Pulse file", it = "File degli impulsi" }, drawing = true, from_file = "file" },
+  { name = "other_use", type = "str", default = "fixed", choices = ["fixed", "swept"], choice_labels = { fixed = { en = "Fixed", it = "Fisso" }, swept = { en = "Swept", it = "Spazzato" } }, label = { en = "Use", it = "Uso" }, help = { en = "Vds when the gate is pulsed, Vg when the drain is.", it = "Vds quando si pulsa il gate, Vg quando si pulsa il drain." }, heading = { en = "Other channel", it = "Altro canale" } },
+  { name = "other_value", type = "float", unit = "V", default = 0.0, label = { en = "Value", it = "Valore" }, heading = { en = "Other channel", it = "Altro canale" }, when = { name = "other_use", values = ["fixed"] } },
+  { name = "other_start", type = "float", unit = "V", default = 0.0, label = { en = "Start", it = "Inizio" }, heading = { en = "Other channel", it = "Altro canale" }, line = 1, when = { name = "other_use", values = ["swept"] } },
+  { name = "other_stop", type = "float", unit = "V", default = 0.01, label = { en = "Stop", it = "Fine" }, heading = { en = "Other channel", it = "Altro canale" }, line = 1, when = { name = "other_use", values = ["swept"] } },
+  { name = "other_points", type = "int", default = 3, min = 2, max = 100000, label = { en = "Points", it = "Punti" }, heading = { en = "Other channel", it = "Altro canale" }, line = 1, when = { name = "other_use", values = ["swept"] } },
+  { name = "other_wait", type = "float", unit = "s", default = 0.4, min = 0.0, max = 86400.0, step = 0.1, label = { en = "Wait after a change", it = "Attesa dopo una modifica" }, heading = { en = "Other channel", it = "Altro canale" } },
+]
+# <<< nanoapp

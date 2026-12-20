@@ -37,6 +37,14 @@ first_party = true
 min_app = "0.2.0"
 
 [[plugin]]
+id = "pulses"
+name = {en = "Pulses", it = "Impulsi"}
+description = {en = "Gate or drain pulses from a CSV, Feather or Parquet file, with the other channel fixed or swept, ramped or direct edges and a confirmation before the start.", it = "Impulsi di gate o di drain da un file CSV, Feather o Parquet, con l'altro canale fisso o spazzato, fronti a rampa o diretti e una conferma prima dell'avvio."}
+git = "https://github.com/kodai2199/nanoapp"
+first_party = true
+min_app = "0.2.0"
+
+[[plugin]]
 id = "sim-cryostat"
 name = {en = "Simulated cryostat", it = "Criostato simulato"}
 description = {en = "A temperature controller to try a series over a temperature without hardware.", it = "Un controllore di temperatura per provare una serie su una temperatura senza hardware."}

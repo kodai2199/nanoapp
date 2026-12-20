@@ -18,7 +18,10 @@ def pick(channel="k:a", model=None, check=None, **limits):
     """A picked channel as the core sends it: ``check`` is the output-check switch (None: none)."""
     switches = {}
     if check is not None:
-        label = {"en": "Stop a run if this output switches off", "it": "Ferma la misura"}
+        label = {
+            "en": "Stop a run if this output switches off",
+            "it": "Ferma la misura",
+        }
         switches["output_check"] = {"label": label, "on": check}
     return {
         "channel": channel,

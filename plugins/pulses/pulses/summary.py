@@ -86,7 +86,7 @@ def _model(pick) -> dict:
 
 
 def _check(pick) -> str:
-    """"on" or "off" for the output check switch of the pick's channel, "none" if it has none."""
+    """ "on" or "off" for the output check switch of the pick's channel, "none" if it has none."""
     found = pick.switches.get(CHECK_SWITCH)
     return "none" if found is None else ("on" if found["on"] else "off")
 

@@ -150,7 +150,10 @@ def test_confirm_lists_r8():
     assert "Wait after a change: 0.4 s" in text
     assert "Gate: k:a (Keithley 2612), current limit 1 µA" in text
     assert "Drain: k:b (Keithley 2612), current limit 1 µA" in text
-    assert "Output check (stop a run if an output switches off): on for the gate, off" in text
+    assert (
+        "Output check (stop a run if an output switches off): on for the gate, off"
+        in text
+    )
     assert lines[-1] == (
         "Both outputs are switched on, and walked to 0 V at the end, on Stop and on an error"
     )

@@ -228,6 +228,13 @@ In questo caso **Avvia**{.ui} apre la finestra **Prima di questa misura**{.ui} c
 Ogni riga è un testo o un testo per lingua. La funzione riceve lo stesso modulo di `check`, che a quel punto è già stato
 superato, e il riepilogo resta nella registrazione della misura. Un esperimento senza `confirm` parte subito.
 
+Ogni canale scelto (`form.gate`) porta anche dei dati sul suo strumento, in sola lettura e noti senza collegarsi
+(li vedono `check`, `plan` e `confirm`): `limits` (i limiti del canale, `{}` se non ce ne sono), `model` (il nome
+dichiarato dal driver) e `switches`, `{chiave: {"label": {"en": ..., "it": ...}, "on": True o False}}`: gli
+interruttori che il driver dichiara per il canale, come impostati nella pagina Strumenti. L’indirizzo del canale non
+compare mai. In un test gli interruttori si danno con
+`testing.confirm(esperimento, roles=..., switches={"gate": {"output_check": True}})`.
+
 ??? note "Il riepilogo nella coda e nelle serie"
     Per una misura aggiunta alla coda il riepilogo compare al momento dell’aggiunta. Una serie mostra un unico
     riepilogo per tutte le sue misure, e in seguito la coda non si ferma più per chiederlo.

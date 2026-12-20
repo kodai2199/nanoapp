@@ -212,6 +212,19 @@ plugins/pulses/pulses/summary.py  plan() and confirm(): R8</pre>
   </ul>
 </section>
 
+<section class="space-y-4" id="parts-g"><h2 class="text-2xl font-bold">Parts G1 to G4: Giulio's answers on #151</h2>
+  <p>Added 2026-12-20, after the council (architect, reviewer). They run after D1 and D2 are merged, before F1 and F2.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Part</th><th>Answer</th><th>Builds</th><th>Owns</th></tr></thead>
+    <tbody>
+      <tr><th>G1 · Words</th><td>Q4, Q9, Q10</td><td>One wording for every plugin's file refusals: "Choose a file for “Pulse file”" and "pulses.csv is 14 MB, over the 10 MB limit"; Italian "Scegliere un file per “…”" and "pulses.csv pesa 14 MB, oltre il limite di 10 MB". MB or kB in whole units. With one repeat the progress reads only "row N of M". R5's start line records what the run sets (Q10 a, spec reworded).</td><td><code class="p">problems.toml</code>, <code class="p">filereads.py</code>, <code class="p">ExperimentWords.qml</code>, the spec</td></tr>
+      <tr><th>G2 · Instrument facts</th><td>Q2 a</td><td><code class="p">Pick</code> gains read-only <code class="p">model</code> (the driver's declared name) and <code class="p">switches</code>, <code class="p">{key: {"label": {en, it}, "on": bool}}</code>, beside <code class="p">limits</code>. The core computes them (<code class="p">channels.facts_of</code> beside <code class="p">limits_of</code>) and <code class="p">roles_payload</code> takes one <code class="p">facts(channel)</code> callable, in check, plan and confirm. "on" comes from the same merge of defaults the worker uses: one shared function, tested from both sides. Never addresses, VISA strings, IPs or paths. Not in the check cache key. Pulses' confirm lists each channel's model and "Stop a run if this output switches off" (R8).</td><td><code class="p">declare/form.py</code> (Pick), <code class="p">formcheck.py</code>, <code class="p">runcontrol.py</code>, <code class="p">runner.py</code>, <code class="p">channels</code>, pulses <code class="p">summary.py</code></td></tr>
+      <tr><th>G3 · Plots follow the pulsed channel</th><td>Q7 b</td><td>No new SDK API: the existing <code class="p">layout(form)</code> hook (lock-in uses it) returns the plots. Pulses keeps its columns fixed and, from the Pulsed channel answer, draws V_g or V_ds with matching titles and labels. The record keeps the resolved plots, so old runs reopen unchanged; Compare leaves a plot out with its note when runs answered differently. One SDK test that a <code class="p">Plot</code> with options survives <code class="p">layout</code> into the record and the PNG.</td><td>pulses <code class="p">plots.py</code>, <code class="p">form.py</code>; one SDK test</td></tr>
+      <tr><th>G4 · A note under any field</th><td>Q1 a</td><td>A form hook may return <code class="p">notes</code>, <code class="p">{field name: text or {"en", "it"}}</code>, for any field of the form, the file field included (the from_file hook and the check). The app shows a small text under the field, inside the delegate keyed by name (no rebuild, focus kept), and keeps the last note while a check is busy. Words pass the translation check. Pulses puts its preview line (R2) under the file field.</td><td><code class="p">declare/form.py</code>, <code class="p">wire.py</code>, <code class="p">formcheck.py</code>, <code class="p">filereads.py</code>, <code class="p">fields.py</code>, <code class="p">RunParametersCard.qml</code>, pulses</td></tr>
+    </tbody></table></div>
+  <p>Order: G1 and G3 can run beside each other; G2 then G4, since both change <code class="p">declare/form.py</code>. Each part: a builder, then a separate reviewer, then a local merge.</p>
+</section>
+
 <section class="space-y-4" id="rules"><h2 class="text-2xl font-bold">Rules every part keeps</h2>
   <ul class="list-disc pl-6 space-y-2 max-w-4xl">
     <li><b>Boundaries:</b> the SDK imports the standard library only and parses on Python 3.11. The core imports no Qt, no plugin code and no pyarrow. pyarrow lives only in <code class="p">plugins/pulses</code>.</li>
@@ -268,7 +281,7 @@ plugins/pulses/pulses/summary.py  plan() and confirm(): R8</pre>
 <section class="space-y-4" id="versions"><h2 class="text-2xl font-bold">Versions</h2>
   <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
     <thead><tr><th>Version</th><th>Date</th><th>What changed</th></tr></thead>
-    <tbody><tr><td>0.1</td><td>2026-12-17</td><td>First draft, from spec 1.0 and the code on master at cd423eb0.</td></tr></tbody>
+    <tbody><tr><td>0.1</td><td>2026-12-17</td><td>First draft, from spec 1.0 and the code on master at cd423eb0.</td></tr><tr><td>0.2</td><td>2026-12-20</td><td>Parts G1 to G4 from Giulio's answers on #151, shaped by the council.</td></tr></tbody>
   </table></div>
 </section>
 

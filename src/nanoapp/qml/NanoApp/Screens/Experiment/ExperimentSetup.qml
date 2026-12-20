@@ -67,6 +67,7 @@ ColumnLayout {
         headings: root.experiment.headings ?? []
         hidden: Run.hidden
         files: Run.files
+        notes: Run.fieldNotes
         ref: root.ref
         onFileChosen: (name, url) => Run.chooseFile(name, url)
         onFileAgain: name => Run.readFileAgain(name)

@@ -202,6 +202,18 @@ bytes. A `value` must be one of the `choices` when both are given. If the hook r
 refused when the file loads. The fields it names keep their own `Param`: a `str` field that gets `choices` here still
 needs a default of its own.
 
+### A note under a field {#notes}
+
+Either hook can also put a small line of text under any field of the form, the file field included: return
+`Noted(result, notes)` instead of `result`. `notes` is `{field name: text}`, and a text is a string or
+`{"en": ..., "it": ...}`; the app shows the one in its language. The pulses plugin tells the person how it read the
+file, as in the example above. `check` does it the same way: `return Noted(problems, {"gate": "Limit 5 V"})`, with
+`None` for `problems` when it finds none.
+
+- A note is for what the person should know, not a mistake: a problem still goes in the check's problems.
+- Each answer replaces the last: a field with no note in the answer shows none, and takes no space.
+- A name that is not a field of the form is refused as a mistake of the plugin.
+
 ## Check fields against each other {#check}
 
 `min`, `max` and `choices` check one field at a time. For several fields together, or the content of a file,

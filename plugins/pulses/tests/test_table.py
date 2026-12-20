@@ -6,7 +6,7 @@ import math
 import pytest
 from nanoapp_sdk import File
 
-from pulses.table import TableError, describe, read_table
+from pulses.table import TableError, _words, describe, read_table
 
 pa = pytest.importorskip("pyarrow")
 
@@ -469,3 +469,31 @@ def test_the_worst_ten_mb_file_is_read_inside_the_hook_limit():
     table = read_table(file)
     assert time.perf_counter() - start < 3.0
     assert table.values("1")[-1] == 7
+
+
+def test_every_refusal_has_the_fields_its_word_needs():
+    import re
+
+    words = _words()
+    refusals = {
+        "too_large": csv("a\n" + "1\n" * (6 * 2**20)),
+        "no_numbers": csv("vg,vds\n"),
+        "not_csv": csv("vg\r1\r"),
+        "ragged": csv("a,b\n1\n"),
+        "bad_suffix": File("a.xyz", b""),
+        "not_text": File("a.csv", b"\xff\xfe\x00"),
+    }
+    for key, file in refusals.items():
+        with pytest.raises(TableError) as error:
+            read_table(file)
+        assert error.value.key == key
+        for lang in ("en", "it"):
+            need = set(re.findall(r"{(\w+)}", words[lang][key]))
+            assert need <= set(error.value.fields), (key, lang)
+            error.value.say(lang)
+    table = read_table(csv("vg\n1\nx\n\n"))
+    for call in (lambda: table.values("zz"), lambda: table.values("vg")):
+        with pytest.raises(TableError) as error:
+            call()
+        for lang in ("en", "it"):
+            error.value.say(lang)

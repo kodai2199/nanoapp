@@ -196,10 +196,7 @@ def _is_number(cell, mark) -> bool:
 
 
 def _split(text, delimiter):
-    try:
-        rows = list(csv.reader(io.StringIO(text), delimiter=delimiter))
-    except csv.Error:
-        raise TableError("not_csv") from None
+    rows = list(csv.reader(io.StringIO(text), delimiter=delimiter))
     while rows and not rows[-1]:
         rows.pop()
     return rows
@@ -207,10 +204,7 @@ def _split(text, delimiter):
 
 def _fields(text, mark) -> int:
     """How many fields ``mark`` splits the first row of ``text`` into."""
-    try:
-        return len(next(csv.reader(io.StringIO(text), delimiter=mark), []))
-    except csv.Error:
-        raise TableError("not_csv") from None
+    return len(next(csv.reader(io.StringIO(text), delimiter=mark), []))
 
 
 def _delimiter(text):
@@ -237,9 +231,12 @@ def _read_csv(file, header, delimiter, decimal) -> Table:
     if delimiter is not None and delimiter == decimal:
         raise TableError("same_mark")
     text = text.lstrip("\r\n")
-    if delimiter is None:
-        delimiter = _delimiter(text)
-    rows = _split(text, delimiter)
+    try:  # a bare CR line end or a field over 128 KB is not a CSV
+        if delimiter is None:
+            delimiter = _delimiter(text)
+        rows = _split(text, delimiter)
+    except csv.Error:
+        raise TableError("not_csv", file=file.name) from None
     if decimal is None:
         decimal = (
             ","

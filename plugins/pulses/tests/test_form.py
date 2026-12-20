@@ -231,3 +231,17 @@ def test_a_file_just_under_10_mb_is_read_well_inside_the_hook_limit():
     applied = {k: v["value"] for k, v in found.items()}
     assert problems(file, **applied) == {}
     assert time.perf_counter() - start < 3.0  # the SDK's CHECK_LIMIT is 5 s per hook
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["vg\r1\r2\r", "vg\n" + "1" * 200_000 + "\n"],
+    ids=["cr-only", "field-over-128-kb"],
+)
+def test_a_file_the_csv_module_cannot_read_is_refused_in_both_languages(text):
+    assert problems(csv(text))["file"] == "pulses.csv cannot be read as CSV"
+    from pulses.table import TableError, read_table
+
+    with pytest.raises(TableError) as refused:
+        read_table(csv(text))
+    assert refused.value.say("it") == "pulses.csv non si legge come CSV"

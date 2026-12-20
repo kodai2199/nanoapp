@@ -59,6 +59,7 @@ def plan(form):
         },
         "seconds": seconds_of(form, values, others),
         "points": total,
+        "rows": rows,
     }
 
 
@@ -82,7 +83,7 @@ def confirm(form):
     pulsed, other = form.pulsed, OTHER[form.pulsed]
     picks = {"gate": form.gate, "drain": form.drain}
     others = other_levels(form)
-    quantity = {"gate": "Vg", "drain": "Vds"}
+    quantity = {"gate": "V_g", "drain": "V_ds"}
     if form.edges == "direct":
         jumps = [abs(b - a) for a, b in zip(values, values[1:])]
         edge = picks[pulsed].limits.get("max_edge")

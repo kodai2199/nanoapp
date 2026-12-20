@@ -110,6 +110,7 @@ def test_plan_points_and_time():
         other_wait=0.5,
     )
     assert planned["points"] == 9
+    assert planned["rows"] == 3
     assert planned["seconds"] == pytest.approx(9 * 0.4 + 3 * 0.5)
     assert planned["levels"]["gate"] == [0, 1, 0] * 3
     assert planned["levels"]["drain"] == [0.0] * 3 + [0.1] * 3 + [0.2] * 3
@@ -153,7 +154,7 @@ def test_confirm_lists_r8():
     )
     # ramped: no jump; fixed: one value
     again = "\n".join(confirm(file=rows(0, 1), other_value=0.1))
-    assert "largest jump" not in again and "Vds: 0.1 V" in again
+    assert "largest jump" not in again and "V_ds: 0.1 V" in again
 
 
 def test_every_heading_and_the_italian():

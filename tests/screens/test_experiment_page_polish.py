@@ -182,6 +182,24 @@ def test_a_map_says_the_line_and_the_inner_roles_way(
     ]
 
 
+@pytest.mark.parametrize(
+    ("language", "words"),
+    [
+        ("en", "repeat 2 of 3 · row 41 of 200"),
+        ("it", "ripetizione 2 di 3 · riga 41 di 200"),
+    ],
+)
+def test_a_plan_with_rows_says_the_repeat_and_the_row(
+    experiments_screen: Make, language: str, words: str
+) -> None:
+    page = open_run(experiments_screen, "running", instruments="accepted")
+    if language == "it":
+        page.handle("shell.nav.languageSwitch").activated.emit("it")
+    plan = {"levels": {"gate": [0.0, 1.0] * 300}, "points": 600, "rows": 200}
+    page.run._set(plan=plan, view={**page.run.view, "points": 240})
+    assert " ".join(page.texts("liveLeg")) == words
+
+
 LINES = (
     {"name": "order", "label": "Lines", "type": "str", "choices": ["raster", "serpentine"], "default": "raster", "heading": "Lines"},
     {"name": "mode", "label": "Mode", "type": "str", "choices": ["a", "b"], "default": "a"},

@@ -289,7 +289,7 @@ def confirm(experiment, *, params=None, roles=None):
 
 
 def plan(experiment, *, params=None, roles=None):
-    """What the experiment's ``plan`` says the run sets: ``{"levels": {role: [...]}, "seconds", "points"}``.
+    """What the experiment's ``plan`` says the run sets: ``{"levels": {role: [...]}, "seconds", "points", "rows"}``.
 
     Arguments as for ``check``. The levels are the whole lists, in the order the run sets them
     (the app thins them to 20,000 points to draw); ``seconds`` and ``points`` are None unless
@@ -304,7 +304,7 @@ def plan(experiment, *, params=None, roles=None):
         ...     out.set_voltage(0)
         ...     out.set_voltage(top)
         >>> testing.plan(up, params={"top": 2})
-        {'levels': {'out': [0.0, 2.0]}, 'seconds': None, 'points': None}
+        {'levels': {'out': [0.0, 2.0]}, 'seconds': None, 'points': None, 'rows': None}
     """
     decl, form = _form_of(experiment, params, roles)
     return _as_raised(run_plan, decl, form, "plan")

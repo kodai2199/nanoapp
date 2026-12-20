@@ -1299,6 +1299,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>repeat %1 of %2 · row %3 of %4</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>line %1 of %2</source>
         <translation type="unfinished"></translation>
     </message>

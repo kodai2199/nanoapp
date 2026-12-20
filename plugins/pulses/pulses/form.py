@@ -2,6 +2,7 @@
 other channel, fixed or swept (R1 to R4). ``checks`` and ``summary`` are its hooks; the run is D2."""
 
 from nanoapp_sdk import (
+    Column,
     Experiment,
     File,
     FromFile,
@@ -14,7 +15,7 @@ from nanoapp_sdk import (
     kinds,
 )
 
-from pulses import checks, summary
+from pulses import checks, measure, plots, summary
 from pulses.table import TableError
 
 DRAWN = 10_000  # the levels of the file's drawing: longer files are thinned
@@ -58,9 +59,18 @@ def levels_drawing(form):
 @experiment(
     name=t("Pulses", "Impulsi"),
     columns={
-        "point": "", "repeat": "", "row": "", "vg": "V", "vds": "V", "vg_read": "V",
-        "vds_read": "V", "ids": "A", "ig": "A", "t_set": "s",
+        "point": Column("", label=t("Point", "Punto")),
+        "repeat": Column("", label=t("Repeat", "Ripetizione")),
+        "row": Column("", label=t("Row", "Riga")),
+        "vg": Column("V", label="V_g"),
+        "vds": Column("V", label="V_ds"),
+        "vg_read": Column("V", label=t("V_g read", "V_g letta")),
+        "vds_read": Column("V", label=t("V_ds read", "V_ds letta")),
+        "ids": Column("A", label="i_ds"),
+        "ig": Column("A", label="i_g"),
+        "t_set": Column("s", label=t("Level set at", "Livello impostato a")),
     },
+    plots=plots.PLOTS,
 )  # fmt: skip
 class pulses(Experiment):
     gate: kinds.SourceMeter = Role(label=t("Gate", "Gate"))
@@ -121,8 +131,8 @@ class pulses(Experiment):
         choice_labels={"fixed": t("Fixed", "Fisso"), "swept": t("Swept", "Spazzato")},
         label=t("Use", "Uso"),
         help=t(
-            "Vds when the gate is pulsed, Vg when the drain is.",
-            "Vds quando si pulsa il gate, Vg quando si pulsa il drain.",
+            "The drain voltage when the gate is pulsed, the gate voltage when the drain is.",
+            "La tensione di drain quando si pulsa il gate, quella di gate quando si pulsa il drain.",
         ),
     )
     other_value: float = Param(
@@ -177,4 +187,4 @@ class pulses(Experiment):
         return summary.confirm(self)
 
     def measure(self, run):
-        raise NotImplementedError("the run is part D2 of M9.2")
+        measure.measure(self, run)

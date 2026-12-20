@@ -146,4 +146,5 @@ def _shown(
         if result.points is not None
         else max(result.counts.values(), default=0),
         "seconds": result.seconds,
+        "rows": result.rows,
     }, drawings

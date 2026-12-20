@@ -228,3 +228,13 @@ def test_the_log_appearing_after_the_first_run_starts_does_not_skip_it(
         "onlyProblems",
         "settingsRow",
     ]
+
+
+@pytest.mark.parametrize("state", ["form", "running", "done"])
+def test_shift_tab_from_the_first_crumb_leaves_the_page_for_the_side_bar(
+    experiments_screen: Make, state: str
+) -> None:
+    page = open_run(experiments_screen, state)
+    assert walk(page, page.visible("header.backButton"), Qt.Key.Key_Backtab, 1) == [
+        "runsRow"
+    ]

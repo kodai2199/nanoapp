@@ -334,6 +334,23 @@ def test_connect_identifies_and_calls_work_within_limits(start, folder):
     assert reply == {"value": 1.0}
 
 
+def test_jump_and_check_level_reach_the_driver(start, folder):
+    core = start("file_meter:FileMeter")
+    core.hello()
+    path = folder / "volts.jsonl"
+    core.request("connect", address=str(path))
+    begin(core, binding("out", max_voltage=5.0, max_step=0.25, max_edge=2.0))
+    call = {"run": 1, "name": "out"}
+    assert core.request("call", **call, method="check_level", args=[3.0]) == {
+        "value": None
+    }
+    assert core.request("call", **call, method="jump", args=[1.5]) == {"value": None}
+    assert volts(path)[-1] == 1.5
+    with pytest.raises(RemoteError) as caught:
+        core.request("call", **call, method="jump", args=[4.5])
+    assert caught.value.type == "LimitError"
+
+
 def test_a_failing_connect_leaves_the_worker_up_and_not_connected(start, folder):
     core = start("file_meter:FileMeter")
     core.hello()

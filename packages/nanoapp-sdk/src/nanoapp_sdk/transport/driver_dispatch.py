@@ -451,10 +451,10 @@ class _DriverWorker(_Worker):
             kind, link = active.links[name]
             method = message.method
             args = message.args
-            if method not in kind.methods:
+            if method not in (*kind.methods, *kind.extra):
                 raise AttributeError(
                     f"{kind.__name__} has no method '{method}'; "
-                    f"its methods are: {', '.join(kind.methods)}"
+                    f"its methods are: {', '.join((*kind.methods, *kind.extra))}"
                 )
             return {"value": kind.call(link, method, *args)}
 

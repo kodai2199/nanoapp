@@ -419,6 +419,7 @@ class PlanResult:
     counts: Mapping[str, int] = field(default_factory=dict)
     seconds: float | None = None
     points: int | None = None
+    rows: int | None = None
     drawings: Mapping[str, list] = field(default_factory=dict)
     problems: tuple[Mapping, ...] = ()
     error: Mapping | None = None
@@ -631,6 +632,7 @@ class FormCheck:
             dict(answer.get("counts") or {}),
             answer.get("seconds"),
             answer.get("points"),
+            answer.get("rows"),
             dict(answer.get("drawings") or {}),
             self._without_unbound(
                 request, entry, chosen, tuple(answer.get("problems") or ())

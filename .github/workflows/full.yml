@@ -41,10 +41,16 @@ jobs:
     env:
       # A window that never appears fails a screen test; without this it would skip.
       NANOAPP_REQUIRE_DRAW: "1"
+      # The pulses screen test builds its plugin's environment offline; without pyarrow it would skip.
+      NANOAPP_REQUIRE_PYARROW: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
         with: { python: "3.14", qt: true, sync: true }
+      # Fills uv's cache with the pulses plugin's pyarrow (the same install the test does, with the network).
+      - name: Warm the cache for pyarrow
+        shell: bash
+        run: uv pip install --target "$RUNNER_TEMP/pyarrow-warm" pyarrow==26.0.1
       # -rs lists the skipped tests with their reason, so a screen test that cannot draw shows up.
       # --tb=short: a long traceback prints the arguments; printing a deleted Qt object crashes the worker.
       # Six files drive real plugin processes through the window and run alone after this one: under load their

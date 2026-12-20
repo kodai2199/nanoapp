@@ -66,6 +66,8 @@ preparazione dei test a impostare `QT_QPA_PLATFORM`).
 - Con `NANOAPP_REQUIRE_DRAW=1` un test di schermata che non è riuscito a disegnare la finestra fallisce, invece di
   essere saltato. La CI imposta questa variabile, ed è bene impostarla anche in locale prima di fidarsi di un test di
   schermata verde.
+- `NANOAPP_REQUIRE_PYARROW=1` fa lo stesso per il test di schermata degli impulsi, che ha bisogno di pyarrow dalla cache
+  offline di uv. L'esecuzione notturna riscalda quella cache e imposta la variabile.
 
 ??? note "Dettagli: test con processi worker veri"
     I test del core avviano processi worker veri, collegati a strumenti finti. Aspettano eventi e mai pause di durata

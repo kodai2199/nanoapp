@@ -278,6 +278,7 @@ def test_an_experiment_without_a_plan_answers_with_no_levels(start):
         "counts": {},
         "seconds": None,
         "points": None,
+        "rows": None,
         "drawings": {},
     }
 

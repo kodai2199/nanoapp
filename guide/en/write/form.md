@@ -243,7 +243,7 @@ def up(run, out: kinds.SourceMeter, top: float = Param(1.0)):
 ```
 
 To add the time the run is expected to take and the points it measures, return `{"levels": {...}, "seconds": 90.0, "points": 861}`
-instead (`points` defaults to the longest list). Roles must be the experiment's own, levels must be finite numbers, and a plan that
+instead (`points` defaults to the longest list). Add `"rows": 200`, the points of one repeat, and the page says "repeat 2 of 3 · row 41 of 200" under the plot while the run goes. Roles must be the experiment's own, levels must be finite numbers, and a plan that
 returns anything else is refused with a `TypeError` that says so. The page draws at most 20,000 points of a level list, thinned evenly, and counts
 points and time from the whole list. An experiment without `plan` shows no preview box. Try it with `testing.plan(experiment, params=...)`;
 the fet-sweeps plugin declares one for each of its three experiments, and tests that the plan equals what a real run sets.

@@ -134,8 +134,8 @@ def test_confirm_lists_r8():
     lines = confirm(
         file=csv("V_g;ids\n0,5;1\n-5;2\n10;3\n"),
         edges="direct",
-        gate=pick("k:a", max_edge=20.0, current_limit=1e-6),
-        drain=pick("k:b", current_limit=1e-6),
+        gate=pick("k:a", "Keithley 2612", True, max_edge=20.0, current_limit=1e-6),
+        drain=pick("k:b", "Keithley 2612", False, current_limit=1e-6),
         other_use="swept",
         other_start=0.0,
         other_stop=0.01,
@@ -148,13 +148,31 @@ def test_confirm_lists_r8():
     assert "3 values, 0 to 0.01 V" in text  # the drain, swept
     assert "9 points" in text and "wait 0.4 s" in text
     assert "Wait after a change: 0.4 s" in text
-    assert "Gate: k:a" in text and "Drain: k:b" in text and "1 µA" in text
+    assert "Gate: k:a (Keithley 2612), current limit 1 µA" in text
+    assert "Drain: k:b (Keithley 2612), current limit 1 µA" in text
+    assert "Output check (stop a run if an output switches off): on for the gate, off" in text
     assert lines[-1] == (
         "Both outputs are switched on, and walked to 0 V at the end, on Stop and on an error"
     )
     # ramped: no jump; fixed: one value
     again = "\n".join(confirm(file=rows(0, 1), other_value=0.1))
     assert "largest jump" not in again and "V_ds: 0.1 V" in again
+
+
+def test_confirm_names_the_model_and_the_check_in_both_languages():
+    from support import DECL, form
+
+    from nanoapp_sdk.declare.form import run_confirm
+
+    gate = pick("k:a", "Keithley 2612", True, current_limit=1e-6)
+    lines = run_confirm(DECL, form(gate=gate, drain=pick("k:b", "Keithley 2612")))
+    it = "\n".join(line["it"] for line in lines)
+    assert "Gate: k:a (Keithley 2612), limite di corrente 1 µA" in it
+    assert "attivo per il gate, non disponibile per il drain" in it
+    # a driver without the switch, or an unknown model, says less and is not an error
+    bare = "\n".join(confirm(gate=pick("k:a"), drain=pick("k:b")))
+    assert "Gate: k:a" in bare and "(" not in bare.split("Gate:")[1].split("\n")[0]
+    assert "Output check" not in bare
 
 
 def test_every_heading_and_the_italian():

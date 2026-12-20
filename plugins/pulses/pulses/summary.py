@@ -7,6 +7,7 @@ from pulses.table import TableError, describe, number, text
 
 LIMIT = 20_000  # the levels a plan sends: the form spreads longer ones evenly
 LANGS = ("en", "it")
+CHECK_SWITCH = "output_check"  # the key the Keithley driver gives "Stop a run if this output switches off"
 
 
 def _steps(delta, pick) -> int:
@@ -78,6 +79,18 @@ def _amps(value) -> dict:
     return {lang: f"{number(value / scale)} {unit}" for lang in LANGS}
 
 
+def _model(pick) -> dict:
+    """`` (Keithley 2612)`` in every language, or nothing when the driver's name is not known."""
+    shown = f" ({pick.model})" if pick.model else ""
+    return {lang: shown for lang in LANGS}
+
+
+def _check(pick) -> str:
+    """"on" or "off" for the output check switch of the pick's channel, "none" if it has none."""
+    found = pick.switches.get(CHECK_SWITCH)
+    return "none" if found is None else ("on" if found["on"] else "off")
+
+
 def confirm(form):
     table, column, values = reading(form)
     pulsed, other = form.pulsed, OTHER[form.pulsed]
@@ -133,16 +146,21 @@ def confirm(form):
     )
     for role in ("gate", "drain"):
         pick, current = picks[role], picks[role].limits.get("current_limit")
+        shown = {
+            "Role": text(f"name_{role}"),
+            "channel": pick.channel,
+            "model": _model(pick),
+        }
+        if current is None:
+            lines.append(text("sum_channel_free", **shown))
+        else:
+            lines.append(text("sum_channel", **shown, current=_amps(current)))
+    states = {role: _check(picks[role]) for role in ("gate", "drain")}
+    if any(state != "none" for state in states.values()):
         lines.append(
             text(
-                "sum_channel",
-                Role=text(f"name_{role}"),
-                channel=pick.channel,
-                current=_amps(current),
-            )
-            if current is not None
-            else text(
-                "sum_channel_free", Role=text(f"name_{role}"), channel=pick.channel
+                "sum_check",
+                **{role: text(f"check_{state}") for role, state in states.items()},
             )
         )
     lines.append(text("sum_end"))

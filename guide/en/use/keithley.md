@@ -105,6 +105,21 @@ The driver keeps the rules of the lab's old app, and keeps them one step further
 
 The driver does not switch between the front and the rear terminals: they stay as the instrument has them.
 
+## Stop a run if the output switches off {#output-check}
+
+Each Keithley channel has a switch, **Stop a run if this output switches off**, on the instruments, off at first. On, the
+driver asks the instrument on every reading whether the output is still on. If it is not, the run stops with "The gate's output
+was switched off during the run" (the role's name, here the gate), and every channel is walked to 0 V as on any error. The question adds a few milliseconds
+to each reading, so leave the switch off unless a run must not go on with a dead output. The switch is read at the start of
+a run; it is off while a run uses the instruments.
+
+## The largest direct edge {#edge}
+
+A Keithley channel sends a level in one command only if you set its **Largest direct edge** on the instruments
+([Set the safety limits](instruments.md#limits)) and the change is not larger than it. The driver also checks the level
+against the model's table and the current limit, as for every level. With no edge set, a run that asks for a direct edge is
+refused before it starts ([Pulses](pulses.md#edges)).
+
 ## What the lab check will confirm {#lab-check}
 
 The tests of the plugin run on a scripted instrument, never on a real one. What they cannot show is checked in the lab, on

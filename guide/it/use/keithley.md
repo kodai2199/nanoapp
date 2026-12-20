@@ -109,6 +109,21 @@ Il driver rispetta le regole della vecchia app del laboratorio, e le porta un pa
 
 Il driver non passa dai morsetti frontali a quelli posteriori e viceversa: restano come li ha lo strumento.
 
+## Fermare la misura se l’uscita si spegne {#output-check}
+
+Ogni canale Keithley ha un interruttore, **Ferma la misura se questa uscita si spegne**, negli strumenti, spento all’inizio.
+Se è attivo, il driver chiede allo strumento a ogni lettura se l’uscita è ancora accesa. Se non lo è, la misura si ferma con
+«The gate's output was switched off during the run» (il messaggio è in inglese, con il nome del ruolo) e ogni canale torna a 0 V, come in ogni errore. La domanda aggiunge qualche
+millisecondo a ogni lettura: lascia l’interruttore spento, a meno che una misura non debba continuare con l’uscita spenta.
+L’interruttore si legge all’avvio di una misura; è spento mentre una misura usa gli strumenti.
+
+## Il salto diretto massimo {#edge}
+
+Un canale Keithley invia un livello con un solo comando solo se hai impostato il suo **Salto diretto massimo** negli strumenti
+([Impostare i limiti di sicurezza](instruments.md#limits)) e la variazione non lo supera. Il driver controlla anche il livello
+rispetto alla tabella del modello e al limite di corrente, come per ogni livello. Senza un salto impostato, una misura che
+chiede un salto diretto è rifiutata prima di partire ([Impulsi](pulses.md#edges)).
+
 ## Che cosa confermerà la verifica sugli strumenti {#lab-check}
 
 I test del plugin girano su uno strumento simulato da uno script, mai su uno vero. Quello che non possono mostrare si

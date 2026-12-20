@@ -77,6 +77,7 @@ per plot, a colour per run.
 
 - Only plots with the same columns on both axes are shared. A plot with several curves, or a map, is left out and a line says
   so; with nothing in common the page reads **These runs have no plot in common.**
+- A plot that only some of the runs declare is left out too. One note under the cards names them all: "Not in every run, left out: V_g and i_ds; i_g." It appears when a run lacks a plot the others have, for example one made with an older version of the experiment.
 - The legend names what makes the runs differ: the parameters with different values (`Vds = 5 V`), else the columns holding one
   value per run, else the run names.
 - The runs of a [series](run.md#series-repeat) are drawn one curve per step, coloured by the value of the step.

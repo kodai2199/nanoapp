@@ -9,6 +9,12 @@ from __future__ import annotations
 import math
 from bisect import bisect_left
 
+
+def say(name: str, parts: tuple[str, str]) -> str:
+    """The name, the number and the unit of a reading, run together without the empty ones."""
+    return " ".join(p for p in (name, *parts) if p)
+
+
 _BIG = 1_000_000  # more points than this are never scanned one by one for a hover
 
 

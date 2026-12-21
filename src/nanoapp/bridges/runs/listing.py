@@ -15,9 +15,10 @@ from nanoapp_core.datafolder import (
 )
 
 from nanoapp_core.plotmodel import say
+from nanoapp_core.store import resolved
 from nanoapp.bridges._text import analysis_name, every_text
 from nanoapp.bridges.finder import fold_words
-from nanoapp.bridges.runs.common import _WORD, _is_active, _resolved, outcome_of
+from nanoapp.bridges.runs.common import _WORD, _is_active, outcome_of
 from nanoapp.bridges.runs.wording import (
     Choices,
     _analysis_labels,
@@ -40,7 +41,7 @@ from nanoapp.bridges.runs.wording import (
 def _going(rows: Sequence[Mapping[str, Any]]) -> set[Path]:
     """The folders of the rows that say a run goes (their record said so, and it was active)."""
     return {
-        _resolved(Path(row["folder"])) for row in rows if row["outcome"] == "running"
+        resolved(Path(row["folder"])) for row in rows if row["outcome"] == "running"
     }
 
 

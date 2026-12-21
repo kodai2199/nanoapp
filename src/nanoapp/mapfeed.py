@@ -23,6 +23,8 @@ from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 from nanoapp_core.numbers import reading_parts
 from nanoapp_core.plotmodel import MAX_CELLS, SCALES, GridAxis
 
+from nanoapp.plotmath import say
+
 UPDATE_MS = 100  # at most ten `changed` a second
 
 
@@ -352,9 +354,9 @@ class MapFeed(QObject):
             "x": x,
             "y": y,
             "z": z,
-            "xText": _say(n["x"], reading_parts(x, n["xu"])),
-            "yText": _say(n["y"], reading_parts(y, n["yu"])),
-            "zText": "" if z is None else _say(n["z"], reading_parts(z, n["zu"])),
+            "xText": say(n["x"], reading_parts(x, n["xu"])),
+            "yText": say(n["y"], reading_parts(y, n["yu"])),
+            "zText": "" if z is None else say(n["z"], reading_parts(z, n["zu"])),
         }
 
     @Slot(float, float, result="QVariantMap")
@@ -474,8 +476,3 @@ class MapFeed(QObject):
 def _blank(n: int) -> array:
     """`n` cells that no point has come to."""
     return array("d", [math.nan]) * n
-
-
-def _say(name: str, parts: tuple[str, str]) -> str:
-    number, unit = parts
-    return " ".join(p for p in (name, number, unit) if p)

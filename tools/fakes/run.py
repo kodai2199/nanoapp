@@ -571,10 +571,10 @@ REAL_PULSES_LINES = (
     {"en": "Wait after a change: 0.4 s", "it": "Attesa dopo una modifica: 0.4 s"},
     {"en": "40 points · about 16 s (wait 0.4 s after each value, plus walks and readings)",
      "it": "40 punti · circa 16 s (attesa di 0.4 s dopo ogni valore, più rampe e letture)"},
-    {"en": "Gate: k:a (Keithley 2612), current limit 1 µA",
-     "it": "Gate: k:a (Keithley 2612), limite di corrente 1 µA"},
-    {"en": "Drain: k:b (Keithley 2612), current limit 1 µA",
-     "it": "Drain: k:b (Keithley 2612), limite di corrente 1 µA"},
+    {"en": "Gate: smu1 · a — back gate (Keithley 2612), current limit 1 µA",
+     "it": "Gate: smu1 · a — back gate (Keithley 2612), limite di corrente 1 µA"},
+    {"en": "Drain: smu1 · b — drain (Keithley 2612), current limit 1 µA",
+     "it": "Drain: smu1 · b — drain (Keithley 2612), limite di corrente 1 µA"},
     PULSE_SWITCH,
     {"en": "Both outputs are switched on, and walked to 0 V at the end, on Stop and on an error",
      "it": "Entrambe le uscite vengono accese e riportate a 0 V alla fine, con Stop e in caso di errore"},
@@ -632,7 +632,7 @@ def real_pulses_offer(blockers: tuple[Problem, ...] = ()) -> Offer:
         roles=tuple((r.name, r.kind) for r in spec.roles),
         parameters=spec.parameters,
         columns={"vg": "V", "vds": "V", "ids": "A", "ig": "A"},
-        plots=(("point", "vg"),),
+        plots=(),
         in_name=(),
         blockers=blockers,
         kind_labels=real_kind_labels(),
@@ -650,14 +650,21 @@ def real_pulses_fields(request: Request, file: str, new: bool) -> FileFieldsResu
     return FileFieldsResult(fields, request=request, notes={"file": PULSE_WORDS})
 
 
-def real_pulses_plan(request: Request) -> PlanResult:
+def real_pulses_plan(request: Request, running: Request | None = None) -> PlanResult:
     """The levels of the file and its drawing, as `pulses.summary.plan` gives them."""
     count = len(PULSE_LEVELS)
     drawing = [{"levels": list(PULSE_LEVELS), "dashed": False}]
+    # a form locked while measuring keeps its values: the run's own say whether the drain is swept
+    swept = (running or request).values.get("other_use") == "swept"
+    drains = (0.1, 0.2, 0.3) if swept else (0.1,)
     return PlanResult(
-        {"gate": PULSE_LEVELS, "drain": (0.1,)},
-        {"gate": count, "drain": 1},
-        16.0,
+        {
+            "gate": PULSE_LEVELS * len(drains),
+            "drain": tuple(v for v in drains for _ in PULSE_LEVELS),
+        },
+        {"gate": count * len(drains), "drain": count * len(drains)},
+        16.0 * len(drains),
+        count * len(drains),
         count,
         drawings={"Pulse file": drawing, "File degli impulsi": drawing},
         request=request,
@@ -1676,7 +1683,7 @@ class StillControl(FakeControl):
             return transfer_plan(request)
         if request.experiment == REAL_PULSES and self.plan_hook is None:
             self._do("plan", request)
-            return real_pulses_plan(request)
+            return real_pulses_plan(request, getattr(self.scene.view, "request", None))
         if request.experiment == REAL_LOCKIN and self.plan_hook is None:
             self._do("plan", request)
             return real_lockin_plan(request)

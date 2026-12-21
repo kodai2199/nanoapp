@@ -663,11 +663,12 @@ def kept_state(kind, link):
 
 
 def _facts_of(binding) -> dict:
-    """The ``model`` and ``switches`` of a binding's driver and channel, as the core sends them."""
+    """The ``model``, ``label`` and ``switches`` of a binding's driver and channel, as the core sends them."""
     spec = binding.driver.__nanoapp__.spec
     chosen = getattr(binding.driver, "switches", {}).get(binding.channel, {})
     return {
         "model": plain(spec.name),
+        "label": binding.text.replace(":", " · ", 1),
         "switches": spec.switch_facts(chosen) if binding.channel else {},
     }
 

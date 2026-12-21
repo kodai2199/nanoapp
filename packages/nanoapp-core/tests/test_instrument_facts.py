@@ -1,5 +1,7 @@
 """What a plugin may read of an instrument: the core and the worker agree on it."""
 
+from dataclasses import replace
+
 from nanoapp_core import instrument_files
 from nanoapp_sdk import Switch, driver, experiment, kinds, testing
 
@@ -49,6 +51,7 @@ def test_facts_hold_the_model_the_merged_limits_and_the_labelled_switches():
     assert facts == {
         "limits": {"max_voltage": 5.0},
         "model": "Probe",
+        "label": "p · a",
         "switches": {
             "check": {"label": {"en": "Stop on off", "it": "Ferma"}, "on": True},
             "fast": {"label": {"en": "Fast", "it": "Fast"}, "on": True},
@@ -91,3 +94,13 @@ def test_the_core_and_the_worker_agree_on_which_switches_are_on():
         ).wait()
         core = {k: v["on"] for k, v in facts["switches"].items()}
         assert seen["worker"] == core == seen["form"], chosen
+
+
+def test_the_label_is_the_channel_as_the_connections_card_names_it():
+    spec = Probe.__nanoapp__.spec
+    wired = replace(item(), wired_to={"a": "back gate"})
+    assert instrument_files.facts_of(wired, spec, "a")["label"] == "p · a — back gate"
+    assert instrument_files.facts_of(wired, spec, "b")["label"] == "p · b"
+    assert instrument_files.facts_of(wired, spec, None)["label"] == "p"
+    assert ADDRESS not in instrument_files.facts_of(wired, spec, "a")["label"]
+    assert instrument_files.facts_of(None, spec, "a")["label"] is None

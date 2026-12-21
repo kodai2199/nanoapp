@@ -129,7 +129,13 @@ class pulses(Experiment):
         label=t("Delimiter", "Delimitatore"),
     )
     decimal: str = Param(
-        ".", choices=(".", ","), label=t("Decimal separator", "Separatore decimale")
+        ".",
+        choices=(".", ","),
+        choice_labels={
+            ".": t("Point (.)", "Punto (.)"),
+            ",": t("Comma (,)", "Virgola (,)"),
+        },
+        label=t("Decimal separator", "Separatore decimale"),
     )
     other_use: str = Param(
         "fixed",

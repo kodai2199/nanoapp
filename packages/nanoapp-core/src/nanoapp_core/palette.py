@@ -103,7 +103,7 @@ def named(name: str, dark: bool = False) -> str:
 
 
 RIGHT = ("green", "orange", "purple", "red", "grey")  # the right axis, none named
-TONE, TONES = 0.1, 8
+TONE, TONES = 0.25, 8
 
 
 def hue(

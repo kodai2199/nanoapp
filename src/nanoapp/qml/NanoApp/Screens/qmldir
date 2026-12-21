@@ -91,6 +91,7 @@ InstrumentsSetRow 1.0 InstrumentsSetRow.qml
 InstrumentsConfirmLimits 1.0 InstrumentsConfirmLimits.qml
 InstrumentsChannelRows 1.0 InstrumentsChannelRows.qml
 singleton Messages 1.0 Messages.qml
+singleton Tree 1.0 Tree.qml
 singleton InstrumentsWords 1.0 InstrumentsWords.qml
 singleton RunWords 1.0 RunWords.qml
 singleton AnalyseWords 1.0 AnalyseWords.qml

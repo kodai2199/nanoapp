@@ -50,18 +50,11 @@ QtObject {
         return causes.length > 0 ? qsTr("%1 · %2").arg(line).arg(causes.reduce((all, text) => qsTr("%1 · %2").arg(all).arg(text))) : line
     }
 
-    // The folders plugins are looked for in, as one phrase.
-    function folders(list) {
-        if (list.length < 2)
-            return list.join("")
-        return qsTr("%1 and %2").arg(list.slice(0, -1).join(", ")).arg(list[list.length - 1])
-    }
-
     // The empty state's second line: where experiments are put (no folder exists yet: said plainly).
-    function emptyText(list) {
-        if (list.length === 0)
+    function emptyText(places) {
+        if (places.length === 0)
             return qsTr("Experiments come in plugins, and no plugins folder exists yet.")
-        return qsTr("Experiments come in plugins: put them in %1.").arg(folders(list))
+        return qsTr("Experiments come in plugins: put them in %1.").arg(list(places))
     }
 
     // What stands before the folder links under the cards.

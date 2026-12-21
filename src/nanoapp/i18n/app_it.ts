@@ -2049,24 +2049,8 @@
         <translation>Strumenti pronti. Prossimo passo: scegliere un esperimento.</translation>
     </message>
     <message>
-        <source>Add instrument</source>
-        <translation>Aggiungi strumento</translation>
-    </message>
-    <message>
         <source>Connect</source>
         <translation>Connetti</translation>
-    </message>
-    <message>
-        <source>Choose channel</source>
-        <translation>Scegli il canale</translation>
-    </message>
-    <message>
-        <source>Set limits</source>
-        <translation>Imposta i limiti</translation>
-    </message>
-    <message>
-        <source>Choose experiment</source>
-        <translation>Scegli un esperimento</translation>
     </message>
     <message>
         <source>Instruments</source>
@@ -2325,24 +2309,6 @@
     <message>
         <source>NanoApp</source>
         <translation>NanoApp</translation>
-    </message>
-    <message>
-        <source>No runs yet</source>
-        <translation>Ancora nessuna misura</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n run(s) · %1</source>
-        <translation>
-            <numerusform>%n&#xa0;misura · %1</numerusform>
-            <numerusform>%n&#xa0;misure · %1</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n run(s)</source>
-        <translation>
-            <numerusform>%n&#xa0;misura</numerusform>
-            <numerusform>%n&#xa0;misure</numerusform>
-        </translation>
     </message>
     <message>
         <source>New user</source>
@@ -3338,6 +3304,17 @@
     <message>
         <source>%1 of %2 points</source>
         <translation>%1 di %2 punti</translation>
+    </message>
+    <message>
+        <source>No runs yet</source>
+        <translation>Ancora nessuna misura</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n run(s) · %1</source>
+        <translation>
+            <numerusform>%n&#xa0;misura · %1</numerusform>
+            <numerusform>%n&#xa0;misure · %1</numerusform>
+        </translation>
     </message>
     <message>
         <source>open the run</source>
@@ -4547,17 +4524,6 @@
 <context>
     <name>StartScreen</name>
     <message>
-        <source>No runs yet</source>
-        <translation>Ancora nessuna misura</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n run(s)</source>
-        <translation>
-            <numerusform>%n&#xa0;misura</numerusform>
-            <numerusform>%n&#xa0;misure</numerusform>
-        </translation>
-    </message>
-    <message>
         <source>Welcome to NanoApp</source>
         <translation>Benvenuto in NanoApp</translation>
     </message>
@@ -4743,24 +4709,6 @@
 </context>
 <context>
     <name>UserSelectScreen</name>
-    <message>
-        <source>No runs yet</source>
-        <translation>Ancora nessuna misura</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n run(s) · %1</source>
-        <translation>
-            <numerusform>%n&#xa0;misura · %1</numerusform>
-            <numerusform>%n&#xa0;misure · %1</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n run(s)</source>
-        <translation>
-            <numerusform>%n&#xa0;misura</numerusform>
-            <numerusform>%n&#xa0;misure</numerusform>
-        </translation>
-    </message>
     <message>
         <source>Who is measuring?</source>
         <translation>Chi sta misurando?</translation>

@@ -53,17 +53,7 @@ QtObject {
         return channel.kinds.map(item => item.label).join(" · ")
     }
 
-    // "x 1.20 mV · y 0.30 mV": a channel's readings in a row.
-    function readingsRow(readings, rich) {
-        return readings.filter(item => item.value !== "–")
-            .map(item => readingSi(item, rich)).join(" · ")
-    }
 
-    // A reading in the SI form the channel rows use: "x 1.20 mV" (the quantity first, as the driver names it).
-    function readingSi(item, rich) {
-        return rich ? qsTr("%1 %2").arg(escaped(fieldName(item))).arg(amountRich(item.value, item.unit))
-                    : qsTr("%1 %2").arg(fieldName(item)).arg(Format.amount(item.value, item.unit))
-    }
 
     // How many kept channels the status line counts that its voltages do not already say.
     function keptCount(held) {
@@ -127,10 +117,6 @@ QtObject {
         return name === "step_delay" ? qsTr("Delay between steps") : ""
     }
 
-    // A reading's or limit's name in words: the kind's own label when it gives one.
-    function fieldName(item) {
-        return item.label || item.name
-    }
     // `label`: the label the kind gives the limit (the instruments' `label`), else our words, else the name.
     function limitLabel(name, label) {
         if (label)
@@ -200,20 +186,6 @@ QtObject {
         return ""
     }
 
-    // The header's main button: the verb of the same step.
-    function nextVerb(code) {
-        switch (code) {
-        case "add-instrument":
-            return qsTr("Add instrument")
-        case "connect":
-            return qsTr("Connect")
-        case "choose-channel":
-            return qsTr("Choose channel")
-        case "set-limits":
-            return qsTr("Set limits")
-        }
-        return qsTr("Choose experiment")
-    }
 
     // The checklist: a step's title and the name of its button.
     function stepTitle(step) {

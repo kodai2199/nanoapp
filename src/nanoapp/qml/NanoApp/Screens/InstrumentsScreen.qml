@@ -33,7 +33,7 @@ FocusScope {
     readonly property Item focused: Window.window ? Window.window.activeFocusItem : null
     // Where the focus is: "overlay", "grid", "card" or "other"; the status line follows it.
     readonly property string section: overlayOpen ? "overlay"  // lint-ok: a code or a format, not shown
-        : focused === grid ? "grid" : holds(grid, focused) ? "card" : "other"  // lint-ok: a code or a format, not shown
+        : focused === grid ? "grid" : Tree.holds(grid, focused) ? "card" : "other"  // lint-ok: a code or a format, not shown
     readonly property Item firstItem: header.firstLink ?? header.afterLinks
     property Item lastItem
     readonly property var current: Instruments.instruments[grid.currentIndex]
@@ -108,14 +108,6 @@ FocusScope {
     signal enterSidebar
     // A section is wanted: "overview" (the crumb of the project).
     signal goTo(string section)
-
-    function holds(ancestor, item) {
-        for (let found = item; found; found = found.parent) {
-            if (found === ancestor)
-                return true
-        }
-        return false
-    }
 
     readonly property var kinds: ["wiredBox", "limitField", "zeroKept", // lint-ok: control names, not shown
         "foundRow", "searchAgain", "searchDetails", "driverChoice", "addressField", "instrumentName", "addCancel", "addConfirm"] // lint-ok: control names, not shown
@@ -207,7 +199,7 @@ FocusScope {
 
     // The body shows the focused control: the page scrolls to it.
     function reveal(item) {
-        if (!item || !holds(column, item))
+        if (!item || !Tree.holds(column, item))
             return
         const target = item === grid ? grid : item
         const top = target.mapToItem(column, 0, 0).y + column.y
@@ -223,16 +215,16 @@ FocusScope {
     function settleLock() {
         const held = root.heldFocus
         // A control that disables gives the focus up to the item around the cards (or to none).
-        if (root.inRun && held && !root.usable(held) && (!root.focused || root.holds(root.focused, instruments))) {
+        if (root.inRun && held && !root.usable(held) && (!root.focused || Tree.holds(root.focused, instruments))) {
             root.heldFocus = null
             root.focusMain()
         }
     }
 
     onFocusedChanged: {
-        if (root.holds(instruments, root.focused))
+        if (Tree.holds(instruments, root.focused))
             root.heldFocus = root.focused
-        else if (root.focused && !root.holds(root.focused, instruments))
+        else if (root.focused && !Tree.holds(root.focused, instruments))
             root.heldFocus = null
         root.lastItem = root.findLast()
         root.reveal(root.focused)
@@ -244,14 +236,14 @@ FocusScope {
     Keys.onEscapePressed: event => { event.accepted = root.keys.handle(event) }
     Keys.onTabPressed: event => {
         const next = root.focused ? root.focused.nextItemInFocusChain(true) : null
-        if (root.nextItem && next && !root.holds(root, next)) {
+        if (root.nextItem && next && !Tree.holds(root, next)) {
             root.nextItem.forceActiveFocus(Qt.TabFocusReason)
             event.accepted = true
         }
     }
     Keys.onBacktabPressed: event => {
         const before = root.focused ? root.focused.nextItemInFocusChain(false) : null
-        if (root.prevItem && before && !root.holds(root, before)) {
+        if (root.prevItem && before && !Tree.holds(root, before)) {
             root.prevItem.forceActiveFocus(Qt.TabFocusReason)
             event.accepted = true
         }

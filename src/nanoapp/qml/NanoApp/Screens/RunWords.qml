@@ -180,6 +180,12 @@ QtObject {
         return qsTr("%n point(s)", "", count)
     }
 
+    function runsLine(runs, last) {
+        if (runs === 0)
+            return qsTr("No runs yet")
+        return last !== "" ? qsTr("%n run(s) · %1", "", runs).arg(Format.day(last, false, Language.language))
+                           : qsTr("%n run(s)", "", runs)
+    }
     function runsText(count) {
         return qsTr("%n run(s)", "", count)
     }

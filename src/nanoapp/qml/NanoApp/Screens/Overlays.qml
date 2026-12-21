@@ -358,7 +358,7 @@ Item {
             kind: entry.kind,
             title: entry.title,
             subtitle: entry.kind === "user" ? (Users.users.find(user => user.folder === entry.user)
-                ? root.win.shell.nav.runsText(Users.users.find(user => user.folder === entry.user).runs, "") : "")
+                ? RunWords.runsLine(Users.users.find(user => user.folder === entry.user).runs, "") : "")
                 : entry.subtitle,
             trailing: entry.kind === "user" ? qsTr("user") : entry.kind === "project" ? qsTr("project")
                 : entry.kind === "run" ? qsTr("run")

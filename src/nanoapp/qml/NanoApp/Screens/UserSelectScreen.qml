@@ -49,12 +49,6 @@ FocusScope {
     visible: root.wanted || root.leaving
     transform: Translate { x: root.shift }
 
-    function runsText(runs, last) {
-        if (runs === 0)
-            return qsTr("No runs yet")
-        return last !== "" ? qsTr("%n run(s) · %1", "", runs).arg(Format.day(last, false, Language.language))
-                           : qsTr("%n run(s)", "", runs)
-    }
 
     function focusMain(reason) {
         if (root.busy)
@@ -257,7 +251,7 @@ FocusScope {
                 title: modelData.name
                 initials: modelData.initials
                 tag: index === root.lastIndex ? qsTr("Last used") : ""
-                leftText: root.runsText(modelData.runs, modelData.lastRun)
+                leftText: RunWords.runsLine(modelData.runs, modelData.lastRun)
                 hasMenu: true
                 menuLabel: qsTr("User menu")
                 chosen: root.choosing === modelData.folder

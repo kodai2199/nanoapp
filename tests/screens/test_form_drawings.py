@@ -106,3 +106,19 @@ def test_the_plan_lines_name_each_pick_and_parameter(experiments_screen: Make) -
     first, second = page.texts("previewLine")  # a map's keys come sorted
     assert first == "Frequency 10 → 20 Hz"
     assert second.startswith("Sources 2 0 → 1")
+
+
+def test_a_long_file_is_thinned_in_the_small_drawing_not_a_band(
+    experiments_screen: Make,
+) -> None:
+    """40 alternating levels in a 136 px cell used to draw an empty dashed band."""
+    page = opened(experiments_screen, FORM)
+    levels = [float(5 * (i % 2)) for i in range(40)]
+    draws(page, Direction=[{"levels": levels, "dashed": False}])
+    drawing = sections(page)["Direction"].part("drawing").item()
+    shapes = [s for s in drawing.childItems() if s.property("band") is not None]
+    assert [s.property("band") for s in shapes] == [False]
+    kept = shapes[0].property("levels").toVariant()
+    assert 3 <= len(kept) < len(levels)  # turns that fit, not the whole file
+    assert (len(kept) - 2) * drawing.property("bandBelow") <= drawing.property("width")
+    assert drawing.property("width") >= 100

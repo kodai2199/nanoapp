@@ -292,6 +292,7 @@ property string ref
                     RunPlanDrawing {
                         objectName: section.name === "" ? "looseDrawing" : "headingDrawing"
                         paths: root.pathsOf(section.name)
+                        thin: true
                         implicitWidth: Theme.cellWidth
                         implicitHeight: Theme.controlHeight
                     }

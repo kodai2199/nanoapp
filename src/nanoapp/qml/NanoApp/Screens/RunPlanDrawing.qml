@@ -54,6 +54,24 @@ Item {
         return count
     }
 
+    // A small drawing of a long file (`thin`): its first levels, as many turns as fit, not a band.
+    property bool thin: false
+    function fitted(levels): var {
+        if (!root.thin || !root.banded(levels))
+            return levels
+        const room = Math.floor((root.width - root.inset * 2) / root.bandBelow)
+        let turns = 0
+        let sign = 0
+        for (let at = 1; at < levels.length; at++) {
+            const step = Math.sign(levels[at] - levels[at - 1])
+            if (step === 0)
+                continue
+            if (sign !== 0 && step !== sign && ++turns > room)
+                return levels.slice(0, at)
+            sign = step
+        }
+        return levels
+    }
     function banded(levels): bool {
         return root.reversals(levels) * root.bandBelow > root.width - root.inset * 2
     }
@@ -69,7 +87,8 @@ Item {
             anchors.fill: parent
             preferredRendererType: Shape.CurveRenderer
 
-            readonly property bool band: root.banded(shape.modelData.levels ?? [])
+            readonly property var levels: root.fitted(shape.modelData.levels ?? [])
+        readonly property bool band: root.banded(shape.levels)
             readonly property real x0: root.inset
             readonly property real x1: root.width - root.inset
             readonly property real y0: root.inset
@@ -106,7 +125,7 @@ Item {
                 joinStyle: ShapePath.RoundJoin
 
                 PathPolyline {
-                    path: shape.band ? [] : root.points(shape.modelData.levels ?? [], root.width - root.inset * 2, root.height - root.inset * 2)
+                    path: shape.band ? [] : root.points(shape.levels, root.width - root.inset * 2, root.height - root.inset * 2)
                 }
             }
         }
